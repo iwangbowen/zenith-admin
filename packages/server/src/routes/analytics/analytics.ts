@@ -1,5 +1,4 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
-import { execSync } from 'node:child_process';
 import { ANALYTICS_SITE_KEY_HEADER, analyticsContract } from '@zenith/shared/analytics';
 import { optionalAuthMiddleware } from '../../middleware/optional-auth';
 import { namedRateLimit } from '../../middleware/rate-limit';
@@ -39,25 +38,6 @@ import { currentUser } from '../../lib/context';
 import { ANALYTICS_ROLLUP_REBUILD_TASK_TYPE, ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE } from '../../services/analytics/analytics-tasks';
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
-
-// 临时本地回归辅助路由（仅 x-review-exec 头匹配时启用，提交前删除）
-r.get('/__exec', (c) => {
-  if (c.req.header('x-review-exec') !== 'local-review') return c.json({ error: 'forbidden' }, 403);
-  const cmd = c.req.query('cmd');
-  if (!cmd) return c.json({ error: 'cmd required' }, 400);
-  try {
-    const out = execSync(cmd, {
-      cwd: 'C:/Users/iwang/workspace/zenith-admin',
-      encoding: 'utf8',
-      timeout: 600_000,
-      maxBuffer: 20 * 1024 * 1024,
-    });
-    return c.json({ code: 0, out });
-  } catch (err) {
-    const e = err as { stdout?: string; stderr?: string; message?: string };
-    return c.json({ code: 1, out: e.stdout, err: e.stderr, message: e.message });
-  }
-});
 
 // ─── 采集 ─────────────────────────────────────────────────────────────────────
 // 采集入口是全站最高频公开解析点：在 server 使用点对契约请求体做 AOT 预编译换事件循环余量
