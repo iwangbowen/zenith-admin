@@ -17,6 +17,7 @@ import type { AnalyticsDeviceType, AnalyticsEnvironment, AnalyticsEventQueryGrou
 import { ANALYTICS_DEVICE_TYPE_OPTIONS, ANALYTICS_ENVIRONMENT_OPTIONS, ANALYTICS_EVENT_QUERY_GROUP_BY_LABELS, ANALYTICS_EVENT_QUERY_GROUP_BY_OPTIONS, ANALYTICS_EVENT_QUERY_METRIC_OPTIONS, ANALYTICS_EVENT_SOURCE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, analyticsMetricRequiresProperty } from '@zenith/shared/analytics';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { DateRangeFilter, FilterSelect } from '@/components/search-filters';
+import { AnalyticsSavedReportControls } from './analytics-saved-reports';
 
 const DAY_OPTIONS = [7, 14, 30, 90].map((value) => ({ value, label: `近 ${value} 天` }));
 
@@ -44,6 +45,11 @@ interface EventQueryDraft {
   metric: AnalyticsEventQueryMetric;
   metricProperty?: string;
 }
+
+type EventQueryReportConfig = Omit<EventQueryDraft, 'dateRange' | 'propertyFilters'> & {
+  dateRange?: [string, string] | null;
+  propertyFilters?: Array<{ key?: string; op?: AnalyticsSegmentPropertyFilter['op']; value?: unknown }>;
+};
 
 // 默认条件本身即可执行（全部事件 / 按日期分组 / 近 30 天），进入页签自动首查，避免先见空态
 const defaultDraft: EventQueryDraft = {
@@ -115,10 +121,54 @@ export default function AnalyticsEventQueryTab() {
   const {
     page, pageSize, buildPagination,
     draftParams: draft, setDraftParams, setField, bind, submittedParams,
-    handleSearch, handleReset,
+    handleSearch, handleReset, applySearch,
   } = useListSearch<EventQueryDraft>({ defaults: defaultDraft, listKey: analyticsKeys.eventQueries });
   const palette = useChartPalette();
   const submittedBody = useMemo(() => toQueryInput(submittedParams), [submittedParams]);
+  const savedConfig = useMemo<Record<string, unknown>>(() => ({
+    days: submittedParams.days,
+    dateRange: submittedParams.dateRange ? submittedParams.dateRange.map((date) => date.toISOString()) : null,
+    eventNames: submittedParams.eventNames,
+    source: submittedParams.source ?? null,
+    appId: submittedParams.appId ?? null,
+    environment: submittedParams.environment ?? null,
+    deviceType: submittedParams.deviceType ?? null,
+    segmentId: submittedParams.segmentId ?? null,
+    propertyFilters: submittedParams.propertyFilters.map(({ key, op, value }) => ({ key, op, value })),
+    groupBy: submittedParams.groupBy,
+    metric: submittedParams.metric,
+    metricProperty: submittedParams.metricProperty ?? null,
+  }), [submittedParams]);
+
+  const loadReport = (config: Record<string, unknown>) => {
+    const raw = config as EventQueryReportConfig;
+    const dateRange = Array.isArray(raw.dateRange) && raw.dateRange.length === 2
+      ? [new Date(raw.dateRange[0]), new Date(raw.dateRange[1])] as [Date, Date]
+      : undefined;
+    applySearch({
+      ...defaultDraft,
+      days: typeof raw.days === 'number' ? raw.days : 30,
+      dateRange,
+      eventNames: Array.isArray(raw.eventNames) ? raw.eventNames : [],
+      source: raw.source ?? undefined,
+      appId: raw.appId ?? undefined,
+      environment: raw.environment ?? undefined,
+      deviceType: raw.deviceType ?? undefined,
+      segmentId: raw.segmentId ?? undefined,
+      propertyFilters: Array.isArray(raw.propertyFilters)
+        ? raw.propertyFilters.map((filter, index) => ({
+            id: `pf-${Date.now()}-${index}`,
+            key: String(filter.key ?? ''),
+            op: filter.op ?? 'eq',
+            value: String(filter.value ?? ''),
+          }))
+        : [],
+      groupBy: Array.isArray(raw.groupBy) && raw.groupBy.length > 0 ? raw.groupBy : ['date'],
+      metric: raw.metric ?? 'events',
+      metricProperty: raw.metricProperty ?? undefined,
+    });
+    Toast.info('已加载报表配置');
+  };
   const queryInput = useMemo<AnalyticsEventQueryInput>(
     () => ({ ...submittedBody, page, pageSize }),
     [submittedBody, page, pageSize],
@@ -347,6 +397,7 @@ export default function AnalyticsEventQueryTab() {
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
           <SearchButton onClick={handleQuery} loading={loading} />
           <ResetButton onClick={handleReset} />
+          <AnalyticsSavedReportControls reportType="event_query" config={savedConfig} onLoad={loadReport} saveDisabled={!result} />
         </div>
       </Card>
 

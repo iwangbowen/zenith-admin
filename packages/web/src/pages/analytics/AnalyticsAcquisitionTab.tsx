@@ -11,12 +11,14 @@ import { Card, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { AnalyticsAcquisitionDimension, AnalyticsAcquisitionRow, AnalyticsAttributionModel } from '@zenith/shared/analytics';
 import {
   ANALYTICS_ACQUISITION_DIMENSION_OPTIONS,
+  ANALYTICS_ACQUISITION_DIMENSIONS,
   ANALYTICS_ATTRIBUTION_MODEL_OPTIONS,
 } from '@zenith/shared/analytics';
 import { BarChart, chartOptions, makeBarSpec, useChartPalette } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { useAnalyticsAcquisition, useAnalyticsEventMeta } from '@/hooks/queries/analytics';
 import { BEHAVIOR_DAYS_OPTIONS, useBehaviorDays } from './behavior-days-context';
+import { AnalyticsSavedReportControls } from './analytics-saved-reports';
 
 const DAYS_OPTIONS = BEHAVIOR_DAYS_OPTIONS;
 
@@ -34,7 +36,17 @@ export default function AnalyticsAcquisitionTab() {
 
   const query = useAnalyticsAcquisition({ days, dimension, model, conversionEvent, limit: 20 });
   const data = query.data ?? null;
-  const rows = data?.rows ?? [];
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const savedConfig = { days, dimension, model, conversionEvent: conversionEvent ?? null, limit: 20 };
+
+  const loadReport = (config: Record<string, unknown>) => {
+    if (typeof config.days === 'number') setDays(config.days);
+    if (typeof config.dimension === 'string' && (ANALYTICS_ACQUISITION_DIMENSIONS as readonly string[]).includes(config.dimension)) {
+      setDimension(config.dimension as AnalyticsAcquisitionDimension);
+    }
+    setModel(config.model === 'first_touch' ? 'first_touch' : 'last_touch');
+    setConversionEvent(typeof config.conversionEvent === 'string' ? config.conversionEvent : undefined);
+  };
 
   const eventMetaQuery = useAnalyticsEventMeta({ page: 1, pageSize: 200 });
   const eventOptions = useMemo(
@@ -107,6 +119,7 @@ export default function AnalyticsAcquisitionTab() {
             style={{ width: 240 }}
           />
           <Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />
+          <AnalyticsSavedReportControls reportType="acquisition" config={savedConfig} onLoad={loadReport} />
         </Space>
       </Card>
 

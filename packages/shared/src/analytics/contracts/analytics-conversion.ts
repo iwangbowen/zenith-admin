@@ -8,6 +8,8 @@ import {
   ANALYTICS_IDENTITY_TYPES,
   ANALYTICS_RETENTION_MODES,
   ANALYTICS_RETENTION_PERIOD_TYPES,
+  ANALYTICS_SAVED_REPORT_TYPES,
+  ANALYTICS_SAVED_REPORT_VISIBILITIES,
 } from '../constants';
 import { analyticsComparisonSchema } from '../validation';
 
@@ -155,11 +157,14 @@ export type AnalyticsEventQueryResult = z.infer<typeof analyticsEventQueryResult
 export const analyticsSavedReportSchema = z.object({
   id: z.int(),
   name: z.string(),
-  reportType: z.string(),
+  description: z.string().nullable(),
+  reportType: z.enum(ANALYTICS_SAVED_REPORT_TYPES),
+  visibility: z.enum(ANALYTICS_SAVED_REPORT_VISIBILITIES),
   config: z.record(z.string(), z.unknown()),
   createdBy: z.int().nullable(),
   createdByName: z.string().nullable(),
   createdAt: z.string(),
+  updatedAt: z.string(),
 }).meta({ id: 'AnalyticsSavedReport' });
 
 export type AnalyticsSavedReport = z.infer<typeof analyticsSavedReportSchema>;

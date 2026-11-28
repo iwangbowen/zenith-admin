@@ -68,7 +68,7 @@ function shiftDate(dateStr: string, deltaDays: number): string {
 }
 
 let mockSavedReports: AnalyticsSavedReport[] = [
-  { id: 1, name: '注册转化漏斗', reportType: 'funnel', config: { days: 30, steps: [{ label: '进入首页', pagePath: '/' }, { label: '进入用户管理', pagePath: '/users' }, { label: '新增用户', eventName: '$autocapture' }] }, createdBy: 1, createdByName: 'admin', createdAt: mockDateTimeOffset(-5 * 86400000) },
+  { id: 1, name: '注册转化漏斗', description: null, reportType: 'funnel', visibility: 'team', config: { days: 30, steps: [{ label: '进入首页', pagePath: '/' }, { label: '进入用户管理', pagePath: '/users' }, { label: '新增用户', eventName: '$autocapture' }] }, createdBy: 1, createdByName: 'admin', createdAt: mockDateTimeOffset(-5 * 86400000), updatedAt: mockDateTimeOffset(-5 * 86400000) },
 ];
 let nextReportId = 2;
 
@@ -765,15 +765,51 @@ export const analyticsHandlers = [
   })),
 
   // ─── 保存的报表 ────────────────────────────────────────────────────────────
-  mock(analyticsContract.reports, ({ ok }) => ok({ list: mockSavedReports })),
+  mock(analyticsContract.reports, ({ query, ok }) => ok({ list: mockSavedReports.filter((report) => report.reportType === query.type) })),
   mock(analyticsContract.createReport, ({ body, ok }) => {
-    const item: AnalyticsSavedReport = { id: nextReportId++, name: body.name, reportType: body.reportType, config: body.config, createdBy: 1, createdByName: 'admin', createdAt: mockDateTime() };
+    const item: AnalyticsSavedReport = {
+      id: nextReportId++,
+      name: body.name,
+      description: body.description ?? null,
+      reportType: body.reportType ?? 'funnel',
+      visibility: body.visibility ?? 'team',
+      config: body.config,
+      createdBy: 1,
+      createdByName: 'admin',
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
     mockSavedReports.unshift(item);
     return ok(item, '保存成功');
+  }),
+  mock(analyticsContract.updateReport, ({ params, body, ok }) => {
+    const current = mockSavedReports.find((report) => report.id === params.id);
+    if (!current) return notFound('报表不存在');
+    const item = { ...current, ...body, updatedAt: mockDateTime() };
+    mockSavedReports = mockSavedReports.map((report) => report.id === params.id ? item : report);
+    return ok(item, '更新成功');
   }),
   mock(analyticsContract.removeReport, ({ params, ok }) => {
     mockSavedReports = mockSavedReports.filter((r) => r.id !== params.id);
     return ok(null, '删除成功');
+  }),
+  mock(analyticsContract.queryMetric, ({ body, ok }) => {
+    const definition = body.definition;
+    const seed = definition.metricType === 'ratio' ? 0.42 : definition.metricType === 'avg' ? 128.6 : 2860;
+    const series = Array.from({ length: 14 }, (_, i) => ({
+      date: mockDateTimeOffset(-i * 86400000).slice(0, 10),
+      value: definition.metricType === 'ratio' ? Number((seed + (i % 4) * 0.02).toFixed(4)) : Math.round(seed + (i % 5) * 32),
+      sampleCount: rand(120, 860),
+    })).reverse();
+    return ok({
+      definition,
+      value: definition.metricType === 'ratio' ? seed : Math.round(seed),
+      sampleCount: series.reduce((sum, point) => sum + point.sampleCount, 0),
+      series,
+      days: body.days,
+      startDate: series[0]?.date ?? '',
+      endDate: series.at(-1)?.date ?? '',
+    });
   }),
 
   mock(analyticsContract.perfStats, ({ query, ok }) => {

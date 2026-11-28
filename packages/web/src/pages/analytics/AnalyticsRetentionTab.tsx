@@ -5,6 +5,7 @@ import { useAnalyticsRetention } from '@/hooks/queries/analytics';
 import type { AnalyticsComparison, AnalyticsRetentionMode, AnalyticsRetentionPeriodType } from '@zenith/shared/analytics';
 import { ANALYTICS_RETENTION_MODE_OPTIONS, ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPE_OPTIONS, ANALYTICS_RETENTION_PERIOD_UNIT_LABELS } from '@zenith/shared/analytics';
 import { ComparisonPicker, DrillUsersSheet, isComparisonReady, useDrillSheet } from './AnalyticsComparison';
+import { AnalyticsSavedReportControls } from './analytics-saved-reports';
 import { numberText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
@@ -50,6 +51,16 @@ export default function AnalyticsRetentionTab() {
   const retentionQuery = useAnalyticsRetention({ days, mode, periodType, maxPeriods, comparison: effectiveComparison });
   const data = retentionQuery.data ?? null;
   const loading = retentionQuery.isFetching;
+  const savedConfig = { days, mode, periodType, maxPeriods, comparison };
+
+  const loadReport = (config: Record<string, unknown>) => {
+    const nextPeriodType = config.periodType === 'week' || config.periodType === 'month' ? config.periodType : 'day';
+    setPeriodType(nextPeriodType);
+    setDays(typeof config.days === 'number' ? config.days : ANALYTICS_RETENTION_PERIOD_LIMITS[nextPeriodType].defaultDays);
+    setMaxPeriods(typeof config.maxPeriods === 'number' ? config.maxPeriods : ANALYTICS_RETENTION_PERIOD_LIMITS[nextPeriodType].defaultPeriods);
+    setMode(config.mode === 'window_first' ? 'window_first' : 'first_seen');
+    setComparison((config.comparison as AnalyticsComparison | undefined) ?? { type: 'none' });
+  };
 
   // 切换粒度时回溯窗口与列数必须一起改：60 天窗口配月留存只有 2 个队列，12 列全是空的
   const handlePeriodTypeChange = (next: AnalyticsRetentionPeriodType) => {
@@ -95,6 +106,7 @@ export default function AnalyticsRetentionTab() {
             <Select value={days} optionList={RETENTION_DAYS_OPTIONS[periodType]} onChange={(v) => setDays(Number(v))} style={{ width: 130 }} />
             <Select value={maxPeriods} optionList={retentionPeriodOptions(periodType)} onChange={(v) => setMaxPeriods(Number(v))} style={{ width: 140 }} />
             <ComparisonPicker value={comparison} onChange={setComparison} />
+            <AnalyticsSavedReportControls reportType="retention" config={savedConfig} onLoad={loadReport} />
           </div>
         )}
       />

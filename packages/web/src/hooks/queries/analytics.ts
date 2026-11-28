@@ -10,6 +10,7 @@ import {
   type AnalyticsDrillUsersInput,
   type AnalyticsEventQueryInput,
   type AnalyticsEventSource,
+  type AnalyticsSavedReportType,
 } from '@zenith/shared/analytics';
 import { userContract } from '@zenith/shared/identity';
 import { useSaveMutation, apiQueryOptions, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
@@ -34,6 +35,7 @@ export type AnalyticsCampaignListParams = QueryOf<typeof analyticsCampaignContra
 export type AnalyticsSiteListParams = QueryOf<typeof analyticsSiteContract.sites>;
 export type AnalyticsExperimentListParams = QueryOf<typeof analyticsExperimentContract.experiments>;
 export type AnalyticsExperimentReportParams = QueryOf<typeof analyticsExperimentContract.experimentReport>;
+export type AnalyticsMetricQueryParams = BodyOf<typeof analyticsContract.queryMetric>;
 export type FrontendErrorGroupParams = QueryOf<typeof frontendErrorContract.groups>;
 export type FrontendErrorEventParams = QueryOf<typeof frontendErrorContract.events>;
 export type FrontendSourceMapParams = QueryOf<typeof frontendErrorContract.sourceMaps>;
@@ -198,22 +200,44 @@ export function useAnalyticsPath(days: number, startPage?: string, limit = 30) {
   });
 }
 
-// ─── 保存的漏斗报表 ───────────────────────────────────────────────────────────
+// ─── 保存的分析报表 ───────────────────────────────────────────────────────────
+
+export function useSavedReports(type: AnalyticsSavedReportType, enabled = true) {
+  return useApiQuery(analyticsContract.reports, { query: { type } }, { enabled });
+}
 
 export function useSavedFunnelReports(enabled = true) {
-  return useApiQuery(analyticsContract.reports, { query: { type: 'funnel' } }, { enabled });
+  return useSavedReports('funnel', enabled);
+}
+
+function invalidateSavedReports(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: analyticsKeys.savedReports });
+}
+
+export function useSaveReport() {
+  return useApiMutation(analyticsContract.createReport, { invalidate: invalidateSavedReports });
+}
+
+export function useUpdateSavedReport() {
+  return useApiMutation(analyticsContract.updateReport, { invalidate: invalidateSavedReports });
+}
+
+export function useDeleteReport() {
+  return useApiMutation(analyticsContract.removeReport, { invalidate: invalidateSavedReports });
 }
 
 export function useSaveFunnelReport() {
-  return useApiMutation(analyticsContract.createReport, {
-    invalidate: (qc) => void qc.invalidateQueries({ queryKey: analyticsKeys.savedReports }),
-  });
+  return useSaveReport();
 }
 
 export function useDeleteFunnelReport() {
-  return useApiMutation(analyticsContract.removeReport, {
-    invalidate: (qc) => void qc.invalidateQueries({ queryKey: analyticsKeys.savedReports }),
-  });
+  return useDeleteReport();
+}
+
+// ─── 自定义指标 ───────────────────────────────────────────────────────────────
+
+export function useQueryMetric() {
+  return useApiMutation(analyticsContract.queryMetric);
 }
 
 // ─── 热力图 ───────────────────────────────────────────────────────────────────

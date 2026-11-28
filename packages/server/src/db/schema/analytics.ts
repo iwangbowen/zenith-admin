@@ -459,11 +459,15 @@ export type SourceMapRow = typeof sourceMaps.$inferSelect;
 export type NewSourceMap = typeof sourceMaps.$inferInsert;
 
 // 保存的分析报表配置（漏斗步骤等），供复用加载
+export const analyticsSavedReportVisibilityEnum = pgEnum('analytics_saved_report_visibility', ['private', 'team']);
+
 export const analyticsSavedReports = pgTable('analytics_saved_reports', {
   id: idColumn(),
   tenantId: tenantIdColumn(),
   name: varchar({ length: 128 }).notNull(),
+  description: varchar({ length: 500 }),
   reportType: varchar({ length: 32 }).notNull().default('funnel'),
+  visibility: analyticsSavedReportVisibilityEnum().notNull().default('team'),
   config: jsonb().$type<Record<string, unknown>>().notNull(),
   createdBy: integer(),
   createdByName: varchar({ length: 64 }),

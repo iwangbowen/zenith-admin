@@ -24,7 +24,8 @@ import {
 import { getPublicConfig } from '../../services/analytics/analytics-settings.service';
 import { listEventMeta, createEventMeta, updateEventMeta, deleteEventMeta, getEventMetaReferences } from '../../services/analytics/analytics-event-meta.service';
 import { getRollupSummary } from '../../services/analytics/analytics-rollup.service';
-import { listSavedReports, createSavedReport, deleteSavedReport } from '../../services/analytics/analytics-reports.service';
+import { listSavedReports, createSavedReport, updateSavedReport, deleteSavedReport } from '../../services/analytics/analytics-reports.service';
+import { queryMetric } from '../../services/analytics/analytics-metrics.service';
 import {
   listEventOverrides, createEventOverride, updateEventOverride, deleteEventOverride,
 } from '../../services/analytics/analytics-event-overrides.service';
@@ -149,11 +150,20 @@ const reportCreateRoute = defineContractRoute(analyticsContract.createReport, {
   handler: async (c) => c.json(okBody(await createSavedReport(c.req.valid('json')), '保存成功'), 200),
 });
 
+const reportUpdateRoute = defineContractRoute(analyticsContract.updateReport, {
+  handler: async (c) => c.json(okBody(await updateSavedReport(c.req.valid('param').id, c.req.valid('json')), '更新成功'), 200),
+});
+
 const reportDeleteRoute = defineContractRoute(analyticsContract.removeReport, {
   handler: async (c) => {
     await deleteSavedReport(c.req.valid('param').id);
     return c.json(okBody(null, '删除成功'), 200);
   },
+});
+
+// ─── 自定义指标 ───────────────────────────────────────────────────────────────
+const metricQueryRoute = defineContractRoute(analyticsContract.queryMetric, {
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => queryMetric(c.req.valid('json')))), 200),
 });
 
 // ─── 事件数据管理 ─────────────────────────────────────────────────────────────
@@ -322,7 +332,8 @@ r.openapiRoutes([
 ] as const);
 
 r.openapiRoutes([
-  reportListRoute, reportCreateRoute, reportDeleteRoute,
+  reportListRoute, reportCreateRoute, reportUpdateRoute, reportDeleteRoute,
+  metricQueryRoute,
   eventListRoute, eventDetailRoute, cleanRoute,
   metaListRoute, metaCreateRoute, metaUpdateRoute, metaDeleteRoute, metaReferencesRoute,
   overrideListRoute, overrideCreateRoute, overrideUpdateRoute, overrideDeleteRoute,

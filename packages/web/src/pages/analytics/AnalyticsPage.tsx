@@ -18,9 +18,10 @@ import AnalyticsPathTab from './AnalyticsPathTab';
 import AnalyticsUsersTab from './AnalyticsUsersTab';
 import AnalyticsHeatmapTab from './AnalyticsHeatmapTab';
 import AnalyticsPerfTab from './AnalyticsPerfTab';
+import AnalyticsMetricTab from './AnalyticsMetricTab';
 import { BehaviorDaysProvider } from './behavior-days-context';
 
-const BEHAVIOR_TABS = ['overview', 'realtime', 'perf', 'event-query', 'experiments', 'dwell', 'feature', 'sessions', 'funnel', 'retention', 'path', 'users', 'heatmap', 'acquisition'] as const;
+const BEHAVIOR_TABS = ['overview', 'realtime', 'perf', 'event-query', 'metric', 'experiments', 'dwell', 'feature', 'sessions', 'funnel', 'retention', 'path', 'users', 'heatmap', 'acquisition'] as const;
 
 export default function AnalyticsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(BEHAVIOR_TABS, 'overview');
@@ -32,6 +33,7 @@ export default function AnalyticsPage() {
         <TabPane tab="概览" itemKey="overview"><AnalyticsOverviewTab /></TabPane>
         <TabPane tab="实时" itemKey="realtime"><AnalyticsRealtimeTab /></TabPane>
         <TabPane tab="性能" itemKey="perf"><AnalyticsPerfTab /></TabPane>
+        <TabPane tab="指标" itemKey="metric"><AnalyticsMetricTab /></TabPane>
         <TabPane tab="事件分析" itemKey="event-query"><AnalyticsEventQueryTab /></TabPane>
         <TabPane tab="A/B 实验" itemKey="experiments"><AnalyticsExperimentsTab /></TabPane>
         <TabPane tab="页面停留" itemKey="dwell"><AnalyticsDwellTab /></TabPane>

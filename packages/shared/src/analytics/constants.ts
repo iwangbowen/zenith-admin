@@ -24,9 +24,63 @@ export const ANALYTICS_RAGE_CLICK_EVENT = '$rage_click';
 export const ANALYTICS_PATH_EXIT_PAGE = '$exit';
 
 /** 可保存的分析报表类型 */
-export const ANALYTICS_SAVED_REPORT_TYPES = ['funnel'] as const;
+export const ANALYTICS_SAVED_REPORT_TYPES = ['funnel', 'retention', 'acquisition', 'event_query', 'metric'] as const;
 
 export type AnalyticsSavedReportType = (typeof ANALYTICS_SAVED_REPORT_TYPES)[number];
+
+export const ANALYTICS_SAVED_REPORT_TYPE_LABELS: Record<AnalyticsSavedReportType, string> = {
+  funnel: '漏斗',
+  retention: '留存',
+  acquisition: '获客归因',
+  event_query: '事件分析',
+  metric: '自定义指标',
+};
+
+export const ANALYTICS_SAVED_REPORT_TYPE_OPTIONS: Array<{ value: AnalyticsSavedReportType; label: string }> =
+  createLabelOptions(ANALYTICS_SAVED_REPORT_TYPES, ANALYTICS_SAVED_REPORT_TYPE_LABELS);
+
+/** 报表可见性：团队内共享 / 仅创建者 */
+export const ANALYTICS_SAVED_REPORT_VISIBILITIES = ['team', 'private'] as const;
+
+export type AnalyticsSavedReportVisibility = (typeof ANALYTICS_SAVED_REPORT_VISIBILITIES)[number];
+
+export const ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS: Record<AnalyticsSavedReportVisibility, string> = {
+  team: '团队可见',
+  private: '仅自己',
+};
+
+export const ANALYTICS_SAVED_REPORT_VISIBILITY_OPTIONS: Array<{ value: AnalyticsSavedReportVisibility; label: string }> =
+  createLabelOptions(ANALYTICS_SAVED_REPORT_VISIBILITIES, ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS);
+
+/** 自定义指标：计数 / 去重人数 / 求和 / 均值 / 比率 */
+export const ANALYTICS_METRIC_TYPES = ['count', 'unique_users', 'sum', 'avg', 'ratio'] as const;
+
+export type AnalyticsMetricType = (typeof ANALYTICS_METRIC_TYPES)[number];
+
+export const ANALYTICS_METRIC_TYPE_LABELS: Record<AnalyticsMetricType, string> = {
+  count: '事件次数',
+  unique_users: '去重人数',
+  sum: '属性求和',
+  avg: '属性均值',
+  ratio: '事件比率',
+};
+
+export const ANALYTICS_METRIC_TYPE_OPTIONS: Array<{ value: AnalyticsMetricType; label: string }> =
+  createLabelOptions(ANALYTICS_METRIC_TYPES, ANALYTICS_METRIC_TYPE_LABELS);
+
+/** 去重对象：事件 / 会话 / 用户 */
+export const ANALYTICS_METRIC_DEDUP_KEYS = ['event', 'session', 'distinct_id'] as const;
+
+export type AnalyticsMetricDedupKey = (typeof ANALYTICS_METRIC_DEDUP_KEYS)[number];
+
+export const ANALYTICS_METRIC_DEDUP_KEY_LABELS: Record<AnalyticsMetricDedupKey, string> = {
+  event: '按事件',
+  session: '按会话',
+  distinct_id: '按用户',
+};
+
+export const ANALYTICS_METRIC_DEDUP_KEY_OPTIONS: Array<{ value: AnalyticsMetricDedupKey; label: string }> =
+  createLabelOptions(ANALYTICS_METRIC_DEDUP_KEYS, ANALYTICS_METRIC_DEDUP_KEY_LABELS);
 
 // ─── 数据分析与报表 ────────────────────────────────────────────────────
 /** 行为事件类型（SDK 上报、服务端落库枚举与前端筛选共用） */

@@ -20,6 +20,8 @@ import {
   ANALYTICS_EVENT_QUERY_METRICS,
   ANALYTICS_EVENT_SOURCES,
   ANALYTICS_EXPERIMENT_STATUSES,
+  ANALYTICS_METRIC_DEDUP_KEYS,
+  ANALYTICS_METRIC_TYPES,
   ANALYTICS_PROPERTIES_MAX_BYTES,
   ANALYTICS_PROPERTY_KEY_PATTERN,
   ANALYTICS_RETENTION_MAX_DAYS,
@@ -27,6 +29,7 @@ import {
   ANALYTICS_RETENTION_MODES,
   ANALYTICS_RETENTION_PERIOD_TYPES,
   ANALYTICS_SAVED_REPORT_TYPES,
+  ANALYTICS_SAVED_REPORT_VISIBILITIES,
   ANALYTICS_SEGMENT_COMPARE_OPS,
   ANALYTICS_SEGMENT_RULE_OPERATORS,
   ERROR_ALERT_CHANNELS,
@@ -493,11 +496,55 @@ export type FunnelQuery = z.input<typeof funnelQuerySchema>;
 
 export const createAnalyticsSavedReportSchema = z.object({
   name: z.string().min(1).max(128),
+  description: z.string().max(500).nullable().optional(),
   reportType: z.enum(ANALYTICS_SAVED_REPORT_TYPES).default('funnel'),
+  visibility: z.enum(ANALYTICS_SAVED_REPORT_VISIBILITIES).default('team'),
   config: z.record(z.string(), z.unknown()),
 });
 
+export const updateAnalyticsSavedReportSchema = partialForUpdate(createAnalyticsSavedReportSchema);
+
 export type CreateAnalyticsSavedReportInput = z.infer<typeof createAnalyticsSavedReportSchema>;
+
+// ─── 自定义指标定义 ───────────────────────────────────────────────────────────
+export const analyticsMetricDefinitionSchema = z.object({
+  key: z.string().min(1).max(64).regex(/^[a-z][a-z0-9_]*$/, '指标标识必须以小写字母开头，仅允许小写字母、数字和下划线'),
+  name: z.string().min(1).max(128),
+  description: z.string().max(500).nullable().optional(),
+  metricType: z.enum(ANALYTICS_METRIC_TYPES).default('count'),
+  /** count / unique_users / sum / avg 的事件名 */
+  eventName: z.string().min(1).max(128).nullable().optional(),
+  /** sum / avg 的数值属性 key */
+  propertyKey: z.string().min(1).max(128).nullable().optional(),
+  /** ratio 的分子 / 分母事件名 */
+  numeratorEventName: z.string().min(1).max(128).nullable().optional(),
+  denominatorEventName: z.string().min(1).max(128).nullable().optional(),
+  dedupKey: z.enum(ANALYTICS_METRIC_DEDUP_KEYS).default('event'),
+  source: z.enum(ANALYTICS_EVENT_SOURCES).nullable().optional(),
+  filters: z.array(analyticsSegmentPropertyFilterSchema).max(10).optional(),
+}).superRefine((value, ctx) => {
+  if (value.metricType === 'ratio') {
+    if (!value.numeratorEventName) ctx.addIssue({ code: 'custom', path: ['numeratorEventName'], message: '比率指标必须填写分子事件' });
+    if (!value.denominatorEventName) ctx.addIssue({ code: 'custom', path: ['denominatorEventName'], message: '比率指标必须填写分母事件' });
+    return;
+  }
+  if (!value.eventName) ctx.addIssue({ code: 'custom', path: ['eventName'], message: '指标必须填写事件名' });
+  if (value.metricType === 'sum' || value.metricType === 'avg') {
+    if (!value.propertyKey) ctx.addIssue({ code: 'custom', path: ['propertyKey'], message: '求和 / 均值指标必须填写数值属性' });
+  }
+});
+
+export type AnalyticsMetricDefinition = z.infer<typeof analyticsMetricDefinitionSchema>;
+
+export const analyticsMetricQuerySchema = z.object({
+  definition: analyticsMetricDefinitionSchema,
+  days: z.number().int().min(1).max(365).default(30),
+  appId: z.string().max(64).optional(),
+  environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
+  siteId: z.number().int().positive().optional(),
+});
+
+export type AnalyticsMetricQueryInput = z.input<typeof analyticsMetricQuerySchema>;
 
 // ─── 留存分析查询 ─────────────────────────────────────────────────────────────
 export const analyticsRetentionModeSchema = z.enum(ANALYTICS_RETENTION_MODES);

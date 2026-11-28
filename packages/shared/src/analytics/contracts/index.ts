@@ -5,6 +5,7 @@ export * from './analytics-conversion';
 export * from './analytics-events';
 export * from './analytics-experiments';
 export * from './analytics-ingest';
+export * from './analytics-metrics';
 export * from './analytics-segments';
 export * from './analytics-sites';
 export * from './dashboard';

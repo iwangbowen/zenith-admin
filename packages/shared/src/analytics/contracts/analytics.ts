@@ -29,6 +29,8 @@ import {
   updateAnalyticsEventMetaSchema,
   updateAnalyticsEventOverrideSchema,
   updateAnalyticsUserSegmentSchema,
+  updateAnalyticsSavedReportSchema,
+  analyticsMetricQuerySchema,
 } from '../validation';
 import { dateOnly, daysQuery, siteKeyQueryField } from './_query';
 import {
@@ -68,6 +70,7 @@ import {
   eventListItemSchema,
 } from './analytics-events';
 import { analyticsSegmentMemberSchema, analyticsUserSegmentSchema } from './analytics-segments';
+import { analyticsMetricResultSchema } from './analytics-metrics';
 import {
   analyticsIngestDiagnosticsQuery,
   analyticsIngestDiagnosticsSchema,
@@ -241,7 +244,11 @@ export const analyticsContract = defineContract('/api/analytics', {
   // 保存的分析报表
   reports: op.get('/reports', { access: { permission: 'analytics:view' }, query: analyticsSavedReportListQuery, response: analyticsSavedReportListSchema, summary: '保存的报表列表' }),
   createReport: op.post('/reports', { access: { permission: 'analytics:report:manage' }, body: createAnalyticsSavedReportSchema, response: analyticsSavedReportSchema, summary: '保存报表配置' }),
+  updateReport: op.put('/reports/{id}', { access: { permission: 'analytics:report:manage' }, params: idParam, body: updateAnalyticsSavedReportSchema, response: analyticsSavedReportSchema, summary: '更新保存的报表' }),
   removeReport: op.delete('/reports/{id}', { access: { permission: 'analytics:report:manage' }, params: idParam, summary: '删除保存的报表' }),
+
+  // 自定义指标
+  queryMetric: op.post('/metrics/query', { access: { permission: 'analytics:view' }, body: analyticsMetricQuerySchema, response: analyticsMetricResultSchema, summary: '按自定义指标定义查询指标值与趋势' }),
 
   // 事件数据管理
   events: op.get('/events', { access: { permission: 'analytics:data:view' }, query: analyticsEventListQuery, response: paginated(eventListItemSchema), summary: '埋点事件列表' }),
