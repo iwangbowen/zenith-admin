@@ -137,7 +137,7 @@ const sessionTimelineRoute = defineContractRoute(analyticsContract.sessionTimeli
 });
 
 const perfRoute = defineContractRoute(analyticsContract.perfStats, {
-  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getPerfStats(c.req.valid('query').days))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getPerfStats(c.req.valid('query')))), 200),
 });
 
 // ─── 保存的分析报表 ───────────────────────────────────────────────────────────

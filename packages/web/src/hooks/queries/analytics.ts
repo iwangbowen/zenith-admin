@@ -20,6 +20,7 @@ export type AnalyticsRangeParams = QueryOf<typeof analyticsContract.overview>;
 export type AnalyticsSessionsParams = QueryOf<typeof analyticsContract.sessions>;
 export type AnalyticsRetentionParams = BodyOf<typeof analyticsContract.retention>;
 export type AnalyticsAcquisitionParams = QueryOf<typeof analyticsContract.acquisition>;
+export type AnalyticsPerfParams = QueryOf<typeof analyticsContract.perfStats>;
 export type AnalyticsEventsParams = QueryOf<typeof analyticsContract.events>;
 export type AnalyticsMetaParams = QueryOf<typeof analyticsContract.eventMeta>;
 export type AnalyticsOverrideParams = QueryOf<typeof analyticsContract.eventOverrides>;
@@ -121,6 +122,10 @@ export function useAnalyticsRealtime() {
     refetchInterval: 10_000,
     requestOptions: { silent: true },
   });
+}
+
+export function useAnalyticsPerfStats(params: AnalyticsPerfParams) {
+  return useApiQuery(analyticsContract.perfStats, { query: params }, { placeholderData: keepPreviousData });
 }
 
 // ─── 页面 / 功能 / 会话 / 用户 ────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import { userEvents, analyticsSessions, analyticsDailyRollup, analyticsUserProfi
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import type { PaginationQuery, QueryOutputOf } from '@zenith/shared/core';
 import type { TrackEventInput, AnalyticsEventSource, AnalyticsIdentityType, AnalyticsDeviceType, AnalyticsIngestReceipt } from '@zenith/shared/analytics';
-import { ANALYTICS_RAGE_CLICK_EVENT, ANALYTICS_PATH_EXIT_PAGE, analyticsContract, allowsAnalyticsCollection, allowsAnalyticsEvent, redactAnalyticsText, stripAnalyticsUrl, ANALYTICS_SERVER_PAYMENT_EVENT_NAMES, ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES, ANALYTICS_SERVER_MEMBER_EVENT_NAMES, ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES, isAnalyticsTestEvent } from '@zenith/shared/analytics';
+import { ANALYTICS_RAGE_CLICK_EVENT, ANALYTICS_PATH_EXIT_PAGE, analyticsContract, allowsAnalyticsCollection, allowsAnalyticsEvent, redactAnalyticsText, stripAnalyticsUrl, ANALYTICS_SERVER_PAYMENT_EVENT_NAMES, ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES, ANALYTICS_SERVER_MEMBER_EVENT_NAMES, ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES, isAnalyticsTestEvent, ANALYTICS_DEVICE_TYPE_LABELS, ANALYTICS_ENVIRONMENT_LABELS } from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
 import { exactTenantCondition, tenantScope, getCreateTenantId } from '../../lib/tenant';
@@ -1466,41 +1466,111 @@ export async function getSessionTimeline(id: number, limitRaw?: number) {
 // 性能（Web Vitals）
 // ════════════════════════════════════════════════════════════════════════════
 
-export async function getPerfStats(daysRaw: unknown) {
-  const days = clampDays(daysRaw, 30);
+export async function getPerfStats(q: QueryOutputOf<typeof analyticsContract.perfStats>) {
+  const days = clampDays(q.days, 30);
   const start = startOfDaysAgo(days);
-  const where = buildWhere(
+  const baseWhere = buildWhere(
     and(eq(userEvents.eventType, 'perf'), isNotNull(userEvents.metricName), isNotNull(userEvents.metricValue), gte(userEvents.createdAt, start)),
+    q.appId ? eq(userEvents.appId, q.appId) : undefined,
+    q.environment ? eq(userEvents.environment, q.environment) : undefined,
+    q.deviceType ? eq(userEvents.deviceType, q.deviceType) : undefined,
+    q.pagePath ? eq(userEvents.pagePath, q.pagePath) : undefined,
     analyticsEventScope(),
   );
-  const rows = await db
-    .select({
-      metricName: userEvents.metricName,
-      count: sql<number>`COUNT(*)::int`,
-      avg: sql<number | null>`ROUND(AVG(${userEvents.metricValue})::numeric, 2)`,
-      p75: sql<number | null>`ROUND((PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
-      p90: sql<number | null>`ROUND((PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
-      p99: sql<number | null>`ROUND((PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
-    })
-    .from(userEvents)
-    .where(where)
-    .groupBy(userEvents.metricName);
+  const groupExpr = q.groupBy === 'route'
+    ? sql<string>`COALESCE(${userEvents.pagePath}, '')`
+    : q.groupBy === 'device'
+      ? sql<string>`COALESCE(${userEvents.deviceType}::text, 'unknown')`
+      : q.groupBy === 'app'
+        ? sql<string>`${userEvents.appId}`
+        : q.groupBy === 'environment'
+          ? sql<string>`${userEvents.environment}`
+          : sql<string>`COALESCE(${userEvents.sdkVersion}, 'unknown')`;
+
+  const [rows, groupRows, seriesRows] = await Promise.all([
+    db
+      .select({
+        metricName: userEvents.metricName,
+        count: sql<number>`COUNT(*)::int`,
+        avg: sql<number | null>`ROUND(AVG(${userEvents.metricValue})::numeric, 2)`,
+        p75: sql<number | null>`ROUND((PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+        p90: sql<number | null>`ROUND((PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+        p99: sql<number | null>`ROUND((PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+      })
+      .from(userEvents)
+      .where(baseWhere)
+      .groupBy(userEvents.metricName),
+    db
+      .select({
+        key: groupExpr,
+        count: sql<number>`COUNT(*)::int`,
+        avg: sql<number | null>`ROUND(AVG(${userEvents.metricValue})::numeric, 2)`,
+        p75: sql<number | null>`ROUND((PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+        p90: sql<number | null>`ROUND((PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+        p99: sql<number | null>`ROUND((PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+      })
+      .from(userEvents)
+      .where(buildWhere(baseWhere, eq(userEvents.metricName, q.metric)))
+      .groupBy(groupExpr)
+      .orderBy(desc(sql`COUNT(*)`))
+      .limit(30),
+    db
+      .select({
+        date: localDate(userEvents.createdAt),
+        count: sql<number>`COUNT(*)::int`,
+        p75: sql<number | null>`ROUND((PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+      })
+      .from(userEvents)
+      .where(buildWhere(baseWhere, eq(userEvents.metricName, q.metric)))
+      .groupBy(sql`1`)
+      .orderBy(sql`1`),
+  ]);
 
   const { perfRating } = await import('../../lib/analytics-helpers');
+  const toNumber = (value: number | string | null) => value == null ? null : Number(value);
   return {
     items: rows.map((r) => {
-      const p75 = r.p75 == null ? null : Number(r.p75);
+      const p75 = toNumber(r.p75);
       return {
         metricName: r.metricName ?? '',
         count: Number(r.count),
-        avg: r.avg == null ? null : Number(r.avg),
+        avg: toNumber(r.avg),
         p75,
-        p90: r.p90 == null ? null : Number(r.p90),
-        p99: r.p99 == null ? null : Number(r.p99),
+        p90: toNumber(r.p90),
+        p99: toNumber(r.p99),
         rating: perfRating(r.metricName ?? '', p75 ?? 0),
       };
     }),
+    metric: q.metric,
+    groupBy: q.groupBy,
+    groups: groupRows.map((r) => {
+      const key = r.key ?? '';
+      const p75 = toNumber(r.p75);
+      return {
+        key,
+        label: perfGroupLabel(q.groupBy, key),
+        count: Number(r.count),
+        avg: toNumber(r.avg),
+        p75,
+        p90: toNumber(r.p90),
+        p99: toNumber(r.p99),
+        rating: perfRating(q.metric, p75 ?? 0),
+      };
+    }),
+    series: seriesRows.map((r) => ({
+      date: r.date,
+      count: Number(r.count),
+      p75: toNumber(r.p75),
+    })),
   };
+}
+
+export function perfGroupLabel(groupBy: QueryOutputOf<typeof analyticsContract.perfStats>['groupBy'], key: string): string {
+  if (groupBy === 'device') return ANALYTICS_DEVICE_TYPE_LABELS[key as keyof typeof ANALYTICS_DEVICE_TYPE_LABELS] ?? key;
+  if (groupBy === 'environment') return ANALYTICS_ENVIRONMENT_LABELS[key as keyof typeof ANALYTICS_ENVIRONMENT_LABELS] ?? key;
+  if (groupBy === 'route') return key || '/';
+  if (groupBy === 'version') return key === 'unknown' ? '未知版本' : key;
+  return key;
 }
 
 // ════════════════════════════════════════════════════════════════════════════

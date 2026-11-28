@@ -776,15 +776,50 @@ export const analyticsHandlers = [
     return ok(null, '删除成功');
   }),
 
-  mock(analyticsContract.perfStats, ({ ok }) => ok({
-    items: [
-      { metricName: 'LCP', count: 1820, avg: 2180, p75: 2450, p90: 3200, p99: 4800, rating: 'needs-improvement' },
-      { metricName: 'INP', count: 1820, avg: 150, p75: 180, p90: 240, p99: 520, rating: 'good' },
-      { metricName: 'CLS', count: 1820, avg: 0.06, p75: 0.08, p90: 0.12, p99: 0.28, rating: 'good' },
-      { metricName: 'FCP', count: 1820, avg: 1400, p75: 1650, p90: 2100, p99: 3400, rating: 'good' },
-      { metricName: 'TTFB', count: 1820, avg: 620, p75: 720, p90: 980, p99: 1900, rating: 'good' },
-    ],
-  })),
+  mock(analyticsContract.perfStats, ({ query, ok }) => {
+    const metric = query.metric;
+    const groupBy = query.groupBy;
+    const labels = groupBy === 'route'
+      ? ['/dashboard', '/analytics', '/members', '/settings']
+      : groupBy === 'device'
+        ? ['桌面端', '移动端', '平板']
+        : groupBy === 'app'
+          ? ['admin', 'member']
+          : groupBy === 'environment'
+            ? ['生产环境', '预发环境']
+            : ['v3.49.0', 'v3.48.2'];
+    const groups = labels.map((label, index) => {
+      const count = rand(180, 1600) - index * 120;
+      const p75 = metric === 'CLS' ? 0.05 + index * 0.02 : rand(1200, 2800) + index * 260;
+      return {
+        key: label,
+        label,
+        count,
+        avg: metric === 'CLS' ? p75 * 0.8 : Math.round(p75 * 0.85),
+        p75,
+        p90: metric === 'CLS' ? p75 * 1.4 : Math.round(p75 * 1.3),
+        p99: metric === 'CLS' ? p75 * 2.2 : Math.round(p75 * 1.9),
+        rating: (index === 0 ? 'good' : index === 1 ? 'needs-improvement' : 'poor') as 'good' | 'needs-improvement' | 'poor',
+      };
+    });
+    return ok({
+      items: [
+        { metricName: 'LCP', count: 1820, avg: 2180, p75: 2450, p90: 3200, p99: 4800, rating: 'needs-improvement' },
+        { metricName: 'INP', count: 1820, avg: 150, p75: 180, p90: 240, p99: 520, rating: 'good' },
+        { metricName: 'CLS', count: 1820, avg: 0.06, p75: 0.08, p90: 0.12, p99: 0.28, rating: 'good' },
+        { metricName: 'FCP', count: 1820, avg: 1400, p75: 1650, p90: 2100, p99: 3400, rating: 'good' },
+        { metricName: 'TTFB', count: 1820, avg: 620, p75: 720, p90: 980, p99: 1900, rating: 'good' },
+      ],
+      metric,
+      groupBy,
+      groups,
+      series: Array.from({ length: 14 }, (_, i) => ({
+        date: mockDateTimeOffset(-i * 86400000).slice(0, 10),
+        count: rand(120, 360),
+        p75: metric === 'CLS' ? Number((0.06 + (i % 5) * 0.01).toFixed(3)) : rand(1800, 2800) - i * 20,
+      })).reverse(),
+    });
+  }),
 
   // ─── 采集接入诊断 ──────────────────────────────────────────────────────────
   mock(analyticsContract.ingestDiagnostics, ({ query, ok }) => {

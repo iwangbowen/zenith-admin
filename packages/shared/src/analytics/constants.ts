@@ -71,6 +71,38 @@ export const ANALYTICS_PERF_RATINGS = ['good', 'needs-improvement', 'poor'] as c
 
 export type AnalyticsPerfRating = (typeof ANALYTICS_PERF_RATINGS)[number];
 
+/** Web Vitals 核心指标（与 web-vitals 的 Metric.name 一致） */
+export const ANALYTICS_PERF_METRICS = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'] as const;
+
+export type AnalyticsPerfMetric = (typeof ANALYTICS_PERF_METRICS)[number];
+
+export const ANALYTICS_PERF_METRIC_LABELS: Record<AnalyticsPerfMetric, string> = {
+  LCP: '最大内容绘制 (LCP)',
+  INP: '交互到下一次绘制 (INP)',
+  CLS: '累积布局偏移 (CLS)',
+  FCP: '首次内容绘制 (FCP)',
+  TTFB: '首字节时间 (TTFB)',
+};
+
+export const ANALYTICS_PERF_METRIC_OPTIONS: Array<{ value: AnalyticsPerfMetric; label: string }> =
+  createLabelOptions(ANALYTICS_PERF_METRICS, ANALYTICS_PERF_METRIC_LABELS);
+
+/** 性能看板拆分维度 */
+export const ANALYTICS_PERF_GROUP_DIMENSIONS = ['route', 'device', 'app', 'environment', 'version'] as const;
+
+export type AnalyticsPerfGroupDimension = (typeof ANALYTICS_PERF_GROUP_DIMENSIONS)[number];
+
+export const ANALYTICS_PERF_GROUP_DIMENSION_LABELS: Record<AnalyticsPerfGroupDimension, string> = {
+  route: '按路由',
+  device: '按设备',
+  app: '按应用',
+  environment: '按环境',
+  version: '按版本',
+};
+
+export const ANALYTICS_PERF_GROUP_DIMENSION_OPTIONS: Array<{ value: AnalyticsPerfGroupDimension; label: string }> =
+  createLabelOptions(ANALYTICS_PERF_GROUP_DIMENSIONS, ANALYTICS_PERF_GROUP_DIMENSION_LABELS);
+
 // ─── 行为中心阶段 1：多端来源 / 环境 / 身份归属 ────────────────────────────────
 /** 事件来源平台：后台管理端 SPA / 会员前台 SPA / 服务端埋点 */
 export const ANALYTICS_EVENT_SOURCES = ['web_admin', 'web_member', 'server'] as const;

@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { paginated } from '../../core/api-schemas';
 import { userBehaviorEventTypeEnum } from '../validation';
-import { ANALYTICS_DEVICE_TYPES, ANALYTICS_ENVIRONMENTS, ANALYTICS_EVENT_SOURCES, ANALYTICS_PERF_RATINGS } from '../constants';
+import { ANALYTICS_DEVICE_TYPES, ANALYTICS_ENVIRONMENTS, ANALYTICS_EVENT_SOURCES, ANALYTICS_PERF_GROUP_DIMENSIONS, ANALYTICS_PERF_METRICS, ANALYTICS_PERF_RATINGS } from '../constants';
 
 // ─── 概览 / 趋势 / 实时 ───────────────────────────────────────────────────────
 
@@ -310,8 +310,29 @@ export const perfStatItemSchema = z.object({
 
 export type PerfStatItem = z.infer<typeof perfStatItemSchema>;
 
+export const perfGroupItemSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  count: z.int(),
+  avg: z.number().nullable(),
+  p75: z.number().nullable(),
+  p90: z.number().nullable(),
+  p99: z.number().nullable(),
+  rating: z.enum(ANALYTICS_PERF_RATINGS),
+}).meta({ id: 'PerfGroupItem' });
+
+export type PerfGroupItem = z.infer<typeof perfGroupItemSchema>;
+
 export const perfStatsSchema = z.object({
   items: z.array(perfStatItemSchema),
+  metric: z.enum(ANALYTICS_PERF_METRICS),
+  groupBy: z.enum(ANALYTICS_PERF_GROUP_DIMENSIONS),
+  groups: z.array(perfGroupItemSchema),
+  series: z.array(z.object({
+    date: z.string(),
+    count: z.int(),
+    p75: z.number().nullable(),
+  }).meta({ id: 'PerfSeriesPoint' })),
 }).meta({ id: 'PerfStats' });
 
 export type PerfStats = z.infer<typeof perfStatsSchema>;

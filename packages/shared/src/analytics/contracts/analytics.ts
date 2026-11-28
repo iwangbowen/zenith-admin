@@ -7,9 +7,12 @@ import {
   ANALYTICS_ACQUISITION_DIMENSIONS,
   ANALYTICS_ATTRIBUTION_MODELS,
   ANALYTICS_DEVICE_TYPES,
+  ANALYTICS_ENVIRONMENTS,
   ANALYTICS_EVENT_META_STATUSES,
   ANALYTICS_EVENT_OVERRIDE_STATUSES,
   ANALYTICS_EVENT_SOURCES,
+  ANALYTICS_PERF_GROUP_DIMENSIONS,
+  ANALYTICS_PERF_METRICS,
   ANALYTICS_QUALITY_ISSUE_TYPES,
   ANALYTICS_SAVED_REPORT_TYPES,
 } from '../constants';
@@ -93,6 +96,17 @@ export const analyticsTrendsQuery = analyticsRangeQuery.extend({
 });
 
 export const analyticsDaysQuery = z.object({ days: daysQuery(365, 30) });
+
+/** Web Vitals 性能看板：统一筛选 + 拆分维度 + 趋势指标 */
+export const analyticsPerfQuery = z.object({
+  days: daysQuery(365, 30),
+  appId: z.string().max(64).optional().meta({ description: '应用标识' }),
+  environment: queryEnum(ANALYTICS_ENVIRONMENTS),
+  deviceType: queryEnum(ANALYTICS_DEVICE_TYPES),
+  pagePath: z.string().max(256).optional().meta({ description: '按路由精确筛选' }),
+  metric: queryEnum(ANALYTICS_PERF_METRICS).default('LCP').meta({ description: '拆分与趋势使用的指标' }),
+  groupBy: queryEnum(ANALYTICS_PERF_GROUP_DIMENSIONS).default('route').meta({ description: '拆分维度' }),
+});
 
 export const analyticsPagedDaysQuery = paginationQuery.extend({ days: daysQuery(365, 30) });
 
@@ -222,7 +236,7 @@ export const analyticsContract = defineContract('/api/analytics', {
   path: op.get('/path', { access: { permission: 'analytics:view' }, query: analyticsPathQuery, response: pathResultSchema, summary: '路径分析' }),
   userTimeline: op.get('/user-timeline', { access: { permission: 'analytics:view' }, query: analyticsUserTimelineQuery, response: analyticsUserTimelineSchema, summary: '用户行为时间线' }),
   sessionTimeline: op.get('/session-timeline', { access: { permission: 'analytics:view' }, query: analyticsSessionTimelineQuery, response: sessionTimelineSchema, summary: '会话事件时间轴' }),
-  perfStats: op.get('/perf-stats', { access: { permission: 'analytics:view' }, query: analyticsDaysQuery, response: perfStatsSchema, summary: 'Web Vitals 性能统计' }),
+  perfStats: op.get('/perf-stats', { access: { permission: 'analytics:view' }, query: analyticsPerfQuery, response: perfStatsSchema, summary: 'Web Vitals 性能统计' }),
 
   // 保存的分析报表
   reports: op.get('/reports', { access: { permission: 'analytics:view' }, query: analyticsSavedReportListQuery, response: analyticsSavedReportListSchema, summary: '保存的报表列表' }),
