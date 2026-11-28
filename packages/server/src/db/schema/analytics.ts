@@ -81,6 +81,8 @@ export const userEvents = pgTable('user_events', {
   environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
   // 采集 SDK 版本，便于排查上报口径差异
   sdkVersion: varchar({ length: 32 }),
+  // 测试流量：接入方联调时上报，诊断页可见，默认不进入分析报表
+  isTest: boolean().notNull().default(false),
   // 会员身份（前台会员事件），与 userId（后台管理员）互斥，不复用同一列
   memberId: integer().references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
   /** createdAt 为事件发生时间，receivedAt 为服务端收到上报的时间。 */
@@ -108,6 +110,8 @@ export const userEvents = pgTable('user_events', {
   index('user_events_source_created_idx').on(t.source, t.createdAt),
   // 按应用统计当日事件量（埋点站点列表 todayUsage）：只扫目标 app 的当日区间，不走 created_at 单列索引后逐行过滤 app_id
   index('user_events_app_created_idx').on(t.appId, t.createdAt),
+  // 分析查询默认排除测试流量（tenant + is_test + 时间范围）
+  index('user_events_tenant_test_created_idx').on(t.tenantId, t.isTest, t.createdAt),
   // Web Vitals 性能统计（perf 事件占比小，部分索引降低维护成本）
   index('user_events_perf_metric_idx').on(t.metricName, t.createdAt).where(sql`${t.eventType} = 'perf'`),
   // 自定义属性过滤（漏斗步骤 / 分群圈选 / 事件分析工作台）：默认 jsonb_ops 操作符类，
@@ -175,6 +179,7 @@ export const analyticsSessions = pgTable('analytics_sessions', {
   source: analyticsEventSourceEnum().notNull().default('web_admin'),
   appId: varchar({ length: 64 }).notNull().default('admin'),
   environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
+  isTest: boolean().notNull().default(false),
   memberId: integer().references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
   ...timestampColumns(),
 }, (t) => [
@@ -543,6 +548,97 @@ export type AnalyticsEventQualityDailyRow = typeof analyticsEventQualityDaily.$i
 
 export type NewAnalyticsEventQualityDaily = typeof analyticsEventQualityDaily.$inferInsert;
 
+// ─── 采集接入诊断 ─────────────────────────────────────────────────────────────
+// 采集回执账本：只保存未入库的重复 / 拒收事件，accepted 可从 user_events 按 event_id 查到。
+export const analyticsIngestReceiptStatusEnum = pgEnum('analytics_ingest_receipt_status', ['duplicate', 'rejected']);
+
+export const analyticsIngestReceipts = pgTable('analytics_ingest_receipts', {
+  id: idColumn(),
+  // tenantId 非空（0 = 平台 / 无租户哨兵），与质量日聚合、每日聚合约定一致
+  tenantId: integer().notNull().default(0),
+  eventId: uuid().notNull(),
+  status: analyticsIngestReceiptStatusEnum().notNull(),
+  reason: varchar({ length: 128 }),
+  eventName: varchar({ length: 128 }),
+  siteId: integer().references((): AnyPgColumn => analyticsSites.id, { onDelete: 'set null' }),
+  appId: varchar({ length: 64 }).notNull().default('admin'),
+  environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
+  source: analyticsEventSourceEnum().notNull().default('web_admin'),
+  sdkVersion: varchar({ length: 32 }),
+  isTest: boolean().notNull().default(false),
+  clientTimestamp: timestamptz(),
+  latencyMs: integer(),
+  attempts: integer().notNull().default(1),
+  firstReceivedAt: timestamptz().notNull().defaultNow(),
+  lastReceivedAt: timestamptz().notNull().defaultNow(),
+  ...timestampColumns(),
+}, (t) => [
+  unique('analytics_ingest_receipts_event_uq').on(t.tenantId, t.eventId),
+  index('analytics_ingest_receipts_last_received_idx').on(t.lastReceivedAt),
+  index('analytics_ingest_receipts_status_idx').on(t.status, t.lastReceivedAt),
+  index('analytics_ingest_receipts_tenant_idx').on(t.tenantId, t.lastReceivedAt),
+]);
+
+export type AnalyticsIngestReceiptRow = typeof analyticsIngestReceipts.$inferSelect;
+
+export type NewAnalyticsIngestReceipt = typeof analyticsIngestReceipts.$inferInsert;
+
+// 接入日聚合：按站点 / 应用 / 环境 / 来源拆分，供诊断页快速展示收发 / 去重 / 拒收与延迟。
+export const analyticsIngestDaily = pgTable('analytics_ingest_daily', {
+  id: idColumn(),
+  tenantId: integer().notNull().default(0),
+  statDate: date().notNull(),
+  siteId: integer().references((): AnyPgColumn => analyticsSites.id, { onDelete: 'set null' }),
+  appId: varchar({ length: 64 }).notNull().default('admin'),
+  environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
+  source: analyticsEventSourceEnum().notNull().default('web_admin'),
+  isTest: boolean().notNull().default(false),
+  received: bigint({ mode: 'number' }).notNull().default(0),
+  inserted: bigint({ mode: 'number' }).notNull().default(0),
+  duplicate: bigint({ mode: 'number' }).notNull().default(0),
+  rejected: bigint({ mode: 'number' }).notNull().default(0),
+  latencyCount: bigint({ mode: 'number' }).notNull().default(0),
+  latencySumMs: bigint({ mode: 'number' }).notNull().default(0),
+  latencyMaxMs: integer().notNull().default(0),
+  lastReceivedAt: timestamptz(),
+  ...timestampColumns(),
+}, (t) => [
+  unique('analytics_ingest_daily_uq')
+    .on(t.tenantId, t.statDate, t.siteId, t.appId, t.environment, t.source, t.isTest)
+    .nullsNotDistinct(),
+  index('analytics_ingest_daily_date_idx').on(t.statDate),
+  index('analytics_ingest_daily_tenant_date_idx').on(t.tenantId, t.statDate),
+]);
+
+export type AnalyticsIngestDailyRow = typeof analyticsIngestDaily.$inferSelect;
+
+export type NewAnalyticsIngestDaily = typeof analyticsIngestDaily.$inferInsert;
+
+// 拒收原因日聚合：与主日聚合分开，避免合并 JSONB 的并发写放大。
+export const analyticsIngestRejectionDaily = pgTable('analytics_ingest_rejection_daily', {
+  id: idColumn(),
+  tenantId: integer().notNull().default(0),
+  statDate: date().notNull(),
+  siteId: integer().references((): AnyPgColumn => analyticsSites.id, { onDelete: 'set null' }),
+  appId: varchar({ length: 64 }).notNull().default('admin'),
+  environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
+  source: analyticsEventSourceEnum().notNull().default('web_admin'),
+  isTest: boolean().notNull().default(false),
+  reason: varchar({ length: 128 }).notNull(),
+  count: bigint({ mode: 'number' }).notNull().default(0),
+  lastReceivedAt: timestamptz(),
+  ...timestampColumns(),
+}, (t) => [
+  unique('analytics_ingest_rejection_daily_uq')
+    .on(t.tenantId, t.statDate, t.siteId, t.appId, t.environment, t.source, t.isTest, t.reason)
+    .nullsNotDistinct(),
+  index('analytics_ingest_rejection_daily_date_idx').on(t.statDate),
+]);
+
+export type AnalyticsIngestRejectionDailyRow = typeof analyticsIngestRejectionDaily.$inferSelect;
+
+export type NewAnalyticsIngestRejectionDaily = typeof analyticsIngestRejectionDaily.$inferInsert;
+
 // ─── 统一用户画像（系统派生，供分群圈选使用）────────────────────
 export const analyticsUserProfiles = pgTable('analytics_user_profiles', {
   id: idColumn(),
@@ -555,6 +651,7 @@ export const analyticsUserProfiles = pgTable('analytics_user_profiles', {
   memberId: integer(),
   displayName: varchar({ length: 64 }),
   properties: jsonb().$type<Record<string, unknown>>(),
+  isTest: boolean().notNull().default(false),
   firstSeenAt: timestamptz().notNull().defaultNow(),
   lastSeenAt: timestamptz().notNull().defaultNow(),
   ...timestampColumns(),

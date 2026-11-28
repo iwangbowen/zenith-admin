@@ -19,6 +19,7 @@ export interface ProfileUpsertInput {
   firstSeenAt?: Date;
   lastSeenAt?: Date;
   properties: Record<string, unknown>;
+  isTest?: boolean;
 }
 
 /**
@@ -43,6 +44,7 @@ export async function upsertUserProfilesBatch(executor: DbExecutor, inputs: Prof
     memberId: v.memberId,
     displayName: v.displayName,
     properties: v.properties,
+    isTest: v.isTest ?? false,
     firstSeenAt: v.firstSeenAt ?? now,
     lastSeenAt: v.lastSeenAt ?? v.firstSeenAt ?? now,
   }));
@@ -65,6 +67,8 @@ export async function upsertUserProfilesBatch(executor: DbExecutor, inputs: Prof
         // 避免服务端事件把 SPA 采集写入的画像字段冲刷为 null / 整包替换
         ...(v.displayName != null ? { displayName: v.displayName } : {}),
         properties: sql`COALESCE(${analyticsUserProfiles.properties}, '{}'::jsonb) || ${JSON.stringify(v.properties)}::jsonb`,
+        // 只要出现过一次真实流量，画像就不再是测试用户
+        isTest: sql`${analyticsUserProfiles.isTest} AND ${v.isTest}`,
         firstSeenAt: sql`LEAST(${analyticsUserProfiles.firstSeenAt}, ${v.firstSeenAt.toISOString()}::timestamptz)`,
         lastSeenAt: sql`GREATEST(${analyticsUserProfiles.lastSeenAt}, ${v.lastSeenAt.toISOString()}::timestamptz)`,
       })

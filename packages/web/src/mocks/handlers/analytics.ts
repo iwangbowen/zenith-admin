@@ -10,6 +10,9 @@ import type {
   AnalyticsExperiment,
   AnalyticsExperimentAssignment,
   AnalyticsExperimentReport,
+  AnalyticsIngestDiagnostics,
+  AnalyticsIngestLookup,
+  AnalyticsIngestReceiptItem,
   AnalyticsPublicConfig,
   AnalyticsQualityDaily,
   AnalyticsQualityIssueType,
@@ -217,6 +220,7 @@ function buildEvents(count: number): EventListItem[] {
       source: 'web_admin' as const,
       appId: 'admin',
       environment: 'production' as const,
+      isTest: i % 11 === 0,
       apiUrl: isApi ? '/api/orders/submit' : null,
       apiStatus: isApi ? [404, 500, 502][i % 3] : null,
       createdAt: mockDateTime(),
@@ -782,6 +786,107 @@ export const analyticsHandlers = [
     ],
   })),
 
+  // ─── 采集接入诊断 ──────────────────────────────────────────────────────────
+  mock(analyticsContract.ingestDiagnostics, ({ query, ok }) => {
+    const includeTest = query.includeTest === true;
+    const series = Array.from({ length: 7 }, (_, i) => {
+      const received = rand(4200, 9800);
+      const duplicate = rand(20, 180);
+      const rejected = rand(10, 90);
+      return {
+        statDate: mockDateTimeOffset(-i * 86400000).slice(0, 10),
+        siteId: 1,
+        siteName: '官网主站',
+        appId: query.appId ?? 'admin',
+        environment: (query.environment ?? 'production') as AnalyticsIngestDiagnostics['series'][number]['environment'],
+        source: 'web_admin' as const,
+        isTest: includeTest && i === 0,
+        received,
+        inserted: received - duplicate - rejected,
+        duplicate,
+        rejected,
+        avgLatencyMs: rand(120, 680),
+        maxLatencyMs: rand(1200, 4200),
+      };
+    });
+    const received = series.reduce((sum, row) => sum + row.received, 0);
+    const duplicate = series.reduce((sum, row) => sum + row.duplicate, 0);
+    const rejected = series.reduce((sum, row) => sum + row.rejected, 0);
+    return ok({
+      summary: {
+        received,
+        inserted: received - duplicate - rejected,
+        duplicate,
+        rejected,
+        duplicateRate: Math.round((duplicate / received) * 1000) / 10,
+        rejectionRate: Math.round((rejected / received) * 1000) / 10,
+        avgLatencyMs: 286,
+        maxLatencyMs: 4200,
+        lastReceivedAt: mockDateTime(),
+      },
+      series,
+      breakdown: series.map((row) => ({
+        siteId: row.siteId,
+        siteName: row.siteName,
+        appId: row.appId,
+        environment: row.environment,
+        received: row.received,
+        inserted: row.inserted,
+        duplicate: row.duplicate,
+        rejected: row.rejected,
+        duplicateRate: Math.round((row.duplicate / row.received) * 1000) / 10,
+        rejectionRate: Math.round((row.rejected / row.received) * 1000) / 10,
+        avgLatencyMs: row.avgLatencyMs,
+        lastReceivedAt: row.statDate,
+      })),
+      rejections: [
+        { reason: 'origin_rejected', count: 182, lastSeenAt: mockDateTime() },
+        { reason: 'event_disabled', count: 64, lastSeenAt: mockDateTime() },
+        { reason: 'quota_exceeded', count: 12, lastSeenAt: mockDateTime() },
+      ],
+      startDate: series.at(-1)?.statDate ?? '',
+      endDate: series[0].statDate,
+    } satisfies AnalyticsIngestDiagnostics);
+  }),
+  mock(analyticsContract.ingestReceipts, ({ ok, paginate }) => {
+    const items = Array.from({ length: 23 }, (_, i): AnalyticsIngestReceiptItem => ({
+      id: i + 1,
+      eventId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      status: i % 3 === 0 ? 'duplicate' : 'rejected',
+      reason: i % 3 === 0 ? null : ['origin_rejected', 'event_disabled', 'quota_exceeded'][i % 3],
+      eventName: ['$pageview', 'checkout', 'signup'][i % 3],
+      siteId: 1,
+      appId: 'admin',
+      environment: 'production',
+      source: 'web_admin',
+      isTest: i === 0,
+      clientTimestamp: mockDateTimeOffset(-i * 60000),
+      firstReceivedAt: mockDateTimeOffset(-i * 60000),
+      lastReceivedAt: mockDateTimeOffset(-i * 60000),
+      attempts: (i % 3) + 1,
+    }));
+    return ok(paginate(items));
+  }),
+  mock(analyticsContract.ingestLookup, ({ params, ok }) => {
+    const data: AnalyticsIngestLookup = {
+      eventId: params.eventId,
+      status: 'accepted',
+      reason: null,
+      eventName: '$pageview',
+      siteId: 1,
+      appId: 'admin',
+      environment: 'production',
+      source: 'web_admin',
+      isTest: false,
+      receivedAt: mockDateTime(),
+      clientTimestamp: mockDateTimeOffset(-420),
+      latencyMs: 420,
+      attempts: 1,
+      sourceTable: 'events',
+    };
+    return ok(data);
+  }),
+
   // ─── 事件数据管理 ──────────────────────────────────────────────────────────
   mock(analyticsContract.eventDetail, ({ params, ok }) => {
     const { apiUrl: _apiUrl, apiStatus: _apiStatus, ...base } = MOCK_EVENTS.find((e) => e.id === params.id) ?? MOCK_EVENTS[0];
@@ -918,6 +1023,7 @@ export const analyticsHandlers = [
       source: e.source,
       appId: e.appId,
       environment: e.environment,
+      isTest: e.isTest,
       distinctId: `anon-${e.userId ?? 0}`,
       memberId: e.memberId,
       userId: e.userId,

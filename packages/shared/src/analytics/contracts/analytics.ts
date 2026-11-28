@@ -65,6 +65,14 @@ import {
   eventListItemSchema,
 } from './analytics-events';
 import { analyticsSegmentMemberSchema, analyticsUserSegmentSchema } from './analytics-segments';
+import {
+  analyticsIngestDiagnosticsQuery,
+  analyticsIngestDiagnosticsSchema,
+  analyticsIngestLookupParams,
+  analyticsIngestLookupSchema,
+  analyticsIngestReceiptItemSchema,
+  analyticsIngestReceiptsQuery,
+} from './analytics-ingest';
 
 // ─── 查询参数 ────────────────────────────────────────────────────────────────
 
@@ -247,6 +255,11 @@ export const analyticsContract = defineContract('/api/analytics', {
   // 埋点质量 / 调试
   quality: op.get('/quality', { access: { permission: 'analytics:data:view' }, query: analyticsQualityQuery, response: analyticsQualityQueryResultSchema, summary: '埋点质量看板' }),
   debugEvents: op.get('/debug/events', { access: { permission: 'analytics:data:detail' }, query: analyticsDebugEventsQuery, response: paginated(analyticsDebugEventSchema), summary: '事件调试查询' }),
+
+  // 采集接入诊断
+  ingestDiagnostics: op.get('/ingest-diagnostics', { access: { permission: 'analytics:data:view' }, query: analyticsIngestDiagnosticsQuery, response: analyticsIngestDiagnosticsSchema, summary: '采集接入诊断' }),
+  ingestReceipts: op.get('/ingest-receipts', { access: { permission: 'analytics:data:detail' }, query: analyticsIngestReceiptsQuery, response: paginated(analyticsIngestReceiptItemSchema), summary: '未入库事件回执' }),
+  ingestLookup: op.get('/ingest-receipts/{eventId}', { access: { permission: 'analytics:data:detail' }, params: analyticsIngestLookupParams, response: analyticsIngestLookupSchema, summary: '按 eventId 查采集链路' }),
 
   rollup: op.get('/rollup', { access: { permission: 'analytics:data:view' }, query: analyticsRollupQuery, response: analyticsRollupSummarySchema, summary: '每日聚合数据' }),
   rebuildRollup: op.post('/rollup/rebuild', { access: { permission: 'analytics:manage' }, audit: '提交重建每日聚合任务', query: analyticsRollupQuery, response: asyncTaskSchema, summary: '重建每日聚合（异步任务）' }),

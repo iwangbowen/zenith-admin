@@ -100,6 +100,38 @@ export const ANALYTICS_ENVIRONMENT_LABELS: Record<AnalyticsEnvironment, string> 
 export const ANALYTICS_ENVIRONMENT_OPTIONS: Array<{ value: AnalyticsEnvironment; label: string }> =
   createLabelOptions(ANALYTICS_ENVIRONMENTS, ANALYTICS_ENVIRONMENT_LABELS);
 
+// ─── 采集接入诊断 ─────────────────────────────────────────────────────────────
+export const ANALYTICS_INGEST_RECEIPT_STATUSES = ['duplicate', 'rejected'] as const;
+
+export type AnalyticsIngestReceiptStatus = (typeof ANALYTICS_INGEST_RECEIPT_STATUSES)[number];
+
+export const ANALYTICS_INGEST_RECEIPT_STATUS_LABELS: Record<AnalyticsIngestReceiptStatus, string> = {
+  duplicate: '重复',
+  rejected: '拒收',
+};
+
+export const ANALYTICS_INGEST_RECEIPT_STATUS_OPTIONS: Array<{ value: AnalyticsIngestReceiptStatus; label: string }> =
+  createLabelOptions(ANALYTICS_INGEST_RECEIPT_STATUSES, ANALYTICS_INGEST_RECEIPT_STATUS_LABELS);
+
+/** 采集拒收原因：采集入口与治理层共用一套文案 */
+export const ANALYTICS_INGEST_REJECTION_REASON_LABELS: Record<string, string> = {
+  site_unavailable: '站点不可用 / Key 无效',
+  origin_rejected: '来源不被允许',
+  collection_disabled: '采集总开关已关闭',
+  reserved_event: '事件名被系统保留',
+  event_time_out_of_range: '事件时间超出允许范围',
+  identity_required: '身份事件缺少登录态',
+  event_disabled: '事件已被停用',
+  event_blocked: '事件已被全局封禁',
+  invalid_experiment_exposure: 'A/B 实验曝光无效',
+  invalid_properties: '属性不符合 Tracking Plan',
+  missing_required: '缺少必填属性',
+  type_mismatch: '属性类型不匹配',
+  invalid_enum: '属性枚举值不合法',
+  quota_exceeded: '站点日配额已用尽',
+  unknown: '未知原因',
+};
+
 /** 身份归属类型：后台管理员 / 前台会员 / 匿名访客 */
 export const ANALYTICS_IDENTITY_TYPES = ['admin', 'member', 'anonymous'] as const;
 

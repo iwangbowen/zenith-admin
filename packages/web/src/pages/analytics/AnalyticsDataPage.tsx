@@ -34,6 +34,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import AnalyticsQualityTab from './AnalyticsQualityTab';
 import AnalyticsDebugTab from './AnalyticsDebugTab';
+import AnalyticsIngestTab from './AnalyticsIngestTab';
 import AnalyticsSegmentsTab from './AnalyticsSegmentsTab';
 import AnalyticsSitesTab from './AnalyticsSitesTab';
 import { CreateButton } from '@/components/toolbar-controls';
@@ -186,7 +187,7 @@ function MetaStatusTag({ value }: Readonly<{ value: AnalyticsEventMeta['status']
   return <Tag color={META_STATUS_COLORS[value] ?? 'grey'} size="small">{ANALYTICS_EVENT_META_STATUS_LABELS[value] ?? value}</Tag>;
 }
 
-const DATA_TABS = ['events', 'meta', 'quality', 'debug', 'segments', 'sites', 'rollup', 'settings'] as const;
+const DATA_TABS = ['events', 'meta', 'quality', 'debug', 'ingest', 'segments', 'sites', 'rollup', 'settings'] as const;
 
 export default function AnalyticsDataPage() {
   const queryClient = useQueryClient();
@@ -925,6 +926,9 @@ export default function AnalyticsDataPage() {
           {canReadDetail
             ? <AnalyticsDebugTab active={activeTab === 'debug'} />
             : <Empty description="需要采集事件原始明细权限" />}
+        </TabPane>
+        <TabPane tab="接入诊断" itemKey="ingest">
+          <AnalyticsIngestTab canReadDetail={canReadDetail} />
         </TabPane>
         <TabPane tab="用户分群" itemKey="segments">
           <AnalyticsSegmentsTab />

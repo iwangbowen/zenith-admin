@@ -45,6 +45,7 @@ const eventRowShape = {
   source: z.enum(ANALYTICS_EVENT_SOURCES),
   appId: z.string(),
   environment: z.enum(ANALYTICS_ENVIRONMENTS),
+  isTest: z.boolean().meta({ description: '测试流量标记，默认不计入分析报表' }),
 };
 
 export const eventListItemSchema = z.object({
@@ -91,6 +92,7 @@ export const analyticsDebugEventSchema = z.object({
   source: z.enum(ANALYTICS_EVENT_SOURCES),
   appId: z.string(),
   environment: z.enum(ANALYTICS_ENVIRONMENTS),
+  isTest: z.boolean(),
   distinctId: z.string().nullable(),
   memberId: z.int().nullable(),
   userId: z.int().nullable(),

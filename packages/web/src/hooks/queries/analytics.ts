@@ -25,6 +25,8 @@ export type AnalyticsMetaParams = QueryOf<typeof analyticsContract.eventMeta>;
 export type AnalyticsOverrideParams = QueryOf<typeof analyticsContract.eventOverrides>;
 export type AnalyticsQualityParams = QueryOf<typeof analyticsContract.quality>;
 export type AnalyticsDebugEventsParams = QueryOf<typeof analyticsContract.debugEvents>;
+export type AnalyticsIngestDiagnosticsParams = QueryOf<typeof analyticsContract.ingestDiagnostics>;
+export type AnalyticsIngestReceiptsParams = QueryOf<typeof analyticsContract.ingestReceipts>;
 export type AnalyticsSegmentListParams = QueryOf<typeof analyticsContract.segments>;
 export type AnalyticsSegmentMembersParams = QueryOf<typeof analyticsContract.segmentMembers>;
 export type AnalyticsCampaignListParams = QueryOf<typeof analyticsCampaignContract.campaigns>;
@@ -73,6 +75,8 @@ export const analyticsKeys = {
     overridesLists: contractKey(analyticsContract.eventOverrides),
     quality: contractKey(analyticsContract.quality),
     debugEvents: contractKey(analyticsContract.debugEvents),
+    ingestDiagnostics: contractKey(analyticsContract.ingestDiagnostics),
+    ingestReceipts: contractKey(analyticsContract.ingestReceipts),
     segmentsLists: contractKey(analyticsContract.segments),
     segmentDetail: (id: number | undefined) => contractKey(analyticsContract.segmentDetail, { params: { id: id ?? 0 } }),
     campaignsLists: contractKey(analyticsCampaignContract.campaigns),
@@ -302,6 +306,23 @@ export function useAnalyticsDebugEvents(params: AnalyticsDebugEventsParams, enab
   return useApiQuery(analyticsContract.debugEvents, { query: params }, {
     enabled,
     placeholderData: keepPreviousData,
+    requestOptions: { silent: true },
+  });
+}
+
+// ─── 采集接入诊断 ─────────────────────────────────────────────────────────────
+
+export function useAnalyticsIngestDiagnostics(params: AnalyticsIngestDiagnosticsParams, enabled = true) {
+  return useApiQuery(analyticsContract.ingestDiagnostics, { query: params }, { enabled, placeholderData: keepPreviousData });
+}
+
+export function useAnalyticsIngestReceipts(params: AnalyticsIngestReceiptsParams, enabled = true) {
+  return useApiQuery(analyticsContract.ingestReceipts, { query: params }, { enabled, placeholderData: keepPreviousData });
+}
+
+export function useAnalyticsIngestLookup(eventId: string | null) {
+  return useApiQuery(analyticsContract.ingestLookup, { params: { eventId: eventId ?? '' } }, {
+    enabled: !!eventId,
     requestOptions: { silent: true },
   });
 }

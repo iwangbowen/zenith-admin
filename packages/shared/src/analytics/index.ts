@@ -10,3 +10,4 @@ export * from './types';
 export * from './validation';
 export * from './permissions';
 export * from './collection-policy';
+export * from './test-traffic';

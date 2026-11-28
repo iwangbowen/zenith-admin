@@ -20,6 +20,7 @@ import { localDate, localTrunc } from '../../lib/datetime-sql';
 import { buildJsonPropertyCondition } from './analytics-property-filter';
 import { breakdownValueSql, resolveComparisonSeries } from './analytics-breakdown';
 import { ensureSegmentAccessible } from './analytics-segments.service';
+import { analyticsEventScope } from './analytics-scope';
 
 // ════════════════════════════════════════════════════════════════════════════
 // 漏斗分析（有序转化：严格步骤先后顺序 + 转化窗口）
@@ -120,7 +121,7 @@ export function buildFunnelCtes(
   return input.steps.map((step, i) => {
     const stepConditions = buildStepConditions(step);
     if (i === 0) {
-      const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId), ...stepConditions, tenantScope(userEvents))!;
+      const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId), ...stepConditions, analyticsEventScope())!;
       return sql`${sql.raw(`s${i}`)} AS (
         SELECT tenant_id, distinct_id, first_at, step_at, step_id, NULL::bigint AS step_delta_ms
         FROM (
@@ -134,7 +135,7 @@ export function buildFunnelCtes(
         ) first_step WHERE in_series
       )`;
     }
-    const where = buildWhere(isNotNull(userEvents.distinctId), ...stepConditions, tenantScope(userEvents))!;
+    const where = buildWhere(isNotNull(userEvents.distinctId), ...stepConditions, analyticsEventScope())!;
     const prevAlias = sql.raw(`s${i - 1}`);
     return sql`${sql.raw(`s${i}`)} AS (
       SELECT prev.tenant_id, prev.distinct_id,
@@ -164,7 +165,7 @@ export function buildFunnelCtes(
  */
 export async function topBreakdownValues(dimension: AnalyticsBreakdownDimension, start: Date): Promise<string[]> {
   const expr = breakdownValueSql(dimension);
-  const where = buildWhere(and(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId)), tenantScope(userEvents))!;
+  const where = buildWhere(and(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId)), analyticsEventScope())!;
   const rows = (await db.execute(sql`
     SELECT COALESCE(${expr}, '') AS value, COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId}))::int AS users
     FROM ${userEvents}
@@ -281,7 +282,7 @@ export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
   const axisEnd = axis[axis.length - 1];
   const activityWhere = buildWhere(
     gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
-    seriesCondition, tenantScope(userEvents),
+    seriesCondition, analyticsEventScope(),
   )!;
   const activityPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
   const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));
@@ -291,7 +292,7 @@ export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
           SELECT ${analyticsUserProfiles.tenantId} AS tenant_id, ${analyticsUserProfiles.distinctId} AS distinct_id,
                  ${profilePeriod} AS cohort_date
           FROM ${analyticsUserProfiles}
-          WHERE ${buildWhere(gte(analyticsUserProfiles.firstSeenAt, start), tenantScope(analyticsUserProfiles))}
+          WHERE ${buildWhere(gte(analyticsUserProfiles.firstSeenAt, start), eq(analyticsUserProfiles.isTest, false), tenantScope(analyticsUserProfiles))}
         ) p
         JOIN activity a ON a.tenant_id IS NOT DISTINCT FROM p.tenant_id AND a.distinct_id = p.distinct_id AND a.day = p.cohort_date`
     : sql`SELECT tenant_id, distinct_id, MIN(day) AS cohort_date FROM activity GROUP BY 1, 2`;

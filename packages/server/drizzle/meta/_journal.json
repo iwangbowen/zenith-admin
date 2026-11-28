@@ -43,6 +43,20 @@
       "when": 1795866124178,
       "tag": "0005_analytics_sites_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795870984084,
+      "tag": "0006_vengeful_typhoid_mary",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795871252101,
+      "tag": "0007_third_weapon_omega",
+      "breakpoints": true
     }
   ]
 }

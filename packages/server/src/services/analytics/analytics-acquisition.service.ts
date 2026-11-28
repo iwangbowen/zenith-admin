@@ -22,7 +22,7 @@ import type {
 import { ANALYTICS_ACQUISITION_CHANNEL_LABELS } from '@zenith/shared/analytics';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
 import { formatDate } from '../../lib/datetime';
-import { tenantScope } from '../../lib/tenant';
+import { analyticsEventScope } from './analytics-scope';
 import { buildWhere } from '../../lib/where-helpers';
 import { breakdownLabel, breakdownValueSql } from './analytics-breakdown';
 
@@ -52,7 +52,7 @@ export async function getAcquisitionReport(input: AcquisitionQuery): Promise<Ana
   const dimExpr = breakdownValueSql(dimension);
   const now = new Date();
   const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, now),
-    isNotNull(userEvents.distinctId), tenantScope(userEvents))!;
+    isNotNull(userEvents.distinctId), analyticsEventScope())!;
   const startParam = sql`${start.toISOString()}::timestamptz`;
   const touchOrder = model === 'first_touch' ? sql`ASC` : sql`DESC`;
   const conversionCondition = conversionEvent ? eq(userEvents.eventName, conversionEvent) : sql`FALSE`;

@@ -14,7 +14,7 @@ import { db } from '../../db';
 import { userEvents } from '../../db/schema';
 import type { AnalyticsEventQuery, AnalyticsEventQueryResult, AnalyticsEventQueryGroupByField, AnalyticsEventQueryMetric } from '@zenith/shared/analytics';
 import { ANALYTICS_EVENT_QUERY_METRICS, analyticsMetricRequiresProperty } from '@zenith/shared/analytics';
-import { tenantScope } from '../../lib/tenant';
+import { analyticsEventScope } from './analytics-scope';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
 import { pageOffset } from '../../lib/pagination';
 import { formatDate, parseDateRangeStart, parseDateRangeEnd, startOfRecentDays } from '../../lib/datetime';
@@ -150,7 +150,7 @@ export async function queryEvents(input: AnalyticsEventQuery): Promise<Analytics
     ...(input.propertyFilters ?? []).slice(0, 10).map((filter) => buildJsonPropertyCondition(userEvents.properties, filter)),
     metricPropertyGuard(metric, metricProperty) ?? undefined,
     input.segmentId ? inArray(userEvents.distinctId, segmentMemberDistinctIdSubquery(input.segmentId)) : undefined,
-    tenantScope(userEvents),
+    analyticsEventScope(),
   );
 
   const groupByExprs = groupBy.map((g) => groupByExpr(g));

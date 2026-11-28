@@ -86,7 +86,7 @@ export async function rebuildRollup(daysRaw: unknown, tenantId?: number | null):
         events: sql<number>`COUNT(*)::int`,
       })
       .from(userEvents)
-      .where(and(gte(userEvents.createdAt, start), lt(userEvents.createdAt, todayStart), eventTenant))
+      .where(and(gte(userEvents.createdAt, start), lt(userEvents.createdAt, todayStart), eq(userEvents.isTest, false), eventTenant))
       .groupBy(sql`1, 2`);
 
     const sessionRows = await tx
@@ -98,7 +98,7 @@ export async function rebuildRollup(daysRaw: unknown, tenantId?: number | null):
         dwell: sql<number>`COALESCE(SUM(${analyticsSessions.durationMs}), 0)::bigint`,
       })
       .from(analyticsSessions)
-      .where(and(gte(analyticsSessions.startedAt, start), lt(analyticsSessions.startedAt, todayStart), sessionTenant))
+      .where(and(gte(analyticsSessions.startedAt, start), lt(analyticsSessions.startedAt, todayStart), eq(analyticsSessions.isTest, false), sessionTenant))
       .groupBy(sql`1, 2`);
 
     const upserts: RollupRow[] = [];
@@ -122,6 +122,7 @@ export async function rebuildRollup(daysRaw: unknown, tenantId?: number | null):
         gte(userEvents.createdAt, start),
         lt(userEvents.createdAt, todayStart),
         dim.onlyPv ? eq(userEvents.eventType, 'page_view') : undefined,
+        eq(userEvents.isTest, false),
         eventTenant,
       );
       const rows = await tx

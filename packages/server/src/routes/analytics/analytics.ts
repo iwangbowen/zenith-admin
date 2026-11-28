@@ -29,6 +29,7 @@ import {
   listEventOverrides, createEventOverride, updateEventOverride, deleteEventOverride,
 } from '../../services/analytics/analytics-event-overrides.service';
 import { queryQuality, listDebugEvents } from '../../services/analytics/analytics-quality.service';
+import { getIngestDiagnostics, listIngestReceipts, getIngestEventLookup } from '../../services/analytics/analytics-ingest-diagnostics.service';
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { getTenantScopeId } from '../../lib/tenant';
 import { currentUser } from '../../lib/context';
@@ -234,6 +235,19 @@ const debugEventsRoute = defineContractRoute(analyticsContract.debugEvents, {
   handler: async (c) => c.json(okBody(await listDebugEvents(c.req.valid('query'))), 200),
 });
 
+// ─── 采集接入诊断 ─────────────────────────────────────────────────────────────
+const ingestDiagnosticsRoute = defineContractRoute(analyticsContract.ingestDiagnostics, {
+  handler: async (c) => c.json(okBody(await getIngestDiagnostics(c.req.valid('query'))), 200),
+});
+
+const ingestReceiptsRoute = defineContractRoute(analyticsContract.ingestReceipts, {
+  handler: async (c) => c.json(okBody(await listIngestReceipts(c.req.valid('query'))), 200),
+});
+
+const ingestLookupRoute = defineContractRoute(analyticsContract.ingestLookup, {
+  handler: async (c) => c.json(okBody(await getIngestEventLookup(c.req.valid('param').eventId)), 200),
+});
+
 // ─── 数据聚合 ─────────────────────────────────────────────────────────────────
 const rollupGetRoute = defineContractRoute(analyticsContract.rollup, {
   handler: async (c) => c.json(okBody(await getRollupSummary(c.req.valid('query').days)), 200),
@@ -316,6 +330,7 @@ r.openapiRoutes([
 
 r.openapiRoutes([
   qualityRoute, debugEventsRoute,
+  ingestDiagnosticsRoute, ingestReceiptsRoute, ingestLookupRoute,
   rollupGetRoute, rollupRebuildRoute,
   segmentListRoute, segmentCreateRoute, segmentDetailRoute, segmentUpdateRoute, segmentDeleteRoute,
   segmentMembersRoute, segmentMaterializeRoute,
