@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { usePagination } from '@/hooks/usePagination';
-import { Button, InputNumber, Input, Select, SideSheet, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, InputNumber, Input, Select, SideSheet, Space, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -13,6 +13,7 @@ import { SearchToolbar } from '@/components/SearchToolbar';
 import AppModal from '@/components/AppModal';
 import {
   analyticsKeys,
+  useAnalyticsEventMeta,
   useAnalyticsSegmentMembers,
   useAnalyticsSegments,
   useCampaigns,
@@ -29,7 +30,7 @@ import { useEmailTemplateList } from '@/hooks/queries/email-templates';
 import { useInAppTemplateList } from '@/hooks/queries/in-app-templates';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
 import type { AnalyticsCampaignDelivery, AnalyticsSegmentAttributeCondition, AnalyticsSegmentCompareOp, AnalyticsSegmentCondition, AnalyticsSegmentEventCondition, AnalyticsSegmentMember, AnalyticsSegmentCampaign, AnalyticsSegmentPropertyFilter, AnalyticsUserSegment } from '@zenith/shared/analytics';
-import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS } from '@zenith/shared/analytics';
+import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS } from '@zenith/shared/analytics';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
@@ -159,6 +160,10 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
   const [templateId, setTemplateId] = useState<number | undefined>();
   const [webhookUrl, setWebhookUrl] = useState('');
   const [landingUrl, setLandingUrl] = useState('');
+  const [conversionEvent, setConversionEvent] = useState<string | undefined>();
+  const [attributionWindowHours, setAttributionWindowHours] = useState(168);
+  const eventMetaQuery = useAnalyticsEventMeta({ page: 1, pageSize: 200 });
+  const eventOptions = useMemo(() => (eventMetaQuery.data?.list ?? []).map((meta) => ({ value: meta.eventName, label: meta.displayName ? `${meta.displayName}（${meta.eventName}）` : meta.eventName })), [eventMetaQuery.data?.list]);
   const campaignsQuery = useCampaigns({ page: 1, pageSize: 50, segmentId: segment.id }, true, 3000);
   const emailTemplatesQuery = useEmailTemplateList({ page: 1, pageSize: 100, status: 'enabled' }, canManage && channel === 'email');
   const inAppTemplatesQuery = useInAppTemplateList({ page: 1, pageSize: 100, status: 'enabled' }, canManage && channel === 'in_app');
@@ -190,6 +195,8 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
         templateId: channel === 'webhook' ? null : templateId,
         webhookUrl: channel === 'webhook' ? webhookUrl.trim() : null,
         landingUrl: channel === 'webhook' ? null : (landingUrl.trim() || null),
+        conversionEvent: conversionEvent ?? null,
+        attributionWindowHours,
       },
     });
     Toast.success('触达活动已创建');
@@ -197,6 +204,8 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
     setTemplateId(undefined);
     setWebhookUrl('');
     setLandingUrl('');
+    setConversionEvent(undefined);
+    setAttributionWindowHours(168);
   };
 
   const columns: ColumnProps<AnalyticsSegmentCampaign>[] = [
@@ -208,6 +217,12 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
       render: (_: unknown, r: AnalyticsSegmentCampaign) => r.shortUrl
         ? <Typography.Text copyable={{ content: r.shortUrl }}>{r.clickCount ?? 0}</Typography.Text>
         : (r.landingUrl ? <Typography.Text type="tertiary">待执行</Typography.Text> : EMPTY_PLACEHOLDER),
+    },
+    {
+      title: '目标转化', width: 150,
+      render: (_: unknown, r: AnalyticsSegmentCampaign) => r.conversionEvent
+        ? <Space spacing={4}><span>{`${r.convertedCount ?? 0}/${r.sentCount}`}</span><Typography.Text type="tertiary" size="small">{`${r.conversionRate ?? 0}%`}</Typography.Text></Space>
+        : <Typography.Text type="tertiary">未配置</Typography.Text>,
     },
     dateTimeColumn('最近执行', 'lastRunAt'),
     // 固定列必须连续贴在两端：状态若夹在中间，会被抽到右侧固定层，原位留下空洞，表头表体错位
@@ -248,6 +263,24 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
               </Tooltip>
             </>
           )}
+          <Select
+            placeholder="目标转化事件（选填）"
+            value={conversionEvent}
+            optionList={eventOptions}
+            onChange={(v) => setConversionEvent(v as string | undefined)}
+            loading={eventMetaQuery.isFetching}
+            filter
+            showClear
+            style={{ width: 220 }}
+          />
+          <InputNumber
+            value={attributionWindowHours}
+            min={1}
+            max={720}
+            onChange={(v) => setAttributionWindowHours(Number(v) || 168)}
+            suffix="小时归因"
+            style={{ width: 130 }}
+          />
           <CreateButton onClick={() => void handleCreate()} loading={createCampaign.isPending} />
         </SearchToolbar>}
         <ConfigurableTable
@@ -401,6 +434,7 @@ export default function AnalyticsSegmentsTab() {
 
   const columns: ColumnProps<AnalyticsUserSegment>[] = useMemo(() => [
     { title: '名称', dataIndex: 'name', width: 180 },
+    { title: '来源', dataIndex: 'sourceType', width: 110, render: (v: AnalyticsUserSegment['sourceType']) => <Tag color={v === 'rule' ? 'blue' : 'violet'} size="small">{ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS[v]}</Tag> },
     { title: '描述', dataIndex: 'description', minWidth: 320, render: (v: string | null) => (v ? renderEllipsis(v) : EMPTY_PLACEHOLDER) },
     {
       title: '规则',
@@ -423,8 +457,8 @@ export default function AnalyticsSegmentsTab() {
       actions: (record) => [
         { key: 'members', label: '成员', onClick: () => { setMembersSegment(record); membersPagination.setPage(1); } },
         { key: 'campaign', label: '触达', onClick: () => setCampaignSegment(record) },
-        { key: 'materialize', label: '重算', hidden: !canManage, loading: materializeMutation.isPending, onClick: () => handleMaterialize(record) },
-        { key: 'edit', label: '编辑', hidden: !canManage, onClick: () => openEdit(record) },
+        { key: 'materialize', label: '重算', hidden: !canManage || !!record.frozenAt, loading: materializeMutation.isPending, onClick: () => handleMaterialize(record) },
+        { key: 'edit', label: '编辑', hidden: !canManage || !!record.frozenAt, onClick: () => openEdit(record) },
         // eslint-disable-next-line no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
         deleteAction({
           hidden: !canManage,

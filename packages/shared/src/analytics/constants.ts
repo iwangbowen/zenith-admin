@@ -52,6 +52,17 @@ export const ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS: Record<AnalyticsSavedRepo
 export const ANALYTICS_SAVED_REPORT_VISIBILITY_OPTIONS: Array<{ value: AnalyticsSavedReportVisibility; label: string }> =
   createLabelOptions(ANALYTICS_SAVED_REPORT_VISIBILITIES, ANALYTICS_SAVED_REPORT_VISIBILITY_LABELS);
 
+/** 分群来源：规则圈选 / 漏斗流失冻结 / 留存未回访冻结 */
+export const ANALYTICS_SEGMENT_SOURCE_TYPES = ['rule', 'funnel', 'retention'] as const;
+
+export type AnalyticsSegmentSourceType = (typeof ANALYTICS_SEGMENT_SOURCE_TYPES)[number];
+
+export const ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS: Record<AnalyticsSegmentSourceType, string> = {
+  rule: '规则圈选',
+  funnel: '漏斗冻结',
+  retention: '留存冻结',
+};
+
 /** 自定义指标：计数 / 去重人数 / 求和 / 均值 / 比率 */
 export const ANALYTICS_METRIC_TYPES = ['count', 'unique_users', 'sum', 'avg', 'ratio'] as const;
 
@@ -68,7 +79,7 @@ export const ANALYTICS_METRIC_TYPE_LABELS: Record<AnalyticsMetricType, string> =
 export const ANALYTICS_METRIC_TYPE_OPTIONS: Array<{ value: AnalyticsMetricType; label: string }> =
   createLabelOptions(ANALYTICS_METRIC_TYPES, ANALYTICS_METRIC_TYPE_LABELS);
 
-/** 去重对象：事件 / 会话 / 用户 */
+/** 自定义指标去重对象：事件 / 会话 / 用户 */
 export const ANALYTICS_METRIC_DEDUP_KEYS = ['event', 'session', 'distinct_id'] as const;
 
 export type AnalyticsMetricDedupKey = (typeof ANALYTICS_METRIC_DEDUP_KEYS)[number];

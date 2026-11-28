@@ -41,6 +41,7 @@ export async function reconcileCampaignDeliveries(executor: DbExecutor, campaign
   await executor.update(deliveries).set({
     status: sql`(${outcome})::analytics_campaign_delivery_status`,
     reason: campaignDeliveryReason(),
+    sentAt: sql`CASE WHEN (${outcome}) = 'sent' THEN COALESCE(${deliveries.sentAt}, now()) ELSE ${deliveries.sentAt} END`,
   }).where(and(eq(deliveries.campaignId, campaignId), eq(deliveries.status, 'queued'), sql`(${outcome}) <> 'queued'`));
 }
 

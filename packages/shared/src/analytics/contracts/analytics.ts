@@ -24,6 +24,7 @@ import {
   createAnalyticsEventOverrideSchema,
   createAnalyticsSavedReportSchema,
   createAnalyticsUserSegmentSchema,
+  createFrozenSegmentSchema,
   funnelQuerySchema,
   retentionQuerySchema,
   updateAnalyticsEventMetaSchema,
@@ -317,6 +318,7 @@ export const analyticsContract = defineContract('/api/analytics', {
 
   // 用户分群 CRUD + 成员物化
   segments: op.get('/segments', { access: { permission: 'analytics:data:view' }, query: analyticsSegmentListQuery, response: paginated(analyticsUserSegmentSchema), summary: '用户分群列表' }),
+  createFrozenSegment: op.post('/segments/frozen', { access: { permission: 'analytics:manage' }, audit: '从分析结果冻结用户分群', body: createFrozenSegmentSchema, response: analyticsUserSegmentSchema, summary: '从漏斗 / 留存分析结果冻结分群' }),
   createSegment: op.post('/segments', { access: { permission: 'analytics:manage' }, audit: '创建用户分群', body: createAnalyticsUserSegmentSchema, response: analyticsUserSegmentSchema, summary: '创建用户分群' }),
   segmentDetail: op.get('/segments/{id}', { access: { permission: 'analytics:data:view' }, params: idParam, response: analyticsUserSegmentSchema, summary: '分群详情' }),
   updateSegment: op.put('/segments/{id}', { access: { permission: 'analytics:manage' }, audit: '更新用户分群', params: idParam, body: updateAnalyticsUserSegmentSchema, response: analyticsUserSegmentSchema, summary: '更新分群' }),

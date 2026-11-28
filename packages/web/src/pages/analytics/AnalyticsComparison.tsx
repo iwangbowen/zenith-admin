@@ -5,15 +5,17 @@
  * 很容易在其中一处被写成可同时选择，产生后端根本不支持的请求。
  */
 import { useMemo, useState } from 'react';
-import { Empty, Select, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Input, Select, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { AnalyticsComparison, AnalyticsBreakdownDimension, AnalyticsDrillContext } from '@zenith/shared/analytics';
 import {
   ANALYTICS_BREAKDOWN_DIMENSION_OPTIONS,
   ANALYTICS_COMPARE_MAX_SEGMENTS,
 } from '@zenith/shared/analytics';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import { AppModal } from '@/components/AppModal';
 import { listTableProps } from '@/components/list-page';
-import { useAnalyticsDrillUsers, useAnalyticsSegments } from '@/hooks/queries/analytics';
+import { useAnalyticsDrillUsers, useAnalyticsSegments, useCreateFrozenSegment } from '@/hooks/queries/analytics';
+import { usePermission } from '@/hooks/usePermission';
 import { usePagination } from '@/hooks/usePagination';
 import { dateTimeColumn } from '@/utils/table-columns';
 
@@ -98,6 +100,19 @@ export function DrillUsersSheet({ context, title, description, onClose }: DrillU
   const { page, pageSize, buildPagination, resetPage } = usePagination();
   const query = useAnalyticsDrillUsers(context ? { context, page, pageSize } : null);
   const data = query.data ?? null;
+  const { hasPermission } = usePermission();
+  const createFrozen = useCreateFrozenSegment();
+  const [freezeVisible, setFreezeVisible] = useState(false);
+  const [freezeName, setFreezeName] = useState('');
+  const comparisonNone = !context?.comparison || context.comparison.type === 'none';
+  const canFreeze = hasPermission('analytics:manage') && !!context && comparisonNone && (data?.matchedUsers ?? 0) > 0;
+
+  const freeze = async () => {
+    if (!context || !freezeName.trim()) return;
+    await createFrozen.mutateAsync({ body: { name: freezeName.trim(), sourceType: context.type, context } });
+    Toast.success(`已冻结 ${data?.matchedUsers ?? 0} 人`);
+    setFreezeVisible(false);
+  };
 
   const handleClose = () => {
     resetPage();
@@ -111,11 +126,19 @@ export function DrillUsersSheet({ context, title, description, onClose }: DrillU
           {description}
         </Typography.Text>
       )}
-      {data && data.matchedUsers > 0 && (
-        <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 10 }}>
-          命中 {data.matchedUsers.toLocaleString()} 人
-        </Typography.Text>
-      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        {data && data.matchedUsers > 0 && (
+          <Typography.Text type="tertiary" size="small">
+            命中 {data.matchedUsers.toLocaleString()} 人
+          </Typography.Text>
+        )}
+        <span style={{ flex: 1 }} />
+        {canFreeze && (
+          <Button size="small" onClick={() => { setFreezeName(title.slice(0, 80)); setFreezeVisible(true); }}>
+            保存为分群
+          </Button>
+        )}
+      </div>
       {data && data.matchedUsers === 0 && !query.isFetching ? (
         <Empty description="该位置没有命中用户" />
       ) : (
@@ -139,6 +162,22 @@ export function DrillUsersSheet({ context, title, description, onClose }: DrillU
           ]}
         />
       )}
+      <AppModal
+        title="保存为分群"
+        visible={freezeVisible}
+        onCancel={() => setFreezeVisible(false)}
+        onOk={() => void freeze()}
+        confirmLoading={createFrozen.isPending}
+        closeOnEsc
+        width={480}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Input placeholder="分群名称" value={freezeName} onChange={setFreezeName} />
+          <Typography.Text type="tertiary" size="small">
+            将当前命中的 {data?.matchedUsers ?? 0} 人保存为不可变快照，后续触达直接使用该名单。
+          </Typography.Text>
+        </div>
+      </AppModal>
     </SideSheet>
   );
 }

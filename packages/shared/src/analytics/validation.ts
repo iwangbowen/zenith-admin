@@ -342,6 +342,8 @@ const analyticsCampaignBaseSchema = z.object({
   templateId: z.number().int().positive().nullable().optional(),
   webhookUrl: z.preprocess((value) => value === '' ? null : value, analyticsWebhookUrlSchema.nullable().optional()),
   landingUrl: z.preprocess((value) => value === '' ? null : value, httpUrl('落地页必须是合法的 http(s) URL').max(2048).nullable().optional()),
+  conversionEvent: z.preprocess((value) => value === '' ? null : value, z.string().max(128).nullable().optional()),
+  attributionWindowHours: z.number().int().min(1).max(720).default(168),
 });
 
 export const createAnalyticsCampaignSchema = analyticsCampaignBaseSchema.superRefine(refineAnalyticsCampaign);
@@ -560,6 +562,10 @@ export const retentionQuerySchema = z.object({
   siteId: z.number().int().positive().optional(),
   appId: z.string().max(64).optional(),
   environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
+  /** 队列进入事件（如注册）；留空 = 首访 */
+  startEvent: z.string().min(1).max(128).optional(),
+  /** 回访行为事件（如关键操作）；留空 = 任意事件 */
+  returnEvent: z.string().min(1).max(128).optional(),
   mode: analyticsRetentionModeSchema.default('first_seen'),
   periodType: analyticsRetentionPeriodTypeSchema.default('day'),
   maxPeriods: z.number().int().min(1).max(ANALYTICS_RETENTION_MAX_PERIODS).optional(),
@@ -603,6 +609,8 @@ const analyticsDrillRetentionContextSchema = z.object({
   siteId: z.number().int().positive().optional(),
   appId: z.string().max(64).optional(),
   environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
+  startEvent: z.string().min(1).max(128).optional(),
+  returnEvent: z.string().min(1).max(128).optional(),
   mode: analyticsRetentionModeSchema.default('first_seen'),
   periodType: analyticsRetentionPeriodTypeSchema.default('day'),
   comparison: analyticsComparisonSchema.default({ type: 'none' }),
@@ -625,6 +633,23 @@ export const analyticsDrillUsersSchema = z.object({
 export type AnalyticsDrillContext = z.input<typeof analyticsDrillUsersSchema>['context'];
 
 export type AnalyticsDrillUsersInput = z.input<typeof analyticsDrillUsersSchema>;
+
+// ─── 从分析结果冻结分群 ───────────────────────────────────────────────────────
+export const createFrozenSegmentSchema = z.object({
+  name: z.string().min(1).max(128),
+  description: z.string().max(1000).nullable().optional(),
+  sourceType: z.enum(['funnel', 'retention']),
+  context: analyticsDrillUsersSchema.shape.context,
+}).superRefine((value, ctx) => {
+  if (value.context.type !== value.sourceType) {
+    ctx.addIssue({ code: 'custom', path: ['sourceType'], message: '冻结来源与分析上下文不一致' });
+  }
+  if (value.context.comparison.type !== 'none') {
+    ctx.addIssue({ code: 'custom', path: ['context', 'comparison'], message: '暂不支持按对比序列冻结分群，请切换到整体序列' });
+  }
+});
+
+export type CreateFrozenSegmentInput = z.infer<typeof createFrozenSegmentSchema>;
 
 // ─── 行为中心阶段 1：通用事件分析工作台 ────────────────────────────────────────
 export const analyticsEventQuerySchema = z.object({

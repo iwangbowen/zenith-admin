@@ -343,6 +343,10 @@ let mockCampaigns: AnalyticsSegmentCampaign[] = [
     landingUrl: 'https://www.example.com/coupon/landing',
     shortUrl: `${window.location.origin}/s/cpn2026`,
     clickCount: 37,
+    conversionEvent: 'payment.succeeded',
+    attributionWindowHours: 168,
+    convertedCount: 6,
+    conversionRate: 37.5,
     status: 'completed',
     totalCount: 24,
     sentCount: 16,
@@ -643,7 +647,7 @@ export const analyticsHandlers = [
       return { ...meta, cohorts, averages, totalUsers: cohorts.reduce((sum, c) => sum + c.cohortSize, 0) };
     });
 
-    return ok({ series, periods, mode, periodType, days, comparison });
+    return ok({ series, periods, mode, periodType, startEvent: body.startEvent ?? null, returnEvent: body.returnEvent ?? null, days, comparison });
   }),
 
   mock(analyticsContract.drillUsers, ({ body, ok }) => {
@@ -1213,6 +1217,9 @@ export const analyticsHandlers = [
       name: body.name,
       description: body.description ?? null,
       rules: body.rules,
+      sourceType: 'rule',
+      sourceConfig: null,
+      frozenAt: null,
       status: body.status,
       estimatedSize: 0,
       snapshotAt: null,
@@ -1222,6 +1229,26 @@ export const analyticsHandlers = [
     mockSegments.unshift(item);
     mockSegmentMembers[item.id] = [];
     return ok(item, '创建成功');
+  }),
+  mock(analyticsContract.createFrozenSegment, ({ body, ok }) => {
+    const item: AnalyticsUserSegment = {
+      id: nextSegmentId++,
+      tenantId: null,
+      name: body.name,
+      description: body.description ?? null,
+      rules: { operator: 'AND', conditions: [{ type: 'attribute', field: 'identityType', op: 'neq', value: '__frozen__' }] },
+      sourceType: body.sourceType,
+      sourceConfig: body.context as unknown as Record<string, unknown>,
+      frozenAt: mockDateTime(),
+      status: 'enabled',
+      estimatedSize: 42,
+      snapshotAt: mockDateTime(),
+      createdAt: mockDateTime(),
+      updatedAt: mockDateTime(),
+    };
+    mockSegments.unshift(item);
+    mockSegmentMembers[item.id] = buildSegmentMembers(item.id, 42);
+    return ok(item, '分群已冻结');
   }),
   mock(analyticsContract.segmentDetail, ({ params, ok }) => {
     const item = requireItem(mockSegments, params.id, '分群不存在', { status: 404 });
@@ -1277,6 +1304,8 @@ export const analyticsHandlers = [
       landingUrl: body.channel === 'webhook' ? null : body.landingUrl ?? null,
       shortUrl: null,
       clickCount: null,
+      conversionEvent: body.conversionEvent ?? null,
+      attributionWindowHours: body.attributionWindowHours,
       status: 'draft',
       totalCount: 0,
       sentCount: 0,

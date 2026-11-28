@@ -1,7 +1,7 @@
 /** 用户留存：按首访周期形成 cohort 的留存热力表，支持日 / 周 / 月粒度、两种首访口径与分群对比下钻 */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
-import { useAnalyticsRetention } from '@/hooks/queries/analytics';
+import { useAnalyticsEventMeta, useAnalyticsRetention } from '@/hooks/queries/analytics';
 import type { AnalyticsComparison, AnalyticsRetentionMode, AnalyticsRetentionPeriodType } from '@zenith/shared/analytics';
 import { ANALYTICS_RETENTION_MODE_OPTIONS, ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPE_OPTIONS, ANALYTICS_RETENTION_PERIOD_UNIT_LABELS } from '@zenith/shared/analytics';
 import { ComparisonPicker, DrillUsersSheet, isComparisonReady, useDrillSheet } from './AnalyticsComparison';
@@ -46,14 +46,21 @@ export default function AnalyticsRetentionTab() {
   const [days, setDays] = useState(ANALYTICS_RETENTION_PERIOD_LIMITS.day.defaultDays);
   const [maxPeriods, setMaxPeriods] = useState(ANALYTICS_RETENTION_PERIOD_LIMITS.day.defaultPeriods);
   const [mode, setMode] = useState<AnalyticsRetentionMode>('first_seen');
+  const [startEvent, setStartEvent] = useState<string | undefined>();
+  const [returnEvent, setReturnEvent] = useState<string | undefined>();
   const [comparison, setComparison] = useState<AnalyticsComparison>({ type: 'none' });
+  const eventMetaQuery = useAnalyticsEventMeta({ page: 1, pageSize: 200 });
+  const eventOptions = useMemo(
+    () => (eventMetaQuery.data?.list ?? []).map((meta) => ({ value: meta.eventName, label: meta.displayName ? `${meta.displayName}（${meta.eventName}）` : meta.eventName })),
+    [eventMetaQuery.data?.list],
+  );
   const drill = useDrillSheet();
   // 分群对比未选分群时不发请求：请求体过不了 schema 校验，只会白白拿一个 400
   const effectiveComparison = isComparisonReady(comparison) ? comparison : { type: 'none' as const };
-  const retentionQuery = useAnalyticsRetention({ days, siteId, appId, environment, mode, periodType, maxPeriods, comparison: effectiveComparison });
+  const retentionQuery = useAnalyticsRetention({ days, siteId, appId, environment, startEvent, returnEvent, mode, periodType, maxPeriods, comparison: effectiveComparison });
   const data = retentionQuery.data ?? null;
   const loading = retentionQuery.isFetching;
-  const savedConfig = { days, siteId, appId, environment, mode, periodType, maxPeriods, comparison };
+  const savedConfig = { days, siteId, appId, environment, startEvent: startEvent ?? null, returnEvent: returnEvent ?? null, mode, periodType, maxPeriods, comparison };
 
   const loadReport = (config: Record<string, unknown>) => {
     const nextPeriodType = config.periodType === 'week' || config.periodType === 'month' ? config.periodType : 'day';
@@ -61,6 +68,8 @@ export default function AnalyticsRetentionTab() {
     setDays(typeof config.days === 'number' ? config.days : ANALYTICS_RETENTION_PERIOD_LIMITS[nextPeriodType].defaultDays);
     setMaxPeriods(typeof config.maxPeriods === 'number' ? config.maxPeriods : ANALYTICS_RETENTION_PERIOD_LIMITS[nextPeriodType].defaultPeriods);
     setScope({ siteId: typeof config.siteId === 'number' ? config.siteId : undefined, appId: typeof config.appId === 'string' ? config.appId : undefined, environment: typeof config.environment === 'string' ? config.environment as import('@zenith/shared/analytics').AnalyticsEnvironment : undefined });
+    setStartEvent(typeof config.startEvent === 'string' ? config.startEvent : undefined);
+    setReturnEvent(typeof config.returnEvent === 'string' ? config.returnEvent : undefined);
     setMode(config.mode === 'window_first' ? 'window_first' : 'first_seen');
     setComparison((config.comparison as AnalyticsComparison | undefined) ?? { type: 'none' });
   };
@@ -81,7 +90,7 @@ export default function AnalyticsRetentionTab() {
 
   const openDrill = (seriesKey: string, seriesLabel: string, cohortDate: string, periodIndex: number, outcome: 'retained' | 'churned') => {
     drill.open(
-      { type: 'retention', days, siteId, appId, environment, mode, periodType, comparison: effectiveComparison, seriesKey, cohortDate, periodIndex, outcome },
+      { type: 'retention', days, siteId, appId, environment, startEvent, returnEvent, mode, periodType, comparison: effectiveComparison, seriesKey, cohortDate, periodIndex, outcome },
       `${cohortDate} 队列 · 第 ${periodIndex} ${periodUnit} · ${outcome === 'retained' ? '回访用户' : '未回访用户'}`,
       effectiveComparison.type === 'none' ? undefined : `对比序列：${seriesLabel}`,
     );
@@ -105,6 +114,26 @@ export default function AnalyticsRetentionTab() {
               optionList={ANALYTICS_RETENTION_MODE_OPTIONS}
               onChange={(v) => setMode(v as AnalyticsRetentionMode)}
               style={{ width: 160 }}
+            />
+            <Select
+              value={startEvent}
+              optionList={eventOptions}
+              onChange={(v) => setStartEvent(v as string | undefined)}
+              placeholder="队列进入事件（默认首访）"
+              filter
+              showClear
+              loading={eventMetaQuery.isFetching}
+              style={{ width: 220 }}
+            />
+            <Select
+              value={returnEvent}
+              optionList={eventOptions}
+              onChange={(v) => setReturnEvent(v as string | undefined)}
+              placeholder="回访行为事件（默认任意）"
+              filter
+              showClear
+              loading={eventMetaQuery.isFetching}
+              style={{ width: 220 }}
             />
             <Select value={days} optionList={RETENTION_DAYS_OPTIONS[periodType]} onChange={(v) => setDays(Number(v))} style={{ width: 130 }} />
             <Select value={maxPeriods} optionList={retentionPeriodOptions(periodType)} onChange={(v) => setMaxPeriods(Number(v))} style={{ width: 140 }} />

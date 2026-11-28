@@ -43,7 +43,7 @@ async function segmentDisplayName(segmentId: number): Promise<string> {
  *
  * 复用 buildFunnelCtes，转化窗口与步骤条件与图表完全一致。
  */
-function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { type: 'funnel' }>, seriesCondition?: SQL): SQL {
+export function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { type: 'funnel' }>, seriesCondition?: SQL): SQL {
   const days = clampDays(context.days, 30);
   const start = startOfDaysAgo(days);
   const windowHours = Math.min(Math.max(Number(context.conversionWindowHours) || 72, 1), 720);
@@ -69,7 +69,7 @@ function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { type: 'fu
  * 队列归属口径（first_seen 全历史 / window_first 窗口内）与留存矩阵保持一致，
  * 否则下钻出的队列规模会和矩阵第一列对不上。
  */
-function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, { type: 'retention' }>, seriesCondition?: SQL): SQL {
+export function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, { type: 'retention' }>, seriesCondition?: SQL): SQL {
   const periodType: AnalyticsRetentionPeriodType = ANALYTICS_RETENTION_PERIOD_TYPES.includes(context.periodType as AnalyticsRetentionPeriodType)
     ? (context.periodType as AnalyticsRetentionPeriodType)
     : 'day';
@@ -86,7 +86,7 @@ function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, { type: 
     throw new HTTPException(400, { message: '目标观察周期尚未结束' });
   }
   const combine = context.outcome === 'retained' ? sql`INTERSECT` : sql`EXCEPT`;
-  return sql`WITH ${buildRetentionCtes({ mode, periodType, start, axis, seriesCondition, scope: context })}
+  return sql`WITH ${buildRetentionCtes({ mode, periodType, start, axis, seriesCondition, scope: context, startEvent: context.startEvent, returnEvent: context.returnEvent })}
     SELECT tenant_id, distinct_id FROM cohorts WHERE cohort_date = ${context.cohortDate}
     ${combine}
     SELECT tenant_id, distinct_id FROM activity WHERE day = ${targetPeriod}`;

@@ -164,6 +164,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 1,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '短链点击人群',
     description: '近 30 天点击过任意短链的用户（事件 shortlink.link.clicked），适合渠道再触达',
     rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'shortlink.link.clicked', days: 30, minCount: 1 }] },
@@ -176,6 +179,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 2,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '新注册会员',
     description: '近 30 天完成注册的会员（事件 member.registered），适合新人引导与首单转化',
     rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'member.registered', days: 30, minCount: 1 }] },
@@ -188,6 +194,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 3,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '签到活跃会员',
     description: '近 30 天签到不少于 3 次的会员（事件 member.checkin.completed），高粘性人群',
     rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'member.checkin.completed', days: 30, minCount: 3 }] },
@@ -200,6 +209,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 4,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '支付成功用户',
     description: '近 90 天有成功支付记录的用户（事件 payment.succeeded），适合复购与会员权益运营',
     rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'payment.succeeded', days: 90, minCount: 1 }] },
@@ -212,6 +224,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 5,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '优惠券核销会员',
     description: '近 90 天核销过优惠券的会员（事件 member.coupon.redeemed），券敏感人群',
     rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'member.coupon.redeemed', days: 90, minCount: 1 }] },
@@ -224,6 +239,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 6,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '全部前台会员',
     description: '身份类型为前台会员的全部用户（属性条件示例）',
     rules: { operator: 'AND', conditions: [{ type: 'attribute', field: 'identityType', op: 'eq', value: 'member' }] },
@@ -236,6 +254,9 @@ export const SEED_ANALYTICS_SEGMENTS: AnalyticsUserSegment[] = [
   {
     id: 7,
     tenantId: null,
+    sourceType: 'rule',
+    sourceConfig: null,
+    frozenAt: null,
     name: '点击短链的会员',
     description: '会员身份且近 30 天点击过短链（属性 × 事件组合示例），营销触达优选人群',
     rules: {

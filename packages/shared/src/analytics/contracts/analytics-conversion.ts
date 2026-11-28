@@ -78,6 +78,8 @@ export const retentionResultSchema = z.object({
   periods: z.array(z.int()),
   mode: z.enum(ANALYTICS_RETENTION_MODES),
   periodType: z.enum(ANALYTICS_RETENTION_PERIOD_TYPES),
+  startEvent: z.string().nullable(),
+  returnEvent: z.string().nullable(),
   days: z.int().meta({ description: '实际回溯天数（服务端按粒度收敛后的值）' }),
   comparison: analyticsComparisonSchema,
 }).meta({ id: 'RetentionResult' });

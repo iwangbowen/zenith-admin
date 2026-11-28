@@ -196,6 +196,8 @@ export interface RetentionQuery {
   siteId?: number;
   appId?: string;
   environment?: AnalyticsScope['environment'];
+  startEvent?: string;
+  returnEvent?: string;
   mode?: AnalyticsRetentionMode;
   periodType?: AnalyticsRetentionPeriodType;
   maxPeriods?: unknown;
@@ -264,12 +266,12 @@ export async function getRetention(input: RetentionQuery): Promise<RetentionResu
   );
 
   const series = await Promise.all(resolved.map(async (s) => {
-    const matrix = await loadRetentionMatrix({ mode, periodType, start, axis, seriesCondition: s.condition, scope: input });
+    const matrix = await loadRetentionMatrix({ mode, periodType, start, axis, seriesCondition: s.condition, scope: input, startEvent: input.startEvent, returnEvent: input.returnEvent });
     const cohorts = buildRetentionCohorts(axis, periods, matrix);
     return { key: s.key, label: s.label, cohorts, ...summarizeRetention(cohorts, periods) };
   }));
 
-  return { series, periods, mode, periodType, days, comparison };
+  return { series, periods, mode, periodType, startEvent: input.startEvent ?? null, returnEvent: input.returnEvent ?? null, days, comparison };
 }
 
 interface RetentionMatrixInput {
@@ -279,19 +281,45 @@ interface RetentionMatrixInput {
   axis: string[];
   seriesCondition?: SQL;
   scope?: AnalyticsScope;
+  startEvent?: string;
+  returnEvent?: string;
 }
 
 /** Shared cohort and activity sets for the matrix and its drill-down. */
 export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
-  const { mode, periodType, start, axis, seriesCondition, scope } = input;
+  const { mode, periodType, start, axis, seriesCondition, scope, startEvent, returnEvent } = input;
   const axisStart = axis[0];
   const axisEnd = axis[axis.length - 1];
   const activityWhere = buildWhere(
     gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
+    returnEvent ? eq(userEvents.eventName, returnEvent) : undefined,
     seriesCondition, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope(),
   )!;
   const activityPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
   const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));
+  // 事件留存：以进入事件定义队列，回访事件定义活跃；进入事件当天计入 day0，避免队列规模被回访事件清零。
+  if (startEvent || returnEvent) {
+    const entryWhere = buildWhere(
+      mode === 'first_seen' ? undefined : gte(userEvents.createdAt, start),
+      lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
+      startEvent ? eq(userEvents.eventName, startEvent) : undefined,
+      seriesCondition, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope(),
+    )!;
+    const entryPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
+    return sql`entry_events AS (
+        SELECT DISTINCT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, ${entryPeriod} AS day
+        FROM ${userEvents} WHERE ${entryWhere}
+      ), activity_events AS (
+        SELECT DISTINCT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, ${activityPeriod} AS day
+        FROM ${userEvents} WHERE ${activityWhere}
+      ), activity AS (
+        SELECT tenant_id, distinct_id, day FROM activity_events
+        UNION
+        SELECT tenant_id, distinct_id, day FROM entry_events WHERE day >= ${axisStart}
+      ), first_seen AS (
+        SELECT tenant_id, distinct_id, MIN(day) AS cohort_date FROM entry_events GROUP BY 1, 2
+      ), cohorts AS (SELECT * FROM first_seen WHERE cohort_date >= ${axisStart} AND cohort_date <= ${axisEnd})`;
+  }
   const firstSeen = mode === 'first_seen'
     ? sql`SELECT p.tenant_id, p.distinct_id, p.cohort_date
         FROM (

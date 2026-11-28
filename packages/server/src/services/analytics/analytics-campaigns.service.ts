@@ -45,6 +45,8 @@ export function mapCampaign(row: AnalyticsSegmentCampaignRow, segmentName: strin
     landingUrl: row.landingUrl ?? null,
     shortUrl: shortLink?.shortUrl ?? null,
     clickCount: shortLink?.clickCount ?? null,
+    conversionEvent: row.conversionEvent ?? null,
+    attributionWindowHours: row.attributionWindowHours,
     status: row.status,
     totalCount: row.totalCount,
     sentCount: row.sentCount,
@@ -81,6 +83,29 @@ function buildCampaignWhere(q: QueryOutputOf<typeof analyticsCampaignContract.ca
   );
 }
 
+/** 投递后归因窗口内完成目标事件的去重人数（按 distinctId 去重，只统计已送达收件人）。 */
+async function loadCampaignConversions(campaigns: AnalyticsSegmentCampaignRow[]): Promise<Map<number, number>> {
+  const eligible = campaigns.filter((campaign) => campaign.conversionEvent);
+  if (eligible.length === 0) return new Map();
+  const ids = eligible.map((campaign) => campaign.id);
+  const rows = await db.execute(sql`
+    SELECT c.id, COUNT(DISTINCT d.distinct_id)::int AS converted
+    FROM analytics_segment_campaigns c
+    JOIN analytics_campaign_deliveries d
+      ON d.campaign_id = c.id AND d.status = 'sent' AND d.sent_at IS NOT NULL
+    JOIN user_events e
+      ON e.distinct_id = d.distinct_id
+     AND e.tenant_id IS NOT DISTINCT FROM c.tenant_id
+     AND e.is_test = false
+     AND e.event_name = c.conversion_event
+     AND e.created_at >= d.sent_at
+     AND e.created_at <= d.sent_at + make_interval(hours => c.attribution_window_hours)
+    WHERE c.id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+    GROUP BY c.id
+  `) as unknown as Array<{ id: number; converted: number }>;
+  return new Map(rows.map((row) => [Number(row.id), Number(row.converted)]));
+}
+
 export async function listCampaigns(q: QueryOutputOf<typeof analyticsCampaignContract.campaigns>) {
   const { page, pageSize } = q;
   if (q.segmentId) await ensureSegmentExists(q.segmentId);
@@ -115,7 +140,13 @@ export async function listCampaigns(q: QueryOutputOf<typeof analyticsCampaignCon
         }).from(outcomes).groupBy(outcomes.campaignId),
       ]);
       const countsById = new Map(counts.map(({ id, ...result }) => [id, result]));
-      return rows.map(row => ({ ...mapJoined(row, shortLinkMap), ...countsById.get(row.campaign.id) }));
+      const conversions = await loadCampaignConversions(rows.map((row) => row.campaign));
+      return rows.map((row) => {
+        const result = { ...mapJoined(row, shortLinkMap), ...countsById.get(row.campaign.id) };
+        const converted = conversions.get(row.campaign.id) ?? 0;
+        const sentCount = result.sentCount ?? row.campaign.sentCount ?? 0;
+        return { ...result, convertedCount: converted, conversionRate: sentCount > 0 ? Math.round((converted / sentCount) * 1000) / 10 : 0 };
+      });
     },
   });
 }
@@ -151,6 +182,8 @@ export async function createCampaign(input: CreateAnalyticsCampaignInput) {
     templateId: input.channel === 'webhook' ? null : input.templateId ?? null,
     webhookUrl: input.channel === 'webhook' ? input.webhookUrl ?? null : null,
     landingUrl: input.landingUrl ?? null,
+    conversionEvent: input.conversionEvent ?? null,
+    attributionWindowHours: input.attributionWindowHours,
   }).returning();
   return mapCampaign(row, segment.name);
 }
@@ -167,6 +200,8 @@ export async function updateCampaign(id: number, input: UpdateAnalyticsCampaignI
     ...(input.channel === 'webhook' ? { templateId: null } : input.templateId !== undefined ? { templateId: input.templateId } : {}),
     ...(input.channel && input.channel !== 'webhook' ? { webhookUrl: null } : input.webhookUrl !== undefined ? { webhookUrl: input.webhookUrl } : {}),
     ...(input.landingUrl !== undefined ? { landingUrl: input.landingUrl } : {}),
+    ...(input.conversionEvent !== undefined ? { conversionEvent: input.conversionEvent } : {}),
+    ...(input.attributionWindowHours !== undefined ? { attributionWindowHours: input.attributionWindowHours } : {}),
   }).where(and(eq(analyticsSegmentCampaigns.id, id), eq(analyticsSegmentCampaigns.status, 'draft'))).returning();
   requireRow(row, '触达活动已开始执行', 409);
   const segment = await ensureSegmentExists(row.segmentId);

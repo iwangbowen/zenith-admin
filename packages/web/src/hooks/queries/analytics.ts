@@ -460,6 +460,10 @@ export function useDeleteAnalyticsSegment() {
   return useApiMutation(analyticsContract.removeSegment, { invalidate: invalidateSegments });
 }
 
+export function useCreateFrozenSegment() {
+  return useApiMutation(analyticsContract.createFrozenSegment, { invalidate: invalidateSegments });
+}
+
 export function useMaterializeAnalyticsSegment() {
   return useApiMutation(analyticsContract.materializeSegment, { invalidate: invalidateSegments });
 }

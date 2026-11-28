@@ -21,6 +21,7 @@ import { queryEvents } from '../../services/analytics/analytics-event-query.serv
 import {
   listSegments, getSegmentDetail, ensureSegmentExists, createSegment, updateSegment, deleteSegment, listSegmentMembers,
 } from '../../services/analytics/analytics-segments.service';
+import { createFrozenSegment } from '../../services/analytics/analytics-frozen-segments.service';
 import { getPublicConfig } from '../../services/analytics/analytics-settings.service';
 import { listEventMeta, createEventMeta, updateEventMeta, deleteEventMeta, getEventMetaReferences } from '../../services/analytics/analytics-event-meta.service';
 import { getRollupSummary } from '../../services/analytics/analytics-rollup.service';
@@ -292,6 +293,10 @@ const segmentCreateRoute = defineContractRoute(analyticsContract.createSegment, 
   handler: async (c) => c.json(okBody(await createSegment(c.req.valid('json')), '创建成功'), 200),
 });
 
+const segmentFrozenCreateRoute = defineContractRoute(analyticsContract.createFrozenSegment, {
+  handler: async (c) => c.json(okBody(await createFrozenSegment(c.req.valid('json')), '分群已冻结'), 200),
+});
+
 const segmentDetailRoute = defineContractRoute(analyticsContract.segmentDetail, {
   handler: async (c) => c.json(okBody(await getSegmentDetail(c.req.valid('param').id)), 200),
 });
@@ -349,6 +354,7 @@ r.openapiRoutes([
   scopeOptionsRoute,
   rollupGetRoute, rollupRebuildRoute,
   segmentListRoute, segmentCreateRoute, segmentDetailRoute, segmentUpdateRoute, segmentDeleteRoute,
+  segmentFrozenCreateRoute,
   segmentMembersRoute, segmentMaterializeRoute,
 ] as const);
 

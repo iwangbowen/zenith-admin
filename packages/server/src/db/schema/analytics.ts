@@ -675,12 +675,18 @@ export type AnalyticsUserProfileRow = typeof analyticsUserProfiles.$inferSelect;
 export type NewAnalyticsUserProfile = typeof analyticsUserProfiles.$inferInsert;
 
 // ─── 用户分群定义 ──────────────────────────────────────────────
+export const analyticsSegmentSourceTypeEnum = pgEnum('analytics_segment_source_type', ['rule', 'funnel', 'retention']);
+
 export const analyticsUserSegments = pgTable('analytics_user_segments', {
   id: idColumn(),
   tenantId: tenantIdColumn(),
   name: varchar({ length: 128 }).notNull(),
   description: text(),
   rules: jsonb().$type<AnalyticsSegmentRule>().notNull(),
+  /** rule = 规则圈选；funnel / retention = 从分析结果冻结的人群快照 */
+  sourceType: analyticsSegmentSourceTypeEnum().notNull().default('rule'),
+  sourceConfig: jsonb().$type<Record<string, unknown>>(),
+  frozenAt: timestamptz(),
   status: analyticsEventOverrideStatusEnum().notNull().default('enabled'),
   estimatedSize: integer().notNull().default(0),
   snapshotAt: timestamptz(),
@@ -883,6 +889,9 @@ export const analyticsSegmentCampaigns = pgTable('analytics_segment_campaigns', 
   webhookUrl: varchar({ length: 500 }),
   /** 落地页地址：执行时自动生成短链（bizType=campaign）并注入模板变量 {{shortUrl}} */
   landingUrl: varchar({ length: 2048 }),
+  /** 目标转化事件与归因窗口：投递后窗口内完成该事件即计入转化 */
+  conversionEvent: varchar({ length: 128 }),
+  attributionWindowHours: integer().notNull().default(168),
   status: analyticsCampaignStatusEnum().notNull().default('draft'),
   totalCount: integer().notNull().default(0),
   sentCount: integer().notNull().default(0),
@@ -914,6 +923,7 @@ export const analyticsCampaignDeliveries = pgTable('analytics_campaign_deliverie
   userId: integer(),
   memberId: integer(),
   outboxId: integer(),
+  sentAt: timestamptz(),
   status: analyticsCampaignDeliveryStatusEnum().notNull().default('pending'),
   attempts: integer().notNull().default(0),
   reason: varchar({ length: 256 }),

@@ -33,6 +33,9 @@ export function mapSegment(row: AnalyticsUserSegmentRow) {
     name: row.name,
     description: row.description,
     rules: row.rules,
+    sourceType: row.sourceType,
+    sourceConfig: row.sourceConfig ?? null,
+    frozenAt: formatNullableDateTime(row.frozenAt),
     status: row.status,
     estimatedSize: row.estimatedSize,
     snapshotAt: formatNullableDateTime(row.snapshotAt),
@@ -134,7 +137,8 @@ export async function createSegment(input: CreateAnalyticsUserSegmentInput) {
 }
 
 export async function updateSegment(id: number, input: UpdateAnalyticsUserSegmentInput) {
-  await ensureSegmentExists(id);
+  const segment = await ensureSegmentExists(id);
+  if (segment.frozenAt && input.rules) throw new HTTPException(409, { message: '冻结分群的规则不可修改，请新建规则分群' });
   if (input.rules) validateRules(input.rules);
   try {
     const [row] = await db.update(analyticsUserSegments).set({
@@ -252,6 +256,7 @@ export async function materializeSegment(segmentId: number, executor?: DbExecuto
  * 因此拆出本函数供 cron 逐个租户的分群复用。
  */
 async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?: DbExecutor): Promise<{ estimatedSize: number }> {
+  if (segment.frozenAt) throw new HTTPException(409, { message: '冻结分群使用快照成员，不支持重算' });
   const segmentId = segment.id;
   const distinctIdSql = buildSegmentDistinctIdSql(segment.rules, segment.tenantId);
 
