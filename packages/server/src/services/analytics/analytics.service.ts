@@ -3,10 +3,10 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { buildListResult } from '../../lib/list-query';
-import { userEvents, analyticsSessions, analyticsDailyRollup, analyticsUserProfiles } from '../../db/schema';
+import { userEvents, analyticsSessions, analyticsDailyRollup, analyticsUserProfiles, analyticsSites } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import type { PaginationQuery, QueryOutputOf } from '@zenith/shared/core';
-import type { TrackEventInput, AnalyticsEventSource, AnalyticsIdentityType, AnalyticsDeviceType, AnalyticsIngestReceipt } from '@zenith/shared/analytics';
+import type { TrackEventInput, AnalyticsEventSource, AnalyticsIdentityType, AnalyticsDeviceType, AnalyticsEnvironment, AnalyticsIngestReceipt } from '@zenith/shared/analytics';
 import { ANALYTICS_RAGE_CLICK_EVENT, ANALYTICS_PATH_EXIT_PAGE, analyticsContract, allowsAnalyticsCollection, allowsAnalyticsEvent, redactAnalyticsText, stripAnalyticsUrl, ANALYTICS_SERVER_PAYMENT_EVENT_NAMES, ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES, ANALYTICS_SERVER_MEMBER_EVENT_NAMES, ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES, isAnalyticsTestEvent, ANALYTICS_DEVICE_TYPE_LABELS, ANALYTICS_ENVIRONMENT_LABELS } from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
@@ -28,7 +28,7 @@ import { broadcast } from '../../lib/ws-manager';
 import { config } from '../../config';
 import { invalidExperimentExposures } from './analytics-experiments.service';
 import { recordIngestDiagnosticsBestEffort } from './analytics-ingest-diagnostics.service';
-import { analyticsEventScope, analyticsSessionScope } from './analytics-scope';
+import { analyticsEventScope, analyticsSessionScope, analyticsEventScopeFilters, analyticsSessionScopeFilters } from './analytics-scope';
 import logger from '../../lib/logger';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -395,6 +395,7 @@ async function upsertSessions(
     source: s.first.source,
     appId: s.first.appId,
     environment: s.first.environment,
+    siteId: s.first.siteId,
     isTest: s.allTest,
     startedAt: s.first.createdAt,
     endedAt: s.last.createdAt,
@@ -436,6 +437,7 @@ async function upsertSessions(
         source: sql`case when ${earlier} then excluded.source else ${analyticsSessions.source} end`,
         appId: sql`case when ${earlier} then excluded.app_id else ${analyticsSessions.appId} end`,
         environment: sql`case when ${earlier} then excluded.environment else ${analyticsSessions.environment} end`,
+        siteId: sql`COALESCE(${analyticsSessions.siteId}, excluded.site_id)`,
         isTest: sql`${analyticsSessions.isTest} AND excluded.is_test`,
         pageCount: sql`${analyticsSessions.pageCount} + excluded.page_count`,
         eventCount: sql`${analyticsSessions.eventCount} + excluded.event_count`,
@@ -503,7 +505,7 @@ function pctDelta(cur: number, prev: number): number | null {
   return Math.round(((cur - prev) / prev) * 1000) / 10;
 }
 
-export interface OverviewRangeInput { days?: unknown; startDate?: string; endDate?: string }
+export interface OverviewRangeInput { days?: unknown; startDate?: string; endDate?: string; siteId?: number; appId?: string; environment?: AnalyticsEnvironment }
 
 /** 概览和趋势共享同一组业务日及环比日。 */
 function resolveRange(input: OverviewRangeInput) {
@@ -527,9 +529,9 @@ export async function getOverview(input: OverviewRangeInput) {
   const now = new Date();
 
   const evScope = (s: Date, e: Date) =>
-    buildWhere(and(gte(userEvents.createdAt, s), lt(userEvents.createdAt, e)), analyticsEventScope());
+    buildWhere(and(gte(userEvents.createdAt, s), lt(userEvents.createdAt, e)), ...analyticsEventScopeFilters(input), analyticsEventScope());
   const sessScope = (s: Date, e: Date) =>
-    buildWhere(and(gte(analyticsSessions.startedAt, s), lt(analyticsSessions.startedAt, e)), analyticsSessionScope());
+    buildWhere(and(gte(analyticsSessions.startedAt, s), lt(analyticsSessions.startedAt, e)), ...analyticsSessionScopeFilters(input), analyticsSessionScope());
 
   const eventAgg = (s: Date, e: Date) =>
     db
@@ -565,7 +567,7 @@ export async function getOverview(input: OverviewRangeInput) {
     db
       .select({ n: uniqueVisitors })
       .from(userEvents)
-      .where(buildWhere(gte(userEvents.createdAt, new Date(now.getTime() - 5 * 60_000)), analyticsEventScope())),
+      .where(buildWhere(gte(userEvents.createdAt, new Date(now.getTime() - 5 * 60_000)), ...analyticsEventScopeFilters(input), analyticsEventScope())),
   ]);
 
   const c = cur[0];
@@ -612,6 +614,27 @@ export async function getActiveAdminUserCount(): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
+/** 分析范围下拉：站点列表 + 事件中实际出现的应用 ID（不需要数据分析明细权限）。 */
+export async function getScopeOptions() {
+  const [sites, appRows] = await Promise.all([
+    db.select({ id: analyticsSites.id, name: analyticsSites.name, appId: analyticsSites.appId })
+      .from(analyticsSites)
+      .where(tenantScope(analyticsSites))
+      .orderBy(analyticsSites.name)
+      .limit(200),
+    db.select({ appId: userEvents.appId })
+      .from(userEvents)
+      .where(analyticsEventScope())
+      .groupBy(userEvents.appId)
+      .orderBy(userEvents.appId)
+      .limit(100),
+  ]);
+  return {
+    sites,
+    appIds: [...new Set([...sites.map((site) => site.appId), ...appRows.map((row) => row.appId)])].sort(),
+  };
+}
+
 export function dateAxis(days: number): string[] {
   return buildDateAxis(startOfRecentDays(days), days);
 }
@@ -631,15 +654,16 @@ function dateAxisRange(startDate: string, endDate: string, maxDays = 365): strin
 }
 
 /** 按日期轴取每日指标：历史完整日读预聚合，今天与缺失日期回退原始表。 */
-async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPoint>> {
+async function trendPointsForDates(dates: string[], scope?: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment }): Promise<Map<string, TrendPoint>> {
   const byDay = new Map<string, TrendPoint>();
   if (dates.length === 0) return byDay;
   const today = formatDate(new Date());
   const endExclusive = dates.at(-1) === today ? new Date() : new Date(parseDateRangeEnd(dates.at(-1)!)!.getTime() + 1);
+  const scoped = Boolean(scope?.siteId || scope?.appId || scope?.environment);
 
   const rollupScope = rollupTenantScope();
-  // 平台合计可能包含不同租户的缺失日期，按原始事实计算完整结果。
-  const rollupRows = config.multiTenantMode && !rollupScope ? [] : await db
+  // 平台合计可能包含不同租户的缺失日期，按原始事实计算完整结果；站点/应用/环境筛选无法走 overall 聚合。
+  const rollupRows = scoped || (config.multiTenantMode && !rollupScope) ? [] : await db
     .select({
       statDate: analyticsDailyRollup.statDate,
       metric: analyticsDailyRollup.metric,
@@ -668,6 +692,7 @@ async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPo
     const rawStart = parseDateRangeStart(missing[0]) ?? new Date();
     const where = buildWhere(
       and(gte(userEvents.createdAt, rawStart), lt(userEvents.createdAt, endExclusive)),
+      ...analyticsEventScopeFilters(scope ?? {}),
       analyticsEventScope(),
     );
     const rows = await db
@@ -688,7 +713,12 @@ async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPo
     }
     const sessions = await db.select({ day: localDate(analyticsSessions.startedAt), n: sql<number>`COUNT(*)::int` })
       .from(analyticsSessions)
-      .where(buildWhere(gte(analyticsSessions.startedAt, rawStart), lt(analyticsSessions.startedAt, endExclusive), analyticsSessionScope()))
+      .where(buildWhere(
+        gte(analyticsSessions.startedAt, rawStart),
+        lt(analyticsSessions.startedAt, endExclusive),
+        ...analyticsSessionScopeFilters(scope ?? {}),
+        analyticsSessionScope(),
+      ))
       .groupBy(sql`1`);
     for (const r of sessions) {
       if (!missingSet.has(r.day)) continue;
@@ -709,12 +739,12 @@ function buildTrendSeries(dates: string[], byDay: Map<string, TrendPoint>) {
   ];
 }
 
-export interface TrendsInput { days?: unknown; startDate?: string; endDate?: string; compare?: boolean }
+export interface TrendsInput { days?: unknown; startDate?: string; endDate?: string; compare?: boolean; siteId?: number; appId?: string; environment?: AnalyticsEnvironment }
 
 export async function getTrends(input: TrendsInput) {
   const { dates, prevDates } = resolveRange(input);
 
-  const byDay = await trendPointsForDates(dates);
+  const byDay = await trendPointsForDates(dates, input);
   const result: {
     dates: string[];
     series: ReturnType<typeof buildTrendSeries>;
@@ -722,7 +752,7 @@ export async function getTrends(input: TrendsInput) {
   } = { dates, series: buildTrendSeries(dates, byDay) };
 
   if (input.compare) {
-    const prevByDay = await trendPointsForDates(prevDates);
+    const prevByDay = await trendPointsForDates(prevDates, input);
     result.compare = { dates: prevDates, series: buildTrendSeries(prevDates, prevByDay) };
   }
   return result;
@@ -859,6 +889,9 @@ export interface HeatmapQuery {
   days?: number;
   deviceType?: AnalyticsDeviceType;
   source?: AnalyticsEventSource;
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsEnvironment;
 }
 
 export async function getHeatmapData(q: HeatmapQuery) {
@@ -878,7 +911,7 @@ export async function getHeatmapData(q: HeatmapQuery) {
     isNotNull(userEvents.clickY),
   ];
   if (q.componentArea) clickConditions.push(eq(userEvents.componentArea, q.componentArea));
-  const clickWhere = buildWhere(...clickConditions, analyticsEventScope());
+  const clickWhere = buildWhere(...clickConditions, ...analyticsEventScopeFilters(q), analyticsEventScope());
 
   // 元素排行不依赖坐标（与「功能使用」统计同口径）：无坐标的点击也计入榜单，
   // avgX/avgY 仅对有坐标的行取平均（FILTER），全部无坐标时为 null
@@ -888,7 +921,7 @@ export async function getHeatmapData(q: HeatmapQuery) {
     isNotNull(userEvents.elementKey),
   ];
   if (q.componentArea) elementConditions.push(eq(userEvents.componentArea, q.componentArea));
-  const elementWhere = buildWhere(...elementConditions, analyticsEventScope());
+  const elementWhere = buildWhere(...elementConditions, ...analyticsEventScopeFilters(q), analyticsEventScope());
 
   const binX = sql<number>`LEAST(FLOOR(${userEvents.clickX} / ${HEATMAP_BIN_SIZE}), ${HEATMAP_BINS - 1})::int`;
   const binY = sql<number>`LEAST(FLOOR(${userEvents.clickY} / ${HEATMAP_BIN_SIZE}), ${HEATMAP_BINS - 1})::int`;
@@ -1034,7 +1067,7 @@ export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.use
   const days = clampDays(q.days, 30);
   const { page, pageSize } = q;
   const start = startOfDaysAgo(days);
-  const where = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), analyticsEventScope());
+  const where = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), ...analyticsEventScopeFilters(q), analyticsEventScope());
 
   return buildListResult({
     page,
@@ -1150,7 +1183,7 @@ const PATH_LINK_LIMIT_DEFAULT = 30;
  * 代价是跳转图天然带环（`/ ⇄ /profile` 互跳），而桑基布局无法表达回边，
  * 因此这里用 DFS 挑出一组反馈弧标记 `cyclic`：图只渲染非回边，明细表仍是完整数据。
  */
-export async function getPathAnalysis(input: { days?: number; limit?: number; startPage?: string }) {
+export async function getPathAnalysis(input: { days?: number; limit?: number; startPage?: string; siteId?: number; appId?: string; environment?: AnalyticsEnvironment }) {
   const days = clampDays(input.days, 30);
   const limit = clampLimit(input.limit, PATH_LINK_LIMIT_DEFAULT, 100);
   const start = startOfDaysAgo(days);
@@ -1471,6 +1504,7 @@ export async function getPerfStats(q: QueryOutputOf<typeof analyticsContract.per
   const start = startOfDaysAgo(days);
   const baseWhere = buildWhere(
     and(eq(userEvents.eventType, 'perf'), isNotNull(userEvents.metricName), isNotNull(userEvents.metricValue), gte(userEvents.createdAt, start)),
+    q.siteId ? eq(userEvents.siteId, q.siteId) : undefined,
     q.appId ? eq(userEvents.appId, q.appId) : undefined,
     q.environment ? eq(userEvents.environment, q.environment) : undefined,
     q.deviceType ? eq(userEvents.deviceType, q.deviceType) : undefined,
@@ -1577,16 +1611,16 @@ export function perfGroupLabel(groupBy: QueryOutputOf<typeof analyticsContract.p
 // 实时
 // ════════════════════════════════════════════════════════════════════════════
 
-export async function getRealtime() {
+export async function getRealtime(q: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment } = {}) {
   const now = Date.now();
   const last5 = new Date(now - 5 * 60_000);
   const last30 = new Date(now - 30 * 60_000);
   const last1 = new Date(now - 60_000);
 
   const [active, pv30, ev1, topPages, recent, perMin] = await Promise.all([
-    db.select({ n: uniqueVisitors }).from(userEvents).where(buildWhere(gte(userEvents.createdAt, last5), analyticsEventScope())),
-    db.$count(userEvents, buildWhere(and(eq(userEvents.eventType, 'page_view'), gte(userEvents.createdAt, last30)), analyticsEventScope())),
-    db.$count(userEvents, buildWhere(gte(userEvents.createdAt, last1), analyticsEventScope())),
+    db.select({ n: uniqueVisitors }).from(userEvents).where(buildWhere(gte(userEvents.createdAt, last5), ...analyticsEventScopeFilters(q), analyticsEventScope())),
+    db.$count(userEvents, buildWhere(and(eq(userEvents.eventType, 'page_view'), gte(userEvents.createdAt, last30)), ...analyticsEventScopeFilters(q), analyticsEventScope())),
+    db.$count(userEvents, buildWhere(gte(userEvents.createdAt, last1), ...analyticsEventScopeFilters(q), analyticsEventScope())),
     db
       .select({ pagePath: userEvents.pagePath, pageTitle: sql<string | null>`MAX(${userEvents.pageTitle})`, active: uniqueEventSessions })
       .from(userEvents)

@@ -6,10 +6,11 @@ import { DataBar } from '@/components/data-viz/DataBar';
 import { BarChart, chartOptions, makeBarSpec, useChartPalette } from '@/components/charts';
 import { useAnalyzeFunnel, useSavedFunnelReports, useSaveFunnelReport, useDeleteFunnelReport } from '@/hooks/queries/analytics';
 import { usePermission } from '@/hooks/usePermission';
-import type { AnalyticsComparison, AnalyticsSavedReport, AnalyticsSegmentPropertyFilter } from '@zenith/shared/analytics';
+import type { AnalyticsComparison, AnalyticsEnvironment, AnalyticsSavedReport, AnalyticsSegmentPropertyFilter } from '@zenith/shared/analytics';
 import { ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS } from '@zenith/shared/analytics';
 import { ComparisonPicker, DrillUsersSheet, isComparisonReady, useDrillSheet } from './AnalyticsComparison';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { confirmAndDelete } from '@/components/list-page';
 import { DAYS_OPTIONS, chartColor, msToReadable, numberText, percentText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
@@ -38,6 +39,7 @@ export default function AnalyticsFunnelTab() {
   const canManageReports = hasPermission('analytics:report:manage');
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment, setScope } = useBehaviorScope();
   const [conversionWindowHours, setConversionWindowHours] = useState(72);
   const [comparison, setComparison] = useState<AnalyticsComparison>({ type: 'none' });
   const drill = useDrillSheet();
@@ -63,6 +65,9 @@ export default function AnalyticsFunnelTab() {
         name,
         config: {
           days,
+          siteId,
+          appId,
+          environment,
           conversionWindowHours,
           comparison,
           steps: steps.map(({ label, pagePath, eventName, propKey, propOp, propValue }) => ({ label, pagePath, eventName, propKey, propOp, propValue })),
@@ -77,11 +82,15 @@ export default function AnalyticsFunnelTab() {
   const loadReport = (report: AnalyticsSavedReport) => {
     const config = report.config as {
       days?: number;
+      siteId?: number;
+      appId?: string;
+      environment?: AnalyticsEnvironment;
       conversionWindowHours?: number;
       comparison?: AnalyticsComparison;
       steps?: Array<{ label?: string; pagePath?: string; eventName?: string; propKey?: string; propOp?: AnalyticsSegmentPropertyFilter['op']; propValue?: string }>;
     };
     if (config.days) setDays(config.days);
+    setScope({ siteId: config.siteId, appId: config.appId, environment: config.environment });
     setConversionWindowHours(config.conversionWindowHours ?? 72);
     setComparison(config.comparison ?? { type: 'none' });
     if (Array.isArray(config.steps) && config.steps.length >= 2) {
@@ -151,13 +160,13 @@ export default function AnalyticsFunnelTab() {
 
   const analyze = async () => {
     if (!isComparisonReady(comparison)) { Toast.warning('请至少选择一个对比分群'); return; }
-    await analyzeMutation.mutateAsync({ body: { days, conversionWindowHours, comparison, steps: funnelSteps } });
+    await analyzeMutation.mutateAsync({ body: { days, siteId, appId, environment, conversionWindowHours, comparison, steps: funnelSteps } });
   };
 
   /** 点击某序列某步的「已转化 / 已流失」→ 下钻出具体用户 */
   const openDrill = (seriesKey: string, seriesLabel: string, stepIndex: number, outcome: 'converted' | 'dropped', stepLabel: string) => {
     drill.open(
-      { type: 'funnel', days, steps: funnelSteps, conversionWindowHours, comparison, seriesKey, stepIndex, outcome },
+      { type: 'funnel', days, siteId, appId, environment, steps: funnelSteps, conversionWindowHours, comparison, seriesKey, stepIndex, outcome },
       `${stepLabel} · ${outcome === 'converted' ? '已转化用户' : '流失用户'}`,
       comparison.type === 'none' ? undefined : `对比序列：${seriesLabel}`,
     );

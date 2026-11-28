@@ -10,6 +10,7 @@ import { usePagination } from '@/hooks/usePagination';
 import { useAnalyticsPageStats } from '@/hooks/queries/analytics';
 import type { PageStats } from '@zenith/shared/analytics';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { CHART_TOP_N, DAYS_OPTIONS, getRouteSegments, msToReadable, numberText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
@@ -70,12 +71,13 @@ function buildDwellTreemap(rows: readonly PageStatsRow[]): TreemapNode {
 export default function AnalyticsDwellTab() {
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment } = useBehaviorScope();
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
   const { page, pageSize, buildPagination } = usePagination({ resetKey: days });
   // 图表固定订阅第 1 页：它是 TOP N 概览，不能跟着表格翻页；
   // 表格停在第 1 页且页长相同时，TanStack 会把两个查询去重成一个请求
-  const chartQuery = useAnalyticsPageStats(days, 1, CHART_TOP_N);
-  const pageStatsQuery = useAnalyticsPageStats(days, page, pageSize);
+  const chartQuery = useAnalyticsPageStats(days, 1, CHART_TOP_N, { siteId, appId, environment });
+  const pageStatsQuery = useAnalyticsPageStats(days, page, pageSize, { siteId, appId, environment });
   const data = pageStatsQuery.data ?? null;
   const loading = pageStatsQuery.isFetching;
   const rows = useMemo<PageStatsRow[]>(() => (data?.list ?? []).map((item) => ({ ...item, id: item.pagePath })), [data]);

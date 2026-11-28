@@ -64,6 +64,13 @@
       "when": 1795872772574,
       "tag": "0008_hot_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795873617151,
+      "tag": "0009_early_gateway",
+      "breakpoints": true
     }
   ]
 }

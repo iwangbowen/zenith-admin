@@ -27,6 +27,7 @@ import type {
 } from '@zenith/shared/analytics';
 import { useQueryMetric, useSavedReports, useSaveReport, useDeleteReport } from '@/hooks/queries/analytics';
 import { useBehaviorDays, BEHAVIOR_DAYS_OPTIONS } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { numberText } from './analytics-format';
 import { confirmAndDelete } from '@/components/list-page';
 
@@ -65,6 +66,7 @@ const initialDraft: MetricDraft = {
 export default function AnalyticsMetricTab() {
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId: scopeAppId, environment: scopeEnvironment } = useBehaviorScope();
   const [draft, setDraft] = useState<MetricDraft>(initialDraft);
   const [saveVisible, setSaveVisible] = useState(false);
   const [saveName, setSaveName] = useState('');
@@ -107,8 +109,9 @@ export default function AnalyticsMetricTab() {
       body: {
         definition: definitionForQuery,
         days,
-        appId: draft.appId.trim() || undefined,
-        environment: draft.environment,
+        siteId,
+        appId: draft.appId.trim() || scopeAppId,
+        environment: draft.environment ?? scopeEnvironment,
       },
     });
   };
@@ -123,8 +126,9 @@ export default function AnalyticsMetricTab() {
         config: {
           definition: definitionForQuery,
           days,
-          appId: draft.appId.trim() || undefined,
-          environment: draft.environment,
+          siteId,
+          appId: draft.appId.trim() || scopeAppId,
+          environment: draft.environment ?? scopeEnvironment,
         },
       },
     });

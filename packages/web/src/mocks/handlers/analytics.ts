@@ -973,6 +973,10 @@ export const analyticsHandlers = [
   mock(analyticsContract.clean, ({ ok }) => ok(null, '共删除 1024 条事件数据')),
 
   // ─── 站点管理 ──────────────────────────────────────────────────────────────
+  mock(analyticsContract.scopeOptions, ({ ok }) => ok({
+    sites: mockSites.map((site) => ({ id: site.id, name: site.name, appId: site.appId })),
+    appIds: [...new Set(mockSites.map((site) => site.appId))].sort(),
+  })),
   mock(analyticsSiteContract.sites, ({ query, ok, paginate }) => {
     const list = mockSites.filter((site) =>
       includesKeyword(query.name, site.name)

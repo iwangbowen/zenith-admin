@@ -6,6 +6,7 @@ import type { AnalyticsComparison, AnalyticsRetentionMode, AnalyticsRetentionPer
 import { ANALYTICS_RETENTION_MODE_OPTIONS, ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPE_OPTIONS, ANALYTICS_RETENTION_PERIOD_UNIT_LABELS } from '@zenith/shared/analytics';
 import { ComparisonPicker, DrillUsersSheet, isComparisonReady, useDrillSheet } from './AnalyticsComparison';
 import { AnalyticsSavedReportControls } from './analytics-saved-reports';
+import { useBehaviorScope } from './behavior-scope-context';
 import { numberText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
@@ -40,6 +41,7 @@ function retentionPeriodOptions(periodType: AnalyticsRetentionPeriodType): Array
 }
 
 export default function AnalyticsRetentionTab() {
+  const { siteId, appId, environment, setScope } = useBehaviorScope();
   const [periodType, setPeriodType] = useState<AnalyticsRetentionPeriodType>('day');
   const [days, setDays] = useState(ANALYTICS_RETENTION_PERIOD_LIMITS.day.defaultDays);
   const [maxPeriods, setMaxPeriods] = useState(ANALYTICS_RETENTION_PERIOD_LIMITS.day.defaultPeriods);
@@ -48,16 +50,17 @@ export default function AnalyticsRetentionTab() {
   const drill = useDrillSheet();
   // 分群对比未选分群时不发请求：请求体过不了 schema 校验，只会白白拿一个 400
   const effectiveComparison = isComparisonReady(comparison) ? comparison : { type: 'none' as const };
-  const retentionQuery = useAnalyticsRetention({ days, mode, periodType, maxPeriods, comparison: effectiveComparison });
+  const retentionQuery = useAnalyticsRetention({ days, siteId, appId, environment, mode, periodType, maxPeriods, comparison: effectiveComparison });
   const data = retentionQuery.data ?? null;
   const loading = retentionQuery.isFetching;
-  const savedConfig = { days, mode, periodType, maxPeriods, comparison };
+  const savedConfig = { days, siteId, appId, environment, mode, periodType, maxPeriods, comparison };
 
   const loadReport = (config: Record<string, unknown>) => {
     const nextPeriodType = config.periodType === 'week' || config.periodType === 'month' ? config.periodType : 'day';
     setPeriodType(nextPeriodType);
     setDays(typeof config.days === 'number' ? config.days : ANALYTICS_RETENTION_PERIOD_LIMITS[nextPeriodType].defaultDays);
     setMaxPeriods(typeof config.maxPeriods === 'number' ? config.maxPeriods : ANALYTICS_RETENTION_PERIOD_LIMITS[nextPeriodType].defaultPeriods);
+    setScope({ siteId: typeof config.siteId === 'number' ? config.siteId : undefined, appId: typeof config.appId === 'string' ? config.appId : undefined, environment: typeof config.environment === 'string' ? config.environment as import('@zenith/shared/analytics').AnalyticsEnvironment : undefined });
     setMode(config.mode === 'window_first' ? 'window_first' : 'first_seen');
     setComparison((config.comparison as AnalyticsComparison | undefined) ?? { type: 'none' });
   };
@@ -78,7 +81,7 @@ export default function AnalyticsRetentionTab() {
 
   const openDrill = (seriesKey: string, seriesLabel: string, cohortDate: string, periodIndex: number, outcome: 'retained' | 'churned') => {
     drill.open(
-      { type: 'retention', days, mode, periodType, comparison: effectiveComparison, seriesKey, cohortDate, periodIndex, outcome },
+      { type: 'retention', days, siteId, appId, environment, mode, periodType, comparison: effectiveComparison, seriesKey, cohortDate, periodIndex, outcome },
       `${cohortDate} 队列 · 第 ${periodIndex} ${periodUnit} · ${outcome === 'retained' ? '回访用户' : '未回访用户'}`,
       effectiveComparison.type === 'none' ? undefined : `对比序列：${seriesLabel}`,
     );

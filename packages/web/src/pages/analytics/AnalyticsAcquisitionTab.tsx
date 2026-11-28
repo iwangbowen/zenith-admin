@@ -19,6 +19,7 @@ import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { useAnalyticsAcquisition, useAnalyticsEventMeta } from '@/hooks/queries/analytics';
 import { BEHAVIOR_DAYS_OPTIONS, useBehaviorDays } from './behavior-days-context';
 import { AnalyticsSavedReportControls } from './analytics-saved-reports';
+import { useBehaviorScope } from './behavior-scope-context';
 
 const DAYS_OPTIONS = BEHAVIOR_DAYS_OPTIONS;
 
@@ -29,21 +30,23 @@ const MODEL_HINT: Record<AnalyticsAttributionModel, string> = {
 
 export default function AnalyticsAcquisitionTab() {
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment, setScope } = useBehaviorScope();
   const [dimension, setDimension] = useState<AnalyticsAcquisitionDimension>('channel');
   const [model, setModel] = useState<AnalyticsAttributionModel>('last_touch');
   const [conversionEvent, setConversionEvent] = useState<string | undefined>();
   const palette = useChartPalette();
 
-  const query = useAnalyticsAcquisition({ days, dimension, model, conversionEvent, limit: 20 });
+  const query = useAnalyticsAcquisition({ days, siteId, appId, environment, dimension, model, conversionEvent, limit: 20 });
   const data = query.data ?? null;
   const rows = useMemo(() => data?.rows ?? [], [data]);
-  const savedConfig = { days, dimension, model, conversionEvent: conversionEvent ?? null, limit: 20 };
+  const savedConfig = { days, siteId, appId, environment, dimension, model, conversionEvent: conversionEvent ?? null, limit: 20 };
 
   const loadReport = (config: Record<string, unknown>) => {
     if (typeof config.days === 'number') setDays(config.days);
     if (typeof config.dimension === 'string' && (ANALYTICS_ACQUISITION_DIMENSIONS as readonly string[]).includes(config.dimension)) {
       setDimension(config.dimension as AnalyticsAcquisitionDimension);
     }
+    setScope({ siteId: typeof config.siteId === 'number' ? config.siteId : undefined, appId: typeof config.appId === 'string' ? config.appId : undefined, environment: typeof config.environment === 'string' ? config.environment as import('@zenith/shared/analytics').AnalyticsEnvironment : undefined });
     setModel(config.model === 'first_touch' ? 'first_touch' : 'last_touch');
     setConversionEvent(typeof config.conversionEvent === 'string' ? config.conversionEvent : undefined);
   };

@@ -9,6 +9,7 @@ import { usePagination } from '@/hooks/usePagination';
 import { useAnalyticsUserStats, useAnalyticsUserTimeline } from '@/hooks/queries/analytics';
 import type { AnalyticsUserStats } from '@zenith/shared/analytics';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { DAYS_OPTIONS, msToReadable, numberText, sectionStyle } from './analytics-format';
 import { SectionHeader } from './analytics-shared';
 
@@ -23,10 +24,11 @@ function nameOf(user: { username: string | null; userId: number | null; memberId
 
 export default function AnalyticsUsersTab() {
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment } = useBehaviorScope();
   const [timelineSubject, setTimelineSubject] = useState<Pick<UserStatsRow, 'distinctId' | 'tenantId'> | null>(null);
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
   const { page, pageSize, buildPagination } = usePagination({ resetKey: days });
-  const userStatsQuery = useAnalyticsUserStats(days, page, pageSize);
+  const userStatsQuery = useAnalyticsUserStats(days, page, pageSize, { siteId, appId, environment });
   const timelineQuery = useAnalyticsUserTimeline(timelineSubject);
   const data = userStatsQuery.data ?? null;
   const loading = userStatsQuery.isFetching;

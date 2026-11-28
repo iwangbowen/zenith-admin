@@ -47,7 +47,7 @@ function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { type: 'fu
   const days = clampDays(context.days, 30);
   const start = startOfDaysAgo(days);
   const windowHours = Math.min(Math.max(Number(context.conversionWindowHours) || 72, 1), 720);
-  const ctes = buildFunnelCtes({ steps: context.steps }, start, windowHours, seriesCondition);
+  const ctes = buildFunnelCtes({ steps: context.steps }, start, windowHours, seriesCondition, context);
   const target = sql.raw(`s${context.stepIndex}`);
 
   if (context.outcome === 'converted') {
@@ -86,7 +86,7 @@ function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, { type: 
     throw new HTTPException(400, { message: '目标观察周期尚未结束' });
   }
   const combine = context.outcome === 'retained' ? sql`INTERSECT` : sql`EXCEPT`;
-  return sql`WITH ${buildRetentionCtes({ mode, periodType, start, axis, seriesCondition })}
+  return sql`WITH ${buildRetentionCtes({ mode, periodType, start, axis, seriesCondition, scope: context })}
     SELECT tenant_id, distinct_id FROM cohorts WHERE cohort_date = ${context.cohortDate}
     ${combine}
     SELECT tenant_id, distinct_id FROM activity WHERE day = ${targetPeriod}`;

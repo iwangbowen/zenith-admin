@@ -22,6 +22,7 @@ export type AnalyticsSessionsParams = QueryOf<typeof analyticsContract.sessions>
 export type AnalyticsRetentionParams = BodyOf<typeof analyticsContract.retention>;
 export type AnalyticsAcquisitionParams = QueryOf<typeof analyticsContract.acquisition>;
 export type AnalyticsPerfParams = QueryOf<typeof analyticsContract.perfStats>;
+export type AnalyticsScopeParams = { siteId?: number; appId?: string; environment?: import('@zenith/shared/analytics').AnalyticsEnvironment };
 export type AnalyticsEventsParams = QueryOf<typeof analyticsContract.events>;
 export type AnalyticsMetaParams = QueryOf<typeof analyticsContract.eventMeta>;
 export type AnalyticsOverrideParams = QueryOf<typeof analyticsContract.eventOverrides>;
@@ -119,8 +120,8 @@ export function useAnalyticsTrends(range: AnalyticsRangeParams, compare = false)
   return useApiQuery(analyticsContract.trends, { query: { ...rangeQuery(range), compare: compare || undefined } });
 }
 
-export function useAnalyticsRealtime() {
-  return useApiQuery(analyticsContract.realtime, {
+export function useAnalyticsRealtime(scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.realtime, { query: scope }, {
     refetchInterval: 10_000,
     requestOptions: { silent: true },
   });
@@ -132,20 +133,20 @@ export function useAnalyticsPerfStats(params: AnalyticsPerfParams) {
 
 // ─── 页面 / 功能 / 会话 / 用户 ────────────────────────────────────────────────
 
-export function useAnalyticsPageStats(days: number, page = 1, pageSize = 20) {
-  return useApiQuery(analyticsContract.pageStats, { query: { days, page, pageSize } }, { placeholderData: keepPreviousData });
+export function useAnalyticsPageStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.pageStats, { query: { days, page, pageSize, ...scope } }, { placeholderData: keepPreviousData });
 }
 
-export function useAnalyticsFeatureStats(days: number, page = 1, pageSize = 20) {
-  return useApiQuery(analyticsContract.featureStats, { query: { days, page, pageSize } }, { placeholderData: keepPreviousData });
+export function useAnalyticsFeatureStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.featureStats, { query: { days, page, pageSize, ...scope } }, { placeholderData: keepPreviousData });
 }
 
 export function useAnalyticsSessions(params: AnalyticsSessionsParams) {
   return useApiQuery(analyticsContract.sessions, { query: params }, { placeholderData: keepPreviousData });
 }
 
-export function useAnalyticsUserStats(days: number, page = 1, pageSize = 20) {
-  return useApiQuery(analyticsContract.userStats, { query: { days, page, pageSize } }, { placeholderData: keepPreviousData });
+export function useAnalyticsUserStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.userStats, { query: { days, page, pageSize, ...scope } }, { placeholderData: keepPreviousData });
 }
 
 export function useAnalyticsUserTimeline(subject: { distinctId: string; tenantId: number | null } | null) {
@@ -194,8 +195,8 @@ export function useAnalyticsEventQuery(input: AnalyticsEventQueryInput | null) {
   });
 }
 
-export function useAnalyticsPath(days: number, startPage?: string, limit = 30) {
-  return useApiQuery(analyticsContract.path, { query: { days, limit, startPage: startPage || undefined } }, {
+export function useAnalyticsPath(days: number, startPage?: string, limit = 30, scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.path, { query: { days, limit, startPage: startPage || undefined, ...scope } }, {
     placeholderData: keepPreviousData,
   });
 }
@@ -242,12 +243,12 @@ export function useQueryMetric() {
 
 // ─── 热力图 ───────────────────────────────────────────────────────────────────
 
-export function useAnalyticsHeatmapPages(days: number) {
-  return useApiQuery(analyticsContract.heatmapPages, { query: { days } });
+export function useAnalyticsHeatmapPages(days: number, scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.heatmapPages, { query: { days, ...scope } });
 }
 
-export function useAnalyticsHeatmap(pagePath: string, componentArea: string, days: number, deviceType?: AnalyticsDeviceType, source?: AnalyticsEventSource) {
-  return useApiQuery(analyticsContract.heatmap, { query: { pagePath, componentArea: componentArea || undefined, days, deviceType, source } }, {
+export function useAnalyticsHeatmap(pagePath: string, componentArea: string, days: number, deviceType?: AnalyticsDeviceType, source?: AnalyticsEventSource, scope: AnalyticsScopeParams = {}) {
+  return useApiQuery(analyticsContract.heatmap, { query: { pagePath, componentArea: componentArea || undefined, days, deviceType, source, ...scope } }, {
     enabled: !!pagePath,
   });
 }
@@ -357,6 +358,10 @@ export function useAnalyticsIngestLookup(eventId: string | null) {
 }
 
 // ─── 站点管理 ─────────────────────────────────────────────────────────────────
+
+export function useAnalyticsScopeOptions() {
+  return useApiQuery(analyticsContract.scopeOptions);
+}
 
 export function useAnalyticsSites(params: AnalyticsSiteListParams) {
   return useApiQuery(analyticsSiteContract.sites, { query: params }, { placeholderData: keepPreviousData });

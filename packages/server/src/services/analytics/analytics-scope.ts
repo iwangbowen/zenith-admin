@@ -8,6 +8,29 @@ import { eq, type SQL } from 'drizzle-orm';
 import { analyticsSessions, userEvents } from '../../db/schema';
 import { tenantScope } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
+import type { AnalyticsEnvironment } from '@zenith/shared/analytics';
+
+export interface AnalyticsScope {
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsEnvironment;
+}
+
+export function analyticsEventScopeFilters(scope: AnalyticsScope): Array<SQL | undefined> {
+  return [
+    scope.siteId ? eq(userEvents.siteId, scope.siteId) : undefined,
+    scope.appId ? eq(userEvents.appId, scope.appId) : undefined,
+    scope.environment ? eq(userEvents.environment, scope.environment) : undefined,
+  ];
+}
+
+export function analyticsSessionScopeFilters(scope: AnalyticsScope): Array<SQL | undefined> {
+  return [
+    scope.siteId ? eq(analyticsSessions.siteId, scope.siteId) : undefined,
+    scope.appId ? eq(analyticsSessions.appId, scope.appId) : undefined,
+    scope.environment ? eq(analyticsSessions.environment, scope.environment) : undefined,
+  ];
+}
 
 export function analyticsEventScope(): SQL | undefined {
   return buildWhere(tenantScope(userEvents), eq(userEvents.isTest, false));

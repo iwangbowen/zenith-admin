@@ -8,13 +8,15 @@ import DateTimeText from '@/components/DateTimeText';
 import { renderEllipsis } from '@/utils/table-columns';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { analyticsKeys, useAnalyticsRealtime } from '@/hooks/queries/analytics';
+import { useBehaviorScope } from './behavior-scope-context';
 import { numberText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
 export default function AnalyticsRealtimeTab() {
+  const { siteId, appId, environment } = useBehaviorScope();
   const palette = useChartPalette();
   const queryClient = useQueryClient();
-  const realtimeQuery = useAnalyticsRealtime();
+  const realtimeQuery = useAnalyticsRealtime({ siteId, appId, environment });
   const data = realtimeQuery.data ?? null;
   const loading = realtimeQuery.isFetching;
 

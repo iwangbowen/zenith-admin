@@ -12,7 +12,7 @@ import {
   batchInsertEvents, getOverview, getTrends, getPageStats, getFeatureStats, getHeatmapData,
   getHeatmapPageList, getUserStats, listSessions, getPathAnalysis,
   getUserTimeline, getPerfStats, getRealtime, listAnalyticsEvents,
-  getEventDetail, cleanAnalyticsEvents, getSessionTimeline,
+  getEventDetail, cleanAnalyticsEvents, getSessionTimeline, getScopeOptions,
 } from '../../services/analytics/analytics.service';
 import { getFunnel, getRetention } from '../../services/analytics/analytics-conversion.service';
 import { getAcquisitionReport } from '../../services/analytics/analytics-acquisition.service';
@@ -73,7 +73,7 @@ const trendsRoute = defineContractRoute(analyticsContract.trends, {
 });
 
 const realtimeRoute = defineContractRoute(analyticsContract.realtime, {
-  handler: async (c) => c.json(okBody(await getRealtime()), 200),
+  handler: async (c) => c.json(okBody(await getRealtime(c.req.valid('query'))), 200),
 });
 
 // ─── 页面/功能/热力图/用户 ────────────────────────────────────────────────────
@@ -259,6 +259,10 @@ const ingestLookupRoute = defineContractRoute(analyticsContract.ingestLookup, {
 });
 
 // ─── 数据聚合 ─────────────────────────────────────────────────────────────────
+const scopeOptionsRoute = defineContractRoute(analyticsContract.scopeOptions, {
+  handler: async (c) => c.json(okBody(await getScopeOptions()), 200),
+});
+
 const rollupGetRoute = defineContractRoute(analyticsContract.rollup, {
   handler: async (c) => c.json(okBody(await getRollupSummary(c.req.valid('query').days)), 200),
 });
@@ -342,6 +346,7 @@ r.openapiRoutes([
 r.openapiRoutes([
   qualityRoute, debugEventsRoute,
   ingestDiagnosticsRoute, ingestReceiptsRoute, ingestLookupRoute,
+  scopeOptionsRoute,
   rollupGetRoute, rollupRebuildRoute,
   segmentListRoute, segmentCreateRoute, segmentDetailRoute, segmentUpdateRoute, segmentDeleteRoute,
   segmentMembersRoute, segmentMaterializeRoute,

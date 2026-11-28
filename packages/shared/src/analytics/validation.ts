@@ -485,6 +485,9 @@ export type FunnelStepInput = z.infer<typeof funnelStepSchema>;
 
 export const funnelQuerySchema = z.object({
   days: z.number().int().min(1).max(365).default(30),
+  siteId: z.number().int().positive().optional(),
+  appId: z.string().max(64).optional(),
+  environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
   steps: z.array(funnelStepSchema).min(2).max(10),
   /** 转化窗口（小时）：首步到末步必须在该窗口内完成，默认 72 */
   conversionWindowHours: z.number().int().min(1).max(720).default(72),
@@ -554,6 +557,9 @@ export const analyticsRetentionPeriodTypeSchema = z.enum(ANALYTICS_RETENTION_PER
 export const retentionQuerySchema = z.object({
   // 上限按 periodType 在服务端二次收敛：周/月留存需要远超 60 天的回溯窗口
   days: z.number().int().min(1).max(ANALYTICS_RETENTION_MAX_DAYS).optional(),
+  siteId: z.number().int().positive().optional(),
+  appId: z.string().max(64).optional(),
+  environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
   mode: analyticsRetentionModeSchema.default('first_seen'),
   periodType: analyticsRetentionPeriodTypeSchema.default('day'),
   maxPeriods: z.number().int().min(1).max(ANALYTICS_RETENTION_MAX_PERIODS).optional(),
@@ -578,6 +584,9 @@ export const analyticsAcquisitionQuerySchema = z.object({
 const analyticsDrillFunnelContextSchema = z.object({
   type: z.literal('funnel'),
   days: z.number().int().min(1).max(365).default(30),
+  siteId: z.number().int().positive().optional(),
+  appId: z.string().max(64).optional(),
+  environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
   steps: z.array(funnelStepSchema).min(2).max(10),
   conversionWindowHours: z.number().int().min(1).max(720).default(72),
   comparison: analyticsComparisonSchema.default({ type: 'none' }),
@@ -591,6 +600,9 @@ const analyticsDrillFunnelContextSchema = z.object({
 const analyticsDrillRetentionContextSchema = z.object({
   type: z.literal('retention'),
   days: z.number().int().min(1).max(ANALYTICS_RETENTION_MAX_DAYS).optional(),
+  siteId: z.number().int().positive().optional(),
+  appId: z.string().max(64).optional(),
+  environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
   mode: analyticsRetentionModeSchema.default('first_seen'),
   periodType: analyticsRetentionPeriodTypeSchema.default('day'),
   comparison: analyticsComparisonSchema.default({ type: 'none' }),
@@ -624,6 +636,7 @@ export const analyticsEventQuerySchema = z.object({
   /** 事件名过滤（最多 20 个，OR 语义） */
   eventNames: z.array(z.string().min(1).max(128)).max(20).optional(),
   source: z.enum(ANALYTICS_EVENT_SOURCES).optional(),
+  siteId: z.number().int().positive().optional(),
   appId: z.string().max(64).optional(),
   environment: z.enum(ANALYTICS_ENVIRONMENTS).optional(),
   deviceType: z.enum(ANALYTICS_DEVICE_TYPES).optional(),

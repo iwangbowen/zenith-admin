@@ -13,6 +13,7 @@ import { ANALYTICS_PATH_EXIT_PAGE } from '@zenith/shared/analytics';
 import { SearchButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { DAYS_OPTIONS, chartColor, getRouteSegments, numberText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
@@ -57,6 +58,7 @@ type PathLinkRow = PathLink & { id: string; sourceLabel: string; targetLabel: st
 export default function AnalyticsPathTab() {
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment } = useBehaviorScope();
   const [linkLimit, setLinkLimit] = useState(30);
   // 起点页面经「查询」/ 回车提交；天数 / 链路数切换（resetKey）回到第 1 页
   const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, applySearch } = useListSearch<PathSearchParams>({
@@ -65,7 +67,7 @@ export default function AnalyticsPathTab() {
     resetKey: [days, linkLimit],
   });
   const startPage = submittedParams.startPage.trim();
-  const pathQuery = useAnalyticsPath(days, startPage, linkLimit);
+  const pathQuery = useAnalyticsPath(days, startPage, linkLimit, { siteId, appId, environment });
   const data = pathQuery.data ?? null;
   const loading = pathQuery.isFetching;
 

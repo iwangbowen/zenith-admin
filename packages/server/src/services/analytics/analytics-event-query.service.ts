@@ -144,6 +144,7 @@ export async function queryEvents(input: AnalyticsEventQuery): Promise<Analytics
     lte(userEvents.createdAt, end),
     input.eventNames && input.eventNames.length > 0 ? inArray(userEvents.eventName, input.eventNames.slice(0, 20)) : undefined,
     input.source ? eq(userEvents.source, input.source) : undefined,
+    input.siteId ? eq(userEvents.siteId, input.siteId) : undefined,
     input.appId ? eq(userEvents.appId, input.appId) : undefined,
     input.environment ? eq(userEvents.environment, input.environment) : undefined,
     input.deviceType ? eq(userEvents.deviceType, input.deviceType) : undefined,

@@ -20,7 +20,7 @@ import { localDate, localTrunc } from '../../lib/datetime-sql';
 import { buildJsonPropertyCondition } from './analytics-property-filter';
 import { breakdownValueSql, resolveComparisonSeries } from './analytics-breakdown';
 import { ensureSegmentAccessible } from './analytics-segments.service';
-import { analyticsEventScope } from './analytics-scope';
+import { analyticsEventScope, analyticsEventScopeFilters, type AnalyticsScope } from './analytics-scope';
 
 // ════════════════════════════════════════════════════════════════════════════
 // 漏斗分析（有序转化：严格步骤先后顺序 + 转化窗口）
@@ -63,7 +63,7 @@ export async function getFunnel(input: FunnelQuery): Promise<FunnelResult> {
   );
 
   const results = await Promise.all(
-    series.map(async (s) => ({ meta: s, data: await runFunnel(input, start, windowHours, s.condition) })),
+    series.map(async (s) => ({ meta: s, data: await runFunnel(input, start, windowHours, s.condition, input) })),
   );
 
   return {
@@ -78,8 +78,9 @@ async function runFunnel(
   start: Date,
   windowHours: number,
   seriesCondition?: SQL,
+  scope?: AnalyticsScope,
 ): Promise<{ steps: FunnelStepResult[]; totalUsers: number; overallConversionRate: number }> {
-  const ctes = buildFunnelCtes(input, start, windowHours, seriesCondition);
+  const ctes = buildFunnelCtes(input, start, windowHours, seriesCondition, scope);
   const countSelects = input.steps.map((_, i) => sql`(SELECT COUNT(*) FROM ${sql.raw(`s${i}`)})::int AS ${sql.raw(`c${i}`)}`);
   const avgSelects = input.steps.map((_, i) => (i === 0
     ? sql`NULL::float AS ${sql.raw(`a${i}`)}`
@@ -117,11 +118,12 @@ export function buildFunnelCtes(
   start: Date,
   windowHours: number,
   seriesCondition?: SQL,
+  scope?: AnalyticsScope,
 ): SQL[] {
   return input.steps.map((step, i) => {
     const stepConditions = buildStepConditions(step);
     if (i === 0) {
-      const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId), ...stepConditions, analyticsEventScope())!;
+      const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId), ...stepConditions, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope())!;
       return sql`${sql.raw(`s${i}`)} AS (
         SELECT tenant_id, distinct_id, first_at, step_at, step_id, NULL::bigint AS step_delta_ms
         FROM (
@@ -135,7 +137,7 @@ export function buildFunnelCtes(
         ) first_step WHERE in_series
       )`;
     }
-    const where = buildWhere(isNotNull(userEvents.distinctId), ...stepConditions, analyticsEventScope())!;
+    const where = buildWhere(isNotNull(userEvents.distinctId), ...stepConditions, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope())!;
     const prevAlias = sql.raw(`s${i - 1}`);
     return sql`${sql.raw(`s${i}`)} AS (
       SELECT prev.tenant_id, prev.distinct_id,
@@ -191,6 +193,9 @@ async function segmentDisplayName(segmentId: number): Promise<string> {
 
 export interface RetentionQuery {
   days?: unknown;
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsScope['environment'];
   mode?: AnalyticsRetentionMode;
   periodType?: AnalyticsRetentionPeriodType;
   maxPeriods?: unknown;
@@ -259,7 +264,7 @@ export async function getRetention(input: RetentionQuery): Promise<RetentionResu
   );
 
   const series = await Promise.all(resolved.map(async (s) => {
-    const matrix = await loadRetentionMatrix({ mode, periodType, start, axis, seriesCondition: s.condition });
+    const matrix = await loadRetentionMatrix({ mode, periodType, start, axis, seriesCondition: s.condition, scope: input });
     const cohorts = buildRetentionCohorts(axis, periods, matrix);
     return { key: s.key, label: s.label, cohorts, ...summarizeRetention(cohorts, periods) };
   }));
@@ -273,16 +278,17 @@ interface RetentionMatrixInput {
   start: Date;
   axis: string[];
   seriesCondition?: SQL;
+  scope?: AnalyticsScope;
 }
 
 /** Shared cohort and activity sets for the matrix and its drill-down. */
 export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
-  const { mode, periodType, start, axis, seriesCondition } = input;
+  const { mode, periodType, start, axis, seriesCondition, scope } = input;
   const axisStart = axis[0];
   const axisEnd = axis[axis.length - 1];
   const activityWhere = buildWhere(
     gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
-    seriesCondition, analyticsEventScope(),
+    seriesCondition, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope(),
   )!;
   const activityPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
   const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));

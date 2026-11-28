@@ -9,6 +9,7 @@ import { useAnalyticsFeatureStats } from '@/hooks/queries/analytics';
 import { renderEllipsis } from '@/utils/table-columns';
 import type { FeatureStats } from '@zenith/shared/analytics';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { CHART_TOP_N, DAYS_OPTIONS, elementDisplayName, numberText, sectionStyle } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
@@ -64,10 +65,11 @@ function buildFeatureTreemap(rows: readonly FeatureStatsRow[]): TreemapNode {
 export default function AnalyticsFeatureTab() {
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment } = useBehaviorScope();
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
   const { page, pageSize, buildPagination } = usePagination({ resetKey: days });
-  const chartQuery = useAnalyticsFeatureStats(days, 1, CHART_TOP_N);
-  const featureStatsQuery = useAnalyticsFeatureStats(days, page, pageSize);
+  const chartQuery = useAnalyticsFeatureStats(days, 1, CHART_TOP_N, { siteId, appId, environment });
+  const featureStatsQuery = useAnalyticsFeatureStats(days, page, pageSize, { siteId, appId, environment });
   const data = featureStatsQuery.data ?? null;
   const loading = featureStatsQuery.isFetching;
   // 排名是全局序号，不能用当前页下标，否则第 2 页又从 #1 开始

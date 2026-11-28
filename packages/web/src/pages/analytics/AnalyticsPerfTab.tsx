@@ -27,6 +27,7 @@ import type {
 } from '@zenith/shared/analytics';
 import { useAnalyticsPerfStats } from '@/hooks/queries/analytics';
 import { useBehaviorDays, BEHAVIOR_DAYS_OPTIONS } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 
 const MIN_RELIABLE_SAMPLES = 100;
 
@@ -42,6 +43,7 @@ const RATING_COLORS = { good: 'green', 'needs-improvement': 'orange', poor: 'red
 export default function AnalyticsPerfTab() {
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId: scopeAppId, environment: scopeEnvironment } = useBehaviorScope();
   const [appId, setAppId] = useState('');
   const [route, setRoute] = useState('');
   const [environment, setEnvironment] = useState<AnalyticsEnvironment | undefined>();
@@ -54,9 +56,10 @@ export default function AnalyticsPerfTab() {
 
   const query = useAnalyticsPerfStats({
     days,
-    appId: debouncedAppId || undefined,
+    siteId,
+    appId: debouncedAppId || scopeAppId,
     pagePath: debouncedRoute || undefined,
-    environment,
+    environment: environment ?? scopeEnvironment,
     deviceType,
     metric,
     groupBy,

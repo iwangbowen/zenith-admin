@@ -18,16 +18,20 @@ import type {
   AnalyticsAcquisitionResult,
   AnalyticsAcquisitionRow,
   AnalyticsAttributionModel,
+  AnalyticsEnvironment,
 } from '@zenith/shared/analytics';
 import { ANALYTICS_ACQUISITION_CHANNEL_LABELS } from '@zenith/shared/analytics';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
 import { formatDate } from '../../lib/datetime';
-import { analyticsEventScope } from './analytics-scope';
+import { analyticsEventScope, analyticsEventScopeFilters } from './analytics-scope';
 import { buildWhere } from '../../lib/where-helpers';
 import { breakdownLabel, breakdownValueSql } from './analytics-breakdown';
 
 export interface AcquisitionQuery {
   days?: number;
+  siteId?: number;
+  appId?: string;
+  environment?: AnalyticsEnvironment;
   dimension?: AnalyticsAcquisitionDimension;
   model?: AnalyticsAttributionModel;
   conversionEvent?: string;
@@ -52,7 +56,7 @@ export async function getAcquisitionReport(input: AcquisitionQuery): Promise<Ana
   const dimExpr = breakdownValueSql(dimension);
   const now = new Date();
   const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, now),
-    isNotNull(userEvents.distinctId), analyticsEventScope())!;
+    isNotNull(userEvents.distinctId), ...analyticsEventScopeFilters(input), analyticsEventScope())!;
   const startParam = sql`${start.toISOString()}::timestamptz`;
   const touchOrder = model === 'first_touch' ? sql`ASC` : sql`DESC`;
   const conversionCondition = conversionEvent ? eq(userEvents.eventName, conversionEvent) : sql`FALSE`;

@@ -7,19 +7,21 @@ import { DateRangeFilter } from '@/components/search-filters';
 import { formatDateRangeValuesForApi } from '@/utils/date';
 import { useAnalyticsOverview, useAnalyticsTrends } from '@/hooks/queries/analytics';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { ACCENT_COLORS, DAYS_OPTIONS, msToReadable, numberText, percentText, sectionStyle, type ChartRow } from './analytics-format';
 import { ChartPlaceholder, DeltaText, SectionHeader } from './analytics-shared';
 
 export default function AnalyticsOverviewTab() {
   const palette = useChartPalette();
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment } = useBehaviorScope();
   const [customRange, setCustomRange] = useState<[Date, Date] | null>(null);
   const [compare, setCompare] = useState(false);
   const range = useMemo(() => {
-    if (!customRange) return { days };
+    if (!customRange) return { days, siteId, appId, environment };
     const [startDate, endDate] = formatDateRangeValuesForApi(customRange);
-    return { days, startDate, endDate };
-  }, [customRange, days]);
+    return { days, startDate, endDate, siteId, appId, environment };
+  }, [appId, customRange, days, environment, siteId]);
   const overviewQuery = useAnalyticsOverview(range);
   const trendsQuery = useAnalyticsTrends(range, compare);
   const overview = overviewQuery.data ?? null;

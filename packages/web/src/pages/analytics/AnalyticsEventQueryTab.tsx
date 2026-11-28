@@ -18,6 +18,7 @@ import { ANALYTICS_DEVICE_TYPE_OPTIONS, ANALYTICS_ENVIRONMENT_OPTIONS, ANALYTICS
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { DateRangeFilter, FilterSelect } from '@/components/search-filters';
 import { AnalyticsSavedReportControls } from './analytics-saved-reports';
+import { useBehaviorScope } from './behavior-scope-context';
 
 const DAY_OPTIONS = [7, 14, 30, 90].map((value) => ({ value, label: `近 ${value} 天` }));
 
@@ -77,7 +78,7 @@ function toPropertyFilter(draft: PropertyFilterDraft): AnalyticsSegmentPropertyF
 }
 
 /** 已提交条件 → 查询 body（分页参数不在其中：翻页只改 page/pageSize，不算一次新的查询提交） */
-function toQueryInput(submitted: EventQueryDraft): AnalyticsEventQueryInput {
+function toQueryInput(submitted: EventQueryDraft, scope?: { siteId?: number; appId?: string; environment?: AnalyticsEnvironment }): AnalyticsEventQueryInput {
   const propertyFilters = submitted.propertyFilters
     .map(toPropertyFilter)
     .filter((f): f is AnalyticsSegmentPropertyFilter => f != null);
@@ -87,8 +88,9 @@ function toQueryInput(submitted: EventQueryDraft): AnalyticsEventQueryInput {
     ...compactParams({
       eventNames: submitted.eventNames.length ? submitted.eventNames.slice(0, 20) : undefined,
       source: submitted.source,
-      appId: submitted.appId?.trim(),
-      environment: submitted.environment,
+      siteId: scope?.siteId,
+      appId: submitted.appId?.trim() || scope?.appId,
+      environment: submitted.environment ?? scope?.environment,
       deviceType: submitted.deviceType,
       segmentId: submitted.segmentId,
       propertyFilters: propertyFilters.length ? propertyFilters : undefined,
@@ -124,7 +126,8 @@ export default function AnalyticsEventQueryTab() {
     handleSearch, handleReset, applySearch,
   } = useListSearch<EventQueryDraft>({ defaults: defaultDraft, listKey: analyticsKeys.eventQueries });
   const palette = useChartPalette();
-  const submittedBody = useMemo(() => toQueryInput(submittedParams), [submittedParams]);
+  const { siteId, appId: scopeAppId, environment: scopeEnvironment } = useBehaviorScope();
+  const submittedBody = useMemo(() => toQueryInput(submittedParams, { siteId, appId: scopeAppId, environment: scopeEnvironment }), [submittedParams, siteId, scopeAppId, scopeEnvironment]);
   const savedConfig = useMemo<Record<string, unknown>>(() => ({
     days: submittedParams.days,
     dateRange: submittedParams.dateRange ? submittedParams.dateRange.map((date) => date.toISOString()) : null,

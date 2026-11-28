@@ -179,6 +179,7 @@ export const analyticsSessions = pgTable('analytics_sessions', {
   source: analyticsEventSourceEnum().notNull().default('web_admin'),
   appId: varchar({ length: 64 }).notNull().default('admin'),
   environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
+  siteId: integer().references((): AnyPgColumn => analyticsSites.id, { onDelete: 'set null' }),
   isTest: boolean().notNull().default(false),
   memberId: integer().references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
   ...timestampColumns(),

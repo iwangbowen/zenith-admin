@@ -7,6 +7,7 @@ import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { analyticsKeys, useAnalyticsSessions, useSessionTimeline } from '@/hooks/queries/analytics';
+import { useBehaviorScope } from './behavior-scope-context';
 import type { SessionListItem } from '@zenith/shared/analytics';
 import { ANALYTICS_DEVICE_TYPE_OPTIONS, USER_BEHAVIOR_EVENT_TYPE_LABELS } from '@zenith/shared/analytics';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
@@ -90,6 +91,7 @@ function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () 
 }
 
 export default function AnalyticsSessionsTab() {
+  const { siteId, appId, environment } = useBehaviorScope();
   // 搜索状态：draft 绑输入框，submitted 进 query key；查询 / 重置回到第 1 页并失效会话列表
   const {
     bind,
@@ -101,6 +103,7 @@ export default function AnalyticsSessionsTab() {
     defaults: defaultSearchParams,
     listKey: analyticsKeys.sessionsLists,
     pageSize: 20,
+    params: { siteId, appId, environment },
     useList: useAnalyticsSessions,
     toQuery: (s) => ({ username: s.username.trim(), deviceType: s.deviceType }),
   });

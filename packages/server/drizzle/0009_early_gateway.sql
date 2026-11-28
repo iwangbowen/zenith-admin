@@ -1,0 +1,2 @@
+ALTER TABLE "analytics_sessions" ADD COLUMN "site_id" integer;--> statement-breakpoint
+ALTER TABLE "analytics_sessions" ADD CONSTRAINT "analytics_sessions_site_id_analytics_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."analytics_sites"("id") ON DELETE set null ON UPDATE no action;

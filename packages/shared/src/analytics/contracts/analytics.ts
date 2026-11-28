@@ -87,11 +87,19 @@ export const analyticsSiteKeyQuery = z.object({
   siteKey: siteKeyQueryField,
 });
 
+/** 分析报表通用范围：站点 / 应用 / 环境 */
+export const analyticsScopeQuery = z.object({
+  siteId: idQuery('站点 ID'),
+  appId: z.string().max(64).optional().meta({ description: '应用标识' }),
+  environment: queryEnum(ANALYTICS_ENVIRONMENTS),
+});
+
 /** 统计区间：优先自定义 startDate / endDate（含端点日），否则最近 days 天 */
 export const analyticsRangeQuery = z.object({
   days: daysQuery(365, 30),
   startDate: dateOnly.optional().meta({ description: '区间起始日（YYYY-MM-DD）' }),
   endDate: dateOnly.optional().meta({ description: '区间结束日（YYYY-MM-DD）' }),
+  ...analyticsScopeQuery.shape,
 });
 
 export const analyticsTrendsQuery = analyticsRangeQuery.extend({
@@ -100,9 +108,12 @@ export const analyticsTrendsQuery = analyticsRangeQuery.extend({
 
 export const analyticsDaysQuery = z.object({ days: daysQuery(365, 30) });
 
+export const analyticsScopedDaysQuery = analyticsDaysQuery.extend({ ...analyticsScopeQuery.shape });
+
 /** Web Vitals 性能看板：统一筛选 + 拆分维度 + 趋势指标 */
 export const analyticsPerfQuery = z.object({
   days: daysQuery(365, 30),
+  siteId: idQuery('站点 ID'),
   appId: z.string().max(64).optional().meta({ description: '应用标识' }),
   environment: queryEnum(ANALYTICS_ENVIRONMENTS),
   deviceType: queryEnum(ANALYTICS_DEVICE_TYPES),
@@ -111,7 +122,10 @@ export const analyticsPerfQuery = z.object({
   groupBy: queryEnum(ANALYTICS_PERF_GROUP_DIMENSIONS).default('route').meta({ description: '拆分维度' }),
 });
 
-export const analyticsPagedDaysQuery = paginationQuery.extend({ days: daysQuery(365, 30) });
+export const analyticsPagedDaysQuery = paginationQuery.extend({
+  days: daysQuery(365, 30),
+  ...analyticsScopeQuery.shape,
+});
 
 export const analyticsFeatureStatsQuery = analyticsPagedDaysQuery.extend({
   pagePath: z.string().optional(),
@@ -123,11 +137,13 @@ export const analyticsHeatmapQuery = z.object({
   days: daysQuery(365, 30),
   deviceType: queryEnum(ANALYTICS_DEVICE_TYPES),
   source: queryEnum(ANALYTICS_EVENT_SOURCES),
+  ...analyticsScopeQuery.shape,
 });
 
 export const analyticsSessionListQuery = paginationQuery.extend({
   username: z.string().optional(),
   deviceType: queryEnum(ANALYTICS_DEVICE_TYPES),
+  ...analyticsScopeQuery.shape,
 });
 
 export const analyticsAcquisitionQuery = z.object({
@@ -136,12 +152,14 @@ export const analyticsAcquisitionQuery = z.object({
   model: z.enum(ANALYTICS_ATTRIBUTION_MODELS).default('last_touch'),
   conversionEvent: z.string().max(128).optional().meta({ description: '转化事件名；留空则只看流量结构，不算转化' }),
   limit: z.coerce.number().int().min(1).max(50).default(20),
+  ...analyticsScopeQuery.shape,
 });
 
 export const analyticsPathQuery = z.object({
   days: daysQuery(365, 30),
   limit: z.coerce.number().int().min(1).max(100).default(30).meta({ description: '保留的跳转边数上限' }),
   startPage: z.string().max(256).optional(),
+  ...analyticsScopeQuery.shape,
 });
 
 export const analyticsUserTimelineQuery = z.object({
@@ -199,6 +217,17 @@ export const analyticsDebugEventsQuery = paginationQuery.extend({
 
 export const analyticsRollupQuery = z.object({ days: daysQuery(730, 30) });
 
+export const analyticsScopeOptionsSchema = z.object({
+  sites: z.array(z.object({
+    id: z.int(),
+    name: z.string(),
+    appId: z.string(),
+  })),
+  appIds: z.array(z.string()),
+}).meta({ id: 'AnalyticsScopeOptions' });
+
+export type AnalyticsScopeOptions = z.infer<typeof analyticsScopeOptionsSchema>;
+
 export const analyticsSegmentListQuery = paginationQuery.extend({
   keyword: keywordQuery(),
   status: queryEnum(ANALYTICS_EVENT_OVERRIDE_STATUSES),
@@ -214,13 +243,13 @@ export const analyticsContract = defineContract('/api/analytics', {
   // 概览 / 趋势 / 实时
   overview: op.get('/overview', { access: { permission: 'analytics:view' }, query: analyticsRangeQuery, response: analyticsOverviewSchema, summary: '概览 KPI' }),
   trends: op.get('/trends', { access: { permission: 'analytics:view' }, query: analyticsTrendsQuery, response: trendSeriesSchema, summary: 'PV/UV/会话/事件趋势' }),
-  realtime: op.get('/realtime', { access: { permission: 'analytics:view' }, response: realtimeStatsSchema, summary: '实时概况' }),
+  realtime: op.get('/realtime', { access: { permission: 'analytics:view' }, query: analyticsScopeQuery, response: realtimeStatsSchema, summary: '实时概况' }),
 
   // 页面 / 功能 / 热力图 / 用户
   pageStats: op.get('/page-stats', { access: { permission: 'analytics:view' }, query: analyticsPagedDaysQuery, response: pageStatsSchema, summary: '页面停留统计' }),
   featureStats: op.get('/feature-stats', { access: { permission: 'analytics:view' }, query: analyticsFeatureStatsQuery, response: featureStatsSchema, summary: '功能使用统计' }),
   heatmap: op.get('/heatmap', { access: { permission: 'analytics:view' }, query: analyticsHeatmapQuery, response: heatmapDataSchema, summary: '点击热力图' }),
-  heatmapPages: op.get('/heatmap-pages', { access: { permission: 'analytics:view' }, query: analyticsDaysQuery, response: heatmapPageListSchema, summary: '热力图页面列表' }),
+  heatmapPages: op.get('/heatmap-pages', { access: { permission: 'analytics:view' }, query: analyticsScopedDaysQuery, response: heatmapPageListSchema, summary: '热力图页面列表' }),
   userStats: op.get('/user-stats', { access: { permission: 'analytics:view' }, query: analyticsPagedDaysQuery, response: analyticsUserStatsSchema, summary: '用户行为统计' }),
 
   // 会话 / 漏斗 / 留存 / 获客 / 下钻 / 事件分析 / 路径 / 时间线 / 性能
@@ -283,6 +312,7 @@ export const analyticsContract = defineContract('/api/analytics', {
   ingestLookup: op.get('/ingest-receipts/{eventId}', { access: { permission: 'analytics:data:detail' }, params: analyticsIngestLookupParams, response: analyticsIngestLookupSchema, summary: '按 eventId 查采集链路' }),
 
   rollup: op.get('/rollup', { access: { permission: 'analytics:data:view' }, query: analyticsRollupQuery, response: analyticsRollupSummarySchema, summary: '每日聚合数据' }),
+  scopeOptions: op.get('/scope-options', { access: { permission: 'analytics:view' }, response: analyticsScopeOptionsSchema, summary: '分析范围下拉选项（站点 / 应用）' }),
   rebuildRollup: op.post('/rollup/rebuild', { access: { permission: 'analytics:manage' }, audit: '提交重建每日聚合任务', query: analyticsRollupQuery, response: asyncTaskSchema, summary: '重建每日聚合（异步任务）' }),
 
   // 用户分群 CRUD + 成员物化

@@ -11,6 +11,7 @@ import type { AnalyticsEventSource, HeatmapData, HeatmapElementItem, HeatmapPage
 import { ANALYTICS_DEVICE_TYPE_OPTIONS, ANALYTICS_EVENT_SOURCE_OPTIONS } from '@zenith/shared/analytics';
 import { FilterSelect } from '@/components/search-filters';
 import { useBehaviorDays } from './behavior-days-context';
+import { useBehaviorScope } from './behavior-scope-context';
 import { DAYS_OPTIONS, elementDisplayName, numberText, sectionStyle, type DeviceFilter } from './analytics-format';
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
@@ -91,13 +92,14 @@ type RageClickRow = HeatmapRageClickItem & { id: string };
 
 export default function AnalyticsHeatmapTab() {
   const [days, setDays] = useBehaviorDays();
+  const { siteId, appId, environment } = useBehaviorScope();
   const [pagePath, setPagePath] = useState('');
   const [componentArea, setComponentArea] = useState('');
   const [deviceType, setDeviceType] = useState<DeviceFilter | undefined>();
   const [source, setSource] = useState<AnalyticsEventSource | undefined>();
-  const pagesQuery = useAnalyticsHeatmapPages(days);
+  const pagesQuery = useAnalyticsHeatmapPages(days, { siteId, appId, environment });
   const pages = pagesQuery.data?.pages ?? EMPTY_HEATMAP_PAGES;
-  const heatmapQuery = useAnalyticsHeatmap(pagePath, componentArea, days, deviceType, source);
+  const heatmapQuery = useAnalyticsHeatmap(pagePath, componentArea, days, deviceType, source, { siteId, appId, environment });
   const data = heatmapQuery.data ?? null;
   const pagesLoading = pagesQuery.isFetching;
   const loading = heatmapQuery.isFetching;
