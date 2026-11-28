@@ -4,6 +4,7 @@
  */
 import { TOKEN_KEY } from '@zenith/shared/core';
 import type { FrontendErrorType, ErrorLevel } from '@zenith/shared/analytics';
+import { redactAnalyticsText, stripAnalyticsUrl } from '@zenith/shared/analytics';
 import { getBreadcrumbs } from './breadcrumbs';
 import { analyticsRequestHeaders } from './http';
 import { getActiveReplayId, notifyReplayTrigger } from './replay';
@@ -11,7 +12,7 @@ import { analyticsStorageKey } from './runtime-config';
 import type { AnalyticsRuntimeBaseConfig } from './runtime-config';
 
 const SESSION_KEY = 'zenith_tracker_sid';
-let reportingPolicy = { ready: false, enabled: true, trackErrors: true, respectDnt: false };
+let reportingPolicy = { ready: false, enabled: true, trackErrors: true, respectDnt: false, blacklistPaths: [] as string[] };
 
 // ─── 运行时参数化（与 tracker.ts 的 configureTracker 单向同步，避免循环依赖）───
 export interface ErrorReporterRuntimeConfig extends AnalyticsRuntimeBaseConfig {
@@ -66,14 +67,15 @@ export function getRelease(): string | undefined {
 const recent = new Map<string, number>();
 const DEDUP_TTL = 10_000;
 
-export function configureErrorReporting(policy: Readonly<Omit<typeof reportingPolicy, 'ready'>>): void {
-  reportingPolicy = { ready: true, ...policy };
+export function configureErrorReporting(policy: Readonly<Omit<typeof reportingPolicy, 'ready' | 'blacklistPaths'> & { blacklistPaths?: string[] }>): void {
+  reportingPolicy = { ready: true, ...policy, blacklistPaths: policy.blacklistPaths ?? [] };
 }
 
 function isReportingEnabled(): boolean {
   if (!reportingPolicy.ready || !reportingPolicy.enabled || !reportingPolicy.trackErrors) return false;
   if (reportingPolicy.respectDnt && (navigator.doNotTrack === '1' || (globalThis as { doNotTrack?: string }).doNotTrack === '1')) return false;
   if (!runtime.consentProvider()) return false;
+  if (reportingPolicy.blacklistPaths.some(path => path && globalThis.location.pathname.startsWith(path))) return false;
   return true;
 }
 
@@ -96,12 +98,12 @@ export function reportError(errorType: FrontendErrorType, message: string, optio
     const payload = {
       errorType,
       level: options?.level,
-      message: message.slice(0, 2000),
-      stack: options?.stack?.slice(0, 16_000),
-      sourceUrl: options?.sourceUrl?.slice(0, 512),
+      message: redactAnalyticsText(message).slice(0, 2000),
+      stack: options?.stack && redactAnalyticsText(options.stack).slice(0, 16_000),
+      sourceUrl: options?.sourceUrl && stripAnalyticsUrl(options.sourceUrl).slice(0, 512),
       lineNo: options?.lineNo,
       colNo: options?.colNo,
-      pageUrl: globalThis.location.href.slice(0, 512),
+      pageUrl: stripAnalyticsUrl(globalThis.location.href).slice(0, 512),
       release: getRelease(),
       sessionId,
       replayId,
@@ -109,7 +111,7 @@ export function reportError(errorType: FrontendErrorType, message: string, optio
       context: options?.context,
       httpStatus: options?.httpStatus,
       httpMethod: options?.httpMethod,
-      httpUrl: options?.httpUrl,
+      httpUrl: options?.httpUrl && stripAnalyticsUrl(options.httpUrl),
       correlationId: options?.correlationId?.slice(0, 64),
       // 强制覆盖平台字段：调用方不可伪造 source/appId/environment
       source: runtime.source,

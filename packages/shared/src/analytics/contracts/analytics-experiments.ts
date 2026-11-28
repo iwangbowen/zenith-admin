@@ -29,6 +29,7 @@ export type AnalyticsExperiment = z.infer<typeof analyticsExperimentSchema>;
 
 /** 分流结果（SDK getVariant） */
 export const analyticsExperimentAssignmentSchema = z.object({
+  experimentId: z.int(),
   expKey: z.string(),
   variantKey: z.string(),
 }).meta({ id: 'AnalyticsExperimentAssignment' });

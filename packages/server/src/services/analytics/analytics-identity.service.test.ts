@@ -45,7 +45,7 @@ describe('analytics-identity.service', () => {
     vi.clearAllMocks();
     dbInsert.mockReturnValue({ values: () => ({ onConflictDoNothing: async () => undefined }) });
     dbSelect.mockReturnValue({ from: () => ({ where: async () => [] }) });
-    txUpdate.mockReturnValue({ set: () => ({ where: async () => undefined }) });
+    txUpdate.mockReturnValue({ set: () => ({ where: () => ({ returning: async () => [] }) }) });
     txDelete.mockReturnValue({ where: async () => undefined });
     transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
       cb({ update: txUpdate, execute: txExecute, delete: txDelete }));
@@ -92,8 +92,15 @@ describe('analytics-identity.service', () => {
   });
 
   it('processIdentityBindings 单个绑定失败时记 warn 且不抛出', async () => {
+    dbSelect.mockReturnValue({ from: () => ({ where: async () => [binding] }) });
     transaction.mockRejectedValueOnce(new Error('deadlock'));
     await expect(processIdentityBindings([binding])).resolves.toBeUndefined();
     expect(loggerWarn).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not merge anonymized events into a different account after the first binding', async () => {
+    dbSelect.mockReturnValue({ from: () => ({ where: async () => [{ ...binding, distinctId: 'u:41' }] }) });
+    await processIdentityBindings([binding]);
+    expect(transaction).not.toHaveBeenCalled();
   });
 });

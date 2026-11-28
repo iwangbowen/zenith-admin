@@ -1,19 +1,23 @@
-import { and, desc, eq, inArray, ne, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import type { QueryOutputOf } from '@zenith/shared/core';
+import type { BodyOf, QueryOutputOf } from '@zenith/shared/core';
 import { analyticsCampaignContract } from '@zenith/shared/analytics';
 import type { CreateAnalyticsCampaignInput, UpdateAnalyticsCampaignInput } from '@zenith/shared/analytics';
 import { db } from '../../db';
-import { analyticsSegmentCampaigns, analyticsUserSegments, emailTemplates, inAppTemplates, shortLinks, smsTemplates } from '../../db/schema';
+import { analyticsCampaignDeliveries, analyticsSegmentCampaigns, analyticsUserSegments, emailTemplates, inAppTemplates, shortLinks, smsTemplates } from '../../db/schema';
 import type { AnalyticsSegmentCampaignRow } from '../../db/schema';
+import type { DbExecutor, DbTransaction } from '../../db/types';
 import { formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
-import { currentCreateTenantId, tenantScope } from '../../lib/tenant';
+import { exactTenantCondition, tenantScope } from '../../lib/tenant';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
-import { submitAsyncTask } from '../../lib/task-center';
+import { persistAsyncTask } from '../../lib/task-center';
+import { flushTransactionEffects } from '../../lib/transaction-effects';
 import { buildShortUrl } from '../short-link/short-link.service';
 import { ensureSegmentExists } from './analytics-segments.service';
+import { countCampaignRecipients, freezeCampaignRecipients } from './analytics-campaign-recipients';
+import { campaignDeliveryOutcome, campaignDeliveryReason, reconcileCampaignDeliveries } from './analytics-campaign-delivery';
 
 export const ANALYTICS_CAMPAIGN_EXECUTE_TASK_TYPE = 'analytics-campaign-execute';
 
@@ -59,7 +63,7 @@ async function loadCampaignShortLinks(ids: number[]): Promise<Map<number, Campai
   const rows = await db
     .select({ bizRef: shortLinks.bizRef, code: shortLinks.code, totalPv: shortLinks.totalPv })
     .from(shortLinks)
-    .where(and(eq(shortLinks.bizType, 'campaign'), inArray(shortLinks.bizRef, ids.map(String))));
+    .where(buildWhere(eq(shortLinks.bizType, 'campaign'), inArray(shortLinks.bizRef, ids.map(String)), tenantScope(shortLinks)));
   return new Map(rows
     .filter((r): r is typeof r & { bizRef: string } => r.bizRef !== null)
     .map((r) => [Number(r.bizRef), { shortUrl: buildShortUrl(r.code), clickCount: r.totalPv }]));
@@ -95,8 +99,23 @@ export async function listCampaigns(q: QueryOutputOf<typeof analyticsCampaignCon
     count: () => db.$count(analyticsSegmentCampaigns, where),
     rows: async () => {
       const rows = await withPagination(base.$dynamic(), page, pageSize);
-      const shortLinkMap = await loadCampaignShortLinks(rows.map((r) => r.campaign.id));
-      return rows.map((r) => mapJoined(r, shortLinkMap));
+      if (!rows.length) return [];
+      const ids = rows.map(row => row.campaign.id);
+      const outcomes = db.select({ campaignId: analyticsCampaignDeliveries.campaignId,
+        status: campaignDeliveryOutcome().as('delivery_status') }).from(analyticsCampaignDeliveries)
+        .where(inArray(analyticsCampaignDeliveries.campaignId, ids)).as('delivery_outcomes');
+      const [shortLinkMap, counts] = await Promise.all([
+        loadCampaignShortLinks(ids),
+        db.select({
+          id: outcomes.campaignId,
+          sentCount: sql<number>`COUNT(*) FILTER (WHERE ${outcomes.status} = 'sent')::int`,
+          failedCount: sql<number>`COUNT(*) FILTER (WHERE ${outcomes.status} = 'failed')::int`,
+          queuedCount: sql<number>`COUNT(*) FILTER (WHERE ${outcomes.status} = 'queued')::int`,
+          skippedCount: sql<number>`COUNT(*) FILTER (WHERE ${outcomes.status} = 'skipped')::int`,
+        }).from(outcomes).groupBy(outcomes.campaignId),
+      ]);
+      const countsById = new Map(counts.map(({ id, ...result }) => [id, result]));
+      return rows.map(row => ({ ...mapJoined(row, shortLinkMap), ...countsById.get(row.campaign.id) }));
     },
   });
 }
@@ -110,12 +129,12 @@ export async function ensureCampaignExists(id: number): Promise<AnalyticsSegment
   );
 }
 
-async function ensureTemplateForChannel(channel: CreateAnalyticsCampaignInput['channel'], templateId?: number | null) {
+async function ensureTemplateForChannel(channel: CreateAnalyticsCampaignInput['channel'], tenantId: number | null, templateId?: number | null, executor: DbExecutor = db) {
   if (channel === 'webhook') return;
   if (!templateId) throw new HTTPException(400, { message: '邮件/站内信/短信渠道必须选择模板' });
   const table = channel === 'email' ? emailTemplates : channel === 'sms' ? smsTemplates : inAppTemplates;
-  const [maybeTpl] = await db.select({ id: table.id, status: table.status }).from(table)
-    .where(and(eq(table.id, templateId), tenantScope(table)))
+  const [maybeTpl] = await executor.select({ id: table.id, status: table.status }).from(table)
+    .where(and(eq(table.id, templateId), exactTenantCondition(table.tenantId, tenantId)))
     .limit(1);
   const tpl = requireRow(maybeTpl, channel === 'email' ? '邮件模板不存在' : channel === 'sms' ? '短信模板不存在' : '站内信模板不存在');
   if (tpl.status !== 'enabled') throw new HTTPException(400, { message: '模板已禁用' });
@@ -123,9 +142,9 @@ async function ensureTemplateForChannel(channel: CreateAnalyticsCampaignInput['c
 
 export async function createCampaign(input: CreateAnalyticsCampaignInput) {
   const segment = await ensureSegmentExists(input.segmentId);
-  await ensureTemplateForChannel(input.channel, input.templateId);
+  await ensureTemplateForChannel(input.channel, segment.tenantId, input.templateId);
   const [row] = await db.insert(analyticsSegmentCampaigns).values({
-    tenantId: currentCreateTenantId(),
+    tenantId: segment.tenantId,
     segmentId: segment.id,
     name: input.name,
     channel: input.channel,
@@ -141,14 +160,15 @@ export async function updateCampaign(id: number, input: UpdateAnalyticsCampaignI
   if (current.status !== 'draft') throw new HTTPException(400, { message: '仅草稿状态可修改' });
   const nextChannel = input.channel ?? current.channel;
   const nextTemplateId = input.templateId !== undefined ? input.templateId : current.templateId;
-  await ensureTemplateForChannel(nextChannel, nextTemplateId);
+  await ensureTemplateForChannel(nextChannel, current.tenantId, nextTemplateId);
   const [row] = await db.update(analyticsSegmentCampaigns).set({
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.channel !== undefined ? { channel: input.channel } : {}),
     ...(input.channel === 'webhook' ? { templateId: null } : input.templateId !== undefined ? { templateId: input.templateId } : {}),
     ...(input.channel && input.channel !== 'webhook' ? { webhookUrl: null } : input.webhookUrl !== undefined ? { webhookUrl: input.webhookUrl } : {}),
     ...(input.landingUrl !== undefined ? { landingUrl: input.landingUrl } : {}),
-  }).where(eq(analyticsSegmentCampaigns.id, id)).returning();
+  }).where(and(eq(analyticsSegmentCampaigns.id, id), eq(analyticsSegmentCampaigns.status, 'draft'))).returning();
+  requireRow(row, '触达活动已开始执行', 409);
   const segment = await ensureSegmentExists(row.segmentId);
   return mapCampaign(row, segment.name);
 }
@@ -159,33 +179,82 @@ export async function deleteCampaign(id: number) {
   await db.delete(analyticsSegmentCampaigns).where(eq(analyticsSegmentCampaigns.id, id));
 }
 
-export async function executeCampaign(id: number) {
-  const row = await ensureCampaignExists(id);
-  if (row.status === 'running') throw new HTTPException(400, { message: '触达活动正在执行中' });
-  // 原子 CAS 流转：并发双击时只有一个请求能完成 draft/completed/failed → running 的转换，
-  // 仅靠"先查后改"+分钟桶幂等键无法防住跨分钟边界的双提交（会导致全量重复群发）
-  const [claimed] = await db.update(analyticsSegmentCampaigns).set({
-    status: 'running',
-    lastError: null,
-  }).where(and(
-    eq(analyticsSegmentCampaigns.id, id),
-    ne(analyticsSegmentCampaigns.status, 'running'),
-  )).returning({ id: analyticsSegmentCampaigns.id });
-  requireRow(claimed, '触达活动正在执行中', 400);
-  const minuteBucket = Math.floor(Date.now() / 60_000);
-  try {
-    return await submitAsyncTask({
-      taskType: ANALYTICS_CAMPAIGN_EXECUTE_TASK_TYPE,
-      title: `执行分群触达 #${id}`,
-      payload: { campaignId: id },
-      idempotencyKey: `${ANALYTICS_CAMPAIGN_EXECUTE_TASK_TYPE}:${id}:${row.updatedAt.getTime()}:${minuteBucket}`,
-    });
-  } catch (err) {
-    // 任务提交失败必须回滚状态，否则活动永久卡在 running（不可重跑、不可删除）
-    await db.update(analyticsSegmentCampaigns).set({
-      status: row.status,
-      lastError: '触达任务提交失败，请重试',
-    }).where(eq(analyticsSegmentCampaigns.id, id)).catch(() => { /* 回滚失败保持 running，由人工介入 */ });
-    throw err;
+async function campaignAudience(executor: DbExecutor, row: AnalyticsSegmentCampaignRow, lock: boolean) {
+  if (row.ruleVersion !== null && row.snapshotVersion !== null) {
+    const [counts] = await executor.select({
+      total: sql<number>`count(*)::int`,
+      eligible: sql<number>`count(*) filter (where ${campaignDeliveryOutcome()} in ('pending', 'failed'))::int`,
+      skipped: sql<number>`count(*) filter (where ${campaignDeliveryOutcome()} = 'skipped')::int`,
+    }).from(analyticsCampaignDeliveries).where(eq(analyticsCampaignDeliveries.campaignId, row.id));
+    return { ruleVersion: row.ruleVersion, snapshotVersion: row.snapshotVersion, snapshotAt: null, ...counts };
   }
+  const select = executor.select().from(analyticsUserSegments).where(and(
+    eq(analyticsUserSegments.id, row.segmentId), exactTenantCondition(analyticsUserSegments.tenantId, row.tenantId),
+  )).limit(1);
+  const [segment] = await (lock ? select.for('update') : select);
+  if (!segment || segment.status !== 'enabled' || segment.snapshotRuleVersion !== segment.ruleVersion || !segment.snapshotAt) {
+    throw new HTTPException(409, { message: '分群快照未就绪，请先重算成员' });
+  }
+  return {
+    ruleVersion: segment.ruleVersion,
+    snapshotVersion: segment.snapshotVersion,
+    snapshotAt: formatNullableDateTime(segment.snapshotAt),
+    ...await countCampaignRecipients(executor, row),
+  };
+}
+
+export async function previewCampaign(id: number) {
+  const row = await ensureCampaignExists(id);
+  await ensureTemplateForChannel(row.channel, row.tenantId, row.templateId);
+  return campaignAudience(db, row, false);
+}
+
+export async function listCampaignDeliveries(id: number, { page, pageSize }: QueryOutputOf<typeof analyticsCampaignContract.campaignDeliveries>) {
+  const campaign = await ensureCampaignExists(id);
+  const where = eq(analyticsCampaignDeliveries.campaignId, campaign.id);
+  return buildListResult({
+    page,
+    pageSize,
+    count: () => db.$count(analyticsCampaignDeliveries, where),
+    rows: () => withPagination(db.select({
+      id: analyticsCampaignDeliveries.id,
+      distinctId: analyticsCampaignDeliveries.distinctId,
+      status: campaignDeliveryOutcome(),
+      attempts: analyticsCampaignDeliveries.attempts,
+      reason: campaignDeliveryReason(),
+    }).from(analyticsCampaignDeliveries).where(where).orderBy(analyticsCampaignDeliveries.id).$dynamic(), page, pageSize),
+    map: row => row,
+  });
+}
+
+export async function executeCampaign(id: number, expected: BodyOf<typeof analyticsCampaignContract.executeCampaign>) {
+  let committed: DbTransaction | undefined;
+  const task = await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(analyticsSegmentCampaigns)
+      .where(buildWhere(eq(analyticsSegmentCampaigns.id, id), tenantScope(analyticsSegmentCampaigns))).for('update');
+    requireRow(row, '触达活动不存在');
+    if (row.status === 'running') throw new HTTPException(409, { message: '触达活动正在执行中' });
+    await ensureTemplateForChannel(row.channel, row.tenantId, row.templateId, tx);
+    await reconcileCampaignDeliveries(tx, row.id);
+    const audience = await campaignAudience(tx, row, true);
+    if (audience.ruleVersion !== expected.ruleVersion || audience.snapshotVersion !== expected.snapshotVersion) {
+      throw new HTTPException(409, { message: '分群快照已更新，请重新预览' });
+    }
+    if (audience.eligible === 0) throw new HTTPException(400, { message: '当前没有符合渠道条件的待投递成员' });
+    if (row.ruleVersion === null) await freezeCampaignRecipients(tx, row);
+    const task = await persistAsyncTask(tx, {
+      taskType: ANALYTICS_CAMPAIGN_EXECUTE_TASK_TYPE,
+      title: `分群触达 #${id}`,
+      tenantId: row.tenantId,
+      payload: { campaignId: id },
+    });
+    await tx.update(analyticsSegmentCampaigns).set({
+      status: 'running', ruleVersion: audience.ruleVersion, snapshotVersion: audience.snapshotVersion,
+      activeTaskId: task.id, totalCount: audience.total, lastError: null,
+    }).where(eq(analyticsSegmentCampaigns.id, id));
+    committed = tx;
+    return task;
+  });
+  if (committed) await flushTransactionEffects(committed);
+  return task;
 }

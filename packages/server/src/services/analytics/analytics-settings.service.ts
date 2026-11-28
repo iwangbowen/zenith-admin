@@ -21,7 +21,7 @@ const DEFAULT_PUBLIC_CONFIG: AnalyticsPublicConfig = {
   trackReplay: false,
   replaySessionSampleRate: 0,
   replayOnError: true,
-  replayMaskAllText: false,
+  replayMaskAllText: true,
   replayBlockSelector: '',
 };
 
@@ -30,9 +30,8 @@ async function analyticsSettingsForTenant(tenantId: number | null) {
 }
 
 /** 服务端采集行为配置（匿名化等，不下发 SDK）。 */
-export async function getIngestPolicy(tenantId: number | null): Promise<{ anonymizeIp: boolean }> {
-  const settings = await analyticsSettingsForTenant(tenantId);
-  return { anonymizeIp: settings.anonymizeIp };
+export function getIngestPolicy(tenantId: number | null) {
+  return analyticsSettingsForTenant(tenantId);
 }
 
 // ─── 错误忽略规则（正则缓存，60s TTL；system_settings 变更由缓存失效总线处理）───
@@ -66,7 +65,8 @@ export async function isErrorIgnored(tenantId: number | null, message: string): 
 export async function getPublicConfig(siteKey?: string | null): Promise<AnalyticsPublicConfig> {
   const user = currentUserOrNull();
   const member = user ? undefined : currentMemberOrNull();
-  const site = (!user && !member) ? await resolveSiteByKey(siteKey).catch(() => null) : null;
+  const site = !user && !member ? await resolveSiteByKey(siteKey) : null;
+  if (siteKey && !site && !user && !member) return { ...DEFAULT_PUBLIC_CONFIG, enabled: false };
   const tenantId = user ? getCreateTenantId(user) : member ? (member.tenantId ?? null) : (site?.tenantId ?? null);
   const settings = await analyticsSettingsForTenant(tenantId);
   return {

@@ -283,6 +283,11 @@ export default defineConfig(({ command, mode }) => {
               ...HEAVY_LIBRARIES.map(([name, test]) => ({ name: `vendor-${name}`, test, priority: 20 })),
               { name: 'initial-vendor', tags: ['$initial'], test: /node_modules/, priority: 16 },
               { name: 'initial-app', tags: ['$initial'], test: APP_SOURCE, priority: 16 },
+              ...(entry === 'main' ? [{
+                name: 'analytics-pages',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/]/,
+                priority: 13,
+              }] : []),
               // Semi 中带重型依赖、且核心组件从不反向引用的部分单独成 chunk：markdownRender / chat（MDX + acorn +
               // micromark ≈ 650KB）、codeHighlight（连同其唯一消费的 prismjs：core 必须先于语言组件求值，二者不可分离）、
               // jsonViewer。它们只单向依赖核心，不会形成跨 chunk 环。
@@ -298,8 +303,8 @@ export default defineConfig(({ command, mode }) => {
               // 这一族因此只在打开带表单的页面时加载。
               { name: 'vendor-semi-form', test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui[\\/]lib[\\/]es[\\/](?:form[\\/](?!label\.js)|(?:cascader|treeSelect|upload|cropper|tagInput|autoComplete|transfer)[\\/])|semi-foundation[\\/]lib[\\/]es[\\/](?:cascader|treeSelect|upload|cropper|tagInput|autoComplete|transfer)[\\/])/, priority: 15 },
               { name: 'vendor-semi', test: /node_modules[\\/]@douyinfe[\\/](?:semi-ui|semi-foundation|semi-icons|semi-animation)[\\/]/, priority: 14 },
-              // 审批端的 SVG 图标共用一个延迟加载包，避免单个图标产生独立请求。
-              ...(entry === 'approval' ? [{ name: 'vendor-approval-icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 13 }] : []),
+              // 小入口的延迟图标共用一个包，避免单个图标产生独立请求。
+              ...(entry === 'approval' || entry === 'member' ? [{ name: `vendor-${entry}-icons`, test: /node_modules[\\/]lucide-react[\\/]/, priority: 13 }] : []),
               // Query observers share one deferred framework boundary in the small approval app.
               // Modules already needed by its entry remain in the higher-priority initial groups.
               ...(entry === 'approval' ? [{ name: 'vendor-approval-query', test: /node_modules[\\/]@tanstack[\\/](?:react-query|query-core)[\\/]/, priority: 13 }] : []),

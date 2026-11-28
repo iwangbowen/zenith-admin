@@ -3,7 +3,7 @@ import { defineSettingsModule } from '../module-def';
 
 /** 行为分析 SDK、错误采集与会话回放的租户级运行时设置。 */
 export const analyticsSettingsSchema = z.object({
-  enabled: z.boolean().default(true).meta({ title: '启用采集', description: '关闭后不再采集新的行为、性能和错误数据' }),
+  enabled: z.boolean().default(true).meta({ title: '启用采集', description: '关闭后停止行为、性能、错误和回放采集' }),
   sampleRate: z.number().min(0).max(1).default(1).meta({ title: '采样率', description: '行为事件采集比例，0%–100%' }),
   trackPageviews: z.boolean().default(true).meta({ title: '页面浏览' }),
   trackClicks: z.boolean().default(true).meta({ title: '点击行为' }),
@@ -21,7 +21,7 @@ export const analyticsSettingsSchema = z.object({
   trackReplay: z.boolean().default(false).meta({ title: '会话回放' }),
   replaySessionSampleRate: z.number().min(0).max(1).default(0).meta({ title: '全程录制采样率' }),
   replayOnError: z.boolean().default(true).meta({ title: '错误触发回放' }),
-  replayMaskAllText: z.boolean().default(false).meta({ title: '回放打码所有文本' }),
+  replayMaskAllText: z.boolean().default(true).meta({ title: '回放打码所有文本' }),
   replayBlockSelector: z.string().max(256).default('').meta({ title: '回放屏蔽选择器' }),
   replayRetentionDays: z.int().min(1).max(3650).default(30).meta({ title: '回放保留天数' }),
   replayStorageQuotaMb: z.int().min(0).max(1_048_576).default(4096).meta({ title: '回放存储配额（MB）', description: '0 表示不限制' }),

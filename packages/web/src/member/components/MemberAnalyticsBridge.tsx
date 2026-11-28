@@ -9,7 +9,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { usePageTracker } from '@/hooks/usePageTracker';
-import { identifyMember, resetIdentity } from '@/utils/tracker';
+import { loadTracker, trackerResetIdentity } from '@/lib/tracker-boot';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useAnalyticsConsent } from '../hooks/useAnalyticsConsent';
 
@@ -45,8 +45,15 @@ export function MemberAnalyticsBridge() {
   usePageTracker(pageTitle, consented);
 
   useEffect(() => {
-    if (member) identifyMember(member.id, member.nickname || member.username || undefined);
-    else resetIdentity();
+    if (!member) {
+      trackerResetIdentity();
+      return;
+    }
+    let current = true;
+    void loadTracker().then(tracker => {
+      if (current) tracker.identifyMember(member.id, member.nickname || member.username || undefined);
+    }).catch(() => {});
+    return () => { current = false; };
   }, [member]);
 
   return null;

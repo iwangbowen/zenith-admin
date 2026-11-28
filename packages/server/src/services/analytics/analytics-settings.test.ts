@@ -33,7 +33,7 @@ describe('analytics settings service', () => {
   });
 
   it('reads public config from the analytics system setting', async () => {
-    await expect(getPublicConfig('site-key')).resolves.toMatchObject({ sampleRate: 0.5 });
+    await expect(getPublicConfig()).resolves.toMatchObject({ sampleRate: 0.5 });
     expect(getSettings).toHaveBeenCalledWith('analytics', { tenantId: null });
   });
 
@@ -44,7 +44,7 @@ describe('analytics settings service', () => {
   });
 
   it('reads ingest privacy and cached ignore rules from system settings', async () => {
-    await expect(getIngestPolicy(11)).resolves.toEqual({ anonymizeIp: true });
+    await expect(getIngestPolicy(11)).resolves.toMatchObject({ anonymizeIp: true, trackErrors: true });
     await expect(isErrorIgnored(11, 'Invalid DOM property: x')).resolves.toBe(true);
   });
 });

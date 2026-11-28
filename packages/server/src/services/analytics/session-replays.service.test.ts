@@ -22,9 +22,9 @@ describe('reconcileReplayErrorCount', () => {
 
     const set = update.mock.results[0]?.value.set as ReturnType<typeof vi.fn>;
     const values = set.mock.calls[0]?.[0] as { errorCount: unknown };
-    const { sql: sqlText, params } = new PgDialect().sqlToQuery(values.errorCount as never);
-    expect(sqlText).toContain('GREATEST');
+    const { sql: sqlText, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(values.errorCount as never);
+    expect(sqlText).toContain('tenant_id');
     expect(sqlText).toContain('COUNT(*)::int');
-    expect(params).toEqual([]);
+    expect(params).toEqual([42]);
   });
 });

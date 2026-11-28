@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { analyticsSiteContract } from '@zenith/shared/analytics';
 import type { CreateAnalyticsSiteInput, UpdateAnalyticsSiteInput } from '@zenith/shared/analytics';
@@ -95,20 +95,31 @@ export async function listSites(q: QueryOutputOf<typeof analyticsSiteContract.si
     count: () => db.$count(analyticsSites, where),
     rows: async () => {
       const list = await db.query.analyticsSites.findMany({ where, with: { tenant: true }, orderBy: [desc(analyticsSites.id)], limit: pageSize, offset: pageOffset(page, pageSize) });
-      // 今日用量按 appId 实时统计（含登录态事件）：Redis 配额计数器只覆盖带配额的匿名站点，
-      // 默认站点（admin/member，无 siteKey 采集路径）在计数器里恒为 0，直接查事件表才是真实用量。
-      // 走 user_events_app_created_idx：只扫这些 app 的当日区间，代价与目标 app 的当日事件量成正比
-      const appIds = [...new Set(list.map((site) => site.appId))];
+      // 有站点归属的事件按站点统计，登录 SDK 的默认应用只归给该租户的默认站点。
+      const appIds = [...new Set(list.map(site => site.appId).filter(app => app === 'admin' || app === 'member'))];
       const todayStart = startOfToday();
-      const usageRows = appIds.length > 0
-        ? await db
-          .select({ appId: userEvents.appId, n: sql<number>`COUNT(*)::int` })
-          .from(userEvents)
-          .where(and(inArray(userEvents.appId, appIds), gte(userEvents.createdAt, todayStart)))
-          .groupBy(userEvents.appId)
-        : [];
-      const usageByAppId = new Map(usageRows.map((r) => [r.appId, Number(r.n)]));
-      return list.map((site) => ({ ...mapSite(site), todayUsage: usageByAppId.get(site.appId) ?? 0 }));
+      if (!list.length) return [];
+      const projection = { tenantId: userEvents.tenantId, appId: userEvents.appId, siteId: userEvents.siteId, n: sql<number>`COUNT(*)::int` };
+      const [scoped, defaults, defaultSites] = await Promise.all([
+        db.select(projection).from(userEvents).where(buildWhere(
+          inArray(userEvents.siteId, list.map(site => site.id)), gte(userEvents.receivedAt, todayStart), tenantScope(userEvents),
+        )).groupBy(userEvents.tenantId, userEvents.appId, userEvents.siteId),
+        appIds.length ? db.select(projection).from(userEvents).where(buildWhere(
+          inArray(userEvents.appId, appIds), isNull(userEvents.siteId), gte(userEvents.receivedAt, todayStart), tenantScope(userEvents),
+        )).groupBy(userEvents.tenantId, userEvents.appId, userEvents.siteId) : [],
+        appIds.length ? db.select({ id: sql<number>`min(${analyticsSites.id})::int`, tenantId: analyticsSites.tenantId, appId: analyticsSites.appId })
+          .from(analyticsSites).where(buildWhere(inArray(analyticsSites.appId, appIds), tenantScope(analyticsSites)))
+          .groupBy(analyticsSites.tenantId, analyticsSites.appId) : [],
+      ]);
+      const byId = new Map<number, number>();
+      for (const item of scoped) if (item.siteId !== null) byId.set(item.siteId, (byId.get(item.siteId) ?? 0) + Number(item.n));
+      const scopeKey = (tenantId: number | null, appId: string) => `${tenantId ?? 0}:${appId}`;
+      const byDefaultScope = new Map(defaultSites.map(site => [scopeKey(site.tenantId, site.appId), site.id]));
+      for (const item of defaults) {
+        const id = byDefaultScope.get(scopeKey(item.tenantId, item.appId));
+        if (id !== undefined) byId.set(id, (byId.get(id) ?? 0) + Number(item.n));
+      }
+      return list.map(site => ({ ...mapSite(site), todayUsage: byId.get(site.id) ?? 0 }));
     },
   });
 }

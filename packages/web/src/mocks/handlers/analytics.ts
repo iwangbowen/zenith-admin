@@ -406,7 +406,7 @@ export const analyticsHandlers = [
       .filter((exp) => exp.status === 'running' && (keys.size === 0 || keys.has(exp.expKey)))
       .flatMap((exp) => {
         const variantKey = mockPickExperimentVariant(exp, distinctId);
-        return variantKey ? [{ expKey: exp.expKey, variantKey }] : [];
+        return variantKey ? [{ experimentId: exp.id, expKey: exp.expKey, variantKey }] : [];
       });
     return ok(data);
   }),
@@ -506,7 +506,9 @@ export const analyticsHandlers = [
     const site = key ? mockSites.find((s) => s.siteKey === key && s.status === 'enabled') : undefined;
     return ok(site ? { ...PUBLIC_CONFIG, siteId: site.id, appId: site.appId } : PUBLIC_CONFIG);
   }),
-  mock(analyticsContract.track, ({ ok }) => ok(null, '上报成功')),
+  mock(analyticsContract.track, ({ body, ok }) => ok({
+    results: body.events.map(event => ({ eventId: event.eventId, status: 'accepted' })),
+  })),
 
   // ─── 概览 / 趋势 / 实时 ────────────────────────────────────────────────────
   mock(analyticsContract.overview, ({ ok }) => ok({
@@ -556,7 +558,7 @@ export const analyticsHandlers = [
   mock(analyticsContract.heatmap, ({ query, ok }) => ok(buildMockHeatmapData(query.pagePath, query.componentArea ?? 'table'))),
 
   mock(analyticsContract.userStats, ({ ok, paginate }) => {
-    const all = USERNAMES.map((name, i) => ({ userId: i + 1, username: name, totalEvents: rand(200, 2000), pageViews: rand(80, 600), uniquePages: rand(5, 30), featureUses: rand(40, 400), totalDwellMs: rand(600000, 6000000), lastActiveAt: mockDateTime() }));
+    const all = USERNAMES.map((name, i) => ({ tenantId: null, distinctId: `u:${i + 1}`, memberId: null, userId: i + 1, username: name, totalEvents: rand(200, 2000), pageViews: rand(80, 600), uniquePages: rand(5, 30), featureUses: rand(40, 400), totalDwellMs: rand(600000, 6000000), lastActiveAt: mockDateTime() }));
     return ok(paginate(all));
   }),
 
@@ -738,15 +740,15 @@ export const analyticsHandlers = [
   }),
 
   mock(analyticsContract.userTimeline, ({ query, ok }) => {
-    const userId = query.userId || 1;
+    const userId = Number(query.distinctId.slice(2)) || 1;
     return ok({
-      userId, username: USERNAMES[(userId - 1) % USERNAMES.length], totalEvents: rand(200, 1200), firstSeenAt: mockDateTimeOffset(-30 * 86400000), lastSeenAt: mockDateTime(),
+      userId, distinctId: query.distinctId, memberId: null, username: USERNAMES[(userId - 1) % USERNAMES.length], totalEvents: rand(200, 1200), firstSeenAt: mockDateTimeOffset(-30 * 86400000), lastSeenAt: mockDateTime(),
       items: MOCK_EVENTS.slice(0, 60).map((e) => ({ id: e.id, eventType: e.eventType, eventName: e.eventName, pagePath: e.pagePath, pageTitle: e.pageTitle, elementLabel: e.elementLabel, componentArea: e.componentArea, durationMs: e.durationMs, sessionId: e.sessionId, properties: null, createdAt: e.createdAt })),
     });
   }),
 
   mock(analyticsContract.sessionTimeline, ({ query, ok }) => ok({
-    sessionId: query.sessionId,
+    sessionId: `sess-${6000 - query.id}`,
     username: USERNAMES[0],
     userId: 1,
     startedAt: mockDateTimeOffset(-1800000),
@@ -930,7 +932,7 @@ export const analyticsHandlers = [
   // ─── 聚合 ──────────────────────────────────────────────────────────────────
   mock(analyticsContract.rollup, ({ query, ok }) => {
     const items: AnalyticsRollupItem[] = daysAxis(query.days ?? 30).reverse().map((statDate) => ({ statDate, pv: rand(400, 900), uv: rand(80, 200), sessions: rand(150, 300), events: rand(1000, 2000), bounceSessions: rand(30, 90), totalDwellMs: rand(20_000_000, 80_000_000) }));
-    return ok({ items });
+    return ok({ items, scope: 'platform', updatedAt: null, missingDates: [] });
   }),
   mock(analyticsContract.rebuildRollup, ({ query, ok }) => {
     const days = query.days ?? 30;
@@ -1119,6 +1121,20 @@ export const analyticsHandlers = [
     if (item?.status === 'running') return badRequest('执行中的触达活动不可删除', { status: 400 });
     mockCampaigns = mockCampaigns.filter((c) => c.id !== params.id);
     return ok(null, '删除成功');
+  }),
+  mock(analyticsCampaignContract.previewCampaign, ({ params, ok }) => {
+    const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
+    const total = mockSegmentMembers[campaign.segmentId]?.length ?? 0;
+    return ok({ total, eligible: campaign.status === 'draft' ? total : campaign.failedCount, skipped: 0, ruleVersion: 1, snapshotVersion: 1, snapshotAt: mockDateTime() });
+  }),
+  mock(analyticsCampaignContract.campaignDeliveries, ({ params, paginate, ok }) => {
+    const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
+    const rows = (mockSegmentMembers[campaign.segmentId] ?? []).map((row, i) => ({
+      id: i + 1, distinctId: row.distinctId,
+      status: (i < campaign.sentCount ? 'sent' : campaign.status === 'running' ? 'queued' : 'failed') as 'sent' | 'queued' | 'failed',
+      attempts: 1, reason: null,
+    }));
+    return ok(paginate(rows));
   }),
   mock(analyticsCampaignContract.executeCampaign, ({ params, ok }) => {
     const { id } = params;

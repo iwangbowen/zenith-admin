@@ -80,7 +80,7 @@ vi.mock('./analytics-governance.service', () => ({
 }));
 
 vi.mock('./analytics-settings.service', () => ({
-  getIngestPolicy: async () => ({ anonymizeIp: false }),
+  getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }),
 }));
 
 vi.mock('../../lib/ws-manager', () => ({
@@ -174,7 +174,7 @@ describe('analytics event ingest — member identity (行为中心阶段 1)', ()
       identityType: 'member',
       userId: null,
       memberId: 7,
-      displayName: '13800001111',
+      displayName: '***',
     });
     expect(capturedProfileRows[0].properties).toMatchObject({ source: 'web_member', appId: 'member', environment: 'production' });
     expect(txUpdate).toHaveBeenCalledTimes(1);

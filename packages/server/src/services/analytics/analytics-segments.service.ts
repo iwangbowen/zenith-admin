@@ -7,7 +7,7 @@
  *  - AND 用 SQL INTERSECT、OR 用 SQL UNION，全部下推数据库执行
  *  - 所有读写强制 tenantScope / currentCreateTenantId，物化任务通过 ensureSegmentExists 在任务执行上下文重新校验归属
  */
-import { desc, eq, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { listRows } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
@@ -92,12 +92,23 @@ export async function ensureSegmentExists(id: number): Promise<AnalyticsUserSegm
 
 /** 供其他模块（漏斗 segmentId、事件分析 segmentId）复用的只读归属校验。 */
 export async function ensureSegmentAccessible(id: number): Promise<AnalyticsUserSegmentRow> {
-  return ensureSegmentExists(id);
+  const row = await ensureSegmentExists(id);
+  if (row.status !== 'enabled' || row.snapshotRuleVersion !== row.ruleVersion) {
+    throw new HTTPException(409, { message: '分群快照未就绪，请先重算成员' });
+  }
+  return row;
 }
 
 /** 分群成员 distinctId 子查询（用于 IN 过滤），调用方需先 ensureSegmentAccessible 校验归属。 */
 export function segmentMemberDistinctIdSubquery(segmentId: number) {
-  return db.select({ distinctId: analyticsSegmentMembers.distinctId }).from(analyticsSegmentMembers).where(eq(analyticsSegmentMembers.segmentId, segmentId));
+  return db.select({ distinctId: analyticsSegmentMembers.distinctId }).from(analyticsSegmentMembers)
+    .innerJoin(analyticsUserSegments, eq(analyticsUserSegments.id, analyticsSegmentMembers.segmentId))
+    .where(and(
+      eq(analyticsSegmentMembers.segmentId, segmentId),
+      eq(analyticsUserSegments.status, 'enabled'),
+      eq(analyticsUserSegments.snapshotRuleVersion, analyticsUserSegments.ruleVersion),
+      sql`${analyticsSegmentMembers.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}`,
+    ));
 }
 
 export async function getSegmentDetail(id: number) {
@@ -130,6 +141,11 @@ export async function updateSegment(id: number, input: UpdateAnalyticsUserSegmen
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.rules !== undefined ? { rules: input.rules } : {}),
+      ...(input.rules !== undefined ? {
+        ruleVersion: sql`${analyticsUserSegments.ruleVersion} + 1`,
+        snapshotAt: null,
+        estimatedSize: 0,
+      } : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
     }).where(eq(analyticsUserSegments.id, id)).returning();
     return mapSegment(row);
@@ -240,6 +256,9 @@ async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?
   const distinctIdSql = buildSegmentDistinctIdSql(segment.rules, segment.tenantId);
 
   const run = async (tx: DbExecutor) => {
+    const [current] = await tx.select({ version: analyticsUserSegments.ruleVersion })
+      .from(analyticsUserSegments).where(eq(analyticsUserSegments.id, segmentId)).for('update');
+    if (!current || current.version !== segment.ruleVersion) throw new HTTPException(409, { message: '分群规则已变更，请重新计算' });
     await tx.delete(analyticsSegmentMembers).where(eq(analyticsSegmentMembers.segmentId, segmentId));
     await tx.execute(sql`
       INSERT INTO analytics_segment_members (segment_id, tenant_id, distinct_id, identity_type, user_id, member_id, snapshot_at)
@@ -252,7 +271,12 @@ async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?
       .select({ count: sql<number>`COUNT(*)::int` })
       .from(analyticsSegmentMembers)
       .where(eq(analyticsSegmentMembers.segmentId, segmentId));
-    await tx.update(analyticsUserSegments).set({ estimatedSize: count, snapshotAt: new Date() }).where(eq(analyticsUserSegments.id, segmentId));
+    await tx.update(analyticsUserSegments).set({
+      estimatedSize: count,
+      snapshotAt: new Date(),
+      snapshotRuleVersion: segment.ruleVersion,
+      snapshotVersion: sql`${analyticsUserSegments.snapshotVersion} + 1`,
+    }).where(eq(analyticsUserSegments.id, segmentId));
     return { estimatedSize: count };
   };
 

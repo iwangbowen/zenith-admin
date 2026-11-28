@@ -97,14 +97,14 @@ function normalizePayload(values: ExperimentFormValues, variants: AnalyticsExper
     expKey: values.expKey?.trim(),
     name: values.name?.trim(),
     description: trimToNull(values.description),
-    status: values.status ?? editing?.status ?? 'draft',
+    status: editing?.status ?? 'draft',
     trafficAllocation: values.trafficAllocation ?? 100,
     variants,
     metricEventName: values.metricEventName?.trim(),
     startAt: toApiDateTime(values.startAt),
     endAt: toApiDateTime(values.endAt),
   };
-  if (editing?.status === 'running') {
+  if (editing && editing.status !== 'draft') {
     delete payload.expKey;
     delete payload.trafficAllocation;
     delete payload.variants;
@@ -167,6 +167,7 @@ export default function AnalyticsExperimentsTab() {
     labelWidth: 90,
   });
 
+  const experimentFrozen = !!experimentModal.editing && experimentModal.editing.status !== 'draft';
   const weightTotal = variants.reduce((sum, item) => sum + Number(item.weight || 0), 0);
   const metricOptions = (metaQuery.data?.list ?? []).map((item) => ({ label: `${item.displayName || item.eventName} (${item.eventName})`, value: item.eventName }));
 
@@ -201,7 +202,7 @@ export default function AnalyticsExperimentsTab() {
             : []),
         { key: 'edit', label: '编辑', hidden: !canManage, disabled: record.status === 'completed', onClick: () => experimentModal.openEdit(record) },
         {
-          key: 'complete', label: '完成', hidden: !canManage || record.status === 'running' || record.status === 'completed',
+          key: 'complete', label: '完成', hidden: !canManage || (record.status !== 'running' && record.status !== 'paused'),
           onClick: () => { Modal.confirm({ title: '确定完成该实验吗？', content: '完成后不可继续启动。', onOk: () => completeMutation.mutate({ params: { id: record.id } }) }); },
         },
         {
@@ -245,11 +246,6 @@ export default function AnalyticsExperimentsTab() {
               <Form.Input field="name" label="名称" placeholder="实验名称" style={{ width: '100%' }} rules={[{ required: true, message: '请输入名称' }]} />
             </Col>
           </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Select field="status" label="状态" optionList={ANALYTICS_EXPERIMENT_STATUS_OPTIONS} style={{ width: '100%' }} />
-            </Col>
-          </Row>
           <FormSliderInput
             field="trafficAllocation"
             label="参与流量"
@@ -257,16 +253,16 @@ export default function AnalyticsExperimentsTab() {
             min={0}
             max={100}
             step={1}
-            disabled={experimentModal.editing?.status === 'running'}
+            disabled={experimentFrozen}
             showBoundary
             aria-label="实验参与流量"
             getAriaValueText={(value) => `${value}%`}
           />
           {/* 事件名可能很长（如 member.points.expired），并排会被截断，故独占整行 */}
-          <Form.Select field="metricEventName" label="转化事件" optionList={metricOptions} filter allowCreate disabled={experimentModal.editing?.status === 'running'} placeholder="选择或输入事件名" style={{ width: '100%' }} />
+          <Form.Select field="metricEventName" label="转化事件" optionList={metricOptions} filter allowCreate disabled={experimentFrozen} placeholder="选择或输入事件名" style={{ width: '100%' }} />
           <Row gutter={16}>
             <Col span={12}>
-              <Form.DatePicker field="startAt" label="开始时间" type="dateTime" disabled={experimentModal.editing?.status === 'running'} placeholder="留空手动启动" style={{ width: '100%' }} />
+              <Form.DatePicker field="startAt" label="开始时间" type="dateTime" disabled={experimentFrozen} placeholder="留空手动启动" style={{ width: '100%' }} />
             </Col>
             <Col span={12}>
               <Form.DatePicker field="endAt" label="结束时间" type="dateTime" placeholder="留空不限" style={{ width: '100%' }} />
@@ -278,22 +274,22 @@ export default function AnalyticsExperimentsTab() {
           <Typography.Text strong>变体配置</Typography.Text>
           <Space>
             <Tag color={weightTotal === 100 ? 'green' : 'red'}>权重合计 {weightTotal}%</Tag>
-            <Button size="small" icon={<Plus size={14} />} disabled={experimentModal.editing?.status === 'running' || variants.length >= 6} onClick={() => setVariants((prev) => [...prev, { key: `variant${prev.length + 1}`, name: `变体 ${prev.length + 1}`, weight: 0 }])}>添加变体</Button>
+            <Button size="small" icon={<Plus size={14} />} disabled={experimentFrozen || variants.length >= 6} onClick={() => setVariants((prev) => [...prev, { key: `variant${prev.length + 1}`, name: `变体 ${prev.length + 1}`, weight: 0 }])}>添加变体</Button>
           </Space>
         </div>
         {/* 变体最多 6 个：超过 4 个时区域内部滚动，锁住弹窗高度上限，避免确定按钮被顶出视口 */}
         <div style={{ display: 'grid', gap: 8, ...(variants.length > 4 ? { maxHeight: 200, overflowY: 'auto', paddingRight: 4 } : null) }}>
           {variants.map((variant, index) => (
             <div key={`${variant.key}-${index}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr) 96px 32px', gap: 8, alignItems: 'center' }}>
-              <Input value={variant.key} disabled={experimentModal.editing?.status === 'running'} placeholder="key" onChange={(key) => updateVariant(index, { key })} />
-              <Input value={variant.name} disabled={experimentModal.editing?.status === 'running'} placeholder="名称" onChange={(name) => updateVariant(index, { name })} />
-              <InputNumber value={variant.weight} suffix="%" disabled={experimentModal.editing?.status === 'running'} min={0} max={100} onChange={(weight) => updateVariant(index, { weight: Number(weight) || 0 })} style={{ width: '100%' }} />
+              <Input value={variant.key} disabled={experimentFrozen} placeholder="key" onChange={(key) => updateVariant(index, { key })} />
+              <Input value={variant.name} disabled={experimentFrozen} placeholder="名称" onChange={(name) => updateVariant(index, { name })} />
+              <InputNumber value={variant.weight} suffix="%" disabled={experimentFrozen} min={0} max={100} onChange={(weight) => updateVariant(index, { weight: Number(weight) || 0 })} style={{ width: '100%' }} />
               <Button
                 theme="borderless"
                 type="danger"
                 icon={<Trash2 size={14} />}
                 aria-label={`删除变体 ${variant.name || variant.key}`}
-                disabled={experimentModal.editing?.status === 'running' || variants.length <= 2}
+                disabled={experimentFrozen || variants.length <= 2}
                 onClick={() => setVariants((prev) => prev.filter((_, i) => i !== index))}
               />
             </div>

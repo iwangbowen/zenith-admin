@@ -14,6 +14,7 @@
  */
 import { TOKEN_KEY, randomUUID } from '@zenith/shared/core';
 import type { AnalyticsPublicConfig, ReplayTrigger, ReplayTriggerType } from '@zenith/shared/analytics';
+import { redactAnalyticsText, stripAnalyticsUrl } from '@zenith/shared/analytics';
 import { analyticsRequestHeaders } from './http';
 import { analyticsStorageKey } from './runtime-config';
 import type { AnalyticsRuntimeBaseConfig } from './runtime-config';
@@ -73,7 +74,8 @@ let pending: RrwebEvent[] = [];
 let flushTimer: ReturnType<typeof setInterval> | null = null;
 let uploading = Promise.resolve();
 let lifecycleBound = false;
-let activeConfig: (Pick<AnalyticsPublicConfig, 'trackReplay' | 'replaySessionSampleRate' | 'replayOnError' | 'replayMaskAllText' | 'replayBlockSelector' | 'maskInputs'> & { consent: boolean }) | null = null;
+let activeConfig: (Pick<AnalyticsPublicConfig, 'trackReplay' | 'replaySessionSampleRate' | 'replayOnError' | 'replayMaskAllText' | 'replayBlockSelector' | 'enabled' | 'respectDnt' | 'blacklistPaths'> & { consent: boolean; sessionId: string | null; allowedPath: boolean }) | null = null;
+let recordingGeneration = 0;
 
 /** 当前活跃回放会话 ID（error-reporter 上报错误时注入 payload） */
 export function getActiveReplayId(): string | null {
@@ -85,32 +87,41 @@ export function getActiveReplayId(): string | null {
  * tracker.applyConfig 驱动：按远程配置决定录制形态。
  * 配置热更新收敛：开→关立即停止；参数变化重启录制。
  */
-export function applyReplayConfig(config: AnalyticsPublicConfig, sessionId: string): void {
+export function applyReplayConfig(config: AnalyticsPublicConfig, sessionId: string | null): void {
   try {
     const next = {
+      enabled: config.enabled,
+      respectDnt: config.respectDnt,
+      sessionId,
+      blacklistPaths: config.blacklistPaths,
+      allowedPath: !config.blacklistPaths.some(path => path && globalThis.location.pathname.startsWith(path)),
       trackReplay: config.trackReplay,
       replaySessionSampleRate: config.replaySessionSampleRate,
       replayOnError: config.replayOnError,
       replayMaskAllText: config.replayMaskAllText,
       replayBlockSelector: config.replayBlockSelector,
-      maskInputs: config.maskInputs,
       // consent 纳入快照：会员端「同意采集」授予后（false→true）必须穿透短路重新评估
       consent: runtime.consentProvider(),
     };
     const unchanged = activeConfig && JSON.stringify(activeConfig) === JSON.stringify(next);
     if (unchanged) return;
+    if (activeConfig?.sessionId !== sessionId) {
+      try { sessionStorage.removeItem(analyticsStorageKey(runtime.deploymentId, SAMPLED_KEY, runtime.appId)); } catch { /* storage unavailable */ }
+    }
     activeConfig = next;
+    const generation = ++recordingGeneration;
+    const dnt = navigator.doNotTrack === '1' || (globalThis as { doNotTrack?: string }).doNotTrack === '1';
 
-    if (!config.enabled || !config.trackReplay || !next.consent) {
+    if (!sessionId || !config.enabled || (config.respectDnt && dnt) || !config.trackReplay || !next.consent || !next.allowedPath) {
       void teardown(false);
       return;
     }
     // 会话级采样决策缓存（同 tracker isSampled 模式）：命中 → stream，否则错误缓冲
     const sampled = isReplaySampled(config.replaySessionSampleRate);
     if (sampled) {
-      void startRecording('stream', sessionId, [{ type: 'sampled', at: new Date().toISOString() }]);
+      void startRecording('stream', sessionId, [{ type: 'sampled', at: new Date().toISOString() }], generation);
     } else if (config.replayOnError) {
-      void startRecording('buffer', sessionId, []);
+      void startRecording('buffer', sessionId, [], generation);
     } else {
       void teardown(false);
     }
@@ -129,7 +140,7 @@ function isReplaySampled(rate: number): boolean {
   } catch { return false; }
 }
 
-async function startRecording(mode: 'buffer' | 'stream', sessionId: string, initialTriggers: ReplayTrigger[]): Promise<void> {
+async function startRecording(mode: 'buffer' | 'stream', sessionId: string, initialTriggers: ReplayTrigger[], generation: number): Promise<void> {
   // gzip 能力是硬前提（服务端只收 gz）；极老浏览器直接放弃回放
   if (typeof CompressionStream === 'undefined') return;
   await teardown(false);
@@ -138,7 +149,7 @@ async function startRecording(mode: 'buffer' | 'stream', sessionId: string, init
   try {
     ({ record } = await import('rrweb'));
   } catch { return; }
-  if (!activeConfig?.trackReplay) return; // 异步加载期间配置可能已关闭
+  if (generation !== recordingGeneration || !activeConfig?.trackReplay || !runtime.consentProvider()) return;
   addCustomEventFn = (tag, payload) => {
     try { record.addCustomEvent(tag, payload); } catch { /* ignore */ }
   };
@@ -148,7 +159,7 @@ async function startRecording(mode: 'buffer' | 'stream', sessionId: string, init
   startedAtMs = Date.now();
   seq = 0;
   triggers = [...initialTriggers];
-  entryPageUrl = globalThis.location?.href?.slice(0, 512) ?? '';
+  entryPageUrl = stripAnalyticsUrl(globalThis.location?.href ?? '').slice(0, 512);
   bufferWindows = [];
   pending = [];
   phase = mode === 'stream' ? 'streaming' : 'buffering';
@@ -157,8 +168,9 @@ async function startRecording(mode: 'buffer' | 'stream', sessionId: string, init
     const stop = record({
       emit: (event: RrwebEvent, isCheckout?: boolean) => handleEvent(event, isCheckout === true),
       checkoutEveryNms: CHECKOUT_EVERY_MS,
-      maskAllInputs: activeConfig.maskInputs !== false,
+      maskAllInputs: true,
       maskInputOptions: { password: true },
+      maskTextFn: (text) => text.replace(/\S/g, '*'),
       ...(activeConfig.replayMaskAllText ? { maskTextSelector: '*' } : {}),
       ...(activeConfig.replayBlockSelector ? { blockSelector: activeConfig.replayBlockSelector } : {}),
       slimDOMOptions: { script: true, comment: true },
@@ -172,6 +184,15 @@ async function startRecording(mode: 'buffer' | 'stream', sessionId: string, init
 
 function handleEvent(event: RrwebEvent, isCheckout: boolean): void {
   try {
+    if (!runtime.consentProvider() || activeConfig?.blacklistPaths.some(path => path && globalThis.location.pathname.startsWith(path))) {
+      recordingGeneration += 1;
+      activeConfig = null;
+      void teardown(false);
+      return;
+    }
+    if (event.type === EVENT_META && event.data && typeof event.data === 'object' && 'href' in event.data && typeof event.data.href === 'string') {
+      event = { ...event, data: { ...event.data, href: stripAnalyticsUrl(event.data.href) } };
+    }
     if (phase === 'buffering') {
       // checkout（含首次 FullSnapshot）开新窗口，只保留最近 2 个窗口
       if (isCheckout || (event.type === EVENT_FULL_SNAPSHOT && bufferWindows.length === 0)) {
@@ -299,17 +320,18 @@ function flushPending(final: boolean): Promise<void> {
   pending = [];
   const currentSeq = seq;
   seq += 1;
+  const generation = recordingGeneration;
   if (final) {
     // 终包旁路串行链：pagehide 下不等待前序分片的异步 gzip，立即 keepalive 发出
-    return uploadSegment(events, currentSeq, true);
+    return uploadSegment(events, currentSeq, true, generation);
   }
-  uploading = uploading.then(() => uploadSegment(events, currentSeq, false)).catch(() => { /* ignore */ });
+  uploading = uploading.then(() => uploadSegment(events, currentSeq, false, generation)).catch(() => { /* ignore */ });
   return uploading;
 }
 
-async function uploadSegment(events: RrwebEvent[], segmentSeq: number, final: boolean): Promise<void> {
+async function uploadSegment(events: RrwebEvent[], segmentSeq: number, final: boolean, generation: number): Promise<void> {
   try {
-    if (!replayId || segmentSeq >= MAX_SEGMENTS) return;
+    if (generation !== recordingGeneration || !runtime.consentProvider() || !replayId || segmentSeq >= MAX_SEGMENTS) return;
     if (events.length === 0 && !final) return;
     const stats = countStats(events);
     const fromTs = events.length > 0 ? events[0].timestamp : Date.now();
@@ -328,7 +350,7 @@ async function uploadSegment(events: RrwebEvent[], segmentSeq: number, final: bo
       pageCount: stats.pages,
       clickCount: stats.clicks,
       pagePaths: stats.pagePaths,
-      clickLabels: stats.clickLabels,
+      clickLabels: activeConfig?.replayMaskAllText ? [] : stats.clickLabels.map(redactAnalyticsText),
       clickPoints: stats.clickPoints,
       final,
       entryPageUrl,
@@ -355,6 +377,7 @@ async function uploadSegment(events: RrwebEvent[], segmentSeq: number, final: bo
     } else {
       blob = await gzipJson(events);
     }
+    if (generation !== recordingGeneration || !runtime.consentProvider()) return;
     const form = new FormData();
     form.append('meta', JSON.stringify(meta));
     form.append('data', blob, 'segment.json.gz');
@@ -389,9 +412,10 @@ function finalizeNow(): Promise<void> {
 }
 
 async function teardown(sendFinal: boolean): Promise<void> {
+  let terminal: Promise<void> | undefined;
   try {
     if (flushTimer) { clearInterval(flushTimer); flushTimer = null; }
-    if (sendFinal && phase === 'streaming') await flushPending(true);
+    if (sendFinal && phase === 'streaming') terminal = flushPending(true);
     stopRecording?.();
   } catch { /* ignore */ } finally {
     stopRecording = null;
@@ -402,9 +426,12 @@ async function teardown(sendFinal: boolean): Promise<void> {
     pending = [];
     triggers = [];
   }
+  await terminal;
 }
 
 /** 停止回放采集并尽力送出终包（登出等场景） */
 export function stopReplay(): Promise<void> {
+  recordingGeneration += 1;
+  activeConfig = null;
   return teardown(true);
 }

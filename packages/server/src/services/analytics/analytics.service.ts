@@ -1,52 +1,52 @@
-import { and, eq, gte, lt, lte, isNotNull, sql, countDistinct, desc, notExists, inArray, type SQL } from 'drizzle-orm';
-import { alias, type PgColumn } from 'drizzle-orm/pg-core';
-import { randomUUID } from 'node:crypto';
+import { and, eq, gte, lt, lte, isNotNull, sql, countDistinct, desc, inArray, type SQL } from 'drizzle-orm';
+import { type PgColumn } from 'drizzle-orm/pg-core';
+import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { buildListResult } from '../../lib/list-query';
-import { userEvents, analyticsSessions, analyticsDailyRollup } from '../../db/schema';
+import { userEvents, analyticsSessions, analyticsDailyRollup, analyticsUserProfiles } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import type { PaginationQuery, QueryOutputOf } from '@zenith/shared/core';
-import type { TrackEventInput, AnalyticsEventSource, AnalyticsEnvironment, AnalyticsIdentityType, AnalyticsDeviceType } from '@zenith/shared/analytics';
-import { ANALYTICS_RAGE_CLICK_EVENT, ANALYTICS_PATH_EXIT_PAGE, analyticsContract } from '@zenith/shared/analytics';
+import type { TrackEventInput, AnalyticsEventSource, AnalyticsIdentityType, AnalyticsDeviceType, AnalyticsIngestReceipt } from '@zenith/shared/analytics';
+import { ANALYTICS_RAGE_CLICK_EVENT, ANALYTICS_PATH_EXIT_PAGE, analyticsContract, allowsAnalyticsCollection, allowsAnalyticsEvent, redactAnalyticsText, stripAnalyticsUrl, ANALYTICS_SERVER_PAYMENT_EVENT_NAMES, ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES, ANALYTICS_SERVER_MEMBER_EVENT_NAMES, ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES } from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
-import { tenantScope, getCreateTenantId } from '../../lib/tenant';
+import { exactTenantCondition, tenantScope, getCreateTenantId } from '../../lib/tenant';
+import { requireRow } from '../../lib/db-assert';
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
-import { formatNullableDateTime, formatDateTime, formatDate, APP_TIME_ZONE, parseDateRangeStart, parseDateRangeEnd } from '../../lib/datetime';
+import { formatNullableDateTime, formatDateTime, formatDate, APP_TIME_ZONE, parseDateRangeStart, parseDateRangeEnd, startOfRecentDays, startOfDayAgo, buildDateAxis } from '../../lib/datetime';
+import { localDate } from '../../lib/datetime-sql';
 import { parseClientEnv, lookupIpGeo, clampDays, clampLimit, startOfDaysAgo, anonymizeIpAddr, resolveIngestPlatformFields } from '../../lib/analytics-helpers';
 import { touchEventMeta } from './analytics-event-meta.service';
 import { upsertUserProfilesBatch, type ProfileUpsertInput } from './analytics-profile.service';
 import { processIdentityBindings, resolveAnonymousMappings, type IdentityBinding } from './analytics-identity.service';
-import { evaluateEvents, recordQualityIssue, recordSchemaIssues, type PendingSchemaIssue } from './analytics-governance.service';
+import { evaluateEvents, recordQualityIssue, recordSchemaIssues } from './analytics-governance.service';
 import { getIngestPolicy } from './analytics-settings.service';
 import { isSiteOriginAllowed, resolveSiteByKey, type ResolvedAnalyticsSite } from './analytics-sites.service';
 import { checkAndConsumeSiteQuota, refundSiteQuota } from './analytics-quota.service';
-import { rollupTenantScope } from './analytics-rollup.service';
+import { rollupTenantScope, invalidateAnalyticsRollupDates } from './analytics-rollup.service';
 import { broadcast } from '../../lib/ws-manager';
+import { config } from '../../config';
+import { invalidExperimentExposures } from './analytics-experiments.service';
 import logger from '../../lib/logger';
 
 // ════════════════════════════════════════════════════════════════════════════
 // 采集（ingest）
 // ════════════════════════════════════════════════════════════════════════════
 
-export interface IngestReqCtx { ip: string; ua: string; siteKey?: string | null; origin?: string | null; /** Set only by the signed CMS collector, never request JSON. */ cmsVerified?: boolean; onInserted?: (eventIds: string[]) => void; onRejected?: (reason: string) => void; onPersisted?: (tx: DbTransaction, eventIds: string[]) => Promise<void> }
+export interface IngestReqCtx { ip: string; ua: string; siteKey?: string | null; origin?: string | null; dnt?: boolean; /** Set only by the signed CMS collector, never request JSON. */ cmsVerified?: boolean; onInserted?: (eventIds: string[]) => void; onRejected?: (reason: string) => void; onPersisted?: (tx: DbTransaction, eventIds: string[]) => Promise<void> }
 type NormalizedTrackEvent = TrackEventInput & { eventId: string };
-let legacyEventsWithoutId = 0;
+const serverEventNames = new Set<string>([
+  ...ANALYTICS_SERVER_PAYMENT_EVENT_NAMES,
+  ...ANALYTICS_SERVER_WORKFLOW_EVENT_NAMES,
+  ...ANALYTICS_SERVER_MEMBER_EVENT_NAMES,
+  ...ANALYTICS_SERVER_SHORTLINK_EVENT_NAMES,
+]);
+const uniqueVisitors = sql<number>`(COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId}))
+  FILTER (WHERE ${userEvents.distinctId} IS NOT NULL))::int`;
+const uniqueEventSessions = sql<number>`(COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.sessionId}))
+  FILTER (WHERE ${userEvents.sessionId} IS NOT NULL))::int`;
 
 class SiteQuotaExceededError extends Error {}
-
-export function getLegacyEventsWithoutIdCount(): number {
-  return legacyEventsWithoutId;
-}
-
-const CLIENT_TS_MAX_SKEW_MS = 24 * 3600_000;
-
-/** 采用客户端时间戳（离线重放保真），偏差超 ±24h 视为不可信回退服务器时间。 */
-function resolveEventTime(ts: number | undefined): Date | undefined {
-  if (!ts) return undefined;
-  if (Math.abs(Date.now() - ts) > CLIENT_TS_MAX_SKEW_MS) return undefined;
-  return new Date(ts);
-}
 
 export function resolveDistinctId(e: TrackEventInput, userId: number | null, memberId?: number | null): string {
   if (userId != null) return `u:${userId}`;
@@ -82,13 +82,13 @@ interface IngestIdentityCtx {
   ua: string;
   site: ResolvedAnalyticsSite | null;
   cmsVerified?: boolean;
+  receivedAt: Date;
 }
 
 /** 组装单条事件的入库行：身份 / 平台字段解析在此统一收口，供 session/画像聚合复用同一份解析结果。 */
 function buildIngestRow(e: NormalizedTrackEvent, ctx: IngestIdentityCtx) {
   const platform = resolveIngestPlatformFields(e, { hasAdmin: ctx.hasAdmin, hasMember: ctx.hasMember });
   if (ctx.site && (ctx.cmsVerified || (!ctx.hasAdmin && !ctx.hasMember))) platform.appId = ctx.site.appId;
-  const eventTime = resolveEventTime(e.ts);
   return {
     eventId: e.eventId,
     tenantId: ctx.tenantId,
@@ -100,21 +100,21 @@ function buildIngestRow(e: NormalizedTrackEvent, ctx: IngestIdentityCtx) {
     eventType: e.eventType,
     eventName: e.eventName ?? null,
     pagePath: e.pagePath,
-    pageTitle: e.pageTitle ?? null,
+    pageTitle: e.pageTitle ? redactAnalyticsText(e.pageTitle) : null,
     elementKey: e.elementKey ?? null,
-    elementLabel: e.elementLabel ?? null,
+    elementLabel: e.elementLabel ? redactAnalyticsText(e.elementLabel) : null,
     componentArea: e.componentArea ?? null,
     clickX: e.clickX ?? null,
     clickY: e.clickY ?? null,
     scrollDepth: e.scrollDepth ?? null,
     durationMs: e.durationMs ?? null,
     properties: e.properties ?? null,
-    referrer: e.referrer ?? null,
-    utmSource: e.utmSource ?? null,
-    utmMedium: e.utmMedium ?? null,
-    utmCampaign: e.utmCampaign ?? null,
-    utmTerm: e.utmTerm ?? null,
-    utmContent: e.utmContent ?? null,
+    referrer: e.referrer ? stripAnalyticsUrl(e.referrer) : null,
+    utmSource: e.utmSource ? redactAnalyticsText(e.utmSource) : null,
+    utmMedium: e.utmMedium ? redactAnalyticsText(e.utmMedium) : null,
+    utmCampaign: e.utmCampaign ? redactAnalyticsText(e.utmCampaign) : null,
+    utmTerm: e.utmTerm ? redactAnalyticsText(e.utmTerm) : null,
+    utmContent: e.utmContent ? redactAnalyticsText(e.utmContent) : null,
     browser: ctx.env.browser,
     browserVersion: ctx.env.browserVersion,
     os: ctx.env.os,
@@ -132,61 +132,89 @@ function buildIngestRow(e: NormalizedTrackEvent, ctx: IngestIdentityCtx) {
     metricValue: e.metricValue ?? null,
     source: platform.source,
     appId: platform.appId,
+    siteId: ctx.site?.id ?? null,
     environment: platform.environment,
     sdkVersion: e.sdkVersion ?? null,
     memberId: ctx.memberId,
-    ...(eventTime ? { createdAt: eventTime } : {}),
+    createdAt: e.ts && e.ts < ctx.receivedAt.getTime() ? new Date(e.ts) : ctx.receivedAt,
+    receivedAt: ctx.receivedAt,
   };
 }
 
-type IngestEventRow = ReturnType<typeof buildIngestRow>;
+type IngestEventRow = ReturnType<typeof buildIngestRow> & { id: number };
 
-export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: IngestReqCtx): Promise<void> {
-  if (rawEvents.length === 0) return;
-  // Generic telemetry cannot impersonate a verified CMS fact, even with a public site key.
-  if (!reqCtx.cmsVerified) rawEvents = rawEvents.map(event => {
-    if (!event.properties) return event;
-    const properties = { ...event.properties }; delete properties.trustedCms; delete properties.cmsSchemaVersion;
-    return { ...event, properties };
+export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: IngestReqCtx): Promise<AnalyticsIngestReceipt> {
+  if (rawEvents.length === 0) return { results: [] };
+  const input = rawEvents.map(event => {
+    if (!event.eventId) throw new HTTPException(400, { message: '事件缺少 eventId' });
+    return { ...event, eventId: event.eventId.toLowerCase() };
   });
+  const rejected = new Map<string, string>();
+  const receipt = (inserted = new Set<string>()): AnalyticsIngestReceipt => ({
+    results: input.map(({ eventId }) => {
+      const reason = rejected.get(eventId);
+      if (reason) return { eventId, status: 'rejected', reason };
+      return { eventId, status: inserted.delete(eventId) ? 'accepted' : 'duplicate' };
+    }),
+  });
+  const rejectBatch = (reason: string) => {
+    reqCtx.onRejected?.(reason);
+    for (const event of input) if (!rejected.has(event.eventId)) rejected.set(event.eventId, reason);
+    return receipt();
+  };
+  // Generic telemetry cannot impersonate a verified CMS fact, even with a public site key.
   const user = reqCtx.cmsVerified ? null : currentUserOrNull();
   // 管理员 / 会员身份互斥：单次请求只会经过其中一种认证中间件
   const member = user ? undefined : currentMemberOrNull();
-  const site = (reqCtx.cmsVerified || (!user && !member)) ? await resolveSiteByKey(reqCtx.siteKey).catch(() => null) : null;
+  const site = (reqCtx.cmsVerified || (!user && !member)) ? await resolveSiteByKey(reqCtx.siteKey) : null;
+  if (reqCtx.siteKey && !site && !user && !member) return rejectBatch('site_unavailable');
   if (site && !reqCtx.cmsVerified && !isSiteOriginAllowed(reqCtx.origin, site.allowedOrigins)) {
-    reqCtx.onRejected?.('origin_rejected');
     await recordSiteRejection(site, rawEvents, 'origin_rejected');
-    return;
+    return rejectBatch('origin_rejected');
   }
   const tenantId = user ? getCreateTenantId(user) : member ? (member.tenantId ?? null) : (site?.tenantId ?? null);
-  const trustedEvents = user || member ? rawEvents : rawEvents.filter((event) => event.eventType !== 'identify');
-
-  // Tracking Plan 治理：全局屏蔽 / 租户禁用 / propertySchema 校验。必须在生成兜底 eventId、
-  // 开启采集事务之前完成，否则拒收事件也会被落库或参与去重。治理故障 best-effort 降级为全部放行。
-  const { accepted: governedEvents, pendingSchemaIssues } = await evaluateEvents(trustedEvents, tenantId).catch(
-    () => ({ accepted: trustedEvents, pendingSchemaIssues: [] as PendingSchemaIssue[] }),
-  );
-  const legacyCount = governedEvents.filter((event) => !event.eventId).length;
-  if (legacyCount > 0) {
-    legacyEventsWithoutId += legacyCount;
-    logger.warn('[analytics] accepted legacy events without eventId', { batchCount: legacyCount, totalCount: legacyEventsWithoutId });
+  const policy = await getIngestPolicy(tenantId);
+  if (!allowsAnalyticsCollection(policy, reqCtx.dnt === true)) return rejectBatch('collection_disabled');
+  const receivedAt = new Date();
+  const candidates = new Map<string, NormalizedTrackEvent>();
+  for (const event of input) {
+    if (candidates.has(event.eventId) || rejected.has(event.eventId)) continue;
+    const pagePath = stripAnalyticsUrl(event.pagePath) || '/';
+    const clean = { ...event, pagePath };
+    if (!reqCtx.cmsVerified && event.eventName && (serverEventNames.has(event.eventName) || event.eventName.startsWith('cms.'))) {
+      rejected.set(event.eventId, 'reserved_event');
+    } else if (!reqCtx.cmsVerified && event.ts && (event.ts < receivedAt.getTime() - 24 * 60 * 60_000 || event.ts > receivedAt.getTime() + 5 * 60_000)) {
+      rejected.set(event.eventId, 'event_time_out_of_range');
+    } else if (event.eventType === 'identify' && !user && !member) {
+      rejected.set(event.eventId, 'identity_required');
+    } else if (!allowsAnalyticsEvent(policy, clean)) {
+      rejected.set(event.eventId, 'event_disabled');
+    } else {
+      if (!reqCtx.cmsVerified && clean.properties) {
+        const { trustedCms: _trustedCms, cmsSchemaVersion: _cmsSchemaVersion, ...properties } = clean.properties;
+        clean.properties = properties;
+      }
+      candidates.set(event.eventId, clean);
+    }
   }
-  // 记录治理判定时引用的原始事件对象 -> 最终落库 eventId 的映射，供落库后按 fresh 行门控质量计数，
-  // 避免客户端重放/重试重复计数（onConflictDoNothing 去重的行不应重复计数 schema 问题）。
-  const finalEventIdByRef = new Map<TrackEventInput, string>();
-  const events: NormalizedTrackEvent[] = governedEvents.map((event) => {
-    const eventId = event.eventId ?? randomUUID();
-    finalEventIdByRef.set(event, eventId);
-    return { ...event, eventId };
-  });
-  if (events.length === 0) return;
+  const invalidExposures = await invalidExperimentExposures([...candidates.values()], tenantId,
+    event => resolveDistinctId(event, user?.userId ?? null, member?.memberId ?? null));
+  for (const event of invalidExposures) {
+    if (!event.eventId) continue;
+    candidates.delete(event.eventId);
+    rejected.set(event.eventId, 'invalid_experiment_exposure');
+  }
+  const governed = await evaluateEvents([...candidates.values()], tenantId);
+  for (const [eventId, reason] of governed.rejected ?? []) rejected.set(eventId, reason);
+  const events: NormalizedTrackEvent[] = governed.accepted.map(event => ({ ...event, eventId: event.eventId! }));
+  if (events.length === 0) return receipt();
 
   const env = parseClientEnv(reqCtx.ua);
   const geo = lookupIpGeo(reqCtx.ip); // 先地理解析，再按策略匿名化存储
-  const { anonymizeIp } = await getIngestPolicy(tenantId).catch(() => ({ anonymizeIp: false }));
-  const storedIp = (anonymizeIp ? anonymizeIpAddr(reqCtx.ip) : reqCtx.ip).slice(0, 64);
+  const storedIp = (policy.anonymizeIp ? anonymizeIpAddr(reqCtx.ip) : reqCtx.ip).slice(0, 64);
   const identityType: AnalyticsIdentityType = user ? 'admin' : member ? 'member' : 'anonymous';
-  const displayName = user?.username ?? member?.identifier ?? null;
+  const identityName = user?.username ?? member?.identifier;
+  const displayName = identityName ? redactAnalyticsText(identityName).slice(0, 64) : null;
 
   const identityCtx: IngestIdentityCtx = {
     tenantId,
@@ -201,8 +229,9 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
     ua: reqCtx.ua,
     site,
     cmsVerified: reqCtx.cmsVerified,
+    receivedAt,
   };
-  const rows: IngestEventRow[] = events.map((e) => buildIngestRow(e, identityCtx));
+  const rows = events.map(e => buildIngestRow(e, identityCtx));
 
   // 前向身份合并：匿名批次中命中 identity_map 的事件，入库前把 distinctId 改写为权威身份，
   // 让同一真人的后续匿名浏览（清了 token 但 anonymousId 未变）直接归属既有身份
@@ -227,10 +256,11 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
         .insert(userEvents)
         .values(rows)
         .onConflictDoNothing(reqCtx.cmsVerified ? undefined : { target: userEvents.eventId })
-        .returning({ eventId: userEvents.eventId });
+        .returning({ id: userEvents.id, eventId: userEvents.eventId });
       const insertedIds = new Set(inserted.flatMap((row) => row.eventId ? [row.eventId] : []));
+      const insertedRowIds = new Map(inserted.map(row => [row.eventId, row.id]));
       const freshEvents = events.filter((event) => insertedIds.has(event.eventId));
-      const freshRows = rows.filter((row) => insertedIds.has(row.eventId));
+      const freshRows = rows.filter((row) => insertedIds.has(row.eventId)).map(row => ({ ...row, id: insertedRowIds.get(row.eventId)! }));
       if (site?.dailyEventQuota != null && freshEvents.length > 0) {
         const quota = await checkAndConsumeSiteQuota(site.id, site.dailyEventQuota, freshEvents.length);
         if (!quota.allowed) throw new SiteQuotaExceededError();
@@ -239,30 +269,29 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
       await reqCtx.onPersisted?.(tx, [...insertedIds]);
       await upsertSessions(tx, freshRows, { tenantId, userId: identityCtx.userId, memberId: identityCtx.memberId, username: displayName, env, geo });
       await upsertUserProfiles(tx, freshRows, { identityType, userId: identityCtx.userId, memberId: identityCtx.memberId, displayName });
+      const today = formatDate(receivedAt);
+      const pastDates = [...new Set(freshRows.map(row => formatDate(row.createdAt)).filter(date => date < today))];
+      if (pastDates.length) await invalidateAnalyticsRollupDates(tx, tenantId, pastDates);
       return freshEvents;
     });
   } catch (err) {
     if (err instanceof SiteQuotaExceededError && site) {
-      reqCtx.onRejected?.('quota_exceeded');
       await recordSiteRejection(site, events, 'quota_exceeded');
-      return;
+      return rejectBatch('quota_exceeded');
     }
     if (site && consumedQuotaCount > 0) await refundSiteQuota(site.id, consumedQuotaCount);
     throw err;
   }
   reqCtx.onInserted?.(insertedEvents.map(event => event.eventId));
-  if (pendingSchemaIssues.length > 0) {
+  if (governed.pendingSchemaIssues.length > 0) {
     // 只对真正新鲜落库（未被 onConflictDoNothing 去重）的事件计入质量问题，避免重放批次重复计数
     const freshEventIds = new Set(insertedEvents.map((e) => e.eventId));
-    const freshPending = pendingSchemaIssues.filter((p) => {
-      const finalId = finalEventIdByRef.get(p.event);
-      return finalId !== undefined && freshEventIds.has(finalId);
-    });
+    const freshPending = governed.pendingSchemaIssues.filter(p => p.event.eventId && freshEventIds.has(p.event.eventId));
     await Promise.allSettled(
       freshPending.map((p) => recordSchemaIssues(p.tenantId, p.event.eventName as string, p.issues)),
     );
   }
-  if (insertedEvents.length === 0) return;
+  if (insertedEvents.length === 0) return receipt();
 
   // 回溯身份合并：$identify 落库后，把该匿名 ID 的历史事件 / 会话 / 画像并入权威身份。
   // best-effort：失败仅记日志，下次 identify 幂等重试，不阻塞采集响应。
@@ -290,6 +319,7 @@ export async function batchInsertEvents(rawEvents: TrackEventInput[], reqCtx: In
   // 事件字典登记（best-effort，不阻塞）
   void touchEventMeta(insertedEvents, tenantId).catch(() => { /* ignore */ });
   notifyIngest(insertedEvents.length);
+  return receipt(new Set(insertedEvents.map(event => event.eventId)));
 }
 
 // 实时看板推送：节流广播「有新事件」信号，前端收到后即时刷新（轮询兜底仍在）
@@ -318,48 +348,41 @@ async function upsertSessions(
   interface Agg {
     events: number;
     pageviews: number;
-    firstPage: string;
-    lastPage: string;
-    referrer: string | null;
-    utmSource: string | null;
-    source: AnalyticsEventSource;
-    appId: string;
-    environment: AnalyticsEnvironment;
+    first: IngestEventRow;
+    last: IngestEventRow;
   }
   const bySession = new Map<string, Agg>();
+  const eventOrder = (a: IngestEventRow, b: IngestEventRow) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id;
   for (const r of rows) {
-    // 首事件优先：会话的平台字段取该会话在本批次中的第一条事件，不被后续事件覆盖
-    const cur = bySession.get(r.sessionId) ?? {
-      events: 0, pageviews: 0, firstPage: r.pagePath, lastPage: r.pagePath, referrer: r.referrer, utmSource: r.utmSource,
-      source: r.source, appId: r.appId, environment: r.environment,
-    };
+    const cur = bySession.get(r.sessionId) ?? { events: 0, pageviews: 0, first: r, last: r };
     cur.events += 1;
     if (r.eventType === 'page_view') cur.pageviews += 1;
-    cur.lastPage = r.pagePath;
+    if (eventOrder(r, cur.first) < 0) cur.first = r;
+    if (eventOrder(r, cur.last) > 0) cur.last = r;
     bySession.set(r.sessionId, cur);
   }
 
-  const now = new Date();
-  const identityDistinctId = ctx.memberId != null ? `m:${ctx.memberId}` : ctx.userId != null ? `u:${ctx.userId}` : null;
   const values = [...bySession].map(([sessionId, s]) => ({
     tenantId: ctx.tenantId,
     sessionId,
-    distinctId: identityDistinctId ?? sessionId,
+    distinctId: s.first.distinctId,
     userId: ctx.userId,
     username: ctx.username,
     memberId: ctx.memberId,
-    source: s.source,
-    appId: s.appId,
-    environment: s.environment,
-    startedAt: now,
-    endedAt: now,
-    durationMs: 0,
+    source: s.first.source,
+    appId: s.first.appId,
+    environment: s.first.environment,
+    startedAt: s.first.createdAt,
+    endedAt: s.last.createdAt,
+    firstEventId: s.first.id,
+    lastEventId: s.last.id,
+    durationMs: Math.min(2_147_483_647, s.last.createdAt.getTime() - s.first.createdAt.getTime()),
     pageCount: s.pageviews,
     eventCount: s.events,
-    entryPage: s.firstPage,
-    exitPage: s.lastPage,
-    referrer: s.referrer,
-    utmSource: s.utmSource,
+    entryPage: s.first.pagePath,
+    exitPage: s.last.pagePath,
+    referrer: s.first.referrer,
+    utmSource: s.first.utmSource,
     browser: ctx.env.browser,
     os: ctx.env.os,
     deviceType: ctx.env.deviceType,
@@ -369,25 +392,36 @@ async function upsertSessions(
   }));
   if (values.length === 0) return;
 
-  // 单条多值 UPSERT：LEAST/GREATEST 防批次乱序导致起止时间倒挂
-  // 注意：source/appId/environment 只在会话首次创建时写入，冲突更新时不覆盖，
-  // 与「会话平台字段 = 会话生命周期内首个事件」的口径保持一致
+  // 事件时间与库内事件序号共同确定入口、出口，批次乱序或同毫秒不会改变归属。
+  const earlier = sql`(excluded.started_at, excluded.first_event_id) < (${analyticsSessions.startedAt}, coalesce(${analyticsSessions.firstEventId}, 2147483647))`;
+  const later = sql`(excluded.ended_at, excluded.last_event_id) > (${analyticsSessions.endedAt}, coalesce(${analyticsSessions.lastEventId}, 0))`;
   await executor
     .insert(analyticsSessions)
     .values(values)
     .onConflictDoUpdate({
-      target: analyticsSessions.sessionId,
+      target: [analyticsSessions.tenantId, analyticsSessions.sessionId],
       set: {
         startedAt: sql`LEAST(${analyticsSessions.startedAt}, excluded.started_at)`,
         endedAt: sql`GREATEST(${analyticsSessions.endedAt}, excluded.ended_at)`,
-        exitPage: sql`excluded.exit_page`,
+        firstEventId: sql`case when ${earlier} then excluded.first_event_id else ${analyticsSessions.firstEventId} end`,
+        lastEventId: sql`case when ${later} then excluded.last_event_id else ${analyticsSessions.lastEventId} end`,
+        entryPage: sql`case when ${earlier} then excluded.entry_page else ${analyticsSessions.entryPage} end`,
+        exitPage: sql`case when ${later} then excluded.exit_page else ${analyticsSessions.exitPage} end`,
+        referrer: sql`case when ${earlier} then excluded.referrer else ${analyticsSessions.referrer} end`,
+        utmSource: sql`case when ${earlier} then excluded.utm_source else ${analyticsSessions.utmSource} end`,
+        source: sql`case when ${earlier} then excluded.source else ${analyticsSessions.source} end`,
+        appId: sql`case when ${earlier} then excluded.app_id else ${analyticsSessions.appId} end`,
+        environment: sql`case when ${earlier} then excluded.environment else ${analyticsSessions.environment} end`,
         pageCount: sql`${analyticsSessions.pageCount} + excluded.page_count`,
         eventCount: sql`${analyticsSessions.eventCount} + excluded.event_count`,
-        durationMs: sql`GREATEST(0, EXTRACT(EPOCH FROM (GREATEST(${analyticsSessions.endedAt}, excluded.ended_at) - LEAST(${analyticsSessions.startedAt}, excluded.started_at))) * 1000)::integer`,
+        durationMs: sql`LEAST(2147483647, EXTRACT(EPOCH FROM (GREATEST(${analyticsSessions.endedAt}, excluded.ended_at) - LEAST(${analyticsSessions.startedAt}, excluded.started_at))) * 1000)::integer`,
         isBounce: sql`(${analyticsSessions.pageCount} + excluded.page_count) <= 1`,
         userId: sql`COALESCE(${analyticsSessions.userId}, excluded.user_id)`,
         username: sql`COALESCE(${analyticsSessions.username}, excluded.username)`,
         memberId: sql`COALESCE(${analyticsSessions.memberId}, excluded.member_id)`,
+        distinctId: sql`case when ${analyticsSessions.userId} is null and ${analyticsSessions.memberId} is null
+          and (excluded.user_id is not null or excluded.member_id is not null)
+          then excluded.distinct_id else ${analyticsSessions.distinctId} end`,
       },
     });
 }
@@ -406,19 +440,27 @@ async function upsertUserProfiles(
   identity: { identityType: AnalyticsIdentityType; userId: number | null; memberId: number | null; displayName: string | null },
 ): Promise<void> {
   // 首事件优先：同一批次同一 distinctId 只取第一条事件的平台字段写入画像属性
-  const byDistinct = new Map<string, IngestEventRow>();
+  const byDistinct = new Map<string, { first: IngestEventRow; last: Date }>();
   for (const row of rows) {
-    if (!byDistinct.has(row.distinctId)) byDistinct.set(row.distinctId, row);
+    const existing = byDistinct.get(row.distinctId);
+    if (!existing) {
+      byDistinct.set(row.distinctId, { first: row, last: row.createdAt });
+    } else {
+      if (row.createdAt < existing.first.createdAt) existing.first = row;
+      if (row.createdAt > existing.last) existing.last = row.createdAt;
+    }
   }
   if (byDistinct.size === 0) return;
 
-  const values: ProfileUpsertInput[] = [...byDistinct.values()].map((row) => ({
+  const values: ProfileUpsertInput[] = [...byDistinct.values()].map(({ first: row, last }) => ({
     tenantId: row.tenantId,
     distinctId: row.distinctId,
     identityType: identity.identityType,
     userId: identity.userId,
     memberId: identity.memberId,
     displayName: identity.displayName,
+    firstSeenAt: row.createdAt,
+    lastSeenAt: last,
     properties: { source: row.source, appId: row.appId, environment: row.environment } as Record<string, unknown>,
   }));
 
@@ -429,32 +471,33 @@ async function upsertUserProfiles(
 // 概览 / 趋势
 // ════════════════════════════════════════════════════════════════════════════
 
-function pctDelta(cur: number, prev: number): number {
-  if (prev === 0) return cur > 0 ? 100 : 0;
+function pctDelta(cur: number, prev: number): number | null {
+  if (prev === 0) return null;
   return Math.round(((cur - prev) / prev) * 1000) / 10;
 }
 
 export interface OverviewRangeInput { days?: unknown; startDate?: string; endDate?: string }
 
-/** 解析统计区间：优先自定义 startDate/endDate（含端点日），否则最近 N 天滚动窗口。 */
-function resolveRange(input: OverviewRangeInput): { start: Date; endExclusive: Date; rangeMs: number } {
-  const startParsed = input.startDate ? parseDateRangeStart(input.startDate) : null;
-  const endParsed = input.endDate ? parseDateRangeEnd(input.endDate) : null;
-  if (startParsed && endParsed && endParsed > startParsed) {
-    const endExclusive = new Date(Math.min(endParsed.getTime() + 1, Date.now()));
-    return { start: startParsed, endExclusive, rangeMs: endExclusive.getTime() - startParsed.getTime() };
-  }
+/** 概览和趋势共享同一组业务日及环比日。 */
+function resolveRange(input: OverviewRangeInput) {
   const days = clampDays(input.days, 30);
-  const now = new Date();
-  const start = startOfDaysAgo(days);
-  return { start, endExclusive: now, rangeMs: now.getTime() - start.getTime() };
+  const today = formatDate(new Date());
+  if (!!input.startDate !== !!input.endDate) throw new HTTPException(400, { message: '请选择完整的统计日期区间' });
+  const dates = input.startDate && input.endDate
+    ? dateAxisRange(input.startDate, input.endDate < today ? input.endDate : today)
+    : dateAxis(days);
+  if (dates.length === 0) throw new HTTPException(400, { message: '统计日期区间无效' });
+  const previousStart = new Date(Date.parse(dates[0]) - dates.length * DAY_MS).toISOString().slice(0, 10);
+  const prevDates = buildDateAxis(previousStart, dates.length);
+  const start = parseDateRangeStart(dates[0])!;
+  const last = dates.at(-1)!;
+  const endExclusive = last === today ? new Date() : new Date(parseDateRangeEnd(last)!.getTime() + 1);
+  return { start, endExclusive, prevStart: parseDateRangeStart(previousStart)!, dates, prevDates };
 }
 
 export async function getOverview(input: OverviewRangeInput) {
-  const { start, endExclusive, rangeMs } = resolveRange(input);
+  const { start, endExclusive, prevStart } = resolveRange(input);
   const now = new Date();
-  const prevStart = new Date(start.getTime() - rangeMs);
-  const priorUserEvents = alias(userEvents, 'prior_user_events');
 
   const evScope = (s: Date, e: Date) =>
     buildWhere(and(gte(userEvents.createdAt, s), lt(userEvents.createdAt, e)), tenantScope(userEvents));
@@ -465,9 +508,8 @@ export async function getOverview(input: OverviewRangeInput) {
     db
       .select({
         pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
-        uv: countDistinct(userEvents.distinctId),
+        uv: uniqueVisitors,
         events: sql<number>`COUNT(*)::int`,
-        sessions: countDistinct(userEvents.sessionId),
       })
       .from(userEvents)
       .where(evScope(s, e));
@@ -483,35 +525,17 @@ export async function getOverview(input: OverviewRangeInput) {
       .from(analyticsSessions)
       .where(sessScope(s, e));
 
-  const [cur, prev, sessCur, newUsersRow, activeRow] = await Promise.all([
+  const [cur, prev, sessCur, sessPrevRows, newUsers, activeRow] = await Promise.all([
     eventAgg(start, endExclusive),
     eventAgg(prevStart, start),
     sessionAgg(start, endExclusive),
+    sessionAgg(prevStart, start),
+    db.$count(analyticsUserProfiles, buildWhere(
+      gte(analyticsUserProfiles.firstSeenAt, start), lt(analyticsUserProfiles.firstSeenAt, endExclusive),
+      tenantScope(analyticsUserProfiles),
+    )),
     db
-      .select({ n: countDistinct(userEvents.distinctId) })
-      .from(userEvents)
-      .where(
-        buildWhere(
-          and(
-            gte(userEvents.createdAt, start),
-            lt(userEvents.createdAt, endExclusive),
-            isNotNull(userEvents.distinctId),
-            notExists(
-              db
-                .select({ one: sql`1` })
-                .from(priorUserEvents)
-                .where(and(
-                  lt(priorUserEvents.createdAt, start),
-                  eq(priorUserEvents.distinctId, userEvents.distinctId),
-                  sql`${priorUserEvents.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}`,
-                )),
-            ),
-          ),
-          tenantScope(userEvents),
-        ),
-      ),
-    db
-      .select({ n: countDistinct(userEvents.distinctId) })
+      .select({ n: uniqueVisitors })
       .from(userEvents)
       .where(buildWhere(gte(userEvents.createdAt, new Date(now.getTime() - 5 * 60_000)), tenantScope(userEvents))),
   ]);
@@ -522,21 +546,21 @@ export async function getOverview(input: OverviewRangeInput) {
   const bounceRate = sc.total > 0 ? Math.round((Number(sc.bounce) / Number(sc.total)) * 1000) / 10 : 0;
 
   // 上一周期跳出率
-  const [sessPrev] = await sessionAgg(prevStart, start);
+  const [sessPrev] = sessPrevRows;
   const prevBounce = Number(sessPrev.total) > 0 ? (Number(sessPrev.bounce) / Number(sessPrev.total)) * 100 : 0;
 
   return {
     pv: Number(c.pv),
     uv: Number(c.uv),
-    sessions: Number(c.sessions),
+    sessions: Number(sc.total),
     events: Number(c.events),
-    newUsers: Number(newUsersRow[0]?.n ?? 0),
+    newUsers,
     avgSessionMs: Number(sc.avgDuration ?? 0),
     bounceRate,
     avgPagesPerSession: Number(sc.avgPages ?? 0),
     pvDelta: pctDelta(Number(c.pv), Number(p.pv)),
     uvDelta: pctDelta(Number(c.uv), Number(p.uv)),
-    sessionsDelta: pctDelta(Number(c.sessions), Number(p.sessions)),
+    sessionsDelta: pctDelta(Number(sc.total), Number(sessPrev.total)),
     bounceRateDelta: Math.round((bounceRate - prevBounce) * 10) / 10,
     activeNow: Number(activeRow[0]?.n ?? 0),
   };
@@ -561,13 +585,7 @@ export async function getActiveAdminUserCount(): Promise<number> {
 }
 
 export function dateAxis(days: number): string[] {
-  const arr: string[] = [];
-  const todayStart = parseDateRangeStart(formatDate(new Date())) ?? new Date();
-  const firstDay = todayStart.getTime() - (days - 1) * DAY_MS;
-  for (let i = 0; i < days; i++) {
-    arr.push(formatDate(new Date(firstDay + i * DAY_MS)));
-  }
-  return arr;
+  return buildDateAxis(startOfRecentDays(days), days);
 }
 
 const TREND_METRICS = ['pv', 'uv', 'sessions', 'events'] as const;
@@ -579,8 +597,9 @@ function dateAxisRange(startDate: string, endDate: string, maxDays = 365): strin
   const start = parseDateRangeStart(startDate);
   const end = parseDateRangeStart(endDate);
   if (!start || !end || end < start) return [];
-  const n = Math.min(Math.floor((end.getTime() - start.getTime()) / DAY_MS) + 1, maxDays);
-  return Array.from({ length: n }, (_, i) => formatDate(new Date(start.getTime() + i * DAY_MS)));
+  const n = (Date.parse(endDate) - Date.parse(startDate)) / DAY_MS + 1;
+  if (n > maxDays) throw new HTTPException(400, { message: `统计日期最多 ${maxDays} 天` });
+  return buildDateAxis(start, n);
 }
 
 /** 按日期轴取每日指标：历史完整日读预聚合，今天与缺失日期回退原始表。 */
@@ -588,9 +607,11 @@ async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPo
   const byDay = new Map<string, TrendPoint>();
   if (dates.length === 0) return byDay;
   const today = formatDate(new Date());
-  const endExclusive = parseDateRangeEnd(dates[dates.length - 1]) ?? new Date();
+  const endExclusive = dates.at(-1) === today ? new Date() : new Date(parseDateRangeEnd(dates.at(-1)!)!.getTime() + 1);
 
-  const rollupRows = await db
+  const rollupScope = rollupTenantScope();
+  // 平台合计可能包含不同租户的缺失日期，按原始事实计算完整结果。
+  const rollupRows = config.multiTenantMode && !rollupScope ? [] : await db
     .select({
       statDate: analyticsDailyRollup.statDate,
       metric: analyticsDailyRollup.metric,
@@ -604,7 +625,7 @@ async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPo
         lte(analyticsDailyRollup.statDate, dates[dates.length - 1]),
         inArray(analyticsDailyRollup.metric, [...TREND_METRICS]),
       ),
-      rollupTenantScope(),
+      rollupScope,
     ))
     .groupBy(analyticsDailyRollup.statDate, analyticsDailyRollup.metric);
 
@@ -623,10 +644,9 @@ async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPo
     );
     const rows = await db
       .select({
-        day: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${userEvents.createdAt}), 'YYYY-MM-DD')`,
+        day: localDate(userEvents.createdAt),
         pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
-        uv: countDistinct(userEvents.distinctId),
-        sessions: countDistinct(userEvents.sessionId),
+        uv: uniqueVisitors,
         events: sql<number>`COUNT(*)::int`,
       })
       .from(userEvents)
@@ -636,7 +656,16 @@ async function trendPointsForDates(dates: string[]): Promise<Map<string, TrendPo
     const missingSet = new Set(missing);
     for (const r of rows) {
       if (!missingSet.has(r.day)) continue;
-      byDay.set(r.day, { pv: Number(r.pv), uv: Number(r.uv), sessions: Number(r.sessions), events: Number(r.events) });
+      byDay.set(r.day, { pv: Number(r.pv), uv: Number(r.uv), sessions: 0, events: Number(r.events) });
+    }
+    const sessions = await db.select({ day: localDate(analyticsSessions.startedAt), n: sql<number>`COUNT(*)::int` })
+      .from(analyticsSessions)
+      .where(buildWhere(gte(analyticsSessions.startedAt, rawStart), lt(analyticsSessions.startedAt, endExclusive), tenantScope(analyticsSessions)))
+      .groupBy(sql`1`);
+    for (const r of sessions) {
+      if (!missingSet.has(r.day)) continue;
+      const item = byDay.get(r.day) ?? { pv: 0, uv: 0, sessions: 0, events: 0 };
+      byDay.set(r.day, { ...item, sessions: Number(r.n) });
     }
   }
   return byDay;
@@ -655,10 +684,7 @@ function buildTrendSeries(dates: string[], byDay: Map<string, TrendPoint>) {
 export interface TrendsInput { days?: unknown; startDate?: string; endDate?: string; compare?: boolean }
 
 export async function getTrends(input: TrendsInput) {
-  const dates = input.startDate && input.endDate
-    ? dateAxisRange(input.startDate, input.endDate)
-    : dateAxis(clampDays(input.days, 30));
-  if (dates.length === 0) return { dates: [], series: buildTrendSeries([], new Map()) };
+  const { dates, prevDates } = resolveRange(input);
 
   const byDay = await trendPointsForDates(dates);
   const result: {
@@ -668,10 +694,6 @@ export async function getTrends(input: TrendsInput) {
   } = { dates, series: buildTrendSeries(dates, byDay) };
 
   if (input.compare) {
-    // 上一周期：紧邻的等长区间
-    const firstStart = parseDateRangeStart(dates[0]) ?? new Date();
-    const prevDates = Array.from({ length: dates.length }, (_, i) =>
-      formatDate(new Date(firstStart.getTime() - (dates.length - i) * DAY_MS)));
     const prevByDay = await trendPointsForDates(prevDates);
     result.compare = { dates: prevDates, series: buildTrendSeries(prevDates, prevByDay) };
   }
@@ -856,7 +878,7 @@ export async function getHeatmapData(q: HeatmapQuery) {
         cx: binX,
         cy: binY,
         value: sql<number>`COUNT(*)::int`,
-        uniqueUsers: countDistinct(userEvents.distinctId),
+        uniqueUsers: uniqueVisitors,
         topLabel: dominantLabel,
         topElementKey: dominant(userEvents.elementKey),
         topArea: dominant(userEvents.componentArea),
@@ -867,8 +889,8 @@ export async function getHeatmapData(q: HeatmapQuery) {
     db
       .select({
         total: sql<number>`COUNT(*)::int`,
-        uniqueUsers: countDistinct(userEvents.distinctId),
-        uniqueSessions: countDistinct(userEvents.sessionId),
+        uniqueUsers: uniqueVisitors,
+        uniqueSessions: uniqueEventSessions,
       })
       .from(userEvents)
       .where(clickWhere),
@@ -878,7 +900,7 @@ export async function getHeatmapData(q: HeatmapQuery) {
         elementLabel: dominantLabel,
         componentArea: sql<string | null>`MAX(${userEvents.componentArea})`,
         count: sql<number>`COUNT(*)::int`,
-        uniqueUsers: countDistinct(userEvents.distinctId),
+        uniqueUsers: uniqueVisitors,
         avgX: sql<number | null>`ROUND(AVG(${userEvents.clickX}) FILTER (WHERE ${userEvents.clickX} IS NOT NULL)::numeric, 1)::float8`,
         avgY: sql<number | null>`ROUND(AVG(${userEvents.clickY}) FILTER (WHERE ${userEvents.clickY} IS NOT NULL)::numeric, 1)::float8`,
       })
@@ -893,7 +915,7 @@ export async function getHeatmapData(q: HeatmapQuery) {
         elementKey: userEvents.elementKey,
         elementLabel: dominantLabel,
         count: sql<number>`COUNT(*)::int`,
-        uniqueUsers: countDistinct(userEvents.distinctId),
+        uniqueUsers: uniqueVisitors,
         lastAt: sql<Date | null>`MAX(${userEvents.createdAt})`,
       })
       .from(userEvents)
@@ -984,14 +1006,14 @@ export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.use
   const days = clampDays(q.days, 30);
   const { page, pageSize } = q;
   const start = startOfDaysAgo(days);
-  const where = buildWhere(gte(userEvents.createdAt, start), tenantScope(userEvents));
+  const where = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), tenantScope(userEvents));
 
   return buildListResult({
     page,
     pageSize,
     count: () => db
       .select({
-        total: sql<number>`COUNT(DISTINCT (COALESCE(${userEvents.userId}::text, 'anonymous') || ':' || COALESCE(${userEvents.username}, '')))::int`,
+        total: sql<number>`COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId}))::int`,
       })
       .from(userEvents)
       .where(where)
@@ -999,23 +1021,31 @@ export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.use
     rows: () => withPagination(
       db
         .select({
-          userId: userEvents.userId,
-          username: userEvents.username,
+          tenantId: userEvents.tenantId,
+          distinctId: userEvents.distinctId,
+          userId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.userId}), MAX(${userEvents.userId}))`,
+          memberId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.memberId}), MAX(${userEvents.memberId}))`,
+          username: sql<string | null>`COALESCE(MAX(${analyticsUserProfiles.displayName}), MAX(${userEvents.username}))`,
           totalEvents: sql<number>`COUNT(*)::integer`,
           pageViews: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'page_view' THEN 1 ELSE 0 END)::integer`,
-          uniquePages: countDistinct(userEvents.pagePath),
+          uniquePages: sql<number>`COUNT(DISTINCT ${userEvents.pagePath}) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
           featureUses: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'feature_use' THEN 1 ELSE 0 END)::integer`,
           totalDwellMs: sql<number | null>`SUM(CASE WHEN ${userEvents.eventType} = 'page_leave' THEN ${userEvents.durationMs} ELSE NULL END)::bigint`,
           lastActiveAt: sql<Date | null>`MAX(${userEvents.createdAt})`,
         })
         .from(userEvents)
+        .leftJoin(analyticsUserProfiles, sql`${analyticsUserProfiles.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}
+          AND ${analyticsUserProfiles.distinctId} = ${userEvents.distinctId}`)
         .where(where)
-        .groupBy(userEvents.userId, userEvents.username)
-        .orderBy(sql`COUNT(*) DESC`, userEvents.userId).$dynamic(),
+        .groupBy(userEvents.tenantId, userEvents.distinctId)
+        .orderBy(sql`COUNT(*) DESC`, userEvents.tenantId, userEvents.distinctId).$dynamic(),
       page,
       pageSize,
     ),
     map: (r) => ({
+      tenantId: r.tenantId,
+      distinctId: r.distinctId!,
+      memberId: r.memberId,
       userId: r.userId,
       username: r.username,
       totalEvents: Number(r.totalEvents),
@@ -1104,22 +1134,22 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
 
   const rows = (await db.execute(sql`
     WITH seq AS (
-      SELECT ${userEvents.sessionId} AS session_id,
+      SELECT ${userEvents.tenantId} AS tenant_id, ${userEvents.sessionId} AS session_id,
              ${userEvents.pagePath} AS page_path,
-             ROW_NUMBER() OVER (PARTITION BY ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS rn,
-             LAG(${userEvents.pagePath}) OVER (PARTITION BY ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS prev_page
+             ROW_NUMBER() OVER (PARTITION BY ${userEvents.tenantId}, ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS rn,
+             LAG(${userEvents.pagePath}) OVER (PARTITION BY ${userEvents.tenantId}, ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS prev_page
       FROM ${userEvents}
       WHERE ${where}
     ),
     cleaned AS (
       -- 折叠连续重复页面（刷新、局部跳转），否则会产生自环
-      SELECT session_id, page_path, rn
+      SELECT tenant_id, session_id, page_path, rn
       FROM seq
       WHERE prev_page IS NULL OR prev_page <> page_path
     ),
     pairs AS (
       SELECT page_path AS source,
-             LEAD(page_path) OVER (PARTITION BY session_id ORDER BY rn) AS next_page
+             LEAD(page_path) OVER (PARTITION BY tenant_id, session_id ORDER BY rn) AS next_page
       FROM cleaned
     )
     -- 会话在此结束（next_page 为空）归入退出节点：丢掉这部分流量会让桑基图凭空变细
@@ -1274,12 +1304,12 @@ function findFeedbackArcs(links: readonly RawPathLink[]): Set<string> {
 export async function getUserTimeline(input: QueryOutputOf<typeof analyticsContract.userTimeline>) {
   const limit = clampLimit(input.limit, 100, 500);
   const where = buildWhere(
-    input.userId != null ? eq(userEvents.userId, input.userId) : undefined,
-    input.username ? eq(userEvents.username, input.username) : undefined,
+    eq(userEvents.distinctId, input.distinctId),
+    exactTenantCondition(userEvents.tenantId, input.tenantId ?? null),
     tenantScope(userEvents),
   );
 
-  const [rows, summary] = await Promise.all([
+  const [rows, summary, profiles] = await Promise.all([
     db
       .select({
         id: userEvents.id,
@@ -1294,11 +1324,12 @@ export async function getUserTimeline(input: QueryOutputOf<typeof analyticsContr
         properties: userEvents.properties,
         createdAt: userEvents.createdAt,
         userId: userEvents.userId,
+        memberId: userEvents.memberId,
         username: userEvents.username,
       })
       .from(userEvents)
       .where(where)
-      .orderBy(desc(userEvents.createdAt))
+      .orderBy(desc(userEvents.createdAt), desc(userEvents.id))
       .limit(limit),
     db
       .select({
@@ -1308,14 +1339,28 @@ export async function getUserTimeline(input: QueryOutputOf<typeof analyticsContr
       })
       .from(userEvents)
       .where(where),
+    db.select({
+      userId: analyticsUserProfiles.userId,
+      memberId: analyticsUserProfiles.memberId,
+      username: analyticsUserProfiles.displayName,
+      firstSeenAt: analyticsUserProfiles.firstSeenAt,
+      lastSeenAt: analyticsUserProfiles.lastSeenAt,
+    }).from(analyticsUserProfiles).where(buildWhere(
+      eq(analyticsUserProfiles.distinctId, input.distinctId),
+      exactTenantCondition(analyticsUserProfiles.tenantId, input.tenantId ?? null),
+      tenantScope(analyticsUserProfiles),
+    )).limit(1),
   ]);
 
+  const profile = profiles[0];
   return {
-    userId: input.userId ?? rows[0]?.userId ?? null,
-    username: input.username ?? rows[0]?.username ?? null,
+    distinctId: input.distinctId,
+    userId: profile?.userId ?? rows[0]?.userId ?? null,
+    memberId: profile?.memberId ?? rows[0]?.memberId ?? null,
+    username: profile?.username ?? rows[0]?.username ?? null,
     totalEvents: Number(summary[0]?.total ?? 0),
-    firstSeenAt: formatNullableDateTime(summary[0]?.first ?? null),
-    lastSeenAt: formatNullableDateTime(summary[0]?.last ?? null),
+    firstSeenAt: formatNullableDateTime(profile?.firstSeenAt ?? summary[0]?.first ?? null),
+    lastSeenAt: formatNullableDateTime(profile?.lastSeenAt ?? summary[0]?.last ?? null),
     items: rows.map((r) => ({
       id: r.id,
       eventType: r.eventType,
@@ -1326,7 +1371,7 @@ export async function getUserTimeline(input: QueryOutputOf<typeof analyticsContr
       componentArea: r.componentArea,
       durationMs: r.durationMs,
       sessionId: r.sessionId,
-      properties: r.properties ?? null,
+      properties: null,
       createdAt: formatDateTime(r.createdAt),
     })),
   };
@@ -1336,13 +1381,15 @@ export async function getUserTimeline(input: QueryOutputOf<typeof analyticsContr
 // 会话时间轴（单会话事件序列回放）
 // ════════════════════════════════════════════════════════════════════════════
 
-export async function getSessionTimeline(sessionId: string, limitRaw?: number) {
+export async function getSessionTimeline(id: number, limitRaw?: number) {
   const limit = clampLimit(limitRaw, 300, 1000);
   const [session] = await db
     .select()
     .from(analyticsSessions)
-    .where(buildWhere(eq(analyticsSessions.sessionId, sessionId), tenantScope(analyticsSessions)))
+    .where(buildWhere(eq(analyticsSessions.id, id), tenantScope(analyticsSessions)))
     .limit(1);
+  requireRow(session, '会话不存在');
+  const { sessionId } = session;
 
   const rows = await db
     .select({
@@ -1358,7 +1405,7 @@ export async function getSessionTimeline(sessionId: string, limitRaw?: number) {
       createdAt: userEvents.createdAt,
     })
     .from(userEvents)
-    .where(buildWhere(eq(userEvents.sessionId, sessionId), tenantScope(userEvents)))
+    .where(buildWhere(eq(userEvents.sessionId, sessionId), exactTenantCondition(userEvents.tenantId, session.tenantId), tenantScope(userEvents)))
     .orderBy(userEvents.createdAt, userEvents.id)
     .limit(limit);
 
@@ -1381,7 +1428,7 @@ export async function getSessionTimeline(sessionId: string, limitRaw?: number) {
       elementLabel: r.elementLabel,
       componentArea: r.componentArea,
       durationMs: r.durationMs,
-      properties: r.properties ?? null,
+      properties: null,
       createdAt: formatDateTime(r.createdAt),
     })),
   };
@@ -1439,15 +1486,15 @@ export async function getRealtime() {
   const last1 = new Date(now - 60_000);
 
   const [active, pv30, ev1, topPages, recent, perMin] = await Promise.all([
-    db.select({ n: countDistinct(userEvents.distinctId) }).from(userEvents).where(buildWhere(gte(userEvents.createdAt, last5), tenantScope(userEvents))),
+    db.select({ n: uniqueVisitors }).from(userEvents).where(buildWhere(gte(userEvents.createdAt, last5), tenantScope(userEvents))),
     db.$count(userEvents, buildWhere(and(eq(userEvents.eventType, 'page_view'), gte(userEvents.createdAt, last30)), tenantScope(userEvents))),
     db.$count(userEvents, buildWhere(gte(userEvents.createdAt, last1), tenantScope(userEvents))),
     db
-      .select({ pagePath: userEvents.pagePath, pageTitle: sql<string | null>`MAX(${userEvents.pageTitle})`, active: countDistinct(userEvents.sessionId) })
+      .select({ pagePath: userEvents.pagePath, pageTitle: sql<string | null>`MAX(${userEvents.pageTitle})`, active: uniqueEventSessions })
       .from(userEvents)
       .where(buildWhere(and(eq(userEvents.eventType, 'page_view'), gte(userEvents.createdAt, last30)), tenantScope(userEvents)))
       .groupBy(userEvents.pagePath)
-      .orderBy(sql`COUNT(DISTINCT ${userEvents.sessionId}) DESC`)
+      .orderBy(desc(uniqueEventSessions))
       .limit(8),
     db
       .select({ eventType: userEvents.eventType, eventName: userEvents.eventName, pagePath: userEvents.pagePath, username: userEvents.username, createdAt: userEvents.createdAt })
@@ -1628,16 +1675,25 @@ export async function countEventsForExport(q: EventListFilter): Promise<number> 
 }
 
 export async function cleanAnalyticsEvents(days: number): Promise<number> {
-  const where =
-    days > 0
-      ? buildWhere(sql`${userEvents.createdAt} < NOW() - (${days} * INTERVAL '1 day')`, tenantScope(userEvents))
-      : tenantScope(userEvents);
-  const result = await db.delete(userEvents).where(where);
-  // 一并清理过期会话
-  if (days > 0) {
-    await db.delete(analyticsSessions).where(buildWhere(sql`${analyticsSessions.startedAt} < NOW() - (${days} * INTERVAL '1 day')`, tenantScope(analyticsSessions)));
-  } else {
-    await db.delete(analyticsSessions).where(tenantScope(analyticsSessions));
-  }
-  return (result as unknown as { rowCount?: number }).rowCount ?? 0;
+  const cutoff = days > 0 ? startOfDayAgo(days) : null;
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('zenith:analytics-rollup'))`);
+    const result = await tx.delete(userEvents).where(buildWhere(
+      cutoff ? lt(userEvents.createdAt, cutoff) : undefined,
+      tenantScope(userEvents),
+      sql`NOT COALESCE(${userEvents.properties} @> '{"cmsSchemaVersion":2,"trustedCms":true}'::jsonb, false)`,
+    ));
+    await tx.delete(analyticsSessions).where(buildWhere(
+      cutoff ? lt(analyticsSessions.endedAt, cutoff) : undefined,
+      tenantScope(analyticsSessions),
+      sql`NOT EXISTS (SELECT 1 FROM ${userEvents}
+        WHERE ${userEvents.tenantId} IS NOT DISTINCT FROM ${analyticsSessions.tenantId}
+        AND ${userEvents.sessionId} = ${analyticsSessions.sessionId})`,
+    ));
+    await tx.delete(analyticsDailyRollup).where(buildWhere(
+      cutoff ? lt(analyticsDailyRollup.statDate, formatDate(cutoff)) : undefined,
+      rollupTenantScope(),
+    ));
+    return (result as unknown as { count: number }).count ?? 0;
+  });
 }

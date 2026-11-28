@@ -74,6 +74,7 @@ vi.mock('./analytics-governance.service', () => ({
 }));
 
 vi.mock('./analytics-settings.service', () => ({
+  getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }),
   isErrorIgnored: async () => false,
 }));
 
@@ -138,7 +139,7 @@ describe('reportError — 身份归属与平台字段（行为中心阶段 1）'
     });
   });
 
-  it('已登录会员上报 → source=web_member，归属 memberId，userId=null，displayName 取 identifier', async () => {
+  it('已登录会员上报 → 保留 memberId 并遮蔽手机号', async () => {
     mockMember = { memberId: 7, identifier: '13800001111', type: 'member', tenantId: null };
     await reportError({ errorType: 'js_error', message: 'boom' }, { ip: '127.0.0.1', ua: 'test' });
 
@@ -147,7 +148,7 @@ describe('reportError — 身份归属与平台字段（行为中心阶段 1）'
       appId: 'member',
       environment: 'production',
       userId: null,
-      username: '13800001111',
+      username: '***',
       memberId: 7,
     });
   });

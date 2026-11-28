@@ -28,7 +28,7 @@ vi.mock('../../lib/tenant', () => ({ tenantScope }));
 
 import { getFunnel, getRetention, retentionPeriodAxis } from './analytics-conversion.service';
 
-const dialect = new PgDialect();
+const dialect = new PgDialect({ casing: 'snake_case' });
 function renderLastExecuteCall(): { sqlText: string; params: unknown[] } {
   const arg = execute.mock.calls.at(-1)?.[0];
   const { sql: sqlText, params } = dialect.sqlToQuery(arg);
@@ -86,12 +86,12 @@ describe('getFunnel — 有序转化漏斗', () => {
     expect(params).toContain(10);
   });
 
-  it('enforces strict step ordering: join condition requires createdAt >= prev.step_at and <= prev.first_at + window', async () => {
+  it('enforces strict step ordering: join condition orders by both time and ID and <= prev.first_at + window', async () => {
     await getFunnel({
       steps: [{ label: '浏览', eventName: 'view' }, { label: '下单', eventName: 'order' }],
     } as never);
     const { sqlText } = renderLastExecuteCall();
-    expect(sqlText).toContain('>= prev.step_at');
+    expect(sqlText).toContain('> (prev.step_at, prev.step_id)');
     expect(sqlText).toContain('<= prev.first_at + make_interval(hours =>');
     expect(sqlText).toMatch(/\bs0\s+AS\s*\(/);
     expect(sqlText).toMatch(/\bs1\s+AS\s*\(/);
@@ -154,37 +154,24 @@ describe('getRetention — 双口径留存（first_seen 全历史真实首访 vs
     expect(result.mode).toBe('first_seen');
   });
 
-  it('falls back to mode="window_first" at the service layer when mode is omitted (route-level Zod default handles the "first_seen"-by-default API contract)', async () => {
-    const result = await getRetention({ days: 14 });
-    expect(result.mode).toBe('window_first');
+  it('defaults to first_seen at the service boundary', async () => {
+    expect((await getRetention({ days: 14 })).mode).toBe('first_seen');
   });
 
-  it('first_seen mode: the true_first_seen CTE computes MIN(createdAt) over full tenant history with NO date lower-bound (">=") — unlike the activity CTE, which is date-bounded', async () => {
+  it('uses durable firstSeenAt and joins activity within the exact tenant', async () => {
     await getRetention({ days: 14, mode: 'first_seen' });
     const { sqlText } = renderLastExecuteCall();
-    expect(sqlText).toContain('true_first_seen');
-
-    const activityMatch = sqlText.match(/activity AS \(([\s\S]*?)\),\s*true_first_seen/);
-    const trueFirstSeenMatch = sqlText.match(/true_first_seen AS \(([\s\S]*?)\)\s*SELECT/);
-    expect(activityMatch).toBeTruthy();
-    expect(trueFirstSeenMatch).toBeTruthy();
-    // activity CTE 受日期下界过滤（>=），true_first_seen CTE 不应包含同样的日期下界比较
-    expect(activityMatch![1]).toContain('>=');
-    expect(trueFirstSeenMatch![1]).not.toContain('>=');
+    expect(sqlText).toContain('"analytics_user_profiles"');
+    expect(sqlText).toContain('first_seen_at');
+    expect(sqlText).toMatch(/cohort_date\s*>=.*AND cohort_date\s*<=/s);
+    expect(sqlText).toContain('IS NOT DISTINCT FROM');
   });
 
-  it('first_seen mode: only cohorts whose true first-seen date falls within the analysis axis are kept (WHERE f.cohort_date BETWEEN axis bounds)', async () => {
-    await getRetention({ days: 14, mode: 'first_seen' });
-    const { sqlText } = renderLastExecuteCall();
-    expect(sqlText).toMatch(/f\.cohort_date\s*>=.*AND\s*f\.cohort_date\s*<=/s);
-  });
-
-  it('window_first mode: uses the legacy user_days/first_day CTE pair and omits true_first_seen entirely', async () => {
+  it('derives window_first cohorts from dates in the activity window', async () => {
     await getRetention({ days: 14, mode: 'window_first' });
     const { sqlText } = renderLastExecuteCall();
-    expect(sqlText).toContain('user_days');
-    expect(sqlText).toContain('first_day');
-    expect(sqlText).not.toContain('true_first_seen');
+    expect(sqlText).toContain('MIN(day)');
+    expect(sqlText).not.toContain('"analytics_user_profiles"');
   });
 
   it('applies tenantScope to both the activity CTE and (in first_seen mode) the full-history CTE', async () => {

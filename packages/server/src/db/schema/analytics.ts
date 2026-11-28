@@ -1,7 +1,7 @@
 import { timestampColumns, idColumn, remarkColumn, timestamptz } from './common';
-import { pgTable, varchar, pgEnum, integer, bigint, boolean, text, uniqueIndex, index, jsonb, smallint, real, date, uuid, primaryKey, customType, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, bigint, boolean, text, unique, uniqueIndex, index, jsonb, smallint, real, date, uuid, primaryKey, customType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AnalyticsEnvironment, AnalyticsEventPropertyDef, AnalyticsExperimentVariant, AnalyticsSegmentRule, ReplayTrigger } from '@zenith/shared/analytics';
+import type { AnalyticsEnvironment, AnalyticsEventPropertyDef, AnalyticsExperimentVariant, AnalyticsSegmentRule, ErrorAlertLog, ReplayTrigger } from '@zenith/shared/analytics';
 import { auditColumns, tenants, users, tenantIdColumn } from './core';
 import { members } from './member';
 
@@ -76,13 +76,16 @@ export const userEvents = pgTable('user_events', {
   source: analyticsEventSourceEnum().notNull().default('web_admin'),
   // 应用标识（多 App 场景预留，默认 admin 兼容存量后台数据）
   appId: varchar({ length: 64 }).notNull().default('admin'),
+  siteId: integer().references((): AnyPgColumn => analyticsSites.id, { onDelete: 'set null' }),
   // 采集环境（production / staging / development，默认 production 兼容存量数据）
   environment: varchar({ length: 32 }).notNull().default('production').$type<AnalyticsEnvironment>(),
   // 采集 SDK 版本，便于排查上报口径差异
   sdkVersion: varchar({ length: 32 }),
   // 会员身份（前台会员事件），与 userId（后台管理员）互斥，不复用同一列
   memberId: integer().references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
+  /** createdAt 为事件发生时间，receivedAt 为服务端收到上报的时间。 */
   createdAt: timestamptz().notNull().defaultNow(),
+  receivedAt: timestamptz().notNull().defaultNow(),
 }, (t) => [
   uniqueIndex('user_events_event_id_uq').on(t.eventId),
   index('user_events_created_idx').on(t.createdAt),
@@ -98,6 +101,9 @@ export const userEvents = pgTable('user_events', {
   index('user_events_tenant_created_type_idx').on(t.tenantId, t.createdAt, t.eventType),
   // 事件字典 / Tracking Plan 质量分析主查询路径（tenant + 时间范围 + 事件名）
   index('user_events_tenant_created_name_idx').on(t.tenantId, t.createdAt, t.eventName),
+  index('user_events_tenant_distinct_created_idx').on(t.tenantId, t.distinctId, t.createdAt, t.id),
+  index('user_events_tenant_app_received_idx').on(t.tenantId, t.appId, t.receivedAt),
+  index('user_events_site_received_idx').on(t.siteId, t.receivedAt),
   // 多端来源趋势拆分查询路径
   index('user_events_source_created_idx').on(t.source, t.createdAt),
   // 按应用统计当日事件量（埋点站点列表 todayUsage）：只扫目标 app 的当日区间，不走 created_at 单列索引后逐行过滤 app_id
@@ -150,6 +156,8 @@ export const analyticsSessions = pgTable('analytics_sessions', {
   username: varchar({ length: 64 }),
   startedAt: timestamptz().notNull().defaultNow(),
   endedAt: timestamptz().notNull().defaultNow(),
+  firstEventId: integer(),
+  lastEventId: integer(),
   durationMs: integer().notNull().default(0),
   pageCount: integer().notNull().default(0),
   eventCount: integer().notNull().default(0),
@@ -170,7 +178,7 @@ export const analyticsSessions = pgTable('analytics_sessions', {
   memberId: integer().references((): AnyPgColumn => members.id, { onDelete: 'set null' }),
   ...timestampColumns(),
 }, (t) => [
-  uniqueIndex('analytics_sessions_sid_uq').on(t.sessionId),
+  unique('analytics_sessions_tenant_sid_unique').on(t.tenantId, t.sessionId).nullsNotDistinct(),
   index('analytics_sessions_started_idx').on(t.startedAt),
   index('analytics_sessions_user_idx').on(t.userId),
   index('analytics_sessions_tenant_idx').on(t.tenantId),
@@ -412,6 +420,9 @@ export const errorAlertLogs = pgTable('error_alert_logs', {
   detail: text().notNull(),
   channels: jsonb().$type<string[]>().notNull().default([]),
   source: varchar({ length: 16 }).notNull().default('cron'),
+  outboxId: integer(),
+  dispatchStatus: varchar({ length: 16 }).$type<NonNullable<ErrorAlertLog['dispatchStatus']>>().notNull().default('pending'),
+  dispatchError: varchar({ length: 500 }),
   createdAt: timestamptz().notNull().defaultNow(),
 }, (t) => [
   index('error_alert_logs_created_idx').on(t.createdAt),
@@ -571,6 +582,9 @@ export const analyticsUserSegments = pgTable('analytics_user_segments', {
   status: analyticsEventOverrideStatusEnum().notNull().default('enabled'),
   estimatedSize: integer().notNull().default(0),
   snapshotAt: timestamptz(),
+  ruleVersion: integer().notNull().default(1),
+  snapshotVersion: integer().notNull().default(0),
+  snapshotRuleVersion: integer(),
   ...auditColumns(),
   ...timestampColumns(),
 }, (t) => [
@@ -609,6 +623,7 @@ export const replaySessions = pgTable('replay_sessions', {
   lastActivityAt: timestamptz().notNull().defaultNow(),
   durationMs: integer().notNull().default(0),
   segmentCount: integer().notNull().default(0),
+  finalSeq: integer(),
   totalBytes: bigint({ mode: 'number' }).notNull().default(0),
   errorCount: integer().notNull().default(0),
   pageCount: integer().notNull().default(0),
@@ -741,6 +756,8 @@ export const analyticsExperiments = pgTable('analytics_experiments', {
   metricEventName: varchar({ length: 128 }).notNull(),
   startAt: timestamptz(),
   endAt: timestamptz(),
+  activatedAt: timestamptz(),
+  completedAt: timestamptz(),
   ...auditColumns(),
   ...timestampColumns(),
 }, (t) => [
@@ -768,6 +785,9 @@ export const analyticsSegmentCampaigns = pgTable('analytics_segment_campaigns', 
   totalCount: integer().notNull().default(0),
   sentCount: integer().notNull().default(0),
   failedCount: integer().notNull().default(0),
+  ruleVersion: integer(),
+  snapshotVersion: integer(),
+  activeTaskId: integer(),
   lastRunAt: timestamptz(),
   lastError: varchar({ length: 500 }),
   ...auditColumns(),
@@ -780,3 +800,25 @@ export const analyticsSegmentCampaigns = pgTable('analytics_segment_campaigns', 
 export type AnalyticsSegmentCampaignRow = typeof analyticsSegmentCampaigns.$inferSelect;
 
 export type NewAnalyticsSegmentCampaign = typeof analyticsSegmentCampaigns.$inferInsert;
+
+export const analyticsCampaignDeliveryStatusEnum = pgEnum('analytics_campaign_delivery_status', ['pending', 'queued', 'sent', 'failed', 'skipped']);
+
+/** Frozen recipient identities and provider receipts for one campaign. */
+export const analyticsCampaignDeliveries = pgTable('analytics_campaign_deliveries', {
+  id: idColumn(),
+  campaignId: integer().notNull().references(() => analyticsSegmentCampaigns.id, { onDelete: 'cascade' }),
+  distinctId: varchar({ length: 64 }).notNull(),
+  identityType: analyticsIdentityTypeEnum().notNull(),
+  userId: integer(),
+  memberId: integer(),
+  outboxId: integer(),
+  status: analyticsCampaignDeliveryStatusEnum().notNull().default('pending'),
+  attempts: integer().notNull().default(0),
+  reason: varchar({ length: 256 }),
+  ...timestampColumns(),
+}, (t) => [
+  uniqueIndex('analytics_campaign_deliveries_recipient_uq').on(t.campaignId, t.distinctId),
+  index('analytics_campaign_deliveries_status_idx').on(t.campaignId, t.status, t.id),
+]);
+
+export type AnalyticsCampaignDeliveryRow = typeof analyticsCampaignDeliveries.$inferSelect;

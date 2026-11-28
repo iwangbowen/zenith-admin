@@ -11,7 +11,7 @@ function resolveDefaultEnvironment(): AnalyticsEnvironment {
 
 function webRuntimeDefaults(): Pick<ErrorReporterRuntimeConfig, 'apiBase' | 'environment' | 'sdkVersion' | 'deploymentId'> {
   return {
-    apiBase: (import.meta.env.VITE_API_BASE_URL as string) || '/api',
+    apiBase: `${config.apiBaseUrl.replace(/\/+$/, '')}/api`,
     environment: resolveDefaultEnvironment(),
     sdkVersion: (import.meta.env.VITE_APP_VERSION as string) || undefined,
     deploymentId: config.deploymentId,

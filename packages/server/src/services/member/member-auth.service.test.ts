@@ -72,7 +72,7 @@ vi.mock('../../lib/logger', () => ({
 // 服务端权威事件为 best-effort 异步旁路，unit test 中整体 mock 掉，
 // 避免真实 logger/db 依赖被间接加载，同时便于断言触发时机与字段脱敏。
 vi.mock('../analytics/analytics-server-events.service', () => ({
-  trackServerEvent: vi.fn(),
+  publishAnalyticsFactWithin: vi.fn(),
 }));
 
 // 入口反滥用：默认名单未命中（放行）
@@ -97,7 +97,7 @@ import { verifyMemberSmsCode } from './member-sms.service';
 import { verifyCaptcha } from '../../lib/captcha';
 import { currentMember } from '../../lib/member-context';
 import { verifyToken } from '../../lib/jwt';
-import { trackServerEvent } from '../analytics/analytics-server-events.service';
+import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { decide } from '../platform/rules-runtime.service';
 import {
   loginMember,
@@ -114,7 +114,7 @@ import type { MemberRow } from '../../db/schema';
 const dbMock = vi.mocked(db);
 const smsMock = vi.mocked(verifyMemberSmsCode);
 const currentMemberMock = vi.mocked(currentMember);
-const trackServerEventMock = vi.mocked(trackServerEvent);
+const publishAnalyticsFactWithinMock = vi.mocked(publishAnalyticsFactWithin);
 
 // ─── 工具：可 await 的链式 query builder mock ─────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -468,14 +468,16 @@ describe('registerMember', () => {
     expect(walletInsert.values).toHaveBeenCalledWith({ memberId: 20 });
     expect(result.token.accessToken).toBeTruthy();
     // 服务端权威事件：仅在事务成功后触发，且不落 phone/email 原值
-    expect(trackServerEventMock).toHaveBeenCalledWith(
+    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
+      db,
       expect.objectContaining({
         eventName: 'member.registered',
         memberId: 20,
         properties: expect.objectContaining({ memberId: 20, hasPhone: false, hasEmail: false }),
       }),
+      expect.objectContaining({ type: 'member.member' }), expect.any(String),
     );
-    const props = trackServerEventMock.mock.calls[0][0].properties as Record<string, unknown>;
+    const props = publishAnalyticsFactWithinMock.mock.calls[0][1].properties as Record<string, unknown>;
     expect(JSON.stringify(props)).not.toMatch(/13900139000|@example\.com/);
   });
 
@@ -489,7 +491,7 @@ describe('registerMember', () => {
       status: 400,
       message: '用户名、手机号或邮箱已被注册',
     });
-    expect(trackServerEventMock).not.toHaveBeenCalled();
+    expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 
   it('昵称缺省时按 手机号 > 用户名 > 邮箱前缀 兜底', async () => {
@@ -606,27 +608,29 @@ describe('updateMyMemberProfile', () => {
 
     await updateMyMemberProfile({ nickname: '新昵称', email: 'new@example.com' });
 
-    expect(trackServerEventMock).toHaveBeenCalledWith(
+    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
+      db,
       expect.objectContaining({
         eventName: 'member.profile.updated',
         memberId: 1,
         tenantId: 2,
         properties: { memberId: 1, changedFields: ['nickname', 'email'] },
       }),
+      expect.objectContaining({ type: 'member.member' }), expect.any(String),
     );
-    const props = trackServerEventMock.mock.calls[0][0].properties as Record<string, unknown>;
+    const props = publishAnalyticsFactWithinMock.mock.calls[0][1].properties as Record<string, unknown>;
     expect(JSON.stringify(props)).not.toMatch(/新昵称|new@example\.com/);
   });
 
   it('无任何变更字段 → 不触发事件（无实际更新）', async () => {
     await updateMyMemberProfile({});
     expect(dbMock.update).not.toHaveBeenCalled();
-    expect(trackServerEventMock).not.toHaveBeenCalled();
+    expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 
   it('更新失败（唯一约束冲突）→ 不触发事件', async () => {
     dbMock.update.mockReturnValueOnce(createChain(() => Promise.reject({ cause: { code: '23505' } })));
     await expect(updateMyMemberProfile({ email: 'dup@example.com' })).rejects.toMatchObject({ status: 400 });
-    expect(trackServerEventMock).not.toHaveBeenCalled();
+    expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 });

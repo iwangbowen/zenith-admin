@@ -67,7 +67,7 @@ export default function AnalyticsOverviewTab() {
     { title: '新增用户', value: numberText(overview.newUsers), icon: <TrendingUp size={19} />, accent: '#ef4444' },
     { title: '平均会话时长', value: msToReadable(overview.avgSessionMs), icon: <Clock size={19} />, accent: '#06b6d4' },
     { title: '跳出率', value: percentText(overview.bounceRate), icon: <Target size={19} />, accent: '#f97316', sub: <DeltaText value={overview.bounceRateDelta} suffix=" pts" /> },
-    { title: '人均页数', value: overview.avgPagesPerSession.toFixed(2), icon: <BarChart3 size={19} />, accent: '#84cc16' },
+    { title: '每会话页数', value: overview.avgPagesPerSession.toFixed(2), icon: <BarChart3 size={19} />, accent: '#84cc16' },
     { title: '实时在线', value: numberText(overview.activeNow), icon: <Zap size={19} />, accent: '#ec4899' },
   ] : [];
 

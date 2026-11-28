@@ -32,14 +32,14 @@ const TIMELINE_EVENT_META: Record<string, { label: string; color: 'blue' | 'gree
   identify: { label: USER_BEHAVIOR_EVENT_TYPE_LABELS.identify, color: 'grey' },
 };
 
-function SessionTimelineSheet({ sessionId, onClose }: { sessionId: string | null; onClose: () => void }) {
-  const timelineQuery = useSessionTimeline(sessionId, sessionId != null);
+function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () => void }) {
+  const timelineQuery = useSessionTimeline(id);
   const data = timelineQuery.data ?? null;
 
   return (
     <SideSheet
       title="会话时间轴"
-      visible={sessionId != null}
+      visible={id != null}
       onCancel={onClose}
       width={560}
     >
@@ -104,7 +104,7 @@ export default function AnalyticsSessionsTab() {
     useList: useAnalyticsSessions,
     toQuery: (s) => ({ username: s.username.trim(), deviceType: s.deviceType }),
   });
-  const [timelineSessionId, setTimelineSessionId] = useState<string | null>(null);
+  const [timelineSessionId, setTimelineSessionId] = useState<number | null>(null);
 
   const columns: ColumnProps<SessionListItem>[] = [
     { title: '用户', dataIndex: 'username', width: 150, render: (_value, record) => record.username || (record.userId == null ? '匿名访客' : `用户 #${record.userId}`) },
@@ -128,7 +128,7 @@ export default function AnalyticsSessionsTab() {
     dateTimeColumn('开始时间', 'startedAt'),
     createOperationColumn<SessionListItem>({
       width: 110,
-      actions: (record) => [{ key: 'timeline', label: '时间轴', onClick: () => setTimelineSessionId(record.sessionId) }],
+      actions: (record) => [{ key: 'timeline', label: '时间轴', onClick: () => setTimelineSessionId(record.id) }],
     }),
   ];
 
@@ -152,7 +152,7 @@ export default function AnalyticsSessionsTab() {
         columns={columns}
         {...tableProps}
       />
-      <SessionTimelineSheet sessionId={timelineSessionId} onClose={() => setTimelineSessionId(null)} />
+      <SessionTimelineSheet id={timelineSessionId} onClose={() => setTimelineSessionId(null)} />
     </div>
   );
 }

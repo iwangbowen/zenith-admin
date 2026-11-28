@@ -59,7 +59,7 @@ vi.mock('../../lib/analytics-helpers', () => ({
 }));
 
 vi.mock('./analytics-event-meta.service', () => ({ touchEventMeta }));
-vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ anonymizeIp: false }) }));
+vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }) }));
 vi.mock('./analytics-governance.service', () => ({
   evaluateEvents,
   recordQualityIssue,

@@ -8,7 +8,7 @@ import { checkinRules, checkinMilestones, memberCheckins, memberCheckinMilestone
 import type { MemberCheckinRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { formatDateTime } from '../../lib/datetime';
-import { currentMemberId } from '../../lib/member-context';
+import { currentMember, currentMemberId } from '../../lib/member-context';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
 import { buildListResult, listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
@@ -18,7 +18,7 @@ import { grantCouponInTx } from './coupons.service';
 import { applyGrowthDeltaInTx } from './member-levels.service';
 import { getMemberDetail } from './admin-members.service';
 import { getPointAccountBeforeAudit } from './member-points.service';
-import { trackServerEvent } from '../analytics/analytics-server-events.service';
+import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { memberReferenceCondition } from './member-query-helpers';
 
@@ -265,7 +265,7 @@ export async function getMemberCheckinStatus() {
 }
 
 export async function doCheckin() {
-  const memberId = currentMemberId();
+  const { memberId, tenantId } = currentMember();
   const todayStr = dayjs().format('YYYY-MM-DD');
   const yesterdayStr = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
 
@@ -324,25 +324,15 @@ export async function doCheckin() {
 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));
       await awardMilestones(tx, memberId, totalDays);
+      await publishAnalyticsFactWithin(tx, {
+        eventName: ANALYTICS_EVENT_NAMES.memberCheckinCompleted, memberId, tenantId: tenantId ?? null,
+        properties: { memberId, consecutiveDays, pointsAwarded: points, experienceAwarded: experience, checkinDate: todayStr },
+      }, { type: 'member.member', key: String(memberId), role: 'primary' }, `${memberId}:${todayStr}`);
     });
   } catch (err) {
     rethrowPgUniqueViolation(err, '今天已经签到过了');
     throw err;
   }
-
-  // 服务端权威事件（best-effort，事务已提交后触发）
-  trackServerEvent({
-    eventName: ANALYTICS_EVENT_NAMES.memberCheckinCompleted,
-    memberId,
-    tenantId: null,
-    properties: {
-      memberId,
-      consecutiveDays,
-      pointsAwarded: points,
-      experienceAwarded: experience,
-      checkinDate: todayStr,
-    },
-  });
 
   return { consecutiveDays, points, experience, checkinDate: todayStr };
 }

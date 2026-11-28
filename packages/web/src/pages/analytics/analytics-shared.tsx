@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react';
 import { Empty, Spin, Typography } from '@douyinfe/semi-ui';
 
-export function DeltaText({ value, suffix = '%' }: Readonly<{ value: number; suffix?: string }>) {
+export function DeltaText({ value, suffix = '%' }: Readonly<{ value: number | null; suffix?: string }>) {
+  if (value === null) return <Typography.Text type="tertiary">无上期基线</Typography.Text>;
   if (value === 0) return <span style={{ color: 'var(--semi-color-text-2)' }}>持平</span>;
   const positive = value > 0;
   return (

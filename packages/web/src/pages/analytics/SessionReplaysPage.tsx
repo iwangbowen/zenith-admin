@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Checkbox, Descriptions, SideSheet, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Checkbox, Descriptions, SideSheet, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Download } from 'lucide-react';
 import type { ReplaySession, ReplayStatus, ReplayTriggerType } from '@zenith/shared/analytics';
@@ -337,6 +337,9 @@ export default function SessionReplaysPage() {
               </div>
             )}
 
+            {detail.missingSegments.length > 0 && (
+              <Banner type="warning" description={`缺少 ${detail.missingSegments.length} 个分片，可播放已接收的录像。`} />
+            )}
             <ReplayPlayer
               replayId={detail.id}
               segments={detail.segments}

@@ -112,11 +112,7 @@ export function perfRating(metricName: string, value: number): 'good' | 'needs-i
 
 // ─── 日期工具 ─────────────────────────────────────────────────────────────────
 /** 返回 N 天前的 00:00（基于本地时区起点的近似：当前时间往前推 days 天） */
-export function startOfDaysAgo(days: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d;
-}
+export { startOfRecentDays as startOfDaysAgo } from './datetime';
 
 /** 限定 days 在 [1, max] 区间 */
 export function clampDays(days: unknown, fallback = 30, max = 365): number {

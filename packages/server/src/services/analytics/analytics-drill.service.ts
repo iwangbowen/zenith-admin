@@ -7,10 +7,10 @@
  * 一致性要求：下钻必须复用产生该图表的同一套 SQL 构造（漏斗 CTE、留存分桶、
  * 对比轴条件），否则「图上 3000 人」和「下钻出 2874 人」这种对不上的数字会摧毁信任。
  */
-import { gte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { analyticsUserProfiles, userEvents } from '../../db/schema';
+import { analyticsUserProfiles } from '../../db/schema';
 import type {
   AnalyticsDrillContext,
   AnalyticsDrillUser,
@@ -21,12 +21,10 @@ import type {
 import { ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPES, analyticsDrillUsersSchema } from '@zenith/shared/analytics';
 import type * as z from 'zod';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
-import { APP_TIME_ZONE, formatNullableDateTime } from '../../lib/datetime';
+import { formatNullableDateTime } from '../../lib/datetime';
 import { pageOffset } from '../../lib/pagination';
-import { tenantScope } from '../../lib/tenant';
-import { buildWhere } from '../../lib/where-helpers';
 import { findSeriesByKey, resolveComparisonSeries } from './analytics-breakdown';
-import { buildFunnelCtes, retentionPeriodAxis, topBreakdownValues } from './analytics-conversion.service';
+import { buildFunnelCtes, buildRetentionCtes, retentionPeriodAxis, topBreakdownValues } from './analytics-conversion.service';
 import { ensureSegmentAccessible } from './analytics-segments.service';
 import { emptyListResult } from '../../lib/list-query';
 
@@ -53,14 +51,14 @@ function buildFunnelDrillSql(context: Extract<AnalyticsDrillContext, { type: 'fu
   const target = sql.raw(`s${context.stepIndex}`);
 
   if (context.outcome === 'converted') {
-    return sql`WITH ${sql.join(ctes, sql`, `)} SELECT distinct_id FROM ${target}`;
+    return sql`WITH ${sql.join(ctes, sql`, `)} SELECT tenant_id, distinct_id FROM ${target}`;
   }
   // dropped 必然有上一步（schema 层已拒绝 stepIndex=0 的流失下钻）
   const prev = sql.raw(`s${context.stepIndex - 1}`);
   return sql`WITH ${sql.join(ctes, sql`, `)}
-    SELECT distinct_id FROM ${prev}
+    SELECT tenant_id, distinct_id FROM ${prev}
     EXCEPT
-    SELECT distinct_id FROM ${target}`;
+    SELECT tenant_id, distinct_id FROM ${target}`;
 }
 
 /**
@@ -84,46 +82,14 @@ function buildRetentionDrillSql(context: Extract<AnalyticsDrillContext, { type: 
   const cohortIndex = axis.indexOf(context.cohortDate);
   if (cohortIndex < 0) throw new HTTPException(400, { message: '队列日期不在当前分析区间内' });
   const targetPeriod = axis[cohortIndex + context.periodIndex];
-  if (targetPeriod === undefined) throw new HTTPException(400, { message: '目标周期超出当前分析区间' });
-
-  const activityConditions: SQL[] = [gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId)];
-  if (seriesCondition) activityConditions.push(seriesCondition);
-  const activityWhere = buildWhere(...activityConditions, tenantScope(userEvents))!;
-  const periodExpr = sql`to_char(date_trunc(${periodType}, timezone(${APP_TIME_ZONE}, ${userEvents.createdAt})), 'YYYY-MM-DD')`;
-
-  const cohortCte = mode === 'first_seen'
-    ? (() => {
-      const historyConditions: SQL[] = [isNotNull(userEvents.distinctId)];
-      if (seriesCondition) historyConditions.push(seriesCondition);
-      const historyWhere = buildWhere(...historyConditions, tenantScope(userEvents))!;
-      return sql`cohort AS (
-        SELECT ${userEvents.distinctId} AS distinct_id
-        FROM ${userEvents}
-        WHERE ${historyWhere}
-        GROUP BY ${userEvents.distinctId}
-        HAVING to_char(date_trunc(${periodType}, timezone(${APP_TIME_ZONE}, MIN(${userEvents.createdAt}))), 'YYYY-MM-DD') = ${context.cohortDate}
-      )`;
-    })()
-    : sql`cohort AS (
-        SELECT distinct_id FROM (
-          SELECT ${userEvents.distinctId} AS distinct_id, MIN(${periodExpr}) AS first_period
-          FROM ${userEvents}
-          WHERE ${activityWhere}
-          GROUP BY ${userEvents.distinctId}
-        ) t WHERE first_period = ${context.cohortDate}
-      )`;
-
-  const activeCte = sql`active AS (
-    SELECT DISTINCT ${userEvents.distinctId} AS distinct_id
-    FROM ${userEvents}
-    WHERE ${activityWhere} AND ${periodExpr} = ${targetPeriod}
-  )`;
-
-  return context.outcome === 'retained'
-    ? sql`WITH ${cohortCte}, ${activeCte}
-        SELECT distinct_id FROM cohort INTERSECT SELECT distinct_id FROM active`
-    : sql`WITH ${cohortCte}, ${activeCte}
-        SELECT distinct_id FROM cohort EXCEPT SELECT distinct_id FROM active`;
+  if (targetPeriod === undefined || (context.periodIndex > 0 && targetPeriod === axis.at(-1))) {
+    throw new HTTPException(400, { message: '目标观察周期尚未结束' });
+  }
+  const combine = context.outcome === 'retained' ? sql`INTERSECT` : sql`EXCEPT`;
+  return sql`WITH ${buildRetentionCtes({ mode, periodType, start, axis, seriesCondition })}
+    SELECT tenant_id, distinct_id FROM cohorts WHERE cohort_date = ${context.cohortDate}
+    ${combine}
+    SELECT tenant_id, distinct_id FROM activity WHERE day = ${targetPeriod}`;
 }
 
 /**
@@ -179,20 +145,8 @@ export async function drillUsers(input: DrillUsersBody): Promise<AnalyticsDrillU
            p.first_seen_at AS first_seen_at,
            p.last_seen_at AS last_seen_at
     FROM (${idSql}) AS ids
-    LEFT JOIN LATERAL (
-      SELECT ${analyticsUserProfiles.identityType} AS identity_type,
-             ${analyticsUserProfiles.userId} AS user_id,
-             ${analyticsUserProfiles.memberId} AS member_id,
-             ${analyticsUserProfiles.displayName} AS display_name,
-             ${analyticsUserProfiles.firstSeenAt} AS first_seen_at,
-             ${analyticsUserProfiles.lastSeenAt} AS last_seen_at
-      FROM ${analyticsUserProfiles}
-      WHERE ${analyticsUserProfiles.distinctId} = ids.distinct_id
-        AND ${profileTenantMatch()}
-      ORDER BY ${analyticsUserProfiles.lastSeenAt} DESC
-      LIMIT 1
-    ) p ON TRUE
-    ORDER BY p.last_seen_at DESC NULLS LAST, ids.distinct_id
+    LEFT JOIN ${analyticsUserProfiles} p ON p.distinct_id = ids.distinct_id AND p.tenant_id IS NOT DISTINCT FROM ids.tenant_id
+    ORDER BY p.last_seen_at DESC NULLS LAST, ids.tenant_id, ids.distinct_id
     LIMIT ${pageSize} OFFSET ${pageOffset(page, pageSize)}
   `)) as unknown as Array<{
     distinct_id: string;
@@ -215,14 +169,4 @@ export async function drillUsers(input: DrillUsersBody): Promise<AnalyticsDrillU
   }));
 
   return { list, total: matchedUsers, page, pageSize, matchedUsers };
-}
-
-/**
- * 画像 JOIN 的租户条件。
- * analytics_user_profiles 的租户唯一键是 `coalesce(tenant_id, 0)`，直接用 tenantScope()
- * 会在平台视角（无租户）下退化成无条件，把其他租户的同名 distinctId 画像 JOIN 进来。
- */
-function profileTenantMatch(): SQL {
-  const scope = tenantScope(analyticsUserProfiles);
-  return scope ?? sql`TRUE`;
 }

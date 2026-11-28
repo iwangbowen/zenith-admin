@@ -52,7 +52,7 @@ vi.mock('../../lib/analytics-helpers', () => ({
 
 vi.mock('./analytics-event-meta.service', () => ({ touchEventMeta }));
 vi.mock('./analytics-governance.service', () => ({ evaluateEvents, recordSchemaIssues }));
-vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ anonymizeIp: false }) }));
+vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }) }));
 vi.mock('../../lib/ws-manager', () => ({ broadcast: vi.fn() }));
 
 import { batchInsertEvents } from './analytics.service';
@@ -103,18 +103,11 @@ describe('batchInsertEvents — governance integration', () => {
     expect(touchEventMeta).toHaveBeenCalledTimes(1);
   });
 
-  it('degrades gracefully (accepts all events) when evaluateEvents itself throws', async () => {
+  it('fails before writing unclassified properties when governance is unavailable', async () => {
     evaluateEvents.mockRejectedValue(new Error('governance cache down'));
-    txInsert
-      .mockReturnValueOnce({ values: () => ({ onConflictDoNothing: () => ({ returning: async () => [{ eventId: 'evt-x' }] }) }) })
-      .mockReturnValueOnce({ values: () => ({ onConflictDoUpdate: async () => undefined }) })
-      .mockReturnValueOnce({ values: () => ({ onConflictDoNothing: async () => undefined }) });
-    txUpdate.mockReturnValue({ set: () => ({ where: async () => undefined }) });
-
-    await batchInsertEvents([{
+    await expect(batchInsertEvents([{
       eventId: 'evt-x', sessionId: 's1', eventType: 'custom', pagePath: '/',
-    }], { ip: '127.0.0.1', ua: 'test' });
-
-    expect(transaction).toHaveBeenCalledTimes(1);
+    }], { ip: '127.0.0.1', ua: 'test' })).rejects.toThrow('governance cache down');
+    expect(transaction).not.toHaveBeenCalled();
   });
 });

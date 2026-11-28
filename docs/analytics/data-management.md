@@ -9,7 +9,7 @@
 - 事件类型、事件名、用户名、页面路径、设备类型
 - **日期范围**（`startTime` / `endTime`，接受 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm:ss`，纯日期按起止日闭区间处理）
 
-点击某条事件打开详情侧边栏（`GET /api/analytics/events/{id}`），展示完整字段：身份（distinctId / anonymousId）、属性袋 `properties`、来源（referrer / UTM）、环境（浏览器 / 系统 / 设备 / 分辨率 / 语言 / UA）、地域（IP / 国家 / 城市）、性能指标等。
+拥有 `analytics:data:detail` 后可点击事件查看原始详情（`GET /api/analytics/events/{id}`），展示完整字段：身份（distinctId / anonymousId）、属性袋 `properties`、来源（referrer / UTM）、环境（浏览器 / 系统 / 设备 / 分辨率 / 语言 / UA）、地域（IP / 国家 / 城市）、性能指标等。
 
 ### 导出数据
 
@@ -17,7 +17,7 @@
 
 ### 数据清理
 
-- 清除数据（权限 `analytics:clean`）：`DELETE /api/analytics/clean?days=N`（删除 N 天前数据，`days=0` 清空），同步清理会话。
+- 清除数据（权限 `analytics:clean`）：`DELETE /api/analytics/clean?days=N`（删除 N 天前数据，`days=0` 清空），在事务内清理没有剩余事件的会话和对应聚合。可信 CMS 访问事实由 CMS 保留规则处理。
 
 ## 事件字典（Tracking Plan）
 
@@ -49,7 +49,7 @@
 | `origin_rejected` | 匿名站点上报的 `Origin` 不在站点白名单内 |
 | `quota_exceeded` | 站点日配额超限被拒收 |
 
-治理语义：全局 `blocked` 事件静默拒收（不记质量问题，避免刷屏）；`strictMode` 事件的 schema 问题导致该事件拒收，非严格模式仅记录、事件照常入库；质量样例只保留脱敏元信息（`{ key, expected, actualType }`，每天每类最多 5 条），不存原始属性值；被拒事件的 `eventId` 有去重缓存，客户端离线重放不会重复累计问题数；治理链路自身故障时降级放行（fail-open），绝不因治理阻断采集。
+治理语义：全局 `blocked` 事件静默拒收（不记质量问题，避免刷屏）；`strictMode` 事件的 schema 问题导致该事件拒收，非严格模式仅记录、事件照常入库；质量样例只保留脱敏元信息（`{ key, expected, actualType }`，每天每类最多 5 条），不存原始属性值；被拒事件的 `eventId` 有去重缓存，客户端离线重放不会重复累计问题数；事件按字典移除 `pii` 属性，并清理常见敏感键和 URL 参数。无法取得治理规则时暂停落库，由客户端按临时错误重试。
 
 ## 事件调试
 
@@ -57,7 +57,7 @@
 
 ## 数据聚合
 
-`GET /api/analytics/rollup?days=N`（最长 730 天）—— 展示每日预聚合指标（PV / UV / 会话 / 事件 / 跳出会话 / 总停留时长），来自 `analytics_daily_rollup` 表。
+`GET /api/analytics/rollup?days=N`（最长 730 天）—— 按当前租户或平台视角展示预聚合更新时间、缺失日期及每日指标（PV / UV / 会话 / 事件 / 跳出会话 / 总停留时长），来自 `analytics_daily_rollup` 表。
 
 - 定时任务 `analyticsRollupDaily`（每日 01:00）自动重建最近 2 个完整自然日的聚合；除整体指标外，同时按浏览器 / 操作系统 / 设备 / 地域 / 页面五个低基数维度分别聚合，供长周期维度分析提速。
 - 可点击「重建聚合」手动触发 `POST /api/analytics/rollup/rebuild?days=N`，经任务中心异步执行（任务类型 `analytics-rollup-rebuild`），同参数同日重复提交由幂等键拦截。
@@ -65,7 +65,7 @@
 
 ## 采集设置
 
-`GET` / `PUT /api/analytics/settings` —— 采集与保留配置，可调整：
+采集与保留配置通过系统设置的 `analytics` 模块管理，可调整：
 
 | 配置 | 说明 |
 |------|------|
@@ -120,7 +120,7 @@
 
 **来源白名单** `allowedOrigins`（最多 100 个，须为纯 origin）为空或 `null` 表示不限制；配置后仅匿名且命中 site key 的事件/错误上报会校验请求 `Origin`，按 trim、去尾斜杠、大小写不敏感后的 origin 精确匹配。缺失或不匹配会整批静默成功但拒收，并在数据质量看板记录 `origin_rejected`。
 
-**日配额** `dailyEventQuota` 为空表示不限；配置后按应用时区自然日使用 Redis 计数（key `analytics:quota:{siteId}:{YYYYMMDD}`，带全局命名空间前缀），事件采集在 Tracking Plan 治理后按实际新落库事件数消费配额。超限批次整批静默成功但拒收，并在数据质量看板记录 `quota_exceeded`。站点列表展示 Redis 中的今日用量；Redis 不可用时采集 fail-open，避免影响业务。
+**日配额** `dailyEventQuota` 为空表示不限；配置后按应用时区自然日使用 Redis 计数（key `analytics:quota:{siteId}:{YYYYMMDD}`，带全局命名空间前缀），事件采集在 Tracking Plan 治理后按实际新落库事件数消费配额。超限批次整批静默成功但拒收，并在数据质量看板记录 `quota_exceeded`。站点列表按站点 ID 与服务端接收日统计已入库事件；Redis 不可用时采集 fail-open，避免影响业务。
 
 ## 报表中心复用
 

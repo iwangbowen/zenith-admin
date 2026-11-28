@@ -626,7 +626,7 @@ export default function FrontendErrorsPage() {
     onEdit: (rule) => openAlertModal(rule),
     onTest: async (rule) => {
       await testAlertMutation.mutateAsync({ params: { id: rule.id } });
-      Toast.success('测试消息已发送，请检查通知渠道');
+      Toast.success('测试告警已登记，请在告警历史查看投递结果');
     },
     onToggle: toggleAlert,
     onDelete: (rule) => deleteAlertMutation.mutateAsync({ params: { id: rule.id } }),

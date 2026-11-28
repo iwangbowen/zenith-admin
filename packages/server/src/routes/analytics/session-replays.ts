@@ -48,6 +48,7 @@ const ingestRoute = defineContractRoute(sessionReplayContract.ingestSegment, {
       ua: c.req.header('user-agent') ?? '',
       siteKey: c.req.header(ANALYTICS_SITE_KEY_HEADER) ?? null,
       origin: c.req.header('origin') ?? null,
+      dnt: c.req.header('dnt') === '1',
     });
     return c.json(okBody(null, '上报成功'), 200);
   },
@@ -79,12 +80,12 @@ const accessLogsRoute = defineContractRoute(sessionReplayContract.accessLogs, {
 const segmentDataRoute = defineContractRoute(sessionReplayContract.segmentData, {
   handler: async (c) => {
     const { id, seq } = c.req.valid('param');
-    const data = await getReplaySegmentData(id, seq);
+    const data = await getReplaySegmentData(id, seq, getClientIp(c));
     // gzip 原样透传：浏览器按 Content-Encoding 自动解压，服务端零解压开销
     return c.body(new Uint8Array(data).buffer as ArrayBuffer, 200, {
       'Content-Type': 'application/json',
       'Content-Encoding': 'gzip',
-      'Cache-Control': 'private, max-age=3600',
+      'Cache-Control': 'private, no-store',
     });
   },
 });

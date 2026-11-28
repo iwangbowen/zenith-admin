@@ -1,37 +1,20 @@
-/**
- * 服务端权威语义事件。
- *
- * 首批权威事件来自支付持久化领域事件消费者（5 种）、工作流持久化领域事件消费者（14 种）
- * 以及会员关键业务操作（注册 / 资料更新 / 积分变动 / 优惠券领取核销 / 签到），统一落同一张
- * user_events 表，source='server'，与 HTTP 采集（analytics.service.ts）共用 Tracking Plan 治理、
- * 事件字典登记与用户画像 upsert，但完全不经 HTTP 请求路径，也不会阻断触发方的业务事务/事件总线投递。
- *
- * 设计要点：
- * - trackServerEvent() 调用立即返回（queueMicrotask 异步执行），内部任何失败都仅 logger 记录，
- *   绝不向上抛出 —— 服务端事件是"锦上添花"的分析数据，不能成为业务可靠性的新故障点。
- * - 幂等：eventId 复用来源事件的稳定 eventId —— workflow 由 event_outbox 保留原始 UUID；
- *   payment outbox 投递的是 `payment-outbox-{id}` 稳定字符串（非 UUID），本服务对其做确定性
- *   UUID 派生（deriveDeterministicUuid），at-least-once 重投仍映射到同一 UUID；
- *   会员业务事件没有天然稳定 ID，每次调用生成新 UUID（一次性动作，无重试去重诉求）；
- *   落库统一走 user_events.event_id 唯一索引 onConflictDoNothing。
- * - 身份优先级：memberId（m:{id}）> userId（u:{id}）> `server:{appId}`；两者若同时传入，
- *   以 memberId 为准（会员事件与管理员事件互斥，不应同时归属两种身份）。
- * - 严格禁止复用 lib/analytics-helpers.ts 的 resolveIngestPlatformFields —— 该函数专为 HTTP
- *   采集设计，安全上永远不会返回 source='server'，服务端事件必须自行构造平台字段。
- * - 服务端事件不创建 analytics_sessions 行，落库 sessionId=null（会话数按 COUNT(DISTINCT session_id)
- *   统计，NULL 不计入，避免虚增）：一事件一会话会导致会话表膨胀且无实际会话语义，
- *   仅按需 upsert 用户画像（analytics_user_profiles），会话相关看板对服务端事件不做会话粒度统计。
- */
+/** Persist trusted domain events and keep their analytics receipt in the same transaction. */
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '../../db';
+import type { DbTransaction } from '../../db/types';
+import { rememberTransactionEffect } from '../../lib/transaction-effects';
+import { loadSettingsEntry } from '../../lib/settings';
+import { getIngestPolicy } from './analytics-settings.service';
 import { userEvents } from '../../db/schema';
 import type { AnalyticsEnvironment, AnalyticsEventSource, AnalyticsIdentityType, TrackEventInput } from '@zenith/shared/analytics';
 import { ANALYTICS_PROPERTIES_MAX_BYTES } from '@zenith/shared/analytics';
-import { isPlainObject, jsonByteLength, jsonDepth } from '@zenith/shared/core';
-import { parseDateTimeInput } from '../../lib/datetime';
+import { isPlainObject, jsonByteLength, jsonDepth, type SubjectRef } from '@zenith/shared/core';
+import { publishEventInTx } from '../../lib/domain-events';
+import { formatDate, parseDateTimeInput } from '../../lib/datetime';
 import { evaluateEvents, recordSchemaIssues } from './analytics-governance.service';
 import { touchEventMeta } from './analytics-event-meta.service';
 import { upsertUserProfilesBatch, type ProfileUpsertInput } from './analytics-profile.service';
+import { invalidateAnalyticsRollupDates } from './analytics-rollup.service';
 import logger from '../../lib/logger';
 
 const DEFAULT_SERVER_APP_ID = 'server';
@@ -71,6 +54,28 @@ export interface TrackServerEventInput {
   properties?: Record<string, unknown> | null;
 }
 
+/** Store the analytics source fact atomically with the owning business write. */
+export async function publishAnalyticsFactWithin(
+  tx: DbTransaction,
+  input: TrackServerEventInput & { tenantId: number | null },
+  subject: SubjectRef,
+  operationId: string,
+) {
+  return publishEventInTx(tx, {
+    domain: 'analytics',
+    eventType: input.eventName,
+    tenantId: input.tenantId,
+    businessKey: `${input.eventName}:${operationId}`,
+    orderingKey: `${subject.type}:${subject.key}`,
+    subjectRefs: [subject],
+    payload: {
+      memberId: input.memberId ?? null, userId: input.userId ?? null,
+      appId: input.appId ?? null, properties: input.properties ?? null,
+    },
+    occurredAt: parseDateTimeInput(input.occurredAt ?? null) ?? undefined,
+  });
+}
+
 /**
  * 属性袋安全裁剪：键数 / 序列化字节数 / 嵌套深度超限则整体丢弃为 null（而非抛错或截断半条数据），
  * 约束口径与客户端采集的 `boundedJsonRecord('事件属性', 50, ANALYTICS_PROPERTIES_MAX_BYTES)` 一致。
@@ -97,11 +102,11 @@ function sanitizeServerProperties(properties: Record<string, unknown> | null | u
   return properties;
 }
 
-/** 身份 → distinctId：会员 > 管理员 > 服务端匿名兜底，与 max 64 字符列约束保持一致 */
-function resolveServerDistinctId(memberId: number | null, userId: number | null, appId: string): string {
+/** 无归属人的系统事件参加事件计数，不创建虚构访客。 */
+function resolveServerDistinctId(memberId: number | null, userId: number | null): string | null {
   if (memberId != null) return `m:${memberId}`.slice(0, 64);
   if (userId != null) return `u:${userId}`.slice(0, 64);
-  return `server:${appId}`.slice(0, 64);
+  return null;
 }
 
 /** 采集环境：shared AnalyticsEnvironment 仅支持 3 值，NODE_ENV 非 production 一律归为 development */
@@ -120,11 +125,10 @@ function resolveServerPagePath(eventName: string): string {
 }
 
 /**
- * 实际持久化逻辑，导出供单元测试直接 await（trackServerEvent 本身是 fire-and-forget，无法直接断言）。
- * 内部任何异常都会被吞掉（best-effort），调用方无需 catch。
+ * 持久化领域事件消费者传入其事务，任何写入失败交由事件消费者重试。
  */
-export async function persistServerEvent(input: TrackServerEventInput): Promise<void> {
-  try {
+export async function persistServerEvent(input: TrackServerEventInput, transaction?: DbTransaction): Promise<void> {
+  const persist = async () => {
     if (!input.eventName) {
       logger.warn('[analytics-server-events] 缺少 eventName，已忽略');
       return;
@@ -138,9 +142,13 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
     const memberId = input.memberId ?? null;
     const userId = memberId != null ? null : (input.userId ?? null);
     const tenantId = input.tenantId ?? null;
+    const policy = transaction
+      ? (await loadSettingsEntry(transaction, 'analytics', tenantId)).effective
+      : await getIngestPolicy(tenantId);
+    if (!policy.enabled) return;
     const source: AnalyticsEventSource = 'server';
     const environment = resolveServerEnvironment();
-    const distinctId = resolveServerDistinctId(memberId, userId, appId);
+    const distinctId = resolveServerDistinctId(memberId, userId);
     const occurredAt = parseDateTimeInput(input.occurredAt ?? null) ?? undefined;
     const properties = sanitizeServerProperties(input.properties, input.eventName);
 
@@ -148,7 +156,7 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
     const governanceInput: TrackEventInput = {
       eventId,
       sessionId: eventId, // 仅满足治理入参契约（min 1）；落库行 sessionId 为 null，见下
-      distinctId,
+      distinctId: distinctId ?? undefined,
       eventType: 'custom',
       eventName: input.eventName,
       pagePath: resolveServerPagePath(input.eventName),
@@ -157,7 +165,7 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
       appId,
       environment,
     };
-    const { accepted, pendingSchemaIssues } = await evaluateEvents([governanceInput], tenantId);
+    const { accepted, pendingSchemaIssues } = await evaluateEvents([governanceInput], tenantId, transaction);
     if (accepted.length === 0) return; // 全局屏蔽 / 租户禁用 / 严格模式 schema 拒收，治理内部已记录质量问题
 
     const identityType: AnalyticsIdentityType = memberId != null ? 'member' : userId != null ? 'admin' : 'anonymous';
@@ -175,7 +183,7 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
       eventType: 'custom' as const,
       eventName: input.eventName,
       pagePath: resolveServerPagePath(input.eventName),
-      properties: properties ?? null,
+      properties: accepted[0].properties ?? null,
       source,
       appId,
       environment,
@@ -184,7 +192,7 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
       ...(occurredAt ? { createdAt: occurredAt } : {}),
     };
 
-    const inserted = await db.transaction(async (tx) => {
+    const write = async (tx: DbTransaction) => {
       const insertedRows = await tx
         .insert(userEvents)
         .values(row)
@@ -192,6 +200,10 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
         .returning({ eventId: userEvents.eventId });
       if (insertedRows.length === 0) return false; // 幂等命中：已存在同 eventId 事件，其余落库动作全部跳过
 
+      if (occurredAt && formatDate(occurredAt) < formatDate(new Date())) {
+        await invalidateAnalyticsRollupDates(tx, tenantId, [formatDate(occurredAt)]);
+      }
+      if (!distinctId) return true;
       const profileInput: ProfileUpsertInput = {
         tenantId,
         distinctId,
@@ -199,23 +211,29 @@ export async function persistServerEvent(input: TrackServerEventInput): Promise<
         userId,
         memberId,
         displayName,
+        firstSeenAt: occurredAt,
+        lastSeenAt: occurredAt,
         properties: { source, appId, environment },
       };
       await upsertUserProfilesBatch(tx, [profileInput]);
       return true;
-    });
+    };
+    const inserted = transaction ? await write(transaction) : await db.transaction(write);
     if (!inserted) return;
 
-    if (pendingSchemaIssues.length > 0) {
+    const afterCommit = async () => {
       await Promise.allSettled(
         pendingSchemaIssues.map((p) => recordSchemaIssues(p.tenantId, input.eventName, p.issues)),
       );
-    }
-    // 事件字典登记（best-effort，不阻塞；tenantId 传 0 哨兵与治理缓存 key 约定一致）
-    void touchEventMeta([governanceInput], tenantId).catch(() => { /* ignore */ });
-  } catch (err) {
+      await touchEventMeta([governanceInput], tenantId).catch(() => { /* ignore */ });
+    };
+    if (transaction) rememberTransactionEffect(transaction, eventId, afterCommit);
+    else await afterCommit();
+  };
+  if (transaction) await persist();
+  else await persist().catch((err: unknown) => {
     logger.error('[analytics-server-events] persistServerEvent 失败', { eventName: input.eventName, err });
-  }
+  });
 }
 
 /**

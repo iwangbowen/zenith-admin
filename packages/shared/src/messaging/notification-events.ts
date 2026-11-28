@@ -744,6 +744,16 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
     title: '{{title}}',
     content: '{{content}}',
   },
+  'analytics.segment.campaign': {
+    group: 'messaging',
+    label: '分群触达',
+    severity: 'normal',
+    defaultChannels: ['inapp'],
+    availableChannels: ['inapp', 'email', 'sms', 'webhook'],
+    vars: eventVars<{ title: string; content: string; name: string; shortUrl?: string }>(),
+    title: '{{title}}',
+    content: '{{content}}',
+  },
   // ─── 企业网盘 ─────────────────────────────────────────────────────────────
   'drive.space.orphaned': {
     group: 'drive', label: '网盘空间待接管', severity: 'important', inAppType: 'warning',

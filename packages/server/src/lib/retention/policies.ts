@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { getSettingsForAllScopes } from '../settings';
+import { formatDate } from '../datetime';
 import { CMS_STAT_MIN_RETENTION_DAYS } from '@zenith/shared/cms';
 import type { RetentionPolicyDefinition, TenantRetentionDays } from './types';
 
@@ -30,12 +31,22 @@ async function analyticsEventExpiry(fallbackDays: number) {
 async function purgeAnalyticsEvents(days: number, batchSize: number): Promise<number> {
   const where = await analyticsEventExpiry(days);
   return db.transaction(async tx => {
-    const deleted = await tx.execute<{ id: number; siteId: number | null; createdAt: Date }>(sql`
+    const deleted = await tx.execute<{ id: number; tenantId: number | null; siteId: number | null; createdAt: Date }>(sql`
       delete from public.user_events where id in (select id from public.user_events where ${where} limit ${batchSize} for update skip locked)
-      returning id,created_at as "createdAt",case when tenant_id is null and properties @> '{"cmsSchemaVersion":2,"trustedCms":true}'::jsonb
+      returning id, tenant_id as "tenantId", created_at as "createdAt",case when tenant_id is null and properties @> '{"cmsSchemaVersion":2,"trustedCms":true}'::jsonb
         and properties->>'cmsSiteId' ~ '^[0-9]+$' then (properties->>'cmsSiteId')::int end as "siteId"`);
     const purged = new Map<number, Date>();
-    for (const row of deleted) if (row.siteId && (!purged.has(row.siteId) || row.createdAt > purged.get(row.siteId)!)) purged.set(row.siteId, row.createdAt);
+    const datesByTenant = new Map<number | null, Set<string>>();
+    for (const row of deleted) {
+      if (row.siteId && (!purged.has(row.siteId) || row.createdAt > purged.get(row.siteId)!)) purged.set(row.siteId, row.createdAt);
+      let dates = datesByTenant.get(row.tenantId);
+      if (!dates) { dates = new Set(); datesByTenant.set(row.tenantId, dates); }
+      dates.add(formatDate(row.createdAt));
+    }
+    if (datesByTenant.size) {
+      const { invalidateAnalyticsRollupDates } = await import('../../services/analytics/analytics-rollup.service');
+      for (const [tenantId, dates] of datesByTenant) await invalidateAnalyticsRollupDates(tx, tenantId, [...dates]);
+    }
     if (purged.size) {
       const { syncCmsCollectionState } = await import('../../services/cms/cms-collection-state');
       for (const [siteId, at] of purged) {

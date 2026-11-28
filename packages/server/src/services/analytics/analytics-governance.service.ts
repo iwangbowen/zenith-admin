@@ -7,13 +7,15 @@
  *   required/type/enum 校验，strictMode 下有 schema 问题的事件整体拒收，非 strict 下仅记录问题、事件继续；
  * - 所有不匹配统一写 analytics_event_quality_daily 日聚合（tenantId 用 0 哨兵存全局/无租户），
  *   sample 字段只落脱敏后的 {key, expected, actualType} 元信息，不落原始属性值；
- * - 治理记录全程 best-effort：任何失败都不能阻断正常采集。
+ * - 拒收和属性清洗依赖事件字典，字典不可用时由采集调用方重试。
  */
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { analyticsEventMeta, analyticsEventOverrides, analyticsEventQualityDaily } from '../../db/schema';
+import type { DbExecutor } from '../../db/types';
 import type { AnalyticsEventMetaStatus, AnalyticsEventPropertyDef, AnalyticsEventPropertyType, AnalyticsQualityIssueType, TrackEventInput } from '@zenith/shared/analytics';
 import { formatDate } from '../../lib/datetime';
+import { scrubAnalyticsProperties } from './analytics-privacy';
 
 const CACHE_TTL_MS = 60_000;
 
@@ -33,15 +35,15 @@ interface GovernanceCache {
 let cache: GovernanceCache | null = null;
 let loadingPromise: Promise<GovernanceCache> | null = null;
 
-async function loadCacheUncached(): Promise<GovernanceCache> {
+async function loadCacheUncached(executor: Pick<DbExecutor, 'select'> = db): Promise<GovernanceCache> {
   const [metaRows, overrideRows] = await Promise.all([
-    db.select({
+    executor.select({
       eventName: analyticsEventMeta.eventName,
       status: analyticsEventMeta.status,
       strictMode: analyticsEventMeta.strictMode,
       propertySchema: analyticsEventMeta.propertySchema,
     }).from(analyticsEventMeta),
-    db.select({
+    executor.select({
       tenantId: analyticsEventOverrides.tenantId,
       eventName: analyticsEventOverrides.eventName,
     }).from(analyticsEventOverrides).where(eq(analyticsEventOverrides.status, 'disabled')),
@@ -210,8 +212,8 @@ export interface PendingSchemaIssue {
 }
 
 export interface GovernanceOutcome {
-  /** 通过治理的事件（保留原始引用，供后续 eventId 赋值/去重复用同一对象）。 */
   accepted: TrackEventInput[];
+  rejected: Map<string, string>;
   /** 非阻断模式下命中 schema 问题但仍被接收的事件；仅应在事件真正新鲜落库后计数，避免重放重复计数。 */
   pendingSchemaIssues: PendingSchemaIssue[];
 }
@@ -220,25 +222,23 @@ export interface GovernanceOutcome {
  * 治理过滤：必须在生成兜底 eventId / 开启采集事务之前调用，使用客户端原始 eventId（可能为空）
  * 作为拒收去重 key —— 落库前生成的兜底 UUID 每次重试都不同，无法用于去重。
  */
-export async function evaluateEvents(events: TrackEventInput[], tenantId: number | null): Promise<GovernanceOutcome> {
-  if (events.length === 0) return { accepted: [], pendingSchemaIssues: [] };
+export async function evaluateEvents(events: TrackEventInput[], tenantId: number | null, executor?: DbExecutor): Promise<GovernanceOutcome> {
+  const rejected = new Map<string, string>();
+  if (events.length === 0) return { accepted: [], pendingSchemaIssues: [], rejected };
   const scopeTenantId = tenantId ?? 0;
-  let loaded: GovernanceCache;
-  try {
-    loaded = await loadGovernanceCache();
-  } catch {
-    // 治理缓存加载失败：降级为全部放行，保证正常采集不被治理故障阻断
-    return { accepted: events, pendingSchemaIssues: [] };
-  }
+  const loaded = executor ? await loadCacheUncached(executor) : await loadGovernanceCache();
 
   const accepted: TrackEventInput[] = [];
   const pendingSchemaIssues: PendingSchemaIssue[] = [];
   for (const event of events) {
-    if (!event.eventName) { accepted.push(event); continue; }
-    const meta = loaded.metaByName.get(event.eventName);
-    if (meta?.status === 'blocked') continue; // 全局屏蔽：静默拒收，无质量记录（与既有行为一致）
+    const meta = event.eventName ? loaded.metaByName.get(event.eventName) : undefined;
+    if (meta?.status === 'blocked') {
+      if (event.eventId) rejected.set(event.eventId, 'event_blocked');
+      continue;
+    }
 
-    if (loaded.disabledOverrides.has(`${scopeTenantId}:${event.eventName}`)) {
+    if (event.eventName && loaded.disabledOverrides.has(`${scopeTenantId}:${event.eventName}`)) {
+      if (event.eventId) rejected.set(event.eventId, 'event_disabled');
       if (shouldRecordRejected(event.eventId)) {
         void recordQualityIssue(scopeTenantId, event.eventName, 'event_disabled').catch(() => { /* best-effort，不阻断采集 */ });
       }
@@ -247,16 +247,18 @@ export async function evaluateEvents(events: TrackEventInput[], tenantId: number
 
     const issues = meta ? detectSchemaIssues(meta.propertySchema, event.properties) : [];
     if (issues.length > 0 && meta?.strictMode) {
-      if (shouldRecordRejected(event.eventId)) {
+      if (event.eventId) rejected.set(event.eventId, 'invalid_properties');
+      if (event.eventName && shouldRecordRejected(event.eventId)) {
         void recordSchemaIssues(scopeTenantId, event.eventName, issues).catch(() => { /* best-effort，不阻断采集 */ });
       }
       continue;
     }
 
-    accepted.push(event);
-    if (issues.length > 0) pendingSchemaIssues.push({ event, tenantId: scopeTenantId, issues });
+    const clean = event.properties ? { ...event, properties: scrubAnalyticsProperties(event.properties, meta?.propertySchema) } : event;
+    accepted.push(clean);
+    if (issues.length > 0) pendingSchemaIssues.push({ event: clean, tenantId: scopeTenantId, issues });
   }
-  return { accepted, pendingSchemaIssues };
+  return { accepted, pendingSchemaIssues, rejected };
 }
 
 export type { AnalyticsEventPropertyType };

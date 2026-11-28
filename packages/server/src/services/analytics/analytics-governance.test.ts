@@ -164,12 +164,9 @@ describe('evaluateEvents — governance gate', () => {
     expect(result.pendingSchemaIssues[0]).toMatchObject({ tenantId: 11, issues: [{ key: 'amount', issueType: 'missing_required' }] });
   });
 
-  it('degrades to full pass-through when the cache load fails (governance must never block real ingest)', async () => {
+  it('fails closed when event property policy cannot be loaded', async () => {
     select.mockImplementation(() => { throw new Error('db down'); });
-    const events = [baseEvent({ eventName: 'order_submit' })];
-    const result = await evaluateEvents(events, 11);
-    expect(result.accepted).toEqual(events);
-    expect(result.pendingSchemaIssues).toEqual([]);
+    await expect(evaluateEvents([baseEvent({ eventName: 'order_submit' })], 11)).rejects.toThrow('db down');
   });
 });
 

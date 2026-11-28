@@ -14,6 +14,8 @@
   "DELETE /api/session-replays/batch",
   "GET /api/analytics/acquisition",
   "GET /api/analytics/campaigns",
+  "GET /api/analytics/campaigns/:id/deliveries",
+  "GET /api/analytics/campaigns/:id/preview",
   "GET /api/analytics/config",
   "GET /api/analytics/debug/events",
   "GET /api/analytics/event-meta",

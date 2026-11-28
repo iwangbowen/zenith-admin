@@ -150,6 +150,8 @@ export const errorAlertLogSchema = z.object({
   detail: z.string(),
   channels: z.array(z.string()),
   source: z.string().meta({ description: '触发来源：realtime / cron' }),
+  dispatchStatus: z.enum(['pending', 'success', 'partial', 'failed', 'skipped']).optional(),
+  dispatchError: z.string().nullable().optional(),
   createdAt: z.string(),
 }).meta({ id: 'ErrorAlertLog' });
 

@@ -9,3 +9,4 @@ export * from './contracts';
 export * from './types';
 export * from './validation';
 export * from './permissions';
+export * from './collection-policy';

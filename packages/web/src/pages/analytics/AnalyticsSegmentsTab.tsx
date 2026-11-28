@@ -16,6 +16,8 @@ import {
   useAnalyticsSegmentMembers,
   useAnalyticsSegments,
   useCampaigns,
+  useCampaignPreview,
+  useCampaignDeliveries,
   useCreateCampaign,
   useDeleteCampaign,
   useExecuteCampaign,
@@ -26,8 +28,8 @@ import {
 import { useEmailTemplateList } from '@/hooks/queries/email-templates';
 import { useInAppTemplateList } from '@/hooks/queries/in-app-templates';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
-import type { AnalyticsSegmentAttributeCondition, AnalyticsSegmentCompareOp, AnalyticsSegmentCondition, AnalyticsSegmentEventCondition, AnalyticsSegmentMember, AnalyticsSegmentCampaign, AnalyticsSegmentPropertyFilter, AnalyticsUserSegment } from '@zenith/shared/analytics';
-import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS } from '@zenith/shared/analytics';
+import type { AnalyticsCampaignDelivery, AnalyticsSegmentAttributeCondition, AnalyticsSegmentCompareOp, AnalyticsSegmentCondition, AnalyticsSegmentEventCondition, AnalyticsSegmentMember, AnalyticsSegmentCampaign, AnalyticsSegmentPropertyFilter, AnalyticsUserSegment } from '@zenith/shared/analytics';
+import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS } from '@zenith/shared/analytics';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
@@ -36,6 +38,12 @@ import { usePermission } from '@/hooks/usePermission';
 
 const PAGE_SIZE = 20;
 const MAX_CONDITIONS = 10;
+const deliveryColumns: ColumnProps<AnalyticsCampaignDelivery>[] = [
+  { title: '访客标识', dataIndex: 'distinctId', minWidth: 170 },
+  { title: '状态', dataIndex: 'status', width: 110, render: (status: AnalyticsCampaignDelivery['status']) => ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS[status] },
+  { title: '尝试次数', dataIndex: 'attempts', width: 95, align: 'right' },
+  { title: '原因', dataIndex: 'reason', width: 200, render: (reason: string | null) => renderEllipsis(reason) },
+];
 
 interface SegmentFilter {
   keyword: string;
@@ -158,6 +166,11 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
   const createCampaign = useCreateCampaign();
   const deleteCampaign = useDeleteCampaign();
   const executeCampaign = useExecuteCampaign();
+  const [previewing, setPreviewing] = useState<AnalyticsSegmentCampaign | null>(null);
+  const [readingDeliveries, setReadingDeliveries] = useState<AnalyticsSegmentCampaign | null>(null);
+  const preview = useCampaignPreview(previewing?.id ?? null);
+  const deliveryPagination = usePagination({ resetKey: readingDeliveries?.id });
+  const deliveries = useCampaignDeliveries(readingDeliveries?.id ?? null, { page: deliveryPagination.page, pageSize: deliveryPagination.pageSize });
   const templateOptions = (channel === 'email'
     ? emailTemplatesQuery.data?.list
     : channel === 'sms'
@@ -189,7 +202,7 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
   const columns: ColumnProps<AnalyticsSegmentCampaign>[] = [
     { title: '名称', dataIndex: 'name', minWidth: 160 },
     { title: '渠道', dataIndex: 'channel', width: 90, render: (v: AnalyticsSegmentCampaign['channel']) => ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS.find((o) => o.value === v)?.label ?? v },
-    { title: '计数', width: 140, render: (_: unknown, r: AnalyticsSegmentCampaign) => `${r.sentCount}/${r.totalCount}（失败 ${r.failedCount}）` },
+    { title: '投递', width: 220, render: (_: unknown, r: AnalyticsSegmentCampaign) => `${r.sentCount}/${r.totalCount} · 待投递 ${r.queuedCount ?? 0} · 失败 ${r.failedCount} · 跳过 ${r.skippedCount ?? 0}` },
     {
       title: '短链点击', width: 110,
       render: (_: unknown, r: AnalyticsSegmentCampaign) => r.shortUrl
@@ -203,7 +216,8 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
       width: 120,
       desktopInlineKeys: ['execute'],
       actions: (record) => canManage ? [
-        { key: 'execute', label: '执行', loading: executeCampaign.isPending, disabledReason: record.status === 'running' ? '执行中' : undefined, onClick: async () => { await executeCampaign.mutateAsync({ params: { id: record.id } }); Toast.success('触达任务已提交'); } },
+        { key: 'execute', label: record.status === 'draft' ? '预览并执行' : '重试失败项', disabledReason: record.status === 'running' ? '执行中' : undefined, onClick: () => setPreviewing(record) },
+        { key: 'deliveries', label: '投递明细', hidden: record.status === 'draft', onClick: () => setReadingDeliveries(record) },
         deleteAction({
           disabledReason: record.status === 'running' ? '执行中不可删' : undefined,
           title: `确定删除触达「${record.name}」吗？`,
@@ -248,6 +262,36 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
         {...listTableProps(campaignsQuery)}
       />
       </div>
+      <AppModal
+        title={previewing?.status === 'draft' ? '确认分群触达' : '重试未成功投递'}
+        visible={previewing !== null}
+        onCancel={() => setPreviewing(null)}
+        confirmLoading={executeCampaign.isPending}
+        okButtonProps={{ disabled: preview.isFetching || !preview.data?.eligible || preview.isError }}
+        onOk={async () => {
+          if (!previewing || !preview.data) return;
+          const { ruleVersion, snapshotVersion } = preview.data;
+          await executeCampaign.mutateAsync({ params: { id: previewing.id }, body: { ruleVersion, snapshotVersion } });
+          setPreviewing(null);
+          Toast.success('触达任务已提交');
+        }}
+      >
+        {preview.isError ? <Typography.Text type="danger">{preview.error.message}</Typography.Text>
+          : preview.data && (
+            <Typography.Text>
+              共 {preview.data.total} 人，{preview.data.eligible} 人待投递，{preview.data.skipped} 人因渠道不可用或地址重复跳过。
+              {preview.data.snapshotAt && ` 快照时间 ${preview.data.snapshotAt}。`}
+            </Typography.Text>
+          )}
+      </AppModal>
+      {readingDeliveries && (
+        <SideSheet title={`投递明细 · ${readingDeliveries.name}`} visible width={680} onCancel={() => setReadingDeliveries(null)}>
+          <ConfigurableTable
+            columns={deliveryColumns}
+            {...listTableProps(deliveries, { rowKey: 'id', pagination: deliveryPagination.buildPagination, empty: '暂无投递记录' })}
+          />
+        </SideSheet>
+      )}
     </SideSheet>
   );
 }

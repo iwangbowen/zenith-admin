@@ -7,7 +7,7 @@
  *  - segmentId 先校验 tenant 归属，再通过 analytics_segment_members 子查询过滤 distinctId
  *  - 所有查询强制 tenantScope
  */
-import { eq, gte, inArray, lte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
@@ -17,7 +17,8 @@ import { ANALYTICS_EVENT_QUERY_METRICS, analyticsMetricRequiresProperty } from '
 import { tenantScope } from '../../lib/tenant';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
 import { pageOffset } from '../../lib/pagination';
-import { APP_TIME_ZONE, formatDate, parseDateRangeStart, parseDateRangeEnd } from '../../lib/datetime';
+import { formatDate, parseDateRangeStart, parseDateRangeEnd, startOfRecentDays } from '../../lib/datetime';
+import { localDate } from '../../lib/datetime-sql';
 import { clampDays } from '../../lib/analytics-helpers';
 import { buildJsonPropertyCondition, PROPERTY_KEY_RE } from './analytics-property-filter';
 import { ensureSegmentAccessible, segmentMemberDistinctIdSubquery } from './analytics-segments.service';
@@ -26,7 +27,7 @@ import { ensureSegmentAccessible, segmentMemberDistinctIdSubquery } from './anal
 function groupByExpr(field: AnalyticsEventQueryGroupByField): SQL | PgColumn {
   switch (field) {
     case 'date':
-      return sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${userEvents.createdAt}), 'YYYY-MM-DD')`;
+      return localDate(userEvents.createdAt);
     case 'eventName':
       return userEvents.eventName;
     case 'pagePath':
@@ -51,16 +52,19 @@ function groupByExpr(field: AnalyticsEventQueryGroupByField): SQL | PgColumn {
 }
 
 function resolveDateRange(input: { startDate?: string; endDate?: string; days?: number }) {
-  if (input.startDate && input.endDate) {
+  if (input.startDate || input.endDate) {
     const start = parseDateRangeStart(input.startDate);
     const end = parseDateRangeEnd(input.endDate);
     if (start && end && end >= start) {
-      return { start, end, startLabel: input.startDate, endLabel: input.endDate };
+      const span = Date.parse(input.endDate!) - Date.parse(input.startDate!);
+      if (span >= 365 * 86_400_000) throw new HTTPException(400, { message: '事件分析最多查询 365 天' });
+      return { start, end, startLabel: input.startDate!, endLabel: input.endDate! };
     }
+    throw new HTTPException(400, { message: '统计日期区间无效' });
   }
   const days = clampDays(input.days, 30);
   const end = new Date();
-  const start = new Date(end.getTime() - days * 86_400_000);
+  const start = startOfRecentDays(days);
   return { start, end, startLabel: formatDate(start), endLabel: formatDate(end) };
 }
 
@@ -73,15 +77,16 @@ function resolveDateRange(input: { startDate?: string; endDate?: string; days?: 
  * 与 SQL 聚合函数忽略 NULL 的语义一致。
  */
 function metricExpr(metric: AnalyticsEventQueryMetric, metricProperty: string | null): { value: SQL<number>; order: SQL } {
+  const visitors = sql`COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId})) FILTER (WHERE ${userEvents.distinctId} IS NOT NULL)`;
   if (metric === 'uv') {
-    return { value: sql<number>`COUNT(DISTINCT ${userEvents.distinctId})::int`, order: sql`COUNT(DISTINCT ${userEvents.distinctId}) DESC` };
+    return { value: sql<number>`(${visitors})::int`, order: sql`${visitors} DESC` };
   }
   if (metric === 'events') {
     return { value: sql<number>`COUNT(*)::int`, order: sql`COUNT(*) DESC` };
   }
   if (metric === 'eventsPerUser') {
     // NULLIF 防止分组内 distinctId 全为 NULL 时除零（理论上被 isNotNull 过滤，仍保留兜底）
-    const expr = sql`(COUNT(*)::numeric / NULLIF(COUNT(DISTINCT ${userEvents.distinctId}), 0))`;
+    const expr = sql`((COUNT(*) FILTER (WHERE ${userEvents.distinctId} IS NOT NULL))::numeric / NULLIF(${visitors}, 0))`;
     return { value: sql<number>`ROUND(${expr}, 2)::float8`, order: sql`${expr} DESC NULLS LAST` };
   }
 
@@ -137,7 +142,6 @@ export async function queryEvents(input: AnalyticsEventQuery): Promise<Analytics
   const where = buildWhere(
     gte(userEvents.createdAt, start),
     lte(userEvents.createdAt, end),
-    isNotNull(userEvents.distinctId),
     input.eventNames && input.eventNames.length > 0 ? inArray(userEvents.eventName, input.eventNames.slice(0, 20)) : undefined,
     input.source ? eq(userEvents.source, input.source) : undefined,
     input.appId ? eq(userEvents.appId, input.appId) : undefined,

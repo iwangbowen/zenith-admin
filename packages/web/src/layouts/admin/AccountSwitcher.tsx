@@ -5,7 +5,7 @@ import type { NavigateFunction } from 'react-router-dom';
 import { MAX_STORED_ACCOUNTS } from '@zenith/shared/core';
 import { useAuth } from '@/hooks/useAuth';
 import { UserAvatar } from '@/components/UserAvatar';
-import { prepareTrackerLogout } from '@/utils/tracker';
+import { trackerPrepareLogout } from '@/lib/tracker-boot';
 import './AccountSwitcher.css';
 
 const { Text } = Typography;
@@ -74,7 +74,7 @@ export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs 
       okText: '全部退出',
       cancelText: '取消',
       onOk: async () => {
-        prepareTrackerLogout();
+        trackerPrepareLogout();
         disconnectWs?.();
         onClose();
         await logoutAllAccounts();

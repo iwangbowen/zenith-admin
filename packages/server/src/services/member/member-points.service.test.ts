@@ -28,15 +28,15 @@ vi.mock('../../lib/member-context', () => ({
 
 // 服务端权威事件为 best-effort 异步旁路，unit test 中整体 mock 掉。
 vi.mock('../analytics/analytics-server-events.service', () => ({
-  trackServerEvent: vi.fn(),
+  publishAnalyticsFactWithin: vi.fn(),
 }));
 
 import { db } from '../../db';
-import { trackServerEvent } from '../analytics/analytics-server-events.service';
+import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { computePointChange, changePoints } from './member-points.service';
 
 const dbMock = vi.mocked(db);
-const trackServerEventMock = vi.mocked(trackServerEvent);
+const publishAnalyticsFactWithinMock = vi.mocked(publishAnalyticsFactWithin);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createChain(result: unknown[]): any {
@@ -93,52 +93,59 @@ describe('changePoints - 服务端权威事件', () => {
   it('earn 成功 → 触发 member.points.earned，properties 仅含标量字段', async () => {
     dbMock.select.mockReturnValueOnce(createChain([acc]));
     dbMock.update.mockReturnValueOnce(createChain([{ ...acc, balance: 150, totalEarned: 150, version: 4 }]));
-    dbMock.insert.mockReturnValueOnce(createChain([]));
+    dbMock.insert.mockReturnValueOnce(createChain([{ id: 101 }]));
+    dbMock.select.mockReturnValueOnce(createChain([{ tenantId: null }]));
 
     const result = await changePoints({ memberId: 7, type: 'earn', amount: 50, bizType: 'checkin', bizId: '2026-07-05' });
 
     expect(result.balance).toBe(150);
-    expect(trackServerEventMock).toHaveBeenCalledWith(
+    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
+      db,
       expect.objectContaining({
         eventName: 'member.points.earned',
         memberId: 7,
         tenantId: null,
         properties: { memberId: 7, amount: 50, balanceAfter: 150, bizType: 'checkin', bizId: '2026-07-05' },
       }),
+      expect.objectContaining({ type: 'member.member' }), expect.any(String),
     );
   });
 
   it('redeem 成功 → 触发 member.points.redeemed', async () => {
     dbMock.select.mockReturnValueOnce(createChain([acc]));
     dbMock.update.mockReturnValueOnce(createChain([{ ...acc, balance: 70, totalSpent: 30, version: 4 }]));
-    dbMock.insert.mockReturnValueOnce(createChain([]));
+    dbMock.insert.mockReturnValueOnce(createChain([{ id: 101 }]));
+    dbMock.select.mockReturnValueOnce(createChain([{ tenantId: null }]));
 
     await changePoints({ memberId: 7, type: 'redeem', amount: -30, bizType: 'coupon_exchange' });
 
-    expect(trackServerEventMock).toHaveBeenCalledWith(
+    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(
+      db,
       expect.objectContaining({ eventName: 'member.points.redeemed', properties: expect.objectContaining({ amount: -30 }) }),
+      expect.objectContaining({ type: 'member.member' }), expect.any(String),
     );
   });
 
   it('adjust 成功 → 触发 member.points.adjusted', async () => {
     dbMock.select.mockReturnValueOnce(createChain([acc]));
     dbMock.update.mockReturnValueOnce(createChain([{ ...acc, balance: 120, version: 4 }]));
-    dbMock.insert.mockReturnValueOnce(createChain([]));
+    dbMock.insert.mockReturnValueOnce(createChain([{ id: 101 }]));
+    dbMock.select.mockReturnValueOnce(createChain([{ tenantId: null }]));
 
     await changePoints({ memberId: 7, type: 'adjust', amount: 20, operatorId: 1 });
 
-    expect(trackServerEventMock).toHaveBeenCalledWith(expect.objectContaining({ eventName: 'member.points.adjusted' }));
+    expect(publishAnalyticsFactWithinMock).toHaveBeenCalledWith(db, expect.objectContaining({ eventName: 'member.points.adjusted' }), expect.anything(), '101');
   });
 
   it('账户不存在（404）→ 不触发事件', async () => {
     dbMock.select.mockReturnValueOnce(createChain([]));
     await expect(changePoints({ memberId: 7, type: 'earn', amount: 10 })).rejects.toMatchObject({ status: 404 });
-    expect(trackServerEventMock).not.toHaveBeenCalled();
+    expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 
   it('余额不足透支（400）→ 不触发事件', async () => {
     dbMock.select.mockReturnValueOnce(createChain([{ ...acc, balance: 5 }]));
     await expect(changePoints({ memberId: 7, type: 'redeem', amount: -10 })).rejects.toMatchObject({ status: 400 });
-    expect(trackServerEventMock).not.toHaveBeenCalled();
+    expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 });

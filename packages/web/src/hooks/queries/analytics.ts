@@ -137,15 +137,15 @@ export function useAnalyticsUserStats(days: number, page = 1, pageSize = 20) {
   return useApiQuery(analyticsContract.userStats, { query: { days, page, pageSize } }, { placeholderData: keepPreviousData });
 }
 
-export function useAnalyticsUserTimeline(userId: number | null, enabled = true) {
-  return useApiQuery(analyticsContract.userTimeline, { query: { userId: userId ?? undefined, limit: 100 } }, {
-    enabled: enabled && userId != null,
+export function useAnalyticsUserTimeline(subject: { distinctId: string; tenantId: number | null } | null) {
+  return useApiQuery(analyticsContract.userTimeline, { query: { distinctId: subject?.distinctId ?? '', tenantId: subject?.tenantId ?? undefined, limit: 100 } }, {
+    enabled: subject != null,
   });
 }
 
-export function useSessionTimeline(sessionId: string | null, enabled = true) {
-  return useApiQuery(analyticsContract.sessionTimeline, { query: { sessionId: sessionId ?? '' } }, {
-    enabled: enabled && !!sessionId,
+export function useSessionTimeline(id: number | null) {
+  return useApiQuery(analyticsContract.sessionTimeline, { query: { id: id ?? 0 } }, {
+    enabled: id != null,
   });
 }
 
@@ -435,6 +435,14 @@ export function useDeleteCampaign() {
 
 export function useExecuteCampaign() {
   return useApiMutation(analyticsCampaignContract.executeCampaign, { invalidate: invalidateCampaigns });
+}
+
+export function useCampaignPreview(id: number | null) {
+  return useApiQuery(analyticsCampaignContract.previewCampaign, { params: { id: id ?? 0 } }, { enabled: id !== null, staleTime: 0 });
+}
+
+export function useCampaignDeliveries(id: number | null, query: QueryOf<typeof analyticsCampaignContract.campaignDeliveries>) {
+  return useApiQuery(analyticsCampaignContract.campaignDeliveries, { params: { id: id ?? 0 }, query }, { enabled: id !== null, refetchInterval: 3000 });
 }
 
 // ─── 前端错误监控 ─────────────────────────────────────────────────────────────

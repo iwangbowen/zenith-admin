@@ -6,15 +6,13 @@
  * 把这次转化算给谁，结论完全不同。首次触点衡量拉新贡献，末次触点衡量促单贡献。
  *
  * 实现口径：
- *  - 触点 = 该用户在分析窗口内的一条事件，取其来源属性（channel/utm/referrer）
- *  - 每个用户按模型只保留一条触点（first_touch 取最早、last_touch 取最晚），
- *    因此各渠道用户数之和 = 总用户数，不会重复计数
- *  - 转化 = 在窗口内触发过 conversionEvent 的用户；转化归属于其被选中的那条触点
+ *  - 触点是窗口内的会话入口。发生转化时，只使用该用户首次转化前的触点。
+ *  - 每个用户只归属一个渠道，排行之外的渠道合并为「其他」。
  */
 import { percentOf } from '@zenith/shared/core';
-import { and, gte, isNotNull, sql } from 'drizzle-orm';
+import { eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { userEvents } from '../../db/schema';
+import { analyticsSessions, analyticsUserProfiles, userEvents } from '../../db/schema';
 import type {
   AnalyticsAcquisitionDimension,
   AnalyticsAcquisitionResult,
@@ -52,66 +50,62 @@ export async function getAcquisitionReport(input: AcquisitionQuery): Promise<Ana
   const limit = Math.min(Math.max(Number(input.limit) || 20, 1), 50);
 
   const dimExpr = breakdownValueSql(dimension);
-  const where = buildWhere(and(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId)), tenantScope(userEvents))!;
-  // 全历史首见时间：用于区分「新用户」——窗口内首次出现 ≠ 真正的新用户，
-  // 老用户在窗口内回访也会在窗口内"首次出现"
-  const historyWhere = buildWhere(isNotNull(userEvents.distinctId), tenantScope(userEvents))!;
-  // 裸 Date 插进原生 sql`` 没有列类型可推断，postgres 驱动无法编码；
-  // 显式转 ISO 字符串并标注 ::timestamptz，避免依赖驱动的隐式行为
+  const now = new Date();
+  const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, now),
+    isNotNull(userEvents.distinctId), tenantScope(userEvents))!;
   const startParam = sql`${start.toISOString()}::timestamptz`;
-
-  // DISTINCT ON 取每用户一条触点：ORDER BY 的方向由归因模型决定
   const touchOrder = model === 'first_touch' ? sql`ASC` : sql`DESC`;
-  const conversionCte = conversionEvent
-    ? sql`, conversions AS (
-        SELECT DISTINCT ${userEvents.distinctId} AS distinct_id
-        FROM ${userEvents}
-        WHERE ${where} AND ${userEvents.eventName} = ${conversionEvent}
-      )`
-    : sql``;
-  const conversionSelect = conversionEvent
-    ? sql`COUNT(*) FILTER (WHERE c.distinct_id IS NOT NULL)::int`
-    : sql`0::int`;
-  const conversionJoin = conversionEvent
-    ? sql`LEFT JOIN conversions c ON c.distinct_id = t.distinct_id`
-    : sql``;
+  const conversionCondition = conversionEvent ? eq(userEvents.eventName, conversionEvent) : sql`FALSE`;
+  const noTouch = '__unattributed__';
 
   const rows = (await db.execute(sql`
-    WITH touches AS (
-      SELECT DISTINCT ON (${userEvents.distinctId})
-             ${userEvents.distinctId} AS distinct_id,
-             COALESCE(${dimExpr}, '') AS dim_value
+    WITH entries AS (
+      SELECT DISTINCT ON (${userEvents.tenantId}, ${userEvents.distinctId}, ${userEvents.sessionId})
+             ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, ${userEvents.sessionId} AS session_id,
+             ${userEvents.createdAt} AS at, ${userEvents.id} AS id, COALESCE(${dimExpr}, '') AS dim_value
       FROM ${userEvents}
-      WHERE ${where}
-      ORDER BY ${userEvents.distinctId}, ${userEvents.createdAt} ${touchOrder}
-    ),
-    first_seen AS (
-      SELECT ${userEvents.distinctId} AS distinct_id, MIN(${userEvents.createdAt}) AS first_at
+      JOIN ${analyticsSessions} ON ${analyticsSessions.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}
+        AND ${analyticsSessions.sessionId} = ${userEvents.sessionId} AND ${gte(analyticsSessions.startedAt, start)}
+      WHERE ${where} AND ${userEvents.eventType} = 'page_view' AND ${userEvents.sessionId} IS NOT NULL
+      ORDER BY ${userEvents.tenantId}, ${userEvents.distinctId}, ${userEvents.sessionId}, ${userEvents.createdAt}, ${userEvents.id}
+    ), conversions AS (
+      SELECT DISTINCT ON (${userEvents.tenantId}, ${userEvents.distinctId})
+             ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id,
+             ${userEvents.createdAt} AS at, ${userEvents.id} AS id
       FROM ${userEvents}
-      WHERE ${historyWhere}
-      GROUP BY ${userEvents.distinctId}
-    ),
-    session_counts AS (
-      SELECT distinct_id, COUNT(*)::int AS session_count
-      FROM (
-        SELECT DISTINCT ${userEvents.distinctId} AS distinct_id, ${userEvents.sessionId} AS session_id
-        FROM ${userEvents}
-        WHERE ${where} AND ${userEvents.sessionId} IS NOT NULL
-      ) sess
-      GROUP BY distinct_id
-    )${conversionCte}
-    SELECT t.dim_value AS dim_value,
-           COUNT(*)::int AS users,
-           COUNT(*) FILTER (WHERE f.first_at >= ${startParam})::int AS new_users,
-           COALESCE(SUM(s.session_count), 0)::int AS sessions,
-           ${conversionSelect} AS conversions
-    FROM touches t
-    LEFT JOIN first_seen f ON f.distinct_id = t.distinct_id
-    LEFT JOIN session_counts s ON s.distinct_id = t.distinct_id
-    ${conversionJoin}
-    GROUP BY t.dim_value
-    ORDER BY users DESC
-    LIMIT ${limit}
+      WHERE ${where} AND ${conversionCondition}
+      ORDER BY ${userEvents.tenantId}, ${userEvents.distinctId}, ${userEvents.createdAt}, ${userEvents.id}
+    ), session_counts AS (
+      SELECT tenant_id, distinct_id, COUNT(*)::int AS session_count FROM entries GROUP BY 1, 2
+    ), population AS (
+      SELECT tenant_id, distinct_id FROM session_counts
+      UNION SELECT tenant_id, distinct_id FROM conversions
+    ), attributed AS (
+      SELECT COALESCE(t.dim_value, ${noTouch}) AS dim_value,
+             p.first_seen_at >= ${startParam} AS is_new, COALESCE(s.session_count, 0) AS sessions, c.id IS NOT NULL AS converted
+      FROM population u
+      LEFT JOIN conversions c ON c.tenant_id IS NOT DISTINCT FROM u.tenant_id AND c.distinct_id = u.distinct_id
+      LEFT JOIN session_counts s ON s.tenant_id IS NOT DISTINCT FROM u.tenant_id AND s.distinct_id = u.distinct_id
+      LEFT JOIN ${analyticsUserProfiles} p ON p.tenant_id IS NOT DISTINCT FROM u.tenant_id AND p.distinct_id = u.distinct_id
+      LEFT JOIN LATERAL (
+        SELECT e.dim_value FROM entries e
+        WHERE e.tenant_id IS NOT DISTINCT FROM u.tenant_id AND e.distinct_id = u.distinct_id
+          AND (c.id IS NULL OR (e.at, e.id) < (c.at, c.id))
+        ORDER BY e.at ${touchOrder}, e.id ${touchOrder} LIMIT 1
+      ) t ON TRUE
+    ), ranked AS (
+      SELECT dim_value, COUNT(*)::int AS users, COUNT(*) FILTER (WHERE is_new)::int AS new_users,
+             SUM(sessions)::int AS sessions, COUNT(*) FILTER (WHERE converted)::int AS conversions,
+             ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, dim_value) AS rank
+      FROM attributed GROUP BY dim_value
+    ), bounded AS (
+      SELECT CASE WHEN rank > ${limit} THEN '__other__' ELSE dim_value END AS dim_value,
+             users, new_users, sessions, conversions
+      FROM ranked
+    )
+    SELECT dim_value, SUM(users)::int AS users, SUM(new_users)::int AS new_users,
+           SUM(sessions)::int AS sessions, SUM(conversions)::int AS conversions
+    FROM bounded GROUP BY dim_value ORDER BY (dim_value = '__other__'), SUM(users) DESC, dim_value
   `)) as unknown as Array<{ dim_value: string; users: number; new_users: number; sessions: number; conversions: number }>;
 
   const list: AnalyticsAcquisitionRow[] = rows.map((r) => {
@@ -119,7 +113,7 @@ export async function getAcquisitionReport(input: AcquisitionQuery): Promise<Ana
     const conversions = Number(r.conversions ?? 0);
     return {
       key: r.dim_value ?? '',
-      label: labelOf(dimension, r.dim_value ?? ''),
+      label: r.dim_value === noTouch ? '无可归因触点' : r.dim_value === '__other__' ? '其他' : labelOf(dimension, r.dim_value ?? ''),
       users,
       newUsers: Number(r.new_users ?? 0),
       sessions: Number(r.sessions ?? 0),

@@ -93,6 +93,7 @@ export const sessionReplaysHandlers = [
       errors: found.errorCount > 0
         ? [{ id: 9001, groupId: 1, errorType: 'js_error', level: 'error', message: "TypeError: Cannot read properties of undefined (reading 'status')", createdAt: found.triggers[0]?.at ?? found.startedAt }]
         : [],
+      missingSegments: [],
       perfEvents: [
         { metricName: 'LCP', metricValue: 1830, createdAt: found.startedAt },
         { metricName: 'INP', metricValue: 120, createdAt: found.startedAt },

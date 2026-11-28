@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { dateRangeQuery, idParam, keywordQuery, paginated, paginationQuery, queryBool, queryEnum, idQuery } from '../../core/api-schemas';
+import { dateRangeQuery, idParam, keywordQuery, paginated, paginationQuery, queryBool, queryEnum, idQuery, requiredIdQuery } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { userBehaviorEventTypeEnum } from '../validation';
 import { asyncTaskSchema } from '../../tasks/contracts/async-tasks';
@@ -57,6 +57,7 @@ import {
   analyticsEventMetaReferencesSchema,
   analyticsEventMetaSchema,
   analyticsEventOverrideSchema,
+  analyticsIngestReceiptSchema,
   analyticsPublicConfigSchema,
   analyticsQualityQueryResultSchema,
   analyticsRollupSummarySchema,
@@ -119,13 +120,13 @@ export const analyticsPathQuery = z.object({
 });
 
 export const analyticsUserTimelineQuery = z.object({
-  userId: idQuery(),
-  username: z.string().optional(),
+  distinctId: z.string().min(1).max(64),
+  tenantId: idQuery(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
 
 export const analyticsSessionTimelineQuery = z.object({
-  sessionId: z.string().min(1).max(36),
+  id: requiredIdQuery('会话记录 ID'),
   limit: z.coerce.number().int().min(1).max(1000).default(300),
 });
 
@@ -182,7 +183,7 @@ export const analyticsSegmentListQuery = paginationQuery.extend({
 
 export const analyticsContract = defineContract('/api/analytics', {
   // 采集（SDK 侧，匿名 / 登录均可）
-  track: op.post('/events', { query: analyticsSiteKeyQuery, body: batchTrackEventsSchema, public: true, summary: '批量上报用户行为事件（匿名/登录均可）' }),
+  track: op.post('/events', { query: analyticsSiteKeyQuery, body: batchTrackEventsSchema, response: analyticsIngestReceiptSchema, public: true, summary: '批量上报用户行为事件并返回逐条接收结果' }),
   config: op.get('/config', { query: analyticsSiteKeyQuery, response: analyticsPublicConfigSchema, public: true, summary: 'SDK 公开采集配置' }),
 
   // 概览 / 趋势 / 实时
@@ -222,7 +223,7 @@ export const analyticsContract = defineContract('/api/analytics', {
 
   // 事件数据管理
   events: op.get('/events', { access: { permission: 'analytics:data:view' }, query: analyticsEventListQuery, response: paginated(eventListItemSchema), summary: '埋点事件列表' }),
-  eventDetail: op.get('/events/{id}', { access: { permission: 'analytics:data:view' }, params: idParam, response: eventDetailSchema, summary: '事件详情' }),
+  eventDetail: op.get('/events/{id}', { access: { permission: 'analytics:data:detail' }, params: idParam, response: eventDetailSchema, summary: '事件详情' }),
   clean: op.delete('/clean', { access: { permission: 'analytics:clean' }, audit: '清除埋点数据', query: analyticsCleanQuery, summary: '清除埋点数据' }),
 
   // 事件字典（Tracking Plan）
@@ -245,7 +246,7 @@ export const analyticsContract = defineContract('/api/analytics', {
 
   // 埋点质量 / 调试
   quality: op.get('/quality', { access: { permission: 'analytics:data:view' }, query: analyticsQualityQuery, response: analyticsQualityQueryResultSchema, summary: '埋点质量看板' }),
-  debugEvents: op.get('/debug/events', { access: { permission: 'analytics:data:view' }, query: analyticsDebugEventsQuery, response: paginated(analyticsDebugEventSchema), summary: '事件调试查询' }),
+  debugEvents: op.get('/debug/events', { access: { permission: 'analytics:data:detail' }, query: analyticsDebugEventsQuery, response: paginated(analyticsDebugEventSchema), summary: '事件调试查询' }),
 
   rollup: op.get('/rollup', { access: { permission: 'analytics:data:view' }, query: analyticsRollupQuery, response: analyticsRollupSummarySchema, summary: '每日聚合数据' }),
   rebuildRollup: op.post('/rollup/rebuild', { access: { permission: 'analytics:manage' }, audit: '提交重建每日聚合任务', query: analyticsRollupQuery, response: asyncTaskSchema, summary: '重建每日聚合（异步任务）' }),

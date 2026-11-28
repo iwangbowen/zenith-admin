@@ -2,11 +2,11 @@
  * useMemberAuth 单元测试（覆盖 logout() 的埋点身份收尾）
  *
  * 覆盖要点：
- *  1. logout() 会在移除 MEMBER token 之前调用 prepareTrackerLogout()（尽力用旧身份 flush 队列）
+ *  1. logout() 会在移除 MEMBER token 之前调用 trackerPrepareLogout()（尽力用旧身份 flush 队列）
  *  2. logout() 之后 localStorage 中的会员 token 被清除，member 状态被清空
  *
  * Mock 策略：
- *  - vi.mock '@/utils/tracker' 拦截 prepareTrackerLogout，记录调用时序
+ *  - vi.mock '@/lib/tracker-boot' 拦截 trackerPrepareLogout，记录调用时序
  *  - vi.mock '../utils/member-request' 拦截所有会员端 HTTP 请求
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -16,8 +16,8 @@ import { MemberAuthProvider, useMemberAuth } from './useMemberAuth';
 
 const callOrder: string[] = [];
 
-vi.mock('@/utils/tracker', () => ({
-  prepareTrackerLogout: vi.fn(() => callOrder.push('prepareTrackerLogout')),
+vi.mock('@/lib/tracker-boot', () => ({
+  trackerPrepareLogout: vi.fn(() => callOrder.push('trackerPrepareLogout')),
 }));
 
 vi.mock('../utils/member-request', () => ({
@@ -27,7 +27,7 @@ vi.mock('../utils/member-request', () => ({
   },
 }));
 
-import { prepareTrackerLogout } from '@/utils/tracker';
+import { trackerPrepareLogout } from '@/lib/tracker-boot';
 import { memberRequest } from '../utils/member-request';
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ describe('logout()', () => {
     expect(localStorage.getItem(MEMBER_TOKEN_KEY)).toBe('member-token');
     expect(localStorage.getItem(MEMBER_REFRESH_TOKEN_KEY)).toBe('member-refresh-token');
   });
-  it('先调用 prepareTrackerLogout，再清除 MEMBER token', async () => {
+  it('先调用 trackerPrepareLogout，再清除 MEMBER token', async () => {
     localStorage.setItem(MEMBER_TOKEN_KEY, 'member-token');
     localStorage.setItem(MEMBER_REFRESH_TOKEN_KEY, 'member-refresh-token');
 
@@ -60,8 +60,8 @@ describe('logout()', () => {
       result.current.logout();
     });
 
-    expect(prepareTrackerLogout).toHaveBeenCalledTimes(1);
-    expect(callOrder).toEqual(['prepareTrackerLogout']);
+    expect(trackerPrepareLogout).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual(['trackerPrepareLogout']);
     expect(localStorage.getItem(MEMBER_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(MEMBER_REFRESH_TOKEN_KEY)).toBeNull();
     expect(result.current.member).toBeNull();

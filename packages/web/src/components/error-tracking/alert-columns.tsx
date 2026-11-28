@@ -77,6 +77,18 @@ export function errorAlertLogColumns(): ColumnProps<ErrorAlertLog>[] {
     { title: '详情', dataIndex: 'detail' },
     alertChannelsColumn<ErrorAlertLog>(),
     {
+      title: '投递结果',
+      dataIndex: 'dispatchStatus',
+      width: 110,
+      render: (_value, record) => (
+        <span title={record.dispatchError ?? undefined}>
+          {record.dispatchStatus ? {
+            pending: '待投递', success: '已投递', partial: '部分失败', failed: '投递失败', skipped: '已跳过',
+          }[record.dispatchStatus] : '—'}
+        </span>
+      ),
+    },
+    {
       title: '来源',
       dataIndex: 'source',
       width: 100,

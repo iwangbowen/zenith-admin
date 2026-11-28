@@ -11,15 +11,13 @@
 import { and, eq, desc, or, sql, inArray, lt, gte } from 'drizzle-orm';
 import { requireRow } from '../../lib/db-assert';
 import { listRows } from '../../lib/list-query';
-import { gzip as gzipCallback } from 'node:zlib';
-import { promisify } from 'node:util';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { replaySessions, replaySegments, replayClickPoints, replayAccessLogs, errorEvents, userEvents } from '../../db/schema';
 import type { ReplaySessionRow, ReplaySegmentRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { replaySessionSchema, type ReplaySegmentUploadMetaInput } from '@zenith/shared/analytics';
-import { sessionReplayContract } from '@zenith/shared/analytics';
+import { allowsAnalyticsCollection, redactAnalyticsText, sessionReplayContract, stripAnalyticsUrl } from '@zenith/shared/analytics';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
@@ -30,10 +28,11 @@ import { parseClientEnv, resolveIngestPlatformFields } from '../../lib/analytics
 import { isSiteOriginAllowed, resolveSiteByKey } from './analytics-sites.service';
 import { pickEntity } from '../../lib/entity-map';
 import { getSettings } from '../../lib/settings';
+import { getIngestPolicy } from './analytics-settings.service';
+import { REPLAY_SEGMENT_MAX_BYTES, scrubReplaySegment } from './analytics-replay-privacy';
 
 /** 单分片 gz 上限（防滥用；rrweb 10s 分片 gz 后通常 <200KB） */
-export const REPLAY_SEGMENT_MAX_BYTES = 2 * 1024 * 1024;
-const gzipAsync = promisify(gzipCallback);
+export { REPLAY_SEGMENT_MAX_BYTES } from './analytics-replay-privacy';
 /** 单会话分片数上限（10s/片 ≈ 100 分钟） */
 const REPLAY_MAX_SEGMENTS = 600;
 /** recording 会话无活动超时（服务端收尾判定） */
@@ -45,7 +44,7 @@ const QUOTA_LOW_WATERMARK = 0.9;
 /** 硬顶：清理跟不上时拒收采样录制（错误触发不受限） */
 const QUOTA_HARD_LIMIT = 1.2;
 
-export interface ReplayReqCtx { ua: string; siteKey?: string | null; origin?: string | null }
+export interface ReplayReqCtx { ua: string; siteKey?: string | null; origin?: string | null; dnt?: boolean }
 
 /**
  * 错误上报与回放首分片是两个独立请求，错误可能先落库，导致异步 bump 找不到会话。
@@ -55,10 +54,11 @@ export async function reconcileReplayErrorCount(executor: Pick<DbExecutor, 'upda
   await executor
     .update(replaySessions)
     .set({
-      errorCount: sql`GREATEST(${replaySessions.errorCount}, (
+      errorCount: sql`(
         SELECT COUNT(*)::int FROM ${errorEvents}
         WHERE ${errorEvents.replayId} = ${replaySessions.id}
-      ))`,
+          AND ${exactTenantCondition(errorEvents.tenantId, tenantId)}
+      )`,
     })
     .where(and(eq(replaySessions.id, replayId), exactTenantCondition(replaySessions.tenantId, tenantId)));
 }
@@ -92,18 +92,23 @@ function mapSegmentMeta(row: Omit<ReplaySegmentRow, 'data'>) {
 export async function ingestReplaySegment(meta: ReplaySegmentUploadMetaInput, data: Buffer, reqCtx: ReplayReqCtx): Promise<void> {
   if (data.byteLength === 0) throw new HTTPException(400, { message: '分片数据为空' });
   if (data.byteLength > REPLAY_SEGMENT_MAX_BYTES) throw new HTTPException(400, { message: '分片超出大小上限' });
-  if (meta.toTs < meta.fromTs) throw new HTTPException(400, { message: '分片时间范围非法' });
-  // 终包（pagehide）为规避页面冻结发原始 JSON：按 gzip magic 检测，存储侧统一为 gz。
-  // 压缩走线程池而不是 gzipSync：正常终包受 keepalive 64KB 上限约束只有 ~1ms，但请求体上限是 2MB，
-  // 恶意 / 异常客户端发满 2MB 原始 JSON 时同步压缩会卡住全部并发请求数十毫秒
-  if (!(data[0] === 0x1f && data[1] === 0x8b)) data = await gzipAsync(data);
-
+  if (meta.startedAt > meta.fromTs || meta.toTs < meta.fromTs || meta.toTs - meta.startedAt > 24 * 60 * 60_000 ||
+      Math.abs(Date.now() - meta.startedAt) > 24 * 60 * 60_000 || meta.seq >= REPLAY_MAX_SEGMENTS) {
+    throw new HTTPException(400, { message: '分片时间或序号非法' });
+  }
   const user = currentUserOrNull();
   const member = user ? undefined : currentMemberOrNull();
   // 匿名上报凭 site key 归属租户（与错误上报同一规则）
-  const site = (!user && !member) ? await resolveSiteByKey(reqCtx.siteKey).catch(() => null) : null;
+  const site = !user && !member ? await resolveSiteByKey(reqCtx.siteKey) : null;
+  if (reqCtx.siteKey && !site && !user && !member) return;
   if (site && !isSiteOriginAllowed(reqCtx.origin, site.allowedOrigins)) return;
   const tenantId = user ? getCreateTenantId(user) : member ? (member.tenantId ?? null) : (site?.tenantId ?? null);
+  const policy = await getIngestPolicy(tenantId);
+  if (!allowsAnalyticsCollection(policy, reqCtx.dnt === true) || !policy.trackReplay) return;
+  const safeEntry = meta.entryPageUrl ? stripAnalyticsUrl(meta.entryPageUrl).slice(0, 512) : null;
+  const paths = [...meta.pagePaths, ...meta.clickPoints.map(point => point.path), safeEntry?.replace(/^https?:\/\/[^/]+/i, '') ?? ''];
+  if (policy.blacklistPaths.some(path => path && paths.some(candidate => candidate.startsWith(path)))) return;
+  data = await scrubReplaySegment(data, policy.replayMaskAllText);
   const env = parseClientEnv(reqCtx.ua);
   const platform = resolveIngestPlatformFields(meta, { hasAdmin: !!user, hasMember: !!member });
   if (!user && !member && site) platform.appId = site.appId;
@@ -114,7 +119,7 @@ export async function ingestReplaySegment(meta: ReplaySegmentUploadMetaInput, da
   const durationMs = Math.max(0, meta.toTs - meta.startedAt);
 
   // 配额治理：超配额触发异步滚动淘汰（不阻塞本次上报）；超硬顶拒收纯采样录制（错误现场永远收）
-  const quotaBytes = await getReplayQuotaBytes(tenantId);
+  const quotaBytes = policy.replayStorageQuotaMb * 1024 * 1024;
   if (quotaBytes > 0) {
     const usage = await getReplayUsageBytes(tenantId);
     if (usage >= quotaBytes * QUOTA_HARD_LIMIT && !meta.triggers.some((t) => t.type !== 'sampled')) {
@@ -131,12 +136,12 @@ export async function ingestReplaySegment(meta: ReplaySegmentUploadMetaInput, da
         tenantId,
         sessionId: meta.sessionId,
         mode: meta.mode,
-        status: meta.final ? 'completed' : 'recording',
+        status: 'recording',
         triggers: meta.triggers,
         startedAt,
-        endedAt: meta.final ? toTs : null,
+        finalSeq: null,
         durationMs,
-        entryPageUrl: meta.entryPageUrl?.slice(0, 512) ?? null,
+        entryPageUrl: safeEntry,
         source: platform.source,
         appId: platform.appId,
         environment: platform.environment,
@@ -151,16 +156,28 @@ export async function ingestReplaySegment(meta: ReplaySegmentUploadMetaInput, da
       .onConflictDoUpdate({
         target: replaySessions.id,
         set: {
-          // triggers 全量覆盖：SDK 侧维护累积数组，后到分片携带最全集合
-          triggers: meta.triggers,
-          ...(meta.final ? { status: 'completed' as const, endedAt: toTs } : {}),
-          durationMs: sql`GREATEST(${replaySessions.durationMs}, ${durationMs})`,
           lastActivityAt: new Date(),
         },
+        setWhere: and(
+          exactTenantCondition(replaySessions.tenantId, tenantId),
+          eq(replaySessions.sessionId, meta.sessionId),
+          eq(replaySessions.appId, platform.appId),
+          eq(replaySessions.source, platform.source),
+          eq(replaySessions.environment, platform.environment),
+          exactTenantCondition(replaySessions.userId, user?.userId ?? null),
+          exactTenantCondition(replaySessions.memberId, member?.memberId ?? null),
+        ),
       })
-      .returning({ id: replaySessions.id, segmentCount: replaySessions.segmentCount });
-    if (!session) return;
-    if (session.segmentCount >= REPLAY_MAX_SEGMENTS) throw new HTTPException(400, { message: '回放分片数已达上限' });
+      .returning({ id: replaySessions.id, segmentCount: replaySessions.segmentCount, finalSeq: replaySessions.finalSeq });
+    if (!session) throw new HTTPException(409, { message: '回放会话归属冲突' });
+    if (session.finalSeq !== null && (meta.seq > session.finalSeq || (meta.final && meta.seq !== session.finalSeq))) {
+      throw new HTTPException(409, { message: '分片超出已确认的回放结束位置' });
+    }
+    if (meta.final) {
+      const [later] = await tx.select({ id: replaySegments.id }).from(replaySegments)
+        .where(and(eq(replaySegments.replayId, meta.replayId), sql`${replaySegments.seq} > ${meta.seq}`)).limit(1);
+      if (later) throw new HTTPException(409, { message: '结束位置早于已接收分片' });
+    }
 
     const inserted = await tx
       .insert(replaySegments)
@@ -179,19 +196,28 @@ export async function ingestReplaySegment(meta: ReplaySegmentUploadMetaInput, da
 
     // 重复分片（重传）：跳过聚合累加
     if (inserted.length > 0) {
+      const finalSeq = meta.final ? meta.seq : session.finalSeq;
+      const complete = finalSeq !== null && session.segmentCount + 1 === finalSeq + 1;
+      const clickLabels = policy.replayMaskAllText ? [] : meta.clickLabels.map(redactAnalyticsText);
       await tx
         .update(replaySessions)
         .set({
           segmentCount: sql`${replaySessions.segmentCount} + 1`,
+          finalSeq,
+          status: complete ? 'completed' : 'recording',
+          ...(meta.seq === 0 ? { mode: meta.mode } : {}),
+          ...(meta.final ? { endedAt: toTs } : {}),
+          durationMs: sql`GREATEST(${replaySessions.durationMs}, ${durationMs})`,
+          triggers: sql`(select coalesce(jsonb_agg(distinct item), '[]'::jsonb) from jsonb_array_elements(${replaySessions.triggers} || ${JSON.stringify(meta.triggers)}::jsonb) item)`,
           totalBytes: sql`${replaySessions.totalBytes} + ${data.byteLength}`,
           pageCount: sql`${replaySessions.pageCount} + ${meta.pageCount}`,
           clickCount: sql`${replaySessions.clickCount} + ${meta.clickCount}`,
           // 检索索引去重合并（SQL 侧 DISTINCT，JS 侧上限截断）
           ...(meta.pagePaths.length > 0 ? {
-            pagePaths: sql`(SELECT COALESCE(jsonb_agg(DISTINCT p), '[]'::jsonb) FROM (SELECT jsonb_array_elements_text(${replaySessions.pagePaths} || ${JSON.stringify(meta.pagePaths.slice(0, 20))}::jsonb) AS p LIMIT 40) t)`,
+            pagePaths: sql`(SELECT COALESCE(jsonb_agg(DISTINCT p), '[]'::jsonb) FROM (SELECT jsonb_array_elements_text(${replaySessions.pagePaths} || ${JSON.stringify(meta.pagePaths.slice(0, 20).map(stripAnalyticsUrl))}::jsonb) AS p LIMIT 40) t)`,
           } : {}),
-          ...(meta.clickLabels.length > 0 ? {
-            clickLabels: sql`(SELECT COALESCE(jsonb_agg(DISTINCT c), '[]'::jsonb) FROM (SELECT jsonb_array_elements_text(${replaySessions.clickLabels} || ${JSON.stringify(meta.clickLabels.slice(0, 30))}::jsonb) AS c LIMIT 60) t)`,
+          ...(clickLabels.length > 0 ? {
+            clickLabels: sql`(SELECT COALESCE(jsonb_agg(DISTINCT c), '[]'::jsonb) FROM (SELECT jsonb_array_elements_text(${replaySessions.clickLabels} || ${JSON.stringify(clickLabels.slice(0, 30))}::jsonb) AS c LIMIT 60) t)`,
           } : {}),
         })
         .where(eq(replaySessions.id, meta.replayId));
@@ -199,7 +225,7 @@ export async function ingestReplaySegment(meta: ReplaySegmentUploadMetaInput, da
       const heatPoints = meta.clickPoints.filter((p) => p.path).slice(0, 100);
       if (heatPoints.length > 0) {
         await tx.insert(replayClickPoints).values(
-          heatPoints.map((p) => ({ tenantId, pagePath: p.path, xPct: p.x, yPct: p.y, source: platform.source })),
+          heatPoints.map((p) => ({ tenantId, pagePath: stripAnalyticsUrl(p.path), xPct: p.x, yPct: p.y, source: platform.source })),
         ).onConflictDoNothing();
       }
       bumpUsageCache(tenantId, data.byteLength);
@@ -417,11 +443,8 @@ export async function listReplayAccessLogs(query: QueryOutputOf<typeof sessionRe
 }
 
 /** 错误上报到达时回填回放会话的错误计数（错误服务调用） */
-export async function bumpReplayErrorCount(replayId: string): Promise<void> {
-  await db
-    .update(replaySessions)
-    .set({ errorCount: sql`${replaySessions.errorCount} + 1` })
-    .where(eq(replaySessions.id, replayId));
+export async function bumpReplayErrorCount(replayId: string, tenantId: number | null): Promise<void> {
+  await reconcileReplayErrorCount(db, replayId, tenantId);
 }
 
 // ─── 查询 ─────────────────────────────────────────────────────────────────────
@@ -490,7 +513,7 @@ export async function getReplaySessionDetail(id: string, accessIp?: string | nul
       message: errorEvents.message,
       createdAt: errorEvents.createdAt,
     }).from(errorEvents)
-      .where(eq(errorEvents.replayId, id))
+      .where(and(eq(errorEvents.replayId, id), exactTenantCondition(errorEvents.tenantId, row.tenantId)))
       .orderBy(errorEvents.createdAt)
       .limit(100),
     // 回放期间的 Web Vitals（同 tracker 会话 + 时间窗，时间轴性能标记）
@@ -501,6 +524,7 @@ export async function getReplaySessionDetail(id: string, accessIp?: string | nul
     }).from(userEvents)
       .where(and(
         eq(userEvents.sessionId, row.sessionId),
+        exactTenantCondition(userEvents.tenantId, row.tenantId),
         eq(userEvents.eventType, 'perf'),
         gte(userEvents.createdAt, row.startedAt),
         lt(userEvents.createdAt, new Date(endBound.getTime() + 60_000)),
@@ -516,13 +540,16 @@ export async function getReplaySessionDetail(id: string, accessIp?: string | nul
       errorCount: replaySessions.errorCount,
       entryPageUrl: replaySessions.entryPageUrl,
     }).from(replaySessions)
-      .where(buildWhere(tenantScope(replaySessions), and(eq(replaySessions.sessionId, row.sessionId), sql`${replaySessions.id} != ${id}`)))
+      .where(buildWhere(exactTenantCondition(replaySessions.tenantId, row.tenantId), eq(replaySessions.sessionId, row.sessionId), sql`${replaySessions.id} != ${id}`))
       .orderBy(replaySessions.startedAt)
       .limit(20),
   ]);
 
+  const received = new Set(segments.map(segment => segment.seq));
   return {
     ...mapReplaySession(row),
+    missingSegments: Array.from({ length: (row.finalSeq ?? segments.at(-1)?.seq ?? -1) + 1 }, (_, index) => index)
+      .filter(index => !received.has(index)),
     segments: segments.map(mapSegmentMeta),
     errors: errors.map((e) => ({ ...e, createdAt: formatDateTime(e.createdAt) })),
     perfEvents: perfRows
@@ -540,9 +567,9 @@ export async function getReplaySessionDetail(id: string, accessIp?: string | nul
 }
 
 /** 拉取分片二进制（gzip JSON，路由以 Content-Encoding: gzip 透传，浏览器自动解压） */
-export async function getReplaySegmentData(replayId: string, seq: number): Promise<Buffer> {
+export async function getReplaySegmentData(replayId: string, seq: number, accessIp?: string | null): Promise<Buffer> {
   const where = buildWhere(tenantScope(replaySessions), eq(replaySessions.id, replayId));
-  const [session] = await db.select({ id: replaySessions.id }).from(replaySessions).where(where).limit(1);
+  const [session] = await db.select({ id: replaySessions.id, tenantId: replaySessions.tenantId, username: replaySessions.username, memberId: replaySessions.memberId }).from(replaySessions).where(where).limit(1);
   requireRow(session, '回放会话不存在');
   const [segment] = await db
     .select({ data: replaySegments.data })
@@ -550,6 +577,7 @@ export async function getReplaySegmentData(replayId: string, seq: number): Promi
     .where(and(eq(replaySegments.replayId, replayId), eq(replaySegments.seq, seq)))
     .limit(1);
   requireRow(segment, '回放分片不存在');
+  recordReplayAccess(session, accessIp ?? null);
   return segment.data;
 }
 

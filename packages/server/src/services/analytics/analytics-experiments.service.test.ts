@@ -58,6 +58,19 @@ describe('analytics experiments service', () => {
     await expect(getAssignments('u:1', null)).resolves.toEqual([]);
   });
 
+  it('distributes 1% of traffic across both equally weighted variants', async () => {
+    select.mockReturnValue({ from: () => ({ where: async () => [{ id: 1, expKey: 'exp_low_traffic', trafficAllocation: 1, variants: row.variants }] }) });
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 10_000; i++) {
+      const [assignment] = await getAssignments(`qa:${i}`, null);
+      const key = assignment?.variantKey ?? 'excluded';
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    expect(counts.get('excluded')).toBeGreaterThan(9_850);
+    expect(counts.get('control')).toBeGreaterThan(20);
+    expect(counts.get('treatment')).toBeGreaterThan(20);
+  });
+
   it('maps unique conflicts to HTTP 400', async () => {
     const err = Object.assign(new Error('duplicate'), { code: '23505' });
     insert.mockReturnValue({ values: () => ({ returning: async () => { throw err; } }) });
@@ -68,6 +81,8 @@ describe('analytics experiments service', () => {
     select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [{ ...row, status: 'running' }] }) }) });
     await expect(updateExperiment(1, { trafficAllocation: 80 })).rejects.toBeInstanceOf(HTTPException);
     await expect(updateExperiment(1, { variants: row.variants })).rejects.toMatchObject({ status: 400 });
+    select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [{ ...row, status: 'paused' }] }) }) });
+    await expect(updateExperiment(1, { metricEventName: 'another_goal' })).rejects.toMatchObject({ status: 400 });
     expect(update).not.toHaveBeenCalled();
   });
 });

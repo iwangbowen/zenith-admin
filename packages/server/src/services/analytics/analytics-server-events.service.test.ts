@@ -24,6 +24,8 @@ const { transaction, txInsert, evaluateEvents, recordSchemaIssues, touchEventMet
   upsertUserProfilesBatch: vi.fn(async () => undefined),
 }));
 
+vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true }) }));
+
 vi.mock('../../db', () => ({ db: { transaction } }));
 vi.mock('./analytics-governance.service', () => ({ evaluateEvents, recordSchemaIssues }));
 vi.mock('./analytics-event-meta.service', () => ({ touchEventMeta }));
@@ -71,7 +73,7 @@ function mockFreshInsertCapturing(eventId: string) {
 describe('persistServerEvent — 幂等 / 事务边界', () => {
   it('新事件：insert 命中新行 → 画像 upsert + 事件字典登记均执行一次', async () => {
     mockFreshInsertCapturing('11111111-1111-1111-1111-111111111111');
-    await persistServerEvent({ eventName: 'payment.succeeded', eventId: '11111111-1111-1111-1111-111111111111', properties: { orderNo: 'SO-1' } });
+    await persistServerEvent({ eventName: 'payment.succeeded', userId: 1, eventId: '11111111-1111-1111-1111-111111111111', properties: { orderNo: 'SO-1' } });
 
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(txInsert).toHaveBeenCalledTimes(1); // 仅 insert userEvents 一次，绝不额外创建 analyticsSessions 行
@@ -159,16 +161,17 @@ describe('persistServerEvent — 身份优先级与 distinctId', () => {
     expect(capturedRow!.memberId).toBeNull();
   });
 
-  it('两者皆无：distinctId=server:{appId} 匿名兜底', async () => {
+  it('无用户归属的系统事件不创建访客画像', async () => {
     mockFreshInsertCapturing('id');
     await persistServerEvent({ eventName: 'payment.closed' });
-    expect(capturedRow!.distinctId).toBe('server:server');
+    expect(capturedRow!.distinctId).toBeNull();
+    expect(upsertUserProfilesBatch).not.toHaveBeenCalled();
   });
 
-  it('自定义 appId → distinctId 匿名兜底使用该 appId', async () => {
+  it('保留无用户归属的系统事件的应用标识', async () => {
     mockFreshInsertCapturing('id');
     await persistServerEvent({ eventName: 'payment.closed', appId: 'billing-worker' });
-    expect(capturedRow!.distinctId).toBe('server:billing-worker');
+    expect(capturedRow!.distinctId).toBeNull();
     expect(capturedRow!.appId).toBe('billing-worker');
   });
 });

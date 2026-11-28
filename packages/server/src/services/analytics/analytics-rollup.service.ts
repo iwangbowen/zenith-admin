@@ -1,13 +1,15 @@
-import { and, gte, lt, sql, eq } from 'drizzle-orm';
+import { and, gte, lt, sql, eq, inArray } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { buildWhere } from '../../lib/where-helpers';
 import { db } from '../../db';
 import { userEvents, analyticsSessions, analyticsDailyRollup } from '../../db/schema';
+import type { DbExecutor } from '../../db/types';
 import { clampDays } from '../../lib/analytics-helpers';
-import { APP_TIME_ZONE, formatDate, parseDateRangeStart } from '../../lib/datetime';
+import { buildDateAxis, formatDate, formatNullableDateTime, parseDateRangeStart, startOfDayAgo } from '../../lib/datetime';
+import { localDate } from '../../lib/datetime-sql';
 import { config } from '../../config';
 import { currentUser } from '../../lib/context';
-import { isPlatformAdmin, getEffectiveTenantId } from '../../lib/tenant';
+import { getTenantScopeId, optionalExactTenantCondition } from '../../lib/tenant';
 
 interface RollupRow { tenantId: number; statDate: string; metric: string; dimType: string; dimValue: string; value: number }
 
@@ -25,10 +27,6 @@ const DIM_SOURCES = [
 /** getDimensionBreakdown 可走预聚合的维度集合。 */
 export const ROLLUP_DIM_TYPES: ReadonlySet<string> = new Set(DIM_SOURCES.map((d) => d.dimType));
 
-function appTodayStart(): Date {
-  return parseDateRangeStart(formatDate(new Date())) ?? new Date();
-}
-
 /**
  * 聚合断档自愈：启动时检测 rollup 最新 stat_date 距昨日的缺口，一次性补齐。
  * dev / 停机跨过每日 01:00 的定时重建会产生永久缺口，此钩子保证重启即恢复。
@@ -38,8 +36,8 @@ export async function catchUpRollupGaps(): Promise<number> {
   const [latest] = await db
     .select({ maxDate: sql<string | null>`MAX(${analyticsDailyRollup.statDate})::text` })
     .from(analyticsDailyRollup);
-  const todayStart = appTodayStart();
-  const yesterday = formatDate(new Date(todayStart.getTime() - DAY_MS));
+  const todayStart = startOfDayAgo(0);
+  const yesterday = formatDate(startOfDayAgo(1));
   const maxDate = latest?.maxDate ?? null;
   if (maxDate && maxDate >= yesterday) return 0;
   const gapDays = maxDate
@@ -55,93 +53,106 @@ export async function catchUpRollupGaps(): Promise<number> {
  */
 export function rollupTenantScope(): SQL | undefined {
   if (!config.multiTenantMode) return undefined;
-  const user = currentUser();
-  const effective = getEffectiveTenantId(user);
-  if (isPlatformAdmin(user) && effective === null) return undefined;
-  return eq(analyticsDailyRollup.tenantId, effective ?? 0);
+  const tenantId = getTenantScopeId(currentUser());
+  return tenantId === undefined ? undefined : eq(analyticsDailyRollup.tenantId, tenantId ?? 0);
+}
+
+export async function invalidateAnalyticsRollupDates(executor: DbExecutor, tenantId: number | null, dates: string[]) {
+  if (!dates.length) return;
+  await executor.execute(sql`select pg_advisory_xact_lock_shared(hashtext('zenith:analytics-rollup'))`);
+  await executor.delete(analyticsDailyRollup).where(and(
+    eq(analyticsDailyRollup.tenantId, tenantId ?? 0), inArray(analyticsDailyRollup.statDate, dates),
+  ));
 }
 
 /** 重建最近 days 个完整自然日的每日聚合（overall 总量 + 低基数维度分布）。 */
-export async function rebuildRollup(daysRaw: unknown): Promise<number> {
+export async function rebuildRollup(daysRaw: unknown, tenantId?: number | null): Promise<number> {
   const days = clampDays(daysRaw, 30, 730);
-  const todayStart = appTodayStart();
-  const start = new Date(todayStart.getTime() - days * DAY_MS);
+  const todayStart = startOfDayAgo(0);
+  const start = startOfDayAgo(days);
+  return db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('zenith:analytics-rollup'))`);
+    const eventTenant = optionalExactTenantCondition(userEvents.tenantId, tenantId);
+    const sessionTenant = optionalExactTenantCondition(analyticsSessions.tenantId, tenantId);
+    const eventDate = localDate(userEvents.createdAt);
+    const sessionDate = localDate(analyticsSessions.startedAt);
 
-  const eventRows = await db
-    .select({
-      tenantId: sql<number>`COALESCE(${userEvents.tenantId}, 0)`,
-      statDate: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${userEvents.createdAt}), 'YYYY-MM-DD')`,
-      pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
-      uv: sql<number>`COUNT(DISTINCT ${userEvents.distinctId})::int`,
-      events: sql<number>`COUNT(*)::int`,
-      sessions: sql<number>`COUNT(DISTINCT ${userEvents.sessionId})::int`,
-    })
-    .from(userEvents)
-    .where(and(gte(userEvents.createdAt, start), lt(userEvents.createdAt, todayStart)))
-    .groupBy(sql`1, 2`);
-
-  const sessionRows = await db
-    .select({
-      tenantId: sql<number>`COALESCE(${analyticsSessions.tenantId}, 0)`,
-      statDate: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${analyticsSessions.startedAt}), 'YYYY-MM-DD')`,
-      bounce: sql<number>`COUNT(*) FILTER (WHERE ${analyticsSessions.isBounce})::int`,
-      dwell: sql<number>`COALESCE(SUM(${analyticsSessions.durationMs}), 0)::bigint`,
-    })
-    .from(analyticsSessions)
-    .where(and(gte(analyticsSessions.startedAt, start), lt(analyticsSessions.startedAt, todayStart)))
-    .groupBy(sql`1, 2`);
-
-  const upserts: RollupRow[] = [];
-  const overall = (r: { tenantId: number; statDate: string }, metric: string, value: number) =>
-    upserts.push({ tenantId: Number(r.tenantId), statDate: r.statDate, metric, dimType: 'overall', dimValue: '', value });
-
-  for (const r of eventRows) {
-    overall(r, 'pv', Number(r.pv));
-    overall(r, 'uv', Number(r.uv));
-    overall(r, 'events', Number(r.events));
-    overall(r, 'sessions', Number(r.sessions));
-  }
-  for (const r of sessionRows) {
-    overall(r, 'bounce_sessions', Number(r.bounce));
-    overall(r, 'total_dwell_ms', Number(r.dwell));
-  }
-
-  // ── 维度聚合（NULL 维度值以 '' 哨兵存储，查询侧映射回「未知」）──────────────
-  for (const dim of DIM_SOURCES) {
-    const where = buildWhere(
-      gte(userEvents.createdAt, start),
-      lt(userEvents.createdAt, todayStart),
-      dim.onlyPv ? eq(userEvents.eventType, 'page_view') : undefined,
-    );
-    const rows = await db
+    const eventRows = await tx
       .select({
         tenantId: sql<number>`COALESCE(${userEvents.tenantId}, 0)`,
-        statDate: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${userEvents.createdAt}), 'YYYY-MM-DD')`,
-        dimValue: sql<string>`COALESCE(${dim.col}::text, '')`,
-        value: sql<number>`COUNT(*)::int`,
+        statDate: eventDate,
+        pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
+        uv: sql<number>`COUNT(DISTINCT ${userEvents.distinctId})::int`,
+        events: sql<number>`COUNT(*)::int`,
       })
       .from(userEvents)
-      .where(where)
-      .groupBy(sql`1, 2, 3`);
-    for (const r of rows) {
-      upserts.push({ tenantId: Number(r.tenantId), statDate: r.statDate, metric: dim.metric, dimType: dim.dimType, dimValue: r.dimValue.slice(0, 256), value: Number(r.value) });
+      .where(and(gte(userEvents.createdAt, start), lt(userEvents.createdAt, todayStart), eventTenant))
+      .groupBy(sql`1, 2`);
+
+    const sessionRows = await tx
+      .select({
+        tenantId: sql<number>`COALESCE(${analyticsSessions.tenantId}, 0)`,
+        statDate: sessionDate,
+        sessions: sql<number>`COUNT(*)::int`,
+        bounce: sql<number>`COUNT(*) FILTER (WHERE ${analyticsSessions.isBounce})::int`,
+        dwell: sql<number>`COALESCE(SUM(${analyticsSessions.durationMs}), 0)::bigint`,
+      })
+      .from(analyticsSessions)
+      .where(and(gte(analyticsSessions.startedAt, start), lt(analyticsSessions.startedAt, todayStart), sessionTenant))
+      .groupBy(sql`1, 2`);
+
+    const upserts: RollupRow[] = [];
+    const overall = (r: { tenantId: number; statDate: string }, metric: string, value: number) =>
+      upserts.push({ tenantId: Number(r.tenantId), statDate: r.statDate, metric, dimType: 'overall', dimValue: '', value });
+
+    for (const r of eventRows) {
+      overall(r, 'pv', Number(r.pv));
+      overall(r, 'uv', Number(r.uv));
+      overall(r, 'events', Number(r.events));
     }
-  }
+    for (const r of sessionRows) {
+      overall(r, 'sessions', Number(r.sessions));
+      overall(r, 'bounce_sessions', Number(r.bounce));
+      overall(r, 'total_dwell_ms', Number(r.dwell));
+    }
 
-  // 批量 UPSERT（分片规避参数上限；同批内 (tenant,date,metric,dim,dimValue) 天然唯一）
-  const CHUNK = 500;
-  for (let i = 0; i < upserts.length; i += CHUNK) {
-    const chunk = upserts.slice(i, i + CHUNK);
-    await db
-      .insert(analyticsDailyRollup)
-      .values(chunk)
-      .onConflictDoUpdate({
-        target: [analyticsDailyRollup.tenantId, analyticsDailyRollup.statDate, analyticsDailyRollup.metric, analyticsDailyRollup.dimType, analyticsDailyRollup.dimValue],
-        set: { value: sql`excluded.value` },
-      });
-  }
+    // ── 维度聚合（NULL 维度值以 '' 哨兵存储，查询侧映射回「未知」）──────────────
+    for (const dim of DIM_SOURCES) {
+      const where = buildWhere(
+        gte(userEvents.createdAt, start),
+        lt(userEvents.createdAt, todayStart),
+        dim.onlyPv ? eq(userEvents.eventType, 'page_view') : undefined,
+        eventTenant,
+      );
+      const rows = await tx
+        .select({
+          tenantId: sql<number>`COALESCE(${userEvents.tenantId}, 0)`,
+          statDate: eventDate,
+          dimValue: sql<string>`COALESCE(${dim.col}::text, '')`,
+          value: sql<number>`COUNT(*)::int`,
+        })
+        .from(userEvents)
+        .where(where)
+        .groupBy(sql`1, 2, 3`);
+      for (const r of rows) {
+        upserts.push({ tenantId: Number(r.tenantId), statDate: r.statDate, metric: dim.metric, dimType: dim.dimType, dimValue: r.dimValue.slice(0, 256), value: Number(r.value) });
+      }
+    }
 
-  return upserts.length;
+    await tx.delete(analyticsDailyRollup).where(buildWhere(
+      gte(analyticsDailyRollup.statDate, formatDate(start)),
+      lt(analyticsDailyRollup.statDate, formatDate(todayStart)),
+      tenantId === undefined ? undefined : eq(analyticsDailyRollup.tenantId, tenantId ?? 0),
+    ));
+    // 整段替换后，原始数据已消失的指标/维度也会从聚合结果删除。
+    const CHUNK = 500;
+    for (let i = 0; i < upserts.length; i += CHUNK) {
+      const chunk = upserts.slice(i, i + CHUNK);
+      await tx.insert(analyticsDailyRollup).values(chunk);
+    }
+
+    return upserts.length;
+  }, { isolationLevel: 'repeatable read' });
 }
 
 export interface RollupSummaryItem {
@@ -155,19 +166,29 @@ export interface RollupSummaryItem {
 }
 
 /** 读取每日聚合（供数据管理「数据聚合」面板展示）。 */
-export async function getRollupSummary(daysRaw: unknown): Promise<RollupSummaryItem[]> {
+export async function getRollupSummary(daysRaw: unknown) {
   const days = clampDays(daysRaw, 30, 730);
-  const todayStart = appTodayStart();
-  const start = new Date(todayStart.getTime() - days * DAY_MS);
+  const todayStart = startOfDayAgo(0);
+  const start = startOfDayAgo(days);
   const startStr = formatDate(start);
 
   const rows = await db
-    .select({ statDate: analyticsDailyRollup.statDate, metric: analyticsDailyRollup.metric, value: analyticsDailyRollup.value })
+    .select({
+      statDate: analyticsDailyRollup.statDate,
+      metric: analyticsDailyRollup.metric,
+      value: sql<number>`SUM(${analyticsDailyRollup.value})`,
+      updatedAt: sql<Date>`MAX(${analyticsDailyRollup.updatedAt})`,
+    })
     .from(analyticsDailyRollup)
-    .where(and(eq(analyticsDailyRollup.dimType, 'overall'), gte(analyticsDailyRollup.statDate, startStr)));
+    .where(and(eq(analyticsDailyRollup.dimType, 'overall'), gte(analyticsDailyRollup.statDate, startStr),
+      lt(analyticsDailyRollup.statDate, formatDate(todayStart)), rollupTenantScope()))
+    .groupBy(analyticsDailyRollup.statDate, analyticsDailyRollup.metric);
 
   const byDate = new Map<string, RollupSummaryItem>();
+  let updatedAt: Date | null = null;
   for (const r of rows) {
+    const updated = new Date(r.updatedAt);
+    if (!updatedAt || updated > updatedAt) updatedAt = updated;
     const item = byDate.get(r.statDate) ?? { statDate: r.statDate, pv: 0, uv: 0, sessions: 0, events: 0, bounceSessions: 0, totalDwellMs: 0 };
     if (r.metric === 'pv') item.pv = Number(r.value);
     else if (r.metric === 'uv') item.uv = Number(r.value);
@@ -177,7 +198,12 @@ export async function getRollupSummary(daysRaw: unknown): Promise<RollupSummaryI
     else if (r.metric === 'total_dwell_ms') item.totalDwellMs = Number(r.value);
     byDate.set(r.statDate, item);
   }
-  return [...byDate.values()].sort((a, b) => b.statDate.localeCompare(a.statDate));
+  return {
+    items: [...byDate.values()].sort((a, b) => b.statDate.localeCompare(a.statDate)),
+    scope: !config.multiTenantMode ? 'platform' as const : rollupTenantScope() ? 'tenant' as const : 'all' as const,
+    updatedAt: formatNullableDateTime(updatedAt),
+    missingDates: buildDateAxis(start, days).filter(date => !byDate.has(date)),
+  };
 }
 
 /**

@@ -5,6 +5,7 @@ const { rebuildRollup, materializeSegment } = vi.hoisted(() => ({
   materializeSegment: vi.fn(async () => ({ estimatedSize: 7 })),
 }));
 
+vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, tenantId: null, roles: ['super_admin'] }), hasPermission: async () => true }));
 vi.mock('./analytics-rollup.service', () => ({ rebuildRollup }));
 vi.mock('./analytics-segments.service', () => ({ materializeSegment }));
 
@@ -30,11 +31,11 @@ describe('analytics-tasks — rollup rebuild task-center registration', () => {
     const handler = getTaskHandler(ANALYTICS_ROLLUP_REBUILD_TASK_TYPE)!;
     const progress = vi.fn(async () => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 1, dispatchToken: 'test-run', attempt: 1, payload: { days: 14 }, checkpoint: null,
+      taskId: 1, dispatchToken: 'test-run', attempt: 1, payload: { days: 14, tenantId: 'all' }, tenantId: null, checkpoint: null,
       progress, reportItems: vi.fn(async () => undefined), isCancelRequested: () => false,
     };
     const result = await handler.run(ctx);
-    expect(rebuildRollup).toHaveBeenCalledWith(14);
+    expect(rebuildRollup).toHaveBeenCalledWith(14, undefined);
     expect(progress).toHaveBeenCalledTimes(2);
     expect(progress.mock.calls[0][0].note).toContain('开始重建');
     expect(progress.mock.calls[1][0].note).toContain('42');
@@ -45,11 +46,11 @@ describe('analytics-tasks — rollup rebuild task-center registration', () => {
     const handler = getTaskHandler(ANALYTICS_ROLLUP_REBUILD_TASK_TYPE)!;
     const progress = vi.fn(async () => ({ cancelRequested: false }));
     const ctx: TaskRunContext = {
-      taskId: 2, attempt: 1, payload: { days: 99999 }, checkpoint: null,
+      taskId: 2, attempt: 1, payload: { days: 99999, tenantId: 'all' }, tenantId: null, checkpoint: null,
       progress, reportItems: vi.fn(async () => undefined), isCancelRequested: () => false,
     };
     await handler.run(ctx);
-    expect(rebuildRollup).toHaveBeenCalledWith(730);
+    expect(rebuildRollup).toHaveBeenCalledWith(730, undefined);
   });
 });
 

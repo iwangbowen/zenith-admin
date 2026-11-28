@@ -3,10 +3,11 @@ import { ANALYTICS_SITE_KEY_HEADER, analyticsContract } from '@zenith/shared/ana
 import { optionalAuthMiddleware } from '../../middleware/optional-auth';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
+import { runAnalyticsQuery } from '../../services/analytics/analytics-query-budget';
 import { requireRow } from '../../lib/db-assert';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
-import { parseDateRangeStart, parseDateRangeEnd, formatDate } from '../../lib/datetime';
+import { parseDateRangeStart, parseDateRangeEnd } from '../../lib/datetime';
 import {
   batchInsertEvents, getOverview, getTrends, getPageStats, getFeatureStats, getHeatmapData,
   getHeatmapPageList, getUserStats, listSessions, getPathAnalysis,
@@ -29,7 +30,7 @@ import {
 } from '../../services/analytics/analytics-event-overrides.service';
 import { queryQuality, listDebugEvents } from '../../services/analytics/analytics-quality.service';
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
-import { getCreateTenantId } from '../../lib/tenant';
+import { getTenantScopeId } from '../../lib/tenant';
 import { currentUser } from '../../lib/context';
 import { ANALYTICS_ROLLUP_REBUILD_TASK_TYPE, ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE } from '../../services/analytics/analytics-tasks';
 
@@ -44,13 +45,14 @@ const ingestRoute = defineContractRoute(trackOp, {
   middleware: [optionalAuthMiddleware, namedRateLimit('analytics-ingest')],
   handler: async (c) => {
     const { events } = c.req.valid('json');
-    await batchInsertEvents(events, {
+    const receipt = await batchInsertEvents(events, {
       ip: getClientIp(c),
       ua: c.req.header('user-agent') ?? '',
       siteKey: c.req.header(ANALYTICS_SITE_KEY_HEADER) ?? c.req.valid('query').siteKey ?? null,
       origin: c.req.header('origin') ?? null,
+      dnt: c.req.header('dnt') === '1',
     });
-    return c.json(okBody(null, '上报成功'), 200);
+    return c.json(okBody(receipt), 200);
   },
 });
 
@@ -61,11 +63,11 @@ const configRoute = defineContractRoute(analyticsContract.config, {
 
 // ─── 概览 / 趋势 / 实时 ───────────────────────────────────────────────────────
 const overviewRoute = defineContractRoute(analyticsContract.overview, {
-  handler: async (c) => c.json(okBody(await getOverview(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getOverview(c.req.valid('query')))), 200),
 });
 
 const trendsRoute = defineContractRoute(analyticsContract.trends, {
-  handler: async (c) => c.json(okBody(await getTrends(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getTrends(c.req.valid('query')))), 200),
 });
 
 const realtimeRoute = defineContractRoute(analyticsContract.realtime, {
@@ -74,15 +76,15 @@ const realtimeRoute = defineContractRoute(analyticsContract.realtime, {
 
 // ─── 页面/功能/热力图/用户 ────────────────────────────────────────────────────
 const pageStatsRoute = defineContractRoute(analyticsContract.pageStats, {
-  handler: async (c) => c.json(okBody(await getPageStats(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getPageStats(c.req.valid('query')))), 200),
 });
 
 const featureStatsRoute = defineContractRoute(analyticsContract.featureStats, {
-  handler: async (c) => c.json(okBody(await getFeatureStats(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getFeatureStats(c.req.valid('query')))), 200),
 });
 
 const heatmapRoute = defineContractRoute(analyticsContract.heatmap, {
-  handler: async (c) => c.json(okBody(await getHeatmapData(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getHeatmapData(c.req.valid('query')))), 200),
 });
 
 const heatmapPagesRoute = defineContractRoute(analyticsContract.heatmapPages, {
@@ -90,7 +92,7 @@ const heatmapPagesRoute = defineContractRoute(analyticsContract.heatmapPages, {
 });
 
 const userStatsRoute = defineContractRoute(analyticsContract.userStats, {
-  handler: async (c) => c.json(okBody(await getUserStats(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getUserStats(c.req.valid('query')))), 200),
 });
 
 // ─── 会话 / 漏斗 / 留存 / 获客 / 下钻 / 事件分析 / 路径 / 时间线 / 性能 ────────
@@ -99,27 +101,27 @@ const sessionsRoute = defineContractRoute(analyticsContract.sessions, {
 });
 
 const funnelRoute = defineContractRoute(analyticsContract.funnel, {
-  handler: async (c) => c.json(okBody(await getFunnel(c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getFunnel(c.req.valid('json')))), 200),
 });
 
 const retentionRoute = defineContractRoute(analyticsContract.retention, {
-  handler: async (c) => c.json(okBody(await getRetention(c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getRetention(c.req.valid('json')))), 200),
 });
 
 const acquisitionRoute = defineContractRoute(analyticsContract.acquisition, {
-  handler: async (c) => c.json(okBody(await getAcquisitionReport(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getAcquisitionReport(c.req.valid('query')))), 200),
 });
 
 const drillUsersRoute = defineContractRoute(analyticsContract.drillUsers, {
-  handler: async (c) => c.json(okBody(await drillUsers(c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => drillUsers(c.req.valid('json')))), 200),
 });
 
 const eventQueryRoute = defineContractRoute(analyticsContract.queryEvents, {
-  handler: async (c) => c.json(okBody(await queryEvents(c.req.valid('json'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => queryEvents(c.req.valid('json')))), 200),
 });
 
 const pathRoute = defineContractRoute(analyticsContract.path, {
-  handler: async (c) => c.json(okBody(await getPathAnalysis(c.req.valid('query'))), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getPathAnalysis(c.req.valid('query')))), 200),
 });
 
 const userTimelineRoute = defineContractRoute(analyticsContract.userTimeline, {
@@ -129,12 +131,12 @@ const userTimelineRoute = defineContractRoute(analyticsContract.userTimeline, {
 const sessionTimelineRoute = defineContractRoute(analyticsContract.sessionTimeline, {
   handler: async (c) => {
     const q = c.req.valid('query');
-    return c.json(okBody(await getSessionTimeline(q.sessionId, q.limit)), 200);
+    return c.json(okBody(await getSessionTimeline(q.id, q.limit)), 200);
   },
 });
 
 const perfRoute = defineContractRoute(analyticsContract.perfStats, {
-  handler: async (c) => c.json(okBody(await getPerfStats(c.req.valid('query').days)), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getPerfStats(c.req.valid('query').days))), 200),
 });
 
 // ─── 保存的分析报表 ───────────────────────────────────────────────────────────
@@ -234,19 +236,19 @@ const debugEventsRoute = defineContractRoute(analyticsContract.debugEvents, {
 
 // ─── 数据聚合 ─────────────────────────────────────────────────────────────────
 const rollupGetRoute = defineContractRoute(analyticsContract.rollup, {
-  handler: async (c) => c.json(okBody({ items: await getRollupSummary(c.req.valid('query').days) }), 200),
+  handler: async (c) => c.json(okBody(await getRollupSummary(c.req.valid('query').days)), 200),
 });
 
 const rollupRebuildRoute = defineContractRoute(analyticsContract.rebuildRollup, {
   handler: async (c) => {
     const { days } = c.req.valid('query');
     const user = currentUser();
-    const tenantId = getCreateTenantId(user);
-    const idempotencyKey = `${ANALYTICS_ROLLUP_REBUILD_TASK_TYPE}:${tenantId ?? 0}:${user.userId}:${days}:${formatDate(new Date())}`;
+    const tenantId = getTenantScopeId(user);
+    const idempotencyKey = `${ANALYTICS_ROLLUP_REBUILD_TASK_TYPE}:${tenantId === undefined ? 'all' : tenantId ?? 0}:${user.userId}:${days}:${Math.floor(Date.now() / 60_000)}`;
     const row = await submitAsyncTask({
       taskType: ANALYTICS_ROLLUP_REBUILD_TASK_TYPE,
       title: `重建近 ${days} 天聚合`,
-      payload: { days },
+      payload: { days, tenantId: tenantId === undefined ? 'all' : tenantId },
       idempotencyKey,
     });
     return c.json(okBody(mapAsyncTask(row), '任务已提交，可在任务中心查看进度'), 200);

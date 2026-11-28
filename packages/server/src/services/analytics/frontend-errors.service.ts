@@ -5,25 +5,27 @@ import { buildListResult, listRows } from '../../lib/list-query';
 import { errorGroups, errorEvents, sourceMaps, users } from '../../db/schema';
 import type { ErrorGroupRow, ErrorEventRow } from '../../db/schema';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { frontendErrorContract } from '@zenith/shared/analytics';
+import { allowsAnalyticsCollection, frontendErrorContract, redactAnalyticsText, stripAnalyticsUrl } from '@zenith/shared/analytics';
 import type { FrontendErrorType, ErrorLevel, ErrorBreadcrumb, UpdateErrorGroupInput, SourceMapUploadInput, AnalyticsEventSource, AnalyticsEnvironment } from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
-import { tenantScope, getCreateTenantId } from '../../lib/tenant';
+import { exactTenantCondition, tenantScope, getCreateTenantId } from '../../lib/tenant';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
-import { APP_TIME_ZONE, formatDate, formatDateTime, formatNullableDateTime, formatTimestamps, parseDateRangeStart } from '../../lib/datetime';
+import { APP_TIME_ZONE, formatDate, formatDateTime, formatNullableDateTime, formatTimestamps, parseDateRangeStart, buildDateAxis, startOfToday } from '../../lib/datetime';
+import { localDate } from '../../lib/datetime-sql';
 import { parseClientEnv, computeErrorFingerprint, startOfDaysAgo, clampDays, resolveIngestPlatformFields } from '../../lib/analytics-helpers';
 import { recordErrorEvent } from '../../lib/error-tracking/store';
 import { clearSymbolicateCache, symbolicateStack } from '../../lib/source-map-symbolicate';
 import { evaluateAlertsForError } from './error-alert.service';
 import { isSiteOriginAllowed, resolveSiteByKey } from './analytics-sites.service';
 import { recordQualityIssue } from './analytics-governance.service';
-import { isErrorIgnored } from './analytics-settings.service';
+import { getIngestPolicy, isErrorIgnored } from './analytics-settings.service';
+import { scrubAnalyticsProperties } from './analytics-privacy';
 import { bumpReplayErrorCount } from './session-replays.service';
 import { notify } from '../messaging/notification-outbox.service';
 import logger from '../../lib/logger';
 
-export interface ErrorReqCtx { ip: string; ua: string; siteKey?: string | null; origin?: string | null }
+export interface ErrorReqCtx { ip: string; ua: string; siteKey?: string | null; origin?: string | null; dnt?: boolean }
 
 function defaultLevel(type: FrontendErrorType): ErrorLevel {
   if (type === 'resource_error' || type === 'console_error') return 'warning';
@@ -150,7 +152,8 @@ export async function reportError(input: {
   // 管理员 / 会员身份互斥：单次请求只会经过其中一种认证中间件
   const member = user ? undefined : currentMemberOrNull();
   // 匿名错误上报凭 site key 归属租户（与事件采集 batchInsertEvents 同一规则；登录态忽略 siteKey）
-  const site = (!user && !member) ? await resolveSiteByKey(reqCtx.siteKey).catch(() => null) : null;
+  const site = !user && !member ? await resolveSiteByKey(reqCtx.siteKey) : null;
+  if (reqCtx.siteKey && !site && !user && !member) return;
   if (site && !isSiteOriginAllowed(reqCtx.origin, site.allowedOrigins)) {
     await recordQualityIssue(site.tenantId ?? 0, '$frontend_error', 'origin_rejected').catch((err) => {
       logger.warn('[frontend-errors] record origin rejection quality issue failed', err);
@@ -158,18 +161,26 @@ export async function reportError(input: {
     return;
   }
   const tenantId = user ? getCreateTenantId(user) : member ? (member.tenantId ?? null) : (site?.tenantId ?? null);
+  const policy = await getIngestPolicy(tenantId);
+  if (!allowsAnalyticsCollection(policy, reqCtx.dnt === true) || !policy.trackErrors) return;
+  const pageUrl = input.pageUrl ? stripAnalyticsUrl(input.pageUrl) : null;
+  const pagePath = pageUrl?.replace(/^https?:\/\/[^/]+/i, '') ?? '';
+  if (policy.blacklistPaths.some(path => path && pagePath.startsWith(path))) return;
   const env = parseClientEnv(reqCtx.ua);
   const level = input.level ?? defaultLevel(input.errorType);
-  const message = input.message.slice(0, 2000);
+  const message = redactAnalyticsText(input.message).slice(0, 2000);
+  const stack = input.stack ? redactAnalyticsText(input.stack) : null;
+  const sourceUrl = input.sourceUrl ? stripAnalyticsUrl(input.sourceUrl) : null;
   const platform = resolveIngestPlatformFields(input, { hasAdmin: !!user, hasMember: !!member });
   if (!user && !member && site) platform.appId = site.appId;
 
   // 忽略规则：命中租户配置的正则即丢弃（压制 dev-only 框架告警 / 插件噪音等已知无价值错误）
   if (await isErrorIgnored(tenantId, message)) return;
 
-  const fingerprint = computeErrorFingerprint({ tenantId, errorType: input.errorType, message: input.message, sourceUrl: input.sourceUrl, stack: input.stack, environment: platform.environment });
+  const fingerprint = computeErrorFingerprint({ tenantId, errorType: input.errorType, message, sourceUrl, stack, environment: platform.environment });
   const now = new Date();
-  const displayName = user?.username ?? member?.identifier ?? null;
+  const identityName = user?.username ?? member?.identifier;
+  const displayName = identityName ? redactAnalyticsText(identityName).slice(0, 64) : null;
   const identity = user?.userId != null
     ? `u:${user.userId}`
     : member?.memberId != null
@@ -192,11 +203,11 @@ export async function reportError(input: {
     occurredAt: now,
     identity,
     event: {
-      stack: input.stack ?? null,
-      sourceUrl: input.sourceUrl ?? null,
+      stack,
+      sourceUrl,
       lineNo: input.lineNo ?? null,
       colNo: input.colNo ?? null,
-      pageUrl: input.pageUrl ?? null,
+      pageUrl,
       userAgent: reqCtx.ua.slice(0, 512),
       browser: env.browser,
       browserVersion: env.browserVersion,
@@ -205,11 +216,11 @@ export async function reportError(input: {
       userId: user?.userId ?? null,
       username: displayName,
       sessionId: input.sessionId ?? null,
-      breadcrumbs: input.breadcrumbs ?? null,
-      context: input.context ?? null,
+      breadcrumbs: input.breadcrumbs ? scrubAnalyticsProperties(input.breadcrumbs) : null,
+      context: input.context ? scrubAnalyticsProperties(input.context) : null,
       httpStatus: input.httpStatus ?? null,
       httpMethod: input.httpMethod ?? null,
-      httpUrl: input.httpUrl ?? null,
+      httpUrl: input.httpUrl ? stripAnalyticsUrl(input.httpUrl) : null,
       memberId: member?.memberId ?? null,
       replayId: input.replayId ?? null,
       // 前端接口错误在能读到响应头 X-Request-Id 时带上，与服务端异常事件按同一列互查
@@ -223,7 +234,7 @@ export async function reportError(input: {
 
   // 回放会话错误计数回填（best-effort：回放会话可能尚未创建，首分片稍后才到）
   if (input.replayId) {
-    void bumpReplayErrorCount(input.replayId).catch(() => { /* 回放未落地时静默 */ });
+    void bumpReplayErrorCount(input.replayId, tenantId).catch(() => { /* 首分片到达时会重新对账 */ });
   }
 }
 
@@ -301,7 +312,7 @@ export async function getGroupDetail(id: number) {
     const maps = await db
       .select({ id: sourceMaps.id, updatedAt: sourceMaps.updatedAt, fileName: sourceMaps.fileName, content: sourceMaps.content })
       .from(sourceMaps)
-      .where(buildWhere(eq(sourceMaps.release, latest.release), tenantScope(sourceMaps)));
+      .where(buildWhere(eq(sourceMaps.release, latest.release), exactTenantCondition(sourceMaps.tenantId, group.tenantId), tenantScope(sourceMaps)));
     if (maps.length > 0) {
       symbolicatedStack = await symbolicateStack(
         latest.stack,
@@ -396,33 +407,35 @@ export async function deleteGroups(ids: number[]) {
 export async function getErrorOverview(daysRaw: unknown) {
   const days = clampDays(daysRaw, 30);
   const start = startOfDaysAgo(days);
-  const todayStart = parseDateRangeStart(formatDate(new Date())) ?? new Date();
+  const todayStart = startOfToday();
   const gScope = buildWhere(browserGroups(), tenantScope(errorGroups));
-  const eScope = buildWhere(browserEvents(), tenantScope(errorEvents));
-  const recentGroups = buildWhere(gte(errorGroups.lastSeenAt, start), gScope);
+  const eventsInWindow = buildWhere(gte(errorEvents.createdAt, start), browserEvents(), tenantScope(errorEvents));
+  const recent = db.select({ groupId: errorEvents.groupId, occurrences: sql<number>`count(*)::int`.as('occurrences') })
+    .from(errorEvents).where(eventsInWindow).groupBy(errorEvents.groupId).as('recent_errors');
 
   const [totals, byType, byLevel, trendRows, affected, topIssues, newToday] = await Promise.all([
     db
       .select({
         totalGroups: sql<number>`COUNT(*)::int`,
         unresolved: sql<number>`COUNT(*) FILTER (WHERE ${errorGroups.status} = 'unresolved')::int`,
-        totalOccurrences: sql<number>`COALESCE(SUM(${errorGroups.count}), 0)::bigint`,
+        totalOccurrences: sql<number>`COALESCE(SUM(${recent.occurrences}), 0)::bigint`,
       })
       .from(errorGroups)
-      .where(recentGroups),
-    db.select({ errorType: errorGroups.errorType, groups: sql<number>`COUNT(*)::int`, occurrences: sql<number>`COALESCE(SUM(${errorGroups.count}),0)::bigint` }).from(errorGroups).where(recentGroups).groupBy(errorGroups.errorType),
-    db.select({ level: errorGroups.level, groups: sql<number>`COUNT(*)::int`, occurrences: sql<number>`COALESCE(SUM(${errorGroups.count}),0)::bigint` }).from(errorGroups).where(recentGroups).groupBy(errorGroups.level),
+      .innerJoin(recent, eq(errorGroups.id, recent.groupId)).where(gScope),
+    db.select({ errorType: errorEvents.errorType, groups: countDistinct(errorEvents.groupId), occurrences: sql<number>`COUNT(*)::int` }).from(errorEvents).where(eventsInWindow).groupBy(errorEvents.errorType),
+    db.select({ level: errorEvents.level, groups: countDistinct(errorEvents.groupId), occurrences: sql<number>`COUNT(*)::int` }).from(errorEvents).where(eventsInWindow).groupBy(errorEvents.level),
     db
-      .select({ date: sql<string>`to_char(timezone(${APP_TIME_ZONE}, ${errorEvents.createdAt}), 'YYYY-MM-DD')`, occurrences: sql<number>`COUNT(*)::int`, groups: countDistinct(errorEvents.groupId) })
+      .select({ date: localDate(errorEvents.createdAt), occurrences: sql<number>`COUNT(*)::int`, groups: countDistinct(errorEvents.groupId) })
       .from(errorEvents)
-      .where(buildWhere(gte(errorEvents.createdAt, start), eScope))
+      .where(eventsInWindow)
       .groupBy(sql`1`),
-    db.select({ n: sql<number>`COUNT(DISTINCT ${affectedIdentity})::int` }).from(errorEvents).where(buildWhere(gte(errorEvents.createdAt, start), eScope)),
-    db.select().from(errorGroups).where(buildWhere(and(eq(errorGroups.status, 'unresolved'), gte(errorGroups.lastSeenAt, start)), gScope)).orderBy(desc(errorGroups.count)).limit(10),
+    db.select({ n: sql<number>`COUNT(DISTINCT (${errorEvents.tenantId}, ${affectedIdentity})) FILTER (WHERE (${affectedIdentity}) IS NOT NULL)::int` }).from(errorEvents).where(eventsInWindow),
+    db.select({ group: errorGroups, count: recent.occurrences }).from(errorGroups).innerJoin(recent, eq(errorGroups.id, recent.groupId))
+      .where(buildWhere(eq(errorGroups.status, 'unresolved'), gScope)).orderBy(desc(recent.occurrences), desc(errorGroups.id)).limit(10),
     db.$count(errorGroups, buildWhere(gte(errorGroups.firstSeenAt, todayStart), gScope)),
   ]);
 
-  const axis = dateAxis(days);
+  const axis = buildDateAxis(start, days);
   const trendMap = new Map(trendRows.map((r) => [r.date, r]));
 
   return {
@@ -434,7 +447,7 @@ export async function getErrorOverview(daysRaw: unknown) {
     byType: byType.map((r) => ({ errorType: r.errorType, groups: Number(r.groups), occurrences: Number(r.occurrences) })),
     byLevel: byLevel.map((r) => ({ level: r.level, groups: Number(r.groups), occurrences: Number(r.occurrences) })),
     trend: axis.map((date) => ({ date, occurrences: Number(trendMap.get(date)?.occurrences ?? 0), groups: Number(trendMap.get(date)?.groups ?? 0) })),
-    topIssues: topIssues.map(mapGroup),
+    topIssues: topIssues.map(({ group, count }) => mapGroup({ ...group, count })),
   };
 }
 

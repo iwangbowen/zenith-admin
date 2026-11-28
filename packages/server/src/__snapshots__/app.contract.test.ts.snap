@@ -364,6 +364,8 @@ exports[`路由表快照 > 完整路由表保持不变 1`] = `
   "GET /api/ai/user-configs",
   "GET /api/analytics/acquisition",
   "GET /api/analytics/campaigns",
+  "GET /api/analytics/campaigns/:id/deliveries",
+  "GET /api/analytics/campaigns/:id/preview",
   "GET /api/analytics/config",
   "GET /api/analytics/debug/events",
   "GET /api/analytics/event-meta",

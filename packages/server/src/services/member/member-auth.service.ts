@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * 会员认证服务（前台用户体系，与管理员 auth.service 隔离）。
  *
@@ -36,7 +37,7 @@ import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { truncateVarchar } from '../../lib/sanitize';
 import logger from '../../lib/logger';
 import { verifyMemberSmsCode } from './member-sms.service';
-import { trackServerEvent } from '../analytics/analytics-server-events.service';
+import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { decide } from '../platform/rules-runtime.service';
 import { memberSchema, type MemberRegisterInput, type MemberLoginInput, type MemberUpdateProfileInput, type MemberChangePasswordInput, type MemberResetPasswordInput, type MemberLoginResult, type MemberLoginResponse } from '@zenith/shared/member';
 import { verifyCaptcha } from '../../lib/captcha';
@@ -253,20 +254,11 @@ export async function registerMember(input: MemberRegisterServiceInput): Promise
     }
     await tx.insert(memberPointAccounts).values({ memberId: created.id });
     await tx.insert(memberWallets).values({ memberId: created.id });
+    await publishAnalyticsFactWithin(tx, {
+      eventName: ANALYTICS_EVENT_NAMES.memberRegistered, memberId: created.id, tenantId: created.tenantId ?? null,
+      properties: { memberId: created.id, source: input.source ?? 'web', hasPhone: !!created.phone, hasEmail: !!created.email },
+    }, { type: 'member.member', key: String(created.id), role: 'primary' }, String(created.id));
     return created;
-  });
-
-  // 服务端权威事件（best-effort，事务已提交后触发；不传 phone/email 原值/密码，仅传布尔标志）
-  trackServerEvent({
-    eventName: ANALYTICS_EVENT_NAMES.memberRegistered,
-    memberId: member.id,
-    tenantId: member.tenantId ?? null,
-    properties: {
-      memberId: member.id,
-      source: input.source ?? 'web',
-      hasPhone: !!member.phone,
-      hasEmail: !!member.email,
-    },
   });
 
   // 邀请关系绑定 + 邀请人奖励（best-effort，不阻断注册；动态导入避免模块环）
@@ -479,18 +471,17 @@ export async function updateMyMemberProfile(input: MemberUpdateProfileInput) {
   if (input.email !== undefined) patch.email = input.email;
   if (Object.keys(patch).length > 0) {
     try {
-      await db.update(members).set(patch).where(eq(members.id, memberId));
+      await db.transaction(async tx => {
+        await tx.update(members).set(patch).where(eq(members.id, memberId));
+        await publishAnalyticsFactWithin(tx, {
+          eventName: ANALYTICS_EVENT_NAMES.memberProfileUpdated, memberId, tenantId: tenantId ?? null,
+          properties: { memberId, changedFields: Object.keys(patch) },
+        }, { type: 'member.member', key: String(memberId), role: 'primary' }, randomUUID());
+      });
     } catch (err) {
       rethrowPgUniqueViolation(err, '邮箱已被占用');
       throw err;
     }
-    // 服务端权威事件（best-effort；只传变更字段名，不传具体值，避免落 PII）
-    trackServerEvent({
-      eventName: ANALYTICS_EVENT_NAMES.memberProfileUpdated,
-      memberId,
-      tenantId: tenantId ?? null,
-      properties: { memberId, changedFields: Object.keys(patch) },
-    });
   }
   return getMyMemberProfile();
 }

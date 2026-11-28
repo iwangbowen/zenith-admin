@@ -118,8 +118,8 @@ describe('ensureSegmentExists / ensureSegmentAccessible — tenant 归属校验'
     await expect(ensureSegmentExists(999)).rejects.toThrow(HTTPException);
   });
 
-  it('returns the row when found (and ensureSegmentAccessible is a thin alias of the same check)', async () => {
-    const row = { id: 5, tenantId: 7, name: 'seg', rules: { operator: 'AND', conditions: [] } };
+  it('returns the row when found (and has a current snapshot)', async () => {
+    const row = { id: 5, tenantId: 7, name: 'seg', status: 'enabled', ruleVersion: 1, snapshotRuleVersion: 1, rules: { operator: 'AND', conditions: [] } };
     select.mockReturnValue(makeSelectChain([row]));
     await expect(ensureSegmentExists(5)).resolves.toEqual(row);
     select.mockReturnValue(makeSelectChain([row]));
@@ -211,7 +211,9 @@ describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT�
     const tx = {
       delete: vi.fn(() => ({ where: deleteWhere })),
       execute,
-      select: vi.fn(() => countSelectChain),
+      select: vi.fn()
+        .mockReturnValueOnce({ from: () => ({ where: () => ({ for: async () => [{ version: 1 }] }) }) })
+        .mockReturnValue(countSelectChain),
       update: vi.fn(() => ({ set: vi.fn(() => ({ where: updateWhere })) })),
     };
     return { tx, callOrder };
@@ -219,7 +221,7 @@ describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT�
 
   it('runs delete → insert-select → count → update in order and returns estimatedSize', async () => {
     const segmentRow = {
-      id: 3, tenantId: 7, rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
+      id: 3, tenantId: 7, ruleVersion: 1, rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
     };
     select.mockReturnValue(makeSelectChain([segmentRow]));
     const { tx, callOrder } = makeTx();
@@ -232,7 +234,7 @@ describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT�
 
   it('accepts an externally-provided executor and skips db.transaction() entirely', async () => {
     const segmentRow = {
-      id: 4, tenantId: null, rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
+      id: 4, tenantId: null, ruleVersion: 1, rules: { operator: 'AND', conditions: [{ type: 'event', eventName: 'view', days: 7 }] },
     };
     select.mockReturnValue(makeSelectChain([segmentRow]));
     const { tx } = makeTx();

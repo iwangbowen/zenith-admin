@@ -231,6 +231,10 @@ export const ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS: Array<{ value: AnalyticsCampaig
   createLabelOptions(ANALYTICS_CAMPAIGN_CHANNELS, ANALYTICS_CAMPAIGN_CHANNEL_LABELS);
 
 export const ANALYTICS_CAMPAIGN_STATUSES = ['draft', 'running', 'completed', 'failed'] as const;
+export const ANALYTICS_CAMPAIGN_DELIVERY_STATUSES = ['pending', 'queued', 'sent', 'failed', 'skipped'] as const;
+export const ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS = {
+  pending: '待提交', queued: '等待投递', sent: '已投递', failed: '投递失败', skipped: '已跳过',
+} as const;
 
 export type AnalyticsCampaignStatus = (typeof ANALYTICS_CAMPAIGN_STATUSES)[number];
 

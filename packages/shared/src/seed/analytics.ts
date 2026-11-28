@@ -85,6 +85,7 @@ export const SEED_ANALYTICS_EVENT_META: SeedAnalyticsEventMeta[] = [
   ] })),
   // ── A/B 实验（source=web_*，SDK getVariant 自动上报）──
   { id: 1050, eventName: ANALYTICS_EXPERIMENT_EXPOSURE_EVENT, displayName: ANALYTICS_SEMANTIC_EVENT_LABELS[ANALYTICS_EXPERIMENT_EXPOSURE_EVENT], category: 'system', description: 'A/B 实验变体曝光（SDK getVariant 自动上报）', propertySchema: [
+    { key: 'experimentId', type: 'number', required: true, description: '实验记录 ID' },
     { key: 'expKey', type: 'string', required: true, description: '实验标识' },
     { key: 'variantKey', type: 'string', required: true, description: '变体标识' },
   ], strictMode: true },

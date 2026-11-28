@@ -22,6 +22,27 @@
       "when": 1795587980412,
       "tag": "0002_cynical_silver_surfer",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795864111077,
+      "tag": "0003_tired_misty_knight",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795865755979,
+      "tag": "0004_analytics_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795866124178,
+      "tag": "0005_analytics_sites_scope",
+      "breakpoints": true
     }
   ]
 }

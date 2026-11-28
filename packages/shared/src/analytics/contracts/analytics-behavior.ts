@@ -14,9 +14,9 @@ export const analyticsOverviewSchema = z.object({
   avgSessionMs: z.int(),
   bounceRate: z.number().meta({ description: '跳出率（百分比）' }),
   avgPagesPerSession: z.number(),
-  pvDelta: z.number().meta({ description: '较上一周期变化（百分比）' }),
-  uvDelta: z.number(),
-  sessionsDelta: z.number(),
+  pvDelta: z.number().nullable().meta({ description: '较上一周期变化（百分比，无基线时为空）' }),
+  uvDelta: z.number().nullable(),
+  sessionsDelta: z.number().nullable(),
   bounceRateDelta: z.number(),
   activeNow: z.int().meta({ description: '近 5 分钟活跃访客数' }),
 }).meta({ id: 'AnalyticsOverview' });
@@ -163,6 +163,9 @@ export type HeatmapPageList = z.infer<typeof heatmapPageListSchema>;
 // ─── 用户行为统计 / 时间线 ────────────────────────────────────────────────────
 
 export const analyticsUserStatItemSchema = z.object({
+  tenantId: z.int().nullable(),
+  distinctId: z.string(),
+  memberId: z.int().nullable(),
   userId: z.int().nullable(),
   username: z.string().nullable(),
   totalEvents: z.int(),
@@ -201,6 +204,8 @@ export const analyticsUserTimelineEventSchema = z.object({
 export type AnalyticsUserTimelineEvent = z.infer<typeof analyticsUserTimelineEventSchema>;
 
 export const analyticsUserTimelineSchema = z.object({
+  distinctId: z.string(),
+  memberId: z.int().nullable(),
   userId: z.int().nullable(),
   username: z.string().nullable(),
   totalEvents: z.int(),

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Empty, Feedback, Radio, RadioGroup, Rating, TextArea, Typography } from '@douyinfe/semi-ui';
-import { startManualReplay } from '@zenith/analytics-sdk';
+import { loadTracker } from '@/lib/tracker-boot';
 import { useSubmitFeedback } from '@/hooks/queries/user-feedbacks';
 import type { UserFeedbackCategory } from '@zenith/shared/platform';
 import { USER_FEEDBACK_CATEGORY_LABELS } from '@zenith/shared/platform';
@@ -37,7 +37,8 @@ export function FeedbackWidget({ visible, onClose }: FeedbackWidgetProps) {
   const handleOk = useCallback(async () => {
     try {
       // 回放联动：录制中则把缓冲现场转为持续上传，反馈携带 replayId 供管理员回看
-      const replayId = startManualReplay();
+      const tracker = await loadTracker().catch(() => null);
+      const replayId = tracker?.startManualReplay();
       await submitMutation.mutateAsync({
         body: {
           score: score || null,

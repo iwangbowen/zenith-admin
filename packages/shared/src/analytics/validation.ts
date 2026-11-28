@@ -47,7 +47,7 @@ import {
 export const userBehaviorEventTypeEnum = z.enum(USER_BEHAVIOR_EVENT_TYPES);
 
 const trackEventBaseSchema = z.object({
-  eventId: z.uuid().optional(),
+  eventId: z.uuid(),
   sessionId: z.string().min(1).max(36),
   anonymousId: z.string().min(1).max(64).optional(),
   distinctId: z.string().min(1).max(64).optional(),

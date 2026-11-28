@@ -6,7 +6,7 @@ import {
   type ManagedFile,
 } from '@zenith/shared/platform';
 import { api } from '@/lib/contract-query';
-import { trackEvent } from '@/utils/tracker';
+import { loadTracker } from '@/lib/tracker-boot';
 import { directMultipartUpload } from './direct-multipart-upload';
 
 const QUICK_UPLOAD_HASH_LIMIT = 32 * 1024 * 1024;
@@ -68,7 +68,9 @@ export async function uploadManagedFileAuto(
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    trackEvent('file_direct_upload_fallback', { provider: config.provider, size: file.size });
+    void loadTracker().then(({ trackEvent }) => {
+      trackEvent('file_direct_upload_fallback', { provider: config.provider, size: file.size });
+    }).catch(() => {});
     return options.proxy();
   }
 }

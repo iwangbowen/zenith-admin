@@ -1,16 +1,19 @@
-import { and, eq, gte, lt, desc, isNull, ne, or } from 'drizzle-orm';
-import { listRows } from '../../lib/list-query';
+import { and, eq, gte, lt, desc, inArray, isNull, ne, or } from 'drizzle-orm';
+import { buildListResult, listRows } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { db } from '../../db';
-import { errorAlertRules, errorAlertLogs, errorEvents, errorGroups } from '../../db/schema';
+import { errorAlertRules, errorAlertLogs, errorEvents, errorGroups, notificationOutbox, notificationDispatches } from '../../db/schema';
 import type { ErrorAlertRuleRow, ErrorAlertLogRow } from '../../db/schema';
 import { frontendErrorContract, errorAlertLogSchema } from '@zenith/shared/analytics';
 import type { CreateErrorAlertRuleInput, UpdateErrorAlertRuleInput, ErrorType, ErrorLevel, AnalyticsEventSource } from '@zenith/shared/analytics';
 import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
-import { buildWhere, nullableEq } from '../../lib/where-helpers';
+import { buildWhere, nullableEq, withPagination } from '../../lib/where-helpers';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { validateAlertDelivery } from '../../lib/alert-validation';
-import { dispatchAlertChannels } from '../../lib/alert-dispatch';
+import { enqueueAlertWithin } from '../../lib/alert-dispatch';
+import { processNotificationOutbox } from '../messaging/notification-outbox.service';
+import type { DbExecutor } from '../../db/types';
+import { escapeHtml } from '@zenith/shared/core';
 import type { PaginationQuery, QueryOutputOf } from '@zenith/shared/core';
 import { pickEntity } from '../../lib/entity-map';
 import { onErrorRecorded } from '../../lib/error-tracking/reporter';
@@ -125,53 +128,38 @@ function ruleScopeConditions(rule: ErrorAlertRuleRow, table: typeof errorEvents 
   ];
 }
 
-async function dispatchAlert(rule: ErrorAlertRuleRow, detail: string): Promise<void> {
-  await dispatchAlertChannels(
-    {
-      channels: rule.channels ?? [],
-      webhookUrl: rule.webhookUrl,
-      recipients: rule.recipients ?? [],
-      tenantId: rule.tenantId,
-    },
-    {
-      eventKey: 'ops.error.alert',
-      vars: { ruleName: rule.name, detail },
-      html: `<h3>错误监控告警</h3><p><b>规则：</b>${rule.name}</p><p><b>详情：</b>${detail}</p><p>请前往后台「错误监控」查看处理。</p>`,
-      inAppType: 'error',
-      webhookBody: { type: 'error_alert', rule: rule.name, detail, condition: rule.condition, timestamp: formatDateTime(new Date()) },
-      logTag: 'ErrorAlert',
-    },
-  );
+async function recordAlert(tx: DbExecutor, rule: ErrorAlertRuleRow, detail: string, source: 'cron' | 'realtime' | 'test') {
+  const queued = await enqueueAlertWithin(tx, rule, {
+    eventKey: 'ops.error.alert',
+    vars: { ruleName: rule.name, detail },
+    html: `<h3>错误监控告警</h3><p><b>规则：</b>${escapeHtml(rule.name)}</p><p><b>详情：</b>${escapeHtml(detail)}</p>`,
+    inAppType: 'error',
+    webhookBody: { type: 'error_alert', rule: rule.name, detail, condition: rule.condition, timestamp: formatDateTime(new Date()) },
+    logTag: 'ErrorAlert',
+  });
+  const outboxId = 'outboxId' in queued ? queued.outboxId : null;
+  await tx.insert(errorAlertLogs).values({
+    tenantId: rule.tenantId, ruleId: rule.id, ruleName: rule.name, condition: rule.condition,
+    detail, channels: rule.channels ?? [], source, outboxId,
+    dispatchStatus: 'result' in queued ? queued.result.status : 'pending',
+    dispatchError: 'result' in queued ? queued.result.error?.slice(0, 500) : null,
+  });
+  return outboxId;
 }
 
-/**
- * 命中后抢占触发权：条件 UPDATE 原子推进 lastTriggeredAt，
- * 并发评估（cron 与实时路径同时命中）时仅一方成功，杜绝重复告警。
- * 抢占成功后记录触发历史并分发通知。
- */
+/** 规则去抖、触发历史和待投递通知一起提交。 */
 async function tryTriggerAlert(rule: ErrorAlertRuleRow, detail: string, source: 'cron' | 'realtime'): Promise<boolean> {
   const debounceBefore = new Date(Date.now() - rule.windowMinutes * 60_000);
-  const claimed = await db
-    .update(errorAlertRules)
-    .set({ lastTriggeredAt: new Date() })
-    .where(and(
-      eq(errorAlertRules.id, rule.id),
-      or(isNull(errorAlertRules.lastTriggeredAt), lt(errorAlertRules.lastTriggeredAt, debounceBefore)),
-    ))
-    .returning({ id: errorAlertRules.id });
-  if (claimed.length === 0) return false;
-
-  await db.insert(errorAlertLogs).values({
-    tenantId: rule.tenantId,
-    ruleId: rule.id,
-    ruleName: rule.name,
-    condition: rule.condition,
-    detail,
-    channels: rule.channels ?? [],
-    source,
+  const result = await db.transaction(async (tx) => {
+    const [claimed] = await tx.update(errorAlertRules).set({ lastTriggeredAt: new Date() })
+      .where(and(eq(errorAlertRules.id, rule.id), eq(errorAlertRules.enabled, true),
+        or(isNull(errorAlertRules.lastTriggeredAt), lt(errorAlertRules.lastTriggeredAt, debounceBefore))))
+      .returning();
+    if (!claimed) return null;
+    return { outboxId: await recordAlert(tx, claimed, detail, source) };
   });
-  await dispatchAlert(rule, detail);
-  return true;
+  if (result?.outboxId) await processNotificationOutbox(result.outboxId);
+  return result !== null;
 }
 
 /** 评估单条规则是否命中（不含去抖/分发）。 */
@@ -271,16 +259,8 @@ export function registerErrorAlertListener(): () => void {
 export async function testAlertRule(id: number): Promise<void> {
   const rule = await ensureRuleExists(id);
   const detail = '这是一条测试告警消息，用于验证通知渠道配置是否可用';
-  await db.insert(errorAlertLogs).values({
-    tenantId: rule.tenantId,
-    ruleId: rule.id,
-    ruleName: rule.name,
-    condition: rule.condition,
-    detail,
-    channels: rule.channels ?? [],
-    source: 'test',
-  });
-  await dispatchAlert(rule, detail);
+  const outboxId = await db.transaction(tx => recordAlert(tx, rule, detail, 'test'));
+  if (outboxId) await processNotificationOutbox(outboxId);
 }
 
 // ─── 告警触发历史 ─────────────────────────────────────────────────────────────
@@ -293,12 +273,35 @@ export function mapAlertLog(row: ErrorAlertLogRow) {
 export async function listAlertLogs(q: QueryOutputOf<typeof frontendErrorContract.alertLogs>) {
   const { page, pageSize } = q;
   const where = buildWhere(q.ruleId != null ? eq(errorAlertLogs.ruleId, q.ruleId) : undefined, tenantScope(errorAlertLogs));
-  return listRows({
-    page: page,
-    pageSize: pageSize,
-    table: errorAlertLogs,
-    where,
-    orderBy: [desc(errorAlertLogs.id)],
-    map: mapAlertLog,
+  return buildListResult({
+    page,
+    pageSize,
+    count: () => db.$count(errorAlertLogs, where),
+    rows: async () => {
+      const logs = await withPagination(db.select().from(errorAlertLogs).where(where).orderBy(desc(errorAlertLogs.id)).$dynamic(), page, pageSize);
+      const ids = logs.flatMap(row => row.outboxId ? [row.outboxId] : []);
+      const [outboxRows, decisions] = ids.length ? await Promise.all([
+        db.select({ id: notificationOutbox.id, status: notificationOutbox.status, lastError: notificationOutbox.lastError })
+          .from(notificationOutbox).where(inArray(notificationOutbox.id, ids)),
+        db.select({ outboxId: notificationDispatches.outboxId, channel: notificationDispatches.channel,
+          decision: notificationDispatches.decision, reason: notificationDispatches.reasonCode })
+          .from(notificationDispatches).where(inArray(notificationDispatches.outboxId, ids)),
+      ]) : [[], []];
+      const byOutbox = new Map(outboxRows.map(row => [row.id, row]));
+      return logs.map(log => {
+        const base = mapAlertLog(log);
+        const outbox = log.outboxId ? byOutbox.get(log.outboxId) : undefined;
+        if (!outbox || outbox.status === 'pending') return base;
+        if (outbox.status === 'failed') return { ...base, dispatchStatus: 'failed' as const, dispatchError: outbox.lastError };
+        const attempts = decisions.filter(decision => decision.outboxId === outbox.id);
+        const delivered = new Set(attempts.filter(item => item.decision === 'sent' || item.decision === 'deduped').map(item => item.channel));
+        const failed = attempts.some(item => item.decision === 'failed');
+        const deferred = attempts.some(item => item.decision === 'deferred');
+        const dispatchStatus = delivered.size === log.channels.length ? 'success'
+          : deferred ? 'pending' : delivered.size ? 'partial' : failed ? 'failed' : 'skipped';
+        return { ...base, dispatchStatus, dispatchError: attempts.filter(item => item.reason && item.decision === 'failed').map(item => item.reason).join('、') || null } as typeof base;
+      });
+    },
+    map: row => row,
   });
 }

@@ -11,6 +11,16 @@ import {
 } from '../constants';
 import { analyticsEventPropertyDefSchema } from '../validation';
 
+export const analyticsIngestReceiptSchema = z.object({
+  results: z.array(z.object({
+    eventId: z.uuid(),
+    status: z.enum(['accepted', 'duplicate', 'rejected']),
+    reason: z.string().optional(),
+  })),
+}).meta({ id: 'AnalyticsIngestReceipt' });
+
+export type AnalyticsIngestReceipt = z.infer<typeof analyticsIngestReceiptSchema>;
+
 // ─── 埋点事件列表 / 详情 ──────────────────────────────────────────────────────
 
 const eventRowShape = {
@@ -220,6 +230,9 @@ export type AnalyticsRollupItem = z.infer<typeof analyticsRollupItemSchema>;
 
 export const analyticsRollupSummarySchema = z.object({
   items: z.array(analyticsRollupItemSchema),
+  scope: z.enum(['all', 'tenant', 'platform']),
+  updatedAt: z.string().nullable(),
+  missingDates: z.array(z.string()),
 }).meta({ id: 'AnalyticsRollupSummary' });
 
 export type AnalyticsRollupSummary = z.infer<typeof analyticsRollupSummarySchema>;

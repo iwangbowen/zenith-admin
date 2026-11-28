@@ -17,8 +17,6 @@ export const tenantIsolationBaseline: readonly TenantIsolationBaselineEntry[] = 
   { file: 'services/ai/ai-conversations.service.ts', fn: 'saveAssistantMessage', table: 'aiConversations', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
   { file: 'services/ai/ai-conversations.service.ts', fn: 'saveMessages', table: 'aiConversations', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
   { file: 'services/analytics/analytics-event-meta.service.ts', fn: 'ensureEventMetaExists', table: 'analyticsEventMeta', reason: '事件治理为平台级元数据（仅引用统计按 tenantScope）' },
-  { file: 'services/analytics/analytics-tasks.ts', fn: 'updateCampaignResult', table: 'analyticsSegmentCampaigns', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
-  { file: 'services/analytics/session-replays.service.ts', fn: 'bumpReplayErrorCount', table: 'replaySessions', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
   { file: 'services/chat/chat-conversations.service.ts', fn: 'removeConversation', table: 'chatConversations', reason: '会话按成员关系校验（requireGroupMember 等），不按租户列' },
   { file: 'services/chat/chat-messages.service.ts', fn: 'loadSendContext', table: 'chatConversations', reason: '会话按成员关系校验（同一 Promise.all 里的成员行 requireRow），不按租户列；sendMessage / sendMessagesBulk 共用' },
   { file: 'services/chat/chat-scheduled.service.ts', fn: 'resolveConversationNames', table: 'chatConversations', reason: '会话按成员关系校验（requireGroupMember 等），不按租户列' },

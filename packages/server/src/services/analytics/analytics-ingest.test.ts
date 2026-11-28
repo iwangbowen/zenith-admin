@@ -74,7 +74,7 @@ vi.mock('./analytics-governance.service', () => ({
 }));
 
 vi.mock('./analytics-settings.service', () => ({
-  getIngestPolicy: async () => ({ anonymizeIp: false }),
+  getIngestPolicy: async () => ({ enabled: true, respectDnt: false, trackPageviews: true, trackClicks: true, trackPerformance: true, trackApi: true, trackErrors: true, blacklistPaths: [], anonymizeIp: false }),
 }));
 
 vi.mock('../../lib/ws-manager', () => ({
@@ -148,5 +148,17 @@ describe('analytics event ingest transaction', () => {
     expect(txInsert).toHaveBeenCalledTimes(1);
     expect(txUpdate).not.toHaveBeenCalled();
     expect(touchEventMeta).not.toHaveBeenCalled();
+  });
+
+  it('returns one accepted receipt for duplicate IDs submitted together', async () => {
+    const event = { eventId: '0ec7ca87-c75a-42a2-b523-8f7f96a06f2a', eventType: 'page_view' as const, pagePath: '/', sessionId: 'session' };
+    const values = vi.fn(() => ({ onConflictDoNothing: () => ({ returning: async () => [{ id: 42, eventId: event.eventId }] }) }));
+    txInsert.mockReturnValueOnce({ values })
+      .mockReturnValueOnce({ values: () => ({ onConflictDoUpdate: async () => undefined }) })
+      .mockReturnValueOnce({ values: () => ({ onConflictDoNothing: async () => undefined }) });
+    txUpdate.mockReturnValue({ set: () => ({ where: async () => undefined }) });
+    const receipt = await batchInsertEvents([event, event], { ip: '127.0.0.1', ua: 'fixture' });
+    expect(receipt.results.map(row => row.status)).toEqual(['accepted', 'duplicate']);
+    expect(values).toHaveBeenCalledWith([expect.objectContaining({ eventId: event.eventId })]);
   });
 });

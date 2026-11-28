@@ -4,22 +4,23 @@ import { ANALYTICS_PROPERTIES_MAX_BYTES, createErrorAlertRuleSchema, funnelStepS
 import { SEED_MENUS, SEED_RATE_LIMIT_RULES } from '@zenith/shared/seed';
 import type { TrackEventInput } from '@zenith/shared/analytics';
 import { userEvents } from '../../db/schema';
-import { getLegacyEventsWithoutIdCount, resolveDistinctId } from './analytics.service';
+import { resolveDistinctId } from './analytics.service';
 
 const baseEvent = {
+  eventId: '2ec7ca87-c75a-42a2-b523-8f7f96a06f2a',
   sessionId: 'a6cb293e-13d1-4d64-8e58-3f2c9935e9c8',
   pagePath: '/dashboard',
 };
 
 describe('analytics P0 contracts', () => {
-  it('keeps the legacy eventId omission compatible while validating new IDs', () => {
-    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'page_view' }).success).toBe(true);
+  it('requires a stable eventId', () => {
+    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventId: undefined, eventType: 'page_view' }).success).toBe(false);
     expect(trackEventInputSchema.safeParse({
       ...baseEvent,
       eventId: 'not-a-uuid',
       eventType: 'page_view',
     }).success).toBe(false);
-    expect(getLegacyEventsWithoutIdCount()).toBeGreaterThanOrEqual(0);
+    expect(trackEventInputSchema.safeParse({ ...baseEvent, eventType: 'page_view' }).success).toBe(true);
   });
 
   it('enforces event-type-specific required fields', () => {

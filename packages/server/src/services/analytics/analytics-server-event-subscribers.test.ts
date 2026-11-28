@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentEvent } from '../../lib/payment-event';
 import type { WorkflowEvent } from '@zenith/shared/workflow';
 
-const { registerEvent, registerWorkflow, rememberEffect, trackServerEvent } = vi.hoisted(() => ({
-  registerEvent: vi.fn(), registerWorkflow: vi.fn(), rememberEffect: vi.fn(), trackServerEvent: vi.fn(),
+const { registerEvent, registerWorkflow, persistServerEvent } = vi.hoisted(() => ({
+  registerEvent: vi.fn(), registerWorkflow: vi.fn(), persistServerEvent: vi.fn(),
 }));
 vi.mock('../../lib/domain-events', () => ({ registerEventConsumer: registerEvent }));
 vi.mock('../../lib/workflow-event-consumer', () => ({ registerWorkflowEventConsumer: registerWorkflow }));
-vi.mock('../../lib/transaction-effects', () => ({ rememberTransactionEffect: rememberEffect }));
-vi.mock('./analytics-server-events.service', () => ({ trackServerEvent }));
+vi.mock('./analytics-server-events.service', () => ({ persistServerEvent }));
 
 import { __resetAnalyticsServerEventSubscribersForTest, registerAnalyticsServerEventSubscribers } from './analytics-server-event-subscribers';
 
@@ -28,39 +27,37 @@ function makeWorkflowEvent(overrides: Partial<WorkflowEvent> = {}): WorkflowEven
 beforeEach(() => {
   vi.clearAllMocks();
   __resetAnalyticsServerEventSubscribersForTest();
-  rememberEffect.mockImplementation((_tx, _key, effect: () => Promise<unknown>) => effect());
 });
 
 describe('durable analytics event consumers', () => {
   it('registers payment and workflow analytics once in the analytics lane', () => {
     registerAnalyticsServerEventSubscribers();
     registerAnalyticsServerEventSubscribers();
-    expect(registerEvent).toHaveBeenCalledTimes(1);
+    expect(registerEvent).toHaveBeenCalledTimes(2);
     expect(registerEvent.mock.calls[0][0]).toMatchObject({ key: 'payment.analytics', lane: 'analytics', after: ['payment.local-settlement'] });
     expect(registerWorkflow).toHaveBeenCalledTimes(1);
     expect(registerWorkflow.mock.calls[0][3]).toEqual({ lane: 'analytics' });
+    expect(registerEvent.mock.calls[1][0]).toMatchObject({ key: 'analytics.business-facts', lane: 'analytics' });
   });
 
-  it('maps payment facts after the receipt transaction commits without leaking provider ids', async () => {
+  it('maps payment facts inside the receipt transaction without leaking provider ids', async () => {
     registerAnalyticsServerEventSubscribers();
     const event = makePaymentEvent({ type: 'refund.succeeded', refundNo: 'RF-1', refundAmount: 500 });
-    await registerEvent.mock.calls[0][0].handle({}, { eventId: event.eventId, occurredAt: new Date('2026-07-05T02:00:00Z'), payload: event });
-    expect(rememberEffect).toHaveBeenCalledWith(expect.anything(), 'payment-analytics:pay-evt-1', expect.any(Function));
-    expect(trackServerEvent).toHaveBeenCalledWith(expect.objectContaining({
+    await registerEvent.mock.calls[0][0].handle({}, { eventId: event.eventId, occurredAt: new Date('2026-07-05T02:00:00Z'), tenantId: 3, payload: event });
+    expect(persistServerEvent).toHaveBeenCalledWith(expect.objectContaining({
       eventName: 'refund.succeeded', eventId: 'pay-evt-1', tenantId: 3, userId: 5,
       properties: { orderNo: 'SO-1001', bizType: 'member_recharge', bizId: 'RC-1', channel: 'wechat', amount: 1000, refundNo: 'RF-1', refundAmount: 500 },
-    }));
-    expect(trackServerEvent.mock.calls[0][0].properties).not.toHaveProperty('outTradeNo');
+    }), {});
+    expect(persistServerEvent.mock.calls[0][0].properties).not.toHaveProperty('outTradeNo');
   });
 
-  it('maps workflow facts through a post-commit hint with actor precedence', async () => {
+  it('maps workflow facts inside the delivery transaction with actor precedence', async () => {
     registerAnalyticsServerEventSubscribers();
     const event = makeWorkflowEvent();
-    await registerWorkflow.mock.calls[0][2]({}, event);
-    expect(rememberEffect).toHaveBeenCalledWith(expect.anything(), 'workflow-analytics:wf-evt-1', expect.any(Function));
-    expect(trackServerEvent).toHaveBeenCalledWith(expect.objectContaining({
+    await registerWorkflow.mock.calls[0][2]({}, event, { tenantId: 7, occurredAt: new Date('2026-07-05T03:00:00Z') });
+    expect(persistServerEvent).toHaveBeenCalledWith(expect.objectContaining({
       eventName: 'workflow.instance.created', userId: 1, displayName: '张三',
       properties: { instanceId: 100, definitionId: 10, status: 'pending' },
-    }));
+    }), {});
   });
 });

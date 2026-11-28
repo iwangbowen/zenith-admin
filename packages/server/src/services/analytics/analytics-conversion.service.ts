@@ -7,20 +7,19 @@
  *  - 漏斗步骤属性过滤复用 analytics-property-filter 的白名单 key 正则 + 绑定参数比较
  */
 import { percentOf } from '@zenith/shared/core';
-import { and, eq, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db';
-import { userEvents } from '../../db/schema';
+import { analyticsUserProfiles, userEvents } from '../../db/schema';
 import type { AnalyticsBreakdownDimension, AnalyticsComparison, FunnelQuery, FunnelResult, FunnelStepResult, RetentionCohort, RetentionResult, AnalyticsRetentionMode, AnalyticsRetentionPeriodType } from '@zenith/shared/analytics';
 import { ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPES } from '@zenith/shared/analytics';
 import { tenantScope } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
-import { APP_TIME_ZONE, formatDate, parseDateRangeStart } from '../../lib/datetime';
+import { formatDate, startOfRecentDays } from '../../lib/datetime';
+import { localDate, localTrunc } from '../../lib/datetime-sql';
 import { buildJsonPropertyCondition } from './analytics-property-filter';
 import { breakdownValueSql, resolveComparisonSeries } from './analytics-breakdown';
 import { ensureSegmentAccessible } from './analytics-segments.service';
-
-const DAY_MS = 86_400_000;
 
 // ════════════════════════════════════════════════════════════════════════════
 // 漏斗分析（有序转化：严格步骤先后顺序 + 转化窗口）
@@ -121,30 +120,40 @@ export function buildFunnelCtes(
   return input.steps.map((step, i) => {
     const stepConditions = buildStepConditions(step);
     if (i === 0) {
-      const where = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), ...stepConditions, seriesCondition, tenantScope(userEvents))!;
+      const where = buildWhere(gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId), ...stepConditions, tenantScope(userEvents))!;
       return sql`${sql.raw(`s${i}`)} AS (
-        SELECT ${userEvents.distinctId} AS distinct_id,
-               MIN(${userEvents.createdAt}) AS first_at,
-               MIN(${userEvents.createdAt}) AS step_at,
-               NULL::bigint AS step_delta_ms
-        FROM ${userEvents}
-        WHERE ${where}
-        GROUP BY ${userEvents.distinctId}
+        SELECT tenant_id, distinct_id, first_at, step_at, step_id, NULL::bigint AS step_delta_ms
+        FROM (
+          SELECT DISTINCT ON (${userEvents.tenantId}, ${userEvents.distinctId})
+                 ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id,
+                 ${userEvents.createdAt} AS first_at, ${userEvents.createdAt} AS step_at,
+                 ${userEvents.id} AS step_id, ${seriesCondition ?? sql`TRUE`} AS in_series
+          FROM ${userEvents}
+          WHERE ${where}
+          ORDER BY ${userEvents.tenantId}, ${userEvents.distinctId}, ${userEvents.createdAt}, ${userEvents.id}
+        ) first_step WHERE in_series
       )`;
     }
     const where = buildWhere(isNotNull(userEvents.distinctId), ...stepConditions, tenantScope(userEvents))!;
     const prevAlias = sql.raw(`s${i - 1}`);
     return sql`${sql.raw(`s${i}`)} AS (
-      SELECT prev.distinct_id AS distinct_id,
+      SELECT prev.tenant_id, prev.distinct_id,
              prev.first_at AS first_at,
-             MIN(${userEvents.createdAt}) AS step_at,
-             (EXTRACT(EPOCH FROM (MIN(${userEvents.createdAt}) - prev.step_at)) * 1000)::bigint AS step_delta_ms
+             next.step_at, next.step_id,
+             (EXTRACT(EPOCH FROM (next.step_at - prev.step_at)) * 1000)::bigint AS step_delta_ms
       FROM ${prevAlias} prev
-      JOIN ${userEvents} ON ${userEvents.distinctId} = prev.distinct_id
-        AND ${userEvents.createdAt} >= prev.step_at
-        AND ${userEvents.createdAt} <= prev.first_at + make_interval(hours => ${windowHours})
-        AND ${where}
-      GROUP BY prev.distinct_id, prev.first_at, prev.step_at
+      JOIN LATERAL (
+        SELECT ${userEvents.createdAt} AS step_at, ${userEvents.id} AS step_id
+        FROM ${userEvents}
+        WHERE ${userEvents.distinctId} = prev.distinct_id
+          AND ${userEvents.tenantId} IS NOT DISTINCT FROM prev.tenant_id
+          AND (${userEvents.createdAt}, ${userEvents.id}) > (prev.step_at, prev.step_id)
+          AND ${userEvents.createdAt} <= prev.first_at + make_interval(hours => ${windowHours})
+          AND ${userEvents.createdAt} < now()
+          AND ${where}
+        ORDER BY ${userEvents.createdAt}, ${userEvents.id}
+        LIMIT 1
+      ) next ON TRUE
     )`;
   });
 }
@@ -157,11 +166,11 @@ export async function topBreakdownValues(dimension: AnalyticsBreakdownDimension,
   const expr = breakdownValueSql(dimension);
   const where = buildWhere(and(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId)), tenantScope(userEvents))!;
   const rows = (await db.execute(sql`
-    SELECT COALESCE(${expr}, '') AS value, COUNT(DISTINCT ${userEvents.distinctId})::int AS users
+    SELECT COALESCE(${expr}, '') AS value, COUNT(DISTINCT (${userEvents.tenantId}, ${userEvents.distinctId}))::int AS users
     FROM ${userEvents}
     WHERE ${where}
     GROUP BY 1
-    ORDER BY users DESC
+    ORDER BY users DESC, value
     LIMIT ${BREAKDOWN_CANDIDATE_LIMIT}
   `)) as unknown as Array<{ value: string; users: number }>;
   return rows.map((r) => r.value);
@@ -189,20 +198,20 @@ export interface RetentionQuery {
 
 /** PG `date_trunc` 的周起点是周一，月起点是 1 日；轴生成必须与之完全一致，否则矩阵会整体错位 */
 function truncPeriodStart(date: Date, periodType: AnalyticsRetentionPeriodType): Date {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const d = new Date(`${formatDate(date)}T00:00:00Z`);
   if (periodType === 'week') {
     // getDay(): 0=周日，转换为「距本周一的天数」
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   } else if (periodType === 'month') {
-    d.setDate(1);
+    d.setUTCDate(1);
   }
   return d;
 }
 
 function nextPeriodStart(date: Date, periodType: AnalyticsRetentionPeriodType): Date {
   const d = new Date(date);
-  if (periodType === 'month') d.setMonth(d.getMonth() + 1);
-  else d.setDate(d.getDate() + (periodType === 'week' ? 7 : 1));
+  if (periodType === 'month') d.setUTCMonth(d.getUTCMonth() + 1);
+  else d.setUTCDate(d.getUTCDate() + (periodType === 'week' ? 7 : 1));
   return d;
 }
 
@@ -211,12 +220,11 @@ function nextPeriodStart(date: Date, periodType: AnalyticsRetentionPeriodType): 
  * 返回值即矩阵的队列轴，`axis[ci + p]` 表示队列 ci 之后的第 p 个周期。
  */
 export function retentionPeriodAxis(periodType: AnalyticsRetentionPeriodType, days: number): string[] {
-  const todayStart = parseDateRangeStart(formatDate(new Date())) ?? new Date();
-  const windowStart = new Date(todayStart.getTime() - (days - 1) * DAY_MS);
-  const lastPeriod = truncPeriodStart(todayStart, periodType);
+  const windowStart = startOfRecentDays(days);
+  const lastPeriod = truncPeriodStart(new Date(), periodType);
   const axis: string[] = [];
   for (let cursor = truncPeriodStart(windowStart, periodType); cursor <= lastPeriod; cursor = nextPeriodStart(cursor, periodType)) {
-    axis.push(formatDate(cursor));
+    axis.push(cursor.toISOString().slice(0, 10));
   }
   return axis;
 }
@@ -236,7 +244,7 @@ export async function getRetention(input: RetentionQuery): Promise<RetentionResu
   const limits = ANALYTICS_RETENTION_PERIOD_LIMITS[periodType];
   const days = clampDays(input.days, limits.defaultDays, limits.maxDays);
   const maxPeriods = Math.min(Math.max(Number(input.maxPeriods) || limits.defaultPeriods, 1), limits.maxPeriods);
-  const mode: AnalyticsRetentionMode = input.mode === 'first_seen' ? 'first_seen' : 'window_first';
+  const mode: AnalyticsRetentionMode = input.mode ?? 'first_seen';
   const comparison: AnalyticsComparison = input.comparison ?? { type: 'none' };
   const start = startOfDaysAgo(days);
   const axis = retentionPeriodAxis(periodType, days);
@@ -266,58 +274,42 @@ interface RetentionMatrixInput {
   seriesCondition?: SQL;
 }
 
-/** 队列 × 活跃周期 → 活跃人数矩阵；key 为 `cohort\u0001period` */
-async function loadRetentionMatrix(input: RetentionMatrixInput): Promise<Map<string, number>> {
+/** Shared cohort and activity sets for the matrix and its drill-down. */
+export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
   const { mode, periodType, start, axis, seriesCondition } = input;
   const axisStart = axis[0];
   const axisEnd = axis[axis.length - 1];
-  const activityWhere = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), seriesCondition, tenantScope(userEvents))!;
-  // periodType 来自白名单枚举，仍以绑定参数传入（date_trunc 首参为 text），不做字符串拼接
-  const activityPeriod = sql`to_char(date_trunc(${periodType}, timezone(${APP_TIME_ZONE}, ${userEvents.createdAt})), 'YYYY-MM-DD')`;
+  const activityWhere = buildWhere(
+    gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
+    seriesCondition, tenantScope(userEvents),
+  )!;
+  const activityPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
+  const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));
+  const firstSeen = mode === 'first_seen'
+    ? sql`SELECT p.tenant_id, p.distinct_id, p.cohort_date
+        FROM (
+          SELECT ${analyticsUserProfiles.tenantId} AS tenant_id, ${analyticsUserProfiles.distinctId} AS distinct_id,
+                 ${profilePeriod} AS cohort_date
+          FROM ${analyticsUserProfiles}
+          WHERE ${buildWhere(gte(analyticsUserProfiles.firstSeenAt, start), tenantScope(analyticsUserProfiles))}
+        ) p
+        JOIN activity a ON a.tenant_id IS NOT DISTINCT FROM p.tenant_id AND a.distinct_id = p.distinct_id AND a.day = p.cohort_date`
+    : sql`SELECT tenant_id, distinct_id, MIN(day) AS cohort_date FROM activity GROUP BY 1, 2`;
+  return sql`activity AS (
+      SELECT DISTINCT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, ${activityPeriod} AS day
+      FROM ${userEvents} WHERE ${activityWhere}
+    ), first_seen AS (${firstSeen}),
+    cohorts AS (SELECT * FROM first_seen WHERE cohort_date >= ${axisStart} AND cohort_date <= ${axisEnd})`;
+}
 
-  let rows: Array<{ cohort_date: string; day: string; active: number }>;
-  if (mode === 'first_seen') {
-    // 全历史（仅 tenantScope + 序列条件，无日期过滤）计算真实首访日，
-    // 避免把窗口起点误当作全局首访起点
-    const historyWhere = buildWhere(isNotNull(userEvents.distinctId), seriesCondition, tenantScope(userEvents))!;
-    rows = (await db.execute(sql`
-      WITH activity AS (
-        SELECT DISTINCT ${userEvents.distinctId} AS distinct_id,
-               ${activityPeriod} AS day
-        FROM ${userEvents}
-        WHERE ${activityWhere}
-      ),
-      true_first_seen AS (
-        SELECT ${userEvents.distinctId} AS distinct_id,
-               to_char(date_trunc(${periodType}, timezone(${APP_TIME_ZONE}, MIN(${userEvents.createdAt}))), 'YYYY-MM-DD') AS cohort_date
-        FROM ${userEvents}
-        WHERE ${historyWhere}
-        GROUP BY ${userEvents.distinctId}
-      )
-      SELECT f.cohort_date AS cohort_date, a.day AS day, COUNT(*)::int AS active
-      FROM activity a
-      JOIN true_first_seen f ON f.distinct_id = a.distinct_id
-      WHERE f.cohort_date >= ${axisStart} AND f.cohort_date <= ${axisEnd}
-      GROUP BY 1, 2
-    `)) as unknown as Array<{ cohort_date: string; day: string; active: number }>;
-  } else {
-    rows = (await db.execute(sql`
-      WITH user_days AS (
-        SELECT DISTINCT ${userEvents.distinctId} AS distinct_id,
-               ${activityPeriod} AS day
-        FROM ${userEvents}
-        WHERE ${activityWhere}
-      ),
-      first_day AS (
-        SELECT distinct_id, MIN(day) AS cohort_date FROM user_days GROUP BY 1
-      )
-      SELECT f.cohort_date AS cohort_date, ud.day AS day, COUNT(*)::int AS active
-      FROM user_days ud
-      JOIN first_day f ON f.distinct_id = ud.distinct_id
-      GROUP BY 1, 2
-    `)) as unknown as Array<{ cohort_date: string; day: string; active: number }>;
-  }
-
+/** 队列 × 活跃周期 → 活跃人数矩阵。 */
+async function loadRetentionMatrix(input: RetentionMatrixInput): Promise<Map<string, number>> {
+  const rows = (await db.execute(sql`
+    WITH ${buildRetentionCtes(input)}
+    SELECT c.cohort_date, a.day, COUNT(*)::int AS active
+    FROM cohorts c JOIN activity a ON a.tenant_id IS NOT DISTINCT FROM c.tenant_id AND a.distinct_id = c.distinct_id
+    WHERE a.day >= c.cohort_date GROUP BY 1, 2
+  `)) as unknown as Array<{ cohort_date: string; day: string; active: number }>;
   const matrix = new Map<string, number>();
   for (const r of rows) matrix.set(`${r.cohort_date}\u0001${r.day}`, Number(r.active));
   return matrix;
@@ -329,7 +321,7 @@ function buildRetentionCohorts(axis: string[], periods: number[], matrix: Map<st
     const size = matrix.get(`${cohortDate}\u0001${cohortDate}`) ?? 0;
     const values = periods.map((p) => {
       const targetStr = axis[ci + p];
-      if (targetStr === undefined) return null;
+      if (targetStr === undefined || (p > 0 && targetStr === axis.at(-1))) return null;
       const active = matrix.get(`${cohortDate}\u0001${targetStr}`) ?? 0;
       return size === 0 ? null : percentOf(active, size);
     });

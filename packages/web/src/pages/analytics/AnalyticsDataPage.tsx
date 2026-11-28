@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
 import { useListSearch } from '@/hooks/useListSearch';
-import { Tabs, TabPane, Select, Button, Toast, Form, Switch, Slider, Input, InputNumber, TagInput, Tag, Typography, SplitButtonGroup, Dropdown, SideSheet, Descriptions, Card, Banner } from '@douyinfe/semi-ui';
+import { Tabs, TabPane, Select, Button, Toast, Form, Switch, Slider, Input, InputNumber, TagInput, Tag, Typography, SplitButtonGroup, Dropdown, SideSheet, Descriptions, Card, Banner, Empty } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import { Trash2, ChevronDown } from 'lucide-react';
@@ -193,6 +193,7 @@ export default function AnalyticsDataPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('analytics:manage');
   const canClean = hasPermission('analytics:clean');
+  const canReadDetail = hasPermission('analytics:data:detail');
   const [activeTab, setActiveTab] = useUrlTabState(DATA_TABS, 'events');
 
   const eventList = useListSearch<EventSearchParams>({ defaults: defaultEventSearch, listKey: analyticsKeys.data.eventsLists, pageSize: PAGE_SIZE });
@@ -222,7 +223,7 @@ export default function AnalyticsDataPage() {
     pageSize: eventList.pageSize,
     ...eventFilterQuery,
   });
-  const detailQuery = useAnalyticsEventDetail(detailEventId, detailVisible);
+  const detailQuery = useAnalyticsEventDetail(detailEventId, detailVisible && canReadDetail);
   const eventDetail = detailQuery.data ?? null;
   const detailLoading = detailQuery.isFetching;
 
@@ -423,6 +424,7 @@ export default function AnalyticsDataPage() {
         {
           key: 'detail',
           label: '详情',
+          hidden: !canReadDetail,
           onClick: () => { void openEventDetail(record); },
         },
       ],
@@ -920,7 +922,9 @@ export default function AnalyticsDataPage() {
           <AnalyticsQualityTab />
         </TabPane>
         <TabPane tab="事件调试" itemKey="debug">
-          <AnalyticsDebugTab active={activeTab === 'debug'} />
+          {canReadDetail
+            ? <AnalyticsDebugTab active={activeTab === 'debug'} />
+            : <Empty description="需要采集事件原始明细权限" />}
         </TabPane>
         <TabPane tab="用户分群" itemKey="segments">
           <AnalyticsSegmentsTab />
@@ -944,7 +948,9 @@ export default function AnalyticsDataPage() {
             )}
           />
           <Typography.Text type="tertiary" size="small" style={{ display: 'block', margin: '0 0 8px' }}>
-            仅统计已结束的完整自然日（不含今天）；今天的数据请在「行为分析 · 概览 / 实时」查看，每日 01:00 自动聚合前一天。
+            {rollupQuery.data?.scope === 'all' ? '平台汇总' : rollupQuery.data?.scope === 'tenant' ? '当前租户' : '平台'} · 仅统计已结束的自然日。
+            {rollupQuery.data?.updatedAt && ` 最近更新 ${rollupQuery.data.updatedAt}。`}
+            {!!rollupQuery.data?.missingDates.length && ` ${rollupQuery.data.missingDates.length} 天无聚合记录。`}
           </Typography.Text>
           <ConfigurableTable
             bordered

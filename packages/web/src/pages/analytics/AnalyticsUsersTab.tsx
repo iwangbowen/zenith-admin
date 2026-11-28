@@ -14,27 +14,31 @@ import { SectionHeader } from './analytics-shared';
 
 type UserStatsRow = AnalyticsUserStats['list'][number] & { id: string; rank: number };
 
+function nameOf(user: { username: string | null; userId: number | null; memberId: number | null; distinctId: string }) {
+  if (user.username && user.username !== '***') return user.username;
+  if (user.memberId != null) return `会员 #${user.memberId}`;
+  if (user.userId != null) return `用户 #${user.userId}`;
+  return `访客 · ${user.distinctId.slice(0, 12)}`;
+}
+
 export default function AnalyticsUsersTab() {
   const [days, setDays] = useBehaviorDays();
-  const [timelineVisible, setTimelineVisible] = useState(false);
-  const [timelineUserId, setTimelineUserId] = useState<number | null>(null);
+  const [timelineSubject, setTimelineSubject] = useState<Pick<UserStatsRow, 'distinctId' | 'tenantId'> | null>(null);
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
   const { page, pageSize, buildPagination } = usePagination({ resetKey: days });
   const userStatsQuery = useAnalyticsUserStats(days, page, pageSize);
-  const timelineQuery = useAnalyticsUserTimeline(timelineUserId, timelineVisible);
+  const timelineQuery = useAnalyticsUserTimeline(timelineSubject);
   const data = userStatsQuery.data ?? null;
   const loading = userStatsQuery.isFetching;
   const timeline = timelineQuery.data ?? null;
   const timelineLoading = timelineQuery.isFetching;
   const rows = useMemo<UserStatsRow[]>(() => (data?.list ?? []).map((item, index) => ({
     ...item,
-    id: item.userId == null ? `anonymous-${index}` : String(item.userId),
+    id: `${item.tenantId ?? 0}:${item.distinctId}`,
     rank: (page - 1) * pageSize + index + 1,
   })), [data, page, pageSize]);
   const openTimeline = (record: UserStatsRow) => {
-    if (record.userId == null) return;
-    setTimelineUserId(record.userId);
-    setTimelineVisible(true);
+    setTimelineSubject({ distinctId: record.distinctId, tenantId: record.tenantId });
   };
 
   const columns: ColumnProps<UserStatsRow>[] = [
@@ -45,7 +49,7 @@ export default function AnalyticsUsersTab() {
       render: (_value, record) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Avatar size="small" color={record.userId == null ? 'grey' : 'blue'}>{(record.username || '访').slice(0, 1).toUpperCase()}</Avatar>
-          <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>{record.username || (record.userId == null ? '匿名访客' : `用户 #${record.userId}`)}</Typography.Text>
+          <Typography.Text strong ellipsis={{ showTooltip: true }} style={{ flex: 1, minWidth: 0 }}>{nameOf(record)}</Typography.Text>
           <Typography.Text type="tertiary" size="small" style={{ flexShrink: 0 }}>#{record.rank}</Typography.Text>
         </div>
       ),
@@ -84,20 +88,20 @@ export default function AnalyticsUsersTab() {
         pagination={buildPagination(data?.total ?? 0)}
         onRow={(record) => ({
           onClick: () => { if (record) openTimeline(record); },
-          style: { cursor: record?.userId == null ? 'default' : 'pointer' },
+          style: { cursor: 'pointer' },
         })}
       />
       <SideSheet
         title="用户行为时间线"
-        visible={timelineVisible}
+        visible={timelineSubject != null}
         width={560}
-        onCancel={() => setTimelineVisible(false)}
+        onCancel={() => setTimelineSubject(null)}
       >
         <Spin spinning={timelineLoading}>
           {!timeline ? <Empty description="暂无时间线" /> : (
             <div style={{ display: 'grid', gap: 14 }}>
               <div>
-                <Typography.Title heading={5} style={{ margin: 0 }}>{timeline.username || `用户 #${timeline.userId}`}</Typography.Title>
+                <Typography.Title heading={5} style={{ margin: 0 }}>{nameOf(timeline)}</Typography.Title>
                 <Typography.Text type="tertiary">
                   共 {numberText(timeline.totalEvents)} 次行为 · <DateTimeText value={timeline.firstSeenAt} /> 至 <DateTimeText value={timeline.lastSeenAt} />
                 </Typography.Text>

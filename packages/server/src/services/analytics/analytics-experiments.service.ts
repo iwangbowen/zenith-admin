@@ -2,10 +2,10 @@
 import { createHash } from 'node:crypto';
 import { buildListResult } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
-import { and, desc, eq, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import type { AnalyticsExperimentAssignment, AnalyticsExperimentReport, AnalyticsExperimentReportVariant, AnalyticsExperimentVariant, CreateAnalyticsExperimentInput, UpdateAnalyticsExperimentInput } from '@zenith/shared/analytics';
+import type { AnalyticsExperimentAssignment, AnalyticsExperimentReport, AnalyticsExperimentReportVariant, AnalyticsExperimentVariant, CreateAnalyticsExperimentInput, TrackEventInput, UpdateAnalyticsExperimentInput } from '@zenith/shared/analytics';
 import { ANALYTICS_EXPERIMENT_EXPOSURE_EVENT, analyticsExperimentContract } from '@zenith/shared/analytics';
 import { db } from '../../db';
 import { analyticsExperiments, userEvents } from '../../db/schema';
@@ -26,7 +26,7 @@ const roundP = (value: number): number => Math.round(value * 10_000) / 10_000;
 
 const ASSIGNMENT_CACHE_TTL_MS = 60_000;
 type ExperimentStatus = AnalyticsExperimentRow['status'];
-type ExperimentForAssignment = Pick<AnalyticsExperimentRow, 'expKey' | 'trafficAllocation' | 'variants'>;
+type ExperimentForAssignment = Pick<AnalyticsExperimentRow, 'id' | 'expKey' | 'trafficAllocation' | 'variants'>;
 interface ExperimentCacheEntry { fetchedAt: number; rows: ExperimentForAssignment[] }
 const assignmentCache = new Map<string, ExperimentCacheEntry>();
 
@@ -34,9 +34,9 @@ export interface ExperimentReportQuery { startDate?: string; endDate?: string }
 
 type ExperimentWithTenant = AnalyticsExperimentRow & { tenant?: { name: string | null } | null };
 
-export function bucketFor(expKey: string, distinctId: string): number {
-  const hex = createHash('sha256').update(`${expKey}:${distinctId}`).digest('hex').slice(0, 8);
-  return Number.parseInt(hex, 16) % 100;
+export function bucketFor(expKey: string, distinctId: string, lane: 'traffic' | 'variant' = 'traffic'): number {
+  const hash = createHash('sha256').update(JSON.stringify([expKey, distinctId, lane])).digest();
+  return hash.readUInt32BE() / 0x1_0000_0000 * 100;
 }
 
 export function pickVariant(variants: AnalyticsExperimentVariant[], bucket: number): string | null {
@@ -127,18 +127,22 @@ export async function getExperiment(id: number) {
 
 export async function createExperiment(input: CreateAnalyticsExperimentInput) {
   validateVariants(input.variants);
+  if (input.status && input.status !== 'draft') throw new HTTPException(400, { message: '新实验必须先保存为草稿' });
+  const startAt = parseNullableDateTime(input.startAt) ?? null;
+  const endAt = parseNullableDateTime(input.endAt) ?? null;
+  if (startAt && endAt && endAt <= startAt) throw new HTTPException(400, { message: '结束时间必须晚于开始时间' });
   try {
     const [row] = await db.insert(analyticsExperiments).values({
       tenantId: currentCreateTenantId(),
       expKey: input.expKey,
       name: input.name,
       description: input.description ?? null,
-      status: input.status ?? 'draft',
+      status: 'draft',
       trafficAllocation: input.trafficAllocation ?? 100,
       variants: input.variants,
       metricEventName: input.metricEventName,
-      startAt: parseNullableDateTime(input.startAt) ?? null,
-      endAt: parseNullableDateTime(input.endAt) ?? null,
+      startAt,
+      endAt,
     }).returning();
     invalidateAssignmentCache(row.tenantId);
     return mapExperiment(row);
@@ -159,12 +163,17 @@ function validateStatusTransition(current: ExperimentStatus, next: ExperimentSta
 
 export async function updateExperiment(id: number, input: UpdateAnalyticsExperimentInput) {
   const current = await ensureExperimentExists(id);
-  if (current.status === 'running') {
+  if (current.status !== 'draft') {
     const forbidden = ['expKey', 'trafficAllocation', 'variants', 'metricEventName', 'startAt'] as const;
-    if (forbidden.some((key) => input[key] !== undefined)) throw new HTTPException(400, { message: '运行中的实验不可修改标识、流量、变体、指标或开始时间' });
+    if (forbidden.some((key) => input[key] !== undefined)) throw new HTTPException(400, { message: '已启动实验的分流、变体、指标和开始时间已冻结' });
   }
   if (input.variants) validateVariants(input.variants);
-  if (input.status) validateStatusTransition(current.status, input.status);
+  if (input.status && input.status !== current.status) throw new HTTPException(400, { message: '请使用实验状态操作' });
+  const startAt = parseNullableDateTime(input.startAt);
+  const endAt = parseNullableDateTime(input.endAt);
+  const start = startAt === undefined ? current.startAt : startAt;
+  const end = endAt === undefined ? current.endAt : endAt;
+  if (start && end && end <= start) throw new HTTPException(400, { message: '结束时间必须晚于开始时间' });
   try {
     const [row] = await db.update(analyticsExperiments).set({
       ...(input.expKey !== undefined ? { expKey: input.expKey } : {}),
@@ -174,9 +183,10 @@ export async function updateExperiment(id: number, input: UpdateAnalyticsExperim
       ...(input.trafficAllocation !== undefined ? { trafficAllocation: input.trafficAllocation } : {}),
       ...(input.variants !== undefined ? { variants: input.variants } : {}),
       ...(input.metricEventName !== undefined ? { metricEventName: input.metricEventName } : {}),
-      ...(input.startAt !== undefined ? { startAt: parseNullableDateTime(input.startAt) ?? null } : {}),
-      ...(input.endAt !== undefined ? { endAt: parseNullableDateTime(input.endAt) ?? null } : {}),
-    }).where(eq(analyticsExperiments.id, id)).returning();
+      ...(startAt !== undefined ? { startAt } : {}),
+      ...(endAt !== undefined ? { endAt } : {}),
+    }).where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, current.status))).returning();
+    if (!row) throw new HTTPException(409, { message: '实验已更新，请刷新后重试' });
     invalidateAssignmentCache(row.tenantId);
     return mapExperiment(row);
   } catch (err) {
@@ -188,7 +198,9 @@ export async function updateExperiment(id: number, input: UpdateAnalyticsExperim
 export async function deleteExperiment(id: number): Promise<void> {
   const row = await ensureExperimentExists(id);
   if (row.status === 'running') throw new HTTPException(400, { message: '运行中的实验不可删除' });
-  await db.delete(analyticsExperiments).where(eq(analyticsExperiments.id, id));
+  const deleted = await db.delete(analyticsExperiments).where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, row.status)))
+    .returning({ id: analyticsExperiments.id });
+  if (!deleted.length) throw new HTTPException(409, { message: '实验已更新，请刷新后重试' });
   invalidateAssignmentCache(row.tenantId);
 }
 
@@ -196,7 +208,13 @@ async function setExperimentStatus(id: number, next: ExperimentStatus) {
   const row = await ensureExperimentExists(id);
   validateStatusTransition(row.status, next);
   if (next === 'running') validateVariants(row.variants);
-  const [updated] = await db.update(analyticsExperiments).set({ status: next }).where(eq(analyticsExperiments.id, id)).returning();
+  if (next === 'running' && row.endAt && row.endAt <= new Date()) throw new HTTPException(400, { message: '实验结束时间已过' });
+  const [updated] = await db.update(analyticsExperiments).set({
+    status: next,
+    ...(next === 'running' && !row.activatedAt ? { activatedAt: new Date() } : {}),
+    ...(next === 'completed' && !row.completedAt ? { completedAt: new Date() } : {}),
+  }).where(and(eq(analyticsExperiments.id, id), eq(analyticsExperiments.status, row.status))).returning();
+  if (!updated) throw new HTTPException(409, { message: '实验已更新，请刷新后重试' });
   invalidateAssignmentCache(updated.tenantId);
   return mapExperiment(updated);
 }
@@ -205,24 +223,34 @@ export function startExperiment(id: number) { return setExperimentStatus(id, 'ru
 export function pauseExperiment(id: number) { return setExperimentStatus(id, 'paused'); }
 export function completeExperiment(id: number) { return setExperimentStatus(id, 'completed'); }
 
+function selectRunningExperiments(tenantId: number | null, keys?: string[]) {
+  return db.select({
+    id: analyticsExperiments.id,
+    expKey: analyticsExperiments.expKey,
+    trafficAllocation: analyticsExperiments.trafficAllocation,
+    variants: analyticsExperiments.variants,
+  }).from(analyticsExperiments).where(buildWhere(
+    eq(analyticsExperiments.status, 'running'),
+    or(isNull(analyticsExperiments.startAt), lte(analyticsExperiments.startAt, new Date())),
+    or(isNull(analyticsExperiments.endAt), gte(analyticsExperiments.endAt, new Date())),
+    exactTenantCondition(analyticsExperiments.tenantId, tenantId),
+    keys?.length ? inArray(analyticsExperiments.expKey, keys) : undefined,
+  ));
+}
+
 async function loadAssignmentExperiments(tenantId: number | null): Promise<ExperimentForAssignment[]> {
   const cacheKey = String(tenantId ?? 0);
   const now = Date.now();
   const cached = assignmentCache.get(cacheKey);
   if (cached && now - cached.fetchedAt < ASSIGNMENT_CACHE_TTL_MS) return cached.rows;
-  const dateConditions = and(
-    eq(analyticsExperiments.status, 'running'),
-    or(isNull(analyticsExperiments.startAt), lte(analyticsExperiments.startAt, new Date())),
-    or(isNull(analyticsExperiments.endAt), gte(analyticsExperiments.endAt, new Date())),
-    exactTenantCondition(analyticsExperiments.tenantId, tenantId),
-  );
-  const rows = await db.select({
-    expKey: analyticsExperiments.expKey,
-    trafficAllocation: analyticsExperiments.trafficAllocation,
-    variants: analyticsExperiments.variants,
-  }).from(analyticsExperiments).where(dateConditions);
+  const rows = await selectRunningExperiments(tenantId);
   assignmentCache.set(cacheKey, { fetchedAt: now, rows });
   return rows;
+}
+
+function assignedVariant(experiment: ExperimentForAssignment, distinctId: string): string | null {
+  if (bucketFor(experiment.expKey, distinctId, 'traffic') >= experiment.trafficAllocation) return null;
+  return pickVariant(experiment.variants, bucketFor(experiment.expKey, distinctId, 'variant'));
 }
 
 export async function getAssignments(distinctId: string, tenantId: number | null, expKeys?: string[]): Promise<AnalyticsExperimentAssignment[]> {
@@ -230,48 +258,74 @@ export async function getAssignments(distinctId: string, tenantId: number | null
   const experiments = (await loadAssignmentExperiments(tenantId)).filter((experiment) => !keySet || keySet.has(experiment.expKey));
   const result: AnalyticsExperimentAssignment[] = [];
   for (const experiment of experiments) {
-    const bucket = bucketFor(experiment.expKey, distinctId);
-    if (bucket >= experiment.trafficAllocation) continue;
-    const allocationBucket = experiment.trafficAllocation > 0 ? Math.floor((bucket / experiment.trafficAllocation) * 100) : bucket;
-    const variantKey = pickVariant(experiment.variants, allocationBucket);
-    if (variantKey) result.push({ expKey: experiment.expKey, variantKey });
+    const variantKey = assignedVariant(experiment, distinctId);
+    if (variantKey) result.push({ experimentId: experiment.id, expKey: experiment.expKey, variantKey });
   }
   return result;
+}
+
+/** Resolve valid running assignments once per batch, bypassing the public assignment cache. */
+export async function invalidExperimentExposures(
+  events: readonly TrackEventInput[],
+  tenantId: number | null,
+  distinctIdOf: (event: TrackEventInput) => string,
+) {
+  const exposures = events.filter(event => event.eventName === ANALYTICS_EXPERIMENT_EXPOSURE_EVENT);
+  if (!exposures.length) return [];
+  const keys = [...new Set(exposures.flatMap(event => typeof event.properties?.expKey === 'string' ? [event.properties.expKey] : []))];
+  const running = keys.length > 0 ? await selectRunningExperiments(tenantId, keys) : [];
+  const byKey = new Map(running.map(experiment => [experiment.expKey, experiment]));
+  return exposures.filter(event => {
+    const { experimentId, expKey, variantKey } = event.properties ?? {};
+    const experiment = typeof expKey === 'string' ? byKey.get(expKey) : undefined;
+    return !experiment || experiment.id !== experimentId || typeof variantKey !== 'string'
+      || assignedVariant(experiment, distinctIdOf(event)) !== variantKey;
+  });
 }
 
 export async function getExperimentReport(id: number, q: ExperimentReportQuery): Promise<AnalyticsExperimentReport> {
   const experiment = await ensureExperimentExists(id);
   const start = parseDateRangeStart(q.startDate ?? undefined);
-  const end = parseDateRangeEnd(q.endDate ?? undefined);
+  const queryEnd = parseDateRangeEnd(q.endDate ?? undefined);
+  if (start && queryEnd && queryEnd < start) throw new HTTPException(400, { message: '实验报告日期区间无效' });
+  const end = new Date(Math.min(Date.now(), queryEnd?.getTime() ?? Infinity, experiment.endAt?.getTime() ?? Infinity, experiment.completedAt?.getTime() ?? Infinity));
   // 事件按"实验自身租户"过滤而非查看者 tenantScope：expKey 允许跨租户重名（唯一索引含
   // COALESCE(tenant_id,0)），平台超管查看某租户实验时若用查看者作用域（undefined=全部租户）
   // 会把其他租户同名 expKey 的曝光/同名指标事件混入报告
   const experimentTenantFilter = exactTenantCondition(userEvents.tenantId, experiment.tenantId);
+  const allowedVariants = experiment.variants.map(variant => variant.key);
+  const exposureVariant = sql<string>`${userEvents.properties}->>'variantKey'`;
+  const activation = Math.max(experiment.activatedAt?.getTime() ?? Infinity, experiment.startAt?.getTime() ?? 0);
   const exposureWhere = buildWhere(
     eq(userEvents.eventName, ANALYTICS_EXPERIMENT_EXPOSURE_EVENT),
     experimentTenantFilter,
-    start ? gte(userEvents.createdAt, start) : undefined,
-    end ? lte(userEvents.createdAt, end) : undefined,
+    Number.isFinite(activation) ? gte(userEvents.createdAt, new Date(activation)) : sql`FALSE`,
+    lte(userEvents.createdAt, end),
+    inArray(exposureVariant, allowedVariants),
   );
   const conversionWhere = buildWhere(
     eq(userEvents.eventName, experiment.metricEventName),
     experimentTenantFilter,
-    end ? lte(userEvents.createdAt, end) : undefined,
+    lte(userEvents.createdAt, end),
+    Number.isFinite(activation) ? gte(userEvents.createdAt, new Date(activation)) : sql`FALSE`,
   );
   const rows = (await db.execute(sql`
-    WITH exposures AS (
-      SELECT ${userEvents.distinctId} AS distinct_id,
-             (${userEvents.properties}->>'variantKey') AS variant_key,
-             MIN(${userEvents.createdAt}) AS first_exposure_at
+    WITH first_exposure AS (
+      SELECT DISTINCT ON (${userEvents.distinctId}) ${userEvents.distinctId} AS distinct_id,
+             (${exposureVariant}) AS variant_key,
+             ${userEvents.createdAt} AS first_exposure_at, ${userEvents.id} AS first_exposure_id
       FROM ${userEvents}
       WHERE ${exposureWhere}
         AND ${userEvents.distinctId} IS NOT NULL
         AND (${userEvents.properties}->>'expKey') = ${experiment.expKey}
-      GROUP BY ${userEvents.distinctId}, (${userEvents.properties}->>'variantKey')
+        AND (${userEvents.properties}->>'experimentId') = ${String(experiment.id)}
+      ORDER BY ${userEvents.distinctId}, ${userEvents.createdAt}, ${userEvents.id}
+    ), exposures AS (
+      SELECT * FROM first_exposure ${start ? sql`WHERE first_exposure_at >= ${start.toISOString()}::timestamptz` : sql``}
     ), conversion_events AS (
       -- 独立 CTE 使 conversionWhere 的 "user_events".* 列引用合法：
       -- 若直接 JOIN "user_events" c，别名会隐藏原表名导致整条 SQL 运行时报错
-      SELECT ${userEvents.distinctId} AS distinct_id, ${userEvents.createdAt} AS created_at
+      SELECT ${userEvents.distinctId} AS distinct_id, ${userEvents.createdAt} AS created_at, ${userEvents.id} AS id
       FROM ${userEvents}
       WHERE ${conversionWhere}
         AND ${userEvents.distinctId} IS NOT NULL
@@ -279,7 +333,7 @@ export async function getExperimentReport(id: number, q: ExperimentReportQuery):
       SELECT e.variant_key AS variant_key, COUNT(DISTINCT c.distinct_id)::int AS conversions
       FROM exposures e
       JOIN conversion_events c ON c.distinct_id = e.distinct_id
-        AND c.created_at >= e.first_exposure_at
+        AND (c.created_at, c.id) > (e.first_exposure_at, e.first_exposure_id)
       GROUP BY e.variant_key
     ), exposure_counts AS (
       SELECT variant_key, COUNT(DISTINCT distinct_id)::int AS exposures FROM exposures GROUP BY variant_key

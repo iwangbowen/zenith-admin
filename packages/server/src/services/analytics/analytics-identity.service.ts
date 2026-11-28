@@ -19,6 +19,8 @@ import { analyticsIdentityMap, analyticsSessions, analyticsUserProfiles, userEve
 import type { DbExecutor } from '../../db/types';
 import type { AnalyticsIdentityType } from '@zenith/shared/analytics';
 import logger from '../../lib/logger';
+import { formatDate } from '../../lib/datetime';
+import { invalidateAnalyticsRollupDates } from './analytics-rollup.service';
 
 export interface IdentityBinding {
   tenantId: number | null;
@@ -77,7 +79,7 @@ export async function mergeAnonymousIdentity(binding: IdentityBinding): Promise<
   const { tenantId, anonymousId, distinctId } = binding;
   await db.transaction(async (tx) => {
     // 1) 历史匿名事件改写 distinct_id（不伪造 user_id/username：事件仍是匿名期产生的）
-    await tx
+    const merged = await tx
       .update(userEvents)
       .set({ distinctId })
       .where(and(
@@ -86,7 +88,10 @@ export async function mergeAnonymousIdentity(binding: IdentityBinding): Promise<
         isNull(userEvents.memberId),
         sql`${userEvents.distinctId} <> ${distinctId}`,
         exactTenantCondition(userEvents.tenantId, tenantId),
-      ));
+      )).returning({ date: userEvents.createdAt });
+    const today = formatDate(new Date());
+    const changedDays = [...new Set(merged.map(event => formatDate(event.date)).filter(day => day < today))];
+    if (changedDays.length) await invalidateAnalyticsRollupDates(tx, tenantId, changedDays);
 
     // 2) 匿名会话归属登录身份（匿名会话行 distinct_id = sessionId，需经 user_events 关联定位）
     await tx.execute(sql`
@@ -108,6 +113,7 @@ export async function mergeAnonymousIdentity(binding: IdentityBinding): Promise<
     await tx.execute(sql`
       UPDATE ${analyticsUserProfiles} c
       SET first_seen_at = LEAST(c.first_seen_at, a.first_seen_at),
+          last_seen_at = GREATEST(c.last_seen_at, a.last_seen_at),
           properties = COALESCE(a.properties, '{}'::jsonb) || COALESCE(c.properties, '{}'::jsonb)
       FROM ${analyticsUserProfiles} a
       WHERE c.distinct_id = ${distinctId}
@@ -129,6 +135,8 @@ export async function processIdentityBindings(bindings: IdentityBinding[]): Prom
   for (const binding of bindings) {
     try {
       await upsertIdentityBindings(db, [binding]);
+      const owner = await resolveAnonymousMappings([binding.anonymousId], binding.tenantId);
+      if (owner.get(binding.anonymousId)?.distinctId !== binding.distinctId) continue;
       await mergeAnonymousIdentity(binding);
     } catch (err) {
       logger.warn('[analytics] identity merge failed (will retry on next identify)', {

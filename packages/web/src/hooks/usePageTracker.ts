@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { trackPageView, trackPageLeave } from '@/utils/tracker';
+import { loadTracker } from '@/lib/tracker-boot';
 
 /**
  * Auto-tracks page enter / leave for the current route.
@@ -20,8 +20,18 @@ export function usePageTracker(pageTitle?: string, enabled = true) {
 
   useEffect(() => {
     if (!enabled) return;
-    trackPageView(location.pathname, pageTitle);
-    return () => { trackPageLeave(location.pathname); };
+    let disposed = false;
+    let leave: (() => void) | undefined;
+    const { pathname } = location;
+    void loadTracker().then(({ trackPageView, trackPageLeave }) => {
+      if (disposed) return;
+      trackPageView(pathname, pageTitle);
+      leave = () => { trackPageLeave(pathname); };
+    }).catch(() => {});
+    return () => {
+      disposed = true;
+      leave?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, enabled]);
 }

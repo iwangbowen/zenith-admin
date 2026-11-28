@@ -9,7 +9,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { and, desc, eq, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { memberPointAccounts, memberPointTransactions } from '../../db/schema';
+import { memberPointAccounts, memberPointTransactions, members } from '../../db/schema';
 import type { MemberPointAccountRow, MemberPointTransactionRow } from '../../db/schema';
 import { currentMemberId } from '../../lib/member-context';
 import { withOptimisticRetry, OptimisticLockError } from '../../lib/optimistic';
@@ -19,7 +19,7 @@ import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { ensureMemberExists } from './member-auth.service';
 import { memberReferenceCondition, mapLedgerTransaction } from './member-query-helpers';
-import { trackServerEvent } from '../analytics/analytics-server-events.service';
+import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { memberSelfContract } from '@zenith/shared/member';
 import type { PointTxType } from '@zenith/shared/member';
 import { ANALYTICS_MEMBER_POINTS_EVENT_BY_TX_TYPE } from '@zenith/shared/analytics';
@@ -118,7 +118,7 @@ async function applyPointChangeInTransaction(
     .where(and(eq(memberPointAccounts.id, account.id), eq(memberPointAccounts.version, account.version)))
     .returning();
   if (updated.length === 0) throw new OptimisticLockError();
-  await tx.insert(memberPointTransactions).values({
+  const [fact] = await tx.insert(memberPointTransactions).values({
     memberId: input.memberId,
     type: input.type,
     amount: input.amount,
@@ -127,7 +127,13 @@ async function applyPointChangeInTransaction(
     bizId: input.bizId ?? null,
     remark: input.remark ?? null,
     operatorId: input.operatorId ?? null,
-  });
+  }).returning({ id: memberPointTransactions.id });
+  const [member] = await tx.select({ tenantId: members.tenantId }).from(members).where(eq(members.id, input.memberId));
+  await publishAnalyticsFactWithin(tx, {
+    eventName: ANALYTICS_MEMBER_POINTS_EVENT_BY_TX_TYPE[input.type],
+    memberId: input.memberId, tenantId: member?.tenantId ?? null,
+    properties: { memberId: input.memberId, amount: input.amount, balanceAfter: newBalance, bizType: input.bizType ?? null, bizId: input.bizId ?? null },
+  }, { type: 'member.member', key: String(input.memberId), role: 'primary' }, String(fact.id));
   return updated[0];
 }
 
@@ -135,26 +141,8 @@ export function changePointsInTransaction(input: ChangePointsInput, tx: DbTransa
   return applyPointChangeInTransaction(tx, input);
 }
 
-export async function changePoints(input: ChangePointsInput): Promise<MemberPointAccountRow> {
-  const updated = await withOptimisticRetry(() =>
-    db.transaction((tx) => applyPointChangeInTransaction(tx, input)),
-  );
-
-  // 服务端权威事件（best-effort，事务已提交后触发；会员体系第一期不分租户，tenantId 传 null）
-  trackServerEvent({
-    eventName: ANALYTICS_MEMBER_POINTS_EVENT_BY_TX_TYPE[input.type],
-    memberId: input.memberId,
-    tenantId: null,
-    properties: {
-      memberId: input.memberId,
-      amount: input.amount,
-      balanceAfter: updated.balance,
-      bizType: input.bizType ?? null,
-      bizId: input.bizId ?? null,
-    },
-  });
-
-  return updated;
+export function changePoints(input: ChangePointsInput): Promise<MemberPointAccountRow> {
+  return withOptimisticRetry(() => db.transaction(tx => applyPointChangeInTransaction(tx, input)));
 }
 
 /** 增加积分（amount 取绝对值，正向）*/

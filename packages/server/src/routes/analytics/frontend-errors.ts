@@ -3,6 +3,7 @@ import { ANALYTICS_SITE_KEY_HEADER, frontendErrorContract } from '@zenith/shared
 import { optionalAuthMiddleware } from '../../middleware/optional-auth';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
+import { runAnalyticsQuery } from '../../services/analytics/analytics-query-budget';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 import {
@@ -26,6 +27,7 @@ const reportRoute = defineContractRoute(reportOp, {
       ua: c.req.header('user-agent') ?? '',
       siteKey: c.req.header(ANALYTICS_SITE_KEY_HEADER) ?? null,
       origin: c.req.header('origin') ?? null,
+      dnt: c.req.header('dnt') === '1',
     });
     return c.json(okBody(null, '上报成功'), 200);
   },
@@ -33,7 +35,7 @@ const reportRoute = defineContractRoute(reportOp, {
 
 // ─── 概览 ─────────────────────────────────────────────────────────────────────
 const overviewRoute = defineContractRoute(frontendErrorContract.overview, {
-  handler: async (c) => c.json(okBody(await getErrorOverview(c.req.valid('query').days)), 200),
+  handler: async (c) => c.json(okBody(await runAnalyticsQuery(() => getErrorOverview(c.req.valid('query').days))), 200),
 });
 
 // ─── 分组（Issue）列表 / 详情 / 处理 ──────────────────────────────────────────

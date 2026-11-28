@@ -100,8 +100,9 @@ export default function AnalyticsRetentionTab() {
       />
       <Typography.Text type="tertiary" size="small">
         {mode === 'first_seen'
-          ? '真实首访口径：按用户全历史首次出现周期分组，仅展示首访周期落在统计区间内的 cohort'
-          : '窗口首现口径：按当前统计窗口内首次出现周期分组（与旧版行为一致）'}
+          ? '按用户画像记录的真实首访周期分组。'
+          : '按当前统计窗口内的首次出现周期分组。'}
+        {' · 表中的点表示观察周期尚未结束或该同期群无人。'}
       </Typography.Text>
       {loading && !data ? <Card bodyStyle={{ padding: 16 }}><ChartPlaceholder loading /></Card>
         : series.length === 0 ? <Card bodyStyle={{ padding: 16 }}><Empty description="暂无留存数据" /></Card>

@@ -2,7 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { analyticsCampaignContract } from '@zenith/shared/analytics';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listCampaigns, createCampaign, updateCampaign, deleteCampaign, executeCampaign } from '../../services/analytics/analytics-campaigns.service';
+import { listCampaigns, createCampaign, updateCampaign, deleteCampaign, executeCampaign, previewCampaign, listCampaignDeliveries } from '../../services/analytics/analytics-campaigns.service';
 import { mapAsyncTask } from '../../lib/task-center';
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
@@ -27,7 +27,15 @@ const campaignDeleteRoute = defineContractRoute(analyticsCampaignContract.remove
 });
 
 const campaignExecuteRoute = defineContractRoute(analyticsCampaignContract.executeCampaign, {
-  handler: async (c) => c.json(okBody(mapAsyncTask(await executeCampaign(c.req.valid('param').id)), '任务已提交，可在任务中心查看进度'), 200),
+  handler: async (c) => c.json(okBody(mapAsyncTask(await executeCampaign(c.req.valid('param').id, c.req.valid('json'))), '任务已提交，可在任务中心查看进度'), 200),
+});
+
+const campaignPreviewRoute = defineContractRoute(analyticsCampaignContract.previewCampaign, {
+  handler: async (c) => c.json(okBody(await previewCampaign(c.req.valid('param').id)), 200),
+});
+
+const campaignDeliveriesRoute = defineContractRoute(analyticsCampaignContract.campaignDeliveries, {
+  handler: async (c) => c.json(okBody(await listCampaignDeliveries(c.req.valid('param').id, c.req.valid('query'))), 200),
 });
 
 r.openapiRoutes([
@@ -35,6 +43,8 @@ r.openapiRoutes([
   campaignCreateRoute,
   campaignUpdateRoute,
   campaignDeleteRoute,
+  campaignPreviewRoute,
+  campaignDeliveriesRoute,
   campaignExecuteRoute,
 ] as const);
 

@@ -9,7 +9,7 @@ import type { WsMessage } from '@zenith/shared/platform';
 import { subscribeWsStatus, useWebSocket } from '@/hooks/useWebSocket';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { usernameFromAccessToken, writeAuthInvalidatedReason } from '@/utils/http-client';
-import { reloadTrackerConfig } from '@/utils/tracker';
+import { loadTracker } from '@/lib/tracker-boot';
 import { playNotificationSound } from '@/utils/notification-sound';
 import { showDesktopNotification } from '@/utils/desktop-notification';
 import { updateMessageReadIfUnread, markAllMessagesRead, removeMessageById } from './utils';
@@ -160,7 +160,9 @@ export function useLayoutWs({
     } else if (msg.type === 'analytics:config-updated') {
       // 仅当前租户（或当前平台视角）重拉，避免其它租户保存设置引发全平台无效请求。
       const effectiveTenantId = viewingTenantId !== null ? viewingTenantId : userTenantId;
-      if (msg.payload.tenantId === effectiveTenantId) reloadTrackerConfig();
+      if (msg.payload.tenantId === effectiveTenantId) {
+        void loadTracker().then(({ reloadTrackerConfig }) => reloadTrackerConfig()).catch(() => {});
+      }
     }
   }, [onLogout, fetchInAppMessages, prependInAppMessage, refreshInboxLists, applyAnnouncementEvent, clearLockPassword, userTenantId, viewingTenantId, setInAppMessages, setUnreadCount, setChatUnreadCount, recentInAppMessageRef, notifyArrival, relationEvents]);
 

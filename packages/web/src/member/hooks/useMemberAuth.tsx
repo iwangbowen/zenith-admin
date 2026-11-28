@@ -4,7 +4,7 @@ import type { ApiResponse, BodyOf } from '@zenith/shared/core';
 import { memberAuthContract, type Member, type MemberLoginResult, type MemberLoginResponse } from '@zenith/shared/member';
 import { apiRaw } from '@/lib/contract-query';
 import { getPreciseOs } from '@/utils/client-os';
-import { prepareTrackerLogout } from '@/utils/tracker';
+import { trackerPrepareLogout } from '@/lib/tracker-boot';
 import { memberRequest } from '../utils/member-request';
 import { memberQueryClient } from '../lib/member-query';
 
@@ -84,7 +84,7 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
     // 请求构造会在本行同步读取当前 token，随后再清理本地身份。
     apiRaw(memberAuthContract.logout, { client: memberRequest, silent: true }).catch(() => {});
     // 退出前用当前会员 token 尽力发送旧身份事件，避免残留队列被下一个账号接管
-    prepareTrackerLogout();
+    trackerPrepareLogout();
     localStorage.removeItem(MEMBER_TOKEN_KEY);
     localStorage.removeItem(MEMBER_REFRESH_TOKEN_KEY);
     memberQueryClient.clear();

@@ -65,6 +65,7 @@ export type ReplaySegmentMeta = z.infer<typeof replaySegmentMetaSchema>;
 /** 回放详情：会话 + 分片清单 + 关联错误（时间轴标注与跳转用） */
 export const replaySessionDetailSchema = replaySessionSchema.extend({
   segments: z.array(replaySegmentMetaSchema),
+  missingSegments: z.array(z.int().nonnegative()),
   errors: z.array(z.object({
     id: z.int(),
     groupId: z.int(),
