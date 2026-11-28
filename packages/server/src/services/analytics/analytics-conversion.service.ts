@@ -298,7 +298,7 @@ export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
   const activityPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
   const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));
   // 事件留存：以进入事件定义队列，回访事件定义活跃；进入事件当天计入 day0，避免队列规模被回访事件清零。
-  if (startEvent || returnEvent) {
+  if (startEvent || returnEvent || scope?.siteId || scope?.appId || scope?.environment) {
     const entryWhere = buildWhere(
       mode === 'first_seen' ? undefined : gte(userEvents.createdAt, start),
       lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),

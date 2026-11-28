@@ -524,9 +524,30 @@ function resolveRange(input: OverviewRangeInput) {
   return { start, endExclusive, prevStart: parseDateRangeStart(previousStart)!, dates, prevDates };
 }
 
+/** 带站点 / 应用 / 环境范围的新用户：按该范围内首次事件时间判断，避免画像全局口径污染筛选结果。 */
+async function countScopedNewUsers(start: Date, end: Date, scope: OverviewRangeInput): Promise<number> {
+  const where = buildWhere(
+    ...analyticsEventScopeFilters(scope),
+    isNotNull(userEvents.distinctId),
+    analyticsEventScope(),
+  );
+  const rows = (await db.execute(sql`
+    SELECT COUNT(*)::int AS n FROM (
+      SELECT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, MIN(${userEvents.createdAt}) AS first_at
+      FROM ${userEvents}
+      WHERE ${where}
+      GROUP BY 1, 2
+    ) u
+    WHERE u.first_at >= ${start.toISOString()}::timestamptz
+      AND u.first_at < ${end.toISOString()}::timestamptz
+  `)) as unknown as Array<{ n: number }>;
+  return Number(rows[0]?.n ?? 0);
+}
+
 export async function getOverview(input: OverviewRangeInput) {
   const { start, endExclusive, prevStart } = resolveRange(input);
   const now = new Date();
+  const scoped = Boolean(input.siteId || input.appId || input.environment);
 
   const evScope = (s: Date, e: Date) =>
     buildWhere(and(gte(userEvents.createdAt, s), lt(userEvents.createdAt, e)), ...analyticsEventScopeFilters(input), analyticsEventScope());
@@ -559,11 +580,13 @@ export async function getOverview(input: OverviewRangeInput) {
     eventAgg(prevStart, start),
     sessionAgg(start, endExclusive),
     sessionAgg(prevStart, start),
-    db.$count(analyticsUserProfiles, buildWhere(
-      gte(analyticsUserProfiles.firstSeenAt, start), lt(analyticsUserProfiles.firstSeenAt, endExclusive),
-      eq(analyticsUserProfiles.isTest, false),
-      tenantScope(analyticsUserProfiles),
-    )),
+    scoped
+      ? countScopedNewUsers(start, endExclusive, input)
+      : db.$count(analyticsUserProfiles, buildWhere(
+          gte(analyticsUserProfiles.firstSeenAt, start), lt(analyticsUserProfiles.firstSeenAt, endExclusive),
+          eq(analyticsUserProfiles.isTest, false),
+          tenantScope(analyticsUserProfiles),
+        )),
     db
       .select({ n: uniqueVisitors })
       .from(userEvents)

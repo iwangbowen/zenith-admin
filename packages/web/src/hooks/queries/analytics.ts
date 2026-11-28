@@ -105,9 +105,10 @@ export function invalidateAnalyticsData(qc: QueryClient) {
 
 /** 优先自定义 startDate / endDate（含端点日），否则最近 days 天 */
 function rangeQuery(range: AnalyticsRangeParams): AnalyticsRangeParams {
+  const scope = { siteId: range.siteId, appId: range.appId, environment: range.environment };
   return range.startDate && range.endDate
-    ? { startDate: range.startDate, endDate: range.endDate }
-    : { days: range.days };
+    ? { startDate: range.startDate, endDate: range.endDate, ...scope }
+    : { days: range.days, ...scope };
 }
 
 // ─── 概览 / 趋势 / 实时 ───────────────────────────────────────────────────────

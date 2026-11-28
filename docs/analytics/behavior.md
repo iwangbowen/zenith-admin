@@ -1,6 +1,6 @@
 # 行为分析
 
-行为分析页面（`/analytics/behavior`，权限 `analytics:view`）提供 13 个 Tab：**概览 / 实时 / 事件分析 / A/B 实验 / 页面停留 / 功能使用 / 会话 / 漏斗 / 留存 / 路径 / 用户分析 / 点击分布 / 获客归因**，以折线、面积、柱状、饼图、热力矩阵、桑基图和点击散点图呈现。多数统计接口支持 `days`（1–365）/ `limit` 查询，概览、页面停留、功能使用、漏斗、路径、用户分析、点击分布、获客归因共享近 7 / 14 / 30 / 90 天区间；会话列表支持用户名与设备筛选。漏斗与留存支持统一的**对比轴**（维度拆分 / 群组对比）与**图表下钻**（点击到具体用户名单）。
+行为分析页面（`/analytics/behavior`，权限 `analytics:view`）提供 15 个 Tab：**概览 / 实时 / 性能 / 指标 / 事件分析 / A/B 实验 / 页面停留 / 功能使用 / 会话 / 漏斗 / 留存 / 路径 / 用户分析 / 点击分布 / 获客归因**，以折线、面积、柱状、饼图、热力矩阵、桑基图和点击散点图呈现。顶部「分析范围」统一提供**站点 / 应用 / 环境**筛选，概览、趋势、实时、页面停留、功能使用、会话、漏斗、留存、路径、用户分析、点击分布、获客归因、事件分析、性能与指标查询共用该范围；日期区间由各 Tab 的近 7 / 14 / 30 / 90 天选择器控制（留存按日 / 周 / 月粒度单独收敛）。漏斗与留存支持统一的**对比轴**（维度拆分 / 群组对比）与**图表下钻**（点击到具体用户名单）。
 
 ## 概览
 
@@ -63,7 +63,7 @@
 **对比轴只作用于漏斗起点**：漏斗语义是「从同一批人出发」，若每一步都按维度过滤，
 用户中途换设备/换渠道就会被算作流失，转化率被系统性低估。
 
-**保存报表**：配置好的漏斗可保存复用——`GET /api/analytics/reports?type=funnel` 列表、`POST /api/analytics/reports` 保存、`DELETE /api/analytics/reports/{id}` 删除（均 `analytics:view` 权限，按创建人隔离，落 `analytics_saved_reports` 表）。保存的配置包含对比轴。
+**保存报表**：漏斗、留存、获客归因、事件分析和自定义指标均可保存复用——`GET /api/analytics/reports?type=funnel|retention|acquisition|event_query|metric` 列表、`POST /api/analytics/reports` 保存、`PUT /api/analytics/reports/{id}` 更新、`DELETE /api/analytics/reports/{id}` 删除（均 `analytics:view` 权限，按创建人和 `team` / `private` 可见性隔离，落 `analytics_saved_reports` 表）。保存的配置包含查询条件、对比轴与指标定义。
 
 ## 对比轴（breakdown 维度 / 群组对比）
 
@@ -112,6 +112,24 @@
 | `window_first` | 以当前查询窗口内的「窗口内首现日」作为同期群锚点（计算量更小，但可能把窗口起始前已存在的老用户计入某个 cohort） |
 
 响应体包含实际生效的 `mode` 字段，便于前端展示口径说明。
+
+**事件留存**：传 `startEvent` 可把队列从「首访」改为「首次完成指定事件」（如注册）；传 `returnEvent` 可把回访从「任意事件」改为「完成指定关键操作」。进入事件当天计入 day0，避免队列规模被回访事件清零；带 `siteId` / `appId` / `environment` 时按范围重新计算首次进入事件，不再使用全局画像首访。漏斗 / 留存下钻抽屉可把当前命中人群**冻结为分群**（`POST /api/analytics/segments/frozen`），成员快照不再参与定时重算。
+
+## 前端性能
+
+`GET /api/analytics/perf-stats` —— Web Vitals 总览与拆分：
+
+- 查询参数：`days`、`siteId`、`appId`、`environment`、`deviceType`、`pagePath`、`metric`（`LCP` / `INP` / `CLS` / `FCP` / `TTFB`）、`groupBy`（`route` / `device` / `app` / `environment` / `version`）。
+- `items` 返回五个指标的样本量、均值、P75 / P90 / P99 与评级；`groups` 返回所选指标按维度的 P75 排名；`series` 返回按日 P75 趋势。
+- 页面会标记样本量不足 100 的分组，避免用低样本 P75 下结论。
+
+## 自定义指标
+
+`POST /api/analytics/metrics/query` —— 按定义计算指标值与按日趋势，支持：
+
+- `count`：事件次数；`unique_users`：按事件 / 会话 / 用户去重；`sum` / `avg`：对数值属性求和 / 均值；`ratio`：分子事件 / 分母事件。
+- 可选 `source` 限定可信来源，`filters` 复用事件属性过滤（`eq|neq|gt|gte|lt|lte|in`）。
+- 指标定义可保存为 `metric` 报表，与事件分析 / 漏斗 / 留存 / 获客报表共用 `analytics_saved_reports` 与团队 / 私有可见性。
 
 ## 事件分析工作台
 

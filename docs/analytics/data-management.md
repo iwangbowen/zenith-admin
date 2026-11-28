@@ -1,6 +1,6 @@
 # 数据管理
 
-数据管理页面（`/analytics/data`，权限 `analytics:manage`）提供 8 个 Tab：**事件明细 / 事件字典 / 数据质量 / 事件调试 / 用户分群 / 站点管理 / 数据聚合 / 采集设置**，用于查阅原始埋点、治理事件字典、监控埋点质量、管理分群与站点、查看聚合并配置采集与保留策略。
+数据管理页面（`/analytics/data`，权限 `analytics:manage`）提供 9 个 Tab：**事件明细 / 事件字典 / 数据质量 / 事件调试 / 接入诊断 / 用户分群 / 站点管理 / 数据聚合 / 采集设置**，用于查阅原始埋点、治理事件字典、监控埋点质量与接入健康、管理分群与站点、查看聚合并配置采集与保留策略。
 
 ## 事件明细
 
@@ -54,6 +54,21 @@
 ## 事件调试
 
 `GET /api/analytics/debug/events` —— 事件调试列表：按标准分页返回最近入库的事件摘要，可按事件名过滤，用于埋点开发时验证「事件是否上报成功、属性是否正确」，无需去事件明细里翻页。
+
+## 接入诊断
+
+`GET /api/analytics/ingest-diagnostics` —— 按站点 / 应用 / 环境 / 来源展示采集健康度：
+
+- 汇总接收、实际入库、重复、拒收、重复率、拒收率、平均 / 最大延迟与最后上报时间。
+- `series` 返回按日拆分，`breakdown` 返回按站点 / 应用 / 环境拆分，`rejections` 返回拒收原因排行。
+- `includeTest` 默认 `false`；测试流量在事件属性中带 `test: true`（兼容 `isTest` / `$test` / `traffic: 'test'`）时照常入库并出现在诊断页，但默认不进入分析报表。
+- `GET /api/analytics/ingest-receipts` 分页查看未入库（重复 / 拒收）回执；`GET /api/analytics/ingest-receipts/{eventId}` 按事件 ID 回查接收、入库 / 拒收与延迟，accepted 事件直接从 `user_events` 命中。
+
+## 用户分群与冻结人群
+
+分群支持规则圈选与**分析结果冻结**两种来源。冻结分群由 `POST /api/analytics/segments/frozen` 创建，复用漏斗 / 留存下钻 SQL 生成不可变成员快照，`sourceType` 为 `funnel` 或 `retention`，`frozenAt` 非空；冻结分群不参与定时重算，触达活动直接读取该快照。规则分群仍由 `POST /api/analytics/segments/{id}/materialize` 异步重算。
+
+分群触达活动新增 `conversionEvent` 与 `attributionWindowHours`：投递成功后窗口内完成目标事件即计入转化，列表的「目标转化」列同时展示转化人数与转化率。
 
 ## 数据聚合
 

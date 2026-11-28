@@ -7,7 +7,7 @@
  *  - AND 用 SQL INTERSECT、OR 用 SQL UNION，全部下推数据库执行
  *  - 所有读写强制 tenantScope / currentCreateTenantId，物化任务通过 ensureSegmentExists 在任务执行上下文重新校验归属
  */
-import { and, desc, eq, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { listRows } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
@@ -302,7 +302,7 @@ export async function refreshAllSegments(): Promise<{ total: number; succeeded: 
   const segments = await db
     .select()
     .from(analyticsUserSegments)
-    .where(eq(analyticsUserSegments.status, 'enabled'));
+    .where(and(eq(analyticsUserSegments.status, 'enabled'), isNull(analyticsUserSegments.frozenAt)));
 
   let succeeded = 0;
   let failed = 0;
