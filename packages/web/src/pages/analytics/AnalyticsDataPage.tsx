@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
 import { useListSearch } from '@/hooks/useListSearch';
-import { Tabs, TabPane, Select, Button, Toast, Form, Switch, Slider, Input, InputNumber, TagInput, Tag, Typography, SplitButtonGroup, Dropdown, SideSheet, Descriptions, Card, Banner, Empty } from '@douyinfe/semi-ui';
+import { Tabs, TabPane, Select, Button, Toast, Form, Col, Row, Switch, Slider, Input, InputNumber, TagInput, Tag, Typography, SplitButtonGroup, Dropdown, SideSheet, Descriptions, Card, Banner, Empty } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import { Trash2, ChevronDown } from 'lucide-react';
@@ -872,7 +872,7 @@ export default function AnalyticsDataPage() {
             {...listTableProps(metaQuery, { pagination: metaList.buildPagination, empty: '暂无数据' })}
           />
 
-          <AppModal {...metaModal.modalProps} width={640}>
+          <AppModal {...metaModal.modalProps} width={660}>
             {metaModal.editing && metaReferencesQuery.data && (
               metaReferencesQuery.data.total > 0 ? (
                 <Banner
@@ -890,21 +890,39 @@ export default function AnalyticsDataPage() {
             )}
             {/* eslint-disable-next-line no-restricted-syntax -- 表单之前按引用统计条件渲染 Banner，之后还有独立说明区，属复合弹窗 */}
             <Form key={metaModal.formKey} {...metaModal.formProps}>
-              <Form.Input field="eventName" label="事件名" placeholder="如 page_view" rules={[{ required: true, message: '请输入事件名' }]} />
-              <Form.Input field="displayName" label="显示名" placeholder="可选，如 页面进入" />
-              <Form.Input field="category" label="分类" placeholder="可选，如 页面行为" />
-              <Form.Select field="status" label="状态" optionList={META_STATUS_OPTIONS} style={{ width: '100%' }} />
-              <Form.Select
-                field="ownerId"
-                label="负责人"
-                placeholder="可选，契约负责人"
-                optionList={ownerOptions}
-                loading={ownerUsersQuery.isFetching}
-                showClear
-                filter
-                style={{ width: '100%' }}
-              />
-              <Form.Switch field="strictMode" label="严格模式" extraText="开启后，不符合属性 Schema 的事件将被拒收（而非仅记录质量问题）" />
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Input field="eventName" label="事件名" placeholder="如 page_view" rules={[{ required: true, message: '请输入事件名' }]} />
+                </Col>
+                <Col span={12}>
+                  <Form.Input field="displayName" label="显示名" placeholder="可选，如 页面进入" />
+                </Col>
+              </Row>
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Input field="category" label="分类" placeholder="可选，如 页面行为" />
+                </Col>
+                <Col span={12}>
+                  <Form.Select field="status" label="状态" optionList={META_STATUS_OPTIONS} style={{ width: '100%' }} />
+                </Col>
+              </Row>
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Select
+                    field="ownerId"
+                    label="负责人"
+                    placeholder="可选，契约负责人"
+                    optionList={ownerOptions}
+                    loading={ownerUsersQuery.isFetching}
+                    showClear
+                    filter
+                    style={{ width: '100%' }}
+                  />
+                </Col>
+                <Col span={12}>
+                  <Form.Switch field="strictMode" label="严格模式" extraText="开启后，不符合属性 Schema 的事件将被拒收（而非仅记录质量问题）" />
+                </Col>
+              </Row>
               <Form.TextArea field="description" label="描述" placeholder="请输入描述" maxCount={256} />
               <Form.TextArea
                 field="propertySchemaText"
