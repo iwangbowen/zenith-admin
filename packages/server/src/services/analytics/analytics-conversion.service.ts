@@ -7,7 +7,7 @@
  *  - 漏斗步骤属性过滤复用 analytics-property-filter 的白名单 key 正则 + 绑定参数比较
  */
 import { percentOf } from '@zenith/shared/core';
-import { and, eq, gte, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db';
 import { analyticsUserProfiles, userEvents } from '../../db/schema';
 import type { AnalyticsBreakdownDimension, AnalyticsComparison, FunnelQuery, FunnelResult, FunnelStepResult, RetentionCohort, RetentionResult, AnalyticsRetentionMode, AnalyticsRetentionPeriodType } from '@zenith/shared/analytics';
@@ -15,7 +15,7 @@ import { ANALYTICS_RETENTION_PERIOD_LIMITS, ANALYTICS_RETENTION_PERIOD_TYPES } f
 import { tenantScope } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
 import { clampDays, startOfDaysAgo } from '../../lib/analytics-helpers';
-import { formatDate, startOfRecentDays } from '../../lib/datetime';
+import { formatDate, parseDateRangeStart, startOfRecentDays } from '../../lib/datetime';
 import { localDate, localTrunc } from '../../lib/datetime-sql';
 import { buildJsonPropertyCondition } from './analytics-property-filter';
 import { breakdownValueSql, resolveComparisonSeries } from './analytics-breakdown';
@@ -240,10 +240,7 @@ export function retentionPeriodAxis(periodType: AnalyticsRetentionPeriodType, da
 /**
  * 留存矩阵。
  *
- * 1M 事件 / 30 天压测：事件留存约 0.8–1.1s。当前合成数据的“每日去重用户”与事件量接近，
- * 日活动预聚合不会显著减少行数，因此暂不引入；达到 10M 级或高事件密度后再评估。
- *
- * - window_first（默认口径不变）：队列 = 用户在本次查询窗口内首次出现的周期
+ * - window_first：队列 = 用户在本次查询窗口内首次出现的周期
  * - first_seen：队列 = 用户在全部历史（不受本次查询窗口限制）中真正首次出现的周期，
  *   仅保留首次周期落在本次分析轴内的队列；真实首访日的 MIN() 计算不能提前做日期过滤，
  *   否则会把"窗口内首次出现"误判为"全局首次出现"
@@ -295,36 +292,41 @@ export function buildRetentionCtes(input: RetentionMatrixInput): SQL {
   const { mode, periodType, start, axis, seriesCondition, scope, startEvent, returnEvent } = input;
   const axisStart = axis[0];
   const axisEnd = axis[axis.length - 1];
-  const activityWhere = buildWhere(
-    gte(userEvents.createdAt, start), lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
-    returnEvent ? eq(userEvents.eventName, returnEvent) : undefined,
+  const eventWhere = buildWhere(
+    lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
     seriesCondition, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope(),
   )!;
-  const activityPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
-  const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));
-  // 事件留存：以进入事件定义队列，回访事件定义活跃；进入事件当天计入 day0，避免队列规模被回访事件清零。
-  if (startEvent || returnEvent || scope?.siteId || scope?.appId || scope?.environment) {
+  const activityPeriod = periodType === 'day' ? localDate(userEvents.createdAt) : localDate(localTrunc(periodType, userEvents.createdAt));
+  // 事件留存：进入事件定义队列，回访事件定义活跃。旧版先分别扫描 entry_events /
+  // activity_events 再 UNION，这里合并为 first_seen + activity 两个 CTE，活动区间从分析轴
+  // 起点开始，避免对同一批事件重复去重。
+  if (startEvent || (mode === 'first_seen' && (returnEvent || scope?.siteId || scope?.appId || scope?.environment))) {
+    const entryEvent = startEvent ? eq(userEvents.eventName, startEvent) : undefined;
     const entryWhere = buildWhere(
-      mode === 'first_seen' ? undefined : gte(userEvents.createdAt, start),
-      lt(userEvents.createdAt, sql`now()`), isNotNull(userEvents.distinctId),
-      startEvent ? eq(userEvents.eventName, startEvent) : undefined,
-      seriesCondition, ...analyticsEventScopeFilters(scope ?? {}), analyticsEventScope(),
-    )!;
-    const entryPeriod = localDate(localTrunc(periodType, userEvents.createdAt));
-    return sql`entry_events AS (
-        SELECT DISTINCT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, ${entryPeriod} AS day
-        FROM ${userEvents} WHERE ${entryWhere}
-      ), activity_events AS (
+      eventWhere, entryEvent, mode === 'window_first' ? gte(userEvents.createdAt, start) : undefined,
+    );
+    // 真实首访的首个周/月可能在窗口起点前开始，进入事件仍归入该周期。
+    const activityStart = mode === 'first_seen' ? parseDateRangeStart(axisStart)! : start;
+    const activityWhere = buildWhere(
+      eventWhere,
+      gte(userEvents.createdAt, activityStart),
+      entryEvent ? or(entryEvent, buildWhere(
+        gte(userEvents.createdAt, start),
+        returnEvent ? eq(userEvents.eventName, returnEvent) : undefined,
+      )!) : undefined,
+    );
+    return sql`first_seen AS (
+        SELECT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, MIN(${activityPeriod}) AS cohort_date
+        FROM ${userEvents} WHERE ${entryWhere} GROUP BY 1, 2
+      ), cohorts AS (
+        SELECT * FROM first_seen WHERE cohort_date >= ${axisStart} AND cohort_date <= ${axisEnd}
+      ), activity AS (
         SELECT DISTINCT ${userEvents.tenantId} AS tenant_id, ${userEvents.distinctId} AS distinct_id, ${activityPeriod} AS day
         FROM ${userEvents} WHERE ${activityWhere}
-      ), activity AS (
-        SELECT tenant_id, distinct_id, day FROM activity_events
-        UNION
-        SELECT tenant_id, distinct_id, day FROM entry_events WHERE day >= ${axisStart}
-      ), first_seen AS (
-        SELECT tenant_id, distinct_id, MIN(day) AS cohort_date FROM entry_events GROUP BY 1, 2
-      ), cohorts AS (SELECT * FROM first_seen WHERE cohort_date >= ${axisStart} AND cohort_date <= ${axisEnd})`;
+      )`;
   }
+  const activityWhere = buildWhere(eventWhere, gte(userEvents.createdAt, start));
+  const profilePeriod = localDate(localTrunc(periodType, analyticsUserProfiles.firstSeenAt));
   const firstSeen = mode === 'first_seen'
     ? sql`SELECT p.tenant_id, p.distinct_id, p.cohort_date
         FROM (

@@ -190,4 +190,19 @@ describe('getRetention — 双口径留存（first_seen 全历史真实首访 vs
     expect(emptyCohort).toBeDefined();
     expect(emptyCohort?.values).toEqual([null, null]);
   });
+
+  it('uses one first_seen/activity pair for event retention instead of the old entry/activity UNION', async () => {
+    await getRetention({ days: 14, siteId: 1, startEvent: 'view', returnEvent: 'buy', mode: 'first_seen' } as never);
+    const { sqlText } = renderLastExecuteCall();
+    expect(sqlText).toContain('first_seen AS (');
+    expect(sqlText).toContain('activity AS (');
+    expect(sqlText).not.toContain('entry_events');
+    expect(sqlText).not.toContain('activity_events');
+  });
+
+  it('uses localDate for day buckets instead of date_trunc', async () => {
+    await getRetention({ days: 14, mode: 'window_first', periodType: 'day' } as never);
+    const { sqlText } = renderLastExecuteCall();
+    expect(sqlText).not.toContain("date_trunc('day'");
+  });
 });
