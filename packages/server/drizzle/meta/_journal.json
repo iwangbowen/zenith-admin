@@ -78,6 +78,13 @@
       "when": 1795874506678,
       "tag": "0010_cheerful_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795915866706,
+      "tag": "0011_lonely_gabe_jones",
+      "breakpoints": true
     }
   ]
 }

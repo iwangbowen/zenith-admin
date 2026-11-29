@@ -96,7 +96,7 @@ export const userEvents = pgTable('user_events', {
   index('user_events_page_idx').on(t.pagePath),
   index('user_events_user_idx').on(t.userId),
   index('user_events_session_idx').on(t.sessionId),
-  index('user_events_tenant_idx').on(t.tenantId),
+  // 租户单列索引已移除：tenant 前缀由 tenant_test_created / tenant_created_* 复合索引覆盖。
   index('user_events_distinct_idx').on(t.distinctId),
   index('user_events_member_idx').on(t.memberId),
   // 趋势/概览/维度分析主查询路径（tenant + 时间范围 + 事件类型过滤）
