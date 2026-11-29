@@ -23,6 +23,9 @@ export async function runAnalyticsQuery<T>(query: () => Promise<T>): Promise<T> 
     return await readSnapshot(async tx => {
       await tx.execute(sql`set local statement_timeout = '8s'`);
       await tx.execute(sql`set local lock_timeout = '2s'`);
+      // 分析报表的 UV / 留存聚合会在大时间窗内做去重排序；默认 4MB 会落盘。
+      // 32MB 只作用于当前只读快照事务，配合日 UV 的哈希聚合可避免临时文件。
+      await tx.execute(sql`set local work_mem = '32MB'`);
       return withDbExecutor(tx, query);
     });
   } catch (error) {

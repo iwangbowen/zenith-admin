@@ -29,6 +29,7 @@ import { config } from '../../config';
 import { invalidExperimentExposures } from './analytics-experiments.service';
 import { recordIngestDiagnosticsBestEffort } from './analytics-ingest-diagnostics.service';
 import { analyticsEventScope, analyticsSessionScope, analyticsEventScopeFilters, analyticsSessionScopeFilters } from './analytics-scope';
+import { rangeUniqueVisitorsSql, dailyUniqueVisitorsSql } from './analytics-unique-visitors';
 import logger from '../../lib/logger';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -524,7 +525,13 @@ function resolveRange(input: OverviewRangeInput) {
   return { start, endExclusive, prevStart: parseDateRangeStart(previousStart)!, dates, prevDates };
 }
 
-/** 带站点 / 应用 / 环境范围的新用户：按该范围内首次事件时间判断，避免画像全局口径污染筛选结果。 */
+/**
+ * 带站点 / 应用 / 环境范围的新用户：按该范围内首次事件时间判断，避免画像全局口径污染筛选结果。
+ *
+ * 1M 事件 / 90 天压测：全历史 `MIN(created_at)` 约 0.25–0.30s；改为“窗口扫描 + NOT EXISTS”
+ * 会为每个用户增加一次历史探测，反而约 0.67s。因此保留全历史聚合；到 10M 级或
+ * 单用户事件密度显著上升时再评估按范围维护首见时间表。
+ */
 async function countScopedNewUsers(start: Date, end: Date, scope: OverviewRangeInput): Promise<number> {
   const where = buildWhere(
     ...analyticsEventScopeFilters(scope),
@@ -554,15 +561,17 @@ export async function getOverview(input: OverviewRangeInput) {
   const sessScope = (s: Date, e: Date) =>
     buildWhere(and(gte(analyticsSessions.startedAt, s), lt(analyticsSessions.startedAt, e)), ...analyticsSessionScopeFilters(input), analyticsSessionScope());
 
-  const eventAgg = (s: Date, e: Date) =>
-    db
+  const eventAgg = (s: Date, e: Date) => {
+    const where = evScope(s, e);
+    return db
       .select({
         pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
-        uv: uniqueVisitors,
+        uv: rangeUniqueVisitorsSql(where!),
         events: sql<number>`COUNT(*)::int`,
       })
       .from(userEvents)
-      .where(evScope(s, e));
+      .where(where);
+  };
 
   const sessionAgg = (s: Date, e: Date) =>
     db
@@ -718,31 +727,41 @@ async function trendPointsForDates(dates: string[], scope?: { siteId?: number; a
       ...analyticsEventScopeFilters(scope ?? {}),
       analyticsEventScope(),
     );
-    const rows = await db
-      .select({
-        day: localDate(userEvents.createdAt),
-        pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
-        uv: uniqueVisitors,
-        events: sql<number>`COUNT(*)::int`,
-      })
-      .from(userEvents)
-      .where(where)
-      .groupBy(sql`1`);
-
     const missingSet = new Set(missing);
+    // UV 单独做「日 + tenant + distinct」哈希聚合：与 PV/事件数混在一个 Aggregate 时
+    // 会退化为排序聚合，30 天范围需要排序数十万字符串。tenant_id 保留在分组里，
+    // 与 uniqueVisitors 的平台跨租户口径一致。
+    const [rows, uvRows, sessions] = await Promise.all([
+      db
+        .select({
+          day: localDate(userEvents.createdAt),
+          pv: sql<number>`COUNT(*) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
+          events: sql<number>`COUNT(*)::int`,
+        })
+        .from(userEvents)
+        .where(where)
+        .groupBy(sql`1`),
+      db.execute(dailyUniqueVisitorsSql(where!)) as unknown as Promise<Array<{ day: string; uv: number }>>,
+      db.select({ day: localDate(analyticsSessions.startedAt), n: sql<number>`COUNT(*)::int` })
+        .from(analyticsSessions)
+        .where(buildWhere(
+          gte(analyticsSessions.startedAt, rawStart),
+          lt(analyticsSessions.startedAt, endExclusive),
+          ...analyticsSessionScopeFilters(scope ?? {}),
+          analyticsSessionScope(),
+        ))
+        .groupBy(sql`1`),
+    ]);
+
     for (const r of rows) {
       if (!missingSet.has(r.day)) continue;
-      byDay.set(r.day, { pv: Number(r.pv), uv: Number(r.uv), sessions: 0, events: Number(r.events) });
+      byDay.set(r.day, { pv: Number(r.pv), uv: 0, sessions: 0, events: Number(r.events) });
     }
-    const sessions = await db.select({ day: localDate(analyticsSessions.startedAt), n: sql<number>`COUNT(*)::int` })
-      .from(analyticsSessions)
-      .where(buildWhere(
-        gte(analyticsSessions.startedAt, rawStart),
-        lt(analyticsSessions.startedAt, endExclusive),
-        ...analyticsSessionScopeFilters(scope ?? {}),
-        analyticsSessionScope(),
-      ))
-      .groupBy(sql`1`);
+    for (const r of uvRows) {
+      if (!missingSet.has(r.day)) continue;
+      const item = byDay.get(r.day) ?? { pv: 0, uv: 0, sessions: 0, events: 0 };
+      byDay.set(r.day, { ...item, uv: Number(r.uv) });
+    }
     for (const r of sessions) {
       if (!missingSet.has(r.day)) continue;
       const item = byDay.get(r.day) ?? { pv: 0, uv: 0, sessions: 0, events: 0 };
