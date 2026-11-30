@@ -23,7 +23,7 @@ import { getSettings } from '../../lib/settings';
 import { notifyWithin } from '../messaging/notification-outbox.service';
 import logger from '../../lib/logger';
 import { requireReconAccount, requireStatementPeriod, requireStatement, requireReconCase, assertReconWriteScope,
-  reconNotificationPolicy, notifyReconFailure, RECON_DOWNLOAD_TASK, RECON_IMPORT_TASK, RECON_COMPARE_TASK, RECON_COMPENSATE_TASK } from './payment-recon-common';
+  reconNotificationPolicy, notifyReconFailure, parseBillTimestamp, RECON_DOWNLOAD_TASK, RECON_IMPORT_TASK, RECON_COMPARE_TASK, RECON_COMPENSATE_TASK } from './payment-recon-common';
 import { archiveStatement, statementArtifact, readStatementFileBytes } from './payment-statement-storage.service';
 import { executeReconRun, loadTradeFacts, statementDateBounds } from './payment-recon-engine.service';
 
@@ -166,23 +166,20 @@ function sumEntries(entries: ReconciliationEntry[]) {
 }
 
 /** 账单时间是无时区的当地钟点，必须按渠道账户 billTimezone 解释后落 timestamptz。 */
-function parseBillTimestamp(value: string, timeZone: string): Date {
-  const parsed = dayjs.tz(value, timeZone);
-  return parsed.isValid() ? parsed.toDate() : new Date(value);
-}
-
 async function publishStatement(statementId: number, period: PaymentStatementPeriodRow, entries: ReconciliationEntry[], parserVersion: string, suppliedSummary: Record<string, unknown>, ctx: TaskRunContext, billTimezone: string) {
   assertUniqueReconciliationEntries(entries);
   const summary = sumEntries(entries);
   for (const key of ['entryCount', 'incomeAmount', 'expenseAmount', 'paymentAmount', 'refundAmount', 'feeAmount'] as const) {
     if (suppliedSummary[key] != null && String(suppliedSummary[key]) !== String(summary[key])) throw new ProviderBillError('integrity', `账单汇总校验不通过：${key}`);
   }
-  for (const entry of entries) {
+  const entryTimes = entries.map(entry => {
     if (entry.currency !== period.currency) throw new ProviderBillError('integrity', '账单币种与账期不一致');
-    if (!Number.isFinite(Date.parse(entry.occurredAt))) throw new ProviderBillError('format', '明细缺少有效业务时间');
+    const occurredAt = parseBillTimestamp(entry.occurredAt, billTimezone);
+    if (!Number.isFinite(occurredAt.getTime())) throw new ProviderBillError('format', '明细缺少有效业务时间');
     // Ownership is derived from actual orders; caller-supplied applicationId is never authoritative.
     entry.applicationId = null;
-  }
+    return occurredAt;
+  });
   const aliases = await db.select({ no: paymentOrders.outTradeNo, ref: paymentOrders.channelTradeNo, appId: paymentOrders.appId }).from(paymentOrders)
     .where(and(eq(paymentOrders.channelAccountId, period.accountId), exactTenantCondition(paymentOrders.tenantId, period.tenantId)));
   const byOrder = new Map(aliases.map((o) => [o.no, o.appId]));
@@ -204,7 +201,7 @@ async function publishStatement(statementId: number, period: PaymentStatementPer
           statementId, entryKey: entry.entryKey, type: entry.type, merchantOrderNo: entry.merchantOrderNo,
           merchantRefundNo: entry.merchantRefundNo, providerTransactionId: entry.providerTransactionId, providerRefundId: entry.providerRefundId,
           reference: entry.reference, currency: entry.currency, amount: BigInt(entry.amount), direction: entry.direction, status: entry.status,
-          occurredAt: parseBillTimestamp(entry.occurredAt, billTimezone), applicationId: (entry.merchantOrderNo ? byOrder.get(entry.merchantOrderNo) : undefined)
+          occurredAt: entryTimes[offset + i], applicationId: (entry.merchantOrderNo ? byOrder.get(entry.merchantOrderNo) : undefined)
             ?? (entry.providerTransactionId ? byReference.get(entry.providerTransactionId) : undefined) ?? null,
           raw: entry.raw ?? {}, lineNo: typeof entry.raw?.lineNo === 'number' ? entry.raw.lineNo : offset + i + 1,
           feeAmount: entry.feeAmount == null ? null : BigInt(entry.feeAmount), netAmount: entry.netAmount == null ? null : BigInt(entry.netAmount),

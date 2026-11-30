@@ -233,7 +233,9 @@ export const paymentHandlers = [
   mock(paymentOrderContract.orders, ({ query, ok, paginate }) => {
     const filtered = mockPaymentOrders.filter(
       (o) =>
-        includesKeyword(query.keyword, o.orderNo, o.subject) &&
+        includesKeyword(query.keyword, o.orderNo, o.outTradeNo, o.bizId, o.channelTradeNo, o.subject)
+        || query.keyword === mockPaymentNos.get(paymentBusinessKey(o)),
+    ).filter((o) =>
         matchesFilter(o.channel, query.channel) &&
         matchesFilter(o.status, query.status) &&
         matchesFilter(o.bizType, query.bizType) &&

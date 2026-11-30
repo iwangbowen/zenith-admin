@@ -72,7 +72,7 @@ export type CreatePaymentResponse = z.infer<typeof createPaymentResponseSchema>;
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const paymentOrderListQuery = paginationQuery.extend({
-  keyword: keywordQuery(),
+  keyword: keywordQuery('支付单号 / 渠道尝试号 / 业务单号 / 渠道流水号 / 标题'),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: queryEnum(PAYMENT_ORDER_STATUSES),
   payMethod: queryEnum(PAYMENT_CASHIER_METHODS),

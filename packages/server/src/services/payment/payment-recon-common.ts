@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { paymentChannelAccounts, paymentStatementPeriods, paymentStatements, paymentReconCases, users } from '../../db/schema';
@@ -13,6 +14,17 @@ export const RECON_DOWNLOAD_TASK = 'payment-statement-download';
 export const RECON_IMPORT_TASK = 'payment-statement-import';
 export const RECON_COMPARE_TASK = 'payment-reconcile';
 export const RECON_COMPENSATE_TASK = 'payment-recon-compensate';
+
+export function parseBillTimestamp(value: string, timeZone: string): Date {
+  // 带 UTC 偏移的账单时间已表示确定时刻，只给当地钟点补渠道时区。
+  const timestamp = value.trim();
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp)) return new Date(timestamp);
+  try {
+    return dayjs.tz(timestamp, timeZone).toDate();
+  } catch {
+    return new Date(NaN);
+  }
+}
 export async function requireReconAccount(id: number) {
   const [row] = await db.select().from(paymentChannelAccounts).where(and(eq(paymentChannelAccounts.id, id), tenantCondition(paymentChannelAccounts, currentUser()))).limit(1);
   return requireRow(row, '渠道账户不存在');

@@ -16,7 +16,7 @@ const complaintSchema = z.object({
   complaint_time: z.iso.datetime({ offset: true }),
   complaint_state: z.enum(['PENDING', 'PROCESSING', 'PROCESSED']),
   complaint_detail: z.string().optional(),
-  complainted_mchid: z.string().min(1),
+  complainted_mchid: z.string().min(1).optional(),
   complaint_order_info: z.array(orderInfo).default([]),
   payer_openid: z.string().max(128).optional(),
   user_complaint_times: z.int().nonnegative().optional(),
@@ -29,7 +29,7 @@ export type WechatComplaint = z.output<typeof complaintSchema>;
 export async function getWechatComplaint(ctx: AdapterContext, complaintId: string): Promise<WechatComplaint> {
   const response = await wechatRequest(ctx, 'GET', `${endpoint}/${encodeURIComponent(complaintId)}`);
   const complaint = complaintSchema.parse(response);
-  if (complaint.complaint_id !== complaintId || complaint.complainted_mchid !== ctx.config.wechatMchId) {
+  if (complaint.complaint_id !== complaintId || (complaint.complainted_mchid && complaint.complainted_mchid !== ctx.config.wechatMchId)) {
     throw new HTTPException(409, { message: '微信投诉单号或商户号与请求不一致' });
   }
   return complaint;

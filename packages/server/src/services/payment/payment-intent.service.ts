@@ -1,11 +1,36 @@
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { paymentIntents, paymentOrders, type PaymentIntentRow, type PaymentOrderRow } from '../../db/schema';
+import { paymentAttemptRequests, paymentIntents, paymentOrders, type PaymentIntentRow, type PaymentOrderRow } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { requireRow } from '../../lib/db-assert';
 import { exactTenantCondition } from '../../lib/tenant';
 
 export const ACTIVE_PAYMENT_ATTEMPTS = ['pending', 'paying', 'unknown'] as const;
+
+type RequestScope = Pick<PaymentIntentRow, 'tenantId' | 'appId'>;
+
+export async function findPaymentAttemptRequest(executor: DbExecutor, scope: RequestScope, key: string | null) {
+  if (!key) return undefined;
+  const [row] = await executor.select({
+    attemptId: paymentAttemptRequests.attemptId, requestHash: paymentAttemptRequests.requestHash,
+  }).from(paymentAttemptRequests).where(and(
+    exactTenantCondition(paymentAttemptRequests.tenantId, scope.tenantId),
+    eq(paymentAttemptRequests.appId, scope.appId), eq(paymentAttemptRequests.idempotencyKey, key),
+  )).limit(1);
+  return row;
+}
+
+export async function bindPaymentAttemptRequest(tx: DbTransaction, attempt: PaymentOrderRow, key: string | null, requestHash: string) {
+  if (!key) return;
+  const [inserted] = await tx.insert(paymentAttemptRequests).values({
+    appId: attempt.appId, tenantId: attempt.tenantId, attemptId: attempt.id, idempotencyKey: key, requestHash,
+  }).onConflictDoNothing().returning({ id: paymentAttemptRequests.id });
+  if (inserted) return;
+  const existing = await findPaymentAttemptRequest(tx, attempt, key);
+  if (existing?.attemptId !== attempt.id || existing.requestHash !== requestHash) {
+    throw new HTTPException(409, { message: '同一幂等键对应的支付请求不一致' });
+  }
+}
 
 type IntentInput = Pick<PaymentIntentRow, 'tenantId' | 'appId' | 'environment' | 'kind' | 'bizType' | 'bizId' | 'receivableKey' | 'amount' | 'currency'>;
 

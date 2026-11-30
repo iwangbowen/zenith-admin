@@ -1,11 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reconcileEntries, type ReconciliationEntry } from '@zenith/shared/payment';
+import { drizzle } from 'drizzle-orm/pg-proxy';
+import type { PaymentStatementPeriodRow } from '../../db/schema';
+import type { DbExecutor } from '../../db/types';
 
 vi.mock('../../db', () => ({ db: {} }));
 vi.mock('../../lib/context', () => ({ currentUser: vi.fn() }));
 vi.mock('./payment-recon-common', () => ({ assertReconWriteScope: vi.fn(), requireReconAccount: vi.fn(), reconJson: vi.fn() }));
 
-import { applyFundFactAdjustments, balanceDifference, bankFactsFromAllocations, validateBankAllocationAmounts } from './payment-recon-funds.service';
+import { applyFundFactAdjustments, balanceDifference, bankFactsFromAllocations, loadFundBalanceSnapshot, loadFundFacts, validateBankAllocationAmounts } from './payment-recon-funds.service';
+
+it('binds the statement window as timestamps when payout facts use the verified provider date', async () => {
+  const query = vi.fn(async (_statement: string, _params: unknown[]) => ({ rows: [] }));
+  const executor = drizzle(query, { casing: 'snake_case' }) as unknown as DbExecutor;
+  const period = { billDate: '2026-09-17', accountId: 1, tenantId: null, currency: 'CNY' } as PaymentStatementPeriodRow;
+  await loadFundFacts(executor, period, 'Asia/Shanghai');
+  await loadFundBalanceSnapshot(executor, period, 'Asia/Shanghai');
+  for (const [statement, params] of query.mock.calls) {
+    expect(statement).toContain('"paid_out_at"');
+    expect(params).toEqual(expect.arrayContaining(['2026-09-16T16:00:00.000Z', '2026-09-17T16:00:00.000Z']));
+    expect(params.some(param => param instanceof Date)).toBe(false);
+  }
+});
 
 function bankRow(id: number, amount: bigint, direction: 'in' | 'out' = 'in') {
   return { id, entryKey: `bank:${id}`, type: 'settlement' as const, reference: `REFERENCE${id}`, currency: 'CNY', amount,

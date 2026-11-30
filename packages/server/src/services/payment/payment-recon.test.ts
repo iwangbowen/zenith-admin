@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { assertUniqueReconciliationEntries, parseReconciliationCsv, reconcileEntries, serializeReconciliationCsv, type ReconciliationEntry } from '@zenith/shared/payment';
+import { parseBillTimestamp } from './payment-recon-common';
 
 const payment = (order: string, appId: number): ReconciliationEntry => ({ entryKey: `local:${order}`, type: 'payment', merchantOrderNo: order,
   providerTransactionId: `P${order}`, currency: 'CNY', amount: '10000', direction: 'in', status: 'success',
   occurredAt: '2026-09-17T10:00:00+08:00', applicationId: appId, accountId: 5 });
 
 describe('account-scoped reconciliation and imports', () => {
+  it('preserves explicit offsets and applies the account timezone to local bill timestamps', () => {
+    expect(parseBillTimestamp('2026-11-29T14:15:00+08:00', 'Asia/Shanghai').toISOString()).toBe('2026-11-29T06:15:00.000Z');
+    expect(parseBillTimestamp('2026-11-29T06:15:00Z', 'Asia/Shanghai').toISOString()).toBe('2026-11-29T06:15:00.000Z');
+    expect(parseBillTimestamp('2026-11-29 14:15:00', 'Asia/Shanghai').toISOString()).toBe('2026-11-29T06:15:00.000Z');
+  });
   it('matches one merchant bill across multiple applications without inventing channel-only records', () => {
     const local = [payment('A', 11), payment('B', 12)];
     const provider = local.map((entry) => ({ ...entry, entryKey: `provider:${entry.providerTransactionId}`, applicationId: null }));

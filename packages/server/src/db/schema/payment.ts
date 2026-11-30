@@ -185,7 +185,6 @@ export const paymentOrders = pgTable('payment_orders', {
   returnUrl: varchar({ length: 512 }),
   notifyData: text(),
   errorMessage: varchar({ length: 512 }),
-  idempotencyKey: varchar({ length: 128 }),
   requestHash: varchar({ length: 64 }),
   version: integer().notNull().default(0),
   tenantId: tenantIdColumn(),
@@ -200,9 +199,6 @@ export const paymentOrders = pgTable('payment_orders', {
   uniqueIndex('payment_orders_fulfilled_intent_uq')
     .on(t.intentId)
     .where(sql`${t.paidAt} is not null and ${t.exceptionalPayment} = false`),
-  uniqueIndex('payment_orders_idempotency_scope_uq')
-    .on(sql`coalesce(${t.tenantId}, 0)`, sql`coalesce(${t.appId}, 0)`, t.idempotencyKey)
-    .where(sql`${t.idempotencyKey} is not null`),
   index('payment_orders_biz_idx').on(t.tenantId, t.appId, t.bizType, t.bizId, t.currency),
   index('payment_orders_config_out_trade_idx').on(t.channelConfigId, t.outTradeNo),
   index('payment_orders_status_idx').on(t.status),
@@ -215,6 +211,20 @@ export const paymentOrders = pgTable('payment_orders', {
 export type PaymentOrderRow = typeof paymentOrders.$inferSelect;
 
 export type NewPaymentOrder = typeof paymentOrders.$inferInsert;
+
+/** 每个已接受的下单请求都绑定一次渠道尝试，包括复用进行中尝试的请求。 */
+export const paymentAttemptRequests = pgTable('payment_attempt_requests', {
+  id: idColumn(),
+  appId: integer().notNull().references(() => paymentApps.id, { onDelete: 'restrict' }),
+  attemptId: integer().notNull().references(() => paymentOrders.id, { onDelete: 'restrict' }),
+  idempotencyKey: varchar({ length: 128 }).notNull(),
+  requestHash: varchar({ length: 64 }).notNull(),
+  tenantId: tenantIdColumn('restrict'),
+  createdAt: timestamptz().defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex('payment_attempt_requests_scope_uq').on(sql`coalesce(${t.tenantId}, 0)`, t.appId, t.idempotencyKey),
+  index('payment_attempt_requests_attempt_idx').on(t.attemptId),
+]);
 
 // ─── 支付退款表 ───────────────────────────────────────────────────────────────
 export const paymentRefunds = pgTable('payment_refunds', {

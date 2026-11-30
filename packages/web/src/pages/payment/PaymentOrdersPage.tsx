@@ -350,7 +350,7 @@ export default function PaymentOrdersPage() {
             </StatGrid>
           )}
           <ListSearchToolbar
-            keyword={<KeywordInput placeholder="订单号/标题..." {...bindKeyword('keyword')} width={180} />}
+            keyword={<KeywordInput placeholder="支付单号 / 业务单号 / 标题" {...bindKeyword('keyword')} width={250} />}
             filters={(
               <>
                 <KeywordInput placeholder="业务类型" width={120} {...bindKeyword('bizType')} />

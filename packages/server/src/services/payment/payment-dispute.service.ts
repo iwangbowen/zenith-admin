@@ -368,7 +368,7 @@ export async function approveWechatComplaintBeforeRefund(refundNo: string, tenan
 }
 
 async function ingestWechatComplaint(channel: PaymentChannelConfigRow, complaint: WechatComplaint): Promise<boolean> {
-  if (complaint.complainted_mchid !== channel.wechatMchId) return false;
+  if (complaint.complainted_mchid && complaint.complainted_mchid !== channel.wechatMchId) return false;
   const identities = complaint.complaint_order_info.flatMap(item => {
     if (item.out_trade_no && item.transaction_id) return [and(eq(paymentOrders.outTradeNo, item.out_trade_no), eq(paymentOrders.channelTradeNo, item.transaction_id))];
     if (item.out_trade_no) return [eq(paymentOrders.outTradeNo, item.out_trade_no)];

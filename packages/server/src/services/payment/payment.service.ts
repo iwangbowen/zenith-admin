@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 内部负责：解析渠道配置、解密密钥组装 AdapterContext、订单状态机、事务落库、
  * 回调验签后处理、发支付事件。所有渠道差异封装在适配器内，业务层无感知。
  */
-import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { createHash, randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -38,7 +38,7 @@ import { assertPaymentEngineConfig, resolvePaymentChannelConfig } from './paymen
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { pickEntity } from '../../lib/entity-map';
-import { ensurePaymentIntentWithin, findActiveAttempt, findSuccessfulAttempt, paymentIntentBusinessScope } from './payment-intent.service';
+import { bindPaymentAttemptRequest, ensurePaymentIntentWithin, findActiveAttempt, findPaymentAttemptRequest, findSuccessfulAttempt, paymentIntentBusinessScope } from './payment-intent.service';
 import { postSystemJournalWithin } from './payment-journal.service';
 import { formatNullableDateTime } from '../../lib/datetime';
 
@@ -281,8 +281,6 @@ interface InternalCreatePaymentInput extends CreatePaymentInput {
 }
 
 
-type PaymentOrderScope = { tenantId: number | null; appId: number; currency: string };
-
 function hashPaymentRequest(input: InternalCreatePaymentInput, userId: number | null): string {
   return createHash('sha256').update(JSON.stringify({
     bizType: input.bizType,
@@ -300,16 +298,6 @@ function hashPaymentRequest(input: InternalCreatePaymentInput, userId: number | 
     couponMemberId: input.couponMemberId ?? null,
     returnUrl: input.returnUrl ?? null,
   })).digest('hex');
-}
-
-async function findIdempotentAttempt(executor: DbExecutor, scope: PaymentOrderScope, key: string | null) {
-  if (!key) return undefined;
-  const [row] = await executor.select().from(paymentOrders).where(and(
-    exactTenantCondition(paymentOrders.tenantId, scope.tenantId),
-    eq(paymentOrders.appId, scope.appId),
-    eq(paymentOrders.idempotencyKey, key),
-  )).limit(1);
-  return row;
 }
 
 async function markOrderUnknown(order: PaymentOrderRow, error: unknown): Promise<void> {
@@ -361,6 +349,7 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   await assertMethodEnabled(input.payMethod, tenantId);
   const userId = input.userId ?? user?.userId ?? null;
   const idempotencyKey = input.idempotencyKey?.trim() || null;
+  if (idempotencyKey && idempotencyKey.length > 128) throw new HTTPException(400, { message: '幂等键不能超过 128 字符' });
   const requestHash = hashPaymentRequest(input, userId);
   const intentInput = {
     ...scope,
@@ -373,15 +362,15 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   };
 
   const [intent] = await db.select().from(paymentIntents).where(paymentIntentBusinessScope(intentInput)).limit(1);
-  const previousRequest = await findIdempotentAttempt(db, scope, idempotencyKey);
-  if (previousRequest && (previousRequest.requestHash !== requestHash || previousRequest.intentId !== intent?.id)) {
+  const previousRequest = await findPaymentAttemptRequest(db, scope, idempotencyKey);
+  if (previousRequest && (previousRequest.requestHash !== requestHash || !intent)) {
     throw new HTTPException(409, { message: '同一幂等键对应的支付参数不一致' });
   }
   if (intent) {
     if (intent.amount !== input.amount || intent.cancelledAt) throw new HTTPException(409, { message: '应收金额已固定或支付单已取消' });
     if (await findSuccessfulAttempt(db, intent)) throw new HTTPException(409, { message: '该业务应收已支付', cause: { paymentNo: intent.paymentNo } });
     const active = await findActiveAttempt(db, intent);
-    if (previousRequest && previousRequest.id !== active?.id) {
+    if (previousRequest && previousRequest.attemptId !== active?.id) {
       throw new HTTPException(409, { message: '原支付尝试已结束，请使用新的请求标识重新发起' });
     }
     if (active && (active.requestHash !== requestHash || (active.expiredAt && active.expiredAt <= new Date())
@@ -413,18 +402,22 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
     if (await findSuccessfulAttempt(tx, lockedIntent)) throw new HTTPException(409, { message: '该业务应收已支付' });
     await assertNoPendingRiskReview({ ...scope, bizType: input.bizType, bizId: input.bizId }, tx);
     const active = await findActiveAttempt(tx, lockedIntent);
-    const existingRequest = await findIdempotentAttempt(tx, scope, idempotencyKey);
-    if (existingRequest && (existingRequest.id !== active?.id || existingRequest.requestHash !== requestHash)) {
+    const existingRequest = await findPaymentAttemptRequest(tx, scope, idempotencyKey);
+    if (existingRequest && (existingRequest.attemptId !== active?.id || existingRequest.requestHash !== requestHash)) {
       throw new HTTPException(409, { message: '幂等请求已对应另一次渠道尝试' });
     }
     if (active) {
       if (active.requestHash !== requestHash || (active.expiredAt && active.expiredAt <= new Date())) {
         throw new HTTPException(409, { message: '支付尝试已变化，请刷新后重试' });
       }
-      if (active.status === 'paying' && active.payParams) return { intent: lockedIntent, attempt: active, replayed: true as const };
+      if (active.status === 'paying' && active.payParams) {
+        await bindPaymentAttemptRequest(tx, active, idempotencyKey, requestHash);
+        return { intent: lockedIntent, attempt: active, replayed: true as const };
+      }
       if (active.submittedAt || active.status !== 'pending') {
         throw new HTTPException(409, { message: '正在确认渠道受理结果，请先查单' });
       }
+      await bindPaymentAttemptRequest(tx, active, idempotencyKey, requestHash);
       const [claimedAttempt] = await tx.update(paymentOrders).set({
         submittedAt: new Date(), version: sql`${paymentOrders.version} + 1`,
       }).where(and(eq(paymentOrders.id, active.id), exactTenantCondition(paymentOrders.tenantId, tenantId))).returning();
@@ -448,9 +441,10 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
       credentialVersion: channelConfig.credentialVersion, appId, payMethod: input.payMethod, userId,
       openId: input.openId ?? null, clientIp: input.clientIp ?? null, departmentId: operator?.departmentId ?? null,
       expiredAt: new Date(Date.now() + input.expireMinutes * 60_000), returnUrl: input.returnUrl ?? null,
-      tenantId, idempotencyKey, requestHash, submittedAt: riskDecision.action === 'review' ? null : new Date(),
+      tenantId, requestHash, submittedAt: riskDecision.action === 'review' ? null : new Date(),
     }).onConflictDoNothing().returning();
-    if (!attempt) throw new HTTPException(409, { message: '支付幂等键已被使用，请重新查询支付单' });
+    if (!attempt) throw new HTTPException(409, { message: '渠道尝试发生冲突，请重新查询支付单' });
+    await bindPaymentAttemptRequest(tx, attempt, idempotencyKey, requestHash);
     await attachBusinessNumber(tx, { scene: 'payment.order', tenantId, number: orderNo, businessKey: String(attempt.id) });
     const review = riskDecision.action === 'review' ? await suspendOrderForReview(tx, attempt, riskDecision, riskInput) : null;
     return { intent: lockedIntent, attempt, replayed: false as const, review };
@@ -1307,8 +1301,15 @@ export async function buildOrdersWhere(q: PaymentOrderListFilter, executor: DbEx
   const user = currentUser();
   const tc = tenantCondition(paymentOrders, user);
   const scope = await getDataScopeCondition({ currentUserId: user.userId, deptColumn: paymentOrders.departmentId, ownerColumn: paymentOrders.createdBy, executor });
+  const paymentNo = paymentAttemptGroupSchema.shape.paymentNo.safeParse(q.keyword?.trim());
+  const keyword = q.keyword ? or(
+    keywordCondition(q.keyword, [paymentOrders.orderNo, paymentOrders.outTradeNo, paymentOrders.subject, paymentOrders.bizId, paymentOrders.channelTradeNo]),
+    paymentNo.success ? exists(executor.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
+      eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.paymentNo, paymentNo.data),
+    ))) : undefined,
+  ) : undefined;
   return buildWhere(
-    keywordCondition(q.keyword, [paymentOrders.orderNo, paymentOrders.outTradeNo, paymentOrders.subject]),
+    keyword,
     q.status ? eq(paymentOrders.status, q.status) : undefined,
     q.channel ? eq(paymentOrders.channel, q.channel) : undefined,
     q.payMethod ? eq(paymentOrders.payMethod, q.payMethod) : undefined,
