@@ -1,4 +1,4 @@
-import { pgTable, varchar, pgEnum, integer, bigint, boolean, unique, uniqueIndex, text, index, jsonb, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, bigint, boolean, unique, uniqueIndex, text, index, jsonb, check, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type { CreatePaymentResult } from '@zenith/shared/payment';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, timestamptz } from './common';
@@ -115,9 +115,32 @@ export const paymentChannelCredentialVersions = pgTable('payment_channel_credent
   createdAt: timestamptz().defaultNow().notNull(),
 }, (t) => [unique('payment_channel_credential_versions_config_version_uq').on(t.channelConfigId, t.version)]);
 
-// ─── 支付订单表（核心交易表）──────────────────────────────────────────────────
+/** 一笔业务应收只允许有一个支付单。渠道流水、凭据和支付参数归属尝试。 */
+export const paymentIntents = pgTable('payment_intents', {
+  id: idColumn(),
+  paymentNo: uuid().defaultRandom().notNull().unique('payment_intents_payment_no_uq'),
+  appId: integer().notNull().references(() => paymentApps.id, { onDelete: 'restrict' }),
+  environment: paymentChannelEnvironmentEnum().notNull(),
+  kind: varchar({ length: 16 }).$type<'checkout' | 'deduction' | 'capture'>().notNull(),
+  bizType: varchar({ length: 64 }).notNull(),
+  bizId: varchar({ length: 128 }).notNull(),
+  receivableKey: varchar({ length: 256 }).notNull(),
+  amount: integer().notNull(),
+  currency: varchar({ length: 8 }).notNull(),
+  cancelledAt: timestamptz(),
+  tenantId: tenantIdColumn('restrict'),
+  ...auditColumns(),
+  ...timestampColumns(),
+}, (t) => [
+  uniqueIndex('payment_intents_business_uq').on(sql`coalesce(${t.tenantId}, 0)`, t.appId, t.environment, t.kind, t.bizType, t.receivableKey, t.currency),
+  check('payment_intents_positive_amount', sql`${t.amount} > 0`),
+]);
+export type PaymentIntentRow = typeof paymentIntents.$inferSelect;
+
+// ─── 渠道支付尝试 ─────────────────────────────────────────────────────────────
 export const paymentOrders = pgTable('payment_orders', {
   id: idColumn(),
+  intentId: integer().notNull().references(() => paymentIntents.id, { onDelete: 'restrict' }),
   credentialVersion: integer().notNull().default(1),
   channelAccountId: integer().notNull().references(() => paymentChannelAccounts.id, { onDelete: 'restrict' }),
   orderNo: varchar({ length: 64 }).notNull().unique('payment_orders_order_no_unique'),
@@ -135,6 +158,10 @@ export const paymentOrders = pgTable('payment_orders', {
   appId: integer().notNull().references(() => paymentApps.id, { onDelete: 'restrict' }),
   payMethod: paymentMethodEnum().notNull(),
   status: paymentOrderStatusEnum().notNull().default('pending'),
+  submittedAt: timestamptz(),
+  payParams: jsonb().$type<CreatePaymentResult>(),
+  exceptionalPayment: boolean().notNull().default(false),
+  superseded: boolean().notNull().default(false),
   userId: integer().references(() => users.id, { onDelete: 'set null' }),
   openId: varchar({ length: 128 }),
   clientIp: varchar({ length: 64 }),
@@ -163,11 +190,13 @@ export const paymentOrders = pgTable('payment_orders', {
   ...timestampColumns(),
 }, (t) => [index('payment_orders_user_idx').on(t.userId), index('payment_orders_tenant_idx').on(t.tenantId), 
   unique('payment_orders_account_out_trade_no_uq').on(t.channelAccountId, t.outTradeNo),
-  // 业务幂等：同一业务单（bizType+bizId）最多存在一笔进行中订单（pending/paying），
-  // 并发下单时唯一冲突由 createPayment 捕获后复用已有活跃单
-  uniqueIndex('payment_orders_active_biz_uq')
-    .on(sql`coalesce(${t.tenantId}, 0)`, sql`coalesce(${t.appId}, 0)`, t.bizType, t.bizId, t.currency)
+  index('payment_orders_intent_idx').on(t.intentId),
+  uniqueIndex('payment_orders_active_attempt_uq')
+    .on(t.intentId)
     .where(sql`${t.status} in ('pending', 'paying', 'unknown')`),
+  uniqueIndex('payment_orders_fulfilled_intent_uq')
+    .on(t.intentId)
+    .where(sql`${t.paidAt} is not null and ${t.exceptionalPayment} = false`),
   uniqueIndex('payment_orders_idempotency_scope_uq')
     .on(sql`coalesce(${t.tenantId}, 0)`, sql`coalesce(${t.appId}, 0)`, t.idempotencyKey)
     .where(sql`${t.idempotencyKey} is not null`),

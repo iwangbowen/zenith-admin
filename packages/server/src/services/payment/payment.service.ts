@@ -12,19 +12,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { paymentChannelConfigs, paymentApps, paymentNotifyLogs, paymentOrders, paymentRefunds, paymentSharingOrders, users, type PaymentChannelConfigRow, type PaymentNotifyLogRow, type PaymentOrderRow, type PaymentRefundRow } from '../../db/schema';
+import { paymentChannelConfigs, paymentChannelCredentialVersions, paymentIntents, paymentApps, paymentNotifyLogs, paymentOrders, paymentRefunds, paymentSharingOrders, users, type PaymentChannelConfigRow, type PaymentNotifyLogRow, type PaymentOrderRow, type PaymentRefundRow } from '../../db/schema';
 import { config } from '../../config';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, currentUserOrNull, setAuditSubjects } from '../../lib/context';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../lib/tenant';
 import { getDataScopeCondition } from '../../lib/data-scope';
-import { buildWhere, dateRangeConditions, keywordCondition, nullableEq } from '../../lib/where-helpers';
+import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
 import { decryptField } from '../../lib/encryption';
-import { isPgUniqueViolation } from '../../lib/db-errors';
 import { getSettings } from '../../lib/settings';
 import logger from '../../lib/logger';
-import { PAYMENT_METHOD_CHANNEL, paymentOrderContract, paymentRefundContract, paymentNotifyLogContract, paymentOrderSchema, paymentRefundSchema, paymentNotifyLogSchema } from '@zenith/shared/payment';
-import type { CreatePaymentInput, CreatePaymentResult, CreateRefundInput, PaymentChannel, PaymentNotifyLog, PaymentOrder, PaymentOrderStatus, PaymentRefund } from '@zenith/shared/payment';
+import { PAYMENT_METHOD_CHANNEL, paymentAttemptGroupSchema, paymentOrderContract, paymentRefundContract, paymentNotifyLogContract, paymentOrderSchema, paymentRefundSchema, paymentNotifyLogSchema } from '@zenith/shared/payment';
+import type { CreatePaymentInput, CreatePaymentResponse, CreateRefundInput, PaymentChannel, PaymentNotifyLog, PaymentOrder, PaymentOrderStatus, PaymentRefund } from '@zenith/shared/payment';
 import { getAdapter } from '../../lib/payment';
 import type { AdapterContext, DecryptedSecrets, NotifyResult } from '../../lib/payment';
 import { recordEvent } from './payment-outbox.service';
@@ -33,12 +32,15 @@ import { buildPaymentEventPayload } from './payment-events';
 import { assertMethodEnabled } from './payment-method.service';
 import { recordPaymentException } from './payment-exception.service';
 import { assertNoPendingRiskReview, evaluateRisk, recordRiskHit, suspendOrderForReview, type RiskCheckInput } from './payment-risk.service';
-import { lockCouponForPayment, releaseCouponForPayment, type CouponLockResult } from './payment-coupon.service';
+import { lockCouponForPayment, releaseCouponForPaymentWithin, type CouponLockResult } from './payment-coupon.service';
 import { resolveApplicationChannelConfig } from './payment-apps.service';
 import { assertPaymentEngineConfig, resolvePaymentChannelConfig } from './payment-channel-config-resolver';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { pickEntity } from '../../lib/entity-map';
+import { ensurePaymentIntentWithin, findActiveAttempt, findSuccessfulAttempt, paymentIntentBusinessScope } from './payment-intent.service';
+import { postSystemJournalWithin } from './payment-journal.service';
+import { formatNullableDateTime } from '../../lib/datetime';
 
 // ─── 工具 ─────────────────────────────────────────────────────────────────────
 
@@ -109,7 +111,17 @@ export async function loadOrderConfig(order: PaymentOrderRow): Promise<PaymentCh
       tenantScope,
     ))
     .limit(1);
-  return row ?? null;
+  if (!row || row.channelAccountId !== order.channelAccountId) return null;
+  if (row.credentialVersion === order.credentialVersion) return row;
+  const [version] = await db.select().from(paymentChannelCredentialVersions).where(and(
+    eq(paymentChannelCredentialVersions.channelConfigId, row.id),
+    eq(paymentChannelCredentialVersions.channelAccountId, order.channelAccountId),
+    eq(paymentChannelCredentialVersions.version, order.credentialVersion),
+    exactTenantCondition(paymentChannelCredentialVersions.tenantId, order.tenantId),
+  )).limit(1);
+  const snapshot = version && decryptField(version.encryptedSnapshot);
+  if (!snapshot) return null;
+  return { ...row, ...JSON.parse(snapshot), credentialVersion: order.credentialVersion };
 }
 
 /** 订单 → 渠道配置的解析函数；批量任务可传入带缓存的实现替换默认的逐单查询 */
@@ -125,7 +137,7 @@ export type OrderConfigResolver = (order: PaymentOrderRow) => Promise<PaymentCha
 export function createOrderConfigResolver(): OrderConfigResolver {
   const cache = new Map<string, Promise<PaymentChannelConfigRow | null>>();
   return (order) => {
-    const key = `${order.channelConfigId}|${order.channel}|${order.tenantId ?? 'global'}`;
+    const key = `${order.channelConfigId}|${order.credentialVersion}|${order.tenantId ?? 'global'}`;
     const cached = cache.get(key);
     if (cached) return cached;
     const pending = loadOrderConfig(order);
@@ -155,20 +167,35 @@ async function buildOrderNoWhere(orderNo: string) {
   return buildWhere(buildWhere(eq(paymentOrders.orderNo, orderNo), tenantCondition(paymentOrders, user)), scope);
 }
 
-async function markOrderClosed(order: PaymentOrderRow): Promise<void> {
-  await db.transaction(async (tx) => {
+async function markOrderClosed(order: PaymentOrderRow, options: { replacement?: boolean; cancel?: boolean } = {}): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    if (options.cancel) {
+      await tx.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
+        eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
+      )).for('update');
+    }
     const updated = await tx
       .update(paymentOrders)
-      .set({ status: 'closed', version: sql`${paymentOrders.version} + 1` })
+      .set({ status: 'closed', superseded: options.replacement ?? false, version: sql`${paymentOrders.version} + 1` })
       .where(and(
         eq(paymentOrders.id, order.id),
         eq(paymentOrders.version, order.version),
         inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
       ))
       .returning();
-    if (updated.length === 0) return null;
+    if (updated.length === 0) return false;
+    if (options.replacement) {
+      if (order.memberCouponId != null) await releaseCouponForPaymentWithin(tx, order.memberCouponId);
+      return true;
+    }
     const finalOrder = updated[0];
-    return recordEvent(tx, { type: 'payment.closed', orderNo: finalOrder.orderNo, tenantId: finalOrder.tenantId, payload: buildPaymentEventPayload('payment.closed', finalOrder) });
+    if (options.cancel) {
+      await tx.update(paymentIntents).set({ cancelledAt: new Date() }).where(and(
+        eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
+      ));
+    }
+    await recordEvent(tx, { type: 'payment.closed', orderNo: finalOrder.orderNo, tenantId: finalOrder.tenantId, payload: buildPaymentEventPayload('payment.closed', finalOrder) });
+    return true;
   });
 }
 
@@ -213,6 +240,7 @@ async function markRefundFailed(order: PaymentOrderRow, refund: Pick<PaymentRefu
       .returning({ id: paymentRefunds.id });
     if (updated.length === 0) return null;
     await recomputeOrderRefundState(tx, order.id);
+    if (order.exceptionalPayment) return;
     return recordEvent(tx, {
       type: 'refund.failed',
       orderNo: order.orderNo,
@@ -242,6 +270,7 @@ interface InternalCreatePaymentInput extends CreatePaymentInput {
   clientIp?: string;
   tenantId?: number | null;
   idempotencyKey?: string;
+  receivableKey?: string;
   /** 服务端构造的同步回跳地址，仅允许与 PAYMENT_CASHIER_BASE_URL 同源。 */
   returnUrl?: string;
   /** 支付立减：使用的会员券 id（须与 couponMemberId 成对传入，由会员侧业务入口组装） */
@@ -250,154 +279,48 @@ interface InternalCreatePaymentInput extends CreatePaymentInput {
   couponMemberId?: number;
 }
 
-interface PaymentOrderScope {
-  tenantId: number | null;
-  appId: number | null;
-  currency: string;
-}
 
-function orderScopeConditions(scope: PaymentOrderScope) {
-  return [
-    exactTenantCondition(paymentOrders.tenantId, scope.tenantId),
-    nullableEq(paymentOrders.appId, scope.appId),
-    eq(paymentOrders.currency, scope.currency),
-  ];
-}
+type PaymentOrderScope = { tenantId: number | null; appId: number; currency: string };
 
-function hashPaymentRequest(input: InternalCreatePaymentInput, scope: PaymentOrderScope, channelConfigId: number, userId: number | null): string {
+function hashPaymentRequest(input: InternalCreatePaymentInput, userId: number | null): string {
   return createHash('sha256').update(JSON.stringify({
-    tenantId: scope.tenantId,
-    appId: scope.appId,
-    channelConfigId,
     bizType: input.bizType,
     bizId: input.bizId,
+    receivableKey: input.receivableKey ?? input.bizId,
     subject: input.subject.trim(),
     body: input.body?.trim() || null,
     amount: input.amount,
-    currency: scope.currency,
+    currency: input.currency,
     payMethod: input.payMethod,
     openId: input.openId?.trim() || null,
     userId,
-    expireMinutes: input.expireMinutes ?? 30,
+    expireMinutes: input.expireMinutes,
     memberCouponId: input.memberCouponId ?? null,
     couponMemberId: input.couponMemberId ?? null,
     returnUrl: input.returnUrl ?? null,
   })).digest('hex');
 }
 
-/** 查找同租户、应用、币种和业务单的活跃订单，与 payment_orders_active_biz_uq 对应。 */
-async function findActiveBizOrder(input: InternalCreatePaymentInput, scope: PaymentOrderScope): Promise<PaymentOrderRow | null> {
-  const [row] = await db
-    .select()
-    .from(paymentOrders)
-    .where(and(
-      ...orderScopeConditions(scope),
-      eq(paymentOrders.bizType, input.bizType),
-      eq(paymentOrders.bizId, input.bizId),
-      inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
-    ))
-    .limit(1);
-  return row ?? null;
-}
-
-async function findIdempotentOrder(key: string, scope: PaymentOrderScope): Promise<PaymentOrderRow | null> {
-  const [row] = await db
-    .select()
-    .from(paymentOrders)
-    .where(and(...orderScopeConditions(scope), eq(paymentOrders.idempotencyKey, key)))
-    .limit(1);
-  return row ?? null;
+async function findIdempotentAttempt(executor: DbExecutor, scope: PaymentOrderScope, key: string | null) {
+  if (!key) return undefined;
+  const [row] = await executor.select().from(paymentOrders).where(and(
+    exactTenantCondition(paymentOrders.tenantId, scope.tenantId),
+    eq(paymentOrders.appId, scope.appId),
+    eq(paymentOrders.idempotencyKey, key),
+  )).limit(1);
+  return row;
 }
 
 async function markOrderUnknown(order: PaymentOrderRow, error: unknown): Promise<void> {
-  await db
-    .update(paymentOrders)
-    .set({
-      status: 'unknown',
-      errorMessage: `渠道结果待确认：${errMessage(error)}`.slice(0, 500),
-      version: sql`${paymentOrders.version} + 1`,
-    })
-    .where(and(
-      eq(paymentOrders.id, order.id),
-      eq(paymentOrders.version, order.version),
-      inArray(paymentOrders.status, ['pending', 'paying']),
-    ));
-}
-
-/**
- * 下单业务幂等：同 bizType+bizId 已存在未过期活跃单时直接复用（重新生成支付参数，渠道侧同 outTradeNo 幂等）；
- * 金额/支付方式变化或已过期时，先主动查单防边界支付，再关闭旧单放行新建。
- * 返回 null 表示无可复用订单（调用方继续新建流程）。
- */
-async function reuseActiveBizOrder(input: InternalCreatePaymentInput, scope: PaymentOrderScope): Promise<{ orderNo: string; payParams: CreatePaymentResult } | null> {
-  let existing = await findActiveBizOrder(input, scope);
-  if (!existing) return null;
-  setAuditSubjects([{ type: 'payment.order', key: String(existing.id), role: 'primary' }], existing.tenantId);
-
-  if (existing.status === 'unknown') {
-    existing = await syncOrderStatus(existing);
-    if (existing.status === 'unknown') {
-      throw new HTTPException(409, { message: `该业务单渠道结果待确认，请先查单（订单号 ${existing.orderNo}）` });
-    }
-  }
-
-  const expired = existing.expiredAt != null && existing.expiredAt.getTime() <= Date.now();
-  const requestHash = hashPaymentRequest(input, scope, existing.channelConfigId, input.userId ?? currentUserOrNull()?.userId ?? null);
-  const reusable = !expired && existing.requestHash === requestHash;
-
-  if (!reusable) {
-    // 参数已变化或旧单过期：先同步渠道状态（防止用户恰好已扫码支付），再清场
-    const synced = await syncOrderStatus(existing);
-    if (synced.status === 'success' || synced.status === 'refunding' || synced.status === 'refunded') {
-      throw new HTTPException(400, { message: `该业务单已支付成功，请勿重复下单（订单号 ${existing.orderNo}）` });
-    }
-    if (synced.status === 'unknown') {
-      throw new HTTPException(409, { message: `该业务单渠道结果待确认，请先查单（订单号 ${existing.orderNo}）` });
-    }
-    if (synced.status === 'pending' || synced.status === 'paying') {
-      const config = await loadOrderConfig(synced);
-      if (!config) throw new HTTPException(409, { message: '原订单绑定的商户配置不可用，无法安全关闭' });
-      assertPaymentEngineConfig(config);
-      try {
-        await assertPaymentOperation(config, 'payment.close', synced.payMethod, synced.currency, { recovery: true });
-        await getAdapter(synced.channel).closePayment(buildAdapterContext(config), synced);
-      } catch (err) {
-        if (isOperationUnsupported(err) && synced.channel === 'unionpay') {
-          // 银联二维码没有渠道关单 API；此时已确认未支付，按本地关单处理。
-          await markOrderClosed(synced);
-          return null;
-        }
-        await markOrderUnknown(synced, err);
-        throw new HTTPException(409, { message: `原订单关单结果待确认，禁止创建新订单（订单号 ${synced.orderNo}）` });
-      }
-      await markOrderClosed(synced);
-    }
-    return null;
-  }
-
-  const config = await loadOrderConfig(existing);
-  if (!config) return null;
-  assertPaymentEngineConfig(config);
-  await assertPaymentOperation(config, 'payment.create', existing.payMethod, existing.currency);
-  try {
-    const ctx = buildAdapterContext(config);
-    assertNotifyUrl(ctx.notifyUrl, config.sandbox);
-    const payParams = await getAdapter(existing.channel).createPayment(ctx, existing);
-    await db
-      .update(paymentOrders)
-      .set({ status: 'paying', errorMessage: null, version: sql`${paymentOrders.version} + 1` })
-      .where(and(eq(paymentOrders.id, existing.id), eq(paymentOrders.version, existing.version), eq(paymentOrders.status, 'pending')));
-    logger.info('[payment] reuse active biz order', { orderNo: existing.orderNo, bizType: input.bizType, bizId: input.bizId });
-    return { orderNo: existing.orderNo, payParams };
-  } catch (err) {
-    // 渠道重下单失败可能因原单已被支付/受理，同步一次状态后再决定
-    const synced = await syncOrderStatus(existing);
-    if (synced.status === 'success' || synced.status === 'refunding' || synced.status === 'refunded') {
-      throw new HTTPException(400, { message: `该业务单已支付成功，请勿重复下单（订单号 ${existing.orderNo}）` });
-    }
-    await markOrderUnknown(existing, err);
-    throw new HTTPException(409, { message: `支付请求结果待确认，请勿重复下单（订单号 ${existing.orderNo}）` });
-  }
+  await db.update(paymentOrders).set({
+    status: 'unknown',
+    errorMessage: `渠道结果待确认：${errMessage(error)}`.slice(0, 500),
+    version: sql`${paymentOrders.version} + 1`,
+  }).where(and(
+    eq(paymentOrders.id, order.id),
+    eq(paymentOrders.version, order.version),
+    inArray(paymentOrders.status, ['pending', 'paying']),
+  ));
 }
 
 function assertInternalReturnUrl(returnUrl?: string): void {
@@ -416,178 +339,137 @@ function assertInternalReturnUrl(returnUrl?: string): void {
   }
 }
 
-export async function createPayment(input: InternalCreatePaymentInput): Promise<{ orderNo: string; payParams: CreatePaymentResult }> {
+
+export async function createPayment(input: InternalCreatePaymentInput): Promise<CreatePaymentResponse> {
   assertInternalReturnUrl(input.returnUrl);
   const channel = PAYMENT_METHOD_CHANNEL[input.payMethod];
   if (input.payMethod === 'wechat_jsapi' && !input.openId?.trim()) {
     throw new HTTPException(400, { message: '微信 JSAPI 支付必须提供 OpenID' });
   }
   const user = currentUserOrNull();
-  let tenantId: number | null;
-  if (input.tenantId !== undefined) {
-    tenantId = input.tenantId;
-  } else {
-    if (!user) throw new HTTPException(500, { message: '内部支付下单必须显式提供租户作用域' });
-    tenantId = requireTenantScopeId(user);
+  if (input.tenantId === undefined && !user) {
+    throw new HTTPException(500, { message: '内部支付下单必须显式提供租户作用域' });
   }
-  // App 维度：只接受内部可信 applicationId；开放 API 从已验签 principal 注入后再进入门面。
-  const resolved = await resolveApplicationChannelConfig(input.applicationId, channel, tenantId);
-  const appId = resolved.appId;
-  const channelConfigId = resolved.channelConfigId;
-  tenantId = resolved.tenantId;
+  const tenantId = input.tenantId === undefined ? requireTenantScopeId(user!) : input.tenantId;
+  const { appId, channelConfigId } = await resolveApplicationChannelConfig(input.applicationId, channel, tenantId);
   const currency = input.currency ?? 'CNY';
-  const scope: PaymentOrderScope = { tenantId, appId, currency };
-  const config = await resolvePaymentChannelConfig({ channel, channelConfigId, tenantId });
-  if ((config.tenantId ?? null) !== tenantId) {
-    throw new HTTPException(400, { message: '支付应用、商户配置与订单租户不一致' });
-  }
-  await assertPaymentOperation(config, 'payment.create', input.payMethod, currency);
-  // 回调地址前置校验（fail-fast）：在订单落库前发现配置缺失，避免每次尝试都留下 failed 脏订单
-  assertNotifyUrl(resolveNotifyUrl(channel, config), config.sandbox);
-
-  let departmentId: number | null = null;
-  if (user) {
-    const [creator] = await db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, user.userId)).limit(1);
-    departmentId = creator?.departmentId ?? null;
-  }
-  const userId = input.userId ?? user?.userId ?? null;
-
-  // ── B 档：支付方式启停校验 ────────────────────────────────────────────────────
+  const scope = { appId, tenantId, currency };
+  const channelConfig = await resolvePaymentChannelConfig({ channel, channelConfigId, tenantId });
+  await assertPaymentOperation(channelConfig, 'payment.create', input.payMethod, currency);
+  assertNotifyUrl(resolveNotifyUrl(channel, channelConfig), channelConfig.sandbox);
   await assertMethodEnabled(input.payMethod, tenantId);
-
-  // ── 风控人工审核前置：同业务单存在待审核记录时禁止重复下单 ─────────────────────
-  await assertNoPendingRiskReview({
+  const userId = input.userId ?? user?.userId ?? null;
+  const idempotencyKey = input.idempotencyKey?.trim() || null;
+  const requestHash = hashPaymentRequest(input, userId);
+  const intentInput = {
+    ...scope,
+    kind: 'checkout' as const,
+    environment: channelConfig.sandbox ? 'sandbox' as const : 'production' as const,
     bizType: input.bizType,
     bizId: input.bizId,
-    tenantId,
-    appId,
-    currency,
-  });
+    receivableKey: input.receivableKey ?? input.bizId,
+    amount: input.amount,
+  };
 
-  // ── 业务幂等：同业务单存在活跃订单时直接复用（不重复风控/落单）──────────────────
-  const idempotencyKey = input.idempotencyKey?.trim().slice(0, 128) || null;
-  const requestHash = hashPaymentRequest(input, scope, config.id, userId);
-  if (idempotencyKey) {
-    const existing = await findIdempotentOrder(idempotencyKey, scope);
-    if (existing) {
-      if (existing.requestHash !== requestHash) {
-        throw new HTTPException(409, { message: '同一幂等键对应的支付参数不一致' });
+  const [intent] = await db.select().from(paymentIntents).where(paymentIntentBusinessScope(intentInput)).limit(1);
+  const previousRequest = await findIdempotentAttempt(db, scope, idempotencyKey);
+  if (previousRequest && (previousRequest.requestHash !== requestHash || previousRequest.intentId !== intent?.id)) {
+    throw new HTTPException(409, { message: '同一幂等键对应的支付参数不一致' });
+  }
+  if (intent) {
+    if (intent.amount !== input.amount || intent.cancelledAt) throw new HTTPException(409, { message: '应收金额已固定或支付单已取消' });
+    if (await findSuccessfulAttempt(db, intent)) throw new HTTPException(409, { message: '该业务应收已支付', cause: { paymentNo: intent.paymentNo } });
+    const active = await findActiveAttempt(db, intent);
+    if (previousRequest && previousRequest.id !== active?.id) {
+      throw new HTTPException(409, { message: '原支付尝试已结束，请使用新的请求标识重新发起' });
+    }
+    if (active && (active.requestHash !== requestHash || (active.expiredAt && active.expiredAt <= new Date())
+      || (active.status === 'paying' && !active.payParams))) {
+      if (previousRequest) throw new HTTPException(409, { message: '支付参数已失效，请使用新的请求标识' });
+      if (active.memberCouponId !== (input.memberCouponId ?? null)) {
+        throw new HTTPException(409, { message: '同一支付单的优惠券不可变更' });
       }
-      const replayed = await reuseActiveBizOrder(input, scope);
-      if (replayed) return replayed;
-      throw new HTTPException(409, { message: `该幂等请求已处理（订单号 ${existing.orderNo}，状态 ${existing.status}）` });
+      if (!await closeAttemptSafely(active, { replacement: true })) {
+        throw new HTTPException(409, { message: '原渠道尝试已被处理中请求或支付结果更新，请先查单' });
+      }
     }
   }
-  const reused = await reuseActiveBizOrder(input, scope);
-  if (reused) return reused;
 
-  // ── B 档：风控评估（仅对真正新建的订单）：block=拦截留痕，review=落单挂起人工审核 ──
   const riskInput: RiskCheckInput = {
-    channel,
-    bizType: input.bizType,
-    bizId: input.bizId,
-    amount: input.amount,
-    openId: input.openId ?? null,
-    userId,
-    clientIp: input.clientIp ?? null,
-    tenantId,
+    channel, bizType: input.bizType, bizId: input.bizId, amount: input.amount,
+    openId: input.openId ?? null, userId, clientIp: input.clientIp ?? null, tenantId,
   };
-  const riskDecision = await evaluateRisk(riskInput);
-  if (riskDecision.action === 'block') {
+  const activeBeforeClaim = intent && await findActiveAttempt(db, intent);
+  const riskDecision = activeBeforeClaim ? null : await evaluateRisk(riskInput);
+  if (riskDecision?.action === 'block') {
     await recordRiskHit(riskDecision, riskInput);
     throw new HTTPException(400, { message: riskDecision.message });
   }
-
-  const allocationKey = idempotencyKey ? `app:${appId}:request:${idempotencyKey}` : `request:${randomUUID()}`;
-  const expireMinutes = input.expireMinutes ?? 30;
-  const expiredAt = new Date(Date.now() + expireMinutes * 60_000);
-
-  // ── 支付立减：锁券（unused→frozen）并计算实付金额；后续失败路径释放/由事件订阅者释放 ──
-  let coupon: CouponLockResult | null = null;
-  if (input.memberCouponId != null) {
-    if (input.couponMemberId == null) throw new HTTPException(400, { message: '用券支付缺少会员上下文' });
-    coupon = await lockCouponForPayment(input.memberCouponId, input.couponMemberId, input.amount);
-  }
-  const payAmount = coupon ? input.amount - coupon.discount : input.amount;
-
-  let orderRow: PaymentOrderRow;
-  try {
-    orderRow = await db.transaction(async (tx) => {
-      const orderNo = await allocateBusinessNumber(tx, {
-        scene: 'payment.order', tenantId, allocationKey, context: { requestHash },
-      });
-      const [row] = await tx
-      .insert(paymentOrders)
-      .values({
-        orderNo,
-        outTradeNo: orderNo,
-        bizType: input.bizType,
-        bizId: input.bizId,
-        subject: input.subject,
-        body: input.body ?? null,
-        amount: payAmount,
-        originalAmount: coupon ? input.amount : null,
-        discountAmount: coupon ? coupon.discount : null,
-        memberCouponId: coupon ? coupon.memberCouponId : null,
-        currency,
-        channel,
-        channelConfigId: config.id,
-        channelAccountId: config.channelAccountId,
-        credentialVersion: config.credentialVersion,
-        appId,
-        payMethod: input.payMethod,
-        status: 'pending',
-        userId,
-        openId: input.openId ?? null,
-        clientIp: input.clientIp ?? null,
-        departmentId,
-        expiredAt,
-        returnUrl: input.returnUrl ?? null,
-        tenantId,
-        idempotencyKey,
-        requestHash,
-      })
-      .returning();
-      await attachBusinessNumber(tx, { scene: 'payment.order', tenantId, number: orderNo, businessKey: String(row.id) });
-      return row;
-    });
-  } catch (err) {
-    // 落库失败：立即释放刚锁定的券（订单不存在，事件订阅者不会兜底）
-    if (coupon) await releaseCouponForPayment(coupon.memberCouponId);
-    // 并发下单撞 payment_orders_active_biz_uq：复用对方刚创建的活跃单
-    if (isPgUniqueViolation(err)) {
-      if (idempotencyKey) {
-        const duplicate = await findIdempotentOrder(idempotencyKey, scope);
-        if (duplicate && duplicate.requestHash !== requestHash) {
-          throw new HTTPException(409, { message: '同一幂等键对应的支付参数不一致' });
-        }
-      }
-      const raced = await reuseActiveBizOrder(input, scope);
-      if (raced) return raced;
-      throw new HTTPException(400, { message: '该业务单存在处理中的支付订单，请稍后重试' });
+  const [operator] = user ? await db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, user.userId)).limit(1) : [];
+  const claimed = await db.transaction(async (tx) => {
+    const lockedIntent = await ensurePaymentIntentWithin(tx, intentInput);
+    if (lockedIntent.cancelledAt) throw new HTTPException(409, { message: '支付单已取消' });
+    if (await findSuccessfulAttempt(tx, lockedIntent)) throw new HTTPException(409, { message: '该业务应收已支付' });
+    await assertNoPendingRiskReview({ ...scope, bizType: input.bizType, bizId: input.bizId }, tx);
+    const active = await findActiveAttempt(tx, lockedIntent);
+    const existingRequest = await findIdempotentAttempt(tx, scope, idempotencyKey);
+    if (existingRequest && (existingRequest.id !== active?.id || existingRequest.requestHash !== requestHash)) {
+      throw new HTTPException(409, { message: '幂等请求已对应另一次渠道尝试' });
     }
-    throw err;
-  }
+    if (active) {
+      if (active.requestHash !== requestHash || (active.expiredAt && active.expiredAt <= new Date())) {
+        throw new HTTPException(409, { message: '支付尝试已变化，请刷新后重试' });
+      }
+      if (active.status === 'paying' && active.payParams) return { intent: lockedIntent, attempt: active, replayed: true as const };
+      if (active.submittedAt || active.status !== 'pending') {
+        throw new HTTPException(409, { message: '正在确认渠道受理结果，请先查单' });
+      }
+      const [claimedAttempt] = await tx.update(paymentOrders).set({
+        submittedAt: new Date(), version: sql`${paymentOrders.version} + 1`,
+      }).where(and(eq(paymentOrders.id, active.id), exactTenantCondition(paymentOrders.tenantId, tenantId))).returning();
+      return { intent: lockedIntent, attempt: requireRow(claimedAttempt, '渠道尝试不存在'), replayed: false as const };
+    }
 
-  setAuditSubjects([{ type: 'payment.order', key: String(orderRow.id), role: 'primary' }], orderRow.tenantId);
-  const orderNo = orderRow.orderNo;
+    if (!riskDecision) throw new HTTPException(409, { message: '渠道尝试已变化，请重新提交' });
+    let coupon: CouponLockResult | null = null;
+    if (input.memberCouponId != null) {
+      if (input.couponMemberId == null) throw new HTTPException(400, { message: '用券支付缺少会员上下文' });
+      coupon = await lockCouponForPayment(input.memberCouponId, input.couponMemberId, input.amount, tx);
+    }
+    const orderNo = await allocateBusinessNumber(tx, {
+      scene: 'payment.order', tenantId, allocationKey: `request:${randomUUID()}`, context: { requestHash },
+    });
+    const [attempt] = await tx.insert(paymentOrders).values({
+      intentId: lockedIntent.id, orderNo, outTradeNo: orderNo, bizType: input.bizType, bizId: input.bizId,
+      subject: input.subject, body: input.body ?? null, amount: input.amount - (coupon?.discount ?? 0),
+      originalAmount: coupon ? input.amount : null, discountAmount: coupon?.discount ?? null, memberCouponId: coupon?.memberCouponId ?? null,
+      currency, channel, channelConfigId: channelConfig.id, channelAccountId: channelConfig.channelAccountId,
+      credentialVersion: channelConfig.credentialVersion, appId, payMethod: input.payMethod, userId,
+      openId: input.openId ?? null, clientIp: input.clientIp ?? null, departmentId: operator?.departmentId ?? null,
+      expiredAt: new Date(Date.now() + input.expireMinutes * 60_000), returnUrl: input.returnUrl ?? null,
+      tenantId, idempotencyKey, requestHash, submittedAt: riskDecision.action === 'review' ? null : new Date(),
+    }).onConflictDoNothing().returning();
+    if (!attempt) throw new HTTPException(409, { message: '支付幂等键已被使用，请重新查询支付单' });
+    await attachBusinessNumber(tx, { scene: 'payment.order', tenantId, number: orderNo, businessKey: String(attempt.id) });
+    const review = riskDecision.action === 'review' ? await suspendOrderForReview(tx, attempt, riskDecision, riskInput) : null;
+    return { intent: lockedIntent, attempt, replayed: false as const, review };
+  });
 
-  // ── review 动作：订单落库后挂起（不调渠道），生成人工审核单等待处理 ─────────────
-  if (riskDecision.action === 'review') {
-    const review = await suspendOrderForReview(orderRow, riskDecision, riskInput);
-    throw new HTTPException(400, { message: `交易已触发风控人工审核（审核单 ${review.reviewNo}），审核通过后请重新发起支付` });
-  }
-
+  const { attempt, intent: paymentIntent } = claimed;
+  const orderNo = attempt.orderNo;
+  setAuditSubjects([{ type: 'payment.order', key: String(attempt.id), role: 'primary' }], attempt.tenantId);
+  if (claimed.review) throw new HTTPException(400, { message: `交易已触发风控人工审核（审核单 ${claimed.review.reviewNo}），审核通过后请重新发起支付` });
+  if (claimed.replayed && attempt.payParams) return { orderNo, paymentNo: paymentIntent.paymentNo, payParams: attempt.payParams };
+  const bound = await loadOrderConfig(attempt);
+  if (!bound) throw new HTTPException(409, { message: '渠道尝试绑定的商户凭证不可用' });
   try {
-    const ctx = buildAdapterContext(config);
-    const payParams = await getAdapter(channel).createPayment(ctx, orderRow);
-    await db
-      .update(paymentOrders)
-      .set({ status: 'paying', version: sql`${paymentOrders.version} + 1` })
-      .where(and(eq(paymentOrders.id, orderRow.id), eq(paymentOrders.version, orderRow.version), eq(paymentOrders.status, 'pending')));
-    return { orderNo, payParams };
+    const payParams = await getAdapter(attempt.channel).createPayment(buildAdapterContext(bound), attempt);
+    await db.update(paymentOrders).set({
+      status: 'paying', payParams, version: sql`${paymentOrders.version} + 1`,
+    }).where(and(eq(paymentOrders.id, attempt.id), eq(paymentOrders.version, attempt.version), eq(paymentOrders.status, 'pending')));
+    return { orderNo, paymentNo: paymentIntent.paymentNo, payParams };
   } catch (err) {
-    await markOrderUnknown(orderRow, err);
+    await markOrderUnknown(attempt, err);
     throw new HTTPException(502, { message: `支付请求结果待确认，请通过订单号 ${orderNo} 查单` });
   }
 }
@@ -604,8 +486,20 @@ export async function markOrderPaid(
   }
   // 原子条件更新 + 领域事件同事务持久化：确保「标记成功 + 可靠发事件」exactly-once；
   // 提交后的公共 ledger worker 会持续领取，进程崩溃也不会漏履约。
-  const eventId = await db.transaction(async (tx) => {
-    const rule = order.feeRuleSnapshot == null
+  return db.transaction(async (tx) => {
+    const [intent] = await tx.select().from(paymentIntents).where(and(
+      eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
+    )).for('update').limit(1);
+    requireRow(intent, '支付单不存在');
+    const [attempt] = await tx.select().from(paymentOrders).where(and(
+      eq(paymentOrders.id, order.id), eq(paymentOrders.intentId, intent.id),
+      exactTenantCondition(paymentOrders.tenantId, intent.tenantId),
+    )).for('update').limit(1);
+    requireRow(attempt, '渠道尝试不存在');
+    if (attempt.paidAt) return !attempt.exceptionalPayment;
+    const winner = await findSuccessfulAttempt(tx, intent);
+    const exceptionalPayment = Boolean(winner || intent.cancelledAt || attempt.status === 'closed' || attempt.status === 'failed');
+    const rule = !exceptionalPayment && attempt.feeRuleSnapshot == null
       ? await matchFeeRule(order.channel, order.payMethod, order.tenantId, tx)
       : null;
     const feeRuleSnapshot = order.feeRuleSnapshot ?? (rule ? {
@@ -620,6 +514,7 @@ export async function markOrderPaid(
       .update(paymentOrders)
       .set({
         status: 'success',
+        exceptionalPayment,
         channelTradeNo: info.channelTradeNo ?? order.channelTradeNo,
         paidAmount,
         paidAt: info.paidAt ?? new Date(),
@@ -630,16 +525,34 @@ export async function markOrderPaid(
       })
       .where(and(
         eq(paymentOrders.id, order.id),
-        eq(paymentOrders.version, order.version),
-        inArray(paymentOrders.status, ['pending', 'paying', 'unknown']),
+        eq(paymentOrders.version, attempt.version),
+        exactTenantCondition(paymentOrders.tenantId, attempt.tenantId),
       ))
       .returning();
-    if (updated.length === 0) return null; // 已被并发处理，幂等跳过
-    const finalOrder = updated[0];
-    return recordEvent(tx, { type: 'payment.succeeded', orderNo: finalOrder.orderNo, tenantId: finalOrder.tenantId, payload: buildPaymentEventPayload('payment.succeeded', finalOrder) });
+    const finalOrder = requireRow(updated[0], '渠道尝试状态已变化', 409);
+    if (exceptionalPayment) {
+      const amount = String(paidAmount);
+      await postSystemJournalWithin(tx, {
+        tenantId: finalOrder.tenantId, appId: finalOrder.appId, currency: finalOrder.currency,
+        channelConfigId: finalOrder.channelConfigId, sourceType: 'payment.exception.capture', sourceId: finalOrder.orderNo,
+        operatorId: null, description: `迟到或重复收款 ${finalOrder.orderNo}`,
+        lines: [
+          { accountCode: 'provider_clearing', debitAmount: amount },
+          { accountCode: 'suspense', creditAmount: amount },
+        ],
+      });
+      await recordPaymentException({
+        type: 'late_payment', orderNo: finalOrder.orderNo, appId: finalOrder.appId, channel: finalOrder.channel,
+        channelConfigId: finalOrder.channelConfigId, amount: paidAmount, currency: finalOrder.currency,
+        message: winner ? `应收已由 ${winner.orderNo} 支付，额外扣款已挂账` : '渠道终态晚于本地关闭，实际收款已挂账',
+        payload: { channelTradeNo: finalOrder.channelTradeNo, paymentNo: intent.paymentNo },
+        tenantId: finalOrder.tenantId,
+      }, tx);
+      return false;
+    }
+    await recordEvent(tx, { type: 'payment.succeeded', orderNo: finalOrder.orderNo, tenantId: finalOrder.tenantId, payload: buildPaymentEventPayload('payment.succeeded', finalOrder) });
+    return true;
   });
-  if (eventId == null) return false;
-  return true;
 }
 
 class ProviderResultMismatchError extends Error {
@@ -705,11 +618,11 @@ async function assertProviderResultMatchesOrder(
   }
 }
 
-async function markOrderFailedAfterQuery(order: PaymentOrderRow): Promise<PaymentOrderRow> {
+async function markOrderFailedAfterQuery(order: PaymentOrderRow, replacement = false): Promise<PaymentOrderRow> {
   const result = await db.transaction(async (tx) => {
     const [failed] = await tx
       .update(paymentOrders)
-      .set({ status: 'failed', errorMessage: '渠道查单确认支付失败', version: sql`${paymentOrders.version} + 1` })
+      .set({ status: 'failed', superseded: replacement, errorMessage: '渠道查单确认支付失败', version: sql`${paymentOrders.version} + 1` })
       .where(and(
         eq(paymentOrders.id, order.id),
         eq(paymentOrders.version, order.version),
@@ -717,6 +630,10 @@ async function markOrderFailedAfterQuery(order: PaymentOrderRow): Promise<Paymen
       ))
       .returning();
     if (!failed) return { row: order, eventId: null };
+    if (replacement) {
+      if (order.memberCouponId != null) await releaseCouponForPaymentWithin(tx, order.memberCouponId);
+      return { row: failed, eventId: null };
+    }
     const eventId = await recordEvent(tx, {
       type: 'payment.failed',
       orderNo: failed.orderNo,
@@ -729,8 +646,13 @@ async function markOrderFailedAfterQuery(order: PaymentOrderRow): Promise<Paymen
 }
 
 /** 主动查单并同步本地状态（回调兜底，供查单接口与对账任务复用） */
-export async function syncOrderStatus(order: PaymentOrderRow, resolveConfig: OrderConfigResolver = loadOrderConfig): Promise<PaymentOrderRow> {
-  if (order.status === 'success' || order.status === 'closed' || order.status === 'refunded') return order;
+export async function syncOrderStatus(
+  order: PaymentOrderRow,
+  resolveConfig: OrderConfigResolver = loadOrderConfig,
+  options: { requireResult?: boolean; replacement?: boolean } = {},
+): Promise<PaymentOrderRow> {
+  if (order.paidAt || !['pending', 'paying', 'unknown'].includes(order.status)) return order;
+  if (!order.submittedAt && order.status === 'pending') return order;
   const config = await resolveConfig(order);
   if (!config) return order;
   assertPaymentEngineConfig(config, { recovery: true });
@@ -740,6 +662,7 @@ export async function syncOrderStatus(order: PaymentOrderRow, resolveConfig: Ord
     res = await getAdapter(order.channel).queryPayment(buildAdapterContext(config), order);
   } catch (err) {
     logger.warn('[payment] query failed', { orderNo: order.orderNo, err: errMessage(err) });
+    if (options.requireResult) throw new HTTPException(409, { message: '渠道查单结果未知，请稍后重试' });
     return order;
   }
   if (res.status === 'success') {
@@ -748,11 +671,15 @@ export async function syncOrderStatus(order: PaymentOrderRow, resolveConfig: Ord
     return (await db.select().from(paymentOrders).where(eq(paymentOrders.id, order.id)).limit(1))[0] ?? order;
   }
   if (res.status === 'closed') {
-    await markOrderClosed(order);
+    await markOrderClosed(order, { replacement: options.replacement });
     return (await db.select().from(paymentOrders).where(eq(paymentOrders.id, order.id)).limit(1))[0] ?? order;
   }
   if (res.status === 'failed') {
-    return markOrderFailedAfterQuery(order);
+    return markOrderFailedAfterQuery(order, options.replacement);
+  }
+  if (res.status === 'unknown') {
+    if (options.requireResult) throw new HTTPException(409, { message: '渠道尚未确认支付结果' });
+    return order;
   }
   if (order.status === 'unknown') {
     const [pending] = await db
@@ -765,37 +692,67 @@ export async function syncOrderStatus(order: PaymentOrderRow, resolveConfig: Ord
   return order;
 }
 
-/** 定时过期任务的安全关单入口：查单与关单均明确成功后才落本地 closed + Outbox。 */
-export async function closeExpiredOrderSafely(
+async function closeAttemptSafely(
   order: PaymentOrderRow,
-  resolveConfig: OrderConfigResolver = loadOrderConfig,
+  options: { replacement?: boolean; cancel?: boolean; resolveConfig?: OrderConfigResolver } = {},
 ): Promise<boolean> {
-  const synced = await syncOrderStatus(order, resolveConfig);
+  if (!order.submittedAt && order.status === 'pending') return markOrderClosed(order, options);
+  if (order.status === 'pending' && order.submittedAt && Date.now() - order.submittedAt.getTime() < 60_000) {
+    throw new HTTPException(409, { message: '渠道下单处理中，请稍后查单' });
+  }
+  const resolveConfig = options.resolveConfig ?? loadOrderConfig;
+  const synced = await syncOrderStatus(order, resolveConfig, { requireResult: true, replacement: options.replacement });
+  if (synced.status === 'closed' || synced.status === 'failed') {
+    if (options.cancel) {
+      await cancelIdlePaymentIntent(synced);
+    }
+    return true;
+  }
   if (synced.status !== 'pending' && synced.status !== 'paying') return false;
-  const config = await resolveConfig(synced);
-  if (!config) throw new HTTPException(409, { message: '订单绑定的商户配置不可用，无法安全关单' });
-  assertPaymentEngineConfig(config, { recovery: true });
+  const bound = await resolveConfig(synced);
+  if (!bound) throw new HTTPException(409, { message: '订单绑定的商户配置不可用，无法安全关单' });
+  assertPaymentEngineConfig(bound, { recovery: true });
   try {
-    await assertPaymentOperation(config, 'payment.close', synced.payMethod, synced.currency, { recovery: true });
+    await assertPaymentOperation(bound, 'payment.close', synced.payMethod, synced.currency, { recovery: true });
   } catch (err) {
-    // 渠道没有关单 API（如云闪付二维码）时，查单确认未支付后本地关单。
     if (isOperationUnsupported(err) && synced.channel === 'unionpay') {
-      await markOrderClosed(synced);
-      return true;
+      // 模拟凭证有明确有效期。真实银联二维码须收到渠道终态，才可换码。
+      if (bound.sandbox && synced.expiredAt && synced.expiredAt <= new Date()) return markOrderClosed(synced, options);
+      throw new HTTPException(409, { message: '银联支付凭证仍可能被支付，请等渠道确认终态后重试' });
     }
     throw err;
   }
   try {
-    await getAdapter(synced.channel).closePayment(buildAdapterContext(config), synced);
+    await getAdapter(synced.channel).closePayment(buildAdapterContext(bound), synced);
   } catch (err) {
     await markOrderUnknown(synced, err);
-    throw new HTTPException(409, { message: '渠道关单结果待确认，本地订单保持未终结' });
+    throw new HTTPException(409, { message: '渠道关单结果待确认，请先查单' });
   }
-  await markOrderClosed(synced);
-  return true;
+  return markOrderClosed(synced, options);
 }
 
-// ─── 查单 / 关单（门面，供业务模块按 orderNo 调用）─────────────────────────────
+async function cancelIdlePaymentIntent(order: PaymentOrderRow): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [intent] = await tx.select().from(paymentIntents).where(and(
+      eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
+    )).for('update').limit(1);
+    requireRow(intent, '支付单不存在');
+    if (await findActiveAttempt(tx, intent) || await findSuccessfulAttempt(tx, intent)) {
+      throw new HTTPException(409, { message: '支付单已有新的渠道尝试或已经支付' });
+    }
+    if (intent.cancelledAt) return;
+    await tx.update(paymentIntents).set({ cancelledAt: new Date() }).where(and(
+      eq(paymentIntents.id, intent.id), exactTenantCondition(paymentIntents.tenantId, intent.tenantId),
+    ));
+  });
+}
+
+export async function closeExpiredOrderSafely(
+  order: PaymentOrderRow,
+  resolveConfig: OrderConfigResolver = loadOrderConfig,
+): Promise<boolean> {
+  return closeAttemptSafely(order, { resolveConfig });
+}
 
 export async function queryPayment(orderNo: string): Promise<PaymentOrder> {
   const order = await getOrderRowByNo(orderNo);
@@ -803,34 +760,11 @@ export async function queryPayment(orderNo: string): Promise<PaymentOrder> {
 }
 
 export async function closePayment(orderNo: string): Promise<void> {
-  let order = await getOrderRowByNo(orderNo);
-  if (order.status === 'unknown') order = await syncOrderStatus(order);
-  if (order.status !== 'pending' && order.status !== 'paying') {
-    throw new HTTPException(400, { message: '当前订单状态无法关闭' });
+  const order = await getOrderRowByNo(orderNo);
+  if (order.status === 'closed' || order.status === 'failed') return cancelIdlePaymentIntent(order);
+  if (!await closeAttemptSafely(order, { cancel: true })) {
+    throw new HTTPException(409, { message: '该支付单已支付或渠道结果尚未确认' });
   }
-  const config = await loadOrderConfig(order);
-  if (!config) throw new HTTPException(409, { message: '订单绑定的商户配置不可用，无法安全关单' });
-  assertPaymentEngineConfig(config);
-  try {
-    await assertPaymentOperation(config, 'payment.close', order.payMethod, order.currency, { recovery: true });
-  } catch (err) {
-    if (isOperationUnsupported(err) && order.channel === 'unionpay') {
-      const synced = await syncOrderStatus(order);
-      if (synced.status === 'pending' || synced.status === 'paying') {
-        await markOrderClosed(synced);
-        return;
-      }
-      throw new HTTPException(409, { message: '订单状态已变化，请刷新后重试' });
-    }
-    throw err;
-  }
-  try {
-    await getAdapter(order.channel).closePayment(buildAdapterContext(config), order);
-  } catch (err) {
-    await markOrderUnknown(order, err);
-    throw new HTTPException(409, { message: '渠道关单结果待确认，请先查单' });
-  }
-  await markOrderClosed(order);
 }
 
 // ─── 退款 ─────────────────────────────────────────────────────────────────────
@@ -848,6 +782,7 @@ async function settleRefundSuccess(
   patch: { channelRefundNo?: string | null; refundedAt?: Date; notifyData?: string | null } = {},
 ): Promise<boolean> {
   const eventId = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);
     const setValues: Partial<PaymentRefundRow> = {
       status: 'success',
       refundedAt: patch.refundedAt ?? new Date(),
@@ -862,6 +797,19 @@ async function settleRefundSuccess(
     if (claimed.length === 0) return null; // 已被并发处理，幂等跳过
 
     await recomputeOrderRefundState(tx, order.id);
+    if (order.exceptionalPayment) {
+      const amount = String(refund.refundAmount);
+      await postSystemJournalWithin(tx, {
+        tenantId: order.tenantId, appId: order.appId, currency: order.currency,
+        channelConfigId: order.channelConfigId, sourceType: 'payment.exception.refund', sourceId: refund.refundNo,
+        operatorId: null, description: `待查收款原路退回 ${refund.refundNo}`,
+        lines: [
+          { accountCode: 'suspense', debitAmount: amount },
+          { accountCode: 'provider_clearing', creditAmount: amount },
+        ],
+      });
+      return true;
+    }
     return recordEvent(tx, { type: 'refund.succeeded', orderNo: order.orderNo, tenantId: order.tenantId, payload: buildPaymentEventPayload('refund.succeeded', order, { refundId: refund.id, refundNo: refund.refundNo, refundAmount: refund.refundAmount }) });
   });
   if (eventId == null) return false;
@@ -1135,6 +1083,7 @@ export async function rejectRefund(id: number, remark: string): Promise<void> {
       .returning({ id: paymentRefunds.id });
     if (updated.length === 0) return null;
     await recomputeOrderRefundState(tx, order.id);
+    if (order.exceptionalPayment) return;
     return recordEvent(tx, {
       type: 'refund.failed',
       orderNo: order.orderNo,
@@ -1204,9 +1153,6 @@ async function applyNotify(
     result,
     result.tradeStatus === 'success' ? order.amount : undefined,
   );
-  if (order.status === 'success' || order.status === 'refunded' || order.status === 'refunding') {
-    return { orderNo: order.orderNo, appId: order.appId ?? null };
-  }
   if (result.tradeStatus === 'success') {
     const paid = await markOrderPaid(order, {
       channelTradeNo: result.channelTradeNo,
@@ -1214,31 +1160,7 @@ async function applyNotify(
       paidAt: result.paidAt,
       notifyData: result.raw ? JSON.stringify(result.raw).slice(0, 8000) : undefined,
     });
-    if (!paid) {
-      const [latest] = await db
-        .select({ status: paymentOrders.status })
-        .from(paymentOrders)
-        .where(eq(paymentOrders.id, order.id))
-        .limit(1);
-      // 并发重复回调：另一路径已置成功，不是迟到支付。
-      if (latest && ['success', 'refunding', 'refunded'].includes(latest.status)) {
-        return { orderNo: order.orderNo, appId: order.appId ?? null };
-      }
-      // 渠道已收款，但本地订单已 closed/failed；不能静默 ACK 当作正常处理。
-      await recordPaymentException({
-        type: 'late_payment',
-        orderNo: order.orderNo,
-        channel: order.channel,
-        channelConfigId: order.channelConfigId,
-        appId: order.appId,
-        amount: result.paidAmount ?? order.amount,
-        currency: result.currency ?? order.currency,
-        message: `订单状态 ${latest?.status ?? order.status} 后收到渠道支付成功回调`,
-        payload: result.raw ?? null,
-        tenantId: order.tenantId,
-      });
-      return { orderNo: order.orderNo, appId: order.appId ?? null, outcome: 'late_payment' };
-    }
+    if (!paid) return { orderNo: order.orderNo, appId: order.appId ?? null, outcome: 'late_payment' };
   } else if (result.tradeStatus === 'closed') {
     await markOrderClosed(order);
   } else if (result.tradeStatus === 'failed') {
@@ -1392,6 +1314,23 @@ export async function getOrderDetail(id: number): Promise<PaymentOrder> {
   const [row] = await db.select().from(paymentOrders).where(await buildOrderIdWhere(id)).limit(1);
   requireRow(row, '支付订单不存在');
   return mapOrder(row);
+}
+
+export async function getOrderAttempts(id: number) {
+  const scope = await buildOrderIdWhere(id);
+  const [maybeOrder] = await db.select().from(paymentOrders).where(scope).limit(1);
+  const order = requireRow(maybeOrder, '支付订单不存在');
+  const [intent] = await db.select().from(paymentIntents).where(and(
+    eq(paymentIntents.id, order.intentId), exactTenantCondition(paymentIntents.tenantId, order.tenantId),
+  )).limit(1);
+  requireRow(intent, '应收支付单不存在');
+  const filters = await buildOrdersWhere({});
+  const attempts = await db.select().from(paymentOrders).where(buildWhere(
+    eq(paymentOrders.intentId, intent.id), exactTenantCondition(paymentOrders.tenantId, intent.tenantId), filters,
+  )).orderBy(desc(paymentOrders.id));
+  return paymentAttemptGroupSchema.parse({
+    paymentNo: intent.paymentNo, cancelledAt: formatNullableDateTime(intent.cancelledAt), attempts: attempts.map(mapOrder),
+  });
 }
 
 export async function getOrderDetailByNo(orderNo: string): Promise<PaymentOrder> {

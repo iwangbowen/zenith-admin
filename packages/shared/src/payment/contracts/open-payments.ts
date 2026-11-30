@@ -16,14 +16,15 @@ import { createPaymentResultSchema } from './payment-orders';
 // ─── 实体（对外视角：不暴露内部 id / 商户配置 / 租户）──────────────────────────
 
 export const openPaymentIntentSchema = z.object({
-  orderNo: z.string(),
+  paymentNo: z.uuid(),
+  attemptNo: z.string().nullable(),
   bizType: z.string(),
   bizId: z.string(),
   subject: z.string(),
   amount: z.int().meta({ description: '金额（分）' }),
   currency: z.string(),
-  channel: z.enum(PAYMENT_CHANNELS),
-  payMethod: z.enum(PAYMENT_METHODS),
+  channel: z.enum(PAYMENT_CHANNELS).nullable(),
+  payMethod: z.enum(PAYMENT_METHODS).nullable(),
   status: z.enum(PAYMENT_ORDER_STATUSES),
   paidAmount: z.int().nullable(),
   paidAt: z.string().nullable(),
@@ -44,7 +45,7 @@ export type OpenPaymentIntentCreated = z.infer<typeof openPaymentIntentCreatedSc
 
 export const openPaymentRefundSchema = z.object({
   refundNo: z.string(),
-  orderNo: z.string(),
+  paymentNo: z.uuid(),
   refundAmount: z.int().meta({ description: '退款金额（分）' }),
   status: z.enum(PAYMENT_REFUND_STATUSES),
   approvalStatus: z.enum(PAYMENT_REFUND_APPROVAL_STATUSES),
@@ -81,8 +82,10 @@ export type OpenPaymentApplicationCapabilities = z.infer<typeof openPaymentAppli
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const openPaymentOrderNoParam = z.object({
-  orderNo: z.string().min(1).max(64).meta({ description: '支付订单号' }),
+  paymentNo: z.uuid().meta({ description: '应收支付单号' }),
 });
+
+export const openPaymentBusinessQuery = createOpenPaymentIntentSchema.pick({ bizType: true, bizId: true });
 
 export const openPaymentRefundNoParam = z.object({
   refundNo: z.string().min(1).max(64).meta({ description: '退款单号' }),
@@ -101,12 +104,25 @@ export const openPaymentContract = defineContract('/api/open', {
     summary: '创建支付意图',
     description: '所需 scope：payment:intent:create；仅签名通道可调用。',
   }),
-  intentDetail: op.get('/v1/payments/intents/{orderNo}', {
+  intentByBusiness: op.get('/v1/payments/intents/by-business', {
+    security: 'open-gateway',
+    query: openPaymentBusinessQuery,
+    response: openPaymentIntentSchema,
+    summary: '按业务类型与业务单号读取支付单',
+  }),
+  intentDetail: op.get('/v1/payments/intents/{paymentNo}', {
     security: 'open-gateway',
     params: openPaymentOrderNoParam,
     response: openPaymentIntentSchema,
     summary: '读取支付意图',
     description: '所需 scope：payment:intent:read。',
+  }),
+  cancelIntent: op.post('/v1/payments/intents/{paymentNo}/cancel', {
+    security: 'open-gateway',
+    params: openPaymentOrderNoParam,
+    response: openPaymentIntentSchema,
+    summary: '取消未支付的支付单',
+    description: '所需 scope：payment:intent:create；仅签名通道可调用。',
   }),
   createRefund: op.post('/v1/payments/refunds', {
     security: 'open-gateway',

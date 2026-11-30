@@ -39,8 +39,8 @@ function calcDiscount(coupon: { type: string; faceValue: number; maxDiscount: nu
  * 下单锁券：校验归属/状态/门槛后原子冻结（unused→frozen），并发下单同一张券仅一单成功。
  * 返回立减金额；任何校验失败抛 HTTPException（此时券未被冻结）。
  */
-export async function lockCouponForPayment(memberCouponId: number, expectedMemberId: number, orderAmount: number): Promise<CouponLockResult> {
-  const row = await db.query.memberCoupons.findFirst({
+export async function lockCouponForPayment(memberCouponId: number, expectedMemberId: number, orderAmount: number, executor: DbTransaction): Promise<CouponLockResult> {
+  const row = await executor.query.memberCoupons.findFirst({
     where: eq(memberCoupons.id, memberCouponId),
     with: { coupon: true },
   });
@@ -56,7 +56,7 @@ export async function lockCouponForPayment(memberCouponId: number, expectedMembe
   const discount = calcDiscount(coupon, orderAmount);
   if (discount <= 0) throw new HTTPException(400, { message: '该券对当前金额无优惠' });
 
-  const [maybeLocked] = await db
+  const [maybeLocked] = await executor
     .update(memberCoupons)
     .set({ status: 'frozen' })
     .where(and(
@@ -67,11 +67,6 @@ export async function lockCouponForPayment(memberCouponId: number, expectedMembe
     .returning({ id: memberCoupons.id });
   requireRow(maybeLocked, '优惠券已被其他订单占用，请刷新后重试', 400);
   return { memberCouponId, discount, couponName: coupon.name };
-}
-
-/** 释放锁定的券（frozen→unused；下单落库失败/订单关闭/支付失败时调用，幂等） */
-export async function releaseCouponForPayment(memberCouponId: number): Promise<void> {
-  return db.transaction((tx) => releaseCouponForPaymentWithin(tx, memberCouponId));
 }
 
 export async function releaseCouponForPaymentWithin(tx: DbTransaction, memberCouponId: number): Promise<void> {

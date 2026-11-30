@@ -197,8 +197,10 @@ function mapAlipayState(status: string | undefined): PaymentQueryResult['status'
       return 'success';
     case 'TRADE_CLOSED':
       return 'closed';
+    case 'WAIT_BUYER_PAY':
+      return 'pending';
     default:
-      return 'pending'; // WAIT_BUYER_PAY
+      return 'unknown';
   }
 }
 
@@ -314,7 +316,7 @@ export const alipayAdapter: PaymentChannelAdapter = {
       };
     }
     const res = await alipayApiCall(ctx, 'alipay.trade.query', { out_trade_no: order.outTradeNo }, 'alipay_trade_query_response');
-    if (res.code !== '10000') return { status: 'pending', raw: res };
+    if (res.code !== '10000') return { status: 'unknown', raw: res };
     if (res.out_trade_no !== order.outTradeNo) {
       throw new HTTPException(502, { message: '支付宝查单响应商户订单号不匹配' });
     }

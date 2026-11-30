@@ -148,7 +148,7 @@ function unionpayCurrency(currencyCode: string | undefined): string | undefined 
 }
 
 function mapUnionpayStatus(respCode: string | undefined, origRespCode: string | undefined): PaymentQueryResult['status'] {
-  if (respCode !== '00') return 'pending'; // 查询本身失败按未知处理
+  if (respCode !== '00' || !origRespCode) return 'unknown';
   if (origRespCode === '00') return 'success';
   if (origRespCode === '03' || origRespCode === '04' || origRespCode === '05') return 'pending'; // 处理中
   return 'failed';

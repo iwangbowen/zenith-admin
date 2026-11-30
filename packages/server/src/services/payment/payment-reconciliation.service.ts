@@ -1,7 +1,7 @@
 /**
  * 支付对账 / 关单定时任务（供 pg-boss-scheduler 注册的 handler 调用）。
  */
-import { and, inArray, lt } from 'drizzle-orm';
+import { and, eq, inArray, lt, or } from 'drizzle-orm';
 import { db } from '../../db';
 import { paymentChannelConfigs, paymentOrders, paymentRefunds } from '../../db/schema';
 import { closeExpiredOrderSafely, createOrderConfigResolver, retryUnsubmittedRefunds, syncOrderStatus, syncRefundStatus } from './payment.service';
@@ -43,7 +43,10 @@ export async function runReconciliation(): Promise<{ checked: number; fixed: num
   const rows = await db
     .select()
     .from(paymentOrders)
-    .where(and(inArray(paymentOrders.status, ['paying', 'unknown']), lt(paymentOrders.createdAt, threshold)))
+    .where(or(
+      and(inArray(paymentOrders.status, ['paying', 'unknown']), lt(paymentOrders.createdAt, threshold)),
+      and(eq(paymentOrders.status, 'pending'), lt(paymentOrders.submittedAt, threshold)),
+    ))
     .orderBy(paymentOrders.id)
     .limit(RECONCILE_BATCH_SIZE);
   const resolveConfig = createOrderConfigResolver();

@@ -25,6 +25,7 @@ import {
   useCreatePaymentRefund,
   usePaymentOrderByNo,
   usePaymentOrderDetail,
+  usePaymentOrderAttempts,
   usePaymentOrderList,
   usePaymentOrderRefunds,
   useQueryPaymentOrder,
@@ -101,6 +102,7 @@ export default function PaymentOrdersPage() {
   });
 
   const [detailId, setDetailId] = useState<number | undefined>();
+  const attemptQuery = usePaymentOrderAttempts(detailId);
   const [refundCheckTarget, setRefundCheckTarget] = useState<PaymentOrder | null>(null);
   const [refundedAmount, setRefundedAmount] = useState(0); // 已锁定退款总额（分）
   const [payResult, setPayResult] = useState<CreatePaymentResult | null>(null);
@@ -294,7 +296,7 @@ export default function PaymentOrdersPage() {
           label: '详情',
           onClick: () => void openDetail(r),
         },
-        ...(hasPermission('payment:order:sync') && (r.status === 'paying' || r.status === 'pending') ? [{
+        ...(hasPermission('payment:order:sync') && (['paying', 'pending', 'unknown'].includes(r.status)) ? [{
           key: 'query',
           label: '查单',
           onClick: () => handleQuery(r),
@@ -393,6 +395,24 @@ export default function PaymentOrdersPage() {
         {detailOrder && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
             {/* 摘要头：金额 + 状态一眼定位，标题弱化随行 */}
+            {attemptQuery.data && (
+              <div>
+                <Divider align="left">渠道尝试</Divider>
+                <Descriptions row size="small" data={[
+                  { key: '支付单号', value: <Typography.Text copyable={{ content: attemptQuery.data.paymentNo }}>{attemptQuery.data.paymentNo}</Typography.Text> },
+                  { key: '已取消时间', value: attemptQuery.data.cancelledAt ?? EMPTY_PLACEHOLDER },
+                ]} />
+                <Timeline mode="left">
+                  {attemptQuery.data.attempts.map((attempt) => (
+                    <Timeline.Item key={attempt.id} time={attempt.createdAt}>
+                      <Typography.Text link={attempt.id === detailId ? undefined : { onClick: () => setDetailId(attempt.id) }}>{attempt.orderNo}</Typography.Text>
+                      {' · '}{PAYMENT_METHOD_LABELS[attempt.payMethod]}{' · '}{attempt.exceptionalPayment ? '异常收款' : PAYMENT_ORDER_STATUS_LABELS[attempt.status]}
+                      {attempt.channelTradeNo ? ` · ${attempt.channelTradeNo}` : ''}
+                    </Timeline.Item>
+                  ))}
+                </Timeline>
+              </div>
+            )}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>

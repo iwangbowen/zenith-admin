@@ -30,6 +30,7 @@ import { getAdapter } from '../../lib/payment';
 import { recordEvent } from './payment-outbox.service';
 import { buildPaymentEventPayload } from './payment-events';
 import { buildAdapterContext, markOrderPaid, syncOrderStatus } from './payment.service';
+import { ensurePaymentIntentWithin } from './payment-intent.service';
 import { resolveApplicationChannelConfig } from './payment-apps.service';
 import { assertEffectivePaymentOperation } from './payment-capability-evaluator';
 import { pageOffset } from '../../lib/pagination';
@@ -736,7 +737,14 @@ export async function executeDeduction(input: PaymentContractRow): Promise<Deduc
         return { order: existingOrder, contract: lockedContract, shouldCallProvider: false };
       }
 
+      const intent = await ensurePaymentIntentWithin(tx, {
+        tenantId: lockedContract.tenantId, appId: lockedContract.appId, environment: contractConfig.sandbox ? 'sandbox' : 'production',
+        kind: 'deduction', bizType: lockedContract.bizType, bizId: lockedContract.bizId,
+        receivableKey: `contract:${lockedContract.id}:period:${sequence}`, amount: effectivePlan.amount, currency: lockedContract.currency,
+      });
       const [createdOrder] = await tx.insert(paymentOrders).values({
+        intentId: intent.id,
+        submittedAt: new Date(),
         orderNo: stableOrderNo,
         outTradeNo: stableOrderNo,
         bizType: lockedContract.bizType,

@@ -151,8 +151,11 @@ function mapTradeState(state: string | undefined): PaymentQueryResult['status'] 
       return 'closed';
     case 'PAYERROR':
       return 'failed';
+    case 'NOTPAY':
+    case 'USERPAYING':
+      return 'pending';
     default:
-      return 'pending'; // NOTPAY / USERPAYING
+      return 'unknown';
   }
 }
 

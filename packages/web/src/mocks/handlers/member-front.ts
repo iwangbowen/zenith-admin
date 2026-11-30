@@ -96,16 +96,16 @@ export const memberFrontHandlers = [
       : (body.applicationId === 1 || body.applicationId === 2) && channel === 'wechat' ? 1 : null;
     const config = mockPaymentChannels.find(item => item.id === configId && item.status === 'enabled');
     if (!config) return badRequest('支付应用未绑定所选充值支付方式对应的商户配置');
-    const existing = mockPaymentOrders.find(item => item.bizType === 'member_recharge' && item.bizId === String(demo.id) && item.appId === body.applicationId
-      && ['pending', 'paying'].includes(item.status));
+    const existing = mockPaymentOrders.find(item => item.bizType === 'member_recharge' && item.body === body.rechargeNo && item.appId === body.applicationId);
+    if (existing && ['success', 'refunding', 'refunded'].includes(existing.status)) return conflict('该笔充值已支付');
     if (existing && (existing.payMethod !== body.payMethod || existing.amount !== body.amount
       || existing.memberCouponId !== (body.memberCouponId ?? null))) {
       return conflict('该会员已有不同支付参数的处理中充值订单');
     }
     const order = existing ?? createNumberedMockPaymentOrder({ scene: 'payment.order',
-      allocationKey: `app:${body.applicationId}:request:${crypto.randomUUID()}`, values: {
+      allocationKey: `app:${body.applicationId}:recharge:${body.rechargeNo}`, values: {
         appId: body.applicationId, channel, channelConfigId: config.id, channelAccountId: config.id, credentialVersion: 1,
-        payMethod: body.payMethod, bizType: 'member_recharge', bizId: String(demo.id), subject: '会员钱包充值', body: null,
+        payMethod: body.payMethod, bizType: 'member_recharge', bizId: String(demo.id), subject: '会员钱包充值', body: body.rechargeNo,
         amount: body.amount, currency: 'CNY', status: 'paying', userId: demo.id, memberCouponId: body.memberCouponId ?? null,
         channelTradeNo: null, clientIp: '127.0.0.1', departmentId: null, paidAmount: null, feeAmount: null, netAmount: null,
         paidAt: null, expiredAt: mockDateTimeOffset(30 * 60 * 1000), errorMessage: null, version: 0,

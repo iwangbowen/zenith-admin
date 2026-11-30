@@ -26,6 +26,7 @@ import { assertEffectivePaymentOperation } from './payment-capability-evaluator'
 import { postSystemJournalWithin } from './payment-journal.service';
 import { recordEvent } from './payment-outbox.service';
 import { buildAdapterContext, markOrderPaid } from './payment.service';
+import { ensurePaymentIntentWithin } from './payment-intent.service';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { pickEntity } from '../../lib/entity-map';
 
@@ -270,7 +271,13 @@ export async function capturePreauth(id: number, applicationId: number, input: C
         order = requireRow(retried, '预授权捕获订单已变化', 409);
       }
     } else {
+      const intent = await ensurePaymentIntentWithin(tx, {
+        tenantId: row.tenantId, appId: row.appId, environment: config.sandbox ? 'sandbox' : 'production',
+        kind: 'capture', bizType: row.bizType, bizId: row.bizId,
+        receivableKey: `preauth:${row.id}`, amount: captureAmount, currency: row.currency,
+      });
       [order] = await tx.insert(paymentOrders).values({
+        intentId: intent.id, submittedAt: new Date(),
         channelAccountId: row.channelAccountId, credentialVersion: config.credentialVersion,
         orderNo, outTradeNo: orderNo, bizType: row.bizType, bizId: row.bizId,
         subject: `${row.subject}（预授权转支付）`, body: `预授权单 ${row.preauthNo}`,

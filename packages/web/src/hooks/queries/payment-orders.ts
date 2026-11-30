@@ -13,6 +13,7 @@ export const paymentOrderKeys = {
   lists: contractKey(paymentOrderContract.orders),
   list: (params: PaymentOrderListParams) => contractKey(paymentOrderContract.orders, { query: params }),
   details: contractKey(paymentOrderContract.orderDetail),
+  attempts: contractKey(paymentOrderContract.orderAttempts),
   detail: (id: number | undefined) => contractKey(paymentOrderContract.orderDetail, { params: { id: id ?? 0 } }),
   byNos: contractKey(paymentOrderContract.orderByNo),
   byNo: (orderNo: string | undefined) => contractKey(paymentOrderContract.orderByNo, { params: { orderNo: orderNo ?? '' } }),
@@ -24,6 +25,7 @@ export function invalidatePaymentOrders(qc: QueryClient) {
   void invalidateEntityRelations(qc);
   void qc.invalidateQueries({ queryKey: paymentOrderKeys.lists });
   void qc.invalidateQueries({ queryKey: paymentOrderKeys.details });
+  void qc.invalidateQueries({ queryKey: paymentOrderKeys.attempts });
   void qc.invalidateQueries({ queryKey: paymentOrderKeys.byNos });
   void qc.invalidateQueries({ queryKey: paymentStatsKeys.stats });
   void qc.invalidateQueries({ queryKey: paymentStatsKeys.trends });
@@ -35,6 +37,10 @@ export function usePaymentOrderList(params: PaymentOrderListParams) {
 
 export function usePaymentOrderDetail(id: number | undefined, enabled = true) {
   return useApiQuery(paymentOrderContract.orderDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
+}
+
+export function usePaymentOrderAttempts(id: number | undefined) {
+  return useApiQuery(paymentOrderContract.orderAttempts, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
 }
 
 export function usePaymentOrderByNo(orderNo: string | undefined, enabled = true) {

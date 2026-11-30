@@ -24,6 +24,7 @@ import {
 import {
   listOrders,
   getOrderDetail,
+  getOrderAttempts,
   getOrderDetailByNo,
   createPayment,
   refreshOrderById,
@@ -135,6 +136,10 @@ const orderRefundsRoute = defineContractRoute(paymentRefundContract.orderRefunds
   handler: async (c) => c.json(okBody(await listOrderRefunds(c.req.valid('param').id)), 200),
 });
 
+const orderAttemptsRoute = defineContractRoute(paymentOrderContract.orderAttempts, {
+  handler: async (c) => c.json(okBody(await getOrderAttempts(c.req.valid('param').id)), 200),
+});
+
 const orderQueryRoute = defineContractRoute(paymentOrderContract.queryOrder, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
@@ -236,6 +241,7 @@ paymentRouter.openapiRoutes([
   orderGetRoute,
   orderRefundsRoute,
   orderQueryRoute,
+  orderAttemptsRoute,
   orderCloseRoute,
 ] as const);
 

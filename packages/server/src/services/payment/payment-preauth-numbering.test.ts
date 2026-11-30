@@ -11,6 +11,7 @@ vi.mock('./payment-apps.service', () => ({ resolveApplicationChannelConfig: vi.f
 vi.mock('./payment-journal.service', () => ({ postSystemJournalWithin: vi.fn() }));
 vi.mock('./payment-outbox.service', () => ({ recordEvent: async () => null }));
 vi.mock('./payment.service', () => ({ buildAdapterContext: () => ({}), markOrderPaid: vi.fn() }));
+vi.mock('./payment-intent.service', () => ({ ensurePaymentIntentWithin: async () => ({ id: 1 }) }));
 vi.mock('../platform/numbering-runtime', () => ({ allocateBusinessNumber: mocks.allocate, attachBusinessNumber: mocks.attach }));
 
 import { paymentChannelConfigs, paymentOrders, paymentPreauths } from '../../db/schema';

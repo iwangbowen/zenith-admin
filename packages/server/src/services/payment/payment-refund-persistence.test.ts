@@ -25,9 +25,9 @@ function fixture() {
   const stages: string[] = [];
   let inserted: Record<string, unknown> | undefined;
   let committed = false;
-  const order = { id: 41, orderNo: 'PO41', status: 'success', amount: 1000, channel: 'wechat', channelConfigId: 2, channelAccountId: 3, tenantId: 7, payMethod: 'wechat_native', currency: 'CNY' };
+  const order = { id: 41, orderNo: 'PO41', status: 'success', amount: 1000, channel: 'wechat', channelConfigId: 2, channelAccountId: 3, credentialVersion: 1, tenantId: 7, payMethod: 'wechat_native', currency: 'CNY' };
   mocks.select.mockImplementation(() => ({ from: (table: unknown) => selectChain(() => table === paymentOrders ? [order]
-    : table === paymentChannelConfigs ? [{ id: 2, channel: 'wechat', sandbox: true, tenantId: 7, credentialVersion: 1, notifyUrl: 'https://payment.test', callbackToken: 'test' }]
+    : table === paymentChannelConfigs ? [{ id: 2, channel: 'wechat', sandbox: true, tenantId: 7, channelAccountId: 3, credentialVersion: 1, notifyUrl: 'https://payment.test', callbackToken: 'test' }]
     : table === paymentRefunds && inserted ? [inserted] : []) }));
   mocks.update.mockImplementation(() => ({ set: () => ({ where: async () => undefined }) }));
   const tx = {

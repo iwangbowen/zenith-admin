@@ -13,6 +13,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { paymentExceptionSchema, paymentOpsContract, type PaymentException } from '@zenith/shared/payment';
 import { db } from '../../db';
+import type { DbExecutor } from '../../db/types';
 import { paymentExceptions, type PaymentExceptionRow } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { requireTenantScopeId, tenantCondition } from '../../lib/tenant';
@@ -47,8 +48,8 @@ function exceptionDedupeKey(input: RecordPaymentExceptionInput): string {
 }
 
 /** 记录异常；同一事实重复回调不会重复落案。 */
-export async function recordPaymentException(input: RecordPaymentExceptionInput): Promise<void> {
-  await db
+export async function recordPaymentException(input: RecordPaymentExceptionInput, executor: DbExecutor = db): Promise<void> {
+  await executor
     .insert(paymentExceptions)
     .values({
       type: input.type,

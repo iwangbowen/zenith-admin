@@ -13,10 +13,12 @@ import {
 } from '../../middleware/open-gateway';
 import { getClientIp } from '../../lib/request-helpers';
 import {
+  cancelOpenPaymentIntent,
   createOpenPaymentIntent,
   createOpenPaymentRefund,
   getOpenPaymentCapabilities,
   getOpenPaymentIntent,
+  getOpenPaymentIntentByBusiness,
   getOpenPaymentRefund,
 } from '../../services/payment/payment-open.service';
 
@@ -26,6 +28,8 @@ const router = new OpenAPIHono({ defaultHook: validationHook });
 const OPEN_PAYMENT_SCOPES = {
   createIntent: 'payment:intent:create',
   intentDetail: 'payment:intent:read',
+  intentByBusiness: 'payment:intent:read',
+  cancelIntent: 'payment:intent:create',
   createRefund: 'payment:refund:create',
   refundDetail: 'payment:refund:read',
   capabilities: 'payment:intent:read',
@@ -55,8 +59,18 @@ const getIntentRoute = defineContractRoute(openPaymentContract.intentDetail, {
   middleware: [requireOpenScope(OPEN_PAYMENT_SCOPES.intentDetail)],
   handler: async (c) => c.json(okBody(await getOpenPaymentIntent(
     principalOf(c),
-    c.req.valid('param').orderNo,
+    c.req.valid('param').paymentNo,
   )), 200),
+});
+
+const getIntentByBusinessRoute = defineContractRoute(openPaymentContract.intentByBusiness, {
+  middleware: [requireOpenScope(OPEN_PAYMENT_SCOPES.intentByBusiness)],
+  handler: async (c) => c.json(okBody(await getOpenPaymentIntentByBusiness(principalOf(c), c.req.valid('query'))), 200),
+});
+
+const cancelIntentRoute = defineContractRoute(openPaymentContract.cancelIntent, {
+  middleware: [requireOpenSignatureChannel, requireOpenScope(OPEN_PAYMENT_SCOPES.cancelIntent)],
+  handler: async (c) => c.json(okBody(await cancelOpenPaymentIntent(principalOf(c), c.req.valid('param').paymentNo)), 200),
 });
 
 const createRefundRoute = defineContractRoute(openPaymentContract.createRefund, {
@@ -87,7 +101,9 @@ const capabilitiesRoute = defineContractRoute(openPaymentContract.capabilities, 
 
 router.openapiRoutes([
   createIntentRoute,
+  getIntentByBusinessRoute,
   getIntentRoute,
+  cancelIntentRoute,
   createRefundRoute,
   getRefundRoute,
   capabilitiesRoute,

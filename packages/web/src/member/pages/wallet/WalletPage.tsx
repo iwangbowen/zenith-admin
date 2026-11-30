@@ -36,6 +36,7 @@ export default function WalletPage() {
   const [applicationId, setApplicationId] = useState<number | undefined>(undefined);
   const rechargeMutation = useCreateRechargeOrder();
   const [modalOpen, setModalOpen] = useState(false);
+  const [rechargeNo, setRechargeNo] = useState(() => crypto.randomUUID());
   const [amount, setAmount] = useState<number>(100);
   const [payMethod, setPayMethod] = useState<PaymentCashierMethod>('wechat_h5');
   const [couponId, setCouponId] = useState<number | null>(null);
@@ -78,6 +79,7 @@ export default function WalletPage() {
     try {
       const r = await rechargeMutation.mutateAsync({
         body: {
+          rechargeNo,
           applicationId: applicationId!,
           amount: amountCents,
           payMethod,
@@ -145,7 +147,7 @@ export default function WalletPage() {
         <Button
           theme="solid"
           icon={<Plus size={15} />}
-          onClick={() => setModalOpen(true)}
+          onClick={() => { setRechargeNo(crypto.randomUUID()); setModalOpen(true); }}
           style={{ background: 'var(--m-primary)' }}
         >
           充值

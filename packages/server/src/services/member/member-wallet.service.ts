@@ -23,8 +23,7 @@ import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { createPayment } from '../payment/payment.service';
 import { memberReferenceCondition, mapLedgerTransaction } from './member-query-helpers';
-import type { WalletTxType } from '@zenith/shared/member';
-import type { PaymentCashierMethod } from '@zenith/shared/payment';
+import type { MemberWalletRechargeInput, WalletTxType } from '@zenith/shared/member';
 
 /** 钱包充值的支付业务类型标识 */
 export const WALLET_RECHARGE_BIZ_TYPE = 'member_recharge';
@@ -217,12 +216,14 @@ export async function adjustWallet(memberId: number, delta: number, operatorId: 
 }
 
 // ─── 充值（接入支付中心）──────────────────────────────────────────────────────
-export async function rechargeWallet(memberId: number, applicationId: number, amount: number, payMethod: PaymentCashierMethod, clientIp?: string, memberCouponId?: number) {
+export async function rechargeWallet(memberId: number, input: MemberWalletRechargeInput, clientIp?: string) {
+  const { rechargeNo, applicationId, amount, payMethod, memberCouponId } = input;
   if (amount <= 0) throw new HTTPException(400, { message: '充值金额必须大于 0' });
   await ensureWallet(memberId);
   const { payParams } = await createPayment({
     bizType: WALLET_RECHARGE_BIZ_TYPE,
     bizId: String(memberId),
+    receivableKey: `${memberId}:${rechargeNo}`,
     subject: '会员钱包充值',
     amount,
     currency: 'CNY',

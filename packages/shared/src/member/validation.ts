@@ -14,6 +14,7 @@ import {
 // ─── 会员前台：钱包充值 / 自动续费 ──────────────────────────────────────────
 
 export const memberWalletRechargeSchema = z.object({
+  rechargeNo: z.uuid(),
   applicationId: z.number().int().positive(),
   amount: z.number().int().positive('充值金额必须大于 0'),
   payMethod: z.enum(PAYMENT_CASHIER_METHODS),

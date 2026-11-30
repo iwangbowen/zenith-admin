@@ -68,7 +68,7 @@ describe('payment numbering through Demo APIs', () => {
   });
 
   it('creates member recharge orders through the center and reuses the active recharge on retry', async () => {
-    const input = { applicationId: 3, payMethod: 'alipay_wap', amount: 5000 };
+    const input = { rechargeNo: crypto.randomUUID(), applicationId: 3, payMethod: 'alipay_wap', amount: 5000 };
     expect((await call(memberSelfContract.recharge, { ...input, applicationId: 1 })).body.code).toBe(400);
     expect(mockNumberingAllocations).toHaveLength(0);
     const first = await call(memberSelfContract.recharge, input);

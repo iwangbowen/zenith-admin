@@ -17,7 +17,7 @@ import { buildListResult, listRows } from '../../lib/list-query';
 import { paymentOrders, paymentRiskHits, paymentRiskReviews, paymentRiskRules, type PaymentOrderRow, type PaymentRiskHitRow, type PaymentRiskReviewRow, type PaymentRiskRuleRow } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, setAuditSubjects } from '../../lib/context';
-import type { DbTransaction } from '../../db/types';
+import type { DbExecutor, DbTransaction } from '../../db/types';
 import { recordDomainEvent } from '../platform/relations/events.service';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition, inheritedTenantCondition } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, keywordCondition, nullableEq } from '../../lib/where-helpers';
@@ -416,8 +416,8 @@ export async function assertNoPendingRiskReview(input: {
   tenantId: number | null;
   appId: number | null;
   currency: string;
-}): Promise<void> {
-  const [row] = await db
+}, executor: DbExecutor = db): Promise<void> {
+  const [row] = await executor
     .select({ reviewNo: paymentRiskReviews.reviewNo })
     .from(paymentRiskReviews)
     .where(and(
@@ -433,8 +433,7 @@ export async function assertNoPendingRiskReview(input: {
 }
 
 /** review 动作：为已落库的挂起订单创建审核单（订单不调渠道，支付窗口延长至 24h 等待审核） */
-export async function suspendOrderForReview(order: PaymentOrderRow, decision: Exclude<RiskDecision, { action: 'pass' }>, input: RiskCheckInput): Promise<PaymentRiskReviewRow> {
-  return db.transaction(async (tx) => {
+export async function suspendOrderForReview(tx: DbTransaction, order: PaymentOrderRow, decision: Exclude<RiskDecision, { action: 'pass' }>, input: RiskCheckInput): Promise<PaymentRiskReviewRow> {
     const reviewNo = await allocateBusinessNumber(tx, { scene: 'payment.risk', tenantId: order.tenantId, allocationKey: `order:${order.id}` });
     const [existing] = await tx.select().from(paymentRiskReviews).where(and(eq(paymentRiskReviews.reviewNo, reviewNo), exactTenantCondition(paymentRiskReviews.tenantId, order.tenantId))).limit(1);
     if (existing) return existing;
@@ -460,7 +459,6 @@ export async function suspendOrderForReview(order: PaymentOrderRow, decision: Ex
     await tx.update(paymentOrders).set({ expiredAt: new Date(Date.now() + 24 * 60 * 60 * 1000) }).where(and(eq(paymentOrders.id, order.id), exactTenantCondition(paymentOrders.tenantId, order.tenantId)));
     await recordRiskReviewEvent(tx, 'payment.risk.review.created', review, order.id);
     return review;
-  });
 }
 
 async function recordRiskReviewEvent(tx: DbTransaction, eventType: 'payment.risk.review.created' | 'payment.risk.review.decided', row: PaymentRiskReviewRow, orderId?: number): Promise<void> {

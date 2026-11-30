@@ -13,37 +13,39 @@ import type {
 import { db } from '../../db';
 import { exactTenantCondition } from '../../lib/tenant';
 import { requireRow } from '../../lib/db-assert';
-import { paymentChannelConfigs, paymentMethodConfigs, paymentOrders, paymentRefunds } from '../../db/schema';
+import { paymentChannelConfigs, paymentIntents, paymentMethodConfigs, paymentOrders, paymentRefunds, type PaymentIntentRow, type PaymentOrderRow } from '../../db/schema';
 import type { OpenPrincipal } from '../../middleware/open-gateway';
 import { formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { getProviderManifest, initPaymentAdapters } from '../../lib/payment';
-import { createPayment, refund } from './payment.service';
+import { closePayment, createPayment, refund } from './payment.service';
+import { findActiveAttempt, findLatestAttempt, findSuccessfulAttempt } from './payment-intent.service';
 import { resolvePaymentApplicationByOpenClient } from './payment-apps.service';
 import { decidePaymentCapability } from './payment-capability-evaluator';
 
-function mapOpenIntent(row: typeof paymentOrders.$inferSelect): OpenPaymentIntent {
+function mapOpenIntent(intent: PaymentIntentRow, row?: PaymentOrderRow): OpenPaymentIntent {
   return {
-    orderNo: row.orderNo,
-    bizType: row.bizType,
-    bizId: row.bizId,
-    subject: row.subject,
-    amount: row.amount,
-    currency: row.currency,
-    channel: row.channel,
-    payMethod: row.payMethod,
-    status: row.status,
-    paidAmount: row.paidAmount ?? null,
-    paidAt: formatNullableDateTime(row.paidAt),
-    expiredAt: formatNullableDateTime(row.expiredAt),
-    errorMessage: row.errorMessage ?? null,
-    ...formatTimestamps(row),
+    paymentNo: intent.paymentNo,
+    attemptNo: row?.orderNo ?? null,
+    bizType: intent.bizType,
+    bizId: intent.bizId,
+    subject: row?.subject ?? '',
+    amount: intent.amount,
+    currency: intent.currency,
+    channel: row?.channel ?? null,
+    payMethod: row?.payMethod ?? null,
+    status: intent.cancelledAt ? 'closed' : row?.status ?? 'pending',
+    paidAmount: row?.paidAmount ?? null,
+    paidAt: formatNullableDateTime(row?.paidAt),
+    expiredAt: formatNullableDateTime(row?.expiredAt),
+    errorMessage: row?.errorMessage ?? null,
+    ...formatTimestamps(intent),
   };
 }
 
-function mapOpenRefund(row: typeof paymentRefunds.$inferSelect): OpenPaymentRefund {
+function mapOpenRefund(row: typeof paymentRefunds.$inferSelect, paymentNo: string): OpenPaymentRefund {
   return {
     refundNo: row.refundNo,
-    orderNo: row.orderNo,
+    paymentNo,
     refundAmount: row.refundAmount,
     status: row.status,
     approvalStatus: row.approvalStatus,
@@ -62,19 +64,25 @@ async function applicationContext(principal: OpenPrincipal) {
   return { app, tenantId };
 }
 
-async function scopedOrder(principal: OpenPrincipal, orderNo: string) {
+async function scopedIntent(principal: OpenPrincipal, filter: string | { bizType: string; bizId: string }) {
   const { app, tenantId } = await applicationContext(principal);
-  const [order] = await db
-    .select()
-    .from(paymentOrders)
-    .where(and(
-      eq(paymentOrders.orderNo, orderNo),
-      eq(paymentOrders.appId, app.id),
-      exactTenantCondition(paymentOrders.tenantId, tenantId),
-    ))
-    .limit(1);
-  requireRow(order, '支付意图不存在');
-  return { app, tenantId, order };
+  const [intent] = await db.select().from(paymentIntents).where(and(
+    eq(paymentIntents.appId, app.id),
+    eq(paymentIntents.environment, principal.app.environment),
+    eq(paymentIntents.kind, 'checkout'),
+    exactTenantCondition(paymentIntents.tenantId, tenantId),
+    typeof filter === 'string' ? eq(paymentIntents.paymentNo, filter)
+      : and(eq(paymentIntents.bizType, filter.bizType), eq(paymentIntents.receivableKey, filter.bizId)),
+  )).limit(1);
+  return requireRow(intent, '支付单不存在');
+}
+
+async function readIntent(principal: OpenPrincipal, filter: Parameters<typeof scopedIntent>[1]) {
+  const intent = await scopedIntent(principal, filter);
+  const order = await findSuccessfulAttempt(db, intent)
+    ?? await findActiveAttempt(db, intent)
+    ?? await findLatestAttempt(db, intent);
+  return mapOpenIntent(intent, order);
 }
 
 export async function createOpenPaymentIntent(input: {
@@ -83,7 +91,7 @@ export async function createOpenPaymentIntent(input: {
   idempotencyKey: string;
   clientIp: string;
 }): Promise<OpenPaymentIntentCreated> {
-  if (new Set(['member_recharge', 'member_renewal', 'biz_pay_demo']).has(input.data.bizType)) {
+  if (new Set(['member_recharge', 'member_renewal', 'biz_pay_demo', 'payment_link']).has(input.data.bizType)) {
     throw new HTTPException(403, { message: '该业务类型仅允许由内部业务服务发起' });
   }
   const { app, tenantId } = await applicationContext(input.principal);
@@ -94,12 +102,25 @@ export async function createOpenPaymentIntent(input: {
     idempotencyKey: input.idempotencyKey,
     clientIp: input.clientIp,
   });
-  const { order } = await scopedOrder(input.principal, created.orderNo);
-  return { intent: mapOpenIntent(order), payParams: created.payParams };
+  return { intent: await readIntent(input.principal, created.paymentNo), payParams: created.payParams };
 }
 
-export async function getOpenPaymentIntent(principal: OpenPrincipal, orderNo: string): Promise<OpenPaymentIntent> {
-  return mapOpenIntent((await scopedOrder(principal, orderNo)).order);
+export function getOpenPaymentIntent(principal: OpenPrincipal, paymentNo: string): Promise<OpenPaymentIntent> {
+  return readIntent(principal, paymentNo);
+}
+
+export function getOpenPaymentIntentByBusiness(principal: OpenPrincipal, query: { bizType: string; bizId: string }) {
+  return readIntent(principal, query);
+}
+
+export async function cancelOpenPaymentIntent(principal: OpenPrincipal, paymentNo: string) {
+  const intent = await scopedIntent(principal, paymentNo);
+  if (!intent.cancelledAt) {
+    if (await findSuccessfulAttempt(db, intent)) throw new HTTPException(409, { message: '已支付的订单无法取消' });
+    const attempt = await findActiveAttempt(db, intent) ?? await findLatestAttempt(db, intent);
+    await closePayment(requireRow(attempt, '渠道尝试不存在').orderNo);
+  }
+  return readIntent(principal, paymentNo);
 }
 
 export async function createOpenPaymentRefund(input: {
@@ -107,36 +128,35 @@ export async function createOpenPaymentRefund(input: {
   data: CreateOpenPaymentRefundInput;
   idempotencyKey: string;
 }): Promise<OpenPaymentRefund> {
-  const { order, tenantId } = await scopedOrder(input.principal, input.data.orderNo);
-  const result = await refund({ ...input.data, idempotencyKey: input.idempotencyKey });
-  const [row] = await db
-    .select()
-    .from(paymentRefunds)
-    .where(and(
-      eq(paymentRefunds.refundNo, result.refundNo),
-      eq(paymentRefunds.orderId, order.id),
-      exactTenantCondition(paymentRefunds.tenantId, tenantId),
-    ))
-    .limit(1);
-  if (!row) throw new HTTPException(500, { message: '退款已受理但本地记录读取失败' });
-  return mapOpenRefund(row);
+  const intent = await scopedIntent(input.principal, input.data.paymentNo);
+  const order = requireRow(await findSuccessfulAttempt(db, intent), '支付单尚无成功收款', 409);
+  const result = await refund({ ...input.data, orderNo: order.orderNo, idempotencyKey: input.idempotencyKey });
+  const [row] = await db.select().from(paymentRefunds).where(and(
+    eq(paymentRefunds.refundNo, result.refundNo), eq(paymentRefunds.orderId, order.id),
+    exactTenantCondition(paymentRefunds.tenantId, intent.tenantId),
+  )).limit(1);
+  return mapOpenRefund(requireRow(row, '退款已受理但本地记录读取失败', 500), intent.paymentNo);
 }
 
 export async function getOpenPaymentRefund(principal: OpenPrincipal, refundNo: string): Promise<OpenPaymentRefund> {
   const { app, tenantId } = await applicationContext(principal);
   const [row] = await db
-    .select({ refund: paymentRefunds })
+    .select({ refund: paymentRefunds, paymentNo: paymentIntents.paymentNo })
     .from(paymentRefunds)
     .innerJoin(paymentOrders, eq(paymentRefunds.orderId, paymentOrders.id))
+    .innerJoin(paymentIntents, eq(paymentOrders.intentId, paymentIntents.id))
     .where(and(
       eq(paymentRefunds.refundNo, refundNo),
-      eq(paymentOrders.appId, app.id),
+      eq(paymentIntents.appId, app.id),
+      eq(paymentIntents.environment, principal.app.environment),
+      eq(paymentOrders.exceptionalPayment, false),
+      exactTenantCondition(paymentIntents.tenantId, tenantId),
       exactTenantCondition(paymentOrders.tenantId, tenantId),
       exactTenantCondition(paymentRefunds.tenantId, tenantId),
     ))
     .limit(1);
   requireRow(row, '退款不存在');
-  return mapOpenRefund(row.refund);
+  return mapOpenRefund(row.refund, row.paymentNo);
 }
 
 export async function getOpenPaymentCapabilities(

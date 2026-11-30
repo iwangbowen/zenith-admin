@@ -64,8 +64,8 @@ export async function loadFundFacts(executor: DbExecutor, period: PaymentStateme
     journals.set(row.journalId, journal);
   }
   const facts = [...journals.values()].filter(({ amount }) => amount !== 0n).map(({ row, amount, lineIds }): ReconciliationEntry => {
-    const type: ReconciliationEntry['type'] = ['payment.capture', 'payment.preauth.capture'].includes(row.sourceType) ? 'payment'
-      : row.sourceType === 'payment.refund' ? 'refund'
+    const type: ReconciliationEntry['type'] = ['payment.capture', 'payment.preauth.capture', 'payment.exception.capture'].includes(row.sourceType) ? 'payment'
+      : ['payment.refund', 'payment.exception.refund'].includes(row.sourceType) ? 'refund'
         : row.sourceType === 'settlement.paid' ? 'settlement'
           : ['payment.transfer', 'payment.sharing', 'payment.sharing_reversal'].includes(row.sourceType) ? 'transfer'
             : row.sourceType.startsWith('provider.fee') ? 'fee' : 'adjustment';

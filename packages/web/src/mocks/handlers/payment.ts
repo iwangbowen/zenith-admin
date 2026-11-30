@@ -28,7 +28,15 @@ import dayjs from 'dayjs';
 import { filterByKeyword, includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { createNumberedMockPaymentOrder, createNumberedMockRefund } from '@/mocks/utils/payment-numbering';
 
-const orderIdempotencyRecords = new Map<string, { requestHash: string; result: { orderNo: string; payParams: unknown } }>();
+const orderIdempotencyRecords = new Map<string, { requestHash: string; result: { orderNo: string; paymentNo: string; payParams: unknown } }>();
+const mockPaymentNos = new Map<string, string>();
+const isPaid = (status: string) => ['success', 'refunding', 'refunded'].includes(status);
+const paymentBusinessKey = (order: { appId: number; bizType: string; bizId: string }) => JSON.stringify([order.appId, order.bizType, order.bizId]);
+function mockPaymentNo(order: Parameters<typeof paymentBusinessKey>[0]) {
+  const key = paymentBusinessKey(order);
+  if (!mockPaymentNos.has(key)) mockPaymentNos.set(key, crypto.randomUUID());
+  return mockPaymentNos.get(key)!;
+}
 
 interface MockRefundIdempotencyRecord {
   requestHash: string;
@@ -51,7 +59,6 @@ function demoChannelConfigId(applicationId: number): number | null {
 export const paymentHandlers = [
   // ── 统计 ──
   mock(paymentStatsContract.stats, ({ ok }) => {
-    const isPaid = (s: string) => s === 'success' || s === 'refunding' || s === 'refunded';
     const paid = mockPaymentOrders.filter((o) => isPaid(o.status));
     const totalAmount = paid.reduce((s, o) => s + o.amount, 0);
     const successRefunds = mockPaymentRefunds.filter((r) => r.status === 'success');
@@ -232,7 +239,14 @@ export const paymentHandlers = [
     if (!expectedConfigId || mockPaymentChannels.find((config) => config.id === expectedConfigId)?.channel !== channel) {
       return badRequest('支付应用未绑定所选支付方式对应的商户配置');
     }
-    const order = createNumberedMockPaymentOrder({ scene: 'payment.order', allocationKey, context: { requestHash }, values: {
+    const scope = { appId: body.applicationId, bizType: body.bizType, bizId: body.bizId };
+    const sameBusiness = mockPaymentOrders.filter(order => paymentBusinessKey(order) === paymentBusinessKey(scope));
+    if (sameBusiness.some(order => isPaid(order.status))) return conflict('该业务应收已支付');
+    if (sameBusiness.some(order => order.amount !== body.amount)) return conflict('同一业务应收的金额不可变更');
+    const active = sameBusiness.find(order => ['pending', 'paying', 'unknown'].includes(order.status));
+    if (active?.status === 'unknown') return conflict('渠道结果待确认');
+    if (active && active.payMethod !== body.payMethod) active.status = 'closed';
+    const order = active?.payMethod === body.payMethod ? active : createNumberedMockPaymentOrder({ scene: 'payment.order', allocationKey, context: { requestHash }, values: {
       channelTradeNo: null, bizType: body.bizType, bizId: body.bizId,
       subject: body.subject, body: body.body ?? null, amount: body.amount, currency: body.currency, channel, channelConfigId: expectedConfigId, channelAccountId: expectedConfigId, credentialVersion: 1, appId: body.applicationId,
       payMethod: body.payMethod, status: 'paying', userId: body.userId ?? 1, openId: body.openId ?? null, clientIp: '127.0.0.1', departmentId: null,
@@ -246,7 +260,7 @@ export const paymentHandlers = [
       codeUrl: channel === 'wechat' ? `weixin://wxpay/bizpayurl?pr=${orderNo}` : undefined,
       payUrl: channel === 'alipay' ? `https://openapi.alipaydev.com/gateway.do?out_trade_no=${orderNo}` : undefined,
     };
-    const result = { orderNo, payParams };
+    const result = { orderNo, paymentNo: mockPaymentNo(scope), payParams };
     if (idempotencyKey) orderIdempotencyRecords.set(allocationKey, { requestHash, result });
     return ok(result, '下单成功');
   }),
@@ -257,6 +271,11 @@ export const paymentHandlers = [
   mock(paymentOrderContract.orderDetail, ({ params, ok }) => {
     const o = requireItem(mockPaymentOrders, params.id, '不存在');
     return ok(o);
+  }),
+  mock(paymentOrderContract.orderAttempts, ({ params, ok }) => {
+    const order = requireItem(mockPaymentOrders, params.id, '支付订单不存在');
+    const attempts = mockPaymentOrders.filter(x => paymentBusinessKey(x) === paymentBusinessKey(order));
+    return ok({ paymentNo: mockPaymentNo(order), cancelledAt: null, attempts });
   }),
   mock(paymentRefundContract.orderRefunds, ({ params, ok }) => {
     const order = requireItem(mockPaymentOrders, params.id, '订单不存在');

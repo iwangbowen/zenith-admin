@@ -10,6 +10,7 @@ vi.mock('./payment-capability-evaluator', () => ({ assertEffectivePaymentOperati
 vi.mock('./payment-apps.service', () => ({ resolveApplicationChannelConfig: async () => ({ appId: 2, channelConfigId: 3 }) }));
 vi.mock('./payment-outbox.service', () => ({ recordEvent: async () => null }));
 vi.mock('./payment.service', () => ({ buildAdapterContext: () => ({}), markOrderPaid: vi.fn(), syncOrderStatus: mocks.sync }));
+vi.mock('./payment-intent.service', () => ({ ensurePaymentIntentWithin: async () => ({ id: 1 }) }));
 vi.mock('../platform/numbering-runtime', () => ({ allocateBusinessNumber: mocks.allocate, attachBusinessNumber: mocks.attach }));
 
 import { paymentChannelConfigs, paymentContracts, paymentOrders } from '../../db/schema';

@@ -25,11 +25,12 @@ type MoneyScope = { tenantId: number | null; appId: number; channelAccountId: nu
 type MoneyColumns = { tenantId: AnyColumn; appId: AnyColumn; channelAccountId: AnyColumn; currency: AnyColumn };
 type JournalColumns = MoneyColumns & { id: AnyColumn; sourceType: AnyColumn; sourceId: AnyColumn; reversalOfJournalId: AnyColumn };
 type PaymentScope = MoneyScope & { orderId: number; orderNo: string; channelConfigId: number; refundId?: number; refundNo?: string };
-const ORDER_JOURNAL_TYPES = ['payment.capture', 'payment.preauth.capture', 'payment.fee'];
-const REFUND_JOURNAL_TYPES = ['payment.refund', 'payment.fee_refund'];
+const ORDER_JOURNAL_TYPES = ['payment.capture', 'payment.preauth.capture', 'payment.fee', 'payment.exception.capture'];
+const REFUND_JOURNAL_TYPES = ['payment.refund', 'payment.fee_refund', 'payment.exception.refund'];
 const SETTLEMENT_JOURNAL_TYPES = ['settlement.initiated', 'settlement.paid', 'settlement.failed'];
 const JOURNAL_SOURCE_LABELS: Record<string, string> = {
   'payment.capture': '支付入账', 'payment.preauth.capture': '预授权扣款', 'payment.fee': '支付手续费',
+  'payment.exception.capture': '异常收款挂账', 'payment.exception.refund': '异常收款退回',
   'payment.refund': '退款入账', 'payment.fee_refund': '手续费退回', 'payment.sharing': '分账入账',
   'payment.sharing_reversal': '分账冲正', 'recon.adjust': '对账调整', 'recon.adjust.reversal': '对账调整冲正',
   'journal.reversal': '凭证冲正', 'settlement.initiated': '结算锁定', 'settlement.paid': '结算出账', 'settlement.failed': '结算退回',

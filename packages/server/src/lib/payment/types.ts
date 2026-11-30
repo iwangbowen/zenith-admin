@@ -29,7 +29,7 @@ export interface AdapterContext {
 }
 
 export interface PaymentQueryResult {
-  status: 'pending' | 'success' | 'closed' | 'failed';
+  status: 'pending' | 'unknown' | 'success' | 'closed' | 'failed';
   channelTradeNo?: string;
   /** 渠道事件/流水标识，供 Inbox 去重。 */
   providerEventId?: string;

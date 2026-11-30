@@ -49,9 +49,9 @@ const walletTxRoute = defineContractRoute(memberSelfContract.walletTransactions,
 const rechargeRoute = defineContractRoute(memberSelfContract.recharge, {
   middleware: [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
-    const { applicationId, amount, payMethod, memberCouponId } = c.req.valid('json');
+    const input = c.req.valid('json');
     const { ip } = getClientInfo(c);
-    const result = await rechargeWallet(currentMemberId(), applicationId, amount, payMethod, ip, memberCouponId);
+    const result = await rechargeWallet(currentMemberId(), input, ip);
     return c.json(okBody(result, '已创建充值订单'), 200);
   },
 });

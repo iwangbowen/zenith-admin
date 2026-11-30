@@ -237,7 +237,7 @@ export const createOpenPaymentIntentSchema = createPaymentSchema.omit({
   userId: true,
 });
 
-export const createOpenPaymentRefundSchema = createRefundSchema;
+export const createOpenPaymentRefundSchema = createRefundSchema.omit({ orderNo: true }).extend({ paymentNo: z.uuid() });
 
 /** 支付链接 */
 export const createPaymentLinkSchema = z.object({
