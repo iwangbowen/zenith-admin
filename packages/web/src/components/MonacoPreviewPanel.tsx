@@ -4,7 +4,7 @@
  * 提供带语法高亮的代码文件预览。
  */
 import type { CSSProperties } from 'react';
-import Editor from '@monaco-editor/react';
+import Editor from '@/lib/monaco-editor';
 import { useThemeController } from '@/providers/theme-controller';
 import { monacoLanguageByExt } from '@/utils/monaco-language';
 

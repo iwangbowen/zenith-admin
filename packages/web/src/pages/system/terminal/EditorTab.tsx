@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import Editor, { type OnMount } from '@monaco-editor/react';
+import Editor, { type OnMount } from '@/lib/monaco-editor';
 import { Button, Toast, Spin, Typography } from '@douyinfe/semi-ui';
 import { Save } from 'lucide-react';
 import type { editor } from 'monaco-editor';

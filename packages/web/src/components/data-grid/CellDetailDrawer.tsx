@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, SideSheet, Tabs, TabPane, Toast } from '@douyinfe/semi-ui';
-import Editor from '@monaco-editor/react';
+import Editor from '@/lib/monaco-editor';
 import { Copy } from 'lucide-react';
 
 import { useThemeController } from '@/providers/theme-controller';

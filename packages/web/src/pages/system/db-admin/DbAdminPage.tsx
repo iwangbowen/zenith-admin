@@ -106,7 +106,7 @@ import { request } from '@/utils/request';
 const ErDiagram = lazy(() => import('./ErDiagram').then((module) => ({
   default: module.ErDiagram,
 })));
-const MonacoEditor = lazy(() => import('@monaco-editor/react'));
+const MonacoEditor = lazy(() => import('@/lib/monaco-editor'));
 const SqlConsole = lazy(() => import('./SqlConsole').then((module) => ({
   default: module.SqlConsole,
 })));

@@ -7,7 +7,7 @@ import {
   Sparkles, Copy, Code, Ban, BarChart3, ChevronDown, SquareTerminal,
 } from 'lucide-react';
 import type { editor as MonacoEditor, KeyMod as KeyModT, KeyCode as KeyCodeT, Position } from 'monaco-editor';
-import Editor from '@monaco-editor/react';
+import Editor from '@/lib/monaco-editor';
 import { format as formatSql } from 'sql-formatter';
 import type { DbAdminQueryResult, DbQueryFavorite } from '@zenith/shared/ops';
 import { downloadBlob } from '@/utils/download';

@@ -12,7 +12,7 @@ import entriesManifest from './entries.json' with { type: 'json' };
  *
  * - 生产构建没有内联脚本（Vite 只输出 <script type="module" src>），因此 script-src 不放行
  *   'unsafe-inline'：注入型 <script> / 事件属性 / javascript: 一律不执行；'unsafe-eval' 与
- *   'wasm-unsafe-eval' 保留给文档预览、公式等运行时编译的库；jsdelivr 是 @monaco-editor/react 的默认加载源。
+ *   'wasm-unsafe-eval' 保留给文档预览、公式等运行时编译的库；Monaco 编辑器从 jsDelivr 按需加载。
  * - 样式允许内联（Semi UI / ECharts / 富文本大量使用 style 属性）。
  * - 图片 / 媒体 / 字体 / 连接 / 子框架允许任意来源：报表 iframe 组件、地图瓦片、外部图片、
  *   自定义 API 数据源都是产品能力，白名单由各自的业务校验（如 http(s)-only）负责。
@@ -208,6 +208,8 @@ export default defineConfig(({ command, mode }) => {
       })] : []),
     ],
     resolve: {
+      // 文件预览各渲染器固定了 DOMPurify patch 版本，构建统一走 Web 的直接依赖。
+      dedupe: ['dompurify'],
       alias: [
         { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
         { find: 'maplibre-gl', replacement: maplibreRoot },
