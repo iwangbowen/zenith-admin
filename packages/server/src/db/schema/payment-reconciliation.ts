@@ -4,7 +4,7 @@ import { PAYMENT_RECON_ADJUSTMENT_STATUSES, PAYMENT_RECON_CASE_STATUSES, PAYMENT
 import { idColumn, timestampColumns, timestamptz } from './common';
 import { auditColumns, tenantIdColumn, users } from './core';
 import { fileStorageConfigs } from './files';
-import { paymentApps, paymentChannelAccounts, paymentChannelConfigs, paymentJournals, paymentOrders, paymentRefunds } from './payment';
+import { paymentApps, paymentChannelAccounts, paymentChannelConfigs, paymentJournals, paymentOrders, paymentRefunds, paymentSettlementBatches } from './payment';
 import { asyncTasks } from './tasks';
 import { workflowInstances } from './workflow';
 
@@ -125,6 +125,15 @@ export const paymentStatementEntries = pgTable('payment_statement_entries', {
 ]);
 export type PaymentStatementEntryRow = typeof paymentStatementEntries.$inferSelect;
 export type NewPaymentStatementEntry = typeof paymentStatementEntries.$inferInsert;
+
+/** 已核验的渠道出款流水，一条证据只认领一次。 */
+export const paymentSettlementPayouts = pgTable('payment_settlement_payouts', {
+  batchId: integer().primaryKey().references(() => paymentSettlementBatches.id, { onDelete: 'restrict' }),
+  entryId: integer().notNull().unique('payment_settlement_payouts_entry_uq').references(() => paymentStatementEntries.id, { onDelete: 'restrict' }),
+  tenantId: tenantIdColumn('restrict'),
+  operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamptz().notNull().defaultNow(),
+});
 
 export const paymentReconRuns = pgTable('payment_recon_runs', {
   id: idColumn(),

@@ -43,6 +43,7 @@ import {
 import { SEED_PAYMENT_METHOD_CONFIGS } from '@zenith/shared/seed';
 import { recordMockPaymentSucceeded } from './payment-ext';
 import { recordMockSystemJournal } from './payment-journals';
+import { mockPaymentBankMatches, mockPaymentStatementEntries } from './payment-ext';
 import { mockOAuth2Clients } from './oauth2-apps';
 import { filterByKeyword, includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { removeByIds, requireItem, updateItem } from '@/mocks/utils/crud';
@@ -117,7 +118,25 @@ const mockSettlementLines: MockSettlementLine[] = [
   { id: 2, journalLineId: 10002, amount: '88312', appId: 3, channelConfigId: 2, currency: 'CNY', postedDate: '2024-01-10', batchId: 2, createdAt: SEED },
   { id: 3, journalLineId: 10003, amount: '1900', appId: 1, channelConfigId: 1, currency: 'CNY', postedDate: '2024-01-15', batchId: null, createdAt: SEED },
 ];
-const TRANSITIONS: Record<PaymentSettlementStatus, PaymentSettlementStatus[]> = { pending: ['settling', 'failed'], settling: ['settled', 'failed'], settled: [], failed: [] };
+for (const batch of settlements) {
+  batch.receivedAmount = batch.status === 'settled' ? batch.netAmount : 0;
+  batch.paidOutAt = batch.settledAt ?? null;
+}
+const TRANSITIONS: Record<PaymentSettlementStatus, PaymentSettlementStatus[]> = { pending: ['settling'], settling: ['failed'], paid_out: [], partially_received: [], settled: [], failed: [] };
+const payoutEntries = new Map<number, number>();
+
+export function updateMockSettlementReceipts() {
+  for (const batch of settlements) {
+    const entryId = payoutEntries.get(batch.id);
+    if (!entryId) continue;
+    const total = mockPaymentBankMatches.filter(row => row.settlementEntryId === entryId).reduce((sum, row) => sum + Number(row.amount), 0);
+    if (!total || total === batch.receivedAmount) continue;
+    batch.receivedAmount = total;
+    batch.status = total === batch.netAmount ? 'settled' : 'partially_received';
+    batch.settledAt = batch.status === 'settled' ? mockDateTime() : null;
+    batch.version += 1;
+  }
+}
 export { settlements as mockPaymentSettlements, mockSettlementLines };
 
 const settlementHandlers = [
@@ -170,7 +189,7 @@ const settlementHandlers = [
         id: batchId, batchNo, channel: config.channel, appId: body.applicationId, channelConfigId: body.channelConfigId, currency: body.currency,
         periodStart: body.periodStart, periodEnd: body.periodEnd,
         status: 'pending', orderCount: availableLines.length, grossAmount: netAmount, feeAmount: 0, refundAmount: 0, sharingAmount: 0, netAmount,
-        settledAt: null, failureReason: null, payoutReference: null, version: 0, remark: body.remark ?? null, createdAt: now, updatedAt: now,
+        settledAt: null, paidOutAt: null, receivedAmount: 0, failureReason: null, payoutReference: null, version: 0, remark: body.remark ?? null, createdAt: now, updatedAt: now,
       };
       availableLines.forEach((line) => {
         line.batchId = batchId;
@@ -184,24 +203,39 @@ const settlementHandlers = [
   }),
   mock(paymentSettlementContract.transition, ({ params, body, ok }) => {
     const s = requireItem(settlements, params.id, '结算批次不存在');
-    const { status, failureReason, payoutReference } = body;
+    const { status, failureReason } = body;
     if (!TRANSITIONS[s.status].includes(status)) return badRequest(`不允许从「${s.status}」流转到「${status}」`);
     if (status === 'failed' && !failureReason?.trim()) return badRequest('标记结算失败时必须填写失败原因');
-    if (status === 'settled' && !payoutReference?.trim()) return badRequest('确认结算到账时必须填写出款或到账参考号');
     s.status = status;
     s.failureReason = status === 'failed' ? failureReason!.trim() : null;
-    if (status === 'settled') {
-      s.settledAt = mockDateTime();
-      s.payoutReference = payoutReference!.trim();
-      recordMockSystemJournal({ sourceType: 'settlement.paid', sourceId: s.batchNo, description: `结算批次 ${s.batchNo} 到账`, appId: s.appId, channelConfigId: s.channelConfigId, currency: s.currency, lines: [{ accountCode: 'payout_payable', debitAmount: String(s.netAmount), memo: '结算出款应付清偿' }, { accountCode: 'provider_clearing', creditAmount: String(s.netAmount), memo: '渠道清算资金减少' }] });
-    }
     s.version += 1;
     s.updatedAt = mockDateTime();
     return ok(s, '操作成功');
   }),
+  mock(paymentSettlementContract.payoutCandidates, ({ params, ok }) => {
+    const batch = requireItem(settlements, params.id, '结算批次不存在');
+    return ok(mockPaymentStatementEntries.filter(x => x.type === 'settlement' && x.direction === 'out' && x.reference
+      && x.applicationId === batch.appId && Number(x.amount) === batch.netAmount)
+      .map(x => ({ entryId: x.id, amount: x.amount, reference: x.reference!, occurredAt: x.occurredAt,
+        statementId: x.statementId, billDate: x.occurredAt.slice(0, 10), attached: payoutEntries.get(batch.id) === x.id })));
+  }),
+  mock(paymentSettlementContract.confirmPayout, ({ params, body, ok }) => {
+    const batch = requireItem(settlements, params.id, '结算批次不存在');
+    if (payoutEntries.get(batch.id) === body.entryId) return ok(batch);
+    const entry = mockPaymentStatementEntries.find(x => x.id === body.entryId && x.type === 'settlement' && x.direction === 'out'
+      && x.applicationId === batch.appId && Number(x.amount) === batch.netAmount);
+    if (batch.status !== 'settling' || !entry || [...payoutEntries.values()].includes(entry.id)) return conflict('出款证据不可用');
+    payoutEntries.set(batch.id, entry.id);
+    batch.status = 'paid_out';
+    batch.paidOutAt = entry.occurredAt;
+    batch.payoutReference = entry.reference;
+    batch.version += 1;
+    updateMockSettlementReceipts();
+    return ok(batch);
+  }),
   mock(paymentSettlementContract.remove, ({ params, ok }) => {
     const item = requireItem(settlements, params.id, '结算批次不存在');
-    if (item.status === 'settling') return badRequest('结算中批次不可删除');
+    if (item.status !== 'pending') return badRequest('只有未开始的结算批次可以删除');
     mockSettlementLines.forEach((line) => {
       if (line.batchId === item.id) line.batchId = null;
     });

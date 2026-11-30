@@ -3,7 +3,7 @@ import { paymentSettlementContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listSettlements, getSettlement, listSettlementItems, generateSettlement, transitionSettlement, deleteSettlement } from '../../services/payment/payment-settlement.service';
+import { listSettlements, getSettlement, listSettlementItems, generateSettlement, transitionSettlement, deleteSettlement, listPayoutEvidence, confirmSettlementPayout } from '../../services/payment/payment-settlement.service';
 import { mountCrud } from '../_crud';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -23,10 +23,22 @@ const transitionRoute = defineContractRoute(paymentSettlementContract.transition
   },
 });
 
+const payoutCandidatesRoute = defineContractRoute(paymentSettlementContract.payoutCandidates, {
+  handler: async (c) => c.json(okBody(await listPayoutEvidence(c.req.valid('param').id)), 200),
+});
+
+const confirmPayoutRoute = defineContractRoute(paymentSettlementContract.confirmPayout, {
+  handler: async (c) => {
+    const { id } = c.req.valid('param');
+    setAuditBeforeData(c, await getSettlement(id));
+    return c.json(okBody(await confirmSettlementPayout(id, c.req.valid('json').entryId), '渠道出款已核验'), 200);
+  },
+});
+
 mountCrud(router, paymentSettlementContract,
   { list: listSettlements, get: getSettlement, remove: deleteSettlement },
   {},
-  [itemsRoute, generateRoute, transitionRoute],
+  [itemsRoute, generateRoute, transitionRoute, payoutCandidatesRoute, confirmPayoutRoute],
 );
 
 export default router;

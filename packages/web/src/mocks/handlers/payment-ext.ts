@@ -36,6 +36,14 @@ const period = (id: number, status: PaymentStatementPeriod['status'] = 'ready'):
 const periods: PaymentStatementPeriod[] = [period(1), period(2, 'failed')];
 const statements: PaymentStatement[] = [{ id: 1, periodId: 1, version: 1, source: 'provider_download', contentHash: 'a'.repeat(64), parserVersion: 'mock/1', status: 'validated', summary: { count: 2 }, verification: { verified: true }, tenantId: null, createdBy: 1, updatedBy: 1, createdAt: SEED, updatedAt: SEED }];
 const entries: PaymentStatementEntry[] = [{ id: 1, statementId: 1, entryKey: 'PAY1700000000001', type: 'payment', merchantOrderNo: 'PAY1700000000001', merchantRefundNo: null, providerTransactionId: '4200001234567890', providerRefundId: null, reference: null, currency: 'CNY', amount: '9900', direction: 'in', status: 'success', occurredAt: SEED, applicationId: 1, raw: {}, lineNo: 2, feeAmount: '0', netAmount: '9900', balance: null, createdAt: SEED, tenantId: null }];
+entries.push({ ...entries[0], id: 2, entryKey: 'MOCK-PAYOUT-002', type: 'settlement', direction: 'out', reference: 'MOCK-PAYOUT-002',
+  merchantOrderNo: null, providerTransactionId: null, amount: '88312', currency: 'CNY', applicationId: 3 },
+{ ...entries[0], id: 3, statementId: 3, entryKey: 'MOCK-BANK-002', type: 'settlement', direction: 'in', reference: 'MOCK-BANK-002',
+  merchantOrderNo: null, providerTransactionId: null, amount: '88312', currency: 'CNY', applicationId: 3 });
+periods.push({ ...period(3), type: 'bank', accountId: 2 });
+statements.push({ ...statements[0], id: 3, periodId: 3, source: 'manual_upload' });
+const bankMatches: Array<{ id: number; bankEntryId: number; settlementEntryId: number; amount: string; accountId: number; tenantId: null; createdBy: number; updatedBy: number; createdAt: string; updatedAt: string }> = [];
+export { entries as mockPaymentStatementEntries, bankMatches as mockPaymentBankMatches };
 const runs: PaymentReconRun[] = [];
 const cases: PaymentReconCase[] = [{ id: 1, accountId: 1, periodId: 1, caseKey: 'payment:merchant:PAY1700000000004', entryKey: 'PAY1700000000004', type: 'amount_diff', stage: 'trade', status: 'open', version: 1, lastRunId: 0, applicationId: 1, orderId: 4, refundId: null, localAmount: '5000', channelAmount: '4900', currency: 'CNY', evidence: { source: 'provider_download' }, assignedTo: null, dueAt: '2026-09-20 00:00:00', resolution: null, tenantId: null, createdBy: 1, updatedBy: 1, createdAt: SEED, updatedAt: SEED }];
 const caseEvents: PaymentReconCaseEvent[] = [];
@@ -75,7 +83,23 @@ const reconHandlers = [
   mock(paymentReconContract.workflowContext, ({ ok }) => ok({ instance: null, previousInstances: [] })),
   mock(paymentReconContract.approvalDetail, ({ params, ok }) => ok(requireItem(adjustments, params.id, '调整单不存在'))),
   mock(paymentReconContract.adjustmentDetail, ({ params, ok }) => ok(requireItem(adjustments, params.id, '调整单不存在', { status: 404 }))),
-  mock(paymentReconContract.matchBank, ({ body, ok }) => ok(body.allocations.map((item) => ({ id: nextId++, ...item, accountId: body.accountId, tenantId: null, createdBy: 1, updatedBy: 1, createdAt: now(), updatedAt: now() })))),
+  mock(paymentReconContract.matchBank, async ({ body, ok }) => {
+    const { updateMockSettlementReceipts } = await import('./payment-bext');
+    const rows = [];
+    for (const item of body.allocations) {
+      const existing = bankMatches.find(row => row.bankEntryId === item.bankEntryId && row.settlementEntryId === item.settlementEntryId);
+      if (existing) {
+        if (existing.amount !== item.amount) return badRequest('重复分配金额不一致');
+        rows.push(existing);
+        continue;
+      }
+      const row = { id: nextId++, ...item, accountId: body.accountId, tenantId: null, createdBy: 1, updatedBy: 1, createdAt: now(), updatedAt: now() };
+      bankMatches.push(row);
+      rows.push(row);
+    }
+    updateMockSettlementReceipts();
+    return ok(rows);
+  }),
   mock(paymentReconContract.summary, ({ ok }) => ok(summary)),
 ];
 // ─── 支付事件（Outbox / 运营排障）────────────────────────────────────────────

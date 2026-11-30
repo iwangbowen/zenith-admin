@@ -3,15 +3,15 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 /**
  * 支付结算批次 Service。
  * 按渠道 + 账期聚合成功订单生成结算批次（净额 = 收款 - 手续费 - 退款 - 分账），
- * 状态机：生成(pending) → 结算中(settling) → 已结算(settled)/失败(failed)，结算时记资金台账。
+ * 本地应结、渠道出款与银行到账各自依据资金事实推进。
  */
-import { and, between, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, between, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { paymentApps, paymentChannelConfigs, paymentJournalLines, paymentJournals, paymentLedgerAccounts, paymentSettlementBatches, paymentSettlementItems, type PaymentSettlementBatchRow } from '../../db/schema';
+import { paymentApps, paymentBankMatches, paymentChannelAccounts, paymentChannelConfigs, paymentJournalLines, paymentJournals, paymentLedgerAccounts, paymentSettlementBatches, paymentSettlementItems, paymentSettlementPayouts, paymentStatementEntries, paymentStatementPeriods, paymentStatements, type PaymentSettlementBatchRow } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser } from '../../lib/context';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../lib/tenant';
@@ -22,6 +22,7 @@ import { postSystemJournalWithin } from './payment-journal.service';
 import logger from '../../lib/logger';
 import type { PaymentSettlementBatch, PaymentSettlementItem, PaymentSettlementStatus } from '@zenith/shared/payment';
 import { pickEntity } from '../../lib/entity-map';
+import type { DbExecutor, DbTransaction } from '../../db/types';
 
 // Only provider-derived and explicitly approved reconciliation movements are
 // eligible for payout. Manual adjustments, reservations and transfer journals
@@ -346,7 +347,9 @@ export async function generateDailySettlements(): Promise<{ generated: number; s
 
 const ALLOWED_TRANSITIONS: Record<PaymentSettlementStatus, PaymentSettlementStatus[]> = {
   pending: ['settling'],
-  settling: ['settled', 'failed'],
+  settling: ['failed'],
+  paid_out: [],
+  partially_received: [],
   settled: [],
   failed: [],
 };
@@ -354,7 +357,7 @@ const ALLOWED_TRANSITIONS: Record<PaymentSettlementStatus, PaymentSettlementStat
 /** 状态机流转与双分录同事务提交，避免结算状态和资金凭证分离。 */
 export async function transitionSettlement(
   id: number,
-  input: { status: PaymentSettlementStatus; failureReason?: string; payoutReference?: string },
+  input: { status: 'settling' | 'failed'; failureReason?: string },
 ): Promise<PaymentSettlementBatch> {
   const user = currentUser();
   const tenantId = requireTenantScopeId(user);
@@ -366,18 +369,13 @@ export async function transitionSettlement(
   if (target === 'failed' && !input.failureReason?.trim()) {
     throw new HTTPException(400, { message: '标记结算失败时必须填写失败原因' });
   }
-  if (target === 'settled' && !input.payoutReference?.trim()) {
-    throw new HTTPException(400, { message: '确认结算到账时必须填写出款或到账参考号' });
-  }
   const operatorId = user.userId;
   const row = await db.transaction(async (tx) => {
     const [maybeUpdated] = await tx
       .update(paymentSettlementBatches)
       .set({
         status: target,
-        settledAt: target === 'settled' ? new Date() : batch.settledAt,
         failureReason: target === 'failed' ? input.failureReason!.trim() : null,
-        payoutReference: target === 'settled' ? input.payoutReference!.trim() : batch.payoutReference,
         version: sql`${paymentSettlementBatches.version} + 1`,
       })
       .where(and(
@@ -407,16 +405,6 @@ export async function transitionSettlement(
           { accountCode: 'payout_payable', creditAmount: String(updated.netAmount), memo: '形成结算出款应付' },
         ],
       });
-    } else if (batch.status === 'settling' && target === 'settled') {
-      await postSystemJournalWithin(tx, {
-        ...baseJournal,
-        sourceType: 'settlement.paid',
-        description: `结算批次 ${updated.batchNo} 出款完成（${input.payoutReference!.trim()}）`,
-        lines: [
-          { accountCode: 'payout_payable', debitAmount: String(updated.netAmount), memo: '结算出款应付清偿' },
-          { accountCode: 'provider_clearing', creditAmount: String(updated.netAmount), memo: '渠道清算资金减少' },
-        ],
-      });
     } else if (batch.status === 'settling' && target === 'failed') {
       await postSystemJournalWithin(tx, {
         ...baseJournal,
@@ -433,6 +421,129 @@ export async function transitionSettlement(
     return updated;
   });
   return mapSettlementBatch(row);
+}
+
+function payoutEvidence(executor: DbExecutor, batch: PaymentSettlementBatchRow, entryId?: number) {
+  return executor.select({
+    entryId: paymentStatementEntries.id, statementId: paymentStatements.id,
+    periodId: paymentStatementPeriods.id, billDate: paymentStatementPeriods.billDate,
+    occurredAt: paymentStatementEntries.occurredAt, amount: paymentStatementEntries.amount,
+    reference: paymentStatementEntries.reference, attached: sql<boolean>`${paymentSettlementPayouts.batchId} is not null`,
+  }).from(paymentStatementEntries)
+    .innerJoin(paymentStatements, eq(paymentStatements.id, paymentStatementEntries.statementId))
+    .innerJoin(paymentStatementPeriods, eq(paymentStatementPeriods.currentStatementId, paymentStatements.id))
+    .innerJoin(paymentChannelAccounts, eq(paymentChannelAccounts.id, paymentStatementPeriods.accountId))
+    .leftJoin(paymentSettlementPayouts, eq(paymentSettlementPayouts.entryId, paymentStatementEntries.id))
+    .where(buildWhere(
+      eq(paymentStatementPeriods.accountId, batch.channelAccountId),
+      exactTenantCondition(paymentStatementPeriods.tenantId, batch.tenantId),
+      exactTenantCondition(paymentStatements.tenantId, batch.tenantId),
+      exactTenantCondition(paymentStatementEntries.tenantId, batch.tenantId),
+      eq(paymentStatementPeriods.currency, batch.currency),
+      eq(paymentStatementEntries.currency, batch.currency),
+      inArray(paymentStatementPeriods.type, ['trade', 'fund']),
+      gte(paymentStatementPeriods.billDate, batch.periodEnd),
+      eq(paymentStatements.status, 'validated'),
+      or(eq(paymentChannelAccounts.environment, 'sandbox'), eq(paymentStatements.source, 'provider_download')),
+      eq(paymentStatementEntries.type, 'settlement'),
+      eq(paymentStatementEntries.status, 'success'),
+      eq(paymentStatementEntries.direction, 'out'),
+      eq(paymentStatementEntries.amount, BigInt(batch.netAmount)),
+      isNotNull(paymentStatementEntries.reference),
+      or(isNull(paymentStatementEntries.applicationId), eq(paymentStatementEntries.applicationId, batch.appId)),
+      or(isNull(paymentSettlementPayouts.batchId), eq(paymentSettlementPayouts.batchId, batch.id)),
+      entryId === undefined ? undefined : eq(paymentStatementEntries.id, entryId),
+    ));
+}
+
+export async function listPayoutEvidence(id: number) {
+  const batch = await ensureBatch(id);
+  const rows = await payoutEvidence(db, batch).orderBy(desc(paymentStatementEntries.occurredAt)).limit(100);
+  return rows.map(({ periodId: _periodId, ...row }) => ({
+    ...row, reference: row.reference ?? '', amount: row.amount.toString(), occurredAt: formatDateTime(row.occurredAt),
+  }));
+}
+
+export async function confirmSettlementPayout(id: number, entryId: number): Promise<PaymentSettlementBatch> {
+  const user = currentUser();
+  const tenantId = requireTenantScopeId(user);
+  const initial = await ensureWritableBatch(id, tenantId);
+  const row = await db.transaction(async (tx) => {
+    const [candidate] = await payoutEvidence(tx, initial, entryId).limit(1);
+    if (!candidate?.reference?.trim()) throw new HTTPException(409, { message: '请选择金额、渠道账户和币种一致的有效出款证据' });
+    // 锁定顺序与账单发布、银行分配保持一致。
+    await tx.select({ id: paymentStatementPeriods.id }).from(paymentStatementPeriods).where(and(
+      eq(paymentStatementPeriods.id, candidate.periodId), exactTenantCondition(paymentStatementPeriods.tenantId, tenantId),
+    )).for('update');
+    await tx.select({ id: paymentStatementEntries.id }).from(paymentStatementEntries).where(and(
+      eq(paymentStatementEntries.id, entryId), exactTenantCondition(paymentStatementEntries.tenantId, tenantId),
+    )).for('update');
+    const [batch] = await tx.select().from(paymentSettlementBatches).where(and(
+      eq(paymentSettlementBatches.id, id), exactTenantCondition(paymentSettlementBatches.tenantId, tenantId),
+    )).for('update').limit(1);
+    requireRow(batch, '结算批次不存在');
+    const [evidence] = await payoutEvidence(tx, batch, entryId).limit(1);
+    if (!evidence?.reference?.trim()) throw new HTTPException(409, { message: '出款证据已变更，请刷新后重试' });
+    if (evidence.attached) return batch;
+    if (batch.status !== 'settling') throw new HTTPException(409, { message: '批次当前不可确认出款' });
+    await tx.insert(paymentSettlementPayouts).values({ batchId: id, entryId, tenantId, operatorId: user.userId });
+    const [paidOut] = await tx.update(paymentSettlementBatches).set({
+      status: 'paid_out', payoutReference: evidence.reference, paidOutAt: evidence.occurredAt,
+      version: sql`${paymentSettlementBatches.version} + 1`,
+    }).where(and(eq(paymentSettlementBatches.id, id), exactTenantCondition(paymentSettlementBatches.tenantId, tenantId))).returning();
+    const amount = String(batch.netAmount);
+    await postSystemJournalWithin(tx, {
+      tenantId, appId: batch.appId, channelConfigId: batch.channelConfigId, currency: batch.currency,
+      operatorId: user.userId, sourceId: batch.batchNo, sourceType: 'settlement.paid',
+      description: `结算批次 ${batch.batchNo} 渠道出款（${evidence.reference}）`,
+      lines: [
+        { accountCode: 'provider_clearing', creditAmount: amount },
+        { accountCode: 'bank_in_transit', debitAmount: amount },
+      ],
+    });
+    return refreshSettlementReceiptWithin(tx, paidOut, entryId, user.userId);
+  });
+  return mapSettlementBatch(row);
+}
+
+/** 银行匹配与状态、到账凭证在同一事务提交。 */
+async function refreshSettlementReceiptWithin(
+  tx: DbTransaction, batch: PaymentSettlementBatchRow, entryId: number, operatorId: number,
+): Promise<PaymentSettlementBatchRow> {
+  const matches = await tx.select({ matchId: paymentBankMatches.id, amount: paymentBankMatches.amount, occurredAt: paymentStatementEntries.occurredAt })
+    .from(paymentBankMatches).innerJoin(paymentStatementEntries, eq(paymentStatementEntries.id, paymentBankMatches.bankEntryId))
+    .where(and(eq(paymentBankMatches.settlementEntryId, entryId), eq(paymentBankMatches.accountId, batch.channelAccountId),
+      exactTenantCondition(paymentBankMatches.tenantId, batch.tenantId)));
+  const receivedAmount = matches.reduce((sum, match) => sum + Number(match.amount), 0);
+  if (receivedAmount === batch.receivedAmount) return batch;
+  const complete = receivedAmount === batch.netAmount;
+  const receivedAt = matches.reduce<Date | null>((latest, match) => !latest || latest < match.occurredAt ? match.occurredAt : latest, null);
+  const amount = String(receivedAmount - batch.receivedAmount);
+  await postSystemJournalWithin(tx, {
+    tenantId: batch.tenantId, appId: batch.appId, channelConfigId: batch.channelConfigId, currency: batch.currency,
+    operatorId, sourceId: `${batch.batchNo}:${receivedAmount}`, sourceType: 'settlement.received',
+    description: `结算批次 ${batch.batchNo} 银行到账核验，累计到账 ${receivedAmount} 分`,
+    lines: [
+      { accountCode: 'payout_payable', debitAmount: amount },
+      { accountCode: 'bank_in_transit', creditAmount: amount },
+    ],
+  });
+  const [updated] = await tx.update(paymentSettlementBatches).set({
+    receivedAmount, status: complete ? 'settled' : 'partially_received', settledAt: complete ? receivedAt : null,
+    version: sql`${paymentSettlementBatches.version} + 1`,
+  }).where(and(eq(paymentSettlementBatches.id, batch.id), exactTenantCondition(paymentSettlementBatches.tenantId, batch.tenantId))).returning();
+  return updated;
+}
+
+export async function applySettlementBankMatchesWithin(tx: DbTransaction, entryIds: number[], tenantId: number | null, operatorId: number) {
+  if (!entryIds.length) return;
+  const rows = await tx.select({ batch: paymentSettlementBatches, entryId: paymentSettlementPayouts.entryId })
+    .from(paymentSettlementPayouts)
+    .innerJoin(paymentSettlementBatches, eq(paymentSettlementBatches.id, paymentSettlementPayouts.batchId))
+    .where(and(inArray(paymentSettlementPayouts.entryId, entryIds), exactTenantCondition(paymentSettlementPayouts.tenantId, tenantId),
+      exactTenantCondition(paymentSettlementBatches.tenantId, tenantId)))
+    .orderBy(paymentSettlementBatches.id).for('update', { of: paymentSettlementBatches });
+  for (const row of rows) await refreshSettlementReceiptWithin(tx, row.batch, row.entryId, operatorId);
 }
 
 export async function deleteSettlement(id: number): Promise<void> {

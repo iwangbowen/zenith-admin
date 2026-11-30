@@ -139,12 +139,12 @@ export const PAYMENT_RECON_HANDLE_STATUS_LABELS: Record<PaymentReconHandleStatus
 export const PAYMENT_RECON_HANDLE_STATUS_OPTIONS = createLabelOptionsFromMap(PAYMENT_RECON_HANDLE_STATUS_LABELS);
 
 // ─── 支付中心扩展 · B 档（费率 / 结算 / 分账 / 支付链接 / 风控 / 支付方式 / 报表）──
-export const PAYMENT_SETTLEMENT_STATUSES = ['pending', 'settling', 'settled', 'failed'] as const;
+export const PAYMENT_SETTLEMENT_STATUSES = ['pending', 'settling', 'paid_out', 'partially_received', 'settled', 'failed'] as const;
 
 export type PaymentSettlementStatus = typeof PAYMENT_SETTLEMENT_STATUSES[number];
 
 export const PAYMENT_SETTLEMENT_STATUS_LABELS: Record<PaymentSettlementStatus, string> = {
-  pending: '待结算', settling: '结算中', settled: '已结算', failed: '结算失败',
+  pending: '待结算', settling: '待出款凭证', paid_out: '渠道已出款', partially_received: '部分到账', settled: '银行已到账', failed: '结算失败',
 };
 
 export const PAYMENT_SETTLEMENT_STATUS_OPTIONS = createLabelOptionsFromMap(PAYMENT_SETTLEMENT_STATUS_LABELS);
@@ -404,6 +404,7 @@ export const PAYMENT_LEDGER_ACCOUNT_CODES = [
   'refund_payable',
   'sharing_payable',
   'payout_payable',
+  'bank_in_transit',
   'suspense',
 ] as const;
 
@@ -418,6 +419,7 @@ export const PAYMENT_LEDGER_ACCOUNT_CODE_LABELS: Record<PaymentLedgerAccountCode
   refund_payable: '退款应付',
   sharing_payable: '分账应付',
   payout_payable: '出款应付',
+  bank_in_transit: '银行在途',
   suspense: '待查资金',
 };
 
@@ -443,6 +445,7 @@ export const PAYMENT_LEDGER_ACCOUNT_NORMAL_BALANCE: Record<PaymentLedgerAccountC
   refund_payable: 'credit',
   sharing_payable: 'credit',
   payout_payable: 'credit',
+  bank_in_transit: 'debit',
   suspense: 'credit',
 };
 

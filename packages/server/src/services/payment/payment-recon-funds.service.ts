@@ -7,7 +7,7 @@ import { PAYMENT_STATEMENT_ENTRY_TYPES, paymentBankMatchSchema, paymentReconCont
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
 import { paymentBankMatches, paymentJournalLines, paymentJournals, paymentLedgerAccounts, paymentOrders,
-  paymentRefunds, paymentSettlementBatches, paymentSharingOrders, paymentSharingReversals, paymentTransfers,
+  paymentRefunds, paymentSettlementBatches, paymentSettlementPayouts, paymentSharingOrders, paymentSharingReversals, paymentTransfers,
   paymentStatementEntries, paymentStatementPeriods, paymentStatements, paymentReconCaseEvents, paymentReconCases, paymentReconRuns, paymentReconAdjustments,
   type PaymentBankMatchRow, type PaymentStatementEntryRow, type PaymentStatementPeriodRow } from '../../db/schema';
 import { exactTenantCondition } from '../../lib/tenant';
@@ -17,6 +17,7 @@ import { formatDateTime } from '../../lib/datetime';
 import { pickEntity } from '../../lib/entity-map';
 import { currentUser } from '../../lib/context';
 import { assertReconWriteScope, reconJson, requireReconAccount } from './payment-recon-common';
+import { applySettlementBankMatchesWithin } from './payment-settlement.service';
 
 // Preauthorization freezes are claims on held funds, not movements in the provider's cash balance.
 const NON_CASH_SOURCES = ['payment.preauth.freeze', 'payment.preauth.release', 'payment.preauth.release-remainder'];
@@ -271,6 +272,10 @@ export function validateBankAllocationAmounts(entries: readonly Pick<PaymentStat
 export async function assertStatementNotAllocated(executor: DbExecutor, statementId: number, tenantId: number | null): Promise<void> {
   const ids = executor.select({ id: paymentStatementEntries.id }).from(paymentStatementEntries)
     .where(buildWhere(eq(paymentStatementEntries.statementId, statementId), exactTenantCondition(paymentStatementEntries.tenantId, tenantId)));
+  const [payout] = await executor.select({ entryId: paymentSettlementPayouts.entryId }).from(paymentSettlementPayouts).where(buildWhere(
+    exactTenantCondition(paymentSettlementPayouts.tenantId, tenantId), inArray(paymentSettlementPayouts.entryId, ids),
+  )).limit(1);
+  if (payout) throw new HTTPException(409, { message: '该账单已作为渠道出款证据，请通过差异案件处理更正' });
   const [match] = await executor.select({ id: paymentBankMatches.id }).from(paymentBankMatches)
     .where(buildWhere(exactTenantCondition(paymentBankMatches.tenantId, tenantId), or(inArray(paymentBankMatches.bankEntryId, ids), inArray(paymentBankMatches.settlementEntryId, ids)))).limit(1);
   if (match) throw new HTTPException(409, { message: '此账单已关联银行到账，禁止替换证据版本；请先通过独立更正流程处理分配' });
@@ -326,6 +331,7 @@ export async function matchBankEntries(input: BodyOf<typeof paymentReconContract
       if (active) throw new HTTPException(409, { message: '银行账单正在核对，请等待本次核对完成后分配到账' });
     }
     const inserted = additions.length ? await tx.insert(paymentBankMatches).values(additions.map((allocation) => ({ ...allocation, amount: BigInt(allocation.amount), accountId: account.id, tenantId: account.tenantId }))).returning() : [];
+    await applySettlementBankMatchesWithin(tx, [...new Set(inserted.map(row => row.settlementEntryId))], account.tenantId, currentUser().userId);
     const pairSet = new Set(input.allocations.map((allocation) => `${allocation.bankEntryId}:${allocation.settlementEntryId}`));
     if (inserted.length) {
       const cases = await tx.select({ id: paymentReconCases.id }).from(paymentReconCases).where(buildWhere(inArray(paymentReconCases.periodId, periodIds), eq(paymentReconCases.stage, 'bank'), exactTenantCondition(paymentReconCases.tenantId, account.tenantId)));

@@ -21,6 +21,8 @@ import {
   usePaymentSettlementDetail,
   usePaymentSettlementList,
   useUpdatePaymentSettlementStatus,
+  usePaymentSettlementPayoutEvidence,
+  useConfirmPaymentSettlementPayout,
 } from '@/hooks/queries/payment-settlements';
 import { enumValueOf } from '@zenith/shared/core';
 import { PAYMENT_CHANNELS, PAYMENT_SETTLEMENT_STATUS_LABELS, PAYMENT_SETTLEMENT_STATUSES, PAYMENT_CHANNEL_OPTIONS, PAYMENT_SETTLEMENT_STATUS_OPTIONS } from '@zenith/shared/payment';
@@ -35,13 +37,14 @@ import { EditFormModal } from '@/components/EditFormModal';
 
 const yuan = formatYuan;
 const channelOptions = PAYMENT_CHANNEL_OPTIONS;
-const STATUS_COLOR = { pending: 'grey', settling: 'blue', settled: 'green', failed: 'red' } as const satisfies Record<PaymentSettlementStatus, string>;
+const STATUS_COLOR = { pending: 'grey', settling: 'blue', paid_out: 'cyan', partially_received: 'amber', settled: 'green', failed: 'red' } as const satisfies Record<PaymentSettlementStatus, string>;
 
 interface SearchParams { channel?: string; status?: string; }
 const defaultSearch: SearchParams = { channel: undefined, status: undefined };
 
 interface GenerateFormValues { applicationId: number; channelConfigId: number; currency: 'CNY'; period: [Date, Date]; remark?: string; }
 interface SettlementReferenceFormValues { reference: string; }
+interface PayoutFormValues { entryId: number; }
 
 export default function PaymentSettlementsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -88,6 +91,7 @@ export default function PaymentSettlementsPage() {
     setSearchParams(next, { replace: true });
   }
   const transitionMutation = useUpdatePaymentSettlementStatus();
+  const payoutMutation = useConfirmPaymentSettlementPayout();
   const deleteMutation = useDeletePaymentSettlement();
   const transitioningId = transitionMutation.isPending ? (transitionMutation.variables?.params.id ?? null) : null;
 
@@ -113,22 +117,21 @@ export default function PaymentSettlementsPage() {
   });
 
   const settleSaveMutation = {
-    mutateAsync: ({ id, values }: { id?: number; values: SettlementReferenceFormValues }) => {
+    mutateAsync: ({ id, values }: { id?: number; values: PayoutFormValues }) => {
       if (id == null) {
         Toast.error('缺少结算批次 ID，请刷新后重试');
         abortSubmit('validation');
       }
-      return transitionMutation.mutateAsync({ params: { id }, body: { status: 'settled', payoutReference: values.reference.trim() } });
+      return payoutMutation.mutateAsync({ params: { id }, body: { entryId: values.entryId } });
     },
-    isPending: transitionMutation.isPending,
+    isPending: payoutMutation.isPending,
   };
-  const settleModal = useEditModal<PaymentSettlementBatch, SettlementReferenceFormValues>({
+  const settleModal = useEditModal<PaymentSettlementBatch, PayoutFormValues>({
     save: settleSaveMutation,
-    toValues: () => ({ reference: '' }),
-    beforeSave: (values) => ({ reference: values.reference.trim() }),
-    successMessage: () => '已确认结算到账',
-    labelWidth: 110,
+    successMessage: () => '渠道出款已核验',
+    labelWidth: 120,
   });
+  const evidence = usePaymentSettlementPayoutEvidence(settleModal.editing?.id);
 
   const failSaveMutation = {
     mutateAsync: ({ id, values }: { id?: number; values: SettlementReferenceFormValues }) => {
@@ -150,7 +153,7 @@ export default function PaymentSettlementsPage() {
 
   async function handleStart(record: PaymentSettlementBatch) {
     await transitionMutation.mutateAsync({ params: { id: record.id }, body: { status: 'settling' } });
-    Toast.success('已进入结算中');
+    Toast.success('批次已开始结算，等待出款凭证');
   }
 
   function openGenerate() {
@@ -175,7 +178,10 @@ export default function PaymentSettlementsPage() {
     { ...paymentMoneyColumn<PaymentSettlementBatch>('退款', 'refundAmount'), width: 100 },
     { title: '分账', dataIndex: 'sharingAmount', width: 100, align: 'right', render: (v: number) => yuan(v ?? 0) },
     { title: '净额', dataIndex: 'netAmount', width: 120, align: 'right', render: (v: number) => <Typography.Text strong type={v < 0 ? 'danger' : 'success'}>{yuan(v)}</Typography.Text> },
-    { title: '到账参考号', dataIndex: 'payoutReference', width: 180, render: renderEllipsis },
+    { ...paymentMoneyColumn<PaymentSettlementBatch>('银行已到账', 'receivedAmount'), width: 125 },
+    { title: '剩余待到账', width: 125, align: 'right', render: (_, r) => yuan(r.netAmount - r.receivedAmount) },
+    { title: '渠道出款参考号', dataIndex: 'payoutReference', width: 180, render: renderEllipsis },
+    dateTimeColumn('渠道出款时间', 'paidOutAt'),
     { title: '失败原因', dataIndex: 'failureReason', minWidth: 200, render: renderEllipsis },
     dateTimeColumn('到账时间', 'settledAt'),
     createdAtColumn as ColumnProps<PaymentSettlementBatch>,
@@ -188,7 +194,7 @@ export default function PaymentSettlementsPage() {
       emptyContent: <Typography.Text type="tertiary">—</Typography.Text>,
       actions: (r) => {
         const detailAction = { key: 'items', label: '资金明细', onClick: () => setDetailBatch(r) };
-        if (!canSettle || r.status === 'settled' || r.status === 'failed') return [detailAction];
+        if (!canSettle || !['pending', 'settling'].includes(r.status)) return [detailAction];
         const busy = transitioningId === r.id;
         return [
           detailAction,
@@ -208,17 +214,17 @@ export default function PaymentSettlementsPage() {
           })] : []),
           ...(r.status === 'settling' ? [{
             key: 'settled',
-            label: '标记到账',
+            label: '核验出款',
             loading: busy,
             onClick: () => settleModal.openEdit(r),
           }] : []),
-          {
+          ...(r.status === 'settling' ? [{
             key: 'failed',
             label: '标记失败',
             danger: true,
             loading: busy,
             onClick: () => failModal.openEdit(r),
-          },
+          }] : []),
         ];
       },
     }),
@@ -314,6 +320,8 @@ export default function PaymentSettlementsPage() {
               <Typography.Text>应用：{appById.get(detailBatch.appId)?.name ?? `应用 #${detailBatch.appId}`}</Typography.Text>
               <Typography.Text>商户配置：{channelConfigById.get(detailBatch.channelConfigId)?.name ?? `配置 #${detailBatch.channelConfigId}`}</Typography.Text>
               <Typography.Text strong>批次净额：{yuan(detailBatch.netAmount)}</Typography.Text>
+              <Typography.Text>银行已到账：{yuan(detailBatch.receivedAmount)}</Typography.Text>
+              <Typography.Text>剩余待到账：{yuan(detailBatch.netAmount - detailBatch.receivedAmount)}</Typography.Text>
             </div>
             <Spin spinning={itemsQuery.isFetching}>
               <ConfigurableTable
@@ -326,18 +334,18 @@ export default function PaymentSettlementsPage() {
         )}
       </SideSheet>
 
-      <EditFormModal modal={settleModal} title="确认结算到账" width={520}>
+      <EditFormModal modal={settleModal} title="核验渠道出款" width={580}>
         <Form.Slot label="批次号">{settleModal.editing?.batchNo ?? EMPTY_PLACEHOLDER}</Form.Slot>
         <Form.Slot label="结算净额">{settleModal.editing ? yuan(settleModal.editing.netAmount) : EMPTY_PLACEHOLDER}</Form.Slot>
-        <Form.Input
-          field="reference"
-          label="到账参考号"
-          maxLength={128}
-          placeholder="银行流水号、渠道出款单号或到账凭证号"
-          rules={[
-            { required: true, message: '请填写到账参考号' },
-            { validator: (_rule: unknown, value: unknown) => Boolean(String(value ?? '').trim()), message: '到账参考号不能只包含空格' },
-          ]}
+        <Form.Select
+          field="entryId"
+          label="渠道出款流水"
+          placeholder="选择已校验的渠道账单流水"
+          loading={evidence.isFetching}
+          optionList={(evidence.data ?? []).map(row => ({ value: row.entryId, label: `${row.reference} · ${row.billDate} · ${formatMinorAmount(row.amount, 'CNY')}` }))}
+          rules={[{ required: true, message: '请选择出款凭证' }]}
+          style={{ width: '100%' }}
+          filter
         />
       </EditFormModal>
 

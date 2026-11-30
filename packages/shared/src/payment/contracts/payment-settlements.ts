@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { idParam, paginated, paginationQuery, queryEnum } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { PAYMENT_CHANNELS, PAYMENT_SETTLEMENT_STATUSES } from '../constants';
-import { createPaymentSettlementSchema, transitionPaymentSettlementSchema } from '../validation';
+import { confirmPaymentSettlementPayoutSchema, createPaymentSettlementSchema, transitionPaymentSettlementSchema } from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -24,6 +24,8 @@ export const paymentSettlementBatchSchema = z.object({
   refundAmount: z.int().meta({ description: '退款（分）' }),
   sharingAmount: z.int().meta({ description: '账期内分账支出合计（分），净额已扣除' }),
   netAmount: z.int().meta({ description: '净额（分）' }),
+  receivedAmount: z.int().nonnegative(),
+  paidOutAt: z.string().nullable(),
   settledAt: z.string().nullable().optional(),
   failureReason: z.string().nullable().optional(),
   payoutReference: z.string().nullable().optional(),
@@ -50,6 +52,16 @@ export const paymentSettlementItemSchema = z.object({
 
 export type PaymentSettlementItem = z.infer<typeof paymentSettlementItemSchema>;
 
+export const paymentSettlementEvidenceSchema = z.object({
+  entryId: z.int(),
+  statementId: z.int(),
+  billDate: z.string(),
+  amount: z.string(),
+  reference: z.string(),
+  occurredAt: z.string(),
+  attached: z.boolean(),
+}).meta({ id: 'PaymentSettlementEvidence' });
+
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const paymentSettlementListQuery = paginationQuery.extend({
@@ -62,6 +74,8 @@ export const paymentSettlementContract = defineContract('/api/payment/settlement
   items: op.get('/{id}/items', { access: { permission: 'payment:settlement:list' }, params: idParam, response: z.array(paymentSettlementItemSchema), summary: '结算批次逐笔资金明细' }),
   detail: op.get('/{id}', { access: { permission: 'payment:settlement:list' }, params: idParam, response: paymentSettlementBatchSchema, summary: '结算批次详情' }),
   generate: op.post('/generate', { access: { permission: 'payment:settlement:generate' }, audit: '生成支付结算批次', body: createPaymentSettlementSchema, response: paymentSettlementBatchSchema, summary: '生成结算批次（聚合账期成功订单）' }),
-  transition: op.post('/{id}/status', { access: { permission: 'payment:settlement:settle' }, audit: '流转支付结算批次状态', params: idParam, body: transitionPaymentSettlementSchema, response: paymentSettlementBatchSchema, summary: '结算批次状态流转（结算中/已结算/失败）' }),
+  transition: op.post('/{id}/status', { access: { permission: 'payment:settlement:settle' }, audit: '流转支付结算批次状态', params: idParam, body: transitionPaymentSettlementSchema, response: paymentSettlementBatchSchema, summary: '开始结算或记录结算失败' }),
+  payoutCandidates: op.get('/{id}/payout-evidence', { access: { permission: 'payment:settlement:settle' }, params: idParam, response: z.array(paymentSettlementEvidenceSchema), summary: '查询已核验的渠道出款流水' }),
+  confirmPayout: op.post('/{id}/payout', { access: { permission: 'payment:settlement:settle' }, audit: '核验渠道出款', params: idParam, body: confirmPaymentSettlementPayoutSchema, response: paymentSettlementBatchSchema, summary: '凭渠道账单确认出款' }),
   remove: op.delete('/{id}', { access: { permission: 'payment:settlement:settle' }, audit: '删除支付结算批次', params: idParam, summary: '删除结算批次' }),
 }, { auditModule: '支付中心', tags: ['支付中心-结算'] });

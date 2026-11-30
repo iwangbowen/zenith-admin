@@ -1,6 +1,6 @@
 import { pgTable, varchar, pgEnum, integer, bigint, boolean, unique, uniqueIndex, text, index, jsonb, check, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { CreatePaymentResult } from '@zenith/shared/payment';
+import { PAYMENT_LEDGER_ACCOUNT_CODES, PAYMENT_SETTLEMENT_STATUSES, type CreatePaymentResult } from '@zenith/shared/payment';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, timestamptz } from './common';
 import { auditColumns, departments, users, tenantIdColumn } from './core';
 import { oauth2Clients } from './open-platform';
@@ -349,7 +349,7 @@ export type PaymentFeeRuleRow = typeof paymentFeeRules.$inferSelect;
 export type NewPaymentFeeRule = typeof paymentFeeRules.$inferInsert;
 
 // ─── 结算批次 ─────────────────────────────────────────────────────────────────
-export const paymentSettlementStatusEnum = pgEnum('payment_settlement_status', ['pending', 'settling', 'settled', 'failed']);
+export const paymentSettlementStatusEnum = pgEnum('payment_settlement_status', PAYMENT_SETTLEMENT_STATUSES);
 
 export const paymentSettlementBatches = pgTable('payment_settlement_batches', {
   id: idColumn(),
@@ -370,9 +370,11 @@ export const paymentSettlementBatches = pgTable('payment_settlement_batches', {
   /** 账期内分账支出合计（分），净额已扣除 */
   sharingAmount: integer().notNull().default(0),
   netAmount: integer().notNull().default(0),
+  receivedAmount: integer().notNull().default(0),
+  paidOutAt: timestamptz(),
   settledAt: timestamptz(),
   failureReason: varchar({ length: 512 }),
-  payoutReference: varchar({ length: 128 }),
+  payoutReference: varchar({ length: 256 }),
   version: integer().notNull().default(0),
   remark: remarkColumn(),
   tenantId: tenantIdColumn(),
@@ -381,6 +383,7 @@ export const paymentSettlementBatches = pgTable('payment_settlement_batches', {
 }, (t) => [index('payment_settlement_batches_tenant_idx').on(t.tenantId), 
   index('payment_settlement_batches_app_idx').on(t.appId),
   index('payment_settlement_batches_status_idx').on(t.status),
+  check('payment_settlement_batches_received_amount', sql`${t.receivedAmount} between 0 and ${t.netAmount}`),
   // 同一账期可存在多个增量批次；逐笔认领的唯一边界由
   // payment_settlement_items.journal_line_id 约束，避免新到账资金被旧批次挡住。
 ]);
@@ -956,17 +959,7 @@ export type NewPaymentDisputeReply = typeof paymentDisputeReplies.$inferInsert;
 
 // ─── 最终资金内核：不可变双分录、资金预占与结算逐笔归属 ───────────────────────
 
-export const paymentLedgerAccountCodeEnum = pgEnum('payment_ledger_account_code', [
-  'provider_clearing',
-  'merchant_pending',
-  'merchant_available',
-  'merchant_frozen',
-  'platform_fee',
-  'refund_payable',
-  'sharing_payable',
-  'payout_payable',
-  'suspense',
-]);
+export const paymentLedgerAccountCodeEnum = pgEnum('payment_ledger_account_code', PAYMENT_LEDGER_ACCOUNT_CODES);
 
 export const paymentLedgerNormalBalanceEnum = pgEnum('payment_ledger_normal_balance', ['debit', 'credit']);
 

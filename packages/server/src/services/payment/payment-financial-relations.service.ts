@@ -33,7 +33,7 @@ const JOURNAL_SOURCE_LABELS: Record<string, string> = {
   'payment.exception.capture': '异常收款挂账', 'payment.exception.refund': '异常收款退回',
   'payment.refund': '退款入账', 'payment.fee_refund': '手续费退回', 'payment.sharing': '分账入账',
   'payment.sharing_reversal': '分账冲正', 'recon.adjust': '对账调整', 'recon.adjust.reversal': '对账调整冲正',
-  'journal.reversal': '凭证冲正', 'settlement.initiated': '结算锁定', 'settlement.paid': '结算出账', 'settlement.failed': '结算退回',
+  'journal.reversal': '凭证冲正', 'settlement.initiated': '结算锁定', 'settlement.paid': '渠道出款', 'settlement.received': '银行到账', 'settlement.failed': '结算退回',
 };
 function summarySubtitle(type: CanonicalEntityType, value: string | null | undefined): string | undefined {
   if (!value) return undefined;
@@ -219,6 +219,7 @@ async function listJournals(anchor: VisibleEntityAnchor, input: Input): Promise<
   const id = idOf(anchor.ref.key)!;
   const relation = anchor.ref.type === 'payment.settlement-batch'
     ? or(and(inArray(journals.sourceType, SETTLEMENT_JOURNAL_TYPES), eq(journals.sourceId, String(anchor.metadata?.title))),
+      and(eq(journals.sourceType, 'settlement.received'), eq(sql`split_part(${journals.sourceId}, ':', 1)`, String(anchor.metadata?.title))),
       exists(access.db.select({ id: settlementItems.id }).from(settlementItems).innerJoin(journalLines, eq(journalLines.id, settlementItems.journalLineId))
         .where(and(eq(settlementItems.batchId, id), eq(journalLines.journalId, journals.id), moneyWhere(settlementItems, scope), sameMoney(settlementItems, journals))).limit(1)))
     : anchor.ref.type === 'payment.recon-adjustment'
@@ -357,8 +358,9 @@ async function listSettlements(anchor: VisibleEntityAnchor, { access, cursor, li
   const rows = await access.db.select({ id: batches.id, title: batches.batchNo, status: batches.status, at: batches.createdAt }).from(batches)
     .where(buildWhere(moneyWhere(batches, scope), tenantCondition(batches, access.user),
       or(anchor.ref.type === 'payment.journal' ? exists(access.db.select({ id: journals.id }).from(journals)
-        .where(and(eq(journals.id, Number(anchor.ref.key)), inArray(journals.sourceType, SETTLEMENT_JOURNAL_TYPES),
-          eq(journals.sourceId, batches.batchNo), sameMoney(journals, batches))).limit(1)) : undefined,
+        .where(and(eq(journals.id, Number(anchor.ref.key)), sameMoney(journals, batches),
+          or(and(inArray(journals.sourceType, SETTLEMENT_JOURNAL_TYPES), eq(journals.sourceId, batches.batchNo)),
+            and(eq(journals.sourceType, 'settlement.received'), eq(sql`split_part(${journals.sourceId}, ':', 1)`, batches.batchNo))))).limit(1)) : undefined,
       exists(access.db.select({ id: settlementItems.id }).from(settlementItems).innerJoin(journalLines, eq(journalLines.id, settlementItems.journalLineId))
         .innerJoin(journals, eq(journals.id, journalLines.journalId)).where(buildWhere(eq(settlementItems.batchId, batches.id),
           sameMoney(settlementItems, batches), sameMoney(journals, batches), ownedJournal)).limit(1))),

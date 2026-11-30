@@ -127,17 +127,15 @@ export const createPaymentSettlementSchema = z.object({
 });
 
 export const transitionPaymentSettlementSchema = z.object({
-  status: z.enum(['settling', 'settled', 'failed']),
+  status: z.enum(['settling', 'failed']),
   failureReason: z.string().trim().min(1).max(512).optional(),
-  payoutReference: z.string().trim().min(1).max(128).optional(),
 }).superRefine((value, ctx) => {
   if (value.status === 'failed' && !value.failureReason) {
     ctx.addIssue({ code: 'custom', path: ['failureReason'], message: '标记结算失败时必须填写失败原因' });
   }
-  if (value.status === 'settled' && !value.payoutReference) {
-    ctx.addIssue({ code: 'custom', path: ['payoutReference'], message: '确认结算到账时必须填写出款参考号' });
-  }
 });
+
+export const confirmPaymentSettlementPayoutSchema = z.object({ entryId: z.int().positive() });
 
 export type CreatePaymentSettlementInput = z.infer<typeof createPaymentSettlementSchema>;
 

@@ -5,6 +5,7 @@ import { paymentChannelAccountContract, paymentReconContract } from '@zenith/sha
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { paymentJournalKeys, paymentLedgerAccountKeys } from './payment-journals';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
+import { invalidateSettlements } from './payment-settlements';
 
 const periods = createResourceQueries(paymentReconContract);
 const accounts = createResourceQueries(paymentChannelAccountContract);
@@ -100,4 +101,6 @@ export const useCreatePaymentReconAdjustment = () => useApiMutation(paymentRecon
 export const useSubmitPaymentReconAdjustment = () => useApiMutation(paymentReconContract.submitAdjustment, { invalidate: invalidatePaymentReconciliation });
 export const useExecutePaymentReconAdjustment = () => useApiMutation(paymentReconContract.executeAdjustment, { invalidate: invalidatePaymentReconciliation });
 export const useReversePaymentReconAdjustment = () => useApiMutation(paymentReconContract.reverseAdjustment, { invalidate: invalidatePaymentReconciliation });
-export const useMatchPaymentBankEntries = () => useApiMutation(paymentReconContract.matchBank, { invalidate: invalidatePaymentReconciliation });
+export const useMatchPaymentBankEntries = () => useApiMutation(paymentReconContract.matchBank, {
+  invalidate: (qc) => { invalidatePaymentReconciliation(qc); invalidateSettlements(qc); },
+});
