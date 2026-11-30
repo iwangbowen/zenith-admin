@@ -4,6 +4,14 @@
 
 ---
 
+## v3.52.0 - 2026-11-30
+
+### Changed
+
+- 更新 Web 和 Server 的 73 项直接依赖，包括七牛 SDK 8.0.1、PostgreSQL 驱动 4.2.0、pg-boss 12.40.0、Vite 8.4.0 和 Vitest 5.1.2。
+- 将 Web 编辑器的运行时加载版本同步到 Monaco 0.58.0，并更新文件类型图标和 Demo 的 Mock Service Worker。
+- 让应用与文件预览组件复用同一份 DOMPurify 净化库，使移动审批入口通过现有体积预算。
+
 ## v3.51.0 - 2026-11-29
 
 ### Added
