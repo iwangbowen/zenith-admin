@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
-import { useEffect, useState } from 'react';
-import { Button, Descriptions, Empty, Form, SideSheet, Spin, Toast, Tag, Row, Col, Typography } from '@douyinfe/semi-ui';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Button, Descriptions, Empty, Form, SideSheet, Spin, Toast, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -34,6 +34,12 @@ interface SearchParams {
   status?: string;
 }
 const defaultSearch: SearchParams = { keyword: '', channel: undefined, status: undefined };
+
+const fieldPairStyle = {
+  '--auto-grid-cols': 2,
+  '--auto-grid-min': '240px',
+  '--auto-grid-row-gap': '0px',
+} as CSSProperties;
 
 const CHANNEL_IDENTITY_FIELDS = {
   wechat: ['wechatAppId', 'wechatMchId'],
@@ -111,7 +117,7 @@ export default function PaymentChannelsPage() {
       unionpayGateway: record.unionpayGateway ?? '',
     }),
     beforeSave: normalizeChannelFormValues,
-    labelWidth: 96,
+    labelWidth: 120,
   });
   const editingDetail = modal.editing;
   const deleteMutation = useDeletePaymentChannels();
@@ -253,25 +259,23 @@ export default function PaymentChannelsPage() {
       </SideSheet>
 
       <EditFormSheet modal={modal} width={720} formProps={{ onValueChange: (v) => { if (v.channel) setFormChannel(v.channel as PaymentChannel); } }}>
-        <Row gutter={16}>
-          <Col span={12}><Form.Input field="name" label="名称" placeholder="如：微信主商户" rules={[{ required: true, message: '名称不能为空' }]} /></Col>
-          <Col span={12}><Form.Select field="channel" label="渠道" style={{ width: '100%' }} disabled={modal.isEdit} optionList={PAYMENT_CHANNEL_OPTIONS} rules={[{ required: true }]} /></Col>
-        </Row>
-        <Row gutter={16}>
-          <Col span={12}><Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} /></Col>
-          <Col span={12}><Form.Switch field="isDefault" label="设为默认" /></Col>
-        </Row>
-        <Row gutter={16}>
-          <Col span={12}><Form.Switch field="sandbox" label="沙箱模式" /></Col>
-        </Row>
+        <div className="auto-grid" style={fieldPairStyle}>
+          <Form.Input field="name" label="名称" placeholder="如：微信主商户" rules={[{ required: true, message: '名称不能为空' }]} />
+          <Form.Select field="channel" label="渠道" style={{ width: '100%' }} disabled={modal.isEdit} optionList={PAYMENT_CHANNEL_OPTIONS} rules={[{ required: true }]} />
+        </div>
+        <div className="auto-grid" style={fieldPairStyle}>
+          <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} />
+          <Form.Switch field="isDefault" label="设为默认" />
+        </div>
+        <Form.Switch field="sandbox" label="沙箱模式" />
         <Form.Input field="notifyUrl" label="回调基址" placeholder="如 https://your-host.com（留空用环境变量）" />
 
         {formChannel === 'wechat' && (
           <>
-            <Row gutter={16}>
-              <Col span={12}><Form.Input field="wechatAppId" label="AppID" placeholder="公众号/小程序/APP AppID" /></Col>
-              <Col span={12}><Form.Input field="wechatMchId" label="商户号" placeholder="mchid" /></Col>
-            </Row>
+            <div className="auto-grid" style={fieldPairStyle}>
+              <Form.Input field="wechatAppId" label="AppID" placeholder="公众号/小程序/APP AppID" />
+              <Form.Input field="wechatMchId" label="商户号" placeholder="mchid" />
+            </div>
             <Form.Input field="wechatSerialNo" label="证书序列号" placeholder="商户 API 证书序列号" />
             <FormPasswordInput field="wechatApiV3Key" label="APIv3 Key" placeholder={secretPlaceholder(editingDetail?.hasWechatApiV3Key)} />
             <Form.TextArea field="wechatPrivateKey" label="商户私钥" autosize rows={3} placeholder={secretPlaceholder(editingDetail?.hasWechatPrivateKey)} />
@@ -284,10 +288,10 @@ export default function PaymentChannelsPage() {
 
         {formChannel === 'alipay' && (
           <>
-            <Row gutter={16}>
-              <Col span={12}><Form.Input field="alipayAppId" label="AppID" placeholder="支付宝应用 AppID" /></Col>
-              <Col span={12}><Form.Select field="alipaySignType" label="签名算法" style={{ width: '100%' }} optionList={[{ value: 'RSA2', label: 'RSA2' }, { value: 'RSA', label: 'RSA' }]} /></Col>
-            </Row>
+            <div className="auto-grid" style={fieldPairStyle}>
+              <Form.Input field="alipayAppId" label="AppID" placeholder="支付宝应用 AppID" />
+              <Form.Select field="alipaySignType" label="签名算法" style={{ width: '100%' }} optionList={[{ value: 'RSA2', label: 'RSA2' }, { value: 'RSA', label: 'RSA' }]} />
+            </div>
             <Form.TextArea field="alipayPrivateKey" label="应用私钥" autosize rows={3} placeholder={secretPlaceholder(editingDetail?.hasAlipayPrivateKey)} />
             <Form.TextArea field="alipayPublicKey" label="支付宝公钥" autosize rows={3} placeholder="支付宝公钥（PEM，验签用）" />
             <Form.Input field="alipayGateway" label="网关地址" placeholder="留空则按沙箱开关自动选择" />
@@ -296,10 +300,10 @@ export default function PaymentChannelsPage() {
 
         {formChannel === 'unionpay' && (
           <>
-            <Row gutter={16}>
-              <Col span={12}><Form.Input field="unionpayMerId" label="商户号" placeholder="云闪付商户号" rules={[{ required: true, message: '商户号不能为空' }]} /></Col>
-              <Col span={12}><Form.Input field="unionpayCertId" label="证书序列号" placeholder="证书序列号" /></Col>
-            </Row>
+            <div className="auto-grid" style={fieldPairStyle}>
+              <Form.Input field="unionpayMerId" label="商户号" placeholder="云闪付商户号" rules={[{ required: true, message: '商户号不能为空' }]} />
+              <Form.Input field="unionpayCertId" label="证书序列号" placeholder="证书序列号" />
+            </div>
             <Form.TextArea field="unionpayPrivateKey" label="商户私钥" autosize rows={3} placeholder={secretPlaceholder(editingDetail?.hasUnionpayPrivateKey)} />
             <Form.TextArea field="unionpayPublicKey" label="银联公钥" autosize rows={3} placeholder="银联验签公钥" />
             <Form.Input field="unionpayGateway" label="网关地址" placeholder="https://gateway.95516.com/gateway/api/backTransReq.do" />
