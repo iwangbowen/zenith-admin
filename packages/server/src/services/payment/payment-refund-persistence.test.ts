@@ -44,7 +44,13 @@ function fixture() {
     const result = await work(tx); committed = true; stages.push('commit'); return result;
   });
   mocks.provider.mockImplementation(async () => { stages.push('provider'); return { status: 'processing' }; });
-  return { tx, stages, committed: () => committed };
+  return {
+    tx, stages, committed: () => committed,
+    finishRefund() {
+      order.status = 'refunded';
+      if (inserted) inserted.status = 'success';
+    },
+  };
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -70,19 +76,21 @@ describe('refund domain linkage', () => {
     expect(mocks.provider).not.toHaveBeenCalled();
   });
 
-  it('replays the same request without consuming a number or calling the provider twice', async () => {
-    fixture();
-    const input = { orderNo: 'PO41', refundAmount: 100, idempotencyKey: 'dispute-4' };
+  it('replays a full refund after its order leaves the refundable states', async () => {
+    const f = fixture();
+    const input = { orderNo: 'PO41', refundAmount: 1000, idempotencyKey: 'dispute-4' };
     const first = await refund(input);
+    f.finishRefund();
     const second = await refund(input);
-    expect(second).toEqual(first);
+    expect(second).toEqual({ refundNo: first.refundNo, status: 'success' });
     expect(mocks.allocate).toHaveBeenCalledTimes(1);
     expect(mocks.provider).toHaveBeenCalledTimes(1);
   });
 
   it('rejects changed refund amounts under the same key before allocating another number', async () => {
-    fixture();
+    const f = fixture();
     await refund({ orderNo: 'PO41', refundAmount: 100, idempotencyKey: 'dispute-4' });
+    f.finishRefund();
     await expect(refund({ orderNo: 'PO41', refundAmount: 200, idempotencyKey: 'dispute-4' })).rejects.toThrow('同一 Idempotency-Key 不可用于不同退款请求');
     expect(mocks.allocate).toHaveBeenCalledTimes(1);
     expect(mocks.provider).toHaveBeenCalledTimes(1);

@@ -10,6 +10,7 @@ import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-opena
 import { validationHook } from '../../lib/openapi-schemas';
 import { handleNotify } from '../../services/payment/payment.service';
 import { getClientIp } from '../../lib/request-helpers';
+import { getRawBody } from '../../lib/raw-body-cache';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -36,10 +37,11 @@ const notifyRoute = defineOpenAPIRoute({
   }),
   handler: async (c) => {
     const { channel, callbackToken } = c.req.valid('param');
-    const rawBody = await c.req.raw.clone().text();
+    const rawBody = getRawBody(c.req.raw);
+    if (rawBody === undefined) return c.text('无法读取支付回调原文', 400);
     const ip = getClientIp(c);
     const { ack } = await handleNotify(channel, callbackToken, rawBody, c.req.raw.headers, ip);
-    return c.text(ack.body, ack.status as 200 | 400 | 401 | 500);
+    return c.body(ack.body, ack.status as 200 | 400 | 401 | 500, { 'Content-Type': ack.contentType });
   },
 });
 

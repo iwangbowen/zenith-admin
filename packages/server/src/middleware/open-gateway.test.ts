@@ -60,6 +60,7 @@ import { getRatePlanRowById, getDefaultRatePlanRow } from '../services/open-plat
 import { maybeSendQuotaWarning } from '../services/open-platform/open-quota-alerts.service';
 import { resolveAccessToken } from '../services/open-platform/oauth2-auth.service';
 import { signRequest } from '../lib/open-signature';
+import { captureRawBody } from '../lib/raw-body-cache';
 import { openGatewayAuth, openRateLimit } from './open-gateway';
 
 const redisMock = vi.mocked(redis);
@@ -89,8 +90,13 @@ function makeApp(overrides: Record<string, unknown> = {}): any {
   };
 }
 
-function buildAuthApp() {
+function buildAuthApp(capture = true) {
   const app = new Hono();
+  if (capture) app.use('*', captureRawBody);
+  app.use('*', async (c, next) => {
+    if (c.req.header('Content-Type') === 'application/json') await c.req.json();
+    await next();
+  });
   app.post('/open/api/v1/echo', openGatewayAuth, (c) => c.json({ code: 0, message: 'success', data: c.get('openPrincipal').app.clientId, channel: c.get('openPrincipal').channel, scopes: c.get('openPrincipal').scopes }));
   return app;
 }
@@ -302,16 +308,27 @@ describe('openGatewayAuth - HMAC 验签（signEnabled）', () => {
     expect((await res.json()).message).toBe('签名校验失败');
   });
 
-  it('合法签名（含 body）→ 放行', async () => {
-    const body = '{"hello":"world"}';
+  it('日志解析 JSON 后，含空白和中文的原文仍可验签', async () => {
+    const body = '{ "hello": "支付", "count": 1 }';
     const res = await buildAuthApp().request('/open/api/v1/echo', {
       method: 'POST',
-      headers: signedHeaders(body),
+      headers: signedHeaders(body, { 'Content-Type': 'application/json' }),
       body,
     });
     expect(res.status).toBe(200);
     // nonce 已按窗口 2 倍 TTL 落防重放标记
     expect(redisMock.set).toHaveBeenCalledWith('test:opennonce:ak_test_1:nonce-abc', '1', 'EX', 600, 'NX');
+  });
+
+  it('原文无法读取时拒绝签名请求', async () => {
+    const body = '{"hello":"支付"}';
+    const res = await buildAuthApp(false).request('/open/api/v1/echo', {
+      method: 'POST',
+      headers: signedHeaders(body, { 'Content-Type': 'application/json' }),
+      body,
+    });
+    expect(res.status).toBe(401);
+    expect((await res.json()).message).toBe('无法读取待验签的请求原文');
   });
 
   it('密钥轮换宽限期内可使用上一版本密钥验签', async () => {

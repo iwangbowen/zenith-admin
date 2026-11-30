@@ -964,6 +964,19 @@ export async function refund(input: CreateRefundInput & {
 }): Promise<{ refundNo: string; status: string }> {
   const order = await getOrderRowByNo(input.orderNo);
   setAuditSubjects([{ type: 'payment.order', key: String(order.id), role: 'primary' }], order.tenantId);
+  const idempotencyKey = input.idempotencyKey.trim();
+  if (!idempotencyKey) throw new HTTPException(400, { message: '退款请求必须提供 Idempotency-Key' });
+  const requestHash = hashRefundRequest(input);
+  const existingIdempotent = await findIdempotentRefund(order, idempotencyKey);
+  if (existingIdempotent) {
+    auditRefundSubjects(existingIdempotent);
+    if (existingIdempotent.requestHash !== requestHash) {
+      throw new HTTPException(409, { message: '同一 Idempotency-Key 不可用于不同退款请求' });
+    }
+    if (input.onPersisted) await db.transaction((tx) => input.onPersisted!(tx, existingIdempotent));
+    return { refundNo: existingIdempotent.refundNo, status: existingIdempotent.status };
+  }
+
   if (order.status !== 'success' && order.status !== 'refunding') {
     throw new HTTPException(400, { message: '订单未支付成功，无法退款' });
   }
@@ -979,19 +992,6 @@ export async function refund(input: CreateRefundInput & {
   );
   if (activeSharingCount > 0) {
     throw new HTTPException(409, { message: '订单存在已受理分账，请先完成分账回退后再退款' });
-  }
-
-  const idempotencyKey = input.idempotencyKey.trim();
-  if (!idempotencyKey) throw new HTTPException(400, { message: '退款请求必须提供 Idempotency-Key' });
-  const requestHash = hashRefundRequest(input);
-  const existingIdempotent = await findIdempotentRefund(order, idempotencyKey);
-  if (existingIdempotent) {
-    auditRefundSubjects(existingIdempotent);
-    if (existingIdempotent.requestHash !== requestHash) {
-      throw new HTTPException(409, { message: '同一 Idempotency-Key 不可用于不同退款请求' });
-    }
-    if (input.onPersisted) await db.transaction((tx) => input.onPersisted!(tx, existingIdempotent));
-    return { refundNo: existingIdempotent.refundNo, status: existingIdempotent.status };
   }
 
   // Reject deterministic configuration/capability failures before creating a

@@ -19,6 +19,7 @@ import { HTTPException } from 'hono/http-exception';
 import { contextStorage } from 'hono/context-storage';
 import { swaggerUI } from '@hono/swagger-ui';
 import { Registry } from 'prom-client';
+import { OPEN_SIGNATURE_HEADERS } from '@zenith/shared/open-platform';
 import { pinoHttp, type HttpLogger } from 'pino-http';
 import { STATUS_CODES, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
@@ -33,7 +34,7 @@ import { SessionRevokedException, sessionRevokedBody } from './lib/session-liven
 import { registerZenithMetrics } from './lib/prometheus-metrics';
 import { httpMetricsMiddleware } from './middleware/http-metrics';
 import { httpLoggerMiddleware } from './middleware/http-logger';
-import { captureRawBody } from './lib/raw-body-cache';
+import { captureRawBody, captureRequestBody } from './lib/raw-body-cache';
 import { apiAccessLogMiddleware } from './middleware/api-access-log';
 import { ipAccessMiddleware } from './middleware/ip-access';
 import { maintenanceMiddleware } from './middleware/maintenance';
@@ -145,15 +146,7 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     }
     await next();
   });
-  // 公开回调必须先缓存原始字节：日志 / JSON 校验会消费请求体，晚于此处无法恢复原文
-  app.use('/api/public/workflow/*', captureRawBody);
-  // HTTP 流量详细日志（对标 Logbook），默认关闭，通过 HTTP_LOG_INCOMING_ENABLED=true 启用
-  app.use('*', httpLoggerMiddleware);
-  if (config.serverTimingEnabled) {
-    app.use('*', timing());
-  }
-
-  // ─── 请求体大小限制（全局）───────────────────────────────────────────────────
+  // 原文缓存和详细日志读取请求体之前先执行全局大小限制。
   // config.requestBodyLimit === 0 时不挂载，使用运行时默认
   if (config.requestBodyLimit > 0) {
     app.use(
@@ -163,6 +156,17 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
         onError: (c) => c.json(errBody('请求体超出大小限制', 413), 413),
       }),
     );
+  }
+  app.use('/api/public/workflow/*', captureRawBody);
+  app.use('/api/public/payment/notify/*', captureRawBody);
+  const captureOpenBody = captureRequestBody(config.requestBodyLimit || Infinity);
+  app.use('/api/open/v1/*', (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD' || !c.req.header(OPEN_SIGNATURE_HEADERS.appKey)) return next();
+    return captureOpenBody(c, next);
+  });
+  app.use('*', httpLoggerMiddleware);
+  if (config.serverTimingEnabled) {
+    app.use('*', timing());
   }
 
   // ─── 请求超时（仅对 /api/* 生效，排除长耗时路由）───────────────────────────

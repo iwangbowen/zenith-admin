@@ -31,6 +31,7 @@ import { getClientIp } from '../lib/request-helpers';
 import logger from '../lib/logger';
 import { OPEN_SIGNATURE_HEADERS as H, OPEN_SIGNATURE_TIMESTAMP_WINDOW } from '@zenith/shared/open-platform';
 import { signRequest, timingSafeEqualHex } from '../lib/open-signature';
+import { getRawBody } from '../lib/raw-body-cache';
 import { getOpenApiApp, recordOpenApiCall, type OpenApiAppContext } from '../services/open-platform/open-gateway.service';
 import { resolveAccessToken } from '../services/open-platform/oauth2-auth.service';
 import { getRatePlanRowById, getDefaultRatePlanRow } from '../services/open-platform/rate-plans.service';
@@ -112,14 +113,8 @@ async function verifySignature(
   const fresh = await redis.set(nonceKey, '1', 'EX', OPEN_SIGNATURE_TIMESTAMP_WINDOW * 2, 'NX');
   if (fresh === null) return { message: '重复请求（nonce 已使用）' };
 
-  let rawBody = '';
-  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
-    try {
-      rawBody = await c.req.raw.clone().text();
-    } catch {
-      rawBody = '';
-    }
-  }
+  const rawBody = c.req.method === 'GET' || c.req.method === 'HEAD' ? '' : getRawBody(c.req.raw);
+  if (rawBody === undefined) return { message: '无法读取待验签的请求原文' };
   const url = new URL(c.req.url);
   const matched = app.signingSecrets.some((secret) => {
     const { signature: expected } = signRequest(secret, {
