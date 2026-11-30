@@ -12,10 +12,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { paymentChannelConfigs, paymentChannelCredentialVersions, paymentIntents, paymentApps, paymentNotifyLogs, paymentOrders, paymentRefunds, paymentSharingOrders, users, type PaymentChannelConfigRow, type PaymentNotifyLogRow, type PaymentOrderRow, type PaymentRefundRow } from '../../db/schema';
+import { appWebhookDeliveries, oauth2Clients, paymentChannelConfigs, paymentChannelCredentialVersions, paymentIntents, paymentApps, paymentNotifyLogs, paymentOrders, paymentRefunds, paymentSharingOrders, users, type PaymentChannelConfigRow, type PaymentNotifyLogRow, type PaymentOrderRow, type PaymentRefundRow } from '../../db/schema';
 import { config } from '../../config';
 import { requireRow } from '../../lib/db-assert';
-import { currentUser, currentUserOrNull, setAuditSubjects } from '../../lib/context';
+import { currentUser, currentUserOrNull, hasPermission, setAuditSubjects } from '../../lib/context';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../lib/tenant';
 import { getDataScopeCondition } from '../../lib/data-scope';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
@@ -233,6 +233,7 @@ async function markRefundFailed(order: PaymentOrderRow, refund: Pick<PaymentRefu
   const setValues: Partial<PaymentRefundRow> = { status: 'failed' };
   if (message) setValues.errorMessage = message.slice(0, 500);
   await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);
     const updated = await tx
       .update(paymentRefunds)
       .set({ ...setValues, version: sql`${paymentRefunds.version} + 1` })
@@ -649,9 +650,10 @@ async function markOrderFailedAfterQuery(order: PaymentOrderRow, replacement = f
 export async function syncOrderStatus(
   order: PaymentOrderRow,
   resolveConfig: OrderConfigResolver = loadOrderConfig,
-  options: { requireResult?: boolean; replacement?: boolean } = {},
+  options: { requireResult?: boolean; replacement?: boolean; verifyTerminal?: boolean } = {},
 ): Promise<PaymentOrderRow> {
-  if (order.paidAt || !['pending', 'paying', 'unknown'].includes(order.status)) return order;
+  const terminal = order.paidAt || !['pending', 'paying', 'unknown'].includes(order.status);
+  if (terminal && !options.verifyTerminal) return order;
   if (!order.submittedAt && order.status === 'pending') return order;
   const config = await resolveConfig(order);
   if (!config) return order;
@@ -670,6 +672,7 @@ export async function syncOrderStatus(
     await markOrderPaid(order, { channelTradeNo: res.channelTradeNo, paidAmount: res.paidAmount, paidAt: res.paidAt });
     return (await db.select().from(paymentOrders).where(eq(paymentOrders.id, order.id)).limit(1))[0] ?? order;
   }
+  if (terminal) return order;
   if (res.status === 'closed') {
     await markOrderClosed(order, { replacement: options.replacement });
     return (await db.select().from(paymentOrders).where(eq(paymentOrders.id, order.id)).limit(1))[0] ?? order;
@@ -754,9 +757,12 @@ export async function closeExpiredOrderSafely(
   return closeAttemptSafely(order, { resolveConfig });
 }
 
-export async function queryPayment(orderNo: string): Promise<PaymentOrder> {
-  const order = await getOrderRowByNo(orderNo);
-  return mapOrder(await syncOrderStatus(order));
+export async function queryPayment(orderNo: string, options: { verifyTerminal?: boolean } = {}): Promise<PaymentOrder> {
+  const [order] = currentUserOrNull()
+    ? await db.select().from(paymentOrders).where(await buildOrderNoWhere(orderNo)).limit(1)
+    : [await getOrderRowByNo(orderNo)];
+  requireRow(order, '支付订单不存在');
+  return mapOrder(await syncOrderStatus(order, loadOrderConfig, { ...options, requireResult: options.verifyTerminal }));
 }
 
 export async function closePayment(orderNo: string): Promise<void> {
@@ -824,18 +830,35 @@ export async function executeChannelRefund(
 ): Promise<{ refundNo: string; status: string }> {
   assertPaymentEngineConfig(config);
   await assertPaymentOperation(config, 'refund.create', order.payMethod, order.currency, { recovery: true });
+  if (!config.sandbox && order.channel === 'wechat') {
+    const { approveWechatComplaintBeforeRefund } = await import('./payment-dispute.service');
+    try {
+      await approveWechatComplaintBeforeRefund(refundRow.refundNo, refundRow.tenantId);
+    } catch (err) {
+      const message = `微信投诉退款审批待同步：${errMessage(err)}`.slice(0, 500);
+      await db.update(paymentRefunds).set({ errorMessage: message }).where(and(
+        eq(paymentRefunds.id, refundRow.id), eq(paymentRefunds.status, 'processing'), isNull(paymentRefunds.channelSubmittedAt),
+      ));
+      return { refundNo: refundRow.refundNo, status: 'processing' };
+    }
+  }
   try {
     const ctx = buildAdapterContext(config);
     assertNotifyUrl(ctx.notifyUrl, config.sandbox);
     // 先把“已提交渠道”持久化，进程在调用前后崩溃都能区分“未提交”和“结果未知”。
-    await db
+    const [claimed] = await db
       .update(paymentRefunds)
       .set({
         channelSubmittedAt: new Date(),
         submitAttempts: sql`${paymentRefunds.submitAttempts} + 1`,
         unknownSince: null,
       })
-      .where(eq(paymentRefunds.id, refundRow.id));
+      .where(and(eq(paymentRefunds.id, refundRow.id), eq(paymentRefunds.status, 'processing'), isNull(paymentRefunds.channelSubmittedAt)))
+      .returning({ id: paymentRefunds.id });
+    if (!claimed) {
+      const [current] = await db.select({ status: paymentRefunds.status }).from(paymentRefunds).where(eq(paymentRefunds.id, refundRow.id)).limit(1);
+      return { refundNo: refundRow.refundNo, status: current?.status ?? 'unknown' };
+    }
     const res = await getAdapter(order.channel).refund(ctx, order, refundRow);
 
     if (res.status === 'success') {
@@ -1076,6 +1099,7 @@ export async function approveRefund(id: number, remark?: string): Promise<{ refu
 export async function rejectRefund(id: number, remark: string): Promise<void> {
   const { user, refundRow, order } = await loadPendingRefundForApproval(id);
   await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);
     const updated = await tx
       .update(paymentRefunds)
       .set({ approvalStatus: 'rejected', approverId: user.userId, approvedAt: new Date(), approvalRemark: remark, status: 'failed', errorMessage: '退款审批被驳回', version: sql`${paymentRefunds.version} + 1` })
@@ -1333,6 +1357,26 @@ export async function getOrderAttempts(id: number) {
   });
 }
 
+export async function getOrderWebhookDeliveries(id: number) {
+  if (!await hasPermission('payment:order:list')) throw new HTTPException(403, { message: '缺少读取支付订单权限' });
+  const where = await buildOrderIdWhere(id);
+  const [scope] = await db.select({ paymentNo: paymentIntents.paymentNo, clientId: oauth2Clients.clientId,
+    tenantId: paymentOrders.tenantId }).from(paymentOrders)
+    .innerJoin(paymentIntents, eq(paymentIntents.id, paymentOrders.intentId))
+    .innerJoin(paymentApps, eq(paymentApps.id, paymentOrders.appId))
+    .innerJoin(oauth2Clients, eq(oauth2Clients.id, paymentApps.openClientId))
+    .where(where).limit(1);
+  requireRow(scope, '支付订单不存在');
+  const rows = await db.select({ id: appWebhookDeliveries.id, eventType: appWebhookDeliveries.eventType,
+    status: appWebhookDeliveries.status, attempt: appWebhookDeliveries.attempt,
+    responseStatus: appWebhookDeliveries.responseStatus, finishedAt: appWebhookDeliveries.finishedAt,
+  }).from(appWebhookDeliveries).where(and(
+    eq(appWebhookDeliveries.clientId, scope.clientId), exactTenantCondition(appWebhookDeliveries.tenantId, scope.tenantId),
+    sql`coalesce(${appWebhookDeliveries.payload}->'data'->>'paymentNo', ${appWebhookDeliveries.payload}->>'paymentNo') = ${scope.paymentNo}`,
+  )).orderBy(desc(appWebhookDeliveries.id)).limit(50);
+  return rows.map(row => ({ ...row, finishedAt: formatNullableDateTime(row.finishedAt) }));
+}
+
 export async function getOrderDetailByNo(orderNo: string): Promise<PaymentOrder> {
   const [row] = await db.select().from(paymentOrders).where(await buildOrderNoWhere(orderNo)).limit(1);
   requireRow(row, '支付订单不存在');
@@ -1404,7 +1448,7 @@ export async function syncRefundStatus(
   order: PaymentOrderRow,
   config: PaymentChannelConfigRow,
 ): Promise<PaymentRefundRow> {
-  if (refundRow.status === 'success' || refundRow.status === 'failed') return refundRow;
+  if (refundRow.status === 'success' || refundRow.status === 'failed' || !refundRow.channelSubmittedAt) return refundRow;
   assertPaymentEngineConfig(config, { recovery: true });
   await assertPaymentOperation(config, 'refund.query', order.payMethod, order.currency, { recovery: true });
   await db.update(paymentRefunds).set({ lastQueryAt: new Date() }).where(eq(paymentRefunds.id, refundRow.id));

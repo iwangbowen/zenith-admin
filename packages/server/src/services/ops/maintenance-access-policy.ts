@@ -8,6 +8,7 @@ export const MAINTENANCE_EXCEPTIONS = [
   { method: 'GET', path: '/api/maintenance/access', reason: '当前主体维护能力，仍执行认证' },
   { method: 'GET', path: '/api/ws', reason: '控制通道保留，业务帧另行检查维护策略' },
   { method: 'POST', path: '/api/public/payment/notify/{channel}/{callbackToken}', reason: '支付结果接收，仍执行验签与幂等' },
+  { method: 'POST', path: '/api/public/payment/notify/wechat/{callbackToken}/complaints', reason: '微信投诉通知接收，仍执行商户绑定与验签' },
 ] as const;
 export function maintenancePathMatches(pattern: string, path: string) {
   const a = pattern.split('/'); const b = path.split('/');

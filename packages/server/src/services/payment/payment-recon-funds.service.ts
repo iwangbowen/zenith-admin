@@ -22,6 +22,7 @@ import { applySettlementBankMatchesWithin } from './payment-settlement.service';
 // Preauthorization freezes are claims on held funds, not movements in the provider's cash balance.
 const NON_CASH_SOURCES = ['payment.preauth.freeze', 'payment.preauth.release', 'payment.preauth.release-remainder'];
 const refundOrder = alias(paymentOrders, 'fund_refund_order');
+const cashOccurredAt = sql<Date>`case when ${paymentJournals.sourceType} = 'settlement.paid' then coalesce(${paymentSettlementBatches.paidOutAt}, ${paymentJournals.postedAt}) else ${paymentJournals.postedAt} end`.mapWith(paymentJournals.postedAt);
 
 function fundDateBounds(billDate: string, timezone: string) {
   return { start: dayjs.tz(`${billDate} 00:00:00`, timezone).toDate(), end: dayjs.tz(`${dayjs(billDate).add(1, 'day').format('YYYY-MM-DD')} 00:00:00`, timezone).toDate() };
@@ -32,7 +33,7 @@ export async function loadFundFacts(executor: DbExecutor, period: PaymentStateme
   const { start, end } = fundDateBounds(period.billDate, timezone);
   const rows = await executor.select({
     journalId: paymentJournals.id, journalNo: paymentJournals.journalNo, sourceType: paymentJournals.sourceType, sourceId: paymentJournals.sourceId,
-    applicationId: paymentJournals.appId, postedAt: paymentJournals.postedAt, lineId: paymentJournalLines.id,
+    applicationId: paymentJournals.appId, postedAt: cashOccurredAt, lineId: paymentJournalLines.id,
     debit: paymentJournalLines.debitAmount, credit: paymentJournalLines.creditAmount,
     orderId: paymentOrders.id, merchantOrderNo: paymentOrders.outTradeNo, providerTransactionId: paymentOrders.channelTradeNo,
     refundId: paymentRefunds.id, merchantRefundNo: paymentRefunds.outRefundNo, providerRefundId: paymentRefunds.channelRefundNo,
@@ -54,7 +55,7 @@ export async function loadFundFacts(executor: DbExecutor, period: PaymentStateme
     .leftJoin(paymentReconAdjustments, buildWhere(eq(paymentReconAdjustments.journalId, paymentJournals.id), exactTenantCondition(paymentReconAdjustments.tenantId, period.tenantId)))
     .where(buildWhere(eq(paymentJournals.channelAccountId, period.accountId), exactTenantCondition(paymentJournals.tenantId, period.tenantId), eq(paymentJournals.currency, period.currency),
       eq(paymentLedgerAccounts.channelAccountId, period.accountId), exactTenantCondition(paymentLedgerAccounts.tenantId, period.tenantId), eq(paymentLedgerAccounts.currency, period.currency),
-      eq(paymentLedgerAccounts.code, 'provider_clearing'), notInArray(paymentJournals.sourceType, NON_CASH_SOURCES), gte(paymentJournals.postedAt, start), lt(paymentJournals.postedAt, end)))
+      eq(paymentLedgerAccounts.code, 'provider_clearing'), notInArray(paymentJournals.sourceType, NON_CASH_SOURCES), gte(cashOccurredAt, start), lt(cashOccurredAt, end)))
     .orderBy(asc(paymentJournals.id), asc(paymentJournalLines.id)).limit(100_001);
   if (rows.length > 100_000) throw new HTTPException(413, { message: '单账期资金流水超过十万条，请按渠道子账户拆分' });
   const journals = new Map<number, { row: typeof rows[number]; amount: bigint; lineIds: number[] }>();
@@ -132,13 +133,15 @@ export function applyFundFactAdjustments(entries: readonly ReconciliationEntry[]
 export async function loadFundBalanceSnapshot(executor: DbExecutor, period: PaymentStatementPeriodRow, timezone: string) {
   const { start, end } = fundDateBounds(period.billDate, timezone);
   const [row] = await executor.select({
-    opening: sql<string>`coalesce(sum(case when ${paymentJournals.postedAt} < ${start} then ${paymentJournalLines.debitAmount} - ${paymentJournalLines.creditAmount} else 0 end), 0)::text`,
+    opening: sql<string>`coalesce(sum(case when ${cashOccurredAt} < ${start} then ${paymentJournalLines.debitAmount} - ${paymentJournalLines.creditAmount} else 0 end), 0)::text`,
     closing: sql<string>`coalesce(sum(${paymentJournalLines.debitAmount} - ${paymentJournalLines.creditAmount}), 0)::text`,
   }).from(paymentJournalLines).innerJoin(paymentJournals, eq(paymentJournals.id, paymentJournalLines.journalId))
     .innerJoin(paymentLedgerAccounts, eq(paymentLedgerAccounts.id, paymentJournalLines.accountId))
+    .leftJoin(paymentSettlementBatches, buildWhere(eq(paymentSettlementBatches.batchNo, paymentJournals.sourceId),
+      eq(paymentSettlementBatches.channelAccountId, period.accountId), exactTenantCondition(paymentSettlementBatches.tenantId, period.tenantId)))
     .where(buildWhere(eq(paymentJournals.channelAccountId, period.accountId), exactTenantCondition(paymentJournals.tenantId, period.tenantId), eq(paymentJournals.currency, period.currency),
       eq(paymentLedgerAccounts.channelAccountId, period.accountId), exactTenantCondition(paymentLedgerAccounts.tenantId, period.tenantId), eq(paymentLedgerAccounts.code, 'provider_clearing'),
-      notInArray(paymentJournals.sourceType, NON_CASH_SOURCES), lt(paymentJournals.postedAt, end)));
+      notInArray(paymentJournals.sourceType, NON_CASH_SOURCES), lt(cashOccurredAt, end)));
   return { opening: row?.opening ?? '0', closing: row?.closing ?? '0' };
 }
 

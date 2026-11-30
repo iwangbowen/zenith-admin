@@ -19,6 +19,7 @@ export const paymentChannelKeys = {
   lists: contractKey(paymentChannelContract.channels),
   list: (params: PaymentChannelListParams) => contractKey(paymentChannelContract.channels, { query: params }),
   details: contractKey(paymentChannelContract.channelDetail),
+  diagnostics: contractKey(paymentChannelContract.diagnostics),
   detail: (id: number | undefined) => contractKey(paymentChannelContract.channelDetail, { params: { id: id ?? 0 } }),
   /** 全量渠道下拉源（支付应用配置等场景共享） */
   lookup: contractKey(paymentChannelContract.channelsAll),
@@ -41,6 +42,10 @@ export function usePaymentChannelDetail(id: number | undefined, enabled = true) 
   return useApiQuery(paymentChannelContract.channelDetail, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined });
 }
 
+export function usePaymentChannelDiagnostics(id: number | undefined) {
+  return useApiQuery(paymentChannelContract.diagnostics, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
+}
+
 /** 无 id 走新增，有 id 走更新；isDefault 全域唯一，设为默认会连带清掉原默认渠道，其它渠道的详情缓存一并失效 */
 export function useSavePaymentChannel() {
   return useSaveMutation(paymentChannelContract.createChannel, paymentChannelContract.updateChannel, {
@@ -48,6 +53,7 @@ export function useSavePaymentChannel() {
       if (saved.isDefault) void qc.invalidateQueries({ queryKey: paymentChannelKeys.details });
       else void qc.invalidateQueries({ queryKey: paymentChannelKeys.detail(saved.id) });
       invalidateChannelCollections(qc);
+      void qc.invalidateQueries({ queryKey: paymentChannelKeys.diagnostics });
       void qc.invalidateQueries({ queryKey: paymentCapabilityKeys.all });
     },
   });

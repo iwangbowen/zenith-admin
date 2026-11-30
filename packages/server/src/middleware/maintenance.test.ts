@@ -34,6 +34,7 @@ describe('maintenance enforcement', () => {
     expect((await app().request('/api/auth/oauth/accounts')).status).toBe(503);
     expect((await app().request('/api/auth/enterprise/saml/exchange', { method: 'POST' })).status).toBe(200);
     expect((await app().request('/api/public/payment/notify/wechat/token', { method: 'POST' })).status).toBe(200);
+    expect((await app().request('/api/public/payment/notify/wechat/token/complaints', { method: 'POST' })).status).toBe(200);
     expect((await app().request('/api/public/payment/notify/wechat/token')).status).toBe(503);
   });
   it('lets managers recover without granting business passage', async () => {

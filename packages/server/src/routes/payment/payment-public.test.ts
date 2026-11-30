@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { captureRawBody } from '../../lib/raw-body-cache';
 import { handleNotify } from '../../services/payment/payment.service';
+import { handleWechatComplaintNotification } from '../../services/payment/payment-dispute.service';
 import paymentPublicRoutes from './payment-public';
 
 vi.mock('../../services/payment/payment.service', () => ({ handleNotify: vi.fn() }));
+vi.mock('../../services/payment/payment-dispute.service', () => ({ handleWechatComplaintNotification: vi.fn() }));
 
 const callbackPath = '/api/public/payment/notify';
 const callbackToken = 'test-channel-token-for-http-regression';
@@ -40,5 +42,11 @@ describe('public payment callback', () => {
     const response = await buildApp(false).request(`${callbackPath}/wechat/${callbackToken}`, request);
     expect(response.status).toBe(400);
     expect(handleNotify).not.toHaveBeenCalled();
+  });
+
+  it('passes the verified merchant path and original complaint body to the complaint service', async () => {
+    const response = await buildApp().request(`${callbackPath}/wechat/${callbackToken}/complaints`, request);
+    expect(response.status).toBe(204);
+    expect(handleWechatComplaintNotification).toHaveBeenCalledWith(callbackToken, body, expect.any(Headers));
   });
 });

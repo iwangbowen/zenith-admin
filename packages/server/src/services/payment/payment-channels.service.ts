@@ -5,23 +5,35 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 密钥字段（APIv3 Key / 商户私钥 / 支付宝应用私钥）以 encryptField 加密存储，
  * 响应中绝不返回明文，仅以 hasXxx 布尔位标识是否已配置。
  */
-import { and, asc, desc, eq, or } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, or } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { randomBytes } from 'node:crypto';
+import { createPublicKey, randomBytes } from 'node:crypto';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { paymentApps, paymentChannelConfigs, paymentChannelCredentialVersions, paymentContracts, paymentJournals, paymentLedgerAccounts, paymentNotifyLogs, paymentOrders, paymentPreauths, paymentReconAdjustments, paymentSettlementBatches, paymentTransfers, type NewPaymentChannelConfig, type PaymentChannelConfigRow } from '../../db/schema';
+import { paymentApps, paymentChannelConfigs, paymentChannelCredentialVersions, paymentContracts, paymentJournals, paymentLedgerAccounts, paymentNotifyLogs, paymentOrders, paymentPreauths, paymentReconAdjustments, paymentSettlementBatches, paymentStatementPeriods, paymentTransfers, type NewPaymentChannelConfig, type PaymentChannelConfigRow } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser } from '../../lib/context';
-import { tenantCondition, requireTenantScopeId } from '../../lib/tenant';
+import { exactTenantCondition, tenantCondition, requireTenantScopeId } from '../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { encryptField } from '../../lib/encryption';
 import { clearDefaultFlag } from '../../lib/default-flag';
 import type { CreatePaymentChannelConfigInput, PaymentChannel, PaymentChannelConfig, PaymentChannelConfigLookup, UpdatePaymentChannelConfigInput } from '@zenith/shared/payment';
 import { ensureChannelAccountForConfig } from './payment-channel-account.service';
 import { pickEntity } from '../../lib/entity-map';
+import { formatNullableDateTime } from '../../lib/datetime';
+import { config } from '../../config';
 
-const CREDENTIAL_FIELDS = ['wechatAppId', 'wechatMchId', 'wechatApiV3KeyEncrypted', 'wechatPrivateKeyEncrypted', 'wechatSerialNo', 'wechatPlatformCert', 'alipayAppId', 'alipaySellerId', 'alipayPrivateKeyEncrypted', 'alipayPublicKey', 'alipaySignType', 'alipayGateway', 'unionpayMerId', 'unionpayPrivateKeyEncrypted', 'unionpayCertId', 'unionpayPublicKey', 'unionpayGateway'] as const;
+const CREDENTIAL_FIELDS = ['wechatAppId', 'wechatMchId', 'wechatApiV3KeyEncrypted', 'wechatPrivateKeyEncrypted', 'wechatSerialNo', 'wechatPlatformCert', 'wechatPublicKeyId', 'wechatPublicKey', 'alipayAppId', 'alipaySellerId', 'alipayPrivateKeyEncrypted', 'alipayPublicKey', 'alipaySignType', 'alipayGateway', 'unionpayMerId', 'unionpayPrivateKeyEncrypted', 'unionpayCertId', 'unionpayPublicKey', 'unionpayGateway'] as const;
+
+function validateWechatPublicKey(id: string | null | undefined, value: string | null | undefined) {
+  if (Boolean(id) !== Boolean(value)) throw new HTTPException(400, { message: '请同时填写微信支付公钥 ID 和 RSA 公钥' });
+  if (!value) return;
+  try {
+    if (!value.startsWith('-----BEGIN PUBLIC KEY-----') || createPublicKey(value).asymmetricKeyType !== 'rsa') throw new Error('Expected RSA public key');
+  } catch {
+    throw new HTTPException(400, { message: '微信支付公钥须为 PEM 格式的 RSA 公钥' });
+  }
+}
 
 async function archiveCredentialVersion(executor: import('../../db/types').DbExecutor, row: PaymentChannelConfigRow, operatorId: number) {
   const snapshot = Object.fromEntries(CREDENTIAL_FIELDS.map((key) => [key, row[key]]));
@@ -100,7 +112,42 @@ export async function getChannelConfig(id: number): Promise<PaymentChannelConfig
   return mapChannelConfig(await ensureChannelConfigExists(id));
 }
 
+export async function getChannelDiagnostics(id: number) {
+  const row = await ensureChannelConfigExists(id);
+  const [[callback], [paid], [bill]] = await Promise.all([
+    db.select({ at: paymentNotifyLogs.createdAt }).from(paymentNotifyLogs).where(and(
+      eq(paymentNotifyLogs.channelConfigId, row.id), eq(paymentNotifyLogs.signatureValid, true),
+      exactTenantCondition(paymentNotifyLogs.tenantId, row.tenantId),
+    )).orderBy(desc(paymentNotifyLogs.createdAt)).limit(1),
+    db.select({ at: paymentOrders.paidAt }).from(paymentOrders).where(and(
+      eq(paymentOrders.channelAccountId, row.channelAccountId), eq(paymentOrders.exceptionalPayment, false), isNotNull(paymentOrders.paidAt),
+      exactTenantCondition(paymentOrders.tenantId, row.tenantId),
+    )).orderBy(desc(paymentOrders.paidAt)).limit(1),
+    db.select({ date: paymentStatementPeriods.billDate }).from(paymentStatementPeriods).where(and(
+      eq(paymentStatementPeriods.accountId, row.channelAccountId), eq(paymentStatementPeriods.status, 'ready'),
+      exactTenantCondition(paymentStatementPeriods.tenantId, row.tenantId),
+    )).orderBy(desc(paymentStatementPeriods.billDate)).limit(1),
+  ]);
+  const usePublicKey = row.wechatPublicKeyId && row.wechatPublicKey;
+  const callbackBase = row.notifyUrl || config.payment.notifyBaseUrl || config.publicBaseUrl;
+  return {
+    environment: row.sandbox ? 'sandbox' as const : 'production' as const,
+    merchantId: row.wechatMchId ?? row.alipaySellerId ?? row.unionpayMerId,
+    credentialVersion: row.credentialVersion,
+    signatureMode: row.sandbox ? 'sandbox' as const : row.channel !== 'wechat' ? 'provider' as const
+      : usePublicKey ? 'public_key' as const : 'certificate' as const,
+    merchantCertificateHint: row.wechatSerialNo,
+    lastVerifiedCallbackAt: formatNullableDateTime(callback?.at),
+    lastPaidAt: formatNullableDateTime(paid?.at),
+    lastBillDate: bill?.date ?? null,
+    complaintsEnabled: row.wechatComplaintsEnabled,
+    complaintNotifyUrl: row.channel === 'wechat' && !row.sandbox && row.wechatComplaintsEnabled && callbackBase
+      ? `${callbackBase.replace(/\/+$/, '')}/api/public/payment/notify/wechat/${row.callbackToken}/complaints` : null,
+  };
+}
+
 export async function createChannelConfig(input: CreatePaymentChannelConfigInput): Promise<PaymentChannelConfig> {
+  if (input.channel === 'wechat') validateWechatPublicKey(input.wechatPublicKeyId, input.wechatPublicKey?.trim());
   const user = currentUser();
   const tenantId = requireTenantScopeId(user);
   const values: Omit<NewPaymentChannelConfig, 'channelAccountId'> = {
@@ -118,6 +165,9 @@ export async function createChannelConfig(input: CreatePaymentChannelConfigInput
     wechatPrivateKeyEncrypted: input.wechatPrivateKey ? encryptField(input.wechatPrivateKey) : null,
     wechatSerialNo: input.wechatSerialNo ?? null,
     wechatPlatformCert: input.wechatPlatformCert ?? null,
+    wechatPublicKeyId: input.wechatPublicKeyId || null,
+    wechatPublicKey: input.wechatPublicKey?.trim() || null,
+    wechatComplaintsEnabled: input.channel === 'wechat' && (input.wechatComplaintsEnabled ?? false),
     alipayAppId: input.alipayAppId ?? null,
     alipaySellerId: input.alipaySellerId ?? null,
     alipayPrivateKeyEncrypted: input.alipayPrivateKey ? encryptField(input.alipayPrivateKey) : null,
@@ -193,6 +243,13 @@ export async function updateChannelConfig(id: number, input: UpdatePaymentChanne
   if (input.wechatMchId !== undefined) set.wechatMchId = input.wechatMchId;
   if (input.wechatSerialNo !== undefined) set.wechatSerialNo = input.wechatSerialNo;
   if (input.wechatPlatformCert !== undefined) set.wechatPlatformCert = input.wechatPlatformCert;
+  if (input.wechatPublicKeyId !== undefined) set.wechatPublicKeyId = input.wechatPublicKeyId || null;
+  if (input.wechatPublicKey !== undefined) set.wechatPublicKey = input.wechatPublicKey.trim() || null;
+  if (input.wechatComplaintsEnabled !== undefined) set.wechatComplaintsEnabled = existing.channel === 'wechat' && input.wechatComplaintsEnabled;
+  if (existing.channel === 'wechat') {
+    validateWechatPublicKey(set.wechatPublicKeyId === undefined ? existing.wechatPublicKeyId : set.wechatPublicKeyId,
+      set.wechatPublicKey === undefined ? existing.wechatPublicKey : set.wechatPublicKey);
+  }
   if (input.alipayAppId !== undefined) set.alipayAppId = input.alipayAppId;
   if (input.alipaySellerId !== undefined) set.alipaySellerId = input.alipaySellerId;
   if (input.alipayPublicKey !== undefined) set.alipayPublicKey = input.alipayPublicKey;

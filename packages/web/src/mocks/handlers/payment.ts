@@ -38,6 +38,16 @@ function mockPaymentNo(order: Parameters<typeof paymentBusinessKey>[0]) {
   return mockPaymentNos.get(key)!;
 }
 
+function statsOrders(query: { environment?: string; applicationId?: number; accountId?: number; channel?: string; payMethod?: string }) {
+  return mockPaymentOrders.filter(o => {
+    const channel = mockPaymentChannels.find(c => c.id === o.channelConfigId);
+    const environment = channel?.sandbox ? 'sandbox' : 'production';
+    return environment === (query.environment ?? 'production') && !o.exceptionalPayment
+      && matchesFilter(o.appId, query.applicationId) && matchesFilter(o.channelAccountId, query.accountId)
+      && matchesFilter(o.channel, query.channel) && matchesFilter(o.payMethod, query.payMethod);
+  });
+}
+
 interface MockRefundIdempotencyRecord {
   requestHash: string;
   result: { refundNo: string; status: PaymentRefund['status'] };
@@ -58,31 +68,32 @@ function demoChannelConfigId(applicationId: number): number | null {
 
 export const paymentHandlers = [
   // ── 统计 ──
-  mock(paymentStatsContract.stats, ({ ok }) => {
-    const paid = mockPaymentOrders.filter((o) => isPaid(o.status));
+  mock(paymentStatsContract.stats, ({ query, ok }) => {
+    const orders = statsOrders(query);
+    const paid = orders.filter((o) => isPaid(o.status));
     const totalAmount = paid.reduce((s, o) => s + o.amount, 0);
-    const successRefunds = mockPaymentRefunds.filter((r) => r.status === 'success');
+    const successRefunds = mockPaymentRefunds.filter((r) => r.status === 'success' && paid.some(o => o.id === r.orderId));
     const refundAmount = successRefunds.reduce((s, r) => s + r.refundAmount, 0);
-    const orderCount = mockPaymentOrders.length;
+    const orderCount = orders.length;
     const successCount = paid.length;
     const byChannel = ['wechat', 'alipay']
       .map((channel) => {
-        const list = mockPaymentOrders.filter((o) => o.channel === channel);
+        const list = orders.filter((o) => o.channel === channel);
         const amount = list.filter((o) => isPaid(o.status)).reduce((s, o) => s + o.amount, 0);
         return { channel, count: list.length, amount };
       })
       .filter((c) => c.count > 0);
     const statusMap = new Map<string, number>();
-    for (const o of mockPaymentOrders) statusMap.set(o.status, (statusMap.get(o.status) ?? 0) + 1);
+    for (const o of orders) statusMap.set(o.status, (statusMap.get(o.status) ?? 0) + 1);
     const byPayMethodMap = new Map<string, { count: number; amount: number }>();
-    for (const o of mockPaymentOrders) {
+    for (const o of orders) {
       const cur = byPayMethodMap.get(o.payMethod) ?? { count: 0, amount: 0 };
       cur.count += 1;
       if (isPaid(o.status)) cur.amount += o.amount;
       byPayMethodMap.set(o.payMethod, cur);
     }
     const byBizTypeMap = new Map<string, { count: number; amount: number }>();
-    for (const o of mockPaymentOrders) {
+    for (const o of orders) {
       if (!isPaid(o.status)) continue;
       const cur = byBizTypeMap.get(o.bizType) ?? { count: 0, amount: 0 };
       cur.count += 1;
@@ -111,15 +122,16 @@ export const paymentHandlers = [
   // ── 收款趋势（Demo 模式生成确定性合成数据，便于图表演示）──
   mock(paymentStatsContract.trend, ({ query, ok }) => {
     const days = query.days ?? 30;
+    const orders = statsOrders(query).filter(o => isPaid(o.status));
     const data: PaymentTrendPoint[] = Array.from({ length: days }, (_, i) => {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
       d.setDate(d.getDate() - (days - 1 - i));
-      const seed = (d.getDate() * 13 + d.getMonth() * 7 + 3) % 17;
-      const count = 3 + (seed % 8);
-      const amount = count * (3900 + (seed % 5) * 1500);
-      const refundAmount = seed % 6 === 0 ? Math.round(amount * 0.12) : 0;
-      return { date: mockDate(d), amount, count, refundAmount };
+      const date = mockDate(d);
+      const paid = orders.filter(o => o.paidAt?.startsWith(date));
+      const refunded = mockPaymentRefunds.filter(r => r.status === 'success' && r.refundedAt?.startsWith(date) && orders.some(o => o.id === r.orderId));
+      return { date, amount: paid.reduce((s, o) => s + o.amount, 0), count: paid.length,
+        refundAmount: refunded.reduce((s, r) => s + r.refundAmount, 0) };
     });
     return ok(data);
   }),
@@ -139,6 +151,13 @@ export const paymentHandlers = [
   mock(paymentChannelContract.channelDetail, ({ params, ok }) => {
     const c = requireItem(mockPaymentChannels, params.id, '不存在');
     return ok(c);
+  }),
+  mock(paymentChannelContract.diagnostics, ({ params, ok }) => {
+    const c = requireItem(mockPaymentChannels, params.id, '支付渠道不存在');
+    return ok({ environment: c.sandbox ? 'sandbox' : 'production', merchantId: c.wechatMchId ?? c.alipaySellerId ?? c.unionpayMerId ?? null,
+      credentialVersion: c.credentialVersion, signatureMode: c.sandbox ? 'sandbox' : c.wechatPublicKeyId ? 'public_key' : c.channel === 'wechat' ? 'certificate' : 'provider',
+      merchantCertificateHint: c.wechatSerialNo ?? null, lastVerifiedCallbackAt: null, lastPaidAt: null, lastBillDate: null,
+      complaintsEnabled: c.wechatComplaintsEnabled ?? false, complaintNotifyUrl: null });
   }),
   mock(paymentChannelContract.createChannel, ({ body, ok }) => {
     const now = mockDateTime();
@@ -276,6 +295,10 @@ export const paymentHandlers = [
     const order = requireItem(mockPaymentOrders, params.id, '支付订单不存在');
     const attempts = mockPaymentOrders.filter(x => paymentBusinessKey(x) === paymentBusinessKey(order));
     return ok({ paymentNo: mockPaymentNo(order), cancelledAt: null, attempts });
+  }),
+  mock(paymentOrderContract.orderDeliveries, ({ params, ok }) => {
+    requireItem(mockPaymentOrders, params.id, '支付订单不存在');
+    return ok([]);
   }),
   mock(paymentRefundContract.orderRefunds, ({ params, ok }) => {
     const order = requireItem(mockPaymentOrders, params.id, '订单不存在');

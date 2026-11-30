@@ -1,6 +1,6 @@
 import { pgTable, varchar, pgEnum, integer, bigint, boolean, unique, uniqueIndex, text, index, jsonb, check, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { PAYMENT_LEDGER_ACCOUNT_CODES, PAYMENT_SETTLEMENT_STATUSES, type CreatePaymentResult } from '@zenith/shared/payment';
+import { PAYMENT_EXCEPTION_STATUSES, PAYMENT_LEDGER_ACCOUNT_CODES, PAYMENT_SETTLEMENT_STATUSES, type CreatePaymentResult } from '@zenith/shared/payment';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, timestamptz } from './common';
 import { auditColumns, departments, users, tenantIdColumn } from './core';
 import { oauth2Clients } from './open-platform';
@@ -72,6 +72,9 @@ export const paymentChannelConfigs = pgTable('payment_channel_configs', {
   wechatPrivateKeyEncrypted: text(),
   wechatSerialNo: varchar({ length: 128 }),
   wechatPlatformCert: text(),
+  wechatPublicKeyId: varchar({ length: 128 }),
+  wechatPublicKey: text(),
+  wechatComplaintsEnabled: boolean().notNull().default(false),
   // 支付宝
   alipayAppId: varchar({ length: 64 }),
   alipaySellerId: varchar({ length: 64 }),
@@ -296,7 +299,7 @@ export type PaymentNotifyLogRow = typeof paymentNotifyLogs.$inferSelect;
 export type NewPaymentNotifyLog = typeof paymentNotifyLogs.$inferInsert;
 
 // ─── 支付异常（迟到支付 / 金额不一致 / 未知结果等，待人工处置）────────────────
-export const paymentExceptionStatusEnum = pgEnum('payment_exception_status', ['open', 'resolved', 'ignored']);
+export const paymentExceptionStatusEnum = pgEnum('payment_exception_status', PAYMENT_EXCEPTION_STATUSES);
 
 export const paymentExceptions = pgTable('payment_exceptions', {
   id: idColumn(),
@@ -312,6 +315,8 @@ export const paymentExceptions = pgTable('payment_exceptions', {
   message: varchar({ length: 512 }),
   payload: jsonb(),
   status: paymentExceptionStatusEnum().notNull().default('open'),
+  assignedTo: integer().references(() => users.id, { onDelete: 'set null' }),
+  dueAt: timestamptz(),
   tenantId: tenantIdColumn(),
   resolvedAt: timestamptz(),
   resolvedBy: integer().references(() => users.id, { onDelete: 'set null' }),
@@ -325,6 +330,17 @@ export const paymentExceptions = pgTable('payment_exceptions', {
 export type PaymentExceptionRow = typeof paymentExceptions.$inferSelect;
 
 export type NewPaymentException = typeof paymentExceptions.$inferInsert;
+
+export const paymentExceptionActions = pgTable('payment_exception_actions', {
+  id: idColumn(),
+  exceptionId: integer().notNull().references(() => paymentExceptions.id, { onDelete: 'restrict' }),
+  action: varchar({ length: 24 }).notNull(),
+  remark: varchar({ length: 500 }).notNull(),
+  result: varchar({ length: 512 }).notNull(),
+  operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
+  tenantId: tenantIdColumn('restrict'),
+  createdAt: timestamptz().defaultNow().notNull(),
+}, (t) => [index('payment_exception_actions_parent_idx').on(t.exceptionId, t.id)]);
 
 // ─── 手续费/费率规则 ─────────────────────────────────────────────────────────
 export const paymentFeeRules = pgTable('payment_fee_rules', {
@@ -906,6 +922,9 @@ export const paymentDisputes = pgTable('payment_disputes', {
   disputeNo: varchar({ length: 64 }).notNull().unique('payment_disputes_dispute_no_unique'),
   /** 渠道投诉单号（微信 complaint_id / 支付宝反馈单号） */
   channelDisputeNo: varchar({ length: 128 }),
+  channelConfigId: integer().references(() => paymentChannelConfigs.id, { onDelete: 'restrict' }),
+  channelAccountId: integer().references(() => paymentChannelAccounts.id, { onDelete: 'restrict' }),
+  providerUpdatedAt: timestamptz(),
   channel: paymentChannelEnum().notNull(),
   /** 关联支付订单号（松耦合，不建外键） */
   orderNo: varchar({ length: 64 }).notNull(),
@@ -937,6 +956,7 @@ export const paymentDisputes = pgTable('payment_disputes', {
   index('payment_disputes_order_no_idx').on(t.orderNo),
   index('payment_disputes_deadline_idx').on(t.deadline),
   index('payment_disputes_route_idx').on(t.route),
+  unique('payment_disputes_account_provider_id_uq').on(t.channelAccountId, t.channelDisputeNo),
 ]);
 
 export type PaymentDisputeRow = typeof paymentDisputes.$inferSelect;

@@ -13,9 +13,11 @@ import {
   StatCard,
   StatGrid,
 } from '@/components/charts';
-import { PAYMENT_CHANNEL_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_ORDER_STATUS_LABELS } from '@zenith/shared/payment';
+import { PAYMENT_APP_ENVIRONMENT_OPTIONS, PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNEL_OPTIONS, PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS, PAYMENT_ORDER_STATUS_LABELS } from '@zenith/shared/payment';
 import type { PaymentChannel, PaymentMethod, PaymentOrderStatus } from '@zenith/shared/payment';
-import { usePaymentStats, usePaymentTrend } from '@/hooks/queries/payment-stats';
+import { usePaymentStats, usePaymentTrend, type PaymentStatsFilters } from '@/hooks/queries/payment-stats';
+import { usePaymentAppList } from '@/hooks/queries/payment-apps';
+import { usePaymentChannelAccounts } from '@/hooks/queries/payment-recon';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 
 const yuan = formatYuan;
@@ -39,8 +41,11 @@ const sectionTitleStyle: React.CSSProperties = {
 export default function PaymentStatsPanel() {
   const palette = useChartPalette();
   const [days, setDays] = useState(30);
-  const statsQuery = usePaymentStats();
-  const trendQuery = usePaymentTrend(days);
+  const [filters, setFilters] = useState<PaymentStatsFilters>({ environment: 'production' });
+  const statsQuery = usePaymentStats(filters);
+  const trendQuery = usePaymentTrend(days, filters);
+  const apps = usePaymentAppList({ page: 1, pageSize: 100 });
+  const accounts = usePaymentChannelAccounts();
   const stats = statsQuery.data ?? null;
   const trend = trendQuery.data ?? [];
 
@@ -138,6 +143,20 @@ export default function PaymentStatsPanel() {
   return (
     <Spin spinning={statsQuery.isFetching || trendQuery.isFetching}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="auto-grid" style={{ ['--auto-grid-cols']: 5, ['--auto-grid-min']: '145px' } as React.CSSProperties}>
+          <Select aria-label="统计环境" value={filters.environment} optionList={[...PAYMENT_APP_ENVIRONMENT_OPTIONS]}
+            onChange={value => setFilters({ environment: value as PaymentStatsFilters['environment'] })} />
+          <Select aria-label="支付应用" placeholder="全部应用" showClear value={filters.applicationId}
+            optionList={(apps.data?.list ?? []).filter(app => app.environment === filters.environment).map(app => ({ value: app.id, label: app.name }))}
+            onChange={value => setFilters(prev => ({ ...prev, applicationId: value == null ? undefined : Number(value) }))} />
+          <Select aria-label="渠道商户号" placeholder="全部渠道商户" showClear value={filters.accountId}
+            optionList={(accounts.data ?? []).filter(account => account.environment === filters.environment).map(account => ({ value: account.id, label: account.name }))}
+            onChange={value => setFilters(prev => ({ ...prev, accountId: value == null ? undefined : Number(value) }))} />
+          <Select aria-label="支付渠道" placeholder="全部渠道" showClear value={filters.channel} optionList={PAYMENT_CHANNEL_OPTIONS}
+            onChange={value => setFilters(prev => ({ ...prev, channel: value as PaymentStatsFilters['channel'] ?? undefined }))} />
+          <Select aria-label="支付方式" placeholder="全部方式" showClear value={filters.payMethod} optionList={PAYMENT_METHOD_OPTIONS}
+            onChange={value => setFilters(prev => ({ ...prev, payMethod: value as PaymentStatsFilters['payMethod'] ?? undefined }))} />
+        </div>
         {/* 汇总卡片 */}
         <StatGrid minItemWidth={168}>
           <StatCard title="累计成功金额" value={stats ? yuan(stats.totalAmount) : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" />

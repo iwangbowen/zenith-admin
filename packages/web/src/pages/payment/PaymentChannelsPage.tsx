@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useState } from 'react';
-import { Button, Form, Toast, Tag, Row, Col } from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, Form, SideSheet, Spin, Toast, Tag, Row, Col, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -13,6 +13,7 @@ import {
   paymentChannelKeys,
   useDeletePaymentChannels,
   usePaymentChannelDetail,
+  usePaymentChannelDiagnostics,
   usePaymentChannelList,
   useSavePaymentChannel,
   useSetDefaultPaymentChannel,
@@ -76,6 +77,8 @@ export default function PaymentChannelsPage() {
   });
 
   const [formChannel, setFormChannel] = useState<PaymentChannel>('wechat');
+  const [diagnosticId, setDiagnosticId] = useState<number>();
+  const diagnostics = usePaymentChannelDiagnostics(diagnosticId);
 
   const saveMutation = useSavePaymentChannel();
   const modal = useEditModal<PaymentChannelConfig, Record<string, unknown>>({
@@ -95,6 +98,9 @@ export default function PaymentChannelsPage() {
       wechatMchId: record.wechatMchId ?? '',
       wechatSerialNo: record.wechatSerialNo ?? '',
       wechatPlatformCert: record.wechatPlatformCert ?? '',
+      wechatPublicKeyId: record.wechatPublicKeyId ?? '',
+      wechatPublicKey: record.wechatPublicKey ?? '',
+      wechatComplaintsEnabled: record.wechatComplaintsEnabled ?? false,
       alipayAppId: record.alipayAppId ?? '',
       alipayPublicKey: record.alipayPublicKey ?? '',
       alipaySignType: record.alipaySignType ?? 'RSA2',
@@ -170,9 +176,13 @@ export default function PaymentChannelsPage() {
     dateTimeColumn('创建时间', 'createdAt'),
     status.column(),
     createOperationColumn<PaymentChannelConfig>({
-      width: 210,
+      width: 240,
       actions: (r) => [
         ...(hasPermission('payment:channel:update') ? [{
+          key: 'diagnostic',
+          label: '诊断',
+          onClick: () => setDiagnosticId(r.id),
+        }, {
           key: 'test',
           label: '测试',
           loading: testingId === r.id,
@@ -221,6 +231,27 @@ export default function PaymentChannelsPage() {
         {...tableProps}
       />
 
+      <SideSheet title="商户渠道诊断" visible={diagnosticId !== undefined} onCancel={() => setDiagnosticId(undefined)} width={680} closeOnEsc>
+        <Spin spinning={diagnostics.isFetching}>
+          {diagnostics.data ? (
+            <Descriptions data={[
+              { key: '环境', value: diagnostics.data.environment === 'sandbox' ? '沙箱' : '生产' },
+              { key: '渠道商户号', value: diagnostics.data.merchantId ?? EMPTY_PLACEHOLDER },
+              { key: '凭证版本', value: diagnostics.data.credentialVersion },
+              { key: '验签方式', value: ({ public_key: '微信支付公钥', certificate: '微信支付平台证书', provider: '渠道签名', sandbox: '沙箱签名' })[diagnostics.data.signatureMode] },
+              { key: '商户证书序列号', value: diagnostics.data.merchantCertificateHint ?? EMPTY_PLACEHOLDER },
+              { key: '最近验签回调', value: diagnostics.data.lastVerifiedCallbackAt ?? EMPTY_PLACEHOLDER },
+              { key: '最近成功收款', value: diagnostics.data.lastPaidAt ?? EMPTY_PLACEHOLDER },
+              { key: '最近账单日期', value: diagnostics.data.lastBillDate ?? EMPTY_PLACEHOLDER },
+              { key: '投诉 2.0', value: diagnostics.data.complaintsEnabled ? '已配置' : '未配置' },
+              { key: '投诉回调地址', value: diagnostics.data.complaintNotifyUrl
+                ? <Typography.Text copyable={{ content: diagnostics.data.complaintNotifyUrl }}>{diagnostics.data.complaintNotifyUrl}</Typography.Text>
+                : EMPTY_PLACEHOLDER },
+            ]} />
+          ) : diagnostics.isError ? <Empty description="读取诊断失败" /> : null}
+        </Spin>
+      </SideSheet>
+
       <EditFormSheet modal={modal} width={720} formProps={{ onValueChange: (v) => { if (v.channel) setFormChannel(v.channel as PaymentChannel); } }}>
         <Row gutter={16}>
           <Col span={12}><Form.Input field="name" label="名称" placeholder="如：微信主商户" rules={[{ required: true, message: '名称不能为空' }]} /></Col>
@@ -245,6 +276,9 @@ export default function PaymentChannelsPage() {
             <FormPasswordInput field="wechatApiV3Key" label="APIv3 Key" placeholder={secretPlaceholder(editingDetail?.hasWechatApiV3Key)} />
             <Form.TextArea field="wechatPrivateKey" label="商户私钥" autosize rows={3} placeholder={secretPlaceholder(editingDetail?.hasWechatPrivateKey)} />
             <Form.TextArea field="wechatPlatformCert" label="平台证书" autosize rows={3} placeholder="微信支付平台证书（PEM，验签用）" />
+            <Form.Input field="wechatPublicKeyId" label="微信支付公钥 ID" placeholder="PUB_KEY_ID_…" />
+            <Form.TextArea field="wechatPublicKey" label="微信支付公钥" autosize rows={3} placeholder="RSA 公钥（PEM）" />
+            <Form.Switch field="wechatComplaintsEnabled" label="已开通投诉 2.0" />
           </>
         )}
 

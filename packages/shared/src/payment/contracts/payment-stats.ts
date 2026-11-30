@@ -1,5 +1,7 @@
 import * as z from 'zod';
 import { defineContract, op } from '../../core/contract';
+import { idQuery, queryEnum } from '../../core/api-schemas';
+import { PAYMENT_APP_ENVIRONMENTS, PAYMENT_APP_ENVIRONMENT_OPTIONS, PAYMENT_CHANNELS, PAYMENT_CHANNEL_OPTIONS, PAYMENT_METHODS, PAYMENT_METHOD_OPTIONS } from '../constants';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -40,12 +42,20 @@ export type PaymentTrendPoint = z.infer<typeof paymentTrendPointSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
-export const paymentTrendQuery = z.object({
+export const paymentStatsFilterSchema = z.object({
+  environment: queryEnum(PAYMENT_APP_ENVIRONMENTS, { options: PAYMENT_APP_ENVIRONMENT_OPTIONS }),
+  applicationId: idQuery('支付应用'),
+  accountId: idQuery('渠道商户号'),
+  channel: queryEnum(PAYMENT_CHANNELS, { options: PAYMENT_CHANNEL_OPTIONS }),
+  payMethod: queryEnum(PAYMENT_METHODS, { options: PAYMENT_METHOD_OPTIONS }),
+});
+
+export const paymentTrendQuery = paymentStatsFilterSchema.extend({
   days: z.coerce.number().int().min(1).max(365).default(30).meta({ description: '统计天数' }),
 });
 
 /** 统计概览与趋势：共用支付资源根 */
 export const paymentStatsContract = defineContract('/api/payment', {
-  stats: op.get('/stats', { access: { permission: 'payment:order:list' }, response: paymentStatsSchema, summary: '支付统计概览' }),
+  stats: op.get('/stats', { access: { permission: 'payment:order:list' }, query: paymentStatsFilterSchema, response: paymentStatsSchema, summary: '支付统计概览' }),
   trend: op.get('/trend', { access: { permission: 'payment:order:list' }, query: paymentTrendQuery, response: z.array(paymentTrendPointSchema), summary: '收款趋势（近 N 天）' }),
 }, { tags: ['支付中心'] });

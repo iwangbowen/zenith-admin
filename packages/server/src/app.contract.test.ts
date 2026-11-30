@@ -226,7 +226,8 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     const publicOps = operations.filter((op) => op.isDeclaredPublic);
     // CMS telemetry validates a signed published-page context and stable event IDs before anonymous ingest.
     // Observability v2 adds the public live/startup/readiness probes.
-    expect(publicOps.length).toBeLessThanOrEqual(73);
+    // 微信投诉通知绑定各商户回调令牌，验签并解密后按同商户查询工单。
+    expect(publicOps.length).toBeLessThanOrEqual(74);
   });
 });
 

@@ -95,6 +95,11 @@ export const paymentAttemptGroupSchema = z.object({
   })),
 }).meta({ id: 'PaymentAttemptGroup' });
 
+export const paymentOrderDeliverySchema = z.object({
+  id: z.int(), eventType: z.string(), status: z.string(), attempt: z.int(),
+  responseStatus: z.int().nullable(), finishedAt: z.string().nullable(),
+}).meta({ id: 'PaymentOrderDelivery' });
+
 /** 支付订单：与商户配置 / 退款 / 签约代扣共用支付资源根，操作名在根内唯一 */
 export const paymentOrderContract = defineContract('/api/payment', {
   orders: op.get('/orders', { access: { permission: 'payment:order:list' }, query: paymentOrderListQuery, response: paginated(paymentOrderSchema), summary: '支付订单列表' }),
@@ -102,6 +107,8 @@ export const paymentOrderContract = defineContract('/api/payment', {
   orderByNo: op.get('/orders/by-no/{orderNo}', { access: { permission: 'payment:order:list' }, params: paymentOrderNoParam, response: paymentOrderSchema, summary: '按订单号查询支付订单详情' }),
   orderDetail: op.get('/orders/{id}', { access: { permission: 'payment:order:list' }, params: idParam, response: paymentOrderSchema, summary: '支付订单详情' }),
   orderAttempts: op.get('/orders/{id}/attempts', { access: { permission: 'payment:order:list' }, params: idParam, response: paymentAttemptGroupSchema, summary: '读取应收支付单及渠道尝试' }),
+  orderDeliveries: op.get('/orders/{id}/webhook-deliveries', { access: { permission: 'payment:webhook:list' }, params: idParam,
+    response: z.array(paymentOrderDeliverySchema), summary: '读取该支付单的业务通知投递结果' }),
   queryOrder: op.post('/orders/{id}/query', { access: { permission: 'payment:order:sync' }, audit: '主动同步支付订单状态', params: idParam, response: paymentOrderSchema, summary: '主动查询并同步订单状态' }),
   closeOrder: op.post('/orders/{id}/close', { access: { permission: 'payment:order:close' }, audit: '关闭支付订单', params: idParam, summary: '关闭订单' }),
 }, { auditModule: '支付中心', tags: ['支付中心'] });

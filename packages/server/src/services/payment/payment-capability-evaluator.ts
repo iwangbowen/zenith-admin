@@ -51,7 +51,7 @@ export function hasPaymentConfigField(row: PaymentChannelConfigRow, field: strin
     wechatPrivateKey: Boolean(row.wechatPrivateKeyEncrypted),
     wechatSerialNo: Boolean(row.wechatSerialNo),
     // 手工证书和自动下载证书两条路径都可满足回调验签。
-    wechatPlatformCert: Boolean(row.wechatPlatformCert)
+    wechatPlatformCert: Boolean(row.wechatPlatformCert || (row.wechatPublicKeyId && row.wechatPublicKey))
       || Boolean(row.wechatApiV3KeyEncrypted && row.wechatPrivateKeyEncrypted && row.wechatSerialNo),
     alipayAppId: Boolean(row.alipayAppId),
     alipaySellerId: Boolean(row.alipaySellerId),

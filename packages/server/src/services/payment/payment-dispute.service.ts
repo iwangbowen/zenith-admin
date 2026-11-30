@@ -4,13 +4,12 @@ import type { DomainEventType } from '@zenith/shared/platform';
  * 交易投诉/争议 Service。
  *
  * 对标微信支付投诉 / 支付宝交易投诉的商户处理台：本地聚合工单（payment_disputes）
- * + 处理时间线（payment_dispute_replies）。渠道拉单由 cron syncPaymentDisputes 完成
- * （沙箱渠道对近期成功订单生成模拟投诉，便于演示；真实渠道 API 需商户开通投诉权限）。
+ * + 处理时间线（payment_dispute_replies）。生产微信商户可接收回调并定时拉单，沙箱支持模拟投诉。
  *
  * 状态机：pending →(商户回复) processing →(完结/退款) resolved | refunded。
  * 投诉退款直接复用支付中心 refund()（含审批阈值链路），退款单号回填工单。
  */
-import { and, desc, eq, gte, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomInt } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -18,15 +17,16 @@ import dayjs from 'dayjs';
 import { config } from '../../config';
 import { db } from '../../db';
 import { listRows } from '../../lib/list-query';
-import { paymentChannelConfigs, paymentDisputeReplies, paymentDisputes, paymentOrders, paymentRefunds, type PaymentDisputeReplyRow, type PaymentDisputeRow } from '../../db/schema';
+import { paymentChannelConfigs, paymentDisputeReplies, paymentDisputes, paymentOrders, paymentRefunds, type PaymentChannelConfigRow, type PaymentDisputeReplyRow, type PaymentDisputeRow } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { currentUser, currentUserOrNull, setAuditSubjects, addAuditSubject } from '../../lib/context';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { recordDomainEvent } from '../platform/relations/events.service';
 import { tenantCondition, exactTenantCondition } from '../../lib/tenant';
-import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
-import { formatNullableDateTime } from '../../lib/datetime';
-import { refund } from './payment.service';
+import { buildWhere, dateRangeConditions, keywordCondition, nullableEq } from '../../lib/where-helpers';
+import { formatDate, formatNullableDateTime } from '../../lib/datetime';
+import { buildAdapterContext, refund } from './payment.service';
+import { getWechatComplaint, listWechatComplaints, readWechatComplaintNotification, respondToWechatComplaint, updateWechatComplaintRefundApproval, type WechatComplaint } from '../../lib/payment/wechat-complaints';
 import { decide } from '../platform/rules-runtime.service';
 import logger from '../../lib/logger';
 import { paymentDisputeSchema, paymentDisputeReplySchema, type PaymentChannel, type PaymentDispute, type PaymentDisputeDetail, type PaymentDisputeReply, type PaymentDisputeStats, type PaymentDisputeStatus, type PaymentDisputeType, type RefundPaymentDisputeInput } from '@zenith/shared/payment';
@@ -215,6 +215,7 @@ async function recordDisputeEvent(tx: DbTransaction, eventType: Extract<DomainEv
 export async function replyDispute(id: number, content: string): Promise<PaymentDisputeDetail> {
   const row = await ensureDispute(id);
   if (!OPEN_STATUSES.includes(row.status)) throw new HTTPException(400, { message: '工单已完结，无法回复' });
+  await sendWechatDisputeAction(row, content);
   await db.transaction(async (tx) => {
     const [changed] = await tx.update(paymentDisputes).set({ status: 'processing' }).where(and(
       eq(paymentDisputes.id, id), exactTenantCondition(paymentDisputes.tenantId, row.tenantId), inArray(paymentDisputes.status, OPEN_STATUSES),
@@ -230,6 +231,7 @@ export async function replyDispute(id: number, content: string): Promise<Payment
 export async function resolveDispute(id: number, remark?: string): Promise<PaymentDisputeDetail> {
   const row = await ensureDispute(id);
   if (!OPEN_STATUSES.includes(row.status)) throw new HTTPException(400, { message: '工单已完结' });
+  await sendWechatDisputeAction(row, undefined, remark);
   await db.transaction(async (tx) => {
     const [changed] = await tx.update(paymentDisputes).set({ status: 'resolved', resolvedAt: new Date() }).where(and(
       eq(paymentDisputes.id, id), exactTenantCondition(paymentDisputes.tenantId, row.tenantId), inArray(paymentDisputes.status, OPEN_STATUSES),
@@ -264,11 +266,12 @@ export async function refundDispute(id: number, input: RefundPaymentDisputeInput
     orderNo: row.orderNo,
     refundAmount,
     reason: input.reason ?? `交易投诉退款（${row.disputeNo}）`,
-    idempotencyKey: `dispute:${row.disputeNo}:${refundAmount}`,
+    idempotencyKey: `dispute:${row.disputeNo}:${row.refundNo ?? 'initial'}`,
     operatorId: currentUser().userId,
     onPersisted: async (tx, createdRefund) => {
       const [changed] = await tx.update(paymentDisputes).set({ refundNo: createdRefund.refundNo, status: 'processing', resolvedAt: null }).where(and(
         eq(paymentDisputes.id, id), exactTenantCondition(paymentDisputes.tenantId, row.tenantId), inArray(paymentDisputes.status, OPEN_STATUSES),
+        or(nullableEq(paymentDisputes.refundNo, row.refundNo), eq(paymentDisputes.refundNo, createdRefund.refundNo)),
       )).returning();
       const updated = requireRow(changed, '工单状态已变化，无法发起退款', 409);
       await appendReply(id, 'system', `已登记退款 ${createdRefund.refundNo}（${(refundAmount / 100).toFixed(2)} 元，状态：${createdRefund.status}）`, currentUser().userId, tx);
@@ -324,6 +327,147 @@ const MOCK_COMPLAINTS: Array<{ type: PaymentDisputeType; content: string }> = [
   { type: 'other', content: '发票信息开具错误，需要重开。' },
 ];
 
+async function loadWechatDisputeContext(row: PaymentDisputeRow) {
+  if (row.channel !== 'wechat' || row.channelConfigId == null || !row.channelDisputeNo) return;
+  const [channel] = await db.select().from(paymentChannelConfigs).where(and(
+    eq(paymentChannelConfigs.id, row.channelConfigId),
+    exactTenantCondition(paymentChannelConfigs.tenantId, row.tenantId),
+  )).limit(1);
+  if (!channel || channel.sandbox || config.payment.engineMode !== 'live') {
+    throw new HTTPException(409, { message: '微信投诉的生产商户配置不可用' });
+  }
+  return { context: buildAdapterContext(channel), complaintId: row.channelDisputeNo };
+}
+
+async function sendWechatDisputeAction(row: PaymentDisputeRow, content?: string, reason?: string) {
+  const upstream = await loadWechatDisputeContext(row);
+  if (!upstream) return;
+  if (!content && row.type === 'refund_request') {
+    if (!reason?.trim()) throw new HTTPException(400, { message: '拒绝微信投诉退款须填写原因' });
+    await updateWechatComplaintRefundApproval(upstream.context, upstream.complaintId, 'REJECT', reason);
+  } else {
+    await respondToWechatComplaint(upstream.context, upstream.complaintId, content);
+  }
+}
+
+export async function approveWechatComplaintBeforeRefund(refundNo: string, tenantId: number | null) {
+  const [dispute] = await db.select().from(paymentDisputes).where(and(
+    eq(paymentDisputes.refundNo, refundNo), eq(paymentDisputes.channel, 'wechat'),
+    eq(paymentDisputes.type, 'refund_request'), exactTenantCondition(paymentDisputes.tenantId, tenantId),
+  )).limit(1);
+  if (!dispute) return;
+  const upstream = await loadWechatDisputeContext(dispute);
+  if (!upstream) return;
+  const [confirmed] = await db.select({ id: paymentDisputeReplies.id }).from(paymentDisputeReplies).where(and(
+    eq(paymentDisputeReplies.disputeId, dispute.id), eq(paymentDisputeReplies.author, 'system'),
+    eq(paymentDisputeReplies.content, `微信投诉退款审批已同步：${refundNo}`),
+  )).limit(1);
+  if (confirmed) return;
+  await updateWechatComplaintRefundApproval(upstream.context, upstream.complaintId, 'APPROVE');
+  await appendReply(dispute.id, 'system', `微信投诉退款审批已同步：${refundNo}`, null);
+}
+
+async function ingestWechatComplaint(channel: PaymentChannelConfigRow, complaint: WechatComplaint): Promise<boolean> {
+  if (complaint.complainted_mchid !== channel.wechatMchId) return false;
+  const identities = complaint.complaint_order_info.flatMap(item => {
+    if (item.out_trade_no && item.transaction_id) return [and(eq(paymentOrders.outTradeNo, item.out_trade_no), eq(paymentOrders.channelTradeNo, item.transaction_id))];
+    if (item.out_trade_no) return [eq(paymentOrders.outTradeNo, item.out_trade_no)];
+    if (item.transaction_id) return [eq(paymentOrders.channelTradeNo, item.transaction_id)];
+    return [];
+  });
+  if (!identities.length) return false;
+  const [order] = await db.select().from(paymentOrders).where(and(
+    eq(paymentOrders.channelAccountId, channel.channelAccountId),
+    exactTenantCondition(paymentOrders.tenantId, channel.tenantId), or(...identities),
+  )).orderBy(paymentOrders.id).limit(1);
+  if (!order) return false;
+
+  const requested = complaint.complaint_state === 'PROCESSED' ? complaint.complaint_full_refunded ? 'refunded' : 'resolved'
+    : complaint.complaint_state === 'PROCESSING' ? 'processing' : 'pending';
+  const at = new Date();
+  const occurrence = new Date(complaint.complaint_time);
+  const text = complaint.complaint_detail?.trim().slice(0, 4000) || '微信支付消费者投诉';
+  const where = and(eq(paymentDisputes.channelAccountId, channel.channelAccountId),
+    eq(paymentDisputes.channelDisputeNo, complaint.complaint_id), exactTenantCondition(paymentDisputes.tenantId, channel.tenantId));
+  const created = await db.transaction(async tx => {
+    const [existing] = await tx.select().from(paymentDisputes).where(where).for('update').limit(1);
+    if (existing) {
+      if (existing.status === 'refunded' || (existing.status === 'resolved' && !['resolved', 'refunded'].includes(requested))) return null;
+      if (existing.status === 'processing' && requested === 'pending') return null;
+      if (existing.status !== requested) {
+        await tx.update(paymentDisputes).set({ status: requested, providerUpdatedAt: at,
+          resolvedAt: requested === 'resolved' || requested === 'refunded' ? at : null }).where(where);
+        await appendReply(existing.id, 'system', `微信投诉状态同步为 ${requested}`, null, tx);
+      }
+      return null;
+    }
+    const disputeNo = await allocateBusinessNumber(tx, {
+      scene: 'payment.dispute', tenantId: channel.tenantId, allocationKey: `wechat:${channel.channelAccountId}:${complaint.complaint_id}`,
+    });
+    const orderAmount = complaint.complaint_order_info.find(item => item.out_trade_no === order.outTradeNo
+      || (order.channelTradeNo && item.transaction_id === order.channelTradeNo))?.amount ?? order.amount;
+    const amount = Math.min(orderAmount, complaint.apply_refund_amount || orderAmount);
+    const [row] = await tx.insert(paymentDisputes).values({
+      disputeNo, channelDisputeNo: complaint.complaint_id, channel: 'wechat',
+      channelConfigId: channel.id, channelAccountId: channel.channelAccountId, providerUpdatedAt: at,
+      orderNo: order.orderNo, complainant: complaint.payer_openid ?? null,
+      type: complaint.problem_type === 'REFUND' ? 'refund_request' : complaint.problem_type === 'SERVICE_NOT_WORK' ? 'service_issue' : 'other',
+      content: text, amount, status: requested, deadline: dayjs(occurrence).add(DEFAULT_DEADLINE_HOURS, 'hour').toDate(),
+      resolvedAt: requested === 'resolved' || requested === 'refunded' ? at : null, tenantId: order.tenantId,
+    }).onConflictDoNothing().returning();
+    if (!row) return null;
+    await attachBusinessNumber(tx, { scene: 'payment.dispute', tenantId: channel.tenantId, number: disputeNo, businessKey: String(row.id) });
+    await appendReply(row.id, 'user', text, null, tx);
+    return row;
+  });
+  if (!created) return false;
+  if (OPEN_STATUSES.includes(created.status)) {
+    try {
+      await triageDispute(created);
+    } catch (error) {
+      logger.warn('[payment-dispute] triage failed', { disputeNo: created.disputeNo, err: error });
+    }
+  }
+  return true;
+}
+
+async function syncWechatDisputes(): Promise<number> {
+  const channels = await db.selectDistinctOn([paymentChannelConfigs.channelAccountId]).from(paymentChannelConfigs).where(and(
+    eq(paymentChannelConfigs.channel, 'wechat'), eq(paymentChannelConfigs.sandbox, false),
+    eq(paymentChannelConfigs.status, 'enabled'), eq(paymentChannelConfigs.wechatComplaintsEnabled, true),
+  )).orderBy(paymentChannelConfigs.channelAccountId, desc(paymentChannelConfigs.credentialVersion));
+  let count = 0;
+  const end = formatDate(new Date());
+  const begin = formatDate(dayjs().subtract(29, 'day').toDate());
+  for (const channel of channels) {
+    try {
+      for (let offset = 0;;) {
+        const page = await listWechatComplaints(buildAdapterContext(channel), begin, end, offset);
+        if (!page.complaints.length) break;
+        for (const complaint of page.complaints) {
+          if (await ingestWechatComplaint(channel, complaint)) count += 1;
+        }
+        offset += page.complaints.length;
+        if (offset >= page.total) break;
+      }
+    } catch (err) {
+      logger.warn('[payment-dispute] 微信投诉同步失败', { channelConfigId: channel.id, err });
+    }
+  }
+  return count;
+}
+
+export async function handleWechatComplaintNotification(callbackToken: string, body: string, headers: Headers): Promise<void> {
+  const [channel] = await db.select().from(paymentChannelConfigs).where(and(
+    eq(paymentChannelConfigs.callbackToken, callbackToken), eq(paymentChannelConfigs.channel, 'wechat'),
+    eq(paymentChannelConfigs.sandbox, false), eq(paymentChannelConfigs.wechatComplaintsEnabled, true),
+  )).limit(1);
+  if (!channel || config.payment.engineMode !== 'live') throw new HTTPException(404, { message: '微信投诉回调未配置' });
+  const ctx = buildAdapterContext(channel);
+  const complaintId = await readWechatComplaintNotification(ctx, body, headers);
+  await ingestWechatComplaint(channel, await getWechatComplaint(ctx, complaintId));
+}
+
 /** 为一笔成功订单生成模拟投诉（演示：对标渠道投诉 API 拉单） */
 async function createMockDispute(order: { orderNo: string; channel: PaymentChannel; amount: number; openId: string | null; tenantId: number | null }): Promise<PaymentDisputeRow> {
   const tpl = MOCK_COMPLAINTS[randomInt(0, MOCK_COMPLAINTS.length)];
@@ -367,12 +511,13 @@ async function createMockDispute(order: { orderNo: string; channel: PaymentChann
 
 /**
  * Cron：同步渠道投诉单。沙箱/演示模式下对近 7 天成功且未被投诉的订单生成模拟投诉
- * （未完结工单达到上限时跳过），真实渠道拉单需商户开通投诉 API 权限后扩展。
+ * （未完结工单达到上限时跳过），生产模式同步已启用投诉 2.0 的微信商户。
  * 模拟造数默认关闭，需显式设置 PAYMENT_MOCK_DISPUTES=true 开启（演示环境用）；
  * 手动「模拟投诉」按钮不受此开关限制。
  * 返回新增工单数。
  */
 export async function syncPaymentDisputes(): Promise<number> {
+  if (config.payment.engineMode === 'live') return syncWechatDisputes();
   if (config.payment.engineMode !== 'sandbox') return 0;
   if (process.env.PAYMENT_MOCK_DISPUTES !== 'true') return 0;
   const openCount = await db.$count(paymentDisputes, inArray(paymentDisputes.status, OPEN_STATUSES));

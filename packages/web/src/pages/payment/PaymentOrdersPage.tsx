@@ -26,6 +26,7 @@ import {
   usePaymentOrderByNo,
   usePaymentOrderDetail,
   usePaymentOrderAttempts,
+  usePaymentOrderWebhookDeliveries,
   usePaymentOrderList,
   usePaymentOrderRefunds,
   useQueryPaymentOrder,
@@ -103,6 +104,7 @@ export default function PaymentOrdersPage() {
 
   const [detailId, setDetailId] = useState<number | undefined>();
   const attemptQuery = usePaymentOrderAttempts(detailId);
+  const deliveries = usePaymentOrderWebhookDeliveries(detailId, hasPermission('payment:webhook:list'));
   const [refundCheckTarget, setRefundCheckTarget] = useState<PaymentOrder | null>(null);
   const [refundedAmount, setRefundedAmount] = useState(0); // 已锁定退款总额（分）
   const [payResult, setPayResult] = useState<CreatePaymentResult | null>(null);
@@ -509,6 +511,19 @@ export default function PaymentOrdersPage() {
               </Timeline>
             </div>
 
+            {(deliveries.data ?? []).length > 0 && (
+              <div>
+                <Divider align="left">业务通知投递</Divider>
+                <Timeline mode="left">
+                  {deliveries.data?.map(row => (
+                    <Timeline.Item key={row.id} time={row.finishedAt ?? undefined}>
+                      {row.eventType} · {row.status === 'success' ? '已送达' : row.status === 'failed' ? '投递失败' : '待投递'}
+                      {row.responseStatus ? ` · HTTP ${row.responseStatus}` : ''}
+                    </Timeline.Item>
+                  ))}
+                </Timeline>
+              </div>
+            )}
             {detailRefunds.length > 0 && (
               <div>
                 <Divider align="left" style={{ margin: '4px 0 10px' }}>关联退款（{detailRefunds.length}）</Divider>

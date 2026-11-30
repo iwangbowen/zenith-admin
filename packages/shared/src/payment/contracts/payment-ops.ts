@@ -5,6 +5,7 @@ import {
   PAYMENT_CHANNELS,
   PAYMENT_EVENT_ATTEMPT_STATUSES,
   PAYMENT_EXCEPTION_STATUSES,
+  PAYMENT_EXCEPTION_ACTIONS,
   PAYMENT_EXCEPTION_STATUS_OPTIONS,
   PAYMENT_EXCEPTION_TYPES,
   PAYMENT_EXCEPTION_TYPE_OPTIONS,
@@ -68,12 +69,19 @@ export const paymentExceptionSchema = z.object({
   message: z.string().nullable().optional(),
   payload: z.record(z.string(), z.unknown()).nullable().optional(),
   status: z.enum(PAYMENT_EXCEPTION_STATUSES),
+  assignedTo: z.int().nullable().optional(),
+  dueAt: z.string().nullable().optional(),
   resolvedAt: z.string().nullable().optional(),
   resolvedBy: z.int().nullable().optional(),
   createdAt: z.string(),
 }).meta({ id: 'PaymentException' });
 
 export type PaymentException = z.infer<typeof paymentExceptionSchema>;
+
+export const paymentExceptionActionSchema = z.object({
+  id: z.int(), action: z.enum(PAYMENT_EXCEPTION_ACTIONS), remark: z.string(), result: z.string(),
+  operatorId: z.int().nullable(), createdAt: z.string(),
+}).meta({ id: 'PaymentExceptionAction' });
 
 export const paymentExceptionListQuery = paginationQuery.extend({
   keyword: keywordQuery('订单号 / 退款单号 / 错误信息'),
@@ -95,16 +103,20 @@ export const paymentOpsContract = defineContract('/api/payment/ops', {
     description: '领域事件消费者积压/死信、Webhook 待投递/24h 失败、处理中分账/转账、待处理对账差异。' }),
   redispatchEvent: op.post('/events/{id}/redispatch', { access: { permission: 'payment:ops:manage' }, audit: '重试支付事件消费者', params: idParam, response: paymentOutboxEventSchema, summary: '重试失败的支付事件消费者' }),
   exceptions: op.get('/exceptions', { access: { permission: 'payment:ops:view' }, query: paymentExceptionListQuery, response: paginated(paymentExceptionSchema), summary: '支付异常列表' }),
+  exceptionActions: op.get('/exceptions/{id}/actions', { access: { permission: 'payment:ops:view' }, params: idParam,
+    response: z.array(paymentExceptionActionSchema), summary: '支付异常处理记录' }),
   handleException: op.post('/exceptions/{id}/handle', {
     access: { permission: 'payment:ops:manage' },
     audit: '处理支付异常',
     params: idParam,
     body: z.object({
-      action: z.enum(['resolve', 'ignore']),
-      remark: z.string().trim().max(500).optional(),
+      action: z.enum(PAYMENT_EXCEPTION_ACTIONS),
+      remark: z.string().trim().min(1).max(500),
+      assignedTo: z.int().positive().optional(),
+      dueAt: z.iso.datetime({ offset: true }).optional(),
     }),
     response: paymentExceptionSchema,
-    summary: '标记支付异常已处理或忽略',
+    summary: '分派、查单、挂账或退款处置',
   }),
   simulateOrderPaid: op.post('/orders/{id}/simulate-paid', { access: { permission: 'payment:ops:manage' }, audit: '模拟支付成功', params: idParam,
     response: paymentOrderSchema, summary: '模拟支付成功（演示/联调）',

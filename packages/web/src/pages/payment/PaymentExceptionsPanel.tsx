@@ -1,4 +1,5 @@
-import { Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { useState } from 'react';
+import { Empty, Form, SideSheet, Tag, Timeline } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -12,14 +13,23 @@ import {
   PAYMENT_EXCEPTION_STATUS_LABELS,
   PAYMENT_EXCEPTION_STATUS_OPTIONS,
   PAYMENT_EXCEPTION_TYPES,
+  PAYMENT_EXCEPTION_ACTION_LABELS,
+  PAYMENT_EXCEPTION_ACTION_OPTIONS,
+  paymentOpsContract,
   PAYMENT_EXCEPTION_TYPE_LABELS,
   PAYMENT_EXCEPTION_TYPE_OPTIONS,
   type PaymentException,
 } from '@zenith/shared/payment';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatYuan } from '@/utils/payment';
-import { paymentEventKeys, useHandlePaymentException, usePaymentExceptionList } from '@/hooks/queries/payment-events';
+import { paymentEventKeys, useHandlePaymentException, usePaymentExceptionActions, usePaymentExceptionList } from '@/hooks/queries/payment-events';
 import { formatDateTimeRangeForApi } from '@/utils/date';
+import { usePermission } from '@/hooks/usePermission';
+import { useEditModal } from '@/hooks/useEditModal';
+import { EditFormModal } from '@/components/EditFormModal';
+import { toUserOptions, useAllUsers } from '@/hooks/queries/users';
+import { abortSubmit } from '@/lib/abort-submit';
+import type { BodyOf } from '@zenith/shared/core';
 
 interface SearchParams {
   keyword: string;
@@ -30,7 +40,9 @@ interface SearchParams {
 
 const defaultSearch: SearchParams = { keyword: '', status: undefined, type: undefined, timeRange: null };
 
-const STATUS_COLOR = { open: 'orange', resolved: 'green', ignored: 'grey' } as const;
+const STATUS_COLOR = { open: 'orange', suspended: 'blue', resolved: 'green', ignored: 'grey' } as const;
+type ExceptionInput = BodyOf<typeof paymentOpsContract.handleException>;
+type ExceptionForm = Omit<ExceptionInput, 'dueAt'> & { dueAt?: Date };
 
 export default function PaymentExceptionsPanel() {
   const {
@@ -51,13 +63,24 @@ export default function PaymentExceptionsPanel() {
     }),
   });
   const actionMutation = useHandlePaymentException();
-
-  function handleAction(record: PaymentException, action: 'resolve' | 'ignore') {
-    actionMutation.mutate(
-      { params: { id: record.id }, body: { action } },
-      { onSuccess: () => Toast.success(action === 'resolve' ? '已标记处理' : '已忽略') },
-    );
-  }
+  const { hasPermission } = usePermission();
+  const canManage = hasPermission('payment:ops:manage');
+  const [selectedAction, setSelectedAction] = useState<ExceptionInput['action']>('query');
+  const [historyId, setHistoryId] = useState<number>();
+  const users = useAllUsers({ enabled: canManage && hasPermission('system:user:list') });
+  const modal = useEditModal<PaymentException, ExceptionForm, ExceptionInput>({
+    save: {
+      mutateAsync: ({ id, values }) => {
+        if (id === undefined) abortSubmit('validation');
+        return actionMutation.mutateAsync({ params: { id }, body: values });
+      },
+      isPending: actionMutation.isPending,
+    },
+    toValues: () => ({ action: 'query', remark: '' }),
+    beforeSave: values => ({ ...values, dueAt: values.dueAt ? new Date(values.dueAt).toISOString() : undefined }),
+    successMessage: () => '处理动作已记录',
+  });
+  const history = usePaymentExceptionActions(historyId);
 
   const columns: ColumnProps<PaymentException>[] = [
     { title: '类型', dataIndex: 'type', width: 150, render: (value: PaymentException['type']) => PAYMENT_EXCEPTION_TYPE_LABELS[value] ?? value },
@@ -67,14 +90,18 @@ export default function PaymentExceptionsPanel() {
     { title: '金额', dataIndex: 'amount', width: 110, align: 'right', render: (value: number | null | undefined) => value == null ? '—' : formatYuan(value) },
     { title: '说明', dataIndex: 'message', minWidth: 260, render: renderEllipsis },
     dateTimeColumn('创建时间', 'createdAt'),
+    dateTimeColumn('处理期限', 'dueAt'),
+    { title: '责任人', dataIndex: 'assignedTo', width: 120, render: (id: number | null) => id ? toUserOptions(users.data ?? []).find(x => x.value === id)?.label ?? `#${id}` : '—' },
     { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: (value: PaymentException['status']) => <Tag color={STATUS_COLOR[value]}>{PAYMENT_EXCEPTION_STATUS_LABELS[value]}</Tag> },
     createOperationColumn<PaymentException>({
       width: 160,
-      desktopInlineKeys: ['resolve'],
-      actions: (r) => r.status === 'open' ? [
-        { key: 'resolve', label: '标记处理', onClick: () => handleAction(r, 'resolve') },
-        { key: 'ignore', label: '忽略', onClick: () => handleAction(r, 'ignore') },
-      ] : [],
+      desktopInlineKeys: ['handle', 'history'],
+      actions: (r) => [
+        ...(canManage && (r.status === 'open' || r.status === 'suspended') ? [
+          { key: 'handle', label: '处理', onClick: () => { setSelectedAction('query'); modal.openEdit(r); } },
+        ] : []),
+        { key: 'history', label: '处理记录', onClick: () => setHistoryId(r.id) },
+      ],
     }),
   ];
 
@@ -98,9 +125,27 @@ export default function PaymentExceptionsPanel() {
         empty="暂无支付异常"
         {...tableProps}
       />
-      <Typography.Text type="tertiary" size="small">
-        异常只记录渠道与本地状态不一致的事实；确认入账、原路退款等资金动作仍走订单/退款流程。
-      </Typography.Text>
+      <EditFormModal modal={modal} title="处理支付异常" width={640}>
+        <Form.Slot label="异常说明">{modal.editing?.message}</Form.Slot>
+        <Form.Select field="action" label="处理动作"
+          optionList={PAYMENT_EXCEPTION_ACTION_OPTIONS.filter(option => option.value !== 'refund' || (modal.editing?.type === 'late_payment' && hasPermission('payment:order:refund')))}
+          onChange={value => setSelectedAction(value as ExceptionInput['action'])} rules={[{ required: true }]} />
+        {selectedAction === 'assign' && <>
+          <Form.Select field="assignedTo" label="责任人" optionList={toUserOptions(users.data ?? [])} filter rules={[{ required: true, message: '请选择责任人' }]} />
+          <Form.DatePicker field="dueAt" label="处理期限" type="dateTime" rules={[{ required: true, message: '请选择处理期限' }]} />
+        </>}
+        <Form.TextArea field="remark" label="处理依据" maxCount={500} rules={[{ required: true, message: '请填写处理依据' }]} />
+      </EditFormModal>
+      <SideSheet title="支付异常处理记录" visible={historyId !== undefined} onCancel={() => setHistoryId(undefined)} width={620} closeOnEsc>
+        {history.data?.length ? (
+          <Timeline mode="left">
+            {history.data?.map(item => <Timeline.Item key={item.id} time={item.createdAt}>
+              {PAYMENT_EXCEPTION_ACTION_LABELS[item.action]} · {item.result} · {item.remark}
+              {item.operatorId ? ` · 操作人 #${item.operatorId}` : ''}
+            </Timeline.Item>)}
+          </Timeline>
+        ) : <Empty description={history.isFetching ? '正在读取处理记录' : '暂无处理记录'} />}
+      </SideSheet>
     </>
   );
 }

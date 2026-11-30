@@ -10,9 +10,9 @@ import { httpGet, httpPost } from '../http-client';
 import { formatDateTime } from '../datetime';
 import logger from '../logger';
 import type { CreatePaymentResult } from '@zenith/shared/payment';
-import { rsaSign, rsaVerify, aesGcmDecrypt, ensurePem, buildWechatPayAuthorization, wechatNonce as genNonce } from './signing';
+import { rsaSign, aesGcmDecrypt, ensurePem, buildWechatPayAuthorization, wechatNonce as genNonce } from './signing';
 import { trySandboxNotify } from './sandbox-notify';
-import { getPlatformCert } from './wechat-certs';
+import { verifyWechatSignature } from './wechat-certs';
 import { WECHAT_PROVIDER_MANIFEST } from './capabilities';
 import { providerHttpExceptionStatus, providerHttpOptions, readProviderResponseText } from './provider-http';
 import { requireSandboxOperation, sandboxContractPreauthOps, sandboxProfitShareReverse } from './adapter-sandbox';
@@ -50,17 +50,7 @@ function requireField<T>(v: T | null | undefined, name: string): T {
  * 这里统一校验时间戳、平台证书和响应签名。
  */
 async function verifyWechatResponse(ctx: AdapterContext, headers: Headers, body: string): Promise<void> {
-  if (!body) return;
-  const timestamp = headers.get('Wechatpay-Timestamp') ?? '';
-  const nonce = headers.get('Wechatpay-Nonce') ?? '';
-  const signature = headers.get('Wechatpay-Signature') ?? '';
-  const serial = headers.get('Wechatpay-Serial') ?? '';
-  if (!signature || !nonce || !/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
-    throw new HTTPException(502, { message: '微信支付响应缺少有效签名头或已过期' });
-  }
-  const platformCert = (serial ? await getPlatformCert(ctx, serial) : null)
-    ?? (ctx.config.wechatPlatformCert ? ensurePem(ctx.config.wechatPlatformCert, 'CERTIFICATE') : null);
-  if (!platformCert || !rsaVerify(`${timestamp}\n${nonce}\n${body}\n`, signature, platformCert, 'RSA-SHA256')) {
+  if (body && !await verifyWechatSignature(ctx, headers, body)) {
     throw new HTTPException(502, { message: '微信支付响应验签失败' });
   }
 }
@@ -76,7 +66,7 @@ function buildAuthToken(ctx: AdapterContext, method: string, urlPath: string, bo
   });
 }
 
-async function wechatRequest<T = Record<string, unknown>>(
+export async function wechatRequest<T = Record<string, unknown>>(
   ctx: AdapterContext,
   method: 'GET' | 'POST',
   urlPath: string,
@@ -90,6 +80,7 @@ async function wechatRequest<T = Record<string, unknown>>(
     'Content-Type': 'application/json',
     'User-Agent': 'zenith-admin',
   };
+  if (ctx.config.wechatPublicKeyId) headers['Wechatpay-Serial'] = ctx.config.wechatPublicKeyId;
   const url = `${WECHAT_BASE}${urlPath}`;
   const requestOptions = { ...providerHttpOptions(), headers };
   const resp = method === 'GET' ? await httpGet(url, requestOptions) : await httpPost(url, bodyStr, requestOptions);
@@ -102,13 +93,7 @@ async function wechatRequest<T = Record<string, unknown>>(
       if (code === 'STATEMENT_CREATING' || code === 'BILL_CREATING') throw new ProviderBillError('waiting', '微信账单正在生成');
       throw new ProviderBillError(resp.status === 429 || resp.status >= 500 ? 'temporary' : 'permanent', `微信账单申请失败(${resp.status}/${code})`);
     }
-    const timestamp = resp.headers.get('Wechatpay-Timestamp') ?? '';
-    const nonce = resp.headers.get('Wechatpay-Nonce') ?? '';
-    const signature = resp.headers.get('Wechatpay-Signature') ?? '';
-    const serial = resp.headers.get('Wechatpay-Serial') ?? '';
-    const platformCert = (await getPlatformCert(ctx, serial))
-      ?? (ctx.config.wechatPlatformCert ? ensurePem(ctx.config.wechatPlatformCert, 'CERTIFICATE') : null);
-    if (!signature || !nonce || !/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 || !platformCert || !rsaVerify(`${timestamp}\n${nonce}\n${text}\n`, signature, platformCert, 'RSA-SHA256')) {
+    if (!await verifyWechatSignature(ctx, resp.headers, text)) {
       throw new ProviderBillError('integrity', '微信账单申请响应验签失败');
     }
   }
@@ -366,31 +351,7 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
     // 沙箱配置 + 协议头：走统一沙箱回调协议（明文 JSON），生产配置不受影响
     const sandboxResult = trySandboxNotify(ctx, rawBody, headers, { body: JSON.stringify({ code: 'SUCCESS', message: '成功' }), contentType: 'application/json', status: 200 });
     if (sandboxResult) return sandboxResult;
-    const timestamp = headers.get('Wechatpay-Timestamp') ?? '';
-    const nonce = headers.get('Wechatpay-Nonce') ?? '';
-    const signature = headers.get('Wechatpay-Signature') ?? '';
-    const serial = headers.get('Wechatpay-Serial') ?? '';
-    const timestampSeconds = Number(timestamp);
-    if (!Number.isInteger(timestampSeconds) || Math.abs(Math.floor(Date.now() / 1000) - timestampSeconds) > 5 * 60) {
-      return {
-        valid: false,
-        scene: 'payment',
-        tradeStatus: 'unknown',
-        ack: { body: JSON.stringify({ code: 'FAIL', message: '时间戳无效' }), contentType: 'application/json', status: 401 },
-        message: '微信回调时间戳无效或已过期',
-      };
-    }
-    const message = `${timestamp}\n${nonce}\n${rawBody}\n`;
-    // 优先按回调头 Wechatpay-Serial 选用自动下载的平台证书（应对证书轮换）；回退到手工配置的证书
-    let platformCert = '';
-    if (serial) {
-      const downloaded = await getPlatformCert(ctx, serial);
-      if (downloaded) platformCert = downloaded;
-    }
-    if (!platformCert && ctx.config.wechatPlatformCert) {
-      platformCert = ensurePem(ctx.config.wechatPlatformCert, 'CERTIFICATE');
-    }
-    const valid = platformCert ? rsaVerify(message, signature, platformCert, 'RSA-SHA256') : false;
+    const valid = await verifyWechatSignature(ctx, headers, rawBody);
     const ack = valid
       ? { body: JSON.stringify({ code: 'SUCCESS', message: '成功' }), contentType: 'application/json', status: 200 }
       : { body: JSON.stringify({ code: 'FAIL', message: '验签失败' }), contentType: 'application/json', status: 401 };
@@ -490,7 +451,8 @@ export const wechatPayAdapter: PaymentChannelAdapter = {
   async testConnectivity(ctx: AdapterContext): Promise<void> {
     const fakeNo = `TEST${Date.now()}`;
     try {
-      await wechatRequest(ctx, 'GET', `/v3/pay/transactions/out-trade-no/${fakeNo}`);
+      const mchid = requireField(ctx.config.wechatMchId, '商户号');
+      await wechatRequest(ctx, 'GET', `/v3/pay/transactions/out-trade-no/${fakeNo}?mchid=${encodeURIComponent(mchid)}`);
       // 真实订单意外命中也视为凭据可用
     } catch (err) {
       if (!(err instanceof HTTPException)) throw err;

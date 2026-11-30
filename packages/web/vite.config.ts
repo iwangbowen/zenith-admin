@@ -289,6 +289,11 @@ export default defineConfig(({ command, mode }) => {
                 name: 'analytics-pages',
                 test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/]/,
                 priority: 13,
+              }, {
+                // Orders, events and the demo use the same deferred payment contracts and query definitions.
+                name: 'payment-data',
+                test: /[\\/]packages[\\/](?:web[\\/]src[\\/]hooks[\\/]queries[\\/]payment-[^\\/]+\.ts$|shared[\\/]src[\\/]payment[\\/]contracts[\\/])/,
+                priority: 13,
               }] : []),
               // Semi 中带重型依赖、且核心组件从不反向引用的部分单独成 chunk：markdownRender / chat（MDX + acorn +
               // micromark ≈ 650KB）、codeHighlight（连同其唯一消费的 prismjs：core 必须先于语言组件求值，二者不可分离）、

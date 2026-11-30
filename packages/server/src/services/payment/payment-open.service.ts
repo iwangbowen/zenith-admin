@@ -135,7 +135,8 @@ export async function createOpenPaymentRefund(input: {
     eq(paymentRefunds.refundNo, result.refundNo), eq(paymentRefunds.orderId, order.id),
     exactTenantCondition(paymentRefunds.tenantId, intent.tenantId),
   )).limit(1);
-  return mapOpenRefund(requireRow(row, '退款已受理但本地记录读取失败', 500), intent.paymentNo);
+  if (!row) throw new HTTPException(500, { message: '退款已受理但本地记录读取失败' });
+  return mapOpenRefund(row, intent.paymentNo);
 }
 
 export async function getOpenPaymentRefund(principal: OpenPrincipal, refundNo: string): Promise<OpenPaymentRefund> {

@@ -16,7 +16,7 @@ export const paymentSettlementKeys = {
 };
 
 /** 批次状态流转 / 生成 / 删除都会改变列表与详情 */
-export function invalidateSettlements(qc: QueryClient) {
+function invalidateSettlements(qc: QueryClient) {
   void invalidateEntityRelations(qc);
   void qc.invalidateQueries({ queryKey: paymentSettlementKeys.lists });
   void qc.invalidateQueries({ queryKey: [...paymentSettlementKeys.all, 'detail'] });

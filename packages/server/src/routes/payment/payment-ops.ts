@@ -5,7 +5,7 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 import { getPaymentEvent, getPaymentHealth, listPaymentEventAttempts, listPaymentEvents, redispatchEvent, simulateOrderPaid } from '../../services/payment/payment-ops.service';
-import { listPaymentExceptions, resolvePaymentException } from '../../services/payment/payment-exception.service';
+import { listPaymentExceptionActions, listPaymentExceptions, resolvePaymentException } from '../../services/payment/payment-exception.service';
 import { getOrderDetail } from '../../services/payment/payment.service';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -50,10 +50,14 @@ const handleExceptionRoute = defineContractRoute(paymentOpsContract.handleExcept
   handler: async (c) => {
     const { id } = c.req.valid('param');
     const body = c.req.valid('json');
-    return c.json(okBody(await resolvePaymentException(id, body.action, body.remark), '已处理'), 200);
+    return c.json(okBody(await resolvePaymentException(id, body), '处理动作已记录'), 200);
   },
 });
 
-router.openapiRoutes([listEventsRoute, eventAttemptsRoute, healthRoute, redispatchRoute, simulateRoute, exceptionsRoute, handleExceptionRoute] as const);
+const exceptionActionsRoute = defineContractRoute(paymentOpsContract.exceptionActions, {
+  handler: async (c) => c.json(okBody(await listPaymentExceptionActions(c.req.valid('param').id)), 200),
+});
+
+router.openapiRoutes([listEventsRoute, eventAttemptsRoute, healthRoute, redispatchRoute, simulateRoute, exceptionsRoute, exceptionActionsRoute, handleExceptionRoute] as const);
 
 export default router;

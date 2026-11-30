@@ -29,7 +29,7 @@ function fixture() {
   mocks.select.mockImplementation(() => ({ from: (table: unknown) => selectChain(() => table === paymentOrders ? [order]
     : table === paymentChannelConfigs ? [{ id: 2, channel: 'wechat', sandbox: true, tenantId: 7, channelAccountId: 3, credentialVersion: 1, notifyUrl: 'https://payment.test', callbackToken: 'test' }]
     : table === paymentRefunds && inserted ? [inserted] : []) }));
-  mocks.update.mockImplementation(() => ({ set: () => ({ where: async () => undefined }) }));
+  mocks.update.mockImplementation(() => ({ set: () => ({ where: () => ({ returning: async () => [{ id: 8 }] }) }) }));
   const tx = {
     execute: async () => undefined,
     select: () => ({ from: (table: unknown) => selectChain(() => table === paymentOrders ? [order] : table === paymentRefunds && inserted ? [inserted] : []) }),

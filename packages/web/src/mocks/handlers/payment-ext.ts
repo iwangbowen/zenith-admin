@@ -4,6 +4,8 @@ import {
   paymentOpsContract,
   paymentReconContract,
   paymentRefundContract,
+  PAYMENT_EXCEPTION_ACTION_LABELS,
+  type paymentExceptionActionSchema,
   type PaymentException,
   type PaymentOpsHealth,
   type PaymentEventAttempt,
@@ -17,6 +19,7 @@ import {
   type PaymentStatementEntry,
   type PaymentStatementPeriod,
 } from '@zenith/shared/payment';
+import type * as z from 'zod';
 import { PAYMENT_MOCK_SEED_TIME, mockPaymentOrders, mockPaymentRefunds } from '@/mocks/data/payment';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem } from '@/mocks/utils/crud';
@@ -52,6 +55,7 @@ export { cases as mockPaymentReconCases, adjustments as mockPaymentReconAdjustme
 for (const item of cases) recordMockNotification('payment.recon.difference', [{ type: 'payment.recon-case', key: String(item.id) }]);
 const summary: PaymentReconSummary = { activeRuns: 0, runRevision: '', expectedPeriods: 0, waitingPeriods: 0, readyPeriods: 1, failedPeriods: 1, openCases: 1, suspendedCases: 0, overdueCases: 0, pendingAdjustments: 0, unmatchedBankEntries: 0, unmatchedSettlementEntries: 0, differenceAmounts: [{ currency: 'CNY', amount: '100' }] };
 let nextId = 20;
+const exceptionActions: (z.infer<typeof paymentExceptionActionSchema> & { exceptionId: number })[] = [];
 const asyncTask = (taskType: string, title: string) => createImmediateMockTask({ taskType, title, module: '支付中心' });
 const paginate = <T,>(list: T[], page: number, pageSize: number) => ({ list: list.slice((page - 1) * pageSize, page * pageSize), total: list.length, page, pageSize });
 const reconHandlers = [
@@ -214,11 +218,18 @@ const opsHandlers = [
   }),
   mock(paymentOpsContract.handleException, ({ params, body, ok }) => {
     const item = requireItem(mockPaymentExceptions, params.id, '支付异常不存在');
-    item.status = body.action === 'resolve' ? 'resolved' : 'ignored';
-    item.resolvedAt = new Date().toISOString();
-    item.resolvedBy = 1;
+    if (body.action === 'resolve' || body.action === 'ignore') {
+      item.status = body.action === 'resolve' ? 'resolved' : 'ignored';
+      item.resolvedAt = mockDateTime();
+      item.resolvedBy = 1;
+    }
+    if (body.action === 'suspend') item.status = 'suspended';
+    if (body.action === 'assign') { item.assignedTo = body.assignedTo; item.dueAt = body.dueAt; }
+    exceptionActions.unshift({ id: nextId++, exceptionId: item.id, action: body.action, remark: body.remark,
+      result: PAYMENT_EXCEPTION_ACTION_LABELS[body.action], operatorId: 1, createdAt: mockDateTime() });
     return ok(item);
   }),
+  mock(paymentOpsContract.exceptionActions, ({ params, ok }) => ok(exceptionActions.filter(row => row.exceptionId === params.id))),
   mock(paymentOpsContract.events, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(outboxEvents, query.keyword, [(e) => e.orderNo])
       .filter((e) => matchesFilter(e.status, query.status) && matchesFilter(e.type, query.type));

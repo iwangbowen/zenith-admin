@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('payment event health reuse', () => {
   it.each([null, 12])('retains alert scope and backlog semantics for tenant %s', async tenantId => {
     const result = await getPaymentAlertMetrics(tenantId);
-    expect(mocks.health).toHaveBeenCalledWith(tenantId ?? undefined);
+    expect(mocks.health).toHaveBeenCalledWith(tenantId ?? undefined, 'production');
     expect(result.paymentEventBacklog).toBe(5);
   });
   it.each([undefined, null, 12])('retains the exact operational scope %s without expanding null to all tenants', async scope => {

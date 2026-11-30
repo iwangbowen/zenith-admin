@@ -472,20 +472,28 @@ export const PAYMENT_FUND_RESERVATION_STATUS_OPTIONS: Array<{ value: PaymentFund
 
 // ─── 支付应用 / 运营 ─────────────────────────────────────────────────────
 export const PAYMENT_APP_ENVIRONMENTS = ['production', 'sandbox'] as const;
+export const PAYMENT_APP_ENVIRONMENT_OPTIONS = [{ value: 'production', label: '生产' }, { value: 'sandbox', label: '沙箱' }] as const;
 
 export type PaymentAppEnvironment = typeof PAYMENT_APP_ENVIRONMENTS[number];
 
-export const PAYMENT_EXCEPTION_STATUSES = ['open', 'resolved', 'ignored'] as const;
+export const PAYMENT_EXCEPTION_STATUSES = ['open', 'suspended', 'resolved', 'ignored'] as const;
 
 export type PaymentExceptionStatus = typeof PAYMENT_EXCEPTION_STATUSES[number];
 
 export const PAYMENT_EXCEPTION_STATUS_LABELS: Record<PaymentExceptionStatus, string> = {
   open: '待处理',
+  suspended: '已挂账',
   resolved: '已处理',
   ignored: '已忽略',
 };
 
 export const PAYMENT_EXCEPTION_STATUS_OPTIONS = createLabelOptionsFromMap(PAYMENT_EXCEPTION_STATUS_LABELS);
+
+export const PAYMENT_EXCEPTION_ACTIONS = ['assign', 'query', 'suspend', 'refund', 'resolve', 'ignore'] as const;
+export const PAYMENT_EXCEPTION_ACTION_LABELS = {
+  assign: '分派责任人', query: '渠道查单', suspend: '挂账待核', refund: '发起原路退款', resolve: '确认处理完成', ignore: '忽略',
+} as const;
+export const PAYMENT_EXCEPTION_ACTION_OPTIONS = createLabelOptions(PAYMENT_EXCEPTION_ACTIONS, PAYMENT_EXCEPTION_ACTION_LABELS);
 
 export const PAYMENT_EXCEPTION_TYPES = ['late_payment', 'amount_mismatch', 'refund_unknown', 'provider_error'] as const;
 

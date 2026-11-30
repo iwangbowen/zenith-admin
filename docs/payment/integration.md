@@ -7,23 +7,22 @@
 ```ts
 import { createPayment, queryPayment, closePayment, refund } from '../payment/payment.service';
 
-const { orderNo, payParams } = await createPayment({
-  bizType: 'member_recharge',
-  bizId: String(rechargeId),
-  subject: '钱包充值',
+const { paymentNo, orderNo, payParams } = await createPayment({
+  bizType: 'invoice',
+  bizId: String(receivableId),
+  subject: '应收款',
   amount: 9900,              // 分
   payMethod: 'wechat_native',
   openId,                    // wechat_jsapi 必填
   userId,
   applicationId,             // 内部应用路由；开放 API 不由调用方传入
-  channelConfigId,           // 可选：显式指定渠道配置
   expireMinutes: 30,
   clientIp,
 });
 
 const order = await queryPayment(orderNo);
 await closePayment(orderNo);
-const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: '用户申请' });
+const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: '用户申请', idempotencyKey: refundRequestId });
 ```
 
 `payParams` 按支付方式返回：`codeUrl`、`jsapiParams`、`payUrl`、`formHtml`、`appOrderStr`，并包含 `orderNo`、`payMethod`、`channel`、`expiredAt`。
@@ -35,10 +34,10 @@ const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: 
 | 支付方式校验 | 统一下单仅接受 `PAYMENT_CASHIER_METHODS`；`payment_method_configs` 禁用的方式拒绝下单 |
 | 渠道路由 | `payMethod → channel`；服务端按 OAuth2 client 绑定应用路由，再解析商户配置 |
 | 风控前置 | `payment_risk` 决策表优先裁决；未裁决时执行原生规则；`block` 拦截，`review` 挂起订单进入人工审核 |
-| 业务防重 | 同一 `bizType + bizId` 的 pending/paying 订单可复用；参数变化时先查单再关闭旧单；`payment_orders_active_biz_uq` 兜底并发 |
+| 业务防重 | 一个业务应收对应一个 `paymentNo`。换方式前先核实旧尝试终态，结果未知或银联二维码仍有效时返回 409。首次成功尝试确认后锁定应收，重复实际扣款保留渠道流水并挂账 |
 | 优惠券立减 | 会员侧可传 `memberCouponId + couponMemberId`：下单冻结券，实付金额至少 1 分，订单记录原价与优惠 |
 | 费率快照 | 支付成功时匹配并固化费率规则；手续费结算优先使用订单快照，后续规则变更不影响已成功订单 |
-| 渠道下单 | 生成 `PAY` 单号，渠道下单成功后 `pending → paying`；渠道失败置 `failed` 并记录 `payment.failed` 事件 |
+| 渠道下单 | 每次渠道尝试生成独立编号，以绑定的商户配置和凭证版本下单、查单、退款。外呼结果不明进入 `unknown` |
 
 ### 风控返回语义
 
@@ -70,7 +69,8 @@ const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: 
 | `amount` / `refundAmount` | 正整数，单位分 |
 | `bizType` | 业务类型，如 `member_recharge`、`member_renewal`、`biz_pay_demo` |
 | `bizId` | 业务单据 ID，字符串 |
-| `orderNo` | 支付中心订单号，`PAY` 前缀 |
+| `paymentNo` | 应收支付单号，UUID |
+| `orderNo` | 渠道尝试编号，退款关联原扣款尝试 |
 | `payMethod` | 收银台 7 种方式；`wechat_jsapi` 必须携带 `openId` |
 | 时间 | API 实体使用格式化时间字符串 |
 
@@ -85,6 +85,8 @@ const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: 
 | GET | `/api/payment/orders/{id}` | 订单详情 |
 | GET | `/api/payment/orders/by-no/{orderNo}` | 按订单号查询 |
 | GET | `/api/payment/orders/{id}/refunds` | 订单关联退款 |
+| GET | `/api/payment/orders/{id}/attempts` | 同一支付单的渠道尝试 |
+| GET | `/api/payment/orders/{id}/webhook-deliveries` | 业务通知投递记录 |
 | POST | `/api/payment/orders/{id}/query` | 主动查单 |
 | POST | `/api/payment/orders/{id}/close` | 关闭订单 |
 | POST | `/api/payment/refunds` | 发起退款，带 `idempotencyGuard` |
@@ -93,10 +95,14 @@ const { refundNo, status } = await refund({ orderNo, refundAmount: 500, reason: 
 | POST | `/api/payment/refunds/{id}/approve` / `/api/payment/refunds/{id}/reject` | 审批通过 / 驳回 |
 | GET | `/api/payment/journals/accounts/{id}/balance` | 账本账户账面/可用余额 |
 | GET | `/api/payment/ops/exceptions` | 支付异常列表 |
-| POST | `/api/payment/ops/exceptions/{id}/handle` | 标记异常已处理/忽略 |
+| GET | `/api/payment/ops/exceptions/{id}/actions` | 异常处置记录 |
+| POST | `/api/payment/ops/exceptions/{id}/handle` | 分派、查单、挂账、退款或结案 |
 | GET | `/api/payment/stats` / `/api/payment/trend?days=N` | 统计概览 / 收款趋势 |
 
 会员前台充值接口 `POST /api/member/wallet/recharge` 是前台业务调用统一门面的内置范例。
+每次充值提交独立的 `rechargeNo`，重试保留该编号。
+
+开放应用用 `POST /api/open/v1/payments/intents` 创建支付单。查询和取消使用返回的 `paymentNo`，也可用 `GET /api/open/v1/payments/intents/by-business` 按 `bizType` 与 `bizId` 查找。退款请求提交 `paymentNo`，服务端定位成功扣款的渠道尝试。Webhook 数据关联 `paymentNo` 和 `attemptNo`。
 
 ## 消费支付结果事件
 

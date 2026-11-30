@@ -16,6 +16,7 @@ import {
   listChannelConfigLookup,
   listChannelConfigs,
   getChannelConfig,
+  getChannelDiagnostics,
   createChannelConfig,
   updateChannelConfig,
   deleteChannelConfig,
@@ -25,6 +26,7 @@ import {
   listOrders,
   getOrderDetail,
   getOrderAttempts,
+  getOrderWebhookDeliveries,
   getOrderDetailByNo,
   createPayment,
   refreshOrderById,
@@ -46,11 +48,11 @@ const paymentRouter = new OpenAPIHono({ defaultHook: validationHook });
 
 // ─── 统计 ─────────────────────────────────────────────────────────────────────
 const statsRoute = defineContractRoute(paymentStatsContract.stats, {
-  handler: async (c) => c.json(okBody(await getPaymentStats()), 200),
+  handler: async (c) => c.json(okBody(await getPaymentStats(c.req.valid('query'))), 200),
 });
 
 const trendRoute = defineContractRoute(paymentStatsContract.trend, {
-  handler: async (c) => c.json(okBody(await getPaymentTrend(c.req.valid('query').days)), 200),
+  handler: async (c) => c.json(okBody(await getPaymentTrend(c.req.valid('query'))), 200),
 });
 
 // ─── 渠道配置 ───────────────────────────────────────────────────────────────────
@@ -68,6 +70,10 @@ const channelsListRoute = defineContractRoute(paymentChannelContract.channels, {
 
 const channelGetRoute = defineContractRoute(paymentChannelContract.channelDetail, {
   handler: async (c) => c.json(okBody(await getChannelConfig(c.req.valid('param').id)), 200),
+});
+
+const channelDiagnosticsRoute = defineContractRoute(paymentChannelContract.diagnostics, {
+  handler: async (c) => c.json(okBody(await getChannelDiagnostics(c.req.valid('param').id)), 200),
 });
 
 const channelCreateRoute = defineContractRoute(paymentChannelContract.createChannel, {
@@ -138,6 +144,10 @@ const orderRefundsRoute = defineContractRoute(paymentRefundContract.orderRefunds
 
 const orderAttemptsRoute = defineContractRoute(paymentOrderContract.orderAttempts, {
   handler: async (c) => c.json(okBody(await getOrderAttempts(c.req.valid('param').id)), 200),
+});
+
+const orderDeliveriesRoute = defineContractRoute(paymentOrderContract.orderDeliveries, {
+  handler: async (c) => c.json(okBody(await getOrderWebhookDeliveries(c.req.valid('param').id)), 200),
 });
 
 const orderQueryRoute = defineContractRoute(paymentOrderContract.queryOrder, {
@@ -227,6 +237,7 @@ paymentRouter.openapiRoutes([
   channelsAllRoute,
   channelsListRoute,
   channelGetRoute,
+  channelDiagnosticsRoute,
   channelCreateRoute,
   channelUpdateRoute,
   channelDeleteRoute,
@@ -242,6 +253,7 @@ paymentRouter.openapiRoutes([
   orderRefundsRoute,
   orderQueryRoute,
   orderAttemptsRoute,
+  orderDeliveriesRoute,
   orderCloseRoute,
 ] as const);
 

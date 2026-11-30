@@ -21,6 +21,9 @@ export const paymentChannelConfigSchema = z.object({
   wechatMchId: z.string().nullable().optional(),
   wechatSerialNo: z.string().nullable().optional(),
   wechatPlatformCert: z.string().nullable().optional(),
+  wechatPublicKeyId: z.string().nullable().optional(),
+  wechatPublicKey: z.string().nullable().optional(),
+  wechatComplaintsEnabled: z.boolean().optional(),
   hasWechatApiV3Key: z.boolean().optional(),
   hasWechatPrivateKey: z.boolean().optional(),
   alipayAppId: z.string().nullable().optional(),
@@ -60,6 +63,19 @@ export const channelConnectivityResultSchema = z.object({
 
 export type ChannelConnectivityResult = z.infer<typeof channelConnectivityResultSchema>;
 
+export const paymentChannelDiagnosticsSchema = z.object({
+  environment: z.enum(['production', 'sandbox']),
+  merchantId: z.string().nullable(),
+  credentialVersion: z.int(),
+  signatureMode: z.enum(['public_key', 'certificate', 'provider', 'sandbox']),
+  merchantCertificateHint: z.string().nullable(),
+  lastVerifiedCallbackAt: z.string().nullable(),
+  lastPaidAt: z.string().nullable(),
+  lastBillDate: z.string().nullable(),
+  complaintsEnabled: z.boolean(),
+  complaintNotifyUrl: z.string().nullable(),
+}).meta({ id: 'PaymentChannelDiagnostics' });
+
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const paymentChannelListQuery = paginationQuery.extend({
@@ -74,6 +90,7 @@ export const paymentChannelContract = defineContract('/api/payment', {
   channelsAll: op.get('/channels/all', { access: { permission: 'payment:channel:list' }, response: z.array(paymentChannelConfigSchema), summary: '全量支付渠道（下拉）' }),
   channels: op.get('/channels', { access: { permission: 'payment:channel:list' }, query: paymentChannelListQuery, response: paginated(paymentChannelConfigSchema), summary: '支付渠道列表' }),
   channelDetail: op.get('/channels/{id}', { access: { permission: 'payment:channel:list' }, params: idParam, response: paymentChannelConfigSchema, summary: '支付渠道详情' }),
+  diagnostics: op.get('/channels/{id}/diagnostics', { access: { permission: 'payment:channel:update' }, params: idParam, response: paymentChannelDiagnosticsSchema, summary: '查看商户配置与最近交易证据' }),
   createChannel: op.post('/channels', { access: { permission: 'payment:channel:create' }, audit: { description: '创建支付渠道', recordBody: false }, body: createPaymentChannelConfigSchema, response: paymentChannelConfigSchema, summary: '创建支付渠道' }),
   updateChannel: op.put('/channels/{id}', { access: { permission: 'payment:channel:update' }, audit: { description: '更新支付渠道', recordBody: false }, params: idParam, body: updatePaymentChannelConfigSchema, response: paymentChannelConfigSchema, summary: '更新支付渠道' }),
   removeChannel: op.delete('/channels/{id}', { access: { permission: 'payment:channel:delete' }, audit: '删除支付渠道', params: idParam, summary: '删除支付渠道' }),

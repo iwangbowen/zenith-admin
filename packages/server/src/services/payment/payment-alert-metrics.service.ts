@@ -4,10 +4,13 @@
  * 全部为轻量计数 / 比率查询，随评估周期（默认 30 秒）执行，因此只走带索引的状态列 + 时间窗口，
  * 不做任何跨表大范围扫描。指标口径与阈值含义见 `@zenith/shared/platform` 的 MONITOR_METRIC_META。
  */
-import { and, eq, gte, inArray, like, lte, or } from 'drizzle-orm';
+import { and, eq, exists, gte, inArray, like, lte, or } from 'drizzle-orm';
 import { db } from '../../db';
 import {
   appWebhookDeliveries,
+  oauth2Clients,
+  paymentChannelAccounts,
+  paymentIntents,
   paymentOrders,
   paymentReconCases,
 } from '../../db/schema';
@@ -45,22 +48,35 @@ export async function getPaymentAlertMetrics(tenantId: number | null): Promise<P
   const recentCutoff = new Date(now - RECENT_WINDOW_MS);
   const stuckCutoff = new Date(now - STUCK_PAYING_GRACE_MS);
 
-  const orderTenant = metricTenantFilter(paymentOrders.tenantId, tenantId);
+  const orderScope = and(
+    metricTenantFilter(paymentOrders.tenantId, tenantId),
+    eq(paymentOrders.exceptionalPayment, false),
+    eq(paymentOrders.superseded, false),
+    exists(db.select({ id: paymentIntents.id }).from(paymentIntents).where(and(
+      eq(paymentIntents.id, paymentOrders.intentId), eq(paymentIntents.environment, 'production'),
+    ))),
+  );
   const paymentWebhook = and(
     metricTenantFilter(appWebhookDeliveries.tenantId, tenantId),
     or(like(appWebhookDeliveries.eventType, 'payment.%'), like(appWebhookDeliveries.eventType, 'refund.%')),
+    exists(db.select({ id: oauth2Clients.id }).from(oauth2Clients).where(and(
+      eq(oauth2Clients.clientId, appWebhookDeliveries.clientId), eq(oauth2Clients.environment, 'production'),
+    ))),
   );
-  const reconTenant = metricTenantFilter(paymentReconCases.tenantId, tenantId);
+  const reconScope = and(metricTenantFilter(paymentReconCases.tenantId, tenantId),
+    exists(db.select({ id: paymentChannelAccounts.id }).from(paymentChannelAccounts).where(and(
+      eq(paymentChannelAccounts.id, paymentReconCases.accountId), eq(paymentChannelAccounts.environment, 'production'),
+    ))));
 
   const [
     paidCount, failedCount, stuckPaying, reconDiff,
     eventHealth, webhookSuccess, webhookFailed,
   ] = await Promise.all([
-    db.$count(paymentOrders, buildWhere(eq(paymentOrders.status, 'success'), gte(paymentOrders.updatedAt, recentCutoff), orderTenant)),
-    db.$count(paymentOrders, buildWhere(eq(paymentOrders.status, 'failed'), gte(paymentOrders.updatedAt, recentCutoff), orderTenant)),
-    db.$count(paymentOrders, buildWhere(eq(paymentOrders.status, 'paying'), lte(paymentOrders.updatedAt, stuckCutoff), orderTenant)),
-    db.$count(paymentReconCases, buildWhere(inArray(paymentReconCases.status, ['open', 'investigating', 'suspended']), reconTenant)),
-    getPaymentEventHealth(tenantId ?? undefined),
+    db.$count(paymentOrders, buildWhere(inArray(paymentOrders.status, ['success', 'refunding', 'refunded']), gte(paymentOrders.paidAt, recentCutoff), orderScope)),
+    db.$count(paymentOrders, buildWhere(eq(paymentOrders.status, 'failed'), gte(paymentOrders.updatedAt, recentCutoff), orderScope)),
+    db.$count(paymentOrders, buildWhere(inArray(paymentOrders.status, ['paying', 'unknown']), lte(paymentOrders.updatedAt, stuckCutoff), orderScope)),
+    db.$count(paymentReconCases, buildWhere(inArray(paymentReconCases.status, ['open', 'investigating', 'suspended']), reconScope)),
+    getPaymentEventHealth(tenantId ?? undefined, 'production'),
     db.$count(appWebhookDeliveries, buildWhere(eq(appWebhookDeliveries.status, 'success'), gte(appWebhookDeliveries.finishedAt, recentCutoff), paymentWebhook)),
     db.$count(appWebhookDeliveries, buildWhere(eq(appWebhookDeliveries.status, 'failed'), gte(appWebhookDeliveries.finishedAt, recentCutoff), paymentWebhook)),
   ]);

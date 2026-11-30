@@ -94,15 +94,18 @@ export interface PaymentChannelAdapter {
 2. `channelConfigId`：显式指定渠道配置；
 3. 默认配置：该渠道 `isDefault=true` 且 `status=enabled` 的配置。
 
-应用路由由服务端从已认证的 OAuth2 client 推导，调用方不能覆盖租户或商户配置。渠道回调由 `handleNotify` 遍历该渠道所有启用配置逐个验签，任一配置通过即处理。
+应用路由由服务端从已认证的 OAuth2 client 推导。回调令牌绑定唯一商户配置，验签后再核对渠道尝试及商户身份。
 
 ## 公开回调地址
 
 ```text
-POST /api/public/payment/notify/{channel}    # channel: wechat | alipay | unionpay
+POST /api/public/payment/notify/{channel}/{callbackToken}
+POST /api/public/payment/notify/wechat/{callbackToken}/complaints
 ```
 
-该端点无管理端鉴权，依赖渠道验签、金额校验与状态条件更新保证安全性。详见[异步通知与对账](./callback.md#渠道异步通知)。
+支付回调校验渠道签名、商户身份、订单金额与状态。详见[异步通知与对账](./callback.md#渠道异步通知)。
+
+微信渠道可配置微信支付公钥 ID 与对应 RSA 公钥。渠道响应、支付回调及投诉通知按报文中的序列号选择公钥或平台证书。已开通投诉 2.0 的生产商户可在「支付渠道 → 诊断」复制回调地址，再按微信商户平台指引登记。
 
 ## 新增渠道步骤
 

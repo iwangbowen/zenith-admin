@@ -11,6 +11,8 @@ import { validationHook } from '../../lib/openapi-schemas';
 import { handleNotify } from '../../services/payment/payment.service';
 import { getClientIp } from '../../lib/request-helpers';
 import { getRawBody } from '../../lib/raw-body-cache';
+import { handleWechatComplaintNotification } from '../../services/payment/payment-dispute.service';
+import { HTTPException } from 'hono/http-exception';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -41,10 +43,34 @@ const notifyRoute = defineOpenAPIRoute({
     if (rawBody === undefined) return c.text('无法读取支付回调原文', 400);
     const ip = getClientIp(c);
     const { ack } = await handleNotify(channel, callbackToken, rawBody, c.req.raw.headers, ip);
-    return c.body(ack.body, ack.status as 200 | 400 | 401 | 500, { 'Content-Type': ack.contentType });
+    return c.text(ack.body, ack.status as 200 | 400 | 401 | 500, { 'Content-Type': ack.contentType });
   },
 });
 
-router.openapiRoutes([notifyRoute] as const);
+const complaintRoute = defineOpenAPIRoute({
+  route: createRoute({
+    method: 'post',
+    path: '/wechat/{callbackToken}/complaints',
+    tags: ['支付回调（公开）'],
+    summary: '接收微信投诉 2.0 通知',
+    security: [],
+    request: { params: NotifyParam.pick({ callbackToken: true }) },
+    responses: {
+      204: { description: '投诉通知处理成功' },
+      400: { description: '回调报文不合法' },
+      401: { description: '验签失败' },
+      404: { description: '投诉回调未配置' },
+      500: { description: '接收失败，请按渠道策略重试' },
+    },
+  }),
+  handler: async (c) => {
+    const body = getRawBody(c.req.raw);
+    if (body === undefined) throw new HTTPException(400, { message: '无法读取投诉回调原文' });
+    await handleWechatComplaintNotification(c.req.valid('param').callbackToken, body, c.req.raw.headers);
+    return c.body(null, 204);
+  },
+});
+
+router.openapiRoutes([notifyRoute, complaintRoute] as const);
 
 export default router;

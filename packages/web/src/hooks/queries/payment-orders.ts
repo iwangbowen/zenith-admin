@@ -43,6 +43,10 @@ export function usePaymentOrderAttempts(id: number | undefined) {
   return useApiQuery(paymentOrderContract.orderAttempts, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
 }
 
+export function usePaymentOrderWebhookDeliveries(id: number | undefined, enabled: boolean) {
+  return useApiQuery(paymentOrderContract.orderDeliveries, { params: { id: id ?? 0 } }, { enabled: enabled && id !== undefined, refetchInterval: 5_000 });
+}
+
 export function usePaymentOrderByNo(orderNo: string | undefined, enabled = true) {
   return useApiQuery(paymentOrderContract.orderByNo, { params: { orderNo: orderNo ?? '' } }, {
     enabled: enabled && !!orderNo,

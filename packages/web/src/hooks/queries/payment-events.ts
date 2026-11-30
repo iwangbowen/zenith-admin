@@ -42,10 +42,16 @@ export function usePaymentExceptionList(params: PaymentExceptionListParams) {
   return useApiQuery(paymentOpsContract.exceptions, { query: params }, { placeholderData: keepPreviousData });
 }
 
+export function usePaymentExceptionActions(id: number | undefined) {
+  return useApiQuery(paymentOpsContract.exceptionActions, { params: { id: id ?? 0 } }, { enabled: id !== undefined });
+}
+
 export function useHandlePaymentException() {
   return useApiMutation(paymentOpsContract.handleException, {
     invalidate: (qc) => {
       void qc.invalidateQueries({ queryKey: paymentEventKeys.exceptionLists });
+      void qc.invalidateQueries({ queryKey: contractKey(paymentOpsContract.exceptionActions) });
+      void qc.invalidateQueries({ queryKey: paymentEventKeys.health });
     },
   });
 }

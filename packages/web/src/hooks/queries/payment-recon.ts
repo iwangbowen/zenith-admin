@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { keepPreviousData, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
-import { paymentChannelAccountContract, paymentReconContract } from '@zenith/shared/payment';
+import { paymentChannelAccountContract, paymentReconContract, paymentSettlementContract } from '@zenith/shared/payment';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { paymentJournalKeys, paymentLedgerAccountKeys } from './payment-journals';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
-import { invalidateSettlements } from './payment-settlements';
 
 const periods = createResourceQueries(paymentReconContract);
 const accounts = createResourceQueries(paymentChannelAccountContract);
@@ -102,5 +101,8 @@ export const useSubmitPaymentReconAdjustment = () => useApiMutation(paymentRecon
 export const useExecutePaymentReconAdjustment = () => useApiMutation(paymentReconContract.executeAdjustment, { invalidate: invalidatePaymentReconciliation });
 export const useReversePaymentReconAdjustment = () => useApiMutation(paymentReconContract.reverseAdjustment, { invalidate: invalidatePaymentReconciliation });
 export const useMatchPaymentBankEntries = () => useApiMutation(paymentReconContract.matchBank, {
-  invalidate: (qc) => { invalidatePaymentReconciliation(qc); invalidateSettlements(qc); },
+  invalidate: (qc) => {
+    invalidatePaymentReconciliation(qc);
+    void qc.invalidateQueries({ queryKey: [resourceKeyOf(paymentSettlementContract.basePath)] });
+  },
 });

@@ -7,8 +7,9 @@
  *
  * 设计:adapter 单向依赖本模块(本模块不反向依赖 wechat.adapter,避免循环)。
  */
+import { X509Certificate } from 'node:crypto';
 import { httpGet } from '../http-client';
-import { aesGcmDecrypt, buildWechatPayAuthorization } from './signing';
+import { aesGcmDecrypt, buildWechatPayAuthorization, ensurePem, rsaVerify } from './signing';
 import logger from '../logger';
 import type { AdapterContext } from './types';
 import { providerHttpOptions } from './provider-http';
@@ -88,6 +89,29 @@ export async function getPlatformCert(ctx: AdapterContext, serial: string): Prom
     }
   }
   return cache.get(mchid)?.certs.get(serial) ?? null;
+}
+
+export async function verifyWechatSignature(ctx: AdapterContext, headers: Headers, body: string): Promise<boolean> {
+  const timestamp = headers.get('Wechatpay-Timestamp') ?? '';
+  const nonce = headers.get('Wechatpay-Nonce');
+  const signature = headers.get('Wechatpay-Signature');
+  const serial = headers.get('Wechatpay-Serial');
+  if (!nonce || !signature || !serial || !/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  let key: string | null = null;
+  if (serial.startsWith('PUB_KEY_ID_')) {
+    if (serial !== ctx.config.wechatPublicKeyId || !ctx.config.wechatPublicKey) return false;
+    key = ensurePem(ctx.config.wechatPublicKey, 'PUBLIC KEY');
+  } else {
+    const configured = ctx.config.wechatPlatformCert;
+    if (configured) {
+      try {
+        const cert = new X509Certificate(ensurePem(configured, 'CERTIFICATE'));
+        if (cert.serialNumber.toUpperCase() === serial.toUpperCase()) key = cert.toString();
+      } catch { /* 继续按序列号查找渠道证书。 */ }
+    }
+    key ??= await getPlatformCert(ctx, serial);
+  }
+  return key != null && rsaVerify(`${timestamp}\n${nonce}\n${body}\n`, signature, key);
 }
 
 /** 清空平台证书缓存(测试/运维用)。 */

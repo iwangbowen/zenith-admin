@@ -59,7 +59,7 @@ export async function getPaymentHealth(): Promise<PaymentHealth> {
     db.$count(paymentSharingOrders, buildWhere(eq(paymentSharingOrders.status, 'processing'), sharingTenant)),
     db.$count(paymentTransfers, buildWhere(inArray(paymentTransfers.status, ['processing', 'unknown']), transferTenant)),
     db.$count(paymentReconCases, buildWhere(inArray(paymentReconCases.status, ['open', 'investigating', 'suspended']), reconTenant)),
-    db.$count(paymentExceptions, buildWhere(eq(paymentExceptions.status, 'open'), tenantCondition(paymentExceptions, user))),
+    db.$count(paymentExceptions, buildWhere(inArray(paymentExceptions.status, ['open', 'suspended']), tenantCondition(paymentExceptions, user))),
   ]);
   return { outboxPending: eventHealth.counts.pending + eventHealth.counts.running, outboxFailed: eventHealth.counts.dead ?? 0,
     webhookPending, webhookFailed24h, sharingProcessing, transferProcessing, reconPendingDiff, paymentExceptionsOpen };
