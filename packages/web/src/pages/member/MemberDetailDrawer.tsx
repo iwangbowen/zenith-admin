@@ -1,6 +1,6 @@
-import { SideSheet, Tag, Descriptions, Divider, Table, Spin, Avatar, Typography } from '@douyinfe/semi-ui';
+import { SideSheet, Tag, Descriptions, Divider, Table, Spin, Avatar, Typography, Button, Empty, Space } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from 'react-router-dom';
+import { Link, useHref, useNavigate } from 'react-router-dom';
 import type { MemberPointTransaction, MemberWalletTransaction, MemberLoginLog } from '@zenith/shared/member';
 import { MEMBER_STATUS_LABELS, POINT_TX_TYPE_LABELS, WALLET_TX_TYPE_LABELS } from '@zenith/shared/member';
 import { useMemberOverview } from '@/hooks/queries/member-admin';
@@ -8,6 +8,9 @@ import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { dateTimeColumn } from '@/utils/table-columns';
 import { MEMBER_STATUS_COLORS } from './member-tag-colors';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
+import { entityDetailRoute } from '@/utils/entity-relations';
+import { copyTextWithToast } from '@/utils/clipboard';
+import { usePermission } from '@/hooks/usePermission';
 
 const { Text } = Typography;
 
@@ -49,6 +52,8 @@ const loginLogCols: ColumnProps<MemberLoginLog>[] = [
 
 export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
   const navigate = useNavigate();
+  const { hasPermission } = usePermission();
+  const detailHref = useHref(memberId ? entityDetailRoute({ type: 'member.member', key: String(memberId) }) ?? '.' : '.');
   const overviewQuery = useMemberOverview(memberId, !!memberId);
   const overview = overviewQuery.data ?? null;
   const m = overview?.member;
@@ -69,13 +74,21 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
 
   return (
     <SideSheet
-      title={m ? `会员详情 · ${m.nickname}` : '会员详情'}
+      title={m ? <Space wrap>
+        <span>会员详情 · {m.nickname}</span>
+        <Button size="small" theme="borderless" onClick={() => void copyTextWithToast(new URL(detailHref, window.location.href).href, { success: '会员档案链接已复制' })}>复制档案链接</Button>
+      </Space> : '会员详情'}
       visible={!!memberId}
       onCancel={onClose}
       width={680}
       bodyStyle={{ padding: 0, overflow: 'auto' }}
     >
       <Spin spinning={overviewQuery.isFetching}>
+        {overviewQuery.isError && !overview && (
+          <Empty description="无法打开会员档案，请检查会员状态和当前权限。">
+            <Button onClick={() => void overviewQuery.refetch()}>重试</Button>
+          </Empty>
+        )}
         {overview && (
           <div style={{ padding: '20px 24px' }}>
             {/* 会员头像 + 昵称：与订单详情一致的无卡片形态 */}
@@ -109,7 +122,9 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
                   { key: '注册来源', value: m?.registerSource ?? '—' },
                   { key: '最后登录', value: m?.lastLoginAt ?? '—' },
                   { key: '成长值', value: `${m?.growthValue ?? 0}（经验 ${m?.experience ?? 0}）` },
-                  { key: '邀请人', value: overview.inviter ? `${overview.inviter.nickname} #${overview.inviter.id}` : '—' },
+                  { key: '邀请人', value: overview.inviter
+                    ? <Link to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}>{overview.inviter.nickname} #{overview.inviter.id}</Link>
+                    : '—' },
                   { key: '邀请码', value: overview.inviteCode ?? '—' },
                   { key: '已邀请', value: `${overview.invitedCount} 人` },
                 ]}
@@ -123,6 +138,11 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
               <StatCard title="可用卡券" value={overview.activeCouponCount} onClick={() => goTo('/member/coupon-records')} />
               <StatCard title="累计签到" value={overview.checkinTotal} sub={`登录 ${overview.loginLogCount} 次`} onClick={() => goTo('/member/checkin-logs')} />
             </StatGrid>
+            <Space wrap style={{ marginBottom: 20 }}>
+              {hasPermission('member:level:list') && <Link to="/member/levels">等级规则</Link>}
+              {hasPermission('analytics:data:view') && <Link to="/analytics/data?tab=segments">分群与触达</Link>}
+              {hasPermission('marketing:campaign:list') && <Link to="/growth/marketing-campaigns">营销活动</Link>}
+            </Space>
 
             {/* 最近积分流水 */}
             <div style={{ marginBottom: 20 }}>

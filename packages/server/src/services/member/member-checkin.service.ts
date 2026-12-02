@@ -4,7 +4,7 @@ import { memberCheckinContract, memberSelfContract } from '@zenith/shared/member
 import { and, asc, count, desc, eq, gte, isNull, lt, lte, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { checkinRules, checkinMilestones, memberCheckins, memberCheckinMilestoneAwards, memberPointAccounts, memberPointTransactions, members } from '../../db/schema';
+import { checkinRules, checkinMilestones, memberCheckins, memberCheckinMilestoneAwards, members } from '../../db/schema';
 import type { MemberCheckinRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { formatDateTime } from '../../lib/datetime';
@@ -17,7 +17,8 @@ import { getCheckinSettingsRow } from './checkin-settings.service';
 import { grantCouponInTx } from './coupons.service';
 import { applyGrowthDeltaInTx } from './member-levels.service';
 import { getMemberDetail } from './admin-members.service';
-import { getPointAccountBeforeAudit } from './member-points.service';
+import { changePointsWithin, getPointAccountBeforeAudit } from './member-points.service';
+import { lockMemberForActivityWithin } from './member-activity';
 import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { memberReferenceCondition } from './member-query-helpers';
@@ -138,12 +139,6 @@ async function getRewardForConsecutiveDays(consecutiveDays: number): Promise<{ p
   return { points: fallbackRule.points, experience: fallbackRule.experience };
 }
 
-async function ensurePointAccount(tx: DbTransaction, memberId: number) {
-  const [acc] = await tx.select({ id: memberPointAccounts.id }).from(memberPointAccounts)
-    .where(eq(memberPointAccounts.memberId, memberId)).limit(1);
-  if (!acc) await tx.insert(memberPointAccounts).values({ memberId });
-}
-
 /**
  * 签到 / 补签后触发：按累计签到天数发放未领取的里程碑奖励。
  * - points：原子加积分 + 写流水；coupon：发放优惠券模板。
@@ -163,25 +158,15 @@ async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: n
 
   const pending = milestones.filter((m) => !awardedSet.has(m.id));
   if (pending.length === 0) return;
-  // 积分账户只需确保一次，无需每个里程碑重复查询
-  if (pending.some((m) => m.rewardType === 'points' && m.rewardPoints > 0)) {
-    await ensurePointAccount(tx, memberId);
-  }
-
   for (const m of pending) {
     if (m.rewardType === 'points') {
       if (m.rewardPoints > 0) {
-        const [acc] = await tx.update(memberPointAccounts).set({
-          balance: sql`${memberPointAccounts.balance} + ${m.rewardPoints}`,
-          totalEarned: sql`${memberPointAccounts.totalEarned} + ${m.rewardPoints}`,
-          version: sql`${memberPointAccounts.version} + 1`,
-        }).where(eq(memberPointAccounts.memberId, memberId)).returning();
-        await tx.insert(memberPointTransactions).values({
+        await changePointsWithin(tx, {
           memberId,
           type: 'earn',
           amount: m.rewardPoints,
-          balanceAfter: acc.balance,
           bizType: 'checkin_milestone',
+          bizId: String(m.id),
           remark: `累计签到 ${m.cumulativeDays} 天里程碑奖励`,
         });
       }
@@ -191,7 +176,7 @@ async function awardMilestones(tx: DbTransaction, memberId: number, totalDays: n
       }).onConflictDoNothing();
     } else if (m.rewardType === 'coupon' && m.couponId) {
       try {
-        const mc = await grantCouponInTx(tx, m.couponId, memberId);
+        const mc = await grantCouponInTx(tx, m.couponId, memberId, { bizType: 'checkin_milestone', bizId: String(m.id) });
         await tx.insert(memberCheckinMilestoneAwards).values({
           memberId, milestoneId: m.id, cumulativeDays: m.cumulativeDays,
           rewardType: 'coupon', rewardPoints: 0, couponId: m.couponId, memberCouponId: mc.id,
@@ -282,6 +267,7 @@ export async function doCheckin() {
 
   try {
     await db.transaction(async (tx) => {
+      await lockMemberForActivityWithin(tx, memberId, { tenantId });
       await tx.insert(memberCheckins).values({
         memberId,
         checkinDate: todayStr,
@@ -291,25 +277,12 @@ export async function doCheckin() {
       });
 
       if (points > 0) {
-        const [account] = await tx.select().from(memberPointAccounts)
-          .where(eq(memberPointAccounts.memberId, memberId))
-          .limit(1);
-        if (!account) {
-          await tx.insert(memberPointAccounts).values({ memberId });
-        }
-
-        const [updatedAccount] = await tx.update(memberPointAccounts).set({
-          balance: sql`${memberPointAccounts.balance} + ${points}`,
-          totalEarned: sql`${memberPointAccounts.totalEarned} + ${points}`,
-          version: sql`${memberPointAccounts.version} + 1`,
-        }).where(eq(memberPointAccounts.memberId, memberId)).returning();
-
-        await tx.insert(memberPointTransactions).values({
+        await changePointsWithin(tx, {
           memberId,
           type: 'earn',
           amount: points,
-          balanceAfter: updatedAccount.balance,
           bizType: 'checkin',
+          bizId: todayStr,
           remark: `第 ${consecutiveDays} 天签到奖励`,
         });
       }
@@ -319,7 +292,7 @@ export async function doCheckin() {
           experience: sql`${members.experience} + ${experience}`,
         }).where(eq(members.id, memberId));
         // 经验值同步累加成长值并按阈值自动重定级（等级成长闭环）
-        await applyGrowthDeltaInTx(tx, memberId, experience);
+        await applyGrowthDeltaInTx(tx, memberId, experience, 'checkin');
       }
 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));
@@ -393,21 +366,15 @@ export async function doMakeupCheckin(params: { memberId: number; date: string; 
 
   try {
     return await db.transaction(async (tx) => {
-      await ensurePointAccount(tx, memberId);
+      await lockMemberForActivityWithin(tx, memberId);
 
       if (costPoints > 0) {
-        const deducted = await tx.update(memberPointAccounts).set({
-          balance: sql`${memberPointAccounts.balance} - ${costPoints}`,
-          totalSpent: sql`${memberPointAccounts.totalSpent} + ${costPoints}`,
-          version: sql`${memberPointAccounts.version} + 1`,
-        }).where(and(eq(memberPointAccounts.memberId, memberId), gte(memberPointAccounts.balance, costPoints))).returning();
-        if (deducted.length === 0) throw new HTTPException(400, { message: '积分余额不足，无法补签' });
-        await tx.insert(memberPointTransactions).values({
+        await changePointsWithin(tx, {
           memberId,
           type: 'redeem',
           amount: -costPoints,
-          balanceAfter: deducted[0].balance,
           bizType: 'checkin_makeup',
+          bizId: dateStr,
           remark: `补签 ${dateStr} 消耗积分`,
         });
       }
@@ -423,17 +390,12 @@ export async function doMakeupCheckin(params: { memberId: number; date: string; 
       });
 
       if (points > 0) {
-        const [acc] = await tx.update(memberPointAccounts).set({
-          balance: sql`${memberPointAccounts.balance} + ${points}`,
-          totalEarned: sql`${memberPointAccounts.totalEarned} + ${points}`,
-          version: sql`${memberPointAccounts.version} + 1`,
-        }).where(eq(memberPointAccounts.memberId, memberId)).returning();
-        await tx.insert(memberPointTransactions).values({
+        await changePointsWithin(tx, {
           memberId,
           type: 'earn',
           amount: points,
-          balanceAfter: acc.balance,
           bizType: 'checkin_makeup',
+          bizId: dateStr,
           remark: `补签 ${dateStr} 第 ${consecutiveDays} 天奖励`,
         });
       }
@@ -443,7 +405,7 @@ export async function doMakeupCheckin(params: { memberId: number; date: string; 
           experience: sql`${members.experience} + ${experience}`,
         }).where(eq(members.id, memberId));
         // 经验值同步累加成长值并按阈值自动重定级（等级成长闭环）
-        await applyGrowthDeltaInTx(tx, memberId, experience);
+        await applyGrowthDeltaInTx(tx, memberId, experience, 'makeup');
       }
 
       const totalDays = await tx.$count(memberCheckins, eq(memberCheckins.memberId, memberId));

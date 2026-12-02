@@ -2,15 +2,14 @@
  * 支付立减（会员券）Service。
  *
  * 生命周期与支付订单严格对齐，防双花/防丢券：
- * 下单锁券（unused→frozen 原子条件更新）→ 支付成功核销（frozen→used，支付本地结算消费者幂等执行）
- * → 订单关闭/支付失败释放（frozen→unused）。事件经共享领域事件账本可靠投递，崩溃后补投。
+ * 下单锁券（unused→reserved）后仅绑定的支付单能够核销或释放。
+ * 支付事件经共享领域事件账本交接。
  * 券规则：amount 满减券按面值立减；percent 折扣券按折扣计算并受 maxDiscount 封顶；
  * 实付至少 1 分（渠道不支持 0 元单）。
  */
-import { and, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { requireRow } from '../../lib/db-assert';
-import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { memberCoupons, paymentOrders } from '../../db/schema';
 
@@ -36,20 +35,18 @@ function calcDiscount(coupon: { type: string; faceValue: number; maxDiscount: nu
 }
 
 /**
- * 下单锁券：校验归属/状态/门槛后原子冻结（unused→frozen），并发下单同一张券仅一单成功。
- * 返回立减金额；任何校验失败抛 HTTPException（此时券未被冻结）。
+ * 下单锁券：校验归属、状态和固化条款后，将券原子占用至本次支付单。
  */
-export async function lockCouponForPayment(memberCouponId: number, expectedMemberId: number, orderAmount: number, executor: DbTransaction): Promise<CouponLockResult> {
+export async function lockCouponForPayment(memberCouponId: number, expectedMemberId: number, orderAmount: number, orderNo: string, executor: DbTransaction): Promise<CouponLockResult> {
   const row = await executor.query.memberCoupons.findFirst({
     where: eq(memberCoupons.id, memberCouponId),
-    with: { coupon: true },
   });
   if (!row || row.memberId !== expectedMemberId) throw new HTTPException(404, { message: '优惠券不存在' });
   if (row.status !== 'unused') throw new HTTPException(400, { message: '优惠券不可用（已使用/已冻结/已过期）' });
   const now = new Date();
+  if (row.validFrom && row.validFrom > now) throw new HTTPException(400, { message: '优惠券尚未生效' });
   if (row.expireAt && row.expireAt <= now) throw new HTTPException(400, { message: '优惠券已过期' });
-  const coupon = row.coupon;
-  if (!coupon) throw new HTTPException(400, { message: '优惠券模板不存在' });
+  const coupon = row.terms;
   if (orderAmount < coupon.threshold) {
     throw new HTTPException(400, { message: `未达到用券门槛（满 ${(coupon.threshold / 100).toFixed(2)} 元可用）` });
   }
@@ -58,7 +55,7 @@ export async function lockCouponForPayment(memberCouponId: number, expectedMembe
 
   const [maybeLocked] = await executor
     .update(memberCoupons)
-    .set({ status: 'frozen' })
+    .set({ status: 'reserved', reservedOrderNo: orderNo })
     .where(and(
       eq(memberCoupons.id, memberCouponId),
       eq(memberCoupons.status, 'unused'),
@@ -69,35 +66,31 @@ export async function lockCouponForPayment(memberCouponId: number, expectedMembe
   return { memberCouponId, discount, couponName: coupon.name };
 }
 
-export async function releaseCouponForPaymentWithin(tx: DbTransaction, memberCouponId: number): Promise<void> {
+export async function releaseCouponForPaymentWithin(tx: DbTransaction, memberCouponId: number, orderNo: string): Promise<void> {
   await tx
     .update(memberCoupons)
-    .set({ status: 'unused' })
-    .where(and(eq(memberCoupons.id, memberCouponId), eq(memberCoupons.status, 'frozen')));
+    .set({
+      status: sql`case when ${memberCoupons.expireAt} is not null and ${memberCoupons.expireAt} <= now() then 'expired'::member_coupon_status else 'unused'::member_coupon_status end`,
+      reservedOrderNo: null,
+    })
+    .where(and(eq(memberCoupons.id, memberCouponId), eq(memberCoupons.reservedOrderNo, orderNo), eq(memberCoupons.status, 'reserved')));
 }
 
-/** 支付成功核销（frozen→used，记录核销订单号；重投幂等：已 used 直接跳过） */
+/** 支付成功核销并保留支付单号，事件重放不重复核销。 */
 export async function redeemCouponForPaymentWithin(tx: DbTransaction, memberCouponId: number, orderNo: string): Promise<void> {
   await tx
     .update(memberCoupons)
-    .set({ status: 'used', usedAt: new Date(), bizType: 'payment', bizId: orderNo })
-    .where(and(eq(memberCoupons.id, memberCouponId), eq(memberCoupons.status, 'frozen')));
-}
-
-async function couponIdOfOrder(orderNo: string, executor: Pick<DbTransaction, 'select'> = db): Promise<number | null> {
-  const [order] = await executor
-    .select({ memberCouponId: paymentOrders.memberCouponId })
-    .from(paymentOrders)
-    .where(eq(paymentOrders.orderNo, orderNo))
-    .limit(1);
-  return order?.memberCouponId ?? null;
+    .set({ status: 'used', reservedOrderNo: null, usedAt: new Date(), bizType: 'payment', bizId: orderNo })
+    .where(and(eq(memberCoupons.id, memberCouponId), eq(memberCoupons.reservedOrderNo, orderNo), eq(memberCoupons.status, 'reserved')));
 }
 
 /** Apply the authoritative order's coupon effect in the settlement transaction. */
 export async function settlePaymentCouponWithin(tx: DbTransaction, event: { type: string; orderNo: string }): Promise<void> {
   if (!['payment.succeeded', 'payment.closed', 'payment.failed'].includes(event.type)) return;
-  const couponId = await couponIdOfOrder(event.orderNo, tx);
+  const [order] = await tx.select({ status: paymentOrders.status, memberCouponId: paymentOrders.memberCouponId })
+    .from(paymentOrders).where(eq(paymentOrders.orderNo, event.orderNo)).limit(1);
+  const couponId = order?.memberCouponId;
   if (couponId == null) return;
   if (event.type === 'payment.succeeded') await redeemCouponForPaymentWithin(tx, couponId, event.orderNo);
-  else await releaseCouponForPaymentWithin(tx, couponId);
+  else if (order.status === 'closed' || order.status === 'failed') await releaseCouponForPaymentWithin(tx, couponId, event.orderNo);
 }

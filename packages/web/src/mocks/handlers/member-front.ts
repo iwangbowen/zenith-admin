@@ -2,10 +2,10 @@ import { matchesFilter } from '../utils/filter';
 import { http } from 'msw';
 import { memberCmsContract } from '@zenith/shared/cms';
 import type { CmsContribution, CmsMemberComment, CmsMemberContentItem } from '@zenith/shared/cms';
-import { memberAuthContract, memberSelfContract } from '@zenith/shared/member';
+import { memberAuthContract, memberSelfContract, type MemberCoupon, type MemberDeactivationResult } from '@zenith/shared/member';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem } from '@/mocks/utils/crud';
-import { badRequest, conflict, ok } from '@/mocks/utils/handlers';
+import { badRequest, conflict, ok, nextIdFrom } from '@/mocks/utils/handlers';
 import {
   memberView,
   mockMembers,
@@ -30,6 +30,43 @@ const MEMBER_TOKEN = 'mock-member-token-demo';
 const MEMBER_REFRESH = 'mock-member-refresh-demo';
 
 const demo = mockMembers[0];
+const couponRequests = new Map<string, MemberCoupon>();
+const DAY_MS = 86_400_000;
+
+function receiveDemoCoupon(couponId: number, requestId: string | undefined, exchange: boolean) {
+  if (demo.deactivationRequestedAt) return conflict('会员正在注销，暂不能发起新业务', { status: 409 });
+  const key = requestId && `${exchange ? 'exchange' : 'receive'}:${requestId}`;
+  const replay = key ? couponRequests.get(key) : undefined;
+  const message = exchange ? '兑换成功' : '领取成功';
+  if (replay) return replay.couponId === couponId ? ok(replay, message) : conflict('同一请求的优惠券模板不一致', { status: 409 });
+  const template = mockCoupons.find((coupon) => coupon.id === couponId && coupon.status === 'active');
+  if (!template || (exchange && template.exchangePoints <= 0)) return badRequest('优惠券不可领取或兑换', { status: 400 });
+  if (template.totalQuantity > 0 && template.issuedQuantity >= template.totalQuantity) return badRequest('优惠券已领完', { status: 400 });
+  const held = mockMemberCoupons.filter((row) => row.memberId === demo.id && row.couponId === couponId).length;
+  if (template.perLimit > 0 && held >= template.perLimit) return badRequest('已达每人限领数量', { status: 400 });
+  const cost = exchange ? template.exchangePoints : 0;
+  if (mockMemberPointAccount.balance < cost) return badRequest('积分余额不足', { status: 400 });
+  template.issuedQuantity += 1;
+  const now = mockDateTime();
+  const id = nextIdFrom(mockMemberCoupons);
+  const row: MemberCoupon = {
+    id, couponId, memberId: demo.id, code: `CP${id.toString(16).padStart(16, '0').toUpperCase()}`,
+    status: 'unused', receivedAt: now, usedAt: null,
+    expireAt: template.validType === 'fixed' ? template.validEnd : mockDateTimeOffset((template.validDays ?? 7) * DAY_MS),
+    coupon: { ...template }, memberName: demo.nickname, createdAt: now,
+  };
+  mockMemberCoupons.unshift(row);
+  if (key) couponRequests.set(key, row);
+  if (cost > 0) {
+    mockMemberPointAccount.balance -= cost;
+    mockMemberPointAccount.totalSpent += cost;
+    mockMemberPointTxs.unshift({
+      id: nextIdFrom(mockMemberPointTxs), memberId: demo.id, type: 'redeem', amount: -cost,
+      balanceAfter: mockMemberPointAccount.balance, bizType: 'coupon_exchange', bizId: String(id), remark: `积分兑换「${template.name}」`, createdAt: now,
+    });
+  }
+  return ok(row, message);
+}
 
 /** CMS 会员侧列表固定页大小 */
 function fixedPage<T>(list: T[]) {
@@ -64,7 +101,10 @@ export const memberFrontHandlers = [
   mock(memberAuthContract.changePassword, ({ ok }) => ok(null, '密码已修改')),
 
   // ── 自助：积分 ────────────────────────────────────────────────────────────
-  mock(memberSelfContract.pointAccount, ({ ok }) => ok(mockMemberPointAccount)),
+  mock(memberSelfContract.pointAccount, ({ ok }) => ok({
+    ...mockMemberPointAccount,
+    nextExpiry: mockMemberPointAccount.balance > 0 ? { amount: Math.min(120, mockMemberPointAccount.balance), expiresAt: mockDateTimeOffset(7 * DAY_MS) } : null,
+  })),
   mock(memberSelfContract.pointTransactions, ({ query, ok, paginate }) => {
     const rows = query.type ? mockMemberPointTxs.filter((r) => r.type === query.type) : mockMemberPointTxs;
     return ok(paginate(rows));
@@ -147,7 +187,16 @@ export const memberFrontHandlers = [
   mock(memberSelfContract.inviteSummary, ({ ok }) => ok(mockInviteSummary)),
 
   // ── 自助：注销 ────────────────────────────────────────────────────────────
-  mock(memberAuthContract.deactivate, ({ ok }) => ok(null, '账户已注销')),
+  mock(memberAuthContract.deactivate, ({ body, ok }) => {
+    if (demo.hasPassword ? body.password !== demo.password : body.smsCode !== '123456') {
+      return badRequest('身份验证失败', { status: 400 });
+    }
+    demo.deactivationRequestedAt ??= mockDateTime();
+    const blockers: MemberDeactivationResult['blockers'] = [];
+    if (mockMemberWallet.balance !== 0 || mockMemberWallet.frozen !== 0) blockers.push('wallet_balance');
+    if (blockers.length > 0) return ok({ status: 'pending', blockers }, '已受理注销申请，等待账户结清');
+    return ok({ status: 'closed', blockers }, '账户已注销');
+  }),
 
   // ── 自助：优惠券（静态段 /available、/exchangeable 先于列表）──────────────
   mock(memberSelfContract.availableCoupons, ({ ok }) => ok(mockCoupons)),
@@ -156,15 +205,8 @@ export const memberFrontHandlers = [
     const rows = query.status ? mockMemberCoupons.filter((mc) => mc.status === query.status) : mockMemberCoupons;
     return ok(paginate(rows));
   }),
-  mock(memberSelfContract.receiveCoupon, ({ body, ok }) => {
-    if (!mockCoupons.some((c) => c.id === body.couponId)) return badRequest('优惠券不可领取', { status: 400 });
-    return ok(mockMemberCoupons[0], '领取成功');
-  }),
-  mock(memberSelfContract.exchangeCoupon, ({ body, ok }) => {
-    const coupon = mockCoupons.find((c) => c.id === body.couponId);
-    if (!coupon || coupon.exchangePoints <= 0) return badRequest('该优惠券不支持积分兑换', { status: 400 });
-    return ok(mockMemberCoupons[0], '兑换成功');
-  }),
+  mock(memberSelfContract.receiveCoupon, ({ body }) => receiveDemoCoupon(body.couponId, body.requestId, false)),
+  mock(memberSelfContract.exchangeCoupon, ({ body }) => receiveDemoCoupon(body.couponId, body.requestId, true)),
 
   // ── 自助：登录历史 ────────────────────────────────────────────────────────
   mock(memberSelfContract.loginLogs, ({ ok, paginate }) => ok(paginate(mockMemberLoginLogs))),

@@ -1,4 +1,4 @@
-import { memberSelfContract, memberWalletContract } from '@zenith/shared/member';
+import { MEMBER_WALLET_RECHARGE_BIZ_TYPE, memberSelfContract, memberWalletContract } from '@zenith/shared/member';
 import type { QueryOutputOf } from '@zenith/shared/core';
 /**
  * 会员钱包服务。
@@ -23,10 +23,11 @@ import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { createPayment } from '../payment/payment.service';
 import { memberReferenceCondition, mapLedgerTransaction } from './member-query-helpers';
+import { lockMemberForActivityWithin } from './member-activity';
 import type { MemberWalletRechargeInput, WalletTxType } from '@zenith/shared/member';
 
 /** 钱包充值的支付业务类型标识 */
-export const WALLET_RECHARGE_BIZ_TYPE = 'member_recharge';
+export const WALLET_RECHARGE_BIZ_TYPE = MEMBER_WALLET_RECHARGE_BIZ_TYPE;
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 export function mapWallet(row: MemberWalletRow) {
@@ -179,7 +180,10 @@ async function applyWalletChange(tx: DbTransaction, input: ChangeWalletInput): P
 export async function changeWallet(input: ChangeWalletInput): Promise<MemberWalletRow> {
   if (input.amount === 0) throw new HTTPException(400, { message: '金额变动不能为 0' });
 
-  return withOptimisticRetry(() => db.transaction((tx) => applyWalletChange(tx, input)));
+  return withOptimisticRetry(() => db.transaction(async (tx) => {
+    await lockMemberForActivityWithin(tx, input.memberId, { allowClosing: input.type === 'adjust' || input.type === 'refund' });
+    return applyWalletChange(tx, input);
+  }));
 }
 
 /** 消费扣款（amount 取负，校验余额）*/

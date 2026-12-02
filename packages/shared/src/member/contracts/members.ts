@@ -36,6 +36,7 @@ export const memberSchema = z.object({
   levelId: z.int().nullable(),
   levelName: z.string().nullable(),
   vipExpireAt: z.string().nullable().meta({ description: '付费会员（VIP）到期时间，null = 未开通' }),
+  deactivationRequestedAt: z.string().nullable().optional().meta({ description: '账号请求注销的时间，已有值时停止受理新业务' }),
   growthValue: z.int(),
   experience: z.int(),
   registerSource: z.string(),

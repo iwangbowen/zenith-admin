@@ -6,6 +6,7 @@ import type { DomainEventType } from './domain-events';
  * 确保先于关联运行时求值（见 packages/web/vite.config.ts）。
  */
 export const ENTITY_TIMELINE_EVENT_LABELS = {
+  'member.growth.changed': '会员成长值调整',
   'payment.succeeded': '支付成功', 'payment.closed': '订单关闭', 'payment.failed': '支付失败',
   'refund.succeeded': '退款成功', 'refund.failed': '退款失败',
   'payment.risk.hit': '命中风控规则', 'payment.risk.review.created': '发起风控审核', 'payment.risk.review.decided': '风控审核完成',

@@ -1,5 +1,6 @@
 /** 会员自动续费业务类型（签约协议与扣款单共用） */
 export const MEMBER_RENEWAL_BIZ_TYPE = 'member_renewal';
+export const MEMBER_WALLET_RECHARGE_BIZ_TYPE = 'member_recharge';
 
 /**
  * 会员前台体验分析（埋点）同意状态的 localStorage key 与版本号。
@@ -33,7 +34,7 @@ export const COUPON_TEMPLATE_STATUSES = ['draft', 'active', 'paused', 'expired']
 
 export type CouponTemplateStatus = typeof COUPON_TEMPLATE_STATUSES[number];
 
-export const MEMBER_COUPON_STATUSES = ['unused', 'used', 'expired', 'frozen'] as const;
+export const MEMBER_COUPON_STATUSES = ['unused', 'used', 'expired', 'reserved', 'revoked'] as const;
 
 export type MemberCouponStatus = typeof MEMBER_COUPON_STATUSES[number];
 
@@ -103,7 +104,7 @@ export const MEMBER_BIZ_TYPE_LABELS: Record<string, string> = {
   mp_scan_reward: '公众号扫码奖励',
   coupon_exchange: '积分兑换卡券',
   points_exchange: '积分兑换',
-  points_inactive_expire: '积分过期清理',
+  points_batch_expire: '积分批次到期',
   member_recharge: '会员充值',
   member_recharge_refund: '充值退款冲正',
   member_renewal: '会员续费',
@@ -129,5 +130,6 @@ export const MEMBER_COUPON_STATUS_LABELS: Record<MemberCouponStatus, string> = {
   unused: '未使用',
   used: '已使用',
   expired: '已过期',
-  frozen: '已冻结',
+  reserved: '支付占用',
+  revoked: '已作废',
 };

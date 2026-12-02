@@ -22,6 +22,10 @@ import { registerRevealSource } from '../../lib/data-mask/reveal';
 import { mapPointAccount, mapPointTransaction, ensurePointAccount } from './member-points.service';
 import { mapWallet, mapWalletTransaction, ensureWallet } from './member-wallet.service';
 import type { MemberStatus } from '@zenith/shared/member';
+import { closeMemberAccountFromAdmin } from './member-deactivation.service';
+import { currentUser } from '../../lib/context';
+import { tenantCondition } from '../../lib/tenant';
+import { getDataScopeCondition } from '../../lib/data-scope';
 
 export function buildMemberWhere(q: { keyword?: string; status?: MemberStatus; levelId?: number; tagId?: number }): SQL | undefined {
   // 软删除的会员对列表/下拉/导出一律不可见
@@ -257,11 +261,7 @@ export async function setMemberStatus(id: number, status: MemberStatus) {
 }
 
 export async function deleteMember(id: number) {
-  await ensureMemberExists(id);
-  await forceLogoutAllByMember(id);
-  // 软删除：保留积分/钱包流水、券码、签到等历史数据用于审计与对账；
-  // 唯一索引为部分索引（deleted_at IS NULL），删除后手机号/邮箱/用户名可再次注册
-  await db.update(members).set({ deletedAt: new Date() }).where(eq(members.id, id));
+  await closeMemberAccountFromAdmin(id);
 }
 
 export async function resetMemberPasswordByAdmin(id: number, newPassword: string) {
@@ -296,8 +296,14 @@ export async function batchSetMemberLevel(ids: number[], levelId: number | null)
 
 // ─── 会员概览（后台详情侧滑）──────────────────────────────────────────────────
 export async function getMemberOverview(id: number) {
+  const user = currentUser();
+  const visibility = buildWhere(
+    isNull(members.deletedAt),
+    tenantCondition(members, user),
+    await getDataScopeCondition({ currentUserId: user.userId, ownerColumn: members.createdBy, permissions: ['member:member:list'] }),
+  );
   const row = await db.query.members.findFirst({
-    where: and(eq(members.id, id), isNull(members.deletedAt)),
+    where: and(eq(members.id, id), visibility),
     with: memberRelationSelect,
   });
   const member = requireRow(row, '会员不存在');
@@ -324,9 +330,9 @@ export async function getMemberOverview(id: number) {
       db.select({ id: mpFans.id, nickname: mpFans.nickname, openid: mpFans.openid })
         .from(mpFans).where(eq(mpFans.memberId, id)).limit(5),
       member.invitedBy
-        ? db.select({ id: members.id, nickname: members.nickname }).from(members).where(eq(members.id, member.invitedBy)).limit(1)
+        ? db.select({ id: members.id, nickname: members.nickname }).from(members).where(and(eq(members.id, member.invitedBy), visibility)).limit(1)
         : Promise.resolve([]),
-      db.$count(members, and(eq(members.invitedBy, id), isNull(members.deletedAt))),
+      db.$count(members, and(eq(members.invitedBy, id), visibility)),
     ]);
 
   return {

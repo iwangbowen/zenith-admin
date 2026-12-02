@@ -6,11 +6,11 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * - 核销 redeemCoupon() 预留统一入口，供未来订单系统接入
  */
 import crypto from 'node:crypto';
-import { and, desc, eq, gt, gte, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { coupons, memberCoupons, memberPointAccounts, memberPointTransactions, members } from '../../db/schema';
-import type { CouponRow, MemberCouponRow } from '../../db/schema';
+import { coupons, memberCoupons } from '../../db/schema';
+import type { CouponRow, MemberCouponRow, MemberRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { parseDateTimeInput } from '../../lib/datetime';
 import { currentMember, currentMemberId } from '../../lib/member-context';
@@ -26,12 +26,20 @@ import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { memberReferenceCondition } from './member-query-helpers';
 import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper, pickEntity } from '../../lib/entity-map';
+import { changePointsWithin } from './member-points.service';
+import { lockMemberForActivityWithin } from './member-activity';
+import { inheritedTenantCondition } from '../../lib/tenant';
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 export const mapCoupon = entityMapper(couponSchema);
 
 export function mapMemberCoupon(row: MemberCouponRow, coupon?: CouponRow | null, memberName?: string | null): MemberCoupon {
-  return pickEntity(memberCouponSchema, row, { coupon: coupon ? mapCoupon(coupon) : undefined, memberName: memberName ?? undefined });
+  return pickEntity(memberCouponSchema, row, {
+    bizType: row.bizType ?? row.sourceType,
+    bizId: row.bizId ?? row.sourceId,
+    coupon: coupon ? mapCoupon({ ...coupon, ...row.terms }) : undefined,
+    memberName: memberName ?? undefined,
+  });
 }
 
 // ─── 模板 CRUD ────────────────────────────────────────────────────────────────
@@ -137,6 +145,11 @@ export const couponService = defineCrudService(couponContract, {
   }),
   create: { toRow: couponCreateToRow },
   update: { toRow: couponUpdateToRow },
+  remove: { before: async (row) => {
+    if (await db.$count(memberCoupons, eq(memberCoupons.couponId, row.id))) {
+      throw new HTTPException(409, { message: '已发放优惠券的模板应停用，无法删除' });
+    }
+  } },
 });
 
 export const {
@@ -190,9 +203,11 @@ function computeExpireAt(coupon: CouponRow): Date | null {
 async function grantCoupon(
   tx: DbTransaction,
   coupon: CouponRow,
-  memberId: number,
+  member: Pick<MemberRow, 'id' | 'tenantId'>,
   opts?: { bizType?: string; bizId?: string },
 ): Promise<MemberCouponRow> {
+  const memberId = member.id;
+  if (coupon.tenantId != null && coupon.tenantId !== member.tenantId) throw new HTTPException(404, { message: '优惠券不存在' });
   assertCouponIssuable(coupon);
   // 每人限领校验：先锁模板行串行化同一模板的并发发放，防止「先数后写」竞态突破限领
   if (coupon.perLimit > 0) {
@@ -215,12 +230,21 @@ async function grantCoupon(
       memberId,
       code: genCouponCode(),
       status: 'unused',
+      validFrom: coupon.validType === 'fixed' ? coupon.validStart : null,
       expireAt: computeExpireAt(coupon),
-      bizType: opts?.bizType ?? null,
-      bizId: opts?.bizId ?? null,
+      terms: { name: coupon.name, type: coupon.type, faceValue: coupon.faceValue, threshold: coupon.threshold, maxDiscount: coupon.maxDiscount },
+      sourceType: opts?.bizType ?? null,
+      sourceId: opts?.bizId ?? null,
     })
     .returning();
   return mc;
+}
+
+async function findCouponSourceWithin(tx: DbTransaction, memberId: number, sourceType: string, sourceId: string) {
+  const [row] = await tx.select().from(memberCoupons).where(and(
+    eq(memberCoupons.memberId, memberId), eq(memberCoupons.sourceType, sourceType), eq(memberCoupons.sourceId, sourceId),
+  )).limit(1);
+  return row;
 }
 
 /** 后台：发券给指定会员 */
@@ -228,9 +252,9 @@ export async function issueCoupon(couponId: number, memberId: number) {
   return db.transaction(async (tx) => {
     const [coupon] = await tx.select().from(coupons).where(eq(coupons.id, couponId)).limit(1);
     const couponRow = requireRow(coupon, '优惠券不存在');
-    const [m] = await tx.select({ id: members.id, levelId: members.levelId, growthValue: members.growthValue })
-      .from(members).where(and(eq(members.id, memberId), isNull(members.deletedAt))).limit(1);
-    const member = requireRow(m, '会员不存在');
+    const memberRow = await lockMemberForActivityWithin(tx, memberId);
+    const { id, levelId, growthValue } = memberRow;
+    const member = { id, levelId, growthValue };
     // 规则中心资格判定（可选）：若已发布 coupon_eligibility 决策表且判定不通过则拒发；表缺失/异常默认放行
     const decision = await decide(
       { kind: 'table', key: 'coupon_eligibility' },
@@ -238,7 +262,7 @@ export async function issueCoupon(couponId: number, memberId: number) {
       { caller: 'member.coupon', bizRef: `member:${memberId}` },
     );
     if (decision.outputs.eligible === false || decision.outputs.eligible === 'false') throw new HTTPException(400, { message: '该会员不满足此优惠券发放资格' });
-    return mapMemberCoupon(await grantCoupon(tx, couponRow, memberId), couponRow);
+    return mapMemberCoupon(await grantCoupon(tx, couponRow, memberRow), couponRow);
   });
 }
 
@@ -250,22 +274,36 @@ export async function grantCouponInTx(
   memberId: number,
   opts?: { bizType?: string; bizId?: string },
 ): Promise<MemberCouponRow> {
-  const [coupon] = await tx.select().from(coupons).where(eq(coupons.id, couponId)).limit(1);
-  return grantCoupon(tx, requireRow(coupon, '优惠券不存在'), memberId, opts);
+  const member = await lockMemberForActivityWithin(tx, memberId);
+  if (opts?.bizType && opts.bizId) {
+    const existing = await findCouponSourceWithin(tx, memberId, opts.bizType, opts.bizId);
+    if (existing) {
+      if (existing.couponId !== couponId) throw new HTTPException(409, { message: '同一发放来源的优惠券模板不一致' });
+      return existing;
+    }
+  }
+  const [coupon] = await tx.select().from(coupons).where(and(
+    eq(coupons.id, couponId), inheritedTenantCondition(coupons.tenantId, member.tenantId),
+  )).limit(1);
+  return grantCoupon(tx, requireRow(coupon, '优惠券不存在'), member, opts);
 }
 
 /** 前台：会员自助领券 */
-export async function receiveCoupon(couponId: number) {
+export async function receiveCoupon(couponId: number, requestId: string = crypto.randomUUID()) {
   const { memberId, tenantId } = currentMember();
   return db.transaction(async (tx) => {
-    const [coupon] = await tx.select().from(coupons).where(eq(coupons.id, couponId)).limit(1);
+    const [coupon] = await tx.select().from(coupons).where(and(
+      eq(coupons.id, couponId), inheritedTenantCondition(coupons.tenantId, tenantId),
+    )).limit(1);
     const couponRow = requireRow(coupon, '优惠券不存在');
-    if (couponRow.status !== 'active') throw new HTTPException(400, { message: '优惠券不可领取' });
-    const now = new Date();
-    if (couponRow.validType === 'fixed' && couponRow.validEnd && couponRow.validEnd < now) {
-      throw new HTTPException(400, { message: '优惠券已过期' });
+    const member = await lockMemberForActivityWithin(tx, memberId, { tenantId });
+    const existing = await findCouponSourceWithin(tx, memberId, 'self_receive', requestId);
+    if (existing) {
+      if (existing.couponId !== couponId) throw new HTTPException(409, { message: '同一领取请求的优惠券模板不一致' });
+      return mapMemberCoupon(existing, couponRow);
     }
-    const issued = await grantCoupon(tx, couponRow, memberId);
+    if (couponRow.status !== 'active') throw new HTTPException(400, { message: '优惠券不可领取' });
+    const issued = await grantCoupon(tx, couponRow, member, { bizType: 'self_receive', bizId: requestId });
     await publishAnalyticsFactWithin(tx, {
       eventName: ANALYTICS_EVENT_NAMES.memberCouponReceived, memberId, tenantId: tenantId ?? null,
       properties: { memberId, couponId, memberCouponId: issued.id },
@@ -275,11 +313,19 @@ export async function receiveCoupon(couponId: number) {
 }
 
 /** 前台：积分兑换优惠券（事务内条件扣积分 + 发券，防超扣防超发）*/
-export async function exchangePointsForCoupon(couponId: number) {
+export async function exchangePointsForCoupon(couponId: number, requestId: string = crypto.randomUUID()) {
   const memberId = currentMemberId();
   return db.transaction(async (tx) => {
-    const [coupon] = await tx.select().from(coupons).where(eq(coupons.id, couponId)).limit(1);
+    const member = await lockMemberForActivityWithin(tx, memberId);
+    const [coupon] = await tx.select().from(coupons).where(and(
+      eq(coupons.id, couponId), inheritedTenantCondition(coupons.tenantId, member.tenantId),
+    )).limit(1);
     const couponRow = requireRow(coupon, '优惠券不存在');
+    const existing = await findCouponSourceWithin(tx, memberId, 'points_exchange', requestId);
+    if (existing) {
+      if (existing.couponId !== couponId) throw new HTTPException(409, { message: '同一兑换请求的优惠券模板不一致' });
+      return mapMemberCoupon(existing, couponRow);
+    }
     if (couponRow.status !== 'active' || couponRow.exchangePoints <= 0) {
       throw new HTTPException(400, { message: '该优惠券不支持积分兑换' });
     }
@@ -287,24 +333,15 @@ export async function exchangePointsForCoupon(couponId: number) {
     if (couponRow.validType === 'fixed' && couponRow.validEnd && couponRow.validEnd < now) {
       throw new HTTPException(400, { message: '优惠券已过期' });
     }
-    const cost = couponRow.exchangePoints;
-    // 条件扣减防超扣（同补签模式）：余额不足时 UPDATE 不命中
-    const deducted = await tx.update(memberPointAccounts).set({
-      balance: sql`${memberPointAccounts.balance} - ${cost}`,
-      totalSpent: sql`${memberPointAccounts.totalSpent} + ${cost}`,
-      version: sql`${memberPointAccounts.version} + 1`,
-    }).where(and(eq(memberPointAccounts.memberId, memberId), gte(memberPointAccounts.balance, cost))).returning();
-    if (deducted.length === 0) throw new HTTPException(400, { message: '积分余额不足' });
-    await tx.insert(memberPointTransactions).values({
+    await changePointsWithin(tx, {
       memberId,
       type: 'redeem',
-      amount: -cost,
-      balanceAfter: deducted[0].balance,
+      amount: -couponRow.exchangePoints,
       bizType: 'coupon_exchange',
-      bizId: String(couponRow.id),
+      bizId: requestId,
       remark: `积分兑换「${couponRow.name}」`,
     });
-    const mc = await grantCoupon(tx, couponRow, memberId, { bizType: 'points_exchange', bizId: String(couponRow.id) });
+    const mc = await grantCoupon(tx, couponRow, member, { bizType: 'points_exchange', bizId: requestId });
     return mapMemberCoupon(mc, couponRow);
   });
 }
@@ -325,19 +362,22 @@ export async function getMemberCouponByCode(code: string) {
 export async function redeemCoupon(code: string, opts?: { bizType?: string; bizId?: string }) {
   const now = new Date();
   const updated = await db.transaction(async tx => {
+    const [held] = await tx.select({ memberId: memberCoupons.memberId }).from(memberCoupons).where(eq(memberCoupons.code, code)).limit(1);
+    if (!held) return null;
+    const member = await lockMemberForActivityWithin(tx, held.memberId);
     const [row] = await tx
       .update(memberCoupons)
       .set({ status: 'used', usedAt: now, bizType: opts?.bizType ?? null, bizId: opts?.bizId ?? null })
       .where(and(
       eq(memberCoupons.code, code),
       eq(memberCoupons.status, 'unused'),
+      or(isNull(memberCoupons.validFrom), lte(memberCoupons.validFrom, now)),
       or(isNull(memberCoupons.expireAt), gt(memberCoupons.expireAt, now)),
     ))
       .returning();
     if (!row) return null;
-    const [member] = await tx.select({ tenantId: members.tenantId }).from(members).where(eq(members.id, row.memberId));
     await publishAnalyticsFactWithin(tx, {
-      eventName: ANALYTICS_EVENT_NAMES.memberCouponRedeemed, memberId: row.memberId, tenantId: member?.tenantId ?? null,
+      eventName: ANALYTICS_EVENT_NAMES.memberCouponRedeemed, memberId: row.memberId, tenantId: member.tenantId,
       properties: { memberId: row.memberId, couponId: row.couponId, memberCouponId: row.id, bizType: opts?.bizType ?? null, bizId: opts?.bizId ?? null },
     }, { type: 'member.member', key: String(row.memberId), role: 'primary' }, String(row.id));
     return row;
@@ -358,12 +398,16 @@ export async function redeemCoupon(code: string, opts?: { bizType?: string; bizI
   throw new HTTPException(400, { message: '优惠券不可用' });
 }
 
-/** 后台作废券码（冻结，未使用的券才能作废）*/
+/** 后台作废未使用且未被支付单占用的券码。 */
 export async function revokeCoupon(memberCouponId: number) {
+  const [revoked] = await db.update(memberCoupons).set({ status: 'revoked' }).where(and(
+    eq(memberCoupons.id, memberCouponId), eq(memberCoupons.status, 'unused'),
+  )).returning({ id: memberCoupons.id });
+  if (revoked) return;
   const [mc] = await db.select().from(memberCoupons).where(eq(memberCoupons.id, memberCouponId)).limit(1);
   const memberCoupon = requireRow(mc, '领券记录不存在');
-  if (memberCoupon.status === 'used') throw new HTTPException(400, { message: '已使用的券不可作废' });
-  await db.update(memberCoupons).set({ status: 'frozen' }).where(eq(memberCoupons.id, memberCouponId));
+  if (memberCoupon.status === 'revoked') return;
+  throw new HTTPException(409, { message: '只有未使用且未被订单占用的券可作废' });
 }
 
 /** 批量将已过期未使用券置为 expired（可由定时任务调用）*/
@@ -379,23 +423,26 @@ export async function expireCoupons(): Promise<number> {
 // ─── 列表查询 ─────────────────────────────────────────────────────────────────
 /** 前台：可领取的优惠券（active + 未领完 + 未过期）*/
 export async function getAvailableCoupons() {
+  const { tenantId } = currentMember();
   const now = new Date();
   const rows = await db
     .select()
     .from(coupons)
-    .where(and(eq(coupons.status, 'active'), or(eq(coupons.totalQuantity, 0), lt(coupons.issuedQuantity, coupons.totalQuantity))))
+    .where(and(eq(coupons.status, 'active'), inheritedTenantCondition(coupons.tenantId, tenantId), or(eq(coupons.totalQuantity, 0), lt(coupons.issuedQuantity, coupons.totalQuantity))))
     .orderBy(desc(coupons.id));
   return rows.filter((c) => !(c.validType === 'fixed' && c.validEnd && c.validEnd < now)).map(mapCoupon);
 }
 
 /** 前台：可积分兑换的优惠券（active + 配置兑换积分 + 未领完 + 未过期）*/
 export async function getExchangeableCoupons() {
+  const { tenantId } = currentMember();
   const now = new Date();
   const rows = await db
     .select()
     .from(coupons)
     .where(and(
       eq(coupons.status, 'active'),
+      inheritedTenantCondition(coupons.tenantId, tenantId),
       gt(coupons.exchangePoints, 0),
       or(eq(coupons.totalQuantity, 0), lt(coupons.issuedQuantity, coupons.totalQuantity)),
     ))

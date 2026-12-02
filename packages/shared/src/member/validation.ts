@@ -123,7 +123,7 @@ export type MemberDeactivateInput = z.infer<typeof memberDeactivateSchema>;
 // ─── 会员前台：优惠券 / 签到 ─────────────────────────────────────────────────
 
 /** 领取 / 积分兑换优惠券共用：只需模板 ID */
-export const memberCouponTemplateSchema = z.object({ couponId: z.number().int().positive() });
+export const memberCouponTemplateSchema = z.object({ couponId: z.number().int().positive(), requestId: z.uuid().optional() });
 
 /** 会员自助补签 */
 export const memberMakeupCheckinSchema = z.object({
@@ -234,6 +234,7 @@ export type CreateMemberLevelInput = z.infer<typeof createMemberLevelSchema>;
 // ─── 后台：积分 / 钱包 ───────────────────────────────────────────────────────
 
 export const adjustMemberPointsSchema = z.object({
+  requestId: z.uuid().optional(),
   memberId: z.number().int().positive(),
   delta: z.number().int().refine((v) => v !== 0, '变动量不能为 0'),
   remark: z.string().max(256).optional(),

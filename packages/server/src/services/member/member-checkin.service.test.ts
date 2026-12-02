@@ -39,6 +39,10 @@ vi.mock('./coupons.service', () => ({
   grantCouponInTx: vi.fn(),
 }));
 
+vi.mock('./member-activity', () => ({ lockMemberForActivityWithin: vi.fn() }));
+vi.mock('../platform/relations/events.service', () => ({ recordDomainEvent: vi.fn() }));
+vi.mock('./member-points.service', () => ({ changePointsWithin: vi.fn(), getPointAccountBeforeAudit: vi.fn() }));
+
 // 服务端权威事件为 best-effort 异步旁路，unit test 中整体 mock 掉。
 vi.mock('../analytics/analytics-server-events.service', () => ({
   publishAnalyticsFactWithin: vi.fn(),
@@ -48,6 +52,7 @@ import { db } from '../../db';
 import { currentMemberId } from '../../lib/member-context';
 import { publishAnalyticsFactWithin } from '../analytics/analytics-server-events.service';
 import { doCheckin } from './member-checkin.service';
+import { changePointsWithin } from './member-points.service';
 
 const dbMock = vi.mocked(db);
 const publishAnalyticsFactWithinMock = vi.mocked(publishAnalyticsFactWithin);
@@ -55,7 +60,7 @@ const publishAnalyticsFactWithinMock = vi.mocked(publishAnalyticsFactWithin);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createChain(result: unknown[] | (() => Promise<unknown[]>)): any {
   const chain: Record<string, unknown> = {};
-  for (const m of ['from', 'where', 'limit', 'offset', 'orderBy', 'set', 'values', 'returning', 'onConflictDoNothing']) {
+  for (const m of ['from', 'where', 'for', 'limit', 'offset', 'orderBy', 'set', 'values', 'returning', 'onConflictDoNothing']) {
     chain[m] = vi.fn(() => chain);
   }
   const resolveResult = () => (typeof result === 'function' ? result() : Promise.resolve(result));
@@ -73,15 +78,13 @@ const RULES = [
 /**
  * doCheckin 的 select 序列：
  *  1. 今日签到记录  2. 昨日签到记录  3. 签到规则
- *  4.（points>0 时）积分账户
- *  5.（experience>0 时）applyGrowthDeltaInTx：会员成长值  6. 匹配等级
- *  7. 里程碑列表  8. 已领里程碑
+ *  4.（experience>0 时）applyGrowthDeltaInTx：会员成长值  5. 匹配等级
+ *  6. 里程碑列表  7. 已领里程碑
  */
 function mockCheckinFlow(opts: {
   today?: unknown[];
   yesterday?: unknown[];
   rules?: unknown[];
-  account?: unknown[];
   growth?: unknown[];
   matchedLevel?: unknown[];
   milestones?: unknown[];
@@ -93,7 +96,6 @@ function mockCheckinFlow(opts: {
   dbMock.select.mockReturnValueOnce(createChain(opts.rules ?? RULES));
   const hasReward = (opts.rules ?? RULES).length > 0;
   if (hasReward) {
-    dbMock.select.mockReturnValueOnce(createChain(opts.account ?? [{ id: 1 }]));
     // 成长值闭环：applyGrowthDeltaInTx 读会员成长值 + 匹配等级
     dbMock.select.mockReturnValueOnce(createChain(opts.growth ?? [{ growthValue: 100 }]));
     dbMock.select.mockReturnValueOnce(createChain(opts.matchedLevel ?? []));
@@ -188,21 +190,20 @@ describe('doCheckin - 阶梯奖励匹配', () => {
 });
 
 describe('doCheckin - 入账与里程碑', () => {
-  it('积分入账：原子加余额 + 写 earn 流水 + 更新经验值与成长值定级', async () => {
+  it('签到将积分奖励交给同事务记账，再更新经验值与成长值', async () => {
     mockCheckinFlow({ yesterday: [] });
     const checkinInsert = createChain([]);
-    const txInsert = createChain([]);
-    dbMock.insert.mockReturnValueOnce(checkinInsert).mockReturnValueOnce(txInsert);
+    dbMock.insert.mockReturnValueOnce(checkinInsert);
 
     await doCheckin();
 
     expect(checkinInsert.values).toHaveBeenCalledWith(
       expect.objectContaining({ memberId: 7, checkinDate: '2026-07-05', consecutiveDays: 1, pointsAwarded: 5 }),
     );
-    expect(txInsert.values).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'earn', amount: 5, bizType: 'checkin', balanceAfter: 105 }),
+    expect(changePointsWithin).toHaveBeenCalledWith(
+      db, expect.objectContaining({ memberId: 7, type: 'earn', amount: 5, bizType: 'checkin', bizId: '2026-07-05' }),
     );
-    expect(dbMock.update).toHaveBeenCalledTimes(3); // 积分账户 + 会员经验 + 成长值定级
+    expect(dbMock.update).toHaveBeenCalledTimes(2);
   });
 
   it('经验值同步累加成长值并按阈值重定级（等级成长闭环）', async () => {
@@ -216,24 +217,8 @@ describe('doCheckin - 入账与里程碑', () => {
 
     await doCheckin();
 
-    // 第 3 次 update 为 applyGrowthDeltaInTx：growthValue = 100 + 2（第 1 天经验），命中等级 3
-    expect(updates).toHaveLength(3);
-    expect(updates[2].set).toHaveBeenCalledWith({ growthValue: 102, levelId: 3 });
-  });
-
-  it('积分账户不存在时先初始化再入账', async () => {
-    mockCheckinFlow({ yesterday: [], account: [] });
-    const inserts: ReturnType<typeof createChain>[] = [];
-    dbMock.insert.mockImplementation(() => {
-      const c = createChain([]);
-      inserts.push(c);
-      return c;
-    });
-
-    await doCheckin();
-
-    // 插入顺序：签到记录 → 积分账户初始化 → 积分流水
-    expect(inserts[1].values).toHaveBeenCalledWith({ memberId: 7 });
+    expect(updates).toHaveLength(2);
+    expect(updates[1].set).toHaveBeenCalledWith({ growthValue: 102, levelId: 3 });
   });
 
   it('达成里程碑且未领取 → 原子加积分并写发放记录', async () => {
@@ -243,7 +228,6 @@ describe('doCheckin - 入账与里程碑', () => {
       milestones: [{ id: 1, cumulativeDays: 7, enabled: true, rewardType: 'points', rewardPoints: 50, couponId: null }],
       awarded: [],
     });
-    dbMock.select.mockReturnValueOnce(createChain([{ id: 1 }])); // ensurePointAccount（里程碑积分前置检查）
     const inserts: ReturnType<typeof createChain>[] = [];
     dbMock.insert.mockImplementation(() => {
       const c = createChain([]);
@@ -259,9 +243,8 @@ describe('doCheckin - 入账与里程碑', () => {
       expect.objectContaining({ memberId: 7, milestoneId: 1, rewardType: 'points', rewardPoints: 50 }),
     );
     expect(awardInsert.onConflictDoNothing).toHaveBeenCalled();
-    // 里程碑流水（倒数第二次 insert）
-    expect(inserts.at(-2)!.values).toHaveBeenCalledWith(
-      expect.objectContaining({ bizType: 'checkin_milestone', amount: 50 }),
+    expect(changePointsWithin).toHaveBeenCalledWith(
+      db, expect.objectContaining({ memberId: 7, bizType: 'checkin_milestone', bizId: '1', amount: 50 }),
     );
   });
 
@@ -281,7 +264,7 @@ describe('doCheckin - 入账与里程碑', () => {
 
     await doCheckin();
 
-    // 仅签到记录 + 签到积分流水，两次 insert，无里程碑相关写入
-    expect(inserts).toHaveLength(2);
+    expect(inserts).toHaveLength(1);
+    expect(changePointsWithin).toHaveBeenCalledTimes(1);
   });
 });

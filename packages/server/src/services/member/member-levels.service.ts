@@ -5,10 +5,11 @@ import { and, asc, count, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
 import { db } from '../../db';
 import { memberLevels, members } from '../../db/schema';
 import type { MemberLevelRow } from '../../db/schema';
-import type { DbExecutor } from '../../db/types';
+import type { DbTransaction } from '../../db/types';
 import { formatTimestamps } from '../../lib/datetime';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
+import { recordDomainEvent } from '../platform/relations/events.service';
 
 export interface CreateLevelInput {
   name: string;
@@ -129,11 +130,12 @@ export async function deleteLevel(id: number) {
  * 在给定执行器（事务/连接）内应用成长值变动并按阈值自动重定级。
  * 供签到、补签、后台调整等业务在自身事务内复用，保证成长值与等级同事务一致。
  */
-export async function applyGrowthDeltaInTx(executor: DbExecutor, memberId: number, delta: number): Promise<void> {
+export async function applyGrowthDeltaInTx(executor: DbTransaction, memberId: number, delta: number, source: 'checkin' | 'makeup' | 'admin' = 'admin'): Promise<void> {
   const [m] = await executor
-    .select({ growthValue: members.growthValue })
+    .select({ growthValue: members.growthValue, levelId: members.levelId, tenantId: members.tenantId })
     .from(members)
     .where(and(eq(members.id, memberId), isNull(members.deletedAt)))
+    .for('update')
     .limit(1);
   const member = requireRow(m, '会员不存在');
   const newGrowth = Math.max(0, member.growthValue + delta);
@@ -143,7 +145,14 @@ export async function applyGrowthDeltaInTx(executor: DbExecutor, memberId: numbe
     .where(and(eq(memberLevels.status, 'enabled'), lte(memberLevels.growthThreshold, newGrowth)))
     .orderBy(desc(memberLevels.growthThreshold))
     .limit(1);
-  await executor.update(members).set({ growthValue: newGrowth, levelId: level?.id ?? null }).where(eq(members.id, memberId));
+  const levelId = level?.id ?? null;
+  if (newGrowth === member.growthValue && levelId === member.levelId) return;
+  await executor.update(members).set({ growthValue: newGrowth, levelId }).where(eq(members.id, memberId));
+  const reference = { type: 'member.member' as const, key: String(memberId) };
+  await recordDomainEvent(executor, {
+    eventType: 'member.growth.changed', source: reference, subjects: [{ ...reference, role: 'primary' }], tenantId: member.tenantId,
+    payload: { reason: source, growthBefore: member.growthValue, growthAfter: newGrowth, levelBefore: member.levelId, levelAfter: levelId },
+  });
 }
 
 /** 增加（或减少）会员成长值，并按成长值阈值自动调整等级 */

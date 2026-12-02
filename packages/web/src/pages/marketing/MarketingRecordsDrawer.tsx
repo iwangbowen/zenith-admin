@@ -9,6 +9,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { MARKETING_GRANT_STATUS_LABELS } from '@zenith/shared/marketing';
 import type { MarketingCampaign, MarketingParticipation } from '@zenith/shared/marketing';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import EntityRefBadge from '@/components/entity-relations/EntityRefBadge';
 
 interface MarketingRecordsDrawerProps {
   campaign: MarketingCampaign | null;
@@ -31,9 +32,14 @@ export default function MarketingRecordsDrawer({ campaign, onClose }: MarketingR
   const retryReward = useRetryMarketingReward();
   const { hasPermission } = usePermission();
   const canRetry = hasPermission('marketing:campaign:update');
+  const canOpenMember = hasPermission('member:member:list');
 
   const columns: ColumnProps<MarketingParticipation>[] = [
-    { title: '会员', width: 160, render: (_: unknown, r: MarketingParticipation) => r.memberNickname ?? `会员 #${r.memberId}` },
+    { title: '会员', width: 160, render: (_: unknown, r: MarketingParticipation) => (
+      <EntityRefBadge entityRef={{ type: 'member.member', key: String(r.memberId) }} capabilities={{ view: true, open: canOpenMember }}>
+        {r.memberNickname ?? `会员 #${r.memberId}`}
+      </EntityRefBadge>
+    ) },
     {
       title: '结果', width: 150,
       render: (_: unknown, r: MarketingParticipation) => r.prizeId

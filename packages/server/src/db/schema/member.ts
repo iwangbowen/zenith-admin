@@ -1,4 +1,4 @@
-import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, index, jsonb, date, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, index, jsonb, date, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, timestamptz } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';
@@ -17,7 +17,7 @@ export const couponValidTypeEnum = pgEnum('coupon_valid_type', ['fixed', 'relati
 
 export const couponTemplateStatusEnum = pgEnum('coupon_template_status', ['draft', 'active', 'paused', 'expired']);
 
-export const memberCouponStatusEnum = pgEnum('member_coupon_status', ['unused', 'used', 'expired', 'frozen']);
+export const memberCouponStatusEnum = pgEnum('member_coupon_status', ['unused', 'used', 'expired', 'reserved', 'revoked']);
 
 // ─── 会员等级配置表 ───────────────────────────────────────────────────────────
 export const memberLevels = pgTable('member_levels', {
@@ -70,6 +70,8 @@ export const members = pgTable('members', {
   lastLoginAt: timestamptz(),
   lastLoginIp: varchar({ length: 64 }),
   remark: remarkColumn(),
+  /** 请求注销后停止新增业务，保留账户处理在途资金。 */
+  deactivationRequestedAt: timestamptz(),
   /** 软删除时间（非 null 即已删除；资金流水/券码等历史数据保留）*/
   deletedAt: timestamptz(),
   /** 邀请码（懒生成，全局唯一）*/
@@ -86,6 +88,7 @@ export const members = pgTable('members', {
   uniqueIndex('members_invite_code_unique').on(t.inviteCode).where(sql`${t.inviteCode} is not null`),
   index('members_status_idx').on(t.status),
   index('members_invited_by_idx').on(t.invitedBy),
+  index('members_deactivation_pending_idx').on(t.deactivationRequestedAt).where(sql`${t.deactivationRequestedAt} is not null and ${t.deletedAt} is null`),
 ]);
 
 export type MemberRow = typeof members.$inferSelect;
@@ -171,6 +174,7 @@ export const memberPointTransactions = pgTable('member_point_transactions', {
   /** 业务类型：signin / purchase / redeem / admin_adjust / refund ... */
   bizType: varchar({ length: 64 }),
   bizId: varchar({ length: 128 }),
+  allocations: jsonb().$type<{ batchId: number; amount: number }[]>().notNull().default([]),
   remark: remarkColumn(),
   /** 后台操作人（管理员手动调整时记录）*/
   operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
@@ -178,11 +182,28 @@ export const memberPointTransactions = pgTable('member_point_transactions', {
 }, (t) => [index('member_point_transactions_operator_idx').on(t.operatorId), 
   index('member_point_tx_member_idx').on(t.memberId),
   index('member_point_tx_biz_idx').on(t.bizType, t.bizId),
+  uniqueIndex('member_point_tx_source_uq').on(t.memberId, t.type, t.bizType, t.bizId)
+    .where(sql`${t.bizType} is not null and ${t.bizId} is not null`),
 ]);
 
 export type MemberPointTransactionRow = typeof memberPointTransactions.$inferSelect;
 
 export type NewMemberPointTransaction = typeof memberPointTransactions.$inferInsert;
+
+/** 已授予积分的期效和剩余数量，每次积分扣减在流水中保留批次分摊。 */
+export const memberPointBatches = pgTable('member_point_batches', {
+  id: idColumn(),
+  memberId: integer().notNull().references(() => members.id, { onDelete: 'cascade' }),
+  grantTransactionId: integer().notNull().references(() => memberPointTransactions.id, { onDelete: 'cascade' }),
+  remaining: integer().notNull(),
+  expiresAt: timestamptz(),
+  createdAt: timestamptz().defaultNow().notNull(),
+}, (t) => [
+  unique('member_point_batches_grant_uq').on(t.grantTransactionId),
+  check('member_point_batches_remaining_check', sql`${t.remaining} >= 0`),
+  index('member_point_batches_fefo_idx').on(t.memberId, t.expiresAt, t.id).where(sql`${t.remaining} > 0`),
+  index('member_point_batches_expiry_idx').on(t.expiresAt, t.memberId).where(sql`${t.remaining} > 0 and ${t.expiresAt} is not null`),
+]);
 
 // ─── 会员钱包账户表（余额单位：分，version 乐观锁）─────────────────────────────
 export const memberWallets = pgTable('member_wallets', {
@@ -267,19 +288,26 @@ export type CouponRow = typeof coupons.$inferSelect;
 
 export type NewCoupon = typeof coupons.$inferInsert;
 
+export type MemberCouponTerms = Pick<CouponRow, 'name' | 'type' | 'faceValue' | 'threshold' | 'maxDiscount'>;
+
 // ─── 会员优惠券（券码 / 领取记录）─────────────────────────────────────────────
 export const memberCoupons = pgTable('member_coupons', {
   id: idColumn(),
-  couponId: integer().notNull().references(() => coupons.id, { onDelete: 'cascade' }),
+  couponId: integer().notNull().references(() => coupons.id, { onDelete: 'restrict' }),
   memberId: integer().notNull().references(() => members.id, { onDelete: 'cascade' }),
   /** 券码（全局唯一）*/
   code: varchar({ length: 32 }).notNull().unique(),
   status: memberCouponStatusEnum().notNull().default('unused'),
   receivedAt: timestamptz().defaultNow().notNull(),
   usedAt: timestamptz(),
+  validFrom: timestamptz(),
   /** 实际过期时间（领取时按模板计算并固化）*/
   expireAt: timestamptz(),
-  /** 核销业务类型 / 单号（预留给未来订单系统）*/
+  terms: jsonb().$type<MemberCouponTerms>().notNull(),
+  sourceType: varchar({ length: 64 }),
+  sourceId: varchar({ length: 128 }),
+  reservedOrderNo: varchar({ length: 64 }),
+  /** 核销业务类型 / 单号 */
   bizType: varchar({ length: 64 }),
   bizId: varchar({ length: 128 }),
   ...timestampColumns(),
@@ -287,6 +315,10 @@ export const memberCoupons = pgTable('member_coupons', {
   index('member_coupons_member_idx').on(t.memberId),
   index('member_coupons_coupon_idx').on(t.couponId),
   index('member_coupons_status_idx').on(t.status),
+  uniqueIndex('member_coupons_source_uq').on(t.memberId, t.sourceType, t.sourceId)
+    .where(sql`${t.sourceType} is not null and ${t.sourceId} is not null`),
+  uniqueIndex('member_coupons_reserved_order_uq').on(t.reservedOrderNo).where(sql`${t.reservedOrderNo} is not null`),
+  check('member_coupons_reservation_check', sql`(${t.status} = 'reserved') = (${t.reservedOrderNo} is not null)`),
 ]);
 
 export type MemberCouponRow = typeof memberCoupons.$inferSelect;

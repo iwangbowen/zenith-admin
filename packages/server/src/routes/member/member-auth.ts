@@ -98,8 +98,8 @@ const passwordRoute = defineContractRoute(memberAuthContract.changePassword, {
 const deactivateRoute = defineContractRoute(memberAuthContract.deactivate, {
   middleware: [memberAuthMiddleware, sensitiveRateLimit] as const,
   handler: async (c) => {
-    await deactivateMyAccount(c.req.valid('json'));
-    return c.json(okBody(null, '账户已注销'), 200);
+    const result = await deactivateMyAccount(c.req.valid('json'));
+    return c.json(okBody(result, result.status === 'closed' ? '账户已注销' : '已受理注销申请，等待账户结清'), 200);
   },
 });
 

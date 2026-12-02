@@ -8,7 +8,7 @@ import { badRequest, forbidden, notFound, unauthorized } from '@/mocks/utils/han
 import { currentMockSession, isMockPlatformAdmin, mockUserPermissions, type MockSession } from '@/mocks/utils/auth';
 import { mockPaymentOrders, mockPaymentRefunds } from '@/mocks/data/payment';
 import { mockUsers } from '@/mocks/data/users';
-import { mockMembers } from '@/mocks/data/members';
+import { mockMemberGrowthEvents, mockMembers } from '@/mocks/data/members';
 import { mockIotDevices, mockIotAlarms } from '@/mocks/data/iot';
 import { mockWorkflowDefinitions, mockWorkflowInstances, mockWorkflowTasks } from '@/mocks/data/workflow';
 import { mockDriveNodes } from '@/mocks/data/drive';
@@ -409,6 +409,7 @@ export const entityTimelineHandlers = [
     if (!session) return unauthorized('请先登录', { status: 401 });
     if (!resolveAnchor(params, session)) return notFound('对象不存在', { status: 404 });
     const events: TimelineEvent[] = [];
+    if (params.type === 'member.member') events.push(...mockMemberGrowthEvents.filter((event) => event.sourceRef?.key === params.key));
     if (params.type === 'payment.order') {
       const order = mockPaymentOrders.find((row) => String(row.id) === params.key);
       if (order) {

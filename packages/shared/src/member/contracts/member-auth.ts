@@ -48,6 +48,13 @@ export const memberSmsCodeResultSchema = z.object({
 
 export type MemberSmsCodeResult = z.infer<typeof memberSmsCodeResultSchema>;
 
+export const memberDeactivationResultSchema = z.object({
+  status: z.enum(['pending', 'closed']),
+  blockers: z.array(z.enum(['wallet_balance', 'payment_in_flight', 'auto_renewal'])),
+}).meta({ id: 'MemberDeactivationResult' });
+
+export type MemberDeactivationResult = z.infer<typeof memberDeactivationResultSchema>;
+
 // ─── 契约（会员前台认证） ────────────────────────────────────────────────────
 
 export const memberAuthContract = defineContract('/api/member/auth', {
@@ -60,5 +67,5 @@ export const memberAuthContract = defineContract('/api/member/auth', {
   me: op.get('/me', { response: memberSchema, summary: '获取当前会员', unmasked: true }),
   updateProfile: op.put('/profile', { body: memberUpdateProfileSchema, response: memberSchema, summary: '修改会员资料', unmasked: true }),
   changePassword: op.put('/password', { body: memberChangePasswordSchema, summary: '修改会员密码' }),
-  deactivate: op.post('/deactivate', { body: memberDeactivateSchema, summary: '自助注销账户（软删除）' }),
+  deactivate: op.post('/deactivate', { body: memberDeactivateSchema, response: memberDeactivationResultSchema, summary: '申请注销会员账户' }),
 }, { tags: ['MemberAuth'], security: 'member-bearer' });

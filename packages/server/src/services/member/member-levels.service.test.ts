@@ -18,16 +18,18 @@ vi.mock('../../db', () => {
   };
   return { db };
 });
+vi.mock('../platform/relations/events.service', () => ({ recordDomainEvent: vi.fn() }));
 
 import { db } from '../../db';
 import { addGrowthValue, listLevels } from './member-levels.service';
+import { recordDomainEvent } from '../platform/relations/events.service';
 
 const dbMock = vi.mocked(db);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
-  for (const m of ['from', 'where', 'limit', 'orderBy', 'groupBy', 'set', 'values', 'returning']) {
+  for (const m of ['from', 'where', 'for', 'limit', 'orderBy', 'groupBy', 'set', 'values', 'returning']) {
     chain[m] = vi.fn(() => chain);
   }
   chain.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
@@ -37,7 +39,7 @@ function createChain(result: unknown[]): any {
 
 /** select 序列：1. 会员当前成长值  2. 匹配等级（阈值 ≤ 新成长值的最高档） */
 function mockFlow(growthValue: number | null, matchedLevel: { id: number } | null) {
-  dbMock.select.mockReturnValueOnce(createChain(growthValue == null ? [] : [{ growthValue }]));
+  dbMock.select.mockReturnValueOnce(createChain(growthValue == null ? [] : [{ growthValue, levelId: 2, tenantId: 8 }]));
   if (growthValue != null) {
     dbMock.select.mockReturnValueOnce(createChain(matchedLevel ? [matchedLevel] : []));
   }
@@ -63,6 +65,10 @@ describe('addGrowthValue', () => {
     await addGrowthValue(7, 200);
 
     expect(updateChain.set).toHaveBeenCalledWith({ growthValue: 1100, levelId: 3 });
+    expect(recordDomainEvent).toHaveBeenCalledWith(db, expect.objectContaining({
+      eventType: 'member.growth.changed', tenantId: 8, source: { type: 'member.member', key: '7' },
+      payload: { reason: 'admin', growthBefore: 900, growthAfter: 1100, levelBefore: 2, levelAfter: 3 },
+    }));
   });
 
   it('扣减成长值（负 delta）自动降级', async () => {

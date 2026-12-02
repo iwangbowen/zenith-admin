@@ -70,7 +70,8 @@ export default function MembersPage() {
     if (p.levelId !== undefined || p.keyword !== undefined) applySearch({ ...defaultSearch, levelId: Number(p.levelId) || undefined, keyword: p.keyword ?? '' });
     const renewalId = Number(p.renewalId);
     if (p.renewalId && /^[1-9]\d*$/.test(p.renewalId) && Number.isSafeInteger(renewalId) && renewalId <= 2_147_483_647) { setDetailMemberId(null); setRenewalId(renewalId); }
-    if (p.memberId && /^[1-9]\d*$/.test(p.memberId)) { setRenewalId(null); setDetailMemberId(Number(p.memberId)); }
+    const memberId = Number(p.memberId);
+    if (p.memberId && /^[1-9]\d*$/.test(p.memberId) && Number.isSafeInteger(memberId) && memberId <= 2_147_483_647) { setRenewalId(null); setDetailMemberId(memberId); }
   });
   const [pwdVisible, setPwdVisible] = useState(false);
   const [pwdMember, setPwdMember] = useState<Member | null>(null);

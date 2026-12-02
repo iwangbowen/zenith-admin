@@ -82,6 +82,14 @@ export function entityStatusLabel(status: string | null | undefined): string | u
 export function timelineEventDescription(event: TimelineEvent): string | undefined {
   if (typeof event.payload.description === 'string') return event.payload.description;
   const parts: string[] = [];
+  if (event.eventType === 'member.growth.changed') {
+    const { reason, growthBefore, growthAfter, levelBefore, levelAfter } = event.payload;
+    if (reason === 'checkin') parts.push('签到');
+    if (reason === 'makeup') parts.push('补签');
+    if (reason === 'admin') parts.push('后台调整');
+    if (typeof growthBefore === 'number' && typeof growthAfter === 'number') parts.push(`成长值 ${growthBefore} → ${growthAfter}`);
+    if (levelBefore !== levelAfter) parts.push(`等级 ${typeof levelBefore === 'number' ? `#${levelBefore}` : '无'} → ${typeof levelAfter === 'number' ? `#${levelAfter}` : '无'}`);
+  }
   if (typeof event.payload.orderNo === 'string') parts.push(`订单 ${event.payload.orderNo}`);
   if (typeof event.payload.refundNo === 'string') parts.push(`退款单 ${event.payload.refundNo}`);
   if (typeof event.payload.reviewNo === 'string') parts.push(`审核单 ${event.payload.reviewNo}`);

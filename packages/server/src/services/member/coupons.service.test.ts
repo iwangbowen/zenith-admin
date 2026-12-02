@@ -225,20 +225,26 @@ describe('issueCoupon', () => {
 
 // ─── receiveCoupon（前台自助领券） ────────────────────────────────────────────
 describe('receiveCoupon', () => {
+  function mockReceive(coupon: CouponRow, source?: MemberCouponRow) {
+    dbMock.select.mockReturnValueOnce(createChain([coupon]))
+      .mockReturnValueOnce(createChain([{ id: 7, tenantId: null }]))
+      .mockReturnValueOnce(createChain(source ? [source] : []));
+  }
+
   it('模板非 active → 400 不可领取', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([makeCoupon({ status: 'draft' })]));
+    mockReceive(makeCoupon({ status: 'draft' }));
     await expect(receiveCoupon(1)).rejects.toMatchObject({ status: 400, message: '优惠券不可领取' });
   });
 
   it('固定有效期已过期 → 400', async () => {
-    const coupon = makeCoupon({ validType: 'fixed', validEnd: new Date(Date.now() - 1000) });
-    dbMock.select.mockReturnValueOnce(createChain([coupon]));
+    const coupon = makeCoupon({ validType: 'fixed', validStart: new Date(Date.now() - 2000), validEnd: new Date(Date.now() - 1000) });
+    mockReceive(coupon);
     await expect(receiveCoupon(1)).rejects.toMatchObject({ status: 400, message: '优惠券已过期' });
   });
 
   it('成功领取：归属当前登录会员（currentMemberId）', async () => {
     const coupon = makeCoupon({ perLimit: 0 });
-    dbMock.select.mockReturnValueOnce(createChain([coupon]));
+    mockReceive(coupon);
     dbMock.update.mockReturnValueOnce(createChain([{ id: coupon.id }]));
     const insertChain = createChain([makeMemberCoupon({ memberId: 7 })]);
     dbMock.insert.mockReturnValueOnce(insertChain);
@@ -260,19 +266,33 @@ describe('receiveCoupon', () => {
   });
 
   it('领取失败（模板不可领）→ 不触发事件', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([makeCoupon({ status: 'draft' })]));
+    mockReceive(makeCoupon({ status: 'draft' }));
     await expect(receiveCoupon(1)).rejects.toMatchObject({ status: 400 });
+    expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
+  });
+
+  it('领取请求重放返回原券，模板停用后也不会再次扣库存', async () => {
+    const existing = makeMemberCoupon();
+    mockReceive(makeCoupon({ status: 'paused' }), existing);
+    const result = await receiveCoupon(1, 'request-1');
+    expect(result.id).toBe(existing.id);
+    expect(dbMock.update).not.toHaveBeenCalled();
     expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
 });
 
 // ─── redeemCoupon（核销，双花防护） ───────────────────────────────────────────
 describe('redeemCoupon', () => {
+  function mockHolder() {
+    dbMock.select.mockReturnValueOnce(createChain([{ memberId: 7 }]))
+      .mockReturnValueOnce(createChain([{ id: 7, tenantId: null }]));
+  }
+
   it('原子核销命中 → 返回已使用记录（带业务单号）', async () => {
     const used = makeMemberCoupon({ status: 'used', usedAt: new Date('2026-07-05T13:00:00') });
     const updateChain = createChain([used]);
     dbMock.update.mockReturnValueOnce(updateChain);
-    dbMock.select.mockReturnValueOnce(createChain([{ tenantId: null }]));
+    mockHolder();
 
     const result = await redeemCoupon('CP0123456789ABCDEF', { bizType: 'order', bizId: 'SO-1001' });
 
@@ -291,8 +311,7 @@ describe('redeemCoupon', () => {
   });
 
   it('券码不存在 → 404', async () => {
-    dbMock.update.mockReturnValueOnce(createChain([]));
-    dbMock.select.mockReturnValueOnce(createChain([]));
+    dbMock.select.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([]));
     await expect(redeemCoupon('CPNOTEXIST')).rejects.toMatchObject({ status: 404, message: '券码不存在' });
     expect(publishAnalyticsFactWithinMock).not.toHaveBeenCalled();
   });
@@ -300,6 +319,7 @@ describe('redeemCoupon', () => {
   it('未使用但已过期 → 落库 expired 标记并抛 400', async () => {
     const expired = makeMemberCoupon({ status: 'unused', expireAt: new Date(Date.now() - 1000) });
     dbMock.update.mockReturnValueOnce(createChain([])); // 原子核销未命中
+    mockHolder();
     dbMock.select.mockReturnValueOnce(createChain([expired]));
     const markChain = createChain([]);
     dbMock.update.mockReturnValueOnce(markChain); // 过期标记
@@ -310,13 +330,15 @@ describe('redeemCoupon', () => {
 
   it('已使用的券再次核销 → 400 优惠券不可用（防双花）', async () => {
     dbMock.update.mockReturnValueOnce(createChain([]));
+    mockHolder();
     dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'used' })]));
     await expect(redeemCoupon('CP0123456789ABCDEF')).rejects.toMatchObject({ status: 400, message: '优惠券不可用' });
   });
 
-  it('冻结的券核销 → 400 优惠券不可用', async () => {
+  it('支付占用的券不能手工核销', async () => {
     dbMock.update.mockReturnValueOnce(createChain([]));
-    dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'frozen' })]));
+    mockHolder();
+    dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'reserved' })]));
     await expect(redeemCoupon('CP0123456789ABCDEF')).rejects.toMatchObject({ status: 400, message: '优惠券不可用' });
   });
 
@@ -325,8 +347,9 @@ describe('redeemCoupon', () => {
     dbMock.update
       .mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'used' })]))
       .mockReturnValueOnce(createChain([]));
-    dbMock.select.mockReturnValueOnce(createChain([{ tenantId: null }]))
-      .mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'used' })]));
+    mockHolder();
+    mockHolder();
+    dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'used' })]));
 
     const first = await redeemCoupon('CP0123456789ABCDEF');
     expect(first.status).toBe('used');
@@ -337,24 +360,24 @@ describe('redeemCoupon', () => {
 // ─── revokeCoupon / expireCoupons ─────────────────────────────────────────────
 describe('revokeCoupon', () => {
   it('记录不存在 → 404', async () => {
+    dbMock.update.mockReturnValueOnce(createChain([]));
     dbMock.select.mockReturnValueOnce(createChain([]));
     await expect(revokeCoupon(999)).rejects.toMatchObject({ status: 404, message: '领券记录不存在' });
   });
 
-  it('已使用的券不可作废 → 400', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'used' })]));
-    await expect(revokeCoupon(5)).rejects.toMatchObject({ status: 400, message: '已使用的券不可作废' });
-    expect(dbMock.update).not.toHaveBeenCalled();
+  it.each(['used', 'reserved'] as const)('已使用或支付占用的券不可作废 (%s)', async (status) => {
+    dbMock.update.mockReturnValueOnce(createChain([]));
+    dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status })]));
+    await expect(revokeCoupon(5)).rejects.toMatchObject({ status: 409 });
   });
 
-  it('未使用的券作废 → 置为 frozen', async () => {
-    dbMock.select.mockReturnValueOnce(createChain([makeMemberCoupon({ status: 'unused' })]));
-    const updateChain = createChain([]);
+  it('未使用的券作废 → 置为 revoked', async () => {
+    const updateChain = createChain([{ id: 5 }]);
     dbMock.update.mockReturnValueOnce(updateChain);
 
     await revokeCoupon(5);
 
-    expect(updateChain.set).toHaveBeenCalledWith({ status: 'frozen' });
+    expect(updateChain.set).toHaveBeenCalledWith({ status: 'revoked' });
   });
 });
 

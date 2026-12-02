@@ -6,11 +6,11 @@ import { batchIterable } from '../../../lib/excel-export';
 import { defineExport } from '../../../lib/export-center/registry';
 import { RETENTION_7_DAYS } from '../../../lib/export-center/presets';
 import type { ExportColumn } from '../../../lib/export-center/types';
-import { MEMBER_COUPON_STATUS_LABELS } from '@zenith/shared/member';
+import { MEMBER_COUPON_STATUS_LABELS, type MemberCouponStatus } from '@zenith/shared/member';
 
 const STATUS_LABELS: Record<string, string> = MEMBER_COUPON_STATUS_LABELS;
 
-type Query = { memberKeyword?: string; couponId?: number; status?: 'unused' | 'used' | 'expired' | 'frozen' };
+type Query = { memberKeyword?: string; couponId?: number; status?: MemberCouponStatus };
 
 const columns: ExportColumn[] = [
   { key: 'id', header: 'ID', width: 10, type: 'number' },

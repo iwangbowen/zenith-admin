@@ -112,13 +112,14 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 | 表 | 关键字段 |
 |----|----------|
 | `member_point_accounts` | `member_id`、`balance`、`frozen`、`total_earned`、`total_spent`、`version` |
-| `member_point_transactions` | `member_id`、`type`、`amount`、`balance_after`、`biz_type`、`biz_id`、`operator_id` |
+| `member_point_transactions` | `member_id`、`type`、`amount`、`balance_after`、`biz_type`、`biz_id`、`operator_id`、`allocations` |
+| `member_point_batches` | `member_id`、`grant_transaction_id`、`remaining`、`expires_at` |
 
 积分为整数。流水类型为 `earn` / `redeem` / `expire` / `adjust` / `refund`。
 
-`changePoints()` 是统一记账入口：在数据库事务中读取账户，计算余额，使用 `version` 乐观锁更新账户，并原子写入流水。余额不足时返回业务错误，乐观锁冲突通过 `withOptimisticRetry()` 重试。
+`changePointsWithin()` 在业务事务内锁定会员，按来源去重，同步写入账户、流水和积分批次。发放时固化期效，扣减先清理到期批次，再按到期时间从早到晚扣减。永久积分在有期限的积分之后扣减，流水记录每次扣减涉及的批次和数量。
 
-后台管理员可通过 `POST /api/member-points/adjust` 手动调整积分，权限码为 `member:point:adjust`，流水 `bizType` 为 `admin_adjust`，并记录操作人 `operatorId`。该接口带 `idempotencyGuard({ ttlSeconds: 10 })` 防止双击/网络重试导致重复入账。
+后台管理员可通过 `POST /api/member-points/adjust` 手动调整积分，权限码为 `member:point:adjust`，流水记录 `admin_adjust` 和操作人。调整、领券、积分兑换可携带 `requestId`，重试同一次操作时复用该请求标识。
 
 ---
 
@@ -170,7 +171,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ## 会员软删除
 
-后台删除会员（`DELETE /api/members/{id}`）为**软删除**：仅设置 `members.deleted_at` 并强制下线全部会话，积分/钱包账户与流水、券码、签到与登录日志全部保留，用于审计与财务对账。
+后台删除会员（`DELETE /api/members/{id}`）会检查钱包余额、在途交易及代扣协议。账户结清后设置 `members.deleted_at` 并强制下线全部会话，积分和钱包账户与流水、券码、签到与登录日志保留用于审计与财务对账。
 
 - `phone` / `email` / `username` 的唯一约束为**部分唯一索引**（`WHERE deleted_at IS NULL`），删除后同一标识符可再次注册。
 - 已删除会员对列表、详情、下拉、导出、看板统计全部不可见；无法登录、无法刷新 Token；资金调整、发券、补签等操作会返回 404。
@@ -182,9 +183,10 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 系统周期任务 `member-housekeeping`（每天 02:10，调度中心可手动执行）依次处理：
 
 1. **优惠券过期**：`member_coupons` 中已过 `expire_at` 的未使用券批量置为 `expired`，保证统计与展示口径准确。
-2. **积分不活跃过期**：由运行时设置 `member.pointExpireDays` 控制（默认 `0` 不启用；模块见[运行时设置](../backend/settings.md)）；账户超过 N 天无任何积分变动时，余额通过 `changePoints(type='expire')` 清零并写 `bizType = 'points_inactive_expire'` 流水，可审计可对账。
-3. **生日礼发放**：见「生日礼自动发放」章节。
-4. **券到期提醒**：见「券到期提醒」章节。
+2. **积分批次到期**。扣减已到期批次的剩余积分并写 `points_batch_expire` 流水。`member.pointExpireDays` 设置新发积分有效期，`0` 表示新发积分永久有效。见[运行时设置](../backend/settings.md)。
+3. **注销复查**。检查已申请注销账户的结清状态，关闭符合条件的账户。
+4. **生日礼发放**。见「生日礼自动发放」章节。
+5. **券到期提醒**。见「券到期提醒」章节。
 
 会员登录日志的生命周期由全局「数据保留」框架中的 `member_login_logs` 策略管理（默认 `180` 天，`0` 表示永久保留），每日 `data-retention` 任务分批删除超期记录。
 
@@ -222,12 +224,14 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 前台会员可查看可领取优惠券、领取优惠券、查看自己的卡券列表；后台可管理模板、发券给指定会员、查看领券记录、作废未使用券码。服务层提供 `redeemCoupon(code)` 核销入口，会将可用券更新为 `used` 并写入 `used_at`、`biz_type`、`biz_id`。
 
+发券时固化券面金额、用券门槛、折扣上限和有效期，已发券的模板可停用。支付下单将券置为 `reserved` 并绑定支付订单。绑定订单成功时核销，关闭或失败时释放并检查券是否已到期。后台作废将状态设为 `revoked`。
+
 ### 积分兑换优惠券
 
 模板配置 `exchange_points > 0` 后即可被积分兑换（积分出口最小闭环）：
 
 - `GET /api/member/coupons/exchangeable`：可兑换券列表（active + 有库存 + 未过期）。
-- `POST /api/member/coupons/exchange`：兑换（带 `idempotencyGuard`）。事务内先**条件 UPDATE 扣积分**（`balance >= cost`，防超扣），写 `bizType = 'coupon_exchange'` 积分流水，再走 `grantCoupon()`（库存/限领校验），券记录标记 `bizType = 'points_exchange'`；任一步失败整体回滚。
+- `POST /api/member/coupons/exchange` 在同一事务中按批次扣积分并发券，校验积分余额、库存和限领。任一步失败时整体回滚。
 - 前台 SPA「我的卡券 → 积分兑换」Tab 展示余额与兑换入口；后台券表单可配置「兑换积分」。
 
 ### 生日礼自动发放
@@ -267,7 +271,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ### 账户自助注销
 
-`POST /api/member/auth/deactivate`（限流保护）：已设密码的验证密码，否则验证手机短信验证码；通过后**软删除** + 强制下线全部会话。数据按软删除策略保留，标识符立即可重新注册。前台入口在「个人设置」危险区。
+`POST /api/member/auth/deactivate` 在验证密码或短信验证码后受理注销。钱包余额、在途订单或退款、活跃代扣协议会阻止关闭。处理中允许已受理的支付和退款继续结算，会员可查询账户并关闭代扣。复查确认结清后软删除并吊销会话，账户标识符随后可重新注册。前台入口在「个人设置」危险区。
 
 ### 移动端适配
 
@@ -373,7 +377,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 | `/api/member` | `PUT /notifications/{id}/read`、`PUT /notifications/read-all` | 标记通知已读 |
 | `/api/member` | `GET /invite/summary` | 邀请码、邀请人数与奖励汇总 |
 | `/api/member` | `GET /login-logs` | 我的登录历史 |
-| `/api/member/auth` | `POST /deactivate` | 账户自助注销（软删除） |
+| `/api/member/auth` | `POST /deactivate` | 自助申请注销，返回状态与未结清事项 |
 | `/api/member/cms` | `GET/POST/PUT/DELETE /*` | 内容互动自助接口（浏览历史 / 点赞收藏 / 评论 / 投稿 / 订阅 / 互动活动） |
 
 ### 后台管理接口与权限码

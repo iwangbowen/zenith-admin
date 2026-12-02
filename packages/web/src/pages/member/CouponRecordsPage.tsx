@@ -19,7 +19,7 @@ import { memberCellColumn } from './member-admin-display';
 import { useListPage } from '@/hooks/useListPage';
 
 const statusOptions = (Object.keys(MEMBER_COUPON_STATUS_LABELS) as MemberCouponStatus[]).map((v) => ({ value: v, label: MEMBER_COUPON_STATUS_LABELS[v] }));
-const STATUS_COLORS: Record<string, string> = { unused: 'blue', used: 'green', expired: 'grey', frozen: 'orange' };
+const STATUS_COLORS = { unused: 'blue', used: 'green', expired: 'grey', reserved: 'orange', revoked: 'red' } as const satisfies Record<MemberCouponStatus, string>;
 
 export default function CouponRecordsPage() {
   const { hasPermission } = usePermission();
@@ -77,7 +77,7 @@ export default function CouponRecordsPage() {
     copyableNoColumn('券码', 'code', { width: 200, fixed: 'left' }),
     memberCellColumn<MemberCoupon>({ width: 140, nameField: 'memberName', idField: 'memberId' }),
     { title: '优惠券', dataIndex: 'coupon', minWidth: 160, render: (_: unknown, r: MemberCoupon) => renderEllipsis(r.coupon?.name ?? `#${r.couponId}`) },
-    { title: '状态', dataIndex: 'status', width: 100, render: (v: MemberCouponStatus) => <Tag color={STATUS_COLORS[v] as 'blue'}>{MEMBER_COUPON_STATUS_LABELS[v]}</Tag> },
+    { title: '状态', dataIndex: 'status', width: 100, render: (v: MemberCouponStatus) => <Tag color={STATUS_COLORS[v]}>{MEMBER_COUPON_STATUS_LABELS[v]}</Tag> },
     dateTimeColumn('领取时间', 'receivedAt'),
     dateTimeColumn('使用时间', 'usedAt'),
     dateTimeColumn('过期时间', 'expireAt'),
@@ -157,7 +157,7 @@ export default function CouponRecordsPage() {
               {
                 key: '状态',
                 value: (
-                  <Tag size="small" color={(STATUS_COLORS[preview.status] ?? 'blue') as 'blue'}>
+                  <Tag size="small" color={STATUS_COLORS[preview.status]}>
                     {MEMBER_COUPON_STATUS_LABELS[preview.status]}
                   </Tag>
                 ),

@@ -2,8 +2,7 @@
  * 会员数据例行维护（系统周期任务 member-housekeeping 调用）。
  *
  * - 券过期：复用 coupons.service 的 expireCoupons()，修正统计口径
- * - expireInactivePoints()：按 system_config `member_point_expire_days`（0=关闭）
- *   清零长期无积分变动账户的余额，走 changePoints(type='expire') 记流水，可审计可对账
+ * - 积分过期：按已发放批次的期效扣减剩余积分并记流水
  * - grantBirthdayGifts()：生日当天自动发放积分/优惠券（system_configs 控制，按年幂等防重发）
  *
  * 会员登录日志的保留由 `data-retention` 任务按 `member_login_logs` 策略统一清理。
@@ -12,35 +11,28 @@ import dayjs from 'dayjs';
 import { and, eq, gt, gte, inArray, isNull, like, lte } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { coupons, memberCoupons, memberPointAccounts, memberPointTransactions, members } from '../../db/schema';
+import { coupons, memberCoupons, memberPointBatches, memberPointTransactions, members } from '../../db/schema';
 import { getSettings } from '../../lib/settings';
 import logger from '../../lib/logger';
-import { changePoints, earnPoints, ensurePointAccount } from './member-points.service';
+import { earnPoints, expireMemberPointBatches } from './member-points.service';
 import { expireCoupons, grantCouponInTx } from './coupons.service';
 import { createMemberNotification } from './member-notifications.service';
+import { closeSettledMemberAccounts } from './member-deactivation.service';
 
 /** 未使用且已过实际过期时间的券批量置为 expired，返回处理数量 */
 export async function expireMemberCoupons(): Promise<number> {
   return expireCoupons();
 }
 
-/**
- * 积分不活跃过期：清零「余额 > 0 且超过 N 天无任何积分变动」账户的全部余额。
- * 以 member_point_accounts.updatedAt 为最后变动时间（任何记账都会刷新）。
- * 逐账户走 changePoints 统一记账（乐观锁 + expire 流水），单账户失败不影响其余账户。
- */
-export async function expireInactivePoints(): Promise<{ expired: number; skipped: number }> {
-  const days = (await getSettings('member')).pointExpireDays;
-  if (days <= 0) return { expired: 0, skipped: 0 };
-
-  const cutoff = new Date(Date.now() - days * 86_400_000);
+export async function expirePointBatches(): Promise<{ expired: number; skipped: number }> {
+  const now = new Date();
   const rows = await db
-    .select({ memberId: memberPointAccounts.memberId, balance: memberPointAccounts.balance })
-    .from(memberPointAccounts)
-    .innerJoin(members, eq(members.id, memberPointAccounts.memberId))
+    .selectDistinct({ memberId: memberPointBatches.memberId })
+    .from(memberPointBatches)
+    .innerJoin(members, eq(members.id, memberPointBatches.memberId))
     .where(and(
-      gt(memberPointAccounts.balance, 0),
-      lte(memberPointAccounts.updatedAt, cutoff),
+      gt(memberPointBatches.remaining, 0),
+      lte(memberPointBatches.expiresAt, now),
       isNull(members.deletedAt),
     ));
 
@@ -48,16 +40,8 @@ export async function expireInactivePoints(): Promise<{ expired: number; skipped
   let skipped = 0;
   for (const row of rows) {
     try {
-      await changePoints({
-        memberId: row.memberId,
-        type: 'expire',
-        amount: -row.balance,
-        bizType: 'points_inactive_expire',
-        remark: `超过 ${days} 天无积分变动，余额自动过期`,
-      });
-      expired += 1;
+      expired += await expireMemberPointBatches(row.memberId, now);
     } catch (err) {
-      // 窗口期内发生并发变动（余额变化/乐观锁重试耗尽）则跳过，下个周期重新评估
       skipped += 1;
       logger.warn(`[MemberHousekeeping] 积分过期跳过 memberId=${row.memberId}: ${(err as Error).message}`);
     }
@@ -81,7 +65,7 @@ export async function grantBirthdayGifts(): Promise<{ points: number; coupons: n
   const birthdayMembers = await db
     .select({ id: members.id })
     .from(members)
-    .where(and(eq(members.status, 'active'), isNull(members.deletedAt), like(members.birthday, `%-${monthDay}`)));
+    .where(and(eq(members.status, 'active'), isNull(members.deletedAt), isNull(members.deactivationRequestedAt), like(members.birthday, `%-${monthDay}`)));
   if (birthdayMembers.length === 0) return { points: 0, coupons: 0, skipped: 0 };
 
   // 批量预取今年已发放的会员集合，避免循环内逐会员两次存在性查询（N+1）
@@ -98,8 +82,8 @@ export async function grantBirthdayGifts(): Promise<{ points: number; coupons: n
     giftCouponId > 0
       ? db.select({ memberId: memberCoupons.memberId }).from(memberCoupons)
         .where(and(
-          eq(memberCoupons.bizType, 'birthday'),
-          eq(memberCoupons.bizId, year),
+          eq(memberCoupons.sourceType, 'birthday'),
+          eq(memberCoupons.sourceId, year),
           inArray(memberCoupons.memberId, memberIds),
         ))
       : Promise.resolve([]),
@@ -113,7 +97,6 @@ export async function grantBirthdayGifts(): Promise<{ points: number; coupons: n
   for (const m of birthdayMembers) {
     try {
       if (giftPoints > 0 && !pointGranted.has(m.id)) {
-        await ensurePointAccount(m.id);
         await earnPoints(m.id, giftPoints, { bizType: 'birthday', bizId: year, remark: `${year} 年生日礼积分` });
         await createMemberNotification({
           memberId: m.id,
@@ -182,8 +165,9 @@ export async function notifyExpiringCoupons(): Promise<number> {
 /** 每日例行维护入口（券过期 → 积分不活跃过期 → 生日礼发放 → 券到期提醒 → 登录日志清理）*/
 export async function runMemberHousekeeping(): Promise<string> {
   const coupons_ = await expireMemberCoupons();
-  const points = await expireInactivePoints();
+  const points = await expirePointBatches();
+  const closed = await closeSettledMemberAccounts();
   const birthday = await grantBirthdayGifts();
   const expiring = await notifyExpiringCoupons();
-  return `券过期 ${coupons_} 张；积分过期 ${points.expired} 户（跳过 ${points.skipped}）；生日礼积分 ${birthday.points} 人/发券 ${birthday.coupons} 人（跳过 ${birthday.skipped}）；到期提醒 ${expiring} 条`;
+  return `券过期 ${coupons_} 张；积分过期 ${points.expired} 批（跳过 ${points.skipped} 户）；注销完成 ${closed} 户；生日礼积分 ${birthday.points} 人/发券 ${birthday.coupons} 人（跳过 ${birthday.skipped}）；到期提醒 ${expiring} 条`;
 }

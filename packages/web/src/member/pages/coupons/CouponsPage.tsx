@@ -1,9 +1,10 @@
-import { type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Tabs, TabPane, Button, Toast, Spin, Space, Tag, Modal } from '@douyinfe/semi-ui';
 import dayjs from 'dayjs';
-import type { Coupon } from '@zenith/shared/member';
+import { MEMBER_COUPON_STATUS_LABELS, type Coupon, type MemberCouponStatus } from '@zenith/shared/member';
 import { MemberPage } from '../../components/MemberPage';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useMemberAuth } from '../../hooks/useMemberAuth';
 import {
   useAvailableCoupons,
   useExchangeCoupon,
@@ -13,12 +14,25 @@ import {
   useReceiveCoupon,
 } from '../../hooks/queries';
 
-const STATUS_TAG: Record<string, ReactNode> = {
+const STATUS_TAG: Record<MemberCouponStatus, ReactNode> = {
   unused: <Tag color="green">可用</Tag>,
-  used: <Tag color="grey">已使用</Tag>,
-  expired: <Tag color="grey">已过期</Tag>,
-  frozen: <Tag color="orange">已冻结</Tag>,
+  used: <Tag color="grey">{MEMBER_COUPON_STATUS_LABELS.used}</Tag>,
+  expired: <Tag color="grey">{MEMBER_COUPON_STATUS_LABELS.expired}</Tag>,
+  reserved: <Tag color="orange">{MEMBER_COUPON_STATUS_LABELS.reserved}</Tag>,
+  revoked: <Tag color="red">{MEMBER_COUPON_STATUS_LABELS.revoked}</Tag>,
 };
+
+function useCouponRequestIds() {
+  const requests = useRef(new Map<number, string>());
+  return {
+    get(couponId: number) {
+      const requestId = requests.current.get(couponId) ?? crypto.randomUUID();
+      requests.current.set(couponId, requestId);
+      return requestId;
+    },
+    complete(couponId: number) { requests.current.delete(couponId); },
+  };
+}
 
 function couponValue(coupon: Coupon) {
   if (coupon.type === 'amount') {
@@ -114,16 +128,23 @@ function MyCoupons() {
   );
 }
 
-function AvailableCoupons() {
+function AvailableCoupons({ closing }: Readonly<{ closing: boolean }>) {
   const query = useAvailableCoupons();
   const receiveMutation = useReceiveCoupon();
+  const requestIds = useCouponRequestIds();
   const list = query.data ?? [];
 
   const receive = async (couponId: number) => {
-    await receiveMutation.mutateAsync({ body: { couponId } });
-    Toast.success('领取成功');
+    try {
+      await receiveMutation.mutateAsync({ body: { couponId, requestId: requestIds.get(couponId) } });
+      requestIds.complete(couponId);
+      Toast.success('领取成功');
+    } catch {
+      // The request client displays the failure. Reuse the request ID on retry.
+    }
   };
 
+  if (closing) return <div className="m-empty">账户正在注销，暂不能领取优惠券。</div>;
   if (query.isFetching) {
     return <div className="m-loading-wrap"><Spin /></div>;
   }
@@ -141,6 +162,7 @@ function AvailableCoupons() {
             <Button
               size="small"
               theme="solid"
+              disabled={receiveMutation.isPending && receiveMutation.variables?.body.couponId !== c.id}
               loading={receiveMutation.isPending && receiveMutation.variables?.body.couponId === c.id}
               onClick={() => receive(c.id)}
               style={{ background: 'var(--m-primary)' }}
@@ -154,10 +176,11 @@ function AvailableCoupons() {
   );
 }
 
-function ExchangeCoupons() {
+function ExchangeCoupons({ closing }: Readonly<{ closing: boolean }>) {
   const query = useExchangeableCoupons();
   const pointQuery = useMemberPointAccount();
   const exchangeMutation = useExchangeCoupon();
+  const requestIds = useCouponRequestIds();
   const list = query.data ?? [];
   const balance = pointQuery.data?.balance ?? 0;
 
@@ -169,7 +192,8 @@ function ExchangeCoupons() {
       okText: '确认兑换',
       onOk: async () => {
         try {
-          await exchangeMutation.mutateAsync({ body: { couponId: coupon.id } });
+          await exchangeMutation.mutateAsync({ body: { couponId: coupon.id, requestId: requestIds.get(coupon.id) } });
+          requestIds.complete(coupon.id);
           Toast.success('兑换成功');
         } catch {
           // memberRequest 已展示服务端错误，页面只需收住 rejected promise。
@@ -178,6 +202,7 @@ function ExchangeCoupons() {
     });
   };
 
+  if (closing) return <div className="m-empty">账户正在注销，暂不能兑换优惠券。</div>;
   if (query.isFetching) {
     return <div className="m-loading-wrap"><Spin /></div>;
   }
@@ -203,7 +228,7 @@ function ExchangeCoupons() {
                 <Button
                   size="small"
                   theme="solid"
-                  disabled={!enough}
+                  disabled={!enough || (exchangeMutation.isPending && exchangeMutation.variables?.body.couponId !== c.id)}
                   loading={exchangeMutation.isPending && exchangeMutation.variables?.body.couponId === c.id}
                   onClick={() => exchange(c)}
                   style={enough ? { background: 'var(--m-primary)' } : undefined}
@@ -221,6 +246,8 @@ function ExchangeCoupons() {
 
 export default function CouponsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['mine', 'available', 'exchange'] as const, 'mine');
+  const { member } = useMemberAuth();
+  const closing = !!member?.deactivationRequestedAt;
   return (
     <MemberPage title="我的卡券">
       <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
@@ -228,10 +255,10 @@ export default function CouponsPage() {
           <MyCoupons />
         </TabPane>
         <TabPane tab="领券中心" itemKey="available">
-          <AvailableCoupons />
+          <AvailableCoupons closing={closing} />
         </TabPane>
         <TabPane tab="积分兑换" itemKey="exchange">
-          <ExchangeCoupons />
+          <ExchangeCoupons closing={closing} />
         </TabPane>
       </Tabs>
     </MemberPage>

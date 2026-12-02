@@ -4,7 +4,7 @@ import { defineSettingsModule } from '../module-def';
 /** 会员积分与权益自动化（由后台任务全局执行，故为平台级） */
 export const memberSettingsSchema = z.object({
   pointExpireDays: z.int().min(0).max(3650).default(0)
-    .meta({ title: '积分不活跃过期天数', description: '账户超过 N 天无任何积分变动时余额自动过期清零（expire 流水可审计）；0 表示永不过期' }),
+    .meta({ title: '新发积分有效天数', description: '从积分发放时间起计算每批有效期；0 表示新发积分永久有效' }),
   birthdayPoints: z.int().min(0).max(1_000_000).default(0)
     .meta({ title: '生日礼积分', description: '生日当天自动发放（每年一次）；0 表示不发放' }),
   birthdayCouponId: z.int().positive().nullable().default(null)

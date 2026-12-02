@@ -20,9 +20,9 @@ const accountRoute = defineContractRoute(memberPointContract.account, {
 const adjustRoute = defineContractRoute(memberPointContract.adjust, {
   middleware: [idempotencyGuard({ ttlSeconds: 10 })],
   handler: async (c) => {
-    const { memberId, delta, remark } = c.req.valid('json');
+    const { memberId, delta, remark, requestId } = c.req.valid('json');
     setAuditBeforeData(c, await getPointAccountBeforeAudit(memberId));
-    const acc = await adjustPoints(memberId, delta, currentUser().userId, remark);
+    const acc = await adjustPoints(memberId, delta, currentUser().userId, remark, requestId);
     return c.json(okBody(mapPointAccount(acc), '已调整'), 200);
   },
 });

@@ -37,6 +37,8 @@ import { pageOffset } from '../../lib/pagination';
 import logger from '../../lib/logger';
 import { paymentDeductPlanSchema, paymentContractSchema, type CreatePaymentContractInput, type CreatePaymentDeductPlanInput, type PaymentContract, type PaymentContractStatus, type PaymentDeductMethod, type PaymentDeductPlan, type UpdatePaymentDeductPlanInput } from '@zenith/shared/payment';
 import { PAYMENT_METHOD_CHANNEL, paymentDeductPlanContract, paymentSigningContract } from '@zenith/shared/payment';
+import { MEMBER_RENEWAL_BIZ_TYPE } from '@zenith/shared/member';
+import { lockPaymentMemberForActivityWithin } from '../member/member-activity';
 import { pickEntity } from '../../lib/entity-map';
 
 const ACTIVE_CONTRACT_STATUSES: PaymentContractStatus[] = ['pending', 'unknown', 'signed', 'paused'];
@@ -357,6 +359,9 @@ export async function signContract(input: SignContractInput): Promise<SignContra
   let row: PaymentContractRow;
   try {
     row = await db.transaction(async (tx) => {
+      if (input.bizType === MEMBER_RENEWAL_BIZ_TYPE) {
+        await lockPaymentMemberForActivityWithin(tx, input.bizId, tenantId);
+      }
       const contractNo = await allocateBusinessNumber(tx, { scene: 'payment.contract', tenantId, allocationKey });
       const [created] = await tx
       .insert(paymentContracts)
@@ -670,6 +675,9 @@ export async function executeDeduction(input: PaymentContractRow): Promise<Deduc
   let shouldCallProvider: boolean;
   try {
     ({ order, contract: claimedContract, shouldCallProvider } = await db.transaction(async (tx) => {
+      const member = row.bizType === MEMBER_RENEWAL_BIZ_TYPE
+        ? await lockPaymentMemberForActivityWithin(tx, row.bizId, row.tenantId, { allowClosing: true })
+        : null;
       // Lock and re-read the contract so the period sequence is allocated from
       // the latest committed success count, even when cron and a manual retry
       // race each other.
@@ -718,6 +726,7 @@ export async function executeDeduction(input: PaymentContractRow): Promise<Deduc
         // provider idempotency key. Pending/paying/unknown orders are never
         // sent again: query/recovery must decide their outcome first.
         if (existingOrder.status === 'failed') {
+          if (member?.deactivationRequestedAt) throw new HTTPException(409, { message: '会员正在注销，暂不能重试代扣' });
           const [retryOrder] = await tx.update(paymentOrders).set({
             status: 'pending',
             channelTradeNo: null,
@@ -737,6 +746,7 @@ export async function executeDeduction(input: PaymentContractRow): Promise<Deduc
         return { order: existingOrder, contract: lockedContract, shouldCallProvider: false };
       }
 
+      if (member?.deactivationRequestedAt) throw new HTTPException(409, { message: '会员正在注销，暂不能发起新代扣' });
       const intent = await ensurePaymentIntentWithin(tx, {
         tenantId: lockedContract.tenantId, appId: lockedContract.appId, environment: contractConfig.sandbox ? 'sandbox' : 'production',
         kind: 'deduction', bizType: lockedContract.bizType, bizId: lockedContract.bizId,

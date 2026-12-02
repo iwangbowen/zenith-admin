@@ -12,6 +12,8 @@ export const memberPointAccountSchema = z.object({
   frozen: z.int(),
   totalEarned: z.int(),
   totalSpent: z.int(),
+  nextExpiry: z.object({ amount: z.int().positive(), expiresAt: z.string() }).nullable().optional()
+    .meta({ description: '最近一个到期时间及对应的剩余积分' }),
 }).meta({ id: 'MemberPointAccount' });
 
 export type MemberPointAccount = z.infer<typeof memberPointAccountSchema>;

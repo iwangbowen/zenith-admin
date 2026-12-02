@@ -37,6 +37,7 @@ import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
 import { useListPage } from '@/hooks/useListPage';
 import { usePermission } from '@/hooks/usePermission';
+import EntityRefBadge from '@/components/entity-relations/EntityRefBadge';
 
 const PAGE_SIZE = 20;
 const MAX_CONDITIONS = 10;
@@ -513,7 +514,9 @@ export default function AnalyticsSegmentsTab() {
     { title: 'distinctId', dataIndex: 'distinctId' },
     { title: '身份类型', dataIndex: 'identityType', width: 100 },
     { title: '管理员 ID', dataIndex: 'userId', width: 100, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
-    { title: '会员 ID', dataIndex: 'memberId', width: 100, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
+    { title: '会员 ID', dataIndex: 'memberId', width: 100, render: (v: number | null) => v === null ? EMPTY_PLACEHOLDER : (
+      <EntityRefBadge entityRef={{ type: 'member.member', key: String(v) }} capabilities={{ view: true, open: hasPermission('member:member:list') }}>{v}</EntityRefBadge>
+    ) },
     dateTimeColumn('快照时间', 'snapshotAt'),
   ];
 

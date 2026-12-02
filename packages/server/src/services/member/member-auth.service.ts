@@ -46,6 +46,7 @@ import { ANALYTICS_EVENT_NAMES } from '@zenith/shared/analytics';
 import { isTenantActive } from '../../lib/tenant';
 import { withPagination } from '../../lib/where-helpers';
 import { pickEntity } from '../../lib/entity-map';
+import { requestMemberDeactivation } from './member-deactivation.service';
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 export function mapMember(
@@ -519,7 +520,7 @@ export async function resetMemberPassword(input: MemberResetPasswordInput): Prom
  * 会员自助注销：验证身份（已设密码验密码；否则手机号 + 短信验证码）后软删除并踢下线。
  * 数据保留（积分/钱包流水、券码、签到），标识符因部分唯一索引立即可再次注册。
  */
-export async function deactivateMyAccount(input: { password?: string; smsCode?: string }): Promise<void> {
+export async function deactivateMyAccount(input: { password?: string; smsCode?: string }) {
   const { memberId } = currentMember();
   const [member] = await db.select().from(members)
     .where(and(eq(members.id, memberId), isNull(members.deletedAt))).limit(1);
@@ -536,6 +537,5 @@ export async function deactivateMyAccount(input: { password?: string; smsCode?: 
     if (!ok) throw new HTTPException(400, { message: '验证码错误或已过期' });
   }
 
-  await forceLogoutAllByMember(memberId);
-  await db.update(members).set({ deletedAt: new Date() }).where(eq(members.id, memberId));
+  return requestMemberDeactivation(memberId, current);
 }

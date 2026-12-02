@@ -27,6 +27,14 @@ const iotAlarmSummary = z.object({ status: z.enum(IOT_ALARM_STATUSES), level: z.
 
 /** Safe timeline summaries only: provider payloads, addresses and form/comment bodies never enter this catalog. */
 export const DOMAIN_EVENT_CATALOG = {
+  'member.growth.changed': {
+    permission: 'member:member:list',
+    summarySchema: z.object({
+      reason: z.enum(['checkin', 'makeup', 'admin']),
+      growthBefore: z.int().nonnegative(), growthAfter: z.int().nonnegative(),
+      levelBefore: z.int().positive().nullable(), levelAfter: z.int().positive().nullable(),
+    }),
+  },
   'payment.succeeded': { permission: 'payment:order:list', summarySchema: paymentSummary },
   'payment.closed': { permission: 'payment:order:list', summarySchema: paymentSummary },
   'payment.failed': { permission: 'payment:order:list', summarySchema: paymentSummary },

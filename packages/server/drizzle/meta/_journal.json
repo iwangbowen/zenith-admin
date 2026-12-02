@@ -120,6 +120,13 @@
       "when": 1796189241370,
       "tag": "0016_thankful_jean_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796193737110,
+      "tag": "0017_member_asset_lifecycle",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Button, Form } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Coins } from 'lucide-react';
@@ -47,9 +47,13 @@ export default function MemberPointsPage() {
     ...filterQuery,
   });
   const adjustMutation = useAdjustMemberPoints();
+  const adjustment = useRef<{ payload: string; requestId: string } | null>(null);
   const adjustSave = useMemo(() => ({
     mutateAsync: async ({ values }: { id?: number; values: AdjustPointFormValues }) => {
-      await adjustMutation.mutateAsync({ body: values });
+      const payload = JSON.stringify([values.memberId, values.delta, values.remark]);
+      if (adjustment.current?.payload !== payload) adjustment.current = { payload, requestId: crypto.randomUUID() };
+      await adjustMutation.mutateAsync({ body: { ...values, requestId: adjustment.current.requestId } });
+      adjustment.current = null;
       return { id: 0 };
     },
     isPending: adjustMutation.isPending,
@@ -77,7 +81,7 @@ export default function MemberPointsPage() {
         filterTitle="积分流水筛选"
         create={(
           hasPermission('member:point:adjust') ? (
-            <Button type="primary" icon={<Coins size={14} />} onClick={adjustModal.openCreate}>调整积分</Button>
+            <Button type="primary" icon={<Coins size={14} />} onClick={() => { adjustment.current = null; adjustModal.openCreate(); }}>调整积分</Button>
           ) : null
         )}
       />

@@ -5,6 +5,7 @@ import { workflowDefinitionVersions } from './schema/workflow';
 import { captureCmsModelVersion } from '../services/cms/cms-design-versions.service';
 import { initializeCmsContentWorkingCopy, freezeCmsContentRevision, approveCmsRevision } from '../services/cms/cms-content-revisions.service';
 import { cmsContentWorkingCopies } from './schema/cms-revisions';
+import { memberPointBatches } from './schema/member';
 import { db } from './index';
 import { wikiSpaces, wikiSpaceMembers, wikiTags, wikiTemplates, wikiDocs, wikiDocVersions, wikiDocTags, wikiComments, wikiSearchLogs, users, menus, roles, roleMenus, userRoles, dicts, dictItems, fileStorageConfigs, departments, positions, userPositions, cronJobs, rateLimitRules, regions, tenants, tenantPackages, tenantPackageFeatures, emailTemplates, smsConfigs, smsTemplates, inAppTemplates, tags, dataMaskPolicies, monitorAlertRules, clientApps, memberLevels, memberTags, members, memberPointAccounts, memberPointTransactions, memberWallets, coupons, memberCoupons, checkinRules, checkinSettings, checkinMilestones, workflowCategories, workflowForms, workflowDataSources, workflowConnectors, workflowTemplates, workflowDefinitions, aiPromptTemplates, identityPermissionPolicies, paymentMethodConfigs, paymentDeductPlans, mpAccounts, mpTags, mpFans, mpMessages, mpAutoReplies, mpMenus, mpMaterials, mpDrafts, mpMessageTemplates, mpBroadcasts, mpQrcodes, mpKfAccounts, mpKfSessions, mpKfSessionEvents, mpKfRoutingConfigs, mpConditionalMenus, channels, channelQuickReplies, reportDatasources, reportDatasets, reportDashboards, apiScopes, ratePlans, reportPrintTemplates, ruleDecisionTables, ruleDecisionFlows, ruleLists, ruleListItems, ruleScorecards, reportFolders, reportEnvironments, reportMetrics, reportDqRules, reportQueryQuotas, reportSlaRules, reportAssetTemplates, reportFillTemplates, analyticsEventMeta, analyticsSites, asyncTaskItems, asyncTasks, cmsSites, cmsSiteInheritances, cmsModels, cmsModelFields, cmsChannels, cmsDistributionRules, cmsContents, cmsTags, cmsContentTags, cmsContentChannels, cmsContentRelations, cmsContentVersions, cmsFriendLinkGroups, cmsFriendLinks, cmsAdSlots, cmsAds, cmsAdEvents, cmsForms, cmsSensitiveWords, cmsErrorProneWords, cmsLinkWords, cmsComments, cmsSiteUsers, cmsChannelUsers, cmsInteractions, cmsInteractionQuestions, cmsInteractionResponses, cmsInteractionAnswers, cmsMemberSubscriptions, cmsResources, cmsResourceFolders, cmsResourceRefs, cmsSearchWords, cmsHotwordGroups, cmsHotwords, cmsCollectRules, cmsCollectItems, cmsWidgets, cmsWidgetRefs, cmsWidgetSourceRefs, cmsPages, cmsPageBlockAcls, cmsPublishArtifacts } from './schema';
 import { hashPassword } from '../lib/password';
@@ -748,14 +749,25 @@ async function seedRest() {
       registerSource: 'seed',
     }).returning({ id: members.id });
     // 初始化积分账户（赠送 100 积分）+ 流水
-    await db.insert(memberPointAccounts).values({ memberId: demoMember.id, balance: 100, totalEarned: 100 });
-    await db.insert(memberPointTransactions).values({ memberId: demoMember.id, type: 'earn', amount: 100, balanceAfter: 100, bizType: 'register', remark: '注册赠送积分' });
+    await db.transaction(async (tx) => {
+      await tx.insert(memberPointAccounts).values({ memberId: demoMember.id, balance: 100, totalEarned: 100 });
+      const [grant] = await tx.insert(memberPointTransactions).values({
+        memberId: demoMember.id, type: 'earn', amount: 100, balanceAfter: 100,
+        bizType: 'register', bizId: String(demoMember.id), remark: '注册赠送积分',
+      }).returning({ id: memberPointTransactions.id });
+      await tx.insert(memberPointBatches).values({ memberId: demoMember.id, grantTransactionId: grant.id, remaining: 100 });
+    });
     await db.insert(memberWallets).values({ memberId: demoMember.id, balance: 0 });
     // 发放一张优惠券
-    const [firstCoupon] = await db.select({ id: coupons.id, validDays: coupons.validDays }).from(coupons).limit(1);
+    const [firstCoupon] = await db.select().from(coupons).limit(1);
     if (firstCoupon) {
       const expireAt = firstCoupon.validDays ? new Date(Date.now() + firstCoupon.validDays * 86_400_000) : null;
-      await db.insert(memberCoupons).values({ couponId: firstCoupon.id, memberId: demoMember.id, code: 'SEEDCOUPON0001', status: 'unused', expireAt });
+      const { name, type, faceValue, threshold, maxDiscount } = firstCoupon;
+      await db.insert(memberCoupons).values({
+        couponId: firstCoupon.id, memberId: demoMember.id, code: 'SEEDCOUPON0001', status: 'unused', expireAt,
+        validFrom: firstCoupon.validType === 'fixed' ? firstCoupon.validStart : null,
+        terms: { name, type, faceValue, threshold, maxDiscount },
+      });
       await db.update(coupons).set({ issuedQuantity: sql`${coupons.issuedQuantity} + 1` }).where(eq(coupons.id, firstCoupon.id));
     }
     logger.info('  ✔ Demo member seeded (13800138000 / 123456)');

@@ -33,6 +33,8 @@ import { assertMethodEnabled } from './payment-method.service';
 import { recordPaymentException } from './payment-exception.service';
 import { assertNoPendingRiskReview, evaluateRisk, recordRiskHit, suspendOrderForReview, type RiskCheckInput } from './payment-risk.service';
 import { lockCouponForPayment, releaseCouponForPaymentWithin, type CouponLockResult } from './payment-coupon.service';
+import { lockPaymentMemberForActivityWithin } from '../member/member-activity';
+import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE } from '@zenith/shared/member';
 import { resolveApplicationChannelConfig } from './payment-apps.service';
 import { assertPaymentEngineConfig, resolvePaymentChannelConfig } from './payment-channel-config-resolver';
 import type { DbExecutor, DbTransaction } from '../../db/types';
@@ -185,7 +187,7 @@ async function markOrderClosed(order: PaymentOrderRow, options: { replacement?: 
       .returning();
     if (updated.length === 0) return false;
     if (options.replacement) {
-      if (order.memberCouponId != null) await releaseCouponForPaymentWithin(tx, order.memberCouponId);
+      if (order.memberCouponId != null) await releaseCouponForPaymentWithin(tx, order.memberCouponId, order.orderNo);
       return true;
     }
     const finalOrder = updated[0];
@@ -397,6 +399,9 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   }
   const [operator] = user ? await db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, user.userId)).limit(1) : [];
   const claimed = await db.transaction(async (tx) => {
+    const member = (input.bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE || input.bizType === MEMBER_RENEWAL_BIZ_TYPE)
+      ? await lockPaymentMemberForActivityWithin(tx, input.bizId, tenantId, { allowClosing: true })
+      : null;
     const lockedIntent = await ensurePaymentIntentWithin(tx, intentInput);
     if (lockedIntent.cancelledAt) throw new HTTPException(409, { message: '支付单已取消' });
     if (await findSuccessfulAttempt(tx, lockedIntent)) throw new HTTPException(409, { message: '该业务应收已支付' });
@@ -425,14 +430,15 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
     }
 
     if (!riskDecision) throw new HTTPException(409, { message: '渠道尝试已变化，请重新提交' });
-    let coupon: CouponLockResult | null = null;
-    if (input.memberCouponId != null) {
-      if (input.couponMemberId == null) throw new HTTPException(400, { message: '用券支付缺少会员上下文' });
-      coupon = await lockCouponForPayment(input.memberCouponId, input.couponMemberId, input.amount, tx);
-    }
+    if (member?.deactivationRequestedAt) throw new HTTPException(409, { message: '会员正在注销，暂不能发起新支付' });
     const orderNo = await allocateBusinessNumber(tx, {
       scene: 'payment.order', tenantId, allocationKey: `request:${randomUUID()}`, context: { requestHash },
     });
+    let coupon: CouponLockResult | null = null;
+    if (input.memberCouponId != null) {
+      if (input.couponMemberId == null) throw new HTTPException(400, { message: '用券支付缺少会员上下文' });
+      coupon = await lockCouponForPayment(input.memberCouponId, input.couponMemberId, input.amount, orderNo, tx);
+    }
     const [attempt] = await tx.insert(paymentOrders).values({
       intentId: lockedIntent.id, orderNo, outTradeNo: orderNo, bizType: input.bizType, bizId: input.bizId,
       subject: input.subject, body: input.body ?? null, amount: input.amount - (coupon?.discount ?? 0),
@@ -626,7 +632,7 @@ async function markOrderFailedAfterQuery(order: PaymentOrderRow, replacement = f
       .returning();
     if (!failed) return { row: order, eventId: null };
     if (replacement) {
-      if (order.memberCouponId != null) await releaseCouponForPaymentWithin(tx, order.memberCouponId);
+      if (order.memberCouponId != null) await releaseCouponForPaymentWithin(tx, order.memberCouponId, order.orderNo);
       return { row: failed, eventId: null };
     }
     const eventId = await recordEvent(tx, {
@@ -972,6 +978,9 @@ export async function refund(input: CreateRefundInput & {
 
   // ── 原子校验 + 插入（事务内 SELECT FOR UPDATE 防并发超退） ──────────────────
   const refundResult = await db.transaction(async (tx) => {
+    if (order.bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE || order.bizType === MEMBER_RENEWAL_BIZ_TYPE) {
+      await lockPaymentMemberForActivityWithin(tx, order.bizId, order.tenantId, { allowClosing: true });
+    }
     await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);
     const exactTenant = exactTenantCondition(paymentRefunds.tenantId, order.tenantId);
     const [raced] = await tx

@@ -16,11 +16,12 @@ import {
 } from '@zenith/shared/member';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem, updateItem } from '@/mocks/utils/crud';
-import { badRequest, notFound, nextIdFrom } from '@/mocks/utils/handlers';
+import { badRequest, conflict, notFound, nextIdFrom } from '@/mocks/utils/handlers';
 import { mockDateTime } from '../utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
 import {
   memberView,
+  mockMemberGrowthEvents,
   mockMembers,
   mockMemberLevels,
   mockMemberTags,
@@ -151,6 +152,8 @@ export const memberAdminHandlers = [
   mock(memberContract.resetPassword, ({ ok }) => ok(null, '密码已重置')),
   mock(memberContract.adjustGrowth, ({ params, body, ok }) => {
     const m = requireItem(mockMembers, params.id, '会员不存在', { status: 404 });
+    const growthBefore = m.growthValue;
+    const levelBefore = m.levelId;
     m.growthValue = Math.max(0, m.growthValue + body.delta);
     // 与后端一致：按成长值门槛自动重定级
     const lvl = [...mockMemberLevels]
@@ -158,6 +161,14 @@ export const memberAdminHandlers = [
       .sort((a, b) => b.growthThreshold - a.growthThreshold)[0];
     m.levelId = lvl?.id ?? null;
     m.levelName = lvl?.name ?? null;
+    if (growthBefore !== m.growthValue || levelBefore !== m.levelId) {
+      const sourceRef = { type: 'member.member', key: String(m.id) } as const;
+      mockMemberGrowthEvents.push({
+        id: `member-growth:${mockMemberGrowthEvents.length + 1}`, eventType: 'member.growth.changed', occurredAt: new Date().toISOString(),
+        sourceRef, subjectRefs: [{ ...sourceRef, role: 'primary' }], visibility: 'restricted',
+        payload: { reason: 'admin', growthBefore, growthAfter: m.growthValue, levelBefore, levelAfter: m.levelId },
+      });
+    }
     return ok(memberView(m), '已调整');
   }),
   mock(memberContract.setTags, ({ params, body, ok }) => {
@@ -263,6 +274,14 @@ export const memberAdminHandlers = [
   }),
   mock(memberPointContract.account, ({ params, ok }) => ok({ ...mockMemberPointAccount, memberId: params.id })),
   mock(memberPointContract.adjust, ({ body, ok }) => {
+    const previous = body.requestId && mockMemberPointTxs.find((row) => row.memberId === body.memberId
+      && row.bizType === 'admin_adjust' && row.bizId === body.requestId);
+    if (previous) {
+      return previous.amount === body.delta
+        ? ok({ ...mockMemberPointAccount, memberId: body.memberId }, '已调整')
+        : conflict('同一积分来源的变动量不一致', { status: 409 });
+    }
+    if (mockMemberPointAccount.balance + body.delta < 0) return badRequest('积分余额不足', { status: 400 });
     mockMemberPointAccount.balance += body.delta;
     if (body.delta > 0) mockMemberPointAccount.totalEarned += body.delta;
     else mockMemberPointAccount.totalSpent += -body.delta;
@@ -273,7 +292,7 @@ export const memberAdminHandlers = [
       amount: body.delta,
       balanceAfter: mockMemberPointAccount.balance,
       bizType: 'admin_adjust',
-      bizId: null,
+      bizId: body.requestId ?? null,
       remark: body.remark ?? null,
       memberName: mockMembers.find((m) => m.id === body.memberId)?.nickname,
       createdAt: mockDateTime(),
@@ -330,8 +349,9 @@ export const memberAdminHandlers = [
   }),
   mock(couponContract.revokeRecord, ({ params, ok }) => {
     const mc = requireItem(mockMemberCoupons, params.id, '领券记录不存在', { status: 404 });
-    if (mc.status === 'used') return badRequest('已使用的券不可作废', { status: 400 });
-    mc.status = 'frozen';
+    if (mc.status === 'revoked') return ok(null, '券码已作废');
+    if (mc.status !== 'unused') return conflict('只有未使用且未被订单占用的券可作废', { status: 409 });
+    mc.status = 'revoked';
     return ok(null, '券码已作废');
   }),
   mock(couponContract.byCode, ({ params, ok }) => {
