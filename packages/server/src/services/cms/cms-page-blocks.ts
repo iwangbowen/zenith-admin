@@ -1,6 +1,6 @@
 import { cmsGenerationNow } from './cms-generation-context';
-import { CMS_PAGE_BLOCK_TYPES, cmsPageImageOptionsSchema, cmsPagePresetSourceSchema, isValidCmsAssetUrl, isValidCmsLink } from '@zenith/shared/cms';
-import type { CmsPageBlock, CmsPageBlockType } from '@zenith/shared/cms';
+import { CMS_PAGE_BLOCK_AUDIENCES, CMS_PAGE_BLOCK_TYPES, cmsPageImageOptionsSchema, cmsPagePresetSourceSchema, isValidCmsAssetUrl, isValidCmsLink } from '@zenith/shared/cms';
+import type { CmsPageBlock, CmsPageBlockAudience, CmsPageBlockType } from '@zenith/shared/cms';
 import { HTTPException } from 'hono/http-exception';
 import { isDeepStrictEqual } from 'node:util';
 import dayjs from 'dayjs';
@@ -75,7 +75,7 @@ export function sanitizeCmsPageBlocks(value: unknown): CmsPageBlock[] {
       }
       const rawDisplay = display as Record<string, unknown>;
       const audience = rawDisplay.audience ?? 'always';
-      if (!['always', 'guest', 'member'].includes(String(audience))) {
+      if (typeof audience !== 'string' || !CMS_PAGE_BLOCK_AUDIENCES.includes(audience as CmsPageBlockAudience)) {
         throw new HTTPException(400, { message: `第 ${index + 1} 个页面区块受众条件无效` });
       }
       const startAt = rawDisplay.startAt == null ? null : String(rawDisplay.startAt);
@@ -90,7 +90,7 @@ export function sanitizeCmsPageBlocks(value: unknown): CmsPageBlock[] {
         throw new HTTPException(400, { message: `第 ${index + 1} 个页面区块结束时间不能早于开始时间` });
       }
       displayCondition = {
-        audience: audience as 'always' | 'guest' | 'member',
+        audience: audience as CmsPageBlockAudience,
         ...(startAt ? { startAt } : {}),
         ...(endAt ? { endAt } : {}),
       };
@@ -108,16 +108,21 @@ export function sanitizeCmsPageBlocks(value: unknown): CmsPageBlock[] {
 export function cmsPageRequiresDynamic(blocks: readonly CmsPageBlock[]): boolean {
   return blocks.some((block) => {
     const audience = block.displayCondition?.audience ?? 'always';
-    return audience === 'guest'
-      || audience === 'member'
+    return audience !== 'always'
       || !!block.displayCondition?.startAt
       || !!block.displayCondition?.endAt;
   });
 }
 
+export function hasCmsPageDynamicAudience(page: { requiresDynamic: boolean; blocks: unknown }): boolean {
+  return page.requiresDynamic || cmsPageRequiresDynamic(Array.isArray(page.blocks) ? page.blocks as CmsPageBlock[] : []);
+}
+
+type CmsPageBlockViewer = { member: boolean; vip?: boolean; now?: Date | string | number };
+
 export function isCmsPageBlockVisible(
   block: CmsPageBlock,
-  viewer: { member: boolean; now?: Date | string | number },
+  viewer: CmsPageBlockViewer,
 ): boolean {
   const condition = block.displayCondition;
   if (!condition) return true;
@@ -126,12 +131,13 @@ export function isCmsPageBlockVisible(
   if (condition.endAt && now.isAfter(dayjs(condition.endAt))) return false;
   if (condition.audience === 'guest') return !viewer.member;
   if (condition.audience === 'member') return viewer.member;
-  return true;
+  if (condition.audience === 'vip') return viewer.member && viewer.vip === true;
+  return condition.audience === 'always';
 }
 
 export function filterCmsPageBlocksForViewer(
   blocks: readonly CmsPageBlock[],
-  viewer: { member: boolean; now?: Date | string | number },
+  viewer: CmsPageBlockViewer,
 ): CmsPageBlock[] {
   return blocks.filter((block) => isCmsPageBlockVisible(block, viewer));
 }

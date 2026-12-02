@@ -155,7 +155,7 @@ describe('CMS Stage 4 MSW handlers', () => {
         id: block.id,
         type: block.type,
         props: block.props,
-        displayCondition: index === 0 ? { audience: 'member' } : block.displayCondition,
+        displayCondition: index === 0 ? { audience: 'vip' } : block.displayCondition,
       })),
     });
     expect((updated.body as { data: { requiresDynamic: boolean } }).data.requiresDynamic).toBe(true);

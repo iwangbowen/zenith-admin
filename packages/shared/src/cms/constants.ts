@@ -366,12 +366,13 @@ export const CMS_DEVICE_TYPE_LABELS: Record<(typeof CMS_DEVICE_TYPES)[number], s
 
 export const CMS_DEVICE_TYPE_OPTIONS = createLabelOptionsFromMap(CMS_DEVICE_TYPE_LABELS);
 
-export const CMS_PAGE_BLOCK_AUDIENCES = ['always', 'guest', 'member'] as const;
+export const CMS_PAGE_BLOCK_AUDIENCES = ['always', 'guest', 'member', 'vip'] as const;
 
 export const CMS_PAGE_BLOCK_AUDIENCE_LABELS: Record<(typeof CMS_PAGE_BLOCK_AUDIENCES)[number], string> = {
   always: '所有访客',
   guest: '仅游客',
   member: '仅登录会员',
+  vip: '仅有效 VIP 会员',
 };
 
 export const CMS_PAGE_BLOCK_AUDIENCE_OPTIONS = createLabelOptionsFromMap(CMS_PAGE_BLOCK_AUDIENCE_LABELS);

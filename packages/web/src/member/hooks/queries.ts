@@ -301,6 +301,36 @@ export function useMyRenewal(applicationId?: number) {
   ));
 }
 
+export function useMyVipStatus() {
+  return useQuery(apiQueryOptions(memberRenewalContract.status, undefined, { requestOptions: memberClient }));
+}
+
+export function useVipPurchaseOffer() {
+  return useQuery(apiQueryOptions(memberRenewalContract.purchaseOffer, undefined, { requestOptions: memberClient }));
+}
+
+export function usePurchaseVip() {
+  return useApiMutation(memberRenewalContract.purchase, {
+    requestOptions: memberClient,
+    invalidate: (qc) => void qc.invalidateQueries({ queryKey: contractKey(memberSelfContract.paymentOrders) }),
+  });
+}
+
+export function useMemberPaymentOrders(query: NonNullable<QueryOf<typeof memberSelfContract.paymentOrders>>) {
+  return useQuery(apiQueryOptions(memberSelfContract.paymentOrders, { query }, {
+    requestOptions: memberClient,
+    refetchInterval: (entry) => entry.state.data?.list.some((item) =>
+      item.fulfillmentStatus === 'pending' || ['pending', 'paying', 'unknown', 'refunding'].includes(item.status)) ? 5_000 : false,
+  }));
+}
+
+export function useMemberRechargeQuote(amount: number, enabled: boolean) {
+  return useQuery(apiQueryOptions(memberSelfContract.rechargeQuote, { query: { amount } }, {
+    enabled: enabled && amount > 0,
+    requestOptions: silentMemberClient,
+  }));
+}
+
 export function useRenewalPlans(applicationId?: number) {
   return useQuery(apiQueryOptions(
     memberRenewalContract.plans,
@@ -312,6 +342,8 @@ export function useRenewalPlans(applicationId?: number) {
 /** 签约 / 扣款改变协议状态与 VIP 到期时间（会员资料中的 vipExpireAt） */
 function invalidateRenewal(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: contractKey(memberRenewalContract.info) });
+  void qc.invalidateQueries({ queryKey: contractKey(memberRenewalContract.status) });
+  void qc.invalidateQueries({ queryKey: contractKey(memberSelfContract.paymentOrders) });
   void qc.invalidateQueries({ queryKey: memberKeys.me });
 }
 

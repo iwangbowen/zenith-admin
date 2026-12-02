@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { dateRangeBound, idParam, paginated, paginationQuery, queryBool, queryEnum } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
-import { PAYMENT_CASHIER_METHODS, PAYMENT_CHANNELS, PAYMENT_DEDUCT_METHODS, PAYMENT_METHODS } from '../../payment/constants';
+import { PAYMENT_CASHIER_METHODS, PAYMENT_CHANNELS, PAYMENT_DEDUCT_METHODS, PAYMENT_METHODS, PAYMENT_ORDER_STATUSES } from '../../payment/constants';
 import { MEMBER_COUPON_STATUSES, POINT_TX_TYPES, WALLET_TX_TYPES } from '../constants';
 import { memberCouponTemplateSchema, memberMakeupCheckinSchema, memberWalletRechargeSchema } from '../validation';
 import { couponSchema, memberCouponSchema } from './coupons';
@@ -50,6 +50,20 @@ export const memberPaymentApplicationOptionSchema = z.object({
 }).meta({ id: 'MemberPaymentApplicationOption' });
 
 export type MemberPaymentApplicationOption = z.infer<typeof memberPaymentApplicationOptionSchema>;
+
+export const memberPaymentOrderSchema = z.object({
+  orderNo: z.string(),
+  type: z.enum(['recharge', 'vip']),
+  amount: z.int(),
+  paidAmount: z.int().nullable(),
+  refundAmount: z.int(),
+  status: z.enum(PAYMENT_ORDER_STATUSES),
+  fulfillmentStatus: z.enum(['pending', 'completed', 'revoked', 'not_applicable']),
+  createdAt: z.string(),
+  paidAt: z.string().nullable(),
+});
+
+export type MemberPaymentOrder = z.infer<typeof memberPaymentOrderSchema>;
 
 /** 会员站内通知 */
 export const memberNotificationSchema = z.object({
@@ -111,8 +125,14 @@ export const memberSelfContract = defineContract('/api/member', {
   pointTransactions: op.get('/points/transactions', { query: memberPointTransactionQuery, response: paginated(memberPointTransactionSchema), summary: '我的积分流水' }),
   wallet: op.get('/wallet', { response: memberWalletSchema, summary: '我的钱包' }),
   paymentOptions: op.get('/payment-options', { response: z.array(memberPaymentApplicationOptionSchema), summary: '会员可用支付应用与方式' }),
+  paymentOrders: op.get('/payment-orders', { query: paginationQuery, response: paginated(memberPaymentOrderSchema), summary: '我的充值、VIP 及退款订单' }),
   walletTransactions: op.get('/wallet/transactions', { query: memberWalletTransactionQuery, response: paginated(memberWalletTransactionSchema), summary: '我的钱包流水' }),
   recharge: op.post('/wallet/recharge', { body: memberWalletRechargeSchema, response: memberWalletRechargeResultSchema, summary: '发起钱包充值' }),
+  rechargeQuote: op.get('/wallet/recharge-quote', {
+    query: z.object({ amount: z.coerce.number().int().positive().max(100_000_000) }),
+    response: z.array(z.object({ id: z.int(), name: z.string(), discount: z.int().nonnegative(), reason: z.string().nullable() })),
+    summary: '钱包充值适用优惠券与优惠金额',
+  }),
   // 等级体系属于公开营销信息（落地页「等级体系」也要展示），不做登录门槛
   levels: op.get('/levels', { response: z.array(memberLevelSchema), summary: '会员等级权益列表', public: true }),
   benefits: op.get('/benefits', { response: memberBenefitsSchema, summary: '我的权益（折扣与升级进度）' }),

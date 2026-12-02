@@ -6,6 +6,8 @@ import {
   cmsPageRequiresDynamic,
   filterCmsPageBlocksForStatic,
   filterCmsPageBlocksForViewer,
+  hasCmsPageDynamicAudience,
+  sanitizeCmsPageBlocks,
 } from './cms-page-blocks';
 
 const blocks: CmsPageBlock[] = [
@@ -67,9 +69,9 @@ describe('CMS Stage4 page block ACL and display security', () => {
     ]);
     expect(frontend).toContain('resolveDynamicCmsPageForPath');
     expect(frontend).toContain("if (!runtimeBlocked && !dynamicPage && !isPreview");
-    expect(frontend).toContain("'Cache-Control': 'private, no-store'");
+    expect(frontend).toContain("c.header('Cache-Control', 'private, no-store')");
     expect(staticService).toContain('refreshHomeStatic');
-    expect(staticService).toContain('takeover?.requiresDynamic');
+    expect(staticService).toContain('hasCmsPageDynamicAudience(takeover)');
     expect(blockRenderer).not.toContain('data-cms-date-block');
     expect(blockRenderer).not.toContain('DATE_CONDITION_SCRIPT');
     expect(pagesService).toContain('decorateCmsPageBlocksBatch(rows)');
@@ -77,5 +79,20 @@ describe('CMS Stage4 page block ACL and display security', () => {
       .toBeLessThan(pagesService.indexOf(".for('update')", pagesService.indexOf('export async function updateCmsPage')));
     expect(aclService).toContain('.innerJoin(roles, eq(userRoles.roleId, roles.id))');
     expect(aclService).toContain("eq(roles.status, 'enabled')");
+  });
+
+  it('stores VIP rules and excludes VIP contents from guest, ordinary-member and static rendering', () => {
+    const vipBlocks = sanitizeCmsPageBlocks([{
+      id: 'vip', type: 'richtext', props: { html: '<p>VIP payload</p>' },
+      displayCondition: { audience: 'vip', startAt: '2026-01-01 00:00:00', endAt: '2026-12-31 23:59:59' },
+    }]);
+    expect(vipBlocks[0].displayCondition?.audience).toBe('vip');
+    expect(hasCmsPageDynamicAudience({ requiresDynamic: false, blocks: vipBlocks })).toBe(true);
+    const now = '2026-06-01 00:00:00';
+    expect(filterCmsPageBlocksForViewer(vipBlocks, { member: false, vip: true, now })).toEqual([]);
+    expect(filterCmsPageBlocksForViewer(vipBlocks, { member: true, vip: false, now })).toEqual([]);
+    expect(filterCmsPageBlocksForViewer(vipBlocks, { member: true, vip: true, now })).toEqual(vipBlocks);
+    expect(filterCmsPageBlocksForViewer(vipBlocks, { member: true, vip: true, now: '2027-01-01 00:00:00' })).toEqual([]);
+    expect(filterCmsPageBlocksForStatic(vipBlocks)).toEqual([]);
   });
 });

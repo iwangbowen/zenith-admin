@@ -26,7 +26,7 @@ function transaction(rows: unknown[][]) {
   const updates: Array<Record<string, unknown>> = [];
   const tx = {
     select: vi.fn(() => chain(rows.shift() ?? [])),
-    insert: vi.fn(() => { const q = chain(); q.values = vi.fn((v: Record<string, unknown>) => { writes.push(v); return q; }); return q; }),
+    insert: vi.fn(() => { const q = chain([{ id: 1 }]); q.values = vi.fn((v: Record<string, unknown>) => { writes.push(v); return q; }); return q; }),
     update: vi.fn(() => { const q = chain([{ id: 1 }]); q.set = vi.fn((v: Record<string, unknown>) => { updates.push(v); return q; }); return q; }),
     execute: vi.fn(async () => []),
   };
@@ -35,7 +35,7 @@ function transaction(rows: unknown[][]) {
 const paidAt = new Date('2026-10-29T01:00:00Z');
 const recharge = { eventId: 'paid-fact', bizId: '17', orderNo: 'PAID-1', amount: 9000, originalAmount: 10000, appId: 9, tenantId: 7 };
 const wallet = { id: 1, memberId: 17, balance: 0, totalRecharge: 0, totalConsume: 0, version: 1 };
-const paidOrder = { id: 11, userId: 17, amount: 10000, paidAmount: 9000, originalAmount: 10000, paidAt };
+const paidOrder = { id: 11, userId: 17, amount: 9000, paidAmount: 9000, originalAmount: 10000, paidAt };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -44,16 +44,18 @@ beforeEach(() => {
 });
 
 describe('member fulfillment in the payment transaction', () => {
-  it('credits the original recharge including subsidy and refunds only the paid amount', async () => {
+  it('credits the original recharge including subsidy and reverses the subsidy on full refund', async () => {
     const { tx, writes, updates } = transaction([
       [paidOrder], [{ id: 17 }], [{ id: 1 }], [], [wallet],
-      [{ id: 11 }], [{ userId: 17, bizType: 'member_recharge', refundAmount: 9000 }], [{ id: 17 }], [{ id: 1 }], [],
+      [{ ...paidOrder, status: 'refunded' }], [{ bizId: '17', bizType: 'member_recharge', refundAmount: 9000 }], [{ id: 17 }], [{ id: 1 }], [], [],
       [{ ...wallet, balance: 10000, totalRecharge: 10000, version: 2 }],
     ]);
     await creditWalletOnRechargeWithin(tx, recharge);
     await reverseWalletRechargeOnRefundWithin(tx, { ...recharge, eventId: 'refund-fact', refundNo: 'RF-1', refundAmount: 9000 });
-    expect(updates.map((v) => v.balance)).toEqual([10000, 1000]);
-    expect(writes.filter((v) => v.paymentEventId).map((v) => [v.paymentEventId, v.amount])).toEqual([['paid-fact', 10000], ['refund-fact', -9000]]);
+    expect(updates.map((v) => v.balance)).toEqual([10000, 0]);
+    expect(writes.filter((v) => v.paymentEventId).map((v) => [v.paymentEventId, v.amount, v.subsidyAmount])).toEqual([
+      ['paid-fact', 10000, 1000], ['refund-fact', -10000, -1000],
+    ]);
     expect(globalDb.select).not.toHaveBeenCalled();
     expect(globalDb.transaction).not.toHaveBeenCalled();
   });
@@ -71,19 +73,20 @@ describe('member fulfillment in the payment transaction', () => {
   });
 
   it('rejects a mismatched member identity before creating a wallet', async () => {
-    const { tx, writes } = transaction([[{ ...paidOrder, userId: 18 }]]);
-    await expect(creditWalletOnRechargeWithin(tx, recharge)).rejects.toThrow('does not match');
+    const { tx, writes } = transaction([[paidOrder], []]);
+    await expect(creditWalletOnRechargeWithin(tx, recharge)).rejects.toThrow('member is missing');
     expect(writes).toEqual([]);
   });
 
-  it('accepts a committed paid VIP order that has already reached refunded', async () => {
+  it('records an already refunded, late paid VIP fact without enabling access', async () => {
     const { tx, writes, updates } = transaction([
-      [{ ...paidOrder, appId: 9, currency: 'CNY', tenantId: 7, status: 'refunded', bizType: 'member_renewal', bizId: '17' }],
-      [], [{ vipExpireAt: null, status: 'active', deletedAt: null }], [],
+      [{ ...paidOrder, orderNo: recharge.orderNo, appId: 9, currency: 'CNY', tenantId: 7, status: 'refunded', bizType: 'member_renewal', bizId: '17',
+        memberVipTerms: { period: 'monthly', customDays: null, contractNo: 'CN-1' } }],
+      [{ id: 17 }], [],
     ]);
     await extendVipOnRenewalWithin(tx, { ...recharge, originalAmount: undefined });
-    expect(writes).toEqual([expect.objectContaining({ memberId: 17, orderNo: 'PAID-1' })]);
-    expect(updates).toEqual([expect.objectContaining({ vipExpireAt: expect.any(Date) })]);
+    expect(writes).toEqual([expect.objectContaining({ memberId: 17, orderNo: 'PAID-1', revokedAt: expect.any(Date), paidAt })]);
+    expect(updates).toEqual([expect.objectContaining({ vipExpireAt: null })]);
     expect(globalDb.transaction).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 /** 会员自动续费业务类型（签约协议与扣款单共用） */
 export const MEMBER_RENEWAL_BIZ_TYPE = 'member_renewal';
 export const MEMBER_WALLET_RECHARGE_BIZ_TYPE = 'member_recharge';
+export const MEMBER_VIP_PURCHASE_BIZ_TYPE = 'member_vip_purchase';
 
 /**
  * 会员前台体验分析（埋点）同意状态的 localStorage key 与版本号。

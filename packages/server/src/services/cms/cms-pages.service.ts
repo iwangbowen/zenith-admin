@@ -11,7 +11,7 @@ import { buildWhere, withPagination, keywordCondition } from '../../lib/where-he
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { assertSiteAccess } from './cms-sites.service';
 import { ensureCmsSiteExists } from './cms-sites.service';
-import { cmsPageRequiresDynamic, sanitizeCmsPageBlocks } from './cms-page-blocks';
+import { cmsPageRequiresDynamic, hasCmsPageDynamicAudience, sanitizeCmsPageBlocks } from './cms-page-blocks';
 import type { DbExecutor } from '../../db/types';
 import { bumpCmsTemplateRefsRevision, lockCmsSiteForMutation } from './cms-site-publish-lock.service';
 import { enqueueCmsPublishOutboxes, insertCmsSiteRefsRebuildOutbox } from './cms-publish-outbox.service';
@@ -268,19 +268,19 @@ export async function listPublishedPages(siteId: number): Promise<CmsPageRow[]> 
 }
 
 /**
- * 仅识别带 guest/member 条件的搭建页。命中时前台必须跳过静态文件、混合回写与共享缓存。
+ * 有受众或时间条件的搭建页必须跳过静态文件、混合回写与共享缓存。
  */
 export async function resolveDynamicCmsPageForPath(siteId: number, rawPath: string): Promise<CmsPageRow | null> {
   const cleaned = rawPath.replace(/^\/+|\/+$/g, '');
   if (cleaned === '' || cleaned === 'index.html') {
     const row = await getHomeTakeoverPage(siteId);
-    return row?.requiresDynamic ? row : null;
+    return row && hasCmsPageDynamicAudience(row) ? row : null;
   }
   const match = /^p\/([a-z0-9-]+)(?:\/(?:index\.html)?)?$/.exec(cleaned);
   if (match) {
     const row = await getPublishedPageBySlug(siteId, match[1]);
-    return row?.requiresDynamic ? row : null;
+    return row && hasCmsPageDynamicAudience(row) ? row : null;
   }
   const byPath = await getPublishedPageByPath(siteId, cleaned);
-  return byPath?.requiresDynamic ? byPath : null;
+  return byPath && hasCmsPageDynamicAudience(byPath) ? byPath : null;
 }

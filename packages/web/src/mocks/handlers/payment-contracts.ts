@@ -256,6 +256,12 @@ function memberVipExpireAt(): string | null {
 }
 
 const memberRenewalHandlers = [
+  mock(memberRenewalContract.purchaseOffer, ({ ok }) => ok(null)),
+  mock(memberRenewalContract.status, ({ ok }) => {
+    const vipExpireAt = memberVipExpireAt();
+    return ok({ vipExpireAt, vipStatus: !vipExpireAt ? 'none' : vipExpireAt > mockDateTime() ? 'active' : 'expired' });
+  }),
+  mock(memberRenewalContract.purchase, () => badRequest('演示环境未配置单次购买', { status: 400 })),
   mock(memberRenewalContract.plans, ({ ok }) =>
     ok(mockDeductPlans.filter((p) => p.status === 'enabled').map((p) => ({ id: p.id, name: p.name, period: p.period, customDays: p.customDays ?? null, amount: p.amount, remark: p.remark ?? null })))),
   mock(memberRenewalContract.info, ({ ok }) =>

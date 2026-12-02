@@ -7,7 +7,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * - rechargeWallet() 发起充值：调用支付中心 createPayment（bizType='member_recharge'）
  * - creditWalletOnRechargeWithin() 由支付本地结算消费者入账，按支付单号幂等
  */
-import { and, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { memberWallets, memberWalletTransactions, members, paymentOrders, paymentRefunds } from '../../db/schema';
@@ -21,6 +21,7 @@ import { pageOffset } from '../../lib/pagination';
 import { buildWhere } from '../../lib/where-helpers';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
+import { config } from '../../config';
 import { createPayment } from '../payment/payment.service';
 import { memberReferenceCondition, mapLedgerTransaction } from './member-query-helpers';
 import { lockMemberForActivityWithin } from './member-activity';
@@ -111,6 +112,7 @@ export interface ChangeWalletInput {
   bizId?: string;
   paymentIntentNo?: string;
   paymentEventId?: string;
+  subsidyAmount?: number;
   remark?: string;
   operatorId?: number;
   /** Internal refund chargebacks may create a recoverable negative balance. */
@@ -171,6 +173,7 @@ async function applyWalletChange(tx: DbTransaction, input: ChangeWalletInput): P
     bizId: input.bizId ?? null,
     paymentIntentNo: input.paymentIntentNo ?? null,
     paymentEventId: input.paymentEventId ?? null,
+    subsidyAmount: input.subsidyAmount ?? null,
     remark: input.remark ?? null,
     operatorId: input.operatorId ?? null,
   });
@@ -232,8 +235,8 @@ export async function rechargeWallet(memberId: number, input: MemberWalletRechar
     amount,
     currency: 'CNY',
     applicationId,
-    userId: memberId,
     payMethod,
+    returnUrl: new URL('/member.html#/payment-orders', config.payment.cashierBaseUrl).toString(),
     tenantId: currentMemberOrNull()?.tenantId ?? null,
     expireMinutes: 30,
     clientIp,
@@ -256,7 +259,7 @@ export async function creditWalletOnRechargeWithin(tx: DbTransaction, event: Rec
   }
   const [order] = await tx.select({
     id: paymentOrders.id, amount: paymentOrders.amount, paidAmount: paymentOrders.paidAmount,
-    originalAmount: paymentOrders.originalAmount, userId: paymentOrders.userId, paidAt: paymentOrders.paidAt,
+    originalAmount: paymentOrders.originalAmount, paidAt: paymentOrders.paidAt,
   }).from(paymentOrders).where(and(
     eq(paymentOrders.orderNo, event.orderNo), eq(paymentOrders.bizType, WALLET_RECHARGE_BIZ_TYPE),
     eq(paymentOrders.bizId, event.bizId), eq(paymentOrders.appId, event.appId),
@@ -266,7 +269,7 @@ export async function creditWalletOnRechargeWithin(tx: DbTransaction, event: Rec
   const expectedPaidAmount = order?.paidAmount ?? order?.amount;
   const expectedOriginalAmount = order?.originalAmount ?? order?.amount;
   const creditAmount = event.originalAmount ?? expectedOriginalAmount;
-  if (!order?.paidAt || order.userId !== memberId || event.amount !== expectedPaidAmount
+  if (!order?.paidAt || event.amount !== expectedPaidAmount
     || creditAmount !== expectedOriginalAmount || !Number.isSafeInteger(creditAmount) || creditAmount! <= 0) {
     throw new Error('Wallet recharge fact does not match its paid order');
   }
@@ -282,6 +285,7 @@ export async function creditWalletOnRechargeWithin(tx: DbTransaction, event: Rec
   await applyWalletChange(tx, {
     memberId, type: 'recharge', amount: creditAmount!, bizType: WALLET_RECHARGE_BIZ_TYPE, bizId: event.orderNo,
     paymentIntentNo: event.orderNo, paymentEventId: event.eventId,
+    subsidyAmount: creditAmount! - event.amount,
     remark: event.originalAmount != null ? '钱包充值到账（含充值满减补贴）' : '钱包充值到账',
   });
 }
@@ -306,32 +310,44 @@ export async function reverseWalletRechargeOnRefundWithin(tx: DbTransaction, eve
     || !Number.isSafeInteger(event.refundAmount) || event.refundAmount! <= 0) {
     throw new Error('Wallet refund fact requires an application, tenant, refund number and positive amount');
   }
-  const [order] = await tx.select({ id: paymentOrders.id }).from(paymentOrders).where(and(
+  const [order] = await tx.select({ id: paymentOrders.id, status: paymentOrders.status,
+    amount: paymentOrders.amount, originalAmount: paymentOrders.originalAmount }).from(paymentOrders).where(and(
     eq(paymentOrders.orderNo, event.orderNo), eq(paymentOrders.appId, event.appId),
     exactTenantCondition(paymentOrders.tenantId, event.tenantId),
   )).for('update').limit(1);
   if (!order) throw new Error('Wallet refund order is missing or outside the payment scope');
   const [matched] = await tx.select({
-    userId: paymentOrders.userId, bizType: paymentOrders.bizType, refundAmount: paymentRefunds.refundAmount,
+    bizId: paymentOrders.bizId, bizType: paymentOrders.bizType, refundAmount: paymentRefunds.refundAmount,
   }).from(paymentRefunds).innerJoin(paymentOrders, eq(paymentOrders.id, paymentRefunds.orderId)).where(and(
     eq(paymentRefunds.refundNo, event.refundNo), eq(paymentRefunds.orderId, order.id),
     eq(paymentRefunds.status, 'success'), inArray(paymentOrders.status, ['success', 'refunding', 'refunded']),
   )).limit(1);
-  if (!matched || matched.bizType !== WALLET_RECHARGE_BIZ_TYPE || matched.userId == null || matched.refundAmount !== event.refundAmount) {
+  const memberId = Number(matched?.bizId);
+  if (!matched || matched.bizType !== WALLET_RECHARGE_BIZ_TYPE || !Number.isSafeInteger(memberId) || memberId <= 0
+    || matched.refundAmount !== event.refundAmount) {
     throw new Error('Wallet refund fact does not match its successful refund');
   }
   const [member] = await tx.select({ id: members.id }).from(members).where(and(
-    eq(members.id, matched.userId), isNull(members.deletedAt), exactTenantCondition(members.tenantId, event.tenantId),
+    eq(members.id, memberId), isNull(members.deletedAt), exactTenantCondition(members.tenantId, event.tenantId),
   )).for('update').limit(1);
   if (!member) throw new Error('Wallet refund member is missing or outside the payment tenant');
-  await ensureSettlementWalletWithin(tx, matched.userId);
+  await ensureSettlementWalletWithin(tx, memberId);
   const [existing] = await tx.select({ id: memberWalletTransactions.id }).from(memberWalletTransactions).where(and(
     eq(memberWalletTransactions.bizType, 'member_recharge_refund'), eq(memberWalletTransactions.bizId, event.refundNo),
   )).limit(1);
   if (existing) return;
+  const [subsidyReversal] = order.status === 'refunded' ? await tx.select({ id: memberWalletTransactions.id })
+    .from(memberWalletTransactions).where(and(
+      eq(memberWalletTransactions.memberId, memberId),
+      eq(memberWalletTransactions.paymentIntentNo, event.orderNo),
+      eq(memberWalletTransactions.bizType, 'member_recharge_refund'),
+      sql`${memberWalletTransactions.subsidyAmount} < 0`,
+    )).limit(1) : [];
+  const subsidy = order.status === 'refunded' && !subsidyReversal ? Math.max(0, (order.originalAmount ?? order.amount) - order.amount) : 0;
   await applyWalletChange(tx, {
-    memberId: matched.userId, type: 'consume', amount: -event.refundAmount!, bizType: 'member_recharge_refund',
+    memberId, type: 'refund', amount: -event.refundAmount! - subsidy, bizType: 'member_recharge_refund',
     bizId: event.refundNo, paymentIntentNo: event.orderNo, paymentEventId: event.eventId,
+    subsidyAmount: -subsidy,
     remark: '会员充值退款冲正（余额不足将形成待追收欠款）', allowNegative: true,
   });
 }

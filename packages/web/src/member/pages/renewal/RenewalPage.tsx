@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, Modal, Select, Spin, Tag, Toast } from '@douyinfe/semi-ui';
 import { BadgeCheck, CalendarClock, Repeat, ShieldCheck } from 'lucide-react';
 import { MemberPage } from '../../components/MemberPage';
+import MemberVipPurchase from '../../components/MemberVipPurchase';
 import { formatYuan } from '../../utils/format';
-import { useMemberPaymentOptions, useMyRenewal, useRenewalPlans, useRenewNow, useSignRenewal, useTerminateRenewal } from '../../hooks/queries';
+import { useMemberPaymentOptions, useMyRenewal, useMyVipStatus, useRenewalPlans, useRenewNow, useSignRenewal, useTerminateRenewal } from '../../hooks/queries';
 import type { MemberRenewalPlan } from '@zenith/shared/member';
 import { PAYMENT_CONTRACT_STATUS_LABELS, PAYMENT_DEDUCT_PERIOD_LABELS } from '@zenith/shared/payment';
 import { confirmDanger } from '@/utils/confirm';
@@ -39,9 +41,11 @@ export default function RenewalPage() {
   const [signingPlanId, setSigningPlanId] = useState<number | null>(null);
 
   const info = renewalQuery.data;
+  const vipStatus = useMyVipStatus().data;
   const plans = plansQuery.data ?? [];
   const contract = info?.contract ?? null;
   const active = contract && (contract.status === 'signed' || contract.status === 'paused');
+  const pending = contract?.status === 'pending' || contract?.status === 'unknown';
 
   const handleSign = (plan: MemberRenewalPlan) => {
     Modal.confirm({
@@ -100,7 +104,8 @@ export default function RenewalPage() {
   }
 
   return (
-    <MemberPage title="自动续费">
+    <MemberPage title="VIP 会员" rightSlot={<Link to="/payment-orders">我的订单</Link>}>
+      <MemberVipPurchase />
       <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ color: 'var(--m-text-secondary)', fontSize: 13 }}>支付应用</span>
         <Select
@@ -120,10 +125,10 @@ export default function RenewalPage() {
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
-            {info?.vipExpireAt ? 'VIP 会员' : '尚未开通 VIP'}
+            {vipStatus?.vipStatus === 'active' ? 'VIP 会员' : vipStatus?.vipStatus === 'expired' ? 'VIP 已到期' : '尚未开通 VIP'}
           </div>
           <div style={{ fontSize: 13, color: 'var(--m-text-secondary)' }}>
-            {info?.vipExpireAt ? `有效期至 ${info.vipExpireAt}` : '开通自动续费立享 VIP 权益'}
+            {vipStatus?.vipExpireAt ? `有效期至 ${vipStatus.vipExpireAt}` : '开通后可使用 VIP 权益'}
           </div>
         </div>
         {active && contract && (
@@ -133,7 +138,12 @@ export default function RenewalPage() {
         )}
       </div>
 
-      {active && contract ? (
+      {pending ? (
+        <div style={cardStyle}>
+          <p>自动续费协议正在确认，请稍后刷新。</p>
+          <Button loading={renewalQuery.isFetching} onClick={() => void renewalQuery.refetch()}>刷新协议状态</Button>
+        </div>
+      ) : active && contract ? (
         <div style={cardStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, marginBottom: 12 }}>
             <Repeat size={16} color="var(--m-primary)" />

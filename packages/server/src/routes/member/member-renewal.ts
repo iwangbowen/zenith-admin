@@ -9,6 +9,8 @@ import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentMemberId } from '../../lib/member-context';
+import { getClientIp } from '../../lib/request-helpers';
+import { getMyVipStatus, getVipPurchaseOffer, purchaseVip } from '../../services/member/member-vip-purchase.service';
 import {
   deductMyRenewalNow,
   getMyRenewal,
@@ -21,6 +23,21 @@ const router = new OpenAPIHono({ defaultHook: validationHook });
 
 const member = [memberAuthMiddleware] as const;
 const memberIdempotent = [memberAuthMiddleware, idempotencyGuard({ ttlSeconds: 10 })] as const;
+
+const purchaseOfferRoute = defineContractRoute(memberRenewalContract.purchaseOffer, {
+  middleware: member,
+  handler: async (c) => c.json(okBody(await getVipPurchaseOffer()), 200),
+});
+
+const purchaseRoute = defineContractRoute(memberRenewalContract.purchase, {
+  middleware: member,
+  handler: async (c) => c.json(okBody(await purchaseVip(c.req.valid('json'), getClientIp(c))), 200),
+});
+
+const vipStatusRoute = defineContractRoute(memberRenewalContract.status, {
+  middleware: member,
+  handler: async (c) => c.json(okBody(await getMyVipStatus()), 200),
+});
 
 const plansRoute = defineContractRoute(memberRenewalContract.plans, {
   middleware: member,
@@ -53,6 +70,6 @@ const deductNowRoute = defineContractRoute(memberRenewalContract.deduct, {
   handler: async (c) => c.json(okBody(await deductMyRenewalNow(currentMemberId(), c.req.valid('query').applicationId), '扣款执行完成'), 200),
 });
 
-router.openapiRoutes([plansRoute, myRenewalRoute, signRoute, terminateRoute, deductNowRoute] as const);
+router.openapiRoutes([purchaseOfferRoute, purchaseRoute, vipStatusRoute, plansRoute, myRenewalRoute, signRoute, terminateRoute, deductNowRoute] as const);
 
 export default router;

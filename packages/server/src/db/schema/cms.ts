@@ -1192,7 +1192,7 @@ export const cmsPages = pgTable('cms_pages', {
     id: string;
     type: string;
     props: Record<string, unknown>;
-    displayCondition?: { audience: 'always' | 'guest' | 'member'; startAt?: string | null; endAt?: string | null };
+    displayCondition?: CmsPageBlock['displayCondition'];
     presetSource?: CmsPageBlock['presetSource'];
   }[]>().notNull().default([]),
   /** guest/member 条件存在时为 true；静态构建和混合回写必须跳过。 */

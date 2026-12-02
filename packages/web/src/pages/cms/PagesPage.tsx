@@ -17,7 +17,7 @@ import {
 import { useAllRoles } from '@/hooks/queries/roles';
 import { toUserOptions, useAllUsers } from '@/hooks/queries/users';
 import { CMS_PAGE_BLOCK_AUDIENCE_LABELS, CMS_PAGE_BLOCK_TYPES, cmsCustomPagePath, CMS_PAGE_BLOCK_AUDIENCE_OPTIONS } from '@zenith/shared/cms';
-import type { CmsChannel, CmsPage, CmsPageBlock, CmsPageBlockType } from '@zenith/shared/cms';
+import type { CmsChannel, CmsPage, CmsPageBlock, CmsPageBlockAudience, CmsPageBlockType } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import CmsWorkbenchPreview from './CmsWorkbenchPreview';
 import CmsConfigurationNotice from './CmsConfigurationNotice';
@@ -242,7 +242,7 @@ export default function PagesPage() {
       ...block,
       props,
       displayCondition: {
-        audience: (displayAudience as 'always' | 'guest' | 'member') ?? 'always',
+        audience: (displayAudience as CmsPageBlockAudience | undefined) ?? 'always',
         ...(startAt ? { startAt } : {}),
         ...(endAt ? { endAt } : {}),
       },
@@ -385,7 +385,7 @@ export default function PagesPage() {
         label="展示受众"
         style={{ width: '100%' }}
         optionList={CMS_PAGE_BLOCK_AUDIENCE_OPTIONS}
-        extraText="游客/会员条件会自动强制页面动态渲染，敏感内容不可放入公开区块"
+        extraText="指定受众后由服务端动态渲染。仅有效 VIP 会员可查看 VIP 区块，区块链接指向的独立资源遵循各自的访问权限。"
       />
       <Form.DatePicker
         field="displayStartAt"

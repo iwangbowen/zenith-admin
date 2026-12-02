@@ -15,7 +15,8 @@ import { getMyBenefits } from '../../services/member/member-benefits.service';
 import { listMyNotifications, getMyUnreadCount, markMyNotificationRead, markAllMyNotificationsRead } from '../../services/member/member-notifications.service';
 import { getMyInviteSummary } from '../../services/member/member-invite.service';
 import { listMyLoginLogs } from '../../services/member/member-auth.service';
-import { listMemberPaymentOptions } from '../../services/member/member-payment-options.service';
+import { listMemberPaymentOptions, quoteMemberRecharge } from '../../services/member/member-payment-options.service';
+import { listMyMemberPaymentOrders } from '../../services/member/member-payment-orders.service';
 
 const memberSelf = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -39,6 +40,16 @@ const walletRoute = defineContractRoute(memberSelfContract.wallet, {
 const paymentOptionsRoute = defineContractRoute(memberSelfContract.paymentOptions, {
   middleware: member,
   handler: async (c) => c.json(okBody(await listMemberPaymentOptions()), 200),
+});
+
+const paymentOrdersRoute = defineContractRoute(memberSelfContract.paymentOrders, {
+  middleware: member,
+  handler: async (c) => c.json(okBody(await listMyMemberPaymentOrders(c.req.valid('query'))), 200),
+});
+
+const rechargeQuoteRoute = defineContractRoute(memberSelfContract.rechargeQuote, {
+  middleware: member,
+  handler: async (c) => c.json(okBody(await quoteMemberRecharge(c.req.valid('query').amount)), 200),
 });
 
 const walletTxRoute = defineContractRoute(memberSelfContract.walletTransactions, {
@@ -164,6 +175,8 @@ memberSelf.openapiRoutes([
   pointTxRoute,
   walletRoute,
   paymentOptionsRoute,
+  paymentOrdersRoute,
+  rechargeQuoteRoute,
   walletTxRoute,
   rechargeRoute,
   levelsRoute,

@@ -1,6 +1,6 @@
 import { anchorIdsWhere, numericAnchorResolver } from '../anchor-batch';
-import { desc, eq, lt, sql } from 'drizzle-orm';
-import { WALLET_TX_TYPES, WALLET_TX_TYPE_LABELS, MEMBER_RENEWAL_BIZ_TYPE } from '@zenith/shared/member';
+import { desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { WALLET_TX_TYPES, WALLET_TX_TYPE_LABELS, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE } from '@zenith/shared/member';
 import type { EntityRelationPage } from '@zenith/shared/platform';
 import { members, memberVipRenewals, memberWalletTransactions, paymentOrders } from '../../../../db/schema';
 import { hasPermission } from '../../../../lib/context';
@@ -48,7 +48,8 @@ function fulfillmentProvider(sourceType: 'member.member' | 'payment.order', type
   const columns = { keyword: wallet ? [memberWalletTransactions.paymentIntentNo, memberWalletTransactions.remark] : [memberVipRenewals.orderNo, memberVipRenewals.contractNo],
     status: wallet ? memberWalletTransactions.type : undefined, occurredAt: table.createdAt };
   return { sourceType, key, permissions: [wallet ? 'member:wallet:list' : 'member:member:list'],
-    appliesTo: (anchor) => sourceType === 'member.member' || anchor.metadata?.bizType === (wallet ? WALLET_RECHARGE_BIZ_TYPE : MEMBER_RENEWAL_BIZ_TYPE),
+    appliesTo: (anchor) => sourceType === 'member.member' || (wallet ? anchor.metadata?.bizType === WALLET_RECHARGE_BIZ_TYPE
+      : anchor.metadata?.bizType === MEMBER_RENEWAL_BIZ_TYPE || anchor.metadata?.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE),
     descriptor: { key, labelKey: `relation.${key}`, targetTypes: [type], kind: 'causal', cardinality: 'many',
       capabilities: { view: true, open: true }, filters: { keyword: true, dateRange: true,
         ...(wallet ? { statusOptions: WALLET_TX_TYPES.map((value) => ({ value, label: WALLET_TX_TYPE_LABELS[value] })) } : {}) } },
@@ -60,8 +61,8 @@ function fulfillmentProvider(sourceType: 'member.member' | 'payment.order', type
       const before = decodeRelationCursor(cursor);
       const rows = await access.db.select({ id: table.id, amount: table.amount, createdAt: table.createdAt,
         title: wallet ? memberWalletTransactions.paymentIntentNo : memberVipRenewals.orderNo,
-        status: wallet ? memberWalletTransactions.type : sql<string>`'completed'`,
-        description: wallet ? memberWalletTransactions.remark : sql<string>`'续费已履约'`,
+        status: wallet ? memberWalletTransactions.type : sql<string>`case when ${memberVipRenewals.revokedAt} is null then 'completed' else 'revoked' end`,
+        description: wallet ? memberWalletTransactions.remark : sql<string>`case when ${memberVipRenewals.revokedAt} is null then 'VIP 已履约' else 'VIP 权益已撤销' end`,
       }).from(table).innerJoin(members, eq(table.memberId, members.id))
         .where(buildWhere(await fulfillmentWhere(type, anchor, access), relationFilterWhere(filters, columns), before ? lt(table.id, before) : undefined))
         .orderBy(desc(table.id)).limit(limit + 1);
@@ -95,7 +96,7 @@ function fulfillmentOrder(type: FulfillmentType): RelationProvider {
       if (cursor || typeof anchor.metadata?.orderNo !== 'string') return empty();
       const rows = await access.db.select({ id: paymentOrders.id, orderNo: paymentOrders.orderNo, subject: paymentOrders.subject, status: paymentOrders.status, createdAt: paymentOrders.createdAt })
         .from(paymentOrders).where(buildWhere(eq(paymentOrders.orderNo, anchor.metadata.orderNo),
-          eq(paymentOrders.bizType, type === 'member.wallet-transaction' ? WALLET_RECHARGE_BIZ_TYPE : MEMBER_RENEWAL_BIZ_TYPE),
+          inArray(paymentOrders.bizType, type === 'member.wallet-transaction' ? [WALLET_RECHARGE_BIZ_TYPE] : [MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE]),
           exactTenantCondition(paymentOrders.tenantId, anchor.tenantId), await buildOrdersWhere({}, access.db))).limit(1);
       return relationPage(rows, limit, (row) => ({ ref: { type: 'payment.order', key: String(row.id) }, relationKey: key,
         title: row.subject.slice(0, 160), subtitle: row.orderNo, status: row.status, occurredAt: row.createdAt.toISOString(), capabilities: { view: true, open: true } }));

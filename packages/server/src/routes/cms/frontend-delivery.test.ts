@@ -1,14 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Context } from 'hono';
+import type { MemberJwtPayload } from '../../middleware/member-auth';
 
 const state = vi.hoisted(() => ({
   site: { id: 3, code: 'delivery', name: 'Delivery', staticMode: 'static', settings: {} },
   run: vi.fn(), blocked: vi.fn(), readStatic: vi.fn(), redisGet: vi.fn(), redisSet: vi.fn(), render: vi.fn(),
+  audience: vi.fn(), viewer: undefined as MemberJwtPayload | undefined,
 }));
 vi.mock('../../db', () => ({ db: {} }));
 vi.mock('../../config', () => ({ config: { redis: { keyPrefix: 'test:' } } }));
 vi.mock('../../lib/redis', () => ({ default: { get: state.redisGet, setex: state.redisSet } }));
 vi.mock('../../lib/logger', () => ({ default: { warn: vi.fn(), error: vi.fn() } }));
-vi.mock('../../middleware/optional-member-session', () => ({ optionalMemberSessionMiddleware: (_ctx: unknown, next: () => Promise<void>) => next() }));
+vi.mock('../../middleware/optional-member-session', () => ({
+  optionalMemberSessionMiddleware: (ctx: Context, next: () => Promise<void>) => {
+    if (state.viewer && ctx.req.header('Authorization')) ctx.set('member', state.viewer);
+    return next();
+  },
+}));
 vi.mock('../../services/cms/cms-sites.service', () => ({ resolveSiteByHost: async () => state.site, resolveSiteByCode: async () => state.site }));
 vi.mock('../../services/cms/cms-redirects.service', () => ({ resolveRedirect: async () => null }));
 vi.mock('../../services/cms/cms-render.service', () => ({
@@ -24,7 +32,7 @@ vi.mock('../../services/cms/cms-static.service', () => ({
   isCmsStaticArtifactCurrent: async () => true, assertCmsHybridWriteSafe: vi.fn(),
 }));
 vi.mock('../../services/cms/cms-telemetry-context', () => ({ withCmsTelemetryEnvironment: (_env: string, run: () => unknown) => run() }));
-vi.mock('../../services/cms/cms-pages.service', () => ({ resolveDynamicCmsPageForPath: async () => null }));
+vi.mock('../../services/cms/cms-pages.service', () => ({ resolveDynamicCmsPageForPath: state.audience }));
 vi.mock('../../services/cms/cms-site-publish-lock.service', () => ({ assertCmsPublishFence: vi.fn(), withCmsStaticWriteFence: vi.fn() }));
 vi.mock('../../services/cms/cms-cache.service', () => ({ readCmsCacheEpoch: async () => 'redis-epoch' }));
 vi.mock('../../lib/request-helpers', () => ({ getClientIp: () => '127.0.0.1' }));
@@ -42,6 +50,8 @@ beforeEach(() => {
   state.site.staticMode = 'static';
   state.run.mockImplementation((run: () => Promise<unknown>) => withCmsGenerationContext({ siteId: 3, ...captured, candidate: false }, run));
   state.blocked.mockResolvedValue(false);
+  state.audience.mockResolvedValue(null);
+  state.viewer = undefined;
   state.readStatic.mockResolvedValue(null);
   state.redisGet.mockResolvedValue(null);
   state.redisSet.mockResolvedValue('OK');
@@ -91,5 +101,27 @@ describe('CMS public HTML delivery snapshot', () => {
     expect(response.headers.get('X-Cms-Generation')).toBe('null');
     expect(response.headers.get('X-Cms-Release')).toBe('null');
     expect(await readCmsDeliveryMarkers(await response.text())).toEqual({ generationId: null, releaseId: null, visibilityEpoch: 5 });
+  });
+
+  it.each(['/', '/p/member-benefits/', '/benefits/index.html', '/__cms/delivery/benefits/'])('does not cache or revalidate a member audience at %s', async (path) => {
+    state.audience.mockResolvedValue({ requiresDynamic: true });
+    state.viewer = { type: 'member', memberId: 42, tenantId: null, identifier: 'qa-member' };
+    state.render.mockImplementation(async (_site, _base, _path, _template, viewer) => ({
+      status: 200, kind: 'page', dynamicAudience: true,
+      html: viewer.member ? '<p>VIP payload</p>' : '<p>public</p>',
+    }));
+    const app = createCmsFrontendRoutes();
+    const member = await app.request(`http://delivery.example${path}`, { headers: { Authorization: 'Bearer fixture' } });
+    const guest = await app.request(`http://delivery.example${path}`);
+    expect(member.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(guest.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(member.headers.get('Vary')).toBe('Authorization, Cookie');
+    expect(member.headers.get('ETag')).toBeNull();
+    expect(await member.text()).toContain('VIP payload');
+    expect(await guest.text()).not.toContain('VIP payload');
+    expect(state.render.mock.calls[0][4].member).toMatchObject({ memberId: 42, tenantId: null });
+    expect(state.readStatic).not.toHaveBeenCalled();
+    expect(state.redisGet).not.toHaveBeenCalled();
+    expect(state.redisSet).not.toHaveBeenCalled();
   });
 });

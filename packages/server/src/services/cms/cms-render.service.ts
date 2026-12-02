@@ -15,7 +15,8 @@ import { formatNullableDateTime, formatIso8601 } from '../../lib/datetime';
 import { buildWhere } from '../../lib/where-helpers';
 import { getBuiltinThemeFallback, resolveListTemplate, resolveDetailTemplate, resolveCustomPageTemplate, resolveInteractionTemplate, resolveThemeConfig } from '../../cms/themes/registry';
 import { renderBlocksHtml } from '../../cms/themes/blocks';
-import { filterCmsPageBlocksForViewer } from './cms-page-blocks';
+import { filterCmsPageBlocksForViewer, hasCmsPageDynamicAudience } from './cms-page-blocks';
+import { hasCmsPageVip, type CmsPageMember } from './cms-page-vip';
 import type {
   CmsBaseContext, CmsNavItem, CmsSeo, CmsContentItem, CmsPagination, CmsBreadcrumb, CmsChannelInfo,
   CmsThemeDataApi, CmsThemeContentCollection,
@@ -83,7 +84,7 @@ export function siteOrigin(site: CmsSiteRow): string | null {
 
 // ─── 渲染结果 ─────────────────────────────────────────────────────────────────
 export type RenderResult =
-  | { status: 200; html: string; kind: 'home' | 'list' | 'page' | 'detail' | 'search'; contentId?: number; pageId?: number; channelId?: number }
+  | { status: 200; html: string; kind: 'home' | 'list' | 'page' | 'detail' | 'search'; contentId?: number; pageId?: number; channelId?: number; dynamicAudience?: boolean }
   | { status: 404; html: string; kind: 'notFound' }
   | { status: 302; location: string };
 
@@ -492,7 +493,7 @@ export async function renderCustomPage(
   site: CmsSiteRow,
   baseUrl: string,
   pageRow: import('../../db/schema').CmsPageRow,
-  opts?: { asHome?: boolean; member?: boolean },
+  opts?: { asHome?: boolean; member?: CmsPageMember },
 ): Promise<RenderResult> {
   const theme = getBuiltinThemeFallback(site.theme);
   const seo = mergeSeo(site, {
@@ -501,13 +502,18 @@ export async function renderCustomPage(
     description: pageRow.seoDescription ?? undefined,
     pathForCanonical: opts?.asHome ? '/' : customPageUrl('', pageRow),
   });
+  const pageBlocks = (pageRow.blocks ?? []) as CmsPageBlock[];
+  const dynamicAudience = hasCmsPageDynamicAudience(pageRow);
+  const member = opts?.member;
+  const vip = member && pageBlocks.some((block) => block.displayCondition?.audience === 'vip')
+    ? await hasCmsPageVip(member) : false;
   const base = {
     ...await buildBaseContext(site, baseUrl, seo),
-    audience: { dynamic: pageRow.requiresDynamic, member: opts?.member === true },
+    audience: { dynamic: dynamicAudience, member: member !== undefined },
   };
   const resourceResolvedBlocks = await resolveCmsResourcePayload(filterCmsPageBlocksForViewer(
-    (pageRow.blocks ?? []) as import('@zenith/shared').CmsPageBlock[],
-    { member: opts?.member === true },
+    pageBlocks,
+    { member: member !== undefined, vip },
   ), site.id);
   const blocks = await resolveCmsPageBlockUrls(resourceResolvedBlocks, site.id, baseUrl);
   // content-list 区块数据预取
@@ -548,7 +554,7 @@ export async function renderCustomPage(
     blocksHtml,
   };
   const html = renderDoc(resolveCustomPageTemplate(theme), props);
-  return { status: 200, html, kind: opts?.asHome ? 'home' : 'page', pageId: pageRow.id };
+  return { status: 200, html, kind: opts?.asHome ? 'home' : 'page', pageId: pageRow.id, dynamicAudience };
 }
 
 async function listBlockContents(siteId: number, opts: { channelId?: number; tagSlug?: string; count: number; mode: 'latest' | 'recommend' | 'hot' }): Promise<ResolvedCmsContentListRow[]> {
@@ -680,7 +686,7 @@ interface RenderHomePageOptions {
 export async function renderHomePage(
   site: CmsSiteRow,
   baseUrl: string,
-  viewer?: { member?: boolean },
+  viewer?: { member?: CmsPageMember },
   options?: RenderHomePageOptions,
 ): Promise<RenderResult> {
   // 可视化页面接管首页（isHome=true 的启用页面优先）
@@ -1262,7 +1268,7 @@ export async function renderSitePath(
   baseUrl: string,
   rawPath: string,
   templateOverride?: string | null,
-  viewer?: { member?: boolean },
+  viewer?: { member?: CmsPageMember },
 ): Promise<RenderResult> {
   const cleaned = rawPath.replace(/^\/+|\/+$/g, '');
   if (cleaned === '' || cleaned === 'index.html') {

@@ -3,13 +3,13 @@ import type { DbTransaction } from '../../db/types';
 import { paymentOrders, paymentRefunds } from '../../db/schema';
 import type { PaymentEvent } from '../../lib/payment-event';
 import { exactTenantCondition } from '../../lib/tenant';
-import { MEMBER_RENEWAL_BIZ_TYPE } from '@zenith/shared/member';
+import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE } from '@zenith/shared/member';
 import { creditWalletOnRechargeWithin, reverseWalletRechargeOnRefundWithin, WALLET_RECHARGE_BIZ_TYPE } from '../member/member-wallet.service';
-import { extendVipOnRenewalWithin } from '../member/member-renewal.service';
+import { extendVipOnRenewalWithin, revokeVipOnRefundWithin } from '../member/member-renewal.service';
 import { updateCashierSessionFromPaymentEventWithin } from './payment-cashier-session.service';
 import { completeDisputeRefundWithin, recordDisputeRefundFailureWithin } from './payment-dispute.service';
 import { advanceContractOnPaidWithin } from './payment-contract.service';
-import { settlePaymentCouponWithin } from './payment-coupon.service';
+import { restoreFullyRefundedPaymentCouponWithin, settlePaymentCouponWithin } from './payment-coupon.service';
 import { BIZ_PAY_DEMO_TYPE, markBizPayDemoPaidWithin } from './biz-pay-demo.service';
 import { postPaymentEventJournalWithin } from './payment-journal-subscribers.service';
 import { reverseFeeOnRefundWithin, settleOrderFeeWithin } from './payment-fee.service';
@@ -56,7 +56,7 @@ export async function settlePaymentEventWithin(tx: DbTransaction, event: Payment
     case 'payment.succeeded':
       await updateCashierSessionFromPaymentEventWithin(tx, event, 'succeeded');
       if (event.bizType === WALLET_RECHARGE_BIZ_TYPE) await creditWalletOnRechargeWithin(tx, event);
-      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE) await extendVipOnRenewalWithin(tx, event);
+      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE || event.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE) await extendVipOnRenewalWithin(tx, event);
       await advanceContractOnPaidWithin(tx, event);
       await settlePaymentCouponWithin(tx, event);
       if (event.bizType === BIZ_PAY_DEMO_TYPE) await markBizPayDemoPaidWithin(tx, event);
@@ -71,6 +71,8 @@ export async function settlePaymentEventWithin(tx: DbTransaction, event: Payment
     case 'refund.succeeded':
       await completeDisputeRefundWithin(tx, event.refundNo!, event.tenantId!);
       if (event.bizType === WALLET_RECHARGE_BIZ_TYPE) await reverseWalletRechargeOnRefundWithin(tx, event);
+      if (event.bizType === MEMBER_RENEWAL_BIZ_TYPE || event.bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE) await revokeVipOnRefundWithin(tx, event);
+      await restoreFullyRefundedPaymentCouponWithin(tx, event.orderNo);
       // Release the refundable fee before the gross refund debit is checked.
       await reverseFeeOnRefundWithin(tx, event);
       await postPaymentEventJournalWithin(tx, event);

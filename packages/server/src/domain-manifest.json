@@ -455,6 +455,14 @@
         "src/services/payment/payment-outbox.service.test.ts"
       ]
     },
+    "member-vip-cms": {
+      "domains": ["member", "payment", "cms"],
+      "tests": ["src/services/member/member-vip-payment.integration.test.ts"]
+    },
+    "marketing-member-rewards": {
+      "domains": ["marketing", "member", "messaging"],
+      "tests": ["src/services/marketing/marketing-rewards.integration.test.ts"]
+    },
     "cms-workflow": {
       "domains": [
         "cms",

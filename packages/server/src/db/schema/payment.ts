@@ -1,6 +1,6 @@
 import { pgTable, varchar, pgEnum, integer, bigint, boolean, unique, uniqueIndex, text, index, jsonb, check, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { PAYMENT_EXCEPTION_STATUSES, PAYMENT_LEDGER_ACCOUNT_CODES, PAYMENT_SETTLEMENT_STATUSES, type CreatePaymentResult } from '@zenith/shared/payment';
+import { PAYMENT_EXCEPTION_STATUSES, PAYMENT_LEDGER_ACCOUNT_CODES, PAYMENT_SETTLEMENT_STATUSES, type CreatePaymentResult, type PaymentDeductPeriod } from '@zenith/shared/payment';
 import { timestampColumns, idColumn, statusColumn, sortColumn, remarkColumn, timestamptz } from './common';
 import { auditColumns, departments, users, tenantIdColumn } from './core';
 import { oauth2Clients } from './open-platform';
@@ -141,6 +141,8 @@ export const paymentIntents = pgTable('payment_intents', {
 export type PaymentIntentRow = typeof paymentIntents.$inferSelect;
 
 // ─── 渠道支付尝试 ─────────────────────────────────────────────────────────────
+export type MemberVipPaymentTerms = { period: PaymentDeductPeriod; customDays: number | null; contractNo: string | null };
+
 export const paymentOrders = pgTable('payment_orders', {
   id: idColumn(),
   intentId: integer().notNull().references(() => paymentIntents.id, { onDelete: 'restrict' }),
@@ -151,6 +153,7 @@ export const paymentOrders = pgTable('payment_orders', {
   channelTradeNo: varchar({ length: 128 }),
   bizType: varchar({ length: 64 }).notNull(),
   bizId: varchar({ length: 128 }).notNull(),
+  memberVipTerms: jsonb().$type<MemberVipPaymentTerms>(),
   subject: varchar({ length: 256 }).notNull(),
   body: varchar({ length: 512 }),
   amount: integer().notNull(),

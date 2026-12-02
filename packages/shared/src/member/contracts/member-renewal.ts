@@ -1,8 +1,28 @@
 import * as z from 'zod';
 import { defineContract, op } from '../../core/contract';
-import { PAYMENT_CONTRACT_STATUSES, PAYMENT_DEDUCT_PERIODS } from '../../payment/constants';
+import { PAYMENT_CASHIER_METHODS, PAYMENT_CONTRACT_STATUSES, PAYMENT_DEDUCT_PERIODS } from '../../payment/constants';
+import { createPaymentResponseSchema } from '../../payment/contracts/payment-orders';
 import { MEMBER_RENEWAL_DEDUCT_STATUSES } from '../constants';
 import { memberRenewalApplicationQuery, memberSignRenewalSchema } from '../validation';
+
+export const memberVipStatusSchema = z.object({
+  vipExpireAt: z.string().nullable(),
+  vipStatus: z.enum(['none', 'active', 'expired']),
+});
+
+export const memberVipPurchaseOfferSchema = z.object({
+  name: z.string(),
+  amount: z.int().positive(),
+  days: z.int().positive(),
+  methods: z.array(z.object({ method: z.enum(PAYMENT_CASHIER_METHODS), label: z.string(), icon: z.string().nullable() })),
+});
+
+export type MemberVipPurchaseOffer = z.infer<typeof memberVipPurchaseOfferSchema>;
+
+export const memberVipPurchaseSchema = z.object({
+  payMethod: z.enum(PAYMENT_CASHIER_METHODS),
+  idempotencyKey: z.uuid(),
+});
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -76,6 +96,9 @@ export type MemberRenewalSignResult = z.infer<typeof memberRenewalSignResultSche
 // ─── 契约（会员登录态） ──────────────────────────────────────────────────────
 
 export const memberRenewalContract = defineContract('/api/member/renewal', {
+  purchaseOffer: op.get('/purchase-offer', { response: memberVipPurchaseOfferSchema.nullable(), summary: 'VIP 单次购买方案和渠道' }),
+  purchase: op.post('/purchase', { body: memberVipPurchaseSchema, response: createPaymentResponseSchema, summary: '单次购买 VIP' }),
+  status: op.get('/status', { response: memberVipStatusSchema, summary: '我的 VIP 有效状态' }),
   plans: op.get('/plans', { query: memberRenewalApplicationQuery, response: z.array(memberRenewalPlanSchema), summary: '可选自动续费计划' }),
   info: op.get('/', { query: memberRenewalApplicationQuery, response: memberRenewalInfoSchema, summary: '我的自动续费状态（VIP 到期 / 协议 / 续费记录）' }),
   sign: op.post('/sign', { body: memberSignRenewalSchema, response: memberRenewalSignResultSchema, summary: '开通自动续费（签约并首期扣款）' }),

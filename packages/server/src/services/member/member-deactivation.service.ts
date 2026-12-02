@@ -1,4 +1,4 @@
-import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE, type MemberDeactivationResult } from '@zenith/shared/member';
+import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE, type MemberDeactivationResult } from '@zenith/shared/member';
 import { and, eq, exists, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
@@ -15,7 +15,7 @@ async function getDeactivationBlockersWithin(tx: DbTransaction, member: MemberRo
     eq(memberWallets.memberId, member.id), or(ne(memberWallets.balance, 0), ne(memberWallets.frozen, 0)),
   )).limit(1);
   const [order] = await tx.select({ id: paymentOrders.id }).from(paymentOrders).where(and(
-    eq(paymentOrders.bizId, bizId), inArray(paymentOrders.bizType, [MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE]),
+    eq(paymentOrders.bizId, bizId), inArray(paymentOrders.bizType, [MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE]),
     exactTenantCondition(paymentOrders.tenantId, member.tenantId),
     or(
       inArray(paymentOrders.status, ['pending', 'paying', 'unknown', 'refunding']),

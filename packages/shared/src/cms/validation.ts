@@ -8,7 +8,7 @@ import { DATE_TIME_PATTERN } from '../core/constants';
 import { CMS_CHANNEL_DETAIL_PATH_RULES, CMS_CHANNEL_STATIC_MODES, CMS_PUBLISH_ACTIONS, CMS_DISTRIBUTION_CONFLICT_STRATEGIES, CMS_DISTRIBUTION_MODES, CMS_FIELD_OPTION_SOURCES, CMS_INTERACTION_CHOICE_QUESTION_TYPES, CMS_INTERACTION_CONDITION_OPS, CMS_INTERACTION_OTHER_VALUE, CMS_INTERACTION_QUESTION_TYPES, CMS_INTERACTION_RATING_MAX_LIMIT, CMS_PUBLISH_TARGET_TYPES, CMS_SEARCH_DICTIONARY_WORD_PATTERN, CMS_SITE_INHERITABLE_FIELDS, CMS_WIDGET_REF_OWNER_TYPES, CMS_WIDGET_RENDERER_KEYS, CMS_WIDGET_SOURCE_TYPES, CMS_WIDGET_TYPES } from './constants';
 import { CMS_LINK_FORMAT_MESSAGE, isDirectCmsHref, isValidCmsAssetUrl, isValidCmsLink } from './link';
 import { entityStatusSchema } from '../core/api-schemas';
-import { CMS_FIELD_TYPES } from './constants';
+import { CMS_FIELD_TYPES, CMS_PAGE_BLOCK_AUDIENCES } from './constants';
 import { cmsFieldConfigurationSchema } from './model-design';
 
 // ─── CMS 内容管理 Schema ──────────────────────────────────────────────────────
@@ -779,7 +779,7 @@ export const updateCmsSubscriptionSchema = z.object({
 
 // ─── CMS Stage 4：页面区块 ACL 与公开展示条件 ────────────────────────────────
 export const cmsPageBlockDisplayConditionSchema = z.object({
-  audience: z.enum(['always', 'guest', 'member']).default('always'),
+  audience: z.enum(CMS_PAGE_BLOCK_AUDIENCES).default('always'),
   startAt: z.string().nullable().optional(),
   endAt: z.string().nullable().optional(),
 }).superRefine((value, ctx) => {

@@ -21,7 +21,7 @@ export interface CouponLockResult {
 }
 
 /** 计算券的立减金额（订单金额为优惠前原价） */
-function calcDiscount(coupon: { type: string; faceValue: number; maxDiscount: number | null }, orderAmount: number): number {
+export function calcDiscount(coupon: { type: string; faceValue: number; maxDiscount: number | null }, orderAmount: number): number {
   let discount: number;
   if (coupon.type === 'amount') {
     discount = coupon.faceValue;
@@ -93,4 +93,18 @@ export async function settlePaymentCouponWithin(tx: DbTransaction, event: { type
   if (couponId == null) return;
   if (event.type === 'payment.succeeded') await redeemCouponForPaymentWithin(tx, couponId, event.orderNo);
   else if (order.status === 'closed' || order.status === 'failed') await releaseCouponForPaymentWithin(tx, couponId, event.orderNo);
+}
+
+/** Reissue only the coupon consumed by a fully refunded payment and keep its original term. */
+export async function restoreFullyRefundedPaymentCouponWithin(tx: DbTransaction, orderNo: string): Promise<void> {
+  const [order] = await tx.select({ memberCouponId: paymentOrders.memberCouponId }).from(paymentOrders)
+    .where(and(eq(paymentOrders.orderNo, orderNo), eq(paymentOrders.status, 'refunded'))).limit(1);
+  if (order?.memberCouponId == null) return;
+  await tx.update(memberCoupons)
+    .set({
+      status: sql`case when ${memberCoupons.expireAt} is not null and ${memberCoupons.expireAt} <= now() then 'expired'::member_coupon_status else 'unused'::member_coupon_status end`,
+      usedAt: null, bizType: null, bizId: null,
+    })
+    .where(and(eq(memberCoupons.id, order.memberCouponId), eq(memberCoupons.status, 'used'),
+      eq(memberCoupons.bizType, 'payment'), eq(memberCoupons.bizId, orderNo)));
 }

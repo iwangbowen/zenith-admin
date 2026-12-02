@@ -32,6 +32,7 @@ const LoginHistoryPage = React.lazy(() => import('./pages/login-history/LoginHis
 const NotificationsPage = React.lazy(() => import('./pages/notifications/NotificationsPage'));
 const InvitePage = React.lazy(() => import('./pages/invite/InvitePage'));
 const RenewalPage = React.lazy(() => import('./pages/renewal/RenewalPage'));
+const PaymentOrdersPage = React.lazy(() => import('./pages/orders/PaymentOrdersPage'));
 const ContributionsPage = React.lazy(() => import('./pages/contributions/ContributionsPage'));
 const ContributionEditPage = React.lazy(() => import('./pages/contributions/ContributionEditPage'));
 const FavoritesPage = React.lazy(() => import('./pages/favorites/FavoritesPage'));
@@ -99,6 +100,7 @@ function AppRoutes() {
         <Route path="/checkin" element={<CheckinPage />} />
         <Route path="/level" element={<LevelPage />} />
         <Route path="/renewal" element={<RenewalPage />} />
+        <Route path="/payment-orders" element={<PaymentOrdersPage />} />
         <Route path="/messages" element={<NotificationsPage />} />
         <Route path="/invite" element={<InvitePage />} />
         <Route path="/contributions" element={<ContributionsPage />} />

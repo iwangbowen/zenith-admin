@@ -1,27 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal, Button, Select, Toast, RadioGroup, Radio, InputNumber } from '@douyinfe/semi-ui';
 import { Plus, RefreshCw, Ticket, Wallet } from 'lucide-react';
 import { WALLET_TX_TYPE_LABELS, memberSelfContract } from '@zenith/shared/member';
-import type { MemberCoupon } from '@zenith/shared/member';
 import type { PaymentCashierMethod } from '@zenith/shared/payment';
 import { MemberPage } from '../../components/MemberPage';
 import { StatCard } from '../../components/StatCard';
 import { TransactionList } from '../../components/TransactionList';
 import { formatYuan } from '../../utils/format';
-import { memberKeys, useCreateRechargeOrder, useMemberCouponList, useMemberPaymentOptions, useMemberWallet } from '../../hooks/queries';
+import { memberKeys, useCreateRechargeOrder, useMemberRechargeQuote, useMemberPaymentOptions, useMemberWallet } from '../../hooks/queries';
 import { StatGrid } from '@/components/charts/StatCard';
 
 const QUICK_AMOUNTS = [10, 50, 100, 200, 500];
-/** 计算券对当前金额的立减（与后端 payment-coupon.service 口径一致） */
-function couponDiscount(mc: MemberCoupon, amountCents: number): number {
-  const c = mc.coupon;
-  if (!c) return 0;
-  if (amountCents < c.threshold) return 0;
-  let discount = c.type === 'amount' ? c.faceValue : Math.floor((amountCents * (100 - c.faceValue)) / 100);
-  if (c.type === 'percent' && c.maxDiscount != null) discount = Math.min(discount, c.maxDiscount);
-  return Math.max(0, Math.min(discount, amountCents - 1));
-}
 
 export default function WalletPage() {
   const queryClient = useQueryClient();
@@ -42,14 +34,11 @@ export default function WalletPage() {
   const [couponId, setCouponId] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const couponQuery = useMemberCouponList({ status: 'unused', page: 1, pageSize: 50 });
   const amountCents = Math.round((amount || 0) * 100);
-  // 满足门槛且有立减效果的可用券
-  const usableCoupons = useMemo(
-    () => (couponQuery.data?.list ?? []).filter((mc) => couponDiscount(mc, amountCents) > 0),
-    [couponQuery.data, amountCents],
-  );
-  const selectedCoupon = usableCoupons.find((mc) => mc.id === couponId) ?? null;
+  const quote = useMemberRechargeQuote(amountCents, modalOpen);
+  const coupons = quote.data ?? [];
+  const usableCouponCount = coupons.filter((item) => item.discount > 0).length;
+  const selectedCoupon = coupons.find((item) => item.id === couponId && item.discount > 0) ?? null;
   const selectedApplication = paymentOptions.find((option) => option.id === applicationId);
   const availableMethods = useMemo(() => selectedApplication?.cashierMethods ?? [], [selectedApplication]);
   useEffect(() => {
@@ -63,9 +52,10 @@ export default function WalletPage() {
       setPayMethod(availableMethods[0].method);
     }
   }, [applicationId, availableApplications, availableMethods, payMethod]);
-  const discount = selectedCoupon ? couponDiscount(selectedCoupon, amountCents) : 0;
+  const discount = selectedCoupon?.discount ?? 0;
   const payableCents = Math.max(1, amountCents - discount);
-  const canRecharge = !paymentOptionsQuery.isFetching && applicationId != null && availableMethods.some((method) => method.method === payMethod);
+  const canRecharge = !paymentOptionsQuery.isFetching && (couponId === null || selectedCoupon !== null)
+    && applicationId != null && availableMethods.some((method) => method.method === payMethod);
 
   const handleRecharge = async () => {
     if (!amount || amount <= 0) {
@@ -99,8 +89,8 @@ export default function WalletPage() {
         return;
       }
       Modal.info({
-        title: '充值订单已创建',
-        content: `订单号：${r.orderNo}，支付完成后余额将自动到账${discount > 0 ? `（充值满减已抵扣 ${formatYuan(discount)}）` : ''}。`,
+        title: r.codeUrl ? '扫码支付' : '充值订单已创建',
+        content: <>{r.codeUrl && <QRCodeSVG value={r.codeUrl} />}<p>订单号 {r.orderNo}，支付完成后余额将自动到账。</p></>,
       });
     } catch {
       // memberRequest 已展示服务端错误，页面只需收住 rejected promise。
@@ -152,6 +142,7 @@ export default function WalletPage() {
         >
           充值
         </Button>
+        {' '}<Link to="/payment-orders">我的订单</Link>
       </div>
 
       <div className="mc-card-title">收支明细</div>
@@ -196,15 +187,17 @@ export default function WalletPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
           <Ticket size={15} color="var(--m-primary)" style={{ flexShrink: 0 }} />
           <Select
-            placeholder={usableCoupons.length > 0 ? `${usableCoupons.length} 张券可用` : '暂无可用券'}
+            placeholder={usableCouponCount > 0 ? `${usableCouponCount} 张券可用` : '暂无可用券'}
             value={couponId ?? undefined}
             onChange={(v) => setCouponId((v as number) ?? null)}
             showClear
-            disabled={usableCoupons.length === 0}
+            loading={quote.isFetching}
+            disabled={coupons.length === 0 && couponId === null}
             style={{ flex: 1 }}
-            optionList={usableCoupons.map((mc) => ({
+            optionList={coupons.map((mc) => ({
               value: mc.id,
-              label: `${mc.coupon?.name ?? '优惠券'} · 立减 ${formatYuan(couponDiscount(mc, amountCents))}`,
+              label: `${mc.name} · ${mc.reason ?? `立减 ${formatYuan(mc.discount)}`}`,
+              disabled: mc.discount <= 0,
             }))}
           />
         </div>

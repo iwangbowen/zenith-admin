@@ -34,7 +34,8 @@ import { recordPaymentException } from './payment-exception.service';
 import { assertNoPendingRiskReview, evaluateRisk, recordRiskHit, suspendOrderForReview, type RiskCheckInput } from './payment-risk.service';
 import { lockCouponForPayment, releaseCouponForPaymentWithin, type CouponLockResult } from './payment-coupon.service';
 import { lockPaymentMemberForActivityWithin } from '../member/member-activity';
-import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE } from '@zenith/shared/member';
+import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE } from '@zenith/shared/member';
+import type { MemberVipPaymentTerms } from '../../db/schema/payment';
 import { resolveApplicationChannelConfig } from './payment-apps.service';
 import { assertPaymentEngineConfig, resolvePaymentChannelConfig } from './payment-channel-config-resolver';
 import type { DbExecutor, DbTransaction } from '../../db/types';
@@ -274,6 +275,7 @@ interface InternalCreatePaymentInput extends CreatePaymentInput {
   tenantId?: number | null;
   idempotencyKey?: string;
   receivableKey?: string;
+  memberVipTerms?: MemberVipPaymentTerms;
   /** 服务端构造的同步回跳地址，仅允许与 PAYMENT_CASHIER_BASE_URL 同源。 */
   returnUrl?: string;
   /** 支付立减：使用的会员券 id（须与 couponMemberId 成对传入，由会员侧业务入口组装） */
@@ -299,6 +301,7 @@ function hashPaymentRequest(input: InternalCreatePaymentInput, userId: number | 
     memberCouponId: input.memberCouponId ?? null,
     couponMemberId: input.couponMemberId ?? null,
     returnUrl: input.returnUrl ?? null,
+    ...(input.memberVipTerms ? { memberVipTerms: input.memberVipTerms } : {}),
   })).digest('hex');
 }
 
@@ -330,6 +333,10 @@ function assertInternalReturnUrl(returnUrl?: string): void {
   }
 }
 
+
+function isMemberPaymentBusiness(bizType: string): boolean {
+  return bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE || bizType === MEMBER_RENEWAL_BIZ_TYPE || bizType === MEMBER_VIP_PURCHASE_BIZ_TYPE;
+}
 
 export async function createPayment(input: InternalCreatePaymentInput): Promise<CreatePaymentResponse> {
   assertInternalReturnUrl(input.returnUrl);
@@ -399,7 +406,7 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
   }
   const [operator] = user ? await db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, user.userId)).limit(1) : [];
   const claimed = await db.transaction(async (tx) => {
-    const member = (input.bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE || input.bizType === MEMBER_RENEWAL_BIZ_TYPE)
+    const member = isMemberPaymentBusiness(input.bizType)
       ? await lockPaymentMemberForActivityWithin(tx, input.bizId, tenantId, { allowClosing: true })
       : null;
     const lockedIntent = await ensurePaymentIntentWithin(tx, intentInput);
@@ -441,6 +448,7 @@ export async function createPayment(input: InternalCreatePaymentInput): Promise<
     }
     const [attempt] = await tx.insert(paymentOrders).values({
       intentId: lockedIntent.id, orderNo, outTradeNo: orderNo, bizType: input.bizType, bizId: input.bizId,
+      memberVipTerms: input.memberVipTerms,
       subject: input.subject, body: input.body ?? null, amount: input.amount - (coupon?.discount ?? 0),
       originalAmount: coupon ? input.amount : null, discountAmount: coupon?.discount ?? null, memberCouponId: coupon?.memberCouponId ?? null,
       currency, channel, channelConfigId: channelConfig.id, channelAccountId: channelConfig.channelAccountId,
@@ -978,7 +986,7 @@ export async function refund(input: CreateRefundInput & {
 
   // ── 原子校验 + 插入（事务内 SELECT FOR UPDATE 防并发超退） ──────────────────
   const refundResult = await db.transaction(async (tx) => {
-    if (order.bizType === MEMBER_WALLET_RECHARGE_BIZ_TYPE || order.bizType === MEMBER_RENEWAL_BIZ_TYPE) {
+    if (isMemberPaymentBusiness(order.bizType)) {
       await lockPaymentMemberForActivityWithin(tx, order.bizId, order.tenantId, { allowClosing: true });
     }
     await tx.execute(sql`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`);

@@ -157,7 +157,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 ## 付费会员（VIP）与自动续费
 
-会员 VIP 状态由 `members.vip_expire_at` 表达，续费记录存储在 `member_vip_renewals` 表（`order_no` 唯一约束作为幂等键）。自动续费复用支付中心的签约代扣能力：
+会员可以单次购买期限，或另行签约自动续费。平台在「会员权益」运行时设置配置单次购买的支付应用、价格和天数，价格设为 0 时关闭该购买入口。会员端查询服务端可用渠道后下单。自动续费复用支付中心的签约代扣能力：
 
 - **签约**：`POST /api/member/renewal/sign`（带 `idempotencyGuard`），`bizType = 'member_renewal'`、`bizId = 会员 ID`；sandbox 渠道签约即时生效并执行首期扣款。
 - **续费计划**：`GET /api/member/renewal/plans` 返回支付中心启用中的代扣计划公开视图。
@@ -165,7 +165,9 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 - **手动补扣**：`POST /api/member/renewal/deduct` 对当前协议手动扣一期（到期前手动续费）。
 - **解约**：`POST /api/member/renewal/terminate` 终止本人协议。
 
-扣款成功后由 `payment.local-settlement` 持久化消费者调用 `extendVipOnRenewalWithin()` 延长 VIP：按订单号幂等（`member_vip_renewals.order_no` 唯一约束 + 事务级咨询锁串行化同一会员的并发续费）；未过期时从原到期时间顺延，已过期从当前时间起算，顺延周期取协议绑定的计划周期。前台 SPA 提供自动续费页管理签约状态。
+单次购买和代扣订单都固化原始期限与协议。支付结算按订单号幂等授予权益，按真实支付时间与有效权益期限顺延。全额退款撤销该订单授予并按其余有效订单重算，部分退款保留剩余权益。CMS 页面搭建可设置仅有效 VIP 会员可见的区块。
+
+前台「我的订单」展示本人钱包充值和 VIP 订单、实付、已退金额及履约状态。钱包充值的优惠额度由服务端按发券快照报价。全退时同笔充值补贴同步冲正，余额不足留存待追收。支付全退后，原核销券按原有效期退回，已过期的券恢复为过期状态。
 
 ---
 

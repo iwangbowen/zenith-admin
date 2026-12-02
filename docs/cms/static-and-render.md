@@ -97,12 +97,13 @@
 
 ### 页面区块展示条件的静态安全策略
 
-区块只支持公开且非敏感的 `always`、`guest`、`member` 与可组合时间窗。出现 `guest/member` 或 `startAt/endAt` 时，页面写入自动标记 `requiresDynamic=true`：
+页面搭建可选择 `always`（所有访客）、`guest`（仅游客）、`member`（仅登录会员）和 `vip`（仅有效 VIP 会员），并可组合时间窗。非 `always` 受众或设置 `startAt/endAt` 时，页面写入自动标记 `requiresDynamic=true`：
 
 - 全量/增量静态构建删除并跳过该页面的静态文件，hybrid miss 也不回写，共享 Redis 页面缓存同样跳过。
 - 首次导航只渲染游客可见区块；浏览器若存在会员 token，会用当前页面 URL 携带会员 `Authorization` 请求头发起 `no-store` 请求，服务端经 optional member auth 重新渲染会员版本后替换文档。
-- 会员响应使用 `private, no-store` 与 `Vary: Authorization, Cookie`。JWT、JTI 黑名单、Redis 会话或会员状态任一校验失败均保留游客版本。
-- 时间条件在服务端过滤；未到 `startAt` 或已过 `endAt` 的内容不会进入 HTML。为避免静态文件跨越时间边界后泄露，含 dateRange 的页面采用 dynamic；仅纯 `always` 页面进入静态产物。角色/权限/私密字段不属于展示条件 DSL。
+- 动态受众页面使用 `private, no-store` 与 `Vary: Authorization, Cookie`。JWT、JTI 黑名单、Redis 会话或会员状态任一校验失败均保留游客版本。
+- VIP 区块在服务端按已认证的会员 ID 和准确的租户归属核对有效会员及 VIP 到期时刻，再决定是否解析、渲染该区块。受保护区块只通过页面 SSR 展示。区块中引用的文章、图片、附件等独立资源仍由各自的访问权限管控。
+- 时间条件在服务端过滤。仅所有区块均向所有访客展示且无时间窗的页面进入静态产物。
 
 ### 公开聚合的状态边界
 

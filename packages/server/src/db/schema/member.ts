@@ -104,6 +104,10 @@ export const memberVipRenewals = pgTable('member_vip_renewals', {
   contractNo: varchar({ length: 64 }),
   /** 实扣金额（分） */
   amount: integer().notNull(),
+  paidAt: timestamptz().notNull(),
+  period: varchar({ length: 16 }).$type<import('@zenith/shared/payment').PaymentDeductPeriod>().notNull(),
+  customDays: integer(),
+  revokedAt: timestamptz(),
   /** 本次续费后的 VIP 到期时间 */
   vipExpireAfter: timestamptz().notNull(),
   createdAt: timestamptz().defaultNow().notNull(),
@@ -240,6 +244,7 @@ export const memberWalletTransactions = pgTable('member_wallet_transactions', {
   /** 充值履约引用的不可变支付意图号与事件 ID；不直接外键依赖支付内部表。 */
   paymentIntentNo: varchar({ length: 64 }),
   paymentEventId: varchar({ length: 128 }),
+  subsidyAmount: integer(),
   remark: remarkColumn(),
   operatorId: integer().references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamptz().defaultNow().notNull(),

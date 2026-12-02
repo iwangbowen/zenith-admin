@@ -37,6 +37,7 @@ import { getEffectivelyEnabledCmsChannelIds } from './cms-channel-visibility.ser
 import { cmsGenerationContext, cmsGenerationNow } from './cms-generation-context';
 import { cmsBuildArtifactFile, ensureCmsBuildArtifactDirectory } from './cms-release-build-artifacts';
 import { runCmsBuildBatch } from './cms-build-concurrency';
+import { hasCmsPageDynamicAudience } from './cms-page-blocks';
 export {
   CMS_STATIC_ROOT, isStrictlyWithin, pathToStaticFile, resolveStaticFile, siteStaticDir,
 } from './cms-static-path';
@@ -151,7 +152,7 @@ export async function isCmsStaticArtifactCurrent(siteId: number, siteCode: strin
   const [page] = await db.select({ status: cmsPages.status, requiresDynamic: cmsPages.requiresDynamic, isHome: cmsPages.isHome, path: cmsPages.path, blocks: cmsPages.blocks, updatedAt: cmsPages.updatedAt })
    .from(cmsPages).where(and(eq(cmsPages.siteId, siteId), pathKey === '' ? eq(cmsPages.isHome, true) : eq(cmsPages.path, pathKey))).limit(1);
   if (page) {
-    if (page.status !== 'enabled' || page.requiresDynamic || page.updatedAt.getTime() > generatedAt) return false;
+    if (page.status !== 'enabled' || hasCmsPageDynamicAudience(page) || page.updatedAt.getTime() > generatedAt) return false;
     const blocks = Array.isArray(page.blocks) ? page.blocks as Array<{ type?: unknown }> : [];
     const hasLiveData = blocks.some((block) => block?.type === 'content-list' || block?.type === 'widget-ref');
     if (hasLiveData) {
@@ -571,7 +572,7 @@ export async function refreshHomeStatic(site: CmsSiteRow): Promise<boolean> {
   const { getHomeTakeoverPage } = await import('./cms-pages.service');
   const takeover = await getHomeTakeoverPage(site.id);
   const staticPath = '';
-  if (takeover?.requiresDynamic) {
+  if (takeover && hasCmsPageDynamicAudience(takeover)) {
     if (cmsGenerationContext()?.candidate) {
       const rendered = await renderHomePage(site, '');
       if (rendered.status !== 200) throw new Error(`动态首页渲染失败（${rendered.status}）`);
@@ -580,8 +581,8 @@ export async function refreshHomeStatic(site: CmsSiteRow): Promise<boolean> {
     return false;
   }
   const home = await renderHomePage(site, '');
-  if (home.status !== 200) {
-    if (cmsGenerationContext()?.candidate) throw new Error(`候选首页渲染失败（${home.status}）`);
+  if (home.status !== 200 || home.dynamicAudience) {
+    if (home.status !== 200 && cmsGenerationContext()?.candidate) throw new Error(`候选首页渲染失败（${home.status}）`);
     await deleteStaticFile(site.code, staticPath);
     return false;
   }
@@ -774,10 +775,10 @@ export async function refreshCustomPageStatic(input: { siteId: number; slug: str
   if (previousPath && pageRow && previousPath !== targetPath) {
     await deleteStaticFile(site.code, previousPath);
   }
-  const shouldWrite = !input.removed && !!pageRow && !pageRow.requiresDynamic;
-  if (shouldWrite) {
-    const result = await renderCustomPage(site, '', pageRow!);
-    if (result.status === 200) await writeStaticFile(site.code, targetPath, result.html);
+  if (pageRow && !hasCmsPageDynamicAudience(pageRow)) {
+    const result = await renderCustomPage(site, '', pageRow);
+    if (result.status === 200 && !result.dynamicAudience) await writeStaticFile(site.code, targetPath, result.html);
+    else await deleteStaticFile(site.code, targetPath);
   } else {
     await deleteStaticFile(site.code, targetPath);
   }
@@ -891,7 +892,7 @@ async function buildSiteStaticInner(
   const { listPublishedPages } = await import('./cms-pages.service');
   const publishedPages = await listPublishedPages(siteId);
   const customPages = publishedPages
-    .filter((page) => !page.isHome && (cmsGenerationContext()?.candidate || !page.requiresDynamic))
+    .filter((page) => !page.isHome && (cmsGenerationContext()?.candidate || !hasCmsPageDynamicAudience(page)))
     .sort((a, b) => a.id - b.id);
   // 首页 + 栏目 + 内容 + 标签 + 搭建页；站点级：sitemap/rss/robots
   const total = 1 + channels.length + contents.length + activeTags.length + customPages.length + 3;
@@ -1004,7 +1005,7 @@ async function buildSiteStaticInner(
     await runTarget(key, async () => {
       const result = await renderCustomPage(site, '', page);
       if (result.status === 200) {
-        if (!page.requiresDynamic) {
+        if (!result.dynamicAudience) {
           await writeStaticFile(site.code, customPagePath(page), result.html);
           pages += 1;
         }

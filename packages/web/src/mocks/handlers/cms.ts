@@ -2139,7 +2139,8 @@ export const cmsP6Handlers = [
       path: body.path?.trim() || null,
       isHome: body.isHome,
       blocks: body.blocks,
-      requiresDynamic: body.blocks.some((block) => ['guest', 'member'].includes(block.displayCondition?.audience ?? 'always')),
+      requiresDynamic: body.blocks.some((block) => (block.displayCondition?.audience ?? 'always') !== 'always'
+        || !!block.displayCondition?.startAt || !!block.displayCondition?.endAt),
       seoTitle: body.seoTitle || null,
       seoKeywords: body.seoKeywords || null,
       seoDescription: body.seoDescription || null,

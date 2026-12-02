@@ -1,4 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { HTTPException } from 'hono/http-exception';
+import { MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE, MEMBER_WALLET_RECHARGE_BIZ_TYPE } from '@zenith/shared/member';
 import {
   paymentChannelContract,
   paymentNotifyLogContract,
@@ -121,8 +123,12 @@ const ordersListRoute = defineContractRoute(paymentOrderContract.orders, {
 const orderCreateRoute = defineContractRoute(paymentOrderContract.createOrder, {
   middleware: [idempotencyGuard({ ttlSeconds: 15, message: '下单处理中，请勿重复提交' })],
   handler: async (c) => {
+    const body = c.req.valid('json');
+    if ([MEMBER_WALLET_RECHARGE_BIZ_TYPE, MEMBER_RENEWAL_BIZ_TYPE, MEMBER_VIP_PURCHASE_BIZ_TYPE].includes(body.bizType)) {
+      throw new HTTPException(400, { message: '请从会员业务入口发起该类型支付' });
+    }
     const result = await createPayment({
-      ...c.req.valid('json'),
+      ...body,
       clientIp: getClientIp(c),
       idempotencyKey: c.req.header('x-idempotency-key'),
     });

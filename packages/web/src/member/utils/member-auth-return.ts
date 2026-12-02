@@ -4,6 +4,7 @@ const MEMBER_PATHS = new Set([
   '/home',
   '/points',
   '/wallet',
+  '/payment-orders',
   '/coupons',
   '/checkin',
   '/level',

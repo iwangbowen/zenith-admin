@@ -91,7 +91,7 @@ export async function createOpenPaymentIntent(input: {
   idempotencyKey: string;
   clientIp: string;
 }): Promise<OpenPaymentIntentCreated> {
-  if (new Set(['member_recharge', 'member_renewal', 'biz_pay_demo', 'payment_link']).has(input.data.bizType)) {
+  if (new Set(['member_recharge', 'member_renewal', 'member_vip_purchase', 'biz_pay_demo', 'payment_link']).has(input.data.bizType)) {
     throw new HTTPException(403, { message: '该业务类型仅允许由内部业务服务发起' });
   }
   const { app, tenantId } = await applicationContext(input.principal);

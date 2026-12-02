@@ -759,6 +759,9 @@ export async function executeDeduction(input: PaymentContractRow): Promise<Deduc
         outTradeNo: stableOrderNo,
         bizType: lockedContract.bizType,
         bizId: lockedContract.bizId,
+        memberVipTerms: lockedContract.bizType === MEMBER_RENEWAL_BIZ_TYPE ? {
+          period: effectivePlan.period, customDays: effectivePlan.customDays, contractNo: lockedContract.contractNo,
+        } : undefined,
         subject: `${effectivePlan.name}（第 ${sequence} 期代扣）`,
         body: `签约协议 ${lockedContract.contractNo}`,
         amount: effectivePlan.amount,

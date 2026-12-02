@@ -84,6 +84,7 @@ import { pushHandlers } from './push';
 import { broadcastHandlers } from './broadcasts';
 import { shortLinksHandlers } from './short-links';
 import { marketingHandlers } from './marketing';
+import { memberPaymentOrderHandlers } from './member-payment-orders';
 import { iotHandlers } from './iot';
 import { traceHandlers } from './trace';
 import { importJobsHandlers } from './import-jobs';
@@ -344,6 +345,7 @@ export const handlers = [
   ...broadcastHandlers,
   ...shortLinksHandlers,
   ...marketingHandlers,
+  ...memberPaymentOrderHandlers,
   ...iotHandlers,
   ...traceHandlers,
   ...importJobsHandlers,

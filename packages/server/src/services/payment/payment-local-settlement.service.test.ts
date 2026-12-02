@@ -6,15 +6,15 @@ const effects = vi.hoisted(() => {
   const order: string[] = [];
   const effect = (key: string) => vi.fn(async () => { order.push(key); });
   return { order, cashier: effect('cashier'), wallet: effect('wallet'), walletRefund: effect('walletRefund'),
-    vip: effect('vip'), contract: effect('contract'), coupon: effect('coupon'), demo: effect('demo'),
+    vip: effect('vip'), vipRefund: effect('vipRefund'), contract: effect('contract'), coupon: effect('coupon'), couponRefund: effect('couponRefund'), demo: effect('demo'),
     dispute: effect('dispute'), disputeFailure: effect('disputeFailure'), journal: effect('journal'),
     fee: effect('fee'), feeRefund: effect('feeRefund') };
 });
 vi.mock('../member/member-wallet.service', () => ({ WALLET_RECHARGE_BIZ_TYPE: 'member_recharge', creditWalletOnRechargeWithin: effects.wallet, reverseWalletRechargeOnRefundWithin: effects.walletRefund }));
-vi.mock('../member/member-renewal.service', () => ({ extendVipOnRenewalWithin: effects.vip }));
+vi.mock('../member/member-renewal.service', () => ({ extendVipOnRenewalWithin: effects.vip, revokeVipOnRefundWithin: effects.vipRefund }));
 vi.mock('./payment-cashier-session.service', () => ({ updateCashierSessionFromPaymentEventWithin: effects.cashier }));
 vi.mock('./payment-contract.service', () => ({ advanceContractOnPaidWithin: effects.contract }));
-vi.mock('./payment-coupon.service', () => ({ settlePaymentCouponWithin: effects.coupon }));
+vi.mock('./payment-coupon.service', () => ({ settlePaymentCouponWithin: effects.coupon, restoreFullyRefundedPaymentCouponWithin: effects.couponRefund }));
 vi.mock('./payment-dispute.service', () => ({ completeDisputeRefundWithin: effects.dispute, recordDisputeRefundFailureWithin: effects.disputeFailure }));
 vi.mock('./biz-pay-demo.service', () => ({ BIZ_PAY_DEMO_TYPE: 'biz_pay_demo', markBizPayDemoPaidWithin: effects.demo }));
 vi.mock('./payment-journal-subscribers.service', () => ({ postPaymentEventJournalWithin: effects.journal }));
@@ -54,9 +54,22 @@ describe('payment local settlement transaction boundary', () => {
     const event: PaymentEvent = { ...fact, type: 'refund.succeeded', refundNo: 'RF-1', refundAmount: 9000 };
     const tx = transaction([[order()], [{ amount: 9000, status: 'success' }]]);
     await settlePaymentEventWithin(tx, event);
-    expect(effects.order).toEqual(['dispute', 'walletRefund', 'feeRefund', 'journal']);
+    expect(effects.order).toEqual(['dispute', 'walletRefund', 'couponRefund', 'feeRefund', 'journal']);
     expect(effects.feeRefund).toHaveBeenCalledWith(tx, event);
     expect(effects.walletRefund).toHaveBeenCalledWith(tx, event);
+  });
+
+  it('settles both purchase and renewal as VIP and routes their refunds to the same entitlement ledger', async () => {
+    for (const bizType of ['member_vip_purchase', 'member_renewal']) {
+      const event = { ...fact, bizType };
+      const paid = transaction([[order({ bizType })]]);
+      await settlePaymentEventWithin(paid, event);
+      expect(effects.vip).toHaveBeenCalledWith(paid, event);
+      const refund = { ...event, type: 'refund.succeeded' as const, refundNo: 'RF-VIP', refundAmount: 9000 };
+      const refunded = transaction([[order({ bizType })], [{ amount: 9000, status: 'success' }]]);
+      await settlePaymentEventWithin(refunded, refund);
+      expect(effects.vipRefund).toHaveBeenCalledWith(refunded, refund);
+    }
   });
 
   it('propagates an effect failure so the caller cannot confirm or commit partial settlement', async () => {

@@ -3,6 +3,12 @@ import { defineSettingsModule } from '../module-def';
 
 /** 会员积分与权益自动化（由后台任务全局执行，故为平台级） */
 export const memberSettingsSchema = z.object({
+  vipPurchaseApplicationId: z.int().positive().nullable().default(null)
+    .meta({ title: 'VIP 单次购买支付应用 ID' }),
+  vipPurchaseAmount: z.int().min(0).max(1_000_000_00).default(0)
+    .meta({ title: 'VIP 单次购买价格（分）', description: '0 表示关闭单次购买' }),
+  vipPurchaseDays: z.int().min(1).max(3650).default(30)
+    .meta({ title: 'VIP 单次购买有效天数' }),
   pointExpireDays: z.int().min(0).max(3650).default(0)
     .meta({ title: '新发积分有效天数', description: '从积分发放时间起计算每批有效期；0 表示新发积分永久有效' }),
   birthdayPoints: z.int().min(0).max(1_000_000).default(0)

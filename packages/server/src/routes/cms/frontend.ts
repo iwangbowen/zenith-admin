@@ -143,7 +143,7 @@ export function createCmsFrontendRoutes(): Hono {
     const runtimeBlocked = cmsDeliveryEpochRequiresDynamic(delivery) || (generation ? await cmsGenerationNeedsDynamicDelivery(site.id) : false);
     if (runtimeBlocked) c.header('Cache-Control', 'no-cache');
     const dynamicPage = await resolveDynamicCmsPageForPath(site.id, sitePath);
-    const memberViewer = c.get('member')?.memberId != null;
+    const memberViewer = c.get('member');
 
     // 主题样式资产（内容指纹文件名，长缓存 immutable；miss 时现场生成自愈）
     if (sitePath.startsWith('_assets/') && sitePath.endsWith('.css')) {
@@ -282,6 +282,12 @@ export function createCmsFrontendRoutes(): Hono {
     const renderCacheEpoch = cacheEpoch;
     const templateOverride = isPreview ? (c.req.query('__template')?.trim() || null) : null;
     const result = await renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer });
+    if (dynamicPage || (result.status === 200 && result.dynamicAudience)) {
+      c.header('Cache-Control', 'private, no-store');
+      c.header('Vary', 'Authorization, Cookie', { append: true });
+      c.header('X-Cms-Cache', 'dynamic-audience');
+      return respond(c, result);
+    }
     if (result.status === 200) {
       const ttl = PAGE_CACHE_TTL_BY_KIND[result.kind] ?? PAGE_CACHE_TTL_DEFAULT_SECONDS;
       if (!generation && !dynamicPage && !isPreview && site.staticMode === 'hybrid') {
@@ -309,13 +315,6 @@ export function createCmsFrontendRoutes(): Hono {
         if (await readCmsCacheEpoch(site.id) === renderCacheEpoch) {
           redis.setex(cacheKey, ttl, result.html).catch(() => undefined);
         }
-      }
-      if (dynamicPage && !isPreview) {
-        return htmlResponse(c, result.html, 0, {
-          'Cache-Control': 'private, no-store',
-          Vary: 'Authorization, Cookie',
-          'X-Cms-Cache': 'dynamic-audience',
-        });
       }
       if (!isPreview) {
         return htmlResponse(c, result.html, runtimeBlocked ? 0 : ttl);

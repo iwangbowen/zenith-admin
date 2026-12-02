@@ -811,7 +811,7 @@ export const cmsStage4Handlers = [
       }
       page.blocks = incoming.map((block) => ({ ...block, canManage: true, aclConfigured: false, disabledReason: null }));
       page.requiresDynamic = incoming.some((block) =>
-        ['guest', 'member'].includes(block.displayCondition?.audience ?? 'always')
+        (block.displayCondition?.audience ?? 'always') !== 'always'
         || !!block.displayCondition?.startAt
         || !!block.displayCondition?.endAt);
     }
