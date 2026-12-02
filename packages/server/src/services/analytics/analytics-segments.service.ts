@@ -7,12 +7,12 @@
  *  - AND 用 SQL INTERSECT、OR 用 SQL UNION，全部下推数据库执行
  *  - 所有读写强制 tenantScope / currentCreateTenantId，物化任务通过 ensureSegmentExists 在任务执行上下文重新校验归属
  */
-import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, exists, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { listRows } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { analyticsUserSegments, analyticsSegmentMembers, analyticsUserProfiles, memberPointAccounts, members, memberTagBindings, userEvents } from '../../db/schema';
+import { analyticsUserSegments, analyticsSegmentMembers, analyticsUserProfiles, memberCoupons, memberPointAccounts, memberPointBatches, members, memberTagBindings, userEvents } from '../../db/schema';
 import type { AnalyticsUserSegmentRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { analyticsContract, analyticsSegmentMemberConditionSchema } from '@zenith/shared/analytics';
@@ -237,16 +237,19 @@ function buildAttributeConditionSelect(condition: AnalyticsSegmentAttributeCondi
   return sql`(SELECT DISTINCT ${analyticsUserProfiles.distinctId} AS distinct_id FROM ${analyticsUserProfiles} WHERE ${where})`;
 }
 
-function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, tenantId: number | null): SQL {
+const DAY_MS = 86_400_000;
+
+function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, tenantId: number | null, now: Date): SQL {
   const activeMember = buildWhere(
     exactTenantCondition(members.tenantId, tenantId),
     eq(members.status, 'active'),
     isNull(members.deletedAt),
   );
   const identity = sql`'m:' || ${members.id}::text`;
+  const memberSelect = (predicate: SQL | undefined) => sql`(SELECT ${identity} AS distinct_id FROM ${members} WHERE ${activeMember} AND ${predicate})`;
   switch (condition.field) {
     case 'levelId':
-      return sql`(SELECT ${identity} AS distinct_id FROM ${members} WHERE ${activeMember} AND ${eq(members.levelId, condition.value)})`;
+      return memberSelect(eq(members.levelId, condition.value));
     case 'tagId':
       return sql`(SELECT ${identity} AS distinct_id FROM ${members} JOIN ${memberTagBindings}
         ON ${memberTagBindings.memberId} = ${members.id} WHERE ${activeMember} AND ${eq(memberTagBindings.tagId, condition.value)})`;
@@ -256,16 +259,39 @@ function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, 
         ON ${memberPointAccounts.memberId} = ${members.id} WHERE ${activeMember}
         AND ${compare(memberPointAccounts.balance, condition.value)})`;
     }
+    case 'registeredWithinDays':
+      return memberSelect(and(gte(members.createdAt, new Date(now.getTime() - condition.value * DAY_MS)), lte(members.createdAt, now)));
+    case 'pointsExpiringWithinDays': {
+      const deadline = new Date(now.getTime() + condition.value * DAY_MS);
+      const matchingBatch = sql`(SELECT 1 FROM ${memberPointBatches} WHERE ${and(
+        eq(memberPointBatches.memberId, members.id), gt(memberPointBatches.remaining, 0),
+        gt(memberPointBatches.expiresAt, now), lte(memberPointBatches.expiresAt, deadline),
+      )})`;
+      return memberSelect(exists(matchingBatch));
+    }
+    case 'couponExpiringWithinDays': {
+      const deadline = new Date(now.getTime() + condition.value * DAY_MS);
+      const matchingCoupon = sql`(SELECT 1 FROM ${memberCoupons} WHERE ${and(
+        eq(memberCoupons.memberId, members.id), eq(memberCoupons.status, 'unused'),
+        or(isNull(memberCoupons.validFrom), lte(memberCoupons.validFrom, now)),
+        gt(memberCoupons.expireAt, now), lte(memberCoupons.expireAt, deadline),
+      )})`;
+      return memberSelect(exists(matchingCoupon));
+    }
+    case 'vipExpiringWithinDays': {
+      const deadline = new Date(now.getTime() + condition.value * DAY_MS);
+      return memberSelect(and(gt(members.vipExpireAt, now), lte(members.vipExpireAt, deadline)));
+    }
   }
 }
 
 /** 将分群规则编译为 distinctId 集合 SQL（AND→INTERSECT，OR→UNION），全部下推数据库执行。导出供单测验证注入防护与 AND/OR 语义。 */
-export function buildSegmentDistinctIdSql(rules: AnalyticsSegmentRule, tenantId: number | null): SQL {
+export function buildSegmentDistinctIdSql(rules: AnalyticsSegmentRule, tenantId: number | null, now = new Date()): SQL {
   const selects = rules.conditions.map((condition) => {
     switch (condition.type) {
       case 'event': return buildEventConditionSelect(condition, tenantId);
       case 'attribute': return buildAttributeConditionSelect(condition, tenantId);
-      case 'member': return buildMemberConditionSelect(condition, tenantId);
+      case 'member': return buildMemberConditionSelect(condition, tenantId, now);
     }
   });
   if (selects.length === 1) return selects[0];
@@ -292,17 +318,18 @@ export async function materializeSegment(segmentId: number, executor?: DbExecuto
 async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?: DbExecutor): Promise<{ estimatedSize: number }> {
   if (segment.frozenAt) throw new HTTPException(409, { message: '冻结分群使用快照成员，不支持重算' });
   const segmentId = segment.id;
-  const distinctIdSql = buildSegmentDistinctIdSql(segment.rules, segment.tenantId);
 
   const run = async (tx: DbExecutor) => {
     const [current] = await tx.select({ version: analyticsUserSegments.ruleVersion })
       .from(analyticsUserSegments).where(eq(analyticsUserSegments.id, segmentId)).for('update');
     if (!current || current.version !== segment.ruleVersion) throw new HTTPException(409, { message: '分群规则已变更，请重新计算' });
+    const snapshotAt = new Date();
+    const distinctIdSql = buildSegmentDistinctIdSql(segment.rules, segment.tenantId, snapshotAt);
     await tx.delete(analyticsSegmentMembers).where(eq(analyticsSegmentMembers.segmentId, segmentId));
     await tx.execute(sql`
       INSERT INTO analytics_segment_members (segment_id, tenant_id, distinct_id, identity_type, user_id, member_id, snapshot_at)
       SELECT ${segmentId}, ${segment.tenantId}, m.distinct_id,
-        COALESCE(p.identity_type, 'member'), p.user_id, COALESCE(p.member_id, a.id), now()
+        COALESCE(p.identity_type, 'member'), p.user_id, COALESCE(p.member_id, a.id), ${snapshotAt.toISOString()}::timestamptz
       FROM (${distinctIdSql}) AS m
       LEFT JOIN analytics_user_profiles p ON p.distinct_id = m.distinct_id AND p.tenant_id IS NOT DISTINCT FROM ${segment.tenantId}
       LEFT JOIN ${members} a ON a.id = CASE WHEN p.distinct_id IS NULL AND m.distinct_id ~ '^m:[1-9][0-9]{0,9}$'
@@ -317,7 +344,7 @@ async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?
       .where(eq(analyticsSegmentMembers.segmentId, segmentId));
     await tx.update(analyticsUserSegments).set({
       estimatedSize: count,
-      snapshotAt: new Date(),
+      snapshotAt,
       snapshotRuleVersion: segment.ruleVersion,
       snapshotVersion: sql`${analyticsUserSegments.snapshotVersion} + 1`,
     }).where(eq(analyticsUserSegments.id, segmentId));

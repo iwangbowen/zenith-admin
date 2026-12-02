@@ -31,7 +31,7 @@ import { useInAppTemplateList } from '@/hooks/queries/in-app-templates';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
 import { useMemberLevels, useMemberTags } from '@/hooks/queries/member-admin';
 import type { AnalyticsCampaignDelivery, AnalyticsSegmentAttributeCondition, AnalyticsSegmentCompareOp, AnalyticsSegmentCondition, AnalyticsSegmentEventCondition, AnalyticsSegmentMember, AnalyticsSegmentCampaign, AnalyticsSegmentPropertyFilter, AnalyticsUserSegment } from '@zenith/shared/analytics';
-import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS, analyticsSegmentMemberConditionSchema } from '@zenith/shared/analytics';
+import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS, ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS, analyticsSegmentMemberConditionSchema, isAnalyticsSegmentMemberWindowField } from '@zenith/shared/analytics';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
@@ -173,16 +173,23 @@ function MemberConditionFields({ condition, update }: { condition: ConditionDraf
   const value = condition.value === '' ? undefined : Number(condition.value);
   const inputProps = { value, onChange: (next: string) => update({ value: next }) };
   const isPoints = condition.field === 'pointsBalance';
+  const isWindow = isAnalyticsSegmentMemberWindowField(condition.field);
   return (
     <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '135px', ['--auto-grid-cols' as string]: 3, ['--auto-grid-gap' as string]: '8px' }}>
       <Select value={condition.field} optionList={ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS}
         onChange={(next) => update({ field: String(next), op: 'eq', value: '' })} />
-      <Select value={condition.op} optionList={ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS.filter(({ value: op }) => isPoints ? op !== 'in' : op === 'eq')}
-        onChange={(next) => update({ op: next as AnalyticsSegmentCompareOp })} />
+      {isWindow ? (
+        <InputNumber value={value} min={1} max={ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS} precision={0}
+          prefix={condition.field === 'registeredWithinDays' ? '近' : '未来'} suffix="天内"
+          placeholder="输入天数" onChange={(next) => inputProps.onChange(next == null ? '' : String(next))} />
+      ) : <>
+        <Select value={condition.op} optionList={ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS.filter(({ value: op }) => isPoints ? op !== 'in' : op === 'eq')}
+          onChange={(next) => update({ op: next as AnalyticsSegmentCompareOp })} />
       {condition.field === 'levelId' && hasPermission('member:level:list') ? <MemberLevelValue {...inputProps} />
         : condition.field === 'tagId' && hasPermission('member:member:list') ? <MemberTagValue {...inputProps} />
         : <InputNumber value={value} min={isPoints ? 0 : 1} precision={0} max={2_147_483_647}
           placeholder={isPoints ? '输入积分余额' : '输入编号'} onChange={(next) => inputProps.onChange(next == null ? '' : String(next))} />}
+      </>}
     </div>
   );
 }

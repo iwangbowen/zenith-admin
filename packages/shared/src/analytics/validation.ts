@@ -33,6 +33,7 @@ import {
   ANALYTICS_SEGMENT_COMPARE_OPS,
   ANALYTICS_SEGMENT_MEMBER_FIELDS,
   ANALYTICS_SEGMENT_MEMBER_NUMERIC_OPS,
+  ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS,
   ANALYTICS_SEGMENT_RULE_OPERATORS,
   ERROR_ALERT_CHANNELS,
   ERROR_ALERT_CONDITIONS,
@@ -45,6 +46,7 @@ import {
   REPLAY_TRIGGER_TYPES,
   SOURCE_MAP_MAX_BYTES,
   analyticsMetricRequiresProperty,
+  isAnalyticsSegmentMemberWindowField,
   USER_BEHAVIOR_EVENT_TYPES,
 } from './constants';
 
@@ -291,8 +293,16 @@ export const analyticsSegmentMemberConditionSchema = z.object({
   field: z.enum(ANALYTICS_SEGMENT_MEMBER_FIELDS),
   op: z.enum(ANALYTICS_SEGMENT_MEMBER_NUMERIC_OPS),
   value: z.int().min(0).max(2_147_483_647),
-}).refine(({ field, op, value }) => field === 'pointsBalance' || (op === 'eq' && value > 0), {
-  message: '会员等级和标签必须使用等于条件，并选择有效 ID',
+}).superRefine(({ field, op, value }, ctx) => {
+  if (field === 'pointsBalance') return;
+  if (op !== 'eq') ctx.addIssue({ code: 'custom', path: ['op'], message: '该会员条件使用固定匹配方式' });
+  if (isAnalyticsSegmentMemberWindowField(field)) {
+    if (value < 1 || value > ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS) {
+      ctx.addIssue({ code: 'custom', path: ['value'], message: `时间窗必须在 1 至 ${ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS} 天之间` });
+    }
+  } else if (value === 0) {
+    ctx.addIssue({ code: 'custom', path: ['value'], message: '请选择有效的会员等级或标签' });
+  }
 });
 
 export type AnalyticsSegmentMemberCondition = z.infer<typeof analyticsSegmentMemberConditionSchema>;

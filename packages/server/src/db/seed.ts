@@ -748,14 +748,15 @@ async function seedRest() {
       growthValue: 0,
       registerSource: 'seed',
     }).returning({ id: members.id });
-    // 初始化积分账户（赠送 100 积分）+ 流水
+    // 初始化积分账户，使演示会员可以直接兑换第一张积分券。
+    const welcomePoints = 200;
     await db.transaction(async (tx) => {
-      await tx.insert(memberPointAccounts).values({ memberId: demoMember.id, balance: 100, totalEarned: 100 });
+      await tx.insert(memberPointAccounts).values({ memberId: demoMember.id, balance: welcomePoints, totalEarned: welcomePoints });
       const [grant] = await tx.insert(memberPointTransactions).values({
-        memberId: demoMember.id, type: 'earn', amount: 100, balanceAfter: 100,
+        memberId: demoMember.id, type: 'earn', amount: welcomePoints, balanceAfter: welcomePoints,
         bizType: 'register', bizId: String(demoMember.id), remark: '注册赠送积分',
       }).returning({ id: memberPointTransactions.id });
-      await tx.insert(memberPointBatches).values({ memberId: demoMember.id, grantTransactionId: grant.id, remaining: 100 });
+      await tx.insert(memberPointBatches).values({ memberId: demoMember.id, grantTransactionId: grant.id, remaining: welcomePoints });
     });
     await db.insert(memberWallets).values({ memberId: demoMember.id, balance: 0 });
     // 发放一张优惠券

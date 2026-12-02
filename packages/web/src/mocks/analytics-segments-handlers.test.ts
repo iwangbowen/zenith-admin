@@ -8,6 +8,9 @@
  */
 import { describe, it, expect } from 'vitest';
 import { analyticsHandlers } from '@/mocks/handlers/analytics';
+import { mockMembers, mockMemberCoupons } from '@/mocks/data/members';
+import { mockVipRenewals } from '@/mocks/data/payment-contracts';
+import { mockDateTimeOffset } from '@/mocks/utils/date';
 
 const ORIGIN = window.location.origin;
 
@@ -79,6 +82,39 @@ describe('用户分群 CRUD + 物化 handlers smoke', () => {
     const members = await call('GET', `/api/analytics/segments/${id}/members?page=1&pageSize=20`);
     expect(members.data.list).toEqual([expect.objectContaining({ distinctId: 'm:1', identityType: 'member', memberId: 1 })]);
     await call('DELETE', `/api/analytics/segments/${id}`);
+  });
+
+  it('使用演示会员注册、可用券、积分与 VIP 的实际到期数据', async () => {
+    const member = mockMembers[0];
+    const coupon = mockMemberCoupons.find((item) => item.memberId === member.id && item.status === 'unused')!;
+    const vip = mockVipRenewals.find((item) => item.memberId === member.id)!;
+    const saved = [member.createdAt, coupon.expireAt, vip.vipExpireAfter] as const;
+    member.createdAt = mockDateTimeOffset(-86_400_000);
+    coupon.expireAt = mockDateTimeOffset(86_400_000);
+    vip.vipExpireAfter = mockDateTimeOffset(86_400_000);
+    try {
+      const created = await call('POST', '/api/analytics/segments', {
+        name: '会员业务到期属性分群', status: 'enabled', rules: {
+          operator: 'AND', conditions: ['registeredWithinDays', 'pointsExpiringWithinDays', 'couponExpiringWithinDays', 'vipExpiringWithinDays']
+            .map((field) => ({ type: 'member', field, op: 'eq', value: 10 })),
+        },
+      });
+      expect(created.code).toBe(0);
+      const id = created.data.id;
+      expect((await call('POST', `/api/analytics/segments/${id}/materialize`)).code).toBe(0);
+      const members = await call('GET', `/api/analytics/segments/${id}/members?page=1&pageSize=20`);
+      expect(members.data.list).toEqual([expect.objectContaining({ distinctId: `m:${member.id}` })]);
+      await call('DELETE', `/api/analytics/segments/${id}`);
+    } finally {
+      [member.createdAt, coupon.expireAt, vip.vipExpireAfter] = saved;
+    }
+  });
+
+  it.each([0, 366, 1.5])('拒绝无效会员时间窗 %d', async (value) => {
+    const reply = await call('POST', '/api/analytics/segments', {
+      name: '非法会员业务属性', rules: { operator: 'AND', conditions: [{ type: 'member', field: 'registeredWithinDays', op: 'eq', value }] },
+    });
+    expect(reply.code).toBe(400);
   });
 
   it('成员分页返回列表', async () => {

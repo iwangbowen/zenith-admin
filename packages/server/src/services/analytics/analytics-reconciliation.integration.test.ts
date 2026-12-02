@@ -346,4 +346,53 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       expect(capped).toEqual([{ decision: 'suppressed', reason: 'rate_limited' }]);
     });
   }, 30000);
+
+  it('materializes recent registration and usable expiring assets from current member business facts', async () => {
+    await rollbackFixture(async tx => {
+      const { tenant, principal } = await testTenant(tx, 'Member window QA');
+      const other = await testTenant(tx, 'Other member window tenant');
+      const now = Date.now();
+      const date = (days: number) => new Date(now + days * 86_400_000);
+      const soon = date(2);
+      const past = date(-1);
+      const [hit, misses, deleted, foreign] = await tx.insert(schema.members).values([
+        { nickname: 'Matches all four conditions', tenantId: tenant.id, createdAt: past, vipExpireAt: soon },
+        { nickname: 'Outside both windows', tenantId: tenant.id, createdAt: date(-10), vipExpireAt: date(10) },
+        { nickname: 'Deleted', tenantId: tenant.id, createdAt: past, vipExpireAt: soon, deletedAt: past },
+        { nickname: 'Other tenant', tenantId: other.tenant.id, createdAt: past, vipExpireAt: soon },
+      ]).returning({ id: schema.members.id });
+      const txs = await tx.insert(schema.memberPointTransactions).values([hit.id, hit.id, misses.id, misses.id, misses.id, deleted.id, foreign.id]
+        .map((memberId) => ({ memberId, type: 'earn' as const, amount: 10, balanceAfter: 10 }))).returning();
+      await tx.insert(schema.memberPointBatches).values(txs.map((row, i) => ({
+        grantTransactionId: row.id, memberId: row.memberId, remaining: i === 2 ? 0 : 10,
+        expiresAt: i === 3 ? past : i === 4 ? null : soon,
+      })));
+      const terms = { name: 'QA expiring coupon', type: 'amount' as const, faceValue: 100, threshold: 0, maxDiscount: null };
+      const [coupon] = await tx.insert(schema.coupons).values({ ...terms, tenantId: tenant.id }).returning();
+      const coupons: Pick<typeof schema.memberCoupons.$inferInsert, 'memberId' | 'expireAt' | 'status' | 'validFrom' | 'reservedOrderNo'>[] = [
+        { memberId: hit.id, expireAt: soon, status: 'unused' },
+        { memberId: hit.id, expireAt: soon, status: 'unused' },
+        { memberId: misses.id, expireAt: soon, status: 'used' },
+        { memberId: misses.id, expireAt: soon, status: 'reserved', reservedOrderNo: randomUUID() },
+        { memberId: misses.id, expireAt: soon, status: 'revoked' },
+        { memberId: misses.id, expireAt: past, status: 'unused' },
+        { memberId: misses.id, expireAt: null, status: 'unused' },
+        { memberId: misses.id, expireAt: soon, validFrom: date(1), status: 'unused' },
+        { memberId: deleted.id, expireAt: soon, status: 'unused' },
+      ];
+      await tx.insert(schema.memberCoupons).values(coupons.map((row) => ({ ...row, terms, couponId: coupon.id, code: randomUUID().replaceAll('-', '') })));
+
+      for (const field of ['registeredWithinDays', 'pointsExpiringWithinDays', 'couponExpiringWithinDays', 'vipExpiringWithinDays'] as const) {
+        const [segment] = await tx.insert(schema.analyticsUserSegments).values({
+          tenantId: tenant.id, name: field, rules: { operator: 'AND', conditions: [{ type: 'member', field, op: 'eq', value: 3 }] },
+        }).returning();
+        await runWithCurrentUser(principal, async () => {
+          expect(await materializeSegment(segment.id, tx)).toEqual({ estimatedSize: 1 });
+          const matches = await tx.select({ memberId: schema.analyticsSegmentMembers.memberId }).from(schema.analyticsSegmentMembers)
+            .where(eq(schema.analyticsSegmentMembers.segmentId, segment.id));
+          expect(matches).toEqual([{ memberId: hit.id }]);
+        });
+      }
+    });
+  }, 30000);
 });

@@ -119,7 +119,7 @@
 - 规则 `rules: { operator: 'AND'|'OR', conditions: [...] }`，最多 10 条条件。
   - **事件条件**（`type: 'event'`）：`eventName` + 观察窗口天数（1–365）+ 最少发生次数 `minCount`（≤100000）+ 属性过滤（最多 20 条，`{ key, op, value }`）。
   - **属性条件**（`type: 'attribute'`）：针对 `analytics_user_profiles` 的 `identityType` / `userId` / `memberId` 或任意 `property.<key>`（`key` 经严格正则校验，禁止拼接任意列名）。
-  - **会员业务属性**（`type: 'member'`）：从当前租户的有效会员档案、标签关系和积分账户读取会员等级、标签与积分余额。没有埋点记录也可命中。等级和标签使用精确 ID，积分余额支持整数比较。
+  - **会员业务属性**（`type: 'member'`）从当前租户的有效会员档案、标签关系、积分账户和权益记录查询，会员没有埋点也能入群。等级和标签按精确 ID 匹配，积分余额支持整数比较。最近注册、积分到期、优惠券到期和 VIP 到期可设置 1 至 365 天，按生成快照时刻和每 24 小时一天计算。到期条件匹配未来窗口内仍有余额的积分批次、已生效且尚可使用的会员券和仍有效的 VIP。
   - 不支持分群嵌套分群（规则条件中不能引用其他 `segmentId`），避免循环依赖与未受控的联表爆炸。
   - AND 语义使用 SQL `INTERSECT`、OR 语义使用 SQL `UNION` 合并各条件命中的 `distinctId` 集合，全程不在 Node 侧加载全量 ID 到内存后再比对。
 - **物化**：`POST /api/analytics/segments/{id}/materialize` 通过任务中心异步执行（任务类型 `analytics-segment-materialize`，`allowConcurrent: false`，`maxAttempts: 2`），事务内先清空既有快照再 `INSERT ... SELECT` 写入新成员（含 `tenantId` / `identityType` / `userId` / `memberId`），完成后更新 `estimatedSize` 与 `snapshotAt`。幂等键由「任务类型 + 分群 ID + 规则版本 + 分钟桶」构成：同一分钟内的重复提交被拦截，规则更新后上一幂等键自动失效可立即重算。任务执行时会重新校验分群仍属于创建者租户。

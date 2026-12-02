@@ -53,7 +53,9 @@ import { badRequest, nextIdFrom, notFound, pageResult } from '@/mocks/utils/hand
 import { mockDateTime, mockDateTimeOffset, mockDateOffset } from '../utils/date';
 import { createProgressingMockTask } from './async-tasks';
 import { filterByKeyword, includesKeyword, matchesFilter } from '@/mocks/utils/filter';
-import { mockMembers, type MockMember } from '../data/members';
+import { mockMemberCoupons, mockMembers, type MockMember } from '../data/members';
+import { mockNextMemberPointExpiry } from '../data/member-point-expiry';
+import { mockVipRenewals } from '../data/payment-contracts';
 
 function daysAxis(days: number): string[] {
   const arr: string[] = [];
@@ -330,9 +332,30 @@ function buildSegmentMembers(segmentId: number, count: number): AnalyticsSegment
   }));
 }
 
-function matchesMemberCondition(member: MockMember, condition: AnalyticsSegmentMemberCondition): boolean {
+const DAY_MS = 86_400_000;
+
+function matchesMemberCondition(member: MockMember, condition: AnalyticsSegmentMemberCondition, now: number): boolean {
   if (condition.field === 'levelId') return member.levelId === condition.value;
   if (condition.field === 'tagId') return member.tags?.some((tag) => tag.id === condition.value) ?? false;
+  if (condition.field === 'registeredWithinDays') {
+    const registeredAt = new Date(member.createdAt).getTime();
+    return registeredAt >= now - condition.value * DAY_MS && registeredAt <= now;
+  }
+  const expiring = (value: string | null | undefined) => {
+    if (!value) return false;
+    const expiresAt = new Date(value).getTime();
+    return expiresAt > now && expiresAt <= now + condition.value * DAY_MS;
+  };
+  if (condition.field === 'pointsExpiringWithinDays') {
+    return expiring(mockNextMemberPointExpiry(member.id)?.expiresAt);
+  }
+  if (condition.field === 'couponExpiringWithinDays') {
+    return mockMemberCoupons.some((coupon) => coupon.memberId === member.id && coupon.status === 'unused' && expiring(coupon.expireAt));
+  }
+  if (condition.field === 'vipExpiringWithinDays') {
+    const newestGrant = mockVipRenewals.find((grant) => grant.memberId === member.id);
+    return expiring(newestGrant?.vipExpireAfter ?? member.vipExpireAt);
+  }
   const balance = member.pointBalance;
   if (balance == null) return false;
   switch (condition.op) {
@@ -348,10 +371,11 @@ function matchesMemberCondition(member: MockMember, condition: AnalyticsSegmentM
 function materializeMockSegment(segment: AnalyticsUserSegment): AnalyticsSegmentMember[] {
   const { conditions, operator } = segment.rules;
   if (!conditions.some((condition) => condition.type === 'member')) return buildSegmentMembers(segment.id, rand(20, 200));
+  const now = Date.now();
   const candidates = mockMembers.filter((member) => member.status === 'active');
   const result = candidates.filter((member) => {
     const matches = (condition: AnalyticsSegmentCondition) => {
-      if (condition.type === 'member') return matchesMemberCondition(member, condition);
+      if (condition.type === 'member') return matchesMemberCondition(member, condition, now);
       // Demo 埋点样本都是后台用户，会员样本没有事件或画像。
       return false;
     };

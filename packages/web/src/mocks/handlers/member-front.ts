@@ -4,6 +4,7 @@ import { memberCmsContract } from '@zenith/shared/cms';
 import type { CmsContribution, CmsMemberComment, CmsMemberContentItem } from '@zenith/shared/cms';
 import { memberAuthContract, memberSelfContract, type MemberCoupon, type MemberDeactivationResult } from '@zenith/shared/member';
 import { mock } from '@/mocks/utils/contract';
+import { mockNextMemberPointExpiry } from '@/mocks/data/member-point-expiry';
 import { requireItem } from '@/mocks/utils/crud';
 import { badRequest, conflict, ok, nextIdFrom } from '@/mocks/utils/handlers';
 import {
@@ -103,7 +104,7 @@ export const memberFrontHandlers = [
   // ── 自助：积分 ────────────────────────────────────────────────────────────
   mock(memberSelfContract.pointAccount, ({ ok }) => ok({
     ...mockMemberPointAccount,
-    nextExpiry: mockMemberPointAccount.balance > 0 ? { amount: Math.min(120, mockMemberPointAccount.balance), expiresAt: mockDateTimeOffset(7 * DAY_MS) } : null,
+    nextExpiry: mockNextMemberPointExpiry(demo.id),
   })),
   mock(memberSelfContract.pointTransactions, ({ query, ok, paginate }) => {
     const rows = query.type ? mockMemberPointTxs.filter((r) => r.type === query.type) : mockMemberPointTxs;

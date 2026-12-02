@@ -306,12 +306,22 @@ export const ANALYTICS_SEGMENT_COMPARE_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'l
 /** 分群条件比较运算符 */
 export type AnalyticsSegmentCompareOp = (typeof ANALYTICS_SEGMENT_COMPARE_OPS)[number];
 
-export const ANALYTICS_SEGMENT_MEMBER_FIELDS = ['levelId', 'tagId', 'pointsBalance'] as const;
+export const ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS = ['registeredWithinDays', 'pointsExpiringWithinDays', 'couponExpiringWithinDays', 'vipExpiringWithinDays'] as const;
+export const ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS = 365;
+export function isAnalyticsSegmentMemberWindowField(field: string): field is (typeof ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS)[number] {
+  return ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS.some((value) => value === field);
+}
+
+export const ANALYTICS_SEGMENT_MEMBER_FIELDS = ['levelId', 'tagId', 'pointsBalance', ...ANALYTICS_SEGMENT_MEMBER_WINDOW_FIELDS] as const;
 export type AnalyticsSegmentMemberField = (typeof ANALYTICS_SEGMENT_MEMBER_FIELDS)[number];
 export const ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS = createLabelOptions(ANALYTICS_SEGMENT_MEMBER_FIELDS, {
   levelId: '会员等级',
   tagId: '会员标签',
   pointsBalance: '积分余额',
+  registeredWithinDays: '最近注册',
+  pointsExpiringWithinDays: '积分即将到期',
+  couponExpiringWithinDays: '优惠券即将到期',
+  vipExpiringWithinDays: 'VIP 即将到期',
 });
 export const ANALYTICS_SEGMENT_MEMBER_NUMERIC_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'] as const;
 
