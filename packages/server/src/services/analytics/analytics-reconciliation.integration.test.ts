@@ -313,6 +313,8 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       }).returning();
       await tx.update(schema.analyticsSegmentCampaigns).set({ activeTaskId: task.id, status: 'running' })
         .where(eq(schema.analyticsSegmentCampaigns.id, campaign.id));
+      // The task center invokes settlement on claim before running the handler.
+      await settleCampaignDeliveries(tx, { ...task, status: 'running' });
       await runWithCurrentUser({ userId: operator.id, username: operator.username, tenantId: null, viewingTenantId: tenant.id, roles: ['super_admin'] }, () => runCampaignDeliveries({
         taskId: task.id, dispatchToken: task.dispatchToken, tenantId: tenant.id, payload: task.payload, attempt: 1, checkpoint: null,
         progress: async () => ({ cancelRequested: false }), isCancelRequested: async () => false,

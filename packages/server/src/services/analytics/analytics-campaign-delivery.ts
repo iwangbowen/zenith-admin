@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { escapeHtml } from '@zenith/shared/core';
 import type { AnalyticsCampaignDelivery } from '@zenith/shared/analytics';
 import type { NotificationChannelOptions, NotificationRecipient } from '@zenith/shared/messaging';
+import { isAsyncTaskTerminal } from '@zenith/shared/tasks';
 import { db } from '../../db';
 import { analyticsCampaignDeliveries as deliveries, analyticsSegmentCampaigns as campaigns, emailTemplates, inAppTemplates, notificationDispatches, notificationOutbox, smsTemplates } from '../../db/schema';
 import type { AnalyticsCampaignDeliveryRow, AnalyticsSegmentCampaignRow, AsyncTaskRow } from '../../db/schema';
@@ -149,6 +150,7 @@ export async function runCampaignDeliveries(ctx: TaskRunContext) {
 }
 
 export async function settleCampaignDeliveries(tx: DbExecutor, task: AsyncTaskRow) {
+  if (!isAsyncTaskTerminal(task.status)) return;
   const campaignId = Number(task.payload.campaignId);
   if (!Number.isInteger(campaignId) || campaignId < 1) return;
   const [campaign] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(

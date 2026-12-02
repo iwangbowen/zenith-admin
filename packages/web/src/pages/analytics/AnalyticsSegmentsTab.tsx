@@ -624,7 +624,7 @@ export default function AnalyticsSegmentsTab() {
           </div>
           <Button icon={<Plus size={14} />} disabled={conditions.length >= MAX_CONDITIONS} onClick={addCondition}>添加条件</Button>
           <Typography.Text type="tertiary" size="small">
-            规则仅支持事件 / 属性两种原子条件的 AND / OR 组合，不支持分群嵌套；身份类型可选值参考：{ANALYTICS_IDENTITY_TYPE_OPTIONS.map((o) => o.label).join(' / ')}
+            可组合事件条件、画像属性和会员业务属性。身份类型包括{ANALYTICS_IDENTITY_TYPE_OPTIONS.map((o) => o.label).join('、')}。
           </Typography.Text>
         </div>
       </AppModal>
