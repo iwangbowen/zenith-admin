@@ -194,6 +194,21 @@ describe('buildSegmentDistinctIdSql — AND→INTERSECT / OR→UNION + tenant �
     expect(params).toContain('vipLevel');
     expect(params).toContain(3);
   });
+
+  it('matches exact tenant, level and tag and compares points from the authoritative member tables', () => {
+    const rules: AnalyticsSegmentRule = { operator: 'AND', conditions: [
+      { type: 'member', field: 'levelId', op: 'eq', value: 5 },
+      { type: 'member', field: 'tagId', op: 'eq', value: 6 },
+      { type: 'member', field: 'pointsBalance', op: 'gte', value: 100 },
+    ] };
+    const { sql: query, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(buildSegmentDistinctIdSql(rules, 7));
+    expect(query).toContain("'m:' ||");
+    expect(query).toContain('"member_tag_bindings"');
+    expect(query).toContain('"member_point_accounts"');
+    expect(query).toContain('"members"."deleted_at" is null');
+    expect(query).toContain('INTERSECT');
+    expect(params).toEqual(expect.arrayContaining([5, 6, 7, 100, 'active']));
+  });
 });
 
 describe('materializeSegment — 事务内先删旧快照，再 INSERT...SELECT，再回写 estimatedSize/snapshotAt', () => {

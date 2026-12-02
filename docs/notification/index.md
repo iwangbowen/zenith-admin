@@ -91,7 +91,7 @@
 
 | 渠道 | 当前实现 |
 | --- | --- |
-| `inapp` | 写入 `in_app_messages`，支持模板、已读、批量已读、删除、管理端查看；消息可带 `link` 深链 |
+| `inapp` | 管理员写入 `in_app_messages`，支持模板、已读、批量已读、删除、管理端查看和 `link` 深链。会员写入 `member_notifications`，由会员端消息中心读取。 |
 | `email` | 使用 `email_configs` 的 SMTP 配置发送，支持 `email_templates` 与 `email_send_logs`；退订链接通过邮件渠道提供 |
 | `sms` | 支持阿里云、腾讯云配置与模板，发送记录写 `sms_send_logs`；模板变量可显式指定以避免 JSON 键序影响服务商位置参数 |
 | `push` | App 推送，经聚合供应商（极光）投递到移动/桌面客户端，按收件人查统一设备中心的在活绑定设备，发送记录写 `push_send_logs`，详见 [App 推送](./push) |

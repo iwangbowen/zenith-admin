@@ -74,13 +74,16 @@ async function queueDelivery(
   shortUrl?: string,
 ): Promise<number | null> {
   const scope = and(eq(deliveries.id, delivery.id), eq(deliveries.campaignId, campaign.id));
-  const account = message.kind === 'webhook' ? undefined : await loadCampaignRecipient(tx, campaign, delivery);
-  if (message.kind !== 'webhook' && (!account || (message.kind === 'email' && !account.email) || (message.kind === 'sms' && !account.phone))) {
+  const requiresAccount = message.kind !== 'webhook' || delivery.identityType === 'member';
+  const account = requiresAccount ? await loadCampaignRecipient(tx, campaign, delivery) : undefined;
+  if ((requiresAccount && !account) || (message.kind === 'email' && !account?.email) || (message.kind === 'sms' && !account?.phone)) {
     await tx.update(deliveries).set({ status: 'skipped', reason: '收件人已不满足渠道条件' }).where(scope);
     return null;
   }
   const key = `analytics-campaign:${campaign.id}:${delivery.id}:${delivery.attempts + 1}`;
-  const recipient: NotificationRecipient = account?.recipient ?? { type: 'external', channel: 'webhook', address: campaign.webhookUrl! };
+  const recipient: NotificationRecipient = message.kind === 'webhook'
+    ? { type: 'external', channel: 'webhook', address: message.url }
+    : account!.recipient;
   const vars = { title: campaign.name, content: '', name: account?.name ?? '', shortUrl };
   let options: NotificationChannelOptions;
   if (message.kind === 'webhook') {

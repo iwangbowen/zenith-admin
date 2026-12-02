@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { analyticsCampaignDeliveries, analyticsSegmentMembers, members, users } from '../../db/schema';
 import type { AnalyticsSegmentCampaignRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
@@ -13,13 +13,14 @@ function recipients(campaign: CampaignRecipientScope) {
              CASE ${campaign.channel}::text
                WHEN 'email' THEN lower(trim(coalesce(u.email, a.email)))
                WHEN 'sms' THEN trim(coalesce(u.phone, a.phone))
-               WHEN 'in_app' THEN u.id::text
-               WHEN 'webhook' THEN m.distinct_id END AS destination
+               WHEN 'in_app' THEN CASE WHEN a.id IS NOT NULL THEN 'm:' || a.id::text ELSE 'u:' || u.id::text END
+               WHEN 'webhook' THEN CASE WHEN m.identity_type <> 'member' OR a.id IS NOT NULL THEN m.distinct_id END
+             END AS destination
       FROM ${analyticsSegmentMembers} m
       LEFT JOIN ${users} u ON m.identity_type = 'admin' AND u.id = m.user_id
         AND u.tenant_id IS NOT DISTINCT FROM m.tenant_id AND u.status = 'enabled'
       LEFT JOIN ${members} a ON m.identity_type = 'member' AND a.id = m.member_id
-        AND a.tenant_id IS NOT DISTINCT FROM m.tenant_id AND a.status = 'active'
+         AND a.tenant_id IS NOT DISTINCT FROM m.tenant_id AND a.status = 'active' AND a.deleted_at IS NULL
       WHERE m.segment_id = ${campaign.segmentId} AND m.tenant_id IS NOT DISTINCT FROM ${campaign.tenantId}::integer
     ), qualified AS (
       SELECT *, CASE
@@ -59,9 +60,9 @@ export async function loadCampaignRecipient(executor: DbExecutor, campaign: Camp
       .where(and(eq(users.id, row.userId), exactTenantCondition(users.tenantId, campaign.tenantId), eq(users.status, 'enabled')));
     return user && { recipient: { type: 'user' as const, id: row.userId }, ...user };
   }
-  if (row.identityType === 'member' && row.memberId && campaign.channel !== 'in_app') {
+  if (row.identityType === 'member' && row.memberId) {
     const [member] = await executor.select({ name: members.nickname, email: members.email, phone: members.phone }).from(members)
-      .where(and(eq(members.id, row.memberId), exactTenantCondition(members.tenantId, campaign.tenantId), eq(members.status, 'active')));
+      .where(and(eq(members.id, row.memberId), exactTenantCondition(members.tenantId, campaign.tenantId), eq(members.status, 'active'), isNull(members.deletedAt)));
     return member && { recipient: { type: 'member' as const, id: row.memberId }, ...member };
   }
   return undefined;

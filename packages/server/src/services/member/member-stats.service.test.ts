@@ -5,14 +5,14 @@ import { getMemberStats } from './member-stats.service';
 
 const mocks = vi.hoisted(() => {
   vi.stubEnv('APP_TIME_ZONE', 'Asia/Shanghai');
-  return { count: vi.fn() };
+  return { count: vi.fn(), aggregateWhere: vi.fn(async (_condition: SQL) => [{ v: 0 }]) };
 });
 vi.mock('../../db', () => ({
   db: {
     $count: mocks.count,
     select: () => ({
       from: () => ({
-        innerJoin: () => ({ where: async () => [{ v: 0 }] }),
+        innerJoin: () => ({ where: mocks.aggregateWhere }),
       }),
     }),
   },
@@ -47,5 +47,17 @@ describe('会员统计业务月边界', () => {
     const stats = await getMemberStats();
     expect(stats.monthNewMembers).toBe(3);
     expect(stats.todayNewMembers).toBe(2);
+  });
+
+  it('includes unused permanent coupons and excludes unused coupons whose expiry has elapsed', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-30T17:30:00Z'));
+    await getMemberStats();
+    const couponConditions = mocks.aggregateWhere.mock.calls.at(-1)?.[0];
+    expect(couponConditions).toBeDefined();
+    const { sql, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(couponConditions!);
+    expect(sql).toContain('"member_coupons"."expire_at" is null or "member_coupons"."expire_at" >');
+    expect(params).toContain('unused');
+    expect(params).toContain('2026-09-30T17:30:00.000Z');
   });
 });

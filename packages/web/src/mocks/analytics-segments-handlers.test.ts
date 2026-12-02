@@ -66,6 +66,21 @@ describe('用户分群 CRUD + 物化 handlers smoke', () => {
     expect(j.code).toBe(400);
   });
 
+  it('物化满足会员业务属性且未停用的会员', async () => {
+    const created = await call('POST', '/api/analytics/segments', {
+      name: '会员业务属性分群', status: 'enabled', rules: { operator: 'AND', conditions: [
+        { type: 'member', field: 'tagId', op: 'eq', value: 1 },
+        { type: 'member', field: 'pointsBalance', op: 'gte', value: 1000 },
+      ] },
+    });
+    expect(created.code).toBe(0);
+    const id = created.data.id;
+    expect((await call('POST', `/api/analytics/segments/${id}/materialize`)).code).toBe(0);
+    const members = await call('GET', `/api/analytics/segments/${id}/members?page=1&pageSize=20`);
+    expect(members.data.list).toEqual([expect.objectContaining({ distinctId: 'm:1', identityType: 'member', memberId: 1 })]);
+    await call('DELETE', `/api/analytics/segments/${id}`);
+  });
+
   it('成员分页返回列表', async () => {
     const list = await call('GET', '/api/analytics/segments?page=1&pageSize=1');
     const id = list.data.list[0].id;

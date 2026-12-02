@@ -3,7 +3,8 @@
  * 概览卡片 + 图表（注册趋势 / 等级分布 / 积分收支 / 签到人数）。
  */
 import { percentOf } from '@zenith/shared/core';
-import { count, sql, and, gte, lt, eq, isNull } from 'drizzle-orm';
+import { MEMBER_COUPON_STATUSES, MEMBER_COUPON_STATUS_LABELS } from '@zenith/shared/member';
+import { count, sql, and, gte, gt, lt, eq, isNull, or } from 'drizzle-orm';
 import { db } from '../../db';
 import {
   members, memberLevels, memberPointAccounts, memberWallets,
@@ -18,6 +19,7 @@ export async function getMemberStats() {
   const monthStart = startOfMonth(todayStart);
   const days30Ago = startOfDayAgo(29);
   const todayStr = formatDate(todayStart);
+  const now = new Date();
 
   // 统计口径统一排除软删除会员；积分/余额为当前负债，随会员删除移出统计
   const notDeleted = isNull(members.deletedAt);
@@ -28,7 +30,7 @@ export async function getMemberStats() {
     db.$count(members, notDeleted),
     db.$count(members, and(notDeleted, gte(members.createdAt, todayStart), lt(members.createdAt, todayEnd))),
     db.$count(members, and(notDeleted, gte(members.createdAt, monthStart))),
-    db.$count(members, and(notDeleted, gte(members.lastLoginAt, days30Ago))),
+    db.$count(members, and(notDeleted, gte(members.lastLoginAt, days30Ago), lt(members.lastLoginAt, todayEnd))),
     db.select({ v: sql<number>`coalesce(sum(${memberPointAccounts.balance}), 0)::int` })
       .from(memberPointAccounts)
       .innerJoin(members, eq(members.id, memberPointAccounts.memberId))
@@ -44,7 +46,7 @@ export async function getMemberStats() {
     db.select({ v: count() })
       .from(memberCoupons)
       .innerJoin(members, eq(members.id, memberCoupons.memberId))
-      .where(and(eq(memberCoupons.status, 'unused'), notDeleted)),
+      .where(and(eq(memberCoupons.status, 'unused'), or(isNull(memberCoupons.expireAt), gt(memberCoupons.expireAt, now)), notDeleted)),
   ]);
 
   const todayCheckins = todayCheckinRows[0]?.v ?? 0;
@@ -190,12 +192,10 @@ export async function getMemberCharts() {
     .map((r) => ({ name: SOURCE_LABELS[r.source] ?? r.source, value: r.count }))
     .sort((a, b) => b.value - a.value);
 
-  const COUPON_STATUS_LABELS: Record<string, string> = { unused: '未使用', used: '已使用', expired: '已过期', frozen: '已冻结' };
-  const COUPON_ORDER = ['unused', 'used', 'expired', 'frozen'] as const;
   const couponMap = new Map<string, number>(couponRows.map((r) => [r.status, r.count]));
-  const couponStatusDistribution = COUPON_ORDER
-    .map((s) => ({ name: COUPON_STATUS_LABELS[s] ?? s, value: couponMap.get(s) ?? 0 }))
-    .filter((d) => d.name !== '已冻结' || d.value > 0);
+  const couponStatusDistribution = MEMBER_COUPON_STATUSES
+    .filter((status) => status === 'unused' || status === 'used' || status === 'expired' || couponMap.has(status))
+    .map((status) => ({ name: MEMBER_COUPON_STATUS_LABELS[status], value: couponMap.get(status) ?? 0 }));
 
   return { registerTrend, levelDistribution, pointTrend, checkinTrend, activitySegments, rechargeSegments, walletTrend, sourceDistribution, couponStatusDistribution };
 }

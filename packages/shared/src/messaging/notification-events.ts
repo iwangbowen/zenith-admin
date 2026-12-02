@@ -48,7 +48,7 @@ export interface NotificationEventDef {
    * 频控：同一收件人在窗口内同事件同渠道最多收到 limit 条，超出记 `rate_limited`。
    * 只给评论/提及这类可能风暴化的事件配置；告警类必达事件不要配。
    */
-  rateLimit?: { limit: number; windowMinutes: number };
+  rateLimit?: { limit: number; windowMinutes: number; memberOnly?: boolean; acrossChannels?: boolean };
   /** 不在偏好矩阵中展示（如摘要这类由派发层自身触发的元事件） */
   hidden?: boolean;
   /**
@@ -750,6 +750,7 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
     severity: 'normal',
     defaultChannels: ['inapp'],
     availableChannels: ['inapp', 'email', 'sms', 'webhook'],
+    rateLimit: { limit: 3, windowMinutes: 24 * 60, memberOnly: true, acrossChannels: true },
     vars: eventVars<{ title: string; content: string; name: string; shortUrl?: string }>(),
     title: '{{title}}',
     content: '{{content}}',

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, Typography, Skeleton, Empty } from '@douyinfe/semi-ui';
+import { Button, Card, Typography, Skeleton, Empty } from '@douyinfe/semi-ui';
 import {
   AreaChart,
   BarChart,
@@ -20,10 +20,17 @@ import { Users, UserPlus, CalendarPlus, Activity, Coins, Wallet, CalendarCheck, 
 import type { MemberStatsOverview } from '@zenith/shared/member';
 import { useMemberStatsCharts, useMemberStatsOverview } from '@/hooks/queries/member-admin';
 import { shortDate } from '@/utils/date';
+import { usePermission } from '@/hooks/usePermission';
 
 const { Text } = Typography;
 
 const PIE_COLORS = ['#07c160', '#4A90E2', '#FA8C16', '#722ED1', '#F5222D', '#13C2C2', '#EB2F96', '#1677FF'];
+const LAST_LOGIN_BUCKET_LABELS: Record<string, string> = {
+  '7天活跃': '近7天',
+  '30天活跃': '8至30天',
+  '90天活跃': '31至90天',
+  '沉睡': '超过90天',
+};
 
 interface StatItem {
   key: keyof MemberStatsOverview;
@@ -39,7 +46,7 @@ const STAT_ITEMS: StatItem[] = [
   { key: 'totalMembers', label: '总会员数', icon: <Users size={20} />, color: '#07c160', to: '/member/members' },
   { key: 'todayNewMembers', label: '今日新增', icon: <UserPlus size={20} />, color: '#4A90E2', to: '/member/members' },
   { key: 'monthNewMembers', label: '本月新增', icon: <CalendarPlus size={20} />, color: '#722ED1', to: '/member/members' },
-  { key: 'activeMembers30d', label: '近30天活跃', icon: <Activity size={20} />, color: '#13C2C2', to: '/member/members' },
+  { key: 'activeMembers30d', label: '近30天登录会员', icon: <Activity size={20} />, color: '#13C2C2', to: '/member/members' },
   { key: 'totalPoints', label: '积分总量', icon: <Coins size={20} />, color: '#FA8C16', to: '/member/points' },
   { key: 'totalWalletBalance', label: '钱包余额(元)', icon: <Wallet size={20} />, color: '#1677FF', format: (v) => (v / 100).toFixed(2), to: '/member/wallets' },
   { key: 'todayCheckins', label: '今日签到', icon: <CalendarCheck size={20} />, color: '#EB2F96', to: '/member/checkin-logs' },
@@ -57,6 +64,7 @@ function ChartCard({ title, children }: Readonly<{ title: string; children: Reac
 
 export default function MemberDashboardPage() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermission();
   const palette = useChartPalette();
   const overviewQuery = useMemberStatsOverview();
   const chartsQuery = useMemberStatsCharts();
@@ -101,7 +109,7 @@ export default function MemberDashboardPage() {
   }), [charts?.checkinTrend, palette]);
 
   const activitySpec = useMemo(() => makePieSpec({
-    data: charts?.activitySegments ?? [],
+    data: (charts?.activitySegments ?? []).map(({ name, value }) => ({ name: LAST_LOGIN_BUCKET_LABELS[name] ?? name, value })),
     categoryField: 'name',
     valueField: 'value',
     donut: true,
@@ -193,6 +201,9 @@ export default function MemberDashboardPage() {
 
   return (
     <div className="page-container zx-flat-panels">
+      {hasPermission('analytics:data:view') && (
+        <Button theme="light" onClick={() => navigate('/analytics/data?tab=segments')}>会员分群与触达</Button>
+      )}
       {/* 概览卡片：点击下钻到对应管理页 */}
       <StatGrid minItemWidth={300} style={{ marginBottom: 16 }}>
         {overview && STAT_ITEMS.map((item) => {
@@ -223,7 +234,7 @@ export default function MemberDashboardPage() {
           <BarChart {...checkinSpec} options={chartOptions} height={260} />
         </ChartCard>
 
-        <ChartCard title="会员活跃分层（最近登录）">
+        <ChartCard title="最近登录时间分布">
           {(charts?.activitySegments?.length ?? 0) > 0 ? (
             <PieChart {...activitySpec} options={chartOptions} height={260} />
           ) : <Empty description="暂无数据" style={{ padding: '60px 0' }} />}

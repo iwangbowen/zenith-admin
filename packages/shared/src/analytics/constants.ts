@@ -306,6 +306,15 @@ export const ANALYTICS_SEGMENT_COMPARE_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'l
 /** 分群条件比较运算符 */
 export type AnalyticsSegmentCompareOp = (typeof ANALYTICS_SEGMENT_COMPARE_OPS)[number];
 
+export const ANALYTICS_SEGMENT_MEMBER_FIELDS = ['levelId', 'tagId', 'pointsBalance'] as const;
+export type AnalyticsSegmentMemberField = (typeof ANALYTICS_SEGMENT_MEMBER_FIELDS)[number];
+export const ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS = createLabelOptions(ANALYTICS_SEGMENT_MEMBER_FIELDS, {
+  levelId: '会员等级',
+  tagId: '会员标签',
+  pointsBalance: '积分余额',
+});
+export const ANALYTICS_SEGMENT_MEMBER_NUMERIC_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'] as const;
+
 /** 分群规则条件间的逻辑关系 */
 export const ANALYTICS_SEGMENT_RULE_OPERATORS = ['AND', 'OR'] as const;
 

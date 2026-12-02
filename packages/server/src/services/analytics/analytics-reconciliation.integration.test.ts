@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { startOfDayAgo, formatDate } from '../../lib/datetime';
 import { createPgClient } from '../../db/client';
@@ -24,6 +24,8 @@ import { countCampaignRecipients, freezeCampaignRecipients } from './analytics-c
 import { createExperiment, getExperimentReport, pauseExperiment, startExperiment, updateExperiment } from './analytics-experiments.service';
 import { initNotificationAdapters } from '../../lib/notification/adapters';
 import { runCampaignDeliveries, settleCampaignDeliveries } from './analytics-campaign-delivery';
+import { materializeSegment } from './analytics-segments.service';
+import { notifyWithin, processNotificationOutbox } from '../messaging/notification-outbox.service';
 
 const url = process.env.TEST_ANALYTICS_DATABASE_URL;
 if (url) {
@@ -259,6 +261,89 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       expect(settled).toMatchObject({ status: 'completed', sentCount: 2, failedCount: 0, activeTaskId: null });
       const sent = await tx.select({ title: schema.inAppMessages.title }).from(schema.inAppMessages).where(eq(schema.inAppMessages.userId, user.id));
       expect(sent).toEqual([{ title: 'QA Analytics Campaign QA' }]);
+    });
+  }, 30000);
+
+  it('delivers to an untracked member while skipping soft-deleted, disabled and opted-out recipients', async () => {
+    initNotificationAdapters();
+    await rollbackFixture(async tx => {
+      const { tenant, principal } = await testTenant(tx, 'Member campaign QA');
+      const other = await testTenant(tx, 'Other member campaign tenant');
+      const [operator] = await tx.insert(schema.users).values({
+        username: `qa-member-operator-${randomUUID().slice(0, 8)}`, nickname: 'Member campaign operator', password: 'unused',
+      }).returning();
+      const [eligible, optsOut, deleted, disabled, outside] = await tx.execute<{ id: number }>(sql`
+        INSERT INTO ${schema.members} (nickname, tenant_id, status) VALUES
+          ('Active QA', ${tenant.id}, 'active'),
+          ('Opted out QA', ${tenant.id}, 'active'),
+          ('Deleted after confirmation QA', ${tenant.id}, 'active'),
+          ('Inactive QA', ${tenant.id}, 'inactive'),
+          ('Different tenant QA', ${other.tenant.id}, 'active')
+        RETURNING id
+      `);
+      await tx.insert(schema.memberPointAccounts).values([eligible, optsOut, deleted, disabled, outside].map(({ id }) => ({ memberId: id, balance: 100 })));
+      const [segment] = await tx.insert(schema.analyticsUserSegments).values({
+        tenantId: tenant.id, name: 'QA untracked members', rules: {
+          operator: 'AND', conditions: [{ type: 'member', field: 'pointsBalance', op: 'gte', value: 100 }],
+        },
+      }).returning();
+      await runWithCurrentUser(principal, async () => {
+        expect(await materializeSegment(segment.id, tx)).toEqual({ estimatedSize: 3 });
+        const members = await tx.select({ memberId: schema.analyticsSegmentMembers.memberId, identityType: schema.analyticsSegmentMembers.identityType })
+          .from(schema.analyticsSegmentMembers).where(eq(schema.analyticsSegmentMembers.segmentId, segment.id));
+        expect(members).toHaveLength(3);
+        expect(members).toEqual(expect.arrayContaining([eligible, optsOut, deleted].map(({ id }) => ({ memberId: id, identityType: 'member' }))));
+      });
+      const [template] = await tx.insert(schema.inAppTemplates).values({
+        tenantId: tenant.id, name: 'QA member notice', code: randomUUID(), title: 'Member {{name}}', content: 'QA member inbox', type: 'info',
+      }).returning();
+      const [campaign] = await tx.insert(schema.analyticsSegmentCampaigns).values({
+        tenantId: tenant.id, segmentId: segment.id, name: 'QA member operation', channel: 'in_app', templateId: template.id,
+        totalCount: 3, ruleVersion: 1, snapshotVersion: 1,
+      }).returning();
+      expect(await countCampaignRecipients(tx, campaign)).toEqual({ total: 3, eligible: 3, skipped: 0 });
+      await freezeCampaignRecipients(tx, campaign);
+      await tx.update(schema.members).set({ deletedAt: new Date() }).where(eq(schema.members.id, deleted.id));
+      await tx.insert(schema.notificationPreferences).values({
+        recipientType: 'member', recipientId: optsOut.id, eventKey: 'analytics.segment.campaign', channel: 'inapp', enabled: false,
+      });
+      const [task] = await tx.insert(schema.asyncTasks).values({
+        tenantId: tenant.id, taskType: 'analytics-campaign-execute', title: 'QA member delivery',
+        status: 'success', payload: { campaignId: campaign.id }, retryDelayMs: 5_000,
+      }).returning();
+      await tx.update(schema.analyticsSegmentCampaigns).set({ activeTaskId: task.id, status: 'running' })
+        .where(eq(schema.analyticsSegmentCampaigns.id, campaign.id));
+      await runWithCurrentUser({ userId: operator.id, username: operator.username, tenantId: null, viewingTenantId: tenant.id, roles: ['super_admin'] }, () => runCampaignDeliveries({
+        taskId: task.id, dispatchToken: task.dispatchToken, tenantId: tenant.id, payload: task.payload, attempt: 1, checkpoint: null,
+        progress: async () => ({ cancelRequested: false }), isCancelRequested: async () => false,
+        reportItems: async () => {}, transaction: work => tx.transaction(work),
+      }));
+      await settleCampaignDeliveries(tx, task);
+      const delivered = await tx.select({ title: schema.memberNotifications.title, memberId: schema.memberNotifications.memberId })
+        .from(schema.memberNotifications).where(inArray(schema.memberNotifications.memberId, [eligible.id, optsOut.id, deleted.id, disabled.id, outside.id]));
+      expect(delivered).toEqual([{ title: 'Member Active QA', memberId: eligible.id }]);
+      const outcomes = await tx.select({ status: schema.analyticsCampaignDeliveries.status, reason: schema.analyticsCampaignDeliveries.reason })
+        .from(schema.analyticsCampaignDeliveries).where(eq(schema.analyticsCampaignDeliveries.campaignId, campaign.id));
+      expect(outcomes).toEqual(expect.arrayContaining([
+        { status: 'sent', reason: null }, { status: 'skipped', reason: 'preference_off' }, { status: 'skipped', reason: '收件人已不满足渠道条件' },
+      ]));
+
+      for (const number of [2, 3, 4]) {
+        const id = await notifyWithin(tx, 'analytics.segment.campaign', {
+          recipients: [{ type: 'member', id: eligible.id }], tenantId: tenant.id,
+          vars: { title: `Campaign ${number}`, content: 'QA member inbox', name: 'Active QA' },
+          dedupeKey: `qa-campaign-cap:${campaign.id}:${number}`,
+        });
+        expect(id).not.toBeNull();
+        await processNotificationOutbox(id!);
+      }
+      expect(await tx.$count(schema.memberNotifications, eq(schema.memberNotifications.memberId, eligible.id))).toBe(3);
+      const capped = await tx.select({ decision: schema.notificationDispatches.decision, reason: schema.notificationDispatches.reasonCode })
+        .from(schema.notificationDispatches).where(and(
+          eq(schema.notificationDispatches.recipientType, 'member'), eq(schema.notificationDispatches.recipientId, eligible.id),
+          eq(schema.notificationDispatches.reasonCode, 'rate_limited'),
+        ));
+      expect(capped).toEqual([{ decision: 'suppressed', reason: 'rate_limited' }]);
     });
   }, 30000);
 });

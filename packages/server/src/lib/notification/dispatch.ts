@@ -4,7 +4,7 @@
  * 单个渠道失败不影响其他渠道，也不影响其他收件人——一次事件里有人邮箱写错，
  * 不应该让同一批的其他人都收不到。
  */
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import {
   getNotificationEvent,
   isNotificationEventKey,
@@ -17,6 +17,7 @@ import {
   notificationDispatches,
   notificationOutbox,
   notificationOutboxSubjects,
+  members,
   type NewNotificationDispatch,
   type NotificationOutboxRow,
 } from '../../db/schema';
@@ -221,7 +222,7 @@ async function isRateLimited(
   event: ReturnType<typeof getNotificationEvent>,
   base: ReturnType<typeof dispatchRowBase>,
 ): Promise<boolean> {
-  if (!event.rateLimit) return false;
+  if (!event.rateLimit || (event.rateLimit.memberOnly && base.recipientType !== 'member')) return false;
   const since = new Date(Date.now() - event.rateLimit.windowMinutes * 60_000);
   const recipientCondition = base.recipientId !== null
     ? and(eq(notificationDispatches.recipientType, base.recipientType), eq(notificationDispatches.recipientId, base.recipientId))
@@ -229,7 +230,7 @@ async function isRateLimited(
   const count = await db.$count(notificationDispatches, and(
     recipientCondition,
     eq(notificationDispatches.eventKey, base.eventKey),
-    eq(notificationDispatches.channel, base.channel),
+    event.rateLimit.acrossChannels ? undefined : eq(notificationDispatches.channel, base.channel),
     eq(notificationDispatches.decision, 'sent'),
     gte(notificationDispatches.createdAt, since),
   ));
@@ -255,6 +256,17 @@ async function deliverOne(
     records.push({ ...base, decision: 'suppressed', reasonCode: 'source_unavailable', reasonDetail: null });
     summary.suppressed += 1;
     return;
+  }
+  if (recipient.type === 'member' && (channel === 'inapp' || eventKey === 'analytics.segment.campaign')) {
+    const [member] = await db.select({ id: members.id }).from(members).where(and(
+      eq(members.id, recipient.id), exactTenantCondition(members.tenantId, row.tenantId),
+      eq(members.status, 'active'), isNull(members.deletedAt),
+    )).limit(1);
+    if (!member) {
+      records.push({ ...base, decision: 'suppressed', reasonCode: 'source_unavailable', reasonDetail: null });
+      summary.suppressed += 1;
+      return;
+    }
   }
   const adapter = getNotificationAdapter(channel);
   if (!adapter) {

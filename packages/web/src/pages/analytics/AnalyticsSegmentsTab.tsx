@@ -29,8 +29,9 @@ import {
 import { useEmailTemplateList } from '@/hooks/queries/email-templates';
 import { useInAppTemplateList } from '@/hooks/queries/in-app-templates';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
+import { useMemberLevels, useMemberTags } from '@/hooks/queries/member-admin';
 import type { AnalyticsCampaignDelivery, AnalyticsSegmentAttributeCondition, AnalyticsSegmentCompareOp, AnalyticsSegmentCondition, AnalyticsSegmentEventCondition, AnalyticsSegmentMember, AnalyticsSegmentCampaign, AnalyticsSegmentPropertyFilter, AnalyticsUserSegment } from '@zenith/shared/analytics';
-import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS } from '@zenith/shared/analytics';
+import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS, analyticsSegmentMemberConditionSchema } from '@zenith/shared/analytics';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
@@ -61,7 +62,7 @@ interface PropertyFilterDraft {
 
 interface ConditionDraft {
   id: string;
-  type: 'event' | 'attribute';
+  type: AnalyticsSegmentCondition['type'];
   eventName: string;
   days: number;
   minCount?: number;
@@ -104,7 +105,7 @@ function conditionToDraft(condition: AnalyticsSegmentCondition): ConditionDraft 
   }
   return {
     id: `cond-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    type: 'attribute',
+    type: condition.type,
     eventName: '',
     days: 30,
     properties: [],
@@ -132,6 +133,11 @@ function draftToCondition(draft: ConditionDraft): AnalyticsSegmentCondition | nu
   }
   const field = draft.field.trim();
   if (!field) return null;
+  if (draft.type === 'member') {
+    if (!draft.value.trim()) return null;
+    const result = analyticsSegmentMemberConditionSchema.safeParse({ type: 'member', field, op: draft.op, value: Number(draft.value) });
+    return result.success ? result.data : null;
+  }
   const condition: AnalyticsSegmentAttributeCondition = {
     type: 'attribute',
     field,
@@ -146,6 +152,39 @@ const ATTRIBUTE_FIELD_OPTIONS = [
   { label: '管理员用户 ID（userId）', value: 'userId' },
   { label: '会员 ID（memberId）', value: 'memberId' },
 ];
+
+function MemberLevelValue({ value, onChange }: { value: number | undefined; onChange: (value: string) => void }) {
+  const levels = useMemberLevels();
+  return <Select placeholder="选择会员等级" value={value} filter loading={levels.isLoading}
+    optionList={levels.data?.map(({ id, name }) => ({ value: id, label: name }))}
+    onChange={(next) => onChange(next == null ? '' : String(next))} />;
+}
+
+function MemberTagValue({ value, onChange }: { value: number | undefined; onChange: (value: string) => void }) {
+  const tags = useMemberTags();
+  return <Select placeholder="选择会员标签" value={value} filter loading={tags.isLoading}
+    optionList={tags.data?.map(({ id, name }) => ({ value: id, label: name }))}
+    onChange={(next) => onChange(next == null ? '' : String(next))} />;
+}
+
+function MemberConditionFields({ condition, update }: { condition: ConditionDraft; update: (patch: Partial<ConditionDraft>) => void }) {
+  const { hasPermission } = usePermission();
+  const value = condition.value === '' ? undefined : Number(condition.value);
+  const inputProps = { value, onChange: (next: string) => update({ value: next }) };
+  const isPoints = condition.field === 'pointsBalance';
+  return (
+    <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '135px', ['--auto-grid-cols' as string]: 3, ['--auto-grid-gap' as string]: '8px' }}>
+      <Select value={condition.field} optionList={ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS}
+        onChange={(next) => update({ field: String(next), op: 'eq', value: '' })} />
+      <Select value={condition.op} optionList={ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS.filter(({ value: op }) => isPoints ? op !== 'in' : op === 'eq')}
+        onChange={(next) => update({ op: next as AnalyticsSegmentCompareOp })} />
+      {condition.field === 'levelId' && hasPermission('member:level:list') ? <MemberLevelValue {...inputProps} />
+        : condition.field === 'tagId' && hasPermission('member:member:list') ? <MemberTagValue {...inputProps} />
+        : <InputNumber value={value} min={isPoints ? 0 : 1} precision={0} max={2_147_483_647}
+          placeholder={isPoints ? '输入积分余额' : '输入编号'} onChange={(next) => inputProps.onChange(next == null ? '' : String(next))} />}
+    </div>
+  );
+}
 
 function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; onClose: () => void }) {
   const { hasPermission } = usePermission();
@@ -415,7 +454,7 @@ export default function AnalyticsSegmentsTab() {
     const trimmedName = name.trim();
     if (!trimmedName) { Toast.warning('请输入分群名称'); return; }
     const compiledConditions = conditions.map(draftToCondition).filter((c): c is AnalyticsSegmentCondition => c !== null);
-    if (compiledConditions.length === 0) { Toast.warning('请至少配置一条有效条件'); return; }
+    if (compiledConditions.length !== conditions.length) { Toast.warning('请填写完整的分群条件'); return; }
     const values = {
       name: trimmedName,
       description: description.trim() || null,
@@ -527,8 +566,8 @@ export default function AnalyticsSegmentsTab() {
                   <Tag color="blue">#{index + 1}</Tag>
                   <Select
                     value={condition.type}
-                    optionList={[{ label: '事件条件', value: 'event' }, { label: '属性条件', value: 'attribute' }]}
-                    onChange={(v) => updateCondition(condition.id, { type: v as ConditionDraft['type'] })}
+                    optionList={[{ label: '事件条件', value: 'event' }, { label: '画像属性', value: 'attribute' }, { label: '会员业务属性', value: 'member' }]}
+                    onChange={(v) => updateCondition(condition.id, { type: v as ConditionDraft['type'], field: v === 'member' ? 'levelId' : 'identityType', op: 'eq', value: '' })}
                     style={{ width: 140 }}
                   />
                   <div style={{ flex: 1 }} />
@@ -553,6 +592,8 @@ export default function AnalyticsSegmentsTab() {
                       <Button size="small" icon={<Plus size={12} />} disabled={condition.properties.length >= 5} onClick={() => addProperty(condition.id)}>添加属性过滤</Button>
                     </div>
                   </>
+                ) : condition.type === 'member' ? (
+                  <MemberConditionFields condition={condition} update={(patch) => updateCondition(condition.id, patch)} />
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 130px 1fr', gap: 8 }}>
                     <Select

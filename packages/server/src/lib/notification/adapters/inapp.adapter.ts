@@ -1,13 +1,14 @@
 /**
  * 站内信渠道适配器。
  *
- * 直接落 `in_app_messages` 并推 WebSocket：站内信是唯一必然可达的渠道，
- * 只要收件人有账号就一定能投递，因此不做地址探测。
+ * 管理端写 `in_app_messages` 并推 WebSocket，会员写入会员收件箱。
  */
-import { eq } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
 import type { InAppMessageType, NotificationRecipient } from '@zenith/shared/messaging';
 import { db } from '../../../db';
 import { inAppMessages, users } from '../../../db/schema';
+import { createMemberNotification } from '../../../services/member/member-notifications.service';
 import { formatDateTime } from '../../datetime';
 import { scheduleSendToUsers } from '../../ws-manager';
 import type { DeliveryContext, DeliveryResult, NotificationChannelAdapter } from '../types';
@@ -22,11 +23,32 @@ async function userExists(id: number): Promise<boolean> {
   return Boolean(row);
 }
 
+async function sendToMember(ctx: DeliveryContext, memberId: number): Promise<DeliveryResult> {
+  const bizId = ctx.dedupeKey ? createHash('sha256').update(ctx.dedupeKey).digest('hex') : null;
+  const input = {
+    memberId,
+    type: 'system',
+    title: Array.from(ctx.title).slice(0, 128).join(''),
+    content: Array.from(ctx.content).slice(0, 512).join(''),
+    bizId,
+  };
+  if (bizId) {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`member-inapp:${memberId}:${bizId}`}, 0))`);
+      await createMemberNotification(input, tx);
+    });
+  } else {
+    await createMemberNotification(input);
+  }
+  return {};
+}
+
 export const inAppAdapter: NotificationChannelAdapter = {
   channel: 'inapp',
 
   async resolveAddress(recipient: NotificationRecipient): Promise<string | null> {
-    // 站内信收件箱挂在系统用户上；会员前台与外部地址没有这个收件箱
+    // 派发层按通知租户检查会员账号。
+    if (recipient.type === 'member') return `m:${recipient.id}`;
     if (recipient.type !== 'user') return null;
     return (await userExists(recipient.id)) ? String(recipient.id) : null;
   },
@@ -34,6 +56,7 @@ export const inAppAdapter: NotificationChannelAdapter = {
   async send(ctx: DeliveryContext): Promise<DeliveryResult> {
     const userId = ctx.target.subjectId;
     if (userId === null) throw new Error('站内信收件人缺少用户 ID');
+    if (ctx.target.recipient.type === 'member') return sendToMember(ctx, userId);
 
     const type = ctx.options?.inapp?.type ?? ctx.event.inAppType ?? defaultInAppType(ctx.event.severity);
     const [inserted] = await db.insert(inAppMessages).values({

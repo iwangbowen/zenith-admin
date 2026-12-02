@@ -2,21 +2,21 @@
  * 用户分群 CRUD + 规则 SQL 构建 + 成员物化。
  *
  * 安全设计：
- *  - 规则仅支持 event / attribute 两类原子条件（AnalyticsSegmentCondition 判别联合已在 shared 层杜绝 cohort 嵌套）
+ *  - 支持事件、画像和会员业务条件，规则不嵌套分群
  *  - 条件 → distinctId 集合的 SQL 全部走白名单列 / 参数化比较（见 analytics-property-filter），不做 Node 内存 IN 展开
  *  - AND 用 SQL INTERSECT、OR 用 SQL UNION，全部下推数据库执行
  *  - 所有读写强制 tenantScope / currentCreateTenantId，物化任务通过 ensureSegmentExists 在任务执行上下文重新校验归属
  */
-import { and, desc, eq, gte, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm';
 import { listRows } from '../../lib/list-query';
 import { requireFirstRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { analyticsUserSegments, analyticsSegmentMembers, analyticsUserProfiles, userEvents } from '../../db/schema';
+import { analyticsUserSegments, analyticsSegmentMembers, analyticsUserProfiles, memberPointAccounts, members, memberTagBindings, userEvents } from '../../db/schema';
 import type { AnalyticsUserSegmentRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import { analyticsContract } from '@zenith/shared/analytics';
-import type { AnalyticsSegmentRule, AnalyticsSegmentEventCondition, AnalyticsSegmentAttributeCondition, CreateAnalyticsUserSegmentInput, UpdateAnalyticsUserSegmentInput } from '@zenith/shared/analytics';
+import { analyticsContract, analyticsSegmentMemberConditionSchema } from '@zenith/shared/analytics';
+import type { AnalyticsSegmentRule, AnalyticsSegmentEventCondition, AnalyticsSegmentAttributeCondition, AnalyticsSegmentMemberCondition, CreateAnalyticsUserSegmentInput, UpdateAnalyticsUserSegmentInput } from '@zenith/shared/analytics';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
@@ -57,6 +57,12 @@ function validateRules(rules: AnalyticsSegmentRule): void {
     if (condition.type === 'event') {
       for (const f of condition.properties ?? []) {
         if (!PROPERTY_KEY_RE.test(f.key)) throw new HTTPException(400, { message: `非法的属性 key：${f.key}` });
+      }
+      continue;
+    }
+    if (condition.type === 'member') {
+      if (!analyticsSegmentMemberConditionSchema.safeParse(condition).success) {
+        throw new HTTPException(400, { message: '无效的会员分群条件' });
       }
       continue;
     }
@@ -231,9 +237,37 @@ function buildAttributeConditionSelect(condition: AnalyticsSegmentAttributeCondi
   return sql`(SELECT DISTINCT ${analyticsUserProfiles.distinctId} AS distinct_id FROM ${analyticsUserProfiles} WHERE ${where})`;
 }
 
+function buildMemberConditionSelect(condition: AnalyticsSegmentMemberCondition, tenantId: number | null): SQL {
+  const activeMember = buildWhere(
+    exactTenantCondition(members.tenantId, tenantId),
+    eq(members.status, 'active'),
+    isNull(members.deletedAt),
+  );
+  const identity = sql`'m:' || ${members.id}::text`;
+  switch (condition.field) {
+    case 'levelId':
+      return sql`(SELECT ${identity} AS distinct_id FROM ${members} WHERE ${activeMember} AND ${eq(members.levelId, condition.value)})`;
+    case 'tagId':
+      return sql`(SELECT ${identity} AS distinct_id FROM ${members} JOIN ${memberTagBindings}
+        ON ${memberTagBindings.memberId} = ${members.id} WHERE ${activeMember} AND ${eq(memberTagBindings.tagId, condition.value)})`;
+    case 'pointsBalance': {
+      const compare = { eq, neq: ne, gt, gte, lt, lte }[condition.op];
+      return sql`(SELECT ${identity} AS distinct_id FROM ${members} JOIN ${memberPointAccounts}
+        ON ${memberPointAccounts.memberId} = ${members.id} WHERE ${activeMember}
+        AND ${compare(memberPointAccounts.balance, condition.value)})`;
+    }
+  }
+}
+
 /** 将分群规则编译为 distinctId 集合 SQL（AND→INTERSECT，OR→UNION），全部下推数据库执行。导出供单测验证注入防护与 AND/OR 语义。 */
 export function buildSegmentDistinctIdSql(rules: AnalyticsSegmentRule, tenantId: number | null): SQL {
-  const selects = rules.conditions.map((c) => (c.type === 'event' ? buildEventConditionSelect(c, tenantId) : buildAttributeConditionSelect(c, tenantId)));
+  const selects = rules.conditions.map((condition) => {
+    switch (condition.type) {
+      case 'event': return buildEventConditionSelect(condition, tenantId);
+      case 'attribute': return buildAttributeConditionSelect(condition, tenantId);
+      case 'member': return buildMemberConditionSelect(condition, tenantId);
+    }
+  });
   if (selects.length === 1) return selects[0];
   const joiner = rules.operator === 'AND' ? sql` INTERSECT ` : sql` UNION `;
   return sql.join(selects, joiner);
@@ -267,9 +301,14 @@ async function materializeSegmentRow(segment: AnalyticsUserSegmentRow, executor?
     await tx.delete(analyticsSegmentMembers).where(eq(analyticsSegmentMembers.segmentId, segmentId));
     await tx.execute(sql`
       INSERT INTO analytics_segment_members (segment_id, tenant_id, distinct_id, identity_type, user_id, member_id, snapshot_at)
-      SELECT ${segmentId}, p.tenant_id, m.distinct_id, p.identity_type, p.user_id, p.member_id, now()
+      SELECT ${segmentId}, ${segment.tenantId}, m.distinct_id,
+        COALESCE(p.identity_type, 'member'), p.user_id, COALESCE(p.member_id, a.id), now()
       FROM (${distinctIdSql}) AS m
-      JOIN analytics_user_profiles p ON p.distinct_id = m.distinct_id AND p.tenant_id IS NOT DISTINCT FROM ${segment.tenantId}
+      LEFT JOIN analytics_user_profiles p ON p.distinct_id = m.distinct_id AND p.tenant_id IS NOT DISTINCT FROM ${segment.tenantId}
+      LEFT JOIN ${members} a ON a.id = CASE WHEN p.distinct_id IS NULL AND m.distinct_id ~ '^m:[1-9][0-9]{0,9}$'
+        THEN substring(m.distinct_id FROM 3)::bigint END
+        AND a.tenant_id IS NOT DISTINCT FROM ${segment.tenantId} AND a.status = 'active' AND a.deleted_at IS NULL
+      WHERE p.distinct_id IS NOT NULL OR a.id IS NOT NULL
       ON CONFLICT (segment_id, distinct_id) DO NOTHING
     `);
     const [{ count }] = await tx

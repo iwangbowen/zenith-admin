@@ -31,6 +31,8 @@ import {
   ANALYTICS_SAVED_REPORT_TYPES,
   ANALYTICS_SAVED_REPORT_VISIBILITIES,
   ANALYTICS_SEGMENT_COMPARE_OPS,
+  ANALYTICS_SEGMENT_MEMBER_FIELDS,
+  ANALYTICS_SEGMENT_MEMBER_NUMERIC_OPS,
   ANALYTICS_SEGMENT_RULE_OPERATORS,
   ERROR_ALERT_CHANNELS,
   ERROR_ALERT_CONDITIONS,
@@ -284,10 +286,22 @@ const analyticsSegmentAttributeConditionSchema = z.object({
 
 export type AnalyticsSegmentAttributeCondition = z.infer<typeof analyticsSegmentAttributeConditionSchema>;
 
-/** 分群条件：本阶段仅支持 event / attribute 两类原子条件，不支持 cohort 嵌套（无 type: 'segment'） */
+export const analyticsSegmentMemberConditionSchema = z.object({
+  type: z.literal('member'),
+  field: z.enum(ANALYTICS_SEGMENT_MEMBER_FIELDS),
+  op: z.enum(ANALYTICS_SEGMENT_MEMBER_NUMERIC_OPS),
+  value: z.int().min(0).max(2_147_483_647),
+}).refine(({ field, op, value }) => field === 'pointsBalance' || (op === 'eq' && value > 0), {
+  message: '会员等级和标签必须使用等于条件，并选择有效 ID',
+});
+
+export type AnalyticsSegmentMemberCondition = z.infer<typeof analyticsSegmentMemberConditionSchema>;
+
+/** 分群原子条件，不支持分群嵌套。 */
 export const analyticsSegmentConditionSchema = z.discriminatedUnion('type', [
   analyticsSegmentEventConditionSchema,
   analyticsSegmentAttributeConditionSchema,
+  analyticsSegmentMemberConditionSchema,
 ]);
 
 export type AnalyticsSegmentCondition = z.infer<typeof analyticsSegmentConditionSchema>;

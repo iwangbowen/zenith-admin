@@ -19,7 +19,9 @@ import type {
   AnalyticsRollupItem,
   AnalyticsSavedReport,
   AnalyticsSegmentCampaign,
+  AnalyticsSegmentCondition,
   AnalyticsSegmentMember,
+  AnalyticsSegmentMemberCondition,
   AnalyticsSite,
   AnalyticsUserSegment,
   EventDetail,
@@ -51,6 +53,7 @@ import { badRequest, nextIdFrom, notFound, pageResult } from '@/mocks/utils/hand
 import { mockDateTime, mockDateTimeOffset, mockDateOffset } from '../utils/date';
 import { createProgressingMockTask } from './async-tasks';
 import { filterByKeyword, includesKeyword, matchesFilter } from '@/mocks/utils/filter';
+import { mockMembers, type MockMember } from '../data/members';
 
 function daysAxis(days: number): string[] {
   const arr: string[] = [];
@@ -325,6 +328,50 @@ function buildSegmentMembers(segmentId: number, count: number): AnalyticsSegment
     memberId: i % 3 === 0 ? i + 1 : null,
     snapshotAt: mockDateTime(),
   }));
+}
+
+function matchesMemberCondition(member: MockMember, condition: AnalyticsSegmentMemberCondition): boolean {
+  if (condition.field === 'levelId') return member.levelId === condition.value;
+  if (condition.field === 'tagId') return member.tags?.some((tag) => tag.id === condition.value) ?? false;
+  const balance = member.pointBalance;
+  if (balance == null) return false;
+  switch (condition.op) {
+    case 'eq': return balance === condition.value;
+    case 'neq': return balance !== condition.value;
+    case 'gt': return balance > condition.value;
+    case 'gte': return balance >= condition.value;
+    case 'lt': return balance < condition.value;
+    case 'lte': return balance <= condition.value;
+  }
+}
+
+function materializeMockSegment(segment: AnalyticsUserSegment): AnalyticsSegmentMember[] {
+  const { conditions, operator } = segment.rules;
+  if (!conditions.some((condition) => condition.type === 'member')) return buildSegmentMembers(segment.id, rand(20, 200));
+  const candidates = mockMembers.filter((member) => member.status === 'active');
+  const result = candidates.filter((member) => {
+    const matches = (condition: AnalyticsSegmentCondition) => {
+      if (condition.type === 'member') return matchesMemberCondition(member, condition);
+      // Demo 埋点样本都是后台用户，会员样本没有事件或画像。
+      return false;
+    };
+    return operator === 'AND' ? conditions.every(matches) : conditions.some(matches);
+  }).map(({ id }, index): AnalyticsSegmentMember => ({
+    id: segment.id * 1000 + index + 1,
+    segmentId: segment.id,
+    tenantId: null,
+    distinctId: `m:${id}`,
+    identityType: 'member',
+    userId: null,
+    memberId: id,
+    snapshotAt: mockDateTime(),
+  }));
+  // 行为条件沿用模拟人群，会员业务条件始终读取 Demo 中的会员档案。
+  if (operator === 'OR' && conditions.some((condition) => condition.type !== 'member')) {
+    return [...result, ...buildSegmentMembers(segment.id, rand(20, 200)).filter((row) => row.identityType !== 'member')]
+      .map((row, index) => ({ ...row, id: segment.id * 1000 + index + 1 }));
+  }
+  return result;
 }
 const mockSegmentMembers: Record<number, AnalyticsSegmentMember[]> = {
   1: buildSegmentMembers(1, 24),
@@ -1272,9 +1319,10 @@ export const analyticsHandlers = [
     const { id } = params;
     const segment = requireItem(mockSegments, id, '分群不存在', { status: 404 });
     // Demo 模式简化：提交任务的同时即时刷新一次快照，近似真实的异步物化效果
-    const size = rand(20, 200);
+    const rows = materializeMockSegment(segment);
+    const size = rows.length;
     Object.assign(segment, { estimatedSize: size, snapshotAt: mockDateTime(), updatedAt: mockDateTime() });
-    mockSegmentMembers[id] = buildSegmentMembers(id, size);
+    mockSegmentMembers[id] = rows;
     const task = createProgressingMockTask({
       taskType: 'analytics-segment-materialize',
       title: `重算分群 #${id} 成员`,
