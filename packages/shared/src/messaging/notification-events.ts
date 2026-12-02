@@ -671,6 +671,22 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
     title: '恭喜中奖',
     content: '你在活动「{{campaignName}}」中抽中了「{{prizeName}}」，奖励已发放，请注意查收。',
   },
+  'member.lifecycle.onboarding': {
+    group: 'growth', label: '新人激活提醒', severity: 'normal',
+    defaultChannels: ['inapp'],
+    rateLimit: { limit: 1, windowMinutes: 24 * 60, memberOnly: true },
+    vars: eventVars<Record<string, never>>(),
+    title: '开启你的会员权益',
+    content: '欢迎加入会员中心。完成首次签到可领取奖励，有可用积分时也可以前往卡券中心兑换优惠券。',
+  },
+  'member.lifecycle.expiring': {
+    group: 'growth', label: '积分及卡券到期提醒', severity: 'normal',
+    defaultChannels: ['inapp'],
+    rateLimit: { limit: 2, windowMinutes: 24 * 60, memberOnly: true },
+    vars: eventVars<{ expiresOn: string; assets: string }>(),
+    title: '会员权益即将到期',
+    content: '你的{{assets}}将于 {{expiresOn}} 到期，请及时使用。',
+  },
 
   // ─── 报表中心 ───────────────────────────────────────────────────────────────
   'report.dashboard.mentioned': {

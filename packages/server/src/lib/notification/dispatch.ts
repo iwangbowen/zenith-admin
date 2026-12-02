@@ -340,6 +340,11 @@ async function deliverOne(
       channelLocked: resolution.locked === true,
       options: deliveryOptions,
     });
+    if (result.suppressed) {
+      records.push({ ...base, decision: 'suppressed', reasonCode: result.suppressed, reasonDetail: null });
+      summary.suppressed += 1;
+      return;
+    }
     records.push({ ...base, decision: 'sent', reasonCode: null, reasonDetail: null, providerMsgId: result.providerMsgId ?? null });
     summary.sent += 1;
   } catch (err) {

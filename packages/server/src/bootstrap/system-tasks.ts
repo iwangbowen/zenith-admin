@@ -394,7 +394,7 @@ export async function registerSystemTasks(): Promise<void> {
     title: '会员数据例行维护',
     module: '会员中心',
     cronExpression: '10 2 * * *',
-    description: '每天将到期未使用的优惠券置为已过期；按 member_point_expire_days 清零长期不活跃账户的积分（expire 流水可审计）；发放生日礼与到期提醒。',
+    description: '每天结算到期积分与卡券，复查注销申请，发放生日礼，并按会员设置登记新人及权益到期提醒。',
     allowManualRun: true,
     run: runMemberHousekeeping,
   });

@@ -43,6 +43,8 @@ export interface DeliveryContext {
 export interface DeliveryResult {
   /** 渠道返回的消息标识，便于与服务商侧对账 */
   providerMsgId?: string;
+  /** 投递前的业务检查发现收件人或来源已不可用。 */
+  suppressed?: 'source_unavailable';
 }
 
 export interface NotificationChannelAdapter {

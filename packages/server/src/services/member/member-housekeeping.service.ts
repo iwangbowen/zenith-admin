@@ -8,16 +8,17 @@
  * 会员登录日志的保留由 `data-retention` 任务按 `member_login_logs` 策略统一清理。
  */
 import dayjs from 'dayjs';
-import { and, eq, gt, gte, inArray, isNull, like, lte } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, like, lte } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { coupons, memberCoupons, memberPointBatches, memberPointTransactions, members } from '../../db/schema';
+import { memberCoupons, memberPointBatches, memberPointTransactions, members } from '../../db/schema';
 import { getSettings } from '../../lib/settings';
 import logger from '../../lib/logger';
 import { earnPoints, expireMemberPointBatches } from './member-points.service';
 import { expireCoupons, grantCouponInTx } from './coupons.service';
 import { createMemberNotification } from './member-notifications.service';
 import { closeSettledMemberAccounts } from './member-deactivation.service';
+import { runMemberLifecycleReminders } from './member-lifecycle-reminders.service';
 
 /** 未使用且已过实际过期时间的券批量置为 expired，返回处理数量 */
 export async function expireMemberCoupons(): Promise<number> {
@@ -128,46 +129,12 @@ export async function grantBirthdayGifts(): Promise<{ points: number; coupons: n
   return { points: pointsGranted, coupons: couponsGranted, skipped };
 }
 
-/**
- * 券到期提醒：扫描 7 天内到期的未使用券，为持有会员发站内通知。
- * 以 (memberId, type='coupon_expiring', bizId=券记录ID) 防重，每张券只提醒一次。
- */
-export async function notifyExpiringCoupons(): Promise<number> {
-  const now = new Date();
-  const soon = new Date(Date.now() + 7 * 86_400_000);
-  const rows = await db
-    .select({ id: memberCoupons.id, memberId: memberCoupons.memberId, expireAt: memberCoupons.expireAt, couponName: coupons.name })
-    .from(memberCoupons)
-    .innerJoin(coupons, eq(coupons.id, memberCoupons.couponId))
-    .innerJoin(members, eq(members.id, memberCoupons.memberId))
-    .where(and(
-      eq(memberCoupons.status, 'unused'),
-      gte(memberCoupons.expireAt, now),
-      lte(memberCoupons.expireAt, soon),
-      isNull(members.deletedAt),
-    ));
-
-  let notified = 0;
-  for (const row of rows) {
-    const expireDate = dayjs(row.expireAt).format('MM月DD日');
-    const created = await createMemberNotification({
-      memberId: row.memberId,
-      type: 'coupon_expiring',
-      title: '优惠券即将过期',
-      content: `你的「${row.couponName}」将于 ${expireDate} 过期，记得及时使用。`,
-      bizId: String(row.id),
-    });
-    if (created) notified += 1;
-  }
-  return notified;
-}
-
-/** 每日例行维护入口（券过期 → 积分不活跃过期 → 生日礼发放 → 券到期提醒 → 登录日志清理）*/
+/** 每日例行维护入口。 */
 export async function runMemberHousekeeping(): Promise<string> {
   const coupons_ = await expireMemberCoupons();
   const points = await expirePointBatches();
   const closed = await closeSettledMemberAccounts();
   const birthday = await grantBirthdayGifts();
-  const expiring = await notifyExpiringCoupons();
-  return `券过期 ${coupons_} 张；积分过期 ${points.expired} 批（跳过 ${points.skipped} 户）；注销完成 ${closed} 户；生日礼积分 ${birthday.points} 人/发券 ${birthday.coupons} 人（跳过 ${birthday.skipped}）；到期提醒 ${expiring} 条`;
+  const reminders = await runMemberLifecycleReminders();
+  return `券过期 ${coupons_} 张；积分过期 ${points.expired} 批（跳过 ${points.skipped} 户）；注销完成 ${closed} 户；生日礼积分 ${birthday.points} 人/发券 ${birthday.coupons} 人（跳过 ${birthday.skipped}）；新人提醒入队 ${reminders.onboarding.queued} 条（失败 ${reminders.onboarding.failed}）；到期提醒入队 ${reminders.expiry.queued} 条（失败 ${reminders.expiry.failed}）`;
 }

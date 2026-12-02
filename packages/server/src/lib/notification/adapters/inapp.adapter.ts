@@ -4,13 +4,14 @@
  * 管理端写 `in_app_messages` 并推 WebSocket，会员写入会员收件箱。
  */
 import { createHash } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { InAppMessageType, NotificationRecipient } from '@zenith/shared/messaging';
 import { db } from '../../../db';
-import { inAppMessages, users } from '../../../db/schema';
+import { inAppMessages, members, users } from '../../../db/schema';
 import { createMemberNotification } from '../../../services/member/member-notifications.service';
 import { formatDateTime } from '../../datetime';
 import { scheduleSendToUsers } from '../../ws-manager';
+import { exactTenantCondition } from '../../tenant';
 import type { DeliveryContext, DeliveryResult, NotificationChannelAdapter } from '../types';
 
 /** 事件未声明 inAppType 时的语气兜底：重要程度不等于警示，只有 critical 视为错误 */
@@ -32,6 +33,18 @@ async function sendToMember(ctx: DeliveryContext, memberId: number): Promise<Del
     content: Array.from(ctx.content).slice(0, 512).join(''),
     bizId,
   };
+  if (ctx.eventKey === 'member.lifecycle.onboarding' || ctx.eventKey === 'member.lifecycle.expiring') {
+    return db.transaction(async (tx) => {
+      const [member] = await tx.select({ id: members.id }).from(members).where(and(
+        eq(members.id, memberId), exactTenantCondition(members.tenantId, ctx.tenantId), eq(members.status, 'active'),
+        isNull(members.deletedAt), isNull(members.deactivationRequestedAt),
+      )).for('update').limit(1);
+      if (!member) return { suppressed: 'source_unavailable' };
+      // The member row also serializes retries of this inbox write.
+      await createMemberNotification(input, tx);
+      return {};
+    });
+  }
   if (bizId) {
     await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`member-inapp:${memberId}:${bizId}`}, 0))`);
