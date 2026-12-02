@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Typography, Skeleton, Empty } from '@douyinfe/semi-ui';
+import { Button, Card, Space, Typography, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import {
   AreaChart,
   BarChart,
@@ -18,6 +18,7 @@ import {
 } from '@/components/charts';
 import { Users, UserPlus, CalendarPlus, Activity, Coins, Wallet, CalendarCheck, Ticket } from 'lucide-react';
 import type { MemberStatsOverview } from '@zenith/shared/member';
+import { percentOf } from '@zenith/shared/core';
 import { useMemberStatsCharts, useMemberStatsOverview } from '@/hooks/queries/member-admin';
 import { shortDate } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
@@ -33,7 +34,7 @@ const LAST_LOGIN_BUCKET_LABELS: Record<string, string> = {
 };
 
 interface StatItem {
-  key: keyof MemberStatsOverview;
+  key: Exclude<keyof MemberStatsOverview, 'activation7d' | 'expiryReminderCouponRedemption'>;
   label: string;
   icon: React.ReactNode;
   color: string;
@@ -69,6 +70,10 @@ export default function MemberDashboardPage() {
   const overviewQuery = useMemberStatsOverview();
   const chartsQuery = useMemberStatsCharts();
   const overview = overviewQuery.data ?? null;
+  const activation = overview?.activation7d;
+  const activationRate = activation ? percentOf(activation.activated, activation.eligible) : null;
+  const redemption = overview?.expiryReminderCouponRedemption;
+  const redemptionRate = redemption ? percentOf(redemption.redeemed, redemption.reminded) : null;
   const charts = chartsQuery.data ?? null;
   const loading = overviewQuery.isLoading || chartsQuery.isLoading;
 
@@ -177,7 +182,7 @@ export default function MemberDashboardPage() {
       <div className="page-container zx-flat-panels">
         {/* 统计卡片骨架 */}
         <StatGrid minItemWidth={300} style={{ marginBottom: 16 }}>
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: STAT_ITEMS.length + 2 }).map((_, i) => (
             <div key={i}>
               <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
               <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
@@ -201,9 +206,19 @@ export default function MemberDashboardPage() {
 
   return (
     <div className="page-container zx-flat-panels">
-      {hasPermission('analytics:data:view') && (
-        <Button theme="light" onClick={() => navigate('/analytics/data?tab=segments')}>会员分群与触达</Button>
-      )}
+      <Space wrap>
+        {hasPermission('analytics:data:view') && (
+          <Button theme="light" onClick={() => navigate('/analytics/data?tab=segments')}>会员分群与触达</Button>
+        )}
+        {hasPermission('system:notify-policy:list') && (
+          <Tooltip content="在投递日志中筛选「积分及卡券到期提醒」，按收件会员查询送达结果">
+            <Button theme="light" onClick={() => navigate('/system/notify-policies?tab=dispatches')}>查看到期提醒投递</Button>
+          </Tooltip>
+        )}
+        {hasPermission('member:coupon:list') && (
+          <Button theme="light" onClick={() => navigate('/member/coupon-records')}>查看优惠券核销记录</Button>
+        )}
+      </Space>
       {/* 概览卡片：点击下钻到对应管理页 */}
       <StatGrid minItemWidth={300} style={{ marginBottom: 16 }}>
         {overview && STAT_ITEMS.map((item) => {
@@ -212,6 +227,22 @@ export default function MemberDashboardPage() {
           const sub = item.key === 'todayCheckins' ? `签到率 ${overview.todayCheckinRate}%` : undefined;
           return <StatCard key={item.key} title={item.label} value={value} icon={item.icon} accent={item.color} sub={sub} onClick={item.to ? () => navigate(item.to!) : undefined} />;
         })}
+        {activation && (
+          <StatCard title="注册后 7 天激活率" value={activationRate === null ? '—' : `${activationRate}%`}
+            icon={<Activity size={20} />} accent="#722ED1"
+            sub={<Tooltip content="近 30 天自助注册且已满 7 天的未注销会员。在注册后 7 天内完成首次签到或积分兑换优惠券，按会员去重，补签不计入。">
+              <span>{activation.activated} / {activation.eligible} 人 · 签到 {activation.checkedIn} · 兑换 {activation.exchanged}</span>
+            </Tooltip>}
+          />
+        )}
+        {overview && (
+          <StatCard title="到期提醒后核销率" value={redemptionRate === null ? '—' : `${redemptionRate}%`}
+            icon={<Ticket size={20} />} accent="#F5222D"
+            sub={<Tooltip content="在过去 30 天内到期、曾成功收到提醒且发送时尚未核销的券中，统计首次成功提醒之后到期之前完成核销的券。">
+              <span>{redemption ? `${redemption.redeemed} / ${redemption.reminded} 张 · 近 30 天已到期` : '通知投递留痕不足 60 天'}</span>
+            </Tooltip>}
+          />
+        )}
       </StatGrid>
 
       {/* 图表区 */}

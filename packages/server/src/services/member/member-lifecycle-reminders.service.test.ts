@@ -80,8 +80,10 @@ describe('会员生命周期模板', () => {
     mocks.scan.mockReturnValueOnce(chain([recipient, { id: 22, tenantId: 7 }])).mockReturnValueOnce(chain()).mockReturnValueOnce(chain());
     const active = chain([recipient]);
     const points = chain([{ date: '2026-12-06', total: 40 }]);
-    const coupons = chain([{ date: '2026-12-06', total: 2 }]);
-    mocks.select.mockReturnValueOnce(active).mockReturnValueOnce(points).mockReturnValueOnce(coupons).mockReturnValueOnce(chain());
+    const coupons = chain([{ date: '2026-12-06' }]);
+    const couponSnapshot = chain([{ id: 8 }, { id: 14 }]);
+    mocks.select.mockReturnValueOnce(active).mockReturnValueOnce(points).mockReturnValueOnce(coupons)
+      .mockReturnValueOnce(couponSnapshot).mockReturnValueOnce(chain());
 
     expect((await runMemberLifecycleReminders(now)).expiry).toEqual({ queued: 1, failed: 0 });
     expect(active.from).toHaveBeenCalledWith(members);
@@ -90,7 +92,7 @@ describe('会员生命周期模板', () => {
     expect(dialect.sqlToQuery(active.where.mock.calls[0][0]!).sql).toContain('"deactivation_requested_at" is null');
     expect(mocks.notify).toHaveBeenCalledTimes(1);
     expect(mocks.notify).toHaveBeenCalledWith(tx, 'member.lifecycle.expiring', expect.objectContaining({
-      dedupeKey: 'member-expiry:21:2026-12-06', vars: { expiresOn: '2026-12-06', assets: '40 积分及2 张优惠券' },
+      dedupeKey: 'member-expiry:21:2026-12-06', vars: { expiresOn: '2026-12-06', assets: '40 积分及2 张优惠券', couponIds: [8, 14] },
     }));
   });
 });

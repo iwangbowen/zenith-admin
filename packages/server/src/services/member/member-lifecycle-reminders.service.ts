@@ -1,4 +1,4 @@
-import { and, asc, count, eq, exists, gt, inArray, isNull, lte, notExists, or, sum } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, inArray, isNull, lte, notExists, or, sum } from 'drizzle-orm';
 import { db } from '../../db';
 import { memberCheckins, memberCoupons, memberPointBatches, memberPointTransactions, members } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
@@ -11,6 +11,7 @@ import { notifyWithin } from '../messaging/notification-outbox.service';
 const DAY_MS = 86_400_000;
 const PAGE_SIZE = 200;
 const ONBOARDING_RETRY_DAYS = 7;
+const MAX_COUPONS_PER_REMINDER = 1_000;
 
 interface Recipient { id: number; tenantId: number | null }
 interface TimeWindow { after: Date; through: Date }
@@ -36,7 +37,8 @@ function expiringPoints(window: TimeWindow) {
 }
 
 function expiringCoupons(window: TimeWindow) {
-  return and(eq(memberCoupons.status, 'unused'), gt(memberCoupons.expireAt, window.after), lte(memberCoupons.expireAt, window.through));
+  return and(eq(memberCoupons.status, 'unused'), or(isNull(memberCoupons.validFrom), lte(memberCoupons.validFrom, window.after)),
+    gt(memberCoupons.expireAt, window.after), lte(memberCoupons.expireAt, window.through));
 }
 
 function expiryConditions(executor: DbExecutor, window: TimeWindow) {
@@ -87,18 +89,26 @@ async function enqueueExpiryWithin(tx: DbTransaction, recipient: Recipient, wind
     tx.select({ date: pointsDate, total: sum(memberPointBatches.remaining).mapWith(Number) }).from(memberPointBatches).where(and(
       eq(memberPointBatches.memberId, recipient.id), expiringPoints(window),
     )).groupBy(pointsDate).orderBy(asc(pointsDate)).limit(1),
-    tx.select({ date: couponsDate, total: count() }).from(memberCoupons).where(and(
+    tx.select({ date: couponsDate }).from(memberCoupons).where(and(
       eq(memberCoupons.memberId, recipient.id), expiringCoupons(window),
     )).groupBy(couponsDate).orderBy(asc(couponsDate)).limit(1),
   ]);
   const expiryDate = [points?.date, coupons?.date].filter((date): date is string => !!date).sort()[0];
   if (!expiryDate) return null;
 
+  const expiringCouponRows = coupons?.date === expiryDate
+    ? await tx.select({ id: memberCoupons.id }).from(memberCoupons).where(and(
+      eq(memberCoupons.memberId, recipient.id), expiringCoupons(window), eq(couponsDate, expiryDate),
+    )).orderBy(asc(memberCoupons.id)).limit(MAX_COUPONS_PER_REMINDER)
+    : [];
+  const couponIds = expiringCouponRows.map(({ id }) => id);
+
   const assets: string[] = [];
   if (points?.date === expiryDate) assets.push(`${points.total} 积分`);
-  if (coupons?.date === expiryDate) assets.push(`${coupons.total} 张优惠券`);
+  if (couponIds.length > 0) assets.push(`${couponIds.length} 张优惠券`);
+  if (!assets.length) return null;
   return notifyWithin(tx, 'member.lifecycle.expiring', {
-    ...notificationRecipient(recipient), vars: { expiresOn: expiryDate, assets: assets.join('及') },
+    ...notificationRecipient(recipient), vars: { expiresOn: expiryDate, assets: assets.join('及'), couponIds },
     dedupeKey: `member-expiry:${recipient.id}:${expiryDate}`,
   });
 }

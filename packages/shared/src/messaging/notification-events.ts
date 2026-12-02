@@ -683,7 +683,7 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
     group: 'growth', label: '积分及卡券到期提醒', severity: 'normal',
     defaultChannels: ['inapp'],
     rateLimit: { limit: 2, windowMinutes: 24 * 60, memberOnly: true },
-    vars: eventVars<{ expiresOn: string; assets: string }>(),
+    vars: eventVars<{ expiresOn: string; assets: string; couponIds: number[] }>(),
     title: '会员权益即将到期',
     content: '你的{{assets}}将于 {{expiresOn}} 到期，请及时使用。',
   },

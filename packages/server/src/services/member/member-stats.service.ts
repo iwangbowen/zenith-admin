@@ -9,9 +9,87 @@ import { db } from '../../db';
 import {
   members, memberLevels, memberPointAccounts, memberWallets,
   memberPointTransactions, memberCheckins, memberCoupons, memberWalletTransactions,
+  notificationDispatches, notificationOutbox, retentionPolicies,
 } from '../../db/schema';
 import { buildDateAxis, formatDate, startOfDayAgo, startOfMonth, startOfToday } from '../../lib/datetime';
 import { localDate } from "../../lib/datetime-sql";
+
+const DAY_MS = 86_400_000;
+
+async function getActivation7d(now: Date) {
+  const start = new Date(now.getTime() - 30 * DAY_MS).toISOString();
+  const latestEligibleRegistration = new Date(now.getTime() - 7 * DAY_MS).toISOString();
+  const [row] = await db.execute<{ eligible: number; activated: number; checkedIn: number; exchanged: number }>(sql`
+    WITH cohort AS (
+      SELECT ${members.id} AS id, ${members.createdAt} AS registered_at,
+        ${members.createdAt} + interval '168 hours' AS deadline
+      FROM ${members}
+      WHERE ${members.deletedAt} IS NULL
+        AND ${members.registerSource} IN ('web', 'h5', 'app')
+        AND ${members.createdAt} >= ${start}::timestamptz
+        AND ${members.createdAt} <= ${latestEligibleRegistration}::timestamptz
+    ), activation AS (
+      SELECT EXISTS (SELECT 1 FROM ${memberCheckins}
+        WHERE ${memberCheckins.memberId} = cohort.id AND ${memberCheckins.isMakeup} = false
+          AND ${memberCheckins.createdAt} >= cohort.registered_at AND ${memberCheckins.createdAt} < cohort.deadline
+      ) AS checked_in,
+        EXISTS (SELECT 1 FROM ${memberPointTransactions}
+        WHERE ${memberPointTransactions.memberId} = cohort.id
+          AND ${memberPointTransactions.type} = 'redeem' AND ${memberPointTransactions.bizType} = 'coupon_exchange'
+          AND ${memberPointTransactions.createdAt} >= cohort.registered_at AND ${memberPointTransactions.createdAt} < cohort.deadline
+      ) AS exchanged
+      FROM cohort
+    )
+    SELECT count(*)::int AS eligible,
+      (count(*) FILTER (WHERE checked_in OR exchanged))::int AS activated,
+      (count(*) FILTER (WHERE checked_in))::int AS "checkedIn",
+      (count(*) FILTER (WHERE exchanged))::int AS exchanged
+    FROM activation
+  `);
+  return row;
+}
+
+async function getExpiryReminderCouponRedemption(now: Date) {
+  // Keep the entire 30-day expiry window and an additional 30 days of advance reminders.
+  const expiryStart = new Date(now.getTime() - 30 * DAY_MS).toISOString();
+  const evidenceStart = new Date(now.getTime() - 60 * DAY_MS).toISOString();
+  const [row] = await db.execute<{ retained: boolean; reminded: number; redeemed: number }>(sql`
+    WITH retention AS (
+      SELECT NOT EXISTS (SELECT 1 FROM ${retentionPolicies}
+        WHERE ${retentionPolicies.policyKey} IN ('notification_outbox', 'notification_dispatches')
+          AND ${retentionPolicies.enabled} AND ${retentionPolicies.retentionDays} BETWEEN 1 AND 59
+      ) AS retained
+    ), first_reminder AS (
+      SELECT ${memberCoupons.id} AS id, ${memberCoupons.usedAt} AS used_at, ${memberCoupons.expireAt} AS expire_at,
+        min(${notificationDispatches.createdAt}) AS sent_at
+      FROM ${notificationDispatches}
+      INNER JOIN ${notificationOutbox} ON ${notificationOutbox.id} = ${notificationDispatches.outboxId}
+        AND ${notificationOutbox.eventKey} = 'member.lifecycle.expiring'
+        AND ${notificationOutbox.tenantId} IS NOT DISTINCT FROM ${notificationDispatches.tenantId}
+      CROSS JOIN LATERAL jsonb_array_elements(CASE
+        WHEN jsonb_typeof(${notificationOutbox.vars}->'couponIds') = 'array' THEN ${notificationOutbox.vars}->'couponIds'
+        ELSE '[]'::jsonb END) AS coupon_ref(value)
+      INNER JOIN ${memberCoupons} ON ${memberCoupons.id} = CASE
+        WHEN jsonb_typeof(coupon_ref.value) = 'number' AND (coupon_ref.value #>> '{}') ~ '^[1-9][0-9]{0,9}$'
+        THEN (coupon_ref.value #>> '{}')::bigint END
+        AND ${memberCoupons.memberId} = ${notificationDispatches.recipientId}
+      INNER JOIN ${members} ON ${members.id} = ${memberCoupons.memberId}
+        AND ${members.tenantId} IS NOT DISTINCT FROM ${notificationDispatches.tenantId}
+      WHERE (SELECT retained FROM retention)
+        AND ${notificationDispatches.eventKey} = 'member.lifecycle.expiring'
+        AND ${notificationDispatches.recipientType} = 'member' AND ${notificationDispatches.decision} = 'sent'
+        AND ${notificationDispatches.createdAt} >= ${evidenceStart}::timestamptz
+        AND ${notificationDispatches.createdAt} < ${memberCoupons.expireAt}
+        AND ${memberCoupons.expireAt} >= ${expiryStart}::timestamptz AND ${memberCoupons.expireAt} <= ${now.toISOString()}::timestamptz
+        AND (${memberCoupons.usedAt} IS NULL OR ${memberCoupons.usedAt} > ${notificationDispatches.createdAt})
+      GROUP BY ${memberCoupons.id}
+    )
+    SELECT (SELECT retained FROM retention) AS retained, count(*)::int AS reminded,
+      (count(*) FILTER (WHERE used_at > sent_at AND used_at < expire_at))::int AS redeemed
+    FROM first_reminder
+  `);
+  return row.retained ? { reminded: row.reminded, redeemed: row.redeemed } : null;
+}
 
 export async function getMemberStats() {
   const todayStart = startOfToday();
@@ -25,7 +103,7 @@ export async function getMemberStats() {
   const notDeleted = isNull(members.deletedAt);
   const [
     totalMembers, todayNewMembers, monthNewMembers, activeMembers30d,
-    pointSumRow, walletSumRow, todayCheckinRows, availableCouponRows,
+    pointSumRow, walletSumRow, todayCheckinRows, availableCouponRows, activation7d, expiryReminderCouponRedemption,
   ] = await Promise.all([
     db.$count(members, notDeleted),
     db.$count(members, and(notDeleted, gte(members.createdAt, todayStart), lt(members.createdAt, todayEnd))),
@@ -47,6 +125,8 @@ export async function getMemberStats() {
       .from(memberCoupons)
       .innerJoin(members, eq(members.id, memberCoupons.memberId))
       .where(and(eq(memberCoupons.status, 'unused'), or(isNull(memberCoupons.expireAt), gt(memberCoupons.expireAt, now)), notDeleted)),
+    getActivation7d(now),
+    getExpiryReminderCouponRedemption(now),
   ]);
 
   const todayCheckins = todayCheckinRows[0]?.v ?? 0;
@@ -66,6 +146,8 @@ export async function getMemberStats() {
     todayCheckins,
     todayCheckinRate,
     availableCoupons,
+    activation7d,
+    expiryReminderCouponRedemption,
   };
 }
 

@@ -1,15 +1,19 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMemberStats } from './member-stats.service';
 
 const mocks = vi.hoisted(() => {
   vi.stubEnv('APP_TIME_ZONE', 'Asia/Shanghai');
-  return { count: vi.fn(), aggregateWhere: vi.fn(async (_condition: SQL) => [{ v: 0 }]) };
+  return {
+    count: vi.fn(), aggregateWhere: vi.fn(async (_condition: SQL) => [{ v: 0 }]),
+    execute: vi.fn<(query: SQL) => Promise<Record<string, number | boolean>[]>>(),
+  };
 });
 vi.mock('../../db', () => ({
   db: {
     $count: mocks.count,
+    execute: mocks.execute,
     select: () => ({
       from: () => ({
         innerJoin: () => ({ where: mocks.aggregateWhere }),
@@ -17,6 +21,11 @@ vi.mock('../../db', () => ({
     }),
   },
 }));
+
+beforeEach(() => {
+  mocks.execute.mockResolvedValueOnce([{ eligible: 15, activated: 9, checkedIn: 7, exchanged: 5 }])
+    .mockResolvedValueOnce([{ retained: true, reminded: 3, redeemed: 2 }]);
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -59,5 +68,20 @@ describe('会员统计业务月边界', () => {
     expect(sql).toContain('"member_coupons"."expire_at" is null or "member_coupons"."expire_at" >');
     expect(params).toContain('unused');
     expect(params).toContain('2026-09-30T17:30:00.000Z');
+  });
+
+  it('uses a mature registration cohort and records success without double counting', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-30T17:30:00Z'));
+    const stats = await getMemberStats();
+    expect(stats.activation7d).toEqual({ eligible: 15, activated: 9, checkedIn: 7, exchanged: 5 });
+    expect(stats.expiryReminderCouponRedemption).toEqual({ reminded: 3, redeemed: 2 });
+    const [query] = mocks.execute.mock.calls[0];
+    const { sql, params } = new PgDialect({ casing: 'snake_case' }).sqlToQuery(query);
+    expect(params).toEqual(['2026-08-31T17:30:00.000Z', '2026-09-23T17:30:00.000Z']);
+    expect(sql).toContain("interval '168 hours'");
+    expect(sql).toContain('"member_checkins"."is_makeup" = false');
+    expect(sql).toContain("\"member_point_transactions\".\"biz_type\" = 'coupon_exchange'");
+    expect(sql).toContain('count(*) FILTER (WHERE checked_in OR exchanged)');
   });
 });

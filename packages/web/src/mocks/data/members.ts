@@ -120,6 +120,8 @@ export const mockMemberStatsOverview: MemberStatsOverview = {
   todayCheckins: 312,
   todayCheckinRate: 24.3,
   availableCoupons: 87,
+  activation7d: { eligible: 246, activated: 156, checkedIn: 123, exchanged: 67 },
+  expiryReminderCouponRedemption: { reminded: 45, redeemed: 18 },
 };
 
 function buildTrend<T extends Record<string, number>>(days: number, gen: (i: number) => T) {

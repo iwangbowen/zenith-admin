@@ -13,6 +13,16 @@ export const memberStatsOverviewSchema = z.object({
   todayCheckins: z.int(),
   todayCheckinRate: z.number().meta({ description: '今日签到率（百分比，保留一位小数）' }),
   availableCoupons: z.int(),
+  activation7d: z.object({
+    eligible: z.int().nonnegative(),
+    activated: z.int().nonnegative(),
+    checkedIn: z.int().nonnegative(),
+    exchanged: z.int().nonnegative(),
+  }).meta({ description: '近30天自助注册且已满7天的未注销会员中，注册后7天内首次签到或积分兑换的人数，按会员去重' }),
+  expiryReminderCouponRedemption: z.object({
+    reminded: z.int().nonnegative(),
+    redeemed: z.int().nonnegative(),
+  }).nullable().meta({ description: '近30天已到期、此前成功提醒且发送时未核销的券数，以及首次成功提醒之后、到期前的核销张数。通知留痕保留期不足时返回 null。' }),
 }).meta({ id: 'MemberStatsOverview' });
 
 export type MemberStatsOverview = z.infer<typeof memberStatsOverviewSchema>;
