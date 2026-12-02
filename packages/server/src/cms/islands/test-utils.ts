@@ -37,8 +37,16 @@ export async function flush(): Promise<void> {
 }
 
 export function setMemberToken(token: string | null): void {
-  if (token === null) localStorage.removeItem('zenith_member_token');
-  else localStorage.setItem('zenith_member_token', token);
+  let marker = document.head.querySelector<HTMLMetaElement>('meta[name="cms-member-storage-namespace"]');
+  if (!marker) {
+    marker = document.createElement('meta');
+    marker.name = 'cms-member-storage-namespace';
+    document.head.append(marker);
+  }
+  marker.content = 'zenith:island-tests';
+  const key = `${marker.content}:zenith_member_token`;
+  if (token === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, token);
 }
 
 export function html(markup: string): HTMLElement {

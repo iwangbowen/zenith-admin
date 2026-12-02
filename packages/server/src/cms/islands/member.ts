@@ -1,5 +1,5 @@
 import { apiHeaders, apiJson, isOk } from './shared/api';
-import { MEMBER_LOGIN_URL, clearMemberTokens, readMemberToken } from './shared/member';
+import { MEMBER_LOGIN_URL, clearMemberTokens, isAuthenticatedMemberDocument, readMemberToken } from './shared/member';
 
 /** 会员资料（/api/member/auth/me 响应中本岛只消费展示字段） */
 interface MemberProfile {
@@ -49,6 +49,10 @@ export function mountMember(el: HTMLElement): void {
     // 服务端注销尽力而为；本地身份必须立即清除（与会员 SPA 的退出行为一致）
     apiJson(LOGOUT_URL, { method: 'POST', headers: apiHeaders(token, false) }).catch(() => {});
     clearMemberTokens();
+    if (isAuthenticatedMemberDocument(document)) {
+      location.reload();
+      return;
+    }
     renderLoggedOut(el);
   };
 

@@ -35,6 +35,8 @@ VITE_DEPLOYMENT_ID=project-b
 
 同一派生项目的 admin、member、approval 入口共用同一个 deployment ID；入口类型仍由各自的 admin / member scope 或 analytics `appId` 区分。
 
+CMS 与会员前台同源部署时，Server 运行环境使用与 Web 构建相同的 `VITE_DEPLOYMENT_ID`。开发环境默认使用 `local`，官方 Release 产物使用 `release-artifact`。CMS 按配置的部署标识读取会员会话。
+
 ## 隔离范围
 
 前端入口启动时会安装 deployment-scoped Storage facade。所有直接使用 `localStorage` / `sessionStorage` 的一方存储都会映射到当前项目的 namespace，且 `clear()` 只清理当前项目，不会删除其他子路径项目的数据。

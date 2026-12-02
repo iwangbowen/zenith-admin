@@ -7,12 +7,15 @@
  */
 import { mountIslands } from './mount';
 import { pageIslands, registry } from './registry';
+import { renderMemberDocument } from './shared/member';
 
-mountIslands(document, registry);
-for (const run of pageIslands) {
-  try {
-    run(document);
-  } catch (error) {
-    console.error('[cms-islands] 页面岛执行失败', error);
+void renderMemberDocument().then(() => {
+  mountIslands(document, registry);
+  for (const run of pageIslands) {
+    try {
+      run(document);
+    } catch (error) {
+      console.error('[cms-islands] 页面岛执行失败', error);
+    }
   }
-}
+});

@@ -588,8 +588,8 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
 ### CMS 前台脚本（islands）
 
 - **主题不得内联可执行脚本**：`packages/server/src/cms/themes/**` 是纯服务端组件，禁止字符串脚本常量与
-  `<script dangerouslySetInnerHTML>`（仅 `THEME_TOGGLE_SCRIPT` 与 default 主题的会员受众重载 / 清理两段内容恒定的
-  引导脚本例外；JSON-LD 是数据块不在此列）。`cms-theme-shared-render.test.ts` 以渲染结果锁定，
+  `<script dangerouslySetInnerHTML>`（仅内容恒定的 `THEME_TOGGLE_SCRIPT` 引导脚本例外；JSON-LD 是数据块不在此列）。
+  `cms-theme-shared-render.test.ts` 以渲染结果锁定，
   CSP（`lib/html-security-headers.ts`）据此在全站恒定
 - **交互写成岛**：浏览器端逻辑放 `packages/server/src/cms/islands/`（独立 `tsconfig.islands.json`，lib DOM，不进服务端 tsc），
   导出 `mount(el)` 并在 `registry.ts` 登记；主题只输出 `<el data-island="name" data-…>` 容器，页面级配置经 `SeoHead`

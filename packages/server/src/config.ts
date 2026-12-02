@@ -145,6 +145,7 @@ const envSchema = z.object({
   /** Webhook 回调允许的私网/本机主机（逗号分隔，支持 host、*.suffix、CIDR）。开发环境用于本地联调 */
   OPEN_WEBHOOK_ALLOWED_HOSTS: z.string().default(''),
   OPEN_API_INTERNAL_BASE_URL: z.string().default(''),
+  VITE_DEPLOYMENT_ID: z.string().trim().regex(/^[a-z][a-z0-9_-]*$/).default(DEV ? 'local' : 'release-artifact'),
   /** 支付引擎运行模式：默认只允许沙箱，真实渠道必须显式开启。 */
   PAYMENT_ENGINE_MODE: z.enum(['off', 'sandbox', 'live']).default('sandbox'),
   /** 公开收银台前端基地址，用于构造第三方支付同步回跳地址。 */
@@ -364,6 +365,7 @@ function buildMethodOverrides(prefix: 'HTTP_LOG_INCOMING_METHOD' | 'HTTP_LOG_OUT
 // ─── Config Object ────────────────────────────────────────────────────────────
 
 export const config = {
+  webDeploymentId: env.VITE_DEPLOYMENT_ID,
   port: env.PORT,
   /** 进程角色（见 ZENITH_ROLES）；决定本进程是否监听业务端口、是否执行 pg-boss 作业 */
   roles: processRoles,

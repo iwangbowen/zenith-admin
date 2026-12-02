@@ -11,6 +11,7 @@ import { cloneElement, isValidElement } from 'react';
 import type { CmsContentAttachment, CmsFormField, CmsSearchResult } from '@zenith/shared/cms';
 import type { CmsBaseContext, CmsBodyPagination, CmsBreadcrumb, CmsContentDetail, CmsFrontFormConfig, CmsModelFieldValue, CmsPageContext, CmsPagination, CmsRenderSite, CmsSearchContext, CmsThemeContentCollection, CmsThemeDataApi } from './types';
 import { serializeJsonForScript } from '../../lib/json-script';
+import { config } from '../../config';
 
 /** 暗色初始化脚本（head 内先行执行防闪烁）+ 切换按钮事件委托 */
 export const THEME_TOGGLE_SCRIPT = `(function(){try{
@@ -72,6 +73,10 @@ export function SeoHead({ ctx, langAlternates = false, children }: SeoHeadProps)
       <meta name="generator" content="Zenith CMS" />
       {/* 页面级岛配置（非执行内容，不进 CSP 哈希）：站点编码供广告令牌；统计开启时输出采集 key 与详情内容 id */}
       <meta name="cms-site" content={site.code} />
+      <meta name="cms-member-storage-namespace" content={`zenith:${config.webDeploymentId}`} />
+      {ctx.audience?.dynamic && (
+        <meta name="cms-member-audience" content={ctx.audience.member ? 'authenticated' : 'guest'} />
+      )}
       {ctx.telemetry ? <meta name="cms-telemetry-context" content={ctx.telemetry.contextToken} /> : null}
       {ctx.telemetry ? <meta name="cms-telemetry-config" content={JSON.stringify(ctx.telemetry.config)} /> : null}
       {ctx.analytics ? <meta name="cms-analytics-key" content={ctx.analytics.siteKey} /> : null}
