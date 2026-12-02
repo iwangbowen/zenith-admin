@@ -31,7 +31,7 @@ import { useInAppTemplateList } from '@/hooks/queries/in-app-templates';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
 import { useMemberLevels, useMemberTags } from '@/hooks/queries/member-admin';
 import type { AnalyticsCampaignDelivery, AnalyticsSegmentAttributeCondition, AnalyticsSegmentCompareOp, AnalyticsSegmentCondition, AnalyticsSegmentEventCondition, AnalyticsSegmentMember, AnalyticsSegmentCampaign, AnalyticsSegmentPropertyFilter, AnalyticsUserSegment } from '@zenith/shared/analytics';
-import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS, ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS, analyticsSegmentMemberConditionSchema, isAnalyticsSegmentMemberWindowField } from '@zenith/shared/analytics';
+import { ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS, ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS, ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS, ANALYTICS_CAMPAIGN_STATUS_LABELS, ANALYTICS_IDENTITY_TYPE_OPTIONS, ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS, ANALYTICS_SEGMENT_MEMBER_FIELD_OPTIONS, ANALYTICS_SEGMENT_MEMBER_WINDOW_MAX_DAYS, ANALYTICS_SEGMENT_SOURCE_TYPE_LABELS, analyticsSegmentMemberConditionSchema, getMissingAnalyticsCampaignTemplateVariables, isAnalyticsSegmentMemberWindowField } from '@zenith/shared/analytics';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
@@ -219,8 +219,12 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
   const deleteCampaign = useDeleteCampaign();
   const executeCampaign = useExecuteCampaign();
   const [previewing, setPreviewing] = useState<AnalyticsSegmentCampaign | null>(null);
+  const [templateValues, setTemplateValues] = useState<Record<string, string>>({});
+  const [validateTemplateValues, setValidateTemplateValues] = useState(false);
   const [readingDeliveries, setReadingDeliveries] = useState<AnalyticsSegmentCampaign | null>(null);
   const preview = useCampaignPreview(previewing?.id ?? null);
+  const requiredVariables = preview.data?.templateVariables ?? [];
+  const missingVariables = getMissingAnalyticsCampaignTemplateVariables(requiredVariables, templateValues);
   const deliveryPagination = usePagination({ resetKey: readingDeliveries?.id });
   const deliveries = useCampaignDeliveries(readingDeliveries?.id ?? null, { page: deliveryPagination.page, pageSize: deliveryPagination.pageSize });
   const templateOptions = (channel === 'email'
@@ -278,7 +282,11 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
       width: 120,
       desktopInlineKeys: ['execute'],
       actions: (record) => canManage ? [
-        { key: 'execute', label: record.status === 'draft' ? '预览并执行' : '重试失败项', disabledReason: record.status === 'running' ? '执行中' : undefined, onClick: () => setPreviewing(record) },
+        { key: 'execute', label: record.status === 'draft' ? '预览并执行' : '重试失败项', disabledReason: record.status === 'running' ? '执行中' : undefined, onClick: () => {
+          setTemplateValues({});
+          setValidateTemplateValues(false);
+          setPreviewing(record);
+        } },
         { key: 'deliveries', label: '投递明细', hidden: record.status === 'draft', onClick: () => setReadingDeliveries(record) },
         deleteAction({
           disabledReason: record.status === 'running' ? '执行中不可删' : undefined,
@@ -350,19 +358,44 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
         okButtonProps={{ disabled: preview.isFetching || !preview.data?.eligible || preview.isError }}
         onOk={async () => {
           if (!previewing || !preview.data) return;
+          setValidateTemplateValues(true);
+          if (missingVariables.length) return;
           const { ruleVersion, snapshotVersion } = preview.data;
-          await executeCampaign.mutateAsync({ params: { id: previewing.id }, body: { ruleVersion, snapshotVersion } });
+          const templateVariables = Object.fromEntries(requiredVariables.map(name => [name, templateValues[name].trim()]));
+          await executeCampaign.mutateAsync({
+            params: { id: previewing.id },
+            body: { ruleVersion, snapshotVersion, ...(requiredVariables.length > 0 && { templateVariables }) },
+          });
           setPreviewing(null);
           Toast.success('触达任务已提交');
         }}
       >
         {preview.isError ? <Typography.Text type="danger">{preview.error.message}</Typography.Text>
-          : preview.data && (
+          : preview.data && (<Space vertical align="start" spacing={12} style={{ width: '100%' }}>
             <Typography.Text>
               共 {preview.data.total} 人，{preview.data.eligible} 人待投递，{preview.data.skipped} 人因渠道不可用或地址重复跳过。
               {preview.data.snapshotAt && ` 快照时间 ${preview.data.snapshotAt}。`}
             </Typography.Text>
-          )}
+            {requiredVariables.map((name, index) => {
+              const id = `campaign-template-variable-${previewing?.id}-${index}`;
+              const invalid = validateTemplateValues && missingVariables.includes(name);
+              return (
+                <div key={name} style={{ width: '100%' }}>
+                  <label htmlFor={id}>{name}（必填）</label>
+                  <Input
+                    id={id}
+                    aria-required
+                    aria-describedby={invalid ? `${id}-error` : undefined}
+                    placeholder={`请输入 ${name}`}
+                    value={Object.hasOwn(templateValues, name) ? templateValues[name] : ''}
+                    validateStatus={invalid ? 'error' : 'default'}
+                    onChange={value => setTemplateValues(values => ({ ...values, [name]: value }))}
+                  />
+                  {invalid && <Typography.Text id={`${id}-error`} role="alert" type="danger" size="small">请填写 {name}</Typography.Text>}
+                </div>
+              );
+            })}
+          </Space>)}
       </AppModal>
       {readingDeliveries && (
         <SideSheet title={`投递明细 · ${readingDeliveries.name}`} visible width={680} onCancel={() => setReadingDeliveries(null)}>

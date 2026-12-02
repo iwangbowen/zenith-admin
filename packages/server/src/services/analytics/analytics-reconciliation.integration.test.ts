@@ -295,7 +295,8 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
         expect(members).toEqual(expect.arrayContaining([eligible, optsOut, deleted].map(({ id }) => ({ memberId: id, identityType: 'member' }))));
       });
       const [template] = await tx.insert(schema.inAppTemplates).values({
-        tenantId: tenant.id, name: 'QA member notice', code: randomUUID(), title: 'Member {{name}}', content: 'QA member inbox', type: 'info',
+        tenantId: tenant.id, name: 'QA member notice', code: randomUUID(),
+        title: 'Member {{name}} · {{time}}', content: 'QA member inbox · {{duration}}', type: 'info',
       }).returning();
       const [campaign] = await tx.insert(schema.analyticsSegmentCampaigns).values({
         tenantId: tenant.id, segmentId: segment.id, name: 'QA member operation', channel: 'in_app', templateId: template.id,
@@ -309,7 +310,7 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       });
       const [task] = await tx.insert(schema.asyncTasks).values({
         tenantId: tenant.id, taskType: 'analytics-campaign-execute', title: 'QA member delivery',
-        status: 'success', payload: { campaignId: campaign.id }, retryDelayMs: 5_000,
+        status: 'success', payload: { campaignId: campaign.id, templateVariables: { time: '22:00', duration: '30 minutes {{name}}' } }, retryDelayMs: 5_000,
       }).returning();
       await tx.update(schema.analyticsSegmentCampaigns).set({ activeTaskId: task.id, status: 'running' })
         .where(eq(schema.analyticsSegmentCampaigns.id, campaign.id));
@@ -321,9 +322,9 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
         reportItems: async () => {}, transaction: work => tx.transaction(work),
       }));
       await settleCampaignDeliveries(tx, task);
-      const delivered = await tx.select({ title: schema.memberNotifications.title, memberId: schema.memberNotifications.memberId })
+      const delivered = await tx.select({ title: schema.memberNotifications.title, content: schema.memberNotifications.content, memberId: schema.memberNotifications.memberId })
         .from(schema.memberNotifications).where(inArray(schema.memberNotifications.memberId, [eligible.id, optsOut.id, deleted.id, disabled.id, outside.id]));
-      expect(delivered).toEqual([{ title: 'Member Active QA', memberId: eligible.id }]);
+      expect(delivered).toEqual([{ title: 'Member Active QA · 22:00', content: 'QA member inbox · 30 minutes {{name}}', memberId: eligible.id }]);
       const outcomes = await tx.select({ status: schema.analyticsCampaignDeliveries.status, reason: schema.analyticsCampaignDeliveries.reason })
         .from(schema.analyticsCampaignDeliveries).where(eq(schema.analyticsCampaignDeliveries.campaignId, campaign.id));
       expect(outcomes).toEqual(expect.arrayContaining([

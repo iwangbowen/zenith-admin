@@ -8,6 +8,7 @@
  * 不在此文件中查询数据库 / 写日志。日志由 sms-send-logs.service 负责。
  */
 import { createRequire } from 'node:module';
+import { NOTIFICATION_TEMPLATE_PLACEHOLDER } from '@zenith/shared/messaging';
 
 import type { SmsConfigRow, SmsTemplateRow } from '../db/schema';
 
@@ -103,5 +104,5 @@ export async function sendSmsByProvider(p: SendSmsParams): Promise<SendSmsResult
 
 /** 简单的 {{var}} 占位符替换 */
 export function renderTemplate(content: string, variables: Record<string, string>): string {
-  return content.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => variables[key] ?? '');
+  return content.replace(NOTIFICATION_TEMPLATE_PLACEHOLDER, (_, key: string) => variables[key] ?? '');
 }

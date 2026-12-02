@@ -1,5 +1,11 @@
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
 import { escapeHtml } from '@zenith/shared/core';
+import {
+  analyticsCampaignTemplateValuesSchema,
+  getAnalyticsCampaignTemplateRequirements,
+  getMissingAnalyticsCampaignTemplateVariables,
+} from '@zenith/shared/analytics';
 import type { AnalyticsCampaignDelivery } from '@zenith/shared/analytics';
 import type { NotificationChannelOptions, NotificationRecipient } from '@zenith/shared/messaging';
 import { isAsyncTaskTerminal } from '@zenith/shared/tasks';
@@ -46,25 +52,55 @@ export async function reconcileCampaignDeliveries(executor: DbExecutor, campaign
   }).where(and(eq(deliveries.campaignId, campaignId), eq(deliveries.status, 'queued'), sql`(${outcome}) <> 'queued'`));
 }
 
-async function loadMessage(campaign: AnalyticsSegmentCampaignRow) {
-  const templateId = campaign.templateId ?? 0;
-  if (campaign.channel === 'email') {
-    const [template] = await db.select({ subject: emailTemplates.subject, content: emailTemplates.content }).from(emailTemplates)
-      .where(and(eq(emailTemplates.id, templateId), exactTenantCondition(emailTemplates.tenantId, campaign.tenantId), eq(emailTemplates.status, 'enabled')));
-    return { kind: 'email' as const, ...requireRow(template, '邮件模板已停用或不可用') };
+type CampaignMessageConfig = Pick<AnalyticsSegmentCampaignRow, 'channel' | 'tenantId' | 'templateId' | 'landingUrl' | 'webhookUrl'>;
+
+function requireEnabledTemplate<T extends { status: string }>(row: T | undefined, notFound: string): T {
+  const template = requireRow(row, notFound);
+  if (template.status !== 'enabled') throw new HTTPException(400, { message: '模板已禁用' });
+  return template;
+}
+
+async function loadMessage(campaign: CampaignMessageConfig, executor: DbExecutor) {
+  const { channel, templateId, tenantId, webhookUrl } = campaign;
+  if (channel === 'webhook') {
+    if (!webhookUrl) throw new HTTPException(400, { message: 'Webhook URL 为空' });
+    return { kind: 'webhook' as const, url: webhookUrl };
   }
-  if (campaign.channel === 'in_app') {
-    const [template] = await db.select({ title: inAppTemplates.title, content: inAppTemplates.content, type: inAppTemplates.type }).from(inAppTemplates)
-      .where(and(eq(inAppTemplates.id, templateId), exactTenantCondition(inAppTemplates.tenantId, campaign.tenantId), eq(inAppTemplates.status, 'enabled')));
-    return { kind: 'inapp' as const, ...requireRow(template, '站内信模板已停用或不可用') };
+  if (!templateId) throw new HTTPException(400, { message: '邮件/站内信/短信渠道必须选择模板' });
+  if (channel === 'email') {
+    const [template] = await executor.select({ subject: emailTemplates.subject, content: emailTemplates.content, status: emailTemplates.status }).from(emailTemplates)
+      .where(and(eq(emailTemplates.id, templateId), exactTenantCondition(emailTemplates.tenantId, tenantId))).limit(1);
+    return { kind: 'email' as const, ...requireEnabledTemplate(template, '邮件模板不存在') };
   }
-  if (campaign.channel === 'sms') {
-    const [template] = await db.select({ id: smsTemplates.id }).from(smsTemplates)
-      .where(and(eq(smsTemplates.id, templateId), exactTenantCondition(smsTemplates.tenantId, campaign.tenantId), eq(smsTemplates.status, 'enabled')));
-    return { kind: 'sms' as const, templateId: requireRow(template, '短信模板已停用或不可用').id };
+  if (channel === 'in_app') {
+    const [template] = await executor.select({ title: inAppTemplates.title, content: inAppTemplates.content, type: inAppTemplates.type, status: inAppTemplates.status }).from(inAppTemplates)
+      .where(and(eq(inAppTemplates.id, templateId), exactTenantCondition(inAppTemplates.tenantId, tenantId))).limit(1);
+    return { kind: 'inapp' as const, ...requireEnabledTemplate(template, '站内信模板不存在') };
   }
-  if (!campaign.webhookUrl) throw new Error('Webhook URL 为空');
-  return { kind: 'webhook' as const, url: campaign.webhookUrl };
+  const [template] = await executor.select({ templateId: smsTemplates.id, content: smsTemplates.content, status: smsTemplates.status }).from(smsTemplates)
+    .where(and(eq(smsTemplates.id, templateId), exactTenantCondition(smsTemplates.tenantId, tenantId))).limit(1);
+  return { kind: 'sms' as const, ...requireEnabledTemplate(template, '短信模板不存在') };
+}
+
+export async function loadCampaignMessage(campaign: CampaignMessageConfig, executor: DbExecutor) {
+  const message = await loadMessage(campaign, executor);
+  const { templateVariables, missingLandingUrl } = getAnalyticsCampaignTemplateRequirements({
+    channel: campaign.channel,
+    landingUrl: campaign.landingUrl,
+    ...(message.kind === 'webhook' ? { content: '' } : message),
+  });
+  if (missingLandingUrl) {
+    throw new HTTPException(400, { message: '模板使用了 shortUrl，请填写触达活动的落地页地址' });
+  }
+  return { message, templateVariables };
+}
+
+export function resolveCampaignTemplateValues(required: string[], values: Record<string, string> = {}): Record<string, string> {
+  const missing = getMissingAnalyticsCampaignTemplateVariables(required, values);
+  if (missing.length > 0) {
+    throw new HTTPException(400, { message: '请填写模板变量 ' + missing.join('、') });
+  }
+  return Object.fromEntries(required.map(name => [name, values[name]]));
 }
 
 async function queueDelivery(
@@ -72,6 +108,7 @@ async function queueDelivery(
   campaign: AnalyticsSegmentCampaignRow,
   delivery: AnalyticsCampaignDeliveryRow,
   message: Awaited<ReturnType<typeof loadMessage>>,
+  templateValues: Record<string, string>,
   shortUrl?: string,
 ): Promise<number | null> {
   const scope = and(eq(deliveries.id, delivery.id), eq(deliveries.campaignId, campaign.id));
@@ -86,6 +123,7 @@ async function queueDelivery(
     ? { type: 'external', channel: 'webhook', address: message.url }
     : account!.recipient;
   const vars = { title: campaign.name, content: '', name: account?.name ?? '', shortUrl };
+  const textVars = { ...templateValues, name: vars.name, shortUrl: shortUrl ?? '' };
   let options: NotificationChannelOptions;
   if (message.kind === 'webhook') {
     options = { webhook: { url: message.url, body: {
@@ -94,15 +132,14 @@ async function queueDelivery(
       members: [{ distinctId: delivery.distinctId, identityType: delivery.identityType, userId: delivery.userId, memberId: delivery.memberId }],
     } } };
   } else if (message.kind === 'email') {
-    const htmlVars = { name: escapeHtml(vars.name), shortUrl: escapeHtml(shortUrl ?? '') };
-    options = { email: { html: renderTemplate(message.content, htmlVars), subject: renderTemplate(message.subject, { name: vars.name, shortUrl: shortUrl ?? '' }) } };
+    const htmlVars = Object.fromEntries(Object.entries(textVars).map(([name, value]) => [name, escapeHtml(value)]));
+    options = { email: { html: renderTemplate(message.content, htmlVars), subject: renderTemplate(message.subject, textVars) } };
   } else if (message.kind === 'inapp') {
-    const textVars = { name: vars.name, shortUrl: shortUrl ?? '' };
     vars.title = renderTemplate(message.title, textVars);
     vars.content = renderTemplate(message.content, textVars);
     options = { inapp: { type: message.type } };
   } else {
-    options = { sms: { templateId: message.templateId } };
+    options = { sms: { templateId: message.templateId, variables: { ...textVars, title: vars.title }, requireTemplateVariables: true } };
   }
   const outboxId = await notifyWithin(tx, 'analytics.segment.campaign', {
     recipients: [recipient], vars, tenantId: campaign.tenantId, dedupeKey: key,
@@ -120,7 +157,8 @@ export async function runCampaignDeliveries(ctx: TaskRunContext) {
   ));
   if (!campaign) throw new Error('触达活动与任务已解绑');
   if (!(await hasPermission('analytics:manage'))) throw new Error('触达权限已撤回');
-  const message = await loadMessage(campaign);
+  const { message, templateVariables } = await loadCampaignMessage(campaign, db);
+  const templateValues = resolveCampaignTemplateValues(templateVariables, analyticsCampaignTemplateValuesSchema.optional().parse(ctx.payload.templateVariables));
   const shortUrl = campaign.landingUrl && message.kind !== 'webhook'
     ? (await ensureShortLink({ targetUrl: campaign.landingUrl, bizType: 'campaign', bizRef: String(campaign.id), title: campaign.name, tenantId: campaign.tenantId })).shortUrl
     : undefined;
@@ -135,7 +173,7 @@ export async function runCampaignDeliveries(ctx: TaskRunContext) {
       )).orderBy(deliveries.id).limit(50).for('update');
       const outboxIds: number[] = [];
       for (const row of rows) {
-        const id = await queueDelivery(tx, campaign, row, message, shortUrl);
+        const id = await queueDelivery(tx, campaign, row, message, templateValues, shortUrl);
         if (id) outboxIds.push(id);
       }
       return { rows, outboxIds };

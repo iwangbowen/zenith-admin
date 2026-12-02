@@ -5,6 +5,7 @@
  * 这种情况按「不可达」处理并留痕，而不是抛错让整条事件失败。
  */
 import { eq } from 'drizzle-orm';
+import { getMissingNotificationTemplateValues, getNotificationTemplatePlaceholders } from '@zenith/shared/messaging';
 import type { NotificationRecipient } from '@zenith/shared/messaging';
 import { db } from '../../../db';
 import { members, smsSendLogs, smsTemplates, users } from '../../../db/schema';
@@ -38,12 +39,10 @@ export function buildTemplateVariables(
   templateContent: string,
   source: Record<string, string>,
 ): Record<string, string> {
-  const placeholderNames = [...new Set(
-    [...templateContent.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((match) => match[1]),
-  )];
-  const variables: Record<string, string> = {};
-  for (const name of placeholderNames) variables[name] = source[name] ?? '';
-  return variables;
+  return Object.fromEntries(getNotificationTemplatePlaceholders(templateContent).map(name => [
+    name,
+    Object.hasOwn(source, name) ? source[name] ?? '' : '',
+  ]));
 }
 
 export const smsAdapter: NotificationChannelAdapter = {
@@ -72,6 +71,10 @@ export const smsAdapter: NotificationChannelAdapter = {
 
     const source = ctx.options?.sms?.variables ?? ctx.vars;
     const variables = buildTemplateVariables(template.content, source);
+    if (ctx.options?.sms?.requireTemplateVariables) {
+      const missing = getMissingNotificationTemplateValues(Object.keys(variables), variables);
+      if (missing.length > 0) throw new Error('请填写模板变量 ' + missing.join('、'));
+    }
 
     const renderedContent = renderTemplate(template.content, variables);
     const [log] = await db.insert(smsSendLogs).values({

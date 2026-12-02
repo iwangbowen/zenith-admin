@@ -6,7 +6,7 @@ import type { BodyOf, QueryOutputOf } from '@zenith/shared/core';
 import { analyticsCampaignContract } from '@zenith/shared/analytics';
 import type { CreateAnalyticsCampaignInput, UpdateAnalyticsCampaignInput } from '@zenith/shared/analytics';
 import { db } from '../../db';
-import { analyticsCampaignDeliveries, analyticsSegmentCampaigns, analyticsUserSegments, emailTemplates, inAppTemplates, shortLinks, smsTemplates } from '../../db/schema';
+import { analyticsCampaignDeliveries, analyticsSegmentCampaigns, analyticsUserSegments, shortLinks } from '../../db/schema';
 import type { AnalyticsSegmentCampaignRow } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
@@ -17,7 +17,7 @@ import { flushTransactionEffects } from '../../lib/transaction-effects';
 import { buildShortUrl } from '../short-link/short-link.service';
 import { ensureSegmentExists } from './analytics-segments.service';
 import { countCampaignRecipients, freezeCampaignRecipients } from './analytics-campaign-recipients';
-import { campaignDeliveryOutcome, campaignDeliveryReason, reconcileCampaignDeliveries } from './analytics-campaign-delivery';
+import { campaignDeliveryOutcome, campaignDeliveryReason, loadCampaignMessage, reconcileCampaignDeliveries, resolveCampaignTemplateValues } from './analytics-campaign-delivery';
 
 export const ANALYTICS_CAMPAIGN_EXECUTE_TASK_TYPE = 'analytics-campaign-execute';
 
@@ -160,28 +160,20 @@ export async function ensureCampaignExists(id: number): Promise<AnalyticsSegment
   );
 }
 
-async function ensureTemplateForChannel(channel: CreateAnalyticsCampaignInput['channel'], tenantId: number | null, templateId?: number | null, executor: DbExecutor = db) {
-  if (channel === 'webhook') return;
-  if (!templateId) throw new HTTPException(400, { message: '邮件/站内信/短信渠道必须选择模板' });
-  const table = channel === 'email' ? emailTemplates : channel === 'sms' ? smsTemplates : inAppTemplates;
-  const [maybeTpl] = await executor.select({ id: table.id, status: table.status }).from(table)
-    .where(and(eq(table.id, templateId), exactTenantCondition(table.tenantId, tenantId)))
-    .limit(1);
-  const tpl = requireRow(maybeTpl, channel === 'email' ? '邮件模板不存在' : channel === 'sms' ? '短信模板不存在' : '站内信模板不存在');
-  if (tpl.status !== 'enabled') throw new HTTPException(400, { message: '模板已禁用' });
-}
-
 export async function createCampaign(input: CreateAnalyticsCampaignInput) {
   const segment = await ensureSegmentExists(input.segmentId);
-  await ensureTemplateForChannel(input.channel, segment.tenantId, input.templateId);
-  const [row] = await db.insert(analyticsSegmentCampaigns).values({
+  const config = {
     tenantId: segment.tenantId,
-    segmentId: segment.id,
-    name: input.name,
     channel: input.channel,
     templateId: input.channel === 'webhook' ? null : input.templateId ?? null,
     webhookUrl: input.channel === 'webhook' ? input.webhookUrl ?? null : null,
     landingUrl: input.landingUrl ?? null,
+  };
+  await loadCampaignMessage(config, db);
+  const [row] = await db.insert(analyticsSegmentCampaigns).values({
+    ...config,
+    segmentId: segment.id,
+    name: input.name,
     conversionEvent: input.conversionEvent ?? null,
     attributionWindowHours: input.attributionWindowHours,
   }).returning();
@@ -192,8 +184,12 @@ export async function updateCampaign(id: number, input: UpdateAnalyticsCampaignI
   const current = await ensureCampaignExists(id);
   if (current.status !== 'draft') throw new HTTPException(400, { message: '仅草稿状态可修改' });
   const nextChannel = input.channel ?? current.channel;
-  const nextTemplateId = input.templateId !== undefined ? input.templateId : current.templateId;
-  await ensureTemplateForChannel(nextChannel, current.tenantId, nextTemplateId);
+  const nextTemplateId = input.templateId === undefined ? current.templateId : input.templateId;
+  const nextWebhookUrl = input.webhookUrl === undefined ? current.webhookUrl : input.webhookUrl;
+  const nextLandingUrl = input.landingUrl === undefined ? current.landingUrl : input.landingUrl;
+  await loadCampaignMessage({
+    channel: nextChannel, tenantId: current.tenantId, templateId: nextTemplateId, webhookUrl: nextWebhookUrl, landingUrl: nextLandingUrl,
+  }, db);
   const [row] = await db.update(analyticsSegmentCampaigns).set({
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.channel !== undefined ? { channel: input.channel } : {}),
@@ -240,8 +236,8 @@ async function campaignAudience(executor: DbExecutor, row: AnalyticsSegmentCampa
 
 export async function previewCampaign(id: number) {
   const row = await ensureCampaignExists(id);
-  await ensureTemplateForChannel(row.channel, row.tenantId, row.templateId);
-  return campaignAudience(db, row, false);
+  const { templateVariables } = await loadCampaignMessage(row, db);
+  return { ...await campaignAudience(db, row, false), templateVariables };
 }
 
 export async function listCampaignDeliveries(id: number, { page, pageSize }: QueryOutputOf<typeof analyticsCampaignContract.campaignDeliveries>) {
@@ -269,7 +265,8 @@ export async function executeCampaign(id: number, expected: BodyOf<typeof analyt
       .where(buildWhere(eq(analyticsSegmentCampaigns.id, id), tenantScope(analyticsSegmentCampaigns))).for('update');
     requireRow(row, '触达活动不存在');
     if (row.status === 'running') throw new HTTPException(409, { message: '触达活动正在执行中' });
-    await ensureTemplateForChannel(row.channel, row.tenantId, row.templateId, tx);
+    const { templateVariables } = await loadCampaignMessage(row, tx);
+    const templateValues = resolveCampaignTemplateValues(templateVariables, expected.templateVariables);
     await reconcileCampaignDeliveries(tx, row.id);
     const audience = await campaignAudience(tx, row, true);
     if (audience.ruleVersion !== expected.ruleVersion || audience.snapshotVersion !== expected.snapshotVersion) {
@@ -281,7 +278,7 @@ export async function executeCampaign(id: number, expected: BodyOf<typeof analyt
       taskType: ANALYTICS_CAMPAIGN_EXECUTE_TASK_TYPE,
       title: `分群触达 #${id}`,
       tenantId: row.tenantId,
-      payload: { campaignId: id },
+      payload: { campaignId: id, templateVariables: templateValues },
     });
     await tx.update(analyticsSegmentCampaigns).set({
       status: 'running', ruleVersion: audience.ruleVersion, snapshotVersion: audience.snapshotVersion,

@@ -22,9 +22,12 @@ vi.mock('./analytics-campaign-recipients', () => ({
   freezeCampaignRecipients,
   countCampaignRecipients: async () => ({ eligible: 2, total: 2, skipped: 0 }),
 }));
-vi.mock('./analytics-campaign-delivery', () => ({ reconcileCampaignDeliveries: vi.fn() }));
+vi.mock('./analytics-campaign-delivery', async importOriginal => ({
+  ...await importOriginal<typeof import('./analytics-campaign-delivery')>(),
+  reconcileCampaignDeliveries: vi.fn(),
+}));
 
-import { executeCampaign, updateCampaign } from './analytics-campaigns.service';
+import { createCampaign, executeCampaign, previewCampaign, updateCampaign } from './analytics-campaigns.service';
 
 function selectRows(rows: unknown[]) {
   const chain: Record<string, unknown> = {};
@@ -51,6 +54,7 @@ const baseCampaign = {
   name: '触达',
   channel: 'email' as const,
   templateId: 3,
+  landingUrl: null,
   webhookUrl: null,
   status: 'draft' as const,
   ruleVersion: null,
@@ -66,6 +70,13 @@ const baseCampaign = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
+const emailTemplate = {
+  status: 'enabled',
+  subject: '系统将在 {{ time }} 升级',
+  content: '{{name}}，系统升级预计耗时 {{duration}}，开始时间 {{time}}。',
+};
+const readySegment = { ruleVersion: 2, snapshotRuleVersion: 2, snapshotVersion: 3, snapshotAt: new Date(), status: 'enabled' };
+
 describe('analytics campaigns service', () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -78,15 +89,40 @@ describe('analytics campaigns service', () => {
   it('freezes the confirmed snapshot and persists the task before changing status', async () => {
     const locked = { select, update };
     transaction.mockImplementation(async (run: (tx: unknown) => unknown) => run(locked));
-    select.mockReturnValueOnce(selectRows([baseCampaign])).mockReturnValueOnce(selectRows([{ id: 3, status: 'enabled' }]))
-      .mockReturnValueOnce(selectRows([{ ruleVersion: 2, snapshotRuleVersion: 2, snapshotVersion: 3, snapshotAt: new Date(), status: 'enabled' }]));
+    select.mockReturnValueOnce(selectRows([baseCampaign])).mockReturnValueOnce(selectRows([emailTemplate]))
+      .mockReturnValueOnce(selectRows([readySegment]));
     updateReturning();
-    await executeCampaign(1, { ruleVersion: 2, snapshotVersion: 3 });
+    const templateVariables = { time: '周六 22:00', duration: '30 分钟' };
+    await executeCampaign(1, { ruleVersion: 2, snapshotVersion: 3, templateVariables: { ...templateVariables, name: '忽略' } });
     expect(freezeCampaignRecipients).toHaveBeenCalledWith(locked, baseCampaign);
     expect(persistAsyncTask).toHaveBeenCalledWith(locked, expect.objectContaining({
-      taskType: 'analytics-campaign-execute', tenantId: 7, payload: { campaignId: 1 },
+      taskType: 'analytics-campaign-execute', tenantId: 7, payload: { campaignId: 1, templateVariables },
     }));
     expect(update).toHaveBeenCalled();
+  });
+
+  it('previews the actual subject and body variables once each', async () => {
+    select.mockReturnValueOnce(selectRows([baseCampaign])).mockReturnValueOnce(selectRows([emailTemplate]))
+      .mockReturnValueOnce(selectRows([readySegment]));
+    await expect(previewCampaign(1)).resolves.toMatchObject({ templateVariables: ['time', 'duration'] });
+  });
+
+  it('rejects missing and blank values before freezing recipients or creating a task', async () => {
+    transaction.mockImplementation(async (run: (tx: unknown) => unknown) => run({ select, update }));
+    select.mockReturnValueOnce(selectRows([baseCampaign])).mockReturnValueOnce(selectRows([emailTemplate]));
+    await expect(executeCampaign(1, {
+      ruleVersion: 2, snapshotVersion: 3, templateVariables: { duration: '  ' },
+    })).rejects.toMatchObject({ status: 400, message: '请填写模板变量 time、duration' });
+    expect(freezeCampaignRecipients).not.toHaveBeenCalled();
+    expect(persistAsyncTask).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('requires a landing page for a template that references the short URL', async () => {
+    select.mockReturnValueOnce(selectRows([{ ...emailTemplate, content: '{{ shortUrl }}' }]));
+    await expect(createCampaign({
+      channel: 'email', segmentId: 2, name: '需要短链', templateId: 3, attributionWindowHours: 168,
+    })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('落地页地址') });
   });
 
   it('rejects a competing execution while the activity is running', async () => {

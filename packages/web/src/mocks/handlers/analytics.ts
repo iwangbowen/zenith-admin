@@ -44,10 +44,12 @@ import {
   analyticsContract,
   analyticsExperimentContract,
   analyticsSiteContract,
+  getAnalyticsCampaignTemplateRequirements,
+  getMissingAnalyticsCampaignTemplateVariables,
 } from '@zenith/shared/analytics';
 import type { UserBehaviorEventType } from '@zenith/shared/analytics';
 import { SEED_ANALYTICS_EVENT_META, SEED_ANALYTICS_SITES, SEED_ANALYTICS_SEGMENTS } from '@zenith/shared/seed';
-import { mock } from '@/mocks/utils/contract';
+import { mock, MockHttpError } from '@/mocks/utils/contract';
 import { requireItem, updateItem } from '@/mocks/utils/crud';
 import { badRequest, nextIdFrom, notFound, pageResult } from '@/mocks/utils/handlers';
 import { mockDateTime, mockDateTimeOffset, mockDateOffset } from '../utils/date';
@@ -56,6 +58,20 @@ import { filterByKeyword, includesKeyword, matchesFilter } from '@/mocks/utils/f
 import { mockMemberCoupons, mockMembers, type MockMember } from '../data/members';
 import { mockNextMemberPointExpiry } from '../data/member-point-expiry';
 import { mockVipRenewals } from '../data/payment-contracts';
+import { mockEmailTemplates } from '../data/email-templates';
+import { mockInAppTemplates } from '../data/in-app-templates';
+import { mockSmsTemplates } from '../data/sms-templates';
+
+function mockCampaignTemplateVariables({ channel, templateId, landingUrl }: Pick<AnalyticsSegmentCampaign, 'channel' | 'templateId' | 'landingUrl'>) {
+  if (channel === 'webhook') return [];
+  if (!templateId) throw new MockHttpError(badRequest('请选择消息模板', { status: 400 }));
+  const templates = channel === 'email' ? mockEmailTemplates : channel === 'sms' ? mockSmsTemplates : mockInAppTemplates;
+  const template = requireItem<(typeof templates)[number]>(templates, templateId, '触达模板不存在', { status: 404 });
+  if (template.status !== 'enabled') throw new MockHttpError(badRequest('模板已禁用', { status: 400 }));
+  const { templateVariables, missingLandingUrl } = getAnalyticsCampaignTemplateRequirements({ ...template, channel, landingUrl });
+  if (missingLandingUrl) throw new MockHttpError(badRequest('模板使用了 shortUrl，请填写触达活动的落地页地址', { status: 400 }));
+  return templateVariables;
+}
 
 function daysAxis(days: number): string[] {
   const arr: string[] = [];
@@ -1363,7 +1379,7 @@ export const analyticsHandlers = [
   }),
   mock(analyticsCampaignContract.createCampaign, ({ body, ok }) => {
     const segment = requireItem(mockSegments, body.segmentId, '分群不存在', { status: 404 });
-    if (body.channel !== 'webhook' && !body.templateId) return badRequest('请选择消息模板', { status: 400 });
+    mockCampaignTemplateVariables({ channel: body.channel, templateId: body.templateId ?? null, landingUrl: body.landingUrl ?? null });
     const item: AnalyticsSegmentCampaign = {
       id: nextCampaignId++,
       tenantId: null,
@@ -1395,6 +1411,7 @@ export const analyticsHandlers = [
   mock(analyticsCampaignContract.updateCampaign, ({ params, body, ok }) => {
     const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
     if (campaign.status !== 'draft') return badRequest('仅草稿状态可修改', { status: 400 });
+    mockCampaignTemplateVariables({ ...campaign, ...body });
     Object.assign(campaign, body, { updatedAt: mockDateTime() });
     return ok(campaign, '更新成功');
   }),
@@ -1406,8 +1423,9 @@ export const analyticsHandlers = [
   }),
   mock(analyticsCampaignContract.previewCampaign, ({ params, ok }) => {
     const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
+    const templateVariables = mockCampaignTemplateVariables(campaign);
     const total = mockSegmentMembers[campaign.segmentId]?.length ?? 0;
-    return ok({ total, eligible: campaign.status === 'draft' ? total : campaign.failedCount, skipped: 0, ruleVersion: 1, snapshotVersion: 1, snapshotAt: mockDateTime() });
+    return ok({ total, eligible: campaign.status === 'draft' ? total : campaign.failedCount, skipped: 0, ruleVersion: 1, snapshotVersion: 1, snapshotAt: mockDateTime(), templateVariables });
   }),
   mock(analyticsCampaignContract.campaignDeliveries, ({ params, paginate, ok }) => {
     const campaign = requireItem(mockCampaigns, params.id, '触达活动不存在', { status: 404 });
@@ -1418,9 +1436,12 @@ export const analyticsHandlers = [
     }));
     return ok(paginate(rows));
   }),
-  mock(analyticsCampaignContract.executeCampaign, ({ params, ok }) => {
+  mock(analyticsCampaignContract.executeCampaign, ({ params, body, ok }) => {
     const { id } = params;
     const campaign = requireItem(mockCampaigns, id, '触达活动不存在', { status: 404 });
+    const templateVariables = mockCampaignTemplateVariables(campaign);
+    const missingVariables = getMissingAnalyticsCampaignTemplateVariables(templateVariables, body.templateVariables);
+    if (missingVariables.length) return badRequest(`请填写模板变量 ${missingVariables.join('、')}`, { status: 400 });
     const total = mockSegmentMembers[campaign.segmentId]?.length ?? rand(20, 120);
     Object.assign(campaign, { status: 'running', totalCount: total, sentCount: 0, failedCount: 0, lastError: null, updatedAt: mockDateTime() });
     setTimeout(() => {

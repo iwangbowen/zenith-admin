@@ -58,6 +58,8 @@ export interface NotificationChannelOptions {
      * 从事件 vars 中挑选，传了则以此为准。
      */
     variables?: Record<string, string>;
+    /** 模板中出现的每个变量都必须有值。 */
+    requireTemplateVariables?: boolean;
   };
   webhook?: { url: string; body?: Record<string, unknown> };
   email?: { html?: string; subject?: string };

@@ -11,3 +11,4 @@ export * from './validation';
 export * from './permissions';
 export * from './collection-policy';
 export * from './test-traffic';
+export * from './campaign-template-variables';

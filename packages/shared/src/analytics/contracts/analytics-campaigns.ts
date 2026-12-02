@@ -45,6 +45,7 @@ const campaignPreviewSchema = z.object({
   eligible: z.int().nonnegative(),
   skipped: z.int().nonnegative(),
   snapshotAt: z.string().nullable(),
+  templateVariables: z.array(z.string()).meta({ description: '投递前需要填写的模板变量' }),
 }).meta({ id: 'AnalyticsCampaignPreview' });
 
 const campaignDeliverySchema = z.object({
@@ -58,7 +59,11 @@ const campaignDeliverySchema = z.object({
 export type AnalyticsCampaignPreview = z.infer<typeof campaignPreviewSchema>;
 export type AnalyticsCampaignDelivery = z.infer<typeof campaignDeliverySchema>;
 
-const campaignExecuteBody = campaignPreviewSchema.pick({ ruleVersion: true, snapshotVersion: true });
+export const analyticsCampaignTemplateValuesSchema = z.record(z.string(), z.string());
+
+const campaignExecuteBody = campaignPreviewSchema.pick({ ruleVersion: true, snapshotVersion: true }).extend({
+  templateVariables: analyticsCampaignTemplateValuesSchema.optional(),
+});
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const analyticsCampaignListQuery = paginationQuery.extend({
