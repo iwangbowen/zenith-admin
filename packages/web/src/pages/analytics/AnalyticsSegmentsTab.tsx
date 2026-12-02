@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { usePagination } from '@/hooks/usePagination';
-import { Button, InputNumber, Input, Select, SideSheet, Space, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Form, InputNumber, Input, Select, SideSheet, Space, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -41,6 +41,10 @@ import EntityRefBadge from '@/components/entity-relations/EntityRefBadge';
 
 const PAGE_SIZE = 20;
 const MAX_CONDITIONS = 10;
+const campaignVariableLabels = new Map([
+  ['time', '时间'],
+  ['duration', '预计耗时'],
+]);
 const deliveryColumns: ColumnProps<AnalyticsCampaignDelivery>[] = [
   { title: '访客标识', dataIndex: 'distinctId', minWidth: 170 },
   { title: '状态', dataIndex: 'status', width: 110, render: (status: AnalyticsCampaignDelivery['status']) => ANALYTICS_CAMPAIGN_DELIVERY_STATUS_LABELS[status] },
@@ -262,7 +266,12 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
   const columns: ColumnProps<AnalyticsSegmentCampaign>[] = [
     { title: '名称', dataIndex: 'name', minWidth: 160 },
     { title: '渠道', dataIndex: 'channel', width: 90, render: (v: AnalyticsSegmentCampaign['channel']) => ANALYTICS_CAMPAIGN_CHANNEL_OPTIONS.find((o) => o.value === v)?.label ?? v },
-    { title: '投递', width: 220, render: (_: unknown, r: AnalyticsSegmentCampaign) => `${r.sentCount}/${r.totalCount} · 待投递 ${r.queuedCount ?? 0} · 失败 ${r.failedCount} · 跳过 ${r.skippedCount ?? 0}` },
+    {
+      title: '投递',
+      width: 300,
+      render: (_: unknown, r: AnalyticsSegmentCampaign) =>
+        renderEllipsis(`${r.sentCount}/${r.totalCount} · 待投递 ${r.queuedCount ?? 0} · 失败 ${r.failedCount} · 跳过 ${r.skippedCount ?? 0}`),
+    },
     {
       title: '短链点击', width: 110,
       render: (_: unknown, r: AnalyticsSegmentCampaign) => r.shortUrl
@@ -376,25 +385,32 @@ function CampaignDrawer({ segment, onClose }: { segment: AnalyticsUserSegment; o
               共 {preview.data.total} 人，{preview.data.eligible} 人待投递，{preview.data.skipped} 人因渠道不可用或地址重复跳过。
               {preview.data.snapshotAt && ` 快照时间 ${preview.data.snapshotAt}。`}
             </Typography.Text>
-            {requiredVariables.map((name, index) => {
-              const id = `campaign-template-variable-${previewing?.id}-${index}`;
-              const invalid = validateTemplateValues && missingVariables.includes(name);
-              return (
-                <div key={name} style={{ width: '100%' }}>
-                  <label htmlFor={id}>{name}（必填）</label>
-                  <Input
-                    id={id}
-                    aria-required
-                    aria-describedby={invalid ? `${id}-error` : undefined}
-                    placeholder={`请输入 ${name}`}
-                    value={Object.hasOwn(templateValues, name) ? templateValues[name] : ''}
-                    validateStatus={invalid ? 'error' : 'default'}
-                    onChange={value => setTemplateValues(values => ({ ...values, [name]: value }))}
-                  />
-                  {invalid && <Typography.Text id={`${id}-error`} role="alert" type="danger" size="small">请填写 {name}</Typography.Text>}
-                </div>
-              );
-            })}
+            {requiredVariables.length > 0 && (
+              <Form labelPosition="left" labelWidth={90} style={{ width: '100%' }}>
+                {requiredVariables.map((name, index) => {
+                  const id = `campaign-template-variable-${previewing?.id}-${index}`;
+                  const label = campaignVariableLabels.get(name) ?? name;
+                  const invalid = validateTemplateValues && missingVariables.includes(name);
+                  return (
+                    <Form.Slot
+                      key={name}
+                      label={{ text: label, name: id, required: true }}
+                      error={invalid ? { error: <span id={`${id}-error`} role="alert">请填写{label}</span> } : undefined}
+                    >
+                      <Input
+                        id={id}
+                        aria-required
+                        aria-describedby={invalid ? `${id}-error` : undefined}
+                        placeholder={`请输入${label}`}
+                        value={Object.hasOwn(templateValues, name) ? templateValues[name] : ''}
+                        validateStatus={invalid ? 'error' : 'default'}
+                        onChange={value => setTemplateValues(values => ({ ...values, [name]: value }))}
+                      />
+                    </Form.Slot>
+                  );
+                })}
+              </Form>
+            )}
           </Space>)}
       </AppModal>
       {readingDeliveries && (
