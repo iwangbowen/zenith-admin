@@ -56,8 +56,8 @@ function getVisibleCampaign(id: number) {
   return mockMarketingCampaigns.find((row) => row.id === id && row.status !== 'draft');
 }
 
-function awardStatus(row: MarketingParticipation): MarketingDrawResult['awardStatus'] {
-  return row.grantStatus === 'none' ? 'not_applicable' : row.grantStatus;
+function awardStatus(status: MarketingParticipation['grantStatus']): MarketingDrawResult['awardStatus'] {
+  return status === 'none' ? 'not_applicable' : status;
 }
 
 function pickPrize(campaignId: number) {
@@ -69,7 +69,7 @@ function pickPrize(campaignId: number) {
 
 function settleReward(record: MarketingParticipation) {
   if (record.grantStatus !== 'pending' && record.grantStatus !== 'failed') return record;
-  const member = mockMembers.find(({ id }) => id === record.memberId && id === demoMember.id);
+  const member = mockMembers.find(({ id }) => id === record.memberId);
   const reward = rewardSnapshots.get(record.id) ?? mockMarketingPrizes.find(({ id }) => id === record.prizeId);
   const campaign = mockMarketingCampaigns.find(({ id }) => id === record.campaignId);
   const failReward = (grantNote: string) => Object.assign(record, { grantStatus: 'failed' as const, grantNote });
@@ -77,9 +77,13 @@ function settleReward(record: MarketingParticipation) {
   if (!reward || !campaign) return failReward('奖励配置不可用');
   const now = mockDateTime();
   if (reward.prizeType === 'points' && reward.points) {
-    mockMemberPointAccount.balance += reward.points;
-    mockMemberPointAccount.totalEarned += reward.points;
-    member.pointBalance = mockMemberPointAccount.balance;
+    member.pointBalance = member.id === demoMember.id
+      ? mockMemberPointAccount.balance + reward.points
+      : (member.pointBalance ?? 0) + reward.points;
+    if (member.id === demoMember.id) {
+      mockMemberPointAccount.balance = member.pointBalance;
+      mockMemberPointAccount.totalEarned += reward.points;
+    }
     mockMemberPointTxs.unshift({
       id: nextIdFrom(mockMemberPointTxs), memberId: member.id, memberName: member.nickname,
       type: 'earn', amount: reward.points, balanceAfter: member.pointBalance,
@@ -104,10 +108,13 @@ function settleReward(record: MarketingParticipation) {
     return failReward('奖励配置不可用');
   }
   record.grantStatus = 'granted';
-  mockMemberNotifications.unshift({
-    id: nextIdFrom(mockMemberNotifications), memberId: member.id, type: 'system', title: '营销活动中奖',
-    content: `${campaign.name}：${record.grantNote}`, readAt: null, createdAt: now,
-  });
+  rewardSnapshots.delete(record.id);
+  if (member.id === demoMember.id) {
+    mockMemberNotifications.unshift({
+      id: nextIdFrom(mockMemberNotifications), memberId: member.id, type: 'system', title: '营销活动中奖',
+      content: `${campaign.name}：${record.grantNote}`, readAt: null, createdAt: now,
+    });
+  }
   return record;
 }
 
@@ -163,7 +170,7 @@ export const marketingHandlers = [
       setTimeout(() => settleReward(record), 700);
     }
     const result: MarketingDrawResult = {
-      participationId: record.id, awardStatus: awardStatus(record), won: !!prize,
+      participationId: record.id, awardStatus: awardStatus(record.grantStatus), won: !!prize,
       prizeId: record.prizeId, prizeName: record.prizeName, prizeType: prize?.prizeType ?? null,
       remainingTimes: remainingTimes(campaign, member.id),
     };
@@ -175,7 +182,7 @@ export const marketingHandlers = [
     if (!member) return unauthorized('请先登录', { status: 401 });
     if (!getVisibleCampaign(params.id)) return notFound('活动不存在', { status: 404 });
     return ok(memberRecords(params.id, member.id).sort((a, b) => b.id - a.id).slice(0, 50)
-      .map(({ grantNote: _internal, ...row }) => ({ ...row, memberNickname: null, awardStatus: awardStatus({ ...row, grantNote: null }) })));
+      .map(({ grantNote: _internal, ...row }) => ({ ...row, memberNickname: null, awardStatus: awardStatus(row.grantStatus) })));
   }),
   // ─── 活动列表 ────────────────────────────────────────────────────────────────
   mock(marketingCampaignContract.list, ({ query, ok, paginate }) => {
@@ -292,6 +299,7 @@ export const marketingHandlers = [
   mock(marketingCampaignContract.remove, ({ params, ok }) => {
     const campaign = requireItem(mockMarketingCampaigns, params.id, '营销活动不存在', { status: 404 });
     if (campaign.status === 'published') return badRequest('进行中的活动不可删除，请先结束', { status: 400 });
+    if (mockMarketingParticipations.some((row) => row.campaignId === campaign.id)) return badRequest('已有参与记录的活动不可删除', { status: 400 });
     mockMarketingCampaigns.splice(mockMarketingCampaigns.indexOf(campaign), 1);
     return ok(null, '删除成功');
   }),

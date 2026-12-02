@@ -90,6 +90,8 @@ export interface ChangePointsInput {
   remark?: string;
   /** 后台操作人（管理员手动调整时记录）*/
   operatorId?: number;
+  /** Accepted obligations can settle after a member has requested closure. */
+  allowClosing?: boolean;
 }
 
 export interface PointChangeResult {
@@ -210,7 +212,7 @@ export async function changePointsWithin(tx: DbTransaction, input: ChangePointsI
     || ((input.type === 'earn' || input.type === 'refund') && input.amount < 0)) {
     throw new HTTPException(400, { message: '积分变动类型与数量不匹配' });
   }
-  const member = await lockMemberForActivityWithin(tx, input.memberId, { allowClosing: input.type === 'refund' });
+  const member = await lockMemberForActivityWithin(tx, input.memberId, { allowClosing: input.type === 'refund' || input.allowClosing === true });
   const account = await loadPointAccountWithin(tx, input.memberId);
   if (input.bizType && input.bizId) {
     const [existing] = await tx.select({ amount: memberPointTransactions.amount }).from(memberPointTransactions).where(and(

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, exists, gt, isNull, lte, notExists, or, sum } from 'drizzle-orm';
+import { and, asc, count, eq, exists, gt, inArray, isNull, lte, notExists, or, sum } from 'drizzle-orm';
 import { db } from '../../db';
 import { memberCheckins, memberCoupons, memberPointBatches, memberPointTransactions, members } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
@@ -21,6 +21,7 @@ function eligibleMember() {
 
 function onboardingConditions(executor: DbExecutor, window: TimeWindow) {
   return and(
+    inArray(members.registerSource, ['web', 'h5', 'app']),
     gt(members.createdAt, window.after), lte(members.createdAt, window.through),
     notExists(executor.select({ id: memberCheckins.id }).from(memberCheckins).where(eq(memberCheckins.memberId, members.id))),
     notExists(executor.select({ id: memberPointTransactions.id }).from(memberPointTransactions).where(and(

@@ -27,14 +27,14 @@ async function fulfillRewardWithin(tx: DbTransaction, campaignId: number, partic
     grantNote = await tx.transaction(async (rewardTx) => {
       const [recipient] = await rewardTx.select({ status: members.status, deletedAt: members.deletedAt }).from(members).where(and(
         eq(members.id, record.memberId), exactTenantCondition(members.tenantId, tenantId),
-      )).for('share');
+      )).for('update');
       if (!recipient || recipient.status !== 'active' || recipient.deletedAt) {
         throw new HTTPException(409, { message: '会员当前无法接收奖励' });
       }
       const source = { bizType: 'marketing_lottery', bizId: String(record.id) };
       if (record.prizeType === 'points' && record.rewardPoints) {
         await changePointsInTransaction({
-          memberId: record.memberId, type: 'earn', amount: record.rewardPoints, ...source,
+          memberId: record.memberId, type: 'earn', amount: record.rewardPoints, ...source, allowClosing: true,
           remark: `营销活动「${campaign.name}」中奖发放`,
         }, rewardTx);
         return `已发放 ${record.rewardPoints} 积分`;

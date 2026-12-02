@@ -386,11 +386,11 @@ export async function drawMarketingLottery(campaignId: number, memberId: number,
     const [campaign] = await tx.select().from(marketingCampaigns).where(visibleCampaignWhere(campaignId, tenantId)).for('share');
     if (!campaign) throw new HTTPException(404, { message: '活动不存在' });
     if (!isActiveCampaign(campaign, new Date())) throw new HTTPException(400, { message: '活动未开始或已结束' });
-    const [member] = await tx.select({ id: members.id }).from(members).where(and(
+    const [member] = await tx.select({ id: members.id, deactivationRequestedAt: members.deactivationRequestedAt }).from(members).where(and(
       eq(members.id, memberId), exactTenantCondition(members.tenantId, tenantId),
       eq(members.status, 'active'), isNull(members.deletedAt),
     )).for('share');
-    if (!member) throw new HTTPException(403, { message: '会员当前无法参与活动' });
+    if (!member || member.deactivationRequestedAt) throw new HTTPException(403, { message: '会员当前无法参与活动' });
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`marketing:${campaignId}:${memberId}`}))`);
 
     const { totalUsed, todayUsed } = await getParticipationCounts(tx, campaign, memberId);
