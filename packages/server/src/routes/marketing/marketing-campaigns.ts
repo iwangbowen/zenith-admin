@@ -18,6 +18,7 @@ import {
   deleteMarketingPrize,
   listMarketingParticipations,
 } from '../../services/marketing/marketing-campaigns.service';
+import { retryMarketingReward } from '../../services/marketing/marketing-rewards.service';
 import { mountCrud } from '../_crud';
 
 const marketingRouter = new OpenAPIHono({ defaultHook: validationHook });
@@ -65,6 +66,13 @@ const listParticipationsRoute = defineContractRoute(marketingCampaignContract.li
   },
 });
 
+const retryRewardRoute = defineContractRoute(marketingCampaignContract.retryReward, {
+  handler: async (c) => {
+    const { campaignId, participationId } = c.req.valid('param');
+    return c.json(okBody(await retryMarketingReward(campaignId, participationId)), 200);
+  },
+});
+
 mountCrud(marketingRouter, marketingCampaignContract,
   {
     list: listMarketingCampaigns,
@@ -80,6 +88,7 @@ mountCrud(marketingRouter, marketingCampaignContract,
     updatePrizeRoute,
     deletePrizeRoute,
     listParticipationsRoute,
+    retryRewardRoute,
     publishRoute,
     endRoute,
   ],

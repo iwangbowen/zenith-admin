@@ -681,6 +681,48 @@ body {
   margin: 0;
 }
 
+.mc-campaign-card {
+  text-align: left;
+}
+
+.mc-campaign-entry {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.mc-campaign-card .mc-feature-title {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.mc-campaign-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mc-campaign-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.mc-campaign-facts dd {
+  margin: 0;
+}
+
+.mc-campaign-list {
+  padding-inline-start: 24px;
+}
+
+.mc-campaign-list li {
+  margin-bottom: 6px;
+}
+
+.mc-campaign-records {
+  margin-top: 24px;
+}
+
 /* CTA 区域 */
 .mc-cta-section {
   padding: 80px 40px;

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Avatar, Button, Dropdown } from '@douyinfe/semi-ui';
 import { Crown, House, Coins, Wallet, Ticket, LogOut } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';
+import { isPublicMemberTarget, memberReturnFromSearch } from '../utils/member-auth-return';
 
 const AuthModal = lazy(() => import('../components/AuthModal').then((module) => ({
   default: module.AuthModal,
@@ -10,10 +11,10 @@ const AuthModal = lazy(() => import('../components/AuthModal').then((module) => 
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const PUBLIC_NAV = [
-  { to: '/features', label: '会员特权' },
+  { to: '/features', label: '会员权益' },
   { to: '/levels', label: '等级体系' },
   { to: '/promotions', label: '优惠活动' },
-  { to: '/about', label: '关于我们' },
+  { to: '/about', label: '关于' },
 ] as const;
 
 export type PublicOutletContext = {
@@ -24,13 +25,19 @@ export type PublicOutletContext = {
 export default function PublicLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { member, logout } = useMemberAuth();
-  const [authVisible, setAuthVisible] = useState(false);
-  const [authMounted, setAuthMounted] = useState(false);
-  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const { member, loading, logout } = useMemberAuth();
+  const [modalTab, setModalTab] = useState<'login' | 'register' | null>(null);
+  const routeTab = location.pathname === '/login' ? 'login' : location.pathname === '/register' ? 'register' : null;
+  const returnTo = routeTab ? memberReturnFromSearch(location.search) : null;
+  const authTab = routeTab ?? modalTab;
+  const openLogin = () => setModalTab('login');
+  const openRegister = () => setModalTab('register');
+  const closeAuth = () => {
+    setModalTab(null);
+    if (routeTab) navigate(returnTo && isPublicMemberTarget(returnTo) ? returnTo : '/', { replace: true });
+  };
 
-  const openLogin = () => { setAuthTab('login'); setAuthMounted(true); setAuthVisible(true); };
-  const openRegister = () => { setAuthTab('register'); setAuthMounted(true); setAuthVisible(true); };
+  if (routeTab && member) return <Navigate to={returnTo ?? '/home'} replace />;
 
   const avatarMenu = (
     <Dropdown.Menu>
@@ -64,7 +71,7 @@ export default function PublicLayout() {
             <button
               key={link.to}
               type="button"
-              className={`mc-landing-nav-link${location.pathname === link.to ? ' active' : ''}`}
+              className={`mc-landing-nav-link${location.pathname === link.to || location.pathname.startsWith(`${link.to}/`) ? ' active' : ''}`}
               onClick={() => navigate(link.to)}
             >
               {link.label}
@@ -113,12 +120,14 @@ export default function PublicLayout() {
         <span>© 2026 会员中心. All rights reserved.</span>
       </footer>
 
-      {authMounted && (
+      {authTab && !member && !loading && (
         <Suspense fallback={null}>
           <AuthModal
-            visible={authVisible}
-            onClose={() => setAuthVisible(false)}
+            visible
+            onClose={closeAuth}
+            onSuccess={() => setModalTab(null)}
             defaultTab={authTab}
+            returnTo={returnTo}
           />
         </Suspense>
       )}

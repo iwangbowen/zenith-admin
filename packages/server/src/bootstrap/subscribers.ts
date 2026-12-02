@@ -21,12 +21,14 @@ import { registerCmsWorkflowSubscribers } from '../services/cms/cms-workflow.ser
 import { registerCmsFeedbackWorkflowSubscribers } from '../services/cms/cms-feedback-workflow.service';
 import { registerReconAdjustmentSubscribers } from '../services/payment/payment-recon-adjustment.service';
 import { registerPaymentEventConsumers } from '../services/payment/payment-event-consumers';
+import { registerMarketingRewardConsumer } from '../services/marketing/marketing-rewards.service';
 import { registerWorkflowPrintArchiveSubscriber } from '../services/workflow/workflow-print-archive';
 
 export function registerEventSubscribers(): void {
   registerOpenEventConsumer();
   registerQuotaNotificationConsumer();
   registerPaymentEventConsumers();
+  registerMarketingRewardConsumer();
   registerWorkflowEventConsumers();
   registerIdentityEventConsumers();
   initNotificationAdapters();

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from '@douyinfe/semi-ui';
-import { Coins, Wallet, Ticket, Crown, Repeat } from 'lucide-react';
+import { Coins, Wallet, Ticket, Crown, Repeat, Gift } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { MemberPage } from '../../components/MemberPage';
 import { formatYuan } from '../../utils/format';
@@ -71,6 +71,12 @@ export default function HomePage() {
           </div>
         </button>
       </div>
+      <button type="button" className="mc-stat-card" onClick={() => navigate('/promotions')}>
+        <div className="mc-stat-label">
+          <Gift size={14} color="var(--m-primary)" />
+          优惠活动
+        </div>
+      </button>
     </MemberPage>
   );
 }

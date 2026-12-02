@@ -9,12 +9,14 @@ import PublicLayout from './layouts/PublicLayout';
 import MemberLayout from './layouts/MemberLayout';
 import { MemberAnalyticsBridge } from './components/MemberAnalyticsBridge';
 import { AnalyticsConsentBanner } from './components/AnalyticsConsentBanner';
+import { memberAuthSearch } from './utils/member-auth-return';
 
 // 路由级代码分割：各页面按需加载，避免落地页访客下载全部会员中心页面
 const LandingPage = React.lazy(() => import('./pages/landing/LandingPage'));
 const FeaturesPage = React.lazy(() => import('./pages/features/FeaturesPage'));
 const LevelsPage = React.lazy(() => import('./pages/levels/LevelsPage'));
 const PromotionsPage = React.lazy(() => import('./pages/promotions/PromotionsPage'));
+const PromotionDetailPage = React.lazy(() => import('./pages/promotions/PromotionDetailPage'));
 const AboutPage = React.lazy(() => import('./pages/about/AboutPage'));
 const ForgotPasswordPage = React.lazy(() => import('./pages/auth/ForgotPasswordPage'));
 const HomePage = React.lazy(() => import('./pages/home/HomePage'));
@@ -43,7 +45,7 @@ const routeFallback = (
   </div>
 );
 
-/** 受保护路由：未登录跳转首页（可通过弹窗登录） */
+/** 未登录时保留站内目标，认证完成后返回原页面。 */
 function RequireMember({ children }: Readonly<{ children: ReactNode }>) {
   const { member, loading } = useMemberAuth();
   const location = useLocation();
@@ -55,7 +57,7 @@ function RequireMember({ children }: Readonly<{ children: ReactNode }>) {
     );
   }
   if (!member) {
-    return <Navigate to="/" replace state={{ from: location.pathname }} />;
+    return <Navigate to={`/login${memberAuthSearch(location.pathname + location.search + location.hash)}`} replace />;
   }
   return <>{children}</>;
 }
@@ -70,18 +72,17 @@ function AppRoutes() {
       {/* Public routes under shared top-nav layout */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LandingPage />} />
+        <Route path="/register" element={<LandingPage />} />
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/levels" element={<LevelsPage />} />
         <Route path="/promotions" element={<PromotionsPage />} />
+        <Route path="/promotions/:id" element={<PromotionDetailPage />} />
         <Route path="/about" element={<AboutPage />} />
       </Route>
 
       {/* Standalone public pages */}
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-
-      {/* Legacy auth redirects */}
-      <Route path="/login" element={<Navigate to="/" replace />} />
-      <Route path="/register" element={<Navigate to="/" replace />} />
 
       {/* Protected member-center routes */}
       <Route

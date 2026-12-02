@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Checkbox, SideSheet, Tag } from '@douyinfe/semi-ui';
+import { Button, Checkbox, SideSheet, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { listTableProps } from '@/components/list-page';
 import { usePagination } from '@/hooks/usePagination';
-import { useMarketingParticipations } from '@/hooks/queries/marketing-campaigns';
+import { useMarketingParticipations, useRetryMarketingReward } from '@/hooks/queries/marketing-campaigns';
+import { usePermission } from '@/hooks/usePermission';
 import { MARKETING_GRANT_STATUS_LABELS } from '@zenith/shared/marketing';
 import type { MarketingCampaign, MarketingParticipation } from '@zenith/shared/marketing';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -18,14 +19,18 @@ const GRANT_STATUS_COLORS = {
   none: 'grey',
   granted: 'green',
   failed: 'red',
+  pending: 'blue',
+  manual: 'orange',
 } as const satisfies Record<MarketingParticipation['grantStatus'], string>;
 
-/** 参与/中奖记录抽屉（纯读） */
 export default function MarketingRecordsDrawer({ campaign, onClose }: MarketingRecordsDrawerProps) {
   const [wonOnly, setWonOnly] = useState(false);
   const { page, pageSize, buildPagination, resetPage } = usePagination();
   const campaignId = campaign?.id ?? null;
   const recordsQuery = useMarketingParticipations(campaignId, { page, pageSize, wonOnly: wonOnly || undefined });
+  const retryReward = useRetryMarketingReward();
+  const { hasPermission } = usePermission();
+  const canRetry = hasPermission('marketing:campaign:update');
 
   const columns: ColumnProps<MarketingParticipation>[] = [
     { title: '会员', width: 160, render: (_: unknown, r: MarketingParticipation) => r.memberNickname ?? `会员 #${r.memberId}` },
@@ -43,6 +48,18 @@ export default function MarketingRecordsDrawer({ campaign, onClose }: MarketingR
     },
     { title: '备注', dataIndex: 'grantNote', width: 220, render: renderEllipsis },
     dateTimeColumn('参与时间', 'createdAt'),
+    ...(canRetry ? [{
+      title: '操作', width: 96,
+      render: (_: unknown, record: MarketingParticipation) => (
+        (record.grantStatus === 'failed' || record.grantStatus === 'pending') &&
+        <Button size="small" loading={retryReward.isPending && retryReward.variables?.params.participationId === record.id}
+          disabled={retryReward.isPending}
+          onClick={() => retryReward.mutate({ params: { campaignId: record.campaignId, participationId: record.id } }, {
+            onSuccess: (result) => result.grantStatus === 'granted' ? Toast.success('奖励已发放') : Toast.warning(result.grantNote ?? '奖励尚未发放'),
+          })}
+        >重试发奖</Button>
+      ),
+    }] : []),
   ];
 
   return (

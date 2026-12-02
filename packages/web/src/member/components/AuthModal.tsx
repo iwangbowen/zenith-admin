@@ -1,23 +1,27 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Modal, Input, Button, PinCode, Toast } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import type { LoginCaptchaChallenge } from '@zenith/shared/identity';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useSmsCode } from '../hooks/useSmsCode';
 import { CaptchaChallengeField } from './CaptchaChallengeField';
+import { memberAuthSearch } from '../utils/member-auth-return';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 interface AuthModalProps {
   visible: boolean;
   onClose: () => void;
+  onSuccess: () => void;
   defaultTab?: 'login' | 'register';
+  returnTo: string | null;
 }
 
-export function AuthModal({ visible, onClose, defaultTab = 'login' }: Readonly<AuthModalProps>) {
+export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', returnTo }: Readonly<AuthModalProps>) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, register } = useMemberAuth();
   const [mode, setMode] = useState<'login' | 'register'>(defaultTab);
   const [loginType, setLoginType] = useState<'password' | 'sms'>('password');
@@ -38,10 +42,9 @@ export function AuthModal({ visible, onClose, defaultTab = 'login' }: Readonly<A
   const [captcha, setCaptcha] = useState<LoginCaptchaChallenge | null>(null);
   const [captchaCode, setCaptchaCode] = useState('');
   // 邀请码：支持从邀请链接 #/?invite=XXXX 预填
-  const [inviteCode, setInviteCode] = useState(() => {
-    const hashQuery = window.location.hash.split('?')[1];
-    return new URLSearchParams(hashQuery ?? '').get('invite') ?? '';
-  });
+  const [inviteCode, setInviteCode] = useState(() => new URLSearchParams(location.search).get('invite')
+    ?? new URL(returnTo ?? '/', 'https://member.local').searchParams.get('invite')
+    ?? '');
 
   useEffect(() => {
     if (visible) setMode(defaultTab);
@@ -69,7 +72,7 @@ export function AuthModal({ visible, onClose, defaultTab = 'login' }: Readonly<A
         return;
       }
       Toast.success('登录成功');
-      onClose();
+      onSuccess();
     } else {
       Toast.error(res.message || '登录失败');
     }
@@ -90,7 +93,7 @@ export function AuthModal({ visible, onClose, defaultTab = 'login' }: Readonly<A
     setLoading(false);
     if (res.code === 0) {
       Toast.success('注册成功');
-      onClose();
+      onSuccess();
     } else {
       Toast.error(res.message || '注册失败');
     }
@@ -155,7 +158,9 @@ export function AuthModal({ visible, onClose, defaultTab = 'login' }: Readonly<A
             )}
 
             <div style={{ textAlign: 'right', margin: '10px 0 20px' }}>
-              <button type="button" className="mc-auth-link" onClick={() => { onClose(); navigate('/forgot-password'); }}>
+              <button type="button" className="mc-auth-link" onClick={() => {
+                navigate(`/forgot-password${memberAuthSearch(returnTo ?? location.pathname + location.search + location.hash)}`);
+              }}>
                 忘记密码？
               </button>
             </div>

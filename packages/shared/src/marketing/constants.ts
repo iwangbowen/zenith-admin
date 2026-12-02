@@ -39,11 +39,15 @@ export const MARKETING_PRIZE_TYPE_LABELS: Record<MarketingPrizeType, string> = {
 export const MARKETING_PRIZE_TYPE_OPTIONS = createLabelOptions(MARKETING_PRIZE_TYPES, MARKETING_PRIZE_TYPE_LABELS);
 
 // ─── 发放状态 ─────────────────────────────────────────────────────────────────
-export const MARKETING_GRANT_STATUSES = ['none', 'granted', 'failed'] as const;
+export const MARKETING_GRANT_STATUSES = ['none', 'granted', 'failed', 'pending', 'manual'] as const;
 
 export type MarketingGrantStatus = (typeof MARKETING_GRANT_STATUSES)[number];
 
+export const MARKETING_REWARD_REQUESTED = 'marketing.reward.requested';
+
 export const MARKETING_GRANT_STATUS_LABELS: Record<MarketingGrantStatus, string> = {
+  pending: '待发放',
+  manual: '待线下发放',
   none: '未中奖',
   granted: '已发放',
   failed: '发放失败',

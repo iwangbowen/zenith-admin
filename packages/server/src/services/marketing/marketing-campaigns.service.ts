@@ -1,4 +1,4 @@
-import { marketingCampaignContract, marketingCampaignSchema, marketingPrizeSchema } from '@zenith/shared/marketing';
+import { MARKETING_REWARD_REQUESTED, marketingCampaignContract, marketingCampaignSchema, marketingPrizeSchema } from '@zenith/shared/marketing';
 import type { QueryOutputOf } from '@zenith/shared/core';
 /**
  * 营销活动（抽奖）服务。
@@ -6,12 +6,11 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 抽奖并发安全：
  * - 同会员同活动用 pg advisory 事务锁串行化，防止并发绕过次数限制；
  * - 奖品库存用「UPDATE ... WHERE stock > 0 RETURNING」原子扣减，抢不到降级为未中奖；
- * - 奖励发放在抽奖事务提交后执行（changePoints / issueCoupon 自带事务与重试），
- *   失败标记 grantStatus=failed 留痕，不回滚已扣库存（可人工补发），保证抽奖动作最终一致。
+ * - 中奖记录与待发奖事件同事务提交，消费者按参与记录串行履约。
  */
-import { and, count, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gte, lte, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import type { CreateMarketingCampaignInput, SaveMarketingPrizeInput, UpdateMarketingCampaignInput, MarketingDrawResult } from '@zenith/shared/marketing';
+import type { CreateMarketingCampaignInput, SaveMarketingPrizeInput, UpdateMarketingCampaignInput, MarketingDrawResult, memberMarketingContract } from '@zenith/shared/marketing';
 import { db } from '../../db';
 import { marketingCampaigns, marketingParticipations, marketingPrizes, coupons, members, shortLinks, type MarketingCampaignRow, type MarketingPrizeRow, type MarketingParticipationRow } from '../../db/schema';
 import { formatDateTime, parseDateTimeInput, startOfToday } from '../../lib/datetime';
@@ -20,12 +19,11 @@ import { buildWhere, dateRangeConditions, keywordCondition, withPagination } fro
 import { currentUser } from '../../lib/context';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
-import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
+import { exactTenantCondition, tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { buildShortUrl, ensureShortLink } from '../short-link/short-link.service';
-import { changePoints } from '../member/member-points.service';
-import { issueCoupon } from '../member/coupons.service';
-import { notify } from '../messaging/notification-outbox.service';
+import { publishEventInTx } from '../../lib/domain-events';
 import { pickEntity } from '../../lib/entity-map';
+import type { DbExecutor } from '../../db/types';
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
 export function mapMarketingCampaign(row: MarketingCampaignRow, extra?: { participationCount?: number; awardCount?: number; shortUrl?: string | null }) {
@@ -42,7 +40,7 @@ export function mapMarketingPrize(row: MarketingPrizeRow, couponName: string | n
   });
 }
 
-function mapParticipation(row: MarketingParticipationRow, memberNickname: string | null = null) {
+export function mapParticipation(row: MarketingParticipationRow, memberNickname: string | null = null) {
   return {
     id: row.id,
     campaignId: row.campaignId,
@@ -169,9 +167,15 @@ export async function updateMarketingCampaign(id: number, data: UpdateMarketingC
 }
 
 export async function deleteMarketingCampaign(id: number): Promise<void> {
-  const row = await ensureMarketingCampaignExists(id);
-  if (row.status === 'published') throw new HTTPException(400, { message: '进行中的活动不可删除，请先结束' });
-  await db.delete(marketingCampaigns).where(buildCampaignWhere({ id }));
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(marketingCampaigns).where(buildCampaignWhere({ id })).for('update');
+    if (!row) throw new HTTPException(404, { message: '营销活动不存在' });
+    if (row.status === 'published') throw new HTTPException(400, { message: '进行中的活动不可删除，请先结束' });
+    if (await tx.$count(marketingParticipations, eq(marketingParticipations.campaignId, id))) {
+      throw new HTTPException(409, { message: '已有参与记录的活动不可删除' });
+    }
+    await tx.delete(marketingCampaigns).where(buildCampaignWhere({ id }));
+  });
 }
 
 /** 发布：需至少配置一个奖品；配置了落地页时幂等生成分享短链 */
@@ -309,13 +313,7 @@ function weightedPick(prizes: MarketingPrizeRow[]): MarketingPrizeRow | null {
   return pool[pool.length - 1];
 }
 
-/** C 端活动详情（进行中校验由调用方决定是否放宽） */
-export async function getPublicMarketingCampaign(id: number) {
-  const [row] = await db.select().from(marketingCampaigns).where(eq(marketingCampaigns.id, id)).limit(1);
-  if (!row || row.status !== 'published') throw new HTTPException(404, { message: '活动不存在或未开始' });
-  const prizes = await db.select().from(marketingPrizes)
-    .where(eq(marketingPrizes.campaignId, id))
-    .orderBy(marketingPrizes.sort, marketingPrizes.id);
+function mapPublicCampaign(row: MarketingCampaignRow) {
   return {
     id: row.id,
     name: row.name,
@@ -323,114 +321,121 @@ export async function getPublicMarketingCampaign(id: number) {
     startAt: formatDateTime(row.startAt),
     endAt: formatDateTime(row.endAt),
     perMemberLimit: row.perMemberLimit,
-    dailyPerMemberLimit: row.dailyPerMemberLimit ?? null,
-    description: row.description ?? null,
-    // C 端仅暴露展示所需字段，不泄露权重与剩余库存
-    prizes: prizes.filter((p) => p.prizeType !== 'none').map((p) => ({ id: p.id, name: p.name, prizeType: p.prizeType })),
+    dailyPerMemberLimit: row.dailyPerMemberLimit,
+    description: row.description,
   };
 }
 
-export async function drawMarketingLottery(campaignId: number, memberId: number): Promise<MarketingDrawResult> {
-  const [campaign] = await db.select().from(marketingCampaigns)
-    .where(eq(marketingCampaigns.id, campaignId)).limit(1);
-  if (!campaign || campaign.status !== 'published') throw new HTTPException(404, { message: '活动不存在或未开始' });
-  const now = Date.now();
-  if (now < campaign.startAt.getTime()) throw new HTTPException(400, { message: '活动尚未开始' });
-  if (now > campaign.endAt.getTime()) throw new HTTPException(400, { message: '活动已结束' });
+export async function listPublicMarketingCampaigns(q: QueryOutputOf<typeof memberMarketingContract.listPublic>, tenantId: number | null) {
+  const now = new Date();
+  const where = and(
+    exactTenantCondition(marketingCampaigns.tenantId, tenantId),
+    eq(marketingCampaigns.status, 'published'),
+    lte(marketingCampaigns.startAt, now),
+    gte(marketingCampaigns.endAt, now),
+  );
+  return buildListResult({
+    page: q.page,
+    pageSize: q.pageSize,
+    count: () => db.$count(marketingCampaigns, where),
+    rows: () => withPagination(
+      db.select().from(marketingCampaigns).where(where).orderBy(desc(marketingCampaigns.startAt), desc(marketingCampaigns.id)).$dynamic(),
+      q.page, q.pageSize,
+    ),
+    map: mapPublicCampaign,
+  });
+}
 
-  const drawn = await db.transaction(async (tx) => {
-    // 同会员同活动串行化：防止并发请求绕过次数限制
+export function remainingLotteryEntries(totalLimit: number, dailyLimit: number | null, totalUsed: number, todayUsed: number) {
+  return Math.max(0, Math.min(totalLimit - totalUsed, dailyLimit === null ? Infinity : dailyLimit - todayUsed));
+}
+
+async function getParticipationCounts(executor: DbExecutor, campaign: MarketingCampaignRow, memberId: number) {
+  const where = and(eq(marketingParticipations.campaignId, campaign.id), eq(marketingParticipations.memberId, memberId));
+  const [totalUsed, todayUsed] = await Promise.all([
+    executor.$count(marketingParticipations, where),
+    campaign.dailyPerMemberLimit == null ? Promise.resolve(0)
+      : executor.$count(marketingParticipations, and(where, gte(marketingParticipations.createdAt, startOfToday()))),
+  ]);
+  return { totalUsed, todayUsed };
+}
+
+function isActiveCampaign(campaign: MarketingCampaignRow, now: Date): boolean {
+  return campaign.status === 'published' && campaign.startAt <= now && campaign.endAt >= now;
+}
+
+function visibleCampaignWhere(id: number, tenantId: number | null) {
+  return and(eq(marketingCampaigns.id, id), exactTenantCondition(marketingCampaigns.tenantId, tenantId), ne(marketingCampaigns.status, 'draft'));
+}
+
+export async function getPublicMarketingCampaign(id: number, tenantId: number | null, memberId?: number) {
+  const row = await requireFirstRow(db.select().from(marketingCampaigns).where(visibleCampaignWhere(id, tenantId)).limit(1), '活动不存在');
+  const [prizes, counts] = await Promise.all([
+    db.select({ id: marketingPrizes.id, name: marketingPrizes.name, prizeType: marketingPrizes.prizeType })
+      .from(marketingPrizes).where(and(eq(marketingPrizes.campaignId, id), ne(marketingPrizes.prizeType, 'none')))
+      .orderBy(marketingPrizes.sort, marketingPrizes.id),
+    memberId === undefined ? null : getParticipationCounts(db, row, memberId),
+  ]);
+  const active = isActiveCampaign(row, new Date());
+  const remainingTimes = counts && remainingLotteryEntries(row.perMemberLimit, row.dailyPerMemberLimit, counts.totalUsed, counts.todayUsed);
+  return { ...mapPublicCampaign(row), prizes, active, remainingTimes, eligible: remainingTimes === null ? null : active && remainingTimes > 0 };
+}
+
+export async function drawMarketingLottery(campaignId: number, memberId: number, tenantId: number | null): Promise<MarketingDrawResult> {
+  return db.transaction(async (tx) => {
+    const [campaign] = await tx.select().from(marketingCampaigns).where(visibleCampaignWhere(campaignId, tenantId)).for('share');
+    if (!campaign) throw new HTTPException(404, { message: '活动不存在' });
+    if (!isActiveCampaign(campaign, new Date())) throw new HTTPException(400, { message: '活动未开始或已结束' });
+    const [member] = await tx.select({ id: members.id }).from(members).where(and(
+      eq(members.id, memberId), exactTenantCondition(members.tenantId, tenantId),
+      eq(members.status, 'active'), isNull(members.deletedAt),
+    )).for('share');
+    if (!member) throw new HTTPException(403, { message: '会员当前无法参与活动' });
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`marketing:${campaignId}:${memberId}`}))`);
 
-    const memberCond = and(
-      eq(marketingParticipations.campaignId, campaignId),
-      eq(marketingParticipations.memberId, memberId),
-    );
-    const [totalUsed, todayUsed] = await Promise.all([
-      tx.$count(marketingParticipations, memberCond),
-      campaign.dailyPerMemberLimit
-        ? tx.$count(marketingParticipations, and(memberCond, gte(marketingParticipations.createdAt, startOfToday())))
-        : Promise.resolve(0),
-    ]);
+    const { totalUsed, todayUsed } = await getParticipationCounts(tx, campaign, memberId);
     if (totalUsed >= campaign.perMemberLimit) throw new HTTPException(400, { message: '参与次数已用完' });
-    if (campaign.dailyPerMemberLimit && todayUsed >= campaign.dailyPerMemberLimit) {
+    if (campaign.dailyPerMemberLimit !== null && todayUsed >= campaign.dailyPerMemberLimit) {
       throw new HTTPException(400, { message: '今日参与次数已用完，明天再来吧' });
     }
-
     const prizes = await tx.select().from(marketingPrizes).where(eq(marketingPrizes.campaignId, campaignId));
-    let selected = weightedPick(prizes);
-    if (selected && selected.prizeType !== 'none') {
-      // 原子扣减：并发抢完时降级为未中奖
-      const claimed = await tx.update(marketingPrizes)
-        .set({ stock: sql`${marketingPrizes.stock} - 1` })
-        .where(and(eq(marketingPrizes.id, selected.id), sql`${marketingPrizes.stock} > 0`))
-        .returning({ id: marketingPrizes.id });
-      if (claimed.length === 0) selected = null;
+    let prize = weightedPick(prizes);
+    if (prize?.prizeType === 'none') prize = null;
+    if (prize) {
+      const claimed = await tx.update(marketingPrizes).set({ stock: sql`${marketingPrizes.stock} - 1` })
+        .where(and(eq(marketingPrizes.id, prize.id), sql`${marketingPrizes.stock} > 0`)).returning({ id: marketingPrizes.id });
+      if (!claimed.length) prize = null;
     }
-    const won = selected !== null && selected.prizeType !== 'none';
+    const awardStatus = !prize ? 'not_applicable' : prize.prizeType === 'physical' ? 'manual' : 'pending';
     const [participation] = await tx.insert(marketingParticipations).values({
-      campaignId,
-      memberId,
-      prizeId: won ? selected!.id : null,
-      prizeName: won ? selected!.name : null,
-      // 实物奖线下发放；积分/优惠券提交后自动发放，先占位 granted 语义由下方落实
-      grantStatus: won ? (selected!.prizeType === 'physical' ? 'granted' : 'none') : 'none',
-      grantNote: won && selected!.prizeType === 'physical' ? '实物奖品，线下发放' : null,
-    }).returning();
-    return { participation, prize: won ? selected : null, remaining: campaign.perMemberLimit - totalUsed - 1 };
+      campaignId, memberId, prizeId: prize?.id ?? null, prizeName: prize?.name ?? null, prizeType: prize?.prizeType ?? null,
+      rewardPoints: prize?.points ?? null, rewardCouponId: prize?.couponId ?? null,
+      grantStatus: awardStatus === 'not_applicable' ? 'none' : awardStatus,
+      grantNote: awardStatus === 'manual' ? '实物奖品待线下发放' : null,
+    }).returning({ id: marketingParticipations.id });
+    if (awardStatus === 'pending') {
+      await publishEventInTx(tx, {
+        domain: 'marketing', eventType: MARKETING_REWARD_REQUESTED, tenantId,
+        businessKey: String(participation.id), orderingKey: `participation:${participation.id}`,
+        subjectRefs: [{ type: 'member.member', key: String(memberId), role: 'primary' }],
+        payload: { campaignId, participationId: participation.id, memberId },
+      });
+    }
+    return {
+      participationId: participation.id, awardStatus, won: prize !== null,
+      prizeId: prize?.id ?? null, prizeName: prize?.name ?? null, prizeType: prize?.prizeType ?? null,
+      remainingTimes: remainingLotteryEntries(campaign.perMemberLimit, campaign.dailyPerMemberLimit, totalUsed + 1, todayUsed + 1),
+    };
   });
-
-  // 事务提交后发放奖励（发放函数自带事务；失败留痕不回滚抽奖结果）
-  if (drawn.prize && drawn.prize.prizeType !== 'physical') {
-    let grantStatus: 'granted' | 'failed' = 'granted';
-    let grantNote: string | null = null;
-    try {
-      if (drawn.prize.prizeType === 'points' && drawn.prize.points) {
-        await changePoints({
-          memberId,
-          type: 'earn',
-          amount: drawn.prize.points,
-          bizType: 'marketing_lottery',
-          bizId: String(drawn.participation.id),
-          remark: `营销活动「${campaign.name}」中奖发放`,
-        });
-        grantNote = `已发放 ${drawn.prize.points} 积分`;
-      } else if (drawn.prize.prizeType === 'coupon' && drawn.prize.couponId) {
-        await issueCoupon(drawn.prize.couponId, memberId);
-        grantNote = '优惠券已发放至会员账户';
-      }
-    } catch (err) {
-      grantStatus = 'failed';
-      grantNote = (err instanceof Error ? err.message : String(err)).slice(0, 256);
-      logger.warn(`[marketing] 活动 #${campaignId} 参与 #${drawn.participation.id} 奖励发放失败`, err);
-    }
-    await db.update(marketingParticipations)
-      .set({ grantStatus, grantNote })
-      .where(eq(marketingParticipations.id, drawn.participation.id));
-    if (grantStatus === 'granted') {
-      notify('marketing.award.won', {
-        recipients: [{ type: 'member', id: memberId }],
-        vars: { campaignName: campaign.name, prizeName: drawn.prize.name },
-        tenantId: campaign.tenantId ?? null,
-        dedupeKey: `marketing-award:${drawn.participation.id}`,
-      }).catch((err) => logger.warn('[marketing] 中奖通知发送失败', err));
-    }
-  }
-
-  return {
-    won: drawn.prize !== null,
-    prizeId: drawn.prize?.id ?? null,
-    prizeName: drawn.prize?.name ?? null,
-    prizeType: drawn.prize?.prizeType ?? null,
-    remainingTimes: Math.max(0, drawn.remaining),
-  };
 }
 
-/** C 端：我的参与记录 */
-export async function listMyParticipations(campaignId: number, memberId: number) {
+export async function listMyParticipations(campaignId: number, memberId: number, tenantId: number | null) {
+  await requireFirstRow(db.select({ id: marketingCampaigns.id }).from(marketingCampaigns).where(visibleCampaignWhere(campaignId, tenantId)), '活动不存在');
   const rows = await db.select().from(marketingParticipations)
     .where(and(eq(marketingParticipations.campaignId, campaignId), eq(marketingParticipations.memberId, memberId)))
-    .orderBy(desc(marketingParticipations.id))
-    .limit(50);
-  return rows.map((r) => mapParticipation(r));
+    .orderBy(desc(marketingParticipations.id)).limit(50);
+  return rows.map((row) => {
+    const { grantNote: _internal, ...record } = mapParticipation(row);
+    return { ...record, awardStatus: row.grantStatus === 'none' ? 'not_applicable' as const : row.grantStatus };
+  });
 }

@@ -1,14 +1,14 @@
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { Button } from '@douyinfe/semi-ui';
-import { Crown, Coins, Tag, Gift, Star, ChevronRight } from 'lucide-react';
+import { Crown, Coins, Ticket, CalendarCheck, ChevronRight } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import type { PublicOutletContext } from '../../layouts/PublicLayout';
 
 const FEATURES = [
-  { icon: Coins, title: '积分奖励', desc: '每笔消费均可获得积分，积分可兑换专属礼品与优惠' },
-  { icon: Tag, title: '专属折扣', desc: '会员等级越高，享受的消费折扣越大，最高享受9折优惠' },
-  { icon: Gift, title: '生日礼包', desc: '生日当月享受专属礼包和额外积分奖励，感谢您的陪伴' },
-  { icon: Star, title: '优先服务', desc: '高级会员享有专属客服通道与优先响应，让体验更极致' },
+  { icon: Coins, title: '积分', desc: '查看积分余额和明细' },
+  { icon: Ticket, title: '卡券', desc: '查看已领取的卡券和有效期' },
+  { icon: CalendarCheck, title: '签到', desc: '查看签到日历和奖励规则' },
+  { icon: Crown, title: '等级权益', desc: '查看当前等级、成长进度及权益' },
 ];
 
 export default function LandingPage() {
@@ -24,9 +24,9 @@ export default function LandingPage() {
           <div className="mc-hero-icon">
             <Crown size={52} color="#ffd75e" />
           </div>
-          <h1 className="mc-hero-title">加入我们，开启专属会员体验</h1>
+          <h1 className="mc-hero-title">会员中心</h1>
           <p className="mc-hero-sub">
-            积分奖励、专属折扣、优先服务 —— 我们为每一位会员提供独特的价值
+            管理会员账户、积分和卡券，查看会员活动。
           </p>
           <div className="mc-hero-actions">
             {member ? (
@@ -44,7 +44,7 @@ export default function LandingPage() {
               <>
                 <Button size="large" theme="solid" onClick={openRegister}
                   style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}>
-                  立即加入
+                  注册会员
                 </Button>
                 <Button size="large" theme="borderless" onClick={openLogin}
                   style={{ color: '#fff', border: '1px solid rgba(255,255,255,0.5)' }}>
@@ -60,8 +60,7 @@ export default function LandingPage() {
       <section className="mc-features-section">
         <div className="mc-section-container">
           <div className="mc-section-header">
-            <h2 className="mc-section-title">会员专属权益</h2>
-            <p className="mc-section-sub">丰富的会员权益，让每一分价值都被珍视</p>
+            <h2 className="mc-section-title">会员功能</h2>
           </div>
           <div className="mc-features-grid">
             {FEATURES.map((f) => {
@@ -77,30 +76,10 @@ export default function LandingPage() {
               );
             })}
           </div>
+          <div className="mc-campaign-entry"><Link to="/promotions">查看优惠活动</Link></div>
         </div>
       </section>
 
-      {/* ── CTA ── */}
-      {!member && (
-        <section className="mc-cta-section">
-          <div className="mc-section-container" style={{ textAlign: 'center' }}>
-            <h2 style={{ color: '#fff', fontSize: 28, fontWeight: 700, margin: '0 0 12px' }}>
-              立即加入，享受专属礼遇
-            </h2>
-            <p style={{ color: 'rgba(255,255,255,0.85)', margin: '0 0 32px' }}>
-              注册即享新人优惠券，开启你的会员之旅
-            </p>
-            <Button
-              size="large"
-              theme="solid"
-              onClick={openRegister}
-              style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}
-            >
-              免费注册
-            </Button>
-          </div>
-        </section>
-      )}
     </>
   );
 }

@@ -83,6 +83,10 @@ export const marketingPrizeParams = campaignIdParam.extend({
   prizeId: z.coerce.number().int().positive().meta({ description: '奖品 ID', example: 1 }),
 });
 
+const participationParams = campaignIdParam.extend({
+  participationId: z.coerce.number().int().positive(),
+});
+
 export const marketingCampaignContract = defineContract('/api/marketing/campaigns', {
   list: op.get('/', { access: { permission: 'marketing:campaign:list' }, query: marketingCampaignListQuery, response: paginated(marketingCampaignSchema), summary: '营销活动列表（含参与/中奖统计）' }),
   listPrizes: op.get('/{campaignId}/prizes', { access: { permission: 'marketing:campaign:list' }, params: campaignIdParam, response: z.array(marketingPrizeSchema), summary: '奖品列表' }),
@@ -101,6 +105,10 @@ export const marketingCampaignContract = defineContract('/api/marketing/campaign
     query: marketingParticipationListQuery,
     response: paginated(marketingParticipationSchema),
     summary: '参与/中奖记录',
+  }),
+  retryReward: op.post('/{campaignId}/participations/{participationId}/retry-reward', {
+    access: { permission: 'marketing:campaign:update' }, audit: '重试活动发奖',
+    params: participationParams, response: marketingParticipationSchema, summary: '重试未完成的活动奖励',
   }),
   publish: op.post('/{id}/publish', { access: { permission: 'marketing:campaign:publish' }, audit: '发布营销活动', params: idParam, response: marketingCampaignSchema, summary: '发布活动（配置了落地页时自动生成分享短链）' }),
   end: op.post('/{id}/end', { access: { permission: 'marketing:campaign:publish' }, audit: '结束营销活动', params: idParam, response: marketingCampaignSchema, summary: '结束活动' }),

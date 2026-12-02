@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { memberCmsContract, type CreateCmsContributionInput } from '@zenith/shared/cms';
 import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
 import { memberAuthContract, memberRenewalContract, memberSelfContract } from '@zenith/shared/member';
+import { memberMarketingContract } from '@zenith/shared/marketing';
 import { api, apiQueryOptions, contractKey, useApiMutation, type ApiCallOptions } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 import { memberRequest } from '../utils/member-request';
@@ -62,6 +63,56 @@ export const memberKeys = {
 
 /** 积分 / 钱包 / 优惠券 / 签到等自助资源共用会员自助资源根，资料变更后按资源根整体回源 */
 const memberSelfAll = [resourceKeyOf(memberSelfContract.basePath)] as const;
+
+// ─── 营销活动 ──────────────────────────────────────────────────────────
+
+type MemberCampaignListQuery = NonNullable<QueryOf<typeof memberMarketingContract.listPublic>>;
+
+export function useMemberCampaigns(query: MemberCampaignListQuery, memberId: number | undefined, enabled: boolean) {
+  const scope = memberId ?? null;
+  const options = apiQueryOptions(memberMarketingContract.listPublic, { query }, {
+    enabled,
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey.at(-1) === scope ? previous : undefined,
+    requestOptions: silentMemberClient,
+  });
+  // 已登录会员看到所属租户活动，游客只看到平台活动。
+  return useQuery({ ...options, queryKey: [...options.queryKey, scope] });
+}
+
+export function useMemberCampaign(id: number, memberId: number | undefined, enabled: boolean) {
+  const options = apiQueryOptions(memberMarketingContract.campaign, { params: { id } }, {
+    enabled,
+    requestOptions: silentMemberClient,
+  });
+  // 详情含资格和次数。游客与各会员分别缓存。
+  return useQuery({ ...options, queryKey: [...options.queryKey, memberId ?? null] });
+}
+
+export function useMemberCampaignRecords(id: number, memberId: number | undefined) {
+  const options = apiQueryOptions(memberMarketingContract.myRecords, { params: { id } }, {
+    enabled: memberId !== undefined,
+    requestOptions: silentMemberClient,
+    refetchInterval: (query) => query.state.data?.some((record) => record.awardStatus === 'pending') ? 5_000 : false,
+  });
+  return useQuery({ ...options, queryKey: [...options.queryKey, memberId ?? null] });
+}
+
+export function useDrawMemberCampaign() {
+  return useApiMutation(memberMarketingContract.draw, {
+    requestOptions: memberClient,
+    invalidate: (qc, result, { params }) => {
+      void qc.invalidateQueries({ queryKey: contractKey(memberMarketingContract.campaign, { params }) });
+      void qc.invalidateQueries({ queryKey: contractKey(memberMarketingContract.myRecords, { params }) });
+      if (result.awardStatus === 'granted') invalidateMemberAward(qc);
+    },
+  });
+}
+
+export function invalidateMemberAward(qc: ReturnType<typeof useQueryClient>) {
+  invalidateCoupons(qc);
+  void qc.invalidateQueries({ queryKey: memberKeys.points.account });
+  void qc.invalidateQueries({ queryKey: memberKeys.points.transactions });
+}
 
 // ─── 账户 / 积分 / 钱包 ──────────────────────────────────────────────────────
 

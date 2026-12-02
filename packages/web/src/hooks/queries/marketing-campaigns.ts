@@ -68,3 +68,11 @@ export function useMarketingParticipations(campaignId: number | null, params: Ma
     { enabled: campaignId !== null },
   );
 }
+
+export function useRetryMarketingReward() {
+  return useApiMutation(marketingCampaignContract.retryReward, {
+    invalidate: (qc) => {
+      void qc.invalidateQueries({ queryKey: [resourceKeyOf(marketingCampaignContract.basePath), marketingCampaignContract.listParticipations.name] });
+    },
+  });
+}

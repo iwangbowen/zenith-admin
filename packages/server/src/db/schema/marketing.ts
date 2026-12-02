@@ -16,7 +16,7 @@ export const marketingCampaignStatusEnum = pgEnum('marketing_campaign_status', [
 
 export const marketingPrizeTypeEnum = pgEnum('marketing_prize_type', ['points', 'coupon', 'physical', 'none']);
 
-export const marketingGrantStatusEnum = pgEnum('marketing_grant_status', ['none', 'granted', 'failed']);
+export const marketingGrantStatusEnum = pgEnum('marketing_grant_status', ['none', 'granted', 'failed', 'pending', 'manual']);
 
 export const marketingCampaigns = pgTable('marketing_campaigns', {
   id:                  idColumn(),
@@ -75,6 +75,9 @@ export const marketingParticipations = pgTable('marketing_participations', {
   /** 抽中的奖品；null = 未中奖（谢谢参与） */
   prizeId:     integer().references(() => marketingPrizes.id, { onDelete: 'set null' }),
   prizeName:   varchar({ length: 128 }),
+  prizeType:   marketingPrizeTypeEnum(),
+  rewardPoints: integer(),
+  rewardCouponId: integer(),
   grantStatus: marketingGrantStatusEnum().notNull().default('none'),
   grantNote:   varchar({ length: 256 }),
   createdAt:   timestamptz().defaultNow().notNull(),

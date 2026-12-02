@@ -48,7 +48,7 @@ export default function LevelsPage() {
         <div className="mc-section-container">
           <div className="mc-section-header">
             <h2 className="mc-section-title">会员等级一览</h2>
-            <p className="mc-section-sub">成长值自动升级，权益永久有效</p>
+            <p className="mc-section-sub">查看当前的等级要求和已配置的权益。</p>
           </div>
           {levelsQuery.isLoading ? (
             <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>
@@ -92,8 +92,7 @@ export default function LevelsPage() {
       {!member && (
         <section className="mc-cta-section">
           <div style={{ textAlign: 'center' }}>
-            <h2 style={{ color: '#fff', fontSize: 26, fontWeight: 700, margin: '0 0 12px' }}>从普通会员开始，开启升级之路</h2>
-            <p style={{ color: 'rgba(255,255,255,0.85)', margin: '0 0 28px' }}>注册即可成为普通会员，消费即可自动升级</p>
+            <h2 style={{ color: '#fff', fontSize: 26, fontWeight: 700, margin: '0 0 12px' }}>注册会员</h2>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
               <Button size="large" theme="solid" onClick={openRegister}
                 style={{ background: '#fff', color: 'var(--m-primary)', fontWeight: 600 }}>

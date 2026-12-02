@@ -2,6 +2,7 @@ import { MEMBER_TOKEN_KEY, MEMBER_REFRESH_TOKEN_KEY } from '@zenith/shared/core'
 import { memberAuthContract } from '@zenith/shared/member';
 import { config } from '@/config';
 import { HttpClient, type HttpRequestOptions } from '@/utils/http-client';
+import { MEMBER_SESSION_INVALIDATED_EVENT, memberAuthSearch, memberReturnFromHash } from './member-auth-return';
 
 /**
  * 会员前台专用 HTTP 客户端（与后台 admin request 完全隔离）。
@@ -13,10 +14,10 @@ import { HttpClient, type HttpRequestOptions } from '@/utils/http-client';
  */
 
 export type MemberRequestOptions = HttpRequestOptions;
-
 function memberLoginUrl(): string {
-  const base = import.meta.env.BASE_URL.replace(/\/$/, '') || '';
-  return `${base}/member.html#/login`;
+  const url = new URL(globalThis.location.href);
+  url.hash = `/login${memberAuthSearch(memberReturnFromHash(url.hash))}`;
+  return url.href;
 }
 
 export const memberRequest = new HttpClient({
@@ -26,4 +27,8 @@ export const memberRequest = new HttpClient({
   refreshTokenKey: MEMBER_REFRESH_TOKEN_KEY,
   refreshPath: memberAuthContract.refresh.fullPath,
   loginUrl: memberLoginUrl,
+  onUnauthorized: () => {
+    globalThis.dispatchEvent(new Event(MEMBER_SESSION_INVALIDATED_EVENT));
+    globalThis.location.replace(memberLoginUrl());
+  },
 });

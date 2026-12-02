@@ -1,15 +1,18 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Toast } from '@douyinfe/semi-ui';
 import { useSmsCode } from '../../hooks/useSmsCode';
 import { useResetMemberPassword } from '../../hooks/queries';
 import { MemberAuthCard, SmsCodeField } from '../../components/MemberAuthCard';
+import { memberAuthSearch, memberReturnFromSearch } from '../../utils/member-auth-return';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const loginRoute = `/login${memberAuthSearch(memberReturnFromSearch(search))}`;
   const { counting, send } = useSmsCode('reset');
   const [phone, setPhone] = useState('');
   const [smsCode, setSmsCode] = useState('');
@@ -32,7 +35,7 @@ export default function ForgotPasswordPage() {
     try {
       await resetPasswordMutation.mutateAsync({ body: { phone, smsCode, newPassword } });
       Toast.success('密码已重置，请重新登录');
-      navigate('/login', { replace: true });
+      navigate(loginRoute, { replace: true });
     } catch (err) {
       Toast.error(err instanceof Error ? err.message : '重置失败');
     }
@@ -45,7 +48,7 @@ export default function ForgotPasswordPage() {
       footer={(
         <>
           想起密码了？
-          <button type="button" className="mc-auth-link" onClick={() => navigate('/login')}>
+          <button type="button" className="mc-auth-link" onClick={() => navigate(loginRoute)}>
             返回登录
           </button>
         </>

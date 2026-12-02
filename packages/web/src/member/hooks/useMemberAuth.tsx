@@ -6,6 +6,7 @@ import { apiRaw } from '@/lib/contract-query';
 import { getPreciseOs } from '@/utils/client-os';
 import { trackerPrepareLogout } from '@/lib/tracker-boot';
 import { memberRequest } from '../utils/member-request';
+import { MEMBER_SESSION_INVALIDATED_EVENT } from '../utils/member-auth-return';
 import { memberQueryClient } from '../lib/member-query';
 
 export type MemberLoginParams = BodyOf<typeof memberAuthContract.login>;
@@ -54,7 +55,13 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
   }, []);
 
   useEffect(() => {
+    const clearSession = () => {
+      memberQueryClient.clear();
+      setState({ member: null, loading: false });
+    };
+    globalThis.addEventListener(MEMBER_SESSION_INVALIDATED_EVENT, clearSession);
     fetchMember();
+    return () => globalThis.removeEventListener(MEMBER_SESSION_INVALIDATED_EVENT, clearSession);
   }, [fetchMember]);
 
   /** 登录 / 注册成功后的统一落地：持久化双 token 并切换为已登录态 */
@@ -68,21 +75,21 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
     // 直接消费响应包络：code / message 决定登录页的错误提示分支，不走 api() 解包
     // 精确 OS 自报（Win11 等 UA 冻结的系统）；拿不到时服务端回退 UA 解析
     const os = await getPreciseOs();
-    const res = await apiRaw(memberAuthContract.login, { body: { ...params, ...(os === undefined ? {} : { os }) } }, { client: memberRequest, silent: true });
+    const res = await apiRaw(memberAuthContract.login, { body: { ...params, ...(os === undefined ? {} : { os }) } }, { client: memberRequest, silent: true, skipAuth: true });
     // 失败防护命中的响应是验证码挑战（不是登录成功）：交给调用方展示验证码后重新提交
     if (res.code === 0 && !('captchaRequired' in res.data)) applyLoginResult(res.data);
     return res;
   }, [applyLoginResult]);
 
   const register = useCallback(async (params: MemberRegisterParams) => {
-    const res = await apiRaw(memberAuthContract.register, { body: params }, { client: memberRequest, silent: true });
+    const res = await apiRaw(memberAuthContract.register, { body: params }, { client: memberRequest, silent: true, skipAuth: true });
     if (res.code === 0) applyLoginResult(res.data);
     return res;
   }, [applyLoginResult]);
 
   const logout = useCallback(() => {
     // 请求构造会在本行同步读取当前 token，随后再清理本地身份。
-    apiRaw(memberAuthContract.logout, { client: memberRequest, silent: true }).catch(() => {});
+    apiRaw(memberAuthContract.logout, { client: memberRequest, silent: true, skipAuth: true }).catch(() => {});
     // 退出前用当前会员 token 尽力发送旧身份事件，避免残留队列被下一个账号接管
     trackerPrepareLogout();
     localStorage.removeItem(MEMBER_TOKEN_KEY);
