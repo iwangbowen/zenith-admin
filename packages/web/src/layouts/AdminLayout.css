@@ -1905,7 +1905,9 @@
   --tab-padding-x: 14px;
   /* 未激活页签与条带底边的留白；激活页签用等量内边距补齐，直达内容区 */
   --chrome-tab-gap: 4px;
-  background-image: linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0));
+  /* 条带色：浅色在底色上叠一层填充，深色见下方「深色模式」覆盖（叠白会让条带比当前页签更亮） */
+  --tabs-strip: var(--semi-color-fill-0);
+  background-image: linear-gradient(var(--tabs-strip), var(--tabs-strip));
 }
 
 .admin-tabs-bar[data-tab-style="chrome"] .admin-tabs-bar__scroll {
@@ -2005,6 +2007,36 @@
   top: 0;
   bottom: auto;
   border-radius: 0;
+}
+
+/* ── 深色模式 ──
+   填充 token 在深色下是叠白：条带 / 轨道会比当前页签（内容区底色 / bg-3）更亮，层次倒置。
+   浏览器条带改为内容区底色压暗（当前页签更亮，与 Chrome 深色一致），悬停取条带与当前页签的中间值；
+   分段轨道改为标签栏底色压暗，浮起的当前页签才看得出来，悬停降一档以免与当前页签同亮。
+   以内容区 / 标签栏底色为基准混色，「深色底色档位」切到更深时层次依旧成立。 */
+body[theme-mode='dark'] .admin-tabs-bar[data-tab-style="chrome"] {
+  --tabs-strip: color-mix(in srgb, var(--color-content-bg), var(--semi-color-black) 35%);
+}
+
+body[theme-mode='dark'] [data-tab-style="chrome"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: color-mix(in srgb, var(--color-content-bg) 50%, transparent);
+}
+
+body[theme-mode='dark'] .admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  background: color-mix(in srgb, var(--color-header-bg), var(--semi-color-black) 35%);
+}
+
+body[theme-mode='dark'] [data-tab-style="segment"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+}
+
+/* 缩略图同步 */
+body[theme-mode='dark'] .tab-style-preview[data-tab-style="chrome"] .tab-style-preview__bar {
+  background: color-mix(in srgb, var(--color-content-bg), var(--semi-color-black) 35%);
+}
+
+body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-preview__tabs {
+  background: color-mix(in srgb, var(--color-header-bg), var(--semi-color-black) 35%);
 }
 
 /* ── 紧凑模式：降低页签栏高度，同时保留足够的点击空间 ── */
