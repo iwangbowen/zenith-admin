@@ -1054,7 +1054,8 @@
 }
 
 /* ===== Loading style picker (inside Preferences SideSheet) ===== */
-.loading-style-picker__heading {
+.loading-style-picker__heading,
+.tab-style-picker__heading {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1069,17 +1070,20 @@
   cursor: help;
 }
 
-.loading-style-picker__nav {
+.loading-style-picker__nav,
+.tab-style-picker__nav {
   display: flex;
   align-items: center;
   gap: 2px;
 }
 
-.loading-style-picker__nav-button {
+.loading-style-picker__nav-button,
+.tab-style-picker__nav-button {
   flex-shrink: 0;
 }
 
-.loading-style-picker {
+.loading-style-picker,
+.tab-style-picker {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1088,7 +1092,8 @@
   scrollbar-width: none;
 }
 
-.loading-style-picker::-webkit-scrollbar {
+.loading-style-picker::-webkit-scrollbar,
+.tab-style-picker::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
@@ -1147,7 +1152,448 @@
   font-weight: 500;
 }
 
+/* ===== Tab style picker (inside Preferences SideSheet)：单行滚动，每项一个迷你窗口缩略图 ===== */
+.tab-style-picker__nav {
+  /* 缩略图比例与导航布局缩略图一致（3:2）；翻页按钮对齐缩略图中线，而不是缩略图 + 文字整体的中线 */
+  --tab-preview-height: 48px;
+  --tab-preview-inset: 3px;
+
+  align-items: flex-start;
+}
+
+.tab-style-picker__nav-button {
+  margin-top: calc(var(--tab-preview-inset) + var(--tab-preview-height) / 2 - 12px);
+}
+
+.tab-style-picker__option {
+  display: flex;
+  flex: 0 0 80px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  /* 留出选中描边与聚焦环的空间，避免被滚动容器裁掉 */
+  padding: var(--tab-preview-inset);
+  border: 0;
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab-style-picker__option:focus-visible {
+  outline: 2px solid var(--semi-color-focus-border);
+  outline-offset: -2px;
+}
+
+.tab-style-picker__label {
+  overflow: hidden;
+  color: var(--semi-color-text-1);
+  font-size: 12px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-style-picker__option--active .tab-style-picker__label {
+  color: var(--semi-color-primary);
+  font-weight: 500;
+}
+
+/* 迷你窗口：标签栏 + 内容区（三行示意文本在内容区内垂直居中）。
+   方位跟随「标签栏位置」（data-position）与「折叠垂直页签」（data-collapsed），与实际页签栏一一对应 */
+.tab-style-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: var(--tab-preview-height);
+  overflow: hidden;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-small);
+  background: var(--color-content-bg);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.tab-style-preview::after {
+  content: '';
+  flex: 1;
+  margin: 0 8px;
+  background:
+    linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)) no-repeat 0 calc(50% - 6px) / 100% 3px,
+    linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)) no-repeat 0 50% / 80% 3px,
+    linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)) no-repeat 0 calc(50% + 6px) / 50% 3px;
+}
+
+.tab-style-picker__option:hover .tab-style-preview {
+  border-color: var(--semi-color-primary-light-hover);
+}
+
+.tab-style-picker__option--active .tab-style-preview {
+  border-color: var(--semi-color-primary);
+  box-shadow: 0 0 0 1px var(--semi-color-primary);
+}
+
+.tab-style-preview__bar {
+  display: flex;
+  flex-shrink: 0;
+  height: 16px;
+  padding: 0 6px;
+  background: var(--color-header-bg);
+}
+
+.tab-style-preview__tabs {
+  display: flex;
+  gap: 2px;
+}
+
+/* 页签：一道短横线代表标题（折叠时为小方块代表图标），颜色 / 底色 / 位置经变量按风格与方位覆盖 */
+.tab-style-preview__tab {
+  --preview-text: var(--semi-color-text-3);
+  --preview-bg: transparent;
+  --preview-text-pos: center;
+  --preview-text-size: 10px 3px;
+
+  position: relative;
+  width: 16px;
+  background: linear-gradient(var(--preview-text), var(--preview-text)) var(--preview-text-pos) / var(--preview-text-size) no-repeat, var(--preview-bg);
+}
+
+.tab-style-preview__tab--active {
+  --preview-text: var(--semi-color-primary);
+}
+
+/* ── 横向（顶部）：各风格 ── */
+
+/* 线条 */
+.tab-style-preview[data-tab-style="line"] .tab-style-preview__tabs {
+  gap: 4px;
+}
+
+.tab-style-preview[data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 -2px 0 var(--semi-color-primary);
+}
+
+/* 分段 / 胶囊 / 描边：页签浮于栏内，三者页签同高（10px） */
+.tab-style-preview[data-tab-style="pill"] .tab-style-preview__bar,
+.tab-style-preview[data-tab-style="outline"] .tab-style-preview__bar {
+  padding: 3px 6px;
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__bar {
+  padding: 2px 6px;
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__tabs {
+  gap: 0;
+  padding: 1px;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-fill-1);
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__tab {
+  border-radius: var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__tab--active {
+  --preview-bg: var(--semi-color-bg-3);
+  box-shadow: 0 1px 2px var(--semi-color-shadow), 0 1px 3px var(--semi-color-shadow);
+}
+
+.tab-style-preview[data-tab-style="pill"] .tab-style-preview__tab {
+  border-radius: 999px;
+}
+
+.tab-style-preview[data-tab-style="pill"] .tab-style-preview__tab--active {
+  --preview-text: #fff;
+  --preview-bg: var(--semi-color-primary);
+}
+
+.tab-style-preview[data-tab-style="outline"] .tab-style-preview__tab {
+  border-radius: var(--semi-border-radius-small);
+  box-shadow: inset 0 0 0 1px var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="outline"] .tab-style-preview__tab--active {
+  --preview-bg: var(--semi-color-primary-light-default);
+  box-shadow: inset 0 0 0 1px var(--semi-color-primary);
+}
+
+/* 卡片 / 浏览器 / 编辑器：当前页签取内容区底色，与内容区连成一体 */
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__bar {
+  padding: 3px 6px 0;
+  box-shadow: inset 0 -1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__tabs,
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tabs {
+  gap: 1px;
+}
+
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__tab {
+  --preview-bg: var(--semi-color-fill-0);
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+}
+
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__tab--active {
+  --preview-bg: var(--color-content-bg);
+  box-shadow: inset 1px 1px 0 var(--semi-color-border), inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__bar,
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__bar {
+  /* 实际条带用 fill-0；缩略图尺寸下太淡，加深一档 */
+  background: linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)), var(--color-header-bg);
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__bar {
+  padding: 3px 9px 0;
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active {
+  --preview-bg: var(--color-content-bg);
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+}
+
+/* 当前页签两侧连向内容区的外凹圆弧 */
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::before {
+  left: -4px;
+  background: radial-gradient(circle at 0 0, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  right: -4px;
+  background: radial-gradient(circle at 100% 0, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__bar {
+  padding: 0;
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__tabs {
+  gap: 0;
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__tab {
+  width: 20px;
+  box-shadow: inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__tab--active {
+  --preview-bg: var(--color-content-bg);
+  box-shadow: inset 0 2px 0 var(--semi-color-primary), inset -1px 0 0 var(--semi-color-border);
+}
+
+/* ── 底部：标签栏在下，标记与连体造型翻转朝向内容区 ── */
+.tab-style-preview[data-position="bottom"] {
+  flex-direction: column-reverse;
+}
+
+.tab-style-preview[data-position="bottom"] .tab-style-preview__bar {
+  box-shadow: inset 0 1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__bar,
+.tab-style-preview[data-position="bottom"][data-tab-style="editor"] .tab-style-preview__bar {
+  box-shadow: none;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 2px 0 var(--semi-color-primary);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="card"] .tab-style-preview__bar {
+  padding: 0 6px 3px;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="card"] .tab-style-preview__tab {
+  border-radius: 0 0 var(--semi-border-radius-small) var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="card"] .tab-style-preview__tab--active {
+  box-shadow: inset 1px -1px 0 var(--semi-color-border), inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__bar {
+  padding: 0 9px 3px;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active {
+  border-radius: 0 0 var(--semi-border-radius-small) var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  top: 0;
+  bottom: auto;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::before {
+  background: radial-gradient(circle at 0 100%, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  background: radial-gradient(circle at 100% 100%, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="editor"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 -2px 0 var(--semi-color-primary), inset -1px 0 0 var(--semi-color-border);
+}
+
+/* ── 左右：标签栏为侧边一列，页签为行；分界线画在贴内容一侧 ── */
+.tab-style-preview[data-position="left"] {
+  flex-direction: row;
+}
+
+.tab-style-preview[data-position="right"] {
+  flex-direction: row-reverse;
+}
+
+.tab-style-preview[data-position="left"]::after,
+.tab-style-preview[data-position="right"]::after {
+  margin: 0 6px;
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"] .tab-style-preview__bar {
+  flex-direction: column;
+  width: 28px;
+  height: auto;
+  padding: 4px 3px;
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__bar {
+  box-shadow: inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="right"] .tab-style-preview__bar {
+  box-shadow: inset 1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__tabs,
+.tab-style-preview[data-position="right"] .tab-style-preview__tabs {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__tab,
+.tab-style-preview[data-position="right"] .tab-style-preview__tab {
+  --preview-text-pos: 4px 50%;
+  --preview-text-size: 12px 3px;
+
+  width: auto;
+  height: 9px;
+}
+
+/* 线条：行撑满栏宽，指示线贴住分界线 */
+.tab-style-preview[data-position="left"][data-tab-style="line"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"][data-tab-style="line"] .tab-style-preview__bar,
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__bar {
+  padding: 4px 0;
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset -2px 0 0 var(--semi-color-primary);
+}
+
+.tab-style-preview[data-position="right"][data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset 2px 0 0 var(--semi-color-primary);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="segment"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"][data-tab-style="segment"] .tab-style-preview__bar {
+  padding: 3px;
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="segment"] .tab-style-preview__tabs,
+.tab-style-preview[data-position="right"][data-tab-style="segment"] .tab-style-preview__tabs {
+  gap: 0;
+}
+
+/* 卡片 / 浏览器：退化为行，当前行取内容区底色 */
+.tab-style-preview[data-position="left"][data-tab-style="card"] .tab-style-preview__tab,
+.tab-style-preview[data-position="right"][data-tab-style="card"] .tab-style-preview__tab,
+.tab-style-preview[data-position="left"][data-tab-style="chrome"] .tab-style-preview__tab--active,
+.tab-style-preview[data-position="right"][data-tab-style="chrome"] .tab-style-preview__tab--active {
+  border-radius: var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="card"] .tab-style-preview__tab--active,
+.tab-style-preview[data-position="right"][data-tab-style="card"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 0 0 1px var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-position="left"][data-tab-style="chrome"] .tab-style-preview__tab--active::after,
+.tab-style-preview[data-position="right"][data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-position="right"][data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  display: none;
+}
+
+/* 编辑器：行以横线分隔，主题色标记在外侧（左栏在左、右栏在右） */
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__tabs,
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__tabs {
+  gap: 0;
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__tab,
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__tab {
+  height: 10px;
+  box-shadow: inset 0 -1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__tab--active {
+  box-shadow: inset 2px 0 0 var(--semi-color-primary), inset 0 -1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__tab--active {
+  box-shadow: inset -2px 0 0 var(--semi-color-primary), inset 0 -1px 0 var(--semi-color-border);
+}
+
+/* ── 折叠垂直页签：窄图标栏，页签为正方形图块，标题换成图标小方块 ── */
+.tab-style-preview[data-collapsed] .tab-style-preview__bar {
+  width: 14px;
+  padding: 4px 2px;
+}
+
+.tab-style-preview[data-collapsed] .tab-style-preview__tab {
+  --preview-text-pos: center;
+  --preview-text-size: 4px 4px;
+
+  height: 10px;
+}
+
+.tab-style-preview[data-collapsed][data-tab-style="line"] .tab-style-preview__bar,
+.tab-style-preview[data-collapsed][data-tab-style="editor"] .tab-style-preview__bar {
+  padding: 4px 0;
+}
+
+.tab-style-preview[data-collapsed][data-tab-style="segment"] .tab-style-preview__bar {
+  padding: 3px 2px;
+}
+
+.tab-style-preview[data-collapsed][data-tab-style="segment"] .tab-style-preview__tab {
+  height: 8px;
+}
+
 .admin-tabs-bar {
+  /* 页签栏度量：风格、紧凑与方位只改这几个变量，属性只在下方基础规则里写一次。
+     各风格的取值都让栏高与线条风格一致（常规 38px / 紧凑 30px），切换风格时内容区不跳动。 */
+  --tabs-gap: 16px;
+  --tabs-padding: 0 16px;
+  --tab-padding-y: 10px;
+  --tab-padding-x: 0px;
+  --tab-font-size: 13px;
+
   display: flex;
   align-items: stretch;
   background: var(--color-header-bg);
@@ -1160,9 +1606,11 @@
 .admin-tabs-bar__scroll {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0 16px;
+  gap: var(--tabs-gap);
+  padding: var(--tabs-padding);
   overflow-x: auto;
+  /* 页签进出场动画的位移不应撑出纵向滚动条 */
+  overflow-y: hidden;
   flex: 1;
   min-width: 0;
 }
@@ -1183,8 +1631,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 10px 0;
-  font-size: 13px;
+  padding: var(--tab-padding-y) var(--tab-padding-x);
+  font-size: var(--tab-font-size);
   color: var(--color-text-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -1241,10 +1689,12 @@
     overflow: hidden;
     transition: max-height 0.28s ease 0.45s, margin-bottom 0.28s ease 0.45s, border-color 0.2s ease 0.45s;
   }
-  /* 收起态：隐藏各标签风格的栏底边框，并用负边距把下方内容上拉贴紧 */
+  /* 收起态：隐藏各标签风格的栏底边框 / 底线 / 条带底色，并用负边距把下方内容上拉贴紧 */
   .admin-tabs-bar--autohide:not(:hover):not(:focus-within) {
     margin-bottom: -8px;
     border-bottom-color: transparent;
+    background-image: none;
+    box-shadow: none;
   }
   .admin-tabs-bar--autohide .admin-tabs-bar__scroll,
   .admin-tabs-bar--autohide .admin-tabs-bar__switcher {
@@ -1310,83 +1760,160 @@
   }
 }
 
-/* ── 卡片风格 ── */
-.admin-tabs-bar[data-tab-style="card"] {
-  border-bottom: 1px solid var(--semi-color-border);
+/* ── 标签页风格：线条即上方基础规则，其余风格只声明差异 ──
+   分段 / 胶囊 / 描边：页签浮于标签栏；
+   卡片 / 浏览器 / 编辑器：当前页签取内容区底色，与内容区连成一体。 */
+
+/* ── 分段：浅灰轨道包住全部页签，当前页签浮起（与 Semi 按钮式单选组同一套 token） ── */
+.admin-tabs-bar[data-tab-style="segment"] {
+  --tabs-gap: 2px;
+  --tabs-padding: 2px;
+  --tab-padding-y: 4px;
+  --tab-padding-x: 12px;
 }
 
-.admin-tabs-bar[data-tab-style="card"] .admin-tabs-bar__scroll {
-  gap: 2px;
-  padding: 0 8px;
-  align-items: flex-end;
-}
-
-[data-tab-style="card"] .admin-tab-item {
-  padding: 8px 14px;
-  margin-top: 4px;
-  border-radius: var(--semi-border-radius-medium) var(--semi-border-radius-medium) 0 0;
-  border: 1px solid transparent;
-  border-bottom: none;
+.admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  flex: 0 1 auto;
+  margin: 4px 12px;
+  border-radius: var(--semi-border-radius-medium);
   background: var(--semi-color-fill-0);
-  margin-bottom: -1px;
-  transition: background 0.15s, border-color 0.15s;
 }
 
-[data-tab-style="card"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+/* 轨道只包住页签，切换器仍贴栏尾 */
+.admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__switcher {
+  margin-left: auto;
+}
+
+[data-tab-style="segment"] .admin-tab-item {
+  border-radius: var(--semi-border-radius-small);
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+[data-tab-style="segment"] .admin-tab-item:hover:not(.admin-tab-item--active) {
   background: var(--semi-color-fill-1);
+  color: var(--color-text);
 }
 
-[data-tab-style="card"] .admin-tab-item--active::after {
-  display: none;
+[data-tab-style="segment"] .admin-tab-item--active {
+  background: var(--semi-color-bg-3);
+  box-shadow: 0 1px 2px var(--semi-color-shadow), 0 1px 4px var(--semi-color-shadow);
 }
 
-[data-tab-style="card"] .admin-tab-item--active {
-  background: var(--color-content-bg);
-  border-color: var(--semi-color-border);
-  color: var(--semi-color-primary);
-  font-weight: 500;
+/* ── 胶囊：当前页签主题色实底 ── */
+.admin-tabs-bar[data-tab-style="pill"] {
+  --tabs-gap: 4px;
+  --tabs-padding: 4px 12px;
+  --tab-padding-y: 6px;
+  --tab-padding-x: 14px;
 }
 
-/* ── 胶囊风格 ── */
-.admin-tabs-bar[data-tab-style="pill"] .admin-tabs-bar__scroll {
-  gap: 4px;
-  padding: 5px 12px;
-}
-
-/* stylelint-disable-next-line no-descending-specificity */
 [data-tab-style="pill"] .admin-tab-item {
   border-radius: 999px;
-  padding: 6px 14px;
   transition: background 0.15s, color 0.15s;
 }
 
-[data-tab-style="pill"] .admin-tab-item::after {
-  display: none;
+[data-tab-style="pill"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+  color: var(--color-text);
 }
 
 [data-tab-style="pill"] .admin-tab-item--active {
   background: var(--semi-color-primary);
   color: #fff;
-  font-weight: 500;
 }
 
-[data-tab-style="pill"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+/* 主题色实底上关闭按钮与固定标记改为反白：默认的次要文字色看不清，主题色图钉直接隐形 */
+[data-tab-style="pill"] .admin-tab-item--active .admin-tab-item__close,
+[data-tab-style="pill"] .admin-tab-item--active .admin-tab-item__pin {
+  color: inherit;
+}
+
+[data-tab-style="pill"] .admin-tab-item--active .admin-tab-item__close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ── 描边：每个页签独立描边，当前页签主题色描边 ── */
+.admin-tabs-bar[data-tab-style="outline"] {
+  --tabs-gap: 6px;
+  --tabs-padding: 4px 12px;
+  --tab-padding-y: 5px;
+  --tab-padding-x: 12px;
+}
+
+[data-tab-style="outline"] .admin-tab-item {
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+[data-tab-style="outline"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  border-color: var(--semi-color-text-3);
+  color: var(--color-text);
+}
+
+[data-tab-style="outline"] .admin-tab-item--active {
+  border-color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+
+/* 靠底色 / 描边标记当前页签的风格不画下划线 */
+[data-tab-style="segment"] .admin-tab-item::after,
+[data-tab-style="pill"] .admin-tab-item::after,
+[data-tab-style="outline"] .admin-tab-item::after,
+[data-tab-style="card"] .admin-tab-item::after {
+  display: none;
+}
+
+/* ── 卡片：经典卡片页签，当前页签与内容区相连 ── */
+.admin-tabs-bar[data-tab-style="card"] {
+  --tabs-gap: 4px;
+  --tabs-padding: 5px 8px 0;
+  --tab-padding-y: 7px;
+  --tab-padding-x: 14px;
+  /* 栏底分隔线画在栏内（inset 阴影）：当前页签的不透明底色正好盖住它，与内容区连成一体，
+     不必用负外边距压住栏的边框（那会撑出滚动区的纵向滚动条） */
+  box-shadow: inset 0 -1px 0 var(--semi-color-border);
+}
+
+.admin-tabs-bar[data-tab-style="card"] .admin-tabs-bar__scroll {
+  align-items: flex-end;
+}
+
+[data-tab-style="card"] .admin-tab-item {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--semi-border-radius-medium) var(--semi-border-radius-medium) 0 0;
   background: var(--semi-color-fill-0);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
-/* ── Chrome 风格（现行 Chrome：激活标签连体式圆弧 + 悬停浮动圆角矩形） ── */
+[data-tab-style="card"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-1);
+  color: var(--color-text);
+}
+
+[data-tab-style="card"] .admin-tab-item--active {
+  border-color: var(--semi-color-border);
+  background: var(--color-content-bg);
+}
+
+/* ── 浏览器（Chrome）：页签条深一档，当前页签取内容区底色，底部以外凹圆弧与内容区相连 ── */
 .admin-tabs-bar[data-tab-style="chrome"] {
-  border-bottom: 1px solid var(--semi-color-border);
+  --tabs-gap: 0px;
+  --tabs-padding: 6px 16px 0;
+  --tab-padding-y: 5px;
+  --tab-padding-x: 14px;
+  /* 未激活页签与条带底边的留白；激活页签用等量内边距补齐，直达内容区 */
+  --chrome-tab-gap: 4px;
+  background-image: linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0));
 }
 
 .admin-tabs-bar[data-tab-style="chrome"] .admin-tabs-bar__scroll {
-  gap: 0;
-  padding: 0 16px;
+  align-items: flex-end;
 }
 
 [data-tab-style="chrome"] .admin-tab-item {
-  padding: 5px 14px;
-  margin: 6px 3px 4px;
+  margin: 0 3px var(--chrome-tab-gap);
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- Chrome 造型值：与激活标签顶角、径向渐变圆弧半径耦合，不随圆角偏好缩放 */
   border-radius: 10px;
   transition: background 0.15s, color 0.15s;
@@ -1414,19 +1941,18 @@
 /* 悬停：上下留空的浮动圆角矩形高亮 */
 [data-tab-style="chrome"] .admin-tab-item:hover:not(.admin-tab-item--active) {
   background: var(--semi-color-fill-0);
+  color: var(--color-text);
 }
 
-/* 激活：连体式——底部与内容区融合，顶部圆角，底部两侧外凹圆弧 */
-/* 注：选择器带 .admin-tabs-bar__scroll 提升特异性，确保 ::before 圆弧不被上方分隔线规则覆盖 */
+/* 激活：连体式——取内容区底色、顶部圆角、底部两侧外凹圆弧 */
+/* 注：圆弧选择器带 .admin-tabs-bar__scroll 提升特异性，确保 ::before 圆弧不被上方分隔线规则覆盖 */
 [data-tab-style="chrome"] .admin-tab-item--active {
   z-index: 1;
   margin-bottom: 0;
-  padding-bottom: 9px;
+  padding-bottom: calc(var(--tab-padding-y) + var(--chrome-tab-gap));
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- Chrome 造型值：与径向渐变圆弧半径 10px 耦合 */
   border-radius: 10px 10px 0 0;
-  background: var(--semi-color-primary-light-default);
-  color: var(--semi-color-primary);
-  font-weight: 500;
+  background: var(--color-content-bg);
 }
 
 [data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before,
@@ -1444,149 +1970,53 @@
 [data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before {
   display: block;
   left: -10px;
-  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--semi-color-primary-light-default) 10px);
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--color-content-bg) 10px);
 }
 
 [data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
   left: auto;
   right: -10px;
-  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--semi-color-primary-light-default) 10px);
+  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--color-content-bg) 10px);
 }
 
-/* ── 极简风格：纯文本，无背景、无下划线，仅颜色 + 字重区分 ── */
-.admin-tabs-bar[data-tab-style="minimal"] .admin-tabs-bar__scroll {
-  gap: 16px;
-  padding: 0 16px;
+/* ── 编辑器（VS Code）：平铺页签以竖线分隔，当前页签取内容区底色，外侧主题色标记 ── */
+.admin-tabs-bar[data-tab-style="editor"] {
+  --tabs-gap: 0px;
+  --tabs-padding: 0;
+  --tab-padding-x: 14px;
+  background-image: linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0));
 }
 
-/* stylelint-disable-next-line no-descending-specificity */
-[data-tab-style="minimal"] .admin-tab-item {
-  padding: 10px 0;
-  background: none;
-  border-radius: 0;
-}
-
-[data-tab-style="minimal"] .admin-tab-item::after {
-  display: none;
-}
-
-[data-tab-style="minimal"] .admin-tab-item--active {
-  color: var(--semi-color-primary);
-  font-weight: 500;
-}
-
-[data-tab-style="minimal"] .admin-tab-item:hover:not(.admin-tab-item--active) {
-  color: var(--semi-color-text-0);
-  background: none;
-}
-
-/* ── 分段式：沿用页签栏底色，每个页签为浅灰分段块，激活段以主题浅色高亮 ── */
-.admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__scroll {
-  gap: 4px;
-  padding: 5px 12px;
-}
-
-/* stylelint-disable-next-line no-descending-specificity */
-[data-tab-style="segment"] .admin-tab-item {
-  padding: 5px 14px;
-  border-radius: var(--semi-border-radius-medium);
-  background: var(--semi-color-fill-0);
+[data-tab-style="editor"] .admin-tab-item {
+  border-right: 1px solid var(--semi-color-border);
   transition: background 0.15s, color 0.15s;
 }
 
-[data-tab-style="segment"] .admin-tab-item::after {
-  display: none;
+[data-tab-style="editor"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+  color: var(--color-text);
 }
 
-[data-tab-style="segment"] .admin-tab-item--active {
-  background: var(--semi-color-primary-light-default);
-  color: var(--semi-color-primary);
-  font-weight: 500;
+[data-tab-style="editor"] .admin-tab-item--active {
+  background: var(--color-content-bg);
 }
 
-[data-tab-style="segment"] .admin-tab-item:hover:not(.admin-tab-item--active) {
-  background: var(--semi-color-fill-1);
-  color: var(--semi-color-text-0);
-}
-
-/* ── 方块式：直角小方块，描边高亮 ── */
-.admin-tabs-bar[data-tab-style="block"] .admin-tabs-bar__scroll {
-  gap: 6px;
-  padding: 5px 12px;
-}
-
-/* stylelint-disable-next-line no-descending-specificity */
-[data-tab-style="block"] .admin-tab-item {
-  padding: 5px 12px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: var(--semi-border-radius-small);
-  background: transparent;
-}
-
-[data-tab-style="block"] .admin-tab-item::after {
-  display: none;
-}
-
-[data-tab-style="block"] .admin-tab-item--active {
-  border-color: var(--semi-color-primary);
-  background: var(--semi-color-primary-light-default);
-  color: var(--semi-color-primary);
-  font-weight: 500;
-}
-
-[data-tab-style="block"] .admin-tab-item:hover:not(.admin-tab-item--active) {
-  border-color: var(--semi-color-text-3);
-  color: var(--semi-color-text-0);
-}
-
-/* ── 短线式：激活页签下方一条居中短横线 ── */
-.admin-tabs-bar[data-tab-style="shortline"] .admin-tabs-bar__scroll {
-  gap: 16px;
-  padding: 0 16px;
-}
-
-[data-tab-style="shortline"] .admin-tab-item--active::after {
-  left: 50%;
-  width: 20px;
-  transform: translateX(-50%);
-}
-
-/* ── 圆点式：激活页签下方一颗小圆点 ── */
-.admin-tabs-bar[data-tab-style="dot"] .admin-tabs-bar__scroll {
-  gap: 16px;
-  padding: 0 16px;
-}
-
-[data-tab-style="dot"] .admin-tab-item--active::after {
-  left: 50%;
-  bottom: 2px;
-  width: 4px;
-  height: 4px;
-  transform: translateX(-50%);
-  border-radius: 999px;
-}
-
-/* ── 顶线式：VS Code 式激活页签顶部主题色线 ── */
-.admin-tabs-bar[data-tab-style="topline"] .admin-tabs-bar__scroll {
-  gap: 16px;
-  padding: 0 16px;
-}
-
-[data-tab-style="topline"] .admin-tab-item--active::after {
+[data-tab-style="editor"] .admin-tab-item--active::after {
   top: 0;
   bottom: auto;
+  border-radius: 0;
 }
 
 /* ── 紧凑模式：降低页签栏高度，同时保留足够的点击空间 ── */
-.admin-tabs-bar--compact .admin-tabs-bar__scroll {
-  gap: 8px;
-  padding: 0 10px;
+.admin-tabs-bar--compact {
+  --tabs-gap: 8px;
+  --tabs-padding: 0 10px;
+  --tab-padding-y: 7px;
+  --tab-font-size: 12px;
 }
 
 .admin-tabs-bar--compact .admin-tab-item {
   gap: 3px;
-  padding: 7px 0;
-  font-size: 12px;
 }
 
 .admin-tabs-bar--compact .admin-tab-item__text {
@@ -1598,82 +2028,51 @@
   height: 14px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="card"] .admin-tabs-bar__scroll {
-  gap: 2px;
-  padding: 0 8px;
+.admin-tabs-bar--compact[data-tab-style="segment"] {
+  --tabs-gap: 2px;
+  --tabs-padding: 2px;
+  --tab-padding-y: 2px;
+  --tab-padding-x: 10px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="card"] .admin-tab-item {
-  padding: 6px 10px;
-  margin-top: 3px;
+.admin-tabs-bar--compact[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  margin: 3px 8px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="pill"] .admin-tabs-bar__scroll {
-  gap: 3px;
-  padding: 4px 8px;
+.admin-tabs-bar--compact[data-tab-style="pill"] {
+  --tabs-gap: 3px;
+  --tabs-padding: 3px 8px;
+  --tab-padding-y: 4px;
+  --tab-padding-x: 10px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="pill"] .admin-tab-item {
-  padding: 4px 10px;
+.admin-tabs-bar--compact[data-tab-style="outline"] {
+  --tabs-gap: 4px;
+  --tabs-padding: 3px 8px;
+  --tab-padding-y: 3px;
+  --tab-padding-x: 10px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="chrome"] .admin-tabs-bar__scroll {
-  gap: 0;
-  padding: 0 10px;
+.admin-tabs-bar--compact[data-tab-style="card"] {
+  --tabs-gap: 2px;
+  --tabs-padding: 3px 8px 0;
+  --tab-padding-y: 5px;
+  --tab-padding-x: 10px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="chrome"] .admin-tab-item {
-  padding: 4px 10px;
-  margin: 4px 2px 3px;
+.admin-tabs-bar--compact[data-tab-style="chrome"] {
+  --tabs-padding: 4px 10px 0;
+  --tab-padding-y: 3px;
+  --tab-padding-x: 10px;
 }
 
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="chrome"] .admin-tab-item--active {
-  padding-bottom: 7px;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="minimal"] .admin-tabs-bar__scroll {
-  gap: 12px;
-  padding: 0 10px;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="minimal"] .admin-tab-item {
-  padding: 7px 0;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="segment"] .admin-tabs-bar__scroll {
-  gap: 3px;
-  padding: 4px 8px;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="segment"] .admin-tab-item {
-  padding: 4px 10px;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="block"] .admin-tabs-bar__scroll {
-  gap: 4px;
-  padding: 4px 8px;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="block"] .admin-tab-item {
-  padding: 3px 10px;
-}
-
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="shortline"] .admin-tabs-bar__scroll,
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="dot"] .admin-tabs-bar__scroll,
-.admin-tabs-bar.admin-tabs-bar--compact[data-tab-style="topline"] .admin-tabs-bar__scroll {
-  gap: 12px;
-  padding: 0 10px;
+.admin-tabs-bar--compact[data-tab-style="editor"] {
+  --tab-padding-x: 10px;
 }
 
 /* ── 标签栏放底部：内容区在上、标签栏在下 ── */
 .admin-tabs-bar--bottom {
   border-top: 1px solid var(--semi-color-border);
-}
-
-.admin-tabs-bar--bottom[data-tab-style="card"],
-.admin-tabs-bar--bottom[data-tab-style="chrome"] {
-  border-top: 1px solid var(--semi-color-border);
-  border-bottom: none;
 }
 
 /* 激活指示线贴内容一侧：默认线条从底部移到顶部 */
@@ -1683,24 +2082,30 @@
   border-radius: 0 0 var(--semi-border-radius-small) var(--semi-border-radius-small);
 }
 
-.admin-tabs-bar--bottom[data-tab-style="dot"] .admin-tab-item--active::after,
-.admin-tabs-bar--bottom[data-tab-style="shortline"] .admin-tab-item--active::after {
-  top: 2px;
-  bottom: auto;
-}
-
-/* 顶线风格保持外侧描边语义：移到栏底部 */
-.admin-tabs-bar--bottom[data-tab-style="topline"] .admin-tab-item--active::after {
-  top: auto;
-  bottom: 0;
-}
-
-/* 卡片风格：开口朝上与内容融合 */
-.admin-tabs-bar--bottom[data-tab-style="card"] .admin-tab-item {
-  margin-top: -1px;
-  margin-bottom: 0;
-  border: 1px solid transparent;
+/* 与内容区相连的风格不画栏顶边框：卡片改画在栏内，浏览器 / 编辑器靠条带底色区分 */
+.admin-tabs-bar--bottom[data-tab-style="card"],
+.admin-tabs-bar--bottom[data-tab-style="chrome"],
+.admin-tabs-bar--bottom[data-tab-style="editor"] {
   border-top: none;
+}
+
+/* 卡片：开口朝上与内容融合 */
+.admin-tabs-bar--bottom[data-tab-style="card"] {
+  --tabs-padding: 0 8px 5px;
+  box-shadow: inset 0 1px 0 var(--semi-color-border);
+}
+
+.admin-tabs-bar--bottom.admin-tabs-bar--compact[data-tab-style="card"] {
+  --tabs-padding: 0 8px 3px;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="card"] .admin-tabs-bar__scroll {
+  align-items: flex-start;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="card"] .admin-tab-item {
+  border: 1px solid transparent;
+  border-top: 0;
   border-radius: 0 0 var(--semi-border-radius-medium) var(--semi-border-radius-medium);
 }
 
@@ -1708,12 +2113,27 @@
   border-color: var(--semi-color-border);
 }
 
-/* Chrome 风格：连体圆弧翻转朝上 */
+/* 浏览器：连体圆弧翻转朝上 */
+.admin-tabs-bar--bottom[data-tab-style="chrome"] {
+  --tabs-padding: 0 16px 6px;
+}
+
+.admin-tabs-bar--bottom.admin-tabs-bar--compact[data-tab-style="chrome"] {
+  --tabs-padding: 0 10px 4px;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll {
+  align-items: flex-start;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tab-item {
+  margin: var(--chrome-tab-gap) 3px 0;
+}
+
 .admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tab-item--active {
   margin-top: 0;
-  margin-bottom: 4px;
-  padding-top: 9px;
-  padding-bottom: 5px;
+  padding-top: calc(var(--tab-padding-y) + var(--chrome-tab-gap));
+  padding-bottom: var(--tab-padding-y);
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- Chrome 造型值：顶部规则 10px 10px 0 0 的垂直翻转，与径向渐变圆弧半径 10px 耦合 */
   border-radius: 0 0 10px 10px;
 }
@@ -1725,23 +2145,17 @@
 }
 
 .admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before {
-  background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--semi-color-primary-light-default) 10px);
+  background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--color-content-bg) 10px);
 }
 
 .admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
-  background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--semi-color-primary-light-default) 10px);
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--color-content-bg) 10px);
 }
 
-/* 紧凑模式 + 底部：保持融合所需的负边距与对称内边距 */
-.admin-tabs-bar--bottom.admin-tabs-bar--compact[data-tab-style="card"] .admin-tab-item {
-  margin-top: -1px;
-  margin-bottom: 0;
-  padding: 6px 10px;
-}
-
-.admin-tabs-bar--bottom.admin-tabs-bar--compact[data-tab-style="chrome"] .admin-tab-item--active {
-  padding-top: 7px;
-  padding-bottom: 4px;
+/* 编辑器：主题色标记保持在外侧（栏底） */
+.admin-tabs-bar--bottom[data-tab-style="editor"] .admin-tab-item--active::after {
+  top: auto;
+  bottom: 0;
 }
 
 /* 自动隐藏：底部模式向上收起，把手移到顶部 */
@@ -1767,11 +2181,31 @@
 
 .admin-tabs-bar--left,
 .admin-tabs-bar--right {
+  /* 栏宽只经此变量调整：紧凑 / 折叠改变量，自动隐藏展开时同样读它 */
+  --tabs-side-width: 152px;
+
   flex-direction: column;
-  width: 128px;
+  width: var(--tabs-side-width);
   flex-shrink: 0;
   border-top: none;
   border-bottom: none;
+}
+
+/* 垂直度量：放在各风格之后、以同等特异性覆盖横向取值；个别风格在下方再单独覆盖。
+   --tabs-inset 为页签行与栏边的留白，贴边指示线据此外移到栏边 */
+.admin-tabs-bar.admin-tabs-bar--left,
+.admin-tabs-bar.admin-tabs-bar--right {
+  --tabs-inset: 6px;
+  --tabs-gap: 2px;
+  --tabs-padding: var(--tabs-inset);
+  --tab-padding-y: 8px;
+  --tab-padding-x: 10px;
+}
+
+.admin-tabs-bar.admin-tabs-bar--compact.admin-tabs-bar--left,
+.admin-tabs-bar.admin-tabs-bar--compact.admin-tabs-bar--right {
+  --tab-padding-y: 6px;
+  --tab-padding-x: 8px;
 }
 
 .admin-tabs-bar--left {
@@ -1784,16 +2218,14 @@
 
 .admin-tabs-bar--left.admin-tabs-bar--compact,
 .admin-tabs-bar--right.admin-tabs-bar--compact {
-  width: 116px;
+  --tabs-side-width: 136px;
 }
 
-/* 纵向滚动区 */
-.admin-tabs-bar--left .admin-tabs-bar__scroll,
-.admin-tabs-bar--right .admin-tabs-bar__scroll {
+/* 纵向滚动区（特异性高于各风格的横向对齐规则） */
+.admin-tabs-bar.admin-tabs-bar--left .admin-tabs-bar__scroll,
+.admin-tabs-bar.admin-tabs-bar--right .admin-tabs-bar__scroll {
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
-  padding: 6px;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -1807,7 +2239,6 @@
 /* 页签行：标题撑满、关闭按钮贴右 */
 .admin-tabs-bar--left .admin-tab-item,
 .admin-tabs-bar--right .admin-tab-item {
-  padding: 8px 8px;
   border-radius: var(--semi-border-radius-medium);
 }
 
@@ -1845,86 +2276,78 @@
   border-radius: 0 var(--semi-border-radius-small) var(--semi-border-radius-small) 0;
 }
 
-/* 短线 / 圆点：侧边居中 */
-.admin-tabs-bar--left[data-tab-style="shortline"] .admin-tab-item--active::after,
-.admin-tabs-bar--right[data-tab-style="shortline"] .admin-tab-item--active::after {
-  top: 50%;
-  bottom: auto;
-  height: 20px;
-  transform: translateY(-50%);
+/* 线条：指示线越过行留白贴住栏与内容区的分界线（与横向时下划线贴住栏底一致）；行悬停给底色 */
+.admin-tabs-bar--left[data-tab-style="line"] .admin-tab-item--active::after {
+  right: calc(-1 * var(--tabs-inset));
 }
 
-.admin-tabs-bar--left[data-tab-style="dot"] .admin-tab-item--active::after,
-.admin-tabs-bar--right[data-tab-style="dot"] .admin-tab-item--active::after {
-  top: 50%;
-  bottom: auto;
-  width: 4px;
-  height: 4px;
-  transform: translateY(-50%);
+.admin-tabs-bar--right[data-tab-style="line"] .admin-tab-item--active::after {
+  left: calc(-1 * var(--tabs-inset));
+}
+
+.admin-tabs-bar--left[data-tab-style="line"] .admin-tab-item:hover:not(.admin-tab-item--active),
+.admin-tabs-bar--right[data-tab-style="line"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+}
+
+/* 描边 / 卡片：行有上下 1px 边框，内边距各减 1px，行高与其他风格一致 */
+.admin-tabs-bar--left[data-tab-style="outline"],
+.admin-tabs-bar--right[data-tab-style="outline"],
+.admin-tabs-bar--left[data-tab-style="card"],
+.admin-tabs-bar--right[data-tab-style="card"] {
+  --tab-padding-y: 7px;
+}
+
+.admin-tabs-bar--compact.admin-tabs-bar--left[data-tab-style="outline"],
+.admin-tabs-bar--compact.admin-tabs-bar--right[data-tab-style="outline"],
+.admin-tabs-bar--compact.admin-tabs-bar--left[data-tab-style="card"],
+.admin-tabs-bar--compact.admin-tabs-bar--right[data-tab-style="card"] {
+  --tab-padding-y: 5px;
+}
+
+/* 分段：轨道竖排，只包住页签；切换器沉底 */
+.admin-tabs-bar--left[data-tab-style="segment"],
+.admin-tabs-bar--right[data-tab-style="segment"] {
+  --tabs-padding: 2px;
+}
+
+.admin-tabs-bar--left[data-tab-style="segment"] .admin-tabs-bar__scroll,
+.admin-tabs-bar--right[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  margin: 6px;
+}
+
+.admin-tabs-bar--left[data-tab-style="segment"] .admin-tabs-bar__switcher,
+.admin-tabs-bar--right[data-tab-style="segment"] .admin-tabs-bar__switcher {
+  margin-top: auto;
+  margin-left: 0;
+}
+
+/* 胶囊：保持胶囊行 */
+.admin-tabs-bar--left[data-tab-style="pill"] .admin-tab-item,
+.admin-tabs-bar--right[data-tab-style="pill"] .admin-tab-item {
   border-radius: 999px;
 }
 
-/* 顶线风格保持外侧描边语义：左栏在左、右栏在右 */
-.admin-tabs-bar--left[data-tab-style="topline"] .admin-tab-item--active::after {
-  left: 0;
-  right: auto;
-}
-
-.admin-tabs-bar--right[data-tab-style="topline"] .admin-tab-item--active::after {
-  left: auto;
-  right: 0;
-}
-
-/* 卡片风格：取消上下融合，退化为描边行 */
+/* 卡片：取消与内容区的上下融合，退化为卡片行 */
 .admin-tabs-bar--left[data-tab-style="card"],
 .admin-tabs-bar--right[data-tab-style="card"] {
-  border-bottom: none;
+  box-shadow: none;
 }
 
 .admin-tabs-bar--left[data-tab-style="card"] .admin-tab-item,
 .admin-tabs-bar--right[data-tab-style="card"] .admin-tab-item {
-  margin: 0;
-  border: 1px solid transparent;
-  border-radius: var(--semi-border-radius-medium);
-  background: transparent;
+  border-bottom: 1px solid transparent;
 }
 
-.admin-tabs-bar--left[data-tab-style="card"] .admin-tab-item--active,
-.admin-tabs-bar--right[data-tab-style="card"] .admin-tab-item--active {
-  border-color: var(--semi-color-border);
-  background: var(--color-content-bg);
-}
-
-.admin-tabs-bar--left.admin-tabs-bar--compact[data-tab-style="card"] .admin-tab-item,
-.admin-tabs-bar--right.admin-tabs-bar--compact[data-tab-style="card"] .admin-tab-item {
-  margin: 0;
-  padding: 6px 10px;
-}
-
-/* Chrome 风格：取消连体圆弧与分隔线，退化为高亮行 */
-.admin-tabs-bar--left[data-tab-style="chrome"],
-.admin-tabs-bar--right[data-tab-style="chrome"] {
-  border-bottom: none;
-}
-
+/* 浏览器：取消连体圆弧与分隔线，当前行取内容区底色 */
 .admin-tabs-bar--left[data-tab-style="chrome"] .admin-tab-item,
 .admin-tabs-bar--right[data-tab-style="chrome"] .admin-tab-item {
   margin: 0;
-  padding: 8px 14px;
-  border-radius: var(--semi-border-radius-medium);
-  background: transparent;
 }
 
 .admin-tabs-bar--left[data-tab-style="chrome"] .admin-tab-item--active,
 .admin-tabs-bar--right[data-tab-style="chrome"] .admin-tab-item--active {
-  padding: 8px 14px;
-  background: var(--semi-color-primary-light-default);
-  color: var(--semi-color-primary);
-}
-
-.admin-tabs-bar--left.admin-tabs-bar--compact[data-tab-style="chrome"] .admin-tab-item--active,
-.admin-tabs-bar--right.admin-tabs-bar--compact[data-tab-style="chrome"] .admin-tab-item--active {
-  padding: 4px 10px;
+  padding-bottom: var(--tab-padding-y);
 }
 
 .admin-tabs-bar--left[data-tab-style="chrome"] .admin-tab-item + .admin-tab-item::before,
@@ -1934,6 +2357,33 @@
 .admin-tabs-bar--right[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before,
 .admin-tabs-bar--right[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
   display: none;
+}
+
+/* 编辑器：页签行以横线分隔，主题色标记保持在外侧（左栏在左、右栏在右） */
+.admin-tabs-bar--left[data-tab-style="editor"],
+.admin-tabs-bar--right[data-tab-style="editor"] {
+  --tabs-gap: 0px;
+  --tabs-padding: 0;
+  --tab-padding-x: 12px;
+}
+
+.admin-tabs-bar--left[data-tab-style="editor"] .admin-tab-item,
+.admin-tabs-bar--right[data-tab-style="editor"] .admin-tab-item {
+  border-right: 0;
+  border-bottom: 1px solid var(--semi-color-border);
+  border-radius: 0;
+}
+
+.admin-tabs-bar--left[data-tab-style="editor"] .admin-tab-item--active::after {
+  left: 0;
+  right: auto;
+  border-radius: 0;
+}
+
+.admin-tabs-bar--right[data-tab-style="editor"] .admin-tab-item--active::after {
+  left: auto;
+  right: 0;
+  border-radius: 0;
 }
 
 /* 切换器沉底：上边框、全宽 */
@@ -1968,17 +2418,11 @@
   .admin-tabs-bar--left.admin-tabs-bar--autohide:focus-within,
   .admin-tabs-bar--right.admin-tabs-bar--autohide:hover,
   .admin-tabs-bar--right.admin-tabs-bar--autohide:focus-within {
-    width: 128px;
+    width: var(--tabs-side-width);
     max-height: none;
     margin-left: 0;
     margin-right: 0;
     transition-delay: 0.05s;
-  }
-  .admin-tabs-bar--left.admin-tabs-bar--compact.admin-tabs-bar--autohide:hover,
-  .admin-tabs-bar--left.admin-tabs-bar--compact.admin-tabs-bar--autohide:focus-within,
-  .admin-tabs-bar--right.admin-tabs-bar--compact.admin-tabs-bar--autohide:hover,
-  .admin-tabs-bar--right.admin-tabs-bar--compact.admin-tabs-bar--autohide:focus-within {
-    width: 116px;
   }
   .admin-tabs-bar--left.admin-tabs-bar--autohide::after,
   .admin-tabs-bar--right.admin-tabs-bar--autohide::after {
@@ -1991,15 +2435,25 @@
   }
 }
 
-/* ── 垂直页签折叠态：图标栏（默认折叠，仿 Chrome）── */
+/* ── 垂直页签折叠态：图标栏（默认折叠，仿 Chrome）──
+   页签行为正方形图块：栏宽（含 1px 分界线）- 2 × 留白 = 图标 16px + 2 × 行内边距（常规 32px / 紧凑 28px） */
 .admin-tabs-bar--left.admin-tabs-bar--collapsed,
 .admin-tabs-bar--right.admin-tabs-bar--collapsed {
-  width: 36px;
+  --tabs-side-width: 45px;
 }
 
-.admin-tabs-bar--left.admin-tabs-bar--collapsed .admin-tabs-bar__scroll,
-.admin-tabs-bar--right.admin-tabs-bar--collapsed .admin-tabs-bar__scroll {
-  padding: 6px;
+.admin-tabs-bar--left.admin-tabs-bar--compact.admin-tabs-bar--collapsed,
+.admin-tabs-bar--right.admin-tabs-bar--compact.admin-tabs-bar--collapsed {
+  --tabs-side-width: 41px;
+}
+
+.admin-tabs-bar.admin-tabs-bar--collapsed {
+  --tab-padding-x: 0px;
+}
+
+/* 分段轨道自带 2px 内衬，外边距相应收窄，图块仍为正方形 */
+.admin-tabs-bar--collapsed[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  margin: 4px;
 }
 
 .admin-tabs-bar--collapsed .admin-tabs-bar__collapse {
@@ -2069,7 +2523,16 @@
 /* 折叠行：图标居中，标题 / 固定标记 / 关闭按钮隐藏（关闭走右键菜单与切换器） */
 .admin-tabs-bar--collapsed .admin-tab-item {
   justify-content: center;
-  padding: 8px 0;
+}
+
+/* 图标是折叠行唯一的内容：放大到 16px，取消常规行里的半透明弱化 */
+.admin-tabs-bar--collapsed .admin-tab-item__icon {
+  opacity: 1;
+}
+
+.admin-tabs-bar--collapsed .admin-tab-item__icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 .admin-tabs-bar--collapsed .admin-tab-item__text,
@@ -2082,16 +2545,6 @@
 .admin-tab-item__icon--fallback {
   font-size: 13px;
   font-weight: 600;
-}
-
-/* 自动隐藏展开时保持折叠宽度 */
-@media (hover: hover) {
-  .admin-tabs-bar--left.admin-tabs-bar--collapsed.admin-tabs-bar--autohide:hover,
-  .admin-tabs-bar--left.admin-tabs-bar--collapsed.admin-tabs-bar--autohide:focus-within,
-  .admin-tabs-bar--right.admin-tabs-bar--collapsed.admin-tabs-bar--autohide:hover,
-  .admin-tabs-bar--right.admin-tabs-bar--collapsed.admin-tabs-bar--autohide:focus-within {
-    width: 36px;
-  }
 }
 
 .admin-tab-item__icon {

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button, Dropdown, Input, InputNumber, Popover, Radio, RadioGroup, Select, SplitButtonGroup, Switch, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Copy, Download, Info } from 'lucide-react';
-import { LOADING_STYLE_OPTIONS, DARK_SURFACE_TONE_OPTIONS, UI_SCALE_OPTIONS, FONT_FAMILY_OPTIONS, DEFAULT_SIDEBAR_WIDTH, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX } from '@/hooks/usePreferences';
+import { LOADING_STYLE_OPTIONS, TAB_STYLE_OPTIONS, DARK_SURFACE_TONE_OPTIONS, UI_SCALE_OPTIONS, FONT_FAMILY_OPTIONS, DEFAULT_SIDEBAR_WIDTH, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX } from '@/hooks/usePreferences';
 import { clearAllListFilterSnapshots } from '@/lib/list-filter-memory';
-import type { NavLayout, TableSizePreference, RouteAnimation, BorderRadiusPreference, ScheduledDarkMode, TabStyle, TabSize, TabType, TabsPosition, DarkSurfaceTone, TopbarClockMode, UserDisplayMode, UserPreferences, UiScale, FontFamilyPreference, WeekStart, TimeDisplay, DoubleRailStyle } from '@/hooks/usePreferences';
+import type { NavLayout, TableSizePreference, RouteAnimation, BorderRadiusPreference, ScheduledDarkMode, TabSize, TabType, TabsPosition, DarkSurfaceTone, TopbarClockMode, UserDisplayMode, UserPreferences, UiScale, FontFamilyPreference, WeekStart, TimeDisplay, DoubleRailStyle } from '@/hooks/usePreferences';
 import { isScheduleTime } from '@/hooks/usePreferences';
 import type { ThemeMode } from '@/hooks/useTheme';
 import { THEME_COLOR_PRESETS } from '@/lib/theme-color';
@@ -11,6 +11,7 @@ import { SwatchColorPicker } from '@/components/SwatchColorPicker';
 import { confirmDanger } from '@/utils/confirm';
 import { LoadingIndicator } from '@/components/PageLoading';
 import { PreferenceControl, PreferenceSection } from '@/components/settings/SettingRow';
+import { useScrollPickerNav } from './useScrollPickerNav';
 import { preferenceDefinitionMap, type PreferencePath, type MultiSelectLayout } from '@zenith/shared/preferences';
 
 // 偏好设置面板各分区。所有分区组件都返回 Fragment，
@@ -183,40 +184,7 @@ export function PrefsAppearanceSection({
   themeColor: string;
   setThemeColor: (color: string) => void;
 }>) {
-  const loadingPickerRef = useRef<HTMLDivElement>(null);
-  const activeLoadingOptionRef = useRef<HTMLButtonElement>(null);
-  const [loadingPickerNav, setLoadingPickerNav] = useState({ canPrev: false, canNext: false });
-  const updateLoadingPickerNav = useCallback(() => {
-    const el = loadingPickerRef.current;
-    if (!el) return;
-    setLoadingPickerNav({
-      canPrev: el.scrollLeft > 1,
-      canNext: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
-    });
-  }, []);
-  useEffect(() => {
-    updateLoadingPickerNav();
-    const el = loadingPickerRef.current;
-    if (!el) return;
-    el.addEventListener('scroll', updateLoadingPickerNav, { passive: true });
-    return () => el.removeEventListener('scroll', updateLoadingPickerNav);
-  }, [updateLoadingPickerNav]);
-  // 当前选中的动画始终滚入可见区（初次打开即定位，不做平滑滚动避免与抽屉动效打架）。
-  // 这里只改挑选项容器自身的 scrollLeft：scrollIntoView 会连带滚动每一个可滚动祖先，
-  // 并推抽屉正文一起动——导航布局排在“外观”之前，一打开偏好设置就被拽到加载动画那一屏。
-  useEffect(() => {
-    const el = loadingPickerRef.current;
-    const active = activeLoadingOptionRef.current;
-    if (!el || !active) return;
-    const elRect = el.getBoundingClientRect();
-    const activeRect = active.getBoundingClientRect();
-    if (activeRect.left < elRect.left) el.scrollLeft -= elRect.left - activeRect.left;
-    else if (activeRect.right > elRect.right) el.scrollLeft += activeRect.right - elRect.right;
-  }, [preferences.loadingStyle]);
-  const scrollLoadingPicker = useCallback((direction: 1 | -1) => {
-    const el = loadingPickerRef.current;
-    if (el) el.scrollBy({ left: direction * el.clientWidth, behavior: 'smooth' });
-  }, []);
+  const loadingPicker = useScrollPickerNav(preferences.loadingStyle);
   return (
     <PreferenceSection title={prefSection('外观')}>
 
@@ -470,17 +438,17 @@ export function PrefsAppearanceSection({
             icon={<ChevronLeft size={14} />}
             aria-label="上一个加载动画"
             title="上一个"
-            disabled={!loadingPickerNav.canPrev}
-            onClick={() => scrollLoadingPicker(-1)}
+            disabled={!loadingPicker.nav.canPrev}
+            onClick={() => loadingPicker.scrollPage(-1)}
           />
-          <div className="loading-style-picker" ref={loadingPickerRef}>
+          <div className="loading-style-picker" ref={loadingPicker.scrollRef}>
           {LOADING_STYLE_OPTIONS.map((option) => {
             const isActive = preferences.loadingStyle === option.value;
             return (
               <button
                 type="button"
                 key={option.value}
-                ref={isActive ? activeLoadingOptionRef : undefined}
+                ref={isActive ? loadingPicker.activeRef : undefined}
                 className={`loading-style-picker__option${isActive ? ' loading-style-picker__option--active' : ''}`}
                 aria-pressed={isActive}
                 title={option.isDefault ? `${option.label}（默认）` : option.label}
@@ -503,8 +471,8 @@ export function PrefsAppearanceSection({
             icon={<ChevronRight size={14} />}
             aria-label="下一个加载动画"
             title="下一个"
-            disabled={!loadingPickerNav.canNext}
-            onClick={() => scrollLoadingPicker(1)}
+            disabled={!loadingPicker.nav.canNext}
+            onClick={() => loadingPicker.scrollPage(1)}
           />
         </div>
       </div>
@@ -1270,6 +1238,10 @@ export function PrefsTabsSection({
   setPreferences,
   prefsSearch,
 }: PrefsSectionBaseProps & Readonly<{ prefsSearch: string }>) {
+  const tabStylePicker = useScrollPickerNav(preferences.tabStyle);
+  // 风格缩略图跟随当前标签栏位置与折叠状态，所见即所得
+  const tabsPosition = preferences.tabsPosition ?? 'top';
+  const tabsCollapsed = (tabsPosition === 'left' || tabsPosition === 'right') && (preferences.sideTabsCollapsed ?? true);
   return (
     <PreferenceSection title={prefSection('标签页')}>
 
@@ -1456,27 +1428,61 @@ export function PrefsTabsSection({
       </div>
       </PreferenceControl>
       )}
-      {(preferences.enableTabs || !!prefsSearch.trim()) && matchesPref(['标签风格', '风格', '线条', '胶囊', '卡片', 'chrome', '谷歌', '极简', 'minimal', '分段', 'segment', '方块', 'block', '短线', 'shortline', '圆点', 'dot', '顶线', 'topline', '标签页', '标签'], 'tabStyle') && (
+      {/* 风格名直接取自选项表：增删风格不必再来这里补关键词 */}
+      {(preferences.enableTabs || !!prefsSearch.trim()) && matchesPref(['标签风格', '风格', '标签页', '标签', 'chrome', 'vscode', ...TAB_STYLE_OPTIONS.map((option) => option.label)], 'tabStyle') && (
       <PreferenceControl path="tabStyle">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span>标签页风格</span>
-        <Select
-          value={preferences.tabStyle ?? 'line'}
-          optionList={[
-            { value: 'line', label: '线条' },
-            { value: 'pill', label: '胶囊' },
-            { value: 'card', label: '卡片' },
-            { value: 'chrome', label: '谷歌' },
-            { value: 'minimal', label: '极简' },
-            { value: 'segment', label: '分段' },
-            { value: 'block', label: '方块' },
-            { value: 'shortline', label: '短线' },
-            { value: 'dot', label: '圆点' },
-            { value: 'topline', label: '顶线' },
-          ]}
-          onChange={(v) => setPreferences({ tabStyle: v as TabStyle })}
-          style={{ width: 120 }}
-        />
+      <div>
+        <div className="tab-style-picker__heading">标签页风格</div>
+        <div className="tab-style-picker__nav">
+          <Button
+            theme="borderless"
+            size="small"
+            className="tab-style-picker__nav-button"
+            icon={<ChevronLeft size={14} />}
+            aria-label="上一个标签页风格"
+            title="上一个"
+            disabled={!tabStylePicker.nav.canPrev}
+            onClick={() => tabStylePicker.scrollPage(-1)}
+          />
+          <div className="tab-style-picker" ref={tabStylePicker.scrollRef} role="radiogroup" aria-label="标签页风格">
+          {TAB_STYLE_OPTIONS.map((option) => {
+            const isActive = (preferences.tabStyle ?? 'line') === option.value;
+            return (
+              <button
+                type="button"
+                key={option.value}
+                ref={isActive ? tabStylePicker.activeRef : undefined}
+                role="radio"
+                aria-checked={isActive}
+                className={`tab-style-picker__option${isActive ? ' tab-style-picker__option--active' : ''}`}
+                title={`${option.label}${option.isDefault ? '（默认）' : ''}：${option.description}`}
+                onClick={() => setPreferences({ tabStyle: option.value })}
+              >
+                <span className="tab-style-preview" data-tab-style={option.value} data-position={tabsPosition} data-collapsed={tabsCollapsed || undefined} aria-hidden="true">
+                  <span className="tab-style-preview__bar">
+                    <span className="tab-style-preview__tabs">
+                      <span className="tab-style-preview__tab tab-style-preview__tab--active" />
+                      <span className="tab-style-preview__tab" />
+                      <span className="tab-style-preview__tab" />
+                    </span>
+                  </span>
+                </span>
+                <span className="tab-style-picker__label">{option.label}</span>
+              </button>
+            );
+          })}
+          </div>
+          <Button
+            theme="borderless"
+            size="small"
+            className="tab-style-picker__nav-button"
+            icon={<ChevronRight size={14} />}
+            aria-label="下一个标签页风格"
+            title="下一个"
+            disabled={!tabStylePicker.nav.canNext}
+            onClick={() => tabStylePicker.scrollPage(1)}
+          />
+        </div>
       </div>
       </PreferenceControl>
       )}

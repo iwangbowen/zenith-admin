@@ -89,7 +89,7 @@ const metadata: Record<PreferencePath, Entry> = {
   tabDoubleClickAction: { label: '双击标签行为', group: 'tabs', options: options(C.TAB_DOUBLE_CLICK_ACTIONS, ['刷新', '关闭', '无']), applicableWhen: tabs },
   tabsPosition: { label: '标签栏位置', group: 'tabs', options: options(C.TABS_POSITIONS, ['顶部', '底部', '左侧', '右侧']), applicableWhen: tabs },
   sideTabsCollapsed: { label: '折叠垂直页签', group: 'tabs', applicableWhen: { all: [tabs, { field: 'tabsPosition', in: ['left', 'right'] }] }, description: '左侧 / 右侧页签栏收起为图标栏，点击图标切换页面。' },
-  tabStyle: { label: '标签页风格', group: 'tabs', options: options(C.TAB_STYLES, ['线条', '胶囊', '卡片', '谷歌', '极简', '分段', '方块', '短线', '圆点', '顶线']), applicableWhen: tabs },
+  tabStyle: { label: '标签页风格', group: 'tabs', options: C.TAB_STYLE_OPTIONS, applicableWhen: tabs },
   tabAnimation: { label: '标签页动画', group: 'tabs', options: options(C.TAB_ANIMATIONS, ['无', '淡入', '滑入', '缩放']), applicableWhen: { all: [tabs, motion] } },
   routeAnimation: { label: '路由切换动画', group: 'tabs', options: options(C.ROUTE_ANIMATIONS, ['无', '淡入', '上滑', '左滑']), applicableWhen: motion },
   notificationSound: { label: '通知提示音', group: 'notifications', description: '浏览器首次播放前需要用户交互。' },

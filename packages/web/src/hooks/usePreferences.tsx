@@ -1,7 +1,7 @@
 import { useContext, createContext } from 'react';
 import type { PreferenceOverrides, PreferencePath, PreferencePolicy, UserPreferences } from '@zenith/shared/preferences';
 export {
-  defaultPreferences, LOADING_STYLES, LOADING_STYLE_OPTIONS, isLoadingStyle,
+  defaultPreferences, LOADING_STYLES, LOADING_STYLE_OPTIONS, isLoadingStyle, TAB_STYLE_OPTIONS,
   UI_SCALES, UI_SCALE_OPTIONS, FONT_FAMILIES, FONT_FAMILY_OPTIONS, TIME_DISPLAYS, WEEK_STARTS,
   DARK_SURFACE_TONES, DARK_SURFACE_TONE_OPTIONS, TOPBAR_CLOCK_MODES, SCHEDULED_DARK_MODES,
   isScheduleTime, isScheduledDarkNow, msUntilScheduleBoundary,
