@@ -227,7 +227,12 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     // CMS telemetry validates a signed published-page context and stable event IDs before anonymous ingest.
     // Observability v2 adds the public live/startup/readiness probes.
     // 微信投诉通知绑定各商户回调令牌，验签并解密后按同商户查询工单。
-    expect(publicOps.length).toBeLessThanOrEqual(74);
+    // 游客可以浏览会员活动目录与公示详情，参与与个人记录仍需会员认证。
+    const publicMarketingOps = publicOps.filter((op) => op.path.startsWith('/api/member/marketing/'));
+    expect(publicMarketingOps.map((op) => op.path).sort()).toEqual([
+      '/api/member/marketing/campaigns', '/api/member/marketing/campaigns/{id}',
+    ]);
+    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(74);
   });
 });
 

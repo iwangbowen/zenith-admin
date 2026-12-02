@@ -40,7 +40,7 @@ async function fulfillRewardWithin(tx: DbTransaction, campaignId: number, partic
         return `已发放 ${record.rewardPoints} 积分`;
       }
       if (record.prizeType === 'coupon' && record.rewardCouponId) {
-        await grantCouponInTx(rewardTx, record.rewardCouponId, record.memberId, source);
+        await grantCouponInTx(rewardTx, record.rewardCouponId, record.memberId, { ...source, allowClosing: true });
         return '优惠券已发放至会员账户';
       }
       throw new HTTPException(409, { message: '活动奖励配置不完整' });
@@ -56,6 +56,7 @@ async function fulfillRewardWithin(tx: DbTransaction, campaignId: number, partic
     recipients: [{ type: 'member', id: record.memberId }],
     vars: { campaignName: campaign.name, prizeName: record.prizeName ?? '活动奖励' },
     tenantId, dedupeKey: `marketing-award:${record.id}`,
+    subjectRefs: [{ type: 'member.member', key: String(record.memberId), role: 'primary' }],
   });
   const [granted] = await tx.update(marketingParticipations).set({ grantStatus: 'granted', grantNote })
     .where(eq(marketingParticipations.id, record.id)).returning();

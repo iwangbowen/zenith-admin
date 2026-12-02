@@ -29,6 +29,7 @@ const listRoute = defineContractRoute(memberMarketingContract.listPublic, {
   middleware: [optionalMemberSessionMiddleware],
   handler: async (c) => {
     const session = memberForPublicActivity(c.req.header('Authorization'));
+    c.header('Cache-Control', 'private, no-store');
     return c.json(okBody(await listPublicMarketingCampaigns(c.req.valid('query'), session?.tenantId ?? null)), 200);
   },
 });
@@ -37,6 +38,7 @@ const detailRoute = defineContractRoute(memberMarketingContract.campaign, {
   middleware: [optionalMemberSessionMiddleware],
   handler: async (c) => {
     const session = memberForPublicActivity(c.req.header('Authorization'));
+    c.header('Cache-Control', 'private, no-store');
     return c.json(okBody(await getPublicMarketingCampaign(c.req.valid('param').id, session?.tenantId ?? null, session?.memberId)), 200);
   },
 });

@@ -21,7 +21,7 @@ import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { exactTenantCondition, tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { buildShortUrl, ensureShortLink } from '../short-link/short-link.service';
-import { publishEventInTx } from '../../lib/domain-events';
+import { publishEventInTx, wakeEventConsumers } from '../../lib/domain-events';
 import { pickEntity } from '../../lib/entity-map';
 import type { DbExecutor } from '../../db/types';
 
@@ -382,7 +382,7 @@ export async function getPublicMarketingCampaign(id: number, tenantId: number | 
 }
 
 export async function drawMarketingLottery(campaignId: number, memberId: number, tenantId: number | null): Promise<MarketingDrawResult> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx): Promise<MarketingDrawResult> => {
     const [campaign] = await tx.select().from(marketingCampaigns).where(visibleCampaignWhere(campaignId, tenantId)).for('share');
     if (!campaign) throw new HTTPException(404, { message: '活动不存在' });
     if (!isActiveCampaign(campaign, new Date())) throw new HTTPException(400, { message: '活动未开始或已结束' });
@@ -427,6 +427,8 @@ export async function drawMarketingLottery(campaignId: number, memberId: number,
       remainingTimes: remainingLotteryEntries(campaign.perMemberLimit, campaign.dailyPerMemberLimit, totalUsed + 1, todayUsed + 1),
     };
   });
+  if (result.awardStatus === 'pending') void wakeEventConsumers();
+  return result;
 }
 
 export async function listMyParticipations(campaignId: number, memberId: number, tenantId: number | null) {

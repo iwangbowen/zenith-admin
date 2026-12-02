@@ -272,9 +272,9 @@ export async function grantCouponInTx(
   tx: DbTransaction,
   couponId: number,
   memberId: number,
-  opts?: { bizType?: string; bizId?: string },
+  opts?: { bizType?: string; bizId?: string; allowClosing?: boolean },
 ): Promise<MemberCouponRow> {
-  const member = await lockMemberForActivityWithin(tx, memberId);
+  const member = await lockMemberForActivityWithin(tx, memberId, { allowClosing: opts?.allowClosing });
   if (opts?.bizType && opts.bizId) {
     const existing = await findCouponSourceWithin(tx, memberId, opts.bizType, opts.bizId);
     if (existing) {
