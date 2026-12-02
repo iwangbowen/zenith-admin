@@ -84,7 +84,7 @@ export const marketingPrizeParams = campaignIdParam.extend({
 });
 
 const participationParams = campaignIdParam.extend({
-  participationId: z.coerce.number().int().positive(),
+  participationId: z.coerce.number().int().positive().meta({ description: '参与记录 ID', example: 1 }),
 });
 
 export const marketingCampaignContract = defineContract('/api/marketing/campaigns', {
