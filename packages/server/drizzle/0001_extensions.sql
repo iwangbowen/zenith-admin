@@ -1,7 +1,7 @@
 -- 手写 DDL：Drizzle schema 无法表达、drizzle-kit generate 不会生成的结构，随迁移基线一起维护（唯一收口，
 -- 见 docs/backend/database.md「迁移目录」）。pg_trgm 扩展在 0000_baseline.sql 顶部创建。
 -- 内容：pgvector（条件）、三张 RANGE 分区表的初始分区、跨实例缓存失效触发器、设置修订与角色版本不可变保护、
--- CMS 不可变事实触发器、只读执行角色 zenith_readonly、pg_stat_statements（条件）。
+-- CMS 不可变事实触发器、工作流生命周期账本触发器、只读执行角色 zenith_readonly、pg_stat_statements（条件）。
 -- 三张分区父表及其列 / 外键 / 索引直接在 0000_baseline.sql 中创建；本文件只预建初始子分区，
 -- 不删除或重建父表。分区边界一律写带 +00 的 timestamptz 字面量（UTC 日 / 月边界）。
 
@@ -308,7 +308,7 @@ BEGIN
 END $$;
 --> statement-breakpoint
 
--- Workflow 生命周期账本触发器（原 0010 custom migration）
+-- 工作流生命周期账本触发器
 CREATE OR REPLACE FUNCTION public.workflow_record_instance_lifecycle()
  RETURNS trigger
  LANGUAGE plpgsql

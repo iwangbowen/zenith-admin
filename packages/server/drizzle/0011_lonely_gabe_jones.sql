@@ -1,1 +1,0 @@
-DROP INDEX "user_events_tenant_idx";

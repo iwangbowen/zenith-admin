@@ -6,6 +6,18 @@ const baseline = readMigration('0000_baseline.sql');
 const extensions = readMigration('0001_extensions.sql');
 
 describe('空库迁移基准', () => {
+  it('以 v3.56.0 的末条迁移时间戳接续已完成的数据库', () => {
+    const journal = JSON.parse(readMigration('meta/_journal.json')) as {
+      entries: { tag: string; when: number }[];
+    };
+    const previousChainEnd = 1796196765733; // v3.56.0 的 0018_member_vip_fulfillment
+
+    expect(journal.entries.slice(0, 2)).toMatchObject([
+      { tag: '0000_baseline', when: previousChainEnd - 1 },
+      { tag: '0001_extensions', when: previousChainEnd },
+    ]);
+  });
+
   it.each([
     ['iot_telemetry', 'reported_at'],
     ['drive_activities', 'created_at'],

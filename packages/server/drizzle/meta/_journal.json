@@ -5,134 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1795575750161,
+      "when": 1796196765732,
       "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1795575924235,
-      "tag": "0001_extensions",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1795587980412,
-      "tag": "0002_cynical_silver_surfer",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1795864111077,
-      "tag": "0003_tired_misty_knight",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1795865755979,
-      "tag": "0004_analytics_delivery",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1795866124178,
-      "tag": "0005_analytics_sites_scope",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1795870984084,
-      "tag": "0006_vengeful_typhoid_mary",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1795871252101,
-      "tag": "0007_third_weapon_omega",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1795872772574,
-      "tag": "0008_hot_zombie",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1795873617151,
-      "tag": "0009_early_gateway",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1795874506678,
-      "tag": "0010_cheerful_silvermane",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1795915866706,
-      "tag": "0011_lonely_gabe_jones",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1796022239970,
-      "tag": "0012_sweet_starbolt",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1796025491899,
-      "tag": "0013_futuristic_terror",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1796029024586,
-      "tag": "0014_green_bastion",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "7",
-      "when": 1796034244882,
-      "tag": "0015_chunky_caretaker",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1796189241370,
-      "tag": "0016_thankful_jean_grey",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1796193737110,
-      "tag": "0017_member_asset_lifecycle",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
       "when": 1796196765733,
-      "tag": "0018_member_vip_fulfillment",
+      "tag": "0001_extensions",
       "breakpoints": true
     }
   ]

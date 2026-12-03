@@ -1,6 +1,6 @@
 {
-  "id": "fbac6122-35a3-4878-9fc1-603b96cde728",
-  "prevId": "b10e0767-edad-486b-88e2-bca7246da71b",
+  "id": "40404014-dcdb-411f-bd48-880317e326a3",
+  "prevId": "c38ba5a4-a8e5-4dd6-80fb-19c26b222bb6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -341,7 +341,40 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "menus_name_unique": {
+          "name": "menus_name_unique",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"menus\".\"name\" is not null",
+          "concurrently": false
+        },
+        "menus_internal_path_unique": {
+          "name": "menus_internal_path_unique",
+          "columns": [
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"menus\".\"type\" = 'menu' and \"menus\".\"is_external\" = false and \"menus\".\"path\" is not null",
+          "concurrently": false
+        }
+      },
       "foreignKeys": {
         "menus_created_by_users_id_fk": {
           "name": "menus_created_by_users_id_fk",
@@ -10037,15 +10070,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "identity_access_grant_items_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "grant_id": {
@@ -10175,9 +10208,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "identity_access_grant_items_lifecycle_idx": {
           "name": "identity_access_grant_items_lifecycle_idx",
@@ -10196,50 +10229,50 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "identity_access_grant_items_grant_id_identity_access_grants_id_fk": {
           "name": "identity_access_grant_items_grant_id_identity_access_grants_id_fk",
           "tableFrom": "identity_access_grant_items",
-          "tableTo": "identity_access_grants",
           "columnsFrom": [
             "grant_id"
           ],
+          "tableTo": "identity_access_grants",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "identity_access_grant_items_revoked_by_users_id_fk": {
           "name": "identity_access_grant_items_revoked_by_users_id_fk",
           "tableFrom": "identity_access_grant_items",
-          "tableTo": "users",
           "columnsFrom": [
             "revoked_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "identity_access_grant_items_target_scope_unique": {
           "name": "identity_access_grant_items_target_scope_unique",
-          "nullsNotDistinct": true,
           "columns": [
             "grant_id",
             "menu_id",
             "permission_code",
             "scope_key"
-          ]
+          ],
+          "nullsNotDistinct": true
         }
       },
       "policies": {},
@@ -10597,15 +10630,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "identity_access_request_items_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "request_id": {
@@ -10711,9 +10744,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "identity_access_request_items_role_idx": {
           "name": "identity_access_request_items_role_idx",
@@ -10726,37 +10759,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "identity_access_request_items_request_id_identity_access_requests_id_fk": {
           "name": "identity_access_request_items_request_id_identity_access_requests_id_fk",
           "tableFrom": "identity_access_request_items",
-          "tableTo": "identity_access_requests",
           "columnsFrom": [
             "request_id"
           ],
+          "tableTo": "identity_access_requests",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "identity_access_request_items_role_id_roles_id_fk": {
           "name": "identity_access_request_items_role_id_roles_id_fk",
           "tableFrom": "identity_access_request_items",
-          "tableTo": "roles",
           "columnsFrom": [
             "role_id"
           ],
+          "tableTo": "roles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -15632,6 +15665,177 @@
       },
       "isRLSEnabled": false
     },
+    "public.analytics_campaign_deliveries": {
+      "name": "analytics_campaign_deliveries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "analytics_campaign_deliveries_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "distinct_id": {
+          "name": "distinct_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "identity_type": {
+          "name": "identity_type",
+          "type": "analytics_identity_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outbox_id": {
+          "name": "outbox_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "analytics_campaign_delivery_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar(256)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analytics_campaign_deliveries_recipient_uq": {
+          "name": "analytics_campaign_deliveries_recipient_uq",
+          "columns": [
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "distinct_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "analytics_campaign_deliveries_status_idx": {
+          "name": "analytics_campaign_deliveries_status_idx",
+          "columns": [
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "analytics_campaign_deliveries_campaign_id_analytics_segment_campaigns_id_fk": {
+          "name": "analytics_campaign_deliveries_campaign_id_analytics_segment_campaigns_id_fk",
+          "tableFrom": "analytics_campaign_deliveries",
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "tableTo": "analytics_segment_campaigns",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.analytics_daily_rollup": {
       "name": "analytics_daily_rollup",
       "schema": "",
@@ -16414,6 +16618,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "activated_at": {
+          "name": "activated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "integer",
@@ -16651,6 +16867,605 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.analytics_ingest_daily": {
+      "name": "analytics_ingest_daily",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "analytics_ingest_daily_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "stat_date": {
+          "name": "stat_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'admin'"
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'production'"
+        },
+        "source": {
+          "name": "source",
+          "type": "analytics_event_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web_admin'"
+        },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "received": {
+          "name": "received",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "inserted": {
+          "name": "inserted",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "duplicate": {
+          "name": "duplicate",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rejected": {
+          "name": "rejected",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "latency_count": {
+          "name": "latency_count",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "latency_sum_ms": {
+          "name": "latency_sum_ms",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "latency_max_ms": {
+          "name": "latency_max_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_received_at": {
+          "name": "last_received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analytics_ingest_daily_date_idx": {
+          "name": "analytics_ingest_daily_date_idx",
+          "columns": [
+            {
+              "expression": "stat_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "analytics_ingest_daily_tenant_date_idx": {
+          "name": "analytics_ingest_daily_tenant_date_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stat_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "analytics_ingest_daily_site_id_analytics_sites_id_fk": {
+          "name": "analytics_ingest_daily_site_id_analytics_sites_id_fk",
+          "tableFrom": "analytics_ingest_daily",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "tableTo": "analytics_sites",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analytics_ingest_daily_uq": {
+          "name": "analytics_ingest_daily_uq",
+          "columns": [
+            "tenant_id",
+            "stat_date",
+            "site_id",
+            "app_id",
+            "environment",
+            "source",
+            "is_test"
+          ],
+          "nullsNotDistinct": true
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.analytics_ingest_receipts": {
+      "name": "analytics_ingest_receipts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "analytics_ingest_receipts_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "analytics_ingest_receipt_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_name": {
+          "name": "event_name",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'admin'"
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'production'"
+        },
+        "source": {
+          "name": "source",
+          "type": "analytics_event_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web_admin'"
+        },
+        "sdk_version": {
+          "name": "sdk_version",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "client_timestamp": {
+          "name": "client_timestamp",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "latency_ms": {
+          "name": "latency_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "first_received_at": {
+          "name": "first_received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_received_at": {
+          "name": "last_received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analytics_ingest_receipts_last_received_idx": {
+          "name": "analytics_ingest_receipts_last_received_idx",
+          "columns": [
+            {
+              "expression": "last_received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "analytics_ingest_receipts_status_idx": {
+          "name": "analytics_ingest_receipts_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "analytics_ingest_receipts_tenant_idx": {
+          "name": "analytics_ingest_receipts_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "analytics_ingest_receipts_site_id_analytics_sites_id_fk": {
+          "name": "analytics_ingest_receipts_site_id_analytics_sites_id_fk",
+          "tableFrom": "analytics_ingest_receipts",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "tableTo": "analytics_sites",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analytics_ingest_receipts_event_uq": {
+          "name": "analytics_ingest_receipts_event_uq",
+          "columns": [
+            "tenant_id",
+            "event_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.analytics_ingest_rejection_daily": {
+      "name": "analytics_ingest_rejection_daily",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "analytics_ingest_rejection_daily_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "stat_date": {
+          "name": "stat_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'admin'"
+        },
+        "environment": {
+          "name": "environment",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'production'"
+        },
+        "source": {
+          "name": "source",
+          "type": "analytics_event_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web_admin'"
+        },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_received_at": {
+          "name": "last_received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "analytics_ingest_rejection_daily_date_idx": {
+          "name": "analytics_ingest_rejection_daily_date_idx",
+          "columns": [
+            {
+              "expression": "stat_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "analytics_ingest_rejection_daily_site_id_analytics_sites_id_fk": {
+          "name": "analytics_ingest_rejection_daily_site_id_analytics_sites_id_fk",
+          "tableFrom": "analytics_ingest_rejection_daily",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "tableTo": "analytics_sites",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "analytics_ingest_rejection_daily_uq": {
+          "name": "analytics_ingest_rejection_daily_uq",
+          "columns": [
+            "tenant_id",
+            "stat_date",
+            "site_id",
+            "app_id",
+            "environment",
+            "source",
+            "is_test",
+            "reason"
+          ],
+          "nullsNotDistinct": true
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.analytics_saved_reports": {
       "name": "analytics_saved_reports",
       "schema": "",
@@ -16684,12 +17499,26 @@
           "primaryKey": false,
           "notNull": true
         },
+        "description": {
+          "name": "description",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "report_type": {
           "name": "report_type",
           "type": "varchar(32)",
           "primaryKey": false,
           "notNull": true,
           "default": "'funnel'"
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "analytics_saved_report_visibility",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'team'"
         },
         "config": {
           "name": "config",
@@ -16841,6 +17670,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "conversion_event": {
+          "name": "conversion_event",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attribution_window_hours": {
+          "name": "attribution_window_hours",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 168
+        },
         "status": {
           "name": "status",
           "type": "analytics_campaign_status",
@@ -16869,6 +17711,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot_version": {
+          "name": "snapshot_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active_task_id": {
+          "name": "active_task_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_run_at": {
           "name": "last_run_at",
@@ -17235,6 +18095,18 @@
           "notNull": true,
           "default": "now()"
         },
+        "first_event_id": {
+          "name": "first_event_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_event_id": {
+          "name": "last_event_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "duration_ms": {
           "name": "duration_ms",
           "type": "integer",
@@ -17340,6 +18212,19 @@
           "notNull": true,
           "default": "'production'"
         },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "member_id": {
           "name": "member_id",
           "type": "integer",
@@ -17362,21 +18247,6 @@
         }
       },
       "indexes": {
-        "analytics_sessions_sid_uq": {
-          "name": "analytics_sessions_sid_uq",
-          "columns": [
-            {
-              "expression": "session_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
         "analytics_sessions_started_idx": {
           "name": "analytics_sessions_started_idx",
           "columns": [
@@ -17473,6 +18343,19 @@
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
+        "analytics_sessions_site_id_analytics_sites_id_fk": {
+          "name": "analytics_sessions_site_id_analytics_sites_id_fk",
+          "tableFrom": "analytics_sessions",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "tableTo": "analytics_sites",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
         "analytics_sessions_member_id_members_id_fk": {
           "name": "analytics_sessions_member_id_members_id_fk",
           "tableFrom": "analytics_sessions",
@@ -17488,7 +18371,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "analytics_sessions_tenant_sid_unique": {
+          "name": "analytics_sessions_tenant_sid_unique",
+          "columns": [
+            "tenant_id",
+            "session_id"
+          ],
+          "nullsNotDistinct": true
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -17735,6 +18627,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "first_seen_at": {
           "name": "first_seen_at",
           "type": "timestamp with time zone",
@@ -17928,6 +18827,26 @@
           "primaryKey": false,
           "notNull": true
         },
+        "source_type": {
+          "name": "source_type",
+          "type": "analytics_segment_source_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'rule'"
+        },
+        "source_config": {
+          "name": "source_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frozen_at": {
+          "name": "frozen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "analytics_event_override_status",
@@ -17946,6 +18865,26 @@
         "snapshot_at": {
           "name": "snapshot_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rule_version": {
+          "name": "rule_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "snapshot_version": {
+          "name": "snapshot_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "snapshot_rule_version": {
+          "name": "snapshot_rule_version",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -18149,6 +19088,25 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'cron'"
+        },
+        "outbox_id": {
+          "name": "outbox_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dispatch_status": {
+          "name": "dispatch_status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "dispatch_error": {
+          "name": "dispatch_error",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -19765,6 +20723,12 @@
           "notNull": true,
           "default": 0
         },
+        "final_seq": {
+          "name": "final_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "total_bytes": {
           "name": "total_bytes",
           "type": "bigint",
@@ -20467,6 +21431,12 @@
           "notNull": true,
           "default": "'admin'"
         },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "environment": {
           "name": "environment",
           "type": "varchar(32)",
@@ -20480,6 +21450,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "member_id": {
           "name": "member_id",
           "type": "integer",
@@ -20488,6 +21465,13 @@
         },
         "created_at": {
           "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "received_at": {
+          "name": "received_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -20600,21 +21584,6 @@
           "method": "btree",
           "concurrently": false
         },
-        "user_events_tenant_idx": {
-          "name": "user_events_tenant_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
         "user_events_distinct_idx": {
           "name": "user_events_distinct_idx",
           "columns": [
@@ -20699,6 +21668,87 @@
           "method": "btree",
           "concurrently": false
         },
+        "user_events_tenant_distinct_created_idx": {
+          "name": "user_events_tenant_distinct_created_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "distinct_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "user_events_tenant_app_received_idx": {
+          "name": "user_events_tenant_app_received_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "app_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "user_events_site_received_idx": {
+          "name": "user_events_site_received_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
         "user_events_source_created_idx": {
           "name": "user_events_source_created_idx",
           "columns": [
@@ -20725,6 +21775,33 @@
           "columns": [
             {
               "expression": "app_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "user_events_tenant_test_created_idx": {
+          "name": "user_events_tenant_test_created_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "is_test",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -20874,6 +21951,19 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+        },
+        "user_events_site_id_analytics_sites_id_fk": {
+          "name": "user_events_site_id_analytics_sites_id_fk",
+          "tableFrom": "user_events",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "tableTo": "analytics_sites",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "user_events_member_id_members_id_fk": {
           "name": "user_events_member_id_members_id_fk",
@@ -37917,6 +39007,156 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.payment_attempt_requests": {
+      "name": "payment_attempt_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "payment_attempt_requests_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_attempt_requests_scope_uq": {
+          "name": "payment_attempt_requests_scope_uq",
+          "columns": [
+            {
+              "expression": "coalesce(\"tenant_id\", 0)",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "app_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "payment_attempt_requests_attempt_idx": {
+          "name": "payment_attempt_requests_attempt_idx",
+          "columns": [
+            {
+              "expression": "attempt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "payment_attempt_requests_app_id_payment_apps_id_fk": {
+          "name": "payment_attempt_requests_app_id_payment_apps_id_fk",
+          "tableFrom": "payment_attempt_requests",
+          "columnsFrom": [
+            "app_id"
+          ],
+          "tableTo": "payment_apps",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_attempt_requests_attempt_id_payment_orders_id_fk": {
+          "name": "payment_attempt_requests_attempt_id_payment_orders_id_fk",
+          "tableFrom": "payment_attempt_requests",
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "tableTo": "payment_orders",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_attempt_requests_tenant_id_tenants_id_fk": {
+          "name": "payment_attempt_requests_tenant_id_tenants_id_fk",
+          "tableFrom": "payment_attempt_requests",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.payment_cashier_sessions": {
       "name": "payment_cashier_sessions",
       "schema": "",
@@ -38521,6 +39761,25 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "wechat_public_key_id": {
+          "name": "wechat_public_key_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wechat_public_key": {
+          "name": "wechat_public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wechat_complaints_enabled": {
+          "name": "wechat_complaints_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "alipay_app_id": {
           "name": "alipay_app_id",
@@ -39710,6 +40969,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "channel_config_id": {
+          "name": "channel_config_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "channel_account_id": {
+          "name": "channel_account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_updated_at": {
+          "name": "provider_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "channel": {
           "name": "channel",
           "type": "payment_channel",
@@ -39911,6 +41188,32 @@
         }
       },
       "foreignKeys": {
+        "payment_disputes_channel_config_id_payment_channel_configs_id_fk": {
+          "name": "payment_disputes_channel_config_id_payment_channel_configs_id_fk",
+          "tableFrom": "payment_disputes",
+          "columnsFrom": [
+            "channel_config_id"
+          ],
+          "tableTo": "payment_channel_configs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_disputes_channel_account_id_payment_channel_accounts_id_fk": {
+          "name": "payment_disputes_channel_account_id_payment_channel_accounts_id_fk",
+          "tableFrom": "payment_disputes",
+          "columnsFrom": [
+            "channel_account_id"
+          ],
+          "tableTo": "payment_channel_accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
         "payment_disputes_tenant_id_tenants_id_fk": {
           "name": "payment_disputes_tenant_id_tenants_id_fk",
           "tableFrom": "payment_disputes",
@@ -39959,8 +41262,151 @@
             "dispute_no"
           ],
           "nullsNotDistinct": false
+        },
+        "payment_disputes_account_provider_id_uq": {
+          "name": "payment_disputes_account_provider_id_uq",
+          "columns": [
+            "channel_account_id",
+            "channel_dispute_no"
+          ],
+          "nullsNotDistinct": false
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.payment_exception_actions": {
+      "name": "payment_exception_actions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "payment_exception_actions_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "exception_id": {
+          "name": "exception_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remark": {
+          "name": "remark",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "varchar(512)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator_id": {
+          "name": "operator_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_exception_actions_parent_idx": {
+          "name": "payment_exception_actions_parent_idx",
+          "columns": [
+            {
+              "expression": "exception_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "payment_exception_actions_exception_id_payment_exceptions_id_fk": {
+          "name": "payment_exception_actions_exception_id_payment_exceptions_id_fk",
+          "tableFrom": "payment_exception_actions",
+          "columnsFrom": [
+            "exception_id"
+          ],
+          "tableTo": "payment_exceptions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_exception_actions_operator_id_users_id_fk": {
+          "name": "payment_exception_actions_operator_id_users_id_fk",
+          "tableFrom": "payment_exception_actions",
+          "columnsFrom": [
+            "operator_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "payment_exception_actions_tenant_id_tenants_id_fk": {
+          "name": "payment_exception_actions_tenant_id_tenants_id_fk",
+          "tableFrom": "payment_exception_actions",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -40060,6 +41506,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'open'"
+        },
+        "assigned_to": {
+          "name": "assigned_to",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "tenant_id": {
           "name": "tenant_id",
@@ -40167,6 +41625,19 @@
             "app_id"
           ],
           "tableTo": "payment_apps",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "payment_exceptions_assigned_to_users_id_fk": {
+          "name": "payment_exceptions_assigned_to_users_id_fk",
+          "tableFrom": "payment_exceptions",
+          "columnsFrom": [
+            "assigned_to"
+          ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
@@ -40776,6 +42247,248 @@
         "payment_fund_reservations_amount_positive_check": {
           "name": "payment_fund_reservations_amount_positive_check",
           "value": "\"payment_fund_reservations\".\"amount\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.payment_intents": {
+      "name": "payment_intents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "payment_intents_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "payment_no": {
+          "name": "payment_no",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "payment_channel_environment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "biz_type": {
+          "name": "biz_type",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "biz_id": {
+          "name": "biz_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receivable_key": {
+          "name": "receivable_key",
+          "type": "varchar(256)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payment_intents_business_uq": {
+          "name": "payment_intents_business_uq",
+          "columns": [
+            {
+              "expression": "coalesce(\"tenant_id\", 0)",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "app_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "environment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "biz_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "receivable_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "currency",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "payment_intents_app_id_payment_apps_id_fk": {
+          "name": "payment_intents_app_id_payment_apps_id_fk",
+          "tableFrom": "payment_intents",
+          "columnsFrom": [
+            "app_id"
+          ],
+          "tableTo": "payment_apps",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_intents_tenant_id_tenants_id_fk": {
+          "name": "payment_intents_tenant_id_tenants_id_fk",
+          "tableFrom": "payment_intents",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_intents_created_by_users_id_fk": {
+          "name": "payment_intents_created_by_users_id_fk",
+          "tableFrom": "payment_intents",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "payment_intents_updated_by_users_id_fk": {
+          "name": "payment_intents_updated_by_users_id_fk",
+          "tableFrom": "payment_intents",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_intents_payment_no_uq": {
+          "name": "payment_intents_payment_no_uq",
+          "columns": [
+            "payment_no"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "payment_intents_positive_amount": {
+          "name": "payment_intents_positive_amount",
+          "value": "\"payment_intents\".\"amount\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -42318,6 +44031,12 @@
             "type": "always"
           }
         },
+        "intent_id": {
+          "name": "intent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
         "credential_version": {
           "name": "credential_version",
           "type": "integer",
@@ -42360,6 +44079,12 @@
           "type": "varchar(128)",
           "primaryKey": false,
           "notNull": true
+        },
+        "member_vip_terms": {
+          "name": "member_vip_terms",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "subject": {
           "name": "subject",
@@ -42419,6 +44144,32 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_params": {
+          "name": "pay_params",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "exceptional_payment": {
+          "name": "exceptional_payment",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "superseded": {
+          "name": "superseded",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "user_id": {
           "name": "user_id",
@@ -42516,12 +44267,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "idempotency_key": {
-          "name": "idempotency_key",
-          "type": "varchar(128)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "request_hash": {
           "name": "request_hash",
           "type": "varchar(64)",
@@ -42599,35 +44344,26 @@
           "method": "btree",
           "concurrently": false
         },
-        "payment_orders_active_biz_uq": {
-          "name": "payment_orders_active_biz_uq",
+        "payment_orders_intent_idx": {
+          "name": "payment_orders_intent_idx",
           "columns": [
             {
-              "expression": "coalesce(\"tenant_id\", 0)",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"app_id\", 0)",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "biz_type",
+              "expression": "intent_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "payment_orders_active_attempt_uq": {
+          "name": "payment_orders_active_attempt_uq",
+          "columns": [
             {
-              "expression": "biz_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "currency",
+              "expression": "intent_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -42639,23 +44375,11 @@
           "where": "\"payment_orders\".\"status\" in ('pending', 'paying', 'unknown')",
           "concurrently": false
         },
-        "payment_orders_idempotency_scope_uq": {
-          "name": "payment_orders_idempotency_scope_uq",
+        "payment_orders_fulfilled_intent_uq": {
+          "name": "payment_orders_fulfilled_intent_uq",
           "columns": [
             {
-              "expression": "coalesce(\"tenant_id\", 0)",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"app_id\", 0)",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "idempotency_key",
+              "expression": "intent_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -42664,7 +44388,7 @@
           "isUnique": true,
           "with": {},
           "method": "btree",
-          "where": "\"payment_orders\".\"idempotency_key\" is not null",
+          "where": "\"payment_orders\".\"paid_at\" is not null and \"payment_orders\".\"exceptional_payment\" = false",
           "concurrently": false
         },
         "payment_orders_biz_idx": {
@@ -42822,6 +44546,19 @@
         }
       },
       "foreignKeys": {
+        "payment_orders_intent_id_payment_intents_id_fk": {
+          "name": "payment_orders_intent_id_payment_intents_id_fk",
+          "tableFrom": "payment_orders",
+          "columnsFrom": [
+            "intent_id"
+          ],
+          "tableTo": "payment_intents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
         "payment_orders_channel_account_id_payment_channel_accounts_id_fk": {
           "name": "payment_orders_channel_account_id_payment_channel_accounts_id_fk",
           "tableFrom": "payment_orders",
@@ -44804,6 +46541,19 @@
           "notNull": true,
           "default": 0
         },
+        "received_amount": {
+          "name": "received_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "paid_out_at": {
+          "name": "paid_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "settled_at": {
           "name": "settled_at",
           "type": "timestamp with time zone",
@@ -44818,7 +46568,7 @@
         },
         "payout_reference": {
           "name": "payout_reference",
-          "type": "varchar(128)",
+          "type": "varchar(256)",
           "primaryKey": false,
           "notNull": false
         },
@@ -45006,7 +46756,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "payment_settlement_batches_received_amount": {
+          "name": "payment_settlement_batches_received_amount",
+          "value": "\"payment_settlement_batches\".\"received_amount\" between 0 and \"payment_settlement_batches\".\"net_amount\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.payment_settlement_items": {
@@ -47831,6 +49586,111 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.payment_settlement_payouts": {
+      "name": "payment_settlement_payouts",
+      "schema": "",
+      "columns": {
+        "batch_id": {
+          "name": "batch_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "operator_id": {
+          "name": "operator_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "payment_settlement_payouts_batch_id_payment_settlement_batches_id_fk": {
+          "name": "payment_settlement_payouts_batch_id_payment_settlement_batches_id_fk",
+          "tableFrom": "payment_settlement_payouts",
+          "columnsFrom": [
+            "batch_id"
+          ],
+          "tableTo": "payment_settlement_batches",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_settlement_payouts_entry_id_payment_statement_entries_id_fk": {
+          "name": "payment_settlement_payouts_entry_id_payment_statement_entries_id_fk",
+          "tableFrom": "payment_settlement_payouts",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "tableTo": "payment_statement_entries",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_settlement_payouts_tenant_id_tenants_id_fk": {
+          "name": "payment_settlement_payouts_tenant_id_tenants_id_fk",
+          "tableFrom": "payment_settlement_payouts",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "payment_settlement_payouts_operator_id_users_id_fk": {
+          "name": "payment_settlement_payouts_operator_id_users_id_fk",
+          "tableFrom": "payment_settlement_payouts",
+          "columnsFrom": [
+            "operator_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_settlement_payouts_entry_uq": {
+          "name": "payment_settlement_payouts_entry_uq",
+          "columns": [
+            "entry_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -54540,9 +56400,39 @@
           "primaryKey": false,
           "notNull": false
         },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "expire_at": {
           "name": "expire_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms": {
+          "name": "terms",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reserved_order_no": {
+          "name": "reserved_order_no",
+          "type": "varchar(64)",
           "primaryKey": false,
           "notNull": false
         },
@@ -54618,6 +56508,50 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "member_coupons_source_uq": {
+          "name": "member_coupons_source_uq",
+          "columns": [
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"member_coupons\".\"source_type\" is not null and \"member_coupons\".\"source_id\" is not null",
+          "concurrently": false
+        },
+        "member_coupons_reserved_order_uq": {
+          "name": "member_coupons_reserved_order_uq",
+          "columns": [
+            {
+              "expression": "reserved_order_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"member_coupons\".\"reserved_order_no\" is not null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -54632,7 +56566,7 @@
             "id"
           ],
           "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "restrict"
         },
         "member_coupons_member_id_members_id_fk": {
           "name": "member_coupons_member_id_members_id_fk",
@@ -54659,7 +56593,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "member_coupons_reservation_check": {
+          "name": "member_coupons_reservation_check",
+          "value": "(\"member_coupons\".\"status\" = 'reserved') = (\"member_coupons\".\"reserved_order_no\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.member_levels": {
@@ -55225,6 +57164,158 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.member_point_batches": {
+      "name": "member_point_batches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "member_point_batches_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grant_transaction_id": {
+          "name": "grant_transaction_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remaining": {
+          "name": "remaining",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "member_point_batches_fefo_idx": {
+          "name": "member_point_batches_fefo_idx",
+          "columns": [
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"member_point_batches\".\"remaining\" > 0",
+          "concurrently": false
+        },
+        "member_point_batches_expiry_idx": {
+          "name": "member_point_batches_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"member_point_batches\".\"remaining\" > 0 and \"member_point_batches\".\"expires_at\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "member_point_batches_member_id_members_id_fk": {
+          "name": "member_point_batches_member_id_members_id_fk",
+          "tableFrom": "member_point_batches",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "tableTo": "members",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "member_point_batches_grant_transaction_id_member_point_transactions_id_fk": {
+          "name": "member_point_batches_grant_transaction_id_member_point_transactions_id_fk",
+          "tableFrom": "member_point_batches",
+          "columnsFrom": [
+            "grant_transaction_id"
+          ],
+          "tableTo": "member_point_transactions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "member_point_batches_grant_uq": {
+          "name": "member_point_batches_grant_uq",
+          "columns": [
+            "grant_transaction_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "member_point_batches_remaining_check": {
+          "name": "member_point_batches_remaining_check",
+          "value": "\"member_point_batches\".\"remaining\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.member_point_transactions": {
       "name": "member_point_transactions",
       "schema": "",
@@ -55282,6 +57373,13 @@
           "type": "varchar(128)",
           "primaryKey": false,
           "notNull": false
+        },
+        "allocations": {
+          "name": "allocations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "remark": {
           "name": "remark",
@@ -55353,6 +57451,40 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "member_point_tx_source_uq": {
+          "name": "member_point_tx_source_uq",
+          "columns": [
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "biz_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "biz_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"member_point_transactions\".\"biz_type\" is not null and \"member_point_transactions\".\"biz_id\" is not null",
           "concurrently": false
         }
       },
@@ -55660,6 +57792,30 @@
           "primaryKey": false,
           "notNull": true
         },
+        "paid_at": {
+          "name": "paid_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "custom_days": {
+          "name": "custom_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "vip_expire_after": {
           "name": "vip_expire_after",
           "type": "timestamp with time zone",
@@ -55787,6 +57943,12 @@
         "payment_event_id": {
           "name": "payment_event_id",
           "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subsidy_amount": {
+          "name": "subsidy_amount",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -56162,6 +58324,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "deactivation_requested_at": {
+          "name": "deactivation_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "deleted_at": {
           "name": "deleted_at",
           "type": "timestamp with time zone",
@@ -56321,6 +58489,22 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
+          "concurrently": false
+        },
+        "members_deactivation_pending_idx": {
+          "name": "members_deactivation_pending_idx",
+          "columns": [
+            {
+              "expression": "deactivation_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"members\".\"deactivation_requested_at\" is not null and \"members\".\"deleted_at\" is null",
           "concurrently": false
         }
       },
@@ -92368,6 +94552,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prize_type": {
+          "name": "prize_type",
+          "type": "marketing_prize_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reward_points": {
+          "name": "reward_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reward_coupon_id": {
+          "name": "reward_coupon_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "grant_status": {
           "name": "grant_status",
           "type": "marketing_grant_status",
@@ -104703,6 +106906,17 @@
         "sms"
       ]
     },
+    "public.analytics_campaign_delivery_status": {
+      "name": "analytics_campaign_delivery_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "queued",
+        "sent",
+        "failed",
+        "skipped"
+      ]
+    },
     "public.analytics_campaign_status": {
       "name": "analytics_campaign_status",
       "schema": "public",
@@ -104779,6 +106993,31 @@
         "admin",
         "member",
         "anonymous"
+      ]
+    },
+    "public.analytics_ingest_receipt_status": {
+      "name": "analytics_ingest_receipt_status",
+      "schema": "public",
+      "values": [
+        "duplicate",
+        "rejected"
+      ]
+    },
+    "public.analytics_saved_report_visibility": {
+      "name": "analytics_saved_report_visibility",
+      "schema": "public",
+      "values": [
+        "private",
+        "team"
+      ]
+    },
+    "public.analytics_segment_source_type": {
+      "name": "analytics_segment_source_type",
+      "schema": "public",
+      "values": [
+        "rule",
+        "funnel",
+        "retention"
       ]
     },
     "public.error_alert_condition": {
@@ -105555,6 +107794,7 @@
       "schema": "public",
       "values": [
         "open",
+        "suspended",
         "resolved",
         "ignored"
       ]
@@ -105581,6 +107821,7 @@
         "refund_payable",
         "sharing_payable",
         "payout_payable",
+        "bank_in_transit",
         "suspense"
       ]
     },
@@ -105717,6 +107958,8 @@
       "values": [
         "pending",
         "settling",
+        "paid_out",
+        "partially_received",
         "settled",
         "failed"
       ]
@@ -106025,7 +108268,8 @@
         "unused",
         "used",
         "expired",
-        "frozen"
+        "reserved",
+        "revoked"
       ]
     },
     "public.member_status": {
@@ -107327,7 +109571,9 @@
       "values": [
         "none",
         "granted",
-        "failed"
+        "failed",
+        "pending",
+        "manual"
       ]
     },
     "public.marketing_prize_type": {

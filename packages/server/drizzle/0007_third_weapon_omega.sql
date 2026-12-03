@@ -1,1 +1,0 @@
-ALTER TABLE "analytics_user_profiles" ADD COLUMN "is_test" boolean DEFAULT false NOT NULL;

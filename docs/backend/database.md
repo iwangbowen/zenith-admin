@@ -48,7 +48,7 @@ npm run db:seed
 
 ### 迁移目录
 
-部署时应用 `packages/server/drizzle/` 中的完整迁移链。执行顺序以 `drizzle/meta/_journal.json` 为准。该目录包含初始结构 `0000_baseline.sql`、手写数据库能力 `0001_extensions.sql` 与各域增量。空库先应用全部迁移，再执行 seed。兼容当前基线的数据库由 migrator 补齐待执行迁移。
+迁移链由 `packages/server/drizzle/meta/_journal.json` 管理。空库使用 `0000_baseline.sql` 创建当前 schema，再用 `0001_extensions.sql` 安装手写数据库对象。迁移完成后运行 seed。
 
 `0001_extensions.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
@@ -59,6 +59,7 @@ npm run db:seed
 - 设置修订不可变保护：`protect_settings_revision()` 与 `system_settings_revisions_immutable` 触发器拒绝修改 / 单独删除修订，仅允许在主设置记录删除后级联清理修订。
 - 角色版本不可变保护：`protect_identity_role_version()` 与 `identity_role_versions_immutable` 触发器拒绝改写已发布的角色权限包，变更只能追加新版本。
 - CMS 不可变事实：`cms_immutable_revision()`（修订、审批、复审、模型 / 资源 / 组件 / 页面预设 / 集合版本、发布激活）、`cms_release_configuration_immutable()`（发布单输入）、`cms_feedback_history_immutable()` 与 `cms_editorial_history_immutable()`（只追加历史）及其触发器。
+- 工作流生命周期账本由 `workflow_instance_lifecycle_before` 和 `workflow_instance_lifecycle_after` 在实例创建或状态更新时维护。
 - 只读执行角色 `zenith_readonly`（NOLOGIN，仅 SELECT），供用户手写 SQL 在事务内 `SET LOCAL ROLE` 切换；无 CREATEROLE 权限的部署跳过创建并告警，服务端降级为白名单 + READ ONLY，见[数据平台 · 安全边界](../ops/data-platform.md#安全边界)。
 - 条件启用 `pg_stat_statements`：扩展可用时创建数据库扩展；PostgreSQL 仍必须在启动配置中预加载 `pg_stat_statements`，否则 SQL 监控保留降级提示。
 
@@ -72,7 +73,9 @@ npm run db:seed
 
 常规 schema 变更生成增量迁移。需要重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。再以当前 schema 生成基线，并补齐扩展、分区父表、初始子分区、触发器、函数、执行角色与外键依赖顺序。
 
-使用第二个空库执行新链和 seed，检查 journal、结构清单与 `migration-baseline.test.ts`。在目标环境迁移时，如果 `src/db/migrate.ts` 检测到权限结构与当前基线不兼容，按部署指南准备新库并完成数据核对后切换连接。 [迁移基线重建](../guide/deployment.md#迁移基线重建)
+在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `npm run db:generate`。
+
+本次合并保留了原链末条迁移 `0018_member_vip_fulfillment` 的时间戳，作为 `0001_extensions` 的完成边界。`0000_baseline` 的时间戳比它早 1 毫秒，且晚于原链的倒数第二步。Drizzle 依据数据库中最近的迁移时间戳决定执行范围。完整应用了 `v3.56.0` 迁移链的数据库可以保留现有数据，接续使用后续迁移。 [部署与升级](../guide/deployment.md#迁移基线重建)
 
 ### 分区表：`iot_telemetry`
 
