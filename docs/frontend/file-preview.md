@@ -1,6 +1,6 @@
 # 文件预览组件
 
-`FilePreviewModal` 是全站统一的非图片文件预览弹窗。托管文件列表页推荐使用 `useFilePreview`（`@/hooks/useFilePreview`）+ `FilePreviewLayer`（`@/components/FilePreviewLayer`）：图片走 Semi `ImagePreview` 图集，可预览的非图片走 `FilePreviewModal`，不可预览文件拉取 Blob 后新窗口打开，下载同样复用鉴权读取。
+`FilePreviewModal` 提供通用文件预览。托管文件列表组合 `useFilePreview` 与 `FilePreviewLayer`，由同一入口选择图片图集、非图片预览、新窗口打开或鉴权下载。预览能力按规范化后的 MIME 类型与文件名判定。
 
 **文件位置**：`packages/web/src/components/FilePreviewModal/`
 
@@ -45,13 +45,13 @@
 
 | Prop | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `fileUrl` | `string` | 是 | 文件访问 URL，通常为 `/api/files/{id}/content` |
+| `fileUrl` | `string` | 是 | 由文件列表或业务文件契约给出的访问 URL |
 | `fileName` | `string` | 否 | 标题栏文件名，默认 `文件` |
 | `mimeType` | `string \| null` | 否 | MIME 类型；缺失或通用二进制类型时按文件名扩展名回退 |
 | `visible` | `boolean` | 是 | 控制弹窗显示 |
 | `onClose` | `() => void` | 是 | 关闭回调 |
 | `onFallback` | `(fileUrl, fileName, mimeType) => void` | 否 | 不支持预览时触发；未传时静默关闭 |
-| `style` | `CSSProperties` | 否 | 预留样式参数 |
+| `presentation` | `'modal' \| 'fullscreen'` | 否 | 默认居中弹窗，移动审批可使用全屏预览壳 |
 
 ---
 
@@ -105,13 +105,11 @@ const isPreviewable = canPreviewFile(record.mimeType, record.originalName);
 
 ## 内容获取与缓存
 
-预览统一通过 `fetchManagedFileBlob(fileUrl)` 获取 Blob：
+预览使用 `fetchManagedFileBlob(fileUrl)`。识别到通用托管文件 URL 时，先按文件访问契约请求可用地址。地址未变化或读取失败时回到原 URL。相对的受控接口通过 `request.fetchRaw` 读取，绝对直链与网盘公开分享地址使用匿名读取。
 
-1. 能从 URL 解析出 `/api/files/{id}/content` 时，先调用 `getFileAccessUrl(id)` 换取访问直链
-2. 直链读取失败或无法解析托管文件 ID 时，降级为携带认证头的 `fetchProtectedFile(url)`
-3. 绝对 URL 按直链裸 fetch；相对 URL 经 `request.fetchRaw` 携带当前后台登录态读取
+业务受控文件应传入所属模块返回的授权 URL。普通托管文件、公开外链和受控业务文件各自遵循服务端的访问策略。 [文件访问控制](../backend/file-storage-access.md)
 
-弹窗内部用 TanStack Query 管理加载状态，query key 为 `['files', 'preview', visible, fileUrl, fileName, resolvedMimeType, previewKind]`，`staleTime: 0`、`gcTime: 0`，文件内容不做持久缓存。加载失败时 Toast 提示并关闭弹窗。
+弹窗在可见且能渲染时发起 Blob 查询，key 取 `contractKey(fileContract.content)` 加预览参数。`staleTime` 与 `gcTime` 均为 0。音频、视频与 SVG 的 Object URL 随使用结束释放。
 
 ---
 
@@ -136,7 +134,7 @@ const isPreviewable = canPreviewFile(record.mimeType, record.originalName);
 
 ### Office / OFD / 压缩包 / 邮件 / XMind / 图形 / 数据资产 / 地理数据
 
-这些格式下载 Blob 后包装为 `File`，再懒加载 `FileViewerPreviewPanel`。面板显式注册以下 renderer：
+这些格式下载 Blob 后包装为 `File`，再懒加载 `FileViewerPreviewPanel`。`components/file-viewer/renderers.ts` 登记延迟处理函数，首次处理相应格式时加载渲染器。列表也涵盖压缩包内部文件所用的文本渲染器。
 
 ```text
 @file-viewer/renderer-archive
@@ -149,6 +147,7 @@ const isPreviewable = canPreviewFile(record.mimeType, record.originalName);
 @file-viewer/renderer-presentation
 @file-viewer/renderer-data
 @file-viewer/renderer-geo
+@file-viewer/renderer-text
 ```
 
 关键配置：
@@ -158,7 +157,7 @@ const isPreviewable = canPreviewFile(record.mimeType, record.originalName);
 - 表格预览固定亮色主题，避免暗色模式下文件内嵌样式不可读；其他 File Viewer 面板跟随应用主题
 - `spreadsheet.worker: 'auto'`，CSV 编码自动识别 UTF-8、GBK 与 GB18030，支持列宽/行高拖拽
 - Word 使用 Worker 与视觉分页；OFD 使用本地 XML / ZIP 解析链路
-- Archive 使用本地 Worker + WASM，支持目录搜索、加密包密码输入、内部文件按需解压与嵌套预览
+- Archive 使用 `public/vendor/libarchive/` 下的本地 Worker 与同目录 WASM，可按需解压和预览内部文件。演示文稿 Worker 由 Vite 的 `?url` 导入输出
 - Email 本地解析 EML / MSG / MBOX，HTML 正文放入无权限 sandbox iframe
 - Mermaid 使用 strict 安全级别并清理 SVG；draw.io 使用离线 SVG 渲染；Excalidraw 使用 roughjs；PlantUML 默认展示源码，需要成图时配置内网 `plantumlServerUrl`
 - Geo 默认 `basemap: 'offline'`，不请求外部瓦片；需要底图时配置内网瓦片服务
@@ -241,4 +240,4 @@ createDisplayableImageUrl(blob, mimeType?, fileName?): Promise<string>
 
 ## 新页面接入
 
-托管文件列表优先使用 `useFilePreview` + `FilePreviewLayer`。其他简单场景只需保存 `url / name / mimeType`，用 `canPreviewFile(mimeType, fileName)` 控制预览入口，并渲染 `FilePreviewModal`。普通图片由调用方处理 `onFallback` / 图集展示，或直接使用组合方案。
+托管文件列表用 `useFilePreview` + `FilePreviewLayer`。独立业务弹层保存 `url`、`name` 和 `mimeType`，用 `canPreviewFile()` 控制入口，图片使用图集，其他可预览格式交给 `FilePreviewModal`。涉及受控或公开分享文件时，分别核对访问 URL、预览与下载的权限。格式引擎与静态资产变更后，用生产产物检查按需加载边界。 [打包与首屏性能](./bundle-performance.md#度量与守卫)

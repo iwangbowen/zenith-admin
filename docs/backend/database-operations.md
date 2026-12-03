@@ -37,17 +37,18 @@ const [total, rows] = await Promise.all([
 ]);
 ```
 
-仪表盘等多个独立统计值也按同样方式并行读取。
+仪表盘等独立统计同样可以并行读取。要求本次计数与结果共享同一时点时，使用 `db/index.ts` 的 `readSnapshot()`，在只读的 REPEATABLE READ 事务内读取。分页排序需有唯一且稳定的末级排序键。
 
 ## SQL 调试日志（Drizzle Logger）
 
 `packages/server/src/db/index.ts` 集成 `DrizzleLogger`。设置：
 
 ```dotenv
+LOG_SQL=true
 LOG_LEVEL=debug
 ```
 
-开启后 SQL 与参数通过 pino 以 `debug` 级别输出。
+`LOG_SQL` 控制是否安装逐条查询日志器。SQL 和参数以 `debug` 写入日志，日志级别用 `debug` 或 `trace`。聚合查询性能使用 SQL 监控。 [SQL 监控](../ops/sql-monitor.md)
 
 ## 分页：`withPagination`（SQL-builder）与 `pageOffset`（RQB）
 
@@ -118,7 +119,7 @@ const row = await db.query.workflowDefinitions.findFirst({
 | `asyncTasks` | `createdByUser` |
 | `workflowInstances` | `definition`、`initiator`、`tenant`、`tasks` |
 | `members` | `level`、`tenant`、`pointAccount`、`wallet`、`memberCoupons`、`checkins` |
-| `paymentOrders` | `channelConfig`、`user`、`refunds` |
+| `paymentOrders` | `intent`、`channelAccount`、`channelConfig`、`user`、`refunds` |
 | `wikiDocs` | `space`、`parent`、`creator`、`updater` |
 
 保留手写 JOIN 的场景：聚合计数需要跨表过滤、WHERE 依赖关联表列、查询系统 catalog / pg_stat_*、Drizzle RQB 无法表达的 SQL。
@@ -132,7 +133,7 @@ where(and(eq(tenants.code, data.code), ne(tenants.id, id)));
 where(and(eq(users.username, 'admin'), isNull(users.tenantId)));
 ```
 
-裸 `sql` 仅用于 Drizzle 没有抽象的表达式，例如 `date(col AT TIME ZONE 'UTC')`、`setval()`、`pg_stat_*`、表达式索引配套查询、`excluded.xxx` upsert 引用。
+裸 `sql` 用于 Drizzle 算子难以表达的数据库操作，如系统 catalog、表达式索引和 `excluded.xxx`。时间分桶使用 `lib/datetime-sql.ts`。 [时间与时区](./database.md#时间与时区)
 
 ## 条件构造 helper
 
@@ -170,17 +171,17 @@ await db.insert(orders).values({ ...data, tenantId: currentCreateTenantId() });
 
 租户模式关闭时过滤条件返回 `undefined`；平台超管未切换视角时不过滤；超管切换视角或普通租户用户按生效租户过滤。
 
+按关联资源归属匹配时，用 `exactTenantCondition(column, tenantId)` 约束到订单、任务或事件持久化的租户，平台归属取 `IS NULL`。允许继承平台配置的场景使用 `inheritedTenantCondition()`。 [请求上下文](./request-context.md#多租户工具-无需-db)
+
 ## 批量 upsert 与 `excluded` 引用
 
 不要在循环里逐条 upsert。使用 `.values([...])` 与 `onConflictDoUpdate`：
 
 ```ts
-await db.insert(menus).values(menuRows).onConflictDoUpdate({
-  target: menus.id,
+await db.insert(dailyMetrics).values(rows).onConflictDoUpdate({
+  target: [dailyMetrics.metricId, dailyMetrics.day],
   set: {
-    parentId: sql`excluded.parent_id`,
-    title: sql`excluded.title`,
-    sort: sql`excluded.sort`,
+    value: sql`excluded.value`,
     updatedAt: new Date(),
   },
 });
@@ -188,34 +189,18 @@ await db.insert(menus).values(menuRows).onConflictDoUpdate({
 
 要点：
 
-- `excluded.xxx` 中的列名是数据库列名（snake_case），不是 JS 属性名。
+- `excluded.xxx` 使用实际的数据库列名。需从 schema 反射列名时使用 `dbColumnName(column)`。
 - `db/index.ts` 的 Proxy 会为带审计列的 upsert 注入 `updatedBy`。
 - `updatedAt` 仍需手动写入，因为 `$onUpdate` 不覆盖 `onConflictDoUpdate`。
 
 ## 带 NULL 列的复合唯一约束幂等陷阱
 
-PostgreSQL 唯一约束中 `NULL != NULL`。复合唯一键包含可空列时，`onConflictDoNothing` 可能无法阻止重复插入。
+PostgreSQL 的常规唯一约束将可空列的各个 `NULL` 视为不同值。复合业务键允许空值时，由 schema 明确表达冲突语义。
 
-```ts
-// tenant_id 为 NULL 时不会互相冲突
-await db.insert(users).values({ username: 'admin', tenantId: null }).onConflictDoNothing();
-```
+- `unique(...).on(...).nullsNotDistinct()` 将空值纳入唯一性判断，例如权限策略按 `permissionCode` 和 `tenantId` 去重。
+- 部分唯一索引可以分别约束平台和租户作用域，例如任务中心的 `async_tasks_idem_tenant_uq` 与 `async_tasks_idem_platform_uq`。
 
-处理方式：
-
-- 种子 / 初始化数据：先按完整业务键查询，存在则更新或跳过，不存在再插入。
-- 需要数据库强约束的幂等键：拆成互补的部分唯一索引，例如任务中心的 `async_tasks_idem_tenant_uq` 与 `async_tasks_idem_platform_uq`。
-
-```ts
-const [existing] = await db.select({ id: users.id })
-  .from(users)
-  .where(and(eq(users.username, 'admin'), isNull(users.tenantId)))
-  .limit(1);
-
-if (!existing) {
-  await db.insert(users).values({ username: 'admin', tenantId: null, ...rest });
-}
-```
+业务查询按完整键和租户归属匹配。并发提交依靠数据库约束或事务锁串行化，同一幂等键对应的业务结果应可复用。 [数据库事务](./database-transactions.md)
 
 ## 审计字段写入
 

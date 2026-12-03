@@ -23,6 +23,8 @@
 
 `AuthProvider` 还维护 `zenith_device_id`（随机 UUID），登录时随 `deviceInfo` 上报，用于可信设备识别。
 
+表中为应用使用的逻辑键。入口在 `polyfills.ts` 安装带 `VITE_DEPLOYMENT_ID` 的存储封装，同源多套部署各有命名空间。 [浏览器存储隔离](../guide/browser-storage-isolation.md)
+
 ## 多账号切换
 
 后台右上角头像菜单内置 GitHub 风格账号切换器（`layouts/admin/AccountSwitcher.tsx`）。当前活跃账号占 1 席，最多同时保持 `MAX_STORED_ACCOUNTS = 5` 个账号登录；停靠区最多保存 4 个非活跃账号。
@@ -57,19 +59,20 @@ interface StoredAccount {
 
 ## 请求封装
 
-通用 HTTP 客户端在 `packages/web/src/utils/http-client.ts`（`HttpClient` 类），三端各自实例化，token 与登录入口隔离：
+三个入口各自实例化 `packages/web/src/utils/http-client.ts` 的 `HttpClient`。会员使用独立凭证。移动审批在同一部署内复用管理员凭证，维护自己的查询缓存与登录入口。
 
 | 实例 | 文件 | token key | 401 刷新接口 | 凭证失效后 |
 | --- | --- | --- | --- | --- |
 | `request`（后台 admin） | `utils/request.ts` | `zenith_token` / `zenith_refresh_token` | `POST /api/auth/refresh` | 派发 `auth:invalidated`，由 `AuthProvider` 切回匿名态 |
 | `memberRequest`（会员前台） | `member/utils/member-request.ts` | `zenith_member_token` / `zenith_member_refresh_token` | `POST /api/member/auth/refresh` | 跳转 `/member.html#/login` |
-| `approvalRequest`（移动审批轻页） | `approval/lib/approval-request.ts` | `zenith_token` / `zenith_refresh_token` | `POST /api/auth/refresh` | 跳转 `/approval.html#/login`；退出只清 access token |
+| `approvalRequest`（移动审批轻页） | `approval/lib/approval-request.ts` | `zenith_token` / `zenith_refresh_token` | `POST /api/auth/refresh` | 清除两枚共享凭证与审批缓存，跳转 `/approval.html#/login` |
 
 `HttpClient` 统一实现：
 
 - 自动附加 `Authorization`；非 `FormData` 请求自动设置 `Content-Type: application/json`
 - Access Token 过期时用 Refresh Token 换取新 access token 并重试原请求；并发请求共享同一个刷新 Promise
-- 刷新失败或重试仍 401 时清除配置的本地凭证，写入 `zenith_auth_invalidated_reason`，再执行宿主回调或整页跳转
+- 刷新凭证确认失效或重试请求仍为 401 时清除配置的凭证，并执行宿主回调或跳转。有明确吊销原因时可写入 `zenith_auth_invalidated_reason`，供登录页展示
+- 刷新遇到 429、5xx 或网络等临时错误时保留凭证，由入口提示重试
 - `silent` 由调用方接管错误提示；`skipAuth` 让 401 直接返回响应体，不触发刷新与退出
 - 429 读取 `Retry-After` 并返回 `retryAfterSeconds`
 - 后台、会员与移动审批仅将带 `X-Zenith-Error: maintenance` 的 503 派发为 `maintenance:enabled`，失效公开状态并显示维护提示；30 秒轮询兜底，恢复后校准缓存，失败保留凭证。管理恢复和普通业务通行分别由服务端能力决定，见[维护模式](../backend/maintenance-mode.md)。
@@ -103,7 +106,7 @@ interface StoredAccount {
 页面不得裸用 `fetch` 手拼 `Authorization`，也不得自写 `getReader()` 循环与 SSE 帧解析。
 
 ::: tip request 只是传输层
-页面数据读取不要直接写 `request.get` + 本地 `loading` 状态。可缓存读与影响其他视图的写统一收口到 `hooks/queries/` 域 hooks，queryFn / mutationFn 内部再使用 `request.*(...).then(unwrap)`。完整规范见[数据获取与服务端状态](/frontend/data-fetching)。
+可缓存查询与影响其他视图的写入由域 hooks 调用 `api()`、`useApiQuery()` 或 `useApiMutation()`。需要登录错误、限流倒计时等完整信封时用 `apiRaw()`。二进制和流式数据使用请求实例提供的专用方法。 [数据获取与服务端状态](./data-fetching.md)
 :::
 
 ## 与后端的协作方式
@@ -138,13 +141,13 @@ interface StoredAccount {
 
 ## 开发环境代理配置
 
-开发环境下，Vite Dev Server 将 `/api/*` 请求转发到后端，客户端保持使用相对路径。
+开发环境下，Vite 转发 `/api/*`（含 WebSocket）和 `/__cms` 预览，客户端保持使用相对路径。
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `VITE_API_PROXY_TARGET` | Dev Server 代理目标，只在 `vite.config.ts` 读取，不进入客户端包 | `http://localhost:3300` |
 | `VITE_API_BASE_URL` | 客户端 API 基础 URL。开发留空，生产可填完整后端地址 | 空 |
-| `VITE_WS_BASE_URL` | WebSocket 基础 URL。开发留空，由 `useWebSocket.ts` 从当前 Origin 推导 | 空 |
+| `VITE_WS_BASE_URL` | WebSocket 基址。缺省时由 API 基址或当前 Origin 推导协议和地址 | 空 |
 
 ```ts
 server: {
@@ -162,9 +165,13 @@ server: {
 
 会员前台使用 `member.html` 入口、`member/App-member.tsx`、`MemberAuthProvider`、`memberQueryClient` 与 `memberRequest`。会员路由基于 `HashRouter`，公开页在 `/`、`/features`、`/levels`、`/promotions`、`/about`，会员中心页由 `RequireMember` 保护。会员 token 与后台管理员 token 隔离，退出登录时清空会员 Query 缓存。
 
+## 移动审批会话
+
+`approval/lib/session.ts` 根据当前账号、租户视角和会话变化更新入口会话范围，取消在途查询并清空专用 QueryClient。旧会话的请求结果和令牌续签结果会在请求层被丢弃。`ApprovalSessionBoundary` 用当前 `/api/auth/me` 确认账号身份，并处理需要先修改密码的情况。 [移动审批](../workflow/mobile-approval.md)
+
 ## 开发建议
 
 - 新增接口前先确认 `@zenith/shared` 是否已有类型、常量或校验 schema
-- 后台、会员端、移动审批端不要混用请求实例或 token key
+- 按入口使用对应请求实例和缓存。管理端与移动审批共用后台凭证键，会员前台使用会员凭证键
 - 登录态、权限码、菜单树都按服务端状态处理，账号切换和退出必须清理身份相关缓存
 - 页面数据获取遵循[数据获取与服务端状态](/frontend/data-fetching)中的域 hooks 模式

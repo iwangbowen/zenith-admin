@@ -1,6 +1,6 @@
 # API 规范
 
-后端 API 由 `packages/server/src/app.ts` 统一装配，业务路由统一挂载在 `/api` 前缀下。常规业务接口使用 Hono + `@hono/zod-openapi`，以 Zod schema 同时驱动运行时校验与 OpenAPI 文档。
+API 进程从 `packages/server/src/app.ts` 装配各域，`src/app-core.ts` 负责公共中间件、OpenAPI 和错误处理。常规业务接口挂在 `/api` 下，由 `packages/shared/src/{domain}/contracts/` 定义方法、路径、输入和响应。Server、Web、MSW 与 OpenAPI 使用同一份契约。
 
 ## 统一响应格式
 
@@ -14,7 +14,7 @@
 }
 ```
 
-失败响应统一由 `errBody(message, code?)` 构造，`code` 与 HTTP 状态码保持同语义，`data` 为 `null`：
+常规失败由 `errBody(message, code?)` 构造，`code` 与 HTTP 状态一致，`data` 为 `null`。会话吊销可在响应顶层附带 `reason`，未处理异常可附带 `correlationId`。OAuth2 等协议端点使用专用响应。
 
 ```json
 {
@@ -24,7 +24,7 @@
 }
 ```
 
-路由 handler 中使用 `return c.json(okBody(...), 200)` 或 `return c.json(errBody(...), status)`，不要内联 `{ code, message, data }` 字面量。文件下载类响应通过 `okExcel()` / `okCsv()` / `okFile()` 声明 OpenAPI，handler 中使用 `excelBody()` / `excelStreamBody()` / `csvStreamBody()` / `fileBody()` 或直接返回 `Response`。
+JSON handler 使用 `c.json(okBody(...), 200)` 或 `c.json(errBody(...), status)`。文件和 SSE 响应在契约声明 `kind`，适配器生成相应的媒体类型，handler 返回文件或流。 [Swagger / OpenAPI](./swagger.md)
 
 ## 分页返回格式
 
@@ -71,8 +71,8 @@
 
 | Token | 前端存储 Key | 说明 |
 | --- | --- | --- |
-| Access Token | `zenith_token` | 短期凭证，通过请求头传递 |
-| Refresh Token | `zenith_refresh_token` | 长期凭证，用于 `/api/auth/refresh` 换发 Access Token |
+| Access Token | `zenith_token` | 通过 `Authorization` 请求头传递 |
+| Refresh Token | `zenith_refresh_token` | 提交给 `/api/auth/refresh`，成功时更新返回的两枚令牌 |
 
 需要认证的请求携带：
 
@@ -82,7 +82,7 @@ Authorization: Bearer <accessToken>
 
 管理端 `authMiddleware` 同时支持以 `zat_` 开头的 API Token。管理员 token 与会员 token 严格隔离：`authMiddleware` 拒绝 `type: 'member'` 的 token，会员接口由 `memberAuthMiddleware` 校验 `type: 'member'`。
 
-认证中间件会在 Hono 上下文中注入 `user`。路由守卫可通过 `c.get('user')` 读取；Service 层统一使用 `currentUser()` / `currentUserOrNull()`，避免在 route handler 与 service 之间透传 Context。
+表中的存储键是 Web 的逻辑键，浏览器端按部署标识添加命名空间。认证中间件在 Hono 上下文注入身份，Service 用 `currentUser()`、`currentUserOrNull()` 或独立的会员工具读取。 [请求上下文](./request-context.md) [浏览器存储隔离](../guide/browser-storage-isolation.md)
 
 ```ts
 import { currentUser } from '../lib/context';
@@ -141,6 +141,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { xxxContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { createXxx } from '../../services/platform/xxxs.service';
 
 const xxxRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -157,13 +158,13 @@ export default xxxRouter;
 
 - 每个 `OpenAPIHono` 实例传入 `{ defaultHook: validationHook }`。
 - 每个路由用命名常量声明，并通过 `router.openapiRoutes([... ] as const)` 统一注册；挂载路径取 `xxxContract.basePath`。
-- 认证与权限不在路由文件出现：后台登录令牌操作的 `access` / `audit` / `feature` 声明在契约上，`defineContractRoute` 据此装配
-  `preAuth → authMiddleware → platformAdminOnly → guard(权限 / 审计 / 功能门控)`，`app.contract.test.ts` 逐端点对账契约与运行时门禁。
+- 后台登录令牌操作通过契约的 `access`、`audit` 与 `feature` 装配门禁。适配层按顺序执行
+  `preAuth → authMiddleware → platformAdminOnly（按声明）→ guard（按声明）→ middleware`。领域契约测试和完整 App 测试会对账声明与运行时门禁。
   文档中的 `security` 同样由契约推导：默认 `BearerAuth`，公开接口标 `public: true`（`security: []`），会员前台契约组整组标
   `{ security: 'member-bearer' }`（`MemberBearerAuth`），IoT 设备签名与开放平台网关接口标
   `security: 'device-signature' | 'open-gateway'`（对应 `IotDeviceSignature` / `OpenGatewayToken` + `OpenGatewaySignature`
   安全方案，由 `lib/contract-route.ts` 的 `CONTRACT_SECURITY_SCHEMES` 注册；这些非后台令牌操作的鉴权 / 验签中间件写在路由 `middleware:`）。
-  `commonErrorResponses` 与 200 响应信封由适配层统一施加。
+  适配层统一生成成功与常用错误响应。有额外业务状态且复用成功响应 schema 时，在契约声明 `statusResponses`，例如就绪探针的 HTTP 503。
 - `handler` 内 `c.req.valid('param' | 'query' | 'json')` 与 `c.json(okBody(...), 200)` 均按契约类型检查：
   service 返回值与契约实体不一致时编译失败。
 - 路径参数用 `idParam`；自定义路径参数写 `z.object({ code: z.string().meta({ description, example }) })`；
@@ -238,10 +239,10 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 
 - 路由文件位于 `packages/server/src/routes/{业务域}/`，每个文件导出一个子路由器。
 - 每个业务域在 `routes/{业务域}/index.ts` 中用 `defineRouteDomain` 声明挂载清单。
-- `routes/index.ts` 的 `ROUTE_DOMAINS` 声明域顺序：`ops → identity → member → platform → files → tasks → analytics → report → messaging → payment → open-platform → workflow → chat → mp → biz-demo → ai → cms → wiki`。
-- `src/app.ts` 的 `createApp()` 按域装配常规 API，再挂载 `/api/mastra/*`，再注册 Swagger 文档和 fallback 路由。
+- `routes/index.ts` 的 `ROUTE_DOMAINS` 定义域顺序。域内挂载保持 `mounts()` 的顺序。 [路由领域口径](../product/features.md#路由领域口径)
+- `createAppWithDomains()` 装配常规 API、`/api/mastra/*`、指标和文档，最后注册各域的 fallback。
 - CMS 前台 SSR 等兜底路由放在域的 `fallback()` 中，保证晚于全部 API 与文档路由。
-- 全量 method + path 由 `src/app.contract.test.ts` 快照锁定；增删接口需更新该快照。
+- 增删端点时同步检查领域和完整 App 的 method + path 快照。快照对路径排序去重，调整挂载顺序时按实际请求核对匹配结果。 [后端测试](./testing.md#路由快照)
 
 ## 数据删除与批量操作规范
 
@@ -256,20 +257,14 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 
 ## 健康检查
 
-`GET /api/health` 无需鉴权，返回服务状态、版本、运行时长，以及数据库 / Redis 连通性：
+| API 路径 | 检查内容 |
+| --- | --- |
+| `/api/health/livez` | HTTP 进程存活 |
+| `/api/health/startupz` | 应用启动完成 |
+| `/api/health/readyz` | 应用可接收业务请求 |
+| `/api/health` | 诊断摘要，含版本、角色、运行时长和各检查项 |
 
-```json
-{
-  "code": 0,
-  "message": "success",
-  "data": {
-    "status": "ok",
-    "version": "1.90.0",
-    "uptimeSeconds": 12345,
-    "checks": { "database": "ok", "redis": "ok" }
-  }
-}
-```
+探针的 `data` 返回 `status`、`ready`、`version`、`roles` 和 `checks`。启动或就绪条件未满足时返回 HTTP 503，仍使用探针数据结构。纯 Worker 通过健康端口提供 `/livez`、`/startupz`、`/readyz`。 [监控与告警](../ops/observability.md)
 
 ## Prometheus 指标
 
@@ -315,7 +310,7 @@ Server-Timing: total;dur=45.2;desc="Total Response Time"
 | 能力 | 实现 | 说明 |
 | --- | --- | --- |
 | Request ID | `hono/request-id` | 为请求设置 `requestId` 上下文 |
-| Trace ID | `requestTraceMiddleware` | 接收 `X-Trace-Id`（≤64 字符）或生成 UUID，并回写响应头 |
+| 请求关联 | `requestTraceMiddleware` | 将 Request ID 传入业务 `correlationId`，供任务、事件与通知关联。 [请求上下文](./request-context.md) |
 | 安全响应头 | `hono/secure-headers` | API 场景下放开 CORP / COOP / X-Frame-Options 的不适用限制 |
 | 压缩 | `hono/compress` | WebSocket、文件、日志流、监控流、AI 流式、公开制品等长连接 / 二进制端点排除 |
 | CORS | `hono/cors` | `/api/mastra/*` 反射 Origin 并允许 credentials，其余路径使用 `CORS_ORIGIN` |

@@ -1,6 +1,6 @@
 # 导入中心
 
-导入中心统一处理 CSV / XLSX 的文件检查、字段映射、预检、正式导入、重复策略、进度和错误修正。业务定义注册在 `packages/server/src/bootstrap/import-definitions.ts`，HTTP 契约位于 `@zenith/shared/tasks`，执行复用任务中心的 `data-import-preview` 和 `data-import`，不建立独立任务表或队列。
+导入中心统一处理 CSV / XLSX 的文件检查、映射、预检、进度和错误修正。HTTP 操作位于 `packages/shared/src/tasks/contracts/import-jobs.ts`。用户、会员、IoT 设备、字典项及 CMS 内容的导入定义在 `packages/server/src/bootstrap/import-definitions.ts` 登记，分别使用任务中心的 `data-import-preview` 和 `data-import` 执行。
 
 ## 标准流程
 
@@ -31,7 +31,7 @@
 
 业务校验和数据库唯一约束仍是最终边界；跳过策略不能绕过租户、资源或权限校验。批量导入禁止在前端自行拼接 DTO 或绕过 `useImportUpload`。
 
-`prepare(context)` 负责只读预载及资源级权限校验，执行任务与下载错误文件都会调用，不能写入业务数据。`parseRow` 只做归一与校验；`insertRow` 复用业务 Service，并使用框架当前事务执行器。写入阶段的预期行拒绝使用 `HTTPException(400 / 409)` 或数据库完整性约束；基础设施异常必须中止任务。`finalize` 只在正式导入完成逐行处理后执行，必须允许重复调用，外部副作用交由领域事件或 Outbox。
+`prepare(context)` 负责只读预载和资源权限复验，任务执行与错误文件下载共用它。解析和写入分别使用 `parseRow`、`insertRow`。行写入由 `ctx.transaction()` 校验执行权，再由 `withDbExecutor()` 复用同一事务调用 Service。可识别的业务行错误保存失败明细，基础设施错误中止任务。正式处理完全部行后执行可重复的 `finalize`。 [数据库事务](./database-transactions.md)
 
 ## 结果与确认
 
@@ -69,7 +69,7 @@
 
 窄屏下配置弹窗、映射列表和行级明细可滚动且不产生页面横向溢出。导入完成后，发起页面只失效实际受影响的业务列表；任务历史和行级明细继续由任务中心查询。
 
-「导入统计」页签按任务类型 `data-import` / `data-import-preview` 聚合，数据源仍是任务中心；持有全局任务查询权限时统计全部导入任务，否则只统计本人提交的任务。
+「导入统计」页签按 `data-import` 和 `data-import-preview` 聚合，使用任务中心的可见范围。普通用户查看本人任务，具备任务查询权限的管理人员也受当前租户视角约束。
 
 ## 契约与接口
 

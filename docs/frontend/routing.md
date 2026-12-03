@@ -6,7 +6,7 @@
 
 ## 整体路由策略
 
-项目使用 `react-router-dom v7`。后台入口根据运行环境选择 Router：浏览器环境使用 `BrowserRouter`，`basename` 来自 `import.meta.env.BASE_URL`；Electron 环境（`VITE_ELECTRON=true`）使用 `HashRouter`，避免 `file://` 协议限制。
+Web 使用 React Router v7。后台浏览器入口使用 `BrowserRouter`，`basename` 来自 `BASE_URL`。Electron 后台、会员前台和移动审批使用 `HashRouter`。三个 Web 入口定义在 `packages/web/entries.json`。 [项目结构](../guide/project-structure.md)
 
 后台路由分两类：
 
@@ -23,7 +23,7 @@
 | --- | --- |
 | `checking` | `AppChrome` + `PageLoading`，用于本地有 token 且正在请求 `/api/auth/me` 的阶段 |
 | `unavailable` | `AppChrome` + `FullPageRetry`，凭证保留，支持离线感知、重试与「重新登录」 |
-| `anonymous` | 匿名路由表：登录、重置密码、OAuth 回调、企业身份源回调、OAuth2 授权页、公开支付链接、公开报表 |
+| `anonymous` | 登录、回调与公开入口，其他地址转到登录 |
 | `authenticated` | `PreferencesProvider` + `ThemeProvider` + `AdminRouteLoader`，加载菜单并注册后台路由 |
 
 `checking` 与 `unavailable` 在 Router 之前返回，但仍包裹 `ThemeProvider` 与 `ElectronTitleBar`，保证深色模式与 Electron 标题栏立即生效。
@@ -37,9 +37,9 @@
 - `/oauth2/authorize`
 - `/public/payment/link/:token`
 - `/public/report/:token`
+- `/public/ai-chat/:token`
+- `/public/drive/:token`
 - 其他路径重定向到 `/login`，并以 `redirect` query 保留来源路径
-
-`/public/ai-chat/:token` 在已登录路由表中作为独立页面注册；未登录访问会进入登录重定向。
 
 ### 已登录访问认证页
 
@@ -84,7 +84,7 @@ catch-all 的 403 / 404 判别使用 `GET /api/menus/paths` 的轻量页面路�
 
 ### 权限变更即时生效
 
-角色授权、用户授权、用户组角色、租户套餐等 mutation 成功后调用 `invalidateCurrentUserAccess(qc)`（`hooks/queries/menus.ts`），统一失效 `['menus', 'user-tree']` 与 `['auth', 'me']`。当前登录者的侧边栏、动态路由和按钮级权限码随之刷新。
+授权变更用 `invalidateCurrentUserAccess(qc)` 统一失效当前用户菜单、会话权限和脱敏视角。菜单结构变化时传第二参数 `true`，同时刷新页面路径、授权选项和权限目录。跨会话更新由 `identity:permissions-changed`、WebSocket 重连与会话的 `permissionBoundaryAt` 触发校准。 [权限治理](../workflow/access-governance.md)
 
 ### 菜单 `component` 字段与页面注册表
 
@@ -92,10 +92,10 @@ catch-all 的 403 / 404 判别使用 `GET /api/menus/paths` 的轻量页面路�
 
 解析统一走 `src/utils/page-registry.ts`：
 
-- `import.meta.glob` 只收**页面级**组件：`../pages/**/*Page.tsx`、`../pages/biz/**/*.tsx`、`../pages/**/*BusinessForm.tsx`、`../pages/**/*ApprovalView.tsx`（排除 `*Skeleton.tsx` 与 `*.test.tsx`）
+- 后台 `page-registry.ts` 收集 `../pages/**/*Page.tsx` 并合并业务表单映射，排除骨架和测试文件
 - `resolvePageLoader(component)` 返回动态 import loader；`hasPageComponent(component)` 用于存在性判断
 - `lazyPageComponent(component)` 返回缓存过的 `React.lazy` 组件；路径不存在返回 `null`，路由跳过注册并打印 warning
-- 工作流自定义业务表单（`components/workflow/BusinessFormHost.tsx`）复用同一注册表
+- `BusinessFormHost` 通过独立的 `business-form-registry.ts` 解析 `pages/biz/**`、`*BusinessForm.tsx`、`*ApprovalView.tsx`。移动审批只引用该表单注册表
 
 ::: warning 命名即注册
 glob 命中的每个文件都是独立的动态入口：页面内部的子组件、Tab、弹窗、面板**不得**以 `*Page.tsx` 命名，否则会从所属页面 chunk 中被拆出、多一次请求，并在注册表里多带一份预载依赖表。反过来，能被菜单 `component` 或工作流 `customForm` 引用的组件必须符合上述命名，否则 `hasPageComponent` 返回 `false`。`src/utils/page-registry.test.ts` 校验所有种子菜单与种子自定义表单都能解析。
@@ -164,12 +164,12 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - `/report/print/:id/design`：打印模板设计器
 - `/report/fill/:code`：填报入口（带权限判断）
 - `/system/oauth2-apps/:id`：应用详情
-- `/public/ai-chat/:token`：公开 AI 对话分享页（在已登录路由表中注册）
-- `/oauth2/authorize`、`/enterprise/callback`、`/public/payment/link/:token`、`/public/report/:token`：独立页面，不在后台布局内
+- `/search`：后台统一搜索
+- OAuth 回调、授权页与公开支付、报表、AI 对话、网盘分享入口在后台布局之外
 - `/users`：重定向到 `/system/users`
 - `/forbidden`：无权限提示页
 
-`FIXED_ROUTES` 当前包含 `/profile`、`/announcements`、`/inbox`、`/system/firewall`、`/system/nginx-sites`，`flattenMenus` 会跳过这些路径，避免重复注册。
+`FIXED_ROUTES` 引用 Shared 的 `ADMIN_SHELL_ROUTES`，包含 `/`、`/profile`、`/announcements`、`/inbox` 和 `/search`。这些路径由后台壳层声明。
 
 ---
 
@@ -196,8 +196,8 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 ## 路由加载性能
 
-- 登录页静态打包进入口关键路径（匿名用户首屏只有 5 个请求）；`AdminLayout`、仪表盘与其他页面懒加载
-- 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行预热壳层 chunk、图标表、用户菜单树与个人设置，认证完成后无需再等待网络
+- 登录页位于入口静态依赖，`AdminLayout`、仪表盘与其他页面懒加载
+- 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行启动。认证后路由以当前用户菜单树查询结果注册动态页面
 - 固定页面与动态页面均使用 `React.lazy` + `Suspense`；仪表盘使用 `DashboardSkeleton`，其余页面使用 `PageLoading inline`。
   后台布局内统一经 `layouts/RouteSuspense.tsx` 挂载：fallback 与页面内容各自包在 `RouteViewTransition` 中，
   chunk 就绪时「占位 → 页面」的揭示走交叉淡化而非硬切（揭示是原地替换，不跟随 slide 方向；动画关闭时同样关闭）
@@ -209,24 +209,15 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 ## pages 目录结构
 
-`packages/web/src/pages/` 下的一级目录包括：
-
-```text
-ai            alerts        analytics     announcements  biz
-chat          cms           dashboard     embed          forbidden
-inbox         login         member        mp             not-found
-oauth         oauth2        open-platform payment        profile
-public-ai-chat report       reset-password rules         system
-users         wiki          workflow
-```
+`packages/web/src/pages/` 按业务域组织后台页面。管理后台菜单记录位于 `packages/shared/src/seed/menus/`，可沿 `component` 找到对应页面。会员前台与移动审批的页面分别在 `src/member/pages/` 和 `src/approval/pages/`。
 
 ---
 
 ## 新增页面的完整流程
 
 1. 在 `packages/web/src/pages/<module>/<Name>Page.tsx` 创建页面组件（必须以 `Page.tsx` 结尾才会进入页面注册表；页面私有的子组件不要用该后缀）
-2. 在菜单数据中新增记录，`component` 填写相对路径（如 `system/users/UsersPage`），并配置权限
-3. 让角色、用户、用户组或租户套餐获得对应权限；相关 mutation 需刷新当前用户访问范围
-4. 刷新页面，动态路由注册，侧边栏展示该菜单
+2. 在 `packages/shared/src/seed/menus/` 登记页面并配置 `page-permissions.ts`，`component` 填相对路径，例如 `system/users/UsersPage`
+3. 根据应用配置核对 License、租户套餐、页面访问授权与接口操作权限
+4. 核对有页面授权、仅 API 权限和无权限的访问结果，检查页面注册表与路由测试
 
 完整 CRUD 开发流程见 [`.agents/skills/zenith/SKILL.md`](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/SKILL.md)。

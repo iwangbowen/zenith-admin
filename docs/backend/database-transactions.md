@@ -25,7 +25,7 @@ const result = await db.transaction(async (tx) => {
 | 互斥写入 | 切换默认存储配置：先清默认标记，再设置新默认 | 必须 |
 | 状态机推进 | 支付、工作流、任务等需要校验状态后写入多处结果 | 必须 |
 | 账本 / 余额 | 积分、钱包、账户余额与流水同时写入 | 必须 |
-| 写业务记录 + 任务 outbox | 写业务表并提交任务中心任务 | 必须 |
+| 写业务记录与待处理工作 | 同时保存任务实例或领域事件 | 必须 |
 | 单表单次写入 | 普通 create / update / delete | 不需要 |
 
 ## 常见模式
@@ -50,12 +50,15 @@ const created = await db.transaction(async (tx) => {
 
 ```ts
 await db.transaction(async (tx) => {
+  await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, id)).for('update');
   await tx.delete(roleMenus).where(eq(roleMenus.roleId, id));
   if (menuIds.length > 0) {
     await tx.insert(roleMenus).values(menuIds.map((menuId) => ({ roleId: id, menuId })));
   }
 });
 ```
+
+服务须先校验角色归属和菜单授权。并发修改同一组关系时，写入前锁定所属聚合行，或用版本条件保证提交针对已核验状态。
 
 ### 模式三：辅助函数接受 `DbExecutor`
 
@@ -77,6 +80,8 @@ await db.transaction(async (tx) => {
   return u;
 });
 ```
+
+需要复用只通过统一 `db` 入口取执行器的 Service 时，可在事务回调中用 `withDbExecutor(tx, fn)` 绑定同一事务。导入行处理按此方式复用业务 Service。必须依赖外层事务、行锁或原子状态更新的辅助函数接收 `DbTransaction`。 [导入中心](./import-center.md)
 
 ### 模式四：互斥写入
 
@@ -121,7 +126,7 @@ const task = await db.transaction(async (tx) => {
 await enqueueAsyncTask(task.id);
 ```
 
-事务内禁止直接入队；入队失败由任务中心 pending 兜底扫描补投。
+入队在事务提交后执行，失败由任务中心的 pending 扫描补投。后台任务已经领取后，需要保护当前轮次的业务写入使用 `ctx.transaction()`。 [任务执行权与状态结算](./task-center.md#业务事务执行权与状态结算)
 
 ## 副作用的处理原则
 
@@ -137,7 +142,7 @@ const row = await db.transaction(async (tx) => {
 await broadcastAnnouncement(row);
 ```
 
-通知类副作用通过通知中心 `notify()` / `notifyWithin()` 收口；需要与业务写入原子化时使用该服务提供的事务内接口，而不是在业务事务里直接调用通道发送函数。
+业务事实可通过 `publishEventInTx(tx, input)` 与主体记录同事务保存，再由消费者处理外部副作用。通知用 `notify()` 派发，需要原子登记时使用 `notifyWithin()`。 [领域事件与持久化 Outbox](./domain-events.md) [通知中心](../notification/index.md)
 
 ## 事务内的错误处理
 
@@ -162,6 +167,8 @@ try {
 
 `rethrowPgUniqueViolation` 会沿 `cause` 链读取 PG 错误码 `23505` 和约束名；非唯一约束错误原样抛出。
 
+需要在局部写入失败后继续外层事务时，用 `tx.transaction()` 建立保存点，在保存点外处理预期错误。整批失败应继续向外抛出，保证主事务回滚。
+
 ## 乐观锁与重试
 
 积分、钱包等资金一致性场景使用 `version` 字段做乐观锁。`member_point_accounts` 与 `member_wallets` 带 `version` 列，更新时校验主键与版本号，成功后 `version + 1`。
@@ -183,7 +190,7 @@ return withOptimisticRetry(() =>
 );
 ```
 
-`withOptimisticRetry(fn, retries = 3)` 重试整个操作；重试耗尽后抛 `HTTPException(409, { message: '操作过于频繁，请稍后重试' })`。
+`withOptimisticRetry(fn, retries = 3)` 仅在 `OptimisticLockError` 时重试整个操作，参数为总尝试次数。每次从事务内重新读取用于计算的状态并核对租户归属，耗尽后返回 409。
 
 ## 注意事项
 

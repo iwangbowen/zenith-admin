@@ -4,7 +4,7 @@
 
 ## 默认连接
 
-`.env` 通过 `DATABASE_URL` 配置数据库连接：
+Server 从 `packages/server/.env` 或进程环境读取 `DATABASE_URL`。下例与本地开发 Compose 一致。
 
 ```ini
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/zenith_admin
@@ -48,14 +48,14 @@ npm run db:seed
 
 ### 迁移目录
 
-当前 `packages/server/drizzle/` 仅保留 `0000_baseline.sql` 与 `0001_extensions.sql`，执行顺序由 `drizzle/meta/_journal.json` 管理。权限治理、运行时设置、编号等此前增量的结构变更已按当前 schema 合入基线，旧结构转换、历史数据回填与旧流程 / 菜单修正不再保留。全新数据库执行 `npm run db:migrate` 会直接创建当前结构，再由 `npm run db:seed` 初始化当前菜单、流程与内置数据；既有数据库按下方「重建基线」停机重建。
+部署时应用 `packages/server/drizzle/` 中的完整迁移链。执行顺序以 `drizzle/meta/_journal.json` 为准。该目录包含初始结构 `0000_baseline.sql`、手写数据库能力 `0001_extensions.sql` 与各域增量。空库先应用全部迁移，再执行 seed。兼容当前基线的数据库由 migrator 补齐待执行迁移。
 
 `0001_extensions.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
 - 条件启用 pgvector：`CREATE EXTENSION IF NOT EXISTS vector`（扩展可用才建，否则静默跳过；扩展创建与条件 DDL 均超出 Drizzle 表达范围）。它服务于 Mastra PgVector——知识库向量存放在 `mastra` schema（索引 `kb_{kbId}`），`ai_kb_chunks` 只存分块文本，业务表上没有任何 `vector` 列；无 pgvector 的部署除知识库向量化外照常工作。
 - `iot_telemetry` 的 RANGE 日分区初始子分区（见下文「分区表」）。
 - `drive_activities` / `drive_share_access_logs` 的 RANGE 月分区初始子分区（见下文「分区表：企业网盘日志」）。
-- 跨实例缓存失效广播：通用触发器函数 `notify_cache_invalidate()`，以及 `system_settings`、`data_mask_policies`、`users`、`tenants`、`members`、`user_api_tokens`、`tenant_packages`、`tenant_package_features`、`user_roles`、`user_menus`、`user_group_members`、`identity_access_grants`、`identity_access_grant_items`、`identity_access_grant_menus`、`identity_user_permissions`、`roles`、`role_menus`、`user_group_roles`、`user_groups`、`menus`、`rate_limit_rules`、`maintenance_mode`、`maintenance_logs` 上的触发器；服务端 `lib/invalidation-bus.ts` 监听该频道，见[运行时设置](./settings.md)。`onInvalidate(topic)` 订阅的每张表都必须在此挂触发器（`invalidation-triggers.test.ts` 守卫）。
+- 跨实例缓存失效广播。迁移链通过 `notify_cache_invalidate()` 为设置、主体、授权、限流和维护状态等表配置触发器，Server 的 `lib/invalidation-bus.ts` 接收事务提交后的通知。新增 `onInvalidate(topic)` 订阅时同步登记数据库触发器并运行 `invalidation-triggers.test.ts`。 [运行时设置](./settings.md)
 - 设置修订不可变保护：`protect_settings_revision()` 与 `system_settings_revisions_immutable` 触发器拒绝修改 / 单独删除修订，仅允许在主设置记录删除后级联清理修订。
 - 角色版本不可变保护：`protect_identity_role_version()` 与 `identity_role_versions_immutable` 触发器拒绝改写已发布的角色权限包，变更只能追加新版本。
 - CMS 不可变事实：`cms_immutable_revision()`（修订、审批、复审、模型 / 资源 / 组件 / 页面预设 / 集合版本、发布激活）、`cms_release_configuration_immutable()`（发布单输入）、`cms_feedback_history_immutable()` 与 `cms_editorial_history_immutable()`（只追加历史）及其触发器。
@@ -66,20 +66,13 @@ npm run db:seed
 
 `pg_trgm` 扩展在 `0000_baseline.sql` 顶部创建；trigram 索引（含 `async_tasks.payload/result` 的「表达式 + gin_trgm_ops」形态）已全部收进 schema DSL，由 `drizzle-kit generate` 随基线生成。
 
-后续新增无法表达的 DDL 时，用 `drizzle-kit generate --custom` 建独立迁移；重建基线时将其内容并回 `0001_extensions.sql`。
+无法用 schema 表达的 DDL 可用 Server 工作区的 `drizzle-kit generate --custom` 生成独立迁移。先核对生成的 SQL 和 journal，再在隔离数据库执行。
 
 ### 重建基线
 
-基线重建删除旧迁移链，由当前 schema 重新生成 `0000_baseline`，再收口仍需手写的 DDL。
-当前基线**不提供旧结构或历史数据兼容**：既有数据库必须停止全部 api / worker / `all` 进程，删除旧数据库并显式创建空库，再执行迁移与 seed；部署步骤见[部署指南 → 迁移基线重建](../guide/deployment.md#迁移基线重建)。下面的步骤用于生成与验证新迁移链：
+常规 schema 变更生成增量迁移。需要重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。再以当前 schema 生成基线，并补齐扩展、分区父表、初始子分区、触发器、函数、执行角色与外键依赖顺序。
 
-1. 结构快照：重建前用现有迁移链建一个空库，执行 `packages/server/scripts/schema-catalog.sql` 保存结构清单。
-2. 收集手写 DDL：在旧链中检索 `CREATE FUNCTION|CREATE TRIGGER|CREATE VIEW|DO \$\$|PARTITION|CREATE ROLE|GRANT|CREATE EXTENSION`，保留当前 schema 无法表达且仍需使用的能力；数据回填、旧表转换与菜单兼容修正不保留。
-3. 删除 `packages/server/drizzle/` 下全部文件；`npx drizzle-kit generate --name baseline` 生成 `0000_baseline.sql` 与快照。
-4. 补齐生成基线中的必要 DDL：在首个依赖 trigram 的索引之前创建 `pg_trgm`；为 `iot_telemetry` 声明 `PARTITION BY RANGE ("reported_at")`，为 `drive_activities` 和 `drive_share_access_logs` 声明 `PARTITION BY RANGE ("created_at")`；将唯一索引排在外键之前，确保引用唯一索引列的外键能成功创建。保留由 schema 生成的列、外键和索引定义，运行 `migration-baseline.test.ts` 检查这些约束。
-5. `npx drizzle-kit generate --custom --name extensions` 生成空的 `0001_extensions.sql`，仅写入扩展、初始子分区、触发器、函数与执行角色等手写能力，不重复定义父表、外键或索引，不执行旧结构或历史数据转换。
-6. 全新库跑 `npm run db:migrate && npm run db:seed`，再执行一次 `drizzle-kit generate` 确认输出 `No schema changes`。
-7. 结构比对：对新库执行同一查询，与第 1 步的清单比对；除本次 schema 有意的改动外不得有差异（缺失的行通常是漏并的触发器 / 函数）。
+使用第二个空库执行新链和 seed，检查 journal、结构清单与 `migration-baseline.test.ts`。在目标环境迁移时，如果 `src/db/migrate.ts` 检测到权限结构与当前基线不兼容，按部署指南准备新库并完成数据核对后切换连接。 [迁移基线重建](../guide/deployment.md#迁移基线重建)
 
 ### 分区表：`iot_telemetry`
 
@@ -124,7 +117,7 @@ keywordCondition(pathPrefix, [managedFiles.objectKey], 'like', 'prefix');
 
 ## Schema 组织（按业务域拆分）
 
-全库约 520 张表，schema 按业务域拆分在 `packages/server/src/db/schema/`。`src/db/schema.ts` 是 barrel，业务代码导入方式保持：
+Schema 按业务域拆分在 `packages/server/src/db/schema/`，`src/db/schema.ts` 统一导出。
 
 ```ts
 import { users, roles } from '../db/schema';
@@ -134,7 +127,7 @@ import { users, roles } from '../db/schema';
 
 | Schema 文件 | 业务域 | 代表性表 |
 | --- | --- | --- |
-| `core.ts` | 租户 / 组织 / 权限 | `tenants`、`tenant_packages`、`departments`、`positions`、`users`、`menus`、`roles`、`user_roles`、`user_groups` |
+| `core.ts` / `identity-access.ts` | 租户 / 组织 / 权限 | `tenants`、`users`、`menus`、`roles`、`identity_access_grants`、`identity_access_grant_items` |
 | `licensing.ts` | 授权许可 | `system_installations`、`licenses`、`license_events` |
 | `auth.ts` | 认证与账号安全 | `user_oauth_accounts`、`oauth_configs`、`user_api_tokens`、`password_reset_tokens`、`user_mfa_factors`、`user_trusted_devices`、`login_risk_events`、`rate_limit_rules` |
 | `identity-providers.ts` | 企业 SSO | `tenant_identity_providers`、`user_identity_accounts`、`identity_provider_sync_logs` |
@@ -153,19 +146,22 @@ import { users, roles } from '../db/schema';
 | `data-mask.ts` | 数据脱敏 | `data_mask_policies` |
 | `tags.ts` | 通用标签 | `tags` |
 | `workflow.ts` | 工作流 | 流程分类、表单、定义、版本、实例、任务、作业、事件订阅、调度、健康快照等表 |
-| `payment.ts` | 支付中心 | 应用、订单、退款、回调、事件、对账、分账、结算、风控、合约等表 |
+| `payment.ts` / `payment-reconciliation.ts` | 支付中心 | 应收支付单、渠道尝试、退款、账单、差异、结算拨付、分账与风控 |
 | `member.ts` | 会员体系 | `members`、`member_levels`、`member_tags`、积分 / 钱包账户与流水、优惠券、签到、充值、登录日志 |
 | `chat.ts` | 聊天 | 会话、成员、消息、反应、收藏、Webhook、快捷回复、定时消息、坐席等表 |
 | `ai.ts` | AI | 提供方配置、会话、消息、提示词、知识库、评测、Arena、分享等表 |
 | `analytics.ts` | 埋点分析 / 前端错误 | 事件、身份映射、会话、聚合、Tracking Plan、实验、错误组、错误事件、Source Map、告警历史 |
 | `report.ts` / `report-platform.ts` | 报表中心 | 文件夹、数据源、数据集、仪表盘、订阅、投递、打印、质量规则、资产、填报等表 |
-| `cms.ts` | CMS | 站点、模型、栏目、内容、素材、发布、采集、评论、页面搭建、表单、订阅、互动等表 |
+| `cms.ts` / `cms-*.ts` | CMS | 站点、栏目、修订、复审、受控分类、内容集合、发布单和部署产物等表 |
 | `mp.ts` | 微信公众号 | 账号、粉丝、标签、菜单、素材、群发、模板消息、客服、网页授权等表 |
 | `open-platform.ts` | 开放平台 | OAuth2 客户端、授权、Token、API Scope、限流套餐、调用日志、统计、Webhook 等表 |
 | `rules.ts` | 规则引擎 | 决策表、版本、测试用例、执行记录、资产版本、决策流、名单库 |
 | `biz.ts` | 业务示例 | `biz_leaves`、`biz_pay_demos` |
 | `app-releases.ts` | 应用发布 | `client_apps`、`app_releases`、`app_artifacts`、`app_release_events` |
 | `wiki.ts` | 知识中心 | 空间、成员、文档、版本、模板、标签、评论、导入导出、治理表 |
+| `drive.ts` / `iot.ts` | 网盘 / 物联网 | 网盘空间、文件和外链，IoT 产品、设备与遥测 |
+| `short-link.ts` / `marketing.ts` | 运营 | 短链、点击统计与营销活动 |
+| `event-outbox.ts` / `numbering.ts` | 公共服务 | 领域事件、消费者投递、编号规则及其版本 |
 | `common.ts` | 公共枚举 | 无表，提供 `statusEnum` 等跨域共享枚举 |
 | `relations.ts` | 关联关系 | 无表，统一声明全部 `xxxRelations` |
 
@@ -177,7 +173,7 @@ import { users, roles } from '../db/schema';
 
 - `runAsUser(userId, fn)` 覆盖优先；
 - 其次读取请求上下文中的 `currentUserOrNull()`；
-- 没有可用身份时写入 `null`；
+- 没有可用身份时由 schema 或已有行决定字段值；
 - 拦截 `db.insert(table).values(...)`、`db.update(table).set(...)`、`db.insert(...).onConflictDoUpdate({ set })`，事务内 `tx` 同样生效。
 
 Service、route、seed、cron 不手动赋值 `createdBy` / `updatedBy`。需要指定操作人时使用：

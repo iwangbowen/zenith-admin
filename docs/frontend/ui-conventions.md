@@ -2,8 +2,8 @@
 
 前端采用 **Semi Design v2** 作为组件库，图标统一使用 **lucide-react**。页面结构、表格、筛选、弹窗、状态展示与响应式行为优先复用 `packages/web/src/components/`、`packages/web/src/hooks/` 中的公共封装。
 
-::: tip 硬性约束不在本页
-可机械核对的「必须 / 禁止」规则维护在 [`.agents/skills/zenith/references/constraints-frontend.md`](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md)。可直接复制的 CRUD 页面模板见 [`crud-frontend.md`](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/crud-frontend.md)。本页只描述设计取向与文档入口。
+::: tip 页面实现参考
+Zenith Skill 提供硬约束、标准 CRUD 模板和复杂布局示例。 [前端硬约束](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md) [CRUD 页面模板](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/crud-frontend.md) [布局示例](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/ui-patterns.md)
 :::
 
 ## 规范索引
@@ -33,7 +33,7 @@
 
 ## 列表页视觉约定
 
-标准列表页由 `SearchToolbar`、`KeywordInput` / `FilterSelect` / `StatusSelect` / `DateRangeFilter`、`SearchButton` / `ResetButton` / `CreateButton`、`ConfigurableTable` 和 `createOperationColumn` 组合。
+标准列表页使用 `useListPage` 配合 `ListSearchToolbar` 和 `ConfigurableTable`，依照契约的筛选元数据渲染常用控件。定制布局可使用 `SearchToolbar` 与公共筛选和操作组件。 [列表页模式](./data-fetching.md#列表页模式)
 
 - 搜索条件较多时使用 `SearchToolbar` 的结构化 props：`primary`、`filters`、`actions`，并按需覆盖 `mobilePrimary`、`mobileFilters`、`mobileActions`
 - 关键词、状态、时间范围筛选使用 `components/search-filters.tsx`；面板或弹窗内需要自适应宽度的搜索框可直接用 Semi `Input`
@@ -47,16 +47,16 @@
 ## 弹窗与表单约定
 
 - 新增/编辑弹窗优先使用 `useEditModal` + `EditFormModal`（抽屉形态 `EditFormSheet`），页面只写字段
-- `Form` 使用 `labelPosition="left"`；`Form key={modal.formKey}` 必须显式写出
+- `EditFormModal` 和 `EditFormSheet` 承接 `useEditModal` 提供的表单 key、校验与加载态。页面自行声明 Semi Form 时使用左侧标签和统一的标签宽度，使同一列的控件对齐
 - 所有 `Modal` 应允许 `closeOnEsc`；使用 `AppModal` 时默认具备 ESC 关闭与全屏按钮
 - 单图上传使用 `ImageUploadField`；时区字段使用 `FormTimezoneSelect`
 - 有明确上下界且适合拖动预览的数值字段使用 `SliderInput` / `FormSliderInput`
-- 分割线使用 Semi `Divider` 或 `Dropdown.Divider`
+- 表单分区标题使用 `<Divider align="left">…</Divider>`，菜单分隔项使用 `Dropdown.Divider`
 
 ## 布局与响应式约定
 
-- 页面级业务 Tab 使用 `.page-container.page-tabs-page`，Tab 状态用 `useUrlTabState`
-- 主从分栏使用 `MasterDetailLayout`；左侧平铺列表使用 `NavListPanel` + `NavListItem`
+- 页面级业务 Tab 使用 `.page-container.page-tabs-page`，每个 Tab 保有自己的工具栏与内容。用 `useUrlTabState` 管理激活项，横向 Tabs 通过 `collapsible="auto"` 处理溢出
+- 主从分栏使用 `MasterDetailLayout`，平铺主列表用 `NavListPanel` + `NavListItem`。窄容器下切为单栏，并按主区类型使用 `onBack` 或 `onMasterBack` 提供返回入口
 - 分栏选中项深链使用 `useUrlSelectionState`；同页已使用 `useUrlTabState` 时选中项保持本地 state
 - 指标卡使用 `StatCard` + `StatGrid`；有界度量用 `MetricMeter`；排行/占比条用 `DataBar`
 - 栅格使用 `StatGrid`、`.chart-grid` 或 `.auto-grid`，不要在行内样式写死列数

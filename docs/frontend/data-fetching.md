@@ -27,9 +27,9 @@ packages/web/src/
     └── utils/member-request.ts
 ```
 
-后台 `QueryClientProvider` 在 `main.tsx` 顶层挂载并包裹 `AuthProvider`；开发模式在 `App.tsx` 挂载 React Query Devtools。会员端在 `member/App-member.tsx` 挂载独立的 `memberQueryClient` 与 `MemberAuthProvider`。
+后台 `QueryClientProvider` 在 `main.tsx` 挂载并包裹 `AuthProvider`。会员前台和移动审批分别使用 `memberQueryClient`、`approvalQueryClient`，后者在 `approval/lib/query-client.ts` 声明。 [认证与请求](./auth-request.md)
 
-退出登录、切换账号或添加账号成功时，`AuthProvider` 清空身份相关的查询与 mutation 缓存，仅保留 `auth-public` 公开配置查询，避免跨账号数据泄漏。认证会话 `['auth', 'me']` 与导航菜单树 `['menus', 'user-tree']` 本身也走 Query 体系；权限变化由 `invalidateCurrentUserAccess(qc)` 统一失效这两类数据。
+退出、切换或添加账号成功时，`AuthProvider` 取消并清理身份相关的查询与 mutation 缓存，公开配置使用 `auth-public`。访问授权变化由 `invalidateCurrentUserAccess(qc)` 失效会话、用户菜单和生效的脱敏权限，菜单结构变化时传第二参数 `true`。 [路由与菜单](./routing.md#权限变更即时生效)
 
 ## 基建（lib/query.ts）
 
@@ -37,7 +37,7 @@ packages/web/src/
 | --- | --- |
 | `queryClient` | 后台全局单例。默认 `staleTime: 30s`、`retry: false`、`refetchOnWindowFocus: false`；mutation 默认不重试 |
 | `unwrap(res)` | 解包统一响应：`code !== 0` 时抛 `ApiError` |
-| `ApiError` | 携带业务 `code` 的错误类型，`mutateAsync` 抛出后可保持弹窗打开 |
+| `ApiError` | 携带业务 `code` 和可选 `retryAfterSeconds` 的错误类型 |
 | `toQueryString(params)` | 构建查询串，过滤 `undefined` / `null` / 空字符串，非空时带 `?` 前缀 |
 | `compactParams(params)` | 过滤 `undefined` / `null` / 空串、保留 `0` / `false`，**保留键类型**；页面内经 `useListPage({ toQuery })` 或 `useFilterQuery({ … })` 使用（同内容同引用），纯函数形态只用于 hook 之外的导出 / 深链工具函数 |
 | `compactQuery(params)` | `compactParams` 的弱类型形态（`Record<string, T>`），用于拼查询串或透传非契约通道 |
@@ -109,11 +109,9 @@ export const useAssignXxxMenus = () =>
 
 ## 列表页模式
 
-标准分页列表页统一使用 `useListPage` **契约模式**：筛选状态类型 = 契约 list 操作的 query 去掉分页键，`listKey` 由
-`contractKey(contract.list)` 派生（与 `createResourceQueries` 的 `keys.lists` 同键），`defaults` / `toQuery` 不再由页面书写。
-它组合 `useListSearch`（分页状态、输入草稿态、已提交查询态、「查询 / 重置必须回源」的失效逻辑）、
-`useFilterQuery`（已提交筛选 → 契约查询参数）、契约派生的域 `useList` 与 `listTableProps`，一次返回搜索绑定、`filterQuery`、
-`listQuery`、表格 `tableProps` 与工具栏所需的 `toolbarProps` / `filterSchema` / `bindRange`。
+标准分页资源将 `contract` 和对应域的 `useList` 交给 `useListPage()`。筛选类型与列表 key 由 `contract.list` 派生。分页子列表可以传 `op: contract.events` 一类操作，沿用同样的接线。默认筛选用 `defaults` 指定，固定作用域通过 `params` 传入。
+
+返回值包含已提交筛选 `filterQuery`、列表结果 `listQuery`、表格 `tableProps` 和工具栏绑定。导出使用 `filterQuery`，需要站点或账号作用域时一同传入相应上下文。
 
 ```tsx
 const page = useListPage({
@@ -177,7 +175,7 @@ const modal = useEditModal<Xxx, Partial<CreateXxxInput>>({
 ## 轮询、上传与下载
 
 - **轮询**：用 Query 的 `refetchInterval`；条件轮询使用函数形式 `refetchInterval: (query) => hasRunning(query.state.data) ? 5000 : false`
-- **上传进度**：`request.postForm(url, formData, { onProgress })` 包进 `mutationFn`，变量形如 `{ formData, onProgress }`
+- **上传进度**用统一上传会话或业务附件入口。单次表单上传需要进度时，用 `request.postForm(urlOf(op), formData, { onProgress })` 接入对应的 mutation。 [文件与存储](../storage/index.md)
 - **二进制读取 / 下载**：后台使用 `request.getBlob` / `request.download`；文件预览使用 `fetchManagedFileBlob`
 - **流式 / SSE**：`request.fetchRaw` 拿原生 Response，再经 `utils/streaming.ts` 的 `streamText` / `readSseStream` 读取
 - **导出**：列表复用 `ExportButton`，参数取 `page.filterQuery` 或 `useFilterQuery` 的已提交结果；

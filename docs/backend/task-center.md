@@ -23,7 +23,7 @@ async_tasks（pending，快照 maxAttempts / retryDelayMs / tenant / createdBy /
    │  pg-boss 队列 async-tasks（affinity: 'any'，任意 worker 领取）
    │  或 async-tasks/node/<hostname_pid>（affinity: 'node'，只有提交它的进程领取）
    ▼
-registerAsyncTaskWorker() → runAsyncTask(taskId) → handler.run(ctx)      （worker 进程）
+registerAsyncTaskWorker() → runAsyncTask(taskId, dispatchToken) → handler.run(ctx)
    │                                     │
    │                                     ├─ ctx.progress(): 进度 / 断点 / 心跳 / WS 推送
    │                                     ├─ ctx.reportItems(): async_task_items 行级明细 upsert
@@ -31,7 +31,7 @@ registerAsyncTaskWorker() → runAsyncTask(taskId) → handler.run(ctx)      （
    ├─ WebSocket task:changed（经 Redis 扇出，提示创建者会话重新查询进度）
    └─ system_scheduler_runs（系统调度运行日志）
 
-async-tasks-drain（每分钟，worker 执行）:
+async-tasks-drain（每分钟，Worker 执行）:
   - 回收心跳超时的 running 任务并重投
   - 重投长时间停留 pending 且已到执行时间的任务
   - 节点亲和任务的目标进程已无心跳时标记 failed，提示重新提交
@@ -46,7 +46,7 @@ data-retention（每天 03:00）:
 - `packages/server/src/lib/task-center/`：框架入口、类型、注册表、运行器、策略与实体映射。
 - `packages/server/src/routes/tasks/async-tasks.ts`：任务中心管理 API。
 - `packages/server/src/services/tasks/async-tasks.service.ts`：列表、统计、权限、操作服务。
-- `packages/server/src/bootstrap/workers.ts`：任务类型与队列声明清单（所有角色执行；是否领取作业由 `lib/pg-boss-scheduler.ts` 按角色决定）。
+- `packages/server/src/bootstrap/catalogs.ts` 和 `bootstrap/workers.ts`：各角色共用的注册入口与后台队列声明。通用队列由 Worker 领取，节点亲和队列由目标进程领取。
 - `packages/server/src/bootstrap/system-tasks.ts`：`async-tasks-drain` 兜底扫描注册。
 - 前端：`useAsyncTasks` / `TaskTray` / `/system/task-center` / `/biz/task-demo`。
 
@@ -66,10 +66,9 @@ data-retention（每天 03:00）:
 import { registerTaskHandler } from '../../lib/task-center';
 
 registerTaskHandler({
-  taskType: 'member-batch-import',
-  title: '会员批量导入',
-  module: '会员中心',
-  description: '从上传文件导入会员',
+  taskType: 'item-batch-check',
+  title: '批量检查',
+  module: '业务示例',
   allowConcurrent: false,
   maxAttempts: 3,
   retryDelayMs: 5000,
@@ -77,16 +76,16 @@ registerTaskHandler({
   affinity: 'any', // 默认任意 worker；本机文件系统任务用 'node'
   async run(ctx) {
     let processed = Number(ctx.checkpoint?.processed ?? 0);
-    const rows = await loadRows(ctx.payload);
+    const rows = await loadRows(ctx.tenantId, ctx.payload);
 
     for (let i = processed; i < rows.length; i++) {
-      const ok = await importOne(rows[i]);
+      const ok = await checkOne(rows[i]);
       processed = i + 1;
       await ctx.reportItems([{ key: `row-${i + 1}`, label: rows[i].name, status: ok ? 'success' : 'failed' }]);
       const { cancelRequested } = await ctx.progress({
         processed,
         total: rows.length,
-        note: `已导入 ${processed}/${rows.length} 条`,
+        note: `已检查 ${processed}/${rows.length} 条`,
         checkpoint: { processed },
       });
       if (cancelRequested) return { processed };
@@ -97,9 +96,9 @@ registerTaskHandler({
 });
 ```
 
-注册时机放在 `src/bootstrap/workers.ts` 的 `declareBackgroundJobs()` 中，并确保业务 handler 在 `registerAsyncTaskWorker()` 前完成声明。重复注册同一 `taskType` 时后注册者覆盖先注册者。启动 Worker 时会把注册默认策略落库到 `async_task_type_configs`，已有配置保留管理员修改。
+将业务注册函数接入 `bootstrap/workers.ts` 的 `declareBackgroundJobs()`，在 `registerAsyncTaskWorker()` 前完成声明。声明完成后进程冻结任务目录。运行时策略落在 `async_task_type_configs`，管理员可通过任务类型配置覆盖默认值。完整示例见 `services/tasks/task-demo-handlers.ts`。
 
-`affinity` 默认为 `any`，任务由任意 worker 进程执行；触碰提交请求所在节点本地文件系统的任务必须声明 `node`，框架会投递到提交进程专属队列，目标进程离线时任务失败并提示重新提交。handler 通常不在接收 HTTP 请求的 api 进程中运行，不应依赖请求对象、连接或进程内临时状态；任务中心会恢复创建者身份、租户与 trace 上下文。
+`affinity` 默认为 `any`。需要处理提交节点本地资源时声明 `node`，使用提交进程专属队列。目标节点离线后任务失败并提示重新提交。执行器从持久化记录获取租户、创建者和业务关联信息。业务写入使用受当前执行轮次保护的 `ctx.transaction()`。
 
 ### ② 业务接口中提交任务
 
@@ -108,10 +107,9 @@ import { submitAsyncTask, mapAsyncTask } from '../../lib/task-center';
 import { okBody } from '../../lib/openapi-schemas';
 
 const row = await submitAsyncTask({
-  taskType: 'member-batch-import',
-  title: `会员批量导入（${fileName}）`,
-  payload: { fileId },
-  idempotencyKey: `member-import-${fileId}`,
+  taskType: 'item-batch-check',
+  payload: { batchId },
+  idempotencyKey: `item-batch-check-${batchId}`,
 });
 
 return c.json(okBody(mapAsyncTask(row), '任务已提交'), 200);
@@ -151,7 +149,7 @@ await enqueueAsyncTask(task.id);
 import { useMyAsyncTasks } from '@/hooks/useAsyncTasks';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 
-const { tasks, loading, refresh } = useMyAsyncTasks({ taskTypes: ['member-batch-import'] });
+const { tasks, loading, refresh } = useMyAsyncTasks({ taskTypes: ['item-batch-check'] });
 ```
 
 `useMyAsyncTasks` 收到 WebSocket `task:changed` 后按当前会话权限重新查询，并在存在进行中任务时使用轮询兜底。进度单元格使用 `<AsyncTaskProgress task={task} />`：`totalCount` 有值显示百分比，无总量显示不定进度。
@@ -161,16 +159,19 @@ const { tasks, loading, refresh } = useMyAsyncTasks({ taskTypes: ['member-batch-
 | 成员 | 说明 |
 | --- | --- |
 | `taskId` | 任务 ID |
+| `tenantId` | 持久化任务记录的可信租户 |
+| `dispatchToken` | 当前派发轮次标识 |
 | `payload` | 提交时传入的任务参数 |
 | `checkpoint` | 上次持久化的断点；首次执行为 `null` |
 | `attempt` | 第几次领取执行；首次为 1，自动重试 / 断点恢复 / 兜底重跑递增，重新开始清零 |
 | `progress(update)` | 上报 `processed` / `failed` / `total` / `note` / `checkpoint`，刷新心跳并推送 WS；返回 `{ cancelRequested }` |
 | `reportItems(items)` | 批量上报行级明细，按 `taskId + key` 幂等 upsert |
 | `isCancelRequested()` | 单独查询取消标记；通常使用 `progress()` 返回值即可 |
+| `transaction(fn)` | 在任务执行权与租约校验下提交一段短业务事务 |
 
-handler 应在每个批次后调用 `progress()`。超过 90 秒无心跳的 `running` 任务会被兜底扫描回收为 `pending` 并重投。`checkpoint` 结构由 handler 自定义，重跑逻辑必须幂等。
+handler 应在每批调用 `progress()` 保存业务进度与断点。运行器定期续心跳，兜底扫描回收超过 90 秒无心跳的 `running` 任务。每次执行还有独立的 `executionTimeoutMs`，默认 10 分钟。重跑时按 checkpoint 和业务幂等键恢复。 [业务事务执行权](#业务事务执行权与状态结算)
 
-handler 主动判定任务无需继续时抛 `TaskCancelledError(message, result?)`，runner 会把任务终止为 `cancelled`，不触发自动重试。
+主动终止用 `TaskCancelledError(message, result?)`，结果为 `cancelled`。不可重试的业务失败使用 `TaskNonRetryableError`，直接进入 `failed`。
 
 ## 自动重试
 

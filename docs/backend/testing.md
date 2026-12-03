@@ -22,9 +22,7 @@ npm run test:server:affected -- --base <commit>
 npm run test:server:graph                        # 选择器、文件收集与分片守卫
 ```
 
-`test:domain` 是指定开发范围的命令；`test:affected` 才会根据完整 diff 计算反向依赖。需要检查计划的实际文件时，
-为 dry-run 增加 `--json`；`--plan-out <path>` 将 JSON 保存在相对仓库根目录的位置。
-`--full` 即使没有 Server diff 也执行完整验证。
+开发中先用 `test:domain` 运行负责的领域，再用 `test:affected -- --base <commit> --dry-run` 核对反向依赖和全局守卫。需要逐文件审查时加 `--json`。通过 `--plan-out <path>` 保存计划后，可用 `npm run test:server:affected -- --plan <path>` 执行同一份计划。相对路径从仓库根目录解析，`--full` 强制执行完整验证。
 
 Windows PowerShell 可用 `cmd /c npm.cmd ...` 执行上述 npm 命令。
 
@@ -72,7 +70,7 @@ Windows PowerShell 可用 `cmd /c npm.cmd ...` 执行上述 npm 命令。
 1. 确认要验证的是纯逻辑、Service、路由协议、跨域交接还是完整应用装配。
 2. 在对应模块旁创建 `*.test.ts`。已有领域和 lib 路径由清单自动收集；新的领域、lib 分组或跨域用例补充清单。
 3. 复用现有上下文和基础设施 fixture，给出有意义的正常、拒绝和失败结果；涉及状态流转时覆盖重复操作与并发边界。
-4. 路由用例只装配被测 router；领域契约复用 `buildDomainContractApp()`。避免让领域测试导入完整应用或全局契约目录。
+4. 路由单测只装配被测 router。领域契约使用 `buildDomainContractApp()`，在加载 App 前调用 `mockServerInfra()`，使领域验证复用生产中间件。全应用门禁由完整 App 用例覆盖。
 5. 执行领域命令，并用 affected dry-run 核对完整变更所需的验证范围。
 
 真实数据库用例保留显式环境开关与隔离数据，默认跳过的用例不计入已验证的数据库行为。完整领域契约不替代
@@ -94,12 +92,12 @@ npm run test:server:domain -- --contract-only identity --update
 
 ## CI
 
-PR 先生成受影响计划；`master` push、手动执行和每日 UTC 19:00 的工作流使用完整计划。
+PR 使用目标分支的基准 SHA 生成受影响计划。`master` push、手动执行和每日 UTC 19:00 的工作流使用完整计划。
 计划阶段运行 `test:graph`，随后最多三个 Server 分片并行执行。每个普通测试文件和每个领域契约项目
 只分配给一个分片。完整计划包含完整 App 门禁，避免重复装配全部领域契约。
 
 `Server tests (affected / full)` 汇总门禁要求计划与全部所需分片成功；无 Server 影响时允许跳过分片。
-Shared / Web 测试、lint、生产构建、bundle 预算和 Demo 启动冒烟继续独立执行。
+主 CI 任务执行 Shared / Web 测试、lint、生产构建和 bundle 守卫。文档与 Demo 构建由 Pages 工作流执行。 [项目维护](../guide/contributing.md)
 
 ## 基准采集
 

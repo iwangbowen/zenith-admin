@@ -8,7 +8,7 @@
 
 ### ConfigurableTable
 
-`ConfigurableTable` 是标准列表表格组件，基于 Semi `Table`，透传 `TableProps`，并内置列显隐、刷新、表格尺寸、边框/斑马纹与全屏展示。
+`ConfigurableTable` 基于 Semi `Table`，提供列显隐、刷新、表格尺寸、边框、斑马纹和全屏展示。标准分页页面可以直接展开 `useListPage()` 返回的 `tableProps`。 [列表页模式](./data-fetching.md#列表页模式)
 
 | 扩展 Prop | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -34,12 +34,8 @@ const columns: ColumnProps<User>[] = [
 <ConfigurableTable
   bordered
   columns={columns}
-  dataSource={listQuery.data?.list ?? []}
-  loading={listQuery.isFetching}
-  onRefresh={() => void listQuery.refetch()}
-  refreshLoading={listQuery.isFetching}
+  {...page.tableProps}
   rowKey="id"
-  pagination={buildPagination(listQuery.data?.total ?? 0)}
 />
 ```
 
@@ -185,6 +181,8 @@ const operationColumn = createOperationColumn<User>({
 <RegionSelect value={regionCodes} onChange={setRegionCodes} changeOnSelect={false} />
 ```
 
+`EditFormModal` 与 `EditFormSheet` 处理表单重挂载与详情加载。通过 `formProps` 扩展表单属性，业务页面只声明字段。如果入口使用独立请求客户端，签名字段通过 `SignatureClientProvider` 接入当前客户端，移动审批采用此方式。 [移动审批](../workflow/mobile-approval.md)
+
 ---
 
 ## 布局、导航与状态组件
@@ -198,7 +196,7 @@ const operationColumn = createOperationColumn<User>({
 | `NavListItemActions` | 列表项 / 面板头部的「更多」菜单（`items: { key, label, icon?, danger?, hidden?, disabled?, onClick }[]`），触发按钮阻止冒泡，全部隐藏时不渲染 |
 | `BreadcrumbMenuPopover` | 面包屑菜单 Popover，支持目录层级跳转 |
 | `MenuSearchInput` | 顶栏菜单搜索触发器 |
-| `MenuCommandPalette` | 菜单命令面板，支持搜索和快速跳转 |
+| `MenuCommandPalette` | 统一搜索面板，按需加载，支持查找菜单与已接入的业务对象 |
 | `NProgress` | 顶部路由切换进度条 |
 | `PageLoading` | 页面级或内联加载态 |
 | `PageErrorBoundary` / `RouteErrorBoundary` | 页面错误边界，动态 chunk 加载失败时提供整页刷新 |
@@ -237,7 +235,7 @@ const operationColumn = createOperationColumn<User>({
 
 | 组件 | 用途 |
 | --- | --- |
-| `FileAttachment` | 附件上传/展示组件，支持 `uploadPath` 覆盖上传接口 |
+| `FileAttachment` | 附件上传、展示和预览，可绑定文件归属上下文。默认上传操作来自文件契约 |
 | `FileNameCell` | 表格文件名单元格：类型图标、省略、Tooltip |
 | `FilePreviewModal` | 统一文件预览弹窗，详见[文件预览组件](/frontend/file-preview) |
 | `FilePreviewLayer` + `useFilePreview` | 图集预览、非图片预览、不可预览文件新窗口打开与鉴权下载的组合方案 |
@@ -260,7 +258,8 @@ const operationColumn = createOperationColumn<User>({
 | `PresetAvatarPickerModal` | 预设头像选择弹窗 |
 | `CronBuilderModal` | 6 字段 Cron 可视化编辑弹窗 |
 | `CronBuilderPopover` | Cron 快速选择 Popover |
-| `ExportButton` | 导出任务按钮；props 包含 `entity`、`query`、`resolveQuery`、`label`、`formats`、`raw`、`watermark`、`executionMode`、`variant` |
+| `ImportButton` | 通过统一导入弹窗上传文件、检查表头、映射、预检和提交任务。 [导入中心](../backend/import-center.md) |
+| `ExportButton` / `ExportConfigHost` | 从页面提交的筛选打开导出配置，由布局持续承载侧栏。 [导出中心](../backend/export-center.md) |
 | `IconPicker` | lucide 图标选择器 |
 | `MediaPickerModal` | 媒体库选择器，支持搜索与就地上传 |
 | `MonthCalendar` | 月视图日历；月份切换统一用月份选择器（`DatePicker type="month"`，无上一月/下一月箭头），一行内可选放说明文案 `hint`；`weekStartsOn` 默认跟随「一周起始日」偏好；全站日历（会员签到记录/会员签到页/内容日历）都走这个组件 |
@@ -281,7 +280,7 @@ const operationColumn = createOperationColumn<User>({
 | `logs/ClearLogsControl` | 日志清理入口 |
 | `logs/ModuleOperationPie` | 模块操作分布饼图 |
 | `workflow/SavedViewsBar` | 列表筛选条件保存视图条 |
-| `workflow/BusinessFormHost` | 工作流自定义业务表单宿主，按 pages 组件路径加载 |
+| `workflow/BusinessFormHost` | 工作流业务表单宿主，通过独立业务表单注册表解析组件。 [页面注册表](./routing.md#菜单-component-字段与页面注册表) |
 | `workflow/WorkflowApprovalChainPanel` | 发起态审批链路预览面板 |
 | `workflow/WorkflowApprovalDetailSheet` | 审批详情抽屉 |
 | `workflow/WorkflowGraphView` | 流程图只读预览 |
@@ -304,6 +303,7 @@ const operationColumn = createOperationColumn<User>({
 
 ## 组件子目录库
 
+- **`entity-relations/`** 提供关联面板、对象时间线、实体徽标与关注入口。 [关联视图](../guide/entity-relations.md) [对象关注](../guide/entity-watches.md)
 - **`charts/`**：指标卡、空图表、VChart spec 构建工具和统一调色板。页面只需要指标卡时直接从 `@/components/charts/StatCard` 导入，避免桶文件带入 VChart 依赖。
 - **`data-grid/`**：db-admin 数据浏览用虚拟滚动可编辑表格，包含单元格编辑、选择、剪贴板、列宽、本地排序与 xlsx 导出工具。
 - **`data-viz/`**：轻量条形可视化组件 `MetricMeter` 与 `DataBar`。

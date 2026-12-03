@@ -1,6 +1,6 @@
 # 导出中心
 
-导出中心统一管理业务数据文件的配置、生成、文件保存与受控下载。HTTP 契约位于 `@zenith/shared/tasks`，核心实现位于 `packages/server/src/lib/export-center/`，任务接口为 `/api/export-jobs`。
+导出中心统一管理业务数据的规格检查、文件生成和受控下载。Shared 的导出操作位于 `packages/shared/src/tasks/contracts/export-jobs.ts`。Server 由 `lib/export-center/` 处理规格与渲染，由 `services/tasks/export-jobs.service.ts` 处理执行、文件和权限。后台入口为 `/system/export-jobs`。
 
 ## 职责与执行链路
 
@@ -110,7 +110,7 @@ Excel 隐藏元信息、表格元信息和分卷清单不能写入原始敏感�
 2. 创建人的当前权限/数据范围与证明匹配；当前源记录仍可访问。
 3. 实际下载人的当前导出/明文权限、资源权限及源记录范围通过校验。
 
-普通非快照表格记录源行身份摘要并在有界查询内复验；没有 id 的行使用内容摘要。数据、权限或范围变化时可以保守拒绝旧文件，要求重新导出；缺失授权证明直接拒绝，不提供历史文件兼容放行。快照聚合报表沿用快照、能力/数据范围及资源校验，不在下载时重新生成统计。
+普通非快照表格记录源行身份摘要并在有界查询内复验。没有 id 的行使用内容摘要。下载需要有效授权证明，数据或访问范围变化导致复验失败时需重新导出。快照聚合报表在下载时复验能力、数据范围与资源权限。
 
 有资源 ACL 的定义实现 `authorizeDownload(query, user)`，只复验资源，不重新渲染文档。打印模板须检查主数据集、绑定数据集与子报表，数据集检查当前资源权限，审批单检查实例当前可见关系。管理员代下载也不能绕过原创建人的撤权。
 
@@ -143,7 +143,7 @@ Excel 隐藏元信息、表格元信息和分卷清单不能写入原始敏感�
 
 ## 后端接入
 
-定义位于 `packages/server/src/services/{domain}/exports/`，集中注册于 `bootstrap/export-definitions.ts`。以下复用岗位列表的实际过滤与稳定排序：
+定义位于 `packages/server/src/services/{domain}/exports/`，由 `bootstrap/export-definitions.ts` 登记并在 API 和 Worker 共用的 `bootstrap/catalogs.ts` 装配。下方节选岗位列表的定义，计数和取数使用相同筛选条件。
 
 ```ts
 import { asc } from 'drizzle-orm';
@@ -166,7 +166,7 @@ export const positionsExportDefinition = defineExport({
   ],
   prepareQuery: async query => positionListQuery.omit({ page: true, pageSize: true }).parse(query),
   countRows: async query => db.$count(positions, buildPositionsWhere(query)),
-  streamRows: async query => db.select().from(positions)
+  streamRows: async query => db.select({ id: positions.id, name: positions.name, code: positions.code }).from(positions)
     .where(buildPositionsWhere(query))
     .orderBy(asc(positions.sort), asc(positions.id)),
 });
