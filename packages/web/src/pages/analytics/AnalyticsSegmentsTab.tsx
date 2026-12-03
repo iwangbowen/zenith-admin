@@ -600,24 +600,22 @@ export default function AnalyticsSegmentsTab() {
         closeOnEsc
       >
         <div style={{ display: 'grid', gap: 12 }}>
-          <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '220px', ['--auto-grid-cols' as string]: 2, ['--auto-grid-gap' as string]: '12px' }}>
-            <div>
-              <Typography.Text type="tertiary" size="small">名称</Typography.Text>
-              <Input value={name} onChange={setName} placeholder="如「近 7 天活跃用户」" />
+          <Form labelPosition="left" labelWidth={96}>
+            <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '260px', ['--auto-grid-cols' as string]: 2, ['--auto-grid-gap' as string]: '12px', ['--auto-grid-row-gap' as string]: '0px' }}>
+              <Form.Slot label="名称">
+                <Input aria-label="名称" value={name} onChange={setName} placeholder="如「近 7 天活跃用户」" />
+              </Form.Slot>
+              <Form.Slot label="状态">
+                <Select aria-label="状态" value={status} optionList={ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS} onChange={(v) => setStatus(v as 'enabled' | 'disabled')} style={{ width: '100%' }} />
+              </Form.Slot>
             </div>
-            <div>
-              <Typography.Text type="tertiary" size="small">状态</Typography.Text>
-              <Select value={status} optionList={ANALYTICS_EVENT_OVERRIDE_STATUS_OPTIONS} onChange={(v) => setStatus(v as 'enabled' | 'disabled')} style={{ width: '100%' }} />
-            </div>
-          </div>
-          <div>
-            <Typography.Text type="tertiary" size="small">描述</Typography.Text>
-            <Input value={description} onChange={setDescription} placeholder="分群用途说明（可选）" />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Typography.Text type="tertiary" size="small">条件间关系</Typography.Text>
-            <Select value={operator} optionList={[{ label: '全部满足（AND）', value: 'AND' }, { label: '任一满足（OR）', value: 'OR' }]} onChange={(v) => setOperator(v as 'AND' | 'OR')} style={{ width: 180 }} />
-          </div>
+            <Form.Slot label="描述">
+              <Input aria-label="描述" value={description} onChange={setDescription} placeholder="分群用途说明（可选）" />
+            </Form.Slot>
+            <Form.Slot label="条件间关系">
+              <Select aria-label="条件间关系" value={operator} optionList={[{ label: '全部满足（AND）', value: 'AND' }, { label: '任一满足（OR）', value: 'OR' }]} onChange={(v) => setOperator(v as 'AND' | 'OR')} style={{ width: 180, maxWidth: '100%' }} />
+            </Form.Slot>
+          </Form>
           <div style={{ display: 'grid', gap: 10 }}>
             {conditions.map((condition, index) => (
               <div key={condition.id} style={{ border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', padding: 12, display: 'grid', gap: 8 }}>

@@ -3,7 +3,7 @@
  *
  * 提供事件订阅 CRUD + 启用/禁用 + 投递记录查看与重试。
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button, Col, Form, Modal, Row, SideSheet, Switch, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -197,6 +197,7 @@ export default function WorkflowEventSubscriptionsPage() {
 
   // 4B 按筛选批量重放（订阅内：事件类型 + 状态 + 时间范围，含补发已成功）
   const [replayVisible, setReplayVisible] = useState(false);
+  const replayRangeLabelId = useId();
   const [replayStatus, setReplayStatus] = useState<'success' | 'failed' | 'pending' | undefined>('failed');
   const [replayEventType, setReplayEventType] = useState<WorkflowEventType | undefined>(undefined);
   const [replayRange, setReplayRange] = useState<[Date, Date] | null>(null);
@@ -536,15 +537,15 @@ export default function WorkflowEventSubscriptionsPage() {
         confirmLoading={replayDeliveriesMutation.isPending}
         okText="重放"
         closeOnEsc
-        width={460}
+        width={600}
       >
         <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>
           将当前订阅下匹配条件的投递重新入队投递（含补发已成功），单次上限 500 条。
         </Typography.Text>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div>
-            <Typography.Text size="small" strong style={{ display: 'block', marginBottom: 4 }}>状态</Typography.Text>
+        <Form labelPosition="left" labelWidth={96}>
+          <Form.Slot label="状态">
             <StatusSelect
+              aria-label="状态"
               items={[
                 { value: 'failed', label: '失败 / 死信' },
                 { value: 'success', label: '已成功（补发）' },
@@ -554,26 +555,27 @@ export default function WorkflowEventSubscriptionsPage() {
               onChange={setReplayStatus}
               width="100%"
             />
-          </div>
-          <div>
-            <Typography.Text size="small" strong style={{ display: 'block', marginBottom: 4 }}>事件类型（可选）</Typography.Text>
+          </Form.Slot>
+          <Form.Slot label="事件类型">
             <FilterSelect
+              aria-label="事件类型"
               placeholder="全部事件类型"
               items={WORKFLOW_EVENT_TYPE_OPTIONS}
               value={replayEventType}
               onChange={(v) => setReplayEventType(v as WorkflowEventType | undefined)}
               width="100%"
             />
-          </div>
-          <div>
-            <Typography.Text size="small" strong style={{ display: 'block', marginBottom: 4 }}>时间范围（可选，按投递创建时间）</Typography.Text>
+          </Form.Slot>
+          <Form.Slot label={{ text: '时间范围', id: replayRangeLabelId }}>
             <DateRangeFilter
+              aria-labelledby={replayRangeLabelId}
               width="100%"
               value={replayRange}
               onChange={setReplayRange}
             />
-          </div>
-        </div>
+            <Typography.Paragraph type="tertiary" size="small">可选，按投递创建时间筛选。</Typography.Paragraph>
+          </Form.Slot>
+        </Form>
       </AppModal>
     </div>
   );
