@@ -27,6 +27,7 @@ import { signLicenseEnvelope } from './license-issuer';
 import './license-generation.css';
 
 const { Paragraph, Text } = Typography;
+const labelWidth = 110;
 
 type IssuanceFormValues = Omit<LicenseIssuanceInput, 'notBefore' | 'maintenanceUntil'> & {
   keyId: string;
@@ -34,7 +35,7 @@ type IssuanceFormValues = Omit<LicenseIssuanceInput, 'notBefore' | 'maintenanceU
   maintenanceUntil?: Date | null;
 };
 
-const gridStyle = { '--auto-grid-cols': 2, '--auto-grid-min': '280px', '--auto-grid-row-gap': '12px' } as CSSProperties;
+const gridStyle = { '--auto-grid-cols': 2, '--auto-grid-min': '340px', '--auto-grid-row-gap': '12px' } as CSSProperties;
 const editionOptions = LICENSE_EDITIONS.map((value) => ({ value, label: LICENSE_EDITION_LABELS[value] }));
 
 export default function GenerateLicenseTab() {
@@ -114,7 +115,8 @@ export default function GenerateLicenseTab() {
         className="license-generation-form"
         getFormApi={(api) => { formApi.current = api; }}
         disabled={generating}
-        labelPosition="top"
+        labelPosition="left"
+        labelWidth={labelWidth}
         initValues={{
           installationId: statusQuery.data.installation.installationId,
           customerName: '',
@@ -154,19 +156,20 @@ export default function GenerateLicenseTab() {
         <Form.CheckboxGroup field="features" label="授权功能" options={LICENSE_FEATURE_OPTIONS} direction="horizontal" />
       </Form>
 
-      <div className="rr-block rr-ignore" data-sensitive style={{ margin: '16px 0' }}>
-        <label htmlFor="license-signing-private-key" style={{ display: 'block', fontWeight: 600, marginBottom: 8 }}>签发私钥</label>
-        <PasswordInput
-          id="license-signing-private-key"
-          value={privateKey}
-          autoComplete="off"
-          disabled={generating}
-          onChange={(value) => { setPrivateKey(value); setError(null); }}
-          placeholder="Ed25519 PKCS8 Base64 或未加密的 PRIVATE KEY PEM"
-        />
-        <Paragraph type="tertiary" size="small" style={{ marginTop: 8, marginBottom: 0 }}>
-          私钥不上传、不保存，也不进入会话回放。签发完成、重置或离开本页签后清空。目标部署须信任对应的签发公钥。
-        </Paragraph>
+      <div className="rr-block rr-ignore" data-sensitive>
+        <Form.Slot labelPosition="left" label={{ text: '签发私钥', width: labelWidth, name: 'license-signing-private-key' }}>
+          <PasswordInput
+            id="license-signing-private-key"
+            value={privateKey}
+            autoComplete="off"
+            disabled={generating}
+            onChange={(value) => { setPrivateKey(value); setError(null); }}
+            placeholder="Ed25519 PKCS8 Base64 或未加密的 PRIVATE KEY PEM"
+          />
+          <Paragraph type="tertiary" size="small" style={{ marginTop: 8, marginBottom: 0 }}>
+            私钥不上传、不保存，也不进入会话回放。签发完成、重置或离开本页签后清空。目标部署须信任对应的签发公钥。
+          </Paragraph>
+        </Form.Slot>
       </div>
       {error && <Banner type="danger" fullMode={false} closeIcon={null} description={error} style={{ marginBottom: 16 }} />}
       <Space wrap>

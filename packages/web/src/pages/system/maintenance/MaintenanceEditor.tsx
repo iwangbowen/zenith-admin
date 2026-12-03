@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Banner, Button, Collapse, DatePicker, Descriptions, Input, InputNumber, Modal, Select, SideSheet, Space, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { MaintenanceStatus } from '@zenith/shared/ops';
 import { maintenanceActionSchema, maintenancePlanSchema, updateMaintenanceSchema } from '@zenith/shared/ops/maintenance-validation';
@@ -24,6 +24,23 @@ type Draft = {
 type Action = { kind: 'save'; enabled: boolean } | { kind: 'start' | 'cancel' };
 type Panel = 'plan' | 'diagnosis' | 'help' | 'details';
 const format = (value: unknown) => value instanceof Date ? formatDateTimeForApi(value) : null;
+
+function MaintenanceField({ label, children, help, className }: Readonly<{
+  label: string;
+  children: ReactNode;
+  help?: string;
+  className?: string;
+}>) {
+  return (
+    <label className={className ? `maintenance-field ${className}` : 'maintenance-field'}>
+      <span className="maintenance-field-label">{label}</span>
+      <span className="maintenance-field-control">
+        {children}
+        {help && <Text type="tertiary" size="small">{help}</Text>}
+      </span>
+    </label>
+  );
+}
 const diagnosisMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].map((method) => ({ value: method, label: method }));
 
 export default function MaintenanceEditor({ status, reload, refreshing }: {
@@ -139,17 +156,15 @@ export default function MaintenanceEditor({ status, reload, refreshing }: {
       </Space> : null}
     </section> : <section className="maintenance-config">
       <Title heading={6}>维护配置</Title>
-      <label className="maintenance-field">维护提示
+      <MaintenanceField label="维护提示">
         <TextArea aria-label="维护提示" rows={3} maxLength={512} value={value.message} onChange={(message) => edit({ message })} disabled={!canManage || pending} />
-      </label>
-      <label className="maintenance-field maintenance-date">预计结束时间
+      </MaintenanceField>
+      <MaintenanceField label="预计结束时间" className="maintenance-date" help="选填，仅向用户展示，不会自动结束维护。">
         <DatePicker type="dateTime" aria-label="预计结束时间" value={parseDateTimeParam(value.estimatedEndAt) ?? undefined} onChange={(date) => edit({ estimatedEndAt: format(date) })} disabled={!canManage || pending} />
-        <Text type="tertiary" size="small">选填，仅向用户展示，不会自动结束维护。</Text>
-      </label>
-      {status.enabled ? <label className="maintenance-field maintenance-date">自动恢复时间
+      </MaintenanceField>
+      {status.enabled ? <MaintenanceField label="自动恢复时间" className="maintenance-date" help="不设置时，由管理员手动结束维护。">
         <DatePicker type="dateTime" aria-label="自动恢复时间" value={parseDateTimeParam(value.autoEndAt) ?? undefined} onChange={(date) => edit({ autoEndAt: format(date) })} disabled={!canManage || pending} />
-        <Text type="tertiary" size="small">不设置时，由管理员手动结束维护。</Text>
-      </label> : null}
+      </MaintenanceField> : null}
       {canManage ? <Space wrap className="maintenance-actions">
         <Button disabled={!draft || blocked} onClick={() => openAction({ kind: 'save', enabled: status.enabled })}>{status.enabled ? '保存修改' : '保存提示'}</Button>
         {!status.enabled ? <Button disabled={pending || stale} onClick={() => { edit({}); setPanel('plan'); }}>安排计划</Button> : null}
@@ -169,7 +184,9 @@ export default function MaintenanceEditor({ status, reload, refreshing }: {
       <div className="maintenance-dialog">
         {staleNotice}
         <Text type="secondary">{actionDescription}</Text>
-        <label className="maintenance-field">操作原因<TextArea aria-label="操作原因" rows={3} maxLength={500} value={value.reason} onChange={(reason) => edit({ reason })} disabled={pending} placeholder="填写本次操作的原因，用于记录与审计" /></label>
+        <MaintenanceField label="操作原因">
+          <TextArea aria-label="操作原因" rows={3} maxLength={500} value={value.reason} onChange={(reason) => edit({ reason })} disabled={pending} placeholder="填写本次操作的原因，用于记录与审计" />
+        </MaintenanceField>
       </div>
     </AppModal>
     <SideSheet title="安排计划维护" visible={panel === 'plan'} width={560} closeOnEsc
@@ -177,18 +194,32 @@ export default function MaintenanceEditor({ status, reload, refreshing }: {
       footer={<ModalFooter onCancel={closePlan} onOk={submitPlan} loading={plan.isPending} disabled={blocked || !!status.current} okText="安排计划" />}>
       <div className="maintenance-dialog">
         {staleNotice}
-        <label className="maintenance-field">维护提示<TextArea aria-label="计划维护提示" rows={3} maxLength={512} value={value.message} onChange={(message) => edit({ message })} disabled={pending} /></label>
-        <label className="maintenance-field">计划开始<DatePicker type="dateTime" aria-label="计划开始" value={parseDateTimeParam(value.scheduledStartAt) ?? undefined} onChange={(date) => edit({ scheduledStartAt: format(date) })} disabled={pending} /></label>
-        <label className="maintenance-field">预计结束时间<DatePicker type="dateTime" aria-label="计划预计结束时间" value={parseDateTimeParam(value.estimatedEndAt) ?? undefined} onChange={(date) => edit({ estimatedEndAt: format(date) })} disabled={pending} /><Text type="tertiary" size="small">选填，仅用于展示，不会自动恢复。</Text></label>
-        <label className="maintenance-field">自动恢复时间<DatePicker type="dateTime" aria-label="计划自动恢复时间" value={parseDateTimeParam(value.autoEndAt) ?? undefined} onChange={(date) => edit({ autoEndAt: format(date) })} disabled={pending} /><Text type="tertiary" size="small">选填，不设置则需手动结束维护。</Text></label>
+        <MaintenanceField label="维护提示">
+          <TextArea aria-label="计划维护提示" rows={3} maxLength={512} value={value.message} onChange={(message) => edit({ message })} disabled={pending} />
+        </MaintenanceField>
+        <MaintenanceField label="计划开始">
+          <DatePicker type="dateTime" aria-label="计划开始" value={parseDateTimeParam(value.scheduledStartAt) ?? undefined} onChange={(date) => edit({ scheduledStartAt: format(date) })} disabled={pending} />
+        </MaintenanceField>
+        <MaintenanceField label="预计结束时间" help="选填，仅用于展示，不会自动恢复。">
+          <DatePicker type="dateTime" aria-label="计划预计结束时间" value={parseDateTimeParam(value.estimatedEndAt) ?? undefined} onChange={(date) => edit({ estimatedEndAt: format(date) })} disabled={pending} />
+        </MaintenanceField>
+        <MaintenanceField label="自动恢复时间" help="选填，不设置则需手动结束维护。">
+          <DatePicker type="dateTime" aria-label="计划自动恢复时间" value={parseDateTimeParam(value.autoEndAt) ?? undefined} onChange={(date) => edit({ autoEndAt: format(date) })} disabled={pending} />
+        </MaintenanceField>
         <Collapse><Collapse.Panel header={value.remindMinutes ? '通知设置 · 提前 ' + value.remindMinutes + ' 分钟提醒' : '通知设置 · 不提前提醒'} itemKey="notifications" reCalcKey={users.data?.length}>
           <div className="maintenance-dialog">
             <Text type="tertiary" size="small">创建人始终接收，通知按渠道策略与个人偏好投递。</Text>
-            <label className="maintenance-field">额外接收人<Select aria-label="额外接收人" multiple maxTagCount={2} showRestTagsPopover filter value={value.notifyUserIds} loading={users.isLoading} optionList={toUserOptions(users.data ?? [])} onChange={(ids) => edit({ notifyUserIds: ids as number[] })} placeholder="选择平台用户" disabled={pending} /></label>
-            <label className="maintenance-field">提前提醒（分钟）<InputNumber aria-label="提前提醒分钟" value={value.remindMinutes} min={0} max={1440} onChange={(minutes) => edit({ remindMinutes: Number(minutes) })} disabled={pending} /><Text type="tertiary" size="small">设为 0 关闭提前提醒。</Text></label>
+            <MaintenanceField label="额外接收人">
+              <Select aria-label="额外接收人" multiple maxTagCount={2} showRestTagsPopover filter value={value.notifyUserIds} loading={users.isLoading} optionList={toUserOptions(users.data ?? [])} onChange={(ids) => edit({ notifyUserIds: ids as number[] })} placeholder="选择平台用户" disabled={pending} />
+            </MaintenanceField>
+            <MaintenanceField label="提前提醒（分钟）" help="设为 0 关闭提前提醒。">
+              <InputNumber aria-label="提前提醒分钟" value={value.remindMinutes} min={0} max={1440} onChange={(minutes) => edit({ remindMinutes: Number(minutes) })} disabled={pending} />
+            </MaintenanceField>
           </div>
         </Collapse.Panel></Collapse>
-        <label className="maintenance-field">操作原因<TextArea aria-label="计划操作原因" rows={2} maxLength={500} value={value.reason} onChange={(reason) => edit({ reason })} disabled={pending} placeholder="填写计划维护的原因" /></label>
+        <MaintenanceField label="操作原因">
+          <TextArea aria-label="计划操作原因" rows={2} maxLength={500} value={value.reason} onChange={(reason) => edit({ reason })} disabled={pending} placeholder="填写计划维护的原因" />
+        </MaintenanceField>
         <Text type="tertiary" size="small">计划由 Worker 每分钟推进，请确认系统调度正常运行。</Text>
       </div>
     </SideSheet>

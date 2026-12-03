@@ -144,7 +144,6 @@ export default function AnnouncementsPage() {
   const saveMutation = useSaveAnnouncement();
   const modal = useEditModal<Announcement, AnnouncementFormValues, Partial<CreateAnnouncementInput>>({
     save: saveMutation,
-    // 顶部标签布局下 labelWidth 只决定标签换行上限；hook 默认 90 会把「定时发布时间」这类 6 字标签折行
     labelWidth: 120,
     useDetail: useAnnouncementDetail,
     defaults: { type: 'notice', publishStatus: 'draft', priority: 'medium' },
@@ -194,7 +193,6 @@ export default function AnnouncementsPage() {
         fileIds: attachmentFileIds,
       };
     },
-    labelPosition: 'top',
   });
   const modalVisible = modal.visible;
   const editingNotice = modal.editing;
@@ -645,7 +643,7 @@ export default function AnnouncementsPage() {
             rules={[{ required: true, message: '标题不能为空' }]}
             disabled={viewOnly}
           />
-          <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '200px', ['--auto-grid-cols' as string]: 3, marginBottom: 16 }}>
+          <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '320px', ['--auto-grid-cols' as string]: 2 }}>
             <Form.Select
               field="type"
               label="公告类型"
@@ -681,75 +679,69 @@ export default function AnnouncementsPage() {
             extraText="提示：填入未来时间后保存将自动切换为「定时发布」状态"
             disabled={viewOnly}
           />
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ marginBottom: 8, fontSize: 14, fontWeight: 500 }}>收件对象</div>
+          <Form.Slot label="收件对象">
             <RadioGroup
               value={targetType}
               onChange={(e) => setTargetType(e.target.value as AnnouncementTargetType)}
-              style={{ marginBottom: targetType === 'specific' ? 12 : 0 }}
               disabled={viewOnly}
             >
               <Radio value="all">全体用户</Radio>
               <Radio value="specific">指定范围</Radio>
             </RadioGroup>
-            {targetType === 'specific' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div>
-                  <div style={{ marginBottom: 4, fontSize: 13, color: 'var(--semi-color-text-1)' }}>用户</div>
-                  <Select
-                    multiple
-                    showClear
-                    filter
-                    remote
-                    loading={false}
-                    placeholder="输入姓名或账号搜索"
-                    value={selectedUserIds}
-                    optionList={userOptions}
-                    onSearch={handleUserSearch}
-                    maxTagCount={2} showRestTagsPopover
-                    onChange={(v) => setSelectedUserIds(v as number[])}
-                    style={{ width: '100%' }}
-                    disabled={viewOnly}
-                  />
-                </div>
-                <div>
-                  <div style={{ marginBottom: 4, fontSize: 13, color: 'var(--semi-color-text-1)' }}>角色</div>
-                  <Select
-                    multiple
-                    showClear
-                    filter
-                    loading={recipientOptionsQuery.isFetching}
-                    placeholder="请选择角色"
-                    value={selectedRoleIds}
-                    maxTagCount={2} showRestTagsPopover
-                    optionList={roleOptions}
-                    onChange={(v) => setSelectedRoleIds(v as number[])}
-                    style={{ width: '100%' }}
-                    disabled={viewOnly}
-                  />
-                </div>
-                <div>
-                  <div style={{ marginBottom: 4, fontSize: 13, color: 'var(--semi-color-text-1)' }}>部门</div>
-                  <Select
-                    multiple
-                    showClear
-                    filter
-                    loading={recipientOptionsQuery.isFetching}
-                    placeholder="请选择部门"
-                    value={selectedDeptIds}
-                    maxTagCount={2} showRestTagsPopover
-                    optionList={deptOptions}
-                    onChange={(v) => setSelectedDeptIds(v as number[])}
-                    style={{ width: '100%' }}
-                    disabled={viewOnly}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+          </Form.Slot>
+          {targetType === 'specific' && (
+            <>
+              <Form.Slot label="用户">
+                <Select
+                  multiple
+                  showClear
+                  filter
+                  remote
+                  loading={false}
+                  placeholder="输入姓名或账号搜索"
+                  value={selectedUserIds}
+                  optionList={userOptions}
+                  onSearch={handleUserSearch}
+                  maxTagCount={2} showRestTagsPopover
+                  onChange={(v) => setSelectedUserIds(v as number[])}
+                  style={{ width: '100%' }}
+                  disabled={viewOnly}
+                />
+              </Form.Slot>
+              <Form.Slot label="角色">
+                <Select
+                  multiple
+                  showClear
+                  filter
+                  loading={recipientOptionsQuery.isFetching}
+                  placeholder="请选择角色"
+                  value={selectedRoleIds}
+                  maxTagCount={2} showRestTagsPopover
+                  optionList={roleOptions}
+                  onChange={(v) => setSelectedRoleIds(v as number[])}
+                  style={{ width: '100%' }}
+                  disabled={viewOnly}
+                />
+              </Form.Slot>
+              <Form.Slot label="部门">
+                <Select
+                  multiple
+                  showClear
+                  filter
+                  loading={recipientOptionsQuery.isFetching}
+                  placeholder="请选择部门"
+                  value={selectedDeptIds}
+                  maxTagCount={2} showRestTagsPopover
+                  optionList={deptOptions}
+                  onChange={(v) => setSelectedDeptIds(v as number[])}
+                  style={{ width: '100%' }}
+                  disabled={viewOnly}
+                />
+              </Form.Slot>
+            </>
+          )}
 
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ marginBottom: 4, fontSize: 14, fontWeight: 500 }}>内容</div>
+          <Form.Slot label="内容">
             {modalVisible ? (
               <Suspense fallback={editorLoadingFallback}>
                 <RichTextEditor
@@ -762,19 +754,20 @@ export default function AnnouncementsPage() {
                 />
               </Suspense>
             ) : null}
-          </div>
+          </Form.Slot>
 
-          {/* 附件 */}
-          <FileAttachment
-            value={uploadedAttachments}
-            mode={viewOnly ? 'view' : 'edit'}
-            onChange={(items) => {
-              setUploadedAttachments(items);
-              setAttachmentFileIds(items.map((a) => a.fileId));
-            }}
-            title="附件"
-            uploadTip="点击或拖拽上传附件"
-          />
+          <Form.Slot label={uploadedAttachments.length ? `附件（${uploadedAttachments.length}）` : '附件'}>
+            <FileAttachment
+              value={uploadedAttachments}
+              mode={viewOnly ? 'view' : 'edit'}
+              onChange={(items) => {
+                setUploadedAttachments(items);
+                setAttachmentFileIds(items.map((a) => a.fileId));
+              }}
+              showTitle={false}
+              uploadTip="点击或拖拽上传附件"
+            />
+          </Form.Slot>
         </Form>
         </Spin>
       </SideSheet>

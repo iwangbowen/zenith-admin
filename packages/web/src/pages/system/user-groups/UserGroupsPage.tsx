@@ -84,7 +84,7 @@ export default function UserGroupsPage() {
     save: saveMutation,
     useDetail: useUserGroupDetail,
     defaults: { status: 'enabled', memberMode: 'static', roleIds: [], userIds: [] },
-    labelPosition: 'top',
+    labelWidth: 80,
     toValues: (group) => ({
       name: group.name,
       code: group.code,

@@ -165,8 +165,7 @@ export default function RateLimitPage() {
         alertUserIds: (rest.alertUserIds ?? []).map(Number),
       };
     },
-    labelPosition: 'top',
-    labelWidth: '100%',
+    labelWidth: 120,
   });
   const totals = (stats.data?.items ?? []).reduce(
     (sum, item) => ({

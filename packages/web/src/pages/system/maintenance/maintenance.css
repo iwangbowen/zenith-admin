@@ -58,15 +58,26 @@
 }
 
 .maintenance-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
   min-width: 0;
   font-size: 14px;
 }
 
-.maintenance-date {
-  width: 100%;
+.maintenance-field-label {
+  line-height: 32px;
+}
+
+.maintenance-field-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.maintenance-date .maintenance-field-control {
   max-width: 320px;
 }
 
@@ -230,10 +241,6 @@
 
   .maintenance-summary {
     align-items: flex-start;
-  }
-
-  .maintenance-date {
-    max-width: 100%;
   }
 
   .maintenance-diagnosis-inputs .maintenance-path {
