@@ -4,6 +4,17 @@
 
 ---
 
+## v3.57.0 - 2026-12-03
+
+### Changed
+
+- 将 19 步数据库迁移合并为 `0000_baseline` 和 `0001_extensions`，同步更新 Drizzle 快照与迁移清单，保留分区、触发器、扩展和只读角色。
+
+### 升级说明
+
+- 已完成 `v3.56.0` 迁移链的数据库可以保留现有数据，并通过当前迁移命令接续后续增量。
+- 仍停在原迁移链中间步骤的数据库，先使用 `v3.56.0` 完成 `0018_member_vip_fulfillment`，再升级到本版。 [迁移基线重建指引](https://iwangbowen.github.io/zenith-admin/guide/deployment#迁移基线重建)
+
 ## v3.56.0 - 2026-12-03
 
 ### Changed
