@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Button, Spin, Toast, Input, TextArea, Typography } from '@douyinfe/semi-ui';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Button, Form, Spin, Toast } from '@douyinfe/semi-ui';
+import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { LayoutTemplate, ArrowLeft } from 'lucide-react';
 import type { WorkflowTemplate } from '@zenith/shared/workflow';
 import { useCloneWorkflowTemplate, useWorkflowTemplates } from '@/hooks/queries/workflow-templates';
@@ -17,11 +18,15 @@ interface Props {
   onCreated: (definitionId: number) => void;
 }
 
+interface FlowValues {
+  name: string;
+  description?: string;
+}
+
 export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onCreated }: Props) {
+  const formApi = useRef<FormApi<FlowValues> | null>(null);
   // 参数化步骤：选中模板后填写新流程的名称/描述再创建
   const [picked, setPicked] = useState<WorkflowTemplate | null>(null);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
   const templatesQuery = useWorkflowTemplates({ enabled: visible });
   const cloneMutation = useCloneWorkflowTemplate();
   const templates = templatesQuery.data ?? [];
@@ -33,21 +38,11 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
     setPicked(null);
   }, [visible]);
 
-  const pickTemplate = (tpl: WorkflowTemplate) => {
-    setPicked(tpl);
-    setName(tpl.name);
-    setDescription(tpl.description ?? '');
-  };
-
-  const handleCreate = async () => {
-    if (!picked) return;
-    if (!name.trim()) {
-      Toast.warning('请填写流程名称');
-      return;
-    }
+  const handleCreate = async ({ name, description }: FlowValues) => {
+    if (!picked || creating) return;
     const res = await cloneMutation.mutateAsync({
       params: { id: picked.id },
-      body: { name: name.trim(), description: description.trim() || null, ...(categoryId == null ? {} : { categoryId }) },
+      body: { name: name.trim(), description: description?.trim() || null, ...(categoryId == null ? {} : { categoryId }) },
     });
     Toast.success('已从模板创建流程');
     onCreated(res.id);
@@ -58,7 +53,7 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
       title={picked ? '配置新流程' : '从模板新建流程'}
       visible={visible}
       onCancel={onCancel}
-      footer={picked ? <ModalFooter onCancel={() => setPicked(null)} onOk={handleCreate} okText="创建流程" loading={creating} /> : null}
+      footer={picked ? <ModalFooter onCancel={() => setPicked(null)} onOk={() => formApi.current?.submitForm()} okText="创建流程" loading={creating} /> : null}
       width={880}
       bodyStyle={{ paddingBottom: 24, maxHeight: '70vh', overflowY: 'auto' }}
       closeOnEsc
@@ -71,14 +66,24 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
           <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--semi-color-text-2)' }}>
             基于模板「{picked.name}」创建，可调整名称与描述后再生成草稿。
           </div>
-          <div style={{ marginBottom: 12 }}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 4 }}>流程名称</Typography.Text>
-            <Input value={name} onChange={setName} maxLength={64} showClear placeholder="请输入新流程名称" />
-          </div>
-          <div>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 4 }}>流程描述</Typography.Text>
-            <TextArea value={description} onChange={setDescription} maxCount={512} autosize rows={3} placeholder="可选，简要描述该流程用途" />
-          </div>
+          <Form<FlowValues>
+            key={picked.id}
+            labelPosition="left"
+            labelWidth={96}
+            initValues={{ name: picked.name, description: picked.description ?? '' }}
+            getFormApi={(api) => { formApi.current = api; }}
+            onSubmit={handleCreate}
+          >
+            <Form.Input
+              field="name"
+              label="流程名称"
+              rules={[{ required: true, whitespace: true, message: '请填写流程名称' }]}
+              maxLength={64}
+              showClear
+              placeholder="请输入新流程名称"
+            />
+            <Form.TextArea field="description" label="流程描述" maxCount={512} autosize rows={3} placeholder="可选，简要描述该流程用途" />
+          </Form>
           <div style={{ marginTop: 16 }}>
             <Suspense fallback={<PageLoading inline />}>
               <WorkflowTemplatePreview key={picked.id} template={picked} />
@@ -165,7 +170,7 @@ export function TemplateGalleryModal({ visible, onCancel, categoryId = null, onC
                   type="primary"
                   theme="solid"
                   style={{ marginTop: 8, width: '100%' }}
-                  onClick={() => pickTemplate(tpl)}
+                  onClick={() => setPicked(tpl)}
                 >
                   预览并使用
                 </Button>
