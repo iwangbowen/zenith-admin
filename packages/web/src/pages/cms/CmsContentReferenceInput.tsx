@@ -8,8 +8,8 @@ import { COMPACT_PAGINATION_PROPS } from '@/hooks/usePagination';
 
 const CONTENT_PAGE_SIZE = 30;
 
-export default function CmsContentReferenceInput({ value, onChange, siteId, multiple = false, modelIds = [] }: Readonly<{
-  value?: number | number[]; onChange?: (value: number | number[] | undefined) => void; siteId?: number; multiple?: boolean; modelIds?: number[];
+export default function CmsContentReferenceInput({ value, onChange, siteId, multiple = false, modelIds = [], 'aria-label': ariaLabel }: Readonly<{
+  value?: number | number[]; onChange?: (value: number | number[] | undefined) => void; siteId?: number; multiple?: boolean; modelIds?: number[]; 'aria-label'?: string;
 }>) {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -25,7 +25,7 @@ export default function CmsContentReferenceInput({ value, onChange, siteId, mult
   return <Space vertical align="start" style={{ width: '100%' }}>
     {modelIds.length > 1 && <Select value={modelId} placeholder="引用内容类型" optionList={modelIds.map((id) => ({ value: id, label: models.data?.find((model) => model.id === id)?.name ?? `模型 #${id}` }))}
       onChange={(next) => { setSelectedModelId(Number(next)); setPage(1); }} />}
-    <Select value={value} multiple={multiple} remote filter showClear disabled={!siteId} loading={list.isFetching}
+    <Select aria-label={ariaLabel} value={value} multiple={multiple} remote filter showClear disabled={!siteId} loading={list.isFetching}
       maxTagCount={2} showRestTagsPopover
       placeholder="搜索本站内容" optionList={[...options.values()]} style={{ width: '100%' }}
       onSearch={(next) => { setKeyword(next); setPage(1); }} onChange={(next) => onChange?.(next as number | number[] | undefined)} />

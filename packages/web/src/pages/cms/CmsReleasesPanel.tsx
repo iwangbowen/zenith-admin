@@ -1,7 +1,7 @@
 import { CmsReleaseDelivery } from './CmsDeliveryPanel';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Banner, Button, Checkbox, DatePicker, Descriptions, Input, Select, SideSheet, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Checkbox, DatePicker, Descriptions, Divider, Form, Input, Select, SideSheet, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { cmsContentContract, cmsReleaseContract, type CmsRelease } from '@zenith/shared/cms';
 import { apiQueryOptions } from '@/lib/contract-query';
@@ -15,6 +15,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTimeForApi } from '@/utils/date';
+import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 import { confirmDanger } from '@/utils/confirm';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import CmsContentReferenceInput from './CmsContentReferenceInput';
@@ -26,8 +27,12 @@ import { useCmsReleaseList, useCmsReleaseDetail, useCreateCmsRelease, useBuildCm
 
 const RELEASE_LABELS: Record<CmsRelease['status'], string> = { draft: '草拟', building: '构建中', ready: '待激活', scheduled: '已排期', active: '已激活', failed: '失败', cancelled: '已取消', superseded: '历史部署' };
 const RELEASE_COLORS: Record<CmsRelease['status'], 'grey' | 'orange' | 'blue' | 'green' | 'red'> = { draft: 'grey', building: 'blue', ready: 'orange', scheduled: 'blue', active: 'green', failed: 'red', cancelled: 'grey', superseded: 'grey' };
+const releaseLabelWidth = 152;
+const releaseFieldLayout = { labelPosition: 'left', style: { width: '100%', paddingBlock: 0 } } as const;
 
 export default function CmsReleasesPanel() {
+  const releaseNameId = useId();
+  const activationLabelId = useId();
   const { hasPermission } = usePermission();
   const canBuild = hasPermission('cms:publish:build');
   const canManage = hasPermission('cms:publish:manage');
@@ -55,7 +60,7 @@ export default function CmsReleasesPanel() {
   const [includeSiteConfiguration, setIncludeSiteConfiguration] = useState(false);
   const [revisions, setRevisions] = useState<Record<number, number>>({});
   const [activateAt, setActivateAt] = useState<Date | undefined>();
-  const [timeZone, setTimeZone] = useState('Asia/Shanghai');
+  const [timeZone, setTimeZone] = useState(DEFAULT_TIMEZONE);
   const [autoActivate, setAutoActivate] = useState(false);
   const selectedContents = useQueries({ queries: contentIds.map((id) => apiQueryOptions(cmsContentContract.detail, { params: { id } })) });
   const histories = useQueries({ queries: contentIds.map((id) => apiQueryOptions(cmsContentContract.versions, { params: { id }, query: { page: 1, pageSize: 200 } })) });
@@ -87,26 +92,59 @@ export default function CmsReleasesPanel() {
     {/* 发布单包含远程修订选择与多种对象动作，属于复合编排表单。 */}
     <SideSheet title="新建发布单" visible={creating} onCancel={() => setCreating(false)} width={780} footer={<ModalFooter onCancel={() => setCreating(false)} onOk={() => void submit()} okText="冻结发布单" loading={create.isPending} disabled={!name.trim() || contentIds.some((id, index) => !(revisions[id] ?? selectedContents[index]?.data?.approvedRevisionId ?? selectedContents[index]?.data?.publishedRevisionId)) || withdrawIds.some((id) => contentIds.includes(id))} />}>
       <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
-        <Input value={name} onChange={setName} placeholder="发布单名称，如秋季活动上线" maxLength={200} />
-        <Typography.Title heading={6}>发布内容及固定修订</Typography.Title>
-        <CmsContentReferenceInput siteId={siteId} multiple value={contentIds} onChange={(value) => setContentIds(Array.isArray(value) ? value : [])} />
+        <Form.Slot {...releaseFieldLayout} label={{ text: '发布单名称', width: releaseLabelWidth, name: releaseNameId, required: true }}>
+          <Input id={releaseNameId} aria-required="true" value={name} onChange={setName} placeholder="如秋季活动上线" maxLength={200} />
+        </Form.Slot>
+        <Divider align="left" margin={0}>发布范围</Divider>
+        <Form.Slot {...releaseFieldLayout} label={{ text: '发布内容及固定修订', width: releaseLabelWidth }}>
+          <CmsContentReferenceInput aria-label="发布内容" siteId={siteId} multiple value={contentIds} onChange={(value) => setContentIds(Array.isArray(value) ? value : [])} />
+        </Form.Slot>
         {contentIds.map((id, index) => {
           const content = selectedContents[index]?.data;
           const selected = revisions[id] ?? content?.approvedRevisionId ?? content?.publishedRevisionId;
-          return <div key={id} style={{ width: '100%' }}><Typography.Text strong>{content?.title ?? '正在加载内容…'}</Typography.Text><Select style={{ width: '100%', marginTop: 6 }} value={selected ?? undefined} loading={histories[index]?.isFetching} placeholder="选择已经批准的修订" optionList={(histories[index]?.data?.list ?? []).map((revision) => ({ value: revision.id, label: `v${revision.version} · ${revision.title} · ${revision.createdAt}${revision.id === content?.approvedRevisionId ? ' · 已批准' : revision.id === content?.publishedRevisionId ? ' · 线上稿' : ''}`, disabled: revision.id !== content?.approvedRevisionId && revision.id !== content?.publishedRevisionId }))} onChange={(value) => setRevisions((previous) => ({ ...previous, [id]: Number(value) }))} />{!selected ? <Typography.Text type="warning">请先在内容编辑页完成审核或申请发布以生成可发布修订。</Typography.Text> : null}</div>;
+          return <Form.Slot key={id} {...releaseFieldLayout} label={{ text: content?.title ?? '正在加载内容…', width: releaseLabelWidth, style: { overflowWrap: 'anywhere' } }}>
+            <Select
+              aria-label={`${content?.title ?? `内容 #${id}`}的固定修订`}
+              style={{ width: '100%' }}
+              value={selected ?? undefined}
+              loading={histories[index]?.isFetching}
+              placeholder="选择已经批准的修订"
+              optionList={(histories[index]?.data?.list ?? []).map((revision) => ({
+                value: revision.id,
+                label: `v${revision.version} · ${revision.title} · ${revision.createdAt}${revision.id === content?.approvedRevisionId ? ' · 已批准' : revision.id === content?.publishedRevisionId ? ' · 线上稿' : ''}`,
+                disabled: revision.id !== content?.approvedRevisionId && revision.id !== content?.publishedRevisionId,
+              }))}
+              onChange={(value) => setRevisions((previous) => ({ ...previous, [id]: Number(value) }))}
+            />
+            {!selected ? <Typography.Paragraph size="small" type="warning">请先在内容编辑页完成审核或申请发布以生成可发布修订。</Typography.Paragraph> : null}
+          </Form.Slot>;
         })}
-        <Typography.Title heading={6}>撤下内容</Typography.Title>
-        <CmsContentReferenceInput siteId={siteId} multiple value={withdrawIds} onChange={(value) => setWithdrawIds(Array.isArray(value) ? value : [])} />
+        <Form.Slot {...releaseFieldLayout} label={{ text: '撤下内容', width: releaseLabelWidth }}>
+          <CmsContentReferenceInput aria-label="撤下内容" siteId={siteId} multiple value={withdrawIds} onChange={(value) => setWithdrawIds(Array.isArray(value) ? value : [])} />
+        </Form.Slot>
         {withdrawIds.some((id) => contentIds.includes(id)) ? <Banner type="danger" description="同一内容不能同时发布与撤下" /> : null}
-        <Typography.Title heading={6}>页面与站点配置</Typography.Title>
-        {hasPermission('cms:page:list') ? <><Typography.Text>页面</Typography.Text><CmsConfigurationPicker kind="page" siteId={siteId} value={pageIds} onChange={setPageIds} /></> : null}
-        {hasPermission('cms:widget:list') ? <><Typography.Text>页面部件</Typography.Text><CmsConfigurationPicker kind="widget" siteId={siteId} value={widgetIds} onChange={setWidgetIds} /></> : null}
-        <Checkbox checked={includeSiteConfiguration} onChange={(event) => setIncludeSiteConfiguration(!!event.target.checked)}>一并冻结本站导航与公开配置</Checkbox>
-        <Typography.Text type="tertiary">所选对象在创建发布单时冻结；后续编辑不会改变本次发布范围。</Typography.Text>
-        <Typography.Title heading={6}>激活计划</Typography.Title>
-        <Space wrap><Switch checked={autoActivate} onChange={setAutoActivate} /><Typography.Text>构建完成后自动激活</Typography.Text></Space>
-        <Space wrap><DatePicker type="dateTime" value={activateAt} showClear onChange={(value) => setActivateAt(value instanceof Date ? value : undefined)} placeholder="可选：指定激活时间" /><Select value={timeZone} style={{ width: 220 }} onChange={(value) => setTimeZone(String(value))} optionList={['Asia/Shanghai', 'Asia/Tokyo', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'UTC'].map((value) => ({ value, label: value }))} /></Space>
-        <Typography.Text type="tertiary">时间按所选时区解释。留空表示不设置排期；创建后在详情中构建候选部署。</Typography.Text>
+        <Divider align="left" margin={0}>页面与站点配置</Divider>
+        {hasPermission('cms:page:list') ? <Form.Slot {...releaseFieldLayout} label={{ text: '页面', width: releaseLabelWidth }}>
+          <CmsConfigurationPicker aria-label="页面" kind="page" siteId={siteId} value={pageIds} onChange={setPageIds} />
+        </Form.Slot> : null}
+        {hasPermission('cms:widget:list') ? <Form.Slot {...releaseFieldLayout} label={{ text: '页面部件', width: releaseLabelWidth }}>
+          <CmsConfigurationPicker aria-label="页面部件" kind="widget" siteId={siteId} value={widgetIds} onChange={setWidgetIds} />
+        </Form.Slot> : null}
+        <Form.Slot {...releaseFieldLayout} label={{ text: '站点配置', width: releaseLabelWidth }}>
+          <Checkbox checked={includeSiteConfiguration} onChange={(event) => setIncludeSiteConfiguration(!!event.target.checked)}>一并冻结本站导航与公开配置</Checkbox>
+          <Typography.Paragraph size="small" type="tertiary">所选对象在创建发布单时冻结；后续编辑不会改变本次发布范围。</Typography.Paragraph>
+        </Form.Slot>
+        <Divider align="left" margin={0}>激活计划</Divider>
+        <Form.Slot {...releaseFieldLayout} label={{ text: '构建完成后自动激活', width: releaseLabelWidth }}>
+          <Switch aria-label="构建完成后自动激活" checked={autoActivate} onChange={setAutoActivate} />
+        </Form.Slot>
+        <Form.Slot {...releaseFieldLayout} label={{ text: '激活时间', width: releaseLabelWidth, id: activationLabelId }}>
+          <DatePicker aria-labelledby={activationLabelId} type="dateTime" value={activateAt} showClear onChange={(value) => setActivateAt(value instanceof Date ? value : undefined)} placeholder="可选：指定激活时间" style={{ width: '100%' }} />
+          <Typography.Paragraph size="small" type="tertiary">时间按所选时区解释。留空表示不设置排期；创建后在详情中构建候选部署。</Typography.Paragraph>
+        </Form.Slot>
+        <Form.Slot {...releaseFieldLayout} label={{ text: '时区', width: releaseLabelWidth }}>
+          <Select aria-label="时区" value={timeZone} style={{ width: '100%' }} onChange={(value) => setTimeZone(String(value))} optionList={[DEFAULT_TIMEZONE, 'Asia/Tokyo', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'UTC'].map((value) => ({ value, label: value }))} />
+        </Form.Slot>
       </Space>
     </SideSheet>
     <SideSheet title="发布单详情" visible={!!detailId} onCancel={() => setDetailId(undefined)} width={820}>
