@@ -283,16 +283,20 @@ export default function FormsPage() {
         closeOnEsc
       >
         {previewingForm ? (
-          <Form labelPosition="top" disabled>
-            {previewingForm.fields.map((field) => (
-              field.fieldType === 'textarea'
-                ? <Form.TextArea key={field.name} field={field.name} label={field.label} placeholder={field.errorMessage ?? undefined} />
-                : field.fieldType === 'select'
-                ? <Form.Select key={field.name} field={field.name} label={field.label} optionList={field.options ?? []} />
-                : field.fieldType === 'radio'
-                ? <Form.RadioGroup key={field.name} field={field.name} label={field.label} options={field.options ?? []} />
-                : <Form.Input key={field.name} field={field.name} label={field.label} type={field.fieldType === 'email' ? 'email' : field.fieldType === 'number' ? 'number' : 'text'} />
-            ))}
+          <Form labelPosition="left" labelWidth="min(120px, 36%)" disabled>
+            {previewingForm.fields.map((field) => {
+              const label = { text: field.label, style: { overflowWrap: 'anywhere' } } as const;
+              if (field.fieldType === 'textarea') {
+                return <Form.TextArea key={field.name} field={field.name} label={label} placeholder={field.errorMessage ?? undefined} />;
+              }
+              if (field.fieldType === 'select') {
+                return <Form.Select key={field.name} field={field.name} label={label} optionList={field.options ?? []} style={{ width: '100%' }} />;
+              }
+              if (field.fieldType === 'radio') {
+                return <Form.RadioGroup key={field.name} field={field.name} label={label} options={field.options ?? []} />;
+              }
+              return <Form.Input key={field.name} field={field.name} label={label} type={field.fieldType === 'email' ? 'email' : field.fieldType === 'number' ? 'number' : 'text'} />;
+            })}
             <Typography.Text type="tertiary">
               验证码：{CMS_FORM_CAPTCHA_PROVIDER_LABELS[previewingForm.captchaProvider]}
             </Typography.Text>

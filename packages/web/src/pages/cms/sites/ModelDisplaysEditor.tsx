@@ -17,8 +17,9 @@ export default function ModelDisplaysEditor({ siteId, value = [], onChange, disa
       const issues = validateCmsModelDisplay(row, model ? { id: model.id, fields: model.fields ?? [] } : undefined);
       return <div key={row.modelId} className="cms-composition-row">
         <Space wrap><Typography.Text strong>{model?.name ?? `不可用模型 #${row.modelId}`}</Typography.Text><Button icon={<Trash2 size={14} />} aria-label={`移除模型 ${row.modelId} 展示`} disabled={disabled} onClick={() => onChange(value.filter((_, position) => position !== index))} /></Space>
-        <label>展示方案<Select value={row.kind} disabled={disabled} optionList={CMS_MODEL_DISPLAY_OPTIONS} onChange={(kind) => patch(index, { kind: kind as CmsModelDisplay['kind'], fields: {} })} /></label>
-        <div className="cms-composition-grid">{CMS_MODEL_DISPLAY_ROLES[row.kind].map((role) => <label key={role.key}>{role.label}{role.required ? ' *' : ''}
+        <label className="cms-composition-field"><span>展示方案</span><Select aria-label="展示方案" value={row.kind} disabled={disabled} optionList={CMS_MODEL_DISPLAY_OPTIONS} onChange={(kind) => patch(index, { kind: kind as CmsModelDisplay['kind'], fields: {} })} /></label>
+        <div className="auto-grid cms-composition-grid">{CMS_MODEL_DISPLAY_ROLES[row.kind].map((role) => <label className="cms-composition-field" key={role.key}>
+          <span>{role.label}{role.required ? ' *' : ''}</span>
           <Select aria-label={`${model?.name ?? row.modelId} ${role.label}`} value={row.fields[role.key]} placeholder={`选择${role.types.join(' / ')}字段`} showClear filter disabled={disabled}
             optionList={(model?.fields ?? []).filter((field) => role.types.includes(field.fieldType)).map((field) => ({ value: field.name, label: `${field.label}（${field.name}）` }))}
             onChange={(field) => { const fields = { ...row.fields }; if (typeof field === 'string' && field) fields[role.key] = field; else delete fields[role.key]; patch(index, { fields }); }} />

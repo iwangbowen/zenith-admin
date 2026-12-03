@@ -17,7 +17,7 @@ export default function SiteBlueprintSheet({ visible, onClose, onCreated }: Read
     onCreated(result.siteId); onClose();
   };
   return <SideSheet title="从蓝图建站" visible={visible} onCancel={onClose} width={640} footer={<ModalFooter onCancel={onClose} onOk={() => void submit()} loading={create.isPending} okText="创建站点配置" />}>
-    <Form key={String(visible)} initValues={{ blueprint: 'culture-portal' }} getFormApi={(api) => { form.current = api; }} labelPosition="top">
+    <Form key={String(visible)} initValues={{ blueprint: 'culture-portal' }} getFormApi={(api) => { form.current = api; }} labelPosition="left" labelWidth={96}>
       <Form.Select field="blueprint" label="建站蓝图" style={{ width: '100%' }} optionList={CMS_SITE_BLUEPRINTS.map((item) => ({ value: item.code, label: item.name }))} rules={[{ required: true }]} />
       <Form.Input field="name" label="站点名称" maxLength={100} rules={[{ required: true, message: '请填写站点名称' }]} />
       <Form.Input field="code" label="站点标识" extraText="小写字母、数字和中划线，用于站点访问路径。" maxLength={44} rules={[{ required: true, message: '请填写站点标识' }, { pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: '请输入有效标识' }]} />

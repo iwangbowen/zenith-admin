@@ -684,10 +684,10 @@ export default function PagesPage() {
         <Typography.Paragraph type="tertiary">
           未配置授权时继承页面编辑权限；配置任一授权后采用 fail-closed，仅获授权用户/角色及平台超管可管理。
         </Typography.Paragraph>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 18 }}>
-          <label>
-            <div style={{ marginBottom: 6, fontWeight: 600 }}>授权用户</div>
+        <div style={{ marginTop: 12 }}>
+          <Form.Slot labelPosition="left" label={{ text: '授权用户', width: 80 }}>
             <Select
+              aria-label="授权用户"
               multiple
               value={aclUserIds}
               loading={usersQuery.isFetching || aclQuery.isFetching}
@@ -697,10 +697,10 @@ export default function PagesPage() {
               onChange={(value) => setAclUserIds(value as number[])}
               maxTagCount={2} showRestTagsPopover
             />
-          </label>
-          <label>
-            <div style={{ marginBottom: 6, fontWeight: 600 }}>授权角色</div>
+          </Form.Slot>
+          <Form.Slot labelPosition="left" label={{ text: '授权角色', width: 80 }}>
             <Select
+              aria-label="授权角色"
               multiple
               value={aclRoleIds}
               loading={rolesQuery.isFetching || aclQuery.isFetching}
@@ -710,7 +710,7 @@ export default function PagesPage() {
               onChange={(value) => setAclRoleIds(value as number[])}
               maxTagCount={2} showRestTagsPopover
             />
-          </label>
+          </Form.Slot>
         </div>
       </SideSheet>
     </div>

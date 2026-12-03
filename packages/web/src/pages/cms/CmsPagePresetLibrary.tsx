@@ -229,11 +229,15 @@ export default function CmsPagePresetLibrary({ siteId, blocks, selectedBlockIds,
               <Space wrap>{snapshot.blocks.map((block, index) => <Tag key={block.id}>{blockLabel(block, index)}</Tag>)}</Space>
               {snapshot.note ? <Typography.Paragraph type="tertiary">版本说明：{snapshot.note}</Typography.Paragraph> : null}
               {snapshot.parameters.length ? <Typography.Text strong>追加 / 替换时使用的参数</Typography.Text> : <Typography.Text type="tertiary">此版本没有可替换参数，将直接插入快照。</Typography.Text>}
-              {snapshot.parameters.map(parameter => <div key={`${snapshot.version}:${parameter.key}`} style={fullWidth}>
-                <Typography.Text strong>{parameter.label}</Typography.Text>
+              {snapshot.parameters.map(parameter => <Form.Slot
+                key={`${snapshot.version}:${parameter.key}`}
+                labelPosition="left"
+                label={{ text: parameter.label, width: 'min(140px, 36%)', style: { overflowWrap: 'anywhere' } }}
+                style={{ ...fullWidth, paddingBlock: 0 }}
+              >
                 <PresetParameterInput parameter={parameter} value={values[parameter.key] ?? parameterDefaults(snapshot, parameter)} siteId={siteId} channels={channelOptions} disabled={disabled}
                   onChange={value => setValues(current => ({ ...current, [parameter.key]: value }))} />
-              </div>)}
+              </Form.Slot>)}
             </Space> : null}
           </Spin>
           <Typography.Title heading={6}>已保存页面中的使用情况</Typography.Title>

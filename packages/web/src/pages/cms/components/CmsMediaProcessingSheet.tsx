@@ -28,10 +28,8 @@ function FocalPoint({ resource, disabled }: Readonly<{ resource: CmsResource; di
       </button>
       <Typography.Text size="small" type="tertiary">点击原图标记焦点，封面裁切会优先展示这个位置。</Typography.Text>
     </Form.Slot>
-    <Space wrap>
-      <Form.InputNumber field="focalPoint.x" label="水平位置" min={0} max={1} step={0.05} disabled={disabled} />
-      <Form.InputNumber field="focalPoint.y" label="垂直位置" min={0} max={1} step={0.05} disabled={disabled} />
-    </Space>
+    <Form.InputNumber field="focalPoint.x" label="水平位置" min={0} max={1} step={0.05} disabled={disabled} />
+    <Form.InputNumber field="focalPoint.y" label="垂直位置" min={0} max={1} step={0.05} disabled={disabled} />
   </>;
 }
 
@@ -86,7 +84,7 @@ export default function CmsMediaProcessingSheet({ resource, onClose }: Readonly<
         {result?.variants.length ? <Space wrap>{result.variants.map((variant) => <Typography.Text key={variant.targetWidth} link={{ href: variant.url, target: '_blank', rel: 'noreferrer' }}>{variant.targetWidth}px WebP（{variant.width} × {variant.height}）</Typography.Text>)}</Space> : null}
       </Space>
       {/* A media production command stays open to show progress; it is not a CRUD edit modal. */}
-      {query.isSuccess ? <Form<Values> key={`${resource.id}:${versionId ?? 'current'}:${processing?.id ?? 0}`} initValues={{ assetVersionId: versionId ?? undefined,
+      {query.isSuccess ? <Form<Values> key={`${resource.id}:${versionId ?? 'current'}:${processing?.id ?? 0}`} labelPosition="left" labelWidth={resource.type === 'video' ? 152 : 96} initValues={{ assetVersionId: versionId ?? undefined,
         focalPoint: processing?.focalPoint ?? result?.focalPoint ?? { x: 0.5, y: 0.5 }, posterTime: processing?.posterTime ?? 0,
         subtitleResourceId: processing?.subtitleResourceId ?? null, subtitleLanguage: processing?.subtitleLanguage ?? 'zh', subtitleLabel: processing?.subtitleLabel ?? '中文字幕' }}
         onSubmit={async (values) => {
@@ -95,7 +93,7 @@ export default function CmsMediaProcessingSheet({ resource, onClose }: Readonly<
         }}>
         {({ formApi }) => <>
           {resource.type === 'image' ? <FocalPoint resource={resource} disabled={blocked} /> : <>
-            {resource.type === 'video' ? <Form.InputNumber field="posterTime" label="海报截取时间（秒）" min={0} max={86400} step={1} disabled={blocked} /> : null}
+            {resource.type === 'video' ? <Form.InputNumber field="posterTime" label="海报截取时间（秒）" style={{ maxWidth: '100%' }} min={0} max={86400} step={1} disabled={blocked} /> : null}
             <SubtitlePicker resource={resource} disabled={blocked} />
           </>}
           <Space style={{ marginTop: 16 }}>

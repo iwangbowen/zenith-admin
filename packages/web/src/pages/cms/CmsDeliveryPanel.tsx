@@ -91,8 +91,8 @@ export default function CmsDeliveryPanel() {
       createOperationColumn<CmsDeliveryRunSummary>({ width: 110, desktopInlineKeys: ['detail'], actions: row => [{ key: 'detail', label: '查看证据', onClick: () => setDetailId(row.id) }] }),
     ]} {...listTableProps(list, { rowKey: 'id', pagination: pagination.buildPagination, empty: siteId ? '激活发布单后记录实际交付情况' : '请选择站点' })} />
     <CmsDeliveryRunSheet id={detailId} onClose={() => setDetailId(undefined)} onRetry={setDetailId} />
-    <AppModal title="配置交付入口" visible={!!editing} onCancel={() => setEditing(undefined)} width={720} footer={<ModalFooter onCancel={() => setEditing(undefined)} onOk={() => form.current?.submitForm()} okText="保存入口配置" loading={save.isPending} />}>
-      {editing ? <Form<ConfigValues> key={`${editing.siteId}:${editing.version}`} getFormApi={api => { form.current = api; }} initValues={{ sourceBaseUrl: editing.sourceBaseUrl, publicBaseUrl: editing.publicBaseUrl, expectedVersion: editing.version, pathsText: editing.paths.join('\n') }} onSubmit={async values => {
+    <AppModal title="配置交付入口" visible={!!editing} onCancel={() => setEditing(undefined)} width={720} closeOnEsc footer={<ModalFooter onCancel={() => setEditing(undefined)} onOk={() => form.current?.submitForm()} okText="保存入口配置" loading={save.isPending} />}>
+      {editing ? <Form<ConfigValues> key={`${editing.siteId}:${editing.version}`} labelPosition="left" labelWidth={128} getFormApi={api => { form.current = api; }} initValues={{ sourceBaseUrl: editing.sourceBaseUrl, publicBaseUrl: editing.publicBaseUrl, expectedVersion: editing.version, pathsText: editing.paths.join('\n') }} onSubmit={async values => {
         await save.mutateAsync({ query: { siteId: editing.siteId }, body: { expectedVersion: values.expectedVersion, sourceBaseUrl: values.sourceBaseUrl?.trim() || null, publicBaseUrl: values.publicBaseUrl?.trim() || null, paths: [...new Set(values.pathsText.split(/\r?\n/u).map(path => path.trim()).filter(Boolean))] } });
         setEditing(undefined);
       }}>
