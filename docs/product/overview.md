@@ -1,76 +1,46 @@
 # 产品概览
 
-Zenith Admin 是面向企业后台、运营平台、SaaS 管理端与内部工具的全栈后台系统。当前实现基于 **Hono v4 + React 19 + Drizzle ORM**，采用 npm monorepo。
+Zenith Admin 面向企业后台、运营平台和 SaaS 管理端。团队可以在同一套组织、权限和数据范围下管理业务，并复用审批、任务、通知、审计、文件存储和导入导出能力。
 
-## 核心定位
+## 按场景了解产品
 
-Zenith Admin 不是空白管理台模板，而是一套带基础治理、业务中台能力、内容协作、智能助手、开放生态与运维工具的可扩展项目底座。
+| 场景 | 能力与入口 |
+| --- | --- |
+| 企业管理与业务审批 | 管理用户、组织、角色及租户。员工从发起工作台提交申请，审批人可在后台或移动端办理。权限申请可进入审批、发放、撤销和复核流程。 [权限与组织](./features.md#权限与组织) [工作流与规则](./features.md#工作流与规则) |
+| 会员经营与交易 | 运营人员管理等级、积分、卡券、钱包和 VIP，配置营销活动与触达。会员在前台查看权益、参与活动和购买服务，支付后台处理收款、退款与对账。 [会员运营与交易](./features.md#会员运营与交易) |
+| 内容运营与团队协作 | CMS 管理站群、内容审批和前台发布。团队可在会话中心沟通，在知识中心维护文档，在企业网盘管理共享文件与外链。 [协作与内容](./features.md#协作与内容) |
+| 产品分析与业务报表 | 数据分析覆盖埋点、转化、留存、性能与错误。报表中心用于接入业务数据、制作仪表盘和打印报表、开展填报与指标治理。 [数据分析与报表](./features.md#数据分析与报表) |
+| AI 应用与系统集成 | 按需配置模型、知识库、智能体、工具与评测。第三方应用可通过开放平台访问授权 API，IoT 设备可上报数据并执行联动。 [AI 能力](./features.md#ai-能力) [开放平台与物联网](./features.md#开放平台与物联网) |
+| 系统运维与交付 | 监控服务、SQL、后台作业和发布状态，处理告警与维护计划。通过应用版本和应用部署管理客户端升级及服务端制品。 [运维与可观测性](./features.md#运维与可观测性) |
 
-适合：
+## 使用入口
 
-- 快速交付企业后台、运营管理端或 PoC 的团队
-- 需要统一前后端契约、权限、审计、任务、通知与 Demo 能力的项目
-- 需要把工作流、支付、会员、报表、CMS、开放平台、Wiki、AI 等能力组合进同一后台的场景
+| 入口 | 使用者与用途 |
+| --- | --- |
+| 管理后台 `index.html` | 管理员、运营人员与办公用户，按权限使用业务菜单和审批中心 |
+| 会员前台 `member.html` | 会员查看个人资料、权益、钱包、订单和活动。使用独立的会员账号与会话 |
+| 移动审批 `approval.html` | 办理人员在移动设备上查看和处理审批任务。 [移动审批](../workflow/mobile-approval.md) |
+| CMS 站点 | 访客访问站点内容。Server 按站点配置提供动态渲染或静态化产物。 [CMS 渲染与静态化](../cms/static-and-render.md) |
+| 公开与嵌入页面 | 按发布或分享配置访问报表、收款链接、网盘外链与 AI 对话分享页。 [功能模块](./features.md) |
+| PWA 与 Electron | Web 可配置为可安装的 PWA。Electron 封装管理后台，连接已部署的 Server 并支持在线升级。 [PWA](../guide/pwa.md) [Electron 客户端](../guide/electron.md) |
+| Demo 演示站 | 在浏览器内使用模拟接口体验管理后台、会员前台和移动审批。 [Demo 演示模式](../guide/demo-mode.md) |
 
-## 技术栈
+## 运行与扩展
+
+Server 是基于 Hono 的模块化单体，以 PostgreSQL 保存业务数据，以 Redis 支撑会话、限流和跨进程实时推送。可由单进程承担全部角色，也可把 HTTP / WebSocket 接入与后台任务分别交给 API 和 Worker。租户隔离、数据范围和业务授权都在服务端执行。 [项目结构](../guide/project-structure.md) [多租户](../backend/multi-tenant.md)
 
 | 层级 | 技术 |
 | --- | --- |
-| 运行时 | Node.js 24 |
-| 后端 | Hono v4、`@hono/zod-openapi`、Drizzle ORM、PostgreSQL、Redis、pg-boss |
-| 前端 | React 19、Vite 8、React Router 7、TanStack Query v5、Semi Design v2、lucide-react |
-| AI | Mastra（模型目录、Agent、Memory、RAG、评测、Studio） |
-| 实时通信 | WebSocket、SSE、WebRTC |
-| 图表 / 设计器 | VChart、React Flow（`@xyflow/react`）、Univer、Monaco Editor、wangEditor、xterm.js |
-| 桌面端 | Electron 43、electron-builder、electron-updater |
-| 文档站 | VitePress |
-| 部署 | Docker Compose、Nginx、GitHub Actions |
+| 后端 | Node.js 24、Hono v4、Drizzle ORM、PostgreSQL、Redis、pg-boss |
+| Web | React 19、Vite 8、React Router 7、TanStack Query v5、Semi Design v2 |
+| AI | Mastra 管理模型、智能体、记忆、RAG 与评测 |
+| 桌面 | Electron 45、electron-builder、electron-updater |
+| 契约与文档 | 共享 Zod schema、OpenAPI、VitePress |
 
-## 应用形态
+共享 API 契约由对应业务域维护，Server 路由、Web 请求、OpenAPI 和 Demo Mock 共同使用。需要增加业务模块时，可按契约、路由、服务与页面的链路查找入口。 [本地开发](../guide/development.md) [AI 辅助开发](../ai/index.md)
 
-| 形态 | 说明 |
-| --- | --- |
-| 后台管理 | `index.html`，管理员完整后台 |
-| 会员前台 | `member.html`，C 端会员独立 SPA，账号体系与后台隔离 |
-| 移动审批 | `approval.html`，轻量审批入口 |
-| CMS 前台 | 服务端 CMS SSR / 静态化输出 |
-| Demo 站 | `VITE_DEMO_MODE=true`，MSW Mock，无后端运行 |
-| PWA | 可选构建 Service Worker 与 Manifest，支持添加到主屏幕 |
-| Electron | 桌面壳承载 Web 产物，支持 Web 热更新与壳全量更新 |
+## 开始使用
 
-## 产品价值
-
-### 基础治理完整
-
-用户、角色、菜单、部门、岗位、用户组、租户、租户套餐、License、数据字典、地区、标签、运行时设置、账号安全、企业身份源、日志审计、在线会话、缓存管理与维护模式形成基础后台能力。
-
-### 通知与协作集中
-
-公告、站内信、邮件、短信、消息频道、客服工作台、通知策略、个人订阅偏好与会话中心（Chat）统一在系统内，支持 WebSocket 实时推送与多渠道触达。
-
-### 工作流与规则引擎联动
-
-工作流提供流程定义、设计器、表单、审批中心、代理、自动化、定时发起、连接器、事件订阅、健康巡检和流程仿真。规则中心提供决策表、决策流、评分卡、名单库、灰度发布、批量仿真与统一执行留痕，可被工作流、支付、开放平台等业务消费。
-
-### 业务中台能力丰富
-
-支付中心覆盖渠道、订单、退款、回调、对账、台账、费率、结算、分账、转账、预授权、签约代扣、投诉与风控；会员中心覆盖等级、积分、钱包、优惠券、签到、充值与前台自助；报表中心覆盖数据源、数据集、仪表盘、大屏、打印、填报、指标、质量、治理、资产目录与智能问数。
-
-### 内容与开放生态
-
-CMS 覆盖多站点、栏目、内容模型、素材、页面搭建、发布、检索、SEO、评论、广告、表单、问卷、采集、访问统计、会员订阅和内容分发。知识中心提供 Wiki 空间、文档树、版本、审核、模板、标签、评论、回收站、统计、设置与内容治理。开放平台提供 OAuth2 应用、我的应用、API Scope、限流套餐、调用统计、签名验签、Webhook、SDK 示例与调试台。
-
-### AI 与开发协作
-
-AI 功能区内置服务商管理、流式对话、知识库、智能体、HTTP 工具、模型评测、竞技场、提示词、用量统计、审计与反馈；仓库提供 `AGENTS.md` 与 Zenith Skill，帮助 AI 编程工具按项目规范完成开发任务。
-
-### 运维与交付闭环
-
-系统内置监控告警、任务中心、导出中心、数据库备份 / 管理、Web 终端、SFTP、进程、端口、Docker、网络诊断、systemd、防火墙、Nginx、SSL 与日志查看器。应用版本管理与 Electron 更新打通桌面客户端发布；Docker、GitHub Pages、Release 工作流覆盖常见交付路径。
-
-## 推荐阅读
-
-- [功能模块](/product/features)
-- [快速开始](/guide/getting-started)
-- [项目结构](/guide/project-structure)
-- [AI 辅助开发](/ai/)
+- 启动真实后端、数据库和 Web。 [快速开始](../guide/getting-started.md)
+- 查找每个模块的页面、能力与专题。 [功能模块](./features.md)
+- 部署 API、Worker 和静态站点。 [部署说明](../guide/deployment.md) [Docker 部署](../guide/docker.md)
