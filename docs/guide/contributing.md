@@ -1,132 +1,45 @@
 # 项目维护
 
-本页面向维护者，记录文档站、Demo 站、CI 与 Release 的当前自动化方式。
+本页说明仓库的工具链、合并检查、文档站发布与 GitHub Release。日常启动和本地校验命令见[本地开发](./development.md)。
 
-## 文档站与 Demo 站
+## 依赖维护
 
-### 本地命令
+根 `package.json` 声明工作区和 Node.js / npm 版本范围，`package-lock.json` 锁定依赖。GitHub Actions 使用 Node 24 与 npm 12.2.0，并通过 `npm ci` 安装。容器构建使用同一 npm 版本和 lockfile。
 
-```bash
-npm run docs:dev       # VitePress dev，http://localhost:4177
-npm run docs:build     # 构建 docs/.vitepress/dist
-npm run docs:preview   # 预览构建产物，http://localhost:4178
-npm run build:demo     # shared + web demo 构建，产物在 packages/web/dist
-```
-
-Demo 模式由 `packages/web/.env.demo` 的 `VITE_DEMO_MODE=true` 激活，详见 [Demo 演示模式](./demo-mode.md)。
-
-### GitHub Pages
-
-`.github/workflows/pages.yml` 负责文档站与 Demo 站：
-
-| 项 | 当前配置 |
-| --- | --- |
-| 触发 | `master` push、PR、手动触发 |
-| 路径过滤 | `docs/**`、`packages/web/**`、`packages/shared/**`、根 `package.json` / `package-lock.json`、工作流自身 |
-| Node | 24 |
-| 构建 | `npm run docs:build` + `npm run build:demo` |
-| Demo 合并 | `cp -r packages/web/dist docs/.vitepress/dist/demo` |
-| 发布 | 非 PR 时使用 GitHub Pages artifact 部署 |
-
-访问地址：
-
-- 文档站：`https://iwangbowen.github.io/zenith-admin/`
-- Demo 站：`https://iwangbowen.github.io/zenith-admin/demo/`
-
-首次启用 GitHub Pages 时，仓库 Settings → Pages 的 Source 选择 GitHub Actions。
-
-### `base` 路径
-
-VitePress 按环境切换：本地为 `/`，GitHub Pages 构建为 `/zenith-admin/`。Pages 工作流通过 `GITHUB_REPOSITORY` 提供上下文，无需手动修改配置。
-
-### 文档写作约定
-
-- 只描述当前实现状态，不写版本迁移故事。
-- 命令、端口、环境变量与脚本以 `package.json`、`.env.example`、Docker / Workflow 文件为准。
-- 产品能力以路由、菜单 seed、页面、服务和 mock 的当前代码为准。
-- 开发规范正文只放在 `.agents/skills/zenith/references/`；文档站只做说明与链接。
+根 `package.json` 的 `allowScripts` 管理依赖安装脚本，覆盖整个工作区。更新依赖时运行 `npm install-scripts ls` 核对脚本清单，再根据依赖所需的安装步骤维护许可。
 
 ## CI
 
-`.github/workflows/ci.yml` 支持 `master` push、pull request、手动执行和每日 UTC 19:00 调度。
+`.github/workflows/ci.yml` 在 `master` push、PR、手动触发和每日 UTC 19:00 运行。
 
-```bash
-npm ci
-npm run lint
-npm run test:shared
-npm run test:web
-npm run build
-```
+- 主任务运行 lint、Shared 与 Web 测试，使用 `VITE_DEPLOYMENT_ID=ci-build` 构建，再检查 Web 产物预算。
+- Server 独立生成测试计划。PR 根据基准提交选择受影响用例，其余触发方式使用全量计划。分片执行计划指定的文件，汇总门禁检查计划和所需分片。 [后端测试](../backend/testing.md#ci)
 
-Server 由独立的计划、分片与汇总门禁执行：PR 按 affected 文件图选择测试，`master` push、手动与定时运行使用全量。
-计划阶段运行测试选择器守卫，最多三个分片执行精确文件清单；完整计划包含完整 App 契约与路由快照。
-汇总门禁要求计划及所需分片全部成功。详见 [后端测试 · CI](../backend/testing.md#ci)。
+## 文档站与 Demo
 
-CI 使用 Node 24 与 npm 12.2.0，通过 concurrency 取消同一 ref 的旧任务；构建后检查 bundle 预算，
-Demo 构建与三入口启动冒烟独立执行。
+`.github/workflows/pages.yml` 在文档、Web、Shared、根依赖文件或工作流配置发生相关变更时触发，也支持手动运行。工作流分别构建文档和 Demo，将 `packages/web/dist/` 复制到 `docs/.vitepress/dist/demo/`。PR 构建用于校验，发布步骤在非 PR 的运行中执行。
+
+| 产物 | 构建方式 | 官方入口 |
+| --- | --- | --- |
+| 文档站 | `npm run docs:build`，VitePress 根据 `GITHUB_ACTIONS` 和 `GITHUB_REPOSITORY` 计算 Pages 基路径 | [文档站](https://iwangbowen.github.io/zenith-admin/) |
+| Demo | `npm run build:demo`，工作流注入仓库名对应的 Demo 子路径与 `VITE_DEPLOYMENT_ID=github-pages-demo` | [Demo 站](https://iwangbowen.github.io/zenith-admin/demo/) |
+
+仓库的 Pages 发布来源设为 GitHub Actions。本地文档构建默认使用 `/`，部署到官方仓库的 Pages 时使用 `/zenith-admin/`。页面和侧边栏的维护方式见[文档维护规范](./documentation-standards.md)，Demo 的本地步骤见[Demo 演示模式](./demo-mode.md)。
 
 ## 版本发布
 
-### 本地准备
+1. 同步根目录与五个工作区的 `package.json` 版本，运行 `npm install --package-lock-only`。
+2. 在 `docs/changelog/index.md` 添加对应的 `## vX.Y.Z - YYYY-MM-DD` 段落，作为 Release Notes。
+3. 按变更范围运行 lint、测试和构建。Web 生产或 Demo 构建需要部署标识，文档与发布说明用 `npm run docs:build` 校验。
+4. 提交到 `master` 并确认 CI 通过，在目标提交创建并推送 `vX.Y.Z` tag。
 
-发布前维护者通常需要：
+完整发布步骤与校验命令维护在仓库的 `.agents/skills/zenith/references/release.md`。
 
-1. 更新根目录与各 workspace 的版本号（root、server、web、shared、analytics-sdk、electron）。
-2. 运行 `npm install --package-lock-only` 同步 lockfile。
-3. 在 `docs/changelog/index.md` 添加当前版本的 Release Notes。
-4. 在本地按变更范围运行必要校验。
-5. 提交到 `master` 后创建并推送 `vX.Y.Z` tag。
+`.github/workflows/release.yml` 由版本 tag 或手动运行触发。手动运行时选择要打包的 ref，并填写对应的 tag。工作流使用 `VITE_DEPLOYMENT_ID=release-artifact` 构建，按 tag 提取 Release Notes 并上传两个归档。
 
-```bash
-npm install --package-lock-only
-npm run lint
-npm test
-npm run build
-npm run docs:build
-npm run build:demo
+| 归档 | 内容 |
+| --- | --- |
+| `zenith-admin-server-vX.Y.Z.zip` | `server/` 下的 `dist/`、`drizzle/`、`assets/fonts/`（默认字体子集）与打包后的 `package.json` |
+| `zenith-admin-web-vX.Y.Z.zip` | `web/dist/` 静态产物和 `web/precompress.mjs`。预压缩副本可在部署时生成 |
 
-git add .
-git commit -m "chore: release vX.Y.Z"
-git push origin master
-
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
-
-### Release 工作流
-
-`.github/workflows/release.yml` 的触发方式：
-
-- 推送 `v*.*.*` tag
-- `workflow_dispatch` 手动输入 tag
-
-工作流行为：
-
-1. Node 24 + `npm ci`。
-2. `npm run build` 构建全部包。
-3. 打包 `zenith-admin-server-${tag}.zip`：`packages/server/dist`、`packages/server/drizzle`、`packages/server/package.json`。
-4. 打包 `zenith-admin-web-${tag}.zip`：`packages/web/dist`。
-5. 从 `docs/changelog/index.md` 提取对应 tag 的 Release Notes。
-6. 创建 GitHub Release 并上传两个 zip。
-
-tag 包含 `-beta`、`-rc` 或 `-alpha` 时，Release 标记为 prerelease。
-
-## Changelog 维护规范
-
-`docs/changelog/index.md` 是发布记录，按版本倒序维护。Release 工作流通过标题 `## vX.Y.Z` 定位对应段落，因此 tag 之前需先提交 changelog。开发规范和业务操作手册只引用当前实现文档，不引用 Changelog 作为规则来源。
-
-推荐结构：
-
-```markdown
-## vX.Y.Z - YYYY-MM-DD
-
-### Added
-#### 功能分类
-- 变更项
-
-### Changed
-- 变更项
-
-### Fixed
-- 修复项
-```
+包含 `-alpha`、`-beta` 或 `-rc` 的 tag 标记为预发布。Electron 安装包和热更新在应用版本服务中单独交付。 [部署说明](./deployment.md) [Electron 桌面客户端](./electron.md)

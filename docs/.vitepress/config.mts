@@ -125,15 +125,16 @@ export default withMermaid(defineConfig({
         collapsed: false,
         items: [
           { text: '快速开始', link: '/guide/getting-started' },
+          { text: 'Demo 演示模式', link: '/guide/demo-mode' },
           { text: '本地开发', link: '/guide/development' },
           { text: '项目结构', link: '/guide/project-structure' },
           { text: '部署说明', link: '/guide/deployment' },
           { text: 'Docker 部署', link: '/guide/docker' },
+          { text: '子路径部署与存储隔离', link: '/guide/browser-storage-isolation' },
           { text: 'PWA 支持', link: '/guide/pwa' },
           { text: 'Electron 客户端', link: '/guide/electron' },
           { text: '项目维护', link: '/guide/contributing' },
           { text: '文档维护规范', link: '/guide/documentation-standards' },
-          { text: 'Demo 演示模式', link: '/guide/demo-mode' },
         ],
       },
       {

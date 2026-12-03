@@ -1,59 +1,52 @@
 # PWA 支持
 
-前端集成 `vite-plugin-pwa`，通过环境变量选择是否在生产构建中生成 Service Worker 与 Manifest。默认关闭。
+Web 生产构建可通过 `vite-plugin-pwa` 生成 Manifest 和 Service Worker，默认关闭。安装入口和 SPA 导航回退以管理后台为目标，业务数据请求需要网络。
 
-## 启用方式
+## 构建可安装站点
 
-创建或编辑 `packages/web/.env.production`：
+在 `packages/web/.env.production.local` 中添加前端配置。根路径部署使用 `VITE_BASE_URL=/`，子路径部署使用实际路径，例如 `/project-a/`。
 
-```ini
+```dotenv
 VITE_PWA_ENABLED=true
-VITE_APP_TITLE=Zenith Admin
 VITE_DEPLOYMENT_ID=project-a
+VITE_BASE_URL=/project-a/
+VITE_APP_TITLE=Zenith Admin
 VITE_APP_SHORT_NAME=Zenith
 VITE_APP_DESCRIPTION=企业级后台管理系统
-VITE_APP_THEME_COLOR=#3370ff
+VITE_APP_THEME_COLOR="#3370ff"
 ```
 
-重新构建前端：
+Workbox 的导航回退页是 `index.html`，仓库的预缓存模式匹配 JS、CSS、字体和图片。启用 PWA 时，在部署用的 `packages/web/vite.config.ts` 中把回退页加入 `workbox.globPatterns`，让 Service Worker 能从预缓存解析该页面。
+
+```ts
+globPatterns: ['index.html', '**/*.{js,css,woff2,png,svg,ico}'],
+```
 
 ```bash
 npm run build -w @zenith/web
 ```
 
-构建产物会包含 `sw.js` 与 `manifest.webmanifest`。
+部署 `packages/web/dist/`，确认 `manifest.webmanifest` 和 `sw.js` 能从该站点路径加载。Service Worker 需要 HTTPS 或 localhost。Docker 构建时把这些公开配置传入镜像构建阶段。 [Docker 部署](./docker.md#配置-web-镜像构建)
 
-## 当前配置
+## Manifest 和缓存
 
-| 项 | 当前实现 |
+| 项目 | 当前配置 |
 | --- | --- |
-| 注册策略 | `registerType: 'autoUpdate'` |
-| Manifest 名称 | `VITE_APP_TITLE`，默认 `Zenith Admin` |
-| Manifest 短名称 | `VITE_APP_SHORT_NAME`，默认 `Zenith` |
-| 主题色 | `VITE_APP_THEME_COLOR`，默认 `#3370ff`（与后台默认主题色「飞书蓝」一致） |
-| `display` | `standalone` |
-| `start_url` / `scope` | 由 `VITE_BASE_URL` 生成；必须只覆盖当前派生项目子路径 |
-| 预缓存 | `**/*.{js,css,woff2,png,svg,ico}` |
-| API 请求 | `/api/*` 使用 `NetworkOnly`，不缓存业务数据 |
-| SPA fallback | `index.html`，排除 `/api/` |
-| 开发模式 SW | `devOptions.enabled=false` |
+| 启动地址与 scope | 都取 `VITE_BASE_URL`，默认 `/` |
+| 安装样式 | `standalone`，默认主题色为 `#3370ff` |
+| 更新策略 | `autoUpdate` |
+| 静态预缓存 | JS、CSS、WOFF2、PNG、SVG、ICO 等静态资源。Workbox 单文件上限为 4 MiB，部分大型文档渲染 chunk 由网络按需加载 |
+| 导航回退 | `index.html`，排除部署路径下的 API |
+| API | 业务数据从网络获取，预缓存限于构建资源 |
+| Workbox `cacheId` | `zenith-<VITE_DEPLOYMENT_ID>` |
+| Vite 开发服务 | `devOptions.enabled=false` |
 
-## 图标
+图标来自 `packages/web/public/icons/icon-192.png` 和 `icon-512.png`。替换品牌图标时保留两种尺寸，Manifest 使用普通安装图标。
 
-默认图标位于：
+## 部署后检查
 
-```text
-packages/web/public/icons/icon-192.png
-packages/web/public/icons/icon-512.png
-```
+1. 在目标 Origin 的浏览器开发工具中查看 Manifest 的 `start_url`、Service Worker scope 和 Cache Storage。多个同源项目要使用各自的部署标识和路径。 [子路径部署与存储隔离](./browser-storage-isolation.md)
+2. 检查安装后的管理后台和真实 API 请求。同一个 scope 如需访问 `member.html`、`approval.html` 或其他独立页面，将相应路径加入 `navigateFallbackDenylist`，由静态站点提供这些页面。
+3. 给入口 HTML、Manifest 和 Service Worker 脚本设置可重新验证的缓存响应。使用仓库 Nginx 模板时，请给 `sw.js` 设置单独的缓存策略，避免落入静态 JS 的长期缓存规则。
 
-替换品牌图标时保持 192×192 与 512×512 尺寸。Manifest 中 `icon-512.png` 同时作为 `maskable` 图标。
-
-## 注意事项
-
-- Service Worker 在 HTTPS 或 `localhost` 下工作。
-- API 不缓存，后台数据实时性由网络请求保证。
-- `VITE_DEPLOYMENT_ID` 同时作为 Workbox cache ID；同域多个子路径项目必须使用不同值，避免 Cache Storage 互相清理或覆盖。
-- Service Worker 的注册 URL 与 scope 必须落在当前 `VITE_BASE_URL` 下，不得注册到根路径。
-- Electron 构建不依赖 PWA；桌面客户端使用 Electron 自身的更新机制。
-- GitHub Pages Demo 站由 `npm run build:demo` 构建，是否启用 PWA 取决于 Demo 构建时注入的环境变量。
+Demo 入口由 MSW 管理演示用 Service Worker，独立于用于安装 Web 站点的 PWA 配置。Electron 安装包使用桌面客户端的更新机制。 [Demo 演示模式](./demo-mode.md) [Electron 桌面客户端](./electron.md)

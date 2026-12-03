@@ -1,113 +1,66 @@
 # 快速开始
 
-Zenith Admin 是基于 **Hono v4 + React 19 + Drizzle ORM** 的 npm monorepo 项目。本页用于把本地开发环境跑通；生产部署请看 [部署说明](./deployment.md) 与 [Docker 部署](./docker.md)。文档站首页会根据根 `package.json` 显示当前版本。
+Zenith Admin 使用 Hono、React 和 PostgreSQL，源码由 npm workspaces 管理。想先体验界面，可以打开在线 Demo，用 `admin` / `123456` 登录。需要实际的 API、数据库和后台任务时，按下面的步骤启动本地开发环境。[在线 Demo](https://iwangbowen.github.io/zenith-admin/demo/)
 
-## 环境要求
+## 1. 安装依赖 {#安装依赖}
 
-- Node.js 24.15.0 或更新的 24.x（根 `package.json` 限定 `>=24.15.0 <25`，CI 与 Docker 也使用 Node 24）
-- npm 12.2.0 或更新版本（旧版 npm 不会正确应用工作区内的依赖 override）
-- PostgreSQL
-- Redis（会话、限流、幂等、黑名单等运行时状态）
-
-::: tip 用 Docker 启动本地基础设施
-本机没有 PostgreSQL / Redis 时，在仓库根目录执行：
+需要 Node.js `>=24.15.0 <25`、npm `>=12.2.0`、PostgreSQL 15 或更高版本，以及 Redis。仓库的开发 Compose 使用 PostgreSQL 16 和 Redis 7。以下命令在仓库根目录执行。
 
 ```bash
+node --version
+npm --version
+npm ci
+```
+
+如需更新 npm，可先执行 `npm install --global npm@12.2.0`。在 Windows PowerShell 中可用 `npm.cmd` 执行同样的命令。
+
+## 2. 准备数据库和 Redis
+
+已有本地服务时，创建开发数据库并用实际连接地址填写后端配置。下面以仓库提供的开发 Compose 为例，启动基础设施并创建首次开发使用的后端配置。
+
+::: code-group
+
+```bash [Bash]
 docker compose -f docker-compose.dev.yml up -d
-```
-
-该 compose 只启动 PostgreSQL `5432` 与 Redis `6379`，不构建 API / Web 镜像。
-:::
-
-## 安装依赖
-
-```bash
-npm install
-```
-
-CI、Docker 和发布流程使用 `npm ci`；本地首次开发或更新依赖时使用 `npm install` 更方便。
-CI 与 Docker 会先安装 npm 12.2.0。npm 12 默认跳过依赖的安装脚本，根 `package.json` 的 `allowScripts` 显式允许当前依赖树需要的原生编译与安装步骤；在仓库根目录运行 `npm install-scripts ls` 可查看尚未允许的脚本。
-
-## 配置环境变量
-
-### 后端 `packages/server/.env`
-
-从模板复制：
-
-```bash
 cp packages/server/.env.example packages/server/.env
 ```
 
-本地最小配置：
+```powershell [PowerShell]
+docker compose -f docker-compose.dev.yml up -d
+Copy-Item packages/server/.env.example packages/server/.env
+```
 
-```ini
-PORT=3300
+:::
+
+模板中的 `DATABASE_URL` 和 `REDIS_URL` 与开发 Compose 匹配。PostgreSQL 的迁移账号需要能创建 `pg_trgm` 扩展，开发容器已提供具备相应权限的账号。
+
+```dotenv
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/zenith_admin
 REDIS_URL=redis://127.0.0.1:6379
 ```
 
-`JWT_SECRET` 与 `FIELD_ENCRYPTION_KEY` 本地开发可以留空：`npm run dev` 会以 `NODE_ENV=development` 启动并使用内置开发密钥，因此团队成员连接同一个开发库时不需要互相交换密钥。只有在需要自定义时才运行 `npm run secret:generate` 填入（`FIELD_ENCRYPTION_KEY` 按数据库共享，自定义后同库的同事必须使用同一把）。直接用 `tsx src/index.ts` 等方式启动而不设置 `NODE_ENV=development` 时按生产规则校验，两把密钥与 `ZENITH_ROLES` 均必填。
+开发启动默认使用 `NODE_ENV=development`，缺省的 `JWT_SECRET` 和 `FIELD_ENCRYPTION_KEY` 回落到内置开发密钥。Web 端使用仓库自带的 `packages/web/.env.development`，Vite 将 `/api`、WebSocket 和 `/__cms` 预览请求转发到 `http://localhost:3300`。
 
-`packages/server/.env.example` 还列出开放平台、请求限制、CSRF、可信代理、出站私网 allowlist、Mastra Studio、WebRTC、HTTP 流量日志、支付、CMS 与 Webhook 等可选变量。
-
-### 前端 `packages/web/.env.development`
-
-开发模式默认通过 Vite 代理访问后端：
-
-```ini
-VITE_API_BASE_URL=
-VITE_WS_BASE_URL=
-VITE_API_PROXY_TARGET=http://localhost:3300
-VITE_PORT=5373
-VITE_APP_TITLE=Zenith Admin
-VITE_BASE_URL=
-VITE_DEPLOYMENT_ID=local
-```
-
-`VITE_API_PROXY_TARGET` 只作用于 Vite Dev Server，不会写入浏览器 bundle。生产构建必须设置唯一的 `VITE_DEPLOYMENT_ID`；生产跨域部署时才需要设置 `VITE_API_BASE_URL` / `VITE_WS_BASE_URL`。
-
-## 初始化数据库
+## 3. 启动应用
 
 ```bash
-npm run db:migrate
-npm run db:seed
-```
-
-种子脚本写入默认管理员 `admin` / `123456`、菜单、字典、演示数据等，可重复执行：只补充缺失的记录，不回写已存在的行，因此在管理后台对菜单等内置数据的修改在重启后仍然保留。`npm run dev:server` 会先执行迁移与种子，再启动 watch 服务，因此也可以直接进入开发启动。
-
-## 启动业务项目
-
-```bash
-# 同时启动后端与前端（后端为单个 all 角色开发进程）
 npm run dev
-
-# 验证 api / worker 拆分运行
-npm run dev:split
-
-# 或分别启动
-npm run dev:server
-npm run dev:web
 ```
 
-| 入口 | 地址 |
+Server 先应用数据库迁移、执行 seed，再启动 `api` 和 `worker` 合一的进程。首次完成 seed 后，后台管理可用 `admin` / `123456` 登录。可以用 API 就绪探针确认服务已连接 PostgreSQL 和 Redis。
+
+| 入口 | 本地地址 |
 | --- | --- |
-| 后台管理 | `http://localhost:5373/` |
+| 管理后台 | `http://localhost:5373/` |
 | 会员前台 | `http://localhost:5373/member.html` |
 | 移动审批 | `http://localhost:5373/approval.html` |
-| 后端 API | `http://localhost:3300` |
+| API 就绪探针 | `http://localhost:3300/api/health/readyz` |
 | Swagger UI | `http://localhost:3300/api/docs` |
 | OpenAPI JSON | `http://localhost:3300/api/openapi.json` |
 
-## 启动文档站
+## 接下来
 
-```bash
-npm run docs:dev
-```
-
-默认地址：`http://localhost:4177`。构建产物预览使用 `npm run docs:preview`，端口为 `4178`。
-
-## 下一步建议
-
-- 了解目录分层：阅读 [项目结构](/guide/project-structure)
-- 查看所有功能：阅读 [功能模块](/product/features)
-- 开发新模块：阅读 [AI 辅助开发](/ai/) 与仓库内 `.agents/skills/zenith/`
+- 联调拆分进程、运行测试或启动文档站，见[本地开发](./development.md)。
+- 查找路由、契约、页面和配置，见[项目结构](./project-structure.md)。
+- 在本地启动纯前端演示，见[Demo 演示模式](./demo-mode.md)。
+- 部署实际环境，见[部署说明](./deployment.md)和[Docker 部署](./docker.md)。

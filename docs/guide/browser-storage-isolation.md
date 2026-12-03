@@ -1,85 +1,37 @@
 # 同域子路径部署与浏览器存储隔离
 
-多个派生项目如果部署在同一个 Origin 的不同子路径下，例如：
+同一 Origin 下可以运行多套 Zenith Web，例如 `https://example.com/project-a/` 和 `https://example.com/project-b/`。子路径用于区分站点入口，浏览器存储按 Origin 共享，因此每套部署需要自己的存储命名空间。
 
-```text
-https://example.com/project-a/
-https://example.com/project-b/
-```
+## 配置路径与部署标识
 
-浏览器不会按子路径隔离 `localStorage`、`sessionStorage`、IndexedDB、Cache Storage 或 Service Worker。两套前端如果使用相同 key，可能互相覆盖登录态、偏好、草稿、上传断点和埋点离线队列。
+Web 在构建时读取下列环境变量。每个部署标识必须匹配 `^[a-z][a-z0-9_-]*$`，同一部署的管理后台、会员前台和移动审批共用该值。日常发布继续使用同一标识，以便读取浏览器中已保存的数据。
 
-## 部署标识
+| 环境变量 | 职责 | 项目 A | 项目 B |
+| --- | --- | --- | --- |
+| `VITE_BASE_URL` | 静态资源前缀、后台路由 basename 和 PWA scope | `/project-a/` | `/project-b/` |
+| `VITE_DEPLOYMENT_ID` | 浏览器存储和 PWA 缓存命名空间 | `project-a` | `project-b` |
 
-每个派生项目必须在构建时设置唯一的 `VITE_DEPLOYMENT_ID`：
+反向代理为每个前缀提供对应的静态产物和 SPA 回退，会员前台、移动审批可直接访问各自的 HTML 文件。默认 API 路径从同源 `/api` 开始。如果每个项目还代理到不同的 Server，在 Web 构建中分别指定 API 与 WebSocket 基地址。
 
-```ini
+```dotenv
 VITE_BASE_URL=/project-a/
 VITE_DEPLOYMENT_ID=project-a
+VITE_API_BASE_URL=https://example.com/project-a
+VITE_WS_BASE_URL=wss://example.com/project-a
 ```
 
-另一个项目使用不同值：
+上例要求代理把 `/project-a/api/...` 转发到项目 A 的 Server，并将上游路径恢复为 `/api/...`，同时保留 WebSocket Upgrade。
 
-```ini
-VITE_BASE_URL=/project-b/
-VITE_DEPLOYMENT_ID=project-b
-```
+CMS 与会员前台共用 Origin 时，在 Server 的运行环境中设置同一个 `VITE_DEPLOYMENT_ID`，CMS islands 会用它查找会员会话。GitHub Release 的预构建 Web 使用 `release-artifact`，同域多套部署应按各自的标识从源码重新构建。 [前端部署](./deployment.md#前端部署)
 
-`VITE_BASE_URL` 只负责资源路径、路由 basename 和 PWA scope；`VITE_DEPLOYMENT_ID` 负责浏览器运行时隔离。不要用标题、版本号、租户名称或可变 URL 代替部署标识。
+## 存储如何隔离
 
-标识必须匹配：
+Web 入口初始化时，由 `src/polyfills.ts` 安装 `src/utils/storage.ts` 中的存储封装。应用通过 `localStorage` 和 `sessionStorage` 读写的数据使用 `zenith:<deploymentId>:` 前缀。登录态、账号切换信号、偏好、草稿与上传断点随部署隔离。
 
-```text
-^[a-z][a-z0-9_-]*$
-```
+Web 将部署标识传给 Analytics SDK，埋点存储使用 `zenith:<deploymentId>:analytics:<key>:<appId>`，其中 `appId` 用于标记入口。启用 PWA 时，Service Worker scope 使用站点路径，Workbox 使用 `zenith-<deploymentId>` 作为 `cacheId`。 [PWA 支持](./pwa.md)
 
-同一派生项目的 admin、member、approval 入口共用同一个 deployment ID；入口类型仍由各自的 admin / member scope 或 analytics `appId` 区分。
+新增直接使用 Cache Storage、IndexedDB 或广播频道的能力时，业务代码需要自行带上部署标识。`Storage` 封装限定了应用读写的键，浏览器权限仍以 Origin 为边界。
 
-CMS 与会员前台同源部署时，Server 运行环境使用与 Web 构建相同的 `VITE_DEPLOYMENT_ID`。开发环境默认使用 `local`，官方 Release 产物使用 `release-artifact`。CMS 按配置的部署标识读取会员会话。
+## 部署后检查
 
-## 隔离范围
-
-前端入口启动时会安装 deployment-scoped Storage facade。所有直接使用 `localStorage` / `sessionStorage` 的一方存储都会映射到当前项目的 namespace，且 `clear()` 只清理当前项目，不会删除其他子路径项目的数据。
-
-必须保持隔离的状态包括：
-
-- admin、approval、member 的 access token / refresh token；
-- 停靠账号、模拟登录、账号切换广播、锁屏状态和认证失效原因；
-- 偏好、主题、标签页、表格列宽、面板布局和列表筛选记忆；
-- 聊天 / 工作流草稿、表单模板、站点 / 公众号 / 主机选择；
-- 分片上传断点、OAuth 往返状态和审批最近使用记录；
-- analytics anonymous ID、session、采样、实验分流、会话回放和离线队列；
-- Service Worker、Workbox precache 和 runtime cache。
-
-业务代码不得调用 `localStorage.clear()` 清理全 Origin；只能调用当前 namespace 的 storage facade，或删除当前项目的明确 key。
-
-## analytics SDK
-
-Web 适配层必须向 SDK 注入同一个 deployment ID。SDK 的 session、实验、回放和离线队列 key 使用：
-
-```text
-zenith:{deploymentId}:analytics:{key}:{appId}
-```
-
-`appId=admin/member` 仍表示入口类型，不能用来替代 deployment ID。
-
-## PWA / Service Worker
-
-开启 PWA 时：
-
-- manifest 的 `start_url` / `scope` 必须落在 `VITE_BASE_URL` 下；
-- Service Worker 不得注册到根路径；
-- Workbox `cacheId` 必须使用 deployment ID；
-- API 保持 Network Only，不把项目数据写入共享 runtime cache；
-- 发布升级时只能清理当前 deployment 的 cache。
-
-## 发布前检查
-
-1. 在同一浏览器同时打开两个派生项目；
-2. 分别登录不同账号，确认刷新、登出、账号切换互不影响；
-3. 分别修改主题、标签页、表格布局、草稿和上传断点；
-4. 检查埋点 session、离线队列和实验分流不互相读取；
-5. 在 DevTools 的 Application 面板确认 Service Worker scope 和 Cache Storage 名称；
-6. 更新一个项目的静态资源，确认另一个项目不会被刷新或清理缓存。
-
-本项目不提供旧无 namespace key 的兼容迁移；切换到该机制后，旧 key 不再被读取。
+在同一浏览器分别访问两个站点并登录，核对刷新、退出登录、账号切换、偏好和草稿是否相互独立。完成一次分片上传和埋点采集，确认相关状态位于各自的命名空间。启用 PWA 时，还需在浏览器开发工具核对 Service Worker scope 和 Cache Storage，再分别访问各站入口。
