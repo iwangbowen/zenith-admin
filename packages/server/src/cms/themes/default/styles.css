@@ -193,10 +193,10 @@ section > .section-title:first-child, .home-grid .section-title:first-child { ma
 .front-form label { font-size: 14px; font-weight: 500; display: block; }
 .front-form label .req { color: #d93a3a; }
 /* 标题文本与必填星号保持同行，控件另起整行（纵向 flex 会把三者拆成三行） */
-.front-form label > input, .front-form label > textarea, .front-form label > select { margin-top: 6px; }
-.front-form label > span:not(.req) { display: block; margin-top: 6px; }
-.front-form input[type="text"], .front-form textarea, .front-form select { border: 1px solid var(--border); border-radius: 4px; padding: 8px 13px; font-size: 14px; font-family: inherit; width: 100%; background: var(--bg); outline: none; transition: border-color .15s ease; }
-.front-form input[type="text"]:focus, .front-form textarea:focus { border-color: var(--primary); }
+.front-form label:not(.front-form-row) > :is(input, textarea, select) { margin-top: 6px; }
+.front-form label:not(.front-form-row) > span:not(.req) { display: block; margin-top: 6px; }
+.front-form input:not([type="radio"], [type="checkbox"], [type="hidden"]), .front-form textarea, .front-form select { border: 1px solid var(--border); border-radius: 4px; padding: 8px 13px; font-size: 14px; font-family: inherit; width: 100%; background: var(--bg); outline: none; transition: border-color .15s ease; }
+.front-form input:not([type="radio"], [type="checkbox"], [type="hidden"]):focus, .front-form textarea:focus, .front-form select:focus { border-color: var(--primary); }
 .front-form textarea { min-height: 96px; resize: vertical; }
 .front-form button { align-self: flex-start; background: var(--primary); color: #fff; border: none; border-radius: 4px; padding: 9px 28px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s ease; }
 .front-form button:hover { background: color-mix(in srgb, var(--primary) 88%, #000); }

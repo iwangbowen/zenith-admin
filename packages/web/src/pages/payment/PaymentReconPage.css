@@ -161,23 +161,6 @@
   }
 }
 
-.payment-recon-adjustment-form .semi-form-field-label {
-  flex: 0 0 240px !important;
-  width: 240px !important;
-  max-width: 240px !important;
-  min-width: 240px !important;
-  white-space: nowrap !important;
-}
-
-.payment-recon-adjustment-form .semi-form-field-label-text,
-.payment-recon-nowrap-label {
-  white-space: nowrap !important;
-}
-
-.payment-recon-nowrap-label {
-  display: inline-block;
-}
-
 .payment-recon-case-sheet {
   display: flex;
   flex-direction: column;

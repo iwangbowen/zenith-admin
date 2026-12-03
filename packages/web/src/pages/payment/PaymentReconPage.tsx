@@ -166,7 +166,7 @@ export default function PaymentReconPage() {
   const handleModal = useEditModal<PaymentReconCase, HandleValues>({ entityName: '案件处理', defaults: { action: 'investigate', remark: '' },
     save: { isPending: handle.isPending, mutateAsync: ({ values }) => { const item = caseDetail.data; if (!item) throw abortSubmit(); return handle.mutateAsync({ params: { id: item.id }, body: { ...values, expectedVersion: item.version } }); } },
     successMessage: () => '处理记录已追加' });
-  const adjustmentModal = useEditModal<PaymentReconAdjustment, BodyOf<typeof paymentReconContract.createAdjustment>>({ entityName: '调整单', defaults: { direction: 'in', reason: '' },
+  const adjustmentModal = useEditModal<PaymentReconAdjustment, BodyOf<typeof paymentReconContract.createAdjustment>>({ entityName: '调整单', labelWidth: 144, defaults: { direction: 'in', reason: '' },
     save: { isPending: createAdjustment.isPending, mutateAsync: ({ values }) => { if (!caseId) throw abortSubmit(); return createAdjustment.mutateAsync({ params: { id: caseId }, body: values }); } }, onSaved: openAdjustment });
   const reverseModal = useEditModal<PaymentReconAdjustment, BodyOf<typeof paymentReconContract.reverseAdjustment>>({ entityName: '冲正申请', defaults: { reason: '' },
     save: { isPending: reverseAdjustment.isPending, mutateAsync: ({ values }) => { if (!adjustment) throw abortSubmit(); return reverseAdjustment.mutateAsync({ params: { id: adjustment.id }, body: values }); } }, onSaved: openAdjustment });
@@ -349,10 +349,12 @@ export default function PaymentReconPage() {
       ) : <Spin />}
     </SideSheet>
     <EditFormModal modal={handleModal} title="追加案件处理记录"><Form.Select field="action" label="处理动作" optionList={PAYMENT_RECON_CASE_ACTION_OPTIONS} rules={required} style={fullWidth} /><Form.Select field="assignedTo" label="责任人" optionList={toUserOptions(users.data ?? [])} filter showClear style={fullWidth} /><Form.TextArea field="remark" label="处理依据" rules={required} maxCount={2000} /></EditFormModal>
-    <EditFormModal modal={adjustmentModal} title="创建审批调整单" width={680} formProps={{ labelPosition: 'top', className: 'payment-recon-adjustment-form' }} header={<Banner type="warning" closeIcon={null} description="调整需要真实渠道已验证账单、明确的本地归属和金额依据；人工上传、沙箱及渠道单边差异先调查，不可直接过账。" />}>
+    <EditFormModal modal={adjustmentModal} title="创建审批调整单" width={680} header={<Banner type="warning" closeIcon={null} description="调整需要真实渠道已验证账单、明确的本地归属和金额依据；人工上传、沙箱及渠道单边差异先调查，不可直接过账。" />}>
       <PaymentAppField optionList={merchantLookup.appOptions} loading={merchantLookup.appsFetching} onChange={(value) => { setSelectedAppId(value); adjustmentModal.formApi.current?.setValue('channelConfigId', undefined); }} />
       <PaymentMerchantConfigField optionList={merchantLookup.merchantConfigOptions} loading={merchantLookup.channelConfigsQuery.isFetching} />
-      <Form.Input field="amount" label={<span style={{ whiteSpace: 'nowrap' }}>金额（整数分）</span>} rules={required} placeholder="例如 100 表示 1.00 元" /><Form.Select field="direction" label="调整方向" optionList={PAYMENT_RECON_DIRECTION_OPTIONS} rules={required} style={fullWidth} /><Form.TextArea field="reason" label="调整依据" rules={required} maxCount={2000} />
+      <Form.Input field="amount" label="金额（整数分）" rules={required} placeholder="例如 100 表示 1.00 元" />
+      <Form.Select field="direction" label="调整方向" optionList={PAYMENT_RECON_DIRECTION_OPTIONS} rules={required} style={fullWidth} />
+      <Form.TextArea field="reason" label="调整依据" rules={required} maxCount={2000} />
     </EditFormModal>
     <EditFormModal modal={reverseModal} title="创建冲正审批草稿"><Form.TextArea field="reason" label="冲正依据" rules={required} maxCount={2000} /></EditFormModal>
     <EditFormModal modal={bankModal} title="分配银行到账" width={820} header={<Banner type="info" closeIcon={null} description="在账单明细中查看银行到账和渠道结算的明细 ID，可添加多行完成拆分或合并。累计分配金额不能超过任一方流水金额。" />}>
@@ -365,7 +367,7 @@ export default function PaymentReconPage() {
       {currentAdjustment?.status === 'executed' && hasPermission('payment:recon:adjust') && <Button onClick={reverseModal.openCreate}>申请冲正</Button>}<Button onClick={() => setAdjustment(undefined)}>关闭</Button>
     </Space>}>
       {currentAdjustment && <Suspense fallback={<Spin />}><BusinessWorkflowPanel context={workflow.data} preview={preview.data} loading={workflow.isLoading || preview.isLoading} error={workflow.error ?? preview.error} selectedInstanceId={selectedInstanceId} onSelectInstance={setSelectedInstanceId}
-        formContent={<>{currentAdjustment.status === 'draft' && <div style={{ padding: 16 }}><Typography.Paragraph>审批流程</Typography.Paragraph><Select aria-label="调整审批流程" placeholder="选择已发布的业务审批流程" optionList={definitionOptions} value={definitionId} filter style={fullWidth} onChange={(value) => setDefinitionId(typeof value === 'number' ? value : undefined)} /></div>}<ReconAdjustmentDetails adjustment={currentAdjustment} /></>} /></Suspense>}
+        formContent={<>{currentAdjustment.status === 'draft' && <Form.Slot labelPosition="left" label={{ text: '审批流程', width: 96 }} style={{ padding: 16 }}><Select aria-label="调整审批流程" placeholder="选择已发布的业务审批流程" optionList={definitionOptions} value={definitionId} filter style={fullWidth} onChange={(value) => setDefinitionId(typeof value === 'number' ? value : undefined)} /></Form.Slot>}<ReconAdjustmentDetails adjustment={currentAdjustment} /></>} /></Suspense>}
     </WorkflowSideSheet>
   </div>;
 }

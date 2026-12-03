@@ -6,7 +6,7 @@
  * 主题样式表装配（base.css + 主题 css + 站点覆盖）见 theme-css.ts，
  * SeoHead 统一消费渲染管线注入的 ctx.assets（正式外链 / 预览内联）。
  */
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { cloneElement, isValidElement } from 'react';
 import type { CmsContentAttachment, CmsFormField, CmsSearchResult } from '@zenith/shared/cms';
 import type { CmsBaseContext, CmsBodyPagination, CmsBreadcrumb, CmsContentDetail, CmsFrontFormConfig, CmsModelFieldValue, CmsPageContext, CmsPagination, CmsRenderSite, CmsSearchContext, CmsThemeContentCollection, CmsThemeDataApi } from './types';
@@ -130,32 +130,30 @@ export function Pagination({ p }: { p: CmsPagination }) {
 interface CaptchaBoxProps {
   provider: CmsFrontFormConfig['captcha']['provider'];
   siteKey?: string | null;
-  className?: string;
-  mathBoxStyle?: CSSProperties;
-  mathLabelStyle?: CSSProperties;
-  mathInputAutoComplete?: string;
-  mathInputPlaceholder?: string;
-  mathImageStyle?: CSSProperties;
+}
+
+export function FrontFormField({ label, required, id, children }: {
+  label: string; required?: boolean; id?: string; children: ReactNode;
+}) {
+  return <label className="front-form-row" id={id}>
+    <span className="front-form-label">{label}{required ? <span className="req"> *</span> : null}</span>
+    {children}
+  </label>;
 }
 
 /** 前台表单验证码：math 输出本地挑战，Turnstile 输出官方挂件脚本 */
-export function CaptchaBox({
-  provider,
-  siteKey,
-  className = 'cms-captcha-box',
-  mathBoxStyle,
-  mathLabelStyle,
-  mathInputAutoComplete,
-  mathInputPlaceholder,
-  mathImageStyle,
-}: CaptchaBoxProps) {
+export function CaptchaBox({ provider, siteKey }: CaptchaBoxProps) {
   if (provider === 'none') return null;
   if (provider === 'math') {
     return (
-      <div className={className} style={mathBoxStyle} data-island="captcha">
+      <div className="cms-captcha-box" data-island="captcha">
         <input type="hidden" name="captchaId" value="" />
-        <label style={mathLabelStyle}>验证码 <span className="req">*</span><input type="text" name="captchaAnswer" required autoComplete={mathInputAutoComplete} placeholder={mathInputPlaceholder} /></label>
-        <span className="cms-captcha-img" style={mathImageStyle} />
+        <FrontFormField label="验证码" required>
+          <span className="front-form-captcha-control">
+            <input type="text" name="captchaAnswer" required autoComplete="off" placeholder="计算结果" />
+            <span className="cms-captcha-img" />
+          </span>
+        </FrontFormField>
       </div>
     );
   }
@@ -172,11 +170,9 @@ interface FrontFormProps {
   form: CmsFrontFormConfig;
   buttonText?: string;
   className?: string;
-  radioLabelStyle?: CSSProperties;
-  captchaBox?: Omit<CaptchaBoxProps, 'provider' | 'siteKey'>;
 }
 
-function FieldControl({ field: f, radioLabelStyle }: { field: CmsFormField; radioLabelStyle?: CSSProperties }) {
+function FieldControl({ field: f }: { field: CmsFormField }) {
   if (f.fieldType === 'textarea') {
     return <textarea name={f.name} required={f.required} minLength={f.minLength ?? undefined} maxLength={f.maxLength ?? 2000} />;
   }
@@ -190,13 +186,13 @@ function FieldControl({ field: f, radioLabelStyle }: { field: CmsFormField; radi
   }
   if (f.fieldType === 'radio') {
     return (
-      <span>
+      <div className="front-form-options" role="group" aria-label={f.label}>
         {(f.options ?? []).map((o) => (
-          <label key={o.value} style={radioLabelStyle}>
+          <label key={o.value}>
             <input type="radio" name={f.name} value={o.value} required={f.required} /> {o.label}
           </label>
         ))}
-      </span>
+      </div>
     );
   }
   return (
@@ -215,19 +211,23 @@ function FieldControl({ field: f, radioLabelStyle }: { field: CmsFormField; radi
 }
 
 /** 前台自定义表单（栏目绑定，原生 form POST） */
-export function FrontForm({ form, buttonText = '提交', className = 'front-form', radioLabelStyle, captchaBox }: FrontFormProps) {
+export function FrontForm({ form, buttonText = '提交', className = 'front-form' }: FrontFormProps) {
   return (
     <form className={className} method="post" action={form.action} data-cms-form-id={form.id} data-cms-form-name={form.name} data-cms-target-id={form.id ? `form:${form.id}` : undefined}>
       <h2>{form.name}</h2>
       <input type="hidden" name="returnUrl" value={form.returnUrl} />
       <input className="hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-      {form.fields.map((f) => (
-        <label key={f.name}>
-          {f.label} {f.required ? <span className="req">*</span> : null}
-          <FieldControl field={f} radioLabelStyle={radioLabelStyle} />
-        </label>
+      {form.fields.map((f) => f.fieldType === 'radio' ? (
+        <div key={f.name} className="front-form-row">
+          <span className="front-form-label">{f.label}{f.required ? <span className="req"> *</span> : null}</span>
+          <FieldControl field={f} />
+        </div>
+      ) : (
+        <FrontFormField key={f.name} label={f.label} required={f.required}>
+          <FieldControl field={f} />
+        </FrontFormField>
       ))}
-      <CaptchaBox provider={form.captcha.provider} siteKey={form.captcha.siteKey} {...captchaBox} />
+      <CaptchaBox provider={form.captcha.provider} siteKey={form.captcha.siteKey} />
       <button type="submit">{buttonText}</button>
     </form>
   );

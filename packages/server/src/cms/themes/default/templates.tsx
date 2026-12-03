@@ -14,7 +14,7 @@ import {
   signCmsAdRenderProof,
 } from '../../../services/cms/cms-ad-render-proof';
 import { renderCmsWidgetHtml } from '../widgets';
-import { ArticleNav, Breadcrumbs, FrontForm, MediaBlock, ModelFieldTable, PageLinks, Pagination, RelatedArticles, PublishedDate, SinglePageArticle, TagLinks, externalLinkProps, SearchResultLink, SearchResultList } from '../_shared';
+import { ArticleNav, Breadcrumbs, CaptchaBox, FrontForm, FrontFormField, MediaBlock, ModelFieldTable, PageLinks, Pagination, RelatedArticles, PublishedDate, SinglePageArticle, TagLinks, externalLinkProps, SearchResultLink, SearchResultList } from '../_shared';
 import { defineHomeTemplate } from '../sdk';
 import type { CmsThemeContentCollection } from '../types';
 import { formatBytes } from '@zenith/shared/core';
@@ -132,18 +132,6 @@ function AdSlot({ ctx, code }: { ctx: CmsBaseContext; code: string }) {
  * 游客保持原生 form POST 零依赖；会员通道由岛在有 token 时改走 JSON 接口。
  */
 
-/** 验证码行（站点开启时渲染；SVG 由 captcha 岛注入，点击刷新） */
-function CommentCaptchaBox({ enabled }: { enabled: boolean }) {
-  if (!enabled) return null;
-  return (
-    <div className="cms-captcha-box" style={{ display: 'flex', alignItems: 'center', gap: 8 }} data-island="captcha">
-      <input type="hidden" name="captchaId" value="" />
-      <label style={{ flex: 1 }}>验证码 <span className="req">*</span><input type="text" name="captchaAnswer" required autoComplete="off" placeholder="计算结果" /></label>
-      <span className="cms-captcha-img" style={{ cursor: 'pointer', lineHeight: 0 }} />
-    </div>
-  );
-}
-
 /**
  * 互动问卷 / 投票由岛脚本 islands/survey 按 data-island="survey" 挂载：容器契约 data-site / data-site-id /
  * data-code / data-member-submit-api；正文里的 [互动:code] 标记由 applyInteractionMarkers 输出同一契约。
@@ -186,9 +174,9 @@ function CommentsBlock({ comments, form }: { comments: CmsCommentItem[]; form: C
         <div id="reply-hint" style={{ display: 'none', fontSize: 13, color: '#59636e' }}>
           回复给：<span id="reply-target" /> <button type="button" id="cancel-reply">取消回复</button>
         </div>
-        <label id="comment-nick-row">昵称 <span className="req">*</span><input type="text" name="nickname" required maxLength={50} /></label>
-        <label>评论内容 <span className="req">*</span><textarea name="content" required maxLength={1000} /></label>
-        <CommentCaptchaBox enabled={form.captchaEnabled} />
+        <FrontFormField label="昵称" id="comment-nick-row" required><input type="text" name="nickname" required maxLength={50} /></FrontFormField>
+        <FrontFormField label="评论内容" required><textarea name="content" required maxLength={1000} /></FrontFormField>
+        {form.captchaEnabled ? <CaptchaBox provider="math" /> : null}
         <button type="submit">提交评论（审核后显示）</button>
       </form>
     </section>
@@ -389,19 +377,7 @@ export function PageTemplate(ctx: CmsPageContext) {
     <Layout ctx={ctx} currentUrl={ctx.channel.url}>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <SinglePageArticle ctx={ctx} />
-      {ctx.form ? (
-        <FrontForm
-          form={ctx.form}
-          radioLabelStyle={{ display: 'inline-flex', flexDirection: 'row', gap: 4, marginRight: 16 }}
-          captchaBox={{
-            mathBoxStyle: { display: 'flex', alignItems: 'center', gap: 8 },
-            mathLabelStyle: { flex: 1 },
-            mathInputAutoComplete: 'off',
-            mathInputPlaceholder: '计算结果',
-            mathImageStyle: { cursor: 'pointer', lineHeight: 0 },
-          }}
-        />
-      ) : null}
+      {ctx.form ? <FrontForm form={ctx.form} /> : null}
     </Layout>
   );
 }

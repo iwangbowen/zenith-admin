@@ -43,7 +43,7 @@ interface SearchState {
 const DEFAULT_SEARCH: SearchState = { keyword: '' };
 const DEFAULT_SCHEMA: { fields: WorkflowFormField[]; settings: WorkflowFormSettings } = {
   fields: [],
-  settings: { labelPosition: 'top', submitButtonText: '提交' },
+  settings: { labelPosition: 'left', submitButtonText: '提交' },
 };
 
 function templateStatusTag(status: ReportFillTemplate['status']) {
@@ -431,7 +431,7 @@ export default function FillTemplatesPage() {
               contentStyle={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
             >
               <TabPane tab="字段设计" itemKey="designer" style={{ height: '100%' }}>
-                <div style={{ height: '100%', minHeight: 0 }}>
+                <div className="fill-template-designer" style={{ height: '100%', minHeight: 0 }}>
                   <FormDesigner
                     signatureMode="image"
                     fields={fields}
@@ -444,10 +444,10 @@ export default function FillTemplatesPage() {
               <TabPane tab={<Space><Eye size={14} />预览</Space>} itemKey="preview" style={{ height: '100%', overflow: 'auto' }}>
                 {fields.length ? (
                   <WorkflowFormRenderer
-                attachmentMode="public"
+                    attachmentMode="public"
                     signatureMode="image"
                     fields={fields}
-                    labelPosition={settings.labelPosition}
+                    labelPosition={settings.labelPosition === 'inset' ? 'inset' : 'left'}
                     labelAlign={settings.labelAlign}
                     labelWidth={settings.labelWidth}
                     style={{ padding: 16 }}

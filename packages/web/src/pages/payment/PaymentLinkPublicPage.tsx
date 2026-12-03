@@ -299,7 +299,7 @@ export default function PaymentLinkPublicPage() {
                 ) : !session ? (
                   <div className="payment-cashier__form">
                     <Typography.Title heading={5}>确认支付信息</Typography.Title>
-                    <Form getFormApi={(api) => { formApi.current = api; }} labelPosition="top">
+                    <Form getFormApi={(api) => { formApi.current = api; }} labelPosition="left" labelWidth={96}>
                       {wechatInAppBlocked && (
                         <Banner
                           type="info"

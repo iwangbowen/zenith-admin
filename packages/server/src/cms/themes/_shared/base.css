@@ -26,3 +26,55 @@
 
 /* ── 内链词（渲染管线 applyLinkWords 注入）─────────────────── */
 .cms-link-word { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+
+.front-form .front-form-row {
+  display: grid;
+  grid-template-columns: min(128px, 35%) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.front-form .front-form-label {
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.front-form .front-form-row > :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.front-form .front-form-options,
+.front-form .front-form-captcha-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.front-form .front-form-options {
+  padding-block: 8px;
+}
+
+.front-form .front-form-options > label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.front-form .front-form-captcha-control > input {
+  box-sizing: border-box;
+  flex: 1 1 90px;
+  min-width: 0;
+}
+
+.front-form .cms-captcha-img {
+  max-width: 100%;
+  line-height: 0;
+  cursor: pointer;
+}

@@ -3,7 +3,7 @@
  * 并保存为团队或私有报表供后续复用。
  */
 import { useMemo, useState, type CSSProperties } from 'react';
-import { Button, Empty, Input, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Form, Input, Tag, Typography } from '@douyinfe/semi-ui';
 import { LineChart, chartOptions, makeLineSpec, useChartPalette, StatCard, StatGrid } from '@/components/charts';
 import { FilterSelect } from '@/components/search-filters';
 import { AppModal } from '@/components/AppModal';
@@ -29,6 +29,8 @@ import { useQueryMetric, useSavedReports, useSaveReport, useDeleteReport } from 
 import { useBehaviorDays, BEHAVIOR_DAYS_OPTIONS } from './behavior-days-context';
 import { useBehaviorScope } from './behavior-scope-context';
 import { numberText } from './analytics-format';
+
+const metricFieldLayout = { labelPosition: 'left', style: { paddingBlock: 0 } } as const;
 import { confirmAndDelete } from '@/components/list-page';
 
 const EMPTY_DEFINITION: AnalyticsMetricDefinition = {
@@ -173,104 +175,89 @@ export default function AnalyticsMetricTab() {
 
   return (
     <div>
-      <div className="auto-grid" style={{ '--auto-grid-cols': '220px' } as CSSProperties}>
-        <label>
-          <Typography.Text>指标名称</Typography.Text>
-          <Input value={draft.definition.name} onChange={(value) => patchDefinition({ name: value })} placeholder="如「支付转化率」" />
-        </label>
-        <label>
-          <Typography.Text>指标标识</Typography.Text>
-          <Input value={draft.definition.key} onChange={(value) => patchDefinition({ key: value })} placeholder="如 payment_conversion" />
-        </label>
-        <label>
-          <Typography.Text>指标类型</Typography.Text>
-          <FilterSelect
+      <div className="auto-grid" style={{ '--auto-grid-cols': 3, '--auto-grid-min': '260px' } as CSSProperties}>
+        <Form.Slot {...metricFieldLayout} label={{ text: '指标名称', width: 104 }}>
+          <Input aria-label="指标名称" value={draft.definition.name} onChange={(value) => patchDefinition({ name: value })} placeholder="如「支付转化率」" />
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '指标标识', width: 104 }}>
+          <Input aria-label="指标标识" value={draft.definition.key} onChange={(value) => patchDefinition({ key: value })} placeholder="如 payment_conversion" />
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '指标类型', width: 104 }}>
+          <FilterSelect aria-label="指标类型" width="100%"
             items={ANALYTICS_METRIC_TYPE_OPTIONS}
             value={metricType}
             placeholder="指标类型"
             onChange={(value) => patchDefinition({ metricType: value as AnalyticsMetricType })}
           />
-        </label>
-        <label>
-          <Typography.Text>去重对象</Typography.Text>
-          <FilterSelect
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '去重对象', width: 104 }}>
+          <FilterSelect aria-label="去重对象" width="100%"
             items={ANALYTICS_METRIC_DEDUP_KEY_OPTIONS}
             value={draft.definition.dedupKey}
             placeholder="去重对象"
             onChange={(value) => patchDefinition({ dedupKey: value as AnalyticsMetricDedupKey })}
           />
-        </label>
-        <label>
-          <Typography.Text>统计天数</Typography.Text>
-          <FilterSelect items={BEHAVIOR_DAYS_OPTIONS} value={days} placeholder="统计天数" onChange={(value) => setDays(Number(value) || 7)} />
-        </label>
-        <label>
-          <Typography.Text>应用 ID</Typography.Text>
-          <Input value={draft.appId} onChange={(value) => setDraft((prev) => ({ ...prev, appId: value }))} placeholder="全部应用" />
-        </label>
-        <label>
-          <Typography.Text>环境</Typography.Text>
-          <FilterSelect
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '统计天数', width: 104 }}>
+          <FilterSelect aria-label="统计天数" width="100%" items={BEHAVIOR_DAYS_OPTIONS} value={days} placeholder="统计天数" onChange={(value) => setDays(Number(value) || 7)} />
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '应用 ID', width: 104 }}>
+          <Input aria-label="应用 ID" value={draft.appId} onChange={(value) => setDraft((prev) => ({ ...prev, appId: value }))} placeholder="全部应用" />
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '环境', width: 104 }}>
+          <FilterSelect aria-label="环境" width="100%"
             items={ANALYTICS_ENVIRONMENT_OPTIONS}
             value={draft.environment}
             onChange={(value) => setDraft((prev) => ({ ...prev, environment: value as AnalyticsEnvironment | undefined }))}
             placeholder="全部环境"
           />
-        </label>
-        <label>
-          <Typography.Text>可信来源</Typography.Text>
-          <FilterSelect
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '可信来源', width: 104 }}>
+          <FilterSelect aria-label="可信来源" width="100%"
             items={ANALYTICS_EVENT_SOURCE_OPTIONS}
             value={draft.definition.source ?? undefined}
             onChange={(value) => patchDefinition({ source: (value as AnalyticsEventSource | undefined) ?? null })}
             placeholder="全部来源"
           />
-        </label>
+        </Form.Slot>
       </div>
 
-      <div className="auto-grid" style={{ '--auto-grid-cols': '240px', marginTop: 12 } as CSSProperties}>
+      <div className="auto-grid" style={{ '--auto-grid-cols': 3, '--auto-grid-min': '260px', marginTop: 12 } as CSSProperties}>
         {metricType === 'ratio' ? (
           <>
-            <label>
-              <Typography.Text>分子事件</Typography.Text>
-              <Input value={draft.definition.numeratorEventName ?? ''} onChange={(value) => patchDefinition({ numeratorEventName: value })} placeholder="如 payment_success" />
-            </label>
-            <label>
-              <Typography.Text>分母事件</Typography.Text>
-              <Input value={draft.definition.denominatorEventName ?? ''} onChange={(value) => patchDefinition({ denominatorEventName: value })} placeholder="如 checkout_start" />
-            </label>
+            <Form.Slot {...metricFieldLayout} label={{ text: '分子事件', width: 104 }}>
+              <Input aria-label="分子事件" value={draft.definition.numeratorEventName ?? ''} onChange={(value) => patchDefinition({ numeratorEventName: value })} placeholder="如 payment_success" />
+            </Form.Slot>
+            <Form.Slot {...metricFieldLayout} label={{ text: '分母事件', width: 104 }}>
+              <Input aria-label="分母事件" value={draft.definition.denominatorEventName ?? ''} onChange={(value) => patchDefinition({ denominatorEventName: value })} placeholder="如 checkout_start" />
+            </Form.Slot>
           </>
         ) : (
           <>
-            <label>
-              <Typography.Text>事件名</Typography.Text>
-              <Input value={draft.definition.eventName ?? ''} onChange={(value) => patchDefinition({ eventName: value })} placeholder="如 order_submit" />
-            </label>
+            <Form.Slot {...metricFieldLayout} label={{ text: '事件名', width: 104 }}>
+              <Input aria-label="事件名" value={draft.definition.eventName ?? ''} onChange={(value) => patchDefinition({ eventName: value })} placeholder="如 order_submit" />
+            </Form.Slot>
             {(metricType === 'sum' || metricType === 'avg') && (
-              <label>
-                <Typography.Text>数值属性 key</Typography.Text>
-                <Input value={draft.definition.propertyKey ?? ''} onChange={(value) => patchDefinition({ propertyKey: value })} placeholder="如 amount" />
-              </label>
+              <Form.Slot {...metricFieldLayout} label={{ text: '数值属性 key', width: 104 }}>
+                <Input aria-label="数值属性 key" value={draft.definition.propertyKey ?? ''} onChange={(value) => patchDefinition({ propertyKey: value })} placeholder="如 amount" />
+              </Form.Slot>
             )}
           </>
         )}
-        <label>
-          <Typography.Text>属性过滤 key</Typography.Text>
-          <Input value={draft.filterKey} onChange={(value) => setDraft((prev) => ({ ...prev, filterKey: value }))} placeholder="可选，如 plan" />
-        </label>
-        <label>
-          <Typography.Text>过滤操作</Typography.Text>
-          <FilterSelect
+        <Form.Slot {...metricFieldLayout} label={{ text: '属性过滤 key', width: 104 }}>
+          <Input aria-label="属性过滤 key" value={draft.filterKey} onChange={(value) => setDraft((prev) => ({ ...prev, filterKey: value }))} placeholder="可选，如 plan" />
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '过滤操作', width: 104 }}>
+          <FilterSelect aria-label="过滤操作" width="100%"
             items={ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS}
             value={draft.filterOp}
             placeholder="过滤操作"
             onChange={(value) => setDraft((prev) => ({ ...prev, filterOp: value as AnalyticsSegmentCompareOp }))}
           />
-        </label>
-        <label>
-          <Typography.Text>过滤值</Typography.Text>
-          <Input value={draft.filterValue} onChange={(value) => setDraft((prev) => ({ ...prev, filterValue: value }))} placeholder="in 用英文逗号分隔" />
-        </label>
+        </Form.Slot>
+        <Form.Slot {...metricFieldLayout} label={{ text: '过滤值', width: 104 }}>
+          <Input aria-label="过滤值" value={draft.filterValue} onChange={(value) => setDraft((prev) => ({ ...prev, filterValue: value }))} placeholder="in 用英文逗号分隔" />
+        </Form.Slot>
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>

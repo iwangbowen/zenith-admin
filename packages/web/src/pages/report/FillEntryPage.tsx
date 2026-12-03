@@ -249,14 +249,14 @@ export default function FillEntryPage() {
 
       <div className="fill-entry-form">
         <WorkflowFormRenderer
-                attachmentMode="public"
+          attachmentMode="public"
           signatureMode="image"
           key={`${record?.id ?? template?.id}-${record?.revision ?? template?.revision}`}
           fields={schema?.fields ?? []}
           initValues={record?.data ?? {}}
           getFormApi={(api) => { formApi.current = api; }}
           readOnly={!editable || Boolean(submitted)}
-          labelPosition={schema?.settings?.labelPosition}
+          labelPosition={schema?.settings?.labelPosition === 'inset' ? 'inset' : 'left'}
           labelAlign={schema?.settings?.labelAlign}
           labelWidth={schema?.settings?.labelWidth}
         />

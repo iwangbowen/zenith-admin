@@ -71,7 +71,7 @@ img { max-width: 100%; }
 .front-form { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
 .front-form label { font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .front-form label .req { color: #d1242f; }
-.front-form input[type="text"], .front-form textarea, .front-form select { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 14px; font-family: inherit; width: 100%; background: var(--bg); color: var(--text); }
+.front-form input:not([type="radio"], [type="checkbox"], [type="hidden"]), .front-form textarea, .front-form select { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 14px; font-family: inherit; width: 100%; background: var(--bg); color: var(--text); }
 .front-form textarea { min-height: 90px; resize: vertical; }
 .front-form button { align-self: flex-start; background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 8px 22px; font-size: 14px; cursor: pointer; }
 .front-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
