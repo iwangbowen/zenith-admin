@@ -8,10 +8,11 @@
  * ImportProgressModal 为独立受控组件，导入中心页复用它展示任意导入任务详情。
  */
 import { useEffect, useRef, useState } from 'react';
-import { Banner, Button, Dropdown, Modal, Radio, RadioGroup, Select, Table, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Dropdown, Modal, Select, Table, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ChevronDown, Upload } from 'lucide-react';
-import { isAsyncTaskTerminal, type AsyncTaskItem } from '@zenith/shared/tasks';
+import { isAsyncTaskTerminal, type AsyncTaskItem, type ImportDuplicateMode } from '@zenith/shared/tasks';
+import { ImportDuplicateModeField } from './ImportDuplicateModeField';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 import { useAsyncTaskItems } from '@/hooks/queries/async-tasks';
 import { downloadImportErrorFile, downloadImportTemplate, useConfirmImportJob, useImportEntities, useInspectImportJob, useImportTaskPolling } from '@/hooks/queries/import-jobs';
@@ -158,7 +159,7 @@ export function ImportButton({ entity, title, label = '导入', context, beforeS
   const [taskId, setTaskId] = useState<number | null>(null);
   const [prepared, setPrepared] = useState<{ fileId: string; dryRun: boolean; fileName: string; entity: string; context?: Record<string, unknown> } | null>(null);
   const [mapping, setMapping] = useState<Record<string, string | null>>({});
-  const [duplicateMode, setDuplicateMode] = useState<'error' | 'skip'>('error');
+  const [duplicateMode, setDuplicateMode] = useState<ImportDuplicateMode>('error');
   const entitiesQuery = useImportEntities();
   const inspectMutation = useInspectImportJob();
   const entityMeta = entitiesQuery.data?.find(item => item.entity === entity);
@@ -199,7 +200,7 @@ export function ImportButton({ entity, title, label = '导入', context, beforeS
         </Button>
       </Dropdown>
 
-      <Modal title={`${title}导入配置`} visible={prepared !== null} footer={null} width={620} onCancel={() => { setPrepared(null); inspectMutation.reset(); }}>
+      <Modal title={`${title}导入配置`} visible={prepared !== null} footer={null} width={620} closeOnEsc onCancel={() => { setPrepared(null); inspectMutation.reset(); }}>
         {prepared && <>
           <Banner
             type={inspectMutation.isError ? 'danger' : 'info'}
@@ -218,10 +219,7 @@ export function ImportButton({ entity, title, label = '导入', context, beforeS
                 {inspectMutation.data.headers.map(header => <Select.Option key={header} value={header} disabled={Object.values(mapping).includes(header) && mapping[column.key] !== header}>{header}</Select.Option>)}
               </Select>
             </div>)}
-            <Typography.Text strong>重复记录</Typography.Text>
-            <RadioGroup value={duplicateMode} onChange={event => setDuplicateMode(event.target.value as 'error' | 'skip')}>
-              <Radio value="error">报错并保留错误行</Radio><Radio value="skip">跳过重复行并继续</Radio>
-            </RadioGroup>
+            <ImportDuplicateModeField value={duplicateMode} onChange={setDuplicateMode} />
             <Button type="primary" loading={submitting} disabled={inspectMutation.isPending || inspectMutation.data.rowCount === 0 || entityMeta.columns.some(column => column.required && !mapping[column.key])} onClick={() => void submitPrepared(prepared, { fieldMapping: mapping, duplicateMode }).then(() => setPrepared(null)).catch(() => undefined)}>{prepared.dryRun ? '提交预检' : '提交导入'}</Button>
           </div>}
         </>}

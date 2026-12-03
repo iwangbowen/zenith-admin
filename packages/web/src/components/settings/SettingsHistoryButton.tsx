@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Banner, Button, Empty, InputNumber, List, SideSheet, Space, Spin, TabPane, Tabs, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { useId, useMemo, useState, type CSSProperties } from 'react';
+import { Banner, Button, Empty, Form, InputNumber, List, SideSheet, Space, Spin, TabPane, Tabs, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { History } from 'lucide-react';
 import { getByPath } from '@zenith/shared/core';
 import {
@@ -81,6 +81,7 @@ function RestoreValues({ module, historic, restored }: Readonly<{ module: Settin
 }
 
 function HistoryDrawer({ module, dirty = false, canRestore = false, onRestored, onClose }: SettingsHistoryButtonProps & { readonly onClose: () => void }) {
+  const restoreNoteId = useId();
   const currentQuery = useSettings(module);
   const current = currentQuery.data;
   const [selectedVersion, setSelectedVersion] = useState(current?.version ?? 0);
@@ -163,8 +164,8 @@ function HistoryDrawer({ module, dirty = false, canRestore = false, onRestored, 
         </TabPane>
         <TabPane tab="版本比较" itemKey="compare">
           <Space wrap spacing={12} style={{ margin: '12px 0' }}>
-            <label>起点版本 <InputNumber aria-label="比较起点版本" min={0} max={current?.version} precision={0} value={comparisonFrom} onChange={(value) => { if (typeof value === 'number') setFromVersion(value); }} /></label>
-            <label>终点版本 <InputNumber aria-label="比较终点版本" min={0} max={current?.version} precision={0} value={toVersion} onChange={(value) => { if (typeof value === 'number') setToVersion(value); }} /></label>
+            <label className="settings-version-compare-field">起点版本 <InputNumber aria-label="比较起点版本" min={0} max={current?.version} precision={0} value={comparisonFrom} onChange={(value) => { if (typeof value === 'number') setFromVersion(value); }} /></label>
+            <label className="settings-version-compare-field">终点版本 <InputNumber aria-label="比较终点版本" min={0} max={current?.version} precision={0} value={toVersion} onChange={(value) => { if (typeof value === 'number') setToVersion(value); }} /></label>
           </Space>
           <Spin spinning={comparison.isLoading}>{comparison.data ? <Changes changes={comparison.data.changes} /> : null}</Spin>
           {comparison.isError ? <Banner type="danger" description="版本比较失败，请检查版本号后重试。" /> : null}
@@ -178,9 +179,9 @@ function HistoryDrawer({ module, dirty = false, canRestore = false, onRestored, 
             {preview.issues.length > 0 ? <Banner type="danger" title="历史配置不符合当前规则，无法恢复" description={preview.issues.map((issue) => `${issue.path || '设置'}：${issue.message}`).join('；')} style={{ marginTop: 12 }} /> : null}
             <Changes changes={preview.changes} />
             {detail.data ? <RestoreValues module={module} historic={detail.data} restored={preview.restored} /> : null}
-            <label style={{ display: 'block', marginTop: 16 }}>恢复说明（必填）
-              <TextArea aria-label="恢复说明" value={note} maxCount={500} maxLength={500} disabled={pending || dirty} onChange={setNote} placeholder="说明恢复此版本的原因，最多 500 字" />
-            </label>
+            <Form.Slot labelPosition="left" label={{ text: '恢复说明', required: true, width: 90, name: restoreNoteId }} style={{ marginTop: 12 }}>
+              <TextArea id={restoreNoteId} aria-required="true" value={note} maxCount={500} maxLength={500} disabled={pending || dirty} onChange={setNote} placeholder="说明恢复此版本的原因，最多 500 字" />
+            </Form.Slot>
           </> : null}
         </TabPane>
       </Tabs>

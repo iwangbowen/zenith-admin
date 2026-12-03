@@ -4,6 +4,7 @@ import {
   Breadcrumb,
   Checkbox,
   Dropdown,
+  Form,
   Modal,
   RadioGroup,
   SideSheet,
@@ -653,37 +654,39 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
         onCancel={() => setRegisterTargets(null)}
         onOk={() => void submitRegister()}
         confirmLoading={registerMutation.isPending || registerBatchMutation.isPending}
+        closeOnEsc
         okText="收录"
         cancelText="取消"
       >
-        <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
-          <Text type="secondary" size="small">
+        <div>
+          <Typography.Paragraph type="secondary" size="small">
             收录后会在文件列表中创建记录，不会移动或复制存储中的文件；受控文件会尝试将对象 ACL 设为私有。
-          </Text>
-          <div className="storage-browser__field">
-            <Text type="secondary" size="small">文件 Key</Text>
+          </Typography.Paragraph>
+          <Form.Slot labelPosition="left" label={{ text: '文件 Key', width: 80 }}>
             <div className="storage-browser__register-keys">
               {(registerTargets ?? []).slice(0, 5).map((target) => <div key={target.key}>{target.key}</div>)}
               {(registerTargets?.length ?? 0) > 5 && <Text type="tertiary" size="small">等 {registerTargets!.length} 个文件</Text>}
             </div>
-          </div>
-          <div className="storage-browser__field">
-            <Text strong>可见性</Text>
+          </Form.Slot>
+          <Form.Slot labelPosition="left" label={{ text: '可见性', width: 80 }}>
             <RadioGroup
+              aria-label="可见性"
               value={registerVisibility}
               options={FILE_VISIBILITY_OPTIONS}
               onChange={(event) => setRegisterVisibility(event.target.value as FileVisibility)}
             />
-            <Text type="secondary" size="small">
+            <Typography.Paragraph type="secondary" size="small">
               {registerVisibility === 'restricted'
                 ? '受控文件会尝试将对象 ACL 设为私有，并纳入引用计数；不支持对象 ACL 的存储会拒绝收录。'
                 : '公开文件可经文件中心读取；不会修改已有对象的 ACL。'}
-            </Text>
-          </div>
-          <Checkbox checked={registerComputeHash} onChange={(event) => setRegisterComputeHash(Boolean(event.target.checked))}>
-            计算 SHA-256（大文件会增加收录耗时）
-          </Checkbox>
-        </Space>
+            </Typography.Paragraph>
+          </Form.Slot>
+          <Form.Slot noLabel style={{ paddingInlineStart: 80 }}>
+            <Checkbox checked={registerComputeHash} onChange={(event) => setRegisterComputeHash(Boolean(event.target.checked))}>
+              计算 SHA-256（大文件会增加收录耗时）
+            </Checkbox>
+          </Form.Slot>
+        </div>
       </Modal>
 
       <FilePreviewLayer preview={preview} />

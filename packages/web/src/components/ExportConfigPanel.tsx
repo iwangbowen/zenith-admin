@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { confirmAndDelete } from '@/components/list-page/deleteAction';
-import { Banner, Button, Checkbox, Collapse, Input, InputNumber, Radio, RadioGroup, SideSheet, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Checkbox, Collapse, Form, Input, InputNumber, Radio, RadioGroup, SideSheet, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { EXPORT_SCOPE_LABELS, type ExportJobFormat, type ExportJobRequestMode, type ExportPreview, type ExportScope } from '@zenith/shared/tasks';
 import { useExportPreview } from '@/hooks/queries/export-jobs';
@@ -87,19 +87,19 @@ export default function ExportConfigPanel({ initial, onClose }: Readonly<{ initi
       </div>
       {raw && selectedSensitive && <Banner type="warning" description="所选字段包含敏感数据，文件按明文模式生成并记录审计。" closeIcon={null} />}
       {meta.supportsColumns && meta.columns.length > 0 && !columns.length && <Banner type="warning" closeIcon={null} description="请在「字段与顺序」中至少选择一个字段。" />}
-      <div className="export-config-section">
-      <Typography.Text strong>数据范围</Typography.Text>
-      <RadioGroup value={scope} direction="vertical" onChange={e => setScope(e.target.value as ExportScope)}>
-        <Radio value="filtered">{EXPORT_SCOPE_LABELS.filtered}</Radio>
-        {meta.supportsRowScope && !!initial.pageIds?.length && <Radio value="page">{EXPORT_SCOPE_LABELS.page}（{initial.pageIds.length} 条）</Radio>}
-        {meta.supportsRowScope && !!initial.selectedIds?.length && <Radio value="selected">{EXPORT_SCOPE_LABELS.selected}（{initial.selectedIds.length} 条）</Radio>}
-      </RadioGroup>
-      </div>
-      <div className="export-config-section">
-      <Typography.Text strong>文件格式</Typography.Text>
-      <RadioGroup aria-label="导出格式" type="button" buttonSize="middle" value={format} onChange={e => setFormat(e.target.value as ExportJobFormat)}>
-        {meta.formats.filter(f => initial.formats.includes(f)).map(f => <Radio key={f} value={f}>{f.toUpperCase()}</Radio>)}
-      </RadioGroup>
+      <div>
+        <Form.Slot labelPosition="left" label={{ text: '数据范围', width: 80 }}>
+          <RadioGroup aria-label="数据范围" value={scope} direction="vertical" onChange={e => setScope(e.target.value as ExportScope)}>
+            <Radio value="filtered">{EXPORT_SCOPE_LABELS.filtered}</Radio>
+            {meta.supportsRowScope && !!initial.pageIds?.length && <Radio value="page">{EXPORT_SCOPE_LABELS.page}（{initial.pageIds.length} 条）</Radio>}
+            {meta.supportsRowScope && !!initial.selectedIds?.length && <Radio value="selected">{EXPORT_SCOPE_LABELS.selected}（{initial.selectedIds.length} 条）</Radio>}
+          </RadioGroup>
+        </Form.Slot>
+        <Form.Slot labelPosition="left" label={{ text: '文件格式', width: 80 }}>
+          <RadioGroup aria-label="导出格式" type="button" buttonSize="middle" value={format} onChange={e => setFormat(e.target.value as ExportJobFormat)}>
+            {meta.formats.filter(f => initial.formats.includes(f)).map(f => <Radio key={f} value={f}>{f.toUpperCase()}</Radio>)}
+          </RadioGroup>
+        </Form.Slot>
       </div>
       <Collapse defaultActiveKey={[]} className="export-config-options">
       {meta.supportsColumns && meta.columns.length > 0 && <Collapse.Panel itemKey="columns" header={<span className="export-config-heading"><span>字段与顺序</span><span className="export-config-summary">已选 {columns.length}/{meta.columns.length}</span></span>}>

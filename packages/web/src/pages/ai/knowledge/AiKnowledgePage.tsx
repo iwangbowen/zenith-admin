@@ -29,8 +29,10 @@ import { textMatches } from '@/utils/pinyin';
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
 import { EditFormModal } from '@/components/EditFormModal';
+import './AiKnowledgePage.css';
 
 const { Text } = Typography;
+const documentLabelWidth = 96;
 
 const DOC_STATUS_TAGS = {
   ready: { label: '已就绪', color: 'green' },
@@ -94,7 +96,7 @@ export default function AiKnowledgePage() {
     },
     beforeSave: (values) => ({ name: (values.name ?? '').trim(), content: values.content ?? '' }),
     successMessage: () => '文档已入库',
-    labelPosition: 'top',
+    labelWidth: documentLabelWidth,
   });
 
   async function handleImportUrl() {
@@ -300,7 +302,7 @@ export default function AiKnowledgePage() {
         )}
       </AppModal>
 
-      <EditFormModal modal={docModal} title="添加文档" width={640}>
+      <EditFormModal modal={docModal} title="添加文档" width={640} formProps={{ className: 'ai-knowledge-document-form' }}>
         <div style={{ marginBottom: 8 }}>
           <Upload
             action=""
@@ -337,7 +339,9 @@ export default function AiKnowledgePage() {
         <Form
           key={`url-${docsKb?.id ?? 0}`}
           getFormApi={(api) => { urlFormApi.current = api; }}
-          labelPosition="top"
+          labelPosition="left"
+          labelWidth={documentLabelWidth}
+          className="ai-knowledge-document-form"
         >
           <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
             抓取网页正文（自动去除脚本/导航等噪音）入库分块；仅支持公网可访问的网页/文本链接

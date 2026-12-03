@@ -3,9 +3,10 @@
  * 需要页面上下文的实体（如 CMS 内容）引导到业务页面操作。
  */
 import { useMemo, useState } from 'react';
-import { Banner, Button, Descriptions, Modal, Radio, RadioGroup, Select, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Descriptions, Modal, Select, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { Download, FileSearch, Upload } from 'lucide-react';
-import type { ImportEntityMeta } from '@zenith/shared/tasks';
+import type { ImportDuplicateMode, ImportEntityMeta } from '@zenith/shared/tasks';
+import { ImportDuplicateModeField } from '@/components/ImportDuplicateModeField';
 import { downloadImportTemplate, useInspectImportJob } from '@/hooks/queries/import-jobs';
 import { useImportUpload } from '@/hooks/useImportUpload';
 import { groupImportEntitiesByModule } from './import-entity-groups';
@@ -25,7 +26,7 @@ export default function NewImportModal({ visible, entities, entitiesLoading, onC
   const [selectedEntity, setSelectedEntity] = useState<string>('');
   const [prepared, setPrepared] = useState<{ fileId: string; dryRun: boolean; fileName: string; entity: string; context?: Record<string, unknown> } | null>(null);
   const [mapping, setMapping] = useState<Record<string, string | null>>({});
-  const [duplicateMode, setDuplicateMode] = useState<'error' | 'skip'>('error');
+  const [duplicateMode, setDuplicateMode] = useState<ImportDuplicateMode>('error');
 
   const entity = entities.find((e) => e.entity === selectedEntity) ?? null;
 
@@ -158,10 +159,7 @@ export default function NewImportModal({ visible, entities, entitiesLoading, onC
                   {inspect.data.headers.map(header => <Select.Option key={header} value={header} disabled={Object.values(mapping).includes(header) && mapping[column.key] !== header}>{header}</Select.Option>)}
                 </Select>
               </div>)}
-              <Text strong>重复记录</Text>
-              <RadioGroup value={duplicateMode} onChange={event => setDuplicateMode(event.target.value as 'error' | 'skip')}>
-                <Radio value="error">报错并保留错误行</Radio><Radio value="skip">跳过重复行并继续</Radio>
-              </RadioGroup>
+              <ImportDuplicateModeField value={duplicateMode} onChange={setDuplicateMode} />
               <div style={{ display: 'flex', gap: 8 }}>
                 <Button onClick={() => { setPrepared(null); inspect.reset(); }}>重新选择</Button>
                 <Button type="primary" loading={submitting} disabled={!inspect.data || inspect.data.rowCount === 0 || inspect.isPending || missingRequiredMapping} onClick={() => void submitPrepared(prepared, { fieldMapping: mapping, duplicateMode }).catch(() => undefined)}>{prepared.dryRun ? '提交预检' : '确认导入'}</Button>
