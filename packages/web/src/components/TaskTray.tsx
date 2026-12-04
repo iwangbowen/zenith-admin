@@ -43,13 +43,12 @@ export default function TaskTray() {
     onOpen: () => { void refresh({ silent: true }); },
     hoverDelays: HOVER_DELAYS,
   });
-  const taskTooltip = hasActive ? `我的任务（${activeCount} 个进行中）` : '我的任务';
-
   const trayTasks = useMemo(
     () => tasks.filter((task) => ACTIVE_STATUSES.has(task.status) || isRecent(task)).slice(0, 8),
     [tasks],
   );
   const activeCount = useMemo(() => tasks.filter((task) => ACTIVE_STATUSES.has(task.status)).length, [tasks]);
+  const taskTooltip = hasActive ? `我的任务（${activeCount} 个进行中）` : '我的任务';
 
   const cancelMutation = useAsyncTaskAction('cancel');
 
