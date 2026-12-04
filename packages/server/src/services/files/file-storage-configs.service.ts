@@ -4,15 +4,16 @@ import { requireRow } from '../../lib/db-assert';
 import { clearDefaultFlag as clearTableDefaultFlag } from '../../lib/default-flag';
 import { fileStorageConfigs, managedFiles, uploadSessions, type FileStorageConfigRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, type configureOssUploadCorsSchema, type FileBucketAcl } from '@zenith/shared/platform';
+import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, type configureOssUploadCorsSchema, type configureUploadCorsSchema, type FileBucketAcl, type UploadCorsTarget } from '@zenith/shared/platform';
 import type { z } from '@hono/zod-openapi';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { getBucketAccessInfo, setBucketAccessInfo, uploadObjectByConfig, deleteObjectByConfig, requestOssBucketCors } from '../../lib/file-storage';
+import { getBucketAccessInfo, setBucketAccessInfo, uploadObjectByConfig, deleteObjectByConfig, requestOssBucketCors, loadStorageBucketCors } from '../../lib/file-storage';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
 import { mergeOssUploadCorsRule } from './oss-cors-rules';
+import { mergeStorageCorsRules } from './storage-cors-rules';
 
 type StorageInput = z.infer<typeof createFileStorageConfigSchema>;
 
@@ -448,31 +449,74 @@ async function getSavedOssCorsTarget(id: number, endpoint: string, bucket: strin
 export async function configureOssUploadCors(input: z.output<typeof configureOssUploadCorsSchema>) {
   const { ossBucket, ossEndpoint, origin } = input;
   const storage = input.target === 'saved' ? await getSavedOssCorsTarget(input.id, ossEndpoint, ossBucket) : input;
-  const key = `file-storage:oss-cors:${ossBucket}`;
-  const token = randomUUID();
-  if (!await redis.set(key, token, 'EX', 60, 'NX')) {
-    throw new HTTPException(409, { message: '此 Bucket 的 CORS 正在修改，请稍后重试。' });
-  }
-
-  let changed = false;
-  try {
+  return withStorageCorsLock(`oss:${ossBucket}`, async () => {
     const current = await requestOssBucketCors(storage).catch((err: unknown) => {
       if (err instanceof Error && 'code' in err && err.code === 'NoSuchCORSConfiguration') return null;
       throw new HTTPException(400, { message: '读取 OSS CORS 失败，请检查存储连接及 oss:GetBucketCors 权限。' });
     });
     const merged = mergeOssUploadCorsRule(current, origin);
-    if (merged !== null) {
-      await requestOssBucketCors(storage, merged).catch(() => {
-        throw new HTTPException(400, { message: '写入 OSS CORS 失败，请检查 oss:PutBucketCors 权限并重新探测。' });
-      });
-      changed = true;
-    }
-  } finally {
-    await redis.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0", 1, key, token)
-      .catch(() => logger.warn({ bucket: ossBucket }, '释放 OSS CORS 写锁失败，等待锁过期'));
+    if (merged === null) return { changed: false };
+    await requestOssBucketCors(storage, merged).catch(() => {
+      throw new HTTPException(400, { message: '写入 OSS CORS 失败，请检查 oss:PutBucketCors 权限并重新探测。' });
+    });
+    return { changed: true };
+  });
+}
+
+async function withStorageCorsLock(scope: string, change: () => Promise<{ changed: boolean }>) {
+  const key = `file-storage:cors:${scope}`;
+  const token = randomUUID();
+  if (!await redis.set(key, token, 'EX', 60, 'NX')) {
+    throw new HTTPException(409, { message: '此存储的 CORS 正在修改，请稍后重试。' });
   }
 
-  return { changed };
+  try {
+    return await change();
+  } finally {
+    await redis.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0", 1, key, token)
+      .catch(() => logger.warn('释放云存储 CORS 写锁失败，等待锁过期'));
+  }
+}
+
+function uploadCorsScope(target: UploadCorsTarget): string {
+  switch (target.provider) {
+    case 'oss': return target.ossBucket;
+    case 's3': return target.s3Bucket;
+    case 'cos': return target.cosBucket;
+    case 'obs': return target.obsBucket;
+    case 'bos': return target.bosBucket;
+    case 'kodo': return target.kodoBucket;
+    case 'azure': return target.azureAccountName;
+  }
+}
+
+export async function configureStorageUploadCors(input: z.output<typeof configureUploadCorsSchema>) {
+  const storage = input.target === 'saved'
+    ? (await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, input.id)).limit(1))[0]
+    : toDraftStorageConfig(input.config);
+  requireRow(storage, '存储配置不存在');
+  const target = parseUploadCorsTarget(storage);
+  if (!target.success) throw new HTTPException(400, { message: '当前存储配置缺少 CORS 所需的连接信息。' });
+  const destination = target.data;
+  if (input.target === 'saved' && !sameUploadCorsTarget(destination, input.storage)) {
+    throw new HTTPException(409, { message: '上传目标已变更，请先保存文件配置，再配置 CORS。' });
+  }
+  if (destination.provider === 'oss') {
+    return configureOssUploadCors(input.target === 'saved'
+      ? { ...destination, origin: input.origin, target: 'saved', id: input.id }
+      : { ...destination, origin: input.origin, target: 'draft', ossRegion: storage.ossRegion!, ossAccessKeyId: storage.ossAccessKeyId!, ossAccessKeySecret: storage.ossAccessKeySecret! });
+  }
+  return withStorageCorsLock(`${destination.provider}:${uploadCorsScope(destination)}`, async () => {
+    const current = await loadStorageBucketCors(storage).catch(() => {
+      throw new HTTPException(400, { message: '读取云存储 CORS 失败，请确认端点支持规则管理并检查读取权限。' });
+    });
+    const merged = mergeStorageCorsRules(destination.provider, current.rules, input.origin);
+    if (merged === null) return { changed: false };
+    await current.write(merged).catch(() => {
+      throw new HTTPException(400, { message: '写入云存储 CORS 失败，请检查规则写入权限或在云存储控制台配置。' });
+    });
+    return { changed: true };
+  });
 }
 
 async function testStorageConfigRow(config: typeof fileStorageConfigs.$inferSelect) {

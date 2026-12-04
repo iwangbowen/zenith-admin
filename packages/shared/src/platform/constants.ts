@@ -84,6 +84,17 @@ export const FILE_DIRECT_UPLOAD_SUPPORT: Partial<Record<
   azure: 'sas',
 };
 
+/** 浏览器发送的非 safelisted 请求头，以及确认分片时必须读取的响应头。 */
+export const FILE_UPLOAD_CORS_REQUIREMENTS = {
+  oss: { requestHeaders: [], exposeHeaders: ['ETag'] },
+  s3: { requestHeaders: [], exposeHeaders: ['ETag'] },
+  cos: { requestHeaders: [], exposeHeaders: ['ETag'] },
+  obs: { requestHeaders: [], exposeHeaders: ['ETag'] },
+  bos: { requestHeaders: [], exposeHeaders: ['ETag'] },
+  kodo: { requestHeaders: ['Authorization', 'Content-Type', 'Content-MD5'], exposeHeaders: [] },
+  azure: { requestHeaders: ['x-ms-version'], exposeHeaders: [] },
+} as const;
+
 /**
  * 文件下载方式。公开直链必须显式声明公共性来源：
  * - public-object：对象 ACL 为公共读；

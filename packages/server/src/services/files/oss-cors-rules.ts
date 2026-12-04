@@ -14,7 +14,7 @@ const ossCorsConfiguration = z.strictObject({
   ResponseVary: z.enum(['true', 'false']).optional(),
 });
 
-function matchesOrigin(pattern: string, origin: string) {
+export function matchesCorsPattern(pattern: string, origin: string) {
   const wildcard = pattern.indexOf('*');
   if (wildcard === -1) return pattern === origin;
   const prefix = pattern.slice(0, wildcard);
@@ -34,7 +34,7 @@ export function mergeOssUploadCorsRule(current: unknown, origin: string): string
   const config = parsed.data;
   const rules = [...config.CORSRule];
   const matchIndex = rules.findIndex((rule) => rule.AllowedMethod.includes('PUT')
-    && rule.AllowedOrigin.some((pattern) => matchesOrigin(pattern, origin)));
+    && rule.AllowedOrigin.some((pattern) => matchesCorsPattern(pattern, origin)));
   const matched = rules[matchIndex];
   if (matched?.ExposeHeader?.some((header) => header.toLowerCase() === 'etag')) return null;
 

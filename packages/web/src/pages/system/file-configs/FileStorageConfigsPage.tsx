@@ -2,7 +2,7 @@ import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Radio, Row, Select, Space, Switch, Tag, Toast, Tooltip, Typography, useFormState } from '@douyinfe/semi-ui';
 import { PlugZap } from 'lucide-react';
-import { configureOssUploadCorsSchema, fileStorageConfigContract, probeOssUploadCorsSchema, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileBucketAcl, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileStorageConfigInput } from '@zenith/shared/platform';
+import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileBucketAcl, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileStorageConfigInput } from '@zenith/shared/platform';
 import { FILE_ACCESS_STRATEGY_LABELS, FILE_ACCESS_STRATEGY_OPTIONS, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_LABELS, FILE_OBJECT_ACL_SUPPORT, FILE_STORAGE_PROVIDER_LABELS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_UPLOAD_MODE_OPTIONS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
@@ -15,13 +15,13 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { confirmDangerAsync } from '@/utils/confirm';
 import StorageFileBrowser from './StorageFileBrowser';
 import {
-  useConfigureOssUploadCors,
+  useConfigureUploadCors,
   useDeleteFileStorageConfigs,
   useFileStorageConfigDetail,
   useFileStorageConfigList,
   useProbeDraftFileStorageConfigBucketAccess,
   useProbeFileStorageConfigBucketAccess,
-  useProbeOssUploadCors,
+  useProbeUploadCors,
   useSaveFileStorageConfig,
   useSetDefaultFileStorageConfig,
   useTestFileStorageConfig,
@@ -39,44 +39,41 @@ const { Text } = Typography;
 
 type FileStorageConfigFormValues = UpdateFileStorageConfigInput;
 
-function ossCorsProbeInput(values: { ossEndpoint?: string | null; ossBucket?: string | null }) {
-  return probeOssUploadCorsSchema.safeParse({
-    ossEndpoint: values.ossEndpoint,
-    ossBucket: values.ossBucket,
-    origin: window.location.origin,
-  });
+function uploadCorsProbeInput(values: object, provider: FileStorageProvider) {
+  const storage = parseUploadCorsTarget({ ...values, provider });
+  return storage.success ? { storage: storage.data, origin: window.location.origin } : null;
 }
 
 function UploadModeField({ provider, corsProbe }: Readonly<{
   provider: FileStorageProvider;
-  corsProbe: ReturnType<typeof useProbeOssUploadCors>;
+  corsProbe: ReturnType<typeof useProbeUploadCors>;
 }>) {
   const { values = {} } = useFormState<FileStorageConfigFormValues>();
   const supportsDirect = Boolean(FILE_DIRECT_UPLOAD_SUPPORT[provider]);
-  const input = ossCorsProbeInput(values);
+  const input = uploadCorsProbeInput(values, provider);
   const checked = corsProbe.variables?.body;
-  const matches = input.success && checked?.ossEndpoint === input.data.ossEndpoint && checked.ossBucket === input.data.ossBucket;
+  const matches = input && checked && sameUploadCorsTarget(input.storage, checked.storage);
   const result = matches ? corsProbe.data : undefined;
   const runProbe = () => {
-    if (input.success) corsProbe.mutate({ body: input.data });
+    if (input) corsProbe.mutate({ body: input });
   };
-  const showOssCors = provider === 'oss' && values.uploadMode === 'browser-direct';
+  const showCors = supportsDirect && values.uploadMode === 'browser-direct';
   return (
     <Form.Select
       field="uploadMode"
       label="上传方式"
       style={{ width: '100%' }}
       disabled={!supportsDirect}
-      onChange={(value) => { if (provider === 'oss' && value === 'browser-direct') runProbe(); }}
-      extraText={showOssCors ? (
+      onChange={(value) => { if (supportsDirect && value === 'browser-direct') runProbe(); }}
+      extraText={showCors ? (
         <>
           <Space spacing={8} wrap>
-            <Button size="small" loading={corsProbe.isPending} disabled={!input.success} onClick={runProbe}>检测直传 CORS</Button>
+            <Button size="small" loading={corsProbe.isPending} disabled={!input} onClick={runProbe}>检测直传 CORS</Button>
             {result && <Text type={result.status === 'allowed' ? 'success' : 'warning'}>{result.message}</Text>}
             {matches && corsProbe.isError && <Text type="warning">CORS 探测失败，请重试。</Text>}
           </Space>
           {result?.status !== 'allowed' && (
-            <div>在 OSS Bucket 的跨域规则中允许 {window.location.origin} 使用 PUT，并暴露 ETag。也可改用服务端中转。</div>
+            <div>在「管理权限」中为当前网页配置 CORS，或切换为服务端中转。</div>
           )}
         </>
       ) : supportsDirect ? '浏览器直传使用预签名地址将分片上传到云存储，由服务端完成校验。' : '当前存储类型仅支持服务端中转。'}
@@ -306,8 +303,8 @@ export default function FileStorageConfigsPage() {
   const [browsingConfig, setBrowsingConfig] = useState<FileStorageConfig | null>(null);
   const formRevision = useRef(0);
   const saveMutation = useSaveFileStorageConfig();
-  const corsProbe = useProbeOssUploadCors();
-  const configureCors = useConfigureOssUploadCors();
+  const corsProbe = useProbeUploadCors();
+  const configureCors = useConfigureUploadCors();
   const statusMutation = useSaveFileStorageConfig();
   const modal = useEditModal<FileStorageConfig, FileStorageConfigFormValues, CreateFileStorageConfigInput>({
     entityName: '文件配置',
@@ -388,20 +385,20 @@ export default function FileStorageConfigsPage() {
     }),
     beforeSave: async (values) => {
       const payload = buildPayload(formProvider, formIsDefault, values);
-      if (payload.provider === 'oss' && payload.uploadMode === 'browser-direct') {
-        const input = ossCorsProbeInput(payload);
-        if (!input.success) {
-          Toast.error('请填写有效的 OSS Endpoint 和 Bucket，再保存浏览器直传。');
+      if (FILE_DIRECT_UPLOAD_SUPPORT[payload.provider] && payload.uploadMode === 'browser-direct') {
+        const input = uploadCorsProbeInput(payload, payload.provider);
+        if (!input) {
+          Toast.error('请填写有效的云存储连接信息，再保存浏览器直传。');
           abortSubmit();
         }
         const revision = formRevision.current;
-        const result = await corsProbe.mutateAsync({ body: input.data }).catch(() => undefined);
+        const result = await corsProbe.mutateAsync({ body: input }).catch(() => undefined);
         if (revision !== formRevision.current) abortSubmit();
         if (result?.status === 'blocked') {
           Toast.error(`${result.message}请配置 CORS 或改用服务端中转。`);
           abortSubmit();
         }
-        if (result?.status !== 'allowed') Toast.warning(result?.message ?? '暂时无法确认 OSS 直传 CORS，请重试探测。');
+        if (result?.status !== 'allowed') Toast.warning(result?.message ?? '暂时无法确认直传 CORS，请重试探测。');
       }
       return payload;
     },
@@ -466,9 +463,9 @@ export default function FileStorageConfigsPage() {
   const openEdit = (config: FileStorageConfig) => {
     formRevision.current += 1;
     corsProbe.reset();
-    if (config.provider === 'oss' && config.uploadMode === 'browser-direct') {
-      const input = ossCorsProbeInput(config);
-      if (input.success) corsProbe.mutate({ body: input.data });
+    if (FILE_DIRECT_UPLOAD_SUPPORT[config.provider] && config.uploadMode === 'browser-direct') {
+      const input = uploadCorsProbeInput(config, config.provider);
+      if (input) corsProbe.mutate({ body: input });
     }
     setFormProvider(config.provider);
     setFormStrategy(config.accessStrategy ?? 'proxy');
@@ -515,11 +512,12 @@ export default function FileStorageConfigsPage() {
   };
 
   const handleProbeBucketAccess = async () => {
-    if (formProvider === 'oss') {
-      const input = ossCorsProbeInput(modal.formApi.current?.getValues() ?? {});
-      if (input.success) corsProbe.mutate({ body: input.data });
-      else Toast.warning('请先填写有效的 OSS Bucket 和 Endpoint，再探测 CORS。');
+    if (FILE_DIRECT_UPLOAD_SUPPORT[formProvider]) {
+      const input = uploadCorsProbeInput(modal.formApi.current?.getValues() ?? {}, formProvider);
+      if (input) corsProbe.mutate({ body: input });
+      else Toast.warning('请先填写有效的云存储连接信息，再探测 CORS。');
     }
+    if (!FILE_BUCKET_ACCESS_SUPPORT[formProvider]?.probe) return;
     try {
       if (modal.editing) {
         const info = await probeBucketMutation.mutateAsync({ params: { id: modal.editing.id } });
@@ -541,39 +539,42 @@ export default function FileStorageConfigsPage() {
 
   const handleConfigureCors = async () => {
     const values = modal.formApi.current?.getValues() as FileStorageConfigFormValues | undefined;
-    const probeInput = ossCorsProbeInput(values ?? {});
-    if (!probeInput.success) {
-      Toast.warning('请先填写有效的 OSS Bucket 和 Endpoint。');
+    const probeInput = uploadCorsProbeInput(values ?? {}, formProvider);
+    if (!probeInput) {
+      Toast.warning('请先填写有效的云存储连接信息。');
       return;
     }
-    const { ossBucket, ossEndpoint, origin } = probeInput.data;
+    const { storage, origin } = probeInput;
     const saved = modal.editing;
-    if (saved && (saved.provider !== 'oss' || saved.ossEndpoint?.trim() !== ossEndpoint || saved.ossBucket?.trim() !== ossBucket)) {
-      Toast.warning('Bucket 或 Endpoint 已修改。请先以服务端中转保存配置，再配置新 Bucket 的 CORS。');
+    const savedTarget = saved && parseUploadCorsTarget(saved);
+    if (savedTarget && (!savedTarget.success || !sameUploadCorsTarget(savedTarget.data, storage))) {
+      Toast.warning('上传目标已修改。请先以服务端中转保存配置，再配置新目标的 CORS。');
       return;
     }
-    const input = configureOssUploadCorsSchema.safeParse(saved
-      ? { ...probeInput.data, target: 'saved', id: saved.id }
-      : { ...probeInput.data, target: 'draft', ossRegion: values?.ossRegion, ossAccessKeyId: values?.ossAccessKeyId, ossAccessKeySecret: values?.ossAccessKeySecret });
+    const draft = saved ? null : await getCurrentFormPayload();
+    if (!saved && !draft) return;
+    const input = configureUploadCorsSchema.safeParse(saved
+      ? { ...probeInput, target: 'saved', id: saved.id }
+      : { origin, target: 'draft', config: draft });
     if (!input.success) {
-      Toast.warning('请先填写 OSS Region、AccessKey ID 和 AccessKey Secret。');
+      Toast.warning('请填写完整的存储连接信息和凭据。');
       return;
     }
     const revision = formRevision.current;
     if (!(await confirmDangerAsync({
-      title: '配置 OSS 浏览器直传 CORS？',
-      content: `为 ${ossBucket} 增加 ${origin} 的 PUT 直传权限并暴露 ETag。确认后立即应用到云端。`,
+      title: '配置浏览器直传 CORS？',
+      content: `为 ${origin} 增加 PUT 直传规则。确认后立即应用到${storage.provider === 'azure' ? `存储账号 ${storage.azureAccountName} 的 Blob 服务，影响其中所有容器` : '当前 Bucket'}。`,
       okText: '确认配置',
     })) || revision !== formRevision.current) return;
     const result = await configureCors.mutateAsync({ body: input.data }).catch(() => undefined);
     if (!result || revision !== formRevision.current) return;
-    const verification = await corsProbe.mutateAsync({ body: probeInput.data }).catch(() => undefined);
+    const verification = await corsProbe.mutateAsync({ body: probeInput }).catch(() => undefined);
     if (revision !== formRevision.current) return;
     if (verification?.status === 'allowed') {
       Toast.success(result.changed ? 'CORS 已配置，当前站点可以直传。' : '现有规则已允许当前站点直传。');
     } else {
       const message = verification?.message ?? '暂时无法确认直传 CORS，请重新探测。';
-      Toast.warning(result.changed ? `OSS 已接收规则。${message}` : message);
+      Toast.warning(result.changed ? `云存储已接收规则。${message}` : message);
     }
   };
 
@@ -783,8 +784,9 @@ export default function FileStorageConfigsPage() {
   ];
 
   const bucketAccessSupport = FILE_BUCKET_ACCESS_SUPPORT[formProvider];
-  const showBucketAccess = Boolean((modal.editing || canCreateConfig) && bucketAccessSupport?.probe);
-  const bucketCors = formProvider === 'oss' ? { origin: window.location.origin, result: corsProbe.data, probeFailed: corsProbe.isError } : undefined;
+  const corsRequirements = FILE_UPLOAD_CORS_REQUIREMENTS[formProvider as keyof typeof FILE_UPLOAD_CORS_REQUIREMENTS];
+  const showBucketAccess = Boolean((modal.editing || canCreateConfig) && (bucketAccessSupport?.probe || corsRequirements));
+  const bucketCors = corsRequirements ? { ...corsRequirements, serviceLevel: formProvider === 'azure', origin: window.location.origin, result: corsProbe.data, probeFailed: corsProbe.isError } : undefined;
   const bucketProbeLoading = probeBucketMutation.isPending || probeDraftBucketMutation.isPending || corsProbe.isPending;
   const bucketUpdateLoading = updateBucketMutation.isPending || updateDraftBucketMutation.isPending || configureCors.isPending;
 
@@ -813,9 +815,12 @@ export default function FileStorageConfigsPage() {
         modal={modal}
         width={960}
         onCancel={closeEditor}
-        formProps={{ onValueChange: (_values, changedFields) => {
+        formProps={{ onValueChange: (values) => {
           formRevision.current += 1;
-          if (Object.hasOwn(changedFields, 'ossBucket') || Object.hasOwn(changedFields, 'ossEndpoint') || Object.hasOwn(changedFields, 'provider')) corsProbe.reset();
+          if (corsProbe.variables) {
+            const next = uploadCorsProbeInput(values, values.provider ?? formProvider);
+            if (!next || !sameUploadCorsTarget(next.storage, corsProbe.variables.body.storage)) corsProbe.reset();
+          }
           if (!modal.editing) { setBucketAccess(null); setBucketAccessError(null); }
         } }}
         header={showBucketAccess ? (

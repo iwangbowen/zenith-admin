@@ -123,6 +123,50 @@ export const configureOssUploadCorsSchema = z.discriminatedUnion('target', [
   }),
 ]);
 
+const uploadCorsTargetSchemas = {
+  oss: probeOssUploadCorsSchema.omit({ origin: true }),
+  s3: baseFileStorageConfigSchema.pick({ s3Bucket: true, s3Region: true, s3Endpoint: true, s3ForcePathStyle: true })
+    .extend({ s3Bucket: z.string().trim().min(1).max(128), s3Region: z.string().trim().min(1).max(64) }),
+  cos: z.object({ cosBucket: z.string().trim().min(1).max(128), cosRegion: z.string().trim().min(1).max(64) }),
+  obs: z.object({ obsBucket: z.string().trim().min(1).max(128), obsEndpoint: z.string().trim().min(1).max(256) }),
+  bos: z.object({ bosBucket: z.string().trim().min(1).max(128), bosEndpoint: z.string().trim().min(1).max(256) }),
+  kodo: baseFileStorageConfigSchema.pick({ kodoRegion: true }).extend({
+    kodoBucket: z.string().trim().min(1).max(128), kodoAccessKey: z.string().trim().min(1).max(128),
+  }),
+  azure: baseFileStorageConfigSchema.pick({ azureEndpoint: true }).extend({
+    azureAccountName: z.string().trim().min(1).max(128), azureContainerName: z.string().trim().min(1).max(128),
+  }),
+};
+
+export const uploadCorsTargetSchema = z.discriminatedUnion('provider', [
+  uploadCorsTargetSchemas.oss.extend({ provider: z.literal('oss') }),
+  uploadCorsTargetSchemas.s3.extend({ provider: z.literal('s3') }),
+  uploadCorsTargetSchemas.cos.extend({ provider: z.literal('cos') }),
+  uploadCorsTargetSchemas.obs.extend({ provider: z.literal('obs') }),
+  uploadCorsTargetSchemas.bos.extend({ provider: z.literal('bos') }),
+  uploadCorsTargetSchemas.kodo.extend({ provider: z.literal('kodo') }),
+  uploadCorsTargetSchemas.azure.extend({ provider: z.literal('azure') }),
+]);
+
+export type UploadCorsTarget = z.output<typeof uploadCorsTargetSchema>;
+
+export function parseUploadCorsTarget(input: { provider: unknown }) {
+  const clean = Object.fromEntries(Object.entries(input).flatMap(([key, value]) => {
+    if (value == null || value === false || value === '') return [];
+    return [[key, typeof value === 'string' ? value.trim() : value]];
+  }));
+  return uploadCorsTargetSchema.safeParse(clean);
+}
+
+export function sameUploadCorsTarget(left: UploadCorsTarget, right: UploadCorsTarget) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export const probeUploadCorsSchema = z.object({
+  storage: uploadCorsTargetSchema,
+  origin: probeOssUploadCorsSchema.shape.origin,
+});
+
 /** 下载方式与 provider/ACL 的矛盾校验；create 全量、update partial 双方共用（partial 时缺失字段跳过对应检查） */
 function addAccessStrategyIssues(data: Partial<FileStorageConfigBase>, ctx: z.RefinementCtx) {
   if (!data.accessStrategy || !data.provider) return;
@@ -235,6 +279,11 @@ export const createFileStorageConfigSchema = baseFileStorageConfigSchema.superRe
 });
 
 export const updateFileStorageConfigSchema = partialForUpdate(baseFileStorageConfigSchema).superRefine(addAccessStrategyIssues);
+
+export const configureUploadCorsSchema = z.discriminatedUnion('target', [
+  probeUploadCorsSchema.extend({ target: z.literal('saved'), id: z.int().positive() }),
+  z.object({ target: z.literal('draft'), origin: probeUploadCorsSchema.shape.origin, config: createFileStorageConfigSchema }),
+]);
 
 // ─── 分片上传 ─────────────────────────────────────────────────────────────────
 export const initChunkUploadSchema = z.object({

@@ -1,4 +1,6 @@
 import type OSS from 'ali-oss';
+import type { BuildMiddleware } from '@smithy/types';
+import type { PutBucketCorsCommandInput, PutBucketCorsCommandOutput } from '@aws-sdk/client-s3';
 import type * as QiniuTypes from 'qiniu';
 import SftpClient from 'ssh2-sftp-client';
 import { createRequire } from 'node:module';
@@ -736,15 +738,110 @@ function createBosClient(config: FileStorageConfigRow) {
   return new BosClient(options as unknown as ConstructorParameters<typeof BosClient>[0]);
 }
 
-function createAzureBlobClient(config: FileStorageConfigRow) {
+function createAzureBlobServiceClient(config: FileStorageConfigRow) {
   if (!config.azureAccountName || !config.azureAccountKey || !config.azureContainerName) {
     throw new Error('Azure Blob 配置不完整');
   }
   const { BlobServiceClient, StorageSharedKeyCredential } = loadAzureBlob();
   const credential = new StorageSharedKeyCredential(config.azureAccountName, config.azureAccountKey);
   const url = config.azureEndpoint || `https://${config.azureAccountName}.blob.core.windows.net`;
-  const service = new BlobServiceClient(url, credential);
-  return service.getContainerClient(config.azureContainerName);
+  return new BlobServiceClient(url, credential);
+}
+
+function createAzureBlobClient(config: FileStorageConfigRow) {
+  return createAzureBlobServiceClient(config).getContainerClient(config.azureContainerName!);
+}
+
+export function isMissingStorageCors(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const details = error as { code?: string; Code?: string; name?: string; body?: { code?: string } };
+  return [details.code, details.Code, details.name, details.body?.code].includes('NoSuchCORSConfiguration');
+}
+
+/** 读取规则并保留写回所需的云端选项。 */
+export async function loadStorageBucketCors(config: FileStorageConfigRow): Promise<{
+  rules: unknown;
+  write: (rules: Record<string, unknown>[]) => Promise<unknown>;
+}> {
+  switch (config.provider) {
+    case 's3': {
+      const client = createS3Client(config);
+      const { GetBucketCorsCommand, PutBucketCorsCommand } = loadS3();
+      const options = () => ({ abortSignal: AbortSignal.timeout(12000) });
+      const { CORSRules } = await client.send(new GetBucketCorsCommand({ Bucket: config.s3Bucket! }), options())
+        .catch((error: unknown) => { if (isMissingStorageCors(error)) return { CORSRules: [] }; throw error; });
+      return { rules: CORSRules, write: (rules) => {
+        const command = new PutBucketCorsCommand({ Bucket: config.s3Bucket!,
+          CORSConfiguration: { CORSRules: rules as unknown as import('@aws-sdk/client-s3').CORSRule[] } });
+        // 兼容 R2 等端点。AWS S3 也接受传统 Content-MD5 检查 XML 完整性。
+        const applyContentMd5: BuildMiddleware<PutBucketCorsCommandInput, PutBucketCorsCommandOutput> = (next) => (args) => {
+          const request = args.request as { body: string; headers: Record<string, string> };
+          for (const header of Object.keys(request.headers)) {
+            if (/^x-amz-(?:sdk-)?checksum-/i.test(header)) delete request.headers[header];
+          }
+          request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
+          return next(args);
+        };
+        command.middlewareStack.addRelativeTo(applyContentMd5, {
+          name: 'storageCorsContentMd5', relation: 'after', toMiddleware: 'flexibleChecksumsMiddleware',
+        });
+        return client.send(command, options());
+      } };
+    }
+    case 'cos': {
+      const client = createCosClient(config);
+      const params = { Bucket: config.cosBucket!, Region: config.cosRegion! };
+      const data = await new Promise<import('cos-nodejs-sdk-v5').GetBucketCorsResult>((resolve, reject) => {
+        client.getBucketCors(params, (error, result) => error ? reject(error) : resolve(result));
+      });
+      return { rules: data.CORSRules, write: (rules) => new Promise((resolve, reject) => {
+        client.putBucketCors({ ...params, CORSRules: rules as import('cos-nodejs-sdk-v5').CORSRule[], ResponseVary: data.ResponseVary },
+          (error, result) => error ? reject(error) : resolve(result));
+      }) };
+    }
+    case 'obs': {
+      const client = createObsClient(config) as ObsClientType & {
+        getBucketCors(params: Record<string, unknown>): Promise<ObsMultipartResult<{ CorsRules?: unknown }>>;
+        setBucketCors(params: Record<string, unknown>): Promise<ObsMultipartResult<unknown>>;
+      };
+      const params = { Bucket: config.obsBucket! };
+      const result = await client.getBucketCors(params);
+      const rules = result.CommonMsg?.Code === 'NoSuchCORSConfiguration' ? [] : assertObsOk(result, '读取 OBS CORS')?.CorsRules;
+      return { rules, write: async (rules) => {
+        const { CommonMsg } = await client.setBucketCors({ ...params, CorsRules: rules });
+        if (!CommonMsg?.Status || CommonMsg.Status >= 300) throw new Error('OBS 写入 Bucket CORS 失败');
+      } };
+    }
+    case 'bos': {
+      const client = createBosClient(config) as unknown as {
+        sendRequest(method: string, params: Record<string, unknown>): Promise<{ body?: { corsConfiguration?: unknown } }>;
+      };
+      const params = { bucketName: config.bosBucket!, params: { cors: '' } };
+      const result = await client.sendRequest('GET', params)
+        .catch((error: unknown) => { if (isMissingStorageCors(error)) return { body: { corsConfiguration: [] } }; throw error; });
+      return { rules: result.body?.corsConfiguration, write: (rules) => client.sendRequest('PUT', {
+        ...params, params: { ...params.params }, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ corsConfiguration: rules }),
+      }) };
+    }
+    case 'kodo': {
+      const { mac, conf } = createKodoUploader(config);
+      const client = new (loadQiniu().rs.BucketManager)(mac, conf);
+      const result = await client.getCorsRules(config.kodoBucket!);
+      if (!result.ok()) throw new Error('七牛云读取空间 CORS 失败');
+      return { rules: result.data, write: async (rules) => {
+        const updated = await client.putCorsRules(config.kodoBucket!, rules as Parameters<typeof client.putCorsRules>[1]);
+        if (!updated.ok()) throw new Error('七牛云写入空间 CORS 失败');
+      } };
+    }
+    case 'azure': {
+      const client = createAzureBlobServiceClient(config);
+      const options = () => ({ abortSignal: AbortSignal.timeout(12000) });
+      const result = await client.getProperties(options());
+      return { rules: result.cors ?? [], write: (rules) => client.setProperties({ cors: rules as unknown as import('@azure/storage-blob').CorsRule[] }, options()) };
+    }
+    default:
+      throw new HTTPException(400, { message: `当前存储类型不支持 CORS 设置：${config.provider}` });
+  }
 }
 
 async function connectSftp(config: FileStorageConfigRow): Promise<SftpClient> {

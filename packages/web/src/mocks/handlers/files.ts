@@ -337,6 +337,8 @@ export const filesHandlers = [
   mock(fileStorageConfigContract.test, ({ ok }) => ok(null, '存储连接测试通过')),
   mock(fileStorageConfigContract.probeOssUploadCors, ({ ok }) => ok({ status: 'unverified', message: '演示模式无法探测真实 OSS Bucket 的 CORS。' })),
   mock(fileStorageConfigContract.configureOssUploadCors, () => badRequest('演示模式无法修改真实 OSS Bucket 的 CORS。')),
+  mock(fileStorageConfigContract.probeUploadCors, ({ ok }) => ok({ status: 'unverified', message: '演示模式无法探测真实云存储的 CORS。' })),
+  mock(fileStorageConfigContract.configureUploadCors, () => badRequest('演示模式无法修改真实云存储的 CORS。')),
 
   // 测试已保存存储配置连接（必须在 detail 之前）
   mock(fileStorageConfigContract.testExisting, ({ params, ok }) => {

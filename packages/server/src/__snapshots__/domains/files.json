@@ -35,6 +35,7 @@
   "POST /api/file-storage-configs/test",
   "POST /api/file-storage-configs/test/bucket-access/probe",
   "POST /api/file-storage-configs/test/oss-upload-cors",
+  "POST /api/file-storage-configs/test/upload-cors",
   "POST /api/files/batch-download",
   "POST /api/files/browse-storage/register",
   "POST /api/files/browse-storage/register-batch",
@@ -54,5 +55,6 @@
   "PUT /api/file-storage-configs/:id/bucket-access",
   "PUT /api/file-storage-configs/:id/default",
   "PUT /api/file-storage-configs/oss-upload-cors",
-  "PUT /api/file-storage-configs/test/bucket-access"
+  "PUT /api/file-storage-configs/test/bucket-access",
+  "PUT /api/file-storage-configs/upload-cors"
 ]

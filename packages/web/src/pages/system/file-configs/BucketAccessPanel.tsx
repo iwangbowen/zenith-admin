@@ -22,7 +22,10 @@ interface BucketAccessBaseProps {
   support: BucketAccessSupport | undefined;
   cors?: {
     origin: string;
-    result?: OutputOf<typeof fileStorageConfigContract.probeOssUploadCors>;
+    requestHeaders: readonly string[];
+    exposeHeaders: readonly string[];
+    serviceLevel: boolean;
+    result?: OutputOf<typeof fileStorageConfigContract.probeUploadCors>;
     probeFailed: boolean;
   };
 }
@@ -112,7 +115,7 @@ export function BucketAccessSummary({
       <span className="bucket-access-summary__icon"><VerdictIcon tone={tone} /></span>
       <div className="bucket-access-summary__body">
         <div className="bucket-access-summary__title">
-          <Text strong>云端 Bucket 权限</Text>
+          <Text strong>{cors?.serviceLevel ? '云端存储权限' : '云端 Bucket 权限'}</Text>
           <Tag size="small" color={tone === 'public' ? 'red' : tone === 'private' ? 'green' : 'grey'}>
             {verdictText(info, error)}
           </Tag>
@@ -131,7 +134,7 @@ export function BucketAccessSummary({
         {!canManage && <Text type="tertiary" size="small" className="bucket-access-summary__error">当前账号只能查看，不能修改云端权限</Text>}
       </div>
       <div className="bucket-access-summary__actions">
-        {support?.probe && (
+        {(support?.probe || cors) && (
           <Button size="small" icon={<RefreshCw size={14} />} loading={probeLoading} disabled={busy} onClick={onProbe}>
             {known ? '重新探测' : '立即探测'}
           </Button>
@@ -204,7 +207,7 @@ export function BucketAccessPanel({
     <SideSheet
       visible={visible}
       onCancel={onClose}
-      title="云端 Bucket 权限"
+      title={cors?.serviceLevel ? '云端存储权限' : '云端 Bucket 权限'}
       width={560}
       closeOnEsc
       footer={<Button onClick={onClose}>关闭</Button>}
@@ -213,7 +216,7 @@ export function BucketAccessPanel({
         <div className="bucket-access-warning">
           <TriangleAlert size={18} />
           <div>
-            <Text strong>以下操作会立即修改云端 Bucket</Text>
+            <Text strong>以下操作会立即应用到云存储</Text>
             <Text type="secondary" size="small">
               不受配置「保存」影响；新增配置使用当前表单凭据，权限变更会影响同一 Bucket 的其他应用。
             </Text>
@@ -249,7 +252,7 @@ export function BucketAccessPanel({
             </div>
           )}
 
-          {support?.probe && (
+          {(support?.probe || cors) && (
             <Button icon={<RefreshCw size={14} />} loading={probeLoading} disabled={busy} onClick={onProbe}>
               {known ? '重新探测' : '探测权限'}
             </Button>
@@ -265,13 +268,14 @@ export function BucketAccessPanel({
             <dl className="bucket-access-facts">
               <Fact label="当前网页来源">{cors.origin}</Fact>
               <Fact label="允许方法">PUT</Fact>
-              <Fact label="暴露响应头">ETag</Fact>
+              {cors.requestHeaders.length > 0 && <Fact label="允许请求头">{cors.requestHeaders.join('、')}</Fact>}
+              {cors.exposeHeaders.length > 0 && <Fact label="暴露响应头">{cors.exposeHeaders.join('、')}</Fact>}
             </dl>
             {cors.result && <Text type="secondary" size="small">{cors.result.message}</Text>}
             {cors.probeFailed && <Text type="warning" size="small">CORS 探测失败，请重试。</Text>}
             <ActionRow
               title="允许当前站点直传"
-              description="将当前站点的直传规则合并到 Bucket，保留已有规则。"
+              description={cors.serviceLevel ? '规则应用于存储账号的 Blob 服务，影响其中所有容器。' : '将当前站点的直传规则合并到 Bucket，保留已有规则。'}
               action={(
                 <Button size="small" disabled={!canManage || busy || cors.result?.status === 'allowed'} onClick={onConfigureCors}>
                   配置 CORS

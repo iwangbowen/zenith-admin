@@ -96,7 +96,7 @@ DELETE /api/files/business-uploads/{uploadId}
 
 - Bucket 配置 CORS：允许后台站点 Origin 的 `PUT` / `POST` / `GET` / `HEAD` 与 `Content-Type`、`Authorization`、`x-ms-version` 等 provider 请求头；OSS、S3、COS、OBS、BOS 需暴露 `ETag`，Kodo 响应体包含分片标签，Azure 使用服务端确定的 block id。
 - 阿里云 OSS 的上传方式旁可检测当前网页来源的 `PUT` 预检和 `ETag` 暴露情况。探测只发送 `OPTIONS`，保存浏览器直传前会重新检测。OSS 明确拒绝时需修正跨域规则或切换服务端中转，探测超时等无法确认的情况会提示重试。
-- 文件配置顶部的「立即探测」同时检查 OSS 直传 CORS。「管理权限」会显示当前网页来源及探测结果，具有 `system:file:config:bucket-access` 的用户可为该来源配置 `PUT` 和 `ETag`。确认后，系统使用存储凭据读取并合并云端规则，写入后再探测。存储凭据需要 `oss:GetBucketCors` 和 `oss:PutBucketCors`。
+- 文件配置顶部的「立即探测」同时检查直传 CORS，覆盖 OSS、S3 兼容存储、COS、OBS、BOS、Kodo 和 Azure Blob。「管理权限」显示当前网页来源、上传需要的请求头和响应头。具有 `system:file:config:bucket-access` 的用户可为当前来源配置 `PUT` 直传。系统使用存储凭据读取并合并云端规则，写入后重新探测。Azure 的规则作用于存储账号的 Blob 服务及其中所有容器。S3 兼容端点需实现 CORS 读写接口才能从本页配置。
 - 云账号 AccessKey 具备初始化 multipart、上传分片、完成 multipart、中止 multipart 和 `HEAD` 权限；服务端按对象签发短时 URL 或 uploadToken，不下发长期密钥。
 - Kodo multipart v2 单片为 4 MiB；其他 provider 使用运行时 `files.chunkSizeMb`（5–32 MiB）。
 
