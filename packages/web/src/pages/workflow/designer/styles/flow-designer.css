@@ -1717,105 +1717,22 @@ body[theme-mode='dark'] .fd-branch-banner--inclusive {
   box-shadow: var(--semi-shadow-elevated);
 }
 
-/* ─── 步骤导航 ────────────────────────────────────────────────────── */
+/* ─── 步骤导航（基于 Semi Steps type="basic"） ───────────────────────── */
 
 .fd-steps-nav {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  /* 窄窗口下导航项可收缩，配合 grid 中列 auto 不撑爆 */
+  /* 中列 auto 下为水平步骤连接线留出稳定宽度，同时允许在窄屏收缩 */
+  width: 560px;
+  max-width: 100%;
   min-width: 0;
 }
 
-.fd-steps-nav__item {
-  display: inline-flex;
+/* Semi Steps 标题自带 margin-bottom: 4px（留给 description），无描述时在单行工具栏中会整体偏高 */
+.fd-steps-nav .semi-steps-item-container {
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--semi-color-text-2);
-  transition: color 0.15s;
-  white-space: nowrap;
 }
 
-.fd-steps-nav__item:hover {
-  color: var(--semi-color-text-0);
-}
-
-.fd-steps-nav__item--active {
-  color: var(--semi-color-primary);
-  font-weight: 600;
-}
-
-.fd-steps-nav__item:not(:last-child)::after {
-  content: '';
-  display: inline-block;
-  width: 32px;
-  height: 1px;
-  background: var(--semi-color-border);
-  margin-left: 12px;
-}
-
-.fd-steps-nav__number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--semi-color-text-2);
-  background: transparent;
-  border: 1px solid var(--semi-color-border);
-  transition: all 0.15s;
-}
-
-.fd-steps-nav__item--active .fd-steps-nav__number {
-  background: var(--semi-color-primary);
-  border-color: var(--semi-color-primary);
-  color: #fff;
-}
-
-.fd-steps-nav__item:hover .fd-steps-nav__number {
-  border-color: var(--semi-color-text-2);
-  color: var(--semi-color-text-0);
-}
-
-.fd-steps-nav__item--active:hover .fd-steps-nav__number {
-  background: var(--semi-color-primary);
-  border-color: var(--semi-color-primary);
-  color: #fff;
-}
-
-/* 步骤完成态:✓ 已完成(绿) / ⚠ 有缺失(橙),仅非当前步显示 */
-.fd-steps-nav__number--done {
-  border-color: var(--semi-color-success);
-  color: var(--semi-color-success);
-  background: var(--semi-color-success-light-default);
-}
-
-.fd-steps-nav__item:hover .fd-steps-nav__number--done {
-  border-color: var(--semi-color-success);
-  color: var(--semi-color-success);
-}
-
-.fd-steps-nav__number--warn {
-  border-color: var(--semi-color-warning);
-  color: var(--semi-color-warning);
-  background: var(--semi-color-warning-light-default);
-}
-
-.fd-steps-nav__item:hover .fd-steps-nav__number--warn {
-  border-color: var(--semi-color-warning);
-  color: var(--semi-color-warning);
-}
-
-.fd-steps-nav__label {
-  font-size: 14px;
+.fd-steps-nav .semi-steps-item-title {
+  margin-bottom: 0;
 }
 
 /* ─── 窄屏：步骤导航换行到第二行，避免与右侧操作按钮重叠 ─────────────── */
@@ -1832,17 +1749,25 @@ body[theme-mode='dark'] .fd-branch-banner--inclusive {
   .fd-steps-nav {
     grid-column: 1 / -1;
     grid-row: 2;
-    justify-content: center;
+    justify-self: center;
+    width: min(560px, 100%);
   }
 }
 
 /* 极窄屏：隐藏步骤之间的连接线，进一步压缩占位 */
 @container (max-width: 560px) {
-  .fd-steps-nav__item:not(:last-child)::after {
-    display: none;
+  .fd-steps-nav {
+    width: auto;
   }
-  .fd-steps-nav__item {
-    padding: 4px 8px;
+  .fd-steps-nav .semi-steps-item {
+    flex: none;
+    padding-left: 10px;
+  }
+  .fd-steps-nav .semi-steps-item-title {
+    padding-right: 0;
+  }
+  .fd-steps-nav .semi-steps-item-title::after {
+    display: none;
   }
 }
 

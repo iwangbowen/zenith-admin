@@ -5,9 +5,9 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { Button, Divider, Modal, RadioGroup, Radio, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Divider, Modal, RadioGroup, Radio, Steps, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
-import { ArrowLeft, Check, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, TriangleAlert, Undo2, Upload } from 'lucide-react';
+import { ArrowLeft, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, Undo2, Upload } from 'lucide-react';
 import type { WorkflowDefinition, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormField, WorkflowFormType, WorkflowCustomFormConfig } from '@zenith/shared/workflow';
 import { WORKFLOW_FORM_TYPES, WORKFLOW_FORM_TYPE_LABELS, generateWorkflowPrintContent, resolveApproverDedupMode, resolveWorkflowPrintFields, workflowPrintPageConfig } from '@zenith/shared/workflow';
 import { useSaveReportPrintTemplate } from '@/hooks/queries/report-print';
@@ -846,32 +846,28 @@ export default function WorkflowDesignerPage({
         </div>
 
         {/* 步骤导航（含完成态:✓ 已完成 / ⚠ 有缺失,悬停查看明细;只读模式不显示状态） */}
-        <div className="fd-steps-nav">
+        <Steps
+          type="basic"
+          className="fd-steps-nav"
+          current={currentStep - 1}
+          onChange={(index) => setCurrentStep((index + 1) as 1 | 2 | 3 | 4)}
+        >
           {STEPS.map(({ step, label }) => {
             const ind = stepStatus[step];
-            const showStatus = !readOnly && currentStep !== step && ind.status !== 'none';
-            const item = (
-              <button
-                type="button"
-                key={step}
-                className={`fd-steps-nav__item ${currentStep === step ? 'fd-steps-nav__item--active' : ''}`}
-                onClick={() => setCurrentStep(step)}
-              >
-                {showStatus ? (
-                  <span className={`fd-steps-nav__number ${ind.status === 'done' ? 'fd-steps-nav__number--done' : 'fd-steps-nav__number--warn'}`}>
-                    {ind.status === 'done' ? <Check size={12} strokeWidth={3} /> : <TriangleAlert size={11} />}
-                  </span>
-                ) : (
-                  <span className="fd-steps-nav__number">{step}</span>
-                )}
-                <span className="fd-steps-nav__label">{label}</span>
-              </button>
-            );
-            return showStatus && ind.status === 'warn'
-              ? <Tooltip key={step} content={ind.hints.join('；')}>{item}</Tooltip>
-              : item;
+            const isCurrent = currentStep === step;
+            const status = isCurrent
+              ? 'process'
+              : readOnly || ind.status === 'none'
+                ? 'wait'
+                : ind.status === 'done'
+                  ? 'finish'
+                  : 'warning';
+            const title = status === 'warning'
+              ? <Tooltip content={ind.hints.join('；')}><span>{label}</span></Tooltip>
+              : label;
+            return <Steps.Step key={step} title={title} status={status} />;
           })}
-        </div>
+        </Steps>
 
         {/* 右侧操作 */}
         <div className="fd-toolbar__actions">
