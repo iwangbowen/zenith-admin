@@ -24,6 +24,7 @@ import { singleLineColumns, dateTimeColumn } from '@/utils/table-columns';
 
 const SCOPE_OPTIONS = createLabelOptionsFromMap(ACCESS_REVIEW_SCOPE_LABELS);
 const DECISION_OPTIONS = createLabelOptionsFromMap(ACCESS_REVIEW_DECISION_LABELS).filter(option => option.value !== 'pending');
+const REVIEW_FORM_LABEL_WIDTH = 120;
 type CampaignValues = Omit<CreateAccessReviewCampaignInput, 'dueAt'> & { dueAt: Date | string };
 type DecisionValues = Omit<DecideAccessReviewItemInput, 'expiresAt' | 'dueAt'> & { expiresAt?: Date | string; dueAt?: Date | string };
 
@@ -42,6 +43,7 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
   const decide = useDecideAccessReviewItem();
   const createModal = useEditModal<AccessReviewCampaign, CampaignValues, CreateAccessReviewCampaignInput>({
     entityName: '复核批次',
+    labelWidth: REVIEW_FORM_LABEL_WIDTH,
     save: { isPending: create.isPending, mutateAsync: ({ values }) => create.mutateAsync({ body: values }) },
     defaults: () => ({ scopeType: 'tenant', scopeIds: [], dueAt: new Date(Date.now() + 7 * 86_400_000) }),
     beforeSave: values => ({ ...values, scopeIds: ['department', 'role', 'group', 'user'].includes(values.scopeType) ? values.scopeIds : [], dueAt: formatDateTimeForApi(values.dueAt) }),
@@ -50,11 +52,13 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
   });
   const assignModal = useEditModal<AccessReviewCampaign, AssignAccessReviewCampaignInput>({
     entityName: '复核负责人',
+    labelWidth: REVIEW_FORM_LABEL_WIDTH,
     save: { isPending: assign.isPending, mutateAsync: ({ id, values }) => assign.mutateAsync({ params: { id: id! }, body: values }) },
     toValues: campaign => ({ reviewerId: campaign.reviewerId }),
   });
   const decisionModal = useEditModal<AccessReviewItem, DecisionValues, DecideAccessReviewItemInput>({
     entityName: '复核处置',
+    labelWidth: REVIEW_FORM_LABEL_WIDTH,
     save: { isPending: decide.isPending, mutateAsync: ({ id, values }) => decide.mutateAsync({ params: { id: id! }, body: values }) },
     toValues: () => ({ decision: 'keep', remark: '' }),
     beforeSave: values => ({
