@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, List, Popover } from '@douyinfe/semi-ui';
+import { Button, List, Popover, Tooltip } from '@douyinfe/semi-ui';
 import { Star, X } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
@@ -19,7 +19,7 @@ export function FavoritesPopover({
   toggleFavorite: (id: number) => void;
 }>) {
   const [visible, setVisible] = useState(false);
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({
     visible,
     setVisible,
     hoverDelays: HOVER_DELAYS,
@@ -78,14 +78,16 @@ export function FavoritesPopover({
         </div>
       }
     >
-      <div className="admin-header-action" style={{ display: 'inline-flex', cursor: 'pointer' }} {...triggerProps}>
-        <button
-          type="button"
-          className="admin-theme-btn"
-          title="我的收藏"
-        >
-          <Star size={16} strokeWidth={1.5} />
-        </button>
+      <div className="admin-header-action" style={{ display: 'inline-flex', cursor: 'pointer' }} tabIndex={-1} {...triggerProps}>
+        <Tooltip content="我的收藏" position="bottom" clickTriggerToHide condition={tooltipEnabled}>
+          <button
+            type="button"
+            className="admin-theme-btn"
+            aria-label="我的收藏"
+          >
+            <Star size={16} strokeWidth={1.5} />
+          </button>
+        </Tooltip>
       </div>
     </Popover>
   );

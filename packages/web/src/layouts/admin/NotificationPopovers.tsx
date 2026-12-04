@@ -1,5 +1,5 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { Badge, Button, Empty, List, Popover, Typography } from '@douyinfe/semi-ui';
+import { Badge, Button, Empty, List, Popover, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Bell, Megaphone } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { InAppMessage, Announcement } from '@zenith/shared/messaging';
@@ -70,7 +70,7 @@ function NotificationPopover<T extends NotificationItem>({
   iconTitle,
   actionClassName,
 }: Readonly<NotificationPopoverProps<T>>) {
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({
     visible,
     setVisible,
     onOpen,
@@ -163,11 +163,13 @@ function NotificationPopover<T extends NotificationItem>({
         </div>
       }
     >
-      <div className={`admin-header-action ${actionClassName}`} style={{ display: 'inline-flex', cursor: 'pointer' }} {...triggerProps}>
+      <div className={`admin-header-action ${actionClassName}`} style={{ display: 'inline-flex', cursor: 'pointer' }} tabIndex={-1} {...triggerProps}>
         <Badge dot={unreadCount > 0} className="admin-notify-badge" style={{ zIndex: 1 }}>
-          <button type="button" className="admin-theme-btn" title={iconTitle}>
-            {icon}
-          </button>
+          <Tooltip content={iconTitle} position="bottom" clickTriggerToHide condition={tooltipEnabled}>
+            <button type="button" className="admin-theme-btn" aria-label={iconTitle}>
+              {icon}
+            </button>
+          </Tooltip>
         </Badge>
       </div>
     </Popover>

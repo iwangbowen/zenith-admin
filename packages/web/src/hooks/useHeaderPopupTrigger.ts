@@ -57,5 +57,5 @@ export function useHeaderPopupTrigger({
       }
     : {};
 
-  return { popupKey: mode, popupProps, triggerProps };
+  return { popupKey: mode, popupProps, triggerProps, tooltipEnabled: isClick && !visible };
 }

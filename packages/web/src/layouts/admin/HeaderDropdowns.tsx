@@ -1,5 +1,5 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Badge, Dropdown } from '@douyinfe/semi-ui';
+import { Badge, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { Bell, Files, Megaphone, MoreHorizontal } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { ThemeMode } from '@/hooks/useTheme';
@@ -16,7 +16,7 @@ export function ThemeModeDropdown({
 }>) {
   const { canEditPreference } = usePreferences();
   const [visible, setVisible] = useState(false);
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible });
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({ visible, setVisible });
   if (!canEditPreference('colorMode')) return null;
   return (
     <Dropdown
@@ -35,9 +35,13 @@ export function ThemeModeDropdown({
         </Dropdown.Menu>
       }
     >
-      <button type="button" className="admin-theme-btn admin-theme-btn--theme" title="切换主题" {...triggerProps}>
-        {themeLabelMap[mode].icon}
-      </button>
+      <span className="admin-theme-btn--theme" style={{ display: 'inline-flex' }} tabIndex={-1} {...triggerProps}>
+        <Tooltip content="切换主题" position="bottom" clickTriggerToHide condition={tooltipEnabled}>
+          <button type="button" className="admin-theme-btn" aria-label="切换主题">
+            {themeLabelMap[mode].icon}
+          </button>
+        </Tooltip>
+      </span>
     </Dropdown>
   );
 }
@@ -57,7 +61,7 @@ export function PagesDropdown({
   const [desktopVisible, setDesktopVisible] = useState(false);
   const visible = isMobileNav ? mobilePagesVisible : desktopVisible;
   const setVisible = isMobileNav ? setMobilePagesVisible : setDesktopVisible;
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible });
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({ visible, setVisible });
   return (
     <div className="admin-header-action admin-header-action--pages">
       <Dropdown
@@ -66,9 +70,13 @@ export function PagesDropdown({
         position="bottomRight"
         render={mobileQuickPagesPanel}
       >
-        <button type="button" className="admin-theme-btn" title="页面" {...triggerProps}>
-          <Files size={16} strokeWidth={1.5} />
-        </button>
+        <span style={{ display: 'inline-flex' }} tabIndex={-1} {...triggerProps}>
+          <Tooltip content="页面" position="bottom" clickTriggerToHide condition={tooltipEnabled}>
+            <button type="button" className="admin-theme-btn" aria-label="页面">
+              <Files size={16} strokeWidth={1.5} />
+            </button>
+          </Tooltip>
+        </span>
       </Dropdown>
     </div>
   );
@@ -90,7 +98,7 @@ export function MoreDropdown({
 }>) {
   const { canEditPreference } = usePreferences();
   const [visible, setVisible] = useState(false);
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible });
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({ visible, setVisible });
   return (
     <div className="admin-header-action admin-header-action--more">
       <Dropdown
@@ -124,9 +132,13 @@ export function MoreDropdown({
           </Dropdown.Menu>
         }
       >
-        <button type="button" className="admin-theme-btn" title="更多" {...triggerProps}>
-          <MoreHorizontal size={16} strokeWidth={1.5} />
-        </button>
+        <span style={{ display: 'inline-flex' }} tabIndex={-1} {...triggerProps}>
+          <Tooltip content="更多" position="bottom" clickTriggerToHide condition={tooltipEnabled}>
+            <button type="button" className="admin-theme-btn" aria-label="更多">
+              <MoreHorizontal size={16} strokeWidth={1.5} />
+            </button>
+          </Tooltip>
+        </span>
       </Dropdown>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Dropdown, Popover } from '@douyinfe/semi-ui';
+import { Dropdown, Popover, Tooltip } from '@douyinfe/semi-ui';
 import { describe, expect, it, vi } from 'vitest';
 import { preferencePolicySchema, type HeaderDropdownTrigger } from '@zenith/shared/preferences';
 import { PreferencesContext, defaultPreferences, type PreferencesContextValue } from './usePreferences';
@@ -34,7 +34,7 @@ function Wrapper({ mode, children }: Readonly<{ mode: HeaderDropdownTrigger; chi
 
 function DropdownHarness({ onOpen }: Readonly<{ onOpen?: () => void }>) {
   const [visible, setVisible] = useState(false);
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible, onOpen });
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({ visible, setVisible, onOpen });
   return (
     <div>
       <button type="button">外部区域</button>
@@ -49,7 +49,11 @@ function DropdownHarness({ onOpen }: Readonly<{ onOpen?: () => void }>) {
           </Dropdown.Menu>
         }
       >
-        <button type="button" {...triggerProps}>切换主题</button>
+        <span style={{ display: 'inline-flex' }} tabIndex={-1} {...triggerProps}>
+          <Tooltip content="切换主题提示" position="bottom" motion={false} mouseEnterDelay={0} mouseLeaveDelay={0} clickTriggerToHide condition={tooltipEnabled}>
+            <button type="button" aria-label="切换主题">切换主题</button>
+          </Tooltip>
+        </span>
       </Dropdown>
     </div>
   );
@@ -91,15 +95,22 @@ describe('useHeaderPopupTrigger', () => {
 
     const trigger = screen.getByRole('button', { name: '切换主题' });
 
-    // 悬停不会展开
+    // 悬停显示 Tooltip，但不会展开 Dropdown
     fireEvent.mouseEnter(trigger);
+    await waitFor(() => expect(screen.getByText('切换主题提示')).toBeTruthy());
     expect(screen.queryByText('深色')).toBeNull();
     expect(onOpen).not.toHaveBeenCalled();
 
-    // 第一次点击展开
+    // 第一次点击展开 Dropdown，同时收起 Tooltip
+    fireEvent.mouseDown(trigger);
     fireEvent.click(trigger);
     await waitFor(() => expect(screen.getByText('深色')).toBeTruthy());
+    await waitFor(() => expect(screen.queryByText('切换主题提示')).toBeNull());
     expect(onOpen).toHaveBeenCalledTimes(1);
+
+    // 展开态再次悬停按钮也不会弹出 Tooltip
+    fireEvent.mouseEnter(trigger);
+    expect(screen.queryByText('切换主题提示')).toBeNull();
 
     // 再次点击触发按钮收起
     fireEvent.mouseDown(trigger);

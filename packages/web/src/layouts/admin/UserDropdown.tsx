@@ -60,7 +60,7 @@ export function UserDropdown({
   const canUseApproval = hasAnyPermission('workflow:task:list', 'workflow:task:handle', 'workflow:instance:list', 'workflow:instance:create');
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible: menuVisible, setVisible: setMenuVisible });
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({ visible: menuVisible, setVisible: setMenuVisible });
   const impersonating = impersonation !== null;
   /** 菜单项动作统一先收起下拉菜单，避免面板/弹窗打开后菜单仍浮在上层 */
   const closeAndRun = (fn: () => void) => () => {
@@ -157,16 +157,19 @@ export function UserDropdown({
         </Dropdown.Menu>
       }
     >
-      <div
-        className={`admin-header__user${menuVisible ? ' admin-header__user--open' : ''}${showAvatar ? '' : ' admin-header__user--no-avatar'}`}
-        // 只显示头像时昵称仍是识别用户的信息，补到原生 title 上供悬停查看
-        title={showName ? undefined : user.nickname}
-        {...triggerProps}
-      >
-        {showAvatar && <UserAvatar name={user.nickname || '用户'} avatar={user.avatar} semiSize="small" size={24} style={{ fontSize: 12 }} />}
-        {showName && <span className="admin-header__username">{user.nickname}</span>}
-        <ChevronDown size={14} className="admin-header__user-caret" aria-hidden="true" />
-      </div>
+      <span style={{ display: 'inline-flex' }} tabIndex={-1} {...triggerProps}>
+        <Tooltip content={user.nickname} position="bottom" clickTriggerToHide condition={!showName && tooltipEnabled}>
+          <div
+            className={`admin-header__user${menuVisible ? ' admin-header__user--open' : ''}${showAvatar ? '' : ' admin-header__user--no-avatar'}`}
+            // 只显示头像时昵称仍是识别用户的信息，通过 Tooltip 与无障碍标签提供
+            aria-label={showName ? undefined : user.nickname}
+          >
+            {showAvatar && <UserAvatar name={user.nickname || '用户'} avatar={user.avatar} semiSize="small" size={24} style={{ fontSize: 12 }} />}
+            {showName && <span className="admin-header__username">{user.nickname}</span>}
+            <ChevronDown size={14} className="admin-header__user-caret" aria-hidden="true" />
+          </div>
+        </Tooltip>
+      </span>
     </Dropdown>
     </>
   );

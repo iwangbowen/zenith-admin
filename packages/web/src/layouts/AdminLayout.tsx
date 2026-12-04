@@ -2,7 +2,7 @@ import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRe
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { RouteErrorBoundary } from '@/components/PageErrorBoundary';
 import ExportConfigHost from '@/components/ExportConfigHost';
-import { BackTop, Divider, SideSheet, Spin, Toast } from '@douyinfe/semi-ui';
+import { BackTop, Divider, SideSheet, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react';
 import { ensurePinyin } from '@/utils/pinyin';
 import { copyText } from '@/utils/clipboard';
@@ -776,9 +776,16 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
         handleThemeModeChange={handleThemeModeChange}
       />
       {(preferences.showFullscreen ?? true) && (
-        <button className="admin-theme-btn admin-theme-btn--fullscreen" title={isFullscreen ? '退出全屏' : '全屏显示'} onClick={toggleFullscreen}>
-          {isFullscreen ? <Shrink size={16} strokeWidth={1.5} /> : <Expand size={16} strokeWidth={1.5} />}
-        </button>
+        <Tooltip content={isFullscreen ? '退出全屏' : '全屏显示'} position="bottom" clickTriggerToHide>
+          <button
+            type="button"
+            className="admin-theme-btn admin-theme-btn--fullscreen"
+            aria-label={isFullscreen ? '退出全屏' : '全屏显示'}
+            onClick={toggleFullscreen}
+          >
+            {isFullscreen ? <Shrink size={16} strokeWidth={1.5} /> : <Expand size={16} strokeWidth={1.5} />}
+          </button>
+        </Tooltip>
       )}
       <Divider layout="vertical" margin="4px" style={{ height: 16, borderLeftColor: 'var(--color-border)' }} />
       <UserDropdown

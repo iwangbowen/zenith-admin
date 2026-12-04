@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Badge, Button, Empty, List, Popover, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Badge, Button, Empty, List, Popover, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { ListChecks } from 'lucide-react';
 import type { AsyncTask, AsyncTaskStatus } from '@zenith/shared/tasks';
 import { useAsyncTaskAction } from '@/hooks/queries/async-tasks';
@@ -37,12 +37,13 @@ export default function TaskTray() {
   const [visible, setVisible] = useState(false);
   const [cancelingId, setCancelingId] = useState<number | null>(null);
   const { tasks, refresh, hasActive } = useMyAsyncTasks({ pageSize: 30 });
-  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({
+  const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({
     visible,
     setVisible,
     onOpen: () => { void refresh({ silent: true }); },
     hoverDelays: HOVER_DELAYS,
   });
+  const taskTooltip = hasActive ? `我的任务（${activeCount} 个进行中）` : '我的任务';
 
   const trayTasks = useMemo(
     () => tasks.filter((task) => ACTIVE_STATUSES.has(task.status) || isRecent(task)).slice(0, 8),
@@ -133,11 +134,13 @@ export default function TaskTray() {
         </div>
       }
     >
-      <div className="admin-header-action admin-header-action--tasks" style={{ display: 'inline-flex', cursor: 'pointer' }} {...triggerProps}>
+      <div className="admin-header-action admin-header-action--tasks" style={{ display: 'inline-flex', cursor: 'pointer' }} tabIndex={-1} {...triggerProps}>
         <Badge count={activeCount > 0 ? activeCount : undefined} overflowCount={99} className="admin-notify-badge" style={{ zIndex: 1 }}>
-          <button type="button" className="admin-theme-btn" title={hasActive ? `我的任务（${activeCount} 个进行中）` : '我的任务'}>
-            <ListChecks size={16} strokeWidth={1.5} />
-          </button>
+          <Tooltip content={taskTooltip} position="bottom" clickTriggerToHide condition={tooltipEnabled}>
+            <button type="button" className="admin-theme-btn" aria-label={taskTooltip}>
+              <ListChecks size={16} strokeWidth={1.5} />
+            </button>
+          </Tooltip>
         </Badge>
       </div>
     </Popover>

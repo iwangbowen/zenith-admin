@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { Tooltip } from '@douyinfe/semi-ui';
 import { Search } from 'lucide-react';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import './MenuSearchInput.css';
@@ -68,21 +69,22 @@ export default function MenuSearchInput({ menus, recentMenus, onClearRecents, on
 
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="menu-search-trigger"
-        onClick={() => { setOpenedOnce(true); setOpen(true); }}
-        title="全局搜索 (Ctrl+K)"
-        aria-label="全局搜索"
-        aria-expanded={open}
-      >
-        <span className="menu-search-trigger__icon">
-          <Search size={16} strokeWidth={1.8} />
-        </span>
-        <span className="menu-search-trigger__label">全局搜索</span>
-        <kbd className="menu-search-trigger__kbd">Ctrl K</kbd>
-      </button>
+      <Tooltip content="全局搜索 (Ctrl+K)" position="bottom" clickTriggerToHide condition={!open}>
+        <button
+          ref={buttonRef}
+          type="button"
+          className="menu-search-trigger"
+          onClick={() => { setOpenedOnce(true); setOpen(true); }}
+          aria-label="全局搜索"
+          aria-expanded={open}
+        >
+          <span className="menu-search-trigger__icon">
+            <Search size={16} strokeWidth={1.8} />
+          </span>
+          <span className="menu-search-trigger__label">全局搜索</span>
+          <kbd className="menu-search-trigger__kbd">Ctrl K</kbd>
+        </button>
+      </Tooltip>
       {openedOnce && <Suspense fallback={null}><MenuCommandPalette menus={menus} recentMenus={recentMenus} onClearRecents={onClearRecents} onRemoveRecent={onRemoveRecent} open={open} onClose={handleClose} /></Suspense>}
     </>
   );
