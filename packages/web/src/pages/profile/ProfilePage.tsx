@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { Form, Button, Typography, Toast, Tag, Space, Spin, Avatar, Modal, Tabs, List as SemiList, Descriptions, Divider, PinCode, Banner } from '@douyinfe/semi-ui';
+import { Form, Button, Typography, Toast, Tag, Space, Spin, Avatar, Modal, Tabs, List as SemiList, Descriptions, Divider, PinCode, Banner, useFormState } from '@douyinfe/semi-ui';
 import { UserRound, Shield, Monitor, List, Key, LogOut, Plus, Copy, CheckCircle, Smartphone, ShieldCheck, BellRing, PenTool } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -73,6 +73,85 @@ type SectionKey = 'profile' | 'signature' | 'security' | 'notifications' | 'devi
 
 /** 个人视角的记录面板 scope：模块级常量，避免每次渲染换引用 */
 const SELF_LOGS_SCOPE = { kind: 'self' } as const;
+
+type TokenExpiresPreset = '7d' | '30d' | '90d' | '180d' | '365d' | 'never' | 'custom';
+
+interface TokenFormValues {
+  name: string;
+  expiresPreset: TokenExpiresPreset;
+  expiresAt?: Date | string | null;
+}
+
+const TOKEN_EXPIRES_PRESET_DAYS: Partial<Record<TokenExpiresPreset, number>> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+  '180d': 180,
+  '365d': 365,
+};
+
+const TOKEN_EXPIRES_PRESET_OPTIONS: Array<{ value: TokenExpiresPreset; label: string }> = [
+  { value: '7d', label: '7 天' },
+  { value: '30d', label: '30 天' },
+  { value: '90d', label: '90 天' },
+  { value: '180d', label: '180 天' },
+  { value: '365d', label: '1 年' },
+  { value: 'never', label: '永不过期' },
+  { value: 'custom', label: '自定义' },
+];
+
+const FULL_WIDTH_STYLE = { width: '100%' } as const;
+const TOKEN_NAME_RULES = [{ required: true, message: '请填写 Token 名称' }];
+const TOKEN_EXPIRES_AT_RULES = [{ required: true, message: '请选择过期时间' }];
+
+function computeTokenExpiresAt(preset: TokenExpiresPreset, now = new Date()): Date | null {
+  const days = TOKEN_EXPIRES_PRESET_DAYS[preset];
+  if (!days) return null;
+  return new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+function isBeforeToday(date?: Date): boolean {
+  if (!date) return false;
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  return date < startOfToday;
+}
+
+function TokenExpiresFields({ openedAt }: Readonly<{ openedAt: Date }>) {
+  const { values } = useFormState<TokenFormValues>();
+  const preset: TokenExpiresPreset = values?.expiresPreset ?? '30d';
+  const presetExpiresAt = computeTokenExpiresAt(preset, openedAt);
+  const presetHint = presetExpiresAt
+    ? `将于 ${formatDateTime(presetExpiresAt)} 过期`
+    : preset === 'never'
+      ? '永久有效，请妥善保管并定期轮换'
+      : undefined;
+
+  return (
+    <>
+      <Form.Select
+        field="expiresPreset"
+        label="有效期"
+        initValue="30d"
+        optionList={TOKEN_EXPIRES_PRESET_OPTIONS}
+        extraText={presetHint}
+        style={FULL_WIDTH_STYLE}
+      />
+      {preset === 'custom' && (
+        <Form.DatePicker
+          field="expiresAt"
+          label="过期时间"
+          type="dateTime"
+          position="right"
+          placeholder="请选择过期时间"
+          rules={TOKEN_EXPIRES_AT_RULES}
+          style={FULL_WIDTH_STYLE}
+          disabledDate={isBeforeToday}
+        />
+      )}
+    </>
+  );
+}
 
 interface ProfilePageProps {
   readonly user: Omit<UserType, 'password'>;
@@ -167,6 +246,7 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   // ─── API Token ───────────────────────────────────────────────────────────────
   const [createdToken, setCreatedToken] = useState<UserApiTokenCreated | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
+  const [tokenOpenedAt, setTokenOpenedAt] = useState(() => new Date());
 
   // 密码规则来自运行时设置的登录用户投影（与布局共用一次请求）
   const mySettingsQuery = useMySettings();
@@ -218,18 +298,34 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const createTokenMutation = useCreateApiToken();
   const deleteTokenMutation = useDeleteApiToken();
   // 完整 token 只返回一次：创建成功后由结果框展示并复制，不再叠加默认成功提示
-  const tokenModal = useEditModal<UserApiTokenCreated, { name: string; expiresAt?: Date | string | null }, { name: string; expiresAt?: string }>({
+  const tokenModal = useEditModal<UserApiTokenCreated, TokenFormValues, { name: string; expiresAt?: string }>({
     save: {
       mutateAsync: ({ values }) => createTokenMutation.mutateAsync({ body: values }),
       isPending: createTokenMutation.isPending,
     },
+    defaults: { expiresPreset: '30d' },
     beforeSave: (values) => {
       const name = values.name.trim();
       if (!name) {
         Toast.error('请填写 Token 名称');
         abortSubmit('validation');
       }
-      return values.expiresAt ? { name, expiresAt: formatDateTimeForApi(values.expiresAt) } : { name };
+      const preset = values.expiresPreset ?? '30d';
+      if (preset === 'never') return { name };
+      if (preset === 'custom') {
+        if (!values.expiresAt) {
+          Toast.error('请选择过期时间');
+          abortSubmit('validation');
+        }
+        const customDate = values.expiresAt instanceof Date ? values.expiresAt : new Date(values.expiresAt);
+        if (Number.isNaN(customDate.getTime()) || customDate.getTime() <= Date.now()) {
+          Toast.error('过期时间必须晚于当前时间');
+          abortSubmit('validation');
+        }
+        return { name, expiresAt: formatDateTimeForApi(customDate) };
+      }
+      const expiresAt = computeTokenExpiresAt(preset);
+      return expiresAt ? { name, expiresAt: formatDateTimeForApi(expiresAt) } : { name };
     },
     successMessage: () => null,
     onSaved: (created) => setCreatedToken(created),
@@ -746,7 +842,12 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
               <div className="profile-section">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <div className="section-title" style={{ margin: 0 }}>API Token</div>
-                    <Button type="primary" size="small" icon={<Plus size={14} />} onClick={tokenModal.openCreate}>
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<Plus size={14} />}
+                      onClick={() => { setTokenOpenedAt(new Date()); tokenModal.openCreate(); }}
+                    >
                       新建 Token
                     </Button>
                   </div>
@@ -896,17 +997,10 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
           field="name"
           label="名称"
           placeholder="如：本地开发、CI/CD 环境"
-          rules={[{ required: true, message: '请填写 Token 名称' }]}
-          style={{ width: '100%' }}
+          rules={TOKEN_NAME_RULES}
+          style={FULL_WIDTH_STYLE}
         />
-        <Form.DatePicker
-          field="expiresAt"
-          label="过期时间"
-          type="dateTime"
-          placeholder="不填则永久有效"
-          style={{ width: '100%' }}
-          disabledDate={(date) => !!date && date < new Date()}
-        />
+        <TokenExpiresFields openedAt={tokenOpenedAt} />
       </EditFormModal>
 
       {/* ── 创建成功展示完整 Token ──────────────────────────────────────────── */}
