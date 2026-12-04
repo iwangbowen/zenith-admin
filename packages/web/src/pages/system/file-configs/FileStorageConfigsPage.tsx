@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Radio, Row, Select, Space, Switch, Tag, Toast, Tooltip, Typography, useFormState } from '@douyinfe/semi-ui';
 import { PlugZap } from 'lucide-react';
 import type { BodyOf, OutputOf } from '@zenith/shared/core';
-import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileBucketAcl, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileStorageConfigInput } from '@zenith/shared/platform';
+import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileBucketAcl, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileBucketAccess, type UpdateFileStorageConfigInput } from '@zenith/shared/platform';
 import { FILE_ACCESS_STRATEGY_LABELS, FILE_ACCESS_STRATEGY_OPTIONS, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_LABELS, FILE_OBJECT_ACL_SUPPORT, FILE_STORAGE_PROVIDER_LABELS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_UPLOAD_MODE_OPTIONS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
@@ -470,7 +470,7 @@ export default function FileStorageConfigsPage() {
     const policyPublic = modal.editing.bucketPolicyPublic ?? null;
     const publicStatus = modal.editing.bucketPublicStatus ?? null;
     const accountBlockPublicAccess = modal.editing.bucketAccountBlockPublicAccess ?? null;
-    setBucketAccess({
+    const snapshot = {
       bucketAcl: acl,
       blockPublicAccess,
       policyPublic,
@@ -478,7 +478,8 @@ export default function FileStorageConfigsPage() {
       accountBlockPublicAccess,
       effectivePublic: resolveEffectivePublic(modal.editing.provider, acl, blockPublicAccess, policyPublic, publicStatus, accountBlockPublicAccess),
       checkedAt: modal.editing.bucketAccessCheckedAt ?? '',
-    });
+    };
+    setBucketAccess((live) => live?.checkedAt === snapshot.checkedAt ? live : snapshot);
   }, [modal.editing]);
 
   // 表单关闭或切换到另一条记录时收起独立权限面板
@@ -502,6 +503,7 @@ export default function FileStorageConfigsPage() {
   const openEdit = (config: FileStorageConfig) => {
     formRevision.current += 1;
     corsProbe.reset();
+    setBucketAccess(null);
     if (FILE_DIRECT_UPLOAD_SUPPORT[config.provider] && config.uploadMode === 'browser-direct') {
       const input = uploadCorsProbeInput(config, config.provider);
       if (input) corsProbe.mutate({ body: input });
@@ -550,8 +552,8 @@ export default function FileStorageConfigsPage() {
     return values ? buildPayload(formProvider, formIsDefault, values) : null;
   };
 
-  const handleProbeBucketAccess = async () => {
-    if (FILE_DIRECT_UPLOAD_SUPPORT[formProvider]) {
+  const handleProbeBucketAccess = async (includeCors = true) => {
+    if (includeCors && FILE_DIRECT_UPLOAD_SUPPORT[formProvider]) {
       const input = uploadCorsProbeInput(modal.formApi.current?.getValues() ?? {}, formProvider);
       if (input) corsProbe.mutate({ body: input });
       else Toast.warning('请先填写有效的云存储连接信息，再探测 CORS。');
@@ -562,7 +564,7 @@ export default function FileStorageConfigsPage() {
         const info = await probeBucketMutation.mutateAsync({ params: { id: modal.editing.id } });
         setBucketAccess(info);
         setBucketAccessError(null);
-        Toast.success('Bucket 权限探测完成');
+        if (includeCors) Toast.success('Bucket 权限探测完成');
         return;
       }
       const values = await getCurrentFormPayload();
@@ -570,7 +572,7 @@ export default function FileStorageConfigsPage() {
       const info = await probeDraftBucketMutation.mutateAsync({ body: values });
       setBucketAccess(info);
       setBucketAccessError(null);
-      Toast.success('Bucket 权限探测完成');
+      if (includeCors) Toast.success('Bucket 权限探测完成');
     } catch (err) {
       setBucketAccessError(err instanceof Error ? err.message : 'Bucket 权限探测失败');
     }
@@ -641,51 +643,34 @@ export default function FileStorageConfigsPage() {
     setBucketPanelVisible(false);
   };
 
-  const applyBucketAccess = async (input: { acl?: FileBucketAcl; blockPublicAccess?: boolean }) => {
+  const applyBucketAccess = async (input: UpdateFileBucketAccess) => {
+    const revision = formRevision.current;
     try {
       if (modal.editing) {
+        const saved = parseUploadCorsTarget(modal.editing);
+        const current = uploadCorsProbeInput(modal.formApi.current?.getValues() ?? {}, formProvider);
+        if (!saved.success || !current || !sameUploadCorsTarget(saved.data, current.storage)) {
+          Toast.warning('云存储目标已修改。请先保存文件配置，再修改云端权限。');
+          return;
+        }
         const info = await updateBucketMutation.mutateAsync({ params: { id: modal.editing.id }, body: input });
+        if (revision !== formRevision.current) return;
         setBucketAccess(info);
         setBucketAccessError(null);
         Toast.success('Bucket 权限已更新');
         return;
       }
       const values = await getCurrentFormPayload();
-      if (!values) return;
+      if (!values || revision !== formRevision.current) return;
       const info = await updateDraftBucketMutation.mutateAsync({ body: { config: values, changes: input } });
+      if (revision !== formRevision.current) return;
       setBucketAccess(info);
       setBucketAccessError(null);
       Toast.success('Bucket 权限已更新');
     } catch (err) {
+      if (revision !== formRevision.current) return;
       setBucketAccessError(err instanceof Error ? err.message : 'Bucket 权限更新失败');
     }
-  };
-
-  const handleMakePrivate = async () => {
-    if (!(await confirmDangerAsync({
-      title: '确认将 Bucket 设为私有？',
-      content: '该操作会影响整个 Bucket；使用同一 Bucket 的其他应用可能立即失去公共读访问。',
-      okText: '确认设为私有',
-    }))) return;
-    await applyBucketAccess({ acl: 'private' });
-  };
-
-  const handleMakePublicRead = async () => {
-    if (!(await confirmDangerAsync({
-      title: '确认将 Bucket 设为公共读？',
-      content: '该操作会影响整个 Bucket，所有公共读对象都可被匿名访问；请确认没有其他敏感数据。',
-      okText: '确认设为公共读',
-    }))) return;
-    await applyBucketAccess({ acl: 'public-read' });
-  };
-
-  const handleToggleBlockPublicAccess = async (next: boolean) => {
-    if (!next && !(await confirmDangerAsync({
-      title: '确认关闭阻止公共访问？',
-      content: '关闭后，Bucket 内所有公共读对象都可能被匿名访问；如果 Bucket ACL 为公共读，将立即对外公开。',
-      okText: '确认关闭',
-    }))) return;
-    await applyBucketAccess({ blockPublicAccess: next });
   };
 
   const status = useStatusToggle<FileStorageConfig>({
@@ -897,7 +882,10 @@ export default function FileStorageConfigsPage() {
             error={bucketAccessError}
             support={bucketAccessSupport}
             onProbe={() => void handleProbeBucketAccess()}
-            onManage={() => setBucketPanelVisible(true)}
+            onManage={() => {
+              setBucketPanelVisible(true);
+              if (formProvider === 's3' || formProvider === 'azure') void handleProbeBucketAccess(false);
+            }}
           />
         ) : undefined}
         footer={(
@@ -1313,6 +1301,7 @@ export default function FileStorageConfigsPage() {
 
       {showBucketAccess && (
         <BucketAccessPanel
+          provider={formProvider}
           visible={bucketPanelVisible}
           onClose={closeBucketPanel}
           info={bucketAccess}
@@ -1323,9 +1312,7 @@ export default function FileStorageConfigsPage() {
           error={bucketAccessError}
           support={bucketAccessSupport}
           onProbe={() => void handleProbeBucketAccess()}
-          onMakePrivate={() => void handleMakePrivate()}
-          onMakePublicRead={() => void handleMakePublicRead()}
-          onToggleBlockPublicAccess={(next) => void handleToggleBlockPublicAccess(next)}
+          onChangeAccess={(changes) => void applyBucketAccess(changes)}
           onConfigureCors={() => void handleConfigureCors()}
           onEditCors={() => void handleReadCorsRules()}
           editingCors={readCorsRules.isPending}

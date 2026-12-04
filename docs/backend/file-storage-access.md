@@ -34,18 +34,20 @@
 
 | Provider | ACL 探测/设置 | 阻止公共访问探测/设置 |
 | --- | --- | --- |
-| OSS | ✅ | ✅ |
-| S3 | ✅（桶启用 ACL 时） | ✅（Bucket 级） |
-| COS | ✅ | ❌ |
-| OBS | ✅ | ✅（Bucket 级 BPA + `GetBucketPublicStatus`） |
-| BOS | ✅ | ❌ |
-| Azure Blob | ✅（Container 访问级别） | ✅（仅探测账号级 `allowBlobPublicAccess`，需管理面凭据） |
-| Kodo | ✅（私有/公开） | ❌ |
+| OSS | 私有、公共读、公共读写 | ✅ |
+| S3 | 启用 ACL 的通用桶支持私有、公共读、公共读写 | ✅（Bucket 级） |
+| COS | 私有、公共读、公共读写（匿名用户获得 Bucket `FULL_CONTROL`） | ❌ |
+| OBS | 私有、公共读、公共读写 | ✅（Bucket 级 BPA + `GetBucketPublicStatus`） |
+| BOS | 私有、公共读、公共读写 | ❌ |
+| Azure Blob | 私有、仅 Blob 公开读、容器及 Blob 公开读 | ✅（仅探测账号级 `allowBlobPublicAccess`，需管理面凭据） |
+| Kodo | 私有、公开读取 | ❌ |
 | local / SFTP | ❌ | ❌ |
 
 写操作使用独立权限 `system:file:config:bucket-access`，并记审计。当前面板探测和修改的是 Bucket / Container 级状态；OSS 会额外探测账号级阻止公共访问并展示（不提供修改），S3 在配置了 12 位 `s3AccountId` 时通过 S3 Control 探测账号级 BPA（不提供修改），Azure 在配置管理面 Tenant / Client / Secret / Subscription / Resource Group 后通过 ARM 探测账号级 `allowBlobPublicAccess`（不提供修改）。OSS / S3 会读取 Bucket Policy 的公共访问状态，OBS 会读取 BPA 与 `GetBucketPublicStatus`，COS / BOS 读取 Bucket Policy，Kodo 读取访问模式与防盗链；其他 provider 的 Bucket Policy / 防盗链仍可能影响实际匿名访问，面板显示的是 ACL/BPA/Policy 综合结果，不覆盖 CDN 自身鉴权。
 
 创建配置时，探测和设置直接使用尚未保存的表单凭据。云端权限修改会立即生效，不依赖点击「保存」创建配置行；修改表单中的 Provider 或凭据后会要求重新探测。
+
+在「管理权限」抽屉内选择读写权限，再点击「确认授权」。如果探测到「阻止公共访问」已开启，公共选项会禁用。Azure 修改容器访问级别时会保留现有的存储访问策略。S3 端点报告不支持 ACL 时，面板会显示不可编辑的原因。
 
 ## 4. 浏览器直传
 

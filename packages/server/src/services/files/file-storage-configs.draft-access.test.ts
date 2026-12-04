@@ -74,6 +74,15 @@ describe('draft Bucket access', () => {
     }), { blockPublicAccess: false });
   });
 
+  it('allows public read-write on OSS and rejects it on Kodo before the provider call', async () => {
+    await updateDraftFileStorageConfigBucketAccess(ossDraft, { acl: 'public-read-write' });
+    expect(setBucketAccessInfo).toHaveBeenCalledWith(expect.objectContaining({ provider: 'oss' }), { acl: 'public-read-write' });
+
+    await expect(updateDraftFileStorageConfigBucketAccess({ ...ossDraft, provider: 'kodo' }, { acl: 'public-read-write' }))
+      .rejects.toThrow('不支持所选的 Bucket 读写权限');
+    expect(setBucketAccessInfo).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects providers without live Bucket access controls', async () => {
     await expect(probeDraftFileStorageConfigBucketAccess({
       ...ossDraft,

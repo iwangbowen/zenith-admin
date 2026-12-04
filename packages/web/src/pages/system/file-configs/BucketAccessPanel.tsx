@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Button, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
+import { useState, type ReactNode } from 'react';
+import { Button, RadioGroup, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { Globe, Lock, RefreshCw, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert } from 'lucide-react';
-import { FILE_BUCKET_ACL_LABELS, type FileBucketAccessInfo, type fileStorageConfigContract } from '@zenith/shared/platform';
+import { AZURE_CONTAINER_ACCESS_LABELS, AZURE_CONTAINER_ACCESS_OPTIONS, FILE_BUCKET_ACL_LABELS, FILE_BUCKET_ACL_OPTIONS, type AzureContainerAccessLevel, type FileBucketAccessInfo, type FileBucketAcl, type FileStorageProvider, type UpdateFileBucketAccess, type fileStorageConfigContract } from '@zenith/shared/platform';
 import type { OutputOf } from '@zenith/shared/core';
 import './BucketAccessPanel.css';
 
@@ -9,7 +9,7 @@ const { Text } = Typography;
 
 export interface BucketAccessSupport {
   probe: boolean;
-  setAcl: boolean;
+  aclOptions: readonly FileBucketAcl[];
   setBlockPublicAccess: boolean;
 }
 
@@ -36,12 +36,11 @@ export interface BucketAccessSummaryProps extends BucketAccessBaseProps {
 }
 
 export interface BucketAccessPanelProps extends BucketAccessBaseProps {
+  provider: FileStorageProvider;
   visible: boolean;
   onClose: () => void;
   onProbe: () => void;
-  onMakePrivate: () => void;
-  onMakePublicRead: () => void;
-  onToggleBlockPublicAccess: (next: boolean) => void;
+  onChangeAccess: (changes: UpdateFileBucketAccess) => void;
   onConfigureCors: () => void;
   onEditCors: () => void;
   editingCors: boolean;
@@ -54,7 +53,7 @@ function isKnown(info: FileBucketAccessInfo | null, error?: string | null): bool
 }
 
 function toneOf(info: FileBucketAccessInfo | null, error?: string | null): Tone {
-  if (!isKnown(info, error)) return 'unknown';
+  if (!isKnown(info, error) || (info?.aclUnavailableReason && info.bucketAcl == null && info.policyPublic == null)) return 'unknown';
   return info!.effectivePublic ? 'public' : 'private';
 }
 
@@ -67,12 +66,14 @@ function VerdictIcon({ tone }: Readonly<{ tone: Tone }>) {
 function verdictText(info: FileBucketAccessInfo | null, error?: string | null): string {
   if (error) return '探测失败';
   if (!isKnown(info)) return '尚未探测';
+  if (toneOf(info, error) === 'unknown') return '匿名可读：未知';
   return info!.effectivePublic ? '匿名可读：是' : '匿名可读：否';
 }
 
 function verdictHint(info: FileBucketAccessInfo | null, error?: string | null): string {
   if (error) return '最近一次探测失败，请修复凭据或网络后重新探测。';
   if (!isKnown(info)) return '探测是只读操作，不会修改云端权限。';
+  if (toneOf(info, error) === 'unknown') return info?.aclUnavailableReason ?? '';
   return info!.effectivePublic
     ? 'Bucket 当前允许匿名读取，请确认其中的数据都可以公开。'
     : 'Bucket 当前不允许匿名读取，业务文件仍按各自可见性访问。';
@@ -88,6 +89,7 @@ function CorsStatus({ cors }: Readonly<{ cors: NonNullable<BucketAccessBaseProps
 }
 
 function aclLabel(info: FileBucketAccessInfo | null): string {
+  if (info?.azurePublicAccess) return AZURE_CONTAINER_ACCESS_LABELS[info.azurePublicAccess];
   return info?.bucketAcl ? FILE_BUCKET_ACL_LABELS[info.bucketAcl] : '未知';
 }
 
@@ -174,8 +176,63 @@ function ActionRow({
   );
 }
 
+function BucketAclEditor({ provider, info, options, disabled, updating, onApply }: Readonly<{
+  provider: FileStorageProvider;
+  info: FileBucketAccessInfo | null;
+  options: readonly FileBucketAcl[];
+  disabled: boolean;
+  updating: boolean;
+  onApply: (changes: UpdateFileBucketAccess) => void;
+}>) {
+  const azure = provider === 'azure';
+  const current = (azure ? info?.azurePublicAccess : info?.bucketAcl) ?? undefined;
+  const [selected, setSelected] = useState<string | undefined>(current);
+  const accountBlocked = info?.accountBlockPublicAccess === true;
+  const bucketBlocked = info?.blockPublicAccess === true;
+  const publicBlocked = accountBlocked || bucketBlocked;
+  const optionList = azure ? AZURE_CONTAINER_ACCESS_OPTIONS : FILE_BUCKET_ACL_OPTIONS.filter(({ value }) => options.includes(value));
+  const choice = optionList.find(({ value }) => value === selected)?.value;
+  const unavailable = info?.aclUnavailableReason;
+  const confirmDisabled = disabled || Boolean(unavailable) || !choice || choice === current || (publicBlocked && choice !== 'private');
+  const helpText = choice === 'public-read-write'
+    ? provider === 'cos' ? '匿名用户将获得此 Bucket 的完全控制权限。' : '匿名用户将获得此 Bucket 的读写权限。'
+    : choice === 'container' ? '匿名用户可以读取 Blob，并列举此容器中的 Blob。'
+      : choice === 'private' ? '取消 ACL 授予的匿名访问，已有访问策略仍会生效。'
+        : choice ? '允许匿名读取，写入仍需授权。' : '选择要应用到云端的读写权限。';
+
+  return (
+    <div className="bucket-access-acl">
+      <Text strong>{azure ? '容器访问级别' : 'Bucket 读写权限'}</Text>
+      <RadioGroup
+        aria-label={azure ? '容器访问级别' : 'Bucket 读写权限'}
+        type="button"
+        value={selected}
+        options={optionList.map((option) => ({ ...option, disabled: publicBlocked && option.value !== 'private' }))}
+        disabled={disabled || Boolean(unavailable)}
+        onChange={(event) => setSelected(String(event.target.value))}
+      />
+      <Text type={choice === 'public-read-write' ? 'danger' : 'secondary'} size="small">{helpText}</Text>
+      {(unavailable || publicBlocked) && (
+        <Text type="warning" size="small">
+          {unavailable ?? (accountBlocked ? '账号级阻止公共访问已开启。' : 'Bucket 级阻止公共访问已开启。')}
+        </Text>
+      )}
+      <div className="bucket-access-acl__confirm">
+        <Button size="small" theme="solid" type={choice === 'public-read-write' ? 'danger' : 'primary'} loading={updating}
+          disabled={confirmDisabled} onClick={() => {
+            if (!choice || confirmDisabled) return;
+            onApply(azure ? { azurePublicAccess: choice as AzureContainerAccessLevel } : { acl: choice as FileBucketAcl });
+          }}>
+          确认授权
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** 独立的云端权限面板：探测与修改都在这里完成，不参与配置表单的「保存」 */
 export function BucketAccessPanel({
+  provider,
   visible,
   onClose,
   info,
@@ -186,13 +243,12 @@ export function BucketAccessPanel({
   support,
   cors,
   onProbe,
-  onMakePrivate,
-  onMakePublicRead,
-  onToggleBlockPublicAccess,
+  onChangeAccess,
   onConfigureCors,
   onEditCors,
   editingCors,
 }: Readonly<BucketAccessPanelProps>) {
+  const [confirmUnblock, setConfirmUnblock] = useState(false);
   const known = isKnown(info, error);
   const tone = toneOf(info, error);
   const busy = probeLoading || updateLoading;
@@ -201,20 +257,19 @@ export function BucketAccessPanel({
     : !known
       ? '请先成功探测当前权限'
       : null;
-  const publicAclBlocked = info?.accountBlockPublicAccess === true || info?.blockPublicAccess === true;
-  const showPublicAclBlocked = publicAclBlocked && info?.bucketAcl !== 'public-read';
-  const publicAclBlockedReason = info?.accountBlockPublicAccess === true
-    ? '账号级阻止公共访问已开启，需在云控制台关闭后才能设置公共读 ACL。'
-    : '请先关闭 Bucket 级阻止公共访问，再设置公共读 ACL。';
+  const close = () => {
+    setConfirmUnblock(false);
+    onClose();
+  };
 
   return (
     <SideSheet
       visible={visible}
-      onCancel={onClose}
+      onCancel={close}
       title={cors?.serviceLevel ? '云端存储权限' : '云端 Bucket 权限'}
       width={560}
       closeOnEsc
-      footer={<Button onClick={onClose}>关闭</Button>}
+      footer={<div className="bucket-access-acl__confirm"><Button onClick={close}>关闭</Button></div>}
     >
       <div className="bucket-access-panel">
         <div className="bucket-access-warning">
@@ -237,7 +292,7 @@ export function BucketAccessPanel({
           </div>
 
           <dl className="bucket-access-facts">
-            <Fact label="Bucket ACL">{aclLabel(info)}</Fact>
+            <Fact label={provider === 'azure' ? '当前容器访问级别' : 'Bucket ACL'}>{aclLabel(info)}</Fact>
             <Fact label="Bucket 级阻止公共访问">{booleanLabel(info?.blockPublicAccess, '开启', '关闭')}</Fact>
             {(info?.accountBlockPublicAccess !== null && info?.accountBlockPublicAccess !== undefined) && (
               <Fact label="账号级阻止公共访问">{booleanLabel(info.accountBlockPublicAccess, '开启', '关闭')}</Fact>
@@ -304,55 +359,35 @@ export function BucketAccessPanel({
           </Text>
           {reason && <Text type="tertiary" size="small" className="bucket-access-disabled-reason">{reason}</Text>}
 
-          {support?.setAcl ? (
-            <>
-              <ActionRow
-                title="将 Bucket ACL 设为私有"
-                description="关闭 Bucket 的匿名读；依赖公共读的其他应用会立即受影响。"
-                action={(
-                  <Button
-                    size="small"
-                    disabled={Boolean(reason) || busy || info?.bucketAcl === 'private'}
-                    loading={updateLoading}
-                    onClick={onMakePrivate}
-                  >
-                    设为私有
-                  </Button>
-                )}
-              />
-              <ActionRow
-                title="将 Bucket ACL 设为公共读"
-                description={showPublicAclBlocked ? publicAclBlockedReason : '允许匿名读取 Bucket 内的公共读对象，可能暴露敏感数据。'}
-                action={(
-                  <Button
-                    size="small"
-                    type="danger"
-                    disabled={Boolean(reason) || busy || info?.bucketAcl === 'public-read' || publicAclBlocked}
-                    loading={updateLoading}
-                    onClick={onMakePublicRead}
-                  >
-                    设为公共读
-                  </Button>
-                )}
-              />
-            </>
-          ) : (
-            <Text type="secondary" size="small">当前存储类型不支持通过本页修改 Bucket ACL。</Text>
+          {visible && support && (
+            <BucketAclEditor key={`${provider}:${info?.checkedAt}:${info?.bucketAcl}:${info?.azurePublicAccess}`} provider={provider}
+              info={info} options={support.aclOptions} disabled={Boolean(reason) || busy} updating={updateLoading} onApply={onChangeAccess} />
           )}
 
-          {support?.setBlockPublicAccess && (
+          {support?.setBlockPublicAccess && info?.blockPublicAccess != null && (
             <ActionRow
               title={info?.blockPublicAccess ? '关闭 Bucket 级阻止公共访问' : '开启 Bucket 级阻止公共访问'}
               description={info?.blockPublicAccess
                 ? '关闭后，已存在的公共读对象或 Policy 可能立即暴露。'
                 : '开启后，云端会拦截所有公共读 ACL 与 Policy。'}
-              action={(
+              action={info.blockPublicAccess && confirmUnblock ? (
+                <Space spacing={8} className="bucket-access-action__buttons">
+                  <Button size="small" onClick={() => setConfirmUnblock(false)}>取消</Button>
+                  <Button size="small" type="danger" disabled={Boolean(reason) || busy} onClick={() => {
+                    setConfirmUnblock(false);
+                    onChangeAccess({ blockPublicAccess: false });
+                  }}>确认关闭</Button>
+                </Space>
+              ) : (
                 <Button
                   size="small"
                   type={info?.blockPublicAccess ? 'danger' : 'primary'}
                   disabled={Boolean(reason) || busy}
                   loading={updateLoading}
-                  onClick={() => onToggleBlockPublicAccess(!(info?.blockPublicAccess ?? false))}
+                  onClick={() => {
+                    if (info.blockPublicAccess) setConfirmUnblock(true);
+                    else onChangeAccess({ blockPublicAccess: true });
+                  }}
                 >
                   {info?.blockPublicAccess ? '关闭阻止' : '开启阻止'}
                 </Button>

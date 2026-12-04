@@ -3,6 +3,27 @@ import { partialForUpdate, validateTypedAlertDelivery, webhookUrlSchema } from '
 import { CRON_JOB_STATUSES, FILE_ACCESS_STRATEGIES, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_SUPPORT, FILE_UPLOAD_MODES, MASK_TYPES, MONITOR_ALERT_HANDLE_STATUSES, MONITOR_ALERT_LEVELS, MONITOR_ALERT_OPERATORS, MONITOR_HISTORY_RANGES, MONITOR_METRICS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS, REGION_LEVELS, SQL_MONITOR_QUERY_SORTS, SQL_MONITOR_QUERY_SORT_OPTIONS, SQL_MONITOR_SESSION_ACTIONS, SYSTEM_SCHEDULER_ALERT_CHANNELS, UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES, USER_FEEDBACK_CATEGORIES, USER_FEEDBACK_STATUSES } from './constants';
 import { entityStatusSchema, keywordQuery, queryEnum } from '../core/api-schemas';
 import { stableStringify } from '../core/json';
+import { AZURE_CONTAINER_ACCESS_LEVELS, FILE_BUCKET_ACLS, type FILE_STORAGE_PROVIDERS } from './constants';
+
+export const updateFileBucketAccessSchema = z.object({
+  acl: z.enum(FILE_BUCKET_ACLS).optional(),
+  azurePublicAccess: z.enum(AZURE_CONTAINER_ACCESS_LEVELS).optional(),
+  blockPublicAccess: z.boolean().optional(),
+}).refine((value) => value.acl !== undefined || value.azurePublicAccess !== undefined || value.blockPublicAccess !== undefined, {
+  message: '至少提供一个要修改的权限项',
+}).refine((value) => value.acl === undefined || value.azurePublicAccess === undefined, {
+  message: '请选择一种读写权限设置方式',
+});
+
+export type UpdateFileBucketAccess = z.output<typeof updateFileBucketAccessSchema>;
+
+export function getFileBucketAccessChangeError(provider: (typeof FILE_STORAGE_PROVIDERS)[number], change: UpdateFileBucketAccess) {
+  const support = FILE_BUCKET_ACCESS_SUPPORT[provider];
+  if (!support?.probe) return '当前存储类型不支持修改 Bucket 权限';
+  if (change.acl && !support.aclOptions.includes(change.acl)) return '当前存储类型不支持所选的 Bucket 读写权限';
+  if (change.azurePublicAccess && provider !== 'azure') return '容器访问级别仅适用于 Azure Blob';
+  if (change.blockPublicAccess !== undefined && !support.setBlockPublicAccess) return '当前存储类型不支持修改阻止公共访问';
+}
 
 // ─── 字典 Schema ──────────────────────────────────────────────────────────────
 export const createDictSchema = z.object({

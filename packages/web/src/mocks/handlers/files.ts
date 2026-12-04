@@ -1,6 +1,6 @@
-import type { FileStorageConfig, FolderEntry, ManagedFile, StorageBrowseResult } from '@zenith/shared/platform';
+import type { AzureContainerAccessLevel, FileBucketAccessInfo, FileStorageConfig, FolderEntry, ManagedFile, StorageBrowseResult, UpdateFileBucketAccess } from '@zenith/shared/platform';
 import { fillPath } from '@zenith/shared/core';
-import { fileContract, fileStorageConfigContract } from '@zenith/shared/platform';
+import { FILE_BUCKET_ACCESS_SUPPORT, fileContract, fileStorageConfigContract, getFileBucketAccessChangeError, parseUploadCorsTarget } from '@zenith/shared/platform';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, notFound, nextIdFrom } from '@/mocks/utils/handlers';
@@ -197,6 +197,57 @@ function stripStorageSecrets(config: MockFileStorageConfig): FileStorageConfig {
   return clone;
 }
 
+const mockAzureContainerAccess = new Map<number, AzureContainerAccessLevel>();
+const mockDraftBucketAccess = new Map<string, FileBucketAccessInfo>();
+
+function bucketAccessInfo(config: Pick<FileStorageConfig, 'bucketAcl' | 'bucketBlockPublicAccess' | 'bucketPolicyPublic' | 'bucketPublicStatus' | 'bucketAccountBlockPublicAccess'>): FileBucketAccessInfo {
+  const effectivePublic = config.bucketAccountBlockPublicAccess !== true && (
+    config.bucketPublicStatus ?? ((config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write' || config.bucketPolicyPublic === true)
+      && config.bucketBlockPublicAccess !== true)
+  );
+  return {
+    bucketAcl: config.bucketAcl ?? null,
+    blockPublicAccess: config.bucketBlockPublicAccess ?? null,
+    policyPublic: config.bucketPolicyPublic ?? null,
+    publicStatus: config.bucketPublicStatus ?? null,
+    accountBlockPublicAccess: config.bucketAccountBlockPublicAccess ?? null,
+    effectivePublic,
+    checkedAt: mockDateTime(),
+  };
+}
+
+function mockBucketAccessChangeError(provider: FileStorageConfig['provider'], info: FileBucketAccessInfo, changes: UpdateFileBucketAccess) {
+  const error = getFileBucketAccessChangeError(provider, changes);
+  if (error) return error;
+  const acl = changes.azurePublicAccess ?? changes.acl;
+  if (acl && acl !== 'private' && (info.accountBlockPublicAccess || (changes.blockPublicAccess ?? info.blockPublicAccess))) return '已开启阻止公共访问';
+}
+
+function updateMockBucketAccess(info: FileBucketAccessInfo, changes: UpdateFileBucketAccess): FileBucketAccessInfo {
+  const acl = changes.azurePublicAccess === undefined ? changes.acl : changes.azurePublicAccess === 'private' ? 'private' : 'public-read';
+  return {
+    ...bucketAccessInfo({
+      bucketAcl: acl ?? info.bucketAcl,
+      bucketBlockPublicAccess: changes.blockPublicAccess ?? info.blockPublicAccess,
+      bucketPolicyPublic: info.policyPublic,
+      bucketPublicStatus: acl && info.publicStatus != null ? acl !== 'private' : info.publicStatus,
+      bucketAccountBlockPublicAccess: info.accountBlockPublicAccess,
+    }),
+    azurePublicAccess: changes.azurePublicAccess ?? info.azurePublicAccess,
+  };
+}
+
+function getMockDraftBucketAccess(config: { provider: FileStorageConfig['provider'] }) {
+  const target = parseUploadCorsTarget(config);
+  if (!target.success) return null;
+  const key = JSON.stringify(target.data);
+  const info = mockDraftBucketAccess.get(key) ?? {
+    ...bucketAccessInfo({ bucketAcl: 'private', bucketBlockPublicAccess: FILE_BUCKET_ACCESS_SUPPORT[config.provider]?.setBlockPublicAccess ? false : null }),
+    azurePublicAccess: config.provider === 'azure' ? 'private' as const : undefined,
+  };
+  return { key, info };
+}
+
 export const filesHandlers = [
   ...mockResource(fileContract, {
     store: mockManagedFiles,
@@ -348,48 +399,50 @@ export const filesHandlers = [
     return ok(null, '存储连接测试通过');
   }),
 
+  mock(fileStorageConfigContract.probeDraftBucketAccess, ({ body, ok }) => {
+    const draft = getMockDraftBucketAccess(body);
+    return draft ? ok({ ...draft.info, checkedAt: mockDateTime() }) : badRequest('当前存储类型不支持 Bucket 权限探测');
+  }),
+
+  mock(fileStorageConfigContract.updateDraftBucketAccess, ({ body, ok }) => {
+    const draft = getMockDraftBucketAccess(body.config);
+    if (!draft) return badRequest('当前存储类型不支持修改 Bucket 权限');
+    const error = mockBucketAccessChangeError(body.config.provider, draft.info, body.changes);
+    if (error) return badRequest(error);
+    const updated = updateMockBucketAccess(draft.info, body.changes);
+    mockDraftBucketAccess.set(draft.key, updated);
+    return ok(updated, 'Bucket 权限已更新');
+  }),
+
   mock(fileStorageConfigContract.probeBucketAccess, ({ params, ok }) => {
     const config = requireItem(mockFileStorageConfigs, params.id, '存储配置不存在');
-    const checkedAt = mockDateTime();
-    const effectivePublic = config.bucketAccountBlockPublicAccess === true
-      ? false
-      : config.bucketPublicStatus
-        ?? (((config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write') || config.bucketPolicyPublic === true)
-          && config.bucketBlockPublicAccess !== true);
-    config.bucketAccessCheckedAt = checkedAt;
+    const info = bucketAccessInfo(config);
+    config.bucketAccessCheckedAt = info.checkedAt;
     config.bucketAccessError = null;
     return ok({
-      bucketAcl: config.bucketAcl ?? null,
-      blockPublicAccess: config.bucketBlockPublicAccess ?? null,
-      policyPublic: config.bucketPolicyPublic ?? null,
-      publicStatus: config.bucketPublicStatus ?? null,
-      accountBlockPublicAccess: config.bucketAccountBlockPublicAccess ?? null,
-      effectivePublic,
-      checkedAt,
+      ...info,
+      azurePublicAccess: config.provider === 'azure'
+        ? mockAzureContainerAccess.get(config.id) ?? (config.bucketAcl === 'public-read' ? 'blob' : 'private')
+        : undefined,
     });
   }),
 
   mock(fileStorageConfigContract.updateBucketAccess, ({ params, body, ok }) => {
     const config = requireItem(mockFileStorageConfigs, params.id, '存储配置不存在');
-    if (body.acl) config.bucketAcl = body.acl;
-    if (body.blockPublicAccess !== undefined) config.bucketBlockPublicAccess = body.blockPublicAccess;
-    const checkedAt = mockDateTime();
-    config.bucketAccessCheckedAt = checkedAt;
+    const info = bucketAccessInfo(config);
+    const error = mockBucketAccessChangeError(config.provider, info, body);
+    if (error) return badRequest(error);
+    const updated = updateMockBucketAccess({ ...info, azurePublicAccess: mockAzureContainerAccess.get(config.id) }, body);
+    if (config.provider === 'azure') {
+      updated.azurePublicAccess = body.azurePublicAccess ?? (body.acl === 'private' ? 'private' : 'blob');
+      mockAzureContainerAccess.set(config.id, updated.azurePublicAccess);
+    }
+    config.bucketAcl = updated.bucketAcl;
+    config.bucketBlockPublicAccess = updated.blockPublicAccess;
+    config.bucketPublicStatus = updated.publicStatus;
+    config.bucketAccessCheckedAt = updated.checkedAt;
     config.bucketAccessError = null;
-    const effectivePublic = config.bucketAccountBlockPublicAccess === true
-      ? false
-      : config.bucketPublicStatus
-        ?? (((config.bucketAcl === 'public-read' || config.bucketAcl === 'public-read-write') || config.bucketPolicyPublic === true)
-          && config.bucketBlockPublicAccess !== true);
-    return ok({
-      bucketAcl: config.bucketAcl ?? null,
-      blockPublicAccess: config.bucketBlockPublicAccess ?? null,
-      policyPublic: config.bucketPolicyPublic ?? null,
-      publicStatus: config.bucketPublicStatus ?? null,
-      accountBlockPublicAccess: config.bucketAccountBlockPublicAccess ?? null,
-      effectivePublic,
-      checkedAt,
-    }, 'Bucket 权限已更新');
+    return ok(updated, 'Bucket 权限已更新');
   }),
 
   mock(fileStorageConfigContract.detail, ({ params, ok }) => {

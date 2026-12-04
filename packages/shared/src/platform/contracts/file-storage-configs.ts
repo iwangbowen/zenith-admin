@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import { auditFieldsSchema, dateRangeQuery, entityStatusQuery, entityStatusSchema, idParam, paginated, paginationQuery } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
-import { FILE_ACCESS_STRATEGIES, FILE_BUCKET_ACLS, FILE_OBJECT_ACLS, FILE_STORAGE_PROVIDERS, FILE_UPLOAD_MODES } from '../constants';
-import { configureOssUploadCorsSchema, configureUploadCorsSchema, createFileStorageConfigSchema, probeOssUploadCorsSchema, probeUploadCorsSchema, updateFileStorageConfigSchema, updateUploadCorsOriginsSchema } from '../validation';
+import { AZURE_CONTAINER_ACCESS_LEVELS, FILE_ACCESS_STRATEGIES, FILE_BUCKET_ACLS, FILE_OBJECT_ACLS, FILE_STORAGE_PROVIDERS, FILE_UPLOAD_MODES } from '../constants';
+import { configureOssUploadCorsSchema, configureUploadCorsSchema, createFileStorageConfigSchema, probeOssUploadCorsSchema, probeUploadCorsSchema, updateFileBucketAccessSchema, updateFileStorageConfigSchema, updateUploadCorsOriginsSchema } from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -90,6 +90,8 @@ export type FileStorageConfig = z.infer<typeof fileStorageConfigSchema>;
 /** Bucket / Container 级访问状态探测结果 */
 export const fileBucketAccessInfoSchema = z.object({
   bucketAcl: z.enum(FILE_BUCKET_ACLS).nullable(),
+  azurePublicAccess: z.enum(AZURE_CONTAINER_ACCESS_LEVELS).optional(),
+  aclUnavailableReason: z.string().optional(),
   blockPublicAccess: z.boolean().nullable(),
   /** Bucket Policy 是否允许匿名公共访问；null = 未探测或 provider 未提供该状态 */
   policyPublic: z.boolean().nullable(),
@@ -118,13 +120,6 @@ const uploadCorsRulesSchema = z.object({
     exposedHeaders: z.array(z.string()),
   })),
 }).meta({ id: 'UploadCorsRules' });
-
-export const updateFileBucketAccessSchema = z.object({
-  acl: z.enum(FILE_BUCKET_ACLS).optional(),
-  blockPublicAccess: z.boolean().optional(),
-}).refine((value) => value.acl !== undefined || value.blockPublicAccess !== undefined, {
-  message: '至少提供一个要修改的权限项',
-});
 
 export const updateDraftFileBucketAccessSchema = z.object({
   config: createFileStorageConfigSchema,

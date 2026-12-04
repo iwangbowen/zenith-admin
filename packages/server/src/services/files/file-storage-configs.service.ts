@@ -4,7 +4,8 @@ import { requireRow } from '../../lib/db-assert';
 import { clearDefaultFlag as clearTableDefaultFlag } from '../../lib/default-flag';
 import { fileStorageConfigs, managedFiles, uploadSessions, type FileStorageConfigRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, type configureOssUploadCorsSchema, type configureUploadCorsSchema, type updateUploadCorsOriginsSchema, type FileBucketAcl, type UploadCorsTarget } from '@zenith/shared/platform';
+import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, type configureOssUploadCorsSchema, type configureUploadCorsSchema, type updateUploadCorsOriginsSchema, type UpdateFileBucketAccess, type UploadCorsTarget } from '@zenith/shared/platform';
+import { getFileBucketAccessChangeError } from '@zenith/shared/platform';
 import type { z } from '@hono/zod-openapi';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { createHash, randomUUID } from 'node:crypto';
@@ -396,17 +397,14 @@ export async function probeDraftFileStorageConfigBucketAccess(data: StorageInput
   }
 }
 
-export async function updateDraftFileStorageConfigBucketAccess(
-  data: StorageInput,
-  input: { acl?: FileBucketAcl; blockPublicAccess?: boolean },
-) {
+function validateBucketAccessChange(provider: FileStorageConfigRow['provider'], input: UpdateFileBucketAccess) {
+  const message = getFileBucketAccessChangeError(provider, input);
+  if (message) throw new HTTPException(400, { message });
+}
+
+export async function updateDraftFileStorageConfigBucketAccess(data: StorageInput, input: UpdateFileBucketAccess) {
   const storage = toDraftStorageConfig(data);
-  const capability = FILE_BUCKET_ACCESS_SUPPORT[storage.provider];
-  if (!capability?.probe) throw new HTTPException(400, { message: `当前存储类型不支持 Bucket 权限设置：${storage.provider}` });
-  if (input.acl && !capability.setAcl) throw new HTTPException(400, { message: '当前存储类型不支持修改 Bucket ACL' });
-  if (input.blockPublicAccess !== undefined && !capability.setBlockPublicAccess) {
-    throw new HTTPException(400, { message: '当前存储类型不支持修改阻止公共访问' });
-  }
+  validateBucketAccessChange(storage.provider, input);
   try {
     return mapBucketAccessInfo(await setBucketAccessInfo(storage, input));
   } catch (error) {
@@ -415,18 +413,10 @@ export async function updateDraftFileStorageConfigBucketAccess(
   }
 }
 
-export async function updateFileStorageConfigBucketAccess(
-  id: number,
-  input: { acl?: FileBucketAcl; blockPublicAccess?: boolean },
-) {
+export async function updateFileStorageConfigBucketAccess(id: number, input: UpdateFileBucketAccess) {
   const [row] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, id)).limit(1);
   const config = requireRow(row, '存储配置不存在');
-  const capability = FILE_BUCKET_ACCESS_SUPPORT[config.provider];
-  if (!capability?.probe) throw new HTTPException(400, { message: `当前存储类型不支持 Bucket 权限设置：${config.provider}` });
-  if (input.acl && !capability.setAcl) throw new HTTPException(400, { message: '当前存储类型不支持修改 Bucket ACL' });
-  if (input.blockPublicAccess !== undefined && !capability.setBlockPublicAccess) {
-    throw new HTTPException(400, { message: '当前存储类型不支持修改阻止公共访问' });
-  }
+  validateBucketAccessChange(config.provider, input);
   try {
     const info = await setBucketAccessInfo(config, input);
     await persistBucketAccess(id, info);

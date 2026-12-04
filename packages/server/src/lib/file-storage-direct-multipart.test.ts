@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const OssConstructor = require('ali-oss') as typeof import('ali-oss').default;
 const CosConstructor = require('cos-nodejs-sdk-v5') as typeof import('cos-nodejs-sdk-v5');
 const S3Sdk = require('@aws-sdk/client-s3') as typeof import('@aws-sdk/client-s3');
+const AzureSdk = require('@azure/storage-blob') as typeof import('@azure/storage-blob');
 const ObsConstructor = require('esdk-obs-nodejs') as new (...args: unknown[]) => Record<string, unknown>;
 
 function config(provider: string, values: Record<string, unknown>): FileStorageConfigRow {
@@ -197,6 +198,22 @@ describe('COS multipart authorization', () => {
 });
 
 describe('S3 public bucket ACL detection', () => {
+  it('reports Bucket owner enforced without attempting a public ACL write', async () => {
+    const send = vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockImplementation(async (command: unknown) => {
+      if (command instanceof S3Sdk.GetBucketOwnershipControlsCommand) {
+        return { OwnershipControls: { Rules: [{ ObjectOwnership: 'BucketOwnerEnforced' }] } } as never;
+      }
+      return {} as never;
+    });
+    await expect(setBucketAccessInfo(config('s3', {}), { acl: 'public-read-write' })).rejects.toThrow('Bucket owner enforced');
+    expect(send.mock.calls.some(([command]) => command instanceof S3Sdk.PutBucketAclCommand)).toBe(false);
+  });
+
+  it('reports an S3-compatible endpoint without bucket ACL operations', async () => {
+    vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockRejectedValue(Object.assign(new Error(), { name: 'NotImplemented' }));
+    await expect(getBucketAccessInfo(config('s3', {}))).resolves.toMatchObject({ bucketAcl: null, aclUnavailableReason: '当前 S3 端点不支持 Bucket ACL。' });
+  });
+
   it('treats FULL_CONTROL as both public read and public write', async () => {
     vi.spyOn(S3Sdk.S3Client.prototype, 'send').mockImplementation(async (command: unknown) => {
       if ((command as { constructor: { name: string } }).constructor.name === 'GetBucketAclCommand') {
@@ -245,5 +262,19 @@ describe('S3 public bucket ACL detection', () => {
     const result = await getBucketAccessInfo(config('s3', {}));
 
     expect(result).toMatchObject({ bucketAcl: null, effectivePublic: false, blockPublicAccess: false });
+  });
+});
+
+describe('Azure container access levels', () => {
+  it('sets container read access and retains stored access policies', async () => {
+    const signedIdentifiers = [{ id: 'existing-policy', accessPolicy: { permissions: 'r' } }];
+    vi.spyOn(AzureSdk.ContainerClient.prototype, 'getAccessPolicy').mockResolvedValue({ signedIdentifiers } as never);
+    vi.spyOn(AzureSdk.ContainerClient.prototype, 'getProperties').mockResolvedValue({ blobPublicAccess: 'container' } as never);
+    const update = vi.spyOn(AzureSdk.ContainerClient.prototype, 'setAccessPolicy').mockResolvedValue({} as never);
+
+    const result = await setBucketAccessInfo(config('azure', {}), { azurePublicAccess: 'container' });
+
+    expect(update).toHaveBeenCalledWith('container', signedIdentifiers);
+    expect(result).toMatchObject({ azurePublicAccess: 'container', bucketAcl: 'public-read', effectivePublic: true });
   });
 });

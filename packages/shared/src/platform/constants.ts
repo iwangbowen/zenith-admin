@@ -112,18 +112,29 @@ export type FileUrlResultStrategy = (typeof FILE_URL_RESULT_STRATEGIES)[number];
 export const FILE_BUCKET_ACLS = ['private', 'public-read', 'public-read-write'] as const;
 export type FileBucketAcl = (typeof FILE_BUCKET_ACLS)[number];
 
+export const AZURE_CONTAINER_ACCESS_LEVELS = ['private', 'blob', 'container'] as const;
+export type AzureContainerAccessLevel = (typeof AZURE_CONTAINER_ACCESS_LEVELS)[number];
+
+export const AZURE_CONTAINER_ACCESS_LABELS: Record<AzureContainerAccessLevel, string> = {
+  private: '私有',
+  blob: '仅 Blob 公开读',
+  container: '容器及 Blob 公开读',
+};
+
+export const AZURE_CONTAINER_ACCESS_OPTIONS = createLabelOptions(AZURE_CONTAINER_ACCESS_LEVELS, AZURE_CONTAINER_ACCESS_LABELS);
+
 /** 各 provider 的 Bucket 权限探测 / 设置能力；未列出的 provider 不支持云端实时管理 */
 export const FILE_BUCKET_ACCESS_SUPPORT: Partial<Record<
   (typeof FILE_STORAGE_PROVIDERS)[number],
-  { probe: boolean; setAcl: boolean; setBlockPublicAccess: boolean }
+  { probe: boolean; aclOptions: readonly FileBucketAcl[]; setBlockPublicAccess: boolean }
 >> = {
-  oss: { probe: true, setAcl: true, setBlockPublicAccess: true },
-  s3: { probe: true, setAcl: true, setBlockPublicAccess: true },
-  cos: { probe: true, setAcl: true, setBlockPublicAccess: false },
-  obs: { probe: true, setAcl: true, setBlockPublicAccess: true },
-  bos: { probe: true, setAcl: true, setBlockPublicAccess: false },
-  azure: { probe: true, setAcl: true, setBlockPublicAccess: false },
-  kodo: { probe: true, setAcl: true, setBlockPublicAccess: false },
+  oss: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: true },
+  s3: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: true },
+  cos: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: false },
+  obs: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: true },
+  bos: { probe: true, aclOptions: FILE_BUCKET_ACLS, setBlockPublicAccess: false },
+  azure: { probe: true, aclOptions: ['private', 'public-read'], setBlockPublicAccess: false },
+  kodo: { probe: true, aclOptions: ['private', 'public-read'], setBlockPublicAccess: false },
 };
 
 /**

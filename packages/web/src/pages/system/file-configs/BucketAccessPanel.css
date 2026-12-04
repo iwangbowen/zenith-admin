@@ -196,6 +196,23 @@
   flex: none;
 }
 
+.bucket-access-acl {
+  display: grid;
+  gap: 8px;
+}
+
+.bucket-access-acl .semi-radioGroup {
+  display: flex;
+  justify-self: start;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.bucket-access-acl__confirm {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .upload-cors-editor-rule {
   display: grid;
   gap: 6px;
