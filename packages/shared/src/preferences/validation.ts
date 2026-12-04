@@ -42,7 +42,7 @@ export const preferenceValuesSchema = z.strictObject({
   tabsType: z.enum(C.TAB_TYPES).default('line'),
   tabsPosition: z.enum(C.TABS_POSITIONS).default('top'),
   sideTabsCollapsed: z.boolean().default(true),
-  tabStyle: z.enum(C.TAB_STYLES).default('line'),
+  tabStyle: z.enum(C.TAB_STYLES).default('outline'),
   navLayout: z.enum(C.NAV_LAYOUTS).default('vertical'),
   doubleRailStyle: z.enum(C.DOUBLE_RAIL_STYLES).default('icon'),
   showBreadcrumb: z.boolean().default(false),

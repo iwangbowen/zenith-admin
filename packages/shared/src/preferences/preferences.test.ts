@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  TAB_STYLE_OPTIONS,
   canOverridePreference,
   defaultPreferences,
   getPreferenceValue,
@@ -25,6 +26,8 @@ describe('偏好策略与个人覆盖', () => {
     expect(policy.allowUserOverride.multiSelectLayout).toBe(true);
     expect(defaultPreferences.userDisplayMode).toBe('avatar');
     expect(defaultPreferences.headerDropdownTrigger).toBe('click');
+    expect(defaultPreferences.tabStyle).toBe('outline');
+    expect(TAB_STYLE_OPTIONS[0]).toMatchObject({ value: 'outline', isDefault: true });
     expect(defaultPreferences.showThemeToggle).toBe(true);
     expect(defaultPreferences.topbarClock).toBe('off');
     expect(defaultPreferences.topbarClockShowDate).toBe(true);

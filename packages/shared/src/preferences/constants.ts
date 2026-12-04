@@ -4,13 +4,13 @@ export type NavLayout = (typeof NAV_LAYOUTS)[number];
 export const TAB_ANIMATIONS = ['none', 'fade', 'slide', 'scale'] as const;
 export type TabAnimation = (typeof TAB_ANIMATIONS)[number];
 /** 多标签页风格：前四种浮于标签栏，后三种当前页签与内容区相连 */
-export const TAB_STYLES = ['line', 'segment', 'pill', 'outline', 'card', 'chrome', 'editor'] as const;
+export const TAB_STYLES = ['outline', 'line', 'segment', 'pill', 'card', 'chrome', 'editor'] as const;
 export type TabStyle = (typeof TAB_STYLES)[number];
 export const TAB_STYLE_OPTIONS = [
-  { value: 'line', label: '线条', description: '主题色下划线标记当前页签', isDefault: true },
+  { value: 'outline', label: '描边', description: '描边按钮，当前页签主题色描边', isDefault: true },
+  { value: 'line', label: '线条', description: '主题色下划线标记当前页签', isDefault: false },
   { value: 'segment', label: '分段', description: '分段控件，当前页签浮起', isDefault: false },
   { value: 'pill', label: '胶囊', description: '主题色胶囊填充当前页签', isDefault: false },
-  { value: 'outline', label: '描边', description: '描边按钮，当前页签主题色描边', isDefault: false },
   { value: 'card', label: '卡片', description: '经典卡片，当前页签与内容区相连', isDefault: false },
   { value: 'chrome', label: '浏览器', description: 'Chrome 式圆角页签，当前页签与内容区相连', isDefault: false },
   { value: 'editor', label: '编辑器', description: 'VS Code 式平铺页签，顶部主题色标记', isDefault: false },

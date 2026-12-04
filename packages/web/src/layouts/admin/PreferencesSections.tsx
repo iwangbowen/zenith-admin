@@ -1468,7 +1468,7 @@ export function PrefsTabsSection({
           />
           <div className="tab-style-picker" ref={tabStylePicker.scrollRef} role="radiogroup" aria-label="标签页风格">
           {TAB_STYLE_OPTIONS.map((option) => {
-            const isActive = (preferences.tabStyle ?? 'line') === option.value;
+            const isActive = (preferences.tabStyle ?? 'outline') === option.value;
             return (
               <button
                 type="button"
