@@ -4,6 +4,7 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import {
+  configureOssUploadCors,
   listFileStorageConfigs,
   getDefaultFileStorageConfig,
   createFileStorageConfig,
@@ -20,6 +21,7 @@ import {
   testExistingFileStorageConfig,
 } from '../../services/files/file-storage-configs.service';
 import { mountCrud } from '../_crud';
+import { probeOssUploadCors } from '../../services/files/oss-upload-cors';
 
 const fileStorageConfigsRouter = new OpenAPIHono({ defaultHook: validationHook });
 
@@ -41,6 +43,17 @@ const testExistingRoute = defineContractRoute(fileStorageConfigContract.testExis
     const { id } = c.req.valid('param');
     const result = await testExistingFileStorageConfig(id, c.req.valid('json'));
     return c.json(okBody(null, result.message), 200);
+  },
+});
+const probeOssUploadCorsRoute = defineContractRoute(fileStorageConfigContract.probeOssUploadCors, {
+  handler: async (c) => c.json(okBody(await probeOssUploadCors(c.req.valid('json'))), 200),
+});
+const configureOssUploadCorsRoute = defineContractRoute(fileStorageConfigContract.configureOssUploadCors, {
+  handler: async (c) => {
+    const input = c.req.valid('json');
+    const result = await configureOssUploadCors(input);
+    setAuditAfterData(c, { bucket: input.ossBucket, origin: input.origin, ...result });
+    return c.json(okBody(result), 200);
   },
 });
 const probeDraftBucketAccessRoute = defineContractRoute(fileStorageConfigContract.probeDraftBucketAccess, {
@@ -87,7 +100,7 @@ mountCrud(fileStorageConfigsRouter, fileStorageConfigContract,
     remove: deleteFileStorageConfig,
   },
   {},
-  [defaultRoute, testRoute, testExistingRoute, probeDraftBucketAccessRoute, updateDraftBucketAccessRoute, setDefaultRoute, probeBucketAccessRoute, updateBucketAccessRoute],
+  [defaultRoute, testRoute, testExistingRoute, probeOssUploadCorsRoute, configureOssUploadCorsRoute, probeDraftBucketAccessRoute, updateDraftBucketAccessRoute, setDefaultRoute, probeBucketAccessRoute, updateBucketAccessRoute],
 );
 
 export default fileStorageConfigsRouter;

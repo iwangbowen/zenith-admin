@@ -99,7 +99,9 @@ export function resolveObjectAcl(config: FileStorageConfigRow): 'private' | 'pub
   return supported?.includes(acl) ? acl : null;
 }
 
-function createOssClient(config: FileStorageConfigRow) {
+type OssConnection = Pick<FileStorageConfigRow, 'ossRegion' | 'ossEndpoint' | 'ossBucket' | 'ossAccessKeyId' | 'ossAccessKeySecret'>;
+
+function createOssClient(config: OssConnection) {
   if (!config.ossRegion || !config.ossEndpoint || !config.ossBucket || !config.ossAccessKeyId || !config.ossAccessKeySecret) {
     throw new Error('OSS 配置不完整');
   }
@@ -113,6 +115,23 @@ function createOssClient(config: FileStorageConfigRow) {
     // 与 splitEndpoint 语义一致：仅显式 http:// 时才走 http
     secure: !config.ossEndpoint.startsWith('http://'),
   });
+}
+
+/** 使用与上传一致的 OSS SDK 签名。原生 get/putBucketCORS 会丢弃 ResponseVary。 */
+export async function requestOssBucketCors(config: OssConnection, content?: string) {
+  const client = createOssClient(config) as unknown as {
+    request(params: Record<string, unknown>): Promise<{ data?: unknown }>;
+  };
+  const result = await client.request({
+    method: content === undefined ? 'GET' : 'PUT',
+    bucket: config.ossBucket,
+    subres: 'cors',
+    successStatuses: [200],
+    timeout: 5000,
+    ...(content === undefined ? { xmlResponse: true } : { content: Buffer.from(content, 'utf8'), mime: 'application/xml' }),
+  });
+  if (content === undefined && result.data == null) throw new Error('OSS 未返回 CORS 配置');
+  return result.data;
 }
 
 // ─── Bucket / Container 级权限探测与设置 ─────────────────────────────────────

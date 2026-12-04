@@ -107,6 +107,22 @@ const baseFileStorageConfigSchema = z.object({
 
 type FileStorageConfigBase = z.infer<typeof baseFileStorageConfigSchema>;
 
+export const probeOssUploadCorsSchema = z.object({
+  ossEndpoint: z.string().trim().min(1).max(128),
+  ossBucket: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'OSS Bucket 名称不合法'),
+  origin: z.url({ protocol: /^https?$/ }).max(512).refine((value) => URL.canParse(value) && new URL(value).origin === value, '请提供网页来源（协议、域名和端口）'),
+});
+
+export const configureOssUploadCorsSchema = z.discriminatedUnion('target', [
+  probeOssUploadCorsSchema.extend({ target: z.literal('saved'), id: z.int().positive() }),
+  probeOssUploadCorsSchema.extend({
+    target: z.literal('draft'),
+    ossRegion: z.string().trim().min(1).max(64),
+    ossAccessKeyId: z.string().trim().min(1).max(128),
+    ossAccessKeySecret: z.string().trim().min(1).max(256),
+  }),
+]);
+
 /** 下载方式与 provider/ACL 的矛盾校验；create 全量、update partial 双方共用（partial 时缺失字段跳过对应检查） */
 function addAccessStrategyIssues(data: Partial<FileStorageConfigBase>, ctx: z.RefinementCtx) {
   if (!data.accessStrategy || !data.provider) return;

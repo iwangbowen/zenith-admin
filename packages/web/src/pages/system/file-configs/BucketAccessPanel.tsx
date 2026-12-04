@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Button, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import { Globe, Lock, RefreshCw, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert } from 'lucide-react';
-import { FILE_BUCKET_ACL_LABELS, type FileBucketAccessInfo } from '@zenith/shared/platform';
+import { FILE_BUCKET_ACL_LABELS, type FileBucketAccessInfo, type fileStorageConfigContract } from '@zenith/shared/platform';
+import type { OutputOf } from '@zenith/shared/core';
 import './BucketAccessPanel.css';
 
 const { Text } = Typography;
@@ -19,6 +20,11 @@ interface BucketAccessBaseProps {
   updateLoading: boolean;
   error?: string | null;
   support: BucketAccessSupport | undefined;
+  cors?: {
+    origin: string;
+    result?: OutputOf<typeof fileStorageConfigContract.probeOssUploadCors>;
+    probeFailed: boolean;
+  };
 }
 
 export interface BucketAccessSummaryProps extends BucketAccessBaseProps {
@@ -33,6 +39,7 @@ export interface BucketAccessPanelProps extends BucketAccessBaseProps {
   onMakePrivate: () => void;
   onMakePublicRead: () => void;
   onToggleBlockPublicAccess: (next: boolean) => void;
+  onConfigureCors: () => void;
 }
 
 type Tone = 'private' | 'public' | 'unknown';
@@ -66,6 +73,15 @@ function verdictHint(info: FileBucketAccessInfo | null, error?: string | null): 
     : 'Bucket 当前不允许匿名读取，业务文件仍按各自可见性访问。';
 }
 
+function CorsStatus({ cors }: Readonly<{ cors: NonNullable<BucketAccessBaseProps['cors']> }>) {
+  const status = cors.result?.status;
+  const color = status === 'allowed' ? 'green' : status === 'blocked' ? 'red' : 'grey';
+  const label = status === 'allowed' ? '可直传'
+    : status === 'blocked' ? '直传受阻'
+      : status === 'unverified' || cors.probeFailed ? '未能确认' : '尚未探测';
+  return <Tag size="small" color={color}>CORS {label}</Tag>;
+}
+
 function aclLabel(info: FileBucketAccessInfo | null): string {
   return info?.bucketAcl ? FILE_BUCKET_ACL_LABELS[info.bucketAcl] : '未知';
 }
@@ -83,6 +99,7 @@ export function BucketAccessSummary({
   updateLoading,
   error,
   support,
+  cors,
   onProbe,
   onManage,
 }: Readonly<BucketAccessSummaryProps>) {
@@ -99,6 +116,7 @@ export function BucketAccessSummary({
           <Tag size="small" color={tone === 'public' ? 'red' : tone === 'private' ? 'green' : 'grey'}>
             {verdictText(info, error)}
           </Tag>
+          {cors && <CorsStatus cors={cors} />}
         </div>
         <Text type="secondary" size="small" className="bucket-access-summary__meta">
           {error
@@ -161,10 +179,12 @@ export function BucketAccessPanel({
   updateLoading,
   error,
   support,
+  cors,
   onProbe,
   onMakePrivate,
   onMakePublicRead,
   onToggleBlockPublicAccess,
+  onConfigureCors,
 }: Readonly<BucketAccessPanelProps>) {
   const known = isKnown(info, error);
   const tone = toneOf(info, error);
@@ -235,6 +255,31 @@ export function BucketAccessPanel({
             </Button>
           )}
         </section>
+
+        {cors && (
+          <section className="bucket-access-section">
+            <div className="bucket-access-section__head">
+              <Text strong>浏览器直传 CORS</Text>
+              <CorsStatus cors={cors} />
+            </div>
+            <dl className="bucket-access-facts">
+              <Fact label="当前网页来源">{cors.origin}</Fact>
+              <Fact label="允许方法">PUT</Fact>
+              <Fact label="暴露响应头">ETag</Fact>
+            </dl>
+            {cors.result && <Text type="secondary" size="small">{cors.result.message}</Text>}
+            {cors.probeFailed && <Text type="warning" size="small">CORS 探测失败，请重试。</Text>}
+            <ActionRow
+              title="允许当前站点直传"
+              description="将当前站点的直传规则合并到 Bucket，保留已有规则。"
+              action={(
+                <Button size="small" disabled={!canManage || busy || cors.result?.status === 'allowed'} onClick={onConfigureCors}>
+                  配置 CORS
+                </Button>
+              )}
+            />
+          </section>
+        )}
 
         <section className="bucket-access-section">
           <div className="bucket-access-section__head">

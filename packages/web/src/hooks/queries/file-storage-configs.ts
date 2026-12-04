@@ -132,6 +132,14 @@ export function useTestFileStorageConfig() {
   });
 }
 
+export function useProbeOssUploadCors() {
+  return useApiMutation(fileStorageConfigContract.probeOssUploadCors, { requestOptions: { silent: true } });
+}
+
+export function useConfigureOssUploadCors() {
+  return useApiMutation(fileStorageConfigContract.configureOssUploadCors);
+}
+
 /** Bucket 权限探测 / 修改会同时改变详情中的云端状态字段，精确失效列表与当前详情 */
 export function useProbeFileStorageConfigBucketAccess() {
   return useApiMutation(fileStorageConfigContract.probeBucketAccess, {

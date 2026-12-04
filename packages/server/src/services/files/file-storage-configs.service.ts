@@ -4,12 +4,15 @@ import { requireRow } from '../../lib/db-assert';
 import { clearDefaultFlag as clearTableDefaultFlag } from '../../lib/default-flag';
 import { fileStorageConfigs, managedFiles, uploadSessions, type FileStorageConfigRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, type FileBucketAcl } from '@zenith/shared/platform';
+import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, type configureOssUploadCorsSchema, type FileBucketAcl } from '@zenith/shared/platform';
 import type { z } from '@hono/zod-openapi';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { getBucketAccessInfo, setBucketAccessInfo, uploadObjectByConfig, deleteObjectByConfig } from '../../lib/file-storage';
+import { getBucketAccessInfo, setBucketAccessInfo, uploadObjectByConfig, deleteObjectByConfig, requestOssBucketCors } from '../../lib/file-storage';
+import redis from '../../lib/redis';
+import logger from '../../lib/logger';
+import { mergeOssUploadCorsRule } from './oss-cors-rules';
 
 type StorageInput = z.infer<typeof createFileStorageConfigSchema>;
 
@@ -431,6 +434,45 @@ export async function updateFileStorageConfigBucketAccess(
     const message = err instanceof Error ? err.message : String(err);
     throw new HTTPException(400, { message: `Bucket 权限修改失败：${message}` });
   }
+}
+
+async function getSavedOssCorsTarget(id: number, endpoint: string, bucket: string) {
+  const [row] = await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, id)).limit(1);
+  const config = requireRow(row, '存储配置不存在');
+  if (config.provider !== 'oss' || config.ossEndpoint?.trim() !== endpoint || config.ossBucket?.trim() !== bucket) {
+    throw new HTTPException(409, { message: 'OSS Bucket 或 Endpoint 已变更，请保存文件配置并重新打开权限面板。' });
+  }
+  return config;
+}
+
+export async function configureOssUploadCors(input: z.output<typeof configureOssUploadCorsSchema>) {
+  const { ossBucket, ossEndpoint, origin } = input;
+  const storage = input.target === 'saved' ? await getSavedOssCorsTarget(input.id, ossEndpoint, ossBucket) : input;
+  const key = `file-storage:oss-cors:${ossBucket}`;
+  const token = randomUUID();
+  if (!await redis.set(key, token, 'EX', 60, 'NX')) {
+    throw new HTTPException(409, { message: '此 Bucket 的 CORS 正在修改，请稍后重试。' });
+  }
+
+  let changed = false;
+  try {
+    const current = await requestOssBucketCors(storage).catch((err: unknown) => {
+      if (err instanceof Error && 'code' in err && err.code === 'NoSuchCORSConfiguration') return null;
+      throw new HTTPException(400, { message: '读取 OSS CORS 失败，请检查存储连接及 oss:GetBucketCors 权限。' });
+    });
+    const merged = mergeOssUploadCorsRule(current, origin);
+    if (merged !== null) {
+      await requestOssBucketCors(storage, merged).catch(() => {
+        throw new HTTPException(400, { message: '写入 OSS CORS 失败，请检查 oss:PutBucketCors 权限并重新探测。' });
+      });
+      changed = true;
+    }
+  } finally {
+    await redis.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0", 1, key, token)
+      .catch(() => logger.warn({ bucket: ossBucket }, '释放 OSS CORS 写锁失败，等待锁过期'));
+  }
+
+  return { changed };
 }
 
 async function testStorageConfigRow(config: typeof fileStorageConfigs.$inferSelect) {
