@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Button, List, Popover } from '@douyinfe/semi-ui';
 import { Star, X } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
+import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
+
+const HOVER_DELAYS = { enter: 200, leave: 300 } as const;
 
 export function FavoritesPopover({
   favorites,
@@ -14,12 +18,17 @@ export function FavoritesPopover({
   navigate: NavigateFunction;
   toggleFavorite: (id: number) => void;
 }>) {
+  const [visible, setVisible] = useState(false);
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({
+    visible,
+    setVisible,
+    hoverDelays: HOVER_DELAYS,
+  });
   return (
     <Popover
+      key={popupKey}
+      {...popupProps}
       position="bottomRight"
-      trigger="hover"
-      mouseEnterDelay={200}
-      mouseLeaveDelay={300}
       showArrow
       content={
         <div style={{ width: 260, maxHeight: 400, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -41,7 +50,7 @@ export function FavoritesPopover({
                     main={
                       <button
                         type="button"
-                        onClick={() => { navigate(menu!.path); }}
+                        onClick={() => { setVisible(false); navigate(menu!.path); }}
                         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0 7px 14px', cursor: 'pointer', minWidth: 0, flex: 1, border: 0, background: 'transparent', textAlign: 'left' }}
                       >
                         <span style={{ color: 'var(--semi-color-warning)', display: 'flex', flexShrink: 0 }}>
@@ -69,7 +78,7 @@ export function FavoritesPopover({
         </div>
       }
     >
-      <div className="admin-header-action" style={{ display: 'inline-flex', cursor: 'pointer' }}>
+      <div className="admin-header-action" style={{ display: 'inline-flex', cursor: 'pointer' }} {...triggerProps}>
         <button
           type="button"
           className="admin-theme-btn"

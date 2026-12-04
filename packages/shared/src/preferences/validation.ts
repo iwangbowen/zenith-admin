@@ -61,6 +61,7 @@ export const preferenceValuesSchema = z.strictObject({
   darkContentTone: z.enum(C.DARK_SURFACE_TONES).default('bg-1'),
   showMenuSearch: z.boolean().default(true),
   userDisplayMode: z.enum(C.USER_DISPLAY_MODES).default('avatar'),
+  headerDropdownTrigger: z.enum(C.HEADER_DROPDOWN_TRIGGERS).default('click'),
   topbarClock: z.enum(C.TOPBAR_CLOCK_MODES).default('off'),
   topbarClockShowDate: z.boolean().default(true),
   showFullscreen: z.boolean().default(true),

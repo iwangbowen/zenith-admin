@@ -7,6 +7,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermission } from '@/hooks/usePermission';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
 import { AccountSwitcherModal } from './AccountSwitcher';
 import { confirmDanger } from '@/utils/confirm';
 import './AccountSwitcher.css';
@@ -59,6 +60,7 @@ export function UserDropdown({
   const canUseApproval = hasAnyPermission('workflow:task:list', 'workflow:task:handle', 'workflow:instance:list', 'workflow:instance:create');
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible: menuVisible, setVisible: setMenuVisible });
   const impersonating = impersonation !== null;
   /** 菜单项动作统一先收起下拉菜单，避免面板/弹窗打开后菜单仍浮在上层 */
   const closeAndRun = (fn: () => void) => () => {
@@ -74,9 +76,9 @@ export function UserDropdown({
       disconnectWs={disconnectWs}
     />
     <Dropdown
+      key={popupKey}
+      {...popupProps}
       position="bottomRight"
-      visible={menuVisible}
-      onVisibleChange={setMenuVisible}
       render={
         <Dropdown.Menu>
           {/* 当前账号块 + 账号切换入口（GitHub 风格） */}
@@ -159,6 +161,7 @@ export function UserDropdown({
         className={`admin-header__user${menuVisible ? ' admin-header__user--open' : ''}${showAvatar ? '' : ' admin-header__user--no-avatar'}`}
         // 只显示头像时昵称仍是识别用户的信息，补到原生 title 上供悬停查看
         title={showName ? undefined : user.nickname}
+        {...triggerProps}
       >
         {showAvatar && <UserAvatar name={user.nickname || '用户'} avatar={user.avatar} semiSize="small" size={24} style={{ fontSize: 12 }} />}
         {showName && <span className="admin-header__username">{user.nickname}</span>}

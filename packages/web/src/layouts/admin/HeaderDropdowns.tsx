@@ -1,9 +1,10 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Badge, Dropdown } from '@douyinfe/semi-ui';
 import { Bell, Files, Megaphone, MoreHorizontal } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { ThemeMode } from '@/hooks/useTheme';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
 import { themeLabelMap } from './constants';
 
 export function ThemeModeDropdown({
@@ -14,9 +15,14 @@ export function ThemeModeDropdown({
   handleThemeModeChange: (newMode: ThemeMode) => void;
 }>) {
   const { canEditPreference } = usePreferences();
+  const [visible, setVisible] = useState(false);
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible });
   if (!canEditPreference('colorMode')) return null;
   return (
     <Dropdown
+      key={popupKey}
+      {...popupProps}
+      clickToHide
       position="bottomRight"
       render={
         <Dropdown.Menu>
@@ -29,7 +35,7 @@ export function ThemeModeDropdown({
         </Dropdown.Menu>
       }
     >
-      <button className="admin-theme-btn admin-theme-btn--theme" title="切换主题">
+      <button type="button" className="admin-theme-btn admin-theme-btn--theme" title="切换主题" {...triggerProps}>
         {themeLabelMap[mode].icon}
       </button>
     </Dropdown>
@@ -48,15 +54,19 @@ export function PagesDropdown({
   setMobilePagesVisible: Dispatch<SetStateAction<boolean>>;
   mobileQuickPagesPanel: ReactNode;
 }>) {
+  const [desktopVisible, setDesktopVisible] = useState(false);
+  const visible = isMobileNav ? mobilePagesVisible : desktopVisible;
+  const setVisible = isMobileNav ? setMobilePagesVisible : setDesktopVisible;
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible });
   return (
     <div className="admin-header-action admin-header-action--pages">
       <Dropdown
+        key={popupKey}
+        {...popupProps}
         position="bottomRight"
-        visible={isMobileNav ? mobilePagesVisible : undefined}
-        onVisibleChange={isMobileNav ? setMobilePagesVisible : undefined}
         render={mobileQuickPagesPanel}
       >
-        <button className="admin-theme-btn" title="页面">
+        <button type="button" className="admin-theme-btn" title="页面" {...triggerProps}>
           <Files size={16} strokeWidth={1.5} />
         </button>
       </Dropdown>
@@ -79,9 +89,13 @@ export function MoreDropdown({
   handleThemeModeChange: (newMode: ThemeMode) => void;
 }>) {
   const { canEditPreference } = usePreferences();
+  const [visible, setVisible] = useState(false);
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({ visible, setVisible });
   return (
     <div className="admin-header-action admin-header-action--more">
       <Dropdown
+        key={popupKey}
+        {...popupProps}
         position="bottomRight"
         clickToHide
         render={
@@ -110,7 +124,7 @@ export function MoreDropdown({
           </Dropdown.Menu>
         }
       >
-        <button className="admin-theme-btn" title="更多">
+        <button type="button" className="admin-theme-btn" title="更多" {...triggerProps}>
           <MoreHorizontal size={16} strokeWidth={1.5} />
         </button>
       </Dropdown>

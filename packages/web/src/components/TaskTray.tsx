@@ -7,6 +7,9 @@ import { useMyAsyncTasks } from '@/hooks/useAsyncTasks';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 import { emptyIllustration } from '@/components/EmptyIllustration';
 import DateTimeText from '@/components/DateTimeText';
+import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
+
+const HOVER_DELAYS = { enter: 200, leave: 300 } as const;
 
 const statusTagMap = {
   pending: { color: 'blue', label: '排队中' },
@@ -34,6 +37,12 @@ export default function TaskTray() {
   const [visible, setVisible] = useState(false);
   const [cancelingId, setCancelingId] = useState<number | null>(null);
   const { tasks, refresh, hasActive } = useMyAsyncTasks({ pageSize: 30 });
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({
+    visible,
+    setVisible,
+    onOpen: () => { void refresh({ silent: true }); },
+    hoverDelays: HOVER_DELAYS,
+  });
 
   const trayTasks = useMemo(
     () => tasks.filter((task) => ACTIVE_STATUSES.has(task.status) || isRecent(task)).slice(0, 8),
@@ -56,15 +65,9 @@ export default function TaskTray() {
 
   return (
     <Popover
-      visible={visible}
-      onVisibleChange={(v) => {
-        setVisible(v);
-        if (v) void refresh({ silent: true });
-      }}
+      key={popupKey}
+      {...popupProps}
       position="bottomRight"
-      trigger="hover"
-      mouseEnterDelay={200}
-      mouseLeaveDelay={300}
       showArrow
       content={
         <div style={{ width: 340, maxHeight: 420, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -130,7 +133,7 @@ export default function TaskTray() {
         </div>
       }
     >
-      <div className="admin-header-action admin-header-action--tasks" style={{ display: 'inline-flex', cursor: 'pointer' }}>
+      <div className="admin-header-action admin-header-action--tasks" style={{ display: 'inline-flex', cursor: 'pointer' }} {...triggerProps}>
         <Badge count={activeCount > 0 ? activeCount : undefined} overflowCount={99} className="admin-notify-badge" style={{ zIndex: 1 }}>
           <button type="button" className="admin-theme-btn" title={hasActive ? `我的任务（${activeCount} 个进行中）` : '我的任务'}>
             <ListChecks size={16} strokeWidth={1.5} />

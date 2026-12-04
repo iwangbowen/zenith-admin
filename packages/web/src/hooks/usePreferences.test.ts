@@ -45,15 +45,17 @@ describe('notification sound preference', () => {
 
 describe('display & behaviour preferences', () => {
   it('accepts known enum values and rejects unknown ones when importing preferences', () => {
-    expect(sanitizeImportedPreferences({ uiScale: 110, fontFamily: 'mono', timeDisplay: 'relative', weekStart: 'sunday' })).toEqual({
+    expect(sanitizeImportedPreferences({ uiScale: 110, fontFamily: 'mono', timeDisplay: 'relative', weekStart: 'sunday', headerDropdownTrigger: 'hover' })).toEqual({
       uiScale: 110,
       fontFamily: 'mono',
       timeDisplay: 'relative',
       weekStart: 'sunday',
+      headerDropdownTrigger: 'hover',
     });
     expect(sanitizeImportedPreferences({ uiScale: 95 })).toBeNull();
     expect(sanitizeImportedPreferences({ fontFamily: 'comic-sans' })).toBeNull();
     expect(sanitizeImportedPreferences({ timeDisplay: 'iso' })).toBeNull();
     expect(sanitizeImportedPreferences({ weekStart: 'saturday' })).toBeNull();
+    expect(sanitizeImportedPreferences({ headerDropdownTrigger: 'focus' })).toBeNull();
   });
 });

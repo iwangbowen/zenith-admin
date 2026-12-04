@@ -18,12 +18,13 @@ import {
 } from './index';
 
 describe('偏好策略与个人覆盖', () => {
-  it('保留全部现有默认值，102 项策略排除个人收藏', () => {
+  it('保留全部现有默认值，103 项策略排除个人收藏', () => {
     const policy = preferencePolicySchema.parse({});
-    expect(preferenceDefinitions).toHaveLength(102);
+    expect(preferenceDefinitions).toHaveLength(103);
     expect(policy.defaults.multiSelectLayout).toBe('single-line');
     expect(policy.allowUserOverride.multiSelectLayout).toBe(true);
     expect(defaultPreferences.userDisplayMode).toBe('avatar');
+    expect(defaultPreferences.headerDropdownTrigger).toBe('click');
     expect(defaultPreferences.showThemeToggle).toBe(true);
     expect(defaultPreferences.topbarClock).toBe('off');
     expect(defaultPreferences.topbarClockShowDate).toBe(true);
@@ -51,6 +52,7 @@ describe('偏好策略与个人覆盖', () => {
     expect(resolvePreferences(preferencePolicySchema.parse({}), document.overrides).multiSelectLayout).toBe('wrap');
     expect(userPreferencesDocumentSchema.parse({}).overrides).toEqual({});
     expect(sanitizePreferenceOverrides({ multiSelectLayout: 'invalid', tableBordered: false })).toEqual({ tableBordered: false });
+    expect(preferenceOverridesSchema.parse({ headerDropdownTrigger: 'hover' })).toEqual({ headerDropdownTrigger: 'hover' });
   });
 
   it('强制值暂停个人覆盖，解除后恢复，其他嵌套叶子互不影响', () => {

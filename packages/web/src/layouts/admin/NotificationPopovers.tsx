@@ -6,6 +6,9 @@ import type { InAppMessage, Announcement } from '@zenith/shared/messaging';
 import DateTimeText from '@/components/DateTimeText';
 import SemanticStatus from '@/components/SemanticStatus';
 import { emptyIllustration } from '@/components/EmptyIllustration';
+import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
+
+const HOVER_DELAYS = { enter: 200, leave: 300 } as const;
 
 interface NotificationItem {
   id: number;
@@ -67,14 +70,17 @@ function NotificationPopover<T extends NotificationItem>({
   iconTitle,
   actionClassName,
 }: Readonly<NotificationPopoverProps<T>>) {
+  const { popupKey, popupProps, triggerProps } = useHeaderPopupTrigger({
+    visible,
+    setVisible,
+    onOpen,
+    hoverDelays: HOVER_DELAYS,
+  });
   return (
     <Popover
-      visible={visible}
-      onVisibleChange={(v) => { setVisible(v); if (v) onOpen(); }}
+      key={popupKey}
+      {...popupProps}
       position="bottomRight"
-      trigger="hover"
-      mouseEnterDelay={200}
-      mouseLeaveDelay={300}
       showArrow
       content={
         <div style={{ width: 360, maxHeight: 440, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -157,9 +163,9 @@ function NotificationPopover<T extends NotificationItem>({
         </div>
       }
     >
-      <div className={`admin-header-action ${actionClassName}`} style={{ display: 'inline-flex', cursor: 'pointer' }}>
+      <div className={`admin-header-action ${actionClassName}`} style={{ display: 'inline-flex', cursor: 'pointer' }} {...triggerProps}>
         <Badge dot={unreadCount > 0} className="admin-notify-badge" style={{ zIndex: 1 }}>
-          <button className="admin-theme-btn" title={iconTitle}>
+          <button type="button" className="admin-theme-btn" title={iconTitle}>
             {icon}
           </button>
         </Badge>

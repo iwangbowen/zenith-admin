@@ -3,7 +3,7 @@ import { Button, Dropdown, Input, InputNumber, Popover, Radio, RadioGroup, Selec
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Copy, Download, Info } from 'lucide-react';
 import { LOADING_STYLE_OPTIONS, TAB_STYLE_OPTIONS, DARK_SURFACE_TONE_OPTIONS, UI_SCALE_OPTIONS, FONT_FAMILY_OPTIONS, DEFAULT_SIDEBAR_WIDTH, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX } from '@/hooks/usePreferences';
 import { clearAllListFilterSnapshots } from '@/lib/list-filter-memory';
-import type { NavLayout, TableSizePreference, RouteAnimation, BorderRadiusPreference, ScheduledDarkMode, TabSize, TabType, TabsPosition, DarkSurfaceTone, TopbarClockMode, UserDisplayMode, UserPreferences, UiScale, FontFamilyPreference, WeekStart, TimeDisplay, DoubleRailStyle } from '@/hooks/usePreferences';
+import type { NavLayout, TableSizePreference, RouteAnimation, BorderRadiusPreference, ScheduledDarkMode, TabSize, TabType, TabsPosition, DarkSurfaceTone, TopbarClockMode, UserDisplayMode, HeaderDropdownTrigger, UserPreferences, UiScale, FontFamilyPreference, WeekStart, TimeDisplay, DoubleRailStyle } from '@/hooks/usePreferences';
 import { isScheduleTime } from '@/hooks/usePreferences';
 import type { ThemeMode } from '@/hooks/useTheme';
 import { THEME_COLOR_PRESETS } from '@/lib/theme-color';
@@ -691,6 +691,28 @@ export function PrefsNavToolbarSection({
           onChange={(v) => setPreferences({ userDisplayMode: v as UserDisplayMode })}
           style={{ width: 124, flexShrink: 0 }}
         />
+      </div>
+      </PreferenceControl>
+      )}
+
+      {/* ── 顶栏菜单触发方式 ── */}
+      {matchesPref(['顶栏菜单', '下拉菜单', '右上角', '点击展开', '悬浮展开', '触发方式', 'hover'], 'headerDropdownTrigger') && (
+      <PreferenceControl path="headerDropdownTrigger">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          顶栏菜单触发方式
+          <Tooltip content="控制顶栏任务、通知、收藏、主题和用户菜单；点击模式下再次点击可收起" position="right">
+            <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
+          </Tooltip>
+        </span>
+        <RadioGroup
+          type="button"
+          value={preferences.headerDropdownTrigger ?? 'click'}
+          onChange={(e) => setPreferences({ headerDropdownTrigger: e.target.value as HeaderDropdownTrigger })}
+        >
+          <Radio value="click">点击</Radio>
+          <Radio value="hover">悬浮</Radio>
+        </RadioGroup>
       </div>
       </PreferenceControl>
       )}
