@@ -100,8 +100,8 @@ const OBJECT_ACL_PROVIDERS = Object.keys(FILE_OBJECT_ACL_SUPPORT) as FileStorage
 const ACCESS_STRATEGY_HINTS: Record<FileAccessStrategy, string> = {
   proxy: '所有下载都经过服务端，适合私有文件；上传始终经服务端或直传通道，本项只影响下载地址。',
   presigned: '按需签发限时云直链，适合私有文件；本地磁盘 / SFTP 不支持。',
-  'public-object': '上传时给对象设置公共读 ACL；要求 Bucket 未开启「阻止公共访问」。',
-  'public-bucket': 'Bucket 本身为公共读，对象保持「继承 Bucket」；要求 Bucket 未开启「阻止公共访问」。',
+  'public-object': '按对象的公共读或公共读写权限生成直链，要求云端允许公共访问。',
+  'public-bucket': '对象继承 Bucket 权限。保存时探测 Bucket 是否允许公开读取。',
   'public-domain': '通过 CDN / 自定义域名提供永久直链，Bucket 可保持私有；需要在下方填写访问域名。',
 };
 
@@ -114,6 +114,35 @@ function accessStrategiesFor(provider: FileStorageProvider): FileAccessStrategy[
       if (strategy === 'public-object') return Boolean(FILE_OBJECT_ACL_SUPPORT[provider]);
       return Boolean(FILE_BUCKET_ACCESS_SUPPORT[provider]?.probe);
     });
+}
+
+function publicDownloadStrategyFor(acl: FileObjectAcl): 'public-bucket' | 'public-object' | undefined {
+  if (acl === 'default') return 'public-bucket';
+  if (acl === 'public-read' || acl === 'public-read-write') return 'public-object';
+}
+
+function DownloadStrategyField({ provider }: Readonly<{ provider: FileStorageProvider }>) {
+  const { values = {} } = useFormState<FileStorageConfigFormValues>();
+  const acl = values.objectAcl ?? 'default';
+  const strategy = values.accessStrategy ?? 'proxy';
+  const publicStrategy = publicDownloadStrategyFor(acl);
+  const hint = strategy === 'public-object' && publicStrategy === 'public-bucket'
+    ? `当前读写权限为「继承 Bucket」。请改选「${FILE_ACCESS_STRATEGY_LABELS['public-bucket']}」。`
+    : ACCESS_STRATEGY_HINTS[strategy];
+
+  return (
+    <Form.Select field="accessStrategy" label="下载方式" style={{ width: '100%' }} extraText={hint}>
+      {accessStrategiesFor(provider).map((option) => (
+        <Select.Option
+          key={option}
+          value={option}
+          disabled={(option === 'public-object' || option === 'public-bucket') && option !== publicStrategy}
+        >
+          {FILE_ACCESS_STRATEGY_LABELS[option]}
+        </Select.Option>
+      ))}
+    </Form.Select>
+  );
 }
 
 function resolveEffectivePublic(
@@ -304,7 +333,6 @@ export default function FileStorageConfigsPage() {
   });
   const { tableProps, filterQuery } = page;
   const [formProvider, setFormProvider] = useState<FileStorageProvider>('local');
-  const [formStrategy, setFormStrategy] = useState<FileAccessStrategy>('proxy');
   const [formIsDefault, setFormIsDefault] = useState(false);
   const [bucketAccess, setBucketAccess] = useState<FileBucketAccessInfo | null>(null);
   const [bucketAccessError, setBucketAccessError] = useState<string | null>(null);
@@ -434,7 +462,6 @@ export default function FileStorageConfigsPage() {
     }
     setBucketAccessError(modal.editing.bucketAccessError ?? null);
     setFormProvider(modal.editing.provider);
-    setFormStrategy(modal.editing.accessStrategy ?? 'proxy');
     setFormIsDefault(modal.editing.isDefault);
     const acl = modal.editing.bucketAcl ?? null;
     const blockPublicAccess = modal.editing.bucketBlockPublicAccess ?? null;
@@ -464,7 +491,6 @@ export default function FileStorageConfigsPage() {
     formRevision.current += 1;
     corsProbe.reset();
     setFormProvider('local');
-    setFormStrategy('proxy');
     setFormIsDefault(false);
     setBucketAccess(null);
     setBucketAccessError(null);
@@ -479,7 +505,6 @@ export default function FileStorageConfigsPage() {
       if (input) corsProbe.mutate({ body: input });
     }
     setFormProvider(config.provider);
-    setFormStrategy(config.accessStrategy ?? 'proxy');
     setFormIsDefault(config.isDefault);
     modal.openEdit(config);
   };
@@ -917,7 +942,6 @@ export default function FileStorageConfigsPage() {
                   const currentStrategy = modal.formApi.current?.getValue('accessStrategy') as FileAccessStrategy | undefined;
                   if (currentStrategy && !accessStrategiesFor(next).includes(currentStrategy)) {
                     modal.formApi.current?.setValue('accessStrategy', 'proxy');
-                    setFormStrategy('proxy');
                   }
                 }}
                 placeholder="请选择存储类型"
@@ -1231,6 +1255,14 @@ export default function FileStorageConfigsPage() {
               field="objectAcl"
               label="读写权限"
               type="button"
+              onChange={(event) => {
+                const form = modal.formApi.current;
+                const current = form?.getValue('accessStrategy');
+                if (current !== 'public-object' && current !== 'public-bucket') return;
+                const next = publicDownloadStrategyFor(event.target.value as FileObjectAcl);
+                if (next && !accessStrategiesFor(formProvider).includes(next)) return;
+                form?.setValue('accessStrategy', next ?? 'proxy');
+              }}
               extraText={formProvider === 's3'
                 ? '上传文件将按此权限设置对象 ACL。注意：AWS S3 新建桶默认禁用 ACL（Bucket owner enforced），启用前请先在桶设置中开启；MinIO / Cloudflare R2 不支持对象 ACL，请保持「继承 Bucket」。'
                 : '上传文件将按此权限设置对象 ACL；「继承 Bucket」表示不单独指定、跟随 Bucket 权限。公共读 / 公共读写存在数据泄露风险，请谨慎选择。'}
@@ -1249,17 +1281,7 @@ export default function FileStorageConfigsPage() {
 
           <Row gutter={16}>
             <Col span={24}>
-              <Form.Select
-                field="accessStrategy"
-                label="下载方式"
-                style={{ width: '100%' }}
-                extraText={ACCESS_STRATEGY_HINTS[formStrategy]}
-                onChange={(value) => setFormStrategy(value as FileAccessStrategy)}
-              >
-                {accessStrategiesFor(formProvider).map((strategy) => (
-                  <Select.Option key={strategy} value={strategy}>{FILE_ACCESS_STRATEGY_LABELS[strategy]}</Select.Option>
-                ))}
-              </Form.Select>
+              <DownloadStrategyField provider={formProvider} />
             </Col>
           </Row>
           <Row gutter={16}>

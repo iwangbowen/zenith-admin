@@ -264,7 +264,7 @@ export const RATE_LIMIT_BAN_DURATION_OPTIONS: Array<{ value: number; label: stri
 export const FILE_ACCESS_STRATEGY_LABELS: Record<FileAccessStrategy, string> = {
   proxy: '服务端代理',
   presigned: '临时签名直链',
-  'public-object': '公开直链（对象 ACL）',
+  'public-object': '公开直链（对象公共读）',
   'public-bucket': '公开直链（Bucket 公共读）',
   'public-domain': '公开直链（自定义域名 / CDN）',
 };

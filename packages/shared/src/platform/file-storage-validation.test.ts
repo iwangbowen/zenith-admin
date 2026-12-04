@@ -41,7 +41,11 @@ describe('file storage access strategy validation', () => {
   });
 
   it('requires a public object ACL for public-object', () => {
-    expect(createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-object', objectAcl: 'default' }).success).toBe(false);
+    const inherited = createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-object', objectAcl: 'default' });
+    expect(inherited.error?.issues).toContainEqual(expect.objectContaining({
+      path: ['accessStrategy'],
+      message: expect.stringContaining('公开直链（Bucket 公共读）'),
+    }));
     expect(createFileStorageConfigSchema.safeParse({ ...ossBase, accessStrategy: 'public-object', objectAcl: 'public-read' }).success).toBe(true);
   });
 

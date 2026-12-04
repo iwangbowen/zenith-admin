@@ -183,7 +183,10 @@ function addAccessStrategyIssues(data: Partial<FileStorageConfigBase>, ctx: z.Re
     if (!supportedAcls) {
       ctx.addIssue({ code: 'custom', message: '该存储类型不支持对象 ACL，不能使用对象公共读直链', path: ['accessStrategy'] });
     } else if (!['public-read', 'public-read-write'].includes(data.objectAcl ?? 'default')) {
-      ctx.addIssue({ code: 'custom', message: '对象公共读直链要求读写权限为 public-read 或 public-read-write', path: ['objectAcl'] });
+      const message = (data.objectAcl ?? 'default') === 'default' && bucketCapability?.probe
+        ? '读写权限为「继承 Bucket」时，请选择「公开直链（Bucket 公共读）」'
+        : '公开直链（对象公共读）要求对象读写权限为「公共读」或「公共读写」';
+      ctx.addIssue({ code: 'custom', message, path: ['accessStrategy'] });
     }
   }
   if (data.accessStrategy === 'public-bucket') {
