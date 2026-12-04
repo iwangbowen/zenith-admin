@@ -52,6 +52,9 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { rememberOAuthPending } from '@/lib/oauth-pending';
 
 import { useEditModal } from '@/hooks/useEditModal';
+import { useAuth } from '@/hooks/useAuth';
+import { LOCK_SCREEN_STORAGE_KEYS } from '@/hooks/useLockScreen';
+import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { UserLoginLogsPanel, UserOperationLogsPanel } from '@/components/logs/UserLogsPanels';
 import MySignatureTab from './MySignatureTab';
@@ -73,6 +76,7 @@ const SELF_LOGS_SCOPE = { kind: 'self' } as const;
 
 interface ProfilePageProps {
   readonly user: Omit<UserType, 'password'>;
+  readonly onLogout?: () => void;
 }
 
 /** 会话并发策略生效时向用户说明：为什么会被挤下线 / 为什么新设备登不上 */
@@ -143,8 +147,10 @@ function SessionList({
   );
 }
 
-export default function ProfilePage({ user }: ProfilePageProps) {
+export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const [activeSection, setActiveSection] = useUrlTabState(['profile', 'signature', 'security', 'notifications', 'devices', 'login', 'operation', 'api-tokens', 'authorized-apps'] as const, 'profile');
+  const { logout, parkedAccounts, impersonation, endImpersonation } = useAuth();
+  const confirmLogout = useOptionalPreferences()?.preferences.confirmLogout ?? true;
 
   // ─── 基本信息 ────────────────────────────────────────────────────────────────
   const { options: genderOptions } = useDictItems('user_gender');
@@ -333,6 +339,29 @@ export default function ProfilePage({ user }: ProfilePageProps) {
     Toast.success('头像已更新');
   }
 
+  function handleLogoutClick() {
+    if (impersonation) {
+      for (const key of LOCK_SCREEN_STORAGE_KEYS) localStorage.removeItem(key);
+      void endImpersonation();
+      return;
+    }
+    const doLogout = () => { (onLogout ?? logout)(); };
+    if (!confirmLogout) {
+      doLogout();
+      return;
+    }
+    const nextAccount = parkedAccounts[0];
+    confirmDanger({
+      title: '确认退出',
+      content: nextAccount
+        ? `确定要退出当前账号吗？退出后将切换到「${nextAccount.nickname || nextAccount.username}」。`
+        : '确定要退出登录吗？',
+      okText: '退出',
+      cancelText: '取消',
+      onOk: doLogout,
+    });
+  }
+
   // ─── 静态配置 ────────────────────────────────────────────────────────────────
 
   return (
@@ -350,7 +379,18 @@ export default function ProfilePage({ user }: ProfilePageProps) {
               tab={<span className="profile-tab-label"><UserRound size={14} /><span>基本信息</span></span>}
             >
               <div className="profile-section">
-                  <div className="section-title">基本信息</div>
+                  <div className="profile-section-header">
+                    <div className="section-title" style={{ margin: 0 }}>基本信息</div>
+                    <Button
+                      type="danger"
+                      theme="light"
+                      size="small"
+                      icon={<LogOut size={14} />}
+                      onClick={handleLogoutClick}
+                    >
+                      {impersonation ? `结束模拟并返回 ${impersonation.operatorUsername}` : '退出登录'}
+                    </Button>
+                  </div>
                     <div className="profile-basic-overview">
                       <div className="avatar-column">
                         <button

@@ -222,7 +222,7 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
         <Route path="/" element={<Suspense fallback={<PageLoading />}><AdminLayout user={user} onLogout={logout} menus={menus} /></Suspense>}>
         {/* 固定路由 */}
         <Route index element={<HomeEntry />} />
-        <Route path="profile" element={<RouteSuspense><ProfilePage user={user} /></RouteSuspense>} />
+        <Route path="profile" element={<RouteSuspense><ProfilePage user={user} onLogout={logout} /></RouteSuspense>} />
         <Route path="announcements" element={<RouteSuspense><AnnouncementsPage /></RouteSuspense>} />
         <Route path="inbox" element={<RouteSuspense><InboxPage /></RouteSuspense>} />
         <Route path="search" element={<RouteSuspense><GlobalSearchPage /></RouteSuspense>} />

@@ -67,6 +67,14 @@
   margin-bottom: 20px;
 }
 
+.profile-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
 /* MFA 因子：无外框裸列表，避免单条因子呈现为卡片 */
 .mfa-list {
   overflow: hidden;
