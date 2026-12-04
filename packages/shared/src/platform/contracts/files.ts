@@ -191,6 +191,7 @@ export const storageObjectContentQuery = z.object({
 
 /** 存储浏览请求体中的存储配置 ID */
 const storageConfigIdBody = z.coerce.number().int().positive().meta({ description: '存储配置 ID', example: 1 });
+const optionalStorageConfigIdBody = z.int().positive().optional().meta({ description: '存储配置 ID', example: 1 });
 
 export const registerStorageObjectSchema = z.object({
   storageConfigId: storageConfigIdBody,
@@ -304,7 +305,7 @@ export const quickUploadSchema = z.object({
   fileSize: z.int().nonnegative(),
   mimeType: z.string().max(128).optional(),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/i),
-  storageConfigId: z.int().positive().optional(),
+  storageConfigId: optionalStorageConfigIdBody,
   duplicatePolicy: z.enum(FILE_UPLOAD_DUPLICATE_POLICIES).optional(),
 });
 
