@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { auditFieldsSchema, dateRangeQuery, entityStatusQuery, entityStatusSchema, idParam, paginated, paginationQuery } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { FILE_ACCESS_STRATEGIES, FILE_BUCKET_ACLS, FILE_OBJECT_ACLS, FILE_STORAGE_PROVIDERS, FILE_UPLOAD_MODES } from '../constants';
-import { configureOssUploadCorsSchema, configureUploadCorsSchema, createFileStorageConfigSchema, probeOssUploadCorsSchema, probeUploadCorsSchema, updateFileStorageConfigSchema } from '../validation';
+import { configureOssUploadCorsSchema, configureUploadCorsSchema, createFileStorageConfigSchema, probeOssUploadCorsSchema, probeUploadCorsSchema, updateFileStorageConfigSchema, updateUploadCorsOriginsSchema } from '../validation';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -108,6 +108,17 @@ export const ossUploadCorsResultSchema = z.object({
   message: z.string(),
 }).meta({ id: 'OssUploadCorsResult' });
 
+const uploadCorsRulesSchema = z.object({
+  revision: z.string(),
+  ruleLimit: z.int().positive(),
+  rules: z.array(z.object({
+    origins: z.array(z.string()),
+    methods: z.array(z.string()),
+    allowedHeaders: z.array(z.string()),
+    exposedHeaders: z.array(z.string()),
+  })),
+}).meta({ id: 'UploadCorsRules' });
+
 export const updateFileBucketAccessSchema = z.object({
   acl: z.enum(FILE_BUCKET_ACLS).optional(),
   blockPublicAccess: z.boolean().optional(),
@@ -136,6 +147,8 @@ export const fileStorageConfigContract = defineContract('/api/file-storage-confi
   configureOssUploadCors: op.put('/oss-upload-cors', { access: { permission: 'system:file:config:bucket-access' }, audit: { description: '配置 OSS 浏览器直传 CORS', recordBody: false }, body: configureOssUploadCorsSchema, response: z.object({ changed: z.boolean() }), summary: '为当前网页来源配置 OSS 浏览器直传 CORS' }),
   probeUploadCors: op.post('/test/upload-cors', { access: { permission: ['system:file:config:create', 'system:file:config:update', 'system:file:config:test', 'system:file:config:bucket-access'] }, body: probeUploadCorsSchema, response: ossUploadCorsResultSchema, summary: '探测云存储浏览器直传 CORS' }),
   configureUploadCors: op.put('/upload-cors', { access: { permission: 'system:file:config:bucket-access' }, audit: { description: '配置浏览器直传 CORS', recordBody: false }, body: configureUploadCorsSchema, response: z.object({ changed: z.boolean() }), summary: '为当前网页来源配置浏览器直传 CORS' }),
+  readUploadCorsRules: op.post('/upload-cors/rules', { access: { permission: 'system:file:config:bucket-access' }, body: configureUploadCorsSchema, response: uploadCorsRulesSchema, summary: '读取云存储 CORS 规则' }),
+  updateUploadCorsOrigins: op.put('/upload-cors/rules', { access: { permission: 'system:file:config:bucket-access' }, audit: { description: '编辑云存储 CORS 来源', recordBody: false }, body: updateUploadCorsOriginsSchema, response: z.object({ changed: z.boolean() }), summary: '更新云存储 CORS 规则的允许来源' }),
   detail: op.get('/{id}', { access: { permission: 'system:file:config' }, params: idParam, response: fileStorageConfigSchema, summary: '存储配置详情' }),
   probeDraftBucketAccess: op.post('/test/bucket-access/probe', { access: { permission: 'system:file:config:create' }, body: createFileStorageConfigSchema, response: fileBucketAccessInfoSchema, summary: '探测新配置的 Bucket 访问权限' }),
   updateDraftBucketAccess: op.put('/test/bucket-access', { access: { permission: 'system:file:config:bucket-access' }, audit: { description: '修改新配置的 Bucket 访问权限', recordBody: false }, body: updateDraftFileBucketAccessSchema, response: fileBucketAccessInfoSchema, summary: '修改新配置的 Bucket 访问权限' }),

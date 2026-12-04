@@ -6,6 +6,8 @@ import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/op
 import {
   configureOssUploadCors,
   configureStorageUploadCors,
+  readUploadCorsRules,
+  saveUploadCorsOrigins,
   listFileStorageConfigs,
   getDefaultFileStorageConfig,
   createFileStorageConfig,
@@ -70,6 +72,17 @@ const configureUploadCorsRoute = defineContractRoute(fileStorageConfigContract.c
     return c.json(okBody(result), 200);
   },
 });
+const readUploadCorsRulesRoute = defineContractRoute(fileStorageConfigContract.readUploadCorsRules, {
+  handler: async (c) => c.json(okBody(await readUploadCorsRules(c.req.valid('json'))), 200),
+});
+const updateUploadCorsOriginsRoute = defineContractRoute(fileStorageConfigContract.updateUploadCorsOrigins, {
+  handler: async (c) => {
+    const { before, after, changed, provider, storageName } = await saveUploadCorsOrigins(c.req.valid('json'));
+    setAuditBeforeData(c, { provider, storageName, origins: before });
+    setAuditAfterData(c, { provider, storageName, origins: after });
+    return c.json(okBody({ changed }), 200);
+  },
+});
 const probeDraftBucketAccessRoute = defineContractRoute(fileStorageConfigContract.probeDraftBucketAccess, {
   handler: async (c) => c.json(okBody(await probeDraftFileStorageConfigBucketAccess(c.req.valid('json'))), 200),
 });
@@ -114,7 +127,7 @@ mountCrud(fileStorageConfigsRouter, fileStorageConfigContract,
     remove: deleteFileStorageConfig,
   },
   {},
-  [defaultRoute, testRoute, testExistingRoute, probeOssUploadCorsRoute, configureOssUploadCorsRoute, probeUploadCorsRoute, configureUploadCorsRoute, probeDraftBucketAccessRoute, updateDraftBucketAccessRoute, setDefaultRoute, probeBucketAccessRoute, updateBucketAccessRoute],
+  [defaultRoute, testRoute, testExistingRoute, probeOssUploadCorsRoute, configureOssUploadCorsRoute, probeUploadCorsRoute, configureUploadCorsRoute, readUploadCorsRulesRoute, updateUploadCorsOriginsRoute, probeDraftBucketAccessRoute, updateDraftBucketAccessRoute, setDefaultRoute, probeBucketAccessRoute, updateBucketAccessRoute],
 );
 
 export default fileStorageConfigsRouter;

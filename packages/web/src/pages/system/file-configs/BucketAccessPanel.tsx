@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { Globe, Lock, RefreshCw, ShieldAlert, ShieldCheck, ShieldQuestion, TriangleAlert } from 'lucide-react';
 import { FILE_BUCKET_ACL_LABELS, type FileBucketAccessInfo, type fileStorageConfigContract } from '@zenith/shared/platform';
 import type { OutputOf } from '@zenith/shared/core';
@@ -43,6 +43,8 @@ export interface BucketAccessPanelProps extends BucketAccessBaseProps {
   onMakePublicRead: () => void;
   onToggleBlockPublicAccess: (next: boolean) => void;
   onConfigureCors: () => void;
+  onEditCors: () => void;
+  editingCors: boolean;
 }
 
 type Tone = 'private' | 'public' | 'unknown';
@@ -188,6 +190,8 @@ export function BucketAccessPanel({
   onMakePublicRead,
   onToggleBlockPublicAccess,
   onConfigureCors,
+  onEditCors,
+  editingCors,
 }: Readonly<BucketAccessPanelProps>) {
   const known = isKnown(info, error);
   const tone = toneOf(info, error);
@@ -277,9 +281,14 @@ export function BucketAccessPanel({
               title="允许当前站点直传"
               description={cors.serviceLevel ? '规则应用于存储账号的 Blob 服务，影响其中所有容器。' : '将当前站点的直传规则合并到 Bucket，保留已有规则。'}
               action={(
-                <Button size="small" disabled={!canManage || busy || cors.result?.status === 'allowed'} onClick={onConfigureCors}>
-                  配置 CORS
-                </Button>
+                <Space className="bucket-access-action__buttons" spacing={8}>
+                  <Button size="small" disabled={!canManage || busy || cors.result?.status === 'allowed'} onClick={onConfigureCors}>
+                    配置 CORS
+                  </Button>
+                  <Button size="small" disabled={!canManage || busy} loading={editingCors} onClick={onEditCors}>
+                    编辑来源域名
+                  </Button>
+                </Space>
               )}
             />
           </section>

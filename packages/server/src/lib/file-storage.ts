@@ -761,6 +761,7 @@ export function isMissingStorageCors(error: unknown) {
 /** 读取规则并保留写回所需的云端选项。 */
 export async function loadStorageBucketCors(config: FileStorageConfigRow): Promise<{
   rules: unknown;
+  versionData?: unknown;
   write: (rules: Record<string, unknown>[]) => Promise<unknown>;
 }> {
   switch (config.provider) {
@@ -794,7 +795,7 @@ export async function loadStorageBucketCors(config: FileStorageConfigRow): Promi
       const data = await new Promise<import('cos-nodejs-sdk-v5').GetBucketCorsResult>((resolve, reject) => {
         client.getBucketCors(params, (error, result) => error ? reject(error) : resolve(result));
       });
-      return { rules: data.CORSRules, write: (rules) => new Promise((resolve, reject) => {
+      return { rules: data.CORSRules, versionData: data.ResponseVary, write: (rules) => new Promise((resolve, reject) => {
         client.putBucketCors({ ...params, CORSRules: rules as import('cos-nodejs-sdk-v5').CORSRule[], ResponseVary: data.ResponseVary },
           (error, result) => error ? reject(error) : resolve(result));
       }) };

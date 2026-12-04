@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { partialForUpdate, validateTypedAlertDelivery, webhookUrlSchema } from '../core/validation';
 import { CRON_JOB_STATUSES, FILE_ACCESS_STRATEGIES, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_SUPPORT, FILE_UPLOAD_MODES, MASK_TYPES, MONITOR_ALERT_HANDLE_STATUSES, MONITOR_ALERT_LEVELS, MONITOR_ALERT_OPERATORS, MONITOR_HISTORY_RANGES, MONITOR_METRICS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS, REGION_LEVELS, SQL_MONITOR_QUERY_SORTS, SQL_MONITOR_QUERY_SORT_OPTIONS, SQL_MONITOR_SESSION_ACTIONS, SYSTEM_SCHEDULER_ALERT_CHANNELS, UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES, USER_FEEDBACK_CATEGORIES, USER_FEEDBACK_STATUSES } from './constants';
 import { entityStatusSchema, keywordQuery, queryEnum } from '../core/api-schemas';
+import { stableStringify } from '../core/json';
 
 // ─── 字典 Schema ──────────────────────────────────────────────────────────────
 export const createDictSchema = z.object({
@@ -159,7 +160,7 @@ export function parseUploadCorsTarget(input: { provider: unknown }) {
 }
 
 export function sameUploadCorsTarget(left: UploadCorsTarget, right: UploadCorsTarget) {
-  return JSON.stringify(left) === JSON.stringify(right);
+  return stableStringify(left) === stableStringify(right);
 }
 
 export const probeUploadCorsSchema = z.object({
@@ -284,6 +285,22 @@ export const configureUploadCorsSchema = z.discriminatedUnion('target', [
   probeUploadCorsSchema.extend({ target: z.literal('saved'), id: z.int().positive() }),
   z.object({ target: z.literal('draft'), origin: probeUploadCorsSchema.shape.origin, config: createFileStorageConfigSchema }),
 ]);
+
+export function isStorageCorsOrigin(value: string) {
+  if (value === '*') return true;
+  if (value.split('*').length > 2 || !/^https?:\/\/[^/?#\\\s]+$/i.test(value)) return false;
+  const literal = value.endsWith(':*') ? `${value.slice(0, -1)}443` : value.replace('*', 'wildcard');
+  if (!URL.canParse(literal)) return false;
+  const url = new URL(literal);
+  return !url.username && !url.password && url.pathname === '/';
+}
+
+export const updateUploadCorsOriginsSchema = z.object({
+  destination: configureUploadCorsSchema,
+  revision: z.string().regex(/^[a-f0-9]{64}$/),
+  origins: z.array(z.array(z.string().trim().min(1).max(512))).min(1).max(100)
+    .refine((rules) => rules.some((rule) => rule.length > 0), '请至少保留一条包含来源的 CORS 规则'),
+});
 
 // ─── 分片上传 ─────────────────────────────────────────────────────────────────
 export const initChunkUploadSchema = z.object({

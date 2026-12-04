@@ -140,6 +140,14 @@ export function useConfigureUploadCors() {
   return useApiMutation(fileStorageConfigContract.configureUploadCors);
 }
 
+export function useReadUploadCorsRules() {
+  return useApiMutation(fileStorageConfigContract.readUploadCorsRules);
+}
+
+export function useUpdateUploadCorsOrigins() {
+  return useApiMutation(fileStorageConfigContract.updateUploadCorsOrigins);
+}
+
 /** Bucket 权限探测 / 修改会同时改变详情中的云端状态字段，精确失效列表与当前详情 */
 export function useProbeFileStorageConfigBucketAccess() {
   return useApiMutation(fileStorageConfigContract.probeBucketAccess, {

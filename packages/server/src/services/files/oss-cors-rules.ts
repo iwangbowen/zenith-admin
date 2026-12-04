@@ -29,9 +29,7 @@ function xmlField(name: string, value: string) {
 
 /** 返回合并后的完整配置。null 表示已有可用规则。 */
 export function mergeOssUploadCorsRule(current: unknown, origin: string): string | null {
-  const parsed = ossCorsConfiguration.safeParse(current === null ? { CORSRule: [], ResponseVary: 'true' } : current);
-  if (!parsed.success) throw new HTTPException(400, { message: '无法识别现有 OSS CORS 配置，请在 OSS 控制台检查规则。' });
-  const config = parsed.data;
+  const config = readOssCorsConfiguration(current);
   const rules = [...config.CORSRule];
   const matchIndex = rules.findIndex((rule) => rule.AllowedMethod.includes('PUT')
     && rule.AllowedOrigin.some((pattern) => matchesCorsPattern(pattern, origin)));
@@ -50,9 +48,20 @@ export function mergeOssUploadCorsRule(current: unknown, origin: string): string
     rules[matchIndex] = updatedRule;
   } else rules.splice(matchIndex, 0, updatedRule);
 
+  return writeOssCorsConfiguration({ ...config, CORSRule: rules });
+}
+
+export function readOssCorsConfiguration(current: unknown) {
+  const parsed = ossCorsConfiguration.safeParse(current === null ? { CORSRule: [], ResponseVary: 'true' } : current);
+  if (!parsed.success) throw new HTTPException(400, { message: '无法识别现有 OSS CORS 配置，请在 OSS 控制台检查规则。' });
+  return parsed.data;
+}
+
+export function writeOssCorsConfiguration(config: { CORSRule: Record<string, unknown>[]; ResponseVary?: string }) {
+  const rules = config.CORSRule;
   if (rules.length > 20) throw new HTTPException(400, { message: 'OSS Bucket 已达到 20 条 CORS 规则上限，请先在 OSS 控制台合并规则。' });
   const xml = rules.map((rule) => `<CORSRule>${Object.entries(rule).flatMap(([name, value]) => (
-    value === undefined ? [] : [value].flat().map((entry) => xmlField(name, entry))
+    value === undefined ? [] : [value].flat().map((entry) => xmlField(name, String(entry)))
   )).join('')}</CORSRule>`).join('');
   const vary = config.ResponseVary === undefined ? '' : xmlField('ResponseVary', config.ResponseVary);
   const document = `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration>${xml}${vary}</CORSConfiguration>`;

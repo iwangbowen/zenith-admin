@@ -1,19 +1,19 @@
-import type { QueryOutputOf } from '@zenith/shared/core';
+import { stableStringify, type QueryOutputOf } from '@zenith/shared/core';
 import { listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { clearDefaultFlag as clearTableDefaultFlag } from '../../lib/default-flag';
 import { fileStorageConfigs, managedFiles, uploadSessions, type FileStorageConfigRow } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
-import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, type configureOssUploadCorsSchema, type configureUploadCorsSchema, type FileBucketAcl, type UploadCorsTarget } from '@zenith/shared/platform';
+import { createFileStorageConfigSchema, FILE_BUCKET_ACCESS_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, type configureOssUploadCorsSchema, type configureUploadCorsSchema, type updateUploadCorsOriginsSchema, type FileBucketAcl, type UploadCorsTarget } from '@zenith/shared/platform';
 import type { z } from '@hono/zod-openapi';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { getBucketAccessInfo, setBucketAccessInfo, uploadObjectByConfig, deleteObjectByConfig, requestOssBucketCors, loadStorageBucketCors } from '../../lib/file-storage';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
-import { mergeOssUploadCorsRule } from './oss-cors-rules';
-import { mergeStorageCorsRules } from './storage-cors-rules';
+import { mergeOssUploadCorsRule, readOssCorsConfiguration, writeOssCorsConfiguration } from './oss-cors-rules';
+import { mergeStorageCorsRules, readStorageCorsRules, updateStorageCorsOrigins } from './storage-cors-rules';
 
 type StorageInput = z.infer<typeof createFileStorageConfigSchema>;
 
@@ -450,10 +450,7 @@ export async function configureOssUploadCors(input: z.output<typeof configureOss
   const { ossBucket, ossEndpoint, origin } = input;
   const storage = input.target === 'saved' ? await getSavedOssCorsTarget(input.id, ossEndpoint, ossBucket) : input;
   return withStorageCorsLock(`oss:${ossBucket}`, async () => {
-    const current = await requestOssBucketCors(storage).catch((err: unknown) => {
-      if (err instanceof Error && 'code' in err && err.code === 'NoSuchCORSConfiguration') return null;
-      throw new HTTPException(400, { message: '读取 OSS CORS 失败，请检查存储连接及 oss:GetBucketCors 权限。' });
-    });
+    const current = await readOssBucketCors(storage);
     const merged = mergeOssUploadCorsRule(current, origin);
     if (merged === null) return { changed: false };
     await requestOssBucketCors(storage, merged).catch(() => {
@@ -463,7 +460,14 @@ export async function configureOssUploadCors(input: z.output<typeof configureOss
   });
 }
 
-async function withStorageCorsLock(scope: string, change: () => Promise<{ changed: boolean }>) {
+function readOssBucketCors(storage: Parameters<typeof requestOssBucketCors>[0]) {
+  return requestOssBucketCors(storage).catch((err: unknown) => {
+    if (err instanceof Error && 'code' in err && err.code === 'NoSuchCORSConfiguration') return null;
+    throw new HTTPException(400, { message: '读取 OSS CORS 失败，请检查存储连接及 oss:GetBucketCors 权限。' });
+  });
+}
+
+async function withStorageCorsLock<T>(scope: string, change: () => Promise<T>): Promise<T> {
   const key = `file-storage:cors:${scope}`;
   const token = randomUUID();
   if (!await redis.set(key, token, 'EX', 60, 'NX')) {
@@ -490,7 +494,7 @@ function uploadCorsScope(target: UploadCorsTarget): string {
   }
 }
 
-export async function configureStorageUploadCors(input: z.output<typeof configureUploadCorsSchema>) {
+async function resolveUploadCorsStorage(input: z.output<typeof configureUploadCorsSchema>) {
   const storage = input.target === 'saved'
     ? (await db.select().from(fileStorageConfigs).where(eq(fileStorageConfigs.id, input.id)).limit(1))[0]
     : toDraftStorageConfig(input.config);
@@ -501,21 +505,72 @@ export async function configureStorageUploadCors(input: z.output<typeof configur
   if (input.target === 'saved' && !sameUploadCorsTarget(destination, input.storage)) {
     throw new HTTPException(409, { message: '上传目标已变更，请先保存文件配置，再配置 CORS。' });
   }
+  return { storage, destination };
+}
+
+function loadCloudCorsRules(storage: FileStorageConfigRow) {
+  return loadStorageBucketCors(storage).catch(() => {
+    throw new HTTPException(400, { message: '读取云存储 CORS 失败，请确认端点支持规则管理并检查读取权限。' });
+  });
+}
+
+function corsWriteFailed(): never {
+  throw new HTTPException(400, { message: '写入云存储 CORS 失败，请检查规则写入权限和来源格式。' });
+}
+
+export async function configureStorageUploadCors(input: z.output<typeof configureUploadCorsSchema>) {
+  const { storage, destination } = await resolveUploadCorsStorage(input);
   if (destination.provider === 'oss') {
     return configureOssUploadCors(input.target === 'saved'
       ? { ...destination, origin: input.origin, target: 'saved', id: input.id }
       : { ...destination, origin: input.origin, target: 'draft', ossRegion: storage.ossRegion!, ossAccessKeyId: storage.ossAccessKeyId!, ossAccessKeySecret: storage.ossAccessKeySecret! });
   }
   return withStorageCorsLock(`${destination.provider}:${uploadCorsScope(destination)}`, async () => {
-    const current = await loadStorageBucketCors(storage).catch(() => {
-      throw new HTTPException(400, { message: '读取云存储 CORS 失败，请确认端点支持规则管理并检查读取权限。' });
-    });
+    const current = await loadCloudCorsRules(storage);
     const merged = mergeStorageCorsRules(destination.provider, current.rules, input.origin);
     if (merged === null) return { changed: false };
-    await current.write(merged).catch(() => {
-      throw new HTTPException(400, { message: '写入云存储 CORS 失败，请检查规则写入权限或在云存储控制台配置。' });
-    });
+    await current.write(merged).catch(corsWriteFailed);
     return { changed: true };
+  });
+}
+
+async function readStorageCorsSnapshot(storage: FileStorageConfigRow, destination: UploadCorsTarget) {
+  const current = destination.provider === 'oss'
+    ? await readOssBucketCors(storage).then((raw) => {
+      const { CORSRule, ResponseVary } = readOssCorsConfiguration(raw);
+      return { rules: CORSRule, versionData: ResponseVary, write: async (rules: Record<string, unknown>[]) => {
+        const xml = writeOssCorsConfiguration({ CORSRule: rules, ResponseVary });
+        await requestOssBucketCors(storage, xml).catch(corsWriteFailed);
+      } };
+    })
+    : await loadCloudCorsRules(storage);
+  const { rules, ruleLimit } = readStorageCorsRules(destination.provider, current.rules);
+  const revision = createHash('sha256').update(stableStringify([destination, current.rules, current.versionData])).digest('hex');
+  return { current, revision, ruleLimit, rules: rules.map(({ rule: _, ...view }) => view) };
+}
+
+export async function readUploadCorsRules(input: z.output<typeof configureUploadCorsSchema>) {
+  const { storage, destination } = await resolveUploadCorsStorage(input);
+  const { revision, ruleLimit, rules } = await readStorageCorsSnapshot(storage, destination);
+  return { revision, ruleLimit, rules };
+}
+
+export async function saveUploadCorsOrigins(input: z.output<typeof updateUploadCorsOriginsSchema>) {
+  const { storage, destination } = await resolveUploadCorsStorage(input.destination);
+  return withStorageCorsLock(`${destination.provider}:${uploadCorsScope(destination)}`, async () => {
+    const snapshot = await readStorageCorsSnapshot(storage, destination);
+    if (snapshot.revision !== input.revision) {
+      throw new HTTPException(409, { message: '云端 CORS 规则已更新，请重新读取后再编辑。' });
+    }
+    const merged = updateStorageCorsOrigins(destination.provider, snapshot.current.rules, input.origins);
+    const before = snapshot.rules.map((rule) => rule.origins);
+    const after = readStorageCorsRules(destination.provider, merged).rules.map((rule) => rule.origins);
+    const changed = stableStringify(before) !== stableStringify(input.origins);
+    if (changed) await snapshot.current.write(merged).catch((err: unknown) => {
+      if (err instanceof HTTPException) throw err;
+      corsWriteFailed();
+    });
+    return { before, after, changed, provider: destination.provider, storageName: uploadCorsScope(destination) };
   });
 }
 

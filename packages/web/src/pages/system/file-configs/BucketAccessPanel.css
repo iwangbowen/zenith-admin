@@ -191,8 +191,19 @@
   min-width: 0;
 }
 
-.bucket-access-action > .semi-button {
+.bucket-access-action > .semi-button,
+.bucket-access-action__buttons {
   flex: none;
+}
+
+.upload-cors-editor-rule {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.upload-cors-editor-rule > .semi-button {
+  justify-self: start;
 }
 
 .bucket-access-lock {

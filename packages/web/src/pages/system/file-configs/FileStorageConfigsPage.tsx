@@ -2,6 +2,7 @@ import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Radio, Row, Select, Space, Switch, Tag, Toast, Tooltip, Typography, useFormState } from '@douyinfe/semi-ui';
 import { PlugZap } from 'lucide-react';
+import type { BodyOf, OutputOf } from '@zenith/shared/core';
 import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileBucketAcl, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileStorageConfigInput } from '@zenith/shared/platform';
 import { FILE_ACCESS_STRATEGY_LABELS, FILE_ACCESS_STRATEGY_OPTIONS, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_LABELS, FILE_OBJECT_ACL_SUPPORT, FILE_STORAGE_PROVIDER_LABELS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_UPLOAD_MODE_OPTIONS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -22,6 +23,7 @@ import {
   useProbeDraftFileStorageConfigBucketAccess,
   useProbeFileStorageConfigBucketAccess,
   useProbeUploadCors,
+  useReadUploadCorsRules,
   useSaveFileStorageConfig,
   useSetDefaultFileStorageConfig,
   useTestFileStorageConfig,
@@ -32,12 +34,19 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { BucketAccessPanel, BucketAccessSummary } from './BucketAccessPanel';
+import { UploadCorsOriginsEditor } from './UploadCorsOriginsEditor';
 
 import './FileStorageConfigsPage.css';
 
 const { Text } = Typography;
 
 type FileStorageConfigFormValues = UpdateFileStorageConfigInput;
+type UploadCorsEditorSession = {
+  loadId: number;
+  target: BodyOf<typeof fileStorageConfigContract.readUploadCorsRules>;
+  snapshot: OutputOf<typeof fileStorageConfigContract.readUploadCorsRules>;
+  probeInput: NonNullable<ReturnType<typeof uploadCorsProbeInput>>;
+};
 
 function uploadCorsProbeInput(values: object, provider: FileStorageProvider) {
   const storage = parseUploadCorsTarget({ ...values, provider });
@@ -305,6 +314,8 @@ export default function FileStorageConfigsPage() {
   const saveMutation = useSaveFileStorageConfig();
   const corsProbe = useProbeUploadCors();
   const configureCors = useConfigureUploadCors();
+  const readCorsRules = useReadUploadCorsRules();
+  const [corsEditor, setCorsEditor] = useState<UploadCorsEditorSession | null>(null);
   const statusMutation = useSaveFileStorageConfig();
   const modal = useEditModal<FileStorageConfig, FileStorageConfigFormValues, CreateFileStorageConfigInput>({
     entityName: '文件配置',
@@ -475,6 +486,7 @@ export default function FileStorageConfigsPage() {
 
   const closeEditor = () => {
     formRevision.current += 1;
+    setCorsEditor(null);
     modal.close();
   };
 
@@ -537,7 +549,8 @@ export default function FileStorageConfigsPage() {
     }
   };
 
-  const handleConfigureCors = async () => {
+  const getCorsOperationTarget = async () => {
+    const revision = formRevision.current;
     const values = modal.formApi.current?.getValues() as FileStorageConfigFormValues | undefined;
     const probeInput = uploadCorsProbeInput(values ?? {}, formProvider);
     if (!probeInput) {
@@ -552,7 +565,7 @@ export default function FileStorageConfigsPage() {
       return;
     }
     const draft = saved ? null : await getCurrentFormPayload();
-    if (!saved && !draft) return;
+    if ((!saved && !draft) || revision !== formRevision.current) return;
     const input = configureUploadCorsSchema.safeParse(saved
       ? { ...probeInput, target: 'saved', id: saved.id }
       : { origin, target: 'draft', config: draft });
@@ -560,13 +573,20 @@ export default function FileStorageConfigsPage() {
       Toast.warning('请填写完整的存储连接信息和凭据。');
       return;
     }
-    const revision = formRevision.current;
+    return { target: input.data, probeInput, revision };
+  };
+
+  const handleConfigureCors = async () => {
+    const operation = await getCorsOperationTarget();
+    if (!operation) return;
+    const { target, probeInput, revision } = operation;
+    const { storage, origin } = probeInput;
     if (!(await confirmDangerAsync({
       title: '配置浏览器直传 CORS？',
       content: `为 ${origin} 增加 PUT 直传规则。确认后立即应用到${storage.provider === 'azure' ? `存储账号 ${storage.azureAccountName} 的 Blob 服务，影响其中所有容器` : '当前 Bucket'}。`,
       okText: '确认配置',
     })) || revision !== formRevision.current) return;
-    const result = await configureCors.mutateAsync({ body: input.data }).catch(() => undefined);
+    const result = await configureCors.mutateAsync({ body: target }).catch(() => undefined);
     if (!result || revision !== formRevision.current) return;
     const verification = await corsProbe.mutateAsync({ body: probeInput }).catch(() => undefined);
     if (revision !== formRevision.current) return;
@@ -576,6 +596,22 @@ export default function FileStorageConfigsPage() {
       const message = verification?.message ?? '暂时无法确认直传 CORS，请重新探测。';
       Toast.warning(result.changed ? `云存储已接收规则。${message}` : message);
     }
+  };
+
+  const handleReadCorsRules = async () => {
+    const operation = await getCorsOperationTarget();
+    if (!operation) return;
+    const { target, probeInput, revision } = operation;
+    const snapshot = await readCorsRules.mutateAsync({ body: target }).catch(() => undefined);
+    if (snapshot && revision === formRevision.current) {
+      setCorsEditor((previous) => ({ loadId: (previous?.loadId ?? 0) + 1, target, snapshot, probeInput }));
+    }
+  };
+
+  const closeBucketPanel = () => {
+    formRevision.current += 1;
+    setCorsEditor(null);
+    setBucketPanelVisible(false);
   };
 
   const applyBucketAccess = async (input: { acl?: FileBucketAcl; blockPublicAccess?: boolean }) => {
@@ -1253,7 +1289,7 @@ export default function FileStorageConfigsPage() {
       {showBucketAccess && (
         <BucketAccessPanel
           visible={bucketPanelVisible}
-          onClose={() => setBucketPanelVisible(false)}
+          onClose={closeBucketPanel}
           info={bucketAccess}
           canManage={canManageBucketAccess}
           probeLoading={bucketProbeLoading}
@@ -1266,6 +1302,24 @@ export default function FileStorageConfigsPage() {
           onMakePublicRead={() => void handleMakePublicRead()}
           onToggleBlockPublicAccess={(next) => void handleToggleBlockPublicAccess(next)}
           onConfigureCors={() => void handleConfigureCors()}
+          onEditCors={() => void handleReadCorsRules()}
+          editingCors={readCorsRules.isPending}
+        />
+      )}
+
+      {bucketPanelVisible && corsEditor && (
+        <UploadCorsOriginsEditor
+          key={corsEditor.loadId}
+          destination={corsEditor.target}
+          snapshot={corsEditor.snapshot}
+          serviceLevel={corsEditor.probeInput.storage.provider === 'azure'}
+          reloading={readCorsRules.isPending}
+          onReload={() => void handleReadCorsRules()}
+          onClose={() => setCorsEditor(null)}
+          onSaved={() => {
+            setCorsEditor(null);
+            corsProbe.mutate({ body: corsEditor.probeInput });
+          }}
         />
       )}
 
