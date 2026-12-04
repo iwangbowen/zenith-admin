@@ -341,6 +341,7 @@ export default function FileStorageConfigsPage() {
   const formRevision = useRef(0);
   const saveMutation = useSaveFileStorageConfig();
   const corsProbe = useProbeUploadCors();
+  const saveCorsProbe = useProbeUploadCors();
   const configureCors = useConfigureUploadCors();
   const readCorsRules = useReadUploadCorsRules();
   const [corsEditor, setCorsEditor] = useState<UploadCorsEditorSession | null>(null);
@@ -431,9 +432,10 @@ export default function FileStorageConfigsPage() {
           abortSubmit();
         }
         const revision = formRevision.current;
-        const result = await corsProbe.mutateAsync({ body: input }).catch(() => undefined);
+        const result = await saveCorsProbe.mutateAsync({ body: input }).catch(() => undefined);
         if (revision !== formRevision.current) abortSubmit();
         if (result?.status === 'blocked') {
+          corsProbe.reset();
           Toast.error(`${result.message}请配置 CORS 或改用服务端中转。`);
           abortSubmit();
         }
@@ -850,6 +852,7 @@ export default function FileStorageConfigsPage() {
   const bucketCors = corsRequirements ? { ...corsRequirements, serviceLevel: formProvider === 'azure', origin: window.location.origin, result: corsProbe.data, probeFailed: corsProbe.isError } : undefined;
   const bucketProbeLoading = probeBucketMutation.isPending || probeDraftBucketMutation.isPending || corsProbe.isPending;
   const bucketUpdateLoading = updateBucketMutation.isPending || updateDraftBucketMutation.isPending || configureCors.isPending;
+  const saving = modal.modalProps.okButtonProps.loading || saveCorsProbe.isPending;
 
   return (
     <div className="page-container">
@@ -907,8 +910,8 @@ export default function FileStorageConfigsPage() {
               <Button
                 type="primary"
                 theme="solid"
-                loading={modal.modalProps.okButtonProps.loading || corsProbe.isPending || configureCors.isPending}
-                disabled={modal.modalProps.okButtonProps.disabled || corsProbe.isPending || configureCors.isPending}
+                loading={saving}
+                disabled={modal.modalProps.okButtonProps.disabled || saving || corsProbe.isPending || configureCors.isPending}
                 onClick={() => void modal.modalProps.onOk()}
               >
                 保存
