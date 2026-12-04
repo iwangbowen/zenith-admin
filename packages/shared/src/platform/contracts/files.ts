@@ -6,6 +6,7 @@ import {
   FILE_ACCESS_STRATEGIES,
   FILE_STORAGE_PROVIDERS,
   FILE_TYPE_FILTERS,
+  FILE_UPLOAD_DUPLICATE_POLICIES,
   FILE_UPLOAD_MODES,
   FILE_URL_RESULT_STRATEGIES,
   FILE_VISIBILITIES,
@@ -297,12 +298,14 @@ const directUploadPartParams = uploadIdParam.extend({
   partNumber: z.coerce.number().int().positive().meta({ description: '分片序号（从 1 计）' }),
 });
 
-/** 秒传：按内容 SHA-256 复用同存储配置下仍存在的对象 */
+/** 使用文件名、内容 SHA-256 和存储目标检查可复用文件。 */
 export const quickUploadSchema = z.object({
   fileName: z.string().min(1).max(256),
   fileSize: z.int().nonnegative(),
   mimeType: z.string().max(128).optional(),
-  contentHash: z.string().length(64),
+  contentHash: z.string().regex(/^[a-f0-9]{64}$/i),
+  storageConfigId: z.int().positive().optional(),
+  duplicatePolicy: z.enum(FILE_UPLOAD_DUPLICATE_POLICIES).optional(),
 });
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────

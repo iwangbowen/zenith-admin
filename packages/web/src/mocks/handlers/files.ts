@@ -8,6 +8,8 @@ import { abortMockUploadSession, completeMockUploadSession, initMockUploadSessio
 import { mockFileStorageConfigs, STORAGE_SECRET_FIELDS, type MockFileStorageConfig } from '@/mocks/data/system';
 import { mockDateTime } from '@/mocks/utils/date';
 import { mockResource } from '@/mocks/utils/resource';
+import { getMockSettings } from '@/mocks/data/settings';
+import { hashFileSha256 } from '@/utils/file-hash';
 
 function mockUuidV7() {
   const timeHex = Date.now().toString(16).padStart(12, '0').slice(-12);
@@ -118,18 +120,21 @@ const seedManagedFiles: Omit<ManagedFile, 'url'>[] = [
 export const mockManagedFiles: ManagedFile[] = seedManagedFiles.map((f) => ({ ...f, url: contentUrlOf(f.id) }));
 
 /** 把浏览器 File 登记为托管文件（demo 模式的 url 用占位图站，仅供渲染） */
-function registerUploadedFile(file: File): ManagedFile {
+async function registerUploadedFile(file: File): Promise<ManagedFile> {
+  const config = mockFileStorageConfigs.find((item) => item.isDefault);
+  const id = mockUuidV7();
   const uploaded: ManagedFile = {
-    id: mockUuidV7(),
-    storageConfigId: 1,
-    storageName: '本地磁盘',
-    provider: 'local',
+    id,
+    storageConfigId: config?.id ?? 1,
+    storageName: config?.name ?? '本地磁盘',
+    provider: config?.provider ?? 'local',
     originalName: file.name,
-    objectKey: `uploads/${Date.now()}-${file.name}`,
+    objectKey: `uploads/${id}-${file.name}`,
     size: file.size,
     mimeType: file.type || 'application/octet-stream',
     extension: file.name.split('.').pop() ?? '',
     visibility: 'public',
+    contentHash: await hashFileSha256(file),
     url: `https://via.placeholder.com/200?text=${encodeURIComponent(file.name)}`,
     uploaderName: 'Admin',
     createdAt: mockDateTime(),
@@ -138,6 +143,8 @@ function registerUploadedFile(file: File): ManagedFile {
   mockManagedFiles.push(uploaded);
   return uploaded;
 }
+
+const mockFileUploadChunks = new Map<string, Map<number, Blob>>();
 
 function buildBrowseResult(storageConfigId: number, path: string): StorageBrowseResult {
   const config = mockFileStorageConfigs.find((c) => c.id === storageConfigId);
@@ -262,44 +269,56 @@ export const filesHandlers = [
   mock(fileContract.browseStorage, ({ query, ok }) => ok(buildBrowseResult(query.storageConfigId, query.path ?? ''))),
 
   // 上传文件（demo 模式支持多文件）
-  mock(fileContract.upload, ({ body, ok }) => {
+  mock(fileContract.quickUpload, ({ body, ok }) => {
+    const policy = body.duplicatePolicy ?? getMockSettings('files').uploadDuplicatePolicy;
+    const storageConfigId = body.storageConfigId ?? mockFileStorageConfigs.find((item) => item.isDefault)?.id;
+    const existing = policy === 'skip' ? mockManagedFiles.find((file) => file.storageConfigId === storageConfigId
+      && file.visibility === 'public' && file.size === body.fileSize && file.originalName === body.fileName
+      && file.contentHash === body.contentHash.toLowerCase()) : undefined;
+    return ok(existing ?? null);
+  }),
+
+  mock(fileContract.upload, async ({ body, ok }) => {
     const files = body.getAll('file').filter((f): f is File => f instanceof File);
-    const uploadedFiles = files.map(registerUploadedFile);
+    const uploadedFiles = await Promise.all(files.map(registerUploadedFile));
     return ok(uploadedFiles, `成功上传 ${uploadedFiles.length} 个文件`);
   }),
 
-  mock(fileContract.uploadOne, ({ body, ok }) => {
+  mock(fileContract.uploadOne, async ({ body, ok }) => {
     const file = body.get('file');
     if (!(file instanceof File)) return badRequest('请选择要上传的文件');
-    return ok(registerUploadedFile(file), '上传成功');
+    return ok(await registerUploadedFile(file), '上传成功');
   }),
 
   // 分片上传：初始化（分片大小与服务端同一套裁定逻辑）
   mock(fileContract.uploadInit, ({ body, ok }) => {
     const session = initMockUploadSession(body, {});
+    if (session) mockFileUploadChunks.set(session.uploadId, new Map());
     return session ? ok(session) : badRequest('文件过大：超过分片上传上限');
   }),
 
   // 分片上传：上传单个分片
   mock(fileContract.uploadChunk, ({ body, ok }) => {
-    const result = receiveMockUploadChunk(String(body.get('uploadId') ?? ''), Number(body.get('index')));
+    const uploadId = String(body.get('uploadId') ?? '');
+    const index = Number(body.get('index'));
+    const chunk = body.get('chunk');
+    const parts = mockFileUploadChunks.get(uploadId);
+    if (!parts) return notFound('上传会话不存在');
+    if (!(chunk instanceof Blob) || !Number.isInteger(index) || index < 0) return badRequest('分片参数不完整');
+    const result = receiveMockUploadChunk(uploadId, index);
+    if (result) parts.set(index, chunk);
     return result ? ok(result) : notFound('上传会话不存在');
   }),
 
   // 分片上传：完成合并
-  mock(fileContract.uploadComplete, ({ body, ok }) => {
+  mock(fileContract.uploadComplete, async ({ body, ok }) => {
     const session = completeMockUploadSession(body.uploadId);
     if (!session) return notFound('上传会话不存在');
-    const uploaded: ManagedFile = {
-      id: mockUuidV7(), storageConfigId: 1, storageName: '本地磁盘', provider: 'local',
-      originalName: session.fileName, objectKey: `uploads/${Date.now()}-${session.fileName}`,
-      size: session.fileSize, mimeType: session.mimeType ?? 'application/octet-stream',
-      extension: session.fileName.split('.').pop() ?? '',
-      visibility: 'public',
-      url: `https://via.placeholder.com/200?text=${encodeURIComponent(session.fileName)}`,
-      uploaderName: 'Admin', createdAt: mockDateTime(), updatedAt: mockDateTime(),
-    };
-    mockManagedFiles.push(uploaded);
+    const parts = mockFileUploadChunks.get(body.uploadId);
+    mockFileUploadChunks.delete(body.uploadId);
+    if (!parts || parts.size !== session.totalChunks) return badRequest('分片不完整');
+    const chunks = [...parts.entries()].sort(([a], [b]) => a - b).map(([, chunk]) => chunk);
+    const uploaded = await registerUploadedFile(new File(chunks, session.fileName, { type: session.mimeType }));
     return ok(uploaded, '上传成功');
   }),
 
@@ -312,6 +331,7 @@ export const filesHandlers = [
   // 分片上传：中止
   mock(fileContract.uploadAbort, ({ params, ok }) => {
     abortMockUploadSession(params.uploadId);
+    mockFileUploadChunks.delete(params.uploadId);
     return ok(null, '已中止');
   }),
 

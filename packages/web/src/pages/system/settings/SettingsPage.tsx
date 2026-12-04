@@ -13,6 +13,7 @@ import {
   type UiSettings,
 } from '@zenith/shared/settings';
 import { getPreferenceValue, preferenceDefinitions } from '@zenith/shared/preferences';
+import { FILE_UPLOAD_DUPLICATE_POLICY_LABELS } from '@zenith/shared/platform';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { NavListItem, NavListPanel } from '@/components/NavListPanel';
 import { SchemaForm, type SchemaFormProps } from '@/components/settings/SchemaForm';
@@ -28,6 +29,7 @@ const { Text, Title } = Typography;
 /** 枚举字段展示文案（键 = 字段路径）；有专用页面的模块不经通用表单，这里只登记通用页会渲染的 */
 const ENUM_LABELS: Record<string, Record<string, string>> = {
   captchaComplexity: CAPTCHA_COMPLEXITY_LABELS,
+  uploadDuplicatePolicy: FILE_UPLOAD_DUPLICATE_POLICY_LABELS,
 };
 
 const SCOPE_LABELS = { platform: '平台级', tenant: '租户级' } as const;

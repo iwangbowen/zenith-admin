@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES } from '../../platform/constants';
+import { FILE_UPLOAD_DUPLICATE_POLICIES, UPLOAD_CHUNK_MAX_BYTES, UPLOAD_CHUNK_MIN_BYTES } from '../../platform/constants';
 import { defineSettingsModule } from '../module-def';
 
 const MIB = 1024 * 1024;
@@ -16,6 +16,8 @@ export const DEFAULT_UPLOAD_ALLOWED_TYPES = [
 
 /** 通用文件上传（托管文件 / 分片上传）限制 */
 export const filesSettingsSchema = z.object({
+  uploadDuplicatePolicy: z.enum(FILE_UPLOAD_DUPLICATE_POLICIES).default('keep')
+    .meta({ title: '重复文件处理', description: '文件列表跳过同名同内容的文件，通用附件入口可复用匹配文件完成关联。文件列表可按批覆盖此设置。' }),
   uploadValidateType: z.boolean().default(true)
     .meta({ title: '校验真实文件类型', description: '基于 magic bytes 识别，防止伪造 MIME type 绕过校验' }),
   uploadAllowedTypes: z.array(z.string().trim().min(1).max(128)).max(200).default(() => [...DEFAULT_UPLOAD_ALLOWED_TYPES])
@@ -41,6 +43,6 @@ export const filesSettingsModule = defineSettingsModule({
   scope: 'platform',
   readPermission: 'system:setting:view',
   writePermission: 'system:setting:update',
-  visibility: { chunkThresholdMb: 'authenticated', chunkSizeMb: 'authenticated' },
+  visibility: { chunkThresholdMb: 'authenticated', chunkSizeMb: 'authenticated', uploadDuplicatePolicy: 'authenticated' },
   sort: 40,
 });

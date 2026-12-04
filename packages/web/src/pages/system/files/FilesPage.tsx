@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileDetailModal } from '@/components/FileDetailModal';
 import { UploadQueuePanel, type UploadQueueItem } from '@/components/UploadQueuePanel';
-import { Button, Checkbox, List, Pagination, Space, Tabs, TabPane, Toast, Typography } from '@douyinfe/semi-ui';
-import { Plus, FolderDown, LayoutGrid, List as ListIcon, RefreshCw, X } from 'lucide-react';
-import type { ManagedFile } from '@zenith/shared/platform';
-import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, fileContract } from '@zenith/shared/platform';
+import { Button, Checkbox, Dropdown, List, Pagination, Space, SplitButtonGroup, Tabs, TabPane, Toast, Typography } from '@douyinfe/semi-ui';
+import { ChevronDown, Plus, FolderDown, LayoutGrid, List as ListIcon, RefreshCw, X } from 'lucide-react';
+import type { FileUploadDuplicatePolicy, ManagedFile } from '@zenith/shared/platform';
+import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS, fileContract } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatDateTimeRangeForApi } from '@/utils/date';
@@ -40,11 +40,14 @@ import { formatBytes } from '@zenith/shared/core';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { listDirectUploadResumeCandidates, type DirectUploadResumeCandidate } from '@/utils/direct-multipart-upload';
+import { findReusableUpload } from '@/utils/managed-file-upload';
+import { hashFileSha256 } from '@/utils/file-hash';
+import { useMySettings } from '@/hooks/queries/settings-projections';
 const { Text } = Typography;
 
-interface UploadItem { uid: string; name: string; size: number; progress: number; status: 'pending' | 'uploading' | 'success' | 'error' | 'cancelled'; errorMsg?: string }
+interface UploadItem { uid: string; name: string; size: number; progress: number; status: 'pending' | 'hashing' | 'uploading' | 'success' | 'skipped' | 'error' | 'cancelled'; errorMsg?: string }
 
-const UPLOAD_ACTIVE_STATUSES: ReadonlyArray<UploadItem['status']> = ['pending', 'uploading'];
+const UPLOAD_ACTIVE_STATUSES: ReadonlyArray<UploadItem['status']> = ['pending', 'hashing', 'uploading'];
 const isUploadFinished = (item: UploadItem) => !UPLOAD_ACTIVE_STATUSES.includes(item.status);
 
 const FILE_LIST_PAGE_SIZE = 20;
@@ -52,52 +55,68 @@ const FILE_GRID_PAGE_SIZE = 60;
 const FILE_LIST_PAGE_SIZE_OPTIONS = [20, 50, 100];
 const FILE_GRID_PAGE_SIZE_OPTIONS = [60, 120, 240];
 
-function uploadSingleFile(
+async function uploadSingleFile(
   file: File,
   uid: string,
   signal: AbortSignal,
   chunkThreshold: number,
   uploadMode: 'server-proxy' | 'browser-direct',
-  directUpload: (file: File, onProgress: (percent: number) => void, signal: AbortSignal) => Promise<unknown>,
+  directUpload: (file: File, onProgress: (percent: number) => void, signal: AbortSignal, contentHash?: string) => Promise<unknown>,
   setItems: React.Dispatch<React.SetStateAction<UploadItem[]>>,
   uploadFile: (formData: FormData, onProgress: (percent: number) => void, signal: AbortSignal) => Promise<unknown>,
+  skipDuplicates?: { storageConfigId: number; uploads: Map<string, Promise<boolean>> },
 ) {
   const updateItem = (updater: (item: UploadItem) => UploadItem) =>
     setItems(prev => prev.map(item => item.uid === uid ? updater(item) : item));
-  const onDone = () => updateItem(item => ({ ...item, progress: 100, status: 'success' }));
-  const onFail = (err: unknown) => updateItem(item => signal.aborted
-    ? { ...item, status: 'cancelled' }
-    : { ...item, status: 'error', errorMsg: err instanceof Error ? err.message : '上传失败' });
-  updateItem(item => ({ ...item, status: 'uploading' }));
-  const startProxyUpload = () => {
+  const onProgress = (percent: number) => updateItem(item => ({ ...item, progress: percent }));
+  const upload = async (contentHash?: string) => {
+    signal.throwIfAborted();
+    updateItem(item => ({ ...item, status: 'uploading' }));
+    if (uploadMode === 'browser-direct') {
+      try {
+        await directUpload(file, onProgress, signal, contentHash);
+        return;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        onProgress(0);
+      }
+    }
     // 超过运行时设置的阈值走分片上传 + 断点续传
     if (file.size > chunkThreshold) {
-      chunkedUpload(file, {
-        signal,
-        onProgress: (percent) => updateItem(item => ({ ...item, progress: percent })),
-      }).then(onDone).catch(onFail);
+      await chunkedUpload(file, { signal, onProgress });
       return;
     }
     const formData = new FormData();
     formData.append('file', file);
-    void uploadFile(formData, (percent) => updateItem(item => ({ ...item, progress: percent })), signal)
-      .then(onDone).catch(onFail);
+    await uploadFile(formData, onProgress, signal);
   };
-  if (uploadMode === 'browser-direct') {
-    void directUpload(file, (percent) => updateItem(item => ({ ...item, progress: percent })), signal)
-      .then(onDone)
-      .catch((error) => {
-        if (signal.aborted) {
-          onFail(error);
-          return;
+  try {
+    let status: 'success' | 'skipped' = 'success';
+    if (skipDuplicates) {
+      updateItem(item => ({ ...item, status: 'hashing' }));
+      const contentHash = await hashFileSha256(file, signal);
+      const key = JSON.stringify([file.name, contentHash]);
+      const previous = skipDuplicates.uploads.get(key);
+      const task = (async () => {
+        const alreadyUploaded = await previous;
+        signal.throwIfAborted();
+        if (alreadyUploaded || await findReusableUpload(file, contentHash, {
+          duplicatePolicy: 'skip', storageConfigId: skipDuplicates.storageConfigId, signal,
+        })) {
+          return 'skipped' as const;
         }
-        // 直传失败（CORS、签名、企业代理等）回退服务端中转，避免用户完全无法上传
-        updateItem(item => ({ ...item, progress: 0, status: 'uploading', errorMsg: undefined }));
-        startProxyUpload();
-      });
-    return;
+        await upload(contentHash);
+        return 'success' as const;
+      })();
+      skipDuplicates.uploads.set(key, task.then(() => true, () => false));
+      status = await task;
+    } else await upload();
+    updateItem(item => ({ ...item, progress: 100, status }));
+  } catch (error) {
+    updateItem(item => signal.aborted
+      ? { ...item, status: 'cancelled' }
+      : { ...item, status: 'error', errorMsg: error instanceof Error ? error.message : '上传失败' });
   }
-  startProxyUpload();
 }
 
 /** 加载图片并返回其分辨率，失败时返回 null；优先用 directUrl 直挂（免 blob fetch/CORS） */
@@ -176,7 +195,11 @@ export default function FilesPage() {
   const uploadFileMutation = useUploadFile({ allowDirect: false });
   const directUploadMutation = useDirectUploadFile();
   const chunkThreshold = useChunkUploadThreshold();
-  const { data: defaultStorageConfig } = useDefaultFileStorageConfig();
+  const defaultStorageConfig = defaultConfig;
+  const duplicatePolicyQuery = useMySettings();
+  const defaultDuplicatePolicy = duplicatePolicyQuery.data?.files.uploadDuplicatePolicy;
+  const batchPolicy = useRef<FileUploadDuplicatePolicy | undefined>(undefined);
+  const uploadActive = uploadItems.some((item) => !isUploadFinished(item));
   const deleteMutation = useDeleteFiles();
   const batchDeleteMutation = useDeleteFiles();
   const detailQuery = useFileDetail(detailFile?.id, !!detailFile);
@@ -254,8 +277,15 @@ export default function FilesPage() {
     if (uploadItems.length > 0 && uploadItems.every(isUploadFinished) && !uploadNotifiedRef.current) {
       uploadNotifiedRef.current = true;
       const successCount = uploadItems.filter(item => item.status === 'success').length;
-      if (successCount > 0) {
+      const skippedCount = uploadItems.filter(item => item.status === 'skipped').length;
+      if (skippedCount > 0) {
+        const message = `跳过 ${skippedCount} 个重复文件`;
+        if (successCount > 0) Toast.success(`成功上传 ${successCount} 个文件，${message}`);
+        else Toast.info(message);
+      } else if (successCount > 0) {
         Toast.success(successCount > 1 ? `成功上传 ${successCount} 个文件` : '文件上传成功');
+      }
+      if (successCount > 0) {
         setPage(1);
         invalidateAfterFilesAdded(queryClient);
       }
@@ -271,14 +301,19 @@ export default function FilesPage() {
     error: item.errorMsg,
   })), [uploadItems]);
 
-  const handlePickFile = () => {
+  const handlePickFile = (policy = defaultDuplicatePolicy) => {
+    if (uploadActive) return;
+    batchPolicy.current = policy;
     fileInputRef.current?.click();
   };
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (files.length === 0) return;
+    const policy = batchPolicy.current ?? defaultDuplicatePolicy;
+    batchPolicy.current = undefined;
+    if (files.length === 0 || !defaultStorageConfig || uploadActive) return;
+    const skipDuplicates = policy === 'skip' ? { storageConfigId: defaultStorageConfig.id, uploads: new Map<string, Promise<boolean>>() } : undefined;
     setResumeCandidates((candidates) => candidates.filter((candidate) =>
       !files.some((file) => file.name === candidate.fileName
         && file.size === candidate.fileSize
@@ -290,15 +325,16 @@ export default function FilesPage() {
     for (const [i, file] of files.entries()) {
       const controller = new AbortController();
       uploadControllersRef.current.set(items[i].uid, controller);
-      uploadSingleFile(
+      void uploadSingleFile(
         file,
         items[i].uid,
         controller.signal,
         chunkThreshold,
-        defaultStorageConfig?.uploadMode ?? 'server-proxy',
-        (file, onProgress, signal) => directUploadMutation.mutateAsync({ file, onProgress, signal, storageConfigId: defaultStorageConfig?.id, abortOnFailure: true }),
+        defaultStorageConfig.uploadMode,
+        (file, onProgress, signal, contentHash) => directUploadMutation.mutateAsync({ file, contentHash, onProgress, signal, storageConfigId: defaultStorageConfig.id, abortOnFailure: true }),
         setUploadItems,
         (formData, onProgress, signal) => uploadFileMutation.mutateAsync({ formData, onProgress, signal }),
+        skipDuplicates,
       );
     }
   };
@@ -433,15 +469,23 @@ export default function FilesPage() {
         onSearch={handleSearch}
         onReset={handleReset}
         create={hasPermission('system:file:upload') && (
-          <Button
-            type="primary"
-            icon={<Plus size={14} />}
-            loading={uploadItems.some(item => item.status === 'uploading' || item.status === 'pending')}
-            disabled={!defaultConfig}
-            onClick={handlePickFile}
-          >
-            上传文件
-          </Button>
+          <SplitButtonGroup>
+            <Button type="primary" icon={<Plus size={14} />} loading={uploadActive} disabled={!defaultConfig}
+              onClick={() => handlePickFile()}>
+              上传文件
+            </Button>
+            <Dropdown trigger="click" position="bottomRight" clickToHide render={(
+              <Dropdown.Menu>
+                {FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS.map(({ value, label }) => (
+                  <Dropdown.Item key={value} onClick={() => handlePickFile(value)}>
+                    {value === defaultDuplicatePolicy ? `${label}（默认）` : label}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            )}>
+              <Button type="primary" icon={<ChevronDown size={14} />} aria-label="本批重复文件处理" disabled={!defaultConfig || uploadActive} />
+            </Dropdown>
+          </SplitButtonGroup>
         )}
         actions={selectedRowKeys.length > 0 ? (
           <>
@@ -499,7 +543,7 @@ export default function FilesPage() {
               `${candidate.fileName}（${candidate.receivedParts}/${candidate.totalParts} 片）`).join('、')}
             {resumeCandidates.length > 2 ? ` 等 ${resumeCandidates.length} 个文件` : ''}
           </Text>
-          <Button size="small" type="tertiary" theme="light" icon={<RefreshCw size={14} />} onClick={handlePickFile}>
+          <Button size="small" type="tertiary" theme="light" icon={<RefreshCw size={14} />} disabled={uploadActive} onClick={() => handlePickFile()}>
             选择文件续传
           </Button>
         </div>

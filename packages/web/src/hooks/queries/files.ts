@@ -94,17 +94,9 @@ export function invalidateAfterFilesAdded(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: contractKey(fileContract.browse) });
 }
 
-/** 秒传哈希上限：超过后跳过去重，避免一次性把大文件读入内存 */
-const QUICK_UPLOAD_HASH_LIMIT = 32 * 1024 * 1024;
-
-async function sha256Hex(file: File): Promise<string | undefined> {
-  if (file.size > QUICK_UPLOAD_HASH_LIMIT || !globalThis.crypto?.subtle) return undefined;
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 interface DirectUploadVariables {
   file: File;
+  contentHash?: string;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
   storageConfigId?: number;
@@ -112,11 +104,11 @@ interface DirectUploadVariables {
   abortOnFailure?: boolean;
 }
 
-/** 浏览器直传：申请 multipart 会话 → 并行上传分片 → 服务端合并、校验并落库。 */
+/** 文件列表直传：每次主动上传生成独立文件记录，断点续传继续复用未完成的会话。 */
 export function useDirectUploadFile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ file, onProgress, signal, storageConfigId, abortOnFailure }: DirectUploadVariables) => {
+    mutationFn: async ({ file, contentHash, onProgress, signal, storageConfigId, abortOnFailure }: DirectUploadVariables) => {
       if (import.meta.env.VITE_DEMO_MODE === 'true') {
         const formData = new FormData();
         formData.append('file', file);
@@ -125,17 +117,7 @@ export function useDirectUploadFile() {
         ).then(unwrap);
         return uploaded[0];
       }
-      const contentHash = await sha256Hex(file);
-      if (contentHash) {
-        const existing = await api(fileContract.quickUpload, {
-          body: { fileName: file.name, fileSize: file.size, mimeType: file.type || undefined, contentHash },
-        });
-        if (existing) {
-          onProgress?.(100);
-          return existing;
-        }
-      }
-      return directMultipartUpload({ file, storageConfigId, contentHash, onProgress, signal, abortOnFailure });
+      return directMultipartUpload({ file, contentHash, storageConfigId, onProgress, signal, abortOnFailure });
     },
     onSuccess: () => invalidateAfterFilesAdded(qc),
   });

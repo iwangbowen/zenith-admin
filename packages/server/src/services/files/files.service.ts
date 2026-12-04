@@ -1,13 +1,12 @@
-import { FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileContract, managedFileSchema, type FileVisibility } from '@zenith/shared/platform';
-import { createHash } from 'node:crypto';
+import { FILE_OBJECT_ACL_SUPPORT, fileContract, managedFileSchema, type FileVisibility } from '@zenith/shared/platform';
 import { openAsBlob } from 'node:fs';
 import { Readable } from 'node:stream';
-import type { QueryOutputOf } from '@zenith/shared/core';
+import type { BodyOf, QueryOutputOf } from '@zenith/shared/core';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { managedFiles, fileStorageConfigs } from '../../db/schema';
 import type { FileStorageConfigRow } from '../../db/schema';
-import { buildManagedFileProxyUrl, buildPublicFileUrl, deleteStoredFile, headStoredObject, readStoredFile, resolveFileAccessUrl, resolveObjectAcl, resolvePublicAccess, uploadFileByConfig } from '../../lib/file-storage';
+import { buildManagedFileProxyUrl, buildPublicFileUrl, deleteStoredFile, extractBucketName, headStoredObject, readStoredFile, resolveFileAccessUrl, resolveObjectAcl, resolvePublicAccess, sha256OfStorageObject, uploadFileByConfig } from '../../lib/file-storage';
 import { recordFileUploadMetric } from '../../lib/file-upload-metrics';
 import { formatDateTime } from '../../lib/datetime';
 import { getSettings } from '../../lib/settings';
@@ -49,8 +48,8 @@ export interface ManagedFileUploadOptions {
 }
 
 // ─── 业务逻辑 ─────────────────────────────────────────────────────────────────
-import { and, desc, asc, eq, inArray, like, or, gte, ne, sql, type SQL } from 'drizzle-orm';
-import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
+import { and, desc, asc, eq, inArray, isNull, like, or, gte, ne, sql, type SQL } from 'drizzle-orm';
+import { buildWhere, dateRangeConditions, withPagination, keywordCondition, nullableEq } from '../../lib/where-helpers';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
 import { streamToExcel, formatDateTimeForExcel } from '../../lib/excel-export';
@@ -213,57 +212,46 @@ export async function uploadManagedFileFromBody(fileValue: unknown, options: Man
   return uploadManagedFile(normalizeUploadFile(fileValue), options);
 }
 
-/** 秒传：同一默认存储下按内容哈希命中且对象仍存在时，直接复用文件记录 */
-async function findReusableFileByHashInternal(input: { fileName: string; fileSize: number; mimeType?: string; contentHash: string }) {
+/** 对同一租户和存储目标的同名对象逐一核对实际内容。 */
+async function findReusableFileByHashInternal(input: BodyOf<typeof fileContract.quickUpload>) {
   const user = currentUser();
+  const policy = input.duplicatePolicy ?? (await getSettings('files')).uploadDuplicatePolicy;
+  if (policy !== 'skip') return null;
   const [config] = await db
     .select()
     .from(fileStorageConfigs)
-    .where(and(eq(fileStorageConfigs.isDefault, true), eq(fileStorageConfigs.status, 'enabled')))
+    .where(and(
+      input.storageConfigId === undefined ? eq(fileStorageConfigs.isDefault, true) : eq(fileStorageConfigs.id, input.storageConfigId),
+      eq(fileStorageConfigs.status, 'enabled'),
+    ))
     .limit(1);
   if (!config) return null;
-  const storesDownloadName = Boolean(FILE_DIRECT_UPLOAD_SUPPORT[config.provider]);
-  const [file] = await db
+  const hash = input.contentHash.toLowerCase();
+  const candidates = await db
     .select()
     .from(managedFiles)
     .where(buildWhere(
       eq(managedFiles.storageConfigId, config.id),
-      eq(managedFiles.contentHash, input.contentHash),
+      eq(managedFiles.provider, config.provider),
+      exactTenantCondition(managedFiles.tenantId, getCreateTenantId(user)),
+      nullableEq(managedFiles.bucketName, extractBucketName(config)),
+      eq(managedFiles.originalName, input.fileName),
+      eq(managedFiles.size, input.fileSize),
+      or(eq(managedFiles.contentHash, hash), isNull(managedFiles.contentHash)),
       eq(managedFiles.visibility, 'public'),
       eq(managedFiles.gcState, 'live'),
-      // 云对象的响应头只有一个默认文件名。不同名称的上传需要独立的对象。
-      storesDownloadName ? eq(managedFiles.originalName, input.fileName) : undefined,
-      storesDownloadName && input.mimeType ? eq(managedFiles.mimeType, input.mimeType) : undefined,
-      tenantCondition(managedFiles, user),
     ))
-    .orderBy(desc(managedFiles.createdAt))
-    .limit(1);
-  if (!file) return null;
-  const head = await headStoredObject(config, file.objectKey).catch(() => null);
-  if (!head || head.size !== input.fileSize) return null;
-  const { stream } = await readStoredFile({
-    objectKey: file.objectKey,
-    bucketName: file.bucketName,
-    provider: file.provider,
-    mimeType: file.mimeType,
-    originalName: file.originalName,
-  }, config).catch(() => ({ stream: null }));
-  if (!stream) return null;
-  const hash = createHash('sha256');
-  for await (const chunk of Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0])) hash.update(chunk as Buffer);
-  if (hash.digest('hex') !== input.contentHash.toLowerCase()) return null;
-  if (storesDownloadName) return mapManagedFile(file, config);
-  // 秒传复用对象记录，但文件名 / MIME 以本次上传为准，避免列表里显示旧的文件名。
-  const dot = input.fileName.lastIndexOf('.');
-  const [updated] = await db.update(managedFiles).set({
-    originalName: input.fileName,
-    mimeType: input.mimeType ?? file.mimeType,
-    extension: dot > 0 && dot < input.fileName.length - 1 ? input.fileName.slice(dot + 1).toLowerCase() : null,
-  }).where(eq(managedFiles.id, file.id)).returning();
-  return mapManagedFile(updated ?? file, config);
+    .orderBy(desc(managedFiles.createdAt));
+  for (const file of candidates) {
+    const head = await headStoredObject(config, file.objectKey).catch(() => null);
+    if (!head || head.size !== input.fileSize) continue;
+    const actualHash = await sha256OfStorageObject(config, file.objectKey).catch(() => null);
+    if (actualHash === hash) return mapManagedFile(file, config);
+  }
+  return null;
 }
 
-export async function findReusableFileByHash(input: { fileName: string; fileSize: number; mimeType?: string; contentHash: string }) {
+export async function findReusableFileByHash(input: BodyOf<typeof fileContract.quickUpload>) {
   const file = await findReusableFileByHashInternal(input);
   recordFileUploadMetric(file ? 'quickUploadHits' : 'quickUploadMisses');
   return file;

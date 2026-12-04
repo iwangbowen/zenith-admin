@@ -70,6 +70,14 @@ export const FILE_OBJECT_ACL_SUPPORT: Partial<Record<(typeof FILE_STORAGE_PROVID
 export const FILE_UPLOAD_MODES = ['server-proxy', 'browser-direct'] as const;
 export type FileUploadMode = (typeof FILE_UPLOAD_MODES)[number];
 
+export const FILE_UPLOAD_DUPLICATE_POLICIES = ['keep', 'skip'] as const;
+export type FileUploadDuplicatePolicy = (typeof FILE_UPLOAD_DUPLICATE_POLICIES)[number];
+export const FILE_UPLOAD_DUPLICATE_POLICY_LABELS: Record<FileUploadDuplicatePolicy, string> = {
+  keep: '保留两份',
+  skip: '跳过重复文件',
+};
+export const FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS = createLabelOptions(FILE_UPLOAD_DUPLICATE_POLICIES, FILE_UPLOAD_DUPLICATE_POLICY_LABELS);
+
 /** 各云对象存储支持的浏览器直传凭证；本地磁盘与 SFTP 只能走服务端中转 */
 export const FILE_DIRECT_UPLOAD_SUPPORT: Partial<Record<
   (typeof FILE_STORAGE_PROVIDERS)[number],
