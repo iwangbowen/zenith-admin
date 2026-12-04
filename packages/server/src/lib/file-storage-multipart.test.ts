@@ -38,15 +38,16 @@ afterEach(() => vi.restoreAllMocks());
 describe('s3MultipartDriver', () => {
   const driver = getMultipartDriver('s3')!;
 
-  it('init 下发 ContentType 与对象 ACL 并返回 UploadId；云端未返回 UploadId 时报错', async () => {
+  it('init 下发文件类型、原文件名与对象 ACL；云端未返回 UploadId 时报错', async () => {
     const { sent } = stubSend(() => ({ UploadId: 'mp-1' }));
-    await expect(driver.init(config, 'k/demo.bin', 'video/mp4')).resolves.toBe('mp-1');
+    await expect(driver.init(config, 'k/demo.bin', { mimeType: 'video/mp4', originalName: '演示.mp4' })).resolves.toBe('mp-1');
     expect(sent[0].constructor.name).toBe('CreateMultipartUploadCommand');
     expect(sent[0].input).toMatchObject({ Bucket: 'bkt', Key: 'k/demo.bin', ContentType: 'video/mp4', ACL: 'public-read' });
+    expect(sent[0].input.ContentDisposition).toBe("inline; filename=\"__.mp4\"; filename*=UTF-8''%E6%BC%94%E7%A4%BA.mp4");
 
     vi.restoreAllMocks();
     stubSend(() => ({}));
-    await expect(driver.init(config, 'k/demo.bin')).rejects.toThrow('未返回 UploadId');
+    await expect(driver.init(config, 'k/demo.bin', {})).rejects.toThrow('未返回 UploadId');
   });
 
   it('uploadPart 按给定分片号上传并回传 ETag，ContentLength 等于分片长度', async () => {
@@ -61,7 +62,7 @@ describe('s3MultipartDriver', () => {
     const { sent } = stubSend(() => ({}));
     await driver.complete(config, 'k/demo.bin', 'mp-1', [
       { partNumber: 3, etag: '"c"' }, { partNumber: 1, etag: '"a"' }, { partNumber: 2, etag: '"b"' },
-    ]);
+    ], {});
     expect(sent[0].constructor.name).toBe('CompleteMultipartUploadCommand');
     expect((sent[0].input.MultipartUpload as { Parts: unknown[] }).Parts).toEqual([
       { PartNumber: 1, ETag: '"a"' }, { PartNumber: 2, ETag: '"b"' }, { PartNumber: 3, ETag: '"c"' },

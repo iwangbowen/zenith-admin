@@ -326,7 +326,7 @@ describe('completeChunkUpload', () => {
 
     expect(driver.complete).toHaveBeenCalledWith(expect.anything(), 'uploads/demo.bin', 'mp-1', [
       { partNumber: 1, etag: '"a"' }, { partNumber: 2, etag: '"b"' },
-    ], 'application/octet-stream');
+    ], { mimeType: 'application/octet-stream', originalName: 'demo.bin' });
     expect(storage.deleteObjectByConfig).toHaveBeenCalledWith(expect.anything(), 'uploads/demo.bin', 'bkt');
     expect(driver.abort).not.toHaveBeenCalled();
     expect(update.set.mock.calls.at(-1)?.[0]).toEqual({ status: 'aborted' });

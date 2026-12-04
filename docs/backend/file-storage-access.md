@@ -28,6 +28,8 @@
 
 解析失败时按 `public → presigned → proxy` 降级。`visibility=restricted` 的文件不生成任何公开直链，仍只经归属模块鉴权接口读取。
 
+新上传的云对象会将原文件名写入 `Content-Disposition`。允许内联的类型继续用 `inline`，显式下载使用 `attachment`。无法通过临时签名指定附件名的云端下载由服务端代理。
+
 ## 3. Bucket 权限探测与设置
 
 新建或编辑云存储配置时，「云端 Bucket 权限（实时）」支持先探测，再修改。探测结果包含 Bucket ACL、Bucket 级阻止公共访问、Bucket Policy 公共状态，以及 provider 提供的综合公共状态；「实际公共读」是这些状态的综合结果，并落库到 `bucket_acl`、`bucket_block_public_access`、`bucket_policy_public`、`bucket_public_status`。
@@ -107,7 +109,7 @@ DELETE /api/files/business-uploads/{uploadId}
 
 文件 ≤ 32MB 时浏览器计算 SHA-256，先调用 `POST /api/files/quick-upload`：
 
-- 命中同一默认存储、同一租户下仍存在的对象 → 直接复用文件记录，不再上传。
+- 命中同一默认存储、同一租户下仍存在的对象 → 直接复用文件记录。云存储还要求原文件名和客户端提供的 MIME 类型一致。
 - 未命中或对象已被删除 → 正常直传。
 
 秒传只对 ≤ 32MB 文件做一次性哈希；更大的文件不参与秒传。浏览器直传仍会流式计算整文件 SHA-256 用于续传校验与完成校验，不会一次性读入内存。

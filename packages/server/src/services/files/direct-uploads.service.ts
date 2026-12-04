@@ -115,7 +115,8 @@ export async function createDirectUpload(input: DirectUploadInit, options: Direc
 
   const { objectKey } = buildUploadObjectKey(input.fileName, config.basePath);
   const uploadId = randomUUID();
-  const multipartUploadId = await driver.init(uploadConfig, objectKey, input.mimeType).catch((error) => { throw mapObjectAclError(error); });
+  const multipartUploadId = await driver.init(uploadConfig, objectKey, { mimeType: input.mimeType, originalName: input.fileName })
+    .catch((error) => { throw mapObjectAclError(error); });
   const objectAcl = resolveObjectAcl(uploadConfig);
   const publicAccess = resolvePublicAccess(uploadConfig, objectAcl);
   const bucketName = extractBucketName(config);

@@ -308,7 +308,7 @@ export const quickUploadSchema = z.object({
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const fileContract = defineContract('/api/files', {
-  content: op.get('/{id}/content', { params: fileIdParam, kind: 'file', public: true, summary: '公开访问文件内容' }),
+  content: op.get('/{id}/content', { params: fileIdParam, query: z.object({ download: queryBool('是否作为附件下载') }), kind: 'file', public: true, summary: '公开访问文件内容' }),
   accessUrl: op.get('/{id}/access-url', {
     access: 'authenticated',
     params: fileIdParam,

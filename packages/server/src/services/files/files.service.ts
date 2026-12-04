@@ -1,4 +1,4 @@
-import { FILE_OBJECT_ACL_SUPPORT, fileContract, managedFileSchema, type FileVisibility } from '@zenith/shared/platform';
+import { FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_SUPPORT, fileContract, managedFileSchema, type FileVisibility } from '@zenith/shared/platform';
 import { createHash } from 'node:crypto';
 import { openAsBlob } from 'node:fs';
 import { Readable } from 'node:stream';
@@ -222,14 +222,18 @@ async function findReusableFileByHashInternal(input: { fileName: string; fileSiz
     .where(and(eq(fileStorageConfigs.isDefault, true), eq(fileStorageConfigs.status, 'enabled')))
     .limit(1);
   if (!config) return null;
+  const storesDownloadName = Boolean(FILE_DIRECT_UPLOAD_SUPPORT[config.provider]);
   const [file] = await db
     .select()
     .from(managedFiles)
-    .where(and(
+    .where(buildWhere(
       eq(managedFiles.storageConfigId, config.id),
       eq(managedFiles.contentHash, input.contentHash),
       eq(managedFiles.visibility, 'public'),
       eq(managedFiles.gcState, 'live'),
+      // 云对象的响应头只有一个默认文件名。不同名称的上传需要独立的对象。
+      storesDownloadName ? eq(managedFiles.originalName, input.fileName) : undefined,
+      storesDownloadName && input.mimeType ? eq(managedFiles.mimeType, input.mimeType) : undefined,
       tenantCondition(managedFiles, user),
     ))
     .orderBy(desc(managedFiles.createdAt))
@@ -248,6 +252,7 @@ async function findReusableFileByHashInternal(input: { fileName: string; fileSiz
   const hash = createHash('sha256');
   for await (const chunk of Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0])) hash.update(chunk as Buffer);
   if (hash.digest('hex') !== input.contentHash.toLowerCase()) return null;
+  if (storesDownloadName) return mapManagedFile(file, config);
   // 秒传复用对象记录，但文件名 / MIME 以本次上传为准，避免列表里显示旧的文件名。
   const dot = input.fileName.lastIndexOf('.');
   const [updated] = await db.update(managedFiles).set({

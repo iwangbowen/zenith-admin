@@ -81,7 +81,7 @@ export function convertApiMessage(m: AiMessage): ChatMessage {
     role: m.role,
     content: m.role === 'assistant'
       ? buildAssistantContent(m.content, m.reasoning, true, m.toolCalls ?? undefined, m.references ?? undefined)
-      : buildUserContent(m.content, (m.images ?? []).map((id) => `${config.apiBaseUrl}${urlOf(fileContract.content, { params: { id } })}`)),
+      : buildUserContent(m.content, (m.images ?? []).map((id) => `${config.apiBaseUrl}${urlOf(fileContract.content, { params: { id }, query: {} })}`)),
     // ⚠️ 不能设 output_text:Semi 对数组 content 优先渲染 output_text 纯文本,
     // 会整体短路 reasoning / 工具调用 / 引用等块(复制与朗读经 extractPlainText 提取)
     ...(m.role === 'assistant' && m.model && { model: m.model }),

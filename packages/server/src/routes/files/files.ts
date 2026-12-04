@@ -37,6 +37,7 @@ const contentRoute = defineContractRoute(fileContract.content, {
   },
   handler: async (c) => {
     const { id } = c.req.valid('param');
+    const { download } = c.req.valid('query');
     const { file, storageConfig } = await getStoredFileForRead(id);
     // 内容按 id 不可变（objectKey 上传时固定），用强 ETag + createdAt 支持条件请求缓存
     const etag = `"f${file.id}-${file.size}"`;
@@ -63,7 +64,7 @@ const contentRoute = defineContractRoute(fileContract.content, {
       status: range ? 206 : 200,
       headers: {
         'Content-Type': storedFile.contentType,
-        'Content-Disposition': inlineOrAttachmentDisposition(storedFile.contentType, storedFile.fileName),
+        'Content-Disposition': inlineOrAttachmentDisposition(storedFile.contentType, storedFile.fileName, download),
         'X-Content-Type-Options': 'nosniff',
         ...rangeContentHeaders(range, file.size),
         ...cacheHeaders,

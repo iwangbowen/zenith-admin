@@ -243,7 +243,8 @@ export async function initChunkUpload(input: InitChunkUploadInput, options?: Chu
   // 云原生 multipart：先在云端初始化拿到 multipartUploadId；否则走本地暂存
   const driver = getMultipartDriver(uploadConfig.provider);
   const multipartUploadId = driver
-    ? await driver.init(uploadConfig, objectKey, input.mimeType ?? undefined).catch((err) => { throw mapObjectAclError(err); })
+    ? await driver.init(uploadConfig, objectKey, { mimeType: input.mimeType ?? undefined, originalName: input.fileName })
+        .catch((err) => { throw mapObjectAclError(err); })
     : null;
 
   await db.insert(uploadSessions).values({
@@ -405,7 +406,9 @@ async function mergeAndRegister(
     // 云原生 multipart：合并后校验完整内容，CFB 的目录可能位于首片之后。
     const parts = chunkRows.map((r) => ({ partNumber: r.index + 1, etag: r.etag ?? '' }));
     try {
-      await driver.complete(config, session.objectKey, session.multipartUploadId, parts, session.mimeType ?? undefined);
+      await driver.complete(config, session.objectKey, session.multipartUploadId, parts, {
+        mimeType: session.mimeType ?? undefined, originalName: session.fileName,
+      });
     } catch (error) {
       if (session.uploadMode !== 'browser-direct') throw error;
       const head = await headStoredObject(config, session.objectKey).catch(() => null);
@@ -483,6 +486,7 @@ async function mergeAndRegister(
       stream: mergedStream,
       size: session.fileSize,
       mimeType: session.mimeType ?? undefined,
+      originalName: session.fileName,
     });
   }
 

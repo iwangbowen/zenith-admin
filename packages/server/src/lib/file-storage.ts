@@ -14,6 +14,7 @@ import { FILE_OBJECT_ACL_SUPPORT, type AzureContainerAccessLevel, type FileBucke
 import { trimTrailingSlash } from '@zenith/shared/core';
 import { HTTPException } from 'hono/http-exception';
 import { formatDate } from './datetime';
+import { inlineOrAttachmentDisposition } from './content-disposition';
 import { httpDelete, httpGet, httpPost, httpPut } from './http-client';
 import logger from './logger';
 
@@ -916,8 +917,8 @@ async function sftpOperation<T>(config: FileStorageConfigRow, fn: (client: SftpC
   }
 }
 
-export function buildManagedFileProxyUrl(fileId: string) {
-  return `/api/files/${fileId}/content`;
+export function buildManagedFileProxyUrl(fileId: string, download = false) {
+  return `/api/files/${fileId}/content${download ? '?download=true' : ''}`;
 }
 
 // ─── 直链解析（public / presigned / proxy 三级策略）──────────────────────────
@@ -1342,7 +1343,8 @@ async function presignObjectUrl(
       const cos = createCosClient(config);
       return new Promise<string>((resolve, reject) => {
         cos.getObjectUrl(
-          { Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey, Sign: true, Expires: expirySeconds },
+          { Bucket: config.cosBucket!, Region: config.cosRegion!, Key: objectKey, Sign: true, Expires: expirySeconds,
+            ...(contentDisposition ? { Query: { 'response-content-disposition': contentDisposition } } : {}) },
           (err, data) => (err ? reject(err instanceof Error ? err : new Error(String(err))) : resolve(data.Url)),
         );
       });
@@ -1351,7 +1353,8 @@ async function presignObjectUrl(
       const obs = createObsClient(config) as ObsClientType & {
         createSignedUrlSync(params: Record<string, unknown>): { SignedUrl: string };
       };
-      return obs.createSignedUrlSync({ Method: 'GET', Bucket: config.obsBucket!, Key: objectKey, Expires: expirySeconds }).SignedUrl;
+      return obs.createSignedUrlSync({ Method: 'GET', Bucket: config.obsBucket!, Key: objectKey, Expires: expirySeconds,
+        ...(contentDisposition ? { QueryParams: { 'response-content-disposition': contentDisposition } } : {}) }).SignedUrl;
     }
     case 'kodo': {
       const domain = config.publicBaseUrl || config.kodoEndpoint;
@@ -1359,9 +1362,14 @@ async function presignObjectUrl(
       const { mac, conf } = createKodoUploader(config);
       const bucketManager = new (loadQiniu().rs.BucketManager)(mac, conf);
       const { scheme, host } = splitEndpoint(domain);
-      return bucketManager.privateDownloadUrl(`${scheme}://${host}`, objectKey, Math.floor(Date.now() / 1000) + expirySeconds);
+      const key = contentDisposition
+        ? `${encodeObjectKey(objectKey)}?${new URLSearchParams({ 'response-content-disposition': contentDisposition })}`
+        : objectKey;
+      return bucketManager.privateDownloadUrl(`${scheme}://${host}`, key, Math.floor(Date.now() / 1000) + expirySeconds);
     }
     case 'bos': {
+      // BOS 自有域名忽略 responseContentDisposition。显式下载由调用方使用代理响应。
+      if (contentDisposition) return null;
       const bosClient = createBosClient(config) as unknown as BosStreamClient;
       return bosClient.generatePresignedUrl(config.bosBucket!, objectKey, Math.floor(Date.now() / 1000), expirySeconds);
     }
@@ -1398,24 +1406,24 @@ export async function resolveFileAccessUrl(
   options?: { contentDisposition?: string },
 ): Promise<FileAccessUrlResult> {
   const effective = withFileBucket(file, config);
-  if (file.visibility === 'restricted') {
-    return { url: buildManagedFileProxyUrl(file.id), strategy: 'proxy', expiresAt: null };
-  }
+  const disposition = options?.contentDisposition;
+  const proxy = { url: buildManagedFileProxyUrl(file.id, Boolean(disposition)), strategy: 'proxy' as const, expiresAt: null };
+  if (file.visibility === 'restricted') return proxy;
   const strategy = config.accessStrategy;
-  if (strategy.startsWith('public-') && isPublicAccessAllowed(file, config)) {
+  if (!disposition && strategy.startsWith('public-') && isPublicAccessAllowed(file, config)) {
     const url = buildPublicObjectUrl(effective, file.objectKey);
     if (url) return { url, strategy: 'public', expiresAt: null };
   }
   if (strategy === 'presigned' || strategy.startsWith('public-')) {
     const expirySeconds = config.presignedExpirySeconds || 1800;
     try {
-      const url = await presignObjectUrl(effective, file.objectKey, expirySeconds, options?.contentDisposition);
+      const url = await presignObjectUrl(effective, file.objectKey, expirySeconds, disposition);
       if (url) return { url, strategy: 'presigned', expiresAt: new Date(Date.now() + expirySeconds * 1000) };
     } catch (err) {
       logger.warn(`文件直链签名失败，降级为服务端代理（file=${file.id} provider=${file.provider}）: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return { url: buildManagedFileProxyUrl(file.id), strategy: 'proxy', expiresAt: null };
+  return proxy;
 }
 
 /**
@@ -1459,11 +1467,19 @@ function toNodeReadable(stream: ReadableStream<Uint8Array>): Readable {
   return Readable.fromWeb(stream as unknown as Parameters<typeof Readable.fromWeb>[0]);
 }
 
-interface UploadObjectInput {
+interface UploadObjectMetadata {
+  mimeType?: string;
+  originalName?: string;
+}
+
+function uploadContentDisposition({ mimeType, originalName }: UploadObjectMetadata) {
+  return originalName ? inlineOrAttachmentDisposition(mimeType ?? '', originalName) : undefined;
+}
+
+interface UploadObjectInput extends UploadObjectMetadata {
   objectKey: string;
   stream: Readable;
   size: number;
-  mimeType?: string;
 }
 
 /**
@@ -1495,6 +1511,7 @@ export async function uploadObjectByConfig(config: FileStorageConfigRow, input: 
 async function doUploadObjectByConfig(config: FileStorageConfigRow, input: UploadObjectInput): Promise<void> {
   const { objectKey, stream, size, mimeType } = input;
   const objectAcl = resolveObjectAcl(config);
+  const disposition = uploadContentDisposition(input);
 
   if (config.provider === 'local') {
     const rootPath = resolveLocalRoot(config);
@@ -1506,7 +1523,10 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
     await client.putStream(objectKey, stream, {
       contentLength: size,
       ...(mimeType ? { mime: mimeType } : {}),
-      ...(objectAcl ? { headers: { 'x-oss-object-acl': objectAcl } } : {}),
+      headers: {
+        ...(objectAcl ? { 'x-oss-object-acl': objectAcl } : {}),
+        ...(disposition ? { 'Content-Disposition': disposition } : {}),
+      },
     } as unknown as OSS.PutStreamOptions);
   } else if (config.provider === 's3') {
     const client = createS3Client(config);
@@ -1517,6 +1537,7 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
       Body: stream,
       ContentLength: size,
       ...(mimeType ? { ContentType: mimeType } : {}),
+      ...(disposition ? { ContentDisposition: disposition } : {}),
       ...(objectAcl ? { ACL: objectAcl } : {}),
     }));
   } else if (config.provider === 'cos') {
@@ -1531,6 +1552,7 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
         Body: stream,
         ContentLength: size,
         ...(mimeType ? { ContentType: mimeType } : {}),
+        ...(disposition ? { ContentDisposition: disposition } : {}),
         ...(cosAcl ? { ACL: cosAcl } : {}),
       }, (err) => {
         if (err) reject(new Error(String(err.message ?? err)));
@@ -1546,6 +1568,7 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
         Body: stream,
         ContentLength: size,
         ...(mimeType ? { ContentType: mimeType } : {}),
+        ...(disposition ? { ContentDisposition: disposition } : {}),
         ...(objectAcl ? { ACL: objectAcl } : {}),
       }, (err) => {
         if (err) reject(new Error(String((err as { message?: string }).message ?? JSON.stringify(err))));
@@ -1554,17 +1577,23 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
     });
   } else if (config.provider === 'kodo') {
     const { uploadToken, formUploader } = createKodoUploader(config);
-    await new Promise<void>((resolve, reject) => {
-      formUploader.putStream(uploadToken, objectKey, stream, new (loadQiniu().form_up.PutExtra)(), (err) => {
-        if (err) reject(err);
-        else resolve();
-      });
-    });
+    const extra = new (loadQiniu().form_up.PutExtra)(input.originalName, undefined, mimeType);
+    const uploaded = await formUploader.putStream(uploadToken, objectKey, stream, extra);
+    if (!uploaded.ok()) throw new Error(`七牛云上传失败：HTTP ${uploaded.resp.statusCode}`);
+    if (disposition) {
+      try {
+        await setKodoContentDisposition(config, objectKey, disposition);
+      } catch (error) {
+        await deleteObjectByConfig(config, objectKey).catch(() => {});
+        throw error;
+      }
+    }
   } else if (config.provider === 'bos') {
     const bosClient = createBosClient(config);
     await (bosClient as unknown as BosStreamClient).putObject(config.bosBucket!, objectKey, stream, {
       'Content-Type': mimeType || 'application/octet-stream',
       'Content-Length': size,
+      ...(disposition ? { 'Content-Disposition': disposition } : {}),
       ...(objectAcl ? { 'x-bce-acl': objectAcl } : {}),
     });
   } else if (config.provider === 'azure') {
@@ -1574,7 +1603,7 @@ async function doUploadObjectByConfig(config: FileStorageConfigRow, input: Uploa
       stream,
       4 * 1024 * 1024,
       4,
-      { blobHTTPHeaders: { blobContentType: mimeType } },
+      { blobHTTPHeaders: { blobContentType: mimeType, blobContentDisposition: disposition } },
     );
   } else if (config.provider === 'sftp') {
     const remotePath = [config.sftpRootPath?.replace(/\/+$/, ''), ...objectKey.split('/')].filter(Boolean).join('/');
@@ -1593,7 +1622,7 @@ export async function uploadFileByConfig(config: FileStorageConfigRow, file: Fil
   const extension = path.extname(file.name).replace('.', '').toLowerCase() || undefined;
   const mimeType = file.type || undefined;
   const size = file.size;
-  await uploadObjectByConfig(config, { objectKey, stream: toNodeReadable(file.stream()), size, mimeType });
+  await uploadObjectByConfig(config, { objectKey, stream: toNodeReadable(file.stream()), size, mimeType, originalName: file.name });
   const bucketName = extractBucketName(config);
   return { objectKey, size, mimeType, extension, bucketName };
 }
@@ -1618,9 +1647,9 @@ export interface MultipartUploadPart {
 
 /** 各对象存储原生 multipart 的统一抽象；返回 null 的 provider 走本地暂存合并路径 */
 export interface MultipartDriver {
-  init(config: FileStorageConfigRow, objectKey: string, mimeType?: string): Promise<string>;
+  init(config: FileStorageConfigRow, objectKey: string, metadata: UploadObjectMetadata): Promise<string>;
   uploadPart(config: FileStorageConfigRow, objectKey: string, uploadId: string, partNumber: number, body: Buffer): Promise<string>;
-  complete(config: FileStorageConfigRow, objectKey: string, uploadId: string, parts: MultipartUploadPart[], mimeType?: string): Promise<void>;
+  complete(config: FileStorageConfigRow, objectKey: string, uploadId: string, parts: MultipartUploadPart[], metadata: UploadObjectMetadata): Promise<void>;
   abort(config: FileStorageConfigRow, objectKey: string, uploadId: string): Promise<void>;
 }
 
@@ -1629,7 +1658,9 @@ function sortMultipartParts(parts: MultipartUploadPart[]) {
 }
 
 const s3MultipartDriver: MultipartDriver = {
-  async init(config, objectKey, mimeType) {
+  async init(config, objectKey, metadata) {
+    const { mimeType } = metadata;
+    const disposition = uploadContentDisposition(metadata);
     const client = createS3Client(config);
     const objectAcl = resolveObjectAcl(config);
     const { CreateMultipartUploadCommand } = loadS3();
@@ -1637,6 +1668,7 @@ const s3MultipartDriver: MultipartDriver = {
       Bucket: config.s3Bucket!,
       Key: objectKey,
       ...(mimeType ? { ContentType: mimeType } : {}),
+      ...(disposition ? { ContentDisposition: disposition } : {}),
       ...(objectAcl ? { ACL: objectAcl } : {}),
     }));
     if (!res.UploadId) throw new Error('S3 初始化分片上传失败：未返回 UploadId');
@@ -1678,14 +1710,19 @@ const s3MultipartDriver: MultipartDriver = {
 };
 
 const ossMultipartDriver: MultipartDriver = {
-  async init(config, objectKey, mimeType) {
+  async init(config, objectKey, metadata) {
+    const { mimeType } = metadata;
+    const disposition = uploadContentDisposition(metadata);
     const client = createOssClient(config) as unknown as OssMultipartClient;
     const objectAcl = resolveObjectAcl(config);
     const options = {
       ...(mimeType ? { mime: mimeType } : {}),
-      ...(objectAcl ? { headers: { 'x-oss-object-acl': objectAcl } } : {}),
+      headers: {
+        ...(objectAcl ? { 'x-oss-object-acl': objectAcl } : {}),
+        ...(disposition ? { 'Content-Disposition': disposition } : {}),
+      },
     };
-    const res = await client.initMultipartUpload(objectKey, Object.keys(options).length > 0 ? options : undefined);
+    const res = await client.initMultipartUpload(objectKey, options);
     if (!res.uploadId) throw new Error('OSS 初始化分片上传失败：未返回 uploadId');
     return res.uploadId;
   },
@@ -1713,7 +1750,9 @@ const ossMultipartDriver: MultipartDriver = {
 };
 
 const cosMultipartDriver: MultipartDriver = {
-  async init(config, objectKey, mimeType) {
+  async init(config, objectKey, metadata) {
+    const { mimeType } = metadata;
+    const disposition = uploadContentDisposition(metadata);
     const cos = createCosClient(config);
     const objectAcl = resolveObjectAcl(config);
     // COS 对象级 ACL 不支持 public-read-write（service 层已钳制，此处类型收窄兜底）
@@ -1723,6 +1762,7 @@ const cosMultipartDriver: MultipartDriver = {
       Region: config.cosRegion!,
       Key: objectKey,
       ...(mimeType ? { ContentType: mimeType } : {}),
+      ...(disposition ? { ContentDisposition: disposition } : {}),
       ...(cosAcl ? { ACL: cosAcl } : {}),
     });
     if (!res.UploadId) throw new Error('COS 初始化分片上传失败：未返回 UploadId');
@@ -1773,13 +1813,16 @@ function assertObsOk<T>(result: ObsMultipartResult<T>, action: string): T {
 }
 
 const obsMultipartDriver: MultipartDriver = {
-  async init(config, objectKey, mimeType) {
+  async init(config, objectKey, metadata) {
+    const { mimeType } = metadata;
+    const disposition = uploadContentDisposition(metadata);
     const obs = createObsClient(config) as ObsMultipartClient;
     const objectAcl = resolveObjectAcl(config);
     const result = assertObsOk(await obs.initiateMultipartUpload({
       Bucket: config.obsBucket!,
       Key: objectKey,
       ...(mimeType ? { ContentType: mimeType } : {}),
+      ...(disposition ? { ContentDisposition: disposition } : {}),
       ...(objectAcl ? { ACL: objectAcl } : {}),
     }), '初始化分片上传');
     if (!result.UploadId) throw new Error('OBS 初始化分片上传失败：未返回 UploadId');
@@ -1845,6 +1888,21 @@ async function kodoMultipartContext(config: FileStorageConfigRow, objectKey: str
   return { token, base };
 }
 
+async function setKodoContentDisposition(config: FileStorageConfigRow, objectKey: string, disposition: string) {
+  const qiniu = loadQiniu();
+  const mac = new qiniu.auth.digest.Mac(config.kodoAccessKey!, config.kodoSecretKey!);
+  const entry = qiniu.util.encodedEntry(config.kodoBucket!, objectKey);
+  const encodedDisposition = qiniu.util.urlsafeBase64Encode(disposition);
+  const url = `https://rs.qiniuapi.com/chgm/${entry}/contentDisposition/${encodedDisposition}`;
+  const contentType = 'application/x-www-form-urlencoded';
+  const date = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const requestHeaders = { 'Content-Type': contentType, 'X-Qiniu-Date': date };
+  const token = qiniu.util.generateAccessTokenV2(mac, url, 'POST', contentType, '', requestHeaders);
+  const response = await httpPost(url, '', { headers: { ...requestHeaders, Authorization: token }, timeout: 15000, httpLog: { level: 'off' } });
+  await response.raw.body?.cancel();
+  if (!response.ok) throw new Error(`七牛云设置文件元数据失败：HTTP ${response.status}`);
+}
+
 async function kodoMultipartRequest<T>(url: string, token: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
   const options = { headers: { Authorization: `UpToken ${token}`, 'Content-Type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json',
     ...(Buffer.isBuffer(body) ? { 'Content-MD5': createHash('md5').update(body).digest('base64') } : {}) },
@@ -1873,10 +1931,11 @@ const kodoMultipartDriver: MultipartDriver = {
     if (!result.etag) throw new Error('七牛云分片上传未返回 ETag');
     return result.etag;
   },
-  async complete(config, objectKey, uploadId, parts, mimeType) {
+  async complete(config, objectKey, uploadId, parts, metadata) {
     const { base, token } = await kodoMultipartContext(config, objectKey);
     await kodoMultipartRequest(`${base}/${encodeURIComponent(uploadId)}`, token, 'POST', {
-      mimeType: mimeType ?? 'application/octet-stream',
+      mimeType: metadata.mimeType ?? 'application/octet-stream',
+      contentDisposition: uploadContentDisposition(metadata),
       parts: sortMultipartParts(parts).map((part) => ({ partNumber: part.partNumber, etag: part.etag })),
     });
   },
@@ -1904,11 +1963,14 @@ const azureMultipartDriver: MultipartDriver = {
     await containerClient.getBlockBlobClient(objectKey).stageBlock(blockId, body, body.length);
     return blockId;
   },
-  async complete(config, objectKey, _uploadId, parts, mimeType) {
+  async complete(config, objectKey, _uploadId, parts, metadata) {
     const containerClient = createAzureBlobClient(config);
     await containerClient.getBlockBlobClient(objectKey).commitBlockList(
       sortMultipartParts(parts).map((p) => p.etag),
-      { blobHTTPHeaders: { blobContentType: mimeType ?? 'application/octet-stream' } },
+      { blobHTTPHeaders: {
+        blobContentType: metadata.mimeType ?? 'application/octet-stream',
+        blobContentDisposition: uploadContentDisposition(metadata),
+      } },
     );
   },
   async abort() {
@@ -1917,14 +1979,15 @@ const azureMultipartDriver: MultipartDriver = {
 };
 
 const bosMultipartDriver: MultipartDriver = {
-  async init(config, objectKey, mimeType) {
+  async init(config, objectKey, metadata) {
+    const { mimeType } = metadata;
+    const disposition = uploadContentDisposition(metadata);
     const client = createBosClient(config) as unknown as BosMultipartClient;
     const objectAcl = resolveObjectAcl(config);
     const res = await client.initiateMultipartUpload(config.bosBucket!, objectKey, {
-      headers: {
-        'Content-Type': mimeType ?? 'application/octet-stream',
-        ...(objectAcl ? { 'x-bce-acl': objectAcl } : {}),
-      },
+      'Content-Type': mimeType ?? 'application/octet-stream',
+      ...(disposition ? { 'Content-Disposition': disposition } : {}),
+      ...(objectAcl ? { 'x-bce-acl': objectAcl } : {}),
     });
     if (!res.body?.uploadId) throw new Error('BOS 初始化分片上传失败：未返回 uploadId');
     return res.body.uploadId;

@@ -1,7 +1,11 @@
 import { createRequire } from 'node:module';
+import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FileStorageConfigRow } from '../db/schema';
-import { createDirectPartTarget, getBucketAccessInfo, setBucketAccessInfo } from './file-storage';
+import { createDirectPartTarget, getBucketAccessInfo, getDirectMultipartDriver, setBucketAccessInfo, uploadObjectByConfig } from './file-storage';
+import { httpPost } from './http-client';
+
+vi.mock('./http-client', async (importOriginal) => ({ ...await importOriginal<typeof import('./http-client')>(), httpPost: vi.fn() }));
 
 const accountKey = Buffer.alloc(32, 7).toString('base64');
 const require = createRequire(import.meta.url);
@@ -9,6 +13,8 @@ const OssConstructor = require('ali-oss') as typeof import('ali-oss').default;
 const CosConstructor = require('cos-nodejs-sdk-v5') as typeof import('cos-nodejs-sdk-v5');
 const S3Sdk = require('@aws-sdk/client-s3') as typeof import('@aws-sdk/client-s3');
 const AzureSdk = require('@azure/storage-blob') as typeof import('@azure/storage-blob');
+const QiniuSdk = require('qiniu') as typeof import('qiniu');
+const BosSdk = require('@baiducloud/sdk') as typeof import('@baiducloud/sdk');
 const ObsConstructor = require('esdk-obs-nodejs') as new (...args: unknown[]) => Record<string, unknown>;
 
 function config(provider: string, values: Record<string, unknown>): FileStorageConfigRow {
@@ -59,6 +65,48 @@ describe('createDirectPartTarget', () => {
     expect(kodo.url).toContain('/uploads/kodo-upload/3');
     expect(kodo.headers?.Authorization).toMatch(/^UpToken /);
     expect(kodo.headers?.Authorization).not.toContain('test-secret');
+  });
+});
+
+describe('original filename metadata', () => {
+  const key = 'uploads/generated.pdf';
+  const metadata = { originalName: '报告.pdf', mimeType: 'application/pdf' };
+  const disposition = 'inline; filename="__.pdf"; filename*=UTF-8\'\'%E6%8A%A5%E5%91%8A.pdf';
+
+  it('writes the Qiniu metadata using the management API after a regular upload', async () => {
+    const upload = vi.spyOn(QiniuSdk.form_up.FormUploader.prototype, 'putStream').mockResolvedValue({ ok: () => true } as never);
+    const result = new Response(null, { status: 200 });
+    vi.mocked(httpPost).mockResolvedValue({ ok: true, raw: result } as never);
+    await uploadObjectByConfig(config('kodo', {}), { ...metadata, objectKey: key, stream: Readable.from('pdf'), size: 3 });
+    expect(upload.mock.calls[0][3]).toMatchObject({ fname: metadata.originalName, mimeType: metadata.mimeType });
+    const [url, , options] = vi.mocked(httpPost).mock.lastCall!;
+    const endpoint = new URL(url);
+    expect(endpoint.hostname).toBe('rs.qiniuapi.com');
+    expect(endpoint.pathname).toContain(`/chgm/${QiniuSdk.util.encodedEntry('test-bucket', key)}/contentDisposition/`);
+    expect(Buffer.from(endpoint.pathname.split('/').at(-1)!, 'base64url').toString()).toBe(disposition);
+    expect(new Headers(options?.headers).get('authorization')).toMatch(/^Qiniu /);
+    upload.mockRestore();
+  });
+
+  it('sets the Qiniu and Azure dispositions when completing browser multipart uploads', async () => {
+    vi.mocked(httpPost).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as never);
+    const parts = [{ partNumber: 1, etag: 'part-1' }];
+    await getDirectMultipartDriver('kodo')!.complete(config('kodo', {}), key, 'id', parts, metadata);
+    expect(vi.mocked(httpPost).mock.lastCall?.[1]).toMatchObject({ contentDisposition: disposition, mimeType: metadata.mimeType });
+    const commit = vi.spyOn(AzureSdk.BlockBlobClient.prototype, 'commitBlockList').mockResolvedValue({} as never);
+    await getDirectMultipartDriver('azure')!.complete(config('azure', {}), key, 'id', parts, metadata);
+    expect(commit).toHaveBeenCalledWith(['part-1'], { blobHTTPHeaders: { blobContentType: metadata.mimeType, blobContentDisposition: disposition } });
+    commit.mockRestore();
+  });
+
+  it('passes BOS disposition to the SDK as an actual multipart request header', async () => {
+    const sdk = BosSdk.BosClient.prototype as unknown as { sendRequest(method: string, data: unknown): Promise<unknown> };
+    const send = vi.spyOn(sdk, 'sendRequest').mockResolvedValue({ body: { uploadId: 'id' } });
+    await getDirectMultipartDriver('bos')!.init(config('bos', {}), key, metadata);
+    expect(send).toHaveBeenCalledWith('POST', expect.objectContaining({ headers: expect.objectContaining({
+      'Content-Type': metadata.mimeType, 'Content-Disposition': disposition,
+    }) }));
+    send.mockRestore();
   });
 });
 

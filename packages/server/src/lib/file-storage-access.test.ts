@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FileStorageConfigRow } from '../db/schema';
 import { buildPublicFileUrl, resolveFileAccessUrl, resolvePublicAccess } from './file-storage';
+import { attachmentDisposition } from './content-disposition';
 
 function config(overrides: Partial<FileStorageConfigRow>): FileStorageConfigRow {
   return {
@@ -136,6 +137,23 @@ describe('buildPublicFileUrl', () => {
     );
     expect(result).toMatchObject({ strategy: 'proxy' });
     expect(result.url).toContain('/api/files/f1/content');
+  });
+
+  it('keeps the public URL for preview and signs a download with the original name', async () => {
+    const storage = config({ accessStrategy: 'public-bucket', bucketAcl: 'public-read', bucketBlockPublicAccess: false });
+    const source = { ...file, publicAccess: true };
+    const contentDisposition = attachmentDisposition('原始文件.pdf');
+    expect(await resolveFileAccessUrl(source, storage)).toMatchObject({ strategy: 'public', url: 'https://demo-bucket.oss-cn-hangzhou.aliyuncs.com/uploads/a.txt' });
+    const download = await resolveFileAccessUrl(source, storage, { contentDisposition });
+    expect(download.strategy).toBe('presigned');
+    expect(new URL(download.url).searchParams.get('response-content-disposition')).toBe(contentDisposition);
+  });
+
+  it('preserves explicit download mode when the provider cannot override the response header', async () => {
+    const storage = config({ provider: 'bos', accessStrategy: 'public-domain', publicBaseUrl: 'https://cdn.example.com' });
+    const source = { ...file, provider: 'bos' as const };
+    expect(await resolveFileAccessUrl(source, storage, { contentDisposition: attachmentDisposition('原始文件.pdf') }))
+      .toMatchObject({ strategy: 'proxy', url: '/api/files/f1/content?download=true' });
   });
 });
 
