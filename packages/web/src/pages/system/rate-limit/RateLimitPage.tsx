@@ -165,7 +165,8 @@ export default function RateLimitPage() {
         alertUserIds: (rest.alertUserIds ?? []).map(Number),
       };
     },
-    labelWidth: 120,
+    // 限流规则字段名偏长（窗口 / 上限 / 豁免），140 才不换行
+    labelWidth: 140,
   });
   const totals = (stats.data?.items ?? []).reduce(
     (sum, item) => ({
@@ -505,7 +506,7 @@ export default function RateLimitPage() {
           <Collapse.Panel header="接口范围" itemKey="scope">
             <Form.Select
               field="pathPatterns"
-              label="接口路径 / 路由模板"
+              label="路径模板"
               multiple
               filter
               allowCreate
@@ -540,7 +541,7 @@ export default function RateLimitPage() {
             />
             <Form.InputNumber
               field="limit"
-              label="主窗口请求上限"
+              label="主窗口上限"
               min={1}
               max={1000000}
               rules={[{ required: true, message: '请输入上限' }]}
@@ -553,12 +554,12 @@ export default function RateLimitPage() {
             />
           </Collapse.Panel>
           <Collapse.Panel header="高级策略与豁免" itemKey="advanced">
-            <Form.InputNumber field="burstSeconds" label="附加窗口（秒，可选）" min={1} max={86400} />
+            <Form.InputNumber field="burstSeconds" label="附加窗口（秒）" min={1} max={86400} />
             <Form.InputNumber field="burstLimit" label="附加窗口上限" min={1} max={1000000} />
-            <Form.InputNumber field="priority" label="同阶段路径优先级" min={0} max={9999} />
+            <Form.InputNumber field="priority" label="路径优先级" min={0} max={9999} />
             <Form.TagInput
               field="allowlist"
-              label="豁免 IP / CIDR / 身份"
+              label="豁免名单"
               extraText="如 10.0.0.0/8、u:platform:1、m:3:7；临时封禁优先。"
             />
             <Form.RadioGroup
@@ -572,7 +573,13 @@ export default function RateLimitPage() {
             <Form.Input field="blockedMessage" label="拦截提示" maxLength={255} />
           </Collapse.Panel>
           <Collapse.Panel header="告警" itemKey="alerts">
-            <Form.InputNumber field="alertThreshold" label="每小时实际拦截阈值" min={1} max={1000000} />
+            <Form.InputNumber
+              field="alertThreshold"
+              label="拦截告警阈值"
+              min={1}
+              max={1000000}
+              extraText="每小时实际拦截次数达到或超过该值时告警。"
+            />
             <Form.TagInput field="alertUserIds" label="接收人用户 ID" extraText="留空通知平台管理员" />
             <Form.InputNumber field="alertCooldownSeconds" label="告警冷却（秒）" min={60} max={86400} />
           </Collapse.Panel>
