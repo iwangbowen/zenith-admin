@@ -11,6 +11,7 @@ import SftpExplorer from './SftpExplorer';
 import DockerExplorer from './DockerExplorer';
 import { useTerminalPreferences } from './useTerminalPreferences';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useSideTabsTransition } from '@/layouts/admin/useSideTabsTransition';
 import { terminalFileContract, type TerminalShellInfo } from '@zenith/shared/ops';
 import { api } from '@/lib/contract-query';
 import { TOKEN_KEY } from '@zenith/shared/core';
@@ -132,13 +133,23 @@ function DemoNotice() {
 
 export default function TerminalPage() {
   const { terminal, setTerminalPref, canEditTerminalPreferences } = useTerminalPreferences();
-  const { canEditPreference } = usePreferences();
+  const { preferences, canEditPreference } = usePreferences();
+  const terminalSidebarRef = useRef<HTMLDivElement>(null);
+  const terminalContentRef = useRef<HTMLDivElement>(null);
   const { hasPermission } = usePermission();
   const canUseRemoteHosts = hasPermission('system:host:use');
   const opsHostsQuery = useOpsHosts(canUseRemoteHosts);
   const opsHosts = (opsHostsQuery.data ?? []).filter((host) => host.enabled);
   const tabPosition = terminal.tabPosition ?? 'top';
   const tabCollapsed = terminal.tabCollapsed ?? false;
+  useSideTabsTransition(
+    terminalSidebarRef,
+    terminalContentRef,
+    tabPosition,
+    tabCollapsed,
+    false,
+    Boolean(preferences.reduceMotion),
+  );
   // 刷新恢复：首次渲染时从 localStorage 还原布局（并抬高 id 计数器）
   const restoredRef = useRef<PersistedLayout | null>(null);
   const [restoreDone] = useState(() => {
@@ -668,8 +679,8 @@ export default function TerminalPage() {
   const isLeft = tabPosition === 'left';
   const verticalSidebar = (
     <div
+      ref={terminalSidebarRef}
       className={`terminal-sidebar ${isLeft ? 'terminal-sidebar--left' : ''} ${tabCollapsed ? 'terminal-sidebar--collapsed' : 'terminal-sidebar--expanded'}`}
-      style={{ width: tabCollapsed ? 44 : 200 }}
     >
       {/* 工具行 */}
       <div className="terminal-sidebar__tools">
@@ -776,7 +787,7 @@ export default function TerminalPage() {
 
   /** 内容区：文件浏览器 + SSH 面板 + 终端面板 */
   const contentArea = (
-    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
+    <div ref={terminalContentRef} style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative', background: 'var(--color-content-bg)' }}>
       {showExplorer && (
         <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)' }}>
           <FileExplorer active={showExplorer} onOpenFile={openEditor} onOpenTerminalAt={openTerminalAt} />

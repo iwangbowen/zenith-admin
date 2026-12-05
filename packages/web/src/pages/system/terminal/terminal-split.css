@@ -33,7 +33,19 @@
   background: var(--color-layout-bg);
   border-left: 1px solid var(--semi-color-border);
   overflow: hidden;
-  transition: width 0.2s ease;
+}
+
+.terminal-sidebar--expanded {
+  width: 200px;
+}
+
+.terminal-sidebar--collapsed {
+  width: 44px;
+}
+
+/* 折叠态内列锚定在 44px 轨：GPU FLIP 收起延展底色期间图标与按钮不右跳 */
+.terminal-sidebar--collapsed > * {
+  max-width: 44px;
 }
 
 /** 右侧标签栏工具区（含新建、设置、折叠按钮） */
