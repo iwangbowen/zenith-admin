@@ -1,17 +1,29 @@
 /* MasterDetailLayout 折叠态展开按钮的周期性提示：静止约 3.5s → 用约 1s 缓缓推出并泛一圈光晕，
    再用约 1s 缓缓收回，提醒用户此处可展开。位移走独立 translate 属性，不干扰按钮居中的 transform: translate(-50%, -50%)；
-   方向由 --mdl-hint-x 按 side 传入（左侧面板 +3px，右侧面板 -3px）。 */
+   光晕改由 ::before 伪元素以 opacity + scale 在合成器线程驱动，避免动画 box-shadow 触发每帧重绘。 */
 @keyframes mdl-expand-hint {
   0%,
   62%,
   100% {
     translate: 0 0;
-    box-shadow: 0 0 0 0 transparent;
   }
 
   81% {
     translate: var(--mdl-hint-x, 3px) 0;
-    box-shadow: 0 0 0 4px var(--semi-color-primary-light-default);
+  }
+}
+
+@keyframes mdl-expand-hint-glow {
+  0%,
+  62%,
+  100% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+
+  81% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -19,13 +31,28 @@
   animation: mdl-expand-hint 6s ease-in-out infinite;
 }
 
+.mdl-expand-hint::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: var(--semi-color-primary-light-default);
+  opacity: 0;
+  transform: scale(0.72);
+  pointer-events: none;
+  z-index: -1;
+  animation: mdl-expand-hint-glow 6s ease-in-out infinite;
+}
+
 /* 悬停时暂停，避免与 hover 高亮打架 */
-.mdl-expand-hint:hover {
+.mdl-expand-hint:hover,
+.mdl-expand-hint:hover::before {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mdl-expand-hint {
+  .mdl-expand-hint,
+  .mdl-expand-hint::before {
     animation: none;
   }
 }

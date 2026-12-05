@@ -194,6 +194,8 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     style,
   } = props;
   const rootRef = useRef<HTMLDivElement>(null);
+  const masterRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
   const [internalSide, setInternalSide] = useState<Side>(
     () => readPersistedSide(persistKey) ?? sideProp ?? 'left',
   );
@@ -244,6 +246,24 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
 
   const draggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, size: 0 });
+  const dragSizeRef = useRef(size);
+
+  const finishDrag = useCallback(() => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    if (handleRef.current) handleRef.current.style.background = 'transparent';
+    const finalSize = dragSizeRef.current;
+    setSize((prev) => (prev === finalSize ? prev : finalSize));
+    writePersisted(persistKey, finalSize);
+  }, [persistKey]);
+
+  // 窗口失焦时主动结束拖拽手势，避免光标与临时状态卡死
+  useEffect(() => {
+    window.addEventListener('blur', finishDrag);
+    return () => window.removeEventListener('blur', finishDrag);
+  }, [finishDrag]);
 
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -251,6 +271,7 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
       e.preventDefault();
       draggingRef.current = true;
       dragStartRef.current = { x: e.clientX, size };
+      dragSizeRef.current = size;
       e.currentTarget.setPointerCapture(e.pointerId);
       document.body.style.cursor = 'col-resize';
       document.body.style.userSelect = 'none';
@@ -263,8 +284,11 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
       if (!draggingRef.current) return;
       const dx = e.clientX - dragStartRef.current.x;
       const delta = side === 'left' ? dx : -dx;
-      const next = clamp(dragStartRef.current.size + delta, minSize, maxSize);
-      setSize(next);
+      const next = Math.round(clamp(dragStartRef.current.size + delta, minSize, maxSize));
+      if (next === dragSizeRef.current) return;
+      dragSizeRef.current = next;
+      // 拖拽期间仅直接更新主侧 DOM 宽度，松手时一次提交 state，避免高频重渲染左右面板子树
+      if (masterRef.current) masterRef.current.style.width = `${next}px`;
     },
     [side, minSize, maxSize],
   );
@@ -272,17 +296,14 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
   const handlePointerUp = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!draggingRef.current) return;
-      draggingRef.current = false;
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {
         /* ignore */
       }
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      writePersisted(persistKey, size);
+      finishDrag();
     },
-    [persistKey, size],
+    [finishDrag],
   );
 
   // 持久化（拖拽中每次 pointermove 都会更新 size，此处跳过等 PointerUp 一次性落盘；
@@ -459,6 +480,7 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     if (showResizeHandle && showDivider) {
       return (
         <div
+          ref={handleRef}
           aria-orientation="vertical"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -547,7 +569,7 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     />
   ) : null;
 
-  const masterEl = <div style={masterStyle}>{masterContent}</div>;
+  const masterEl = <div ref={masterRef} style={masterStyle}>{masterContent}</div>;
   const detailEl = <div style={detailBaseStyle}>{detailContent}</div>;
 
   return (
