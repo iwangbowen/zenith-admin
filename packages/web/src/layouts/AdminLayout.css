@@ -151,7 +151,6 @@
   width: var(--sidebar-width);
   background: var(--color-sidebar-bg);
   flex-shrink: 0;
-  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
   border-right: 1px solid var(--color-border);
 }
@@ -183,7 +182,6 @@
   padding-right: 4px;
   overflow: visible;
   opacity: 1;
-  transition: opacity 0.15s ease 0.18s;
 }
 
 .admin-sidebar__nav {
@@ -201,6 +199,8 @@
   padding-right: 0;
   display: flex;
   flex-direction: column;
+  /* 关闭 Semi 自带的 width / padding-left 过渡，由 useSidebarTransition 统一走合成器位移动画 */
+  transition: none;
 }
 
 /* 修复 Semi Nav 内部布局：让 inner 和 header-list-outer 正确分配高度 */
@@ -223,6 +223,11 @@
 .admin-sidebar__nav.semi-navigation-collapsed {
   padding-left: 0;
   padding-right: 0;
+}
+
+/* 折叠态内列固定为折叠宽度：收起过渡期间侧栏底色临时延展时，Logo 与图标仍锚定在左轨不右跳 */
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-inner {
+  width: var(--sidebar-collapsed-width);
 }
 
 .admin-sidebar__nav .semi-navigation-header {
@@ -507,6 +512,7 @@
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  background: var(--color-content-bg);
 }
 
 /* Header */

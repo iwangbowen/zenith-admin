@@ -1,11 +1,14 @@
-import { useMemo } from 'react';
+import { memo, useMemo, type RefObject } from 'react';
 import { ConfigProvider, Nav } from '@douyinfe/semi-ui';
 import AppLogo from '@/components/AppLogo';
 import { config } from '@/config';
 import { decorateNavItemsWithBadges, type NavItem } from './utils';
 
+const EMPTY_OPEN_KEYS: string[] = [];
+
 // 垂直 / mixed 布局的侧边栏（double 布局见 DoubleSidebar）
-export function SidebarNav({
+export const SidebarNav = memo(function SidebarNav({
+  sidebarRef,
   sidebarClassName,
   onMouseEnter,
   onMouseLeave,
@@ -22,6 +25,7 @@ export function SidebarNav({
   getPopupContainer,
   toggleIconPosition = 'right',
 }: Readonly<{
+  sidebarRef?: RefObject<HTMLElement | null>;
   sidebarClassName: string;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -47,6 +51,7 @@ export function SidebarNav({
   );
   return (
     <aside
+      ref={sidebarRef}
       className={sidebarClassName}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -61,7 +66,7 @@ export function SidebarNav({
           bodyStyle={{ paddingTop: 8 }}
           isCollapsed={effectiveCollapsed}
           selectedKeys={currentSelectedKeys}
-          openKeys={effectiveCollapsed ? [] : openKeys}
+          openKeys={effectiveCollapsed ? EMPTY_OPEN_KEYS : openKeys}
           onOpenChange={handleSidebarOpenChange}
           onCollapseChange={handleCollapseChange}
           header={
@@ -90,4 +95,4 @@ export function SidebarNav({
       </ConfigProvider>
     </aside>
   );
-}
+});

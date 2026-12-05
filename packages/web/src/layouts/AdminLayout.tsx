@@ -65,6 +65,7 @@ import { useLayoutShortcuts } from './admin/useLayoutShortcuts';
 import { useFlatMenus, useBreadcrumbData, useNavItems, useMenuMaps, useAutoTopKey, useMixedNavItems, useKeepAlivePaths } from './admin/useMenuDerived';
 import { useNavInteractions } from './admin/useNavInteractions';
 import { useScrollMenuIntoView } from './admin/useScrollMenuIntoView';
+import { useSidebarTransition } from './admin/useSidebarTransition';
 import { useSectionDarkPopupContainer } from './admin/useSectionDarkPopup';
 import { MobileQuickPagesPanel } from './admin/MobileQuickPagesPanel';
 import { FavoritesPopover } from './admin/QuickAccessPopovers';
@@ -101,6 +102,8 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const autoCollapsedRef = useRef(false);
   // 内容区是顶栏下滑隐藏的唯一滚动容器
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
   // hover 模式：鼠标悬浮时侧边栏临时滑出
   const [sidebarHovered, setSidebarHovered] = useState(false);
   // 响应式断点统一走 useMediaQuery，断点值来自 @/lib/breakpoints（与 CSS 对齐）
@@ -840,6 +843,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const sidebarClassName = `admin-sidebar${effectiveCollapsed ? ' admin-sidebar--collapsed' : ''}${stickyNavClass}${sidebarDark ? alwaysDarkClass : ''}`;
 
   useScrollMenuIntoView(currentSelectedKeys, effectiveCollapsed, preferences.scrollMenuIntoView, reduceMotion);
+  useSidebarTransition(sidebarRef, mainRef, contentRef, effectiveCollapsed, reduceMotion);
   // 收起态由 hook 直接切 class，不经过 React state：滚动时 setState 会重渲染整棵布局，
   // 当前页面的长表格一次就是几百毫秒的停顿。
   useAutoHideHeader(!!preferences.autoHideHeader, contentRef, location.pathname);
@@ -972,6 +976,14 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     </div>
   );
 
+  const handleSidebarMouseEnter = useCallback(() => {
+    if (preferences.sidebarHoverTrigger && collapsed) setSidebarHovered(true);
+  }, [preferences.sidebarHoverTrigger, collapsed]);
+
+  const handleSidebarMouseLeave = useCallback(() => {
+    if (preferences.sidebarHoverTrigger) setSidebarHovered(false);
+  }, [preferences.sidebarHoverTrigger]);
+
   const handleOpenLockPasswordModal = useCallback((m: 'set' | 'change') => {
     setLockPasswordModalMode(m);
     setNewLockPassword('');
@@ -1083,9 +1095,10 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
             />
           ) : (
             <SidebarNav
+              sidebarRef={sidebarRef}
               sidebarClassName={sidebarClassName}
-              onMouseEnter={() => { if (preferences.sidebarHoverTrigger && collapsed) setSidebarHovered(true); }}
-              onMouseLeave={() => { if (preferences.sidebarHoverTrigger) setSidebarHovered(false); }}
+              onMouseEnter={handleSidebarMouseEnter}
+              onMouseLeave={handleSidebarMouseLeave}
               items={navLayout === 'mixed' ? mixedSidebarItems : navItems}
               effectiveCollapsed={effectiveCollapsed}
               currentSelectedKeys={currentSelectedKeys}
@@ -1104,7 +1117,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
 
 
         {/* Main area */}
-        <div className="admin-main">
+        <div className="admin-main" ref={mainRef}>
           {(preferences.showProgressBar ?? true) && <NProgress />}
           {/* Vertical mode has its own header bar */}
           {!isMobileNav && (navLayout === 'vertical' || navLayout === 'double') && (

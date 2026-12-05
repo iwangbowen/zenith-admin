@@ -1,4 +1,4 @@
-import { Activity, useLayoutEffect, useRef } from 'react';
+import { Activity, memo, useLayoutEffect, useRef } from 'react';
 import type { ReactElement } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import type { RouteAnimation } from '@/hooks/usePreferences';
@@ -37,7 +37,7 @@ type Props = Readonly<{
  * - 共享滚动容器（.admin-content）的滚动位置按页保存/恢复
  * - 页面切换动画由 `<ViewTransition>` 承担：缓存页的显隐与非缓存页的挂载/卸载都会过渡
  */
-export default function KeepAliveOutlet({
+function KeepAliveOutlet({
   keepAlivePaths,
   openPaths,
   refreshVersion,
@@ -110,3 +110,5 @@ export default function KeepAliveOutlet({
     </>
   );
 }
+
+export default memo(KeepAliveOutlet);
