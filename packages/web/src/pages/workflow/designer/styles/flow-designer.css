@@ -6,15 +6,26 @@
 
 /* ─── 画布容器 ─────────────────────────────────────────────────────── */
 
+/* 外层定位舞台：固定承载悬浮控制栏，不随内部画布横纵向滚动 */
+.fd-canvas-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .fd-canvas {
   position: relative;
   flex: 1;
+  min-height: 0;
   overflow: auto;
   background:
     radial-gradient(circle, var(--fd-canvas-dot) 1px, transparent 1px);
   background-size: 16px 16px;
   background-color: var(--fd-canvas-bg);
-  padding: 8px 0 80px;
+  padding: 70px 0 80px;
   /* 默认（浅色）变量 */
   --fd-canvas-bg: #f5f5f5;
   --fd-canvas-dot: #e5e5e5;
@@ -1702,13 +1713,16 @@ body[theme-mode='dark'] .fd-branch-banner--inclusive {
 }
 
 .fd-canvas__toolbar {
-  position: sticky;
+  position: absolute;
   top: 8px;
+  right: 16px;
   z-index: 10;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
-  margin: 0 16px 16px auto;
+  max-width: calc(100% - 32px);
   padding: 6px 8px;
   width: fit-content;
   background: var(--semi-color-bg-2);

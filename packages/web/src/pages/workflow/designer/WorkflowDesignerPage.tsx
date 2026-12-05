@@ -973,8 +973,7 @@ export default function WorkflowDesignerPage({
 
       {/* 步骤 ③ 流程设计画布 */}
       {currentStep === 3 && (
-        <div className="fd-canvas">
-          {designPolicy && <Typography.Paragraph type="tertiary" size="small" style={{ margin: '12px 20px' }}>{designPolicy.description}</Typography.Paragraph>}
+        <div className="fd-canvas-stage">
           <div className="fd-canvas__toolbar">
             {!flowReadOnly && (
               <>
@@ -1026,41 +1025,44 @@ export default function WorkflowDesignerPage({
               <Button icon={<RotateCcw size={12} />} type="tertiary" theme="borderless" size="small" onClick={handleZoomReset} />
             </div>
           </div>
-          <div style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}>
-            {graphOnly ? (
-              <div style={{ padding: 20 }}>
-                <Typography.Paragraph>{graphReason}。图数据完整保留，可通过 JSON 编辑。</Typography.Paragraph>
-                <WorkflowGraphView flowData={buildCurrentFlowData()} height={480} />
-                {!flowReadOnly && <>
-                  <JsonEditor value={graphJson} onChange={setGraphJson} height={280} aria-label="流程图 JSON" />
-                  <Button onClick={() => { try { const next = workflowFlowDataSchema.parse(JSON.parse(graphJson)); loadGraph(next); if (next.settings) setAdvancedSettings({ ...DEFAULT_ADVANCED_SETTINGS, ...next.settings }); Toast.success('图数据已应用'); } catch { Toast.error('流程图 JSON 格式或契约无效'); } }}>应用 JSON</Button>
-                </>}
-              </div>
-            ) : flowReadOnly ? (
-              <FlowRenderer
-                process={process}
-                readOnly
-                readOnlyInteractive
-                onEditNode={handleEditNode}
-                formFields={formFields}
-                nodeHealth={nodeHealth}
-              />
-            ) : (
-              <FlowRenderer
-                process={process}
-                onEditNode={handleEditNode}
-                onDeleteNode={handleDeleteNode}
-                onDuplicateNode={handleDuplicateNode}
-                onAddNodeAfter={handleAddNodeAfter}
-                onAddNodeInBranch={handleAddNodeInBranch}
-                onAddBranch={handleAddBranch}
-                onRemoveBranch={handleRemoveBranch}
-                onEditBranch={handleEditBranch}
-                onMoveBranch={handleMoveBranch}
-                formFields={formFields}
-                nodeHealth={nodeHealth}
-              />
-            )}
+          <div className="fd-canvas">
+            {designPolicy && <Typography.Paragraph type="tertiary" size="small" style={{ margin: '12px 20px' }}>{designPolicy.description}</Typography.Paragraph>}
+            <div style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}>
+              {graphOnly ? (
+                <div style={{ padding: 20 }}>
+                  <Typography.Paragraph>{graphReason}。图数据完整保留，可通过 JSON 编辑。</Typography.Paragraph>
+                  <WorkflowGraphView flowData={buildCurrentFlowData()} height={480} />
+                  {!flowReadOnly && <>
+                    <JsonEditor value={graphJson} onChange={setGraphJson} height={280} aria-label="流程图 JSON" />
+                    <Button onClick={() => { try { const next = workflowFlowDataSchema.parse(JSON.parse(graphJson)); loadGraph(next); if (next.settings) setAdvancedSettings({ ...DEFAULT_ADVANCED_SETTINGS, ...next.settings }); Toast.success('图数据已应用'); } catch { Toast.error('流程图 JSON 格式或契约无效'); } }}>应用 JSON</Button>
+                  </>}
+                </div>
+              ) : flowReadOnly ? (
+                <FlowRenderer
+                  process={process}
+                  readOnly
+                  readOnlyInteractive
+                  onEditNode={handleEditNode}
+                  formFields={formFields}
+                  nodeHealth={nodeHealth}
+                />
+              ) : (
+                <FlowRenderer
+                  process={process}
+                  onEditNode={handleEditNode}
+                  onDeleteNode={handleDeleteNode}
+                  onDuplicateNode={handleDuplicateNode}
+                  onAddNodeAfter={handleAddNodeAfter}
+                  onAddNodeInBranch={handleAddNodeInBranch}
+                  onAddBranch={handleAddBranch}
+                  onRemoveBranch={handleRemoveBranch}
+                  onEditBranch={handleEditBranch}
+                  onMoveBranch={handleMoveBranch}
+                  formFields={formFields}
+                  nodeHealth={nodeHealth}
+                />
+              )}
+            </div>
           </div>
         </div>
       )}
