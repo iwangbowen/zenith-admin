@@ -184,7 +184,7 @@ export function PrefsAppearanceSection({
   themeColor: string;
   setThemeColor: (color: string) => void;
 }>) {
-  const loadingPicker = useScrollPickerNav(preferences.loadingStyle);
+  const loadingPicker = useScrollPickerNav(preferences.loadingStyle, { pauseOffscreen: true });
   return (
     <PreferenceSection title={prefSection('外观')}>
 

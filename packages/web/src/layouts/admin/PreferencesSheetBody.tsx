@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { PreferencePath } from '@zenith/shared/preferences';
 import { usePreferences, type NavLayout, type UserPreferences } from '@/hooks/usePreferences';
 import type { ThemeMode } from '@/hooks/useTheme';
@@ -41,7 +41,7 @@ export interface PreferencesSheetBodyProps {
  * 偏好设置抽屉的正文：全部分区 + ColorPicker / Radio / Select 等仅在此处使用的控件。
  * 作为 AdminLayout 的懒加载边界，首次打开抽屉时才下载，不进入布局首屏。
  */
-export default function PreferencesSheetBody(props: PreferencesSheetBodyProps) {
+function PreferencesSheetBody(props: PreferencesSheetBodyProps) {
   const { hasEditablePreferences } = usePreferences();
   const base = {
     prefSection: props.prefSection,
@@ -81,3 +81,5 @@ export default function PreferencesSheetBody(props: PreferencesSheetBodyProps) {
     </>
   );
 }
+
+export default memo(PreferencesSheetBody);

@@ -1068,6 +1068,19 @@
   font-weight: 500;
 }
 
+/* ===== Preferences SideSheet 滚动性能与层隔离 ===== */
+.preferences-sidesheet .semi-sidesheet-inner {
+  overflow: hidden;
+}
+
+.preferences-sidesheet .semi-sidesheet-body {
+  background-color: var(--semi-color-bg-1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: layout style paint;
+}
+
 /* ===== Loading style picker (inside Preferences SideSheet) ===== */
 .loading-style-picker__heading,
 .tab-style-picker__heading {
@@ -1104,7 +1117,18 @@
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+}
+
+/* 抽屉中一次陈列全部加载动画预览，取消全局 will-change 以避免 40+ 常驻合成层拖慢滚动 */
+.loading-style-picker .page-loading-indicator,
+.loading-style-picker .page-loading-indicator * {
+  will-change: auto;
+}
+
+.loading-style-picker__option[data-offscreen="true"] * {
+  animation: none !important;
 }
 
 .loading-style-picker::-webkit-scrollbar,

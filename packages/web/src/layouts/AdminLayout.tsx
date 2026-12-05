@@ -972,6 +972,22 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     </div>
   );
 
+  const handleOpenLockPasswordModal = useCallback((m: 'set' | 'change') => {
+    setLockPasswordModalMode(m);
+    setNewLockPassword('');
+    setConfirmLockPassword('');
+    setLockPasswordModalVisible(true);
+  }, []);
+
+  const handleOpenImportPrefs = useCallback(() => {
+    setImportPrefsVisible(true);
+  }, [setImportPrefsVisible]);
+
+  const handleClosePrefs = useCallback(() => {
+    setPrefsVisible(false);
+    setPrefsSearch('');
+  }, [setPrefsVisible, setPrefsSearch]);
+
   const adminLayoutEl = (
     <div
       className={layoutClassName}
@@ -1131,9 +1147,10 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
 
           {/* Preferences SideSheet */}
           <SideSheet
+            className="preferences-sidesheet"
             title="偏好设置"
             visible={prefsVisible}
-            onCancel={() => { setPrefsVisible(false); setPrefsSearch(''); }}
+            onCancel={handleClosePrefs}
             width={380}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 24 }}>
@@ -1157,14 +1174,9 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
                   autoLockMinutes={autoLockMinutes}
                   hasPassword={hasPassword}
                   clearLockPassword={clearLockPassword}
-                  openLockPasswordModal={(m) => {
-                    setLockPasswordModalMode(m);
-                    setNewLockPassword('');
-                    setConfirmLockPassword('');
-                    setLockPasswordModalVisible(true);
-                  }}
+                  openLockPasswordModal={handleOpenLockPasswordModal}
                   handleCopyPreferences={handleCopyPreferences}
-                  onOpenImport={() => setImportPrefsVisible(true)}
+                  onOpenImport={handleOpenImportPrefs}
                   onExportPreferences={handleExportPreferences}
                   resetPreferences={resetPreferences}
                 />
