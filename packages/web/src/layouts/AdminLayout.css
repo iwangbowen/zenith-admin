@@ -900,15 +900,11 @@
 }
 
 /* ===== 下滑隐藏顶栏（偏好设置：下滑自动隐藏顶栏） ===== */
-/* 顶栏在布局流里，收起时用负 margin 让内容区接管这段高度；只动顶栏自身，
-   侧边栏与标签栏保持原位，避免滚动时整页抖动。 */
-.admin-layout--auto-hide-header .admin-header,
-.admin-layout--auto-hide-header .admin-topbar {
-  transition: margin-top 0.22s ease, opacity 0.16s ease;
-}
-
-.admin-layout--header-hidden .admin-header,
-.admin-layout--header-hidden .admin-topbar {
+/* 顶栏在布局流里，收起时用负 margin 让内容区接管这段高度；
+   状态落在顶栏自身（data-header-hidden）而非 .admin-layout，避免切换时触发整页样式重算；
+   不写 margin-top 的 CSS transition，显隐过渡由 useAutoHideHeader 以 GPU translate3d 合成动画驱动。 */
+.admin-header[data-header-hidden],
+.admin-topbar[data-header-hidden] {
   margin-top: calc(-1 * var(--header-height));
   opacity: 0;
   pointer-events: none;

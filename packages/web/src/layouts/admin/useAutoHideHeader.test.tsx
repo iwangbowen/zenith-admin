@@ -11,14 +11,16 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useAutoHideHeader } from './useAutoHideHeader';
 
-const HIDDEN_CLASS = 'admin-layout--header-hidden';
+const HIDDEN_ATTR = 'data-header-hidden';
 
 function setup(enabled = true) {
   const layout = document.createElement('div');
   layout.className = 'admin-layout';
+  const header = document.createElement('header');
+  header.className = 'admin-header';
   const container = document.createElement('div');
   container.className = 'admin-content';
-  layout.appendChild(container);
+  layout.append(header, container);
   document.body.appendChild(layout);
   const ref = { current: container };
   const hook = renderHook(
@@ -31,8 +33,8 @@ function setup(enabled = true) {
       container.dispatchEvent(new Event('scroll'));
     });
   };
-  const hidden = () => layout.classList.contains(HIDDEN_CLASS);
-  return { hook, scrollTo, hidden, layout };
+  const hidden = () => header.hasAttribute(HIDDEN_ATTR);
+  return { hook, scrollTo, hidden, layout, header };
 }
 
 describe('useAutoHideHeader', () => {
@@ -71,14 +73,11 @@ describe('useAutoHideHeader', () => {
     expect(hidden()).toBe(false);
   });
 
-  it('React 重建 className 后下一次滚动补回收起态', () => {
-    const { scrollTo, hidden, layout } = setup();
+  it('顶栏 className 被重建后收起态依然保留', () => {
+    const { scrollTo, hidden, header } = setup();
     scrollTo(120);
     expect(hidden()).toBe(true);
-    // 模拟布局因其他状态重渲染：class 被覆盖回初始值
-    layout.className = 'admin-layout admin-layout--auto-hide-header';
-    expect(hidden()).toBe(false);
-    scrollTo(200);
+    header.className = 'admin-header semi-always-dark';
     expect(hidden()).toBe(true);
   });
 
