@@ -370,7 +370,8 @@ const monthlyOperationFillSchema: ReportFillTemplate['formSchema'] = {
     description: '请按月填报运营数据。审核通过后数据会异步同步到报表数据集。',
     submitButtonText: '提交审核',
     labelPosition: 'left',
-    labelWidth: 96,
+    // 不固定 labelWidth：金额 / 人数等字段的标签会拼上币种与单位（如「营业收入（人民币 (¥) · 元）」），
+    // 写死 96px 会换行；交给 WorkflowFormLabelMeasure 按最长标签自动测量（96–216px）。
   },
 };
 
