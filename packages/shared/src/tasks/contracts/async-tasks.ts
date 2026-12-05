@@ -131,6 +131,23 @@ export const asyncTaskStatsSchema = z.object({
     failed: z.int(),
   })).meta({ description: '近 30 天提交人 Top 5（createdBy 为空的系统任务合并为「系统」）' }),
   byType: z.array(asyncTaskTypeStatSchema).meta({ description: '按任务类型聚合（按总数降序，仅含有记录的类型）' }),
+  byModule: z.array(z.object({
+    module: z.string().meta({ description: '所属模块（取自任务类型注册表；已下线类型归入「未分类」）' }),
+    total: z.int(),
+    running: z.int(),
+    success: z.int(),
+    failed: z.int(),
+    successRate: z.number().nullable().meta({ description: '已结束任务中的成功占比（百分比，保留一位小数）；无已结束任务为 null' }),
+  })).meta({ description: '按所属模块聚合（按总数降序）' }),
+  durationBuckets: z.array(z.object({
+    bucket: z.string(),
+    count: z.int(),
+  })).meta({ description: '近 7 天已结束任务的耗时分布，固定 6 档按升序返回（空档为 0）' }),
+  weekdayHour: z.array(z.object({
+    weekday: z.int().meta({ description: 'ISO 星期序号：1 = 周一 … 7 = 周日（业务时区）' }),
+    hour: z.int().meta({ description: '业务时区小时，0–23' }),
+    count: z.int(),
+  })).meta({ description: '近 28 天提交量的「星期 × 小时」分布，仅返回有数据的格子' }),
 }).meta({ id: 'AsyncTaskStats' });
 
 export type AsyncTaskStats = z.infer<typeof asyncTaskStatsSchema>;

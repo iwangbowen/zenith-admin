@@ -11,7 +11,7 @@ import { db } from '../../db';
 import { asyncTaskItems, asyncTasks, users } from '../../db/schema';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { APP_TIME_ZONE } from '../../lib/datetime';
-import { localDate, localFormat } from '../../lib/datetime-sql';
+import { localDate, localFormat, localTime } from '../../lib/datetime-sql';
 import { exactTenantCondition, getCreateTenantId } from '../../lib/tenant';
 import { currentUser } from '../../lib/context';
 import {
@@ -159,11 +159,23 @@ export async function listAsyncTaskItems(taskId: number, query: QueryOutputOf<ty
   });
 }
 
-/** 任务中心统计概览（状态计数 + 耗时分位 + 今日概览 + 近 14 天/24h 趋势 + 提交人 Top） */
+/** 耗时分布档位（毫秒上界），最后一档为「以上」；顺序即展示顺序 */
+const DURATION_BUCKETS = [
+  { label: '1 秒内', maxMs: 1_000 },
+  { label: '1-5 秒', maxMs: 5_000 },
+  { label: '5-30 秒', maxMs: 30_000 },
+  { label: '30 秒-2 分', maxMs: 120_000 },
+  { label: '2-10 分', maxMs: 600_000 },
+] as const;
+const DURATION_OVERFLOW_BUCKET = '10 分以上';
+
+/** 任务中心统计概览（状态计数 + 耗时分位与分布 + 今日概览 + 近 14 天/24h 趋势 + 模块/时段维度 + 提交人 Top） */
 export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
   const scope = await asyncTaskScopedWhere();
   const dayMs = 24 * 60 * 60 * 1000;
   const since24h = new Date(Date.now() - dayMs);
+  const since7d = new Date(Date.now() - 7 * dayMs);
+  const since28d = new Date(Date.now() - 28 * dayMs);
   const since30d = new Date(Date.now() - 30 * dayMs);
   const nowLocal = dayjs().tz(APP_TIME_ZONE);
   const dailyBucket = localDate(asyncTasks.createdAt);
@@ -175,9 +187,16 @@ export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
   // sql`` 模板内的裸 Date 不经过列映射（postgres-js 无法序列化），显式转为 UTC ISO 字符串
   const todayStartParam = todayStart.toISOString();
   const durationMsExpr = sql`extract(epoch from (${asyncTasks.completedAt} - ${asyncTasks.startedAt})) * 1000`;
+  // 档位与上界以字面量内联：同一表达式在 SELECT 与 GROUP BY 中必须文本一致，绑定参数会生成不同占位符。
+  const durationBucketExpr = sql<string>`case ${sql.join(DURATION_BUCKETS.map((bucket) => (
+    sql`when ${durationMsExpr} < ${sql.raw(String(bucket.maxMs))} then ${sql.raw(`'${bucket.label}'`)}`
+  )), sql` `)} else ${sql.raw(`'${DURATION_OVERFLOW_BUCKET}'`)} end`;
+  const weekdayExpr = sql<number>`extract(isodow from ${localTime(asyncTasks.createdAt)})::int`;
+  const hourOfDayExpr = sql<number>`extract(hour from ${localTime(asyncTasks.createdAt)})::int`;
   const [
     statusRows, [duration], dailyRows, hourlyRows, [todayRow],
     [backlogRow], [retriedRow], [itemsRow], submitterRows, typeRows,
+    durationRows, weekdayHourRows,
   ] = await Promise.all([
     db.select({ status: asyncTasks.status, count: sql<number>`count(*)::int` })
       .from(asyncTasks).where(scope).groupBy(asyncTasks.status),
@@ -249,6 +268,19 @@ export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
     }).from(asyncTasks).where(scope)
       .groupBy(asyncTasks.taskType)
       .orderBy(sql`count(*) desc`),
+    db.select({
+      bucket: durationBucketExpr,
+      count: sql<number>`count(*)::int`,
+    }).from(asyncTasks)
+      .where(and(scope, inArray(asyncTasks.status, ['success', 'failed']), gte(asyncTasks.completedAt, since7d)))
+      .groupBy(durationBucketExpr),
+    db.select({
+      weekday: weekdayExpr,
+      hour: hourOfDayExpr,
+      count: sql<number>`count(*)::int`,
+    }).from(asyncTasks)
+      .where(and(scope, gte(asyncTasks.createdAt, since28d)))
+      .groupBy(weekdayExpr, hourOfDayExpr),
   ]);
   const counts: Record<string, number> = {};
   for (const row of statusRows) counts[row.status] = row.count;
@@ -260,6 +292,20 @@ export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
 
   // 类型元数据来自内存注册表；已下线的类型仍可能留有历史记录，回落展示 taskType
   const metaByType = new Map(listTaskHandlers().map((handler) => [handler.taskType, handler]));
+
+  // 模块维度由类型聚合派生（任务表不存模块，模块是注册表元数据）
+  const moduleTotals = new Map<string, { total: number; running: number; success: number; failed: number }>();
+  for (const row of typeRows) {
+    const module = metaByType.get(row.taskType)?.module ?? '未分类';
+    const bucket = moduleTotals.get(module) ?? { total: 0, running: 0, success: 0, failed: 0 };
+    bucket.total += row.total;
+    bucket.running += row.running;
+    bucket.success += row.success;
+    bucket.failed += row.failed;
+    moduleTotals.set(module, bucket);
+  }
+
+  const durationCountByBucket = new Map(durationRows.map((row) => [row.bucket, row.count]));
 
   return {
     total: statusRows.reduce((sum, row) => sum + row.count, 0),
@@ -318,5 +364,20 @@ export async function getAsyncTaskStats(): Promise<AsyncTaskStats> {
         avgDurationMs: row.avgMs != null ? Math.round(Number(row.avgMs)) : null,
       };
     }),
+    byModule: [...moduleTotals.entries()]
+      .map(([module, row]) => ({
+        module,
+        total: row.total,
+        running: row.running,
+        success: row.success,
+        failed: row.failed,
+        successRate: percentOf(row.success, row.success + row.failed),
+      }))
+      .sort((a, b) => b.total - a.total),
+    durationBuckets: [...DURATION_BUCKETS.map((bucket) => bucket.label), DURATION_OVERFLOW_BUCKET].map((bucket) => ({
+      bucket,
+      count: durationCountByBucket.get(bucket) ?? 0,
+    })),
+    weekdayHour: weekdayHourRows.map((row) => ({ weekday: row.weekday, hour: row.hour, count: row.count })),
   };
 }

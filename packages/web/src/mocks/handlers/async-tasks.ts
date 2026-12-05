@@ -750,6 +750,35 @@ export const asyncTasksHandlers = [
         { userId: 3, username: '李四', count: 6, failed: 2 },
         { userId: null, username: '系统', count: 4, failed: 0 },
       ],
+      byModule: [...byTypeMap.entries()]
+        .reduce((list, [taskType, row]) => {
+          const module = taskTypes.find((item) => item.taskType === taskType)?.module ?? '未分类';
+          const bucket = list.find((item) => item.module === module);
+          if (bucket) {
+            bucket.total += row.total;
+            bucket.running += row.running;
+            bucket.success += row.success;
+            bucket.failed += row.failed;
+          } else {
+            list.push({ module, ...row });
+          }
+          return list;
+        }, [] as Array<{ module: string; total: number; running: number; success: number; failed: number }>)
+        .map((row) => ({ ...row, successRate: percentOf(row.success, row.success + row.failed) }))
+        .sort((a, b) => b.total - a.total),
+      durationBuckets: [
+        { bucket: '1 秒内', count: 4 },
+        { bucket: '1-5 秒', count: 9 },
+        { bucket: '5-30 秒', count: 6 },
+        { bucket: '30 秒-2 分', count: 2 },
+        { bucket: '2-10 分', count: 1 },
+        { bucket: '10 分以上', count: 0 },
+      ],
+      weekdayHour: Array.from({ length: 7 }, (_, w) => Array.from({ length: 24 }, (_, h) => ({
+        weekday: w + 1,
+        hour: h,
+        count: w < 5 && h >= 9 && h <= 18 ? 1 + ((w + h) % 4) : (h >= 8 && h <= 22 ? 1 : 0),
+      }))).flat().filter((cell) => cell.count > 0),
       byType: [...byTypeMap.entries()]
         .map(([taskType, row]) => {
           const meta = taskTypes.find((item) => item.taskType === taskType);

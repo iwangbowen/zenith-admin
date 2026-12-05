@@ -4,15 +4,23 @@ import dayjs from 'dayjs';
 import type { AsyncTaskStats } from '@zenith/shared/tasks';
 import {
   BarChart,
+  HeatmapChart,
+  LineChart,
   PieChart,
+  TreemapChart,
   EmptyChart,
   StatCard,
   StatGrid,
   chartOptions,
   datumNumber,
+  isEmptyValues,
   makeBarSpec,
+  makeHeatmapSpec,
+  makeLineSpec,
   makePieSpec,
+  makeTreemapSpec,
   useChartPalette,
+  type TreemapNode,
 } from '@/components/charts';
 import { asyncTaskRateColor } from '@/utils/async-task';
 import { formatDurationMs as formatDuration } from '@/utils/format';
@@ -26,6 +34,7 @@ const PENDING_COLOR = '#f59e0b';
 const CANCELLED_COLOR = '#9ca3af';
 const TREND_DAYS = 14;
 const CHART_HEIGHT = 260;
+const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const;
 
 /** 积压等待时长展示：超过一小时按小时计 */
 function formatWaiting(minutes: number | null): string {
@@ -142,6 +151,85 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
     },
   }), [submitterData, palette]);
 
+  // 成功率走势：只取有已结束任务的日期，避免把「当天没有任务」画成 0%
+  const rateData = useMemo(() => filledDaily.flatMap((d) => {
+    const settled = d.success + d.failed;
+    return settled > 0 ? [{ date: d.date, rate: Math.round((d.success / settled) * 1000) / 10 }] : [];
+  }), [filledDaily]);
+
+  const rateSpec = useMemo(() => makeLineSpec({
+    data: rateData,
+    xField: 'date',
+    series: [{ field: 'rate', name: '成功率', color: SUCCESS_COLOR }],
+    palette,
+    point: true,
+    axis: { xLabel: shortDate, yLabel: (value) => `${value}%` },
+    tooltip: {
+      title: (value) => `日期：${value}`,
+      value: (value) => `${value}%`,
+    },
+  }), [rateData, palette]);
+
+  const durationData = useMemo(() => stats?.durationBuckets ?? [], [stats]);
+  const durationEmpty = durationData.every((d) => d.count === 0);
+
+  const durationSpec = useMemo(() => makeBarSpec({
+    data: durationData,
+    xField: 'bucket',
+    series: [{ field: 'count', name: '已结束任务', color: palette.dataColors[2] ?? RUNNING_COLOR }],
+    palette,
+    barMaxWidth: 34,
+    tooltip: { value: (value) => `${value} 个` },
+  }), [durationData, palette]);
+
+  // 模块 → 类型 两级矩形树：模块面积 = 任务总数，可下钻看类型明细
+  const moduleTreeData = useMemo<TreemapNode[]>(() => {
+    const byModule = new Map<string, TreemapNode[]>();
+    for (const type of stats?.byType ?? []) {
+      if (type.total === 0) continue;
+      const module = type.module ?? '未分类';
+      const children = byModule.get(module) ?? [];
+      children.push({ name: type.title, value: type.total });
+      byModule.set(module, children);
+    }
+    return [...byModule.entries()]
+      .map(([module, children]) => ({
+        name: module,
+        value: children.reduce((sum, child) => sum + (child.value ?? 0), 0),
+        children: children.sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
+      }))
+      .sort((a, b) => b.value - a.value);
+  }, [stats]);
+
+  const moduleTreeSpec = useMemo(() => makeTreemapSpec({
+    data: moduleTreeData,
+    palette,
+    tooltipItems: [{ key: '任务数', value: (datum) => `${datumNumber(datum, 'value')} 个` }],
+  }), [moduleTreeData, palette]);
+
+  // 星期 × 小时 热力图：补齐 7×24 格，无提交的时段显示为空格
+  const weekdayHourData = useMemo(() => {
+    const counts = new Map((stats?.weekdayHour ?? []).map((d) => [`${d.weekday}-${d.hour}`, d.count]));
+    return WEEKDAY_LABELS.flatMap((label, weekdayIndex) => Array.from({ length: 24 }, (_, hour) => ({
+      weekday: label,
+      hour: `${String(hour).padStart(2, '0')}h`,
+      count: counts.get(`${weekdayIndex + 1}-${hour}`) ?? 0,
+    })));
+  }, [stats]);
+
+  const weekdayHourSpec = useMemo(() => makeHeatmapSpec({
+    data: weekdayHourData,
+    xField: 'hour',
+    yField: 'weekday',
+    valueField: 'count',
+    palette,
+    tooltip: {
+      title: (datum) => `${(datum as { weekday?: string })?.weekday ?? ''} ${(datum as { hour?: string })?.hour ?? ''}`,
+      valueName: '提交任务',
+      value: (value) => `${value} 个`,
+    },
+  }), [weekdayHourData, palette]);
+
   const todayDelta = stats ? stats.today.submitted - stats.today.yesterdaySubmitted : null;
 
   return (
@@ -220,6 +308,32 @@ export default function TaskStatsTab({ stats }: Readonly<{ stats: AsyncTaskStats
           {submitterData.length === 0
             ? <EmptyChart height={CHART_HEIGHT} />
             : <BarChart {...submitterSpec} options={chartOptions} height={CHART_HEIGHT} />}
+        </Card>
+      </div>
+
+      <div className="chart-grid" style={{ marginBottom: 16 }}>
+        <Card title="近 14 天成功率走势">
+          {rateData.length === 0
+            ? <EmptyChart height={CHART_HEIGHT} />
+            : <LineChart {...rateSpec} options={chartOptions} height={CHART_HEIGHT} />}
+        </Card>
+        <Card title="已结束任务耗时分布（近 7 天）">
+          {durationEmpty
+            ? <EmptyChart height={CHART_HEIGHT} />
+            : <BarChart {...durationSpec} options={chartOptions} height={CHART_HEIGHT} />}
+        </Card>
+      </div>
+
+      <div className="chart-grid" style={{ marginBottom: 16 }}>
+        <Card title="按模块任务量（面积 = 任务数，可下钻类型）">
+          {moduleTreeData.length === 0
+            ? <EmptyChart height={CHART_HEIGHT} />
+            : <TreemapChart {...moduleTreeSpec} options={chartOptions} height={CHART_HEIGHT} />}
+        </Card>
+        <Card title="提交时段分布（星期 × 小时，近 28 天）">
+          {isEmptyValues(weekdayHourData)
+            ? <EmptyChart height={CHART_HEIGHT} />
+            : <HeatmapChart {...weekdayHourSpec} options={chartOptions} height={CHART_HEIGHT} />}
         </Card>
       </div>
     </div>
