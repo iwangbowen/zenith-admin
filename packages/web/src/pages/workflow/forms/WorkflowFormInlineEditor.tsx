@@ -4,7 +4,7 @@
  * 顶部为紧凑工具栏（含撤销/重做），主体内嵌 FormDesigner，支持 PC/移动双预览。
  */
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button, Spin, Toast, Typography, Input, Select, TextArea, RadioGroup, Radio, InputNumber, SideSheet, Divider, Tooltip, Dropdown, Banner, Switch, Tag, Form } from '@douyinfe/semi-ui';
+import { Button, Spin, Toast, Typography, Input, Select, TextArea, RadioGroup, Radio, InputNumber, SideSheet, Divider, Tooltip, Dropdown, Banner, Switch, Tag, Form, JsonViewer } from '@douyinfe/semi-ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, X, Eye, Save, Settings, Monitor, Smartphone, Undo2, Redo2, Braces, Copy, Stethoscope, LayoutTemplate, SlidersHorizontal, AlertTriangle, CircleAlert, Share2, History as HistoryIcon, GitCompareArrows, MoreHorizontal } from 'lucide-react';
 import { DEFAULT_WORKFLOW_FORM_LABEL_POSITION, type WorkflowForm, type WorkflowFormField, type WorkflowFormFieldType, type WorkflowFormSettings, type WorkflowFormStatus } from '@zenith/shared/workflow';
@@ -140,7 +140,8 @@ export default function WorkflowFormInlineEditor({
   const [previewMode, setPreviewMode] = useState<'pc' | 'mobile'>('pc');
   const [previewState, setPreviewState] = useState<PreviewState>('fill');
   const [jsonVisible, setJsonVisible] = useState(false);
-  const [jsonDraft, setJsonDraft] = useState('');
+  const [jsonEditor, setJsonEditor] = useState({ initialValue: '', revision: 0 });
+  const jsonViewerRef = useRef<JsonViewer>(null);
   const [healthVisible, setHealthVisible] = useState(false);
   const [graphVisible, setGraphVisible] = useState(false);
   const [galleryVisible, setGalleryVisible] = useState(false);
@@ -308,18 +309,24 @@ export default function WorkflowFormInlineEditor({
     else setSettings(next);
   };
 
-  // 表单 schema 的 JSON（保存即此结构），供预览/复制；只在打开抽屉 / 复制时序列化，不随每次字段变更重算
+  // 只在打开、重置或复制时序列化，避免在表单每次编辑时重算。
   const schemaJson = () => JSON.stringify({ fields, settings }, null, 2);
 
-  const openJson = () => { setJsonDraft(schemaJson()); setJsonVisible(true); };
+  const resetJson = () => {
+    const initialValue = schemaJson();
+    // JsonViewer 自己维护编辑缓冲区；即使初始值相同，重置也要重建实例。
+    setJsonEditor(previous => ({ initialValue, revision: previous.revision + 1 }));
+  };
 
-  const copyJson = () => copyTextWithToast(jsonDraft || schemaJson(), { success: '已复制 JSON', error: '复制失败，请手动选择复制' });
+  const openJson = () => { resetJson(); setJsonVisible(true); };
+  const readJson = () => jsonViewerRef.current?.getValue() ?? jsonEditor.initialValue;
+  const copyJson = () => copyTextWithToast(readJson() || schemaJson(), { success: '已复制 JSON', error: '复制失败，请手动选择复制' });
 
   // 从 JSON 导入字段（结构校验 + 归一化后整体替换，纳入历史可撤销）
   const importJson = () => {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(jsonDraft);
+      parsed = JSON.parse(readJson());
     } catch {
       Toast.error('JSON 解析失败，请检查格式');
       return;
@@ -747,7 +754,7 @@ export default function WorkflowFormInlineEditor({
             cancelText="关闭"
             onOk={importJson}
             okText="导入"
-            extra={<Button theme="borderless" type="tertiary" size="small" onClick={() => setJsonDraft(schemaJson())}>重置为当前表单</Button>}
+            extra={<Button theme="borderless" type="tertiary" size="small" onClick={resetJson}>重置为当前表单</Button>}
           />
         )}
         width={640}
@@ -756,12 +763,12 @@ export default function WorkflowFormInlineEditor({
         <Typography.Paragraph type="tertiary" size="small" style={{ marginBottom: 8 }}>
           编辑下方 JSON（schema：fields + settings）后点击「导入」覆盖当前表单；可用于外部对接与批量配置。导入会进入撤销栈，可撤销。
         </Typography.Paragraph>
-        <TextArea
-          value={jsonDraft}
-          onChange={setJsonDraft}
-          autosize={{ minRows: 12, maxRows: 24 }}
-          style={{ fontFamily: 'var(--semi-font-family-mono, monospace)', fontSize: 12 }}
-          spellCheck={false}
+        <JsonViewer
+          key={jsonEditor.revision}
+          ref={jsonViewerRef}
+          value={jsonEditor.initialValue}
+          width="100%"
+          height={280}
         />
       </AppModal>
 
