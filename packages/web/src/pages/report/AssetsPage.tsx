@@ -380,7 +380,7 @@ export default function AssetsPage() {
           <Col xs={24} md={12}><Form.Select field="folderId" label="模板目录" filter showClear style={{ width: '100%' }} optionList={templateFolders.map((f) => ({ value: f.id, label: f.name }))} /></Col>
         </Row>
         <Form.TextArea field="description" label="说明" autosize rows={2} />
-        <FormJsonEditor field="content" height={240} label="模板 JSON" rules={[{ required: true }]} />
+        <FormJsonEditor field="content" height={240} label="模板内容" rules={[{ required: true }]} />
       </EditFormModal>
 
       <EditFormModal modal={deprecationModal} width={680}>
