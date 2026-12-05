@@ -12,6 +12,56 @@ const MAX_BATCHES = 200;
 
 const DEFAULT_BATCH_SIZE = 5000;
 
+/** 保留策略目标表所在 schema（策略声明只保存物理表名） */
+const RETENTION_TABLE_SCHEMA = 'public';
+
+interface PolicyTableStats {
+  rowEstimate: number;
+  sizeBytes: number;
+  sizeText: string;
+}
+
+/**
+ * 一次取回所有策略目标表的行数估算与总大小，供后台列表展示。
+ *
+ * 只读系统目录的统计信息（pg_class / pg_partition_tree），不执行 count(*)
+ * 或扫描业务表，因此列表加载成本与表体量无关；代价是行数来自统计信息，
+ * 可能与实际值有偏差。分区表父表本身没有存储，行数与大小按叶子分区汇总。
+ */
+async function loadPolicyTableStats(): Promise<Map<string, PolicyTableStats>> {
+  if (RETENTION_POLICIES.length === 0) return new Map();
+  const names = sql.join(RETENTION_POLICIES.map((policy) => sql`${policy.tableName}`), sql`, `);
+  const rows = await db.execute<{
+    tableName: string; rowEstimate: string | number; sizeBytes: string | number; sizeText: string;
+  }>(sql`
+    SELECT stats.table_name AS "tableName",
+           stats.row_estimate::bigint AS "rowEstimate",
+           stats.size_bytes::bigint AS "sizeBytes",
+           pg_size_pretty(stats.size_bytes) AS "sizeText"
+    FROM (
+      SELECT c.relname AS table_name,
+             CASE WHEN c.relkind = 'p'
+               THEN (SELECT COALESCE(SUM(GREATEST(COALESCE(child.reltuples, 0), 0)), 0)
+                       FROM pg_partition_tree(c.oid) tree
+                       JOIN pg_class child ON child.oid = tree.relid AND tree.isleaf)
+               ELSE GREATEST(COALESCE(c.reltuples, 0), 0) END AS row_estimate,
+             CASE WHEN c.relkind = 'p'
+               THEN (SELECT COALESCE(SUM(pg_total_relation_size(tree.relid)), 0)
+                       FROM pg_partition_tree(c.oid) tree)
+               ELSE pg_total_relation_size(c.oid) END AS size_bytes
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = ${RETENTION_TABLE_SCHEMA}
+        AND c.relname IN (${names})
+    ) stats
+  `);
+  return new Map(rows.map((row) => [row.tableName, {
+    rowEstimate: Number(row.rowEstimate),
+    sizeBytes: Number(row.sizeBytes),
+    sizeText: row.sizeText,
+  }]));
+}
+
 function cutoffFor(days: number): Date {
   return new Date(Date.now() - days * 86_400_000);
 }
@@ -236,10 +286,14 @@ export async function getPolicyRetentionDays(key: string): Promise<number> {
 
 /** 后台列表：合并代码声明与库中运行期配置。 */
 export async function listRetentionPolicies(): Promise<RetentionPolicy[]> {
-  const rows = await db.select().from(retentionPolicies).orderBy(asc(retentionPolicies.policyKey));
+  const [rows, statsByTable] = await Promise.all([
+    db.select().from(retentionPolicies).orderBy(asc(retentionPolicies.policyKey)),
+    loadPolicyTableStats(),
+  ]);
   const configByKey = new Map(rows.map((row) => [row.policyKey, row]));
   return RETENTION_POLICIES.map((policy) => {
     const config = configByKey.get(policy.key);
+    const stats = statsByTable.get(policy.tableName);
     return {
       key: policy.key,
       title: policy.title,
@@ -257,6 +311,9 @@ export async function listRetentionPolicies(): Promise<RetentionPolicy[]> {
       description: policy.description,
       lastRunAt: config?.lastRunAt ? formatDateTime(config.lastRunAt) : null,
       lastDeleted: config?.lastDeleted ?? 0,
+      rowEstimate: stats?.rowEstimate ?? 0,
+      sizeBytes: stats?.sizeBytes ?? 0,
+      sizeText: stats?.sizeText ?? '0 B',
     };
   });
 }

@@ -25,6 +25,8 @@
 | `GET` | `/{key}/rows` | `system:retention:data:view` | 分页查看策略目标表数据 |
 | `POST` | `/{key}/run` | `system:retention:run` | 立即执行策略 |
 
+列表响应在运行期配置之外附带目标表的 `rowEstimate`、`sizeBytes`、`sizeText`：由一次系统目录查询（`pg_class` / `pg_partition_tree`）汇总，不执行 `count(*)`，因此成本与表体量无关；分区表按叶子分区求和，行数为统计信息估算值，未执行 `ANALYZE` 的表可能滞后。
+
 `/{key}/rows` 只接受分页、搜索和排序列，不接受物理表名或原生 WHERE 条件。目标表由服务端根据策略键解析，缺省按策略的 `timeColumn` 倒序返回；单页最多 200 行，后台抽屉最多加载 5000 行。
 
 ## 策略模式

@@ -24,6 +24,9 @@ export const retentionPolicySchema = z.object({
   description: z.string(),
   lastRunAt: z.string().nullable(),
   lastDeleted: z.int(),
+  rowEstimate: z.number().meta({ description: '目标表行数估算值，取自数据库统计信息，不做 count(*)' }),
+  sizeBytes: z.number().meta({ description: '目标表占用的磁盘字节数（含索引与 TOAST）' }),
+  sizeText: z.string().meta({ description: '目标表大小的可读格式；分区表为各分区之和' }),
 }).meta({ id: 'RetentionPolicy' });
 
 export type RetentionPolicy = z.infer<typeof retentionPolicySchema>;

@@ -108,6 +108,7 @@ export default function RetentionPage() {
           <Text strong> 数据保留清理（data-retention）</Text> 任务每天 03:00 统一执行。
           保留天数设为 0 表示永久保留，该策略会被跳过。
           共 {policies.length} 条策略，其中 {disabledCount} 条不参与清理。
+          行数与表大小为数据库统计信息估算值（含索引与 TOAST，未执行 ANALYZE 的表可能滞后）。
         </Text>
       </div>
 
@@ -141,6 +142,26 @@ export default function RetentionPage() {
             render: (tableName: string) => (
               <Text type="tertiary" size="small" code ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{tableName}</Text>
             ),
+          },
+          {
+            key: 'rowEstimate',
+            title: '行数',
+            dataIndex: 'rowEstimate',
+            width: 110,
+            align: 'right',
+            render: (rows: number) => (
+              <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+                ≈ {rows.toLocaleString()}
+              </Text>
+            ),
+          },
+          {
+            key: 'sizeText',
+            title: '表大小',
+            dataIndex: 'sizeText',
+            width: 100,
+            align: 'right',
+            render: (sizeText: string) => <Text size="small">{sizeText}</Text>,
           },
           {
             key: 'retentionDays',
