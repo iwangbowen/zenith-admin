@@ -4,13 +4,14 @@ import './NProgress.css';
 
 /**
  * 顶部路由切换进度条
- * 监听 useLocation() pathname 变化模拟进度条动画
+ * 监听 useLocation() pathname 变化，以 transform: scaleX() 在合成器线程驱动进度条动画
  */
 export default function NProgress() {
   const location = useLocation();
   const [visible, setVisible] = useState(false);
-  const [width, setWidth] = useState(0);
+  const [progress, setProgress] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevPathRef = useRef(location.pathname);
 
@@ -18,36 +19,41 @@ export default function NProgress() {
     if (location.pathname === prevPathRef.current) return;
     prevPathRef.current = location.pathname;
 
-    // 开始进度
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    const clearTimers = () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      timerRef.current = null;
+      finishTimerRef.current = null;
+      hideTimerRef.current = null;
+    };
+
+    clearTimers();
     setVisible(true);
-    setWidth(20);
+    setProgress(20);
 
     timerRef.current = setInterval(() => {
-      setWidth((prev) => {
+      setProgress((prev) => {
         if (prev >= 90) {
           if (timerRef.current) clearInterval(timerRef.current);
+          timerRef.current = null;
           return 90;
         }
-        return prev + Math.random() * 15;
+        return Math.min(90, prev + Math.random() * 15);
       });
     }, 200);
 
-    // 短暂后完成
-    hideTimerRef.current = setTimeout(() => {
+    finishTimerRef.current = setTimeout(() => {
       if (timerRef.current) clearInterval(timerRef.current);
-      setWidth(100);
-      setTimeout(() => {
+      timerRef.current = null;
+      setProgress(100);
+      hideTimerRef.current = setTimeout(() => {
         setVisible(false);
-        setWidth(0);
+        setProgress(0);
       }, 300);
     }, 400);
 
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    };
+    return clearTimers;
   }, [location.pathname]);
 
   if (!visible) return null;
@@ -56,11 +62,11 @@ export default function NProgress() {
     <div
       className="nprogress-bar"
       style={{
-        width: `${width}%`,
-        opacity: width === 100 ? 0 : 1,
-        transition: width === 100
-          ? 'width 0.1s ease, opacity 0.3s ease'
-          : 'width 0.2s ease',
+        transform: `scaleX(${progress / 100})`,
+        opacity: progress === 100 ? 0 : 1,
+        transition: progress === 100
+          ? 'transform 0.1s ease, opacity 0.3s ease'
+          : 'transform 0.2s ease',
       }}
     />
   );
