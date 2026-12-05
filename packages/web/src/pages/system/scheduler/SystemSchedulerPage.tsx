@@ -486,7 +486,7 @@ export default function SystemSchedulerPage() {
     dateTimeColumn('开始时间', 'startedAt'),
     dateTimeColumn('结束时间', 'endedAt'),
     { title: '耗时', dataIndex: 'durationMs', width: 110, align: 'right', render: formatDuration },
-    { title: '执行节点', dataIndex: 'nodeHostname', width: 190, render: (_: unknown, record) => renderNode(record.nodeHostname, record.nodePid) },
+    { title: '执行节点', dataIndex: 'nodeHostname', width: 240, render: (_: unknown, record) => renderEllipsis(renderNode(record.nodeHostname, record.nodePid)) },
     { title: 'Job ID', dataIndex: 'jobId', width: 220, render: renderEllipsis },
     {
       title: '告警信息',
