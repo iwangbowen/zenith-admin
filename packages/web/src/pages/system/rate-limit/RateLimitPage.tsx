@@ -212,8 +212,12 @@ export default function RateLimitPage() {
     {
       title: '规则',
       dataIndex: 'name',
-      width: 210,
-      render: (name: string) => <Text strong>{name}</Text>,
+      width: 260,
+      render: (name: string) => (
+        <Text strong ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>
+          {name}
+        </Text>
+      ),
     },
     {
       title: '属性',
