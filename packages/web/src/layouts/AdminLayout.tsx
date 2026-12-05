@@ -1101,7 +1101,9 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
                     breadcrumbIcon={preferences.breadcrumbIcon}
                     breadcrumbSubMenu={preferences.breadcrumbSubMenu}
                     breadcrumbClickable={preferences.breadcrumbClickable}
+                    breadcrumbRefresh={preferences.breadcrumbRefresh}
                     showFavorites={preferences.showFavorites}
+                    onRefresh={() => handleTabRefresh(location.pathname)}
                     navigateHome={navigateHome}
                     navigate={navigate}
                     pathname={location.pathname}

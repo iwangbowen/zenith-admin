@@ -42,6 +42,7 @@ const metadata: Record<PreferencePath, Entry> = {
   breadcrumbShowHome: { label: '面包屑显示首页', group: 'navigation', applicableWhen: breadcrumb },
   breadcrumbClickable: { label: '面包屑可点击跳转', group: 'navigation', applicableWhen: breadcrumb },
   breadcrumbSubMenu: { label: '面包屑子菜单', group: 'navigation', applicableWhen: breadcrumb },
+  breadcrumbRefresh: { label: '面包屑刷新按钮', group: 'navigation', applicableWhen: breadcrumb, description: '在面包屑右侧显示刷新图标，点击后重新载入当前页面。' },
   showMenuSearch: { label: '显示全局搜索', group: 'navigation', description: '顶栏全局搜索入口；隐藏后 ⌘/Ctrl+K 快捷键一并失效。' },
   userDisplayMode: { label: '顶栏用户信息', group: 'navigation', options: options(C.USER_DISPLAY_MODES, ['头像 + 昵称', '仅头像', '仅昵称']), description: '默认仅头像；窄屏下仅昵称仍保留昵称文本。' },
   headerDropdownTrigger: { label: '顶栏菜单触发方式', group: 'navigation', options: options(C.HEADER_DROPDOWN_TRIGGERS, ['点击展开', '悬浮展开']), description: '控制顶栏任务、通知、收藏、主题和用户菜单；点击模式支持再次点击收起。' },

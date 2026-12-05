@@ -620,6 +620,20 @@ export function PrefsNavToolbarSection({
       </PreferenceControl>
       )}
 
+      {(preferences.showBreadcrumb || !!prefsSearch.trim()) && matchesPref(['面包屑刷新', '刷新按钮', '刷新当前页', '面包屑图标', '刷新图标'], 'breadcrumbRefresh') && (
+      <PreferenceControl path="breadcrumbRefresh">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          面包屑刷新按钮
+          <Tooltip content="在面包屑右侧显示刷新图标，点击后重新载入当前页面" position="right">
+            <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
+          </Tooltip>
+        </span>
+        <Switch checked={preferences.breadcrumbRefresh ?? true} onChange={(v) => setPreferences({ breadcrumbRefresh: v })} />
+      </div>
+      </PreferenceControl>
+      )}
+
       {/* ── 全局搜索 ── */}
       {matchesPref(['全局搜索', '菜单搜索', '显示全局搜索', '显示菜单搜索框', '搜索框', '搜索', '搜索菜单', 'Ctrl+K'], 'showMenuSearch') && (
       <PreferenceControl path="showMenuSearch">

@@ -83,6 +83,7 @@ export const preferenceValuesSchema = z.strictObject({
   sidebarToggleIconPosition: z.enum(C.SIDEBAR_TOGGLE_ICON_POSITIONS).default('right'),
   breadcrumbClickable: z.boolean().default(true),
   breadcrumbSubMenu: z.boolean().default(false),
+  breadcrumbRefresh: z.boolean().default(true),
   openTabBehavior: z.enum(C.OPEN_TAB_BEHAVIORS).default('append'),
   scrollMenuIntoView: z.boolean().default(true),
   tabDoubleClickAction: z.enum(C.TAB_DOUBLE_CLICK_ACTIONS).default('refresh'),

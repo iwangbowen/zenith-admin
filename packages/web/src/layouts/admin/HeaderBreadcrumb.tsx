@@ -1,18 +1,56 @@
+import type { ReactNode } from 'react';
 import { Breadcrumb, Space, Tooltip } from '@douyinfe/semi-ui';
-import { Star } from 'lucide-react';
+import { RotateCcw, Star } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import BreadcrumbMenuPopover from '@/components/BreadcrumbMenuPopover';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { renderLucideIcon } from '@/utils/icons';
 import { findFirstLeafPath, type BreadcrumbData } from './utils';
 
-// 顶栏面包屑（vertical / double 布局），含收藏当前页按钮
+/** 面包屑右侧的小图标按钮（刷新 / 收藏共用），无边框、悬停加深前景色 */
+function HeaderIconButton({
+  label,
+  onClick,
+  color,
+  hoverColor,
+  children,
+}: Readonly<{
+  label: string;
+  onClick: () => void;
+  color: string;
+  hoverColor: string;
+  children: ReactNode;
+}>) {
+  return (
+    <Tooltip content={label} position="bottom">
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        style={{
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 22, height: 22, border: 0, borderRadius: 'var(--semi-border-radius-small)', background: 'transparent',
+          cursor: 'pointer', flexShrink: 0, padding: 0, color,
+          transition: 'color 0.15s',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = hoverColor; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = color; }}
+      >
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
+
+// 顶栏面包屑（vertical / double 布局），含刷新当前页与收藏当前页按钮
 export function HeaderBreadcrumb({
   displayBreadcrumbs,
   breadcrumbIcon,
   breadcrumbSubMenu,
   breadcrumbClickable,
+  breadcrumbRefresh,
   showFavorites,
+  onRefresh,
   navigateHome,
   navigate,
   pathname,
@@ -24,7 +62,9 @@ export function HeaderBreadcrumb({
   breadcrumbIcon: boolean | undefined;
   breadcrumbSubMenu: boolean | undefined;
   breadcrumbClickable: boolean | undefined;
+  breadcrumbRefresh: boolean | undefined;
   showFavorites: boolean | undefined;
+  onRefresh: () => void;
   navigateHome: () => void;
   navigate: NavigateFunction;
   pathname: string;
@@ -32,8 +72,21 @@ export function HeaderBreadcrumb({
   isFavorite: (id: number) => boolean;
   toggleFavorite: (id: number) => void;
 }>) {
+  const currentMenu = flatMenus.find((m) => m.path === pathname);
+  const faved = currentMenu ? isFavorite(currentMenu.id) : false;
   return (
     <div className="admin-header__breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      {/* 刷新当前页：图标与页签右键菜单的「刷新页面」保持一致 */}
+      {(breadcrumbRefresh ?? true) && (
+        <HeaderIconButton
+          label="刷新当前页"
+          onClick={onRefresh}
+          color="var(--semi-color-text-2)"
+          hoverColor="var(--semi-color-text-0)"
+        >
+          <RotateCcw size={14} />
+        </HeaderIconButton>
+      )}
       <Breadcrumb maxItemCount={10}>
         {displayBreadcrumbs.map((crumb, index) => {
           const isLast = index === displayBreadcrumbs.length - 1;
@@ -83,30 +136,16 @@ export function HeaderBreadcrumb({
         })}
       </Breadcrumb>
       {/* 收藏当前页按钮 */}
-      {(showFavorites ?? false) && (() => {
-        const currentMenu = flatMenus.find((m) => m.path === pathname);
-        if (!currentMenu) return null;
-        const faved = isFavorite(currentMenu.id);
-        return (
-          <Tooltip content={faved ? '取消收藏' : '收藏此页'} position="bottom">
-            <button
-              type="button"
-              onClick={() => toggleFavorite(currentMenu.id)}
-              style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                width: 22, height: 22, border: 0, borderRadius: 'var(--semi-border-radius-small)', background: 'transparent',
-                cursor: 'pointer', flexShrink: 0, padding: 0,
-                color: faved ? 'var(--semi-color-warning)' : 'var(--semi-color-text-2)',
-                transition: 'color 0.15s',
-              }}
-              onMouseEnter={(e) => { if (!faved) e.currentTarget.style.color = 'var(--semi-color-text-0)'; }}
-              onMouseLeave={(e) => { if (!faved) e.currentTarget.style.color = 'var(--semi-color-text-2)'; }}
-            >
-              <Star size={14} fill={faved ? 'currentColor' : 'none'} strokeWidth={faved ? 0 : 1.8} />
-            </button>
-          </Tooltip>
-        );
-      })()}
+      {(showFavorites ?? false) && currentMenu && (
+        <HeaderIconButton
+          label={faved ? '取消收藏' : '收藏此页'}
+          onClick={() => toggleFavorite(currentMenu.id)}
+          color={faved ? 'var(--semi-color-warning)' : 'var(--semi-color-text-2)'}
+          hoverColor={faved ? 'var(--semi-color-warning)' : 'var(--semi-color-text-0)'}
+        >
+          <Star size={14} fill={faved ? 'currentColor' : 'none'} strokeWidth={faved ? 0 : 1.8} />
+        </HeaderIconButton>
+      )}
     </div>
   );
 }
