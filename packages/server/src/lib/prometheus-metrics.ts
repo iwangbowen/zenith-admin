@@ -3,9 +3,9 @@
  * 将采样器（metricsSampler）、WebSocket 管理器的即时指标以 Gauge/Counter 形式
  * 注册到 @hono/prometheus 使用的同一个 Registry，由已有的 `GET /metrics`
  * 端点统一输出（text exposition 格式），可直接接入 Prometheus / Grafana。
- * 所有指标通过 prom-client 的 collect() 钩子在抓取时惰性求值，零常驻开销。
+ * 所有指标通过 @prometheus-io/client 的 collect() 钩子在抓取时惰性求值，零常驻开销。
  */
-import { Counter, Gauge, type Registry } from 'prom-client';
+import { Counter, Gauge, type Registry } from '@prometheus-io/client';
 import { config } from '../config';
 import { metricsSampler } from './metrics-sampler';
 import { countActiveWorkerNodes, getQueueDepthSnapshot } from './pg-boss-scheduler';

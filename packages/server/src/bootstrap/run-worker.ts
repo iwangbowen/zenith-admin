@@ -10,7 +10,7 @@
 import { serve, type ServerType } from '@hono/node-server';
 import { prometheus } from '@hono/prometheus';
 import { Hono } from 'hono';
-import { Registry } from 'prom-client';
+import { Registry } from '@prometheus-io/client';
 import type { HealthCheckResult, HealthProbeCheckResult } from '@zenith/shared/platform';
 import { config } from '../config';
 import { checkInfraHealth, overallHealthStatus } from '../lib/health-checks';

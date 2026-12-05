@@ -271,7 +271,7 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 `GET /metrics` 无需鉴权，返回 Prometheus 文本格式指标，不属于 OpenAPI 文档。指标来源包括：
 
 - `@hono/prometheus` HTTP RED 指标；
-- `prom-client` 默认进程指标；
+- `@prometheus-io/client` 默认进程指标（根 `overrides` 同时把 `@hono/prometheus` 的 `prom-client` peer 依赖重定向到该包）；
 - `registerZenithMetrics()` 注册的 Zenith 业务 / 系统指标（CPU、内存、HTTP、WebSocket、DB、Redis 等）。
 
 ## OpenTelemetry Trace

@@ -57,6 +57,9 @@
     "ssh2": true
   },
   "overrides": {
+    "@hono/prometheus": {
+      "prom-client": "npm:@prometheus-io/client@^0.16.1"
+    },
     "vitepress-plugin-mermaid": {
       "mermaid": "$mermaid"
     }
