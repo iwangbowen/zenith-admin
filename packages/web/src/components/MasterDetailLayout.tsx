@@ -550,23 +550,27 @@ function MasterDetailLayoutImpl(props: Readonly<MasterDetailLayoutProps>) {
     return null;
   })();
 
-  // bordered 模式仍提供 resize：在两个 bordered 容器之间放把手（无中央线，因为容器各自有边框）
-  const handleElBordered = resizable && !collapsed && bordered && showDivider ? (
+  // bordered 模式：在两个 bordered 容器之间放把手（无中央线，因为容器各自有边框），同时承载折叠按钮
+  const handleElBordered = (resizable || showCollapseToggle) && !collapsed && bordered && showDivider ? (
     <div
-      aria-orientation="vertical"
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      aria-orientation={resizable ? 'vertical' : undefined}
+      onPointerDown={resizable ? handlePointerDown : undefined}
+      onPointerMove={resizable ? handlePointerMove : undefined}
+      onPointerUp={resizable ? handlePointerUp : undefined}
+      onPointerCancel={resizable ? handlePointerUp : undefined}
       style={{
         flex: '0 0 auto',
+        position: 'relative',
+        zIndex: 1,
         width: Math.max(gap, 4),
         marginLeft: gap > 0 ? -gap : 0,
         marginRight: gap > 0 ? -gap : 0,
-        cursor: 'col-resize',
-        touchAction: 'none',
+        cursor: resizable ? 'col-resize' : 'default',
+        touchAction: resizable ? 'none' : undefined,
       }}
-    />
+    >
+      {collapseToggleBtn}
+    </div>
   ) : null;
 
   const masterEl = <div ref={masterRef} style={masterStyle}>{masterContent}</div>;

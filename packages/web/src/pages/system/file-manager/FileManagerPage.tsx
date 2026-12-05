@@ -12,7 +12,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ImagePreview, Spin, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { UploadQueuePanel } from '@/components/UploadQueuePanel';
-import { FolderOpen, Home, UploadCloud } from 'lucide-react';
+import { FolderOpen, Home, PanelLeft, UploadCloud } from 'lucide-react';
 import { useTerminalExtract, useTerminalFileOperation, useTerminalSearch } from '@/hooks/queries/terminal-files';
 import FilePreviewModal from '@/components/FilePreviewModal';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -279,6 +279,9 @@ function LocalFileManagerPage() {
     );
   };
 
+  const [showDirSidebar, setShowDirSidebar] = useState(false);
+  const [isLayoutNarrow, setIsLayoutNarrow] = useState(false);
+
   // ── 渲染 ──────────────────────────────────────────────────────────────────
   return (
     <MasterDetailLayout
@@ -287,6 +290,10 @@ function LocalFileManagerPage() {
       maxSize={380}
       persistKey="file-manager"
       collapsible
+      showDetail={!showDirSidebar}
+      onMasterBack={() => setShowDirSidebar(false)}
+      masterBackLabel="返回文件列表"
+      onResponsiveChange={setIsLayoutNarrow}
       master={
         <>
           <MasterDetailLayout.Header
@@ -298,7 +305,7 @@ function LocalFileManagerPage() {
                     theme="borderless"
                     type="tertiary"
                     icon={<Home size={13} />}
-                    onClick={() => void nav.navigateTo(rootInfo.home)}
+                    onClick={() => { setShowDirSidebar(false); void nav.navigateTo(rootInfo.home); }}
                   />
                 </Tooltip>
               )
@@ -311,7 +318,7 @@ function LocalFileManagerPage() {
             currentPath={currentPath}
             sidebarDirs={sidebarDirs}
             bookmarks={bookmarks.bookmarks}
-            onNavigate={(p) => void nav.navigateTo(p)}
+            onNavigate={(p) => { setShowDirSidebar(false); void nav.navigateTo(p); }}
             onRemoveBookmark={bookmarks.removeBookmark}
           />
         </>
@@ -320,6 +327,18 @@ function LocalFileManagerPage() {
         <>
           <MasterDetailLayout.Header>
             <div className="fm-toolbar">
+              {isLayoutNarrow && (
+                <Tooltip content="目录导航">
+                  <Button
+                    size="small"
+                    theme="borderless"
+                    type="tertiary"
+                    icon={<PanelLeft size={14} />}
+                    aria-label="目录导航"
+                    onClick={() => setShowDirSidebar(true)}
+                  />
+                </Tooltip>
+              )}
               <FmToolbarNav
                 canBack={nav.canBack}
                 canForward={nav.canForward}

@@ -524,7 +524,7 @@ export default function ChatPage({
         persistKey={isQuick ? undefined : 'messages'}
         responsiveBreakpoint={isQuick ? 99999 : undefined}
         showDetail={!!activeConv || activeChannelId != null}
-        onBack={isQuick ? undefined : () => setActiveConvId(null)}
+        onBack={isQuick ? undefined : () => { setActiveConvId(null); setActiveChannelId(null); }}
         master={(
           <ChatLeftPane
             isQuick={isQuick}
