@@ -1732,6 +1732,14 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
   align-items: center;
 }
 
+/* View Transition 主题扩散期间关闭全部 CSS transition，防止新快照内部分区域滞后渐变并导致每帧重绘 */
+.theme-transitioning,
+.theme-transitioning *,
+.theme-transitioning *::before,
+.theme-transitioning *::after {
+  transition: none !important;
+}
+
 /* ===== View Transitions（主题切换 + 路由切换共用） ===== */
 /* 过渡期间伪元素树覆盖整个视口并默认吞掉指针事件；放行后页签栏、菜单在动画中仍可点击（快速连点不丢事件） */
 ::view-transition {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { canOverridePreference, isScheduledDarkNow, msUntilScheduleBoundary } from '@zenith/shared/preferences';
 import { readPreferenceCache, readCachedPreferences, writePreferenceCache } from '@/lib/preference-cache';
@@ -89,22 +89,27 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
     if (canChangePreference && !canChangePreference('colorMode')) return;
     const nextIsDark = scheduleDark || nextMode === 'dark' || (nextMode === 'system' && prefersDark);
     const reduceMotion = serverSyncedPreferences?.reduceMotion ?? false;
+    const persist = () => {
+      if (syncPreferences) syncPreferences({ colorMode: nextMode });
+      else persistThemePrefs({ colorMode: nextMode });
+    };
     if (nextIsDark === isDark || reduceMotion) {
       // 明暗不变（如 dark → system 且系统为深色）或用户偏好减弱动效时不做过渡动画
       setThemeModeInternal(nextMode);
+      persist();
     } else {
-      // View Transition 圆形扩散：DOM 变更与 React 状态更新须同步发生在快照回调内
-      withThemeTransition(() => {
-        applyThemeToDom(nextMode, prefersDark);
-        applyThemeColor(themeColor, nextIsDark);
-        flushSync(() => setThemeModeInternal(nextMode));
-      });
+      // View Transition 圆形扩散：仅把主题 DOM 与 ThemeController 更新放进快照回调；
+      // 偏好同步（会触发订阅 usePreferences 的重型表格等组件重渲染）延后到扩散完成后低优先级提交，
+      // 避免阻塞首帧快照或打断圆形扩散动画。
+      withThemeTransition(
+        () => {
+          applyThemeToDom(nextMode, prefersDark);
+          applyThemeColor(themeColor, nextIsDark);
+          flushSync(() => setThemeModeInternal(nextMode));
+        },
+        () => { startTransition(persist); },
+      );
     }
-    if (syncPreferences) {
-      syncPreferences({ colorMode: nextMode });
-      return;
-    }
-    persistThemePrefs({ colorMode: nextMode });
   }, [setThemeModeInternal, syncPreferences, prefersDark, isDark, scheduleDark, themeColor, serverSyncedPreferences?.reduceMotion, canChangePreference]);
 
   const updateThemeColor = useCallback((nextColor: string) => {
