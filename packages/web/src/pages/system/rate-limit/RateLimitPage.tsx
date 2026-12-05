@@ -212,15 +212,18 @@ export default function RateLimitPage() {
       title: '规则',
       dataIndex: 'name',
       width: 210,
-      render: (name: string, r: RateLimitRule) => (
-        <Space vertical align="start" spacing={2}>
-          <Text strong>{name}</Text>
-          <Space>
-            <Tag size="small">{r.predefined ? '内置' : '自定义'}</Tag>
-            <Tag size="small" color={r.mode === 'monitor' ? 'orange' : 'blue'}>
-              {r.mode === 'monitor' ? '观察' : '拦截'}
-            </Tag>
-          </Space>
+      render: (name: string) => <Text strong>{name}</Text>,
+    },
+    {
+      title: '属性',
+      key: 'tags',
+      width: 150,
+      render: (_: unknown, r: RateLimitRule) => (
+        <Space spacing={4}>
+          <Tag size="small">{r.predefined ? '内置' : '自定义'}</Tag>
+          <Tag size="small" color={r.mode === 'monitor' ? 'orange' : 'blue'}>
+            {r.mode === 'monitor' ? '观察' : '拦截'}
+          </Tag>
         </Space>
       ),
     },
