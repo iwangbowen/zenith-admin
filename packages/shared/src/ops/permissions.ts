@@ -25,6 +25,7 @@ export const OPS_PERMISSIONS = definePermissions({
   'system:maintenance:log': { label: '维护记录', menu: 'SystemMaintenance' },
   'system:maintenance:bypass': { label: '维护业务通行', menu: 'SystemMaintenance', ...HIGH_ACCESS },
   'system:retention:view': { label: '查询', menu: 'SystemRetention' },
+  'system:retention:data:view': { label: '查看表数据', menu: 'SystemRetention' },
   'system:retention:edit': { label: '编辑策略', menu: 'SystemRetention' },
   'system:retention:run': { label: '立即清理', menu: 'SystemRetention', ...HIGH_ACCESS },
   'system:ops:overview': { label: '查询', menu: 'SystemOpsOverview' },

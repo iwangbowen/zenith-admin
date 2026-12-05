@@ -22,7 +22,10 @@
 | `GET` | `/` | `system:retention:view` | 策略列表 |
 | `PUT` | `/{key}` | `system:retention:edit` | 更新启用状态、保留天数、批大小 |
 | `GET` | `/{key}/preview` | `system:retention:view` | 预览待清理行数 |
+| `GET` | `/{key}/rows` | `system:retention:data:view` | 分页查看策略目标表数据 |
 | `POST` | `/{key}/run` | `system:retention:run` | 立即执行策略 |
+
+`/{key}/rows` 只接受分页、搜索和排序列，不接受物理表名或原生 WHERE 条件。目标表由服务端根据策略键解析，缺省按策略的 `timeColumn` 倒序返回；单页最多 200 行，后台抽屉最多加载 5000 行。
 
 ## 策略模式
 

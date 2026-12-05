@@ -79,6 +79,7 @@
 | 权限码 | 说明 |
 | --- | --- |
 | `system:retention:view` | 查看策略与预览待清理行数 |
+| `system:retention:data:view` | 查看策略目标表数据 |
 | `system:retention:edit` | 编辑启用状态、保留天数、单批行数 |
 | `system:retention:run` | 立即执行策略 |
 
@@ -87,6 +88,7 @@
 | `GET /api/retention-policies` | 策略列表 |
 | `PUT /api/retention-policies/{key}` | 更新保留策略 |
 | `GET /api/retention-policies/{key}/preview` | 预览待清理行数 |
+| `GET /api/retention-policies/{key}/rows` | 分页查看策略目标表数据；表名由服务端按策略键解析，默认按策略时间列倒序 |
 | `POST /api/retention-policies/{key}/run` | 立即执行保留策略 |
 
 清理模式包括：

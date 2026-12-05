@@ -5,6 +5,7 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import {
   listPolicies,
+  listPolicyRows,
   previewPolicyPending,
   runPolicyNow,
   updatePolicy,
@@ -28,6 +29,13 @@ const previewRoute = defineContractRoute(retentionPolicyContract.preview, {
   handler: async (c) => c.json(okBody(await previewPolicyPending(c.req.valid('param').key)), 200),
 });
 
+const rowsRoute = defineContractRoute(retentionPolicyContract.rows, {
+  handler: async (c) => {
+    const { key } = c.req.valid('param');
+    return c.json(okBody(await listPolicyRows(key, c.req.valid('query'))), 200);
+  },
+});
+
 const runRoute = defineContractRoute(retentionPolicyContract.run, {
   handler: async (c) => {
     const { key } = c.req.valid('param');
@@ -41,7 +49,7 @@ const runRoute = defineContractRoute(retentionPolicyContract.run, {
 mountCrud(retentionRouter, retentionPolicyContract,
   { list: listPolicies },
   { exclude: ['update'] },
-  [updateRoute, previewRoute, runRoute],
+  [updateRoute, previewRoute, rowsRoute, runRoute],
 );
 
 export default retentionRouter;

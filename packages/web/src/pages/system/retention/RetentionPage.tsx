@@ -22,6 +22,7 @@ import {
   useUpdateRetentionPolicy,
 } from '@/hooks/queries/retention';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn } from '@/utils/table-columns';
+import RetentionTableDataSheet from './RetentionTableDataSheet';
 
 const { Title, Text } = Typography;
 
@@ -35,6 +36,7 @@ export default function RetentionPage() {
   const { hasPermission } = usePermission();
   const canEdit = hasPermission('system:retention:edit');
   const canRun = hasPermission('system:retention:run');
+  const canViewData = hasPermission('system:retention:data:view');
 
   const { data: policies = [], isLoading, isFetching, refetch } = useRetentionPolicies();
   const updateMutation = useUpdateRetentionPolicy();
@@ -43,6 +45,8 @@ export default function RetentionPage() {
 
   const [editing, setEditing] = useState<RetentionPolicy | null>(null);
   const [form, setForm] = useState<EditForm>({ enabled: true, retentionDays: 180, batchSize: 5000 });
+  const [dataPolicy, setDataPolicy] = useState<RetentionPolicy | null>(null);
+  const [dataVisible, setDataVisible] = useState(false);
 
   const disabledCount = useMemo(
     () => policies.filter((item) => !item.enabled || item.retentionDays === 0).length,
@@ -63,6 +67,11 @@ export default function RetentionPage() {
     await updateMutation.mutateAsync({ params: { key: editing.key }, body: form });
     Toast.success('保留策略已更新');
     setEditing(null);
+  };
+
+  const openDataView = (policy: RetentionPolicy) => {
+    setDataPolicy(policy);
+    setDataVisible(true);
   };
 
   /**
@@ -188,9 +197,10 @@ export default function RetentionPage() {
             ellipsis: true,
           },
           createOperationColumn<RetentionPolicy & { _rowId: string }>({
-            width: 150,
-            desktopInlineKeys: ['edit'],
+            width: 240,
+            desktopInlineKeys: ['data', 'edit'],
             actions: (row) => [
+              { key: 'data', label: '查看数据', hidden: !canViewData, onClick: () => openDataView(row) },
               { key: 'edit', label: '编辑策略', hidden: !canEdit, onClick: () => openEdit(row) },
               {
                 key: 'run',
@@ -258,6 +268,12 @@ export default function RetentionPage() {
           </Form>
         )}
       </AppModal>
+
+      <RetentionTableDataSheet
+        policy={dataPolicy}
+        visible={dataVisible}
+        onClose={() => setDataVisible(false)}
+      />
     </div>
   );
 }

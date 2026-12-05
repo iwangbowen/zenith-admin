@@ -1,4 +1,4 @@
-import { retentionPolicyContract, type RetentionPolicy } from '@zenith/shared/ops';
+import { retentionPolicyContract, type DbAdminColumn, type RetentionPolicy } from '@zenith/shared/ops';
 import { mock } from '@/mocks/utils/contract';
 import { notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '../utils/date';
@@ -154,6 +154,25 @@ function findPolicy(key: string) {
   return policies.find((item) => item.key === key);
 }
 
+function buildColumns(policy: RetentionPolicy): DbAdminColumn[] {
+  return [
+    { name: 'id', dataType: 'bigint', isNullable: false, defaultValue: null, isPrimaryKey: true, comment: null, maxLength: null, enumValues: null },
+    { name: policy.timeColumn, dataType: 'timestamp with time zone', isNullable: false, defaultValue: 'now()', isPrimaryKey: false, comment: '记录时间', maxLength: null, enumValues: null },
+    { name: 'level', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '级别', maxLength: null, enumValues: null },
+    { name: 'message', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '内容', maxLength: null, enumValues: null },
+  ];
+}
+
+function buildRows(policy: RetentionPolicy): Array<Record<string, unknown>> {
+  const now = Date.now();
+  return Array.from({ length: 137 }, (_, index) => ({
+    id: index + 1,
+    [policy.timeColumn]: mockDateTime(now - index * 3_600_000),
+    level: ['info', 'warn', 'error'][index % 3],
+    message: `${policy.title} 示例记录 #${index + 1}`,
+  }));
+}
+
 export const retentionHandlers = [
   mock(retentionPolicyContract.list, ({ ok }) => ok(policies)),
 
@@ -177,6 +196,43 @@ export const retentionHandlers = [
       key: policy.key,
       pending: Math.floor(Math.random() * 5000),
       cutoff: mockDateTime(cutoff.getTime()),
+    });
+  }),
+
+  mock(retentionPolicyContract.rows, ({ params, query, ok }) => {
+    const policy = findPolicy(params.key);
+    if (!policy) return notFound('保留策略不存在', { status: 404 });
+    const columns = buildColumns(policy);
+    const keyword = query.search?.trim().toLowerCase();
+    let rows = buildRows(policy);
+    if (keyword) {
+      rows = rows.filter((row) => columns.some((column) => (
+        String(row[column.name] ?? '').toLowerCase().includes(keyword)
+      )));
+    }
+    const orderBy = query.orderBy && columns.some((column) => column.name === query.orderBy)
+      ? query.orderBy
+      : policy.timeColumn;
+    const direction = query.orderDir ?? 'desc';
+    rows.sort((a, b) => {
+      const left = a[orderBy];
+      const right = b[orderBy];
+      const compared = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right));
+      return direction === 'asc' ? compared : -compared;
+    });
+    const total = rows.length;
+    const start = (query.page - 1) * query.pageSize;
+    return ok({
+      key: policy.key,
+      tableName: policy.tableName,
+      timeColumn: policy.timeColumn,
+      columns,
+      list: rows.slice(start, start + query.pageSize),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
     });
   }),
 

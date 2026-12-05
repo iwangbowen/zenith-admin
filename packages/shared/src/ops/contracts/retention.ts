@@ -1,7 +1,9 @@
 import * as z from 'zod';
+import { paginated, paginationQuery, queryEnum } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
 import { RETENTION_MODES } from '../constants';
 import { updateRetentionPolicySchema } from '../validation';
+import { dbAdminColumnSchema, dbAdminRowSchema } from './db-admin';
 
 // ─── 实体 ────────────────────────────────────────────────────────────────────
 
@@ -41,15 +43,32 @@ export const retentionRunResultSchema = z.object({
 
 export type RetentionRunResult = z.infer<typeof retentionRunResultSchema>;
 
+/** 策略目标表数据页：列定义来自实际表结构，行数据按策略时间列倒序。 */
+export const retentionPolicyRowsSchema = paginated(dbAdminRowSchema).extend({
+  key: z.string(),
+  tableName: z.string(),
+  timeColumn: z.string(),
+  columns: z.array(dbAdminColumnSchema),
+}).meta({ id: 'RetentionPolicyRows' });
+
+export type RetentionPolicyRows = z.infer<typeof retentionPolicyRowsSchema>;
+
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const retentionPolicyKeyParam = z.object({
   key: z.string().min(1).meta({ description: '策略键', example: 'operation_logs' }),
 });
 
+export const retentionPolicyRowsQuery = paginationQuery.extend({
+  orderBy: z.string().optional().meta({ description: '排序列；缺省按策略时间列倒序' }),
+  orderDir: queryEnum(['asc', 'desc'], { description: '排序方向；缺省倒序' }),
+  search: z.string().optional().meta({ description: '全列模糊搜索关键字' }),
+});
+
 export const retentionPolicyContract = defineContract('/api/retention-policies', {
   list: op.get('/', { access: { permission: 'system:retention:view' }, response: z.array(retentionPolicySchema), summary: '数据保留策略列表' }),
   update: op.put('/{key}', { access: { permission: 'system:retention:edit' }, audit: '更新数据保留策略', params: retentionPolicyKeyParam, body: updateRetentionPolicySchema, response: retentionPolicySchema, summary: '更新保留策略' }),
   preview: op.get('/{key}/preview', { access: { permission: 'system:retention:view' }, params: retentionPolicyKeyParam, response: retentionPreviewSchema, summary: '预览待清理行数' }),
+  rows: op.get('/{key}/rows', { access: { permission: 'system:retention:data:view' }, params: retentionPolicyKeyParam, query: retentionPolicyRowsQuery, response: retentionPolicyRowsSchema, summary: '查看策略目标表数据' }),
   run: op.post('/{key}/run', { access: { permission: 'system:retention:run' }, audit: '手动执行数据保留策略', params: retentionPolicyKeyParam, response: retentionRunResultSchema, summary: '立即执行保留策略' }),
 }, { auditModule: '数据保留', tags: ['Retention'] });

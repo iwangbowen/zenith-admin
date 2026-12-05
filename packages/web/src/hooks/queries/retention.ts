@@ -1,10 +1,18 @@
+import type { QueryOf } from '@zenith/shared/core';
 import { retentionPolicyContract } from '@zenith/shared/ops';
-import { contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import { api, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
+
+export type RetentionRowsQuery = QueryOf<typeof retentionPolicyContract.rows>;
 
 export const retentionKeys = {
   list: contractKey(retentionPolicyContract.list),
   preview: (key: string) => contractKey(retentionPolicyContract.preview, { params: { key } }),
 };
+
+/** 目标表数据按需分页拉取（抽屉内无限滚动，不进跨页面缓存） */
+export function fetchRetentionPolicyRows(key: string, query: RetentionRowsQuery) {
+  return api(retentionPolicyContract.rows, { params: { key }, query });
+}
 
 export function useRetentionPolicies() {
   return useApiQuery(retentionPolicyContract.list);

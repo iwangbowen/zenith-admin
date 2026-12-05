@@ -1284,6 +1284,7 @@ exports[`路由表快照 > 完整路由表保持不变 1`] = `
   "GET /api/report/subscriptions",
   "GET /api/retention-policies",
   "GET /api/retention-policies/:key/preview",
+  "GET /api/retention-policies/:key/rows",
   "GET /api/roles",
   "GET /api/roles/:id",
   "GET /api/roles/:id/member-preview",
