@@ -27,6 +27,7 @@ import {
 } from '@/hooks/queries/announcements';
 import { useMonitorAlertOverview } from '@/hooks/queries/monitor-alerts';
 import { dashboardStatDrillUrl } from './dashboard-drilldown';
+import { alertEventsDrillUrl } from '../alerts/alert-drilldown';
 import './DashboardPage.css';
 
 const { Text } = Typography;
@@ -52,25 +53,26 @@ const ALERT_METRICS: Array<{
   key: string;
   label: string;
   accent: string;
-  to: string;
+  filters: Record<string, string>;
+  inRange?: boolean;
   pick: (overview: MonitorAlertOverview) => number;
 }> = [
   {
     key: 'firing', label: '告警中', accent: 'var(--semi-color-danger)',
-    to: '/alerts/events?status=firing', pick: (o) => o.firingTotal,
+    filters: { status: 'firing' }, pick: (o) => o.firingTotal,
   },
   {
     key: 'critical', label: '严重告警', accent: 'var(--semi-color-danger)',
-    to: '/alerts/events?status=firing&level=critical',
+    filters: { status: 'firing', level: 'critical' },
     pick: (o) => o.firingByLevel.find((item) => item.level === 'critical')?.count ?? 0,
   },
   {
     key: 'pending', label: '待处理', accent: 'var(--semi-color-warning)',
-    to: '/alerts/events?status=firing&handleStatus=pending', pick: (o) => o.pendingTotal,
+    filters: { status: 'firing', handleStatus: 'pending' }, pick: (o) => o.pendingTotal,
   },
   {
     key: 'notifyFailed', label: '通知失败', accent: 'var(--semi-color-danger)',
-    to: '/alerts/events?notifyStatus=failed', pick: (o) => o.notifyFailedInRange,
+    filters: { notifyStatus: 'failed' }, inRange: true, pick: (o) => o.notifyFailedInRange,
   },
 ];
 
@@ -284,7 +286,7 @@ export default function DashboardPage() {
             <div className="dashboard-section-heading">
               <Siren size={15} />
               <Text strong>告警中心</Text>
-              <Text type="tertiary" size="small">近 24 小时</Text>
+              <Text type="tertiary" size="small">当前状态 · 通知失败近 24 小时</Text>
             </div>
             <Button theme="borderless" size="small" type="tertiary" onClick={() => navigate('/alerts/overview')}>查看全部</Button>
           </header>
@@ -299,7 +301,7 @@ export default function DashboardPage() {
                     type="button"
                     key={metric.key}
                     className="dashboard-alerts__metric"
-                    onClick={() => navigate(metric.to)}
+                    onClick={() => navigate(alertEventsDrillUrl(metric.filters, metric.inRange ? '24h' : undefined))}
                   >
                     <span
                       className="dashboard-alerts__value"

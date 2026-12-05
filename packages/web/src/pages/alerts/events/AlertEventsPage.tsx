@@ -10,7 +10,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { ListSearchToolbar, useRowSelection } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
-import { formatDateTimeRangeForApi } from '@/utils/date';
+import { formatDateTimeRangeForApi, parseDateTimeParam } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
 import type { MonitorAlertEvent, MonitorAlertHandleStatus } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
@@ -95,7 +95,7 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
   /** 锁定规则可清除时提供：规则标签显示关闭按钮 */
   onClearRuleId?: () => void;
   /** 挂载时的筛选初值（路由页透传 URL 参数） */
-  initialFilters?: Partial<Pick<SearchParams, 'keyword' | 'level' | 'status' | 'notifyStatus' | 'handleStatus'>>;
+  initialFilters?: Partial<Pick<SearchParams, 'keyword' | 'level' | 'status' | 'notifyStatus' | 'handleStatus' | 'timeRange'>>;
 }>) {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
@@ -381,6 +381,8 @@ export default function AlertEventsPage() {
   // 从告警规则页「查看事件」或概览页统计卡跳转而来时按 URL 过滤
   const [urlParams, setUrlParams] = useSearchParams();
   const ruleId = Number(urlParams.get('ruleId')) || undefined;
+  const startTime = parseDateTimeParam(urlParams.get('startTime'));
+  const endTime = parseDateTimeParam(urlParams.get('endTime'));
   return (
     <AlertEventsPanel
       ruleId={ruleId}
@@ -391,6 +393,7 @@ export default function AlertEventsPage() {
         status: urlParams.get('status') ?? '',
         notifyStatus: urlParams.get('notifyStatus') ?? '',
         handleStatus: urlParams.get('handleStatus') ?? '',
+        timeRange: startTime && endTime ? [startTime, endTime] : null,
       }}
     />
   );

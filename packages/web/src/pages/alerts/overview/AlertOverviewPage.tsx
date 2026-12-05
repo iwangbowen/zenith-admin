@@ -22,6 +22,7 @@ import { RefreshButton } from '@/components/toolbar-controls';
 import { useMonitorAlertOverview } from '@/hooks/queries/monitor-alerts';
 import { usePermission } from '@/hooks/usePermission';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { alertEventsDrillUrl } from '../alert-drilldown';
 
 const { Text } = Typography;
 
@@ -49,9 +50,9 @@ export default function AlertOverviewPage() {
   const canViewEvents = hasPermission('alert:event:list');
 
   /** 统计卡跳转到告警事件页并带上对应筛选，让「看到数字」与「查明细」之间没有断层 */
-  function gotoEvents(params: Record<string, string>) {
+  function gotoEvents(params: Record<string, string>, inRange = false) {
     if (!canViewEvents) return;
-    navigate(`/alerts/events?${new URLSearchParams(params).toString()}`);
+    navigate(alertEventsDrillUrl(params, inRange ? range : undefined));
   }
 
   const trendSpec = useMemo(() => makeLineSpec({
@@ -133,7 +134,7 @@ export default function AlertOverviewPage() {
             sub="配了渠道却没送达"
             accent="var(--semi-color-danger)"
             icon={<MailWarning size={19} />}
-            onClick={canViewEvents ? () => gotoEvents({ notifyStatus: 'failed' }) : undefined}
+            onClick={canViewEvents ? () => gotoEvents({ notifyStatus: 'failed' }, true) : undefined}
           />
           <StatCard
             title="平均确认耗时"
