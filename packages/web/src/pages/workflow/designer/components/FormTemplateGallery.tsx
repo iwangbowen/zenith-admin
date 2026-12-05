@@ -1,9 +1,11 @@
 /**
- * 表单模板库弹窗 — 左侧模板卡片列表，右侧实时预览，应用时整体替换当前表单。
+ * 表单模板库弹窗 — 模板列表与预览，应用时整体替换当前表单。
  */
 import { useState } from 'react';
 import { Button, Modal, Tag, Typography } from '@douyinfe/semi-ui';
 import type { WorkflowFormField, WorkflowFormSettings } from '@zenith/shared/workflow';
+import { MasterDetailLayout } from '@/components/MasterDetailLayout';
+import { NavListItem, NavListPanel } from '@/components/NavListPanel';
 import { FORM_TEMPLATES, type FormTemplate } from '../form-templates';
 import { flattenAllFields } from '../form-tree';
 import WorkflowFormRenderer from './WorkflowFormRenderer';
@@ -18,14 +20,20 @@ interface FormTemplateGalleryProps {
 
 export default function FormTemplateGallery({ visible, onCancel, hasExistingFields, onApply }: Readonly<FormTemplateGalleryProps>) {
   const [activeKey, setActiveKey] = useState(FORM_TEMPLATES[0].key);
+  const [showDetail, setShowDetail] = useState(false);
   const active = FORM_TEMPLATES.find((t) => t.key === activeKey) ?? FORM_TEMPLATES[0];
+
+  const closeGallery = () => {
+    setShowDetail(false);
+    onCancel();
+  };
 
   const apply = (tpl: FormTemplate) => {
     // 深拷贝，避免模板常量被后续编辑污染；保留可读 key 便于条件/公式引用
     const fields = structuredClone(tpl.fields);
     const doApply = () => {
       onApply(fields, { ...tpl.settings });
-      onCancel();
+      closeGallery();
     };
     if (hasExistingFields) {
       Modal.confirm({
@@ -44,52 +52,61 @@ export default function FormTemplateGallery({ visible, onCancel, hasExistingFiel
     <Modal
       title="表单模板库"
       visible={visible}
-      onCancel={onCancel}
+      onCancel={closeGallery}
       footer={null}
       width={880}
       bodyStyle={{ padding: 0 }}
       closeOnEsc
     >
-      <div className="fd-tpl-gallery">
-        <div className="fd-tpl-gallery__list">
-          {FORM_TEMPLATES.map((tpl) => (
-            <button
-              key={tpl.key}
-              type="button"
-              className={[
-                'fd-tpl-gallery__card',
-                tpl.key === activeKey && 'fd-tpl-gallery__card--active',
-              ].filter(Boolean).join(' ')}
-              onClick={() => setActiveKey(tpl.key)}
+      <MasterDetailLayout
+        className="fd-tpl-gallery"
+        style={{ height: 'min(560px, 72dvh)' }}
+        defaultSize={264}
+        resizable={false}
+        collapsible={false}
+        sideSwitchable={false}
+        showDetail={showDetail}
+        onBack={() => setShowDetail(false)}
+        master={(
+          <NavListPanel
+            dataSource={FORM_TEMPLATES}
+            renderItem={(tpl) => (
+              <NavListItem
+                key={tpl.key}
+                className="fd-tpl-gallery__item"
+                active={tpl.key === activeKey}
+                onClick={() => { setActiveKey(tpl.key); setShowDetail(true); }}
+                primary={(
+                  <button type="button" className="fd-tpl-gallery__select" aria-pressed={tpl.key === activeKey}>
+                    {tpl.name}
+                  </button>
+                )}
+                secondary={`${flattenAllFields(tpl.fields).length} 个字段`}
+                meta={tpl.description}
+                extra={<Tag size="small" color="blue">{tpl.category}</Tag>}
+                extraAlwaysVisible
+              />
+            )}
+          />
+        )}
+        detail={(
+          <>
+            <MasterDetailLayout.Header
+              extra={<Button type="primary" size="small" onClick={() => apply(active)}>应用此模板</Button>}
             >
-              <div className="fd-tpl-gallery__card-head">
-                <Typography.Text strong>{tpl.name}</Typography.Text>
-                <Tag size="small" color="blue">{tpl.category}</Tag>
-              </div>
-              <Typography.Text type="tertiary" size="small" className="fd-tpl-gallery__card-desc">
-                {tpl.description}
-              </Typography.Text>
-              <Typography.Text type="quaternary" size="small">
-                {flattenAllFields(tpl.fields).length} 个字段
-              </Typography.Text>
-            </button>
-          ))}
-        </div>
-        <div className="fd-tpl-gallery__preview">
-          <div className="fd-tpl-gallery__preview-bar">
-            <Typography.Text strong>{active.name} · 预览</Typography.Text>
-            <Button type="primary" size="small" onClick={() => apply(active)}>应用此模板</Button>
-          </div>
-          <div className="fd-tpl-gallery__preview-body">
-            <WorkflowFormRenderer
-              key={active.key}
-              fields={active.fields}
-              readOnly
-              settings={active.settings}
-            />
-          </div>
-        </div>
-      </div>
+              <Typography.Text strong>{active.name} · 预览</Typography.Text>
+            </MasterDetailLayout.Header>
+            <MasterDetailLayout.Body className="fd-tpl-gallery__preview-body" padding="16px 20px">
+              <WorkflowFormRenderer
+                key={active.key}
+                fields={active.fields}
+                readOnly
+                settings={active.settings}
+              />
+            </MasterDetailLayout.Body>
+          </>
+        )}
+      />
     </Modal>
   );
 }
