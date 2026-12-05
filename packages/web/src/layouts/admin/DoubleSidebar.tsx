@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 import { Badge, ConfigProvider, Nav, Tooltip } from '@douyinfe/semi-ui';
 import AppLogo from '@/components/AppLogo';
 import type { DoubleRailStyle } from '@/hooks/usePreferences';
@@ -6,6 +6,7 @@ import { decorateNavItemsWithBadges, type NavItem } from './utils';
 
 // 双列侧边栏（double 布局）：左侧首列（图标 / 图标 + 文字，见偏好 doubleRailStyle）+ 右侧子导航
 export function DoubleSidebar({
+  sidebarRef,
   doubleSubItems,
   stickyNavClass,
   showLogo,
@@ -23,6 +24,7 @@ export function DoubleSidebar({
   toggleIconPosition = 'right',
   railStyle = 'icon',
 }: Readonly<{
+  sidebarRef?: RefObject<HTMLElement | null>;
   doubleSubItems: NavItem[];
   stickyNavClass: string;
   showLogo: boolean;
@@ -48,7 +50,7 @@ export function DoubleSidebar({
   const decoratedSubItems = useMemo(() => decorateNavItemsWithBadges(doubleSubItems), [doubleSubItems]);
   const showRailText = railStyle === 'icon-text';
   return (
-    <aside className={`admin-sidebar admin-sidebar--double admin-sidebar--double-${railStyle}${doubleSubItems.length === 0 ? ' admin-sidebar--double-no-sub' : ''}${stickyNavClass}${darkClassName}`}>
+    <aside ref={sidebarRef} className={`admin-sidebar admin-sidebar--double admin-sidebar--double-${railStyle}${doubleSubItems.length === 0 ? ' admin-sidebar--double-no-sub' : ''}${stickyNavClass}${darkClassName}`}>
       <ConfigProvider getPopupContainer={getPopupContainer}>
         {/* Left rail：仅图标时名称只走 Tooltip / aria-label */}
         <div className="double-sidebar__rail">

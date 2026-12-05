@@ -3091,7 +3091,6 @@ body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-
   display: flex;
   flex-direction: row;
   overflow: hidden;
-  transition: width 0.2s;
 }
 
 .admin-sidebar--double.admin-sidebar--double-icon {
@@ -3238,7 +3237,6 @@ body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-
 /* When selected top-level item is a leaf, collapse right panel */
 .admin-sidebar--double-no-sub {
   width: var(--double-rail-width);
-  transition: width 0.2s;
 }
 
 .admin-sidebar--double-no-sub .double-sidebar__sub {

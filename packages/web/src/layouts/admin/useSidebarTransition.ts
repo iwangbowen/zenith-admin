@@ -22,10 +22,11 @@ export function useSidebarTransition(
   sidebarRef: RefObject<HTMLElement | null>,
   mainRef: RefObject<HTMLDivElement | null>,
   contentRef: RefObject<HTMLDivElement | null>,
-  collapsed: boolean,
+  transitionKey: string | boolean,
   reduceMotion: boolean,
 ) {
-  const prevCollapsedRef = useRef(collapsed);
+  const prevKeyRef = useRef(transitionKey);
+  const prevSidebarElRef = useRef<HTMLElement | null>(null);
   const restingWidthRef = useRef<number | null>(null);
   const activeRef = useRef<{ anim: Animation; cleanup: () => void } | null>(null);
 
@@ -33,8 +34,10 @@ export function useSidebarTransition(
     const sidebar = sidebarRef.current;
     const main = mainRef.current;
     const content = contentRef.current;
-    const prevCollapsed = prevCollapsedRef.current;
-    prevCollapsedRef.current = collapsed;
+    const prevKey = prevKeyRef.current;
+    const prevSidebarEl = prevSidebarElRef.current;
+    prevKeyRef.current = transitionKey;
+    prevSidebarElRef.current = sidebar;
 
     if (!sidebar || !main) {
       activeRef.current?.cleanup();
@@ -42,7 +45,9 @@ export function useSidebarTransition(
       return;
     }
 
-    if (prevCollapsed === collapsed) {
+    // 侧边栏根节点替换（如切换单列 / 双列布局）或 key 未变化时只同步基准宽度，不做跨布局过渡
+    if (prevSidebarEl !== sidebar || prevKey === transitionKey) {
+      if (prevSidebarEl !== sidebar) activeRef.current?.cleanup();
       if (!activeRef.current) {
         restingWidthRef.current = sidebar.getBoundingClientRect().width;
       }
@@ -132,7 +137,7 @@ export function useSidebarTransition(
     anim.onfinish = cleanup;
     anim.oncancel = cleanup;
     window.addEventListener('resize', handleResize, { passive: true });
-  }, [sidebarRef, mainRef, contentRef, collapsed, reduceMotion]);
+  }, [sidebarRef, mainRef, contentRef, transitionKey, reduceMotion]);
 
   useLayoutEffect(() => () => {
     activeRef.current?.cleanup();

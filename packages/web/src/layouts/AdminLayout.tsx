@@ -844,8 +844,11 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const alwaysDarkClass = ' semi-always-dark';
   const sidebarClassName = `admin-sidebar${effectiveCollapsed ? ' admin-sidebar--collapsed' : ''}${stickyNavClass}${sidebarDark ? alwaysDarkClass : ''}`;
 
+  const sidebarTransitionKey = navLayout === 'double'
+    ? `double:${doubleSubItems.length === 0}:${preferences.doubleRailStyle ?? 'icon'}`
+    : `single:${effectiveCollapsed}`;
   useScrollMenuIntoView(currentSelectedKeys, effectiveCollapsed, preferences.scrollMenuIntoView, reduceMotion);
-  useSidebarTransition(sidebarRef, mainRef, contentRef, effectiveCollapsed, reduceMotion);
+  useSidebarTransition(sidebarRef, mainRef, contentRef, sidebarTransitionKey, reduceMotion);
   // 收起态由 hook 直接切 class，不经过 React state：滚动时 setState 会重渲染整棵布局，
   // 当前页面的长表格一次就是几百毫秒的停顿。
   useAutoHideHeader(!!preferences.autoHideHeader, contentRef, location.pathname);
@@ -1085,6 +1088,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
         {!isMobileNav && showSidebar && (
           navLayout === 'double' ? (
             <DoubleSidebar
+              sidebarRef={sidebarRef}
               doubleSubItems={doubleSubItems}
               stickyNavClass={stickyNavClass}
               showLogo={preferences.showLogo ?? true}
