@@ -66,6 +66,7 @@ import { useFlatMenus, useBreadcrumbData, useNavItems, useMenuMaps, useAutoTopKe
 import { useNavInteractions } from './admin/useNavInteractions';
 import { useScrollMenuIntoView } from './admin/useScrollMenuIntoView';
 import { useSidebarTransition } from './admin/useSidebarTransition';
+import { useSideTabsTransition } from './admin/useSideTabsTransition';
 import { useSectionDarkPopupContainer } from './admin/useSectionDarkPopup';
 import { MobileQuickPagesPanel } from './admin/MobileQuickPagesPanel';
 import { FavoritesPopover } from './admin/QuickAccessPopovers';
@@ -889,8 +890,10 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   // 垂直页签折叠态（默认折叠）：策略锁定时跟随默认值并隐藏切换按钮
   const sideCollapsed = tabsOnSide && (preferences.sideTabsCollapsed ?? true);
   const canCollapseTabs = canEditPreference('sideTabsCollapsed');
-  const tabsBarNode = preferences.enableTabs && tabs.length > 0 ? (
-    <div ref={tabsBarRef} className={`admin-tabs-bar${preferences.compactTabs ? ' admin-tabs-bar--compact' : ''}${preferences.showBreadcrumb ? ' admin-tabs-bar--with-breadcrumb' : ''}${preferences.autoHideTabs ? ' admin-tabs-bar--autohide' : ''}${reduceMotion ? ' admin-tabs-bar--autohide-no-motion' : ''}${tabsAtBottom ? ' admin-tabs-bar--bottom' : ''}${tabsAtLeft ? ' admin-tabs-bar--left' : ''}${tabsAtRight ? ' admin-tabs-bar--right' : ''}${sideCollapsed ? ' admin-tabs-bar--collapsed' : ''}`} data-tab-animation={reduceMotion ? 'none' : preferences.tabAnimation} data-tab-style={preferences.tabStyle ?? 'outline'}>
+  const tabsAutoHide = Boolean(preferences.autoHideTabs);
+  useSideTabsTransition(tabsBarRef, contentRef, tabsPosition, sideCollapsed, tabsAutoHide, reduceMotion);
+  const rawTabsBarNode = preferences.enableTabs && tabs.length > 0 ? (
+    <div ref={tabsBarRef} className={`admin-tabs-bar${preferences.compactTabs ? ' admin-tabs-bar--compact' : ''}${preferences.showBreadcrumb ? ' admin-tabs-bar--with-breadcrumb' : ''}${tabsAutoHide ? ' admin-tabs-bar--autohide' : ''}${reduceMotion ? ' admin-tabs-bar--autohide-no-motion' : ''}${tabsAtBottom ? ' admin-tabs-bar--bottom' : ''}${tabsAtLeft ? ' admin-tabs-bar--left' : ''}${tabsAtRight ? ' admin-tabs-bar--right' : ''}${sideCollapsed ? ' admin-tabs-bar--collapsed' : ''}`} data-tab-animation={reduceMotion ? 'none' : preferences.tabAnimation} data-tab-style={preferences.tabStyle ?? 'outline'}>
       {tabsOnSide && canCollapseTabs && (
         <button
           type="button"
@@ -948,6 +951,11 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       )}
     </div>
   ) : null;
+  const tabsBarNode = rawTabsBarNode && tabsAutoHide ? (
+    <div className={`admin-tabs-autohide-anchor admin-tabs-autohide-anchor--${tabsPosition}${reduceMotion ? ' admin-tabs-autohide-anchor--no-motion' : ''}`}>
+      {rawTabsBarNode}
+    </div>
+  ) : rawTabsBarNode;
   const contentNode = (
     <div className="admin-content" ref={contentRef} style={{ overflow: 'auto', position: 'relative' }}>
       <RouteErrorBoundary>

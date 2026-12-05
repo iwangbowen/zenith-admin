@@ -33,7 +33,8 @@ function collectSlidingSiblings(header: HTMLElement): { siblings: HTMLElement[];
   while (el) {
     if (el instanceof HTMLElement) {
       const pos = getComputedStyle(el).position;
-      const isBottomTabs = el.classList.contains('admin-tabs-bar--bottom');
+      const isBottomTabs = el.classList.contains('admin-tabs-bar--bottom')
+        || el.classList.contains('admin-tabs-autohide-anchor--bottom');
       if ((pos === 'static' || pos === 'relative' || pos === 'sticky') && !isBottomTabs) {
         siblings.push(el);
         if (
