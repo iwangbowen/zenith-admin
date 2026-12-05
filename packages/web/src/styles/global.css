@@ -261,9 +261,18 @@ body[data-multi-select-layout='single-line'] .semi-tree-select-multiple .semi-tr
   vertical-align: top;
 }
 
-.semi-descriptions-vertical:not(.semi-descriptions-double) .semi-descriptions-item-th {
+.semi-descriptions-vertical:not(.semi-descriptions-double) .semi-descriptions-item-th,
+.semi-descriptions-horizontal:not(.semi-descriptions-double) .semi-descriptions-item-th {
   width: var(--description-label-width, 96px);
-  min-width: 96px;
+  min-width: var(--description-label-width, 96px);
+}
+
+.semi-descriptions-horizontal:not(.semi-descriptions-double) .semi-descriptions-item-th {
+  padding-right: 16px;
+}
+
+.semi-descriptions-horizontal:not(.semi-descriptions-double) .semi-descriptions-item-td:not(:last-child) {
+  padding-right: 16px;
 }
 
 .semi-descriptions-double tr,

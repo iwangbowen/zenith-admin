@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Col, Descriptions, Form, Modal, Row, Space, TabPane, Tabs, Tag, Toast, Typography, withField } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
 import { enumValueOf } from '@zenith/shared/core';
 import type { SystemSchedulerNode, SystemSchedulerRun, SystemSchedulerRunStatus, SystemSchedulerTask, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';
@@ -11,6 +11,7 @@ import { NOTIFY_CHANNEL_LABELS, NOTIFY_CHANNEL_OPTIONS } from '@zenith/shared/me
 import UserSelect from '@/components/UserSelect';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import AppModal from '@/components/AppModal';
+import ModalFooter from '@/components/ModalFooter';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -21,7 +22,7 @@ import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
-import { formatDateTimeRangeForApi } from '@/utils/date';
+import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
 import { formatDurationMs as formatDuration } from '@/utils/format';
 import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
 import {
@@ -736,63 +737,99 @@ export default function SystemSchedulerPage() {
       <AppModal
         visible={!!detailRun}
         title={detailRun ? `运行日志 #${detailRun.id}` : '运行日志详情'}
-        width={760}
+        width={700}
+        style={{ top: 40 }}
         onCancel={() => setDetailRun(null)}
         footer={detailRun?.alertMessage && !detailRun.alertAckAt ? (
-          <Space>
-            <Button onClick={() => setDetailRun(null)}>关闭</Button>
-            <Button type="primary" icon={<CheckCircle2 size={14} />} loading={ackAlertMutation.isPending} disabled={!canAckAlert} onClick={() => void handleAcknowledgeAlert()}>
-              确认告警
-            </Button>
-          </Space>
-        ) : (
-          <Button onClick={() => setDetailRun(null)}>关闭</Button>
-        )}
+          <ModalFooter
+            onCancel={() => setDetailRun(null)}
+            onOk={() => handleAcknowledgeAlert()}
+            cancelText="关闭"
+            okText="确认告警"
+            loading={ackAlertMutation.isPending}
+            disabled={!canAckAlert}
+          />
+        ) : null}
       >
         {detailRun && (
-          <Space vertical align="start" spacing={16} style={{ width: '100%' }}>
+          <div>
             <Descriptions
               align="left"
               layout="horizontal"
               column={2}
-              size="small"
-              style={{ width: '100%' }}
               data={[
-                { key: '任务', value: `${detailRun.taskTitle} (${detailRun.taskName})` },
                 { key: '模块', value: detailRun.module },
-                { key: '类型', value: taskTypeMap[detailRun.taskType].label },
-                { key: '触发', value: triggerTypeMap[detailRun.triggerType].label },
-                { key: '状态', value: statusTag(detailRun.status) },
-                { key: '执行节点', value: renderNode(detailRun.nodeHostname, detailRun.nodePid) },
-                { key: '开始时间', value: detailRun.startedAt },
-                { key: '结束时间', value: detailRun.endedAt ?? EMPTY_PLACEHOLDER },
+                {
+                  key: '状态',
+                  value: <Tag color={runStatusMap[detailRun.status].color} size="small">{runStatusMap[detailRun.status].label}</Tag>,
+                },
+                {
+                  key: '任务',
+                  span: 2,
+                  value: (
+                    <Space spacing={6} wrap>
+                      <span>{detailRun.taskTitle}</span>
+                      <Typography.Text code size="small">{detailRun.taskName}</Typography.Text>
+                    </Space>
+                  ),
+                },
+                {
+                  key: '类型',
+                  value: <Tag color={taskTypeMap[detailRun.taskType].color} size="small">{taskTypeMap[detailRun.taskType].label}</Tag>,
+                },
+                {
+                  key: '触发',
+                  value: <Tag color={triggerTypeMap[detailRun.triggerType].color} size="small">{triggerTypeMap[detailRun.triggerType].label}</Tag>,
+                },
                 { key: '耗时', value: formatDuration(detailRun.durationMs) },
-                { key: '告警时间', value: detailRun.alertedAt ?? EMPTY_PLACEHOLDER },
-                { key: '确认状态', value: detailRun.alertMessage ? (detailRun.alertAckAt ? `已确认：${detailRun.alertAckByName ?? detailRun.alertAckBy ?? EMPTY_PLACEHOLDER}` : '未确认') : '无告警' },
+                { key: '执行节点', value: renderNode(detailRun.nodeHostname, detailRun.nodePid) },
+                { key: '开始时间', value: formatDateTime(detailRun.startedAt) },
+                { key: '结束时间', value: detailRun.endedAt ? formatDateTime(detailRun.endedAt) : EMPTY_PLACEHOLDER },
+                {
+                  key: '确认状态',
+                  value: detailRun.alertMessage ? (
+                    <Tag color={detailRun.alertAckAt ? 'green' : 'red'} size="small">
+                      {detailRun.alertAckAt ? `已确认：${detailRun.alertAckByName ?? detailRun.alertAckBy ?? EMPTY_PLACEHOLDER}` : '未确认'}
+                    </Tag>
+                  ) : '无告警',
+                },
+                { key: '告警时间', value: detailRun.alertedAt ? formatDateTime(detailRun.alertedAt) : EMPTY_PLACEHOLDER },
                 {
                   key: 'Job ID',
+                  span: 2,
                   value: detailRun.jobId
-                    ? <Typography.Text copyable={{ content: detailRun.jobId }} style={{ overflowWrap: 'anywhere' }}>{detailRun.jobId}</Typography.Text>
+                    ? <Typography.Text copyable={{ content: detailRun.jobId }} size="small">{detailRun.jobId}</Typography.Text>
                     : EMPTY_PLACEHOLDER,
                 },
               ]}
             />
             {detailRun.alertMessage && (
-              <div style={{ width: '100%' }}>
-                <Typography.Title heading={6}>告警信息</Typography.Title>
-                <Typography.Paragraph copyable={{ content: detailRun.alertMessage }} style={{ whiteSpace: 'pre-wrap' }}>{detailRun.alertMessage}</Typography.Paragraph>
+              <div style={{ padding: '10px 0', borderTop: '1px solid var(--semi-color-border)' }}>
+                <div style={{ color: 'var(--semi-color-text-2)', fontSize: 12, marginBottom: 4 }}>告警信息</div>
+                <Typography.Paragraph copyable={{ content: detailRun.alertMessage }} style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 13 }}>
+                  {detailRun.alertMessage}
+                </Typography.Paragraph>
               </div>
             )}
             {(detailRun.errorMessage || detailRun.resultMessage) && (
-              <div style={{ width: '100%' }}>
-                <Typography.Title heading={6}>{detailRun.errorMessage ? '错误信息' : '执行输出'}</Typography.Title>
-                <Typography.Paragraph copyable={{ content: detailRun.errorMessage ?? detailRun.resultMessage ?? '' }} style={{ whiteSpace: 'pre-wrap' }}>
+              <div style={{ padding: '10px 0', borderTop: '1px solid var(--semi-color-border)' }}>
+                <div style={{ color: 'var(--semi-color-text-2)', fontSize: 12, marginBottom: 4 }}>
+                  {detailRun.errorMessage ? '错误信息' : '执行输出'}
+                </div>
+                <Typography.Paragraph
+                  copyable={{ content: detailRun.errorMessage ?? detailRun.resultMessage ?? '' }}
+                  style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 13, maxHeight: 240, overflowY: 'auto' }}
+                >
                   {detailRun.errorMessage ?? detailRun.resultMessage}
                 </Typography.Paragraph>
               </div>
             )}
-            {detailQuery.isFetching && <Typography.Text type="tertiary">正在刷新详情...</Typography.Text>}
-          </Space>
+            {detailQuery.isFetching && (
+              <div style={{ paddingTop: 4 }}>
+                <Typography.Text type="tertiary" size="small">正在刷新详情...</Typography.Text>
+              </div>
+            )}
+          </div>
         )}
       </AppModal>
     </div>
