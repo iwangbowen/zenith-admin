@@ -325,7 +325,7 @@ export default function SystemSchedulerPage() {
     {
       title: '任务标识',
       dataIndex: 'name',
-      width: 180,
+      width: 320,
       fixed: 'left',
       render: renderCodeEllipsis,
     },
@@ -466,7 +466,7 @@ export default function SystemSchedulerPage() {
     {
       title: '任务标识',
       dataIndex: 'taskName',
-      width: 180,
+      width: 320,
       fixed: 'left',
       render: renderCodeEllipsis,
     },
