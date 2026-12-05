@@ -1073,6 +1073,8 @@
 /* ===== Preferences SideSheet 滚动性能与层隔离 ===== */
 .preferences-sidesheet .semi-sidesheet-inner {
   overflow: hidden;
+  isolation: isolate;
+  will-change: transform;
 }
 
 .preferences-sidesheet .semi-sidesheet-body {
@@ -1081,6 +1083,27 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   contain: layout style paint;
+  will-change: scroll-position;
+}
+
+.preferences-sidesheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 24px;
+}
+
+.preferences-sidesheet .preference-control {
+  contain: layout style;
+}
+
+/* 滚动期间跳过子项命中测试与悬浮过渡，并暂停加载动画预览，避免 120Hz 掉帧与 Tooltip 误触发 */
+.preferences-sidesheet__body[data-scrolling="true"] {
+  pointer-events: none;
+}
+
+.preferences-sidesheet__body[data-scrolling="true"] .loading-style-picker * {
+  animation-play-state: paused !important;
 }
 
 /* ===== Loading style picker (inside Preferences SideSheet) ===== */

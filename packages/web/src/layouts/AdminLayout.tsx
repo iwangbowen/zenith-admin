@@ -235,6 +235,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const {
     prefsVisible, setPrefsVisible,
     prefsSearch, setPrefsSearch,
+    prefsBodyRef,
     matchesPref, prefSection, handleCopyPreferences, handleExportPreferences,
     importPrefsVisible, setImportPrefsVisible,
     importPrefsText, setImportPrefsText,
@@ -1166,7 +1167,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
             onCancel={handleClosePrefs}
             width={380}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 24 }}>
+            <div ref={prefsBodyRef} className="preferences-sidesheet__body">
               <KeywordInput placeholder="搜索设置项…" value={prefsSearch} onChange={(v) => setPrefsSearch(v)} width="100%" />
 
               <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Spin /></div>}>

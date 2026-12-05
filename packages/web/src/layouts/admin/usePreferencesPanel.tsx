@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import type { PreferencePath } from '@zenith/shared/preferences';
 import { copyTextWithToast } from '@/utils/clipboard';
@@ -11,6 +11,60 @@ export function usePreferencesPanel() {
   const { overrides, setPreferences } = usePreferences();
   const [prefsVisible, setPrefsVisible] = useState(false);
   const [prefsSearch, setPrefsSearch] = useState('');
+  const [prefsBodyEl, setPrefsBodyEl] = useState<HTMLDivElement | null>(null);
+
+  // 滚动偏好抽屉期间给内容容器标 data-scrolling：
+  // 1) 暂停加载动画预览（避免 120Hz 掉到 60Hz 与滚入视口时的帧尖峰）；
+  // 2) 跳过 60+ Tooltip/Popover 与 190+ 悬浮监听的命中测试，防止滚轮经过控件时反复重算样式；
+  // 鼠标主动移动（非拖拽滚动条）或停止滚动 120ms 后立即恢复，不吞点击。
+  useEffect(() => {
+    if (!prefsBodyEl) return;
+    const scroller = prefsBodyEl.closest<HTMLElement>('.semi-sidesheet-body');
+    if (!scroller) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let hasPointer = false;
+    let lastX = 0;
+    let lastY = 0;
+    const clear = () => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      delete prefsBodyEl.dataset.scrolling;
+    };
+    const onScroll = () => {
+      if (!prefsBodyEl.dataset.scrolling) prefsBodyEl.dataset.scrolling = 'true';
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(clear, 120);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!hasPointer) {
+        hasPointer = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        return;
+      }
+      if (!prefsBodyEl.dataset.scrolling) {
+        lastX = e.clientX;
+        lastY = e.clientY;
+        return;
+      }
+      // 拖拽滚动条期间按着鼠标键移动，不提前退出静默滚动态
+      if (e.buttons !== 0) return;
+      if (Math.hypot(e.clientX - lastX, e.clientY - lastY) > 4) {
+        lastX = e.clientX;
+        lastY = e.clientY;
+        clear();
+      }
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => {
+      clear();
+      scroller.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('pointermove', onPointerMove);
+    };
+  }, [prefsBodyEl]);
 
   // 关键词只补充别名；名称 / 说明 / 选项名由偏好目录按 path 自动参与匹配，避免手写关键词漏词
   const matchesPref = useCallback((keywords: string[], paths?: PreferencePath | readonly PreferencePath[]): boolean => (
@@ -57,6 +111,7 @@ export function usePreferencesPanel() {
   return {
     prefsVisible, setPrefsVisible,
     prefsSearch, setPrefsSearch,
+    prefsBodyRef: setPrefsBodyEl,
     matchesPref, prefSection, handleCopyPreferences, handleExportPreferences,
     importPrefsVisible, setImportPrefsVisible,
     importPrefsText, setImportPrefsText,
