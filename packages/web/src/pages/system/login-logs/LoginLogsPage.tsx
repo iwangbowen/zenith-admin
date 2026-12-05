@@ -35,13 +35,14 @@ export default function LoginLogsPage() {
     handleSearch, handleReset,
     applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultParams, listKey: loginLogKeys.lists });
-  // 首页登录趋势图表下钻（?status=…&startTime=…&endTime=…）：按某天与状态预置筛选，消费后即从地址栏移除；
+  // 首页登录趋势图表和「今日登录」卡片下钻：按事件、状态与某天预置筛选，消费后即从地址栏移除；
   // 同时在同一次导航里把页签切回列表——深链要看的是记录，停在上次离开的「统计分析」页签会看不到结果
-  useListDeepLink(['status', 'startTime', 'endTime'], (params) => {
+  useListDeepLink(['eventType', 'status', 'startTime', 'endTime'], (params) => {
     const startTime = parseDateTimeParam(params.startTime);
     const endTime = parseDateTimeParam(params.endTime);
     applySearch({
       ...defaultParams,
+      eventType: enumValueOf(LOGIN_EVENT_TYPES, params.eventType),
       status: enumValueOf(LOGIN_STATUSES, params.status),
       timeRange: startTime && endTime ? [startTime, endTime] : null,
     });

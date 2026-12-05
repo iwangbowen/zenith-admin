@@ -26,6 +26,7 @@ import {
   usePublishedAnnouncements,
 } from '@/hooks/queries/announcements';
 import { useMonitorAlertOverview } from '@/hooks/queries/monitor-alerts';
+import { dashboardStatDrillUrl } from './dashboard-drilldown';
 import './DashboardPage.css';
 
 const { Text } = Typography;
@@ -39,13 +40,11 @@ const STAT_ITEMS: Array<{
   key: keyof DashboardStats;
   label: string;
   icon: React.ReactNode;
-  /** 点击跳转的目标页面（与告警指标同模式：看到数字能直接去查） */
-  to: string;
 }> = [
-  { key: 'totalUsers',      label: '系统用户总数', icon: <Users size={16} />,    to: '/system/users' },
-  { key: 'onlineUsers',     label: '当前在线',     icon: <Wifi size={16} />,     to: '/system/sessions' },
-  { key: 'todayLogins',     label: '今日登录',     icon: <LogIn size={16} />,    to: '/system/login-logs' },
-  { key: 'todayOperations', label: '今日操作',     icon: <Activity size={16} />, to: '/system/operation-logs' },
+  { key: 'totalUsers',      label: '系统用户总数', icon: <Users size={16} /> },
+  { key: 'onlineUsers',     label: '当前在线',     icon: <Wifi size={16} /> },
+  { key: 'todayLogins',     label: '今日登录',     icon: <LogIn size={16} /> },
+  { key: 'todayOperations', label: '今日操作',     icon: <Activity size={16} /> },
 ];
 
 /** 告警指标：点击直达告警事件页对应筛选，避免「看到数字却不知道去哪查」 */
@@ -264,7 +263,7 @@ export default function DashboardPage() {
                 key={item.key}
                 type="button"
                 className="dashboard-stat-item dashboard-stat-item--link"
-                onClick={() => navigate(item.to)}
+                onClick={() => navigate(dashboardStatDrillUrl(item.key))}
               >
                 <div className="dashboard-stat-item__value">
                   {stats?.[item.key] ?? EMPTY_PLACEHOLDER}
