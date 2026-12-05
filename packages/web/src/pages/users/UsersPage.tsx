@@ -739,7 +739,8 @@ export default function UsersPage() {
     <div className="page-container page-container--stretch">
       <MasterDetailLayout
         master={masterContent}
-        collapsed={!canListDepartments}
+        collapsed={canListDepartments ? undefined : true}
+        collapsible={canListDepartments}
         showDetail={!canListDepartments || !showDeptTree}
         detail={
         <div className="users-content">
