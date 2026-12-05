@@ -94,6 +94,7 @@ export const preferenceValuesSchema = z.strictObject({
   sidebarWidth: z.int().min(C.SIDEBAR_WIDTH_MIN).max(C.SIDEBAR_WIDTH_MAX).default(C.DEFAULT_SIDEBAR_WIDTH),
   borderRadius: z.enum(C.BORDER_RADII).default('medium'),
   showBackTop: z.boolean().default(true),
+  autoHideHeader: z.boolean().default(false),
   showProgressBar: z.boolean().default(true),
   loadingStyle: z.enum(C.LOADING_STYLES).default('grid'),
   enableShortcuts: z.boolean().default(true),

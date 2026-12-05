@@ -717,6 +717,21 @@ export function PrefsNavToolbarSection({
       </PreferenceControl>
       )}
 
+      {/* ── 下滑隐藏顶栏 ── */}
+      {matchesPref(['下滑隐藏顶栏', '自动隐藏顶栏', '滚动隐藏', '隐藏顶栏', '隐藏顶部', '下滑', '顶栏收起'], 'autoHideHeader') && (
+      <PreferenceControl path="autoHideHeader">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          下滑自动隐藏顶栏
+          <Tooltip content="向下滚动内容时收起顶栏，向上滚动或回到顶部时自动展开；侧边栏与标签栏不受影响" position="right">
+            <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
+          </Tooltip>
+        </span>
+        <Switch checked={preferences.autoHideHeader ?? false} onChange={(v) => setPreferences({ autoHideHeader: v })} />
+      </div>
+      </PreferenceControl>
+      )}
+
       {/* ── 回到顶部按钮 ── */}
       {matchesPref(['回到顶部', '显示回到顶部按钮', 'BackTop', '返回顶部', '回到顶', '顶部按钮'], 'showBackTop') && (
       <PreferenceControl path="showBackTop">

@@ -55,6 +55,7 @@ import { useFullscreen } from './admin/useFullscreen';
 import { usePreferencesPanel } from './admin/usePreferencesPanel';
 import { useAutoLock } from './admin/useAutoLock';
 import { useTabsBarScroll } from './admin/useTabsBarScroll';
+import { useAutoHideHeader } from './admin/useAutoHideHeader';
 import { useMaintenanceBanner } from './admin/useMaintenanceBanner';
 import { useTenantSwitch } from './admin/useTenantSwitch';
 import { useInAppNotifications, useChatUnread } from './admin/useInAppNotifications';
@@ -98,6 +99,8 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   // hover 模式下侧边栏应保持收起：刷新页面后依据偏好恢复收起状态
   const [collapsed, setCollapsed] = useState(() => preferences.sidebarHoverTrigger ?? false);
   const autoCollapsedRef = useRef(false);
+  // 内容区是顶栏下滑隐藏的唯一滚动容器
+  const contentRef = useRef<HTMLDivElement | null>(null);
   // hover 模式：鼠标悬浮时侧边栏临时滑出
   const [sidebarHovered, setSidebarHovered] = useState(false);
   // 响应式断点统一走 useMediaQuery，断点值来自 @/lib/breakpoints（与 CSS 对齐）
@@ -837,8 +840,12 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const sidebarClassName = `admin-sidebar${effectiveCollapsed ? ' admin-sidebar--collapsed' : ''}${stickyNavClass}${sidebarDark ? alwaysDarkClass : ''}`;
 
   useScrollMenuIntoView(currentSelectedKeys, effectiveCollapsed, preferences.scrollMenuIntoView, reduceMotion);
+  // 收起态由 hook 直接切 class，不经过 React state：滚动时 setState 会重渲染整棵布局，
+  // 当前页面的长表格一次就是几百毫秒的停顿。
+  useAutoHideHeader(!!preferences.autoHideHeader, contentRef, location.pathname);
   const layoutClassName = [
     'admin-layout',
+    preferences.autoHideHeader ? 'admin-layout--auto-hide-header' : '',
     sidebarDark ? 'admin-layout--sidebar-dark' : '',
     headerDark ? 'admin-layout--header-dark' : '',
     isContentFullscreen ? 'admin-layout--content-fullscreen' : '',
@@ -937,7 +944,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     </div>
   ) : null;
   const contentNode = (
-    <div className="admin-content" style={{ overflow: 'auto', position: 'relative' }}>
+    <div className="admin-content" ref={contentRef} style={{ overflow: 'auto', position: 'relative' }}>
       <RouteErrorBoundary>
         <TabsMetaContext.Provider value={tabsMetaValue}>
           {pageCacheEnabled ? (

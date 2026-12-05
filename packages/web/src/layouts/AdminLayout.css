@@ -893,6 +893,21 @@
   }
 }
 
+/* ===== 下滑隐藏顶栏（偏好设置：下滑自动隐藏顶栏） ===== */
+/* 顶栏在布局流里，收起时用负 margin 让内容区接管这段高度；只动顶栏自身，
+   侧边栏与标签栏保持原位，避免滚动时整页抖动。 */
+.admin-layout--auto-hide-header .admin-header,
+.admin-layout--auto-hide-header .admin-topbar {
+  transition: margin-top 0.22s ease, opacity 0.16s ease;
+}
+
+.admin-layout--header-hidden .admin-header,
+.admin-layout--header-hidden .admin-topbar {
+  margin-top: calc(-1 * var(--header-height));
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Content */
 .admin-content {
   flex: 1;

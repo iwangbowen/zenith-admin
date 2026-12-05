@@ -19,9 +19,9 @@ import {
 } from './index';
 
 describe('偏好策略与个人覆盖', () => {
-  it('保留全部现有默认值，103 项策略排除个人收藏', () => {
+  it('保留全部现有默认值，104 项策略排除个人收藏', () => {
     const policy = preferencePolicySchema.parse({});
-    expect(preferenceDefinitions).toHaveLength(103);
+    expect(preferenceDefinitions).toHaveLength(104);
     expect(policy.defaults.multiSelectLayout).toBe('single-line');
     expect(policy.allowUserOverride.multiSelectLayout).toBe(true);
     expect(defaultPreferences.userDisplayMode).toBe('avatar');

@@ -51,6 +51,7 @@ const metadata: Record<PreferencePath, Entry> = {
   showFullscreen: { label: '显示全屏按钮', group: 'navigation' },
   showThemeToggle: { label: '显示主题切换', group: 'navigation', description: '隐藏顶栏按钮后，仍可在偏好设置里切换颜色模式。' },
   showBackTop: { label: '显示回到顶部', group: 'navigation' },
+  autoHideHeader: { label: '下滑自动隐藏顶栏', group: 'navigation', description: '向下滚动内容时顶栏收起，向上滚动或回到顶部时自动展开；侧边栏与标签栏不受影响。' },
   showQuickChat: { label: '显示快捷聊天', group: 'navigation', description: '还需开启系统“快捷聊天按钮”功能。' },
   sidebarWidth: { label: '侧边栏宽度', group: 'sidebar', min: C.SIDEBAR_WIDTH_MIN, max: C.SIDEBAR_WIDTH_MAX, step: 1, unit: 'px', applicableWhen: sidebar },
   sidebarToggleIconPosition: { label: '子菜单箭头位置', group: 'sidebar', options: options(C.SIDEBAR_TOGGLE_ICON_POSITIONS, ['左侧', '右侧']), applicableWhen: sidebar },
