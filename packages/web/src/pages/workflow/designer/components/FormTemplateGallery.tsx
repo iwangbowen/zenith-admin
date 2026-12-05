@@ -85,7 +85,7 @@ export default function FormTemplateGallery({ visible, onCancel, hasExistingFiel
               key={active.key}
               fields={active.fields}
               readOnly
-              labelPosition={active.settings.labelPosition ?? 'top'}
+              settings={active.settings}
             />
           </div>
         </div>

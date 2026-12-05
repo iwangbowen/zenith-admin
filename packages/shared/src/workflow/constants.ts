@@ -430,6 +430,7 @@ export function resolveApproverDedupMode(
 
 /** 流程表单类型：designer=表单库可视化设计器，custom=用户自定义业务页面，external=业务系统主导（businessKey 关联） */
 export const WORKFLOW_FORM_TYPES = ['designer', 'custom', 'external'] as const;
+export const DEFAULT_WORKFLOW_FORM_LABEL_POSITION = 'left';
 
 /**
  * 「退回」目标的特殊值：退回发起人（实例转 returned，发起人修改后重新提交）。

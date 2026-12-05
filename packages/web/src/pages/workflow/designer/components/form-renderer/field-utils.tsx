@@ -26,7 +26,7 @@ export function colSpanOf(field: WorkflowFormField): number {
 // 必填字段标签（带红色星号），用于 withField 自定义控件
 export function fieldLabelNode(field: WorkflowFormField, required: boolean | undefined = field.required): ReactNode {
   if (!required) return field.label;
-  return <span>{field.label}<span style={{ color: 'var(--semi-color-danger)' }}> *</span></span>;
+  return <span className="wf-form-required-label">{field.label}</span>;
 }
 
 // 级联选项 → Semi Cascader treeData

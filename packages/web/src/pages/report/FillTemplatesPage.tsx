@@ -447,9 +447,7 @@ export default function FillTemplatesPage() {
                     attachmentMode="public"
                     signatureMode="image"
                     fields={fields}
-                    labelPosition={settings.labelPosition === 'inset' ? 'inset' : 'left'}
-                    labelAlign={settings.labelAlign}
-                    labelWidth={settings.labelWidth}
+                    settings={settings}
                     style={{ padding: 16 }}
                   />
                 ) : (

@@ -430,9 +430,7 @@ export default function FillRecordsPage() {
                 fields={detail.templateSchemaSnapshot.fields}
                 initValues={detail.data}
                 readOnly
-                labelPosition={detail.templateSchemaSnapshot.settings?.labelPosition}
-                labelAlign={detail.templateSchemaSnapshot.settings?.labelAlign}
-                labelWidth={detail.templateSchemaSnapshot.settings?.labelWidth}
+                settings={detail.templateSchemaSnapshot.settings}
               />
             </div>
           </Space>

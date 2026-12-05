@@ -459,9 +459,7 @@ export default function WorkflowInstanceDetailPanel({
           readOnlyAsText
           getFormApi={formEditable ? onFormApiReady : undefined}
           onValueChange={formEditable ? onFormValuesChange : undefined}
-          labelPosition={formSettings?.labelPosition}
-          labelAlign={formSettings?.labelAlign}
-          labelWidth={formSettings?.labelWidth}
+          settings={formSettings}
         />
       );
     }

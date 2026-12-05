@@ -20,7 +20,7 @@ export const FORM_TEMPLATES: FormTemplate[] = [
     name: '请假申请',
     category: '人事',
     description: '请假类型 / 起止日期自动算天数 / 事由，含条件必填示例',
-    settings: { description: '请如实填写请假信息，提交后进入审批流程。', submitButtonText: '提交请假申请', labelPosition: 'top' },
+    settings: { description: '请如实填写请假信息，提交后进入审批流程。', submitButtonText: '提交请假申请' },
     fields: [
       { key: 'leaveType', label: '请假类型', type: 'select', required: true, options: ['年假', '病假', '事假', '调休', '婚假', '产假'] },
       { key: 'leaveDates', label: '请假日期', type: 'dateRange', required: true, dateFormat: 'yyyy-MM-dd' },
@@ -38,7 +38,7 @@ export const FORM_TEMPLATES: FormTemplate[] = [
     name: '费用报销',
     category: '财务',
     description: '费用明细子表 + 公式合计 + 发票附件，含明细汇总示例',
-    settings: { description: '请逐条填写费用明细并上传对应票据。', submitButtonText: '提交报销', labelPosition: 'top' },
+    settings: { description: '请逐条填写费用明细并上传对应票据。', submitButtonText: '提交报销' },
     fields: [
       { key: 'expenseType', label: '报销类别', type: 'select', required: true, options: ['差旅费', '办公费', '业务招待费', '培训费', '其他'] },
       {
@@ -59,7 +59,7 @@ export const FORM_TEMPLATES: FormTemplate[] = [
     name: '采购申请',
     category: '行政',
     description: '物品明细 + 数量单价公式小计 + 期望到货日期',
-    settings: { description: '请填写采购物品与预算信息。', submitButtonText: '提交采购申请', labelPosition: 'top' },
+    settings: { description: '请填写采购物品与预算信息。', submitButtonText: '提交采购申请' },
     fields: [
       { key: 'purchaseReason', label: '采购用途', type: 'text', required: true },
       {
@@ -81,7 +81,7 @@ export const FORM_TEMPLATES: FormTemplate[] = [
     name: '入职办理',
     category: '人事',
     description: '分组布局 + 系统人员/部门选择 + 格式化控件示例',
-    settings: { description: '请人事专员填写新员工入职信息。', submitButtonText: '提交入职单', labelPosition: 'top' },
+    settings: { description: '请人事专员填写新员工入职信息。', submitButtonText: '提交入职单' },
     fields: [
       {
         key: 'basicGroup', label: '基本信息', type: 'group', title: '基本信息',
@@ -109,7 +109,7 @@ export const FORM_TEMPLATES: FormTemplate[] = [
     name: '出差申请',
     category: '人事',
     description: '省市区目的地 + 日期区间天数联动 + 同行人多选',
-    settings: { description: '请提前提交出差申请以便安排。', submitButtonText: '提交出差申请', labelPosition: 'top' },
+    settings: { description: '请提前提交出差申请以便安排。', submitButtonText: '提交出差申请' },
     fields: [
       { key: 'tripDest', label: '出差地点', type: 'region', required: true, regionLevel: 'city' },
       { key: 'tripDates', label: '出差日期', type: 'dateRange', required: true, dateFormat: 'yyyy-MM-dd' },
@@ -129,7 +129,7 @@ export const FORM_TEMPLATES: FormTemplate[] = [
     name: '合同审批',
     category: '法务',
     description: '标签页布局 + 金额中文大写 + 校验公式（终止日期晚于生效日期）',
-    settings: { description: '请完整填写合同信息并上传合同文本。', submitButtonText: '提交合同审批', labelPosition: 'top' },
+    settings: { description: '请完整填写合同信息并上传合同文本。', submitButtonText: '提交合同审批' },
     fields: [
       {
         key: 'contractTabs', label: '合同信息', type: 'tabs',

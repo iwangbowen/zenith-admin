@@ -3,16 +3,17 @@
  */
 import { Button } from '@douyinfe/semi-ui';
 import AppModal from '@/components/AppModal';
-import type { WorkflowFormField } from '@zenith/shared/workflow';
+import type { WorkflowFormField, WorkflowFormSettings } from '@zenith/shared/workflow';
 import WorkflowFormRenderer from './WorkflowFormRenderer';
 
 interface FormPreviewProps {
   visible: boolean;
   fields: WorkflowFormField[];
+  settings?: WorkflowFormSettings;
   onClose: () => void;
 }
 
-export default function FormPreview({ visible, fields, onClose }: Readonly<FormPreviewProps>) {
+export default function FormPreview({ visible, fields, settings, onClose }: Readonly<FormPreviewProps>) {
   return (
     <AppModal
       title="表单预览"
@@ -27,7 +28,7 @@ export default function FormPreview({ visible, fields, onClose }: Readonly<FormP
           暂无表单字段
         </div>
       ) : (
-        <WorkflowFormRenderer fields={fields} style={{ padding: '0 8px' }} />
+        <WorkflowFormRenderer fields={fields} settings={settings} style={{ padding: '0 8px' }} />
       )}
     </AppModal>
   );

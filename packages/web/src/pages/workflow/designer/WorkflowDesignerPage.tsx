@@ -8,7 +8,7 @@ import { useParams, useNavigate, useSearchParams, useLocation } from 'react-rout
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, Undo2, Upload } from 'lucide-react';
-import type { WorkflowDefinition, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormField, WorkflowFormType, WorkflowCustomFormConfig } from '@zenith/shared/workflow';
+import type { WorkflowDefinition, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormSchema, WorkflowFormType, WorkflowCustomFormConfig } from '@zenith/shared/workflow';
 import { WORKFLOW_FORM_TYPES, WORKFLOW_FORM_TYPE_LABELS, generateWorkflowPrintContent, resolveApproverDedupMode, resolveWorkflowPrintFields, workflowPrintPageConfig } from '@zenith/shared/workflow';
 import { useSaveReportPrintTemplate } from '@/hooks/queries/report-print';
 import { downloadBlob } from '@/utils/download';
@@ -135,7 +135,7 @@ export default function WorkflowDesignerPage({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(restoredStep);
 
   // 表单字段（由所选表单派生，供下游节点配置/条件/权限使用）
-  const [localFormFields, setLocalFormFields] = useState<WorkflowFormField[]>([]);
+  const [{ fields: localFormFields, settings: localFormSettings }, setLocalFormSchema] = useState<WorkflowFormSchema>({ fields: [] });
   // 绑定的表单库表单 id / 名称（名称用于步骤状态与发布摘要展示）
   const [formId, setFormId] = useState<number | null>(null);
   const [formName, setFormName] = useState<string | null>(null);
@@ -249,7 +249,7 @@ export default function WorkflowDesignerPage({
       setFormType(data.formType ?? 'designer');
       setCustomForm(data.customForm ?? null);
       setPrintTemplateId(data.printTemplateId ?? null);
-      if (data.formFields) setLocalFormFields(data.formFields);
+      setLocalFormSchema({ fields: data.formFields ?? [], settings: data.formSettings ?? undefined });
       const fd = data.flowData;
       loadGraph(fd);
       if (fd && 'settings' in fd && (fd as unknown as Record<string, unknown>).settings) {
@@ -283,7 +283,7 @@ export default function WorkflowDesignerPage({
     setFormType(d.formType ?? 'designer');
     setCustomForm(d.customForm ?? null);
     setPrintTemplateId((d as WorkflowDefinition).printTemplateId ?? null);
-    if (d.formFields) setLocalFormFields(d.formFields);
+    setLocalFormSchema({ fields: d.formFields ?? [], settings: d.formSettings ?? undefined });
     const fd = d.flowData;
     loadGraph(fd);
     if (fd?.settings) {
@@ -943,7 +943,7 @@ export default function WorkflowDesignerPage({
             <div style={{ padding: '0 20px 16px' }}>
               {formType === 'designer' ? (
                 localFormFields.length > 0 ? (
-                  <WorkflowFormRenderer fields={localFormFields} readOnly />
+                  <WorkflowFormRenderer fields={localFormFields} settings={localFormSettings} readOnly />
                 ) : (
                   <div style={{ padding: 32, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无表单字段</div>
                 )
@@ -961,7 +961,7 @@ export default function WorkflowDesignerPage({
               onSelect={(form) => {
                 setFormId(form?.id ?? null);
                 setFormName(form?.name ?? null);
-                setLocalFormFields(form?.schema?.fields ?? []);
+                setLocalFormSchema(form?.schema ?? { fields: [] });
               }}
             />
           ) : (
@@ -1087,6 +1087,7 @@ export default function WorkflowDesignerPage({
       <FormPreview
         visible={previewVisible}
         fields={localFormFields}
+        settings={localFormSettings}
         onClose={() => setPreviewVisible(false)}
       />
 
@@ -1096,6 +1097,7 @@ export default function WorkflowDesignerPage({
         flowData={buildCurrentFlowData()}
         process={process}
         formFields={localFormFields}
+        formSettings={localFormSettings}
         users={users}
         onClose={() => setSimulationVisible(false)}
       />

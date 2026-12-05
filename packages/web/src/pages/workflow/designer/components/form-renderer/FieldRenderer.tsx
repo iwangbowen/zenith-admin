@@ -11,7 +11,7 @@ import DOMPurify from 'dompurify';
 import { Divider, Form, Select, Typography } from '@douyinfe/semi-ui';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
 import type { SignatureSnapshot } from '@zenith/shared/core';
-import { CURRENCY_OPTIONS, toDateFnsToken, dateFormatHasTime, dateFormatHasDay } from '../../form-types';
+import { formFieldDisplayLabel, formLabelWidth, toDateFnsToken, dateFormatHasTime, dateFormatHasDay } from '../../form-types';
 import { rmbUpper } from '@/utils/rmb';
 import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, ValuesContext } from './contexts';
 import {
@@ -21,7 +21,7 @@ import {
 import { buildDetailRules, buildFieldRules, requiredRules } from './field-rules';
 import {
   FormColorPicker, FormDataSourceSelect, FormDeptSelect, FormDictSelect, FormFileUpload, FormRating,
-  FormRegion, FormRelationSelect, FormRichText, FormSignature, FormImageSignature, FormUserSelect,
+  FormRegion, FormRelationSelect, FormRichText, FormSignature, FormImageSignature, FormTextArea, FormUserSelect,
 } from './field-controls';
 import { FormDetailTable } from './DetailTableInput';
 import { FormMatrix } from './MatrixInput';
@@ -49,10 +49,11 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
   const labelOverride: Record<string, unknown> = {};
   if (field.labelPosition) labelOverride.labelPosition = field.labelPosition;
   if (field.labelAlign) labelOverride.labelAlign = field.labelAlign;
-  if (field.labelWidth) labelOverride.labelWidth = field.labelWidth;
+  if (field.labelPosition === 'top') labelOverride.labelWidth = 'auto';
+  else if (field.labelWidth !== undefined || field.labelPosition === 'left') {
+    labelOverride.labelWidth = formLabelWidth(field.labelWidth);
+  }
   const extraProps = { ...(helpText ? { extraText: helpText } : {}), ...labelOverride };
-  const unitSuffix = field.unit ? `（${field.unit}）` : '';
-  const numberLabel = `${field.label}${unitSuffix}`;
   const disabled = readOnly || field.readOnly || dynamicReadOnly;
   const renderField: RenderField = (child) => <FieldRenderer key={child.key} field={child} readOnly={readOnly} />;
 
@@ -69,7 +70,7 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
 
     case 'textarea':
       return (
-        <Form.TextArea
+        <FormTextArea
           field={field.key} label={field.label}
           placeholder={field.placeholder ?? `请输入${field.label}`}
           autosize={{ minRows: 2, maxRows: 6 }}
@@ -179,7 +180,7 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
     case 'formula':
       return (
         <Form.Input
-          field={field.key} label={numberLabel} disabled
+          field={field.key} label={formFieldDisplayLabel(field)} disabled
           placeholder="请填写依赖字段后自动计算"
           {...extraProps}
         />
@@ -190,7 +191,7 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
       return (
         <Form.InputNumber
           field={field.key}
-          label={auto ? `${numberLabel}（自动）` : numberLabel}
+          label={formFieldDisplayLabel(field)}
           placeholder={field.placeholder ?? `请输入${field.label}`}
           precision={field.precision} step={field.step}
           min={field.min} max={field.max}
@@ -203,15 +204,12 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
     }
 
     case 'amount': {
-      const currencyLabel = CURRENCY_OPTIONS.find(c => c.value === (field.currency ?? 'CNY'))?.label ?? 'CNY';
-      const amountSuffix = field.unit ? ` · ${field.unit}` : '';
-      const amountLabel = `${field.label}（${currencyLabel}${amountSuffix}）`;
       const showUpper = field.amountInWords && (field.currency ?? 'CNY') === 'CNY';
       const upper = showUpper ? rmbUpper(values[field.key] as number) : '';
       const amountExtra = upper ? `大写：${upper}` : (extraProps as { extraText?: ReactNode }).extraText;
       return (
         <Form.InputNumber
-          field={field.key} label={amountLabel}
+          field={field.key} label={formFieldDisplayLabel(field)}
           placeholder={field.placeholder ?? `请输入${field.label}`}
           precision={field.precision ?? 2}
           min={field.min} max={field.max}
@@ -427,7 +425,7 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
       const sMax = field.max ?? 100;
       return (
         <Form.Slider
-          field={field.key} label={numberLabel}
+          field={field.key} label={formFieldDisplayLabel(field)}
           min={sMin} max={sMax} step={field.step ?? 1}
           marks={field.sliderMarks ? { [sMin]: String(sMin), [sMax]: String(sMax) } : undefined}
           disabled={disabled}

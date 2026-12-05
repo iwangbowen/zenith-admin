@@ -5,7 +5,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { Banner, Button, Checkbox, Input, InputNumber, Select, SideSheet, Space, Switch, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { AlertTriangle, Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, Send, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
-import type { WorkflowFlowData, WorkflowFormField, WorkflowSimulationCase, WorkflowSimulationDecision, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
+import type { WorkflowFlowData, WorkflowFormField, WorkflowFormSettings, WorkflowSimulationCase, WorkflowSimulationDecision, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
 import { computeWorkflowDerivedValues, initializeWorkflowFormValues } from '@zenith/shared/workflow';
 import { formatDateForApi } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -26,6 +26,7 @@ interface WorkflowSimulationDrawerProps {
   flowData: WorkflowFlowData;
   process: FlowProcess;
   formFields: WorkflowFormField[];
+  formSettings?: WorkflowFormSettings;
   users: UserOption[];
   onClose: () => void;
 }
@@ -362,6 +363,7 @@ export default function WorkflowSimulationDrawer({
   flowData,
   process,
   formFields,
+  formSettings,
   users,
   onClose,
 }: Readonly<WorkflowSimulationDrawerProps>) {
@@ -1068,7 +1070,7 @@ export default function WorkflowSimulationDrawer({
                   initValues={formData}
                   getFormApi={(api) => { formApi.current = api; }}
                   onValueChange={setFormData}
-                  labelPosition="top"
+                  settings={formSettings}
                 />
               </div>
             ) : (
@@ -1103,7 +1105,7 @@ export default function WorkflowSimulationDrawer({
                     {task.requirements.length > 0 && <Typography.Paragraph type="warning" size="small">需模拟满足：{task.requirements.join('、')}</Typography.Paragraph>}
                     {task.editableFields.length > 0 && <WorkflowFormRenderer key={task.id} fields={task.editableFields}
                       initValues={task.formData} onValueChange={values => setTaskFormPatch(previous => ({ ...previous, [task.id]: values }))}
-                      readOnlyAsText labelPosition="top" />}
+                      readOnlyAsText settings={formSettings} />}
                     <Space spacing={8}>
                       <Button size="small" type="primary" disabled={!task.actions.includes('approve') || ['sequence', 'subprocess', 'delay', 'beforeSign', 'afterSign'].includes(task.waitReason ?? '')} loading={submitting}
                         onClick={() => void runSimulation(undefined, [...decisions, { nodeKey: task.nodeKey, taskId: task.id, executionPath: task.executionPath, action: 'approve',

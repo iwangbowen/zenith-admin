@@ -3,11 +3,11 @@
  * 同时用于：表单库独立设计页 与 流程设计器第二步「内联新建/编辑表单」。
  * 顶部为紧凑工具栏（含撤销/重做），主体内嵌 FormDesigner，支持 PC/移动双预览。
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Spin, Toast, Typography, Input, Select, TextArea, RadioGroup, Radio, InputNumber, SideSheet, Divider, Tooltip, Dropdown, Banner, Switch, Tag } from '@douyinfe/semi-ui';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Button, Spin, Toast, Typography, Input, Select, TextArea, RadioGroup, Radio, InputNumber, SideSheet, Divider, Tooltip, Dropdown, Banner, Switch, Tag, Form } from '@douyinfe/semi-ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, X, Eye, Save, Settings, Monitor, Smartphone, Undo2, Redo2, Braces, Copy, Stethoscope, LayoutTemplate, SlidersHorizontal, AlertTriangle, CircleAlert, Share2, History as HistoryIcon, GitCompareArrows, MoreHorizontal } from 'lucide-react';
-import type { WorkflowForm, WorkflowFormField, WorkflowFormFieldType, WorkflowFormSettings, WorkflowFormStatus } from '@zenith/shared/workflow';
+import { DEFAULT_WORKFLOW_FORM_LABEL_POSITION, type WorkflowForm, type WorkflowFormField, type WorkflowFormFieldType, type WorkflowFormSettings, type WorkflowFormStatus } from '@zenith/shared/workflow';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
 import { ApiError } from '@/lib/query';
@@ -95,7 +95,7 @@ export interface WorkflowFormInlineEditorProps {
   embedded?: boolean;
 }
 
-const DEFAULT_SETTINGS: WorkflowFormSettings = { submitButtonText: '提交', labelPosition: 'top' };
+const DEFAULT_SETTINGS: WorkflowFormSettings = { submitButtonText: '提交' };
 
 export default function WorkflowFormInlineEditor({
   formId,
@@ -118,6 +118,7 @@ export default function WorkflowFormInlineEditor({
   const [status, setStatus] = useState<WorkflowFormStatus>('enabled');
   const [fields, setFields] = useState<WorkflowFormField[]>([]);
   const [settings, setSettings] = useState<WorkflowFormSettings>(DEFAULT_SETTINGS);
+  const labelPosition = settings.labelPosition ?? DEFAULT_WORKFLOW_FORM_LABEL_POSITION;
   // 乐观锁：服务端当前版本号，保存时回传做并发冲突检测
   const [revision, setRevision] = useState<number | null>(null);
   // key 重命名跟踪：服务端已知的原始 key → 当前 key（保存时按 baseline 过滤后级联流程侧引用）
@@ -146,6 +147,7 @@ export default function WorkflowFormInlineEditor({
   const [diffVisible, setDiffVisible] = useState(false);
   const [batchVisible, setBatchVisible] = useState(false);
   const [batchPatch, setBatchPatch] = useState<Partial<WorkflowFormField>>({});
+  const batchLabelId = useId();
   const [history, setHistory] = useState<FormHistoryControls | null>(null);
 
   const handleHistoryChange = useCallback((c: FormHistoryControls) => setHistory(c), []);
@@ -410,9 +412,7 @@ export default function WorkflowFormInlineEditor({
             fields={fields}
             readOnly={readOnly}
             getFormApi={(api) => { previewApiRef.current = api; }}
-            labelPosition={settings.labelPosition ?? 'top'}
-            labelAlign={settings.labelAlign}
-            labelWidth={settings.labelWidth}
+            settings={settings}
           />
           {previewState === 'approval' ? (
             <div style={{ marginTop: 16, padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
@@ -652,7 +652,7 @@ export default function WorkflowFormInlineEditor({
             <div style={{ marginTop: 4 }}>
               <RadioGroup
                 type="button"
-                value={settings.labelPosition ?? 'top'}
+                value={labelPosition}
                 onChange={(e) => updateSettings({ labelPosition: e.target.value as 'top' | 'left' | 'inset' })}
               >
                 {LABEL_POSITION_OPTIONS.map(o => <Radio key={o.value} value={o.value}>{o.label}</Radio>)}
@@ -671,11 +671,12 @@ export default function WorkflowFormInlineEditor({
               </RadioGroup>
             </div>
           </div>
-          {(settings.labelPosition === 'left' || settings.labelPosition === 'inset') && (
+          {labelPosition !== 'top' && (
             <div>
               <Typography.Text strong size="small">标签宽度</Typography.Text>
               <InputNumber
-                value={settings.labelWidth ?? 96}
+                value={settings.labelWidth ?? ''}
+                placeholder="自动"
                 onChange={(v) => updateSettings({ labelWidth: Number(v) || undefined })}
                 min={60}
                 max={300}
@@ -860,40 +861,40 @@ export default function WorkflowFormInlineEditor({
         <Typography.Paragraph type="tertiary" size="small" style={{ marginBottom: 12 }}>
           仅勾选/选择需要修改的属性，将应用到所有非布局字段（含分栏/分组/明细内子字段）。
         </Typography.Paragraph>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Typography.Text strong size="small">设为必填</Typography.Text>
+        <Form labelPosition="left" labelWidth={90}>
+          <Form.Slot label="设为必填">
             <Switch
+              aria-label="设为必填"
               checked={batchPatch.required === true}
               onChange={(v) => setBatchPatch((p) => { const n = { ...p }; if (v) n.required = true; else delete n.required; return n; })}
               size="small"
             />
-          </div>
-          <div>
-            <Typography.Text strong size="small">标签位置</Typography.Text>
+          </Form.Slot>
+          <Form.Slot label={{ text: '标签位置', id: `${batchLabelId}-position` }}>
             <Select
+              aria-labelledby={`${batchLabelId}-position`}
               value={batchPatch.labelPosition}
               onChange={(v) => setBatchPatch((p) => ({ ...p, labelPosition: v as WorkflowFormSettings['labelPosition'] }))}
               placeholder="不修改"
               showClear
               onClear={() => setBatchPatch((p) => { const n = { ...p }; delete n.labelPosition; return n; })}
-              style={{ width: '100%', marginTop: 4 }}
-              optionList={LABEL_POSITION_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              style={{ width: '100%' }}
+              optionList={LABEL_POSITION_OPTIONS}
             />
-          </div>
-          <div>
-            <Typography.Text strong size="small">列宽</Typography.Text>
+          </Form.Slot>
+          <Form.Slot label={{ text: '列宽', id: `${batchLabelId}-span` }}>
             <Select
+              aria-labelledby={`${batchLabelId}-span`}
               value={batchPatch.columnSpan}
               onChange={(v) => setBatchPatch((p) => ({ ...p, columnSpan: v as number }))}
               placeholder="不修改"
               showClear
               onClear={() => setBatchPatch((p) => { const n = { ...p }; delete n.columnSpan; return n; })}
-              style={{ width: '100%', marginTop: 4 }}
-              optionList={COLUMN_SPAN_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              style={{ width: '100%' }}
+              optionList={COLUMN_SPAN_OPTIONS}
             />
-          </div>
-        </div>
+          </Form.Slot>
+        </Form>
       </AppModal>
     </div>
   );

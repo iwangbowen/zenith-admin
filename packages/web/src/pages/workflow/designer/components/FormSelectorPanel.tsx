@@ -142,9 +142,7 @@ export default function FormSelectorPanel({ formId, formName, onSelect, typeSwit
               <WorkflowFormRenderer
                 fields={fields}
                 readOnly
-                labelPosition={selected.schema?.settings?.labelPosition ?? 'top'}
-                labelAlign={selected.schema?.settings?.labelAlign}
-                labelWidth={selected.schema?.settings?.labelWidth}
+                settings={selected.schema?.settings}
                 style={{ padding: '8px 4px' }}
               />
             </div>

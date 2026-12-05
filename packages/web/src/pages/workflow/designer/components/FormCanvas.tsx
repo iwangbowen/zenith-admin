@@ -6,16 +6,18 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useThrottledCallback } from '@tanstack/react-pacer';
 import { Divider, Popconfirm, Tag, Typography } from '@douyinfe/semi-ui';
 import { GripVertical, Trash2, Asterisk, Copy } from 'lucide-react';
-import type { WorkflowFormField, WorkflowFormFieldType } from '@zenith/shared/workflow';
-import { FORM_FIELD_TYPES } from '../form-types';
+import { DEFAULT_WORKFLOW_FORM_LABEL_POSITION, type WorkflowFormField, type WorkflowFormFieldType, type WorkflowFormSettings } from '@zenith/shared/workflow';
+import { FORM_FIELD_TYPES, formFieldDisplayLabel, formLabelWidth } from '../form-types';
 import { isContainerType, flattenAllFields, type DropTarget } from '../form-tree';
 import CanvasFieldPreview from './CanvasFieldPreview';
+import { WorkflowFormLabelMeasure } from './WorkflowFormLabelMeasure';
 
 /** 顶层字段超过该数量时降级为简洁卡片模式（关闭真实控件预览，保证大表单流畅） */
 const WYSIWYG_FIELD_LIMIT = 80;
 
 interface FormCanvasProps {
   fields: WorkflowFormField[];
+  settings?: WorkflowFormSettings;
   /** 选中字段集合（多选），最后一项为主选中 */
   selectedKeys: string[];
   onSelect: (key: string | null, opts?: { ctrl?: boolean; shift?: boolean }) => void;
@@ -52,6 +54,7 @@ const hasDragData = (e: React.DragEvent) =>
 
 export default function FormCanvas({
   fields,
+  settings,
   selectedKeys,
   onSelect,
   onMoveField,
@@ -66,6 +69,7 @@ export default function FormCanvas({
   // 分栏列宽拖拽中的临时列宽：只存在于画布本地，松开鼠标才提交到字段树
   const [liveCols, setLiveCols] = useState<{ rowKey: string; spans: number[] } | null>(null);
   const rootRef = useRef<HTMLElement>(null);
+  const formLabelPosition = settings?.labelPosition ?? DEFAULT_WORKFLOW_FORM_LABEL_POSITION;
   const ghostRef = useRef<HTMLDivElement | null>(null);
   // 边缘自动滚动（F05）：靠近画布容器上下边时滚动，16ms 前沿节流
   const autoScrollOnDrag = useThrottledCallback((clientY: number) => {
@@ -385,6 +389,11 @@ export default function FormCanvas({
     const isPanes = field.type === 'tabs' || field.type === 'steps';
     const isDivider = field.type === 'divider';
     const isDetail = field.type === 'detail';
+    const labelPosition = isLayoutRow || isLayoutGroup || isPanes || isDivider || field.type === 'description'
+      ? undefined
+      : field.labelPosition ?? formLabelPosition;
+    const labelAlign = field.labelAlign ?? settings?.labelAlign ?? 'left';
+    const labelWidth = formLabelWidth(field.labelWidth ?? settings?.labelWidth);
     // 响应式列宽（F01）：预览模式下按 columnSpan 真实并排
     const span = wysiwyg && !isContainerType(field.type) && field.columnSpan ? field.columnSpan : 24;
     const itemStyle = span < 24
@@ -416,10 +425,16 @@ export default function FormCanvas({
         <div className="fd-form-canvas__item-grip"><GripVertical size={14} /></div>
         <div className="fd-form-canvas__item-icon">{Icon && <Icon size={14} />}</div>
 
-        <div className="fd-form-canvas__item-body">
+        <div
+          className="fd-form-canvas__item-body"
+          data-label-position={labelPosition}
+          data-label-align={labelPosition ? labelAlign : undefined}
+          style={labelPosition && labelPosition !== 'top' ? { gridTemplateColumns: `${labelWidth} minmax(0, 1fr)` } : undefined}
+        >
           <div className="fd-form-canvas__item-label">
-            {field.required && <Asterisk size={10} style={{ color: 'var(--semi-color-danger)' }} />}
-            {field.label}
+            <span className={field.required ? 'wf-form-required-label' : undefined}>
+              {formFieldDisplayLabel(field)}
+            </span>
           </div>
 
           {isLayoutRow && renderRowColumns(field)}
@@ -482,6 +497,7 @@ export default function FormCanvas({
 
   return (
     <section ref={rootRef} aria-label="表单画布" className="fd-form-canvas">
+      {settings?.labelWidth === undefined && <WorkflowFormLabelMeasure fields={fields} labelPosition={formLabelPosition} />}
       <div className="fd-form-canvas__title">
         <Typography.Title heading={5} style={{ margin: 0 }}>表单预览</Typography.Title>
         <Typography.Text type="tertiary" size="small">{fields.length} 个顶层字段</Typography.Text>

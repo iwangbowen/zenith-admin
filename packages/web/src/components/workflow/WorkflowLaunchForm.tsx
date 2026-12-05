@@ -275,6 +275,7 @@ const WorkflowLaunchForm = forwardRef<WorkflowLaunchFormHandle, WorkflowLaunchFo
             instanceSerialNo={instanceSerialNo}
             key={`form-${def.id}`}
             fields={launchFields}
+            settings={def.formSettings}
             initValues={launchInitialValues}
             getFormApi={(api) => { dynamicFormApi.current = api; }}
             onValueChange={scheduleChainReload}

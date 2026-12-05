@@ -5,8 +5,9 @@ import { AttachmentInstanceContext, AttachmentModeContext, FileCaptureContext, F
  * 以及现成组件（地区 / 部门 / 字典 / 颜色 / 评分）的 withField 包装。
  */
 import { lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
-import { Rating, Select, Spin, Typography, withField } from '@douyinfe/semi-ui';
+import type { CSSProperties, ReactNode } from 'react';
+import { Rating, Select, Spin, TextArea, Typography, withField } from '@douyinfe/semi-ui';
+import type { TextAreaProps } from '@douyinfe/semi-ui/lib/es/input/textarea';
 import type { WorkflowRelationOption } from '@zenith/shared/workflow';
 import { workflowAttachmentContract } from '@zenith/shared/workflow';
 import FileAttachment from '@/components/FileAttachment';
@@ -260,6 +261,24 @@ function FileUploadInput({ value, onChange, disabled, isImage, limit, accept, ma
   );
 }
 
+// Semi Form 通过 insetLabel 传递内嵌标签，TextArea 本身不会渲染它。
+function InsetTextArea({ insetLabel, insetLabelId, ...props }: Readonly<TextAreaProps & {
+  insetLabel?: ReactNode;
+  insetLabelId?: string;
+}>) {
+  if (!insetLabel) return <TextArea {...props} />;
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', borderRadius: 'var(--semi-border-radius-small)', background: 'var(--semi-color-fill-0)' }}>
+      <span id={insetLabelId} style={{ padding: '7px 8px', maxWidth: '40%', overflowWrap: 'anywhere', color: 'var(--semi-color-text-2)' }}>
+        {insetLabel}
+      </span>
+      <TextArea {...props} style={{ ...props.style, flex: 1, minWidth: 0 }} />
+    </div>
+  );
+}
+
+export const FormTextArea = withField(InsetTextArea, { maintainCursor: true });
 export const FormRegion = withField(RegionSelect);
 export const FormRichText = withField(RichTextEditorField);
 export const FormSignature = withField(SignatureFieldControl);

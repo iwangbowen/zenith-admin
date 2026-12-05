@@ -803,6 +803,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
         <div className="fd-form-designer__canvas" ref={canvasRef}>
           <FormCanvas
             fields={fields}
+            settings={settings}
             selectedKeys={selectedKeys}
             onSelect={handleCanvasSelect}
             onMoveField={handleMoveField}

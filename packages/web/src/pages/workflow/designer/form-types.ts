@@ -50,7 +50,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { BASIC_COMPARISON_OPERATOR_LABELS } from '@zenith/shared/core';
-import type { WorkflowFormFieldType } from '@zenith/shared/workflow';
+import type { WorkflowFormField, WorkflowFormFieldType } from '@zenith/shared/workflow';
 
 // ─── 控件类型元信息 ──────────────────────────────────────────────────
 
@@ -205,10 +205,36 @@ export const COLUMN_SPAN_OPTIONS = [
 
 // 标签位置选项（表单级 / 字段级）
 export const LABEL_POSITION_OPTIONS = [
-  { value: 'top',   label: '顶部' },
   { value: 'left',  label: '左侧' },
+  { value: 'top',   label: '顶部' },
   { value: 'inset', label: '内嵌' },
 ];
+
+export function formLabelWidth(width?: number): string {
+  const preferredWidth = width === undefined
+    ? 'var(--wf-form-label-width, var(--wf-form-auto-label-width, 96px))'
+    : `${width}px`;
+  return `min(${preferredWidth}, 45%)`;
+}
+
+export function formFieldDisplayLabel(field: WorkflowFormField): string {
+  switch (field.type) {
+    case 'amount': {
+      const currency = CURRENCY_OPTIONS.find(option => option.value === (field.currency ?? 'CNY'))?.label ?? 'CNY';
+      const suffix = field.unit ? ` · ${field.unit}` : '';
+      return `${field.label}（${currency}${suffix}）`;
+    }
+    case 'number':
+    case 'formula':
+    case 'slider': {
+      const unit = field.unit ? `（${field.unit}）` : '';
+      const automatic = field.type === 'number' && field.daysFromKey ? '（自动）' : '';
+      return `${field.label}${unit}${automatic}`;
+    }
+    default:
+      return field.label;
+  }
+}
 
 // 标签对齐选项（表单级 / 字段级）
 export const LABEL_ALIGN_OPTIONS = [

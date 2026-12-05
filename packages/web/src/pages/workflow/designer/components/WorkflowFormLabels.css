@@ -1,0 +1,24 @@
+/* WORD JOINER 将必填星号和标签末尾保留在同一行。 */
+.wf-form-required-label::after,
+.wf-form .semi-form-field-label-required .semi-form-field-label-text::after {
+  content: "\2060*";
+}
+
+.wf-form-required-label::after {
+  margin-inline-start: 4px;
+  color: var(--semi-color-danger);
+}
+
+.wf-form-label-measure {
+  position: absolute;
+  visibility: hidden;
+  overflow: hidden;
+  width: 0;
+  height: 0;
+}
+
+.wf-form-label-measure__labels {
+  display: grid;
+  width: max-content;
+  white-space: nowrap;
+}

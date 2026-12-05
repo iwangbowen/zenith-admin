@@ -28,6 +28,7 @@ import {
   resolveWorkflowDetailDefinition,
   resolveWorkflowFlowData,
   resolveWorkflowFormFields,
+  resolveWorkflowFormSettings,
   resolveWorkflowFormType,
 } from '@/utils/workflow-snapshot';
 import ApproverPickerField from '../components/ApproverPicker';
@@ -490,6 +491,7 @@ function TaskDetailContent() {
         instanceSerialNo={detail?.serialNo}
         key={`form-${instanceId}-${taskId ?? 'view'}-${currentTask?.activationId ?? 'none'}-${formEditable ? 'edit' : 'read'}`}
         fields={visibleFields}
+        settings={resolveWorkflowFormSettings(detail, def)}
         initValues={(detail?.formData ?? {}) as Record<string, unknown>}
         readOnly={!formEditable}
         readOnlyAsText

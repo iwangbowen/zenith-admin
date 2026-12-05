@@ -406,6 +406,7 @@ function LaunchFormContent() {
             <WorkflowFormRenderer
               key={`launch-${def.id}-${draftInstanceId ?? 'new'}`}
               fields={launchFields}
+              settings={def.formSettings}
               filePreviewPresentation="fullscreen"
               fileCapture="environment"
               initValues={(draftQuery.data?.formData ?? recoveryValues) as Record<string, unknown> | undefined}

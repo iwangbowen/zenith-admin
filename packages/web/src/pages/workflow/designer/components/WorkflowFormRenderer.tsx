@@ -9,12 +9,18 @@ import { useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { Form, Row, Col } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
-import type { WorkflowFormField } from '@zenith/shared/workflow';
-import { isWorkflowFieldVisible as isFieldVisible } from '@zenith/shared/workflow';
+import {
+  DEFAULT_WORKFLOW_FORM_LABEL_POSITION,
+  isWorkflowFieldVisible as isFieldVisible,
+  type WorkflowFormField,
+  type WorkflowFormSettings,
+} from '@zenith/shared/workflow';
 import { AttachmentInstanceContext, AttachmentModeContext, FileCaptureContext, FilePreviewPresentationContext, InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, ValuesContext } from './form-renderer/contexts';
 import { colSpanOf, flattenFields } from './form-renderer/field-utils';
 import { FieldRenderer } from './form-renderer/FieldRenderer';
 import { useFormLinkage } from './form-renderer/use-form-linkage';
+import { formLabelWidth } from '../form-types';
+import { WorkflowFormLabelMeasure } from './WorkflowFormLabelMeasure';
 
 interface RendererProps {
   fields: WorkflowFormField[];
@@ -35,16 +41,17 @@ interface RendererProps {
   readOnlyAsText?: boolean;
   signatureMode?: 'workflow' | 'image';
   style?: CSSProperties;
-  labelPosition?: 'top' | 'left' | 'inset';
-  labelAlign?: 'left' | 'right';
-  labelWidth?: number;
+  settings?: WorkflowFormSettings | null;
 }
 
 export default function WorkflowFormRenderer({
-  fields, attachmentInstanceId, instanceSerialNo, attachmentMode = 'workflow', filePreviewPresentation = 'modal', fileCapture, initValues, getFormApi, onValueChange, readOnly, readOnlyAsText, signatureMode = 'workflow', style, labelPosition = 'top', labelAlign, labelWidth,
+  fields, attachmentInstanceId, instanceSerialNo, attachmentMode = 'workflow', filePreviewPresentation = 'modal', fileCapture, initValues, getFormApi, onValueChange, readOnly, readOnlyAsText, signatureMode = 'workflow', style, settings,
 }: Readonly<RendererProps>) {
   // useEditModal 例外：工作流运行时表单渲染器（字段由定义动态生成，提交由承载页负责）
   const formApiRef = useRef<FormApi | null>(null);
+  const labelPosition = settings?.labelPosition ?? DEFAULT_WORKFLOW_FORM_LABEL_POSITION;
+  const labelWidth = settings?.labelWidth;
+  const formStyle = labelWidth === undefined ? style : { ...style, '--wf-form-label-width': `${labelWidth}px` } as CSSProperties;
 
   const all = useMemo(() => flattenFields(fields), [fields]);
   const { enrichedInitValues, valuesState, handleValueChange } = useFormLinkage({
@@ -61,15 +68,17 @@ export default function WorkflowFormRenderer({
     <ValuesContext.Provider value={valuesState}>
       <ReadOnlyTextContext.Provider value={!!readOnlyAsText}>
         <Form
+          className="wf-form"
           labelPosition={labelPosition}
-          labelAlign={labelAlign}
-          labelWidth={labelPosition === 'left' || labelPosition === 'inset' ? (labelWidth ?? 96) : undefined}
+          labelAlign={settings?.labelAlign}
+          labelWidth={labelPosition === 'top' ? undefined : formLabelWidth()}
           allowEmpty
-          style={style}
+          style={formStyle}
           initValues={enrichedInitValues}
           getFormApi={(api) => { formApiRef.current = api; getFormApi?.(api); }}
           onValueChange={handleValueChange}
         >
+          {labelWidth === undefined && <WorkflowFormLabelMeasure fields={fields} labelPosition={labelPosition} />}
           <Row gutter={16}>
             {fields.map(field => (
               isFieldVisible(field, valuesState) ? (

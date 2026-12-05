@@ -256,9 +256,7 @@ export default function FillEntryPage() {
           initValues={record?.data ?? {}}
           getFormApi={(api) => { formApi.current = api; }}
           readOnly={!editable || Boolean(submitted)}
-          labelPosition={schema?.settings?.labelPosition === 'inset' ? 'inset' : 'left'}
-          labelAlign={schema?.settings?.labelAlign}
-          labelWidth={schema?.settings?.labelWidth}
+          settings={schema?.settings}
         />
       </div>
     </div>

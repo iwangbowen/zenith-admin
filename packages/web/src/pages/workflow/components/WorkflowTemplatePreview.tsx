@@ -38,9 +38,7 @@ export default function WorkflowTemplatePreview({ template }: Readonly<{ templat
             <WorkflowFormRenderer
               fields={fields}
               readOnly
-              labelPosition={settings?.labelPosition}
-              labelAlign={settings?.labelAlign}
-              labelWidth={settings?.labelWidth}
+              settings={settings}
             />
           ) : <Empty description="此模板未配置表单字段" />}
         </div>
