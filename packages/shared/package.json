@@ -51,7 +51,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "tsc-alias": "^1.9.10",
-    "vitest": "^5.1.1"
+    "tsc-alias": "^1.9.12",
+    "vitest": "^5.1.2"
   }
 }
