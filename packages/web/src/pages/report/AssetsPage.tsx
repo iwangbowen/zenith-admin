@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Banner, Col, Empty, Form, Input, Modal, Row, Select, SideSheet, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -379,7 +380,7 @@ export default function AssetsPage() {
           <Col xs={24} md={12}><Form.Select field="folderId" label="模板目录" filter showClear style={{ width: '100%' }} optionList={templateFolders.map((f) => ({ value: f.id, label: f.name }))} /></Col>
         </Row>
         <Form.TextArea field="description" label="说明" autosize rows={2} />
-        <Form.TextArea field="content" label="模板 JSON" autosize rows={9} rules={[{ required: true }]} />
+        <FormJsonEditor field="content" height={240} label="模板 JSON" rules={[{ required: true }]} />
       </EditFormModal>
 
       <EditFormModal modal={deprecationModal} width={680}>

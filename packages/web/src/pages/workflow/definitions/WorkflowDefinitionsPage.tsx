@@ -1,4 +1,5 @@
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { JsonBlock } from '@/components/JsonBlock';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Modal, Select, Space, Tag, Typography, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -59,8 +60,6 @@ interface SearchParams {
 }
 
 const defaultSearchParams: SearchParams = { keyword: '', status: undefined, formType: undefined, selectedCategoryId: null };
-
-const stringifyFlowData = (value: unknown) => JSON.stringify(value ?? null, null, 2);
 
 export default function WorkflowDefinitionsPage() {
   const { hasPermission } = usePermission();
@@ -632,22 +631,7 @@ export default function WorkflowDefinitionsPage() {
                     <div style={{ color: 'var(--semi-color-text-2)', marginBottom: 8 }}>
                       <DateTimeText value={side.publishedAt} empty="未发布" />
                     </div>
-                    <pre
-                      style={{
-                        margin: 0,
-                        padding: 12,
-                        minHeight: 240,
-                        maxHeight: 420,
-                        overflow: 'auto',
-                        border: '1px solid var(--semi-color-border)',
-                        borderRadius: 'var(--semi-border-radius-medium)',
-                        background: 'var(--semi-color-fill-0)',
-                        fontSize: 12,
-                        lineHeight: 1.6,
-                      }}
-                    >
-                      {stringifyFlowData(side.flowData)}
-                    </pre>
+                    <JsonBlock value={side.flowData ?? 'null'} minHeight={240} maxHeight={420} />
                   </div>
                 ))}
               </div>

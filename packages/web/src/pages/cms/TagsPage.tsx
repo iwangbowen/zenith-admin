@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useRef, useState } from 'react';
 import { Form } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -114,7 +115,7 @@ export default function TagsPage({ vocabulary }: Readonly<{ vocabulary?: CmsVoca
         {vocabulary ? <>
           <Form.Select field="parentId" label="父词条" showClear optionList={(allTags.data ?? []).filter(term => term.vocabularyId === vocabulary.id && term.id !== modal.editing?.id).map(term => ({ value: term.id, label: term.name }))} />
           <Form.TagInput field="aliases" label="别名" />
-          <Form.TextArea field="localeLabels" label="多语言名称" placeholder={'{"en-US":"Beijing"}'} rules={[{ validator: (_rule, value) => { try { const parsed = JSON.parse(value || '{}'); return parsed && typeof parsed === 'object' && !Array.isArray(parsed); } catch { return false; } }, message: '请输入语言代码到名称的 JSON 对象' }]} />
+          <FormJsonEditor field="localeLabels" height={110} label="多语言名称" extraText={'{"en-US":"Beijing"}'} rules={[{ validator: (_rule, value) => { try { const parsed = JSON.parse(value || '{}'); return parsed && typeof parsed === 'object' && !Array.isArray(parsed); } catch { return false; } }, message: '请输入语言代码到名称的 JSON 对象' }]} />
         </> : null}
       </EditFormModal>
     </div>

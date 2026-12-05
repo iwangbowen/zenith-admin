@@ -1,3 +1,4 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { Descriptions, Empty, Spin, Typography } from '@douyinfe/semi-ui';
 import { formatReconciliationAmount, PAYMENT_RECON_ADJUSTMENT_STATUS_LABELS, PAYMENT_RECON_DIRECTION_LABELS, type PaymentReconAdjustment } from '@zenith/shared/payment';
 import type { WorkflowBusinessFormProps } from '@/components/workflow/BusinessFormHost';
@@ -16,7 +17,7 @@ export function ReconAdjustmentDetails({ adjustment }: Readonly<{ adjustment: Pa
       { key: '冲正原单', value: adjustment.reversalOfId ?? '—' }, { key: '调整依据', value: adjustment.reason },
     ]} />
     <Typography.Title heading={6}>冻结证据</Typography.Title>
-    <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 }}>{JSON.stringify(adjustment.evidence, null, 2)}</pre>
+    <JsonBlock value={adjustment.evidence ?? 'null'} />
   </div>;
 }
 

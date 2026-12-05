@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Button, Form, Spin, Row, Col, Typography, Tag, Empty } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -173,7 +174,7 @@ export default function WorkflowDataSourcesPage() {
             <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} rules={[{ required: true, message: '请选择状态' }]} />
           </Col>
         </Row>
-        <Form.TextArea field="headersText" label="请求头(JSON)" placeholder='可选，如 {"Authorization":"Bearer xxx"}' autosize={{ minRows: 2, maxRows: 5 }} />
+        <FormJsonEditor field="headersText" height={110} label="请求头(JSON)" extraText='可选，如 {"Authorization":"Bearer xxx"}' />
         <Form.TextArea field="remark" label="备注" placeholder="可选" autosize={{ minRows: 1, maxRows: 3 }} />
       </EditFormModal>
 

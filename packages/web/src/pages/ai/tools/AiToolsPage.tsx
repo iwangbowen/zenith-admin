@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { ArrayField, Button, Col, Form, Row, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -150,7 +151,7 @@ export default function AiToolsPage() {
         </Row>
         <Form.Input field="urlTemplate" label="URL 模板" rules={[{ required: true, message: '请输入 URL' }]} placeholder="https://api.example.com/orders/{orderId}（支持 {param} 路径占位符）" />
         <Form.TextArea field="description" label="描述" rules={[{ required: true, message: '请输入描述' }]} rows={2} maxCount={500} placeholder="告诉模型这个工具能做什么、什么时候调用（写清楚可显著提升调用准确率）" />
-        <Form.TextArea field="headersText" label="请求头" rows={2} placeholder='可选，JSON 对象，如 {"Authorization": "Bearer xxx"}' />
+        <FormJsonEditor field="headersText" height={110} label="请求头" extraText='可选，JSON 对象，如 {"Authorization": "Bearer xxx"}' />
         <Row gutter={16}>
           <Col span={12}>
             <Form.Switch field="isEnabled" label="启用" />

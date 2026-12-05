@@ -1,3 +1,5 @@
+import { JsonBlock } from '@/components/JsonBlock';
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useMemo, useState } from 'react';
 import { Button, Form, SideSheet, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
@@ -30,7 +32,6 @@ import {
 } from '@/hooks/queries/iot-forwards';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
-import { TextBlock } from '@/components/TextBlock';
 
 const { Text } = Typography;
 
@@ -228,7 +229,7 @@ function ForwardFormBody({ isEdit }: Readonly<{ isEdit: boolean }>) {
       <FormPasswordInput field="secret" label="签名密钥"
         placeholder={isEdit ? '留空保持不变' : '可选；至少 8 位'}
         extraText="配置后携带 X-Iot-Signature = hex(HMAC-SHA256(secret, body))" />
-      <Form.Input field="headersText" label="自定义请求头" placeholder='JSON 对象（可空），如 {"X-Token":"..."}' />
+      <FormJsonEditor field="headersText" height={110} label="自定义请求头" extraText='JSON 对象（可空），如 {"X-Token":"..."}' />
       <FormStatusRadioGroup />
     </>
   );
@@ -314,7 +315,7 @@ function ForwardLogsTab({ filterRule, onClearFilter }: Readonly<{
         onCancel={() => setDetailLog(null)}
         width={520}
       >
-        {detailLog && <TextBlock>{JSON.stringify(detailLog.payload, null, 2)}</TextBlock>}
+        {detailLog && <JsonBlock value={detailLog.payload ?? 'null'} />}
       </SideSheet>
     </>
   );

@@ -1,4 +1,5 @@
-import { Banner, Button, Descriptions, Empty, Popconfirm, Space, Tabs, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Descriptions, Empty, Popconfirm, Space, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { JsonEditor } from '@/components/JsonEditor';
 import PageLoading from '@/components/PageLoading';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { listTableProps } from '@/components/list-page';
@@ -210,12 +211,11 @@ function ActivateTab() {
       <Paragraph type="tertiary">
         将供应商签发的 .zenlic 文件内容（JSON 文本）粘贴到下方并激活。激活新 License 会自动替换当前生效的旧 License。
       </Paragraph>
-      <TextArea
+      <JsonEditor
         value={envelope}
         onChange={setEnvelope}
-        rows={12}
-        placeholder='{"version":1,"algorithm":"Ed25519","keyId":"...","payload":"...","signature":"..."}'
-        style={{ fontFamily: 'var(--semi-font-family-code, monospace)', fontSize: 12 }}
+        height={250}
+        aria-label="授权文件 JSON"
         disabled={!canManage}
       />
       <Button

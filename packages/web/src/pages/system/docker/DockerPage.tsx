@@ -1,4 +1,4 @@
-
+import { JsonBlock } from '@/components/JsonBlock';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -437,7 +437,7 @@ function ContainersTab() {
         visible={!!inspectTarget} closeOnEsc onCancel={() => { setInspectTarget(null); setInspectData(''); }} footer={null} width={780} style={{ top: 40 }} bodyStyle={{ padding: 0 }}>
         {inspectLoading
           ? <div style={{ textAlign: 'center', padding: 40 }}><Typography.Text type="tertiary">加载中...</Typography.Text></div>
-          : <pre style={{ fontFamily: 'monospace', fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-all', background: 'var(--semi-color-fill-0)', padding: 16, margin: 0, maxHeight: 'calc(100vh - 200px)', overflow: 'auto', borderRadius: '0 0 6px 6px' }}>{inspectData || '（暂无数据）'}</pre>
+          : <JsonBlock value={inspectData || '（暂无数据）'} maxHeight={480} />
         }
       </Modal>
     </>

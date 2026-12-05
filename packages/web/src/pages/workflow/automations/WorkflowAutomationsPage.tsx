@@ -1,4 +1,5 @@
 import { useDictItems } from '@/hooks/useDictItems';
+import { JsonEditor } from '@/components/JsonEditor';
 /**
  * 工作流流程级自动化规则管理页面
  *
@@ -572,11 +573,12 @@ export default function WorkflowAutomationsPage() {
                     value={a.titleTemplate ?? ''}
                     onChange={(v) => patchAction(idx, { titleTemplate: v })}
                   />
-                  <TextArea
-                    placeholder={'表单映射（可选，JSON 对象）\n例：{\n  "amount": "{{formData.amount}}",\n  "remark": "来自 {{system.title}}"\n}'}
+                  <Typography.Text type="tertiary" size="small">表单映射（可选，JSON 对象）</Typography.Text>
+                  <JsonEditor
+                    aria-label="表单映射 JSON"
                     value={a.formMappingJson ?? ''}
                     onChange={(v: string) => patchAction(idx, { formMappingJson: v })}
-                    autosize={{ minRows: 2, maxRows: 6 }}
+                    height={130}
                   />
                 </Space>
               ) : a.type === 'sendMessage' ? (
@@ -619,11 +621,12 @@ export default function WorkflowAutomationsPage() {
                       onChange={(v) => patchAction(idx, { recipientUserIds: v })}
                     />
                   )}
-                  <TextArea
-                    placeholder={'按钮配置（可选，JSON 数组）\n例：[{ "text": "查看详情", "url": "https://..." }]'}
+                  <Typography.Text type="tertiary" size="small">按钮配置（可选，JSON 数组）</Typography.Text>
+                  <JsonEditor
+                    aria-label="按钮配置 JSON"
                     value={a.buttonsJson ?? ''}
                     onChange={(v: string) => patchAction(idx, { buttonsJson: v })}
-                    autosize={{ minRows: 2, maxRows: 5 }}
+                    height={120}
                   />
                 </Space>
               ) : a.type === 'webhook' ? (
@@ -643,11 +646,12 @@ export default function WorkflowAutomationsPage() {
                       { value: 'PUT', label: 'PUT' },
                     ]}
                   />
-                  <TextArea
-                    placeholder={'请求头（可选，JSON 对象）\n例：{\n  "X-Flow-Id": "{{system.instanceId}}",\n  "Content-Type": "application/json"\n}'}
+                  <Typography.Text type="tertiary" size="small">请求头（可选，JSON 对象）</Typography.Text>
+                  <JsonEditor
+                    aria-label="请求头 JSON"
                     value={a.headersJson ?? ''}
                     onChange={(v: string) => patchAction(idx, { headersJson: v })}
-                    autosize={{ minRows: 2, maxRows: 6 }}
+                    height={120}
                   />
                   <TextArea
                     placeholder={'请求体模板（可选，JSON 或纯文本）\n例：{\n  "amount": "{{formData.amount}}",\n  "title": "{{system.title}}"\n}\nJSON 中的完整变量字符串会保留原类型'}
@@ -658,11 +662,12 @@ export default function WorkflowAutomationsPage() {
                 </Space>
               ) : (
                 <Space vertical align="start" style={{ width: '100%' }}>
-                  <TextArea
-                    placeholder={'回写字段（必填，JSON 对象）\n例：{\n  "status": "已处理",\n  "processedBy": "{{system.initiator}}",\n  "sourceTitle": "{{system.title}}"\n}'}
+                  <Typography.Text type="tertiary" size="small">回写字段（必填，JSON 对象）</Typography.Text>
+                  <JsonEditor
+                    aria-label="回写字段 JSON"
                     value={a.fieldsJson ?? ''}
                     onChange={(v: string) => patchAction(idx, { fieldsJson: v })}
-                    autosize={{ minRows: 3, maxRows: 8 }}
+                    height={140}
                   />
                 </Space>
               )}

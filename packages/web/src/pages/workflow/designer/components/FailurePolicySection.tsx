@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { JsonEditor } from '@/components/JsonEditor';
 import { Select, Input, InputNumber, Switch, Typography, RadioGroup, Radio, TextArea } from '@douyinfe/semi-ui';
 import { WORKFLOW_COMPENSATION_ACTION_TYPE_OPTIONS, type WorkflowNodeFailurePolicy, type WorkflowCompensationAction, type WorkflowCompensationActionType, type WorkflowNodeFailureAction } from '@zenith/shared/workflow';
 import { WORKFLOW_NODE_FAILURE_ACTION_OPTIONS as ACTION_OPTIONS } from '../constants';
@@ -48,14 +49,14 @@ function CompensationActionEditor({ value, onChange, connectorOptions }: CompPro
         <>
           <Row label="收件人"><Input value={(v.recipients ?? []).join(',')} onChange={(r) => set({ recipients: splitList(r) })} placeholder="逗号分隔，支持 {{form.phone}}" /></Row>
           {v.type === 'sms' && <Row label="短信模板ID"><InputNumber value={v.templateId} onChange={(t) => set({ templateId: typeof t === 'number' ? t : undefined })} style={{ width: '100%' }} /></Row>}
-          {v.type === 'sms' && <Row label="模板变量"><TextArea value={valuesText} onChange={setValuesText} onBlur={commitValues} autosize={{ minRows: 2, maxRows: 5 }} placeholder={'{\n  "code": "{{form.code}}"\n}'} /></Row>}
+          {v.type === 'sms' && <Row label="模板变量"><JsonEditor value={valuesText} onChange={setValuesText} onBlur={commitValues} height={110} aria-label="模板变量 JSON" /></Row>}
           {v.type === 'email' && <Row label="正文模板"><TextArea value={v.bodyTemplate ?? ''} onChange={(b) => set({ bodyTemplate: b })} autosize={{ minRows: 2, maxRows: 6 }} /></Row>}
         </>
       )}
       {v.type === 'updateData' && (
         <>
           <Row label="字段 Keys"><Input value={(v.fieldKeys ?? []).join(',')} onChange={(k) => set({ fieldKeys: splitList(k) })} placeholder="逗号分隔，如 inventoryLocked" /></Row>
-          <Row label="字段值"><TextArea value={valuesText} onChange={setValuesText} onBlur={commitValues} autosize={{ minRows: 2, maxRows: 5 }} placeholder={'{\n  "inventoryLocked": "false"\n}'} /></Row>
+          <Row label="字段值"><JsonEditor value={valuesText} onChange={setValuesText} onBlur={commitValues} height={110} aria-label="字段值 JSON" /></Row>
         </>
       )}
       {v.type !== 'none' && (

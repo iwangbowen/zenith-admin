@@ -1,3 +1,4 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useSearchParams } from 'react-router-dom';
 import EntityRelationButton, { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
@@ -286,7 +287,7 @@ export default function PaymentReconPage() {
               <div className="payment-recon-sheet__meta-item"><dt className="payment-recon-sheet__meta-label">状态</dt><dd className="payment-recon-sheet__meta-value">{PAYMENT_STATEMENT_STATUS_LABELS[statement.data.status]}</dd></div>
               <div className="payment-recon-sheet__meta-item"><dt className="payment-recon-sheet__meta-label">解析器版本</dt><dd className="payment-recon-sheet__meta-value">{renderSingleLine(statement.data.parserVersion)}</dd></div>
               <div className="payment-recon-sheet__meta-item payment-recon-sheet__meta-item--wide"><dt className="payment-recon-sheet__meta-label">内容摘要</dt><dd className="payment-recon-sheet__meta-value payment-recon-sheet__meta-value--mono" title={statement.data.contentHash}>{statement.data.contentHash || '—'}</dd></div>
-              <div className="payment-recon-sheet__meta-item payment-recon-sheet__meta-item--wide"><dt className="payment-recon-sheet__meta-label">校验结果</dt><dd className="payment-recon-sheet__meta-value"><pre className="payment-recon-sheet__json">{JSON.stringify(statement.data.verification, null, 2)}</pre></dd></div>
+              <div className="payment-recon-sheet__meta-item payment-recon-sheet__meta-item--wide"><dt className="payment-recon-sheet__meta-label">校验结果</dt><dd className="payment-recon-sheet__meta-value"><JsonBlock value={statement.data.verification ?? 'null'} maxHeight={120} /></dd></div>
             </dl>
           </section>
           <section className="payment-recon-sheet__section">
@@ -329,7 +330,7 @@ export default function PaymentReconPage() {
 
           <section className="payment-recon-case-sheet__section">
             <div className="payment-recon-case-sheet__section-title">账单与本地证据</div>
-            <pre className="payment-recon-case-sheet__json">{JSON.stringify(caseDetail.data.evidence, null, 2)}</pre>
+            <JsonBlock value={caseDetail.data.evidence ?? 'null'} maxHeight={220} />
           </section>
 
           <section className="payment-recon-case-sheet__section">

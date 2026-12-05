@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Col, Form, Row, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -454,12 +455,11 @@ export default function IotDevicesPage() {
                   { required: true, message: '服务标识符不能为空' },
                   { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: '需以字母开头' },
                 ]} />
-              <Form.TextArea field="paramsText" label="参数 JSON" rows={3} placeholder='如 {"offset": 1.5}（无参留空）' />
+              <FormJsonEditor field="paramsText" height={115} label="参数 JSON" extraText='如 {"offset": 1.5}（无参留空）' />
               <Form.InputNumber field="ttlSeconds" label="超时秒数" min={10} max={86400} placeholder="默认 300" style={{ width: 160 }} />
             </>
           ) : (
-            <Form.TextArea field="desiredText" label="期望属性 JSON" rows={4}
-              placeholder='如 {"report_interval": 60, "led_enabled": false}'
+            <FormJsonEditor field="desiredText" height={130} label="期望属性 JSON"
               extraText="仅物模型中声明为「读写」的属性可下发，按各设备产品校验"
               rules={[{ required: true, message: '期望属性不能为空' }]} />
           )}

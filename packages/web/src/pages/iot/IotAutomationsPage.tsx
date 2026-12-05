@@ -1,3 +1,4 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
 import { ArrayField, Button, Form, SideSheet, TabPane, Tabs, Tag, Toast, Typography, useFormState, withField } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -36,7 +37,6 @@ import {
 } from '@/hooks/queries/iot-automations';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormSheet } from '@/components/EditFormModal';
-import { TextBlock } from '@/components/TextBlock';
 
 const { Text } = Typography;
 
@@ -545,7 +545,7 @@ function AutomationRunsTab({ filterAutomation, onClearFilter }: Readonly<{
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <Text type="secondary" size="small">触发上下文</Text>
-              <TextBlock style={{ marginTop: 4 }}>{JSON.stringify(detailRun.triggerContext, null, 2)}</TextBlock>
+              <JsonBlock value={detailRun.triggerContext} style={{ marginTop: 4 }} />
             </div>
             <div>
               <Text type="secondary" size="small">动作结果</Text>

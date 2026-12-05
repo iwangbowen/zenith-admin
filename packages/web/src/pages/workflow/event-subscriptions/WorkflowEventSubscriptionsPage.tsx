@@ -3,6 +3,8 @@
  *
  * 提供事件订阅 CRUD + 启用/禁用 + 投递记录查看与重试。
  */
+import { JsonBlock } from '@/components/JsonBlock';
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useId, useState } from 'react';
 import { Button, Col, Form, Modal, Row, SideSheet, Switch, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 
@@ -428,11 +430,9 @@ export default function WorkflowEventSubscriptionsPage() {
         </Row>
         <Row gutter={16}>
           <Col span={24}>
-            <Form.TextArea
-              field="headers"
+            <FormJsonEditor
+              field="headers" height={120}
               label="自定义请求头"
-              autosize={{ minRows: 2, maxRows: 6 }}
-              placeholder={'{\n  "X-Source": "zenith"\n}'}
               helpText="JSON 对象格式，可留空"
             />
           </Col>
@@ -513,9 +513,7 @@ export default function WorkflowEventSubscriptionsPage() {
             )}
             <div>
               <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>事件负载</Typography.Text>
-              <TextBlock maxHeight={260}>
-                {deliveryDetail.payload ? JSON.stringify(deliveryDetail.payload, null, 2) : EMPTY_PLACEHOLDER}
-              </TextBlock>
+              <JsonBlock maxHeight={260} value={deliveryDetail.payload ?? EMPTY_PLACEHOLDER} />
             </div>
             {deliveryDetail.responseBody && (
               <div>

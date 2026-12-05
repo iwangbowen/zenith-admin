@@ -1,3 +1,4 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { Banner, Button, Descriptions, SideSheet, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { useExportJobDetail } from '@/hooks/queries/export-jobs';
 import { EXPORT_SCOPE_LABELS } from '@zenith/shared/tasks';
@@ -30,8 +31,8 @@ export default function ExportJobDetails({ id, onClose }: Readonly<{ id: number;
       {task && (job.status === 'pending' || job.status === 'running') && <AsyncTaskProgress task={task} />}
       {job.status === 'success' && <Typography.Text type="success">文件已生成</Typography.Text>}
       <Typography.Text strong>SHA256</Typography.Text><Typography.Paragraph copyable style={{ wordBreak: 'break-all' }}>{job.sha256 ?? '尚未生成校验和'}</Typography.Paragraph>
-      <Typography.Text strong>查询规格</Typography.Text><Typography.Paragraph style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(job.query, null, 2)}</Typography.Paragraph>
-      {job.manifest && <><Typography.Text strong>分卷清单</Typography.Text><Typography.Paragraph style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(job.manifest, null, 2)}</Typography.Paragraph></>}
+      <Typography.Text strong>查询规格</Typography.Text><JsonBlock value={job.query} style={{ width: '100%' }} />
+      {job.manifest && <><Typography.Text strong>分卷清单</Typography.Text><JsonBlock value={job.manifest} style={{ width: '100%' }} /></>}
       {job.errorMessage && <Typography.Paragraph type="danger" style={{ whiteSpace: 'pre-wrap' }}>{job.errorMessage}</Typography.Paragraph>}
     </Space>}
   </SideSheet>;

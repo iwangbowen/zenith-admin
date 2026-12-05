@@ -59,14 +59,6 @@
   flex-shrink: 0;
 }
 
-.export-config-code {
-  max-width: 100%;
-  margin: 0;
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .export-config-preset {
   display: flex;
   flex-direction: column;

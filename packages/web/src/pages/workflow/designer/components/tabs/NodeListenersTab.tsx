@@ -3,7 +3,8 @@
  * 节点上配置 webhook 监听器，在 task.created / task.approved / task.rejected 时触发
  */
 import { useState } from 'react';
-import { Typography, Button, Select, Checkbox, Input, TextArea, Space, Popconfirm, Toast } from '@douyinfe/semi-ui';
+import { Typography, Button, Select, Checkbox, Input, Space, Popconfirm, Toast } from '@douyinfe/semi-ui';
+import { JsonEditor } from '@/components/JsonEditor';
 import { Plus, Trash2 } from 'lucide-react';
 import { NODE_LISTENER_EVENT_OPTIONS, type NodeListenerConfig, type NodeListenerEvent } from '@zenith/shared/workflow';
 
@@ -119,10 +120,10 @@ export default function NodeListenersTab({ value, onChange }: Readonly<NodeListe
 
             <div>
               <Typography.Text size="small">自定义请求头（JSON，可选）</Typography.Text>
-              <TextArea
+              <JsonEditor
                 value={headersText[idx] ?? ''}
-                placeholder='{"X-Custom": "value"}'
-                autosize={{ minRows: 2, maxRows: 6 }}
+                aria-label="监听器自定义请求头 JSON"
+                height={120}
                 onChange={(v) => setHeadersText((prev) => ({ ...prev, [idx]: v }))}
                 onBlur={() => {
                   const parsed = parseHeaders(headersText[idx] ?? '');

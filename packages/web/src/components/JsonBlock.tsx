@@ -76,7 +76,7 @@ export function JsonBlock({ value, minHeight = 80, maxHeight = 240, style }: Jso
   }, [isJson]);
 
   if (!isJson) {
-    return <pre style={{ ...fallbackStyle, ...style }}>{text}</pre>;
+    return <pre style={{ ...fallbackStyle, maxHeight, ...style }}>{text}</pre>;
   }
 
   const height = Math.min(maxHeight, Math.max(minHeight, text.split('\n').length * LINE_HEIGHT));

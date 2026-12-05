@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useMemo, useState } from 'react';
 import { Form, Space, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -309,11 +310,9 @@ export default function WorkflowSchedulesPage() {
           maxLength={255}
           extraText="支持 {{date}} {{datetime}} 占位，留空用规则名"
         />
-        <Form.TextArea
-          field="formDataJson"
+        <FormJsonEditor
+          field="formDataJson" height={180}
           label="表单数据"
-          autosize={{ minRows: 3, maxRows: 10 }}
-          placeholder={'JSON 对象，作为发起实例的表单数据\n例：{\n  "leave_type": "年假",\n  "leave_days": 1\n}'}
           extraText={(() => {
             const def = definitionDetailQuery.data;
             if (!def) return '发起时作为实例表单数据；含必填字段或条件分支的流程建议预填，否则实例将以空表单发起';

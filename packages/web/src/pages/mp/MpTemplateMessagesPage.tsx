@@ -1,3 +1,4 @@
+import { JsonEditor } from '@/components/JsonEditor';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Space, Switch, Tag, Toast, Tabs, TabPane, Banner, Typography, TextArea } from '@douyinfe/semi-ui';
@@ -235,7 +236,7 @@ export default function MpTemplateMessagesPage() {
           </Field>
           <Field label="跳转链接"><Input value={sendUrl} onChange={setSendUrl} placeholder="点击模板消息跳转的 URL（选填）" /></Field>
           <Field label="模板数据 (JSON)">
-            <TextArea value={sendData} onChange={setSendData} rows={6} style={{ fontFamily: 'monospace' }} />
+            <JsonEditor value={sendData} onChange={setSendData} height={180} aria-label="模板数据 JSON" />
             <Typography.Text type="tertiary" size="small">格式：{'{ "key": { "value": "内容", "color": "#173177" } }'}，key 对应模板 {'{{key.DATA}}'}</Typography.Text>
           </Field>
         </div>

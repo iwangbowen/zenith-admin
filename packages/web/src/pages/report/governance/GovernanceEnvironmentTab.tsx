@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Banner, Button, Col, Empty, Form, Row, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -169,7 +170,7 @@ export default function GovernanceEnvironmentTab() {
         </Row>
         <Form.Input field="baseUrl" label="环境地址" />
         <Form.TextArea field="description" label="说明" autosize rows={2} />
-        <Form.TextArea field="config" label="配置 JSON" autosize rows={5} />
+        <FormJsonEditor field="config" height={180} label="配置 JSON" />
         <Form.Switch field="isDefault" label="默认环境" />
       </EditFormModal>
 
@@ -181,7 +182,7 @@ export default function GovernanceEnvironmentTab() {
           <Col xs={24} md={12}><Form.Select field="targetEnvironmentId" label="目标环境" style={{ width: '100%' }} optionList={(environmentsQuery.data ?? []).map((item) => ({ value: item.id, label: item.name }))} rules={[{ required: true }]} /></Col>
           <Col xs={24} md={12}><Form.InputNumber field="sourceRevision" label="来源修订" min={1} style={{ width: '100%' }} rules={[{ required: true }]} /></Col>
         </Row>
-        <Form.TextArea field="sourceSnapshot" label="来源快照" autosize rows={7} rules={[{ required: true }]} />
+        <FormJsonEditor field="sourceSnapshot" height={220} label="来源快照" rules={[{ required: true }]} />
       </EditFormModal>
     </>
   );

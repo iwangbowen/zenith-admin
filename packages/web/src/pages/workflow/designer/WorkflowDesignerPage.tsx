@@ -1,3 +1,4 @@
+import { JsonEditor } from '@/components/JsonEditor';
 import { flattenWorkflowValueFields, getWorkflowNumberingFields, projectWorkflowGraph, workflowFlowDataSchema } from '@zenith/shared/workflow';
 import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
 /**
@@ -5,7 +6,7 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { Button, Divider, Modal, RadioGroup, Radio, Steps, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, Undo2, Upload } from 'lucide-react';
 import type { WorkflowDefinition, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormSchema, WorkflowFormType, WorkflowCustomFormConfig } from '@zenith/shared/workflow';
@@ -1031,7 +1032,7 @@ export default function WorkflowDesignerPage({
                 <Typography.Paragraph>{graphReason}。图数据完整保留，可通过 JSON 编辑。</Typography.Paragraph>
                 <WorkflowGraphView flowData={buildCurrentFlowData()} height={480} />
                 {!flowReadOnly && <>
-                  <TextArea value={graphJson} onChange={setGraphJson} rows={12} aria-label="流程图 JSON" />
+                  <JsonEditor value={graphJson} onChange={setGraphJson} height={280} aria-label="流程图 JSON" />
                   <Button onClick={() => { try { const next = workflowFlowDataSchema.parse(JSON.parse(graphJson)); loadGraph(next); if (next.settings) setAdvancedSettings({ ...DEFAULT_ADVANCED_SETTINGS, ...next.settings }); Toast.success('图数据已应用'); } catch { Toast.error('流程图 JSON 格式或契约无效'); } }}>应用 JSON</Button>
                 </>}
               </div>

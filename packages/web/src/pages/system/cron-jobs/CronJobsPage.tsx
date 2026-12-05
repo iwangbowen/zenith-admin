@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useEffect, useState } from 'react';
 import { Button, Col, Row, SideSheet, Form, Modal, Popover, Space, Tabs, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { ScrollText, HelpCircle } from 'lucide-react';
@@ -469,7 +470,7 @@ export default function CronJobsPage() {
             />
           </Col>
         </Row>
-        <Form.TextArea field="params" label="参数 JSON" placeholder='可选，如 {"key":"value"}' rows={2} />
+        <FormJsonEditor field="params" height={110} label="参数 JSON" extraText='可选，如 {"key":"value"}' />
         <Form.TextArea field="description" label="描述" placeholder="请输入描述" maxCount={256} rows={2} />
       </EditFormModal>
 

@@ -1,3 +1,4 @@
+import { FormJsonEditor, JsonEditor } from '@/components/JsonEditor';
 import { lazy, Suspense, useState, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Spin, Switch, Table, TabPane, Tabs, TextArea, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -686,19 +687,18 @@ export default function DatasetsPage() {
                       <Form.Input field="itemsPath" label="数组路径" placeholder="选填，如 data.list；留空表示响应根即数组" showClear />
                     </Col>
                   </Row>
-                  <Form.TextArea field="paramsText" label="附加参数" placeholder={'选填，JSON 键值，如：\n{ "status": "paid" }'} autosize={{ minRows: 2, maxRows: 5 }} />
+                  <FormJsonEditor field="paramsText" height={110} label="附加参数" extraText={'选填，JSON 键值，如：\n{ "status": "paid" }'} />
                 </>
               )}
               {selectedType === 'static' && (
                 <>
                   <Form.Slot label="静态数据">
-                    <TextArea
+                    <JsonEditor
                       value={staticJsonText}
                       onChange={setStaticJsonText}
                       onBlur={handleStaticJsonBlur}
-                      placeholder={'粘贴 JSON 数组，例如：\n[{"city":"北京","sales":120}]'}
-                      autosize={{ minRows: 4, maxRows: 10 }}
-                      style={{ fontFamily: 'var(--semi-font-family-mono, monospace)' }}
+                      height={220}
+                      aria-label="静态数据 JSON 数组"
                     />
                   </Form.Slot>
                   <Form.Slot label="文件">

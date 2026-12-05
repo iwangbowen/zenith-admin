@@ -1,6 +1,7 @@
+import { JsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
-import { Button, Form, Input, List, Modal, Select, SideSheet, Space, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Form, Input, List, Modal, Select, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { decisionFlowContract, type RuleDecisionFlow, type RuleFlowEvaluateResult, type RuleFlowStep } from '@zenith/shared/rules';
@@ -203,7 +204,7 @@ export default function RuleFlowsPage() {
 
       <SideSheet title={`测试求值 · ${testRow?.name ?? ''}`} visible={!!testRow} onCancel={() => setTestRow(null)} width={640}>
         <Text type="tertiary" size="small">输入 JSON（作为初始 scope，如 {'{ "form": { "amount": 5000 } }'}）</Text>
-        <TextArea value={testInput} onChange={setTestInput} autosize={{ minRows: 4, maxRows: 10 }} style={{ marginTop: 8, fontFamily: 'monospace' }} />
+        <JsonEditor value={testInput} onChange={setTestInput} height={180} aria-label="测试输入 JSON" style={{ marginTop: 8 }} />
         <Button type="primary" loading={testMutation.isPending} onClick={runTest} style={{ marginTop: 8 }}>运行</Button>
         {testResult && (
           <div style={{ marginTop: 16, display: 'grid', gap: 12 }}>

@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react';
-import { Banner, Button, Descriptions, Empty, Form, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Descriptions, Empty, Form, Space, Toast, Typography } from '@douyinfe/semi-ui';
+import { JsonBlock } from '@/components/JsonBlock';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { Copy, Download, KeyRound } from 'lucide-react';
 import { SUPER_ADMIN_CODE } from '@zenith/shared/identity';
@@ -191,7 +192,7 @@ export default function GenerateLicenseTab() {
             <Button icon={<Download size={14} />} theme="solid" onClick={() => downloadBlob(new Blob([generated.envelope], { type: 'application/json;charset=utf-8' }), `${generated.payload.licenseId.replace(/[^\w.-]/g, '_')}.zenlic`)}>下载 .zenlic</Button>
             <Button icon={<Copy size={14} />} onClick={() => void copyTextWithToast(generated.envelope, { success: '授权文件内容已复制' })}>复制文件内容</Button>
           </Space>
-          <TextArea value={generated.envelope} readOnly rows={8} aria-label="生成的授权文件内容" style={{ fontFamily: 'var(--semi-font-family-code, monospace)', fontSize: 12 }} />
+          <JsonBlock value={generated.envelope} maxHeight={220} />
           <Text type="tertiary" size="small">生成文件不改变当前授权状态，请在目标部署的「激活」页签验证并安装。</Text>
         </div>
       )}

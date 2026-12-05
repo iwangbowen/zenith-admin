@@ -1,8 +1,9 @@
 /**
  * 流程设计器仿真抽屉：收集测试表单数据，并在流程图中呈现 dry-run 运行态。
  */
+import { JsonEditor } from '@/components/JsonEditor';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Checkbox, Input, InputNumber, Select, SideSheet, Space, Switch, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Checkbox, Input, InputNumber, Select, SideSheet, Space, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { AlertTriangle, Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, Send, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
 import type { WorkflowFlowData, WorkflowFormField, WorkflowFormSettings, WorkflowSimulationCase, WorkflowSimulationDecision, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
@@ -1074,7 +1075,7 @@ export default function WorkflowSimulationDrawer({
                 />
               </div>
             ) : (
-              <TextArea value={jsonDraft} onChange={setJsonDraft} rows={8} placeholder={'{\n  "amount": 1200\n}'} />
+              <JsonEditor value={jsonDraft} onChange={setJsonDraft} height={200} aria-label="仿真表单数据 JSON" />
             )}
             {!result && (
               <Button block type="primary" size="large" icon={<Play size={15} />} loading={submitting} onClick={() => void runSimulation()} className="fd-simulation-run-cta">

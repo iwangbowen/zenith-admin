@@ -1,4 +1,5 @@
 import { PasswordInput } from '@/components/PasswordInput';
+import { JsonEditor } from '@/components/JsonEditor';
 /**
  * 节点配置抽屉面板 — 右侧滑出，根据节点类型渲染不同的 Tab 页，提供丰富的分区配置能力：
  * - 审批人：审批人设置 / 表单权限 / 审批要求 / 高级设置
@@ -668,11 +669,11 @@ export default function NodeConfigDrawer({
                   />
                 </Form.Slot>
                 <Form.Slot label="自定义请求头（JSON 对象）">
-                  <TextArea
+                  <JsonEditor
                     value={stringifyHeadersOrBody(props.headers)}
                     onChange={(v: string) => handlePropsChange({ headers: v })}
-                    placeholder={'{\n  "Authorization": "Bearer ..."\n}'}
-                    autosize={{ minRows: 2, maxRows: 6 }}
+                    height={120}
+                    aria-label="自定义请求头 JSON"
                   />
                 </Form.Slot>
                 <Form.Slot label="请求体模板（支持 {{form.字段key}} 占位）">
@@ -696,11 +697,11 @@ export default function NodeConfigDrawer({
                 </Form.Slot>
                 {(props.triggerType as string) === 'updateData' && (
                   <Form.Slot label="字段新值（JSON 对象，值支持 {{form.field}} 占位）">
-                    <TextArea
+                    <JsonEditor
                       value={stringifyHeadersOrBody(props.fieldValues)}
                       onChange={(v: string) => handlePropsChange({ fieldValues: v })}
-                      placeholder={'{\n  "status": "approved"\n}'}
-                      autosize={{ minRows: 2, maxRows: 6 }}
+                      height={130}
+                      aria-label="字段新值 JSON"
                     />
                   </Form.Slot>
                 )}

@@ -81,19 +81,6 @@
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
-.payment-recon-sheet__json {
-  max-height: 120px;
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  color: var(--semi-color-text-1);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .payment-recon-sheet__files {
   display: flex;
   flex-wrap: wrap;
@@ -229,20 +216,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.payment-recon-case-sheet__json {
-  max-height: 220px;
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  color: var(--semi-color-text-1);
-  background: transparent;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .payment-recon-case-sheet__timeline {

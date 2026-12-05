@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useMemo, useState } from 'react';
 import { Col, Form, Row, SideSheet, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -270,12 +271,12 @@ function ScheduleFormBody({ isEdit, values, onApplyCron }: Readonly<{
             <IotServiceSelectField productId={productId} />
           </Col>
           <Col span={12}>
-            <Form.Input field="paramsText" label="服务参数" placeholder='JSON 对象（可空），如 {"speed":2}' />
+            <FormJsonEditor field="paramsText" height={110} label="服务参数" extraText='JSON 对象（可空），如 {"speed":2}' />
           </Col>
         </Row>
       )}
       {actionType === 'desired' && (
-        <Form.Input field="desiredText" label="期望属性" placeholder='JSON 对象，如 {"led_enabled":false}'
+        <FormJsonEditor field="desiredText" height={110} label="期望属性" extraText='JSON 对象，如 {"led_enabled":false}'
           rules={[{ required: true, message: '请填写期望属性' }]} />
       )}
     </>

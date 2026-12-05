@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useNavigate } from 'react-router-dom';
 import { Button, Col, Form, Row, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -315,7 +316,7 @@ export default function DataSourcesPage() {
                     <Form.Select field="method" label="方法" optionList={[{ value: 'GET', label: 'GET' }, { value: 'POST', label: 'POST' }]} style={{ width: '100%' }} />
                   </Col>
                 </Row>
-                <Form.TextArea field="headersText" label="请求头" placeholder={'选填，JSON 键值，如：\n{ "Authorization": "Bearer xxx" }'} autosize={{ minRows: 2, maxRows: 5 }} />
+                <FormJsonEditor field="headersText" height={110} label="请求头" extraText={'选填，JSON 键值，如：\n{ "Authorization": "Bearer xxx" }'} />
                 <Form.Slot label=" ">
                   <Button onClick={handleTestConnection} loading={testConnectionMutation.isPending}>测试连接</Button>
                 </Form.Slot>

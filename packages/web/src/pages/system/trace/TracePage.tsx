@@ -1,3 +1,4 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -21,7 +22,6 @@ import '@/components/log-workbench/LogContentView.css';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { FilterSelect } from '@/components/search-filters';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
-import { TextBlock } from '@/components/TextBlock';
 import ObservabilityLink from '@/components/observability/ObservabilityLink';
 
 const { Text } = Typography;
@@ -461,10 +461,7 @@ export default function TracePage() {
               </div>
             </Card>
             <Card title="明细" style={{ marginTop: 12 }}>
-              {/* 不再套 Typography.Paragraph：它渲染成 <p>，而 <pre> 不能是 <p> 的后代（React 报 hydration 级错误） */}
-              <TextBlock maxHeight={480}>
-                {JSON.stringify(detailNode.detail, null, 2)}
-              </TextBlock>
+              <JsonBlock maxHeight={480} value={detailNode.detail} style={{ width: '100%' }} />
             </Card>
           </div>
         )}

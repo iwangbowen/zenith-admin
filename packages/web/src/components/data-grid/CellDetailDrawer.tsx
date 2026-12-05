@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, SideSheet, Tabs, TabPane, Toast } from '@douyinfe/semi-ui';
 import Editor from '@/lib/monaco-editor';
+import JsonPreviewPanel from '@/components/JsonPreviewPanel';
 import { Copy } from 'lucide-react';
 
 import { useThemeController } from '@/providers/theme-controller';
@@ -47,7 +48,7 @@ function buildDetailContent(value: unknown): DetailContent {
   return { text: String(value), language: 'plaintext', isNull: false };
 }
 
-/** 单元格详情 Drawer：Monaco 只读查看 + 整行转置视图 */
+/** 单元格详情 Drawer：只读查看 + 整行转置视图 */
 export function CellDetailDrawer(props: CellDetailDrawerProps) {
   const { visible, onClose, columns, row, rowNumber, columnName } = props;
   const { isDark } = useThemeController();
@@ -107,20 +108,20 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
             <div className="dg-empty"><span className="dg-null">NULL</span></div>
           ) : (
             <div style={{ height: 'calc(100vh - 220px)', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', overflow: 'hidden' }}>
-              <Editor
+              {detail.language === 'json' ? <JsonPreviewPanel content={detail.text} style={{ height: '100%', padding: 0 }} /> : <Editor
                 value={detail.text}
-                language={detail.language}
+                language="plaintext"
                 theme={isDark ? 'vs-dark' : 'light'}
                 options={{
                   readOnly: true,
                   minimap: { enabled: false },
                   wordWrap: 'on',
                   fontSize: 12,
-                  lineNumbers: detail.language === 'json' ? 'on' : 'off',
+                  lineNumbers: 'off',
                   scrollBeyondLastLine: false,
                   automaticLayout: true,
                 }}
-              />
+              />}
             </div>
           )}
         </TabPane>

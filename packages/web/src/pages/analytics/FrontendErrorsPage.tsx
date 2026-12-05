@@ -1,3 +1,4 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
@@ -53,7 +54,6 @@ import {
   TrendSparkline,
   errorAlertLogColumns,
   errorAlertRuleColumns,
-  safeJson,
   type ErrorAlertRuleValues,
 } from '@/components/error-tracking';
 import type { ErrorAlertLog, ErrorAlertRule, ErrorBreadcrumb, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, FrontendErrorType, SourceMapItem, AnalyticsEnvironment } from '@zenith/shared/analytics';
@@ -170,7 +170,7 @@ function BreadcrumbTimeline({ breadcrumbs }: { readonly breadcrumbs: ErrorBreadc
             <Tag color="blue" size="small">{item.type}</Tag>
             <Text>{item.message}</Text>
           </Space>
-          {item.data && <TextBlock maxHeight={140}>{safeJson(item.data)}</TextBlock>}
+          {item.data && <JsonBlock maxHeight={140} value={item.data} />}
         </Timeline.Item>
       ))}
     </Timeline>
@@ -1012,7 +1012,7 @@ export default function FrontendErrorsPage() {
                         ]}
                       />
                       <Title heading={6} style={{ margin: '12px 0 8px' }}>Context <TraceJumpButton event={event} /><ReplayJumpButton replayId={event.replayId} /></Title>
-                      <TextBlock maxHeight={180}>{safeJson(event.context)}</TextBlock>
+                      <JsonBlock maxHeight={180} value={event.context} />
                       <Title heading={6} style={{ margin: '12px 0 8px' }}>Breadcrumbs</Title>
                       <BreadcrumbTimeline breadcrumbs={event.breadcrumbs} />
                     </Collapse.Panel>
@@ -1053,7 +1053,7 @@ export default function FrontendErrorsPage() {
               <Title heading={6}>Breadcrumbs</Title>
               <BreadcrumbTimeline breadcrumbs={eventDetail.breadcrumbs} />
               <Title heading={6}>Context <TraceJumpButton event={eventDetail} /><ReplayJumpButton replayId={eventDetail.replayId} /></Title>
-              <TextBlock>{safeJson(eventDetail.context)}</TextBlock>
+              <JsonBlock value={eventDetail.context} />
             </Space>
           </div>
         )}

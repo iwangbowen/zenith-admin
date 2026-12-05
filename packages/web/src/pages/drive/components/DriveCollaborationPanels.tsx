@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
 import { Button, Descriptions, Empty, Form, List, Select, Space, Spin, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
@@ -60,7 +61,7 @@ export function DriveProfilePanel({ node }: { readonly node: DriveNode }) {
     </Spin>
     <EditFormModal modal={modal} width={620}>
       <Form.TextArea field="description" label="文件说明" maxLength={2000} autosize />
-      <Form.TextArea field="metadataJson" label="自定义属性" autosize={{ minRows: 5, maxRows: 14 }} extraText="JSON 对象，最多 30 项；值支持文字、数字、布尔和 null。" />
+      <FormJsonEditor field="metadataJson" height={180} label="自定义属性" extraText="JSON 对象，最多 30 项；值支持文字、数字、布尔和 null。" />
     </EditFormModal>
   </div>;
 }

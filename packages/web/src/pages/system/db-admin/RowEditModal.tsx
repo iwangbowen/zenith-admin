@@ -4,6 +4,7 @@ import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { Info } from 'lucide-react';
 import type { DbAdminColumn as ColumnInfo } from '@zenith/shared/ops';
 import AppModal from '@/components/AppModal';
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useDbAdminInsertRow, useDbAdminUpdateRow } from '@/hooks/queries/db-admin';
 
 interface Props {
@@ -80,7 +81,7 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
     if (open && focusField) {
       setTimeout(() => {
         const el = document.querySelector(
-          `[data-row-field="${focusField}"] input, [data-row-field="${focusField}"] textarea`,
+          `[data-row-field="${CSS.escape(focusField)}"] :is(input, textarea, [contenteditable="true"])`,
         );
         if (el instanceof HTMLElement) el.focus();
       }, 80);
@@ -150,12 +151,12 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
       if (kind === 'bool') return <Form.Switch {...common} style={undefined} />;
       if (kind === 'int') return <Form.InputNumber {...common} precision={0} />;
       if (kind === 'number') return <Form.InputNumber {...common} />;
-      if (fullRow) {
+      if (kind === 'json') return <FormJsonEditor {...common} height={150} />;
+      if (kind === 'long-text') {
         return (
           <Form.TextArea
             {...common}
             autosize={{ minRows: 2, maxRows: 6 }}
-            placeholder={kind === 'json' ? '{ "key": "value" }' : ''}
           />
         );
       }

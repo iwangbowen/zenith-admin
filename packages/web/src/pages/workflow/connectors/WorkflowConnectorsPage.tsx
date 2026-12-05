@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
 import { Form, Input, TextArea, Select, Spin, Toast, Row, Col, Typography, Tag, Banner, SideSheet, Table } from '@douyinfe/semi-ui';
@@ -272,8 +273,8 @@ export default function WorkflowConnectorsPage() {
             <Col xs={24} sm={12}><Form.Select field="authType" label="鉴权方式" style={{ width: '100%' }} optionList={WORKFLOW_CONNECTOR_AUTH_OPTIONS} /></Col>
           </Row>
           <Form.Select field="contentType" label="请求格式" style={{ width: '100%' }} optionList={WORKFLOW_CONNECTOR_CONTENT_OPTIONS} />
-          <Form.TextArea field="headersText" label="固定请求头" placeholder='可选，JSON 对象，如 {"X-Env":"prod"}' autosize={{ minRows: 1, maxRows: 4 }} />
-          <Form.TextArea field="queryText" label="固定查询参数" placeholder='可选，JSON 对象，如 {"version":"v1"}' autosize={{ minRows: 1, maxRows: 4 }} />
+          <FormJsonEditor field="headersText" height={110} label="固定请求头" extraText='可选，JSON 对象，如 {"X-Env":"prod"}' />
+          <FormJsonEditor field="queryText" height={110} label="固定查询参数" extraText='可选，JSON 对象，如 {"version":"v1"}' />
         </Form.Section>}
 
         {isWorkflowHttpConnector(connectorType) && <Form.Section text={`凭据（${editing ? '留空保留原凭据；' : ''}AES 加密存储，不回显）`}>

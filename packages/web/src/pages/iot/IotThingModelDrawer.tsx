@@ -1,5 +1,6 @@
+import { JsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
-import { ArrayField, Banner, Button, Col, Divider, Form, Row, SideSheet, Spin, Tabs, TabPane, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { ArrayField, Banner, Button, Col, Divider, Form, Row, SideSheet, Spin, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Download, Plus, Upload } from 'lucide-react';
 import AppModal from '@/components/AppModal';
@@ -602,10 +603,7 @@ export default function IotThingModelDrawer({ product, onClose }: Readonly<IotTh
       >
         <Banner type="warning" closeIcon={null} style={{ marginBottom: 12 }}
           description="导入将全量替换当前产品的属性、服务与事件定义，请先导出备份。" />
-        <TextArea
-          rows={12} placeholder='粘贴 TSL JSON：{"properties":[...],"services":[...],"events":[...]}'
-          value={importText} onChange={setImportText}
-        />
+        <JsonEditor value={importText} onChange={setImportText} height={280} aria-label="物模型 TSL JSON" />
       </AppModal>
     </SideSheet>
   );

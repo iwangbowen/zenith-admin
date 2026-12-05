@@ -1,3 +1,4 @@
+import { JsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { Banner, Button, Divider, Input, InputNumber, Modal, Select, Space, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
@@ -318,7 +319,7 @@ export default function RuleScorecardsPage() {
           </Space>
         )}
       >
-        <TextArea rows={7} value={testInput} onChange={setTestInput} placeholder='{"form": {"age": 35}}' style={{ fontFamily: 'monospace' }} />
+        <JsonEditor value={testInput} onChange={setTestInput} height={180} aria-label="评分卡测试输入 JSON" />
         {testResult ? (
           <div style={{ marginTop: 12 }}>
             <Banner

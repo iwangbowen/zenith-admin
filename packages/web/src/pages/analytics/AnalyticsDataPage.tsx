@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
@@ -924,11 +925,9 @@ export default function AnalyticsDataPage() {
                 </Col>
               </Row>
               <Form.TextArea field="description" label="描述" placeholder="请输入描述" maxCount={256} />
-              <Form.TextArea
-                field="propertySchemaText"
-                label="属性 Schema"
-                placeholder='JSON 数组，每项支持 key/type/description/required/enumValues/pii，如 [{"key":"amount","type":"number","required":true}]'
-                autosize={{ minRows: 4, maxRows: 10 }}
+              <FormJsonEditor
+                field="propertySchemaText" height={190}
+                label="属性 Schema" extraText='JSON 数组，每项支持 key/type/description/required/enumValues/pii，如 [{"key":"amount","type":"number","required":true}]'
               />
               <Typography.Text type="tertiary" size="small">
                 type 支持 string / number / boolean / datetime / object / array；required 标记必填（严格模式下缺失将拒收）；

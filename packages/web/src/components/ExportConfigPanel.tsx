@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { JsonBlock } from '@/components/JsonBlock';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { confirmAndDelete } from '@/components/list-page/deleteAction';
 import { Banner, Button, Checkbox, Collapse, Form, Input, InputNumber, Radio, RadioGroup, SideSheet, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
@@ -116,11 +117,15 @@ export default function ExportConfigPanel({ initial, onClose }: Readonly<{ initi
         </div>
       </Collapse.Panel>}
       <Collapse.Panel itemKey="preview" header={<span className="export-config-heading"><span>数据预览与筛选</span><span className="export-config-summary">{filterCount ? filterCount + ' 项筛选' : '无额外筛选'} · 最多 3 条</span></span>}>
-        <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
-      <Typography.Text strong>已生效的筛选条件</Typography.Text>
-      <Typography.Paragraph className="export-config-code">{filterCount ? JSON.stringify(initial.query, null, 2) : '未设置额外筛选条件'}</Typography.Paragraph>
-        <Button size="small" onClick={() => setRefresh(value => value + 1)} loading={preview.isPending}>刷新预览</Button>
-      <Typography.Paragraph className="export-config-code">{!currentPreview ? '正在更新当前规格的预览…' : meta.sample.length ? JSON.stringify(meta.sample, null, 2) : '该规格不提供即时样例，提交后在后台生成完整结果。'}</Typography.Paragraph>
+        <Space vertical spacing={12} style={{ width: '100%', alignItems: 'stretch' }}>
+          <Typography.Text strong>已生效的筛选条件</Typography.Text>
+          {filterCount ? <JsonBlock value={initial.query} /> : <Typography.Text size="small">未设置额外筛选条件</Typography.Text>}
+          <div><Button size="small" onClick={() => setRefresh(value => value + 1)} loading={preview.isPending}>刷新预览</Button></div>
+          {currentPreview && meta.sample.length > 0 ? <JsonBlock value={meta.sample} /> : (
+            <Typography.Text size="small">
+              {currentPreview ? '该规格不提供即时样例，提交后在后台生成完整结果。' : '正在更新当前规格的预览…'}
+            </Typography.Text>
+          )}
         </Space>
       </Collapse.Panel>
       <Collapse.Panel itemKey="advanced" header={<span className="export-config-heading"><span>高级设置</span><span className="export-config-summary">{raw ? '明文' : '脱敏'} · {splitRows ? '每卷 ' + splitRows + ' 行' : '单文件'}</span></span>}>

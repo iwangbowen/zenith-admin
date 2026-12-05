@@ -1,3 +1,5 @@
+import { JsonEditor } from '@/components/JsonEditor';
+import { JsonBlock } from '@/components/JsonBlock';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -175,12 +177,12 @@ export default function ApiDebugConsolePage() {
               )}
               <div style={{ marginBottom: 16 }}>
                 <Text strong>Query JSON</Text>
-                <TextArea value={queryText} onChange={setQueryText} rows={5} style={{ marginTop: 6 }} />
+                <JsonEditor value={queryText} onChange={setQueryText} height={140} aria-label="Query JSON" style={{ marginTop: 6 }} />
               </div>
               {supportsBody && (
                 <div style={{ marginBottom: 16 }}>
                   <Text strong>Body JSON</Text>
-                  <TextArea value={bodyText} onChange={setBodyText} rows={7} style={{ marginTop: 6 }} />
+                  <JsonEditor value={bodyText} onChange={setBodyText} height={180} aria-label="Body JSON" style={{ marginTop: 6 }} />
                 </div>
               )}
               <Space style={{ marginTop: 8 }}>
@@ -205,10 +207,8 @@ export default function ApiDebugConsolePage() {
                 </Space>
                 <Text strong>请求地址</Text>
                 <Paragraph copyable style={{ wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)' }}>{result.requestUrl}</Paragraph>
-                <Text strong>请求头</Text>
-                <Paragraph copyable style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)', maxHeight: 180, overflow: 'auto' }}>
-                  {JSON.stringify(result.requestHeaders, null, 2)}
-                </Paragraph>
+                <Text strong copyable={{ content: JSON.stringify(result.requestHeaders, null, 2) }}>请求头</Text>
+                <JsonBlock value={result.requestHeaders} maxHeight={180} />
                 {result.stringToSign && (
                   <>
                     <Text strong>待签名串</Text>
@@ -217,10 +217,8 @@ export default function ApiDebugConsolePage() {
                     </Paragraph>
                   </>
                 )}
-                <Text strong>响应体</Text>
-                <Paragraph copyable style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)', maxHeight: 320, overflow: 'auto' }}>
-                  {prettyJson(result.responseBody)}
-                </Paragraph>
+                <Text strong copyable={{ content: prettyJson(result.responseBody) }}>响应体</Text>
+                <JsonBlock value={prettyJson(result.responseBody)} maxHeight={320} />
               </>
             )}
           </Card>

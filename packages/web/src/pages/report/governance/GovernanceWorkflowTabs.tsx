@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Banner, Button, Col, Empty, Form, Modal, Row, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -133,7 +134,7 @@ export function GovernanceApprovalTab() {
           <Col xs={24} md={12}><Form.Select field="action" label="发布动作" style={{ width: '100%' }} optionList={[{ value: 'publish', label: '发布' }, { value: 'promote', label: '环境晋级' }, { value: 'deprecate', label: '废弃' }]} rules={[{ required: true }]} /></Col>
           <Col xs={24} md={12}><Form.InputNumber field="requestedRevision" label="申请修订" min={1} style={{ width: '100%' }} rules={[{ required: true }]} /></Col>
         </Row>
-        <Form.TextArea field="snapshot" label="发布快照" autosize rows={6} rules={[{ required: true }]} />
+        <FormJsonEditor field="snapshot" height={220} label="发布快照" rules={[{ required: true }]} />
         <Form.TextArea field="note" label="申请说明" autosize rows={2} />
       </EditFormModal>
     </>

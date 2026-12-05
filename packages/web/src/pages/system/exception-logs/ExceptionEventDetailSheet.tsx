@@ -1,8 +1,9 @@
+import { JsonBlock } from '@/components/JsonBlock';
 import { Button, Descriptions, Empty, SideSheet, Space, Typography } from '@douyinfe/semi-ui';
 import type { ErrorEvent } from '@zenith/shared/analytics';
 import { ANALYTICS_ENVIRONMENT_LABELS } from '@zenith/shared/analytics';
 import { useNavigate } from 'react-router-dom';
-import { CodeBlock, ErrorLevelTag, ErrorTypeIcon, ErrorTypeTag, safeJson } from '@/components/error-tracking';
+import { CodeBlock, ErrorLevelTag, ErrorTypeIcon, ErrorTypeTag } from '@/components/error-tracking';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateTime } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -91,25 +92,25 @@ export function ExceptionEventDetailSheet({ event, onClose }: ExceptionEventDeta
           {ctx.request && (
             <div style={{ width: '100%' }}>
               <Title heading={6} style={{ marginBottom: 8 }}>请求快照（已脱敏）</Title>
-              <CodeBlock maxHeight={320}>{safeJson(ctx.request)}</CodeBlock>
+              <JsonBlock maxHeight={320} value={ctx.request} />
             </div>
           )}
           {ctx.job && (
             <div style={{ width: '100%' }}>
               <Title heading={6} style={{ marginBottom: 8 }}>作业上下文</Title>
-              <CodeBlock maxHeight={200}>{safeJson(ctx.job)}</CodeBlock>
+              <JsonBlock maxHeight={200} value={ctx.job} />
             </div>
           )}
           {ctx.errorDetails && (
             <div style={{ width: '100%' }}>
               <Title heading={6} style={{ marginBottom: 8 }}>异常细节</Title>
-              <CodeBlock maxHeight={200}>{safeJson(ctx.errorDetails)}</CodeBlock>
+              <JsonBlock maxHeight={200} value={ctx.errorDetails} />
             </div>
           )}
           {ctx.extra && (
             <div style={{ width: '100%' }}>
               <Title heading={6} style={{ marginBottom: 8 }}>附加上下文</Title>
-              <CodeBlock maxHeight={200}>{safeJson(ctx.extra)}</CodeBlock>
+              <JsonBlock maxHeight={200} value={ctx.extra} />
             </div>
           )}
         </Space>

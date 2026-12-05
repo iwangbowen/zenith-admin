@@ -1,3 +1,4 @@
+import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { ListSearchToolbar, listTableProps, useRowSelection, useCrudOperationColumn } from '@/components/list-page';
@@ -363,7 +364,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
         <Form.Select field="signMode" label="签名方式" style={{ width: '100%' }} optionList={OPEN_WEBHOOK_SIGN_MODE_OPTIONS}
           disabled={formEvents.some((event) => SENSITIVE_EVENTS.has(event))}
           rules={[{ required: true, message: '请选择签名方式' }]} />
-        <Form.TextArea field="headersText" label="自定义请求头" placeholder='JSON 格式，如 {"X-Custom":"abc"}（可选）' rows={2} />
+        <FormJsonEditor field="headersText" height={110} label="自定义请求头" extraText='JSON 格式，如 {"X-Custom":"abc"}（可选）' />
         <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={statusOptions} rules={[{ required: true, message: '请选择状态' }]} />
       </EditFormModal>
 
