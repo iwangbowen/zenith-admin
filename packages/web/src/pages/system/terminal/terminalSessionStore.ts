@@ -71,6 +71,8 @@ type TerminalStatusListener = (snapshot: TerminalStatusSnapshot) => void;
 const MAX_RECONNECT_ATTEMPTS = 8;
 /** 拖拽分屏 / 缩放窗口期间防抖上报 PTY 尺寸，避免高频 SIGWINCH */
 const WS_RESIZE_DEBOUNCE_MS = 80;
+/** 非激活 Tab 或页面切到后台时的输出合批间隔（ms）：避免 rAF 暂停导致输出积压，同时大幅降低刷屏开销 */
+const BG_OUTPUT_FLUSH_MS = 120;
 
 function statusSnapshotEquals(a: TerminalStatusSnapshot | null, b: TerminalStatusSnapshot): boolean {
   if (!a) return false;
@@ -103,6 +105,8 @@ interface SessionState {
   currentCwd?: string;
   /** 选中文字自动复制（xterm v6 无内置选项，手动监听）*/
   copyOnSelect: boolean;
+  rendererType: 'canvas' | 'webgl';
+  webglAddon: WebglAddon | null;
   container: HTMLDivElement;
   attachedParent: HTMLDivElement | null;
   active: boolean;
@@ -111,6 +115,9 @@ interface SessionState {
   resizeSendTimer: ReturnType<typeof setTimeout> | null;
   lastSentSize: { cols: number; rows: number } | null;
   lastSnapshot: TerminalStatusSnapshot | null;
+  pendingOutput: string[];
+  outputFlushRafId: number | null;
+  outputFlushTimer: ReturnType<typeof setTimeout> | null;
   recording: {
     startTime: number;
     events: [number, 'o' | 'i', string][];
@@ -169,14 +176,57 @@ function parseOsc7Cwd(data: string): string | null {
   return decoded;
 }
 
-function loadWebglRenderer(term: Terminal, rendererType?: 'canvas' | 'webgl'): void {
-  if (rendererType !== 'webgl') return;
-  try {
-    const webglAddon = new WebglAddon();
-    webglAddon.onContextLoss(() => webglAddon.dispose());
-    term.loadAddon(webglAddon);
-  } catch {
-    // Keep xterm's default canvas renderer when WebGL is unavailable.
+function syncWebglRenderer(session: SessionState): void {
+  const shouldEnable = session.rendererType === 'webgl' && session.active && session.attachedParent !== null;
+  if (shouldEnable) {
+    if (session.webglAddon) return;
+    try {
+      const addon = new WebglAddon();
+      addon.onContextLoss(() => {
+        try { addon.dispose(); } catch { /* ignore */ }
+        if (session.webglAddon === addon) session.webglAddon = null;
+      });
+      session.term.loadAddon(addon);
+      session.webglAddon = addon;
+    } catch {
+      // Keep xterm's default canvas renderer when WebGL is unavailable.
+    }
+  } else if (session.webglAddon) {
+    const addon = session.webglAddon;
+    session.webglAddon = null;
+    try { addon.dispose(); } catch { /* ignore */ }
+  }
+}
+
+function flushPendingOutput(session: SessionState): void {
+  if (session.outputFlushRafId !== null) {
+    cancelAnimationFrame(session.outputFlushRafId);
+    session.outputFlushRafId = null;
+  }
+  if (session.outputFlushTimer !== null) {
+    clearTimeout(session.outputFlushTimer);
+    session.outputFlushTimer = null;
+  }
+  if (session.pendingOutput.length === 0) return;
+  const chunk = session.pendingOutput.length === 1
+    ? session.pendingOutput[0]
+    : session.pendingOutput.join('');
+  session.pendingOutput.length = 0;
+  session.term.write(chunk);
+}
+
+function scheduleOutputFlush(session: SessionState): void {
+  if (session.outputFlushRafId !== null || session.outputFlushTimer !== null) return;
+  if (session.active && document.visibilityState === 'visible') {
+    session.outputFlushRafId = requestAnimationFrame(() => {
+      session.outputFlushRafId = null;
+      flushPendingOutput(session);
+    });
+  } else {
+    session.outputFlushTimer = setTimeout(() => {
+      session.outputFlushTimer = null;
+      flushPendingOutput(session);
+    }, BG_OUTPUT_FLUSH_MS);
   }
 }
 
@@ -326,7 +376,6 @@ class TerminalSessionStore {
     term.loadAddon(searchAddon);
     term.loadAddon(new WebLinksAddon());
     term.open(container);
-    loadWebglRenderer(term, options.rendererType);
 
     const ws = openTerminalSocket(buildWsUrl(options.shell, options.cwd, options.serverSessionId));
     const { shell, cwd } = options;
@@ -339,6 +388,8 @@ class TerminalSessionStore {
       shell,
       cwd,
       serverSessionId: options.serverSessionId,
+      rendererType: options.rendererType ?? 'canvas',
+      webglAddon: null,
       container,
       attachedParent: null,
       active: true,
@@ -347,6 +398,9 @@ class TerminalSessionStore {
       resizeSendTimer: null,
       lastSentSize: null,
       lastSnapshot: null,
+      pendingOutput: [],
+      outputFlushRafId: null,
+      outputFlushTimer: null,
       recording: null,
       recordingEnabled,
       copyOnSelect: options.copyOnSelect ?? true,
@@ -433,13 +487,16 @@ class TerminalSessionStore {
           this.updateCwd(sessionId, session, msg.cwd);
         } else if (msg.type === 'terminal:output' && msg.data) {
           session.recording?.events.push([(Date.now() - (session.recording?.startTime ?? 0)) / 1000, 'o', msg.data]);
-          term.write(msg.data);
+          session.pendingOutput.push(msg.data);
+          scheduleOutputFlush(session);
         } else if (msg.type === 'terminal:exit') {
+          flushPendingOutput(session);
           session.connectionState = 'exited';
           session.statusMessage = '进程已退出';
           this.notifyStatus(sessionId);
           term.write('\r\n\x1b[33m[进程已退出]\x1b[0m\r\n');
         } else if (msg.type === 'terminal:error' && msg.message) {
+          flushPendingOutput(session);
           session.connectionState = 'error';
           session.statusMessage = msg.message;
           this.notifyStatus(sessionId);
@@ -566,6 +623,8 @@ class TerminalSessionStore {
     session.active = active;
     // DOM appendChild 自动将容器从当前父节点移入新父节点
     parent.appendChild(session.container);
+    syncWebglRenderer(session);
+    if (active) flushPendingOutput(session);
 
     // 重新绑定 ResizeObserver 到新父节点：按帧合并，隐藏或零尺寸时跳过
     session.resizeObserver?.disconnect();
@@ -579,12 +638,14 @@ class TerminalSessionStore {
     if (active) this.scheduleFit(sessionId);
   }
 
-  /** 更新所属 Tab 激活态：隐藏期间跳过 ResizeObserver，重新激活时补一次合帧 fit */
+  /** 更新所属 Tab 激活态：切走释放 WebGL 与待执行 fit，切回重建 WebGL、立即刷出缓冲输出并补 fit */
   setActive(sessionId: string, active: boolean): void {
     const session = this.sessions.get(sessionId);
     if (!session || session.active === active) return;
     session.active = active;
+    syncWebglRenderer(session);
     if (active) {
+      flushPendingOutput(session);
       this.scheduleFit(sessionId);
     } else if (session.fitRafId !== null) {
       cancelAnimationFrame(session.fitRafId);
@@ -605,6 +666,7 @@ class TerminalSessionStore {
     if (!session) return;
 
     session.attachedParent = null;
+    syncWebglRenderer(session);
     if (session.fitRafId !== null) {
       cancelAnimationFrame(session.fitRafId);
       session.fitRafId = null;
@@ -654,7 +716,17 @@ class TerminalSessionStore {
       clearTimeout(session.resizeSendTimer);
       session.resizeSendTimer = null;
     }
+    if (session.outputFlushRafId !== null) {
+      cancelAnimationFrame(session.outputFlushRafId);
+      session.outputFlushRafId = null;
+    }
+    if (session.outputFlushTimer !== null) {
+      clearTimeout(session.outputFlushTimer);
+      session.outputFlushTimer = null;
+    }
+    session.pendingOutput.length = 0;
     session.attachedParent = null;
+    syncWebglRenderer(session);
     session.resizeObserver?.disconnect();
     // 通知服务端明确关闭 PTY（保活 5 min 后由服务端自动销毁的预防措施）
     if (session.ws.readyState === WebSocket.OPEN) {

@@ -809,32 +809,37 @@ export default function TerminalPage() {
         </div>
       )}
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-        {sessions.map((s) => (
-          <div
-            key={s.id}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              visibility: s.id === activeId ? 'visible' : 'hidden',
-              zIndex: s.id === activeId ? 1 : 0,
-              padding: '8px 4px 4px',
-            }}
-          >
-            <PaneTreeView
-              root={s.root}
-              sessionActive={s.id === activeId}
-              activePaneId={s.activePaneId}
-              dirtyIds={dirtyIds}
-              onFocusPane={(pid) => handleFocusPane(s.id, pid)}
-              onSplitPane={(pid, dir) => handleSplitPane(s.id, pid, dir)}
-              onClosePane={(pid) => handleClosePane(s.id, pid)}
-              onDirtyChange={setDirty}
-              onTitleChange={(pid, title) => handleTitleChange(s.id, pid, title)}
-              onServerSessionId={(pid, sid) => handleServerSessionId(s.id, pid, sid)}
-              onOpenTerminalAt={openTerminalAt}
-            />
-          </div>
-        ))}
+        {sessions.map((s) => {
+          const isActive = s.id === activeId;
+          return (
+            <div
+              key={s.id}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                visibility: isActive ? 'visible' : 'hidden',
+                contentVisibility: isActive ? 'visible' : 'hidden',
+                pointerEvents: isActive ? 'auto' : 'none',
+                zIndex: isActive ? 1 : 0,
+                padding: '8px 4px 4px',
+              }}
+            >
+              <PaneTreeView
+                root={s.root}
+                sessionActive={isActive}
+                activePaneId={s.activePaneId}
+                dirtyIds={dirtyIds}
+                onFocusPane={(pid) => handleFocusPane(s.id, pid)}
+                onSplitPane={(pid, dir) => handleSplitPane(s.id, pid, dir)}
+                onClosePane={(pid) => handleClosePane(s.id, pid)}
+                onDirtyChange={setDirty}
+                onTitleChange={(pid, title) => handleTitleChange(s.id, pid, title)}
+                onServerSessionId={(pid, sid) => handleServerSessionId(s.id, pid, sid)}
+                onOpenTerminalAt={openTerminalAt}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );
