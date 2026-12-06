@@ -73,6 +73,9 @@ const MAX_RECONNECT_ATTEMPTS = 8;
 const WS_RESIZE_DEBOUNCE_MS = 80;
 /** 非激活 Tab 或页面切到后台时的输出合批间隔（ms）：避免 rAF 暂停导致输出积压，同时大幅降低刷屏开销 */
 const BG_OUTPUT_FLUSH_MS = 120;
+/** 单次录屏事件数与字符总量上限，防止长会话持续刷屏撑爆标签页内存与上报负载 */
+const RECORDING_MAX_EVENTS = 50_000;
+const RECORDING_MAX_CHARS = 4 * 1024 * 1024;
 
 function statusSnapshotEquals(a: TerminalStatusSnapshot | null, b: TerminalStatusSnapshot): boolean {
   if (!a) return false;
@@ -121,6 +124,8 @@ interface SessionState {
   recording: {
     startTime: number;
     events: [number, 'o' | 'i', string][];
+    chars: number;
+    truncated: boolean;
     cols: number;
     rows: number;
   } | null;
@@ -240,6 +245,23 @@ class TerminalSessionStore {
   private readonly pendingDestroy = new Set<string>();
   private hiddenRoot: HTMLDivElement | null = null;
 
+  private appendRecordingEvent(sessionId: string, session: SessionState, type: 'i' | 'o', data: string): void {
+    const rec = session.recording;
+    if (!rec || rec.truncated) return;
+    if (rec.events.length >= RECORDING_MAX_EVENTS || rec.chars + data.length > RECORDING_MAX_CHARS) {
+      rec.truncated = true;
+      rec.events.push([
+        (Date.now() - rec.startTime) / 1000,
+        'o',
+        '\r\n\x1b[33m[录屏已达缓冲上限，后续输出不再记录]\x1b[0m\r\n',
+      ]);
+      this.notifyStatus(sessionId);
+      return;
+    }
+    rec.events.push([(Date.now() - rec.startTime) / 1000, type, data]);
+    rec.chars += data.length;
+  }
+
   private snapshot(session: SessionState): TerminalStatusSnapshot {
     return {
       connectionState: session.connectionState,
@@ -248,7 +270,7 @@ class TerminalSessionStore {
       cols: session.term.cols,
       rows: session.term.rows,
       recordingEnabled: session.recordingEnabled,
-      recordingActive: !!session.recording,
+      recordingActive: !!session.recording && !session.recording.truncated,
       reconnectAttempts: session.reconnect.attempts,
       reconnectMaxAttempts: MAX_RECONNECT_ATTEMPTS,
       reconnectNextAt: session.reconnect.nextAt,
@@ -432,7 +454,7 @@ class TerminalSessionStore {
     term.onData((data) => {
       const currentWs = session.ws;
       if (currentWs.readyState === WebSocket.OPEN) {
-        session.recording?.events.push([(Date.now() - (session.recording?.startTime ?? 0)) / 1000, 'i', data]);
+        this.appendRecordingEvent(sessionId, session, 'i', data);
         currentWs.send(JSON.stringify({ type: 'terminal:input', data }));
       }
     });
@@ -461,7 +483,7 @@ class TerminalSessionStore {
       this.sendResizeToServer(session, cols, rows, true);
       // 仅在系统配置启用录屏时初始化录制状态
       if (session.recordingEnabled && !session.recording) {
-        session.recording = { startTime: Date.now(), events: [], cols, rows };
+        session.recording = { startTime: Date.now(), events: [], chars: 0, truncated: false, cols, rows };
       }
       this.notifyStatus(sessionId);
     };
@@ -486,7 +508,7 @@ class TerminalSessionStore {
         } else if (msg.type === 'terminal:cwd' && msg.cwd) {
           this.updateCwd(sessionId, session, msg.cwd);
         } else if (msg.type === 'terminal:output' && msg.data) {
-          session.recording?.events.push([(Date.now() - (session.recording?.startTime ?? 0)) / 1000, 'o', msg.data]);
+          this.appendRecordingEvent(sessionId, session, 'o', msg.data);
           session.pendingOutput.push(msg.data);
           scheduleOutputFlush(session);
         } else if (msg.type === 'terminal:exit') {
@@ -834,7 +856,7 @@ class TerminalSessionStore {
   sendInput(sessionId: string, data: string): void {
     const session = this.sessions.get(sessionId);
     if (!session || session.ws.readyState !== WebSocket.OPEN) return;
-    session.recording?.events.push([(Date.now() - (session.recording?.startTime ?? 0)) / 1000, 'i', data]);
+    this.appendRecordingEvent(sessionId, session, 'i', data);
     session.ws.send(JSON.stringify({ type: 'terminal:input', data }));
     session.term.focus();
   }
