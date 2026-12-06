@@ -210,6 +210,12 @@
   min-width: 0;
 }
 
+/* 条目完整信息浮层：长表明允许换行，避免超出屏幕 */
+.nav-list-item__tooltip {
+  max-width: 360px;
+  word-break: break-all;
+}
+
 .nav-list-item__meta {
   font-size: 11px;
   color: var(--semi-color-text-3);

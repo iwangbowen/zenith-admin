@@ -136,6 +136,21 @@ const EMPTY_TABLES: TableItem[] = [];
 
 const VALID_TABS = new Set(['overview', 'browse', 'objects', 'console', 'ops', 'backups', 'history', 'er']);
 
+/** 侧边栏表条目的行数文案：视图没有可用的统计值，不展示 */
+function tableRowText(t: TableItem): string | null {
+  if (t.kind === 'view') return null;
+  if (t.kind === 'matview' && t.rowEstimate <= 0) return null;
+  return `约 ${t.rowEstimate.toLocaleString()} 行`;
+}
+
+/** 侧边栏表条目的副标题：schema / 类型 / 行数估算 / 体积 */
+function tableSecondary(t: TableItem, includeSchema = false): string {
+  const kindLabel = t.kind === 'view' ? '视图' : t.kind === 'matview' ? '物化视图' : null;
+  return [includeSchema ? t.schema : null, kindLabel, tableRowText(t), t.sizeText]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
@@ -1000,7 +1015,8 @@ export default function DbAdminPage() {
                             active={selected?.schema === t.schema && selected?.name === t.name}
                             onClick={() => handleSelectTable(t)}
                             primary={t.name}
-                            secondary={`${t.schema} · ${t.sizeText}`}
+                            secondary={tableSecondary(t, true)}
+                            tooltip={`${fullName(t)} · ${tableSecondary(t)}`}
                           />
                         ))}
                       </List>
@@ -1033,9 +1049,8 @@ export default function DbAdminPage() {
                                   active={isActive}
                                   onClick={() => handleSelectTable(t)}
                                   primary={t.name}
-                                  secondary={t.kind === 'table'
-                                    ? t.sizeText
-                                    : `${t.kind === 'view' ? '视图' : '物化视图'} · ${t.sizeText}`}
+                                  secondary={tableSecondary(t)}
+                                  tooltip={`${fullName(t)} · ${tableSecondary(t)}`}
                                   extra={
                                     <Dropdown
                                       trigger="click"

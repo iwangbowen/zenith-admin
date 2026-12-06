@@ -1,6 +1,6 @@
 import { Children, Fragment } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Button, Checkbox, Dropdown, Input, List, Spin } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Dropdown, Input, List, Spin, Tooltip } from '@douyinfe/semi-ui';
 import { MoreHorizontal, Search } from 'lucide-react';
 import './NavListPanel.css';
 import { MasterDetailLayout } from './MasterDetailLayout';
@@ -144,6 +144,8 @@ export interface NavListItemProps {
   primary: ReactNode;
   /** 副标题（主标题后 · 分隔，省略样式） */
   secondary?: ReactNode;
+  /** 悬浮提示内容（Semi Tooltip）；传入后悬浮条目主体时展示完整信息 */
+  tooltip?: ReactNode;
   /** 底部元信息行（日期/大小/标签等，颜色更淡） */
   meta?: ReactNode;
   icon?: ReactNode;
@@ -172,6 +174,7 @@ export function NavListItem({
   onClick,
   primary,
   secondary,
+  tooltip,
   meta,
   icon,
   checkbox,
@@ -180,6 +183,23 @@ export function NavListItem({
   style,
   className,
 }: Readonly<NavListItemProps>) {
+  const body = (
+    <div className="nav-list-item__body" tabIndex={tooltip === undefined ? undefined : -1}>
+      <div className="nav-list-item__row1">
+        <span className="nav-list-item__primary">{primary}</span>
+        {secondary !== undefined && (
+          <>
+            <span className="nav-list-item__sep">·</span>
+            <span className="nav-list-item__secondary">{secondary}</span>
+          </>
+        )}
+      </div>
+      {meta !== undefined && (
+        <div className="nav-list-item__meta">{meta}</div>
+      )}
+    </div>
+  );
+
   return (
     <List.Item
       className={[
@@ -201,20 +221,11 @@ export function NavListItem({
       )}
       {icon && <span className="nav-list-item__icon">{icon}</span>}
 
-      <div className="nav-list-item__body">
-        <div className="nav-list-item__row1">
-          <span className="nav-list-item__primary">{primary}</span>
-          {secondary !== undefined && (
-            <>
-              <span className="nav-list-item__sep">·</span>
-              <span className="nav-list-item__secondary">{secondary}</span>
-            </>
-          )}
-        </div>
-        {meta !== undefined && (
-          <div className="nav-list-item__meta">{meta}</div>
-        )}
-      </div>
+      {tooltip !== undefined ? (
+        <Tooltip content={tooltip} position="right" showArrow className="nav-list-item__tooltip">
+          {body}
+        </Tooltip>
+      ) : body}
 
       {extra !== undefined && (
         <div className={`nav-list-item__extra${extraAlwaysVisible ? ' nav-list-item__extra--visible' : ''}`}>
