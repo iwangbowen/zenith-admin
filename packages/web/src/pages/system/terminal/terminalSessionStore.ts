@@ -77,6 +77,8 @@ const BG_OUTPUT_FLUSH_MS = 120;
 /** 单次录屏事件数与字符总量上限，防止长会话持续刷屏撑爆标签页内存与上报负载 */
 const RECORDING_MAX_EVENTS = 50_000;
 const RECORDING_MAX_CHARS = 4 * 1024 * 1024;
+/** 鼠标拖拽选字期间防抖写剪贴板，避免每移动一字符就调用一次 clipboard API */
+const COPY_ON_SELECT_DEBOUNCE_MS = 150;
 
 function statusSnapshotEquals(a: TerminalStatusSnapshot | null, b: TerminalStatusSnapshot): boolean {
   if (!a) return false;
@@ -109,6 +111,7 @@ interface SessionState {
   currentCwd?: string;
   /** 选中文字自动复制（xterm v6 无内置选项，手动监听）*/
   copyOnSelect: boolean;
+  selectionCopyTimer: ReturnType<typeof setTimeout> | null;
   rendererType: 'canvas' | 'webgl';
   webglAddon: WebglAddon | null;
   container: HTMLDivElement;
@@ -422,17 +425,26 @@ class TerminalSessionStore {
       recording: null,
       recordingEnabled,
       copyOnSelect: options.copyOnSelect ?? true,
+      selectionCopyTimer: null,
       connectionState: 'connecting',
       reconnect: { attempts: 0, timer: null, nextAt: null, delayMs: 0, stopped: false },
     };
     this.sessions.set(sessionId, session);
     this.notifyStatus(sessionId);
 
-    // 选中自动复制（xterm v6 已移除 copyOnSelection 选项，改用事件监听）
+    // 选中自动复制（xterm v6 已移除 copyOnSelection 选项，改用防抖监听，避免拖拽选字逐字写剪贴板）
     term.onSelectionChange(() => {
+      if (session.selectionCopyTimer !== null) {
+        clearTimeout(session.selectionCopyTimer);
+        session.selectionCopyTimer = null;
+      }
       if (!session.copyOnSelect) return;
-      const text = term.getSelection();
-      if (text) void copyText(text);
+      session.selectionCopyTimer = setTimeout(() => {
+        session.selectionCopyTimer = null;
+        if (!session.copyOnSelect) return;
+        const text = term.getSelection();
+        if (text) void copyText(text);
+      }, COPY_ON_SELECT_DEBOUNCE_MS);
     });
 
     // OSC 7：Shell 报告当前工作目录（需 Shell 配置，如 bash/zsh PROMPT_COMMAND）
@@ -742,6 +754,10 @@ class TerminalSessionStore {
       clearTimeout(session.outputFlushTimer);
       session.outputFlushTimer = null;
     }
+    if (session.selectionCopyTimer !== null) {
+      clearTimeout(session.selectionCopyTimer);
+      session.selectionCopyTimer = null;
+    }
     session.pendingOutput.length = 0;
     session.attachedParent = null;
     syncWebglRenderer(session);
@@ -820,7 +836,13 @@ class TerminalSessionStore {
     if (opts.scrollback !== undefined) session.term.options.scrollback = opts.scrollback;
     if (opts.cursorStyle !== undefined) session.term.options.cursorStyle = opts.cursorStyle;
     if (opts.cursorBlink !== undefined) session.term.options.cursorBlink = opts.cursorBlink;
-    if (opts.copyOnSelect !== undefined) session.copyOnSelect = opts.copyOnSelect;
+    if (opts.copyOnSelect !== undefined) {
+      session.copyOnSelect = opts.copyOnSelect;
+      if (!opts.copyOnSelect && session.selectionCopyTimer !== null) {
+        clearTimeout(session.selectionCopyTimer);
+        session.selectionCopyTimer = null;
+      }
+    }
     if (opts.fastScrollSensitivity !== undefined) session.term.options.fastScrollSensitivity = opts.fastScrollSensitivity;
     if (opts.letterSpacing !== undefined && session.term.options.letterSpacing !== opts.letterSpacing) {
       session.term.options.letterSpacing = opts.letterSpacing;
