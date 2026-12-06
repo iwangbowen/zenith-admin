@@ -3,6 +3,7 @@ import {
   Banner,
   Button,
   Collapse,
+  Descriptions,
   Form,
   Input,
   Modal,
@@ -19,12 +20,16 @@ import {
 import type { CreateRateLimitRuleInput, RateLimitRule } from '@zenith/shared/platform';
 import {
   DEFAULT_RATE_LIMIT_RULES,
+  RATE_LIMIT_ALGORITHM_LABELS,
   RATE_LIMIT_ALGORITHM_OPTIONS,
   RATE_LIMIT_BAN_DURATION_OPTIONS,
   RATE_LIMIT_DECISION_LABELS,
   RATE_LIMIT_DECISIONS,
+  RATE_LIMIT_KEY_TYPE_LABELS,
   RATE_LIMIT_KEY_TYPE_OPTIONS,
   RATE_LIMIT_METHODS,
+  RATE_LIMIT_MODE_LABELS,
+  RATE_LIMIT_MOUNT_SOURCE_LABELS,
   rateLimitSummary,
 } from '@zenith/shared/platform';
 import { usePermission } from '@/hooks/usePermission';
@@ -56,8 +61,9 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { Toast } from '@douyinfe/semi-ui';
 import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { formatDateTime } from '@/utils/date';
 import { useNavigate } from 'react-router-dom';
-const { Text } = Typography;
+const { Text, Title } = Typography;
 type RuleValues = Omit<CreateRateLimitRuleInput, 'windowMs'> & {
   windowSeconds: number;
   burstSeconds?: number;
@@ -589,43 +595,99 @@ export default function RateLimitPage() {
           </Collapse.Panel>
         </Collapse>
       </EditFormSheet>
-      <SideSheet title={detail?.name} visible={detail !== null} onCancel={() => setDetail(null)} width={680}>
+      <SideSheet title={detail?.name} visible={detail !== null} onCancel={() => setDetail(null)} width={720} closeOnEsc>
         {detail && (
-          <Space vertical align="start" style={{ width: '100%' }}>
-            <Text>{detail.description}</Text>
-            <Text>{rateLimitSummary(detail)}</Text>
-            <Text>
-              配置版本 {detail.policyVersion} ·{' '}
-              {detail.loadState === 'loaded' ? '当前实例已加载' : '等待加载 / 兜底刷新'}
-            </Text>
-            <Text>
-              路径绑定 {detail.pathPatterns.join('、') || '无'}；
-              {detail.mountSource.includes('code') ? '同时存在具名业务保护' : '仅路径绑定'}
-            </Text>
-            <Text>
-              近24小时：命中 {detailStats.data?.hitCount ?? 0} / 实际拦截 {detailStats.data?.blockedCount ?? 0} / 观察{' '}
-              {detailStats.data?.monitoredCount ?? 0}
-            </Text>
-            <Text strong>30天趋势</Text>
-            <LineChart
-              {...makeLineSpec({
-                data: detailStats.data?.dailySeries ?? [],
-                series: [
-                  { name: '规则命中', field: 'hits' },
-                  { name: '实际拦截', field: 'blocked' },
-                ],
-                xField: 'day',
-                palette,
-              })}
-              options={chartOptions}
-              height={230}
-            />
-            <Text strong>今日实际拦截来源</Text>
-            {detailStats.data?.topSources.map((source) => (
-              <Text key={source.key}>
-                {source.key} · {source.count}
-              </Text>
-            ))}
+          <Space vertical align="start" spacing={20} style={{ width: '100%' }}>
+            <div style={{ width: '100%' }}>
+              <Space spacing={6} wrap style={{ marginBottom: 8 }}>
+                <Tag color={detail.enabled ? 'green' : 'grey'}>{detail.enabled ? '启用' : '停用'}</Tag>
+                <Tag color={detail.mode === 'enforce' ? 'orange' : 'blue'}>{RATE_LIMIT_MODE_LABELS[detail.mode]}</Tag>
+                <Tag color={detail.mountSource === 'none' ? 'red' : 'white'}>
+                  {RATE_LIMIT_MOUNT_SOURCE_LABELS[detail.mountSource]}
+                </Tag>
+                {detail.predefined && <Tag color="white">内置</Tag>}
+              </Space>
+              {detail.description && <Text type="tertiary">{detail.description}</Text>}
+              {detail.warnings?.map((warning) => (
+                <div key={warning}>
+                  <Text type="warning" size="small">{warning}</Text>
+                </div>
+              ))}
+            </div>
+            <div style={{ width: '100%' }}>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>规则配置</Title>
+              <Descriptions
+                size="small"
+                align="plain"
+                layout="horizontal"
+                column={2}
+                style={{ width: '100%', overflowWrap: 'anywhere' }}
+                data={[
+                  { key: '限额', value: rateLimitSummary(detail), span: 2 },
+                  { key: '计数维度', value: RATE_LIMIT_KEY_TYPE_LABELS[detail.keyType] },
+                  { key: '算法', value: RATE_LIMIT_ALGORITHM_LABELS[detail.algorithm] },
+                  { key: '路径优先级', value: detail.priority },
+                  {
+                    key: '接口范围',
+                    value:
+                      (detail.matchedOperationCount ?? 0) +
+                      ' 个路径匹配 · ' +
+                      ((detail.methods ?? []).join('/') || '全部方法'),
+                  },
+                  { key: '路径绑定', value: detail.pathPatterns.join('、') || '无', span: 2 },
+                  { key: 'Redis 异常', value: detail.failMode === 'closed' ? '故障拒绝（503）' : '故障放行' },
+                  { key: '配置版本', value: detail.policyVersion ?? '—' },
+                  {
+                    key: '加载状态',
+                    value: detail.loadState === 'loaded' ? '当前实例已加载' : '等待加载 / 兜底刷新',
+                  },
+                  { key: '更新时间', value: formatDateTime(detail.updatedAt) },
+                ]}
+              />
+            </div>
+            <div style={{ width: '100%' }}>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>近 24 小时</Title>
+              <StatGrid minItemWidth={110}>
+                <StatCard title="规则命中" value={detailStats.data?.hitCount ?? 0} />
+                <StatCard title="实际拦截" value={detailStats.data?.blockedCount ?? 0} />
+                <StatCard title="观察命中" value={detailStats.data?.monitoredCount ?? 0} />
+                <StatCard title="临时封禁" value={detailStats.data?.bannedCount ?? 0} />
+              </StatGrid>
+            </div>
+            <div style={{ width: '100%' }}>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>30 天趋势</Title>
+              <LineChart
+                {...makeLineSpec({
+                  data: detailStats.data?.dailySeries ?? [],
+                  series: [
+                    { name: '规则命中', field: 'hits' },
+                    { name: '实际拦截', field: 'blocked' },
+                  ],
+                  xField: 'day',
+                  palette,
+                })}
+                options={chartOptions}
+                height={230}
+              />
+            </div>
+            <div style={{ width: '100%' }}>
+              <Title heading={6} style={{ margin: '0 0 8px' }}>今日实际拦截来源</Title>
+              {detailStats.data?.topSources.length ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                  {detailStats.data.topSources.map((source) => (
+                    <div
+                      key={source.key}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}
+                    >
+                      <Text code style={{ overflowWrap: 'anywhere' }}>{source.key}</Text>
+                      <Text type="tertiary">{source.count} 次</Text>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <Text type="tertiary">今日暂无实际拦截记录</Text>
+              )}
+            </div>
           </Space>
         )}
       </SideSheet>
