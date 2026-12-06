@@ -4,8 +4,25 @@ import { Star, X } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
+import { renderLucideIcon, useLucideIconsReady } from '@/utils/icons';
 
 const HOVER_DELAYS = { enter: 200, leave: 300 } as const;
+
+/** 收藏项图标：优先用菜单自己的页面图标，缺失时退回星标占位 */
+function FavoriteMenuIcon({ icon }: Readonly<{ icon?: string }>) {
+  const pageIcon = icon ? renderLucideIcon(icon, 14) : null;
+  return (
+    <span
+      style={{
+        display: 'flex',
+        flexShrink: 0,
+        color: pageIcon ? 'var(--semi-color-text-1)' : 'var(--semi-color-warning)',
+      }}
+    >
+      {pageIcon ?? <Star size={13} fill="currentColor" strokeWidth={0} />}
+    </span>
+  );
+}
 
 export function FavoritesPopover({
   favorites,
@@ -19,6 +36,8 @@ export function FavoritesPopover({
   toggleFavorite: (id: number) => void;
 }>) {
   const [visible, setVisible] = useState(false);
+  // 图标注册表异步加载：就绪后重渲染，收藏项的页面图标才会出现
+  useLucideIconsReady();
   const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({
     visible,
     setVisible,
@@ -53,9 +72,7 @@ export function FavoritesPopover({
                         onClick={() => { setVisible(false); navigate(menu!.path); }}
                         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0 7px 14px', cursor: 'pointer', minWidth: 0, flex: 1, border: 0, background: 'transparent', textAlign: 'left' }}
                       >
-                        <span style={{ color: 'var(--semi-color-warning)', display: 'flex', flexShrink: 0 }}>
-                          <Star size={13} fill="currentColor" strokeWidth={0} />
-                        </span>
+                        <FavoriteMenuIcon icon={menu!.icon} />
                         <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>{menu!.title}</span>
                         <span style={{ fontSize: 11, color: 'var(--semi-color-text-3)', flexShrink: 0 }}>{menu!.breadcrumb.at(-1) ?? ''}</span>
                       </button>
