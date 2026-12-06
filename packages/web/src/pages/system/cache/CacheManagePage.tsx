@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
 import { Badge, Button, Dropdown, InputNumber, JsonViewer, Radio, RadioGroup, Space, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -28,9 +29,10 @@ import {
 } from '@/hooks/queries/cache';
 import { BatchDeleteButton, ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
-import { formatUptime } from '@/utils/format';
+import { formatUptime, formatSecondsHuman } from '@/utils/format';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import './CacheManagePage.css';
 
 interface CategoryRow {
   category: string;
@@ -70,6 +72,98 @@ function TtlBadge({ ttl }: Readonly<{ ttl: number }>) {
   else if (ttl < 3600) color = 'yellow';
   else color = 'green';
   return <Tag color={color} size="small">{text}</Tag>;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+interface CategorySummary {
+  /** 类型分布，多类型时为 `string 20 · hash 5` */
+  types: string;
+  /** 容量：string 累加字节数，集合类累加元素个数，单位不同分别展示 */
+  capacity: string;
+  /** 剩余 TTL 平均值（不含永久 / 已过期） */
+  avgTtl: string;
+  permanent: number;
+  expiring: number;
+  expired: number;
+}
+
+/** 汇总当前分类的键构成，供分类标题后的统计摘要使用 */
+function summarizeCategory(items: readonly CacheItem[]): CategorySummary {
+  const typeCounts = new Map<string, number>();
+  let stringBytes = 0;
+  let collectionItems = 0;
+  let hasCollection = false;
+  let permanent = 0;
+  let expiring = 0;
+  let expired = 0;
+  let ttlSum = 0;
+  let ttlCount = 0;
+  for (const item of items) {
+    typeCounts.set(item.type, (typeCounts.get(item.type) ?? 0) + 1);
+    if (item.type === 'string') {
+      stringBytes += item.size;
+    } else {
+      hasCollection = true;
+      collectionItems += item.size;
+    }
+    if (item.ttl === -1) {
+      permanent += 1;
+    } else if (item.ttl <= 0) {
+      expired += 1;
+    } else {
+      ttlSum += item.ttl;
+      ttlCount += 1;
+      if (item.ttl < 300) expiring += 1;
+    }
+  }
+
+  const typeEntries = [...typeCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const types = typeEntries.length > 1
+    ? typeEntries.map(([type, count]) => `${type} ${count}`).join(' · ')
+    : typeEntries[0]?.[0] ?? EMPTY_PLACEHOLDER;
+
+  const capacityParts: string[] = [];
+  if (typeCounts.has('string')) capacityParts.push(formatBytes(stringBytes));
+  if (hasCollection) capacityParts.push(`${collectionItems.toLocaleString()} 项`);
+
+  return {
+    types,
+    capacity: capacityParts.join(' + ') || formatBytes(0),
+    avgTtl: ttlCount > 0 ? formatSecondsHuman(Math.round(ttlSum / ttlCount)) : EMPTY_PLACEHOLDER,
+    permanent,
+    expiring,
+    expired,
+  };
+}
+
+/** 分类统计的一个指标：单行「标签 + 数值」，与顶部全局统计同源但更紧凑 */
+function CategoryStat({
+  label,
+  value,
+  tone,
+}: Readonly<{ label: string; value: ReactNode; tone?: 'warning' | 'danger' }>) {
+  return (
+    <span className="cache-category-stat">
+      <span className="cache-category-stat__label">{label}</span>
+      <span
+        className="cache-category-stat__value"
+        style={tone === 'warning'
+          ? { color: 'var(--semi-color-warning)' }
+          : tone === 'danger'
+            ? { color: 'var(--semi-color-danger)' }
+            : undefined}
+      >
+        {value}
+      </span>
+    </span>
+  );
 }
 
 export default function CacheManagePage() {
@@ -160,12 +254,15 @@ export default function CacheManagePage() {
     setSelectedCategoryKey((prev) => (prev && !list.some((item) => item.category === prev) ? null : prev));
   }, [listQuery.data, setSelectedCategoryKey]);
 
-  // 右侧：当前选中分类的 key 列表，再按关键词过滤
-  const displayedItems = data.filter((item) => {
-    const matchCategory = selectedCategory ? item.category === selectedCategory.category : false;
-    const matchKeyword = keyword ? item.displayKey.includes(keyword) : true;
-    return matchCategory && matchKeyword;
-  });
+  // 右侧：当前选中分类的全部 key，关键词仅在分类内过滤
+  const categoryItems = selectedCategory
+    ? data.filter((item) => item.category === selectedCategory.category)
+    : [];
+  const displayedItems = keyword
+    ? categoryItems.filter((item) => item.displayKey.includes(keyword))
+    : categoryItems;
+  // 分类统计摘要：按分类全量计算，不受关键词过滤影响
+  const categorySummary = summarizeCategory(categoryItems);
 
   // 切换分类时清空批量选择
   useEffect(() => {
@@ -318,72 +415,137 @@ export default function CacheManagePage() {
     }),
   ];
 
+  // Redis 概览放进右侧详情栏顶部，左侧分类栏因此可以占满整列高度；
+  // 窄屏单栏模式下详情栏默认隐藏，此时概览跟随分类列表展示
+  const overviewPanel = overview ? (
+    <div
+      className="cache-overview"
+      style={{
+        flexShrink: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        padding: '10px 12px',
+        borderBottom: '1px solid var(--semi-color-border)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <span
+          style={{
+            width: 8, height: 8, borderRadius: '50%', display: 'inline-block',
+            background: overview.connected ? 'var(--semi-color-success)' : 'var(--semi-color-danger)',
+          }}
+        />
+        <Typography.Text strong>Redis</Typography.Text>
+        <Tag color={overview.connected ? 'green' : 'red'} size="small">
+          {overview.connected ? '已连接' : '未连接'}
+        </Tag>
+        {overview.version && (
+          <Typography.Text type="tertiary" size="small">v{overview.version}</Typography.Text>
+        )}
+        <Button
+          style={{ marginLeft: 'auto' }}
+          type="tertiary"
+          theme="borderless"
+          icon={<RefreshCw size={14} />}
+          loading={overviewLoading}
+          aria-label="刷新概览"
+          title="刷新概览"
+          disabled={overviewLoading}
+          onClick={() => void overviewQuery.refetch()}
+        />
+      </div>
+
+      <StatGrid minItemWidth={150} gap={12}>
+        <StatCard title="命名空间 Key" value={String(data.length)} />
+        <StatCard title="Redis 总 Key" value={String(overview.totalKeys)} />
+        <StatCard title="内存占用" value={overview.usedMemoryHuman || `${overview.usedMemory} B`} />
+        <StatCard
+          title="命中率"
+          value={`${overview.hitRate}%`}
+          accent={overview.hitRate >= 90 ? 'var(--semi-color-success)' : overview.hitRate < 70 ? 'var(--semi-color-warning)' : undefined}
+        />
+        <StatCard title="客户端连接" value={String(overview.connectedClients)} />
+        <StatCard title="运行时长" value={formatUptime(overview.uptimeSeconds)} />
+        <StatCard
+          title="内存碎片率"
+          value={overview.memFragmentationRatio ? overview.memFragmentationRatio.toFixed(2) : EMPTY_PLACEHOLDER}
+          accent={overview.memFragmentationRatio > 1.5 ? 'var(--semi-color-warning)' : undefined}
+        />
+      </StatGrid>
+    </div>
+  ) : null;
+
   const cacheMaster = (
-    <NavListPanel
-      title="缓存分类"
-      loading={loading}
-      emptyText="暂无缓存分类"
-      headerExtra={
-        <Dropdown
-          trigger="click"
-          position="bottomRight"
-          clickToHide
-          render={
-            <Dropdown.Menu>
-              <Dropdown.Item onClick={refreshAll}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <RefreshCw size={14} /> 刷新
-                </span>
-              </Dropdown.Item>
-              {canDelete && (
-                <Dropdown.Item type="danger" onClick={handleClearAll}>
+    <>
+      {isNarrowLayout ? overviewPanel : null}
+      <NavListPanel
+        title="缓存分类"
+        loading={loading}
+        emptyText="暂无缓存分类"
+        headerExtra={
+          <Dropdown
+            trigger="click"
+            position="bottomRight"
+            clickToHide
+            render={
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={refreshAll}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Trash2 size={14} /> 清空全部
+                    <RefreshCw size={14} /> 刷新
                   </span>
                 </Dropdown.Item>
-              )}
-            </Dropdown.Menu>
-          }
-        >
-          <Button theme="borderless" size="small" icon={<MoreHorizontal size={14} />} />
-        </Dropdown>
-      }
-      dataSource={categoryRows}
-      renderItem={(row) => (
-        <NavListItem
-          key={row.category}
-          active={selectedCategory?.category === row.category}
-          onClick={() => setSelectedCategoryKey(row.category)}
-          icon={
-            <span style={{
-              width: 8, height: 8, borderRadius: '50%', flexShrink: 0, display: 'inline-block',
-              background: `var(--semi-color-${CATEGORY_COLORS[row.category] ?? 'grey'}-5, var(--semi-color-primary))`,
-            }} />
-          }
-          primary={row.category}
-          secondary={
-            <Badge count={row.count} overflowCount={9999} type="primary" />
-          }
-          extraAlwaysVisible
-          extra={
-            canDelete ? (
-              <Button
-                theme="borderless"
-                type="danger"
-                size="small"
-                onClick={(e) => { e.stopPropagation(); handleDeleteCategory(row); }}
-              >
-                删除
-              </Button>
-            ) : undefined
-          }
-        />
-      )}
-    />
+                {canDelete && (
+                  <Dropdown.Item type="danger" onClick={handleClearAll}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Trash2 size={14} /> 清空全部
+                    </span>
+                  </Dropdown.Item>
+                )}
+              </Dropdown.Menu>
+            }
+          >
+            <Button theme="borderless" size="small" icon={<MoreHorizontal size={14} />} />
+          </Dropdown>
+        }
+        dataSource={categoryRows}
+        renderItem={(row) => (
+          <NavListItem
+            key={row.category}
+            active={selectedCategory?.category === row.category}
+            onClick={() => setSelectedCategoryKey(row.category)}
+            icon={
+              <span style={{
+                width: 8, height: 8, borderRadius: '50%', flexShrink: 0, display: 'inline-block',
+                background: `var(--semi-color-${CATEGORY_COLORS[row.category] ?? 'grey'}-5, var(--semi-color-primary))`,
+              }} />
+            }
+            primary={row.category}
+            secondary={
+              <Badge count={row.count} overflowCount={9999} type="primary" />
+            }
+            extraAlwaysVisible
+            extra={
+              canDelete ? (
+                <Button
+                  theme="borderless"
+                  type="danger"
+                  size="small"
+                  onClick={(e) => { e.stopPropagation(); handleDeleteCategory(row); }}
+                >
+                  删除
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
+      />
+    </>
   );
 
   const cacheDetail = (
     <>
+      {isNarrowLayout ? null : overviewPanel}
       <MasterDetailLayout.Header>
         {selectedCategory ? (
           <>
@@ -391,6 +553,20 @@ export default function CacheManagePage() {
               {selectedCategory.category}
             </Tag>
             <Badge count={displayedItems.length} overflowCount={9999} type="primary" />
+            <div className="cache-category-stats">
+              <CategoryStat label="类型" value={categorySummary.types} />
+              <CategoryStat label="容量" value={categorySummary.capacity} />
+              <CategoryStat label="平均 TTL" value={categorySummary.avgTtl} />
+              {categorySummary.permanent > 0 && (
+                <CategoryStat label="永久" value={categorySummary.permanent} />
+              )}
+              {categorySummary.expiring > 0 && (
+                <CategoryStat label="即将过期" value={categorySummary.expiring} tone="warning" />
+              )}
+              {categorySummary.expired > 0 && (
+                <CategoryStat label="已过期" value={categorySummary.expired} tone="danger" />
+              )}
+            </div>
           </>
         ) : (
           <span className="cache-detail-placeholder">请选择缓存分类</span>
@@ -446,55 +622,6 @@ export default function CacheManagePage() {
 
   return (
     <div className="page-container page-container--stretch">
-      {overview && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 4, borderBottom: '1px solid var(--semi-color-border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <span
-              style={{
-                width: 8, height: 8, borderRadius: '50%', display: 'inline-block',
-                background: overview.connected ? 'var(--semi-color-success)' : 'var(--semi-color-danger)',
-              }}
-            />
-            <Typography.Text strong>Redis</Typography.Text>
-            <Tag color={overview.connected ? 'green' : 'red'} size="small">
-              {overview.connected ? '已连接' : '未连接'}
-            </Tag>
-            {overview.version && (
-              <Typography.Text type="tertiary" size="small">v{overview.version}</Typography.Text>
-            )}
-            <Button
-              style={{ marginLeft: 'auto' }}
-              type="tertiary"
-              theme="borderless"
-              icon={<RefreshCw size={14} />}
-              loading={overviewLoading}
-              aria-label="刷新概览"
-              title="刷新概览"
-              disabled={overviewLoading}
-              onClick={() => void overviewQuery.refetch()}
-            />
-          </div>
-
-          <StatGrid minItemWidth={150} gap={12}>
-            <StatCard title="命名空间 Key" value={String(data.length)} />
-            <StatCard title="Redis 总 Key" value={String(overview.totalKeys)} />
-            <StatCard title="内存占用" value={overview.usedMemoryHuman || `${overview.usedMemory} B`} />
-            <StatCard
-              title="命中率"
-              value={`${overview.hitRate}%`}
-              accent={overview.hitRate >= 90 ? 'var(--semi-color-success)' : overview.hitRate < 70 ? 'var(--semi-color-warning)' : undefined}
-            />
-            <StatCard title="客户端连接" value={String(overview.connectedClients)} />
-            <StatCard title="运行时长" value={formatUptime(overview.uptimeSeconds)} />
-            <StatCard
-              title="内存碎片率"
-              value={overview.memFragmentationRatio ? overview.memFragmentationRatio.toFixed(2) : EMPTY_PLACEHOLDER}
-              accent={overview.memFragmentationRatio > 1.5 ? 'var(--semi-color-warning)' : undefined}
-            />
-          </StatGrid>
-        </div>
-      )}
-
       <MasterDetailLayout
         master={cacheMaster}
         detail={cacheDetail}

@@ -2,3 +2,40 @@
   color: var(--semi-color-text-2);
   font-size: 13px;
 }
+
+/* 分类标题后的统计摘要：单行「标签 + 数值」，与顶部全局统计同源但更紧凑 */
+.cache-category-stats {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  margin-left: 8px;
+  row-gap: 4px;
+}
+
+.cache-category-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 14px;
+  border-left: 1px solid var(--semi-color-border);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.cache-category-stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.cache-category-stat__label {
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+}
+
+.cache-category-stat__value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--semi-color-text-0);
+}
