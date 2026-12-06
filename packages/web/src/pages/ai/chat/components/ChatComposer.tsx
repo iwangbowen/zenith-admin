@@ -64,7 +64,7 @@ export const ChatComposer = memo(function ChatComposer({
       {/* STT 语音识别草稿条 */}
       {(recording || sttDraft) && (
         <div style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center', padding: '6px 10px', borderRadius: 'var(--semi-border-radius-medium)', background: 'var(--semi-color-fill-0)' }}>
-          {recording && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--semi-color-danger)', flexShrink: 0, animation: 'pulse 1.2s infinite' }} />}
+          {recording && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--semi-color-danger)', flexShrink: 0, animation: 'zx-live-pulse 1.2s infinite' }} />}
           <Input
             value={sttDraft}
             onChange={onSttDraftChange}

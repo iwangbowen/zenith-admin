@@ -783,19 +783,29 @@ function Flipper({ value, digits, decimals, prefix, unit }: { readonly value: nu
 
 function ScrollList({ rows, cat, val, speed, showRank, onClick }: { readonly rows: Record<string, unknown>[]; readonly cat: string; readonly val: string; readonly speed?: number; readonly showRank?: boolean; readonly onClick?: (v: string) => void }) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const offsetRef = useRef(0);
+  const listHeightRef = useRef(0);
   const [canScroll, setCanScroll] = useState(false);
-  const [offset, setOffset] = useState(0);
   const [paused, setPaused] = useState(false);
   const max = Math.max(...rows.map((r) => toNumber(r[val])), 0) || 1;
   const scrollSpeed = Math.max(0, speed ?? 0);
 
   useEffect(() => {
-    setOffset(0);
+    offsetRef.current = 0;
+    if (trackRef.current) trackRef.current.style.transform = '';
     const update = () => {
       const viewport = viewportRef.current;
       const list = listRef.current;
-      setCanScroll(!!viewport && !!list && scrollSpeed > 0 && list.scrollHeight > viewport.clientHeight + 1);
+      const nextHeight = list?.scrollHeight ?? 0;
+      listHeightRef.current = nextHeight;
+      const nextCanScroll = !!viewport && !!list && scrollSpeed > 0 && nextHeight > viewport.clientHeight + 1;
+      setCanScroll(nextCanScroll);
+      if (!nextCanScroll && trackRef.current) {
+        offsetRef.current = 0;
+        trackRef.current.style.transform = '';
+      }
     };
     update();
     const ro = new ResizeObserver(update);
@@ -804,16 +814,18 @@ function ScrollList({ rows, cat, val, speed, showRank, onClick }: { readonly row
     return () => ro.disconnect();
   }, [rows, scrollSpeed]);
 
+  // 直接写轨道 DOM 的 translate3d，避免 rAF 每帧 setState 重渲染整张榜单；高度取 ResizeObserver 缓存值
   useEffect(() => {
     if (!canScroll || scrollSpeed <= 0 || paused) return;
     let raf = 0;
     let last = 0;
     const tick = (ts: number) => {
-      const listHeight = listRef.current?.scrollHeight ?? 0;
+      const listHeight = listHeightRef.current;
       const rowHeight = rows.length ? listHeight / rows.length : 32;
-      if (last && listHeight > 0) {
+      if (last && listHeight > 0 && trackRef.current) {
         const delta = ((ts - last) / 1000) * scrollSpeed * rowHeight;
-        setOffset((prev) => (prev + delta) % listHeight);
+        offsetRef.current = (offsetRef.current + delta) % listHeight;
+        trackRef.current.style.transform = `translate3d(0, ${-offsetRef.current}px, 0)`;
       }
       last = ts;
       raf = window.requestAnimationFrame(tick);
@@ -882,7 +894,7 @@ function ScrollList({ rows, cat, val, speed, showRank, onClick }: { readonly row
       onMouseLeave={() => setPaused(false)}
       style={{ height: '100%', overflowY: canScroll ? 'hidden' : 'auto', padding: '0 4px' }}
     >
-      <div style={{ transform: canScroll ? `translateY(${-offset}px)` : undefined, willChange: canScroll ? 'transform' : undefined }}>
+      <div ref={trackRef} style={{ willChange: canScroll ? 'transform' : undefined }}>
         {renderRows()}
         {canScroll ? renderRows(true) : null}
       </div>

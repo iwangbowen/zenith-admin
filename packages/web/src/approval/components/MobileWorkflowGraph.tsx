@@ -39,12 +39,14 @@ export default function MobileWorkflowGraph({
   const [visible, setVisible] = useState(false);
   const [zoom, setZoom] = useState(0.85);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture | null>(null);
   const setClampedZoom = (next: number) => setZoom(Math.min(1.4, Math.max(0.6, Number(next.toFixed(2)))));
   const openGraph = () => {
     setPan({ x: 0, y: 0 });
     setZoom(0.85);
+    setDragging(false);
     setVisible(true);
   };
   const resetGraph = () => {
@@ -56,6 +58,7 @@ export default function MobileWorkflowGraph({
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    setDragging(true);
     const points = [...pointers.current.values()];
     if (points.length === 1) {
       gesture.current = { mode: 'pan', startPoint: points[0], startPan: pan };
@@ -102,6 +105,7 @@ export default function MobileWorkflowGraph({
       gesture.current = { mode: 'pan', startPoint: remaining[0], startPan: pan };
     } else {
       gesture.current = null;
+      setDragging(false);
     }
   };
 
@@ -153,6 +157,7 @@ export default function MobileWorkflowGraph({
                   formFields={formFields}
                   zoom={zoom}
                   pan={pan}
+                  dragging={dragging}
                   height="100%"
                 />
               </Suspense>
