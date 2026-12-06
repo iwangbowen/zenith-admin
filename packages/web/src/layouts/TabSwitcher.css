@@ -1,0 +1,17 @@
+/*
+ * 标签页切换器（Popover 内容会挂到 body，样式必须从内容根节点向下选择）。
+ * Semi 的 List.Item 默认是 flex-wrap: wrap，且 extra 带 40px 左边距：
+ * 340px 宽的面板里副标题的 max-content 会把关闭按钮挤到第二行，
+ * 这里改为单行并收紧关闭按钮前的间距。
+ */
+.tab-switcher-popover .semi-list-item {
+  flex-wrap: nowrap;
+}
+
+.tab-switcher-popover .semi-list-item-body {
+  min-width: 0;
+}
+
+.tab-switcher-popover .semi-list-item-extra {
+  margin-left: 8px;
+}

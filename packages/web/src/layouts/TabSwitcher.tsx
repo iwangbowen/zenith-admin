@@ -14,6 +14,7 @@ import { renderLucideIcon, useLucideIconsReady } from '@/utils/icons';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { formatRelativeTime } from '@/utils/date';
 import type { TabItem } from '@/hooks/useTabsStore';
+import './TabSwitcher.css';
 
 /** 最近关闭的标签快照（会话内有效，不持久化）：重开走路由导航，标题/图标由路由元数据重新解析 */
 export interface RecentlyClosedTab {
@@ -220,7 +221,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
   };
 
   const content = (
-    <div style={{ width: 340 }}>
+    <div className="tab-switcher-popover" style={{ width: 340 }}>
       {/* 搜索框 */}
       <div style={{ padding: '8px 8px 4px' }}>
         <Input

@@ -39,13 +39,33 @@ function labelOf(schema: z.ZodType | undefined, fallback: string): string {
 
 const BOOL_ITEMS: readonly FilterOption[] = [{ value: 'true', label: '是' }, { value: 'false', label: '否' }];
 
+/**
+ * 枚举下拉的宽度：占位是「全部 + 字段名」，中文字段名较长时固定 120px 会把占位截断成「全部登录...」。
+ * 这里按字符宽度估算所需最小宽度，中文按 14px、其余按 7px，再留出内边距与箭头 / 清除图标的空间。
+ */
+function controlWidth(placeholder: string, labels: readonly ReactNode[]): number {
+  const textWidth = (text: string) => {
+    let px = 0;
+    for (const ch of text) px += /[\u4e00-\u9fff]/.test(ch) ? 14 : 7;
+    return px;
+  };
+  const texts = labels.filter((item): item is string => typeof item === 'string');
+  const needed = Math.max(textWidth(placeholder), ...texts.map(textWidth));
+  return Math.min(220, Math.max(120, needed + 64));
+}
+
 type AnyBinding = { readonly value: unknown; readonly onChange: (value: unknown) => void };
 type KeywordBinding = { readonly value: string | undefined; readonly onChange: (value: string) => void; readonly onSearch: () => void };
 
 function DictSelect<TSearch>({ page, name, dict, placeholder }: { page: FilterPageLike<TSearch>; name: keyof TSearch & string; dict: string; placeholder: string }) {
   const { options } = useDictItems(dict);
   const binding = page.bind(name) as unknown as AnyBinding;
-  const props = { items: options, value: binding.value as string | undefined, onChange: binding.onChange };
+  const props = {
+    items: options,
+    value: binding.value as string | undefined,
+    onChange: binding.onChange,
+    width: controlWidth(placeholder, options.map((o) => o.label)),
+  };
   return dict === 'common_status' ? <StatusSelect {...props} /> : <FilterSelect placeholder={placeholder} {...props} />;
 }
 
@@ -60,15 +80,26 @@ function renderControl<TSearch>(page: FilterPageLike<TSearch>, name: keyof TSear
       const placeholder = label ? `全部${label}` : '全部';
       if (meta.dict) return <DictSelect key={name} page={page} name={name} dict={meta.dict} placeholder={placeholder} />;
       const items: FilterOption[] = meta.options ? meta.options.map((o) => ({ value: o.value, label: o.label })) : meta.values.map((v) => ({ value: v, label: v }));
-      return <FilterSelect key={name} placeholder={placeholder} items={items} value={binding.value as string | undefined} onChange={binding.onChange} />;
-    }
-    case 'bool': {
-      const items: readonly FilterOption[] = meta.labels ? [{ value: 'true', label: meta.labels[0] }, { value: 'false', label: meta.labels[1] }] : BOOL_ITEMS;
       return (
         <FilterSelect
           key={name}
-          placeholder={labelOf(field, name)}
+          placeholder={placeholder}
           items={items}
+          width={controlWidth(placeholder, items.map((item) => item.label))}
+          value={binding.value as string | undefined}
+          onChange={binding.onChange}
+        />
+      );
+    }
+    case 'bool': {
+      const items: readonly FilterOption[] = meta.labels ? [{ value: 'true', label: meta.labels[0] }, { value: 'false', label: meta.labels[1] }] : BOOL_ITEMS;
+      const placeholder = labelOf(field, name);
+      return (
+        <FilterSelect
+          key={name}
+          placeholder={placeholder}
+          items={items}
+          width={controlWidth(placeholder, items.map((item) => item.label))}
           value={binding.value === undefined ? undefined : String(binding.value)}
           onChange={(v) => binding.onChange(v === 'true' ? true : v === 'false' ? false : undefined)}
         />
