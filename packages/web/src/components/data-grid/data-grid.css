@@ -223,6 +223,15 @@
   min-width: 0;
 }
 
+/* 单元格悬浮提示：长文本 / JSON 保持完整并自动换行 */
+.dg-cell-tooltip {
+  max-width: 480px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* 选中态：叠加主色高亮（放在 zebra/hover 之后保证优先级） */
 .dg-cell--selected,
 .dg-row:hover .dg-cell--selected,

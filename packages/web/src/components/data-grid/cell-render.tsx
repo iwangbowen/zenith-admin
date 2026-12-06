@@ -1,5 +1,5 @@
-import { memo, useState } from 'react';
-import { Image as SemiImage } from '@douyinfe/semi-ui';
+import { memo, useRef, useState } from 'react';
+import { Image as SemiImage, Tooltip } from '@douyinfe/semi-ui';
 import { ArrowUpRight, Image as ImageIcon, Maximize2 } from 'lucide-react';
 import type { CellKind } from './grid-format';
 import { displayValue, hasDetail, isImageUrl } from './grid-format';
@@ -15,6 +15,8 @@ interface CellContentProps {
 /** 单元格内容：类型化展示 + hover 角标（详情 / FK 跳转 / 图片预览） */
 export const CellContent = memo(function CellContent({ value, kind, hasFk, onDetail, onFk }: CellContentProps) {
   const [previewVisible, setPreviewVisible] = useState(false);
+  const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
   let body: React.ReactNode;
   if (value === null || value === undefined) {
     body = <span className="dg-null">NULL</span>;
@@ -29,10 +31,41 @@ export const CellContent = memo(function CellContent({ value, kind, hasFk, onDet
   const showDetail = onDetail && hasDetail(value, kind);
   const showFk = onFk && hasFk && value !== null && value !== undefined;
   const showImage = isImageUrl(value);
+  const fullText = value === null || value === undefined ? '' : displayValue(value, kind);
+
+  const handleTextEnter = (e: React.MouseEvent<HTMLSpanElement>) => {
+    // 拖选单元格时不要弹出提示
+    if (e.buttons !== 0) return;
+    const el = textRef.current;
+    if (!el || !fullText) return;
+    if (el.scrollWidth > el.clientWidth + 1) setActiveTooltip(fullText);
+  };
+
+  const textNode = (
+    <span
+      ref={textRef}
+      className="dg-cell-text"
+      tabIndex={-1}
+      onMouseEnter={handleTextEnter}
+      onMouseLeave={() => setActiveTooltip(null)}
+    >
+      {body}
+    </span>
+  );
 
   return (
     <>
-      <span className="dg-cell-text">{body}</span>
+      {activeTooltip ? (
+        <Tooltip
+          trigger="custom"
+          visible
+          content={activeTooltip}
+          position="top"
+          className="dg-cell-tooltip"
+        >
+          {textNode}
+        </Tooltip>
+      ) : textNode}
       {(showDetail || showFk || showImage) && (
         <span className="dg-cell-actions">
           {showImage && (
