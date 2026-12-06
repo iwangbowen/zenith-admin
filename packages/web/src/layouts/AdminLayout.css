@@ -2754,16 +2754,27 @@ body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-
 }
 
 /* ===== 通知弹层（公告 / 站内信）=====
-   标题行右侧放「全部已读」；单条「已读」与时间戳同一行，避免挤压消息正文。 */
+   标题行右侧放「全部已读」；单条「已读」与时间戳同一行，避免挤压消息正文。
+   标题栏与时间行均锁定高度，防止「全部已读」按钮消失或「标为已读」切换为「已读」时列表上下跳动。 */
 .notification-popover__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 45px;
   padding: 12px 16px 8px;
   font-weight: 600;
   font-size: 14px;
   border-bottom: 1px solid var(--semi-color-border);
+}
+
+.notification-popover__header .semi-button {
+  height: 24px;
+  min-height: 24px;
+}
+
+.notification-popover__item {
+  transition: opacity 0.15s ease;
 }
 
 /* 标题与语义标签固定同一行：标题单行省略，标签紧随其后。
@@ -2792,6 +2803,7 @@ body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-
   gap: 8px;
   width: 100%;
   min-width: 0;
+  min-height: 22px;
 }
 
 .notification-popover__time-row > .semi-typography {
@@ -2807,12 +2819,14 @@ body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-
   justify-content: flex-end;
   width: 64px;
   min-width: 64px;
+  height: 22px;
   flex-shrink: 0;
 }
 
 .notification-popover__read-state {
   color: var(--semi-color-text-3);
   font-size: 11px;
+  line-height: 22px;
   white-space: nowrap;
 }
 

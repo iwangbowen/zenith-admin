@@ -162,10 +162,17 @@ export function useInAppNotifications() {
     markAnnouncementReadMutation.mutate({ params: { id } });
   }, [markAnnouncementReadMutation]);
 
-  /** 弹层「全部已读」：与单条同一套失效契约（收件箱 / 气泡 / 未读数 / 已读统计） */
+  /** 弹层「全部已读」：与单条同一套失效契约，成功时先同步写入气泡列表与未读数，避免两段回源跳变 */
   const markAllAnnouncementsAsRead = useCallback(() => {
-    markAllAnnouncementReadMutation.mutate({});
-  }, [markAllAnnouncementReadMutation]);
+    markAllAnnouncementReadMutation.mutate({}, {
+      onSuccess: () => {
+        queryClient.setQueryData<PublishedAnnouncement[]>(announcementKeys.published, (prev) => (
+          prev?.some((a) => !a.isRead) ? prev.map((a) => (a.isRead ? a : { ...a, isRead: true })) : prev
+        ));
+        setAnnouncementUnreadCount(() => 0);
+      },
+    });
+  }, [markAllAnnouncementReadMutation, queryClient, setAnnouncementUnreadCount]);
 
   return {
     inAppMessages, setInAppMessages,

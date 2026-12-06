@@ -110,6 +110,7 @@ function NotificationPopover<T extends NotificationItem>({
               renderItem={(item: T) => (
                 <List.Item
                   key={item.id}
+                  className="notification-popover__item"
                   style={{ padding: '10px 16px', cursor: 'pointer', opacity: item.isRead ? 0.55 : 1 }}
                   onClick={() => {
                     setVisible(false);

@@ -376,9 +376,17 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     });
   };
 
-  // 铃铛「全部已读」：与收件箱页共用同一契约操作与失效（列表 / 详情 / 未读数）
+  // 铃铛「全部已读」：与收件箱页共用同一契约操作与失效（列表 / 详情 / 未读数），
+  // 成功回调内同步写入铃铛列表与未读数，避免两个回源 GET 先后到达造成两段跳变
   const markAllInboxRead = useMarkAllInboxMessagesRead();
-  const markAllAsRead = useCallback(() => { markAllInboxRead.mutate({ body: {} }); }, [markAllInboxRead]);
+  const markAllAsRead = useCallback(() => {
+    markAllInboxRead.mutate({ body: {} }, {
+      onSuccess: () => {
+        setInAppMessages((prev) => (prev.some((m) => !m.isRead) ? prev.map((m) => (m.isRead ? m : { ...m, isRead: true })) : prev));
+        setUnreadCount(0);
+      },
+    });
+  }, [markAllInboxRead, setInAppMessages, setUnreadCount]);
 
   const { currentSectionKeys, displayBreadcrumbs } = useBreadcrumbData(menuTree, location.pathname, preferences.breadcrumbShowHome);
   const { openKeys, setOpenKeys } = useSidebarOpenKeys(currentSectionKeys, preferences.sidebarAccordion);
