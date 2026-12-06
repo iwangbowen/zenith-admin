@@ -17,6 +17,7 @@ import {
   Monitor,
 } from 'lucide-react';
 import { useThemeController } from '@/providers/theme-controller';
+import { useMySettings } from '@/hooks/queries/settings-projections';
 import { CursorContextDropdown } from '@/components/CursorContextDropdown';
 import { copyTextWithToast, readClipboardText } from '@/utils/clipboard';
 import { useTerminalPreferences } from './useTerminalPreferences';
@@ -47,6 +48,8 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
   const rootRef = useRef<HTMLDivElement>(null);
   const { isDark } = useThemeController();
   const { terminal } = useTerminalPreferences();
+  const mySettings = useMySettings();
+  const recordingEnabled = mySettings.data?.terminal?.recordingEnabled ?? false;
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
@@ -83,6 +86,7 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
     fontWeight: terminal.fontWeight,
     rightClickSelectsWord: terminal.rightClickSelectsWord,
     minimumContrastRatio: terminal.minimumContrastRatio,
+    recordingEnabled,
   };
   const initCfgRef = useRef(initCfg);
   initCfgRef.current = initCfg;
@@ -170,44 +174,43 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
     const container = containerRef.current;
     if (!container) return;
 
-    let cancelled = false;
-    const setupSession = async () => {
-      if (!terminalSessionStore.has(sessionId)) {
-        await terminalSessionStore.create(sessionId, {
-          shell,
-          cwd,
-          serverSessionId: serverSessionIdRef.current,
-          ...initCfgRef.current,
-        });
+    if (!terminalSessionStore.has(sessionId)) {
+      terminalSessionStore.create(sessionId, {
+        shell,
+        cwd,
+        serverSessionId: serverSessionIdRef.current,
+        ...initCfgRef.current,
+      });
+    }
+    terminalSessionStore.attach(sessionId, container, activeRef.current);
+    // 拦截器必须在 session 创建后才能注册
+    terminalSessionStore.attachCustomKeyEventHandler(sessionId, (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        e.preventDefault(); // 阻止浏览器原生 Ctrl+F
+        openSearchRef.current();
+        return false;
       }
-      if (!cancelled) {
-        terminalSessionStore.attach(sessionId, container, activeRef.current);
-        // 拦截器必须在 session 创建后才能注册
-        terminalSessionStore.attachCustomKeyEventHandler(sessionId, (e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-            e.preventDefault(); // 阻止浏览器原生 Ctrl+F
-            openSearchRef.current();
-            return false;
-          }
-          if (e.key === 'Escape' && searchVisibleRef.current) {
-            closeSearchRef.current();
-            return false;
-          }
-          return true;
-        });
-        // 挂载即接管键盘焦点(光标恢复闪烁);attach 前 focus 无效,须在此补偿
-        if (shouldFocusRef.current) terminalSessionStore.focus(sessionId);
+      if (e.key === 'Escape' && searchVisibleRef.current) {
+        closeSearchRef.current();
+        return false;
       }
-    };
-    void setupSession();
+      return true;
+    });
+    // 挂载即接管键盘焦点(光标恢复闪烁);attach 前 focus 无效,须在此补偿
+    if (shouldFocusRef.current) terminalSessionStore.focus(sessionId);
 
     return () => {
-      cancelled = true;
       terminalSessionStore.attachCustomKeyEventHandler(sessionId, () => true);
       terminalSessionStore.detach(sessionId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
+
+  useEffect(() => {
+    if (mySettings.data !== undefined) {
+      terminalSessionStore.setRecordingEnabled(sessionId, recordingEnabled);
+    }
+  }, [sessionId, mySettings.data, recordingEnabled]);
 
   // 激活且为聚焦面板时接管键盘焦点(多分屏仅聚焦面板,避免互抢)
   const shouldFocus = active && (focused ?? true);

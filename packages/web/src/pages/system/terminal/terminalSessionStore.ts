@@ -13,7 +13,6 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import { terminalRecordingContract } from '@zenith/shared/ops';
 import { wsAuthProtocols } from '@zenith/shared/platform';
-import { settingsProjectionContract as settingsContract } from '@zenith/shared/settings/projections';
 import { config } from '@/config';
 import { api } from '@/lib/contract-query';
 import { formatDateTime } from '@/utils/date';
@@ -41,6 +40,8 @@ export interface SessionCreateOptions {
   fontWeight?: string;
   rightClickSelectsWord?: boolean;
   minimumContrastRatio?: number;
+  /** 是否开启录屏（来自壳层已缓存的 settings/me 投影，免去新建面板时串行请求） */
+  recordingEnabled?: boolean;
 }
 
 export type TerminalConnectionState =
@@ -362,16 +363,11 @@ class TerminalSessionStore {
     return this.sessions.has(sessionId);
   }
 
-  /** 创建新 session（xterm + WebSocket），初始挂载到隐藏根 */
-  async create(sessionId: string, options: SessionCreateOptions): Promise<void> {
+  /** 创建新 session（xterm + WebSocket），同步启动不等待网络，初始挂载到隐藏根 */
+  create(sessionId: string, options: SessionCreateOptions): void {
     if (this.sessions.has(sessionId)) return;
 
-    // 查询录屏开关（默认关闭）：来自运行时设置登录用户投影；terminal 模块受 ops 特性门控，未授权时字段缺省
-    let recordingEnabled = false;
-    try {
-      const mine = await api(settingsContract.me, { silent: true });
-      recordingEnabled = mine.terminal?.recordingEnabled ?? false;
-    } catch { /* 查询失败则不录屏 */ }
+    const recordingEnabled = options.recordingEnabled ?? false;
 
     const container = document.createElement('div');
     container.style.cssText = 'width:100%;height:100%;';
@@ -761,6 +757,24 @@ class TerminalSessionStore {
     session.term.dispose();
     session.container.remove();
     this.sessions.delete(sessionId);
+  }
+
+  /** 当运行时设置投影晚于会话创建到达时补同步录屏开关 */
+  setRecordingEnabled(sessionId: string, enabled: boolean): void {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.recordingEnabled === enabled) return;
+    session.recordingEnabled = enabled;
+    if (enabled && session.connectionState === 'connected' && !session.recording) {
+      session.recording = {
+        startTime: Date.now(),
+        events: [],
+        chars: 0,
+        truncated: false,
+        cols: session.term.cols,
+        rows: session.term.rows,
+      };
+    }
+    this.notifyStatus(sessionId);
   }
 
   /** 触发合帧 fit（用于状态栏显隐等局部布局变化） */
