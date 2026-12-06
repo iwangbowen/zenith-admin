@@ -11,6 +11,7 @@ import SftpExplorer from './SftpExplorer';
 import DockerExplorer from './DockerExplorer';
 import { useTerminalPreferences } from './useTerminalPreferences';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useEventCallback } from '@/hooks/useEventCallback';
 import { useSideTabsTransition } from '@/layouts/admin/useSideTabsTransition';
 import { terminalFileContract, type TerminalShellInfo } from '@zenith/shared/ops';
 import { api } from '@/lib/contract-query';
@@ -330,15 +331,27 @@ export default function TerminalPage() {
     confirmClosingDirtyEditors(collectLeaves(target.root), () => removeSessionNow(id));
   };
 
-  const handleFocusPane = (tabId: string, paneId: string) => {
-    setSessions((prev) => prev.map((s) => (s.id === tabId ? { ...s, activePaneId: paneId } : s)));
-  };
+  const handleFocusPane = useCallback((tabId: string, paneId: string) => {
+    setSessions((prev) => {
+      const target = prev.find((s) => s.id === tabId);
+      if (!target || target.activePaneId === paneId) return prev;
+      return prev.map((s) => (s.id === tabId ? { ...s, activePaneId: paneId } : s));
+    });
+  }, []);
 
-  const handleTitleChange = (tabId: string, paneId: string, newTitle: string) => {
-    setSessions((prev) =>
-      prev.map((s) => (s.id === tabId ? { ...s, root: updateLeafTitle(s.root, paneId, newTitle) } : s)),
-    );
-  };
+  const handleTitleChange = useCallback((tabId: string, paneId: string, newTitle: string) => {
+    setSessions((prev) => {
+      let changed = false;
+      const next = prev.map((s) => {
+        if (s.id !== tabId) return s;
+        const leaf = findLeaf(s.root, paneId);
+        if (!leaf || leaf.title === newTitle) return s;
+        changed = true;
+        return { ...s, root: updateLeafTitle(s.root, paneId, newTitle) };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
 
   /** 记录服务端分配的会话标识，随布局持久化，刷新后可重连到存活进程 */
   const handleServerSessionId = useCallback((tabId: string, paneId: string, serverSessionId: string) => {
@@ -389,7 +402,7 @@ export default function TerminalPage() {
     setActiveId(tabId);
   };
 
-  const handleSplitPane = (tabId: string, paneId: string, direction: SplitDirection) => {
+  const handleSplitPane = useCallback((tabId: string, paneId: string, direction: SplitDirection) => {
     setSessions((prev) =>
       prev.map((s) => {
         if (s.id !== tabId) return s;
@@ -402,7 +415,7 @@ export default function TerminalPage() {
         return { ...s, root: splitPane(s.root, paneId, direction, newLeaf), activePaneId: newLeaf.id };
       }),
     );
-  };
+  }, []);
 
   const handleClosePaneNow = (tabId: string, paneId: string) => {
     const target = sessions.find((s) => s.id === tabId);
@@ -444,12 +457,12 @@ export default function TerminalPage() {
     );
   };
 
-  const handleClosePane = (tabId: string, paneId: string) => {
+  const handleClosePane = useEventCallback((tabId: string, paneId: string) => {
     const target = sessions.find((s) => s.id === tabId);
     if (!target) return;
     const closedLeaf = findLeaf(target.root, paneId);
     confirmClosingDirtyEditors(closedLeaf ? [closedLeaf] : [], () => handleClosePaneNow(tabId, paneId));
-  };
+  });
 
   const reorderSessions = (fromId: string, toId: string) => {
     if (!fromId || fromId === toId) return;
@@ -825,16 +838,16 @@ export default function TerminalPage() {
               }}
             >
               <PaneTreeView
+                tabId={s.id}
                 root={s.root}
                 sessionActive={isActive}
                 activePaneId={s.activePaneId}
-                dirtyIds={dirtyIds}
-                onFocusPane={(pid) => handleFocusPane(s.id, pid)}
-                onSplitPane={(pid, dir) => handleSplitPane(s.id, pid, dir)}
-                onClosePane={(pid) => handleClosePane(s.id, pid)}
+                onFocusPane={handleFocusPane}
+                onSplitPane={handleSplitPane}
+                onClosePane={handleClosePane}
                 onDirtyChange={setDirty}
-                onTitleChange={(pid, title) => handleTitleChange(s.id, pid, title)}
-                onServerSessionId={(pid, sid) => handleServerSessionId(s.id, pid, sid)}
+                onTitleChange={handleTitleChange}
+                onServerSessionId={handleServerSessionId}
                 onOpenTerminalAt={openTerminalAt}
               />
             </div>

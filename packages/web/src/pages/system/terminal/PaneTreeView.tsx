@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { Tooltip } from '@douyinfe/semi-ui';
 import { PanelRight, PanelBottom, X } from 'lucide-react';
@@ -8,25 +8,139 @@ import { collectLeaves, type PaneLeaf, type PaneNode, type SplitDirection } from
 import './terminal-split.css';
 
 interface PaneTreeViewProps {
+  /** 所属 tab 的标识，透传给稳定回调以避免每 tab 构造闭包 */
+  readonly tabId: string;
   /** 当前 tab 的分屏树根 */
   readonly root: PaneNode;
   /** 所属 tab 是否处于激活态（用于 TerminalTab/EditorTab 的 active） */
   readonly sessionActive: boolean;
   /** 当前聚焦的叶子 id */
   readonly activePaneId: string;
-  /** 编辑器脏标记集合（按 pane id） */
-  readonly dirtyIds: ReadonlySet<string>;
-  readonly onFocusPane: (id: string) => void;
-  readonly onSplitPane: (id: string, direction: SplitDirection) => void;
-  readonly onClosePane: (id: string) => void;
-  readonly onDirtyChange: (id: string, dirty: boolean) => void;
-  readonly onTitleChange?: (paneId: string, newTitle: string) => void;
+  readonly onFocusPane: (tabId: string, paneId: string) => void;
+  readonly onSplitPane: (tabId: string, paneId: string, direction: SplitDirection) => void;
+  readonly onClosePane: (tabId: string, paneId: string) => void;
+  readonly onDirtyChange: (paneId: string, dirty: boolean) => void;
+  readonly onTitleChange?: (tabId: string, paneId: string, newTitle: string) => void;
   /** 服务端为某面板分配会话标识时回调，用于持久化进布局 */
-  readonly onServerSessionId?: (paneId: string, serverSessionId: string) => void;
+  readonly onServerSessionId?: (tabId: string, paneId: string, serverSessionId: string) => void;
   readonly onOpenTerminalAt?: (cwd: string) => void;
 }
 
-export default function PaneTreeView({
+interface PaneLeafViewProps {
+  readonly tabId: string;
+  readonly leaf: PaneLeaf;
+  readonly sessionActive: boolean;
+  readonly focused: boolean;
+  readonly showFocus: boolean;
+  readonly closeable: boolean;
+  readonly onFocusPane: (tabId: string, paneId: string) => void;
+  readonly onSplitPane: (tabId: string, paneId: string, direction: SplitDirection) => void;
+  readonly onClosePane: (tabId: string, paneId: string) => void;
+  readonly onDirtyChange: (paneId: string, dirty: boolean) => void;
+  readonly onTitleChange?: (tabId: string, paneId: string, newTitle: string) => void;
+  readonly onServerSessionId?: (tabId: string, paneId: string, serverSessionId: string) => void;
+  readonly onOpenTerminalAt?: (cwd: string) => void;
+}
+
+const PaneLeafView = memo(function PaneLeafView({
+  tabId,
+  leaf,
+  sessionActive,
+  focused,
+  showFocus,
+  closeable,
+  onFocusPane,
+  onSplitPane,
+  onClosePane,
+  onDirtyChange,
+  onTitleChange,
+  onServerSessionId,
+  onOpenTerminalAt,
+}: PaneLeafViewProps) {
+  const handleFocus = useCallback(() => onFocusPane(tabId, leaf.id), [onFocusPane, tabId, leaf.id]);
+  const handleSplitH = useCallback(() => onSplitPane(tabId, leaf.id, 'horizontal'), [onSplitPane, tabId, leaf.id]);
+  const handleSplitV = useCallback(() => onSplitPane(tabId, leaf.id, 'vertical'), [onSplitPane, tabId, leaf.id]);
+  const handleClose = useCallback(() => onClosePane(tabId, leaf.id), [onClosePane, tabId, leaf.id]);
+  const handleDirty = useCallback((d: boolean) => onDirtyChange(leaf.id, d), [onDirtyChange, leaf.id]);
+  const handleTitle = useCallback(
+    (title: string) => onTitleChange?.(tabId, leaf.id, title),
+    [onTitleChange, tabId, leaf.id],
+  );
+  const handleServerSid = useCallback(
+    (sid: string) => onServerSessionId?.(tabId, leaf.id, sid),
+    [onServerSessionId, tabId, leaf.id],
+  );
+
+  return (
+    <div
+      className="terminal-pane"
+      data-kind={leaf.kind}
+      data-closeable={closeable ? 'true' : 'false'}
+      data-focused={showFocus && focused ? 'true' : 'false'}
+      onMouseDownCapture={handleFocus}
+    >
+      <div className="terminal-pane__toolbar">
+        <Tooltip content="向右拆分">
+          <button
+            type="button"
+            className="terminal-pane__btn"
+            aria-label="向右拆分"
+            onClick={handleSplitH}
+          >
+            <PanelRight size={13} />
+          </button>
+        </Tooltip>
+        <Tooltip content="向下拆分">
+          <button
+            type="button"
+            className="terminal-pane__btn"
+            aria-label="向下拆分"
+            onClick={handleSplitV}
+          >
+            <PanelBottom size={13} />
+          </button>
+        </Tooltip>
+        {closeable && (
+          <Tooltip content="关闭面板">
+            <button
+              type="button"
+              className="terminal-pane__btn"
+              aria-label="关闭面板"
+              onClick={handleClose}
+            >
+              <X size={13} />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+      <div className="terminal-pane__body">
+        {leaf.kind === 'terminal' ? (
+          <TerminalTab
+            sessionId={leaf.stableSessionId}
+            active={sessionActive}
+            focused={focused}
+            shell={leaf.shell ?? ''}
+            label={leaf.title}
+            cwd={leaf.cwd}
+            serverSessionId={leaf.serverSessionId}
+            onServerSessionId={onServerSessionId ? handleServerSid : undefined}
+            onTitleChange={onTitleChange ? handleTitle : undefined}
+            onOpenTerminalAt={onOpenTerminalAt}
+          />
+        ) : (
+          <EditorTab
+            filePath={leaf.filePath ?? ''}
+            active={sessionActive}
+            onDirtyChange={handleDirty}
+          />
+        )}
+      </div>
+    </div>
+  );
+});
+
+function PaneTreeView({
+  tabId,
   root,
   sessionActive,
   activePaneId,
@@ -40,76 +154,25 @@ export default function PaneTreeView({
 }: PaneTreeViewProps) {
   const leafCount = collectLeaves(root).length;
   const showFocus = leafCount > 1;
+  const closeable = leafCount > 1;
 
-  const renderLeaf = (leaf: PaneLeaf): ReactNode => {
-    const focused = leaf.id === activePaneId;
-    return (
-      <div
-        className="terminal-pane"
-        data-kind={leaf.kind}
-        data-closeable={leafCount > 1 ? 'true' : 'false'}
-        data-focused={showFocus && focused ? 'true' : 'false'}
-        onMouseDownCapture={() => onFocusPane(leaf.id)}
-      >
-        <div className="terminal-pane__toolbar">
-          <Tooltip content="向右拆分">
-            <button
-              type="button"
-              className="terminal-pane__btn"
-              aria-label="向右拆分"
-              onClick={() => onSplitPane(leaf.id, 'horizontal')}
-            >
-              <PanelRight size={13} />
-            </button>
-          </Tooltip>
-          <Tooltip content="向下拆分">
-            <button
-              type="button"
-              className="terminal-pane__btn"
-              aria-label="向下拆分"
-              onClick={() => onSplitPane(leaf.id, 'vertical')}
-            >
-              <PanelBottom size={13} />
-            </button>
-          </Tooltip>
-          {leafCount > 1 && (
-            <Tooltip content="关闭面板">
-              <button
-                type="button"
-                className="terminal-pane__btn"
-                aria-label="关闭面板"
-                onClick={() => onClosePane(leaf.id)}
-              >
-                <X size={13} />
-              </button>
-            </Tooltip>
-          )}
-        </div>
-        <div className="terminal-pane__body">
-          {leaf.kind === 'terminal' ? (
-            <TerminalTab
-              sessionId={leaf.stableSessionId}
-              active={sessionActive}
-              focused={focused}
-              shell={leaf.shell ?? ''}
-              label={leaf.title}
-              cwd={leaf.cwd}
-              serverSessionId={leaf.serverSessionId}
-              onServerSessionId={onServerSessionId ? (sid) => onServerSessionId(leaf.id, sid) : undefined}
-              onTitleChange={onTitleChange ? (t) => onTitleChange(leaf.id, t) : undefined}
-              onOpenTerminalAt={onOpenTerminalAt}
-            />
-          ) : (
-            <EditorTab
-              filePath={leaf.filePath ?? ''}
-              active={sessionActive}
-              onDirtyChange={(d) => onDirtyChange(leaf.id, d)}
-            />
-          )}
-        </div>
-      </div>
-    );
-  };
+  const renderLeaf = (leaf: PaneLeaf): ReactNode => (
+    <PaneLeafView
+      tabId={tabId}
+      leaf={leaf}
+      sessionActive={sessionActive}
+      focused={leaf.id === activePaneId}
+      showFocus={showFocus}
+      closeable={closeable}
+      onFocusPane={onFocusPane}
+      onSplitPane={onSplitPane}
+      onClosePane={onClosePane}
+      onDirtyChange={onDirtyChange}
+      onTitleChange={onTitleChange}
+      onServerSessionId={onServerSessionId}
+      onOpenTerminalAt={onOpenTerminalAt}
+    />
+  );
 
   const renderNode = (node: PaneNode): ReactNode => {
     if (node.type === 'leaf') return renderLeaf(node);
@@ -151,3 +214,5 @@ export default function PaneTreeView({
     </div>
   );
 }
+
+export default memo(PaneTreeView);

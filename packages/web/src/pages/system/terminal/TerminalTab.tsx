@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useState, useCallback } from 'react';
+import { memo, useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import { Dropdown, Toast } from '@douyinfe/semi-ui';
 import {
   ChevronUp,
@@ -42,7 +42,7 @@ interface TerminalTabProps {
   readonly onOpenTerminalAt?: (cwd: string) => void;
 }
 
-export default function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSessionId, onServerSessionId, onTitleChange, onOpenTerminalAt }: TerminalTabProps) {
+function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSessionId, onServerSessionId, onTitleChange, onOpenTerminalAt }: TerminalTabProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const { isDark } = useThemeController();
@@ -227,17 +227,20 @@ export default function TerminalTab({ sessionId, active, focused, shell, label, 
     return () => terminalSessionStore.offSessionIdAssigned(sessionId);
   }, [sessionId]);
 
-  // OSC 7：CWD 变化 → 更新 Tab 标题
+  // OSC 7：CWD 变化 → 更新 Tab 标题；用 ref 持有回调，避免父级重渲染反复解绑重绑监听
+  const onTitleChangeCbRef = useRef(onTitleChange);
+  onTitleChangeCbRef.current = onTitleChange;
   useEffect(() => {
-    if (!onTitleChange) return;
     const baseLabel = shell || 'bash';
-    const handler = (cwd: string) => {
-      const dir = cwd.split(/[\\/]/).findLast(Boolean) ?? cwd;
-      onTitleChange(`${baseLabel}: ${dir}`);
+    const handler = (nextCwd: string) => {
+      const cb = onTitleChangeCbRef.current;
+      if (!cb) return;
+      const dir = nextCwd.split(/[\\/]/).findLast(Boolean) ?? nextCwd;
+      cb(`${baseLabel}: ${dir}`);
     };
     terminalSessionStore.onCwdChange(sessionId, handler);
     return () => terminalSessionStore.offCwdChange(sessionId);
-  }, [sessionId, shell, onTitleChange]);
+  }, [sessionId, shell]);
 
   // 同步激活态给 store：隐藏 Tab 跳过 ResizeObserver，重新激活时合帧 fit 一次
   useEffect(() => {
@@ -442,3 +445,5 @@ export default function TerminalTab({ sessionId, active, focused, shell, label, 
     </div>
   );
 }
+
+export default memo(TerminalTab);
