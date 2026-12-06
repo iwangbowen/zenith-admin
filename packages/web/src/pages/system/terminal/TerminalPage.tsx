@@ -1,15 +1,23 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Typography, Space, Dropdown, Tooltip } from '@douyinfe/semi-ui';
+import { Button, Typography, Space, Dropdown, Spin, Tooltip } from '@douyinfe/semi-ui';
 import { Plus, TerminalSquare, ChevronDown, ChevronLeft, ChevronRight, X, Settings, Server } from 'lucide-react';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
-import FileExplorer from './FileExplorer';
-import TerminalSettings from './TerminalSettings';
 import PaneTreeView from './PaneTreeView';
-import SshProfilesManager, { type SshProfile } from './SshProfilesManager';
-import SftpExplorer from './SftpExplorer';
-import DockerExplorer from './DockerExplorer';
+import type { SshProfile } from './SshProfilesManager';
 import { useTerminalPreferences } from './useTerminalPreferences';
+
+const FileExplorer = lazy(() => import('./FileExplorer'));
+const TerminalSettings = lazy(() => import('./TerminalSettings'));
+const SshProfilesManager = lazy(() => import('./SshProfilesManager'));
+const SftpExplorer = lazy(() => import('./SftpExplorer'));
+const DockerExplorer = lazy(() => import('./DockerExplorer'));
+
+const panelFallback = (
+  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+    <Spin />
+  </div>
+);
 import { usePreferences } from '@/hooks/usePreferences';
 import { useEventCallback } from '@/hooks/useEventCallback';
 import { useSideTabsTransition } from '@/layouts/admin/useSideTabsTransition';
@@ -170,6 +178,11 @@ export default function TerminalPage() {
   const [showSftp, setShowSftp] = useState(false);
   const [sftpProfile, setSftpProfile] = useState<SshProfile | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const openSettings = useCallback(() => {
+    setSettingsLoaded(true);
+    setShowSettings(true);
+  }, []);
   const [shells, setShells] = useState<TerminalShellInfo[]>([]);
   const [serverDefaultShell, setServerDefaultShell] = useState('');
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
@@ -682,7 +695,7 @@ export default function TerminalPage() {
           <Button icon={<ChevronDown size={13} />} size="small" theme="borderless" type="tertiary" title="选择 Shell 类型" />
         </Dropdown>
         {canEditTerminalPreferences && <Tooltip content="终端设置">
-          <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => setShowSettings(true)} />
+          <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
         </Tooltip>}
       </Space>
     </div>
@@ -720,7 +733,7 @@ export default function TerminalPage() {
               <Button icon={<ChevronDown size={13} />} size="small" theme="borderless" type="tertiary" title="选择 Shell 类型" />
             </Dropdown>
             {canEditTerminalPreferences && <Tooltip content="终端设置">
-              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => setShowSettings(true)} />
+              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
             </Tooltip>}
             {canEditPreference('terminal.tabCollapsed') && <Tooltip content="折叠标签栏">
               <Button
@@ -780,7 +793,7 @@ export default function TerminalPage() {
               <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} />
             </Tooltip>
             {canEditTerminalPreferences && <Tooltip content="终端设置" position="left">
-              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => setShowSettings(true)} />
+              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
             </Tooltip>}
           </div>
         )}
@@ -791,7 +804,7 @@ export default function TerminalPage() {
               <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} />
             </Tooltip>
             {canEditTerminalPreferences && <Tooltip content="终端设置" position="right">
-              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => setShowSettings(true)} />
+              <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
             </Tooltip>}
           </div>
         )}
@@ -803,22 +816,30 @@ export default function TerminalPage() {
     <div ref={terminalContentRef} style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative', background: 'var(--color-content-bg)' }}>
       {showExplorer && (
         <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)' }}>
-          <FileExplorer active={showExplorer} onOpenFile={openEditor} onOpenTerminalAt={openTerminalAt} />
+          <Suspense fallback={panelFallback}>
+            <FileExplorer active={showExplorer} onOpenFile={openEditor} onOpenTerminalAt={openTerminalAt} />
+          </Suspense>
         </div>
       )}
       {showSshProfiles && (
         <div style={{ width: 240, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <SshProfilesManager onConnect={handleSshConnect} onBrowseSftp={openSftp} />
+          <Suspense fallback={panelFallback}>
+            <SshProfilesManager onConnect={handleSshConnect} onBrowseSftp={openSftp} />
+          </Suspense>
         </div>
       )}
       {showSftp && sftpProfile && (
         <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <SftpExplorer key={sftpProfile.id} profile={sftpProfile} onOpenFile={openEditor} />
+          <Suspense fallback={panelFallback}>
+            <SftpExplorer key={sftpProfile.id} profile={sftpProfile} onOpenFile={openEditor} />
+          </Suspense>
         </div>
       )}
       {showDocker && (
         <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <DockerExplorer active={showDocker} onOpenFile={openEditor} onAttachShell={handleDockerAttach} />
+          <Suspense fallback={panelFallback}>
+            <DockerExplorer active={showDocker} onOpenFile={openEditor} onAttachShell={handleDockerAttach} />
+          </Suspense>
         </div>
       )}
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
@@ -884,7 +905,11 @@ export default function TerminalPage() {
 
       {tabPosition === 'bottom' && horizontalTabBar}
 
-      <TerminalSettings visible={showSettings} onClose={() => setShowSettings(false)} shells={shells} />
+      {settingsLoaded && (
+        <Suspense fallback={null}>
+          <TerminalSettings visible={showSettings} onClose={() => setShowSettings(false)} shells={shells} />
+        </Suspense>
+      )}
 
       {ctxMenu && (
         <CursorContextDropdown

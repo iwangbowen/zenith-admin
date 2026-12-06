@@ -1,11 +1,18 @@
-import { memo, useCallback, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useCallback, type ReactNode } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
-import { Tooltip } from '@douyinfe/semi-ui';
+import { Spin, Tooltip } from '@douyinfe/semi-ui';
 import { PanelRight, PanelBottom, X } from 'lucide-react';
 import TerminalTab from './TerminalTab';
-import EditorTab from './EditorTab';
 import { collectLeaves, type PaneLeaf, type PaneNode, type SplitDirection } from './paneTree';
 import './terminal-split.css';
+
+const EditorTab = lazy(() => import('./EditorTab'));
+
+const editorFallback = (
+  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+    <Spin />
+  </div>
+);
 
 interface PaneTreeViewProps {
   /** 所属 tab 的标识，透传给稳定回调以避免每 tab 构造闭包 */
@@ -128,11 +135,13 @@ const PaneLeafView = memo(function PaneLeafView({
             onOpenTerminalAt={onOpenTerminalAt}
           />
         ) : (
-          <EditorTab
-            filePath={leaf.filePath ?? ''}
-            active={sessionActive}
-            onDirtyChange={handleDirty}
-          />
+          <Suspense fallback={editorFallback}>
+            <EditorTab
+              filePath={leaf.filePath ?? ''}
+              active={sessionActive}
+              onDirtyChange={handleDirty}
+            />
+          </Suspense>
         )}
       </div>
     </div>
