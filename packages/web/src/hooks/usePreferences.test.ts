@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { THEME_COLOR_OPTIONS } from '@zenith/shared/preferences';
+import { THEME_COLOR_PRESETS } from '@/lib/theme-color';
 import {
   sanitizeImportedPreferences,
 } from './usePreferences';
@@ -57,5 +59,14 @@ describe('display & behaviour preferences', () => {
     expect(sanitizeImportedPreferences({ timeDisplay: 'iso' })).toBeNull();
     expect(sanitizeImportedPreferences({ weekStart: 'saturday' })).toBeNull();
     expect(sanitizeImportedPreferences({ headerDropdownTrigger: 'focus' })).toBeNull();
+  });
+});
+
+describe('theme color presets', () => {
+  it('keeps web presets aligned with shared preference options', () => {
+    expect(THEME_COLOR_PRESETS.map((p) => ({ value: p.key, label: p.name }))).toEqual(THEME_COLOR_OPTIONS);
+    expect(sanitizeImportedPreferences({ themeColor: 'cobalt' })).toEqual({ themeColor: 'cobalt' });
+    expect(sanitizeImportedPreferences({ themeColor: '#2563eb' })).toEqual({ themeColor: '#2563eb' });
+    expect(sanitizeImportedPreferences({ themeColor: 'wechat' })).toBeNull();
   });
 });
