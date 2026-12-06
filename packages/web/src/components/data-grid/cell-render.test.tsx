@@ -1,6 +1,6 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@douyinfe/semi-ui', async () => {
   const React = await import('react');
@@ -25,6 +25,8 @@ function mockTruncation(el: Element) {
 }
 
 describe('CellContent tooltip', () => {
+  afterEach(() => cleanup());
+
   it('完整文本被截断时，悬浮展示全量内容', async () => {
     render(<CellContent value="一段会被截断的完整单元格文本" kind="text" hasFk={false} />);
 
@@ -51,5 +53,42 @@ describe('CellContent tooltip', () => {
     fireEvent.mouseEnter(text!);
     await waitFor(() => expect(document.querySelector('.dg-cell-text')).not.toBeNull());
     expect(document.querySelector('[data-testid="cell-tooltip"]')).toBeNull();
+  });
+
+  it('移动到另一个单元格时，上一个浮层立即关闭', async () => {
+    render(
+      <>
+        <CellContent value="第一个被截断的单元格文本" kind="text" hasFk={false} />
+        <CellContent value="第二个被截断的单元格文本" kind="text" hasFk={false} />
+      </>,
+    );
+
+    const cells = Array.from(document.querySelectorAll('.dg-cell-text'));
+    expect(cells).toHaveLength(2);
+    cells.forEach((el) => mockTruncation(el));
+
+    fireEvent.mouseEnter(cells[0]);
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="cell-tooltip"]')?.textContent).toContain('第一个被截断的单元格文本'),
+    );
+
+    // 不触发 mouseleave，直接进入第二个单元格，验证旧浮层被主动关闭
+    fireEvent.mouseEnter(cells[1]);
+    await waitFor(() => expect(document.querySelectorAll('[data-testid="cell-tooltip"]')).toHaveLength(1));
+    expect(document.querySelector('[data-testid="cell-tooltip"]')?.textContent).toContain('第二个被截断的单元格文本');
+  });
+
+  it('未收到 mouseenter 时，mousemove 也能展示提示', async () => {
+    render(<CellContent value="只有移动事件也能触发的完整文本" kind="text" hasFk={false} />);
+
+    const text = document.querySelector('.dg-cell-text')!;
+    mockTruncation(text);
+
+    fireEvent.mouseMove(text);
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="cell-tooltip"]')?.textContent).toContain(
+        '只有移动事件也能触发的完整文本',
+      ),
+    );
   });
 });

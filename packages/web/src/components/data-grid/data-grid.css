@@ -230,6 +230,13 @@
   word-break: break-word;
   font-size: 12px;
   line-height: 18px;
+  /* 浮层不拦截指针，否则会挡住下方单元格导致上一个提示残留 */
+  pointer-events: none;
+}
+
+/* Semi 的 portal 容器默认 pointer-events: auto，会挡住下方单元格 */
+.semi-portal-inner:has(> .dg-cell-tooltip) {
+  pointer-events: none;
 }
 
 /* 选中态：叠加主色高亮（放在 zebra/hover 之后保证优先级） */

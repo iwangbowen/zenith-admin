@@ -1,8 +1,27 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Image as SemiImage, Tooltip } from '@douyinfe/semi-ui';
 import { ArrowUpRight, Image as ImageIcon, Maximize2 } from 'lucide-react';
 import type { CellKind } from './grid-format';
 import { displayValue, hasDetail, isImageUrl } from './grid-format';
+
+interface TooltipOwner {
+  close: () => void;
+}
+
+/**
+ * 悬浮提示全局单例：指针在两格之间移动时，浏览器可能漏发 mouseleave，
+ * 因此任一单元格开始悬浮就主动关掉上一个，保证同一时刻只存在一个浮层。
+ */
+let activeTooltipOwner: TooltipOwner | null = null;
+
+function activateTooltip(owner: TooltipOwner) {
+  if (activeTooltipOwner && activeTooltipOwner !== owner) activeTooltipOwner.close();
+  activeTooltipOwner = owner;
+}
+
+function releaseTooltip(owner: TooltipOwner) {
+  if (activeTooltipOwner === owner) activeTooltipOwner = null;
+}
 
 interface CellContentProps {
   value: unknown;
@@ -17,6 +36,28 @@ export const CellContent = memo(function CellContent({ value, kind, hasFk, onDet
   const [previewVisible, setPreviewVisible] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const textRef = useRef<HTMLSpanElement>(null);
+  const ownerRef = useRef<TooltipOwner | null>(null);
+  // owner 只创建一次；close 通过稳定的 setState 关闭自身浮层
+  ownerRef.current ??= { close: () => setActiveTooltip(null) };
+  const owner = ownerRef.current;
+
+  useEffect(() => () => releaseTooltip(owner), [owner]);
+
+  // 滚动或滚轮时锚点会失效，直接收起当前提示
+  useEffect(() => {
+    if (!activeTooltip) return;
+    const close = () => {
+      setActiveTooltip(null);
+      releaseTooltip(owner);
+    };
+    window.addEventListener('wheel', close, { passive: true });
+    document.addEventListener('scroll', close, true);
+    return () => {
+      window.removeEventListener('wheel', close);
+      document.removeEventListener('scroll', close, true);
+    };
+  }, [activeTooltip, owner]);
+
   let body: React.ReactNode;
   if (value === null || value === undefined) {
     body = <span className="dg-null">NULL</span>;
@@ -34,11 +75,24 @@ export const CellContent = memo(function CellContent({ value, kind, hasFk, onDet
   const fullText = value === null || value === undefined ? '' : displayValue(value, kind);
 
   const handleTextEnter = (e: React.MouseEvent<HTMLSpanElement>) => {
-    // 拖选单元格时不要弹出提示
-    if (e.buttons !== 0) return;
+    // 拖选单元格时收起提示
+    if (e.buttons !== 0) {
+      setActiveTooltip(null);
+      releaseTooltip(owner);
+      return;
+    }
+    // 当前已是本单元格的浮层，无需重复测量
+    if (activeTooltipOwner === owner) return;
+    // 进入任意单元格先关掉上一个浮层，避免快速移动时残留
+    activateTooltip(owner);
     const el = textRef.current;
     if (!el || !fullText) return;
     if (el.scrollWidth > el.clientWidth + 1) setActiveTooltip(fullText);
+  };
+
+  const handleTextLeave = () => {
+    setActiveTooltip(null);
+    releaseTooltip(owner);
   };
 
   const textNode = (
@@ -47,7 +101,8 @@ export const CellContent = memo(function CellContent({ value, kind, hasFk, onDet
       className="dg-cell-text"
       tabIndex={-1}
       onMouseEnter={handleTextEnter}
-      onMouseLeave={() => setActiveTooltip(null)}
+      onMouseMove={handleTextEnter}
+      onMouseLeave={handleTextLeave}
     >
       {body}
     </span>
