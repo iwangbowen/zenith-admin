@@ -161,6 +161,10 @@ export default function TerminalTab({ sessionId, active, focused, shell, label, 
   const searchVisibleRef = useRef(searchVisible);
   searchVisibleRef.current = searchVisible;
 
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const statusBarMountedRef = useRef(false);
+
   // mount / sessionId 变化时：创建或复用 session → attach → 注册 Ctrl+F 拦截器
   useEffect(() => {
     const container = containerRef.current;
@@ -177,7 +181,7 @@ export default function TerminalTab({ sessionId, active, focused, shell, label, 
         });
       }
       if (!cancelled) {
-        terminalSessionStore.attach(sessionId, container);
+        terminalSessionStore.attach(sessionId, container, activeRef.current);
         // 拦截器必须在 session 创建后才能注册
         terminalSessionStore.attachCustomKeyEventHandler(sessionId, (e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
@@ -235,12 +239,9 @@ export default function TerminalTab({ sessionId, active, focused, shell, label, 
     return () => terminalSessionStore.offCwdChange(sessionId);
   }, [sessionId, shell, onTitleChange]);
 
-  // tab 切换激活时重新 fit
-
+  // 同步激活态给 store：隐藏 Tab 跳过 ResizeObserver，重新激活时合帧 fit 一次
   useEffect(() => {
-    if (active) {
-      terminalSessionStore.refit(sessionId);
-    }
+    terminalSessionStore.setActive(sessionId, active);
   }, [active, sessionId]);
 
   useEffect(() => terminalSessionStore.subscribeStatus(sessionId, setStatus), [sessionId]);
@@ -257,13 +258,19 @@ export default function TerminalTab({ sessionId, active, focused, shell, label, 
     if (!root) return;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      setCompactStatus(width < 520 || height < 180);
+      if (width === 0 || height === 0) return;
+      const next = width < 520 || height < 180;
+      setCompactStatus((prev) => (prev === next ? prev : next));
     });
     observer.observe(root);
     return () => observer.disconnect();
   }, [showStatusBar]);
 
   useEffect(() => {
+    if (!statusBarMountedRef.current) {
+      statusBarMountedRef.current = true;
+      return;
+    }
     terminalSessionStore.refit(sessionId);
   }, [sessionId, showStatusBar, compactStatus]);
 

@@ -69,6 +69,26 @@ export interface TerminalStatusSnapshot {
 type TerminalStatusListener = (snapshot: TerminalStatusSnapshot) => void;
 
 const MAX_RECONNECT_ATTEMPTS = 8;
+/** 拖拽分屏 / 缩放窗口期间防抖上报 PTY 尺寸，避免高频 SIGWINCH */
+const WS_RESIZE_DEBOUNCE_MS = 80;
+
+function statusSnapshotEquals(a: TerminalStatusSnapshot | null, b: TerminalStatusSnapshot): boolean {
+  if (!a) return false;
+  return (
+    a.connectionState === b.connectionState
+    && a.shell === b.shell
+    && a.cwd === b.cwd
+    && a.cols === b.cols
+    && a.rows === b.rows
+    && a.recordingEnabled === b.recordingEnabled
+    && a.recordingActive === b.recordingActive
+    && a.reconnectAttempts === b.reconnectAttempts
+    && a.reconnectMaxAttempts === b.reconnectMaxAttempts
+    && a.reconnectNextAt === b.reconnectNextAt
+    && a.reconnectDelayMs === b.reconnectDelayMs
+    && a.message === b.message
+  );
+}
 
 interface SessionState {
   term: Terminal;
@@ -84,7 +104,13 @@ interface SessionState {
   /** 选中文字自动复制（xterm v6 无内置选项，手动监听）*/
   copyOnSelect: boolean;
   container: HTMLDivElement;
+  attachedParent: HTMLDivElement | null;
+  active: boolean;
   resizeObserver: ResizeObserver | null;
+  fitRafId: number | null;
+  resizeSendTimer: ReturnType<typeof setTimeout> | null;
+  lastSentSize: { cols: number; rows: number } | null;
+  lastSnapshot: TerminalStatusSnapshot | null;
   recording: {
     startTime: number;
     events: [number, 'o' | 'i', string][];
@@ -187,7 +213,43 @@ class TerminalSessionStore {
     const listeners = this.statusListeners.get(sessionId);
     if (!listeners || listeners.size === 0) return;
     const snapshot = this.snapshot(session);
+    if (statusSnapshotEquals(session.lastSnapshot, snapshot)) return;
+    session.lastSnapshot = snapshot;
     listeners.forEach((listener) => listener(snapshot));
+  }
+
+  private scheduleFit(sessionId: string): void {
+    const session = this.sessions.get(sessionId);
+    if (!session || !session.active || !session.attachedParent) return;
+    if (session.fitRafId !== null) return;
+    session.fitRafId = requestAnimationFrame(() => {
+      session.fitRafId = null;
+      const parent = session.attachedParent;
+      if (!session.active || !parent || parent.clientWidth === 0 || parent.clientHeight === 0) return;
+      try {
+        session.fitAddon.fit();
+      } catch {
+        /* 面板卸载瞬间忽略 */
+      }
+      this.notifyStatus(sessionId);
+    });
+  }
+
+  private sendResizeToServer(session: SessionState, cols: number, rows: number, immediate = false): void {
+    if (session.resizeSendTimer !== null) {
+      clearTimeout(session.resizeSendTimer);
+      session.resizeSendTimer = null;
+    }
+    const flush = () => {
+      session.resizeSendTimer = null;
+      const currentWs = session.ws;
+      if (currentWs.readyState !== WebSocket.OPEN) return;
+      if (session.lastSentSize && session.lastSentSize.cols === cols && session.lastSentSize.rows === rows) return;
+      session.lastSentSize = { cols, rows };
+      currentWs.send(JSON.stringify({ type: 'terminal:resize', cols, rows }));
+    };
+    if (immediate) flush();
+    else session.resizeSendTimer = setTimeout(flush, WS_RESIZE_DEBOUNCE_MS);
   }
 
   private updateCwd(sessionId: string, session: SessionState, cwd: string): void {
@@ -278,7 +340,13 @@ class TerminalSessionStore {
       cwd,
       serverSessionId: options.serverSessionId,
       container,
+      attachedParent: null,
+      active: true,
       resizeObserver: null,
+      fitRafId: null,
+      resizeSendTimer: null,
+      lastSentSize: null,
+      lastSnapshot: null,
       recording: null,
       recordingEnabled,
       copyOnSelect: options.copyOnSelect ?? true,
@@ -316,10 +384,7 @@ class TerminalSessionStore {
     });
 
     term.onResize(({ cols, rows }) => {
-      const currentWs = session.ws;
-      if (currentWs.readyState === WebSocket.OPEN) {
-        currentWs.send(JSON.stringify({ type: 'terminal:resize', cols, rows }));
-      }
+      this.sendResizeToServer(session, cols, rows);
       this.notifyStatus(sessionId);
     });
   }
@@ -337,8 +402,9 @@ class TerminalSessionStore {
       session.reconnect.delayMs = 0;
       session.connectionState = 'connected';
       session.statusMessage = undefined;
+      session.lastSentSize = null;
       const { cols, rows } = term;
-      ws.send(JSON.stringify({ type: 'terminal:resize', cols, rows }));
+      this.sendResizeToServer(session, cols, rows, true);
       // 仅在系统配置启用录屏时初始化录制状态
       if (session.recordingEnabled && !session.recording) {
         session.recording = { startTime: Date.now(), events: [], cols, rows };
@@ -490,28 +556,40 @@ class TerminalSessionStore {
 
   /**
    * 将 session 的 xterm 容器挂载到 React 管理的 div 内，
-   * 并设置 ResizeObserver 监听尺寸变化以自动 fit。
+   * 并设置 ResizeObserver 监听尺寸变化以按帧合并自动 fit。
    */
-  attach(sessionId: string, parent: HTMLDivElement): void {
+  attach(sessionId: string, parent: HTMLDivElement, active = true): void {
     const session = this.sessions.get(sessionId);
     if (!session) return;
 
+    session.attachedParent = parent;
+    session.active = active;
     // DOM appendChild 自动将容器从当前父节点移入新父节点
     parent.appendChild(session.container);
 
-    // 重新绑定 ResizeObserver 到新父节点
+    // 重新绑定 ResizeObserver 到新父节点：按帧合并，隐藏或零尺寸时跳过
     session.resizeObserver?.disconnect();
-    session.resizeObserver = new ResizeObserver(() => {
-      session.fitAddon.fit();
-      this.notifyStatus(sessionId);
+    session.resizeObserver = new ResizeObserver(([entry]) => {
+      if (!session.active) return;
+      if (entry && (entry.contentRect.width === 0 || entry.contentRect.height === 0)) return;
+      this.scheduleFit(sessionId);
     });
     session.resizeObserver.observe(parent);
 
-    // 延迟一帧 fit，确保布局已稳定
-    setTimeout(() => {
-      session.fitAddon.fit();
-      this.notifyStatus(sessionId);
-    }, 0);
+    if (active) this.scheduleFit(sessionId);
+  }
+
+  /** 更新所属 Tab 激活态：隐藏期间跳过 ResizeObserver，重新激活时补一次合帧 fit */
+  setActive(sessionId: string, active: boolean): void {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.active === active) return;
+    session.active = active;
+    if (active) {
+      this.scheduleFit(sessionId);
+    } else if (session.fitRafId !== null) {
+      cancelAnimationFrame(session.fitRafId);
+      session.fitRafId = null;
+    }
   }
 
   /**
@@ -526,6 +604,11 @@ class TerminalSessionStore {
     const session = this.sessions.get(sessionId);
     if (!session) return;
 
+    session.attachedParent = null;
+    if (session.fitRafId !== null) {
+      cancelAnimationFrame(session.fitRafId);
+      session.fitRafId = null;
+    }
     session.resizeObserver?.disconnect();
     session.resizeObserver = null;
     this.getHiddenRoot().appendChild(session.container);
@@ -563,6 +646,15 @@ class TerminalSessionStore {
       clearTimeout(session.reconnect.timer);
       session.reconnect.timer = null;
     }
+    if (session.fitRafId !== null) {
+      cancelAnimationFrame(session.fitRafId);
+      session.fitRafId = null;
+    }
+    if (session.resizeSendTimer !== null) {
+      clearTimeout(session.resizeSendTimer);
+      session.resizeSendTimer = null;
+    }
+    session.attachedParent = null;
     session.resizeObserver?.disconnect();
     // 通知服务端明确关闭 PTY（保活 5 min 后由服务端自动销毁的预防措施）
     if (session.ws.readyState === WebSocket.OPEN) {
@@ -577,17 +669,12 @@ class TerminalSessionStore {
     this.sessions.delete(sessionId);
   }
 
-  /** 触发 fit（用于 tab 切换激活时） */
+  /** 触发合帧 fit（用于状态栏显隐等局部布局变化） */
   refit(sessionId: string): void {
-    const session = this.sessions.get(sessionId);
-    if (!session) return;
-    setTimeout(() => {
-      session.fitAddon.fit();
-      this.notifyStatus(sessionId);
-    }, 50);
+    this.scheduleFit(sessionId);
   }
 
-  /** 更新终端外观选项，不重建 WebSocket */
+  /** 更新终端外观选项，不重建 WebSocket；仅字号/字体/行高等几何属性变更时才触发 fit */
   updateOptions(
     sessionId: string,
     opts: {
@@ -608,20 +695,36 @@ class TerminalSessionStore {
   ): void {
     const session = this.sessions.get(sessionId);
     if (!session) return;
+    let geometryChanged = false;
     if (opts.theme !== undefined) session.term.options.theme = toXtermTheme(opts.theme);
-    if (opts.fontSize !== undefined) session.term.options.fontSize = opts.fontSize;
-    if (opts.fontFamily !== undefined) session.term.options.fontFamily = opts.fontFamily;
-    if (opts.lineHeight !== undefined) session.term.options.lineHeight = opts.lineHeight;
+    if (opts.fontSize !== undefined && session.term.options.fontSize !== opts.fontSize) {
+      session.term.options.fontSize = opts.fontSize;
+      geometryChanged = true;
+    }
+    if (opts.fontFamily !== undefined && session.term.options.fontFamily !== opts.fontFamily) {
+      session.term.options.fontFamily = opts.fontFamily;
+      geometryChanged = true;
+    }
+    if (opts.lineHeight !== undefined && session.term.options.lineHeight !== opts.lineHeight) {
+      session.term.options.lineHeight = opts.lineHeight;
+      geometryChanged = true;
+    }
     if (opts.scrollback !== undefined) session.term.options.scrollback = opts.scrollback;
     if (opts.cursorStyle !== undefined) session.term.options.cursorStyle = opts.cursorStyle;
     if (opts.cursorBlink !== undefined) session.term.options.cursorBlink = opts.cursorBlink;
     if (opts.copyOnSelect !== undefined) session.copyOnSelect = opts.copyOnSelect;
     if (opts.fastScrollSensitivity !== undefined) session.term.options.fastScrollSensitivity = opts.fastScrollSensitivity;
-    if (opts.letterSpacing !== undefined) session.term.options.letterSpacing = opts.letterSpacing;
-    if (opts.fontWeight !== undefined) session.term.options.fontWeight = opts.fontWeight as ITerminalOptions['fontWeight'];
+    if (opts.letterSpacing !== undefined && session.term.options.letterSpacing !== opts.letterSpacing) {
+      session.term.options.letterSpacing = opts.letterSpacing;
+      geometryChanged = true;
+    }
+    if (opts.fontWeight !== undefined && session.term.options.fontWeight !== opts.fontWeight) {
+      session.term.options.fontWeight = opts.fontWeight as ITerminalOptions['fontWeight'];
+      geometryChanged = true;
+    }
     if (opts.rightClickSelectsWord !== undefined) session.term.options.rightClickSelectsWord = opts.rightClickSelectsWord;
     if (opts.minimumContrastRatio !== undefined) session.term.options.minimumContrastRatio = opts.minimumContrastRatio;
-    session.fitAddon.fit();
+    if (geometryChanged) this.scheduleFit(sessionId);
   }
 
   // ── 搜索 ──────────────────────────────────────────────────────────────────
