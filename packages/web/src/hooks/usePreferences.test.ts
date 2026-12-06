@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_COLOR_OPTIONS } from '@zenith/shared/preferences';
+import { TERMINAL_DARK_THEMES, TERMINAL_LIGHT_THEMES, THEME_COLOR_OPTIONS } from '@zenith/shared/preferences';
 import { THEME_COLOR_PRESETS } from '@/lib/theme-color';
+import { DARK_THEMES, LIGHT_THEMES } from '@/pages/system/terminal/themes';
 import {
   sanitizeImportedPreferences,
 } from './usePreferences';
@@ -68,5 +69,15 @@ describe('theme color presets', () => {
     expect(sanitizeImportedPreferences({ themeColor: 'cobalt' })).toEqual({ themeColor: 'cobalt' });
     expect(sanitizeImportedPreferences({ themeColor: '#2563eb' })).toEqual({ themeColor: '#2563eb' });
     expect(sanitizeImportedPreferences({ themeColor: 'wechat' })).toBeNull();
+  });
+});
+
+describe('terminal theme presets', () => {
+  it('keeps dark and light terminal themes aligned with shared options', () => {
+    expect(DARK_THEMES.map((t) => ({ value: t.id, label: t.name }))).toEqual(TERMINAL_DARK_THEMES);
+    expect(LIGHT_THEMES.map((t) => ({ value: t.id, label: t.name }))).toEqual(TERMINAL_LIGHT_THEMES);
+    expect(sanitizeImportedPreferences({ terminal: { themeDark: 'vesper', themeLight: 'tokyo-day' } })).toEqual({
+      terminal: { themeDark: 'vesper', themeLight: 'tokyo-day' },
+    });
   });
 });

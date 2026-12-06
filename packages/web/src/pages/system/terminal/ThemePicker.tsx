@@ -34,8 +34,6 @@ function ThemeCard({
     theme.cyan,
     theme.blue,
     theme.magenta,
-    theme.brightRed,
-    theme.brightGreen,
   ];
 
   const borderColor = selected
