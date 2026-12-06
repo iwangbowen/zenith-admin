@@ -49,6 +49,9 @@ import { TerminalPanelButton, TerminalTabIcon, type TerminalPanelKey } from './T
 
 const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
 
+/** 侧栏（文件 / SSH / SFTP / Docker）统一宽度，避免切换面板时终端区宽度跳变 */
+const SIDE_PANEL_WIDTH = 260;
+
 interface Session {
   id: string;
   root: PaneNode;
@@ -815,28 +818,28 @@ export default function TerminalPage() {
   const contentArea = (
     <div ref={terminalContentRef} style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative', background: 'var(--color-content-bg)' }}>
       {showExplorer && (
-        <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)' }}>
+        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)' }}>
           <Suspense fallback={panelFallback}>
             <FileExplorer active={showExplorer} onOpenFile={openEditor} onOpenTerminalAt={openTerminalAt} />
           </Suspense>
         </div>
       )}
       {showSshProfiles && (
-        <div style={{ width: 240, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <Suspense fallback={panelFallback}>
             <SshProfilesManager onConnect={handleSshConnect} onBrowseSftp={openSftp} />
           </Suspense>
         </div>
       )}
       {showSftp && sftpProfile && (
-        <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <Suspense fallback={panelFallback}>
             <SftpExplorer key={sftpProfile.id} profile={sftpProfile} onOpenFile={openEditor} />
           </Suspense>
         </div>
       )}
       {showDocker && (
-        <div style={{ width: 260, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ width: SIDE_PANEL_WIDTH, flexShrink: 0, borderRight: '1px solid var(--semi-color-border)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <Suspense fallback={panelFallback}>
             <DockerExplorer active={showDocker} onOpenFile={openEditor} onAttachShell={handleDockerAttach} />
           </Suspense>
