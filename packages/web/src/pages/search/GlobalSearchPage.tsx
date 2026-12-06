@@ -1,5 +1,6 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDebouncedValue } from '@tanstack/react-pacer';
 import { Button, Empty, Input, List, Select, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { Search, Bookmark } from 'lucide-react';
 import { globalSearchTypes, SEARCH_TYPE_ENTITY_TYPES, supportsEntityRelations, type CanonicalEntityRef, type GlobalSearchType } from '@zenith/shared/platform';
@@ -9,17 +10,25 @@ import { renderLucideIcon } from '@/utils/icons';
 import { GLOBAL_SEARCH_TYPE_LABELS, GLOBAL_SEARCH_TYPE_OPTIONS, isSafeInternalSearchRoute } from '@/utils/global-search';
 import { trackEvent } from '@/utils/tracker';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
+import type { SearchHistoryEntry } from './search-history';
+import { normalizeSearchHistoryEntry, pushSearchHistory, sanitizeSearchHistory } from './search-history';
 
 const TYPE_LABELS = GLOBAL_SEARCH_TYPE_LABELS;
 const TYPE_OPTIONS = GLOBAL_SEARCH_TYPE_OPTIONS;
 const SAVED_KEY = 'zenith:global-search:saved';
 const RECENT_KEY = 'zenith:global-search:recent';
-type SavedSearch = { q: string; type?: GlobalSearchType; label: string };
+/** 输入停顿多久后才写入最近搜索，避免把 ad / adm / admi 等中间态逐条记录下来。 */
+const RECENT_SETTLE_DELAY = 700;
+type SavedSearch = SearchHistoryEntry;
 
 function loadStored(key: string): SavedSearch[] {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown;
-    return Array.isArray(value) ? value.filter((item): item is SavedSearch => !!item && typeof item === 'object' && typeof (item as SavedSearch).q === 'string') : [];
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item) => {
+      const entry = normalizeSearchHistoryEntry(item);
+      return entry ? [entry] : [];
+    });
   } catch { return []; }
 }
 
@@ -42,9 +51,10 @@ export default function GlobalSearchPage() {
   const [limit, setLimit] = useState(10);
   const [sort, setSort] = useState<'relevance' | 'type'>('relevance');
   const [saved, setSaved] = useState<SavedSearch[]>(() => loadStored(SAVED_KEY));
-  const [recent, setRecent] = useState<SavedSearch[]>(() => loadStored(RECENT_KEY));
+  const [recent, setRecent] = useState<SavedSearch[]>(() => sanitizeSearchHistory(loadStored(RECENT_KEY)));
   const search = useGlobalSearch(draft, true, type ? [type] : undefined, limit);
   const query = draft.trim();
+  const [settledQuery] = useDebouncedValue(query, { wait: RECENT_SETTLE_DELAY });
   const urlType = searchParams.get('type');
   const urlQuery = searchParams.get('q') ?? '';
 
@@ -65,15 +75,25 @@ export default function GlobalSearchPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQuery, urlType]);
 
-  // recent 是本地历史快照，刻意不作为依赖，避免写入历史后重复触发当前查询。
+  // recent 通过函数式更新写入，避免闭包持有旧快照导致同一条查询被重复记录。
+  const recordRecent = useCallback((value: string, valueType?: GlobalSearchType) => {
+    setRecent((prev) => pushSearchHistory(prev, { q: value, type: valueType }));
+  }, []);
+
+  // 仅当输入停顿且结果已返回时记入历史，不再把 ad / adm / admi 等中间态逐条写入。
+  useEffect(() => {
+    if (settledQuery !== query || query.length < 2 || !search.data) return;
+    recordRecent(query, type);
+  }, [query, settledQuery, type, search.data, recordRecent]);
+
   useEffect(() => {
     setLimit(10);
-    if (query.length < 2 || !search.data) return;
-    const next = [{ q: query, type, label: `${query}${type ? ` · ${TYPE_LABELS[type]}` : ''}` }, ...recent.filter((item) => item.q !== query || item.type !== type)].slice(0, 10);
-    setRecent(next);
-    persistStored(RECENT_KEY, next);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, type, search.data]);
+  }, [query, type]);
+
+  // 历史变化即落盘：首次挂载也会写回一次，顺带清理旧版本遗留的重复项与输入中间态。
+  useEffect(() => {
+    persistStored(RECENT_KEY, recent);
+  }, [recent]);
 
   const results = useMemo(() => {
     const list = [...(search.data?.results ?? [])];
@@ -82,9 +102,9 @@ export default function GlobalSearchPage() {
   }, [search.data?.results, sort]);
 
   function saveCurrent() {
-    const q = draft.trim();
-    if (!q) return;
-    const next = [{ q, type, label: `${q}${type ? ` · ${TYPE_LABELS[type]}` : ''}` }, ...saved.filter((item) => item.q !== q || item.type !== type)].slice(0, 10);
+    const entry = normalizeSearchHistoryEntry({ q: draft.trim(), type });
+    if (!entry) return;
+    const next = [entry, ...saved.filter((item) => item.q !== entry.q || item.type !== entry.type)].slice(0, 10);
     setSaved(next);
     persistStored(SAVED_KEY, next);
   }
@@ -96,14 +116,11 @@ export default function GlobalSearchPage() {
   }
 
   function removeRecent(item: SavedSearch) {
-    const next = recent.filter((candidate) => candidate !== item);
-    setRecent(next);
-    persistStored(RECENT_KEY, next);
+    setRecent((prev) => prev.filter((candidate) => candidate !== item));
   }
 
   function clearRecent() {
     setRecent([]);
-    persistStored(RECENT_KEY, []);
   }
 
   return (
@@ -114,7 +131,7 @@ export default function GlobalSearchPage() {
       </div>
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <Input prefix={<Search size={16} />} value={draft} onChange={setDraft} onEnterPress={() => setDraft(draft.trim())} placeholder="全局搜索" showClear style={{ width: 420 }} />
+        <Input prefix={<Search size={16} />} value={draft} onChange={setDraft} onEnterPress={() => { const next = draft.trim(); setDraft(next); if (next.length >= 2) recordRecent(next, type); }} placeholder="全局搜索" showClear style={{ width: 420 }} />
         <Select placeholder="全部类型" value={type} onChange={(value) => setType(value as GlobalSearchType | undefined)} optionList={TYPE_OPTIONS} showClear style={{ width: 160 }} />
         <Select value={sort} onChange={(value) => setSort(value as 'relevance' | 'type')} optionList={[{ value: 'relevance', label: '按相关性' }, { value: 'type', label: '按类型' }]} style={{ width: 130 }} />
         <Button icon={<Bookmark size={14} />} onClick={saveCurrent} disabled={!query}>保存条件</Button>
@@ -155,6 +172,7 @@ export default function GlobalSearchPage() {
             key={`${item.type}-${item.id}`}
             onClick={() => {
               if (!isSafeInternalSearchRoute(item.route)) return;
+              recordRecent(query, type);
               trackEvent('global_search_result_click', { source: 'search-center', type: item.type });
               navigate(item.route);
             }}
