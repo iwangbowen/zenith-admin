@@ -2,7 +2,7 @@ import { reportDeliveryRunContract } from '@zenith/shared/report';
 import { SUPER_ADMIN_CODE } from '@zenith/shared/identity';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
-import { and, desc, eq, gte, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { CronExpressionParser } from 'cron-parser';
 import * as z from 'zod';
@@ -250,7 +250,9 @@ export async function listDeliveryRuns(query: QueryOutputOf<typeof reportDeliver
       .from(reportDeliveryRuns)
       .leftJoin(users, eq(users.id, reportDeliveryRuns.acknowledgedBy))
       .where(where)
-      .orderBy(desc(reportDeliveryRuns.id)).$dynamic(), page, pageSize),
+      .orderBy(query.sortBy
+        ? (query.sortOrder === 'asc' ? asc(reportDeliveryRuns.startedAt) : desc(reportDeliveryRuns.startedAt))
+        : desc(reportDeliveryRuns.id)).$dynamic(), page, pageSize),
   ]);
   const runIds = rows.map((item) => item.row.id);
   const attemptsMap = includeAttempts ? await listAttemptsForRunIds(runIds) : new Map<number, ReportDeliveryAttempt[]>();

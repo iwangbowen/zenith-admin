@@ -10,7 +10,7 @@ import ExportButton from '@/components/ExportButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, useRowSelection } from '@/components/list-page';
 import AppModal from '@/components/AppModal';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { formatDateRangeForApi } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
 import { useMySettings } from '@/hooks/queries/settings-projections';
@@ -66,16 +66,19 @@ export default function FeedbacksPage() {
 
   // ─── 批量选择 ──────────────────────────────────────────────────────────
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    setPage,
     tableProps,
     filterQuery,
   } = useListPage({
     defaults: defaultSearchParams,
     listKey: userFeedbackKeys.lists,
+    extraQuery: sort,
     useList: useUserFeedbackList,
     toQuery: (s) => ({ keyword: s.keyword, category: s.category, status: s.status, ...formatDateRangeForApi(s.dateRange) }),
     table: { rowSelection },
@@ -135,7 +138,7 @@ export default function FeedbacksPage() {
     { title: '来源页面', dataIndex: 'pagePath', width: 150, render: renderEllipsis },
     { title: '处理人', dataIndex: 'handlerNickname', width: 100, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
     { title: '处理备注', dataIndex: 'handleRemark', width: 180, render: renderEllipsis },
-    dateTimeColumn('提交时间', 'createdAt'),
+    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
       render: (v: UserFeedbackStatus) => {
@@ -223,6 +226,7 @@ export default function FeedbacksPage() {
       />
 
       <ConfigurableTable<UserFeedback>
+        onChange={(change) => changeSort(change, () => setPage(1))}
         columns={columns}
         empty="暂无反馈"
         {...tableProps}

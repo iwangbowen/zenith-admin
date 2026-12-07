@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
 import { userFeedbacks } from '../../db/schema';
@@ -79,7 +79,9 @@ export async function listUserFeedbacks(q: QueryOutputOf<typeof userFeedbackCont
         user: { columns: { nickname: true } },
         handler: { columns: { nickname: true } },
       },
-      orderBy: desc(userFeedbacks.id),
+      orderBy: q.sortBy
+        ? (q.sortOrder === 'asc' ? asc(userFeedbacks.createdAt) : desc(userFeedbacks.createdAt))
+        : desc(userFeedbacks.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

@@ -29,6 +29,8 @@ export type UserFeedback = z.infer<typeof userFeedbackSchema>;
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
 export const userFeedbackListQuery = paginationQuery.extend({
+  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按反馈 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('反馈内容'),
   category: queryEnum(USER_FEEDBACK_CATEGORIES),
   status: queryEnum(USER_FEEDBACK_STATUSES),
