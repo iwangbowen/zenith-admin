@@ -99,6 +99,9 @@ export default function QualityPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'scores', 'anomalies', 'runs'] as const, 'rules');
   const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt'] as const);
+  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(['startedAt'] as const);
+  const { sort: anomalySort, sortColumn: anomalySortColumn, changeSort: changeAnomalySort } = useServerTableSort(['createdAt'] as const);
+  const { sort: scoreSort, sortColumn: scoreSortColumn, changeSort: changeScoreSort } = useServerTableSort(['measuredAt'] as const);
   // 四个页签共用一组筛选与分页
   const defaultSearchParams: DqSearch = {};
   const {
@@ -144,11 +147,11 @@ export default function QualityPage() {
     datasetId: submitted.datasetId,
     status: submitted.anomalyStatus,
   });
-  const runsQuery = useReportDqRunList({ page, pageSize, ...runFilterQuery });
+  const runsQuery = useReportDqRunList({ page, pageSize, ...runFilterQuery, ...runSort });
   const historyQuery = useReportDqRunList({ page: 1, pageSize: 30, ruleId: historyRule?.id });
-  const anomaliesQuery = useReportDqAnomalyList({ page, pageSize, ...anomalyFilterQuery });
+  const anomaliesQuery = useReportDqAnomalyList({ page, pageSize, ...anomalyFilterQuery, ...anomalySort });
   const currentScoreQuery = useCurrentReportDqScore(submitted.datasetId, activeTab === 'scores');
-  const scoresQuery = useReportDqScoreHistory(submitted.datasetId, { page, pageSize }, activeTab === 'scores');
+  const scoresQuery = useReportDqScoreHistory(submitted.datasetId, { page, pageSize, ...scoreSort }, activeTab === 'scores');
   const saveMutation = useSaveReportDqRule();
   const deleteMutation = useDeleteReportDqRule();
   const toggleMutation = useToggleReportDqRule();
@@ -237,7 +240,7 @@ export default function QualityPage() {
     { title: '检查/失败行', width: 140, render: (_v, r) => `${r.checkedRows} / ${r.failedRows}` },
     { title: '通过率', dataIndex: 'passRate', width: 110, align: 'right', render: (v) => formatDqPassRate(v) },
     { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', render: (v) => v == null ? EMPTY_PLACEHOLDER : `${v}ms` },
-    dateTimeColumn('开始时间', 'startedAt'),
+    { ...dateTimeColumn('开始时间', 'startedAt'), ...runSortColumn('startedAt') },
     { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: (v: ReportDqRunStatus) => <Tag color={runStatusColor[v]}>{dqRunStatusLabel(v)}</Tag> },
   ];
   const anomalyColumns: ColumnProps<ReportDqAnomaly>[] = [
@@ -246,7 +249,7 @@ export default function QualityPage() {
     { title: '规则', dataIndex: 'ruleId', width: 150, render: (v: number | null, r) => renderEllipsis(v ? r.ruleName || `#${v}` : null) },
     { title: '严重度', dataIndex: 'severity', width: 90, render: (v: ReportDqAnomaly['severity']) => <Tag color={severityColor[v]}>{severityOptions.find((item) => item.value === v)?.label ?? v}</Tag> },
     { title: '详情', dataIndex: 'detail', width: 260, render: renderEllipsis },
-    dateTimeColumn('发现时间', 'createdAt'),
+    { ...dateTimeColumn('发现时间', 'createdAt'), ...anomalySortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: ReportDqAnomalyStatus) => <Tag>{REPORT_DQ_ANOMALY_STATUS_LABELS[v] ?? v}</Tag> },
     createOperationColumn<ReportDqAnomaly>({
       width: 220,
@@ -290,7 +293,7 @@ export default function QualityPage() {
       tagSize: 'small',
       popoverWidth: 260,
     }),
-    dateTimeColumn('测量时间', 'measuredAt'),
+    { ...dateTimeColumn('测量时间', 'measuredAt'), ...scoreSortColumn('measuredAt') },
   ];
 
   const datasetFilter = (
@@ -353,7 +356,7 @@ export default function QualityPage() {
               <Typography.Text type={currentScoreQuery.data.failedRules ? 'danger' : 'success'}>失败 {currentScoreQuery.data.failedRules}</Typography.Text>
             </Space>
           )}
-          <ConfigurableTable<ReportDqScore> columns={scoreColumns} {...listTableProps(scoresQuery, { pagination: buildPagination, empty: <Empty title="暂无评分历史" /> })} />
+          <ConfigurableTable<ReportDqScore> columns={scoreColumns} onChange={(change) => changeScoreSort(change, () => setPage(1))} {...listTableProps(scoresQuery, { pagination: buildPagination, empty: <Empty title="暂无评分历史" /> })} />
         </TabPane>
         <TabPane tab="质量异常" itemKey="anomalies">
           {commonToolbar(<FilterSelect
@@ -363,7 +366,7 @@ export default function QualityPage() {
             width={150}
           />)}
           {anomaliesQuery.isError && <Banner type="danger" description="质量异常加载失败" />}
-          <ConfigurableTable<ReportDqAnomaly> columns={anomalyColumns} {...listTableProps(anomaliesQuery, { pagination: buildPagination, empty: <Empty title="暂无质量异常" /> })} />
+          <ConfigurableTable<ReportDqAnomaly> columns={anomalyColumns} onChange={(change) => changeAnomalySort(change, () => setPage(1))} {...listTableProps(anomaliesQuery, { pagination: buildPagination, empty: <Empty title="暂无质量异常" /> })} />
         </TabPane>
         <TabPane tab="运行历史" itemKey="runs">
           {commonToolbar(
@@ -376,7 +379,7 @@ export default function QualityPage() {
             <ExportButton entity="report.dq-runs" query={runFilterQuery} />,
           )}
           {runsQuery.isError && <Banner type="danger" description="运行历史加载失败" />}
-          <ConfigurableTable<ReportDqRun> columns={runColumns} {...listTableProps(runsQuery, { pagination: buildPagination, empty: <Empty title="暂无运行记录" /> })} />
+          <ConfigurableTable<ReportDqRun> columns={runColumns} onChange={(change) => changeRunSort(change, () => setPage(1))} {...listTableProps(runsQuery, { pagination: buildPagination, empty: <Empty title="暂无运行记录" /> })} />
         </TabPane>
       </Tabs>
 

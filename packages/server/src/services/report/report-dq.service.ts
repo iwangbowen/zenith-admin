@@ -610,7 +610,9 @@ export async function listReportDqRuns(query: QueryOutputOf<typeof reportDqContr
     pageSize,
     table: reportDqRuns,
     where,
-    orderBy: [desc(reportDqRuns.id)],
+    orderBy: [query.sortBy
+      ? (query.sortOrder === 'asc' ? asc(reportDqRuns.startedAt) : desc(reportDqRuns.startedAt))
+      : desc(reportDqRuns.id)],
   });
   const { ruleNames, datasetNames } = await resolveDqNames(rows);
   return {
@@ -631,7 +633,7 @@ export async function listReportDqScores(datasetId: number, query: QueryOutputOf
     pageSize,
     table: reportDqScores,
     where,
-    orderBy: [desc(reportDqScores.measuredAt)],
+    orderBy: [query.sortBy && query.sortOrder === 'asc' ? asc(reportDqScores.measuredAt) : desc(reportDqScores.measuredAt)],
     map: mapReportDqScore,
   });
 }
@@ -660,7 +662,9 @@ export async function listReportDqAnomalies(query: QueryOutputOf<typeof reportDq
     pageSize,
     table: reportDqAnomalies,
     where,
-    orderBy: [desc(reportDqAnomalies.id)],
+    orderBy: [query.sortBy
+      ? (query.sortOrder === 'asc' ? asc(reportDqAnomalies.createdAt) : desc(reportDqAnomalies.createdAt))
+      : desc(reportDqAnomalies.id)],
   });
   const { ruleNames, datasetNames } = await resolveDqNames(rows);
   return {

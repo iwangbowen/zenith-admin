@@ -107,6 +107,11 @@ export const reportDqAnomalySchema = z.object({
 
 export type ReportDqAnomaly = z.infer<typeof reportDqAnomalySchema>;
 
+export const reportDqScoreListQuery = paginationQuery.extend({
+  sortBy: z.enum(['measuredAt']).optional().meta({ description: '排序字段，默认按测量时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+});
+
 export const reportDqRuleListQuery = paginationQuery.extend({
   sortBy: z.enum(['lastRunAt']).optional().meta({ description: '排序字段，默认按规则 ID 倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
@@ -116,12 +121,16 @@ export const reportDqRuleListQuery = paginationQuery.extend({
 });
 
 export const reportDqRunListQuery = paginationQuery.extend({
+  sortBy: z.enum(['startedAt']).optional().meta({ description: '排序字段，默认按运行 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   datasetId: idQuery(),
   ruleId: idQuery(),
   status: queryEnum(REPORT_DQ_RUN_STATUSES),
 });
 
 export const reportDqAnomalyListQuery = paginationQuery.extend({
+  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按异常 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   datasetId: idQuery(),
   status: queryEnum(REPORT_DQ_ANOMALY_STATUSES),
 });
@@ -135,7 +144,7 @@ export const reportDqContract = defineContract('/api/report/dq', {
   toggleRule: op.post('/rules/{id}/toggle', { access: { permission: 'report:dq:update' }, audit: '启停质量规则', params: idParam, response: reportDqRuleSchema, summary: '启停质量规则' }),
   runRule: op.post('/rules/{id}/run', { access: { permission: 'report:dq:run' }, audit: '执行质量规则', params: idParam, body: runReportDqRuleSchema, response: asyncTaskSchema, summary: '异步执行质量规则' }),
   runs: op.get('/runs', { access: { permission: 'report:dq:list' }, query: reportDqRunListQuery, response: paginated(reportDqRunSchema), summary: '质量运行历史' }),
-  scores: op.get('/datasets/{id}/scores', { access: { permission: 'report:dq:list' }, params: idParam, query: paginationQuery, response: paginated(reportDqScoreSchema), summary: '数据集质量评分历史' }),
+  scores: op.get('/datasets/{id}/scores', { access: { permission: 'report:dq:list' }, params: idParam, query: reportDqScoreListQuery, response: paginated(reportDqScoreSchema), summary: '数据集质量评分历史' }),
   currentScore: op.get('/datasets/{id}/score', { access: { permission: 'report:dq:list' }, params: idParam, response: reportDqScoreSchema.nullable(), summary: '数据集当前质量评分' }),
   anomalies: op.get('/anomalies', { access: { permission: 'report:dq:list' }, query: reportDqAnomalyListQuery, response: paginated(reportDqAnomalySchema), summary: '质量异常列表' }),
   updateAnomalyStatus: op.post('/anomalies/{id}/status', { access: { permission: 'report:dq:update' }, audit: '更新质量异常状态', params: idParam, body: updateReportDqAnomalyStatusSchema, response: reportDqAnomalySchema, summary: '确认或解决质量异常' }),
