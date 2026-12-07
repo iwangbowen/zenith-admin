@@ -25,6 +25,7 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
 import { formatDurationMs as formatDuration } from '@/utils/format';
 import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import {
   systemSchedulerKeys,
   useAcknowledgeSystemSchedulerAlert,
@@ -97,6 +98,8 @@ const defaultTaskSearch: TaskSearchParams = { keyword: '', module: undefined, ta
 const defaultRunSearch: RunSearchParams = { taskName: undefined, taskType: undefined, triggerType: undefined, status: undefined, alertStatus: undefined, timeRange: null };
 const FormUserSelect = withField(UserSelect);
 const EMPTY_TASKS: SystemSchedulerTask[] = [];
+const lastDurationSorter = numberSorter<SystemSchedulerTask>((task) => task.lastDurationMs);
+const lastAlertSorter = dateTimeSorter<SystemSchedulerTask>((task) => task.lastAlertAt);
 
 const taskTypeMap = {
   recurring: { label: '周期任务', color: 'blue' },
@@ -342,9 +345,9 @@ export default function SystemSchedulerPage() {
       width: 170,
       render: (_: unknown, record) => record.taskType === 'recurring' ? <Typography.Text code>{record.cronExpression}</Typography.Text> : <Typography.Text type="tertiary">队列消费</Typography.Text>,
     },
-    dateTimeColumn('下次执行', 'nextRunAt'),
+    dateTimeColumn('下次执行', 'nextRunAt', { sortable: true }),
     { title: '最近状态', dataIndex: 'lastRunStatus', width: 120, render: statusTag },
-    { title: '最近耗时', dataIndex: 'lastDurationMs', width: 120, align: 'right', render: formatDuration },
+    { title: '最近耗时', dataIndex: 'lastDurationMs', sorter: lastDurationSorter, width: 120, align: 'right', render: formatDuration },
     {
       title: '队列',
       align: 'right',
@@ -376,8 +379,12 @@ export default function SystemSchedulerPage() {
     {
       title: '最近告警',
       dataIndex: 'lastAlertMessage',
-      minWidth: 220,
-      render: (v: string | null) => (v ? renderEllipsis(v) : EMPTY_PLACEHOLDER),
+      sorter: lastAlertSorter,
+      minWidth: 280,
+      render: (message: string | null, task) => {
+        const summary = [formatDateTime(task.lastAlertAt), message].filter(Boolean).join(' · ');
+        return summary ? renderEllipsis(summary) : EMPTY_PLACEHOLDER;
+      },
     },
     {
       title: '留存策略',
