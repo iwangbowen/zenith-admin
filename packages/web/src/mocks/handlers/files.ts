@@ -4,6 +4,7 @@ import { FILE_BUCKET_ACCESS_SUPPORT, fileContract, fileStorageConfigContract, ge
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, notFound, nextIdFrom } from '@/mocks/utils/handlers';
+import { includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
 import { abortMockUploadSession, completeMockUploadSession, initMockUploadSession, mockUploadSessionStatus, receiveMockUploadChunk } from '@/mocks/utils/upload-sessions';
 import { mockFileStorageConfigs, STORAGE_SECRET_FIELDS, type MockFileStorageConfig } from '@/mocks/data/system';
 import { mockDateTime } from '@/mocks/utils/date';
@@ -259,8 +260,27 @@ export const filesHandlers = [
   ...mockResource(fileContract, {
     store: mockManagedFiles,
     notFound: '文件不存在',
-    keyword: (item) => [item.originalName],
-    exclude: ['removeBatch'],
+    exclude: ['list', 'removeBatch'],
+  }),
+  mock(fileContract.list, ({ query, ok, paginate }) => {
+    const { keyword, provider, fileType, startTime, endTime, sortBy, sortOrder } = query;
+    const rows = mockManagedFiles.filter((file) => {
+      const mime = file.mimeType ?? '';
+      const matchesType = !fileType || (fileType === 'document'
+        ? /^(text\/|application\/pdf)|msword|wordprocessingml|spreadsheetml|presentationml|powerpoint|excel/.test(mime)
+        : mime.startsWith(`${fileType}/`));
+      return file.visibility !== 'restricted'
+        && matchesType
+        && matchesFilter(file.provider, provider)
+        && withinDateRange(file.createdAt, startTime, endTime)
+        && includesKeyword(keyword, file.originalName, file.objectKey, file.storageName, { caseInsensitive: true });
+    });
+    const direction = sortOrder === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      const cmp = sortBy === 'size' ? a.size - b.size : a.createdAt.localeCompare(b.createdAt);
+      return cmp * direction || b.id.localeCompare(a.id);
+    });
+    return ok(paginate(rows));
   }),
 
   // 按存储配置浏览文件目录（必须放在 detail 之前）

@@ -7,10 +7,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
+import { PgDialect, QueryBuilder } from 'drizzle-orm/pg-core';
+import { fileListQuery } from '@zenith/shared/platform';
 
-const mocks = vi.hoisted(() => ({ select: vi.fn(), head: vi.fn(), hash: vi.fn(), settings: vi.fn() }));
+const mocks = vi.hoisted(() => ({ select: vi.fn(), count: vi.fn(), head: vi.fn(), hash: vi.fn(), settings: vi.fn() }));
 
-vi.mock('../../db', () => ({ db: { select: mocks.select } }));
+vi.mock('../../db', () => ({ db: { select: mocks.select, $count: mocks.count } }));
 vi.mock('../../lib/context', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/context')>(),
   currentUser: () => ({ userId: 1, tenantId: null }),
@@ -24,8 +26,8 @@ vi.mock('../../lib/file-storage', async (importOriginal) => ({
   sha256OfStorageObject: mocks.hash,
 }));
 
-import { fileStorageConfigs } from '../../db/schema';
-import { findReusableFileByHash, getStoredFileForRead } from './files.service';
+import { fileStorageConfigs, managedFiles } from '../../db/schema';
+import { findReusableFileByHash, getStoredFileForRead, listManagedFiles } from './files.service';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Chain = Record<string, any>;
@@ -52,6 +54,34 @@ function stubSelect(files: unknown[], storages: unknown[]) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+describe('文件分页排序', () => {
+  it.each([
+    [{}, 'created_at', 'desc'],
+    [{ sortBy: 'size', sortOrder: 'asc' }, 'size', 'asc'],
+    [{ sortBy: 'size', sortOrder: 'desc' }, 'size', 'desc'],
+    [{ sortBy: 'createdAt', sortOrder: 'asc' }, 'created_at', 'asc'],
+  ])('applies %j to the filtered query before pagination', async (sort, column, direction) => {
+    const qb = new QueryBuilder(new PgDialect({ casing: 'snake_case' }));
+    const selection = qb.select().from(managedFiles);
+    const emptyRows = Promise.resolve([]);
+    Object.assign(selection, { then: emptyRows.then.bind(emptyRows) });
+    mocks.select.mockReturnValueOnce({ from: () => selection }).mockReturnValueOnce({ from: () => emptyRows });
+    mocks.count.mockResolvedValue(23);
+
+    const query = fileListQuery.parse({ ...sort, page: 2, pageSize: 10, provider: 'local' });
+    await expect(listManagedFiles(query)).resolves.toMatchObject({ total: 23, page: 2, pageSize: 10 });
+
+    const { sql, params } = selection.toSQL();
+    expect(sql).toContain(`order by "managed_files"."${column}" ${direction}, "managed_files"."id" desc limit`);
+    expect(params).toEqual(expect.arrayContaining(['public', 'local']));
+    expect(params.slice(-2)).toEqual([10, 10]);
+  });
+
+  it.each([{ sortBy: 'originalName' }, { sortOrder: 'ascending' }])('rejects unsupported parameters %j', (sort) => {
+    expect(fileListQuery.safeParse(sort).success).toBe(false);
+  });
 });
 
 describe('文件重复检查', () => {

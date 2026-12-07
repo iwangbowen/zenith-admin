@@ -136,6 +136,8 @@ export async function readGeneratedManagedFile(id: string, tenantId: number | nu
 export async function listManagedFiles(query: QueryOutputOf<typeof fileContract.list> & { visibility?: FileVisibility }) {
   const user = currentUser();
   const { page, pageSize } = query;
+  const sortColumn = query.sortBy === 'size' ? managedFiles.size : managedFiles.createdAt;
+  const sortDirection = query.sortOrder === 'asc' ? asc : desc;
   const fileTypeCondition: SQL | undefined = query.fileType === 'image'
     ? like(managedFiles.mimeType, 'image/%')
     : query.fileType === 'video'
@@ -168,7 +170,7 @@ export async function listManagedFiles(query: QueryOutputOf<typeof fileContract.
     count: () => db.$count(managedFiles, finalWhere),
     rows: async () => {
       const [paginated, configMap] = await Promise.all([
-        withPagination(db.select().from(managedFiles).where(finalWhere).orderBy(desc(managedFiles.createdAt)).$dynamic(), page, pageSize),
+        withPagination(db.select().from(managedFiles).where(finalWhere).orderBy(sortDirection(sortColumn), desc(managedFiles.id)).$dynamic(), page, pageSize),
         getStorageConfigMap(),
       ]);
       const uploaderMap = await resolveUserNames(paginated.map((f) => f.createdBy));
