@@ -5,6 +5,7 @@ import { notFound } from '@/mocks/utils/handlers';
 import { mockDateTime, mockDateTimeOffset, mockDateOffset } from '../utils/date';
 import { updateItem } from '../utils/crud';
 import { filterByKeyword } from '@/mocks/utils/filter';
+import { sortMockErrorGroups } from '@/mocks/utils/error-group-sort';
 
 const rand = (min: number, max: number) => Math.floor(min + Math.random() * (max - min));
 
@@ -143,7 +144,7 @@ export const frontendErrorsHandlers = [
     if (query.level) list = list.filter((g) => g.level === query.level);
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(g) => g.message]);
     if (query.environment) list = list.filter((g) => g.environment === query.environment);
-    return ok(paginate(list));
+    return ok(paginate(sortMockErrorGroups(list, query)));
   }),
 
   mock(frontendErrorContract.batchUpdateGroupStatus, ({ query, body, ok }) => {

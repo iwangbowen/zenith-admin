@@ -1,4 +1,4 @@
-import { and, eq, gte, desc, inArray, ne, sql, countDistinct } from 'drizzle-orm';
+import { and, asc, eq, gte, desc, inArray, ne, sql, countDistinct } from 'drizzle-orm';
 import { db } from '../../db';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult, listRows } from '../../lib/list-query';
@@ -6,7 +6,7 @@ import { errorGroups, errorEvents, sourceMaps, users } from '../../db/schema';
 import type { ErrorGroupRow, ErrorEventRow } from '../../db/schema';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { allowsAnalyticsCollection, frontendErrorContract, redactAnalyticsText, stripAnalyticsUrl } from '@zenith/shared/analytics';
-import type { FrontendErrorType, ErrorLevel, ErrorBreadcrumb, UpdateErrorGroupInput, SourceMapUploadInput, AnalyticsEventSource, AnalyticsEnvironment } from '@zenith/shared/analytics';
+import type { FrontendErrorType, ErrorLevel, ErrorBreadcrumb, ErrorGroupSort, UpdateErrorGroupInput, SourceMapUploadInput, AnalyticsEventSource, AnalyticsEnvironment } from '@zenith/shared/analytics';
 import { currentUserOrNull } from '../../lib/context';
 import { currentMemberOrNull } from '../../lib/member-context';
 import { exactTenantCondition, tenantScope, getCreateTenantId } from '../../lib/tenant';
@@ -239,6 +239,11 @@ export async function reportError(input: {
 }
 
 // ─── 分组列表 ─────────────────────────────────────────────────────────────────
+export function errorGroupOrderBy({ sortBy = 'lastSeenAt', sortOrder = 'desc' }: ErrorGroupSort) {
+  const direction = sortOrder === 'asc' ? asc : desc;
+  return [direction(errorGroups[sortBy]), desc(errorGroups.id)];
+}
+
 export async function listGroups(q: QueryOutputOf<typeof frontendErrorContract.groups>) {
   const { page, pageSize } = q;
   const where = buildWhere(
@@ -257,7 +262,7 @@ export async function listGroups(q: QueryOutputOf<typeof frontendErrorContract.g
     pageSize,
     count: () => db.$count(errorGroups, where),
     rows: async () => {
-      const list = await withPagination(db.select().from(errorGroups).where(where).orderBy(desc(errorGroups.lastSeenAt)).$dynamic(), page, pageSize);
+      const list = await withPagination(db.select().from(errorGroups).where(where).orderBy(...errorGroupOrderBy(q)).$dynamic(), page, pageSize);
       // 页内分组的近 7 日发生趋势（迷你曲线），一次查询批量取回
       const trendByGroup = new Map<number, Map<string, number>>();
       if (list.length > 0) {

@@ -19,7 +19,7 @@ import { buildListResult, listRows } from '../../lib/list-query';
 import { PROCESS_HOSTNAME, PROCESS_PID } from '../../lib/process-identity';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { config } from '../../config';
-import { mapEvent, mapGroup } from '../analytics/frontend-errors.service';
+import { errorGroupOrderBy, mapEvent, mapGroup } from '../analytics/frontend-errors.service';
 import { createAlertRule, deleteAlertRule, mapAlertLog, mapRule, testAlertRule, updateAlertRule } from '../analytics/error-alert.service';
 
 const DAY_MS = 86_400_000;
@@ -55,7 +55,7 @@ export async function listExceptionGroups(q: QueryOutputOf<typeof exceptionLogCo
     pageSize,
     count: () => db.$count(errorGroups, where),
     rows: async () => {
-      const list = await withPagination(db.select().from(errorGroups).where(where).orderBy(desc(errorGroups.lastSeenAt)).$dynamic(), page, pageSize);
+      const list = await withPagination(db.select().from(errorGroups).where(where).orderBy(...errorGroupOrderBy(q)).$dynamic(), page, pageSize);
       // 页内分组的近 7 日趋势（迷你曲线），一次查询批量取回
       const trendByGroup = new Map<number, Map<string, number>>();
       if (list.length > 0) {

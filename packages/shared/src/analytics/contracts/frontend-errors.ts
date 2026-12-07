@@ -172,7 +172,17 @@ export type SourceMapItem = z.infer<typeof sourceMapItemSchema>;
 
 export const errorOverviewQuery = z.object({ days: daysQuery(365, 30) });
 
+export const errorGroupSortFields = ['count', 'affectedUsers', 'lastSeenAt'] as const;
+
+export const errorGroupSortQuery = z.object({
+  sortBy: z.enum(errorGroupSortFields).optional().meta({ description: '排序字段，默认按最近发生时间' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+});
+
+export type ErrorGroupSort = z.infer<typeof errorGroupSortQuery>;
+
 export const errorGroupListQuery = paginationQuery.extend({
+  ...errorGroupSortQuery.shape,
   status: queryEnum(ERROR_STATUSES),
   errorType: queryEnum(FRONTEND_ERROR_TYPES),
   level: queryEnum(ERROR_LEVELS),

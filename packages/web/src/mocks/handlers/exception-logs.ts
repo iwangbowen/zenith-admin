@@ -4,6 +4,7 @@ import { exceptionLogContract, type ExceptionGroupDetail, type ExceptionOverview
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem, updateItem } from '@/mocks/utils/crud';
 import { filterByKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
+import { sortMockErrorGroups } from '@/mocks/utils/error-group-sort';
 import { nextIdFrom, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import { mockUsers } from '@/mocks/data/users';
@@ -157,7 +158,7 @@ export const exceptionLogHandlers = [
       .filter((g) => matchesFilter(g.status, query.status) && matchesFilter(g.errorType, query.errorType) && matchesFilter(g.level, query.level) && matchesFilter(g.environment, query.environment))
       .filter((g) => matchesFilter(g.assigneeId ?? undefined, query.assigneeId))
       .filter((g) => withinDateRange(g.lastSeenAt, query.startTime, query.endTime));
-    return ok(paginate(filterByKeyword(list, query.keyword, [(g) => g.message])));
+    return ok(paginate(sortMockErrorGroups(filterByKeyword(list, query.keyword, [(g) => g.message]), query)));
   }),
   mock(exceptionLogContract.batchUpdateGroupStatus, ({ query, body, ok }) => {
     for (const id of body.ids) {
