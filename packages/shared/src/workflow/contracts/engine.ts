@@ -610,6 +610,8 @@ export const workflowEngineActionParam = z.object({
 });
 
 export const workflowJobListQuery = paginationQuery.extend({
+  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按作业 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   jobType: queryEnum(WORKFLOW_JOB_TYPES),
   status: queryEnum(WORKFLOW_JOB_STATUSES),
   instanceId: idQuery(),

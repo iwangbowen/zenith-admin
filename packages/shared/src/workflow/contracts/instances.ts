@@ -549,6 +549,8 @@ export const workflowPendingMineQuery = paginationQuery.extend({
 });
 
 export const workflowKeywordPageQuery = paginationQuery.extend({
+  sortBy: z.enum(['myActionAt']).optional().meta({ description: '排序字段，默认按处理时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   definitionId: idQuery(),
   priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES),
   keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),

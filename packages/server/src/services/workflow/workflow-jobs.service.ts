@@ -152,7 +152,9 @@ export async function listWorkflowJobs(query: QueryOutputOf<typeof workflowEngin
       .leftJoin(workflowInstances, eq(workflowJobs.instanceId, workflowInstances.id))
       .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
       .where(where)
-      .orderBy(desc(workflowJobs.id)).$dynamic(), page, pageSize),
+      .orderBy(query.sortBy
+        ? (query.sortOrder === 'asc' ? asc(workflowJobs.createdAt) : desc(workflowJobs.createdAt))
+        : desc(workflowJobs.id)).$dynamic(), page, pageSize),
     map: (r) => mapJob(r.job, { instanceTitle: r.instanceTitle, definitionName: r.definitionName }),
   });
 }

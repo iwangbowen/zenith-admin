@@ -6,7 +6,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceDetailSheet';
 import WorkflowHandledTaskTag from '@/components/workflow/WorkflowHandledTaskTag';
-import { dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
+import { dateTimeColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { KeywordInput } from '@/components/search-filters';
@@ -25,7 +25,8 @@ interface SearchParams {
 }
 
 export default function HandledPage() {
-  const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
+  const { sort, sortColumn, changeSort } = useServerTableSort(['myActionAt'] as const);
+  const { page, pageSize, resetPage, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
     useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.handledLists });
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -33,7 +34,7 @@ export default function HandledPage() {
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
 
-  const listQuery = useHandledWorkflowInstances({ page, pageSize, ...filterQuery });
+  const listQuery = useHandledWorkflowInstances({ page, pageSize, ...filterQuery, ...sort });
 
   const openDetail = (id: number) => {
     setSelectedId(id);
@@ -58,7 +59,7 @@ export default function HandledPage() {
       dataIndex: 'handledTask', key: 'handledDecision', width: 170,
       render: (_value, record) => <WorkflowHandledTaskTag task={record.handledTask} />,
     },
-    dateTimeColumn('处理时间', 'myActionAt'),
+    { ...dateTimeColumn('处理时间', 'myActionAt'), ...sortColumn('myActionAt') },
     workflowInstanceStatusColumn<WorkflowHandledInstanceItem>(),
     createOperationColumn<WorkflowHandledInstanceItem>({
       width: 100,
@@ -84,6 +85,7 @@ export default function HandledPage() {
       />
       <ConfigurableTable<WorkflowHandledInstanceItem>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination, rowKey: (row) => String(row?.handledTask.id) })}
       />
       <WorkflowInstanceDetailSheet

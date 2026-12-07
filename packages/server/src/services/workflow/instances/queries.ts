@@ -380,7 +380,9 @@ export async function listMyHandled(query: QueryOutputOf<typeof workflowInstance
     query.definitionId !== undefined ? eq(workflowInstances.definitionId, query.definitionId) : undefined,
     query.priority ? eq(workflowInstances.priority, query.priority) : undefined,
   );
-  const { total, rows } = await queryTaskJoinedInstancePage({ where, orderBy: desc(workflowTasks.actionAt), page, pageSize });
+  const { total, rows } = await queryTaskJoinedInstancePage({ where, orderBy: query.sortBy
+    ? (query.sortOrder === 'asc' ? asc(workflowTasks.actionAt) : desc(workflowTasks.actionAt))
+    : desc(workflowTasks.actionAt), page, pageSize });
   const activeNodeKeys = await loadActiveNodeKeysByInstance(rows.map((row) => row.inst.id));
   const instanceIds = [...new Set(rows.map((row) => row.inst.id))];
   const activations = instanceIds.length === 0 ? [] : await db.select({

@@ -10,7 +10,7 @@ import { downloadBlob } from '@/utils/download';
 import { formatDateTime } from '@/utils/date';
 import { formatDurationMs } from '@/utils/format';
 import { confirmDanger } from '@/utils/confirm';
-import { dateTimeColumn, overflowTagColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeColumn, overflowTagColumn, renderEllipsis, EMPTY_PLACEHOLDER, useServerTableSort } from '@/utils/table-columns';
 import { ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -221,12 +221,13 @@ function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStat
     if (initialStatus !== undefined) applySearch({ ...JOB_SEARCH_DEFAULTS, status: initialStatus });
   }, [initialStatus, applySearch]);
   // 已提交筛选 → 契约查询参数：只映射一次
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
   const filterQuery = useFilterQuery({
     status: submittedParams.status,
     keyword: submittedParams.keyword.trim(),
   });
 
-  const listQuery = useWorkflowJobList({ page, pageSize, jobType, ...filterQuery });
+  const listQuery = useWorkflowJobList({ page, pageSize, jobType, ...filterQuery, ...sort });
   const [clustersOpen, setClustersOpen] = useState(false);
   const [clusterDim, setClusterDim] = useState<ClusterDimension>('reason');
   const clustersQuery = useWorkflowJobFailureClusters(clusterDim, clustersOpen);
@@ -416,7 +417,7 @@ function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStat
         ? <Tooltip content={<div style={{ maxWidth: 360, wordBreak: 'break-all' }}>{v}</div>}><Typography.Text size="small" type="danger" ellipsis={{ rows: 1 }} style={{ maxWidth: 240 }}>{v}</Typography.Text></Tooltip>
         : <Typography.Text size="small" type="tertiary">—</Typography.Text>,
     },
-    dateTimeColumn('创建时间', 'createdAt', { className: 'table-cell-muted' }),
+    { ...dateTimeColumn('创建时间', 'createdAt', { className: 'table-cell-muted' }), ...sortColumn('createdAt') },
     createOperationColumn<WorkflowJob>({
       width: 180,
       desktopInlineKeys: ['detail', 'retry'],
@@ -646,6 +647,7 @@ function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStat
 
       <ConfigurableTable<WorkflowJob>
         columns={columns}
+        onChange={(change) => changeSort(change)}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           rowSelection: canOperate ? rowSelection : undefined,
