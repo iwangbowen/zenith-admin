@@ -208,7 +208,11 @@ export type ExportJobStats = z.infer<typeof exportJobStatsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const exportJobSortFields = ['createdAt', 'expiresAt', 'fileSize'] as const;
+
 export const exportJobListQuery = paginationQuery.extend({
+  sortBy: z.enum(exportJobSortFields).optional().meta({ description: '排序字段，默认按创建时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   entity: keywordQuery('导出实体'),
   status: queryEnum(EXPORT_JOB_STATUSES),
   format: queryEnum(EXPORT_JOB_FORMATS),

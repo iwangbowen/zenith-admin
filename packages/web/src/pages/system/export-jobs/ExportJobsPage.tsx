@@ -5,7 +5,7 @@ import { Button, Descriptions, Modal, SideSheet, Space, Spin, Tabs, Tag, Toast, 
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { EXPORT_JOB_STATUSES, exportJobContract, type ExportEntityMeta, type ExportJob, type ExportJobDownload, type ExportJobFormat, type ExportJobStatus } from '@zenith/shared/tasks';
+import { EXPORT_JOB_STATUSES, exportJobContract, exportJobSortFields, type ExportEntityMeta, type ExportJob, type ExportJobDownload, type ExportJobFormat, type ExportJobStatus } from '@zenith/shared/tasks';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
 import { urlOf } from '@/lib/contract-query';
 import { request } from '@/utils/request';
@@ -14,7 +14,7 @@ import type { OverflowTagItem } from '@/components/OverflowTagList';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
 import { formatDateTime } from '@/utils/date';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import {
   exportJobKeys,
   rerunExportJobBody,
@@ -86,9 +86,11 @@ export default function ExportJobsPage() {
   const [currentJob, setCurrentJob] = useState<ExportJob | null>(null);
   const [downloadLoadingId, setDownloadLoadingId] = useState<number | null>(null);
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(exportJobSortFields);
   const page = useListPage({
     contract: exportJobContract,
     useList: useExportJobList,
+    extraQuery: sort,
     table: { rowSelection, empty: '暂无导出任务', loadingMode: 'initial' },
   });
   const { tableProps, listQuery } = page;
@@ -222,8 +224,8 @@ export default function ExportJobsPage() {
     }),
     { title: '创建人', dataIndex: 'createdByName', width: 130, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
     { title: '下载次数', dataIndex: 'downloadCount', width: 100, align: 'right' },
-    dateTimeColumn('过期时间', 'expiresAt'),
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn('过期时间', 'expiresAt'), ...sortColumn('expiresAt') },
+    { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '错误信息',
       dataIndex: 'errorMessage',
@@ -368,6 +370,7 @@ export default function ExportJobsPage() {
 
           <ConfigurableTable<ExportJob>
             columns={columns}
+            onChange={(change) => changeSort(change, () => page.setPage(1))}
             {...tableProps}
           />
         </Tabs.TabPane>

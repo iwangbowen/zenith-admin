@@ -473,7 +473,9 @@ export async function listMemberCoupons(q: ListMemberCouponsQuery) {
     rows: () => db.query.memberCoupons.findMany({
       where,
       with: { coupon: true, member: { columns: { nickname: true } } },
-      orderBy: desc(memberCoupons.id),
+      orderBy: q.sortBy
+        ? [q.sortOrder === 'asc' ? asc(memberCoupons[q.sortBy]) : desc(memberCoupons[q.sortBy]), desc(memberCoupons.id)]
+        : desc(memberCoupons.id),
       limit: q.pageSize,
       offset: pageOffset(q.page, q.pageSize),
     }),

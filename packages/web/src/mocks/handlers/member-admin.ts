@@ -121,6 +121,10 @@ export const memberAdminHandlers = [
       const kw = query.keyword.trim().toLowerCase();
       rows = rows.filter((r) => (r.memberNickname ?? '').toLowerCase().includes(kw));
     }
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      rows = [...rows].sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate(rows));
   }),
   mock(memberContract.overview, ({ params, ok }) => {
@@ -359,6 +363,10 @@ export const memberAdminHandlers = [
     let rows = mockMemberCoupons;
     if (query.couponId) rows = rows.filter((r) => r.couponId === query.couponId);
     if (query.status) rows = rows.filter((r) => r.status === query.status);
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    if (query.sortBy === 'receivedAt') rows = [...rows].sort((a, b) => direction * a.receivedAt.localeCompare(b.receivedAt) || b.id - a.id);
+    else if (query.sortBy === 'usedAt') rows = [...rows].sort((a, b) => direction * (a.usedAt ?? '').localeCompare(b.usedAt ?? '') || b.id - a.id);
+    else if (query.sortBy === 'expireAt') rows = [...rows].sort((a, b) => direction * (a.expireAt ?? '').localeCompare(b.expireAt ?? '') || b.id - a.id);
     return ok(paginate(rows));
   }),
   mock(couponContract.revokeRecord, ({ params, ok }) => {

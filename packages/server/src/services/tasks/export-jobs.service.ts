@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { requireRow } from '../../lib/db-assert';
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import dayjs from 'dayjs';
 import { percentOf, stableStringify, type QueryOutputOf } from '@zenith/shared/core';
@@ -755,7 +755,9 @@ export async function listExportJobs(query: QueryOutputOf<typeof exportJobContra
     rows: () => db.query.exportJobs.findMany({
       where,
       with: { createdByUser: { columns: { nickname: true, username: true } } },
-      orderBy: desc(exportJobs.createdAt),
+      orderBy: query.sortBy
+        ? [query.sortOrder === 'asc' ? asc(exportJobs[query.sortBy]) : desc(exportJobs[query.sortBy]), desc(exportJobs.createdAt)]
+        : desc(exportJobs.createdAt),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

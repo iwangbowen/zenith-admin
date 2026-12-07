@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Descriptions, Input, Toast, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ScanLine } from 'lucide-react';
-import { couponContract, type MemberCoupon, type MemberCouponStatus } from '@zenith/shared/member';
+import { couponContract, memberCouponRecordSortFields, type MemberCoupon, type MemberCouponStatus } from '@zenith/shared/member';
 import { MEMBER_COUPON_STATUS_LABELS } from '@zenith/shared/member';
 import { usePermission } from '@/hooks/usePermission';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -10,7 +10,7 @@ import { ListSearchToolbar } from '@/components/list-page';
 import ExportButton from '@/components/ExportButton';
 import { AppModal } from '@/components/AppModal';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { copyableNoColumn, dateTimeColumn, renderEllipsis } from '../../utils/table-columns';
+import { copyableNoColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '../../utils/table-columns';
 import { useCouponByCode, useCouponRecordList, useRedeemCoupon, useRevokeCouponRecord } from '@/hooks/queries/member-admin';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { KeywordInput, NumberFilter, StatusSelect } from '@/components/search-filters';
@@ -23,9 +23,11 @@ const STATUS_COLORS = { unused: 'blue', used: 'green', expired: 'grey', reserved
 
 export default function CouponRecordsPage() {
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberCouponRecordSortFields);
   const page = useListPage({
     op: couponContract.records,
     useList: useCouponRecordList,
+    extraQuery: sort,
     table: { empty: '暂无领券记录' },
   });
   const { applySearch, tableProps, filterQuery } = page;
@@ -78,9 +80,9 @@ export default function CouponRecordsPage() {
     memberCellColumn<MemberCoupon>({ width: 140, nameField: 'memberName', idField: 'memberId' }),
     { title: '优惠券', dataIndex: 'coupon', minWidth: 160, render: (_: unknown, r: MemberCoupon) => renderEllipsis(r.coupon?.name ?? `#${r.couponId}`) },
     { title: '状态', dataIndex: 'status', width: 100, render: (v: MemberCouponStatus) => <Tag color={STATUS_COLORS[v]}>{MEMBER_COUPON_STATUS_LABELS[v]}</Tag> },
-    dateTimeColumn('领取时间', 'receivedAt'),
-    dateTimeColumn('使用时间', 'usedAt'),
-    dateTimeColumn('过期时间', 'expireAt'),
+    { ...dateTimeColumn('领取时间', 'receivedAt'), ...sortColumn('receivedAt') },
+    { ...dateTimeColumn('使用时间', 'usedAt'), ...sortColumn('usedAt') },
+    { ...dateTimeColumn('过期时间', 'expireAt'), ...sortColumn('expireAt') },
     ...(canRevoke ? [
       createOperationColumn<MemberCoupon>({
         width: 100,
@@ -128,7 +130,11 @@ export default function CouponRecordsPage() {
         filterTitle="领券记录筛选"
       />
 
-      <ConfigurableTable<MemberCoupon> columns={columns} {...tableProps} />
+      <ConfigurableTable<MemberCoupon>
+        columns={columns}
+        onChange={(change) => changeSort(change, () => page.setPage(1))}
+        {...tableProps}
+      />
 
       {/* 核销券码 Modal */}
       <AppModal title="核销券码" visible={redeemVisible} width={520}

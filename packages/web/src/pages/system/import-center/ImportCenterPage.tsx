@@ -16,7 +16,8 @@ import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { CreateButton } from '@/components/toolbar-controls';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { dateTimeColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, useServerTableSort } from '@/utils/table-columns';
+import { asyncTaskSortFields } from '@zenith/shared/tasks';
 import { useListSearch, useManualSearchLoading } from '@/hooks/useListSearch';
 import { importJobKeys, useImportEntities } from '@/hooks/queries/import-jobs';
 import { asyncTaskKeys, useAsyncTaskList } from '@/hooks/queries/async-tasks';
@@ -65,8 +66,9 @@ function parsePayload(task: AsyncTask): { entity: string | null; dryRun: boolean
 export default function ImportCenterPage() {
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
+  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams, searchVersion,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: asyncTaskKeys.lists });
@@ -88,7 +90,7 @@ export default function ImportCenterPage() {
   });
 
   const listQuery = useAsyncTaskList(
-    { page, pageSize, taskTypes: [...IMPORT_TASK_TYPES], ...filterQuery },
+    { page, pageSize, taskTypes: [...IMPORT_TASK_TYPES], ...filterQuery, ...sort },
     // 有进行中的任务时轮询列表（渲染期重新求值，任务终态后自动停止）
     { refetchInterval: hasActiveTask ? 3000 : false },
   );
@@ -130,7 +132,7 @@ export default function ImportCenterPage() {
       render: (_: unknown, r: AsyncTask) => <AsyncTaskProgress task={r} noteDisplay="tooltip" />,
     },
     { title: '提交人', dataIndex: 'createdByName', width: 110, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
-    dateTimeColumn('提交时间', 'createdAt'),
+    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<AsyncTask>({
       width: 120,
       desktopInlineKeys: ['detail'],
@@ -186,6 +188,7 @@ export default function ImportCenterPage() {
 
           <ConfigurableTable
             columns={columns}
+            onChange={(change) => changeSort(change, resetPage)}
             {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无导入记录，点击「新建导入」开始', loadingMode: 'initial', manualLoading })}
           />
         </Tabs.TabPane>

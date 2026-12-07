@@ -434,7 +434,10 @@ export async function listMemberLoginLogs(q: MemberLoginLogQuery) {
       .from(memberLoginLogs)
       .leftJoin(members, eq(members.id, memberLoginLogs.memberId))
       .where(where)
-      .orderBy(desc(memberLoginLogs.createdAt)).$dynamic(), q.page, q.pageSize),
+      .orderBy(...(q.sortBy
+        ? [q.sortOrder === 'asc' ? asc(memberLoginLogs[q.sortBy]) : desc(memberLoginLogs[q.sortBy]), desc(memberLoginLogs.id)]
+        : [desc(memberLoginLogs.createdAt)]))
+      .$dynamic(), q.page, q.pageSize),
     map: mapMemberLoginLog,
   });
 }

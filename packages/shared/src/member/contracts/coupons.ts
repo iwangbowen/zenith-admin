@@ -59,7 +59,11 @@ export const couponListQuery = paginationQuery.extend({
   type: queryEnum(COUPON_TYPES),
 });
 
+export const memberCouponRecordSortFields = ['receivedAt', 'usedAt', 'expireAt'] as const;
+
 export const memberCouponRecordListQuery = paginationQuery.extend({
+  sortBy: z.enum(memberCouponRecordSortFields).optional().meta({ description: '排序字段，默认按领券记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   memberKeyword: z.string().optional().meta({ description: '会员昵称 / 手机号 / 用户名模糊匹配；纯数字额外按会员 ID 精确匹配' }),
   couponId: idQuery(),
   status: queryEnum(MEMBER_COUPON_STATUSES),

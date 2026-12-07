@@ -467,7 +467,16 @@ export const exportJobsHandlers = [
 
   mock(exportJobContract.stats, ({ ok }) => ok(buildMockExportStats())),
 
-  mock(exportJobContract.list, ({ query, ok, paginate }) => { advanceExportJobs(); return ok(paginate(filterJobs(query).sort((a, b) => b.id - a.id))); }),
+  mock(exportJobContract.list, ({ query, ok, paginate }) => {
+    advanceExportJobs();
+    const rows = filterJobs(query);
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    if (query.sortBy === 'expiresAt') rows.sort((a, b) => direction * (a.expiresAt ?? '').localeCompare(b.expiresAt ?? '') || b.id - a.id);
+    else if (query.sortBy === 'fileSize') rows.sort((a, b) => direction * ((a.fileSize ?? 0) - (b.fileSize ?? 0)) || b.id - a.id);
+    else if (query.sortBy === 'createdAt') rows.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    else rows.sort((a, b) => b.id - a.id);
+    return ok(paginate(rows));
+  }),
 
   mock(exportJobContract.detail, ({ params, ok }) => { advanceExportJobs(); return ok(requireItem(jobs, params.id, '导出任务不存在', { status: 404 })); }),
 

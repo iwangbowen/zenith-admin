@@ -117,7 +117,11 @@ export const memberOptionsQuery = z.object({
   keyword: keywordQuery(),
 });
 
+export const memberLoginLogSortFields = ['createdAt'] as const;
+
 export const memberLoginLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(memberLoginLogSortFields).optional().meta({ description: '排序字段，默认按登录时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('会员昵称 / 手机号 / 用户名', { description: '按会员昵称 / 手机号 / 用户名模糊匹配；纯数字额外按会员 ID 精确匹配' }),
   status: queryEnum(LOGIN_STATUSES),
   dateStart: dateRangeBound('起始日期'),
