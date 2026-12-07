@@ -291,7 +291,9 @@ export async function listPointTransactions(q: ListPointTxQuery) {
     rows: () => db.query.memberPointTransactions.findMany({
       where,
       with: { member: { columns: { nickname: true } } },
-      orderBy: desc(memberPointTransactions.id),
+      orderBy: q.sortBy
+        ? (q.sortOrder === 'asc' ? asc(memberPointTransactions.createdAt) : desc(memberPointTransactions.createdAt))
+        : desc(memberPointTransactions.id),
       limit: q.pageSize,
       offset: pageOffset(q.page, q.pageSize),
     }),

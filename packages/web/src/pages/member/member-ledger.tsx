@@ -26,13 +26,13 @@ export function ledgerTypeOptions<L extends Record<string, string>>(labels: L) {
 }
 
 /** `useListSearch` + 「?memberKeyword=」深链，二者在流水页总是成对出现 */
-export function useMemberLedgerSearch(listKey: QueryKey): UseListSearchReturn<MemberLedgerSearchParams> {
+export function useMemberLedgerSearch(listKey: QueryKey, sort?: Record<string, unknown>) {
   const search = useListSearch<MemberLedgerSearchParams>({ defaults: {}, listKey });
   useMemberKeywordDeepLink<MemberLedgerSearchParams>({
     applySearch: search.applySearch,
     buildParams: (memberKeyword) => ({ memberKeyword }),
   });
-  return search;
+  return { ...search, listSort: sort ?? {} };
 }
 
 /** 会员列：昵称优先展示名，180 宽单行省略 + tooltip（`memberName` 是昵称，比账号名长） */
@@ -51,11 +51,11 @@ export function ledgerTypeColumn<T extends Data>(labels: Record<string, string>,
 }
 
 /** 业务类型 / 备注 / 创建时间三列 */
-export function ledgerTailColumns<T extends Data>(): ColumnProps<T>[] {
+export function ledgerTailColumns<T extends Data>(createdAtOverride?: ColumnProps<T>): ColumnProps<T>[] {
   return [
     { title: '业务类型', dataIndex: 'bizType', width: 130, render: (v: string | null) => (v ? (MEMBER_BIZ_TYPE_LABELS[v] ?? v) : EMPTY_PLACEHOLDER) },
     { title: '备注', dataIndex: 'remark', width: 200, render: renderEllipsis },
-    createdAtColumn,
+    createdAtOverride ? { ...createdAtColumn, ...createdAtOverride } : createdAtColumn,
   ];
 }
 

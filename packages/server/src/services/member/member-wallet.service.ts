@@ -7,7 +7,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * - rechargeWallet() 发起充值：调用支付中心 createPayment（bizType='member_recharge'）
  * - creditWalletOnRechargeWithin() 由支付本地结算消费者入账，按支付单号幂等
  */
-import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { memberWallets, memberWalletTransactions, members, paymentOrders, paymentRefunds } from '../../db/schema';
@@ -378,7 +378,9 @@ export async function listWalletTransactions(q: ListWalletTxQuery) {
     rows: () => db.query.memberWalletTransactions.findMany({
       where,
       with: { member: { columns: { nickname: true } } },
-      orderBy: desc(memberWalletTransactions.id),
+      orderBy: q.sortBy
+        ? (q.sortOrder === 'asc' ? asc(memberWalletTransactions.createdAt) : desc(memberWalletTransactions.createdAt))
+        : desc(memberWalletTransactions.id),
       limit: q.pageSize,
       offset: pageOffset(q.page, q.pageSize),
     }),

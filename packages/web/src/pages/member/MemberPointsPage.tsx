@@ -8,6 +8,7 @@ import { enumValueOf } from '@zenith/shared/core';
 import { usePermission } from '@/hooks/usePermission';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { listTableProps } from '@/components/list-page';
+import { useServerTableSort } from '@/utils/table-columns';
 import { MemberSelect } from '@/components/MemberSelect';
 import { memberAdminKeys, useAdjustMemberPoints, useMemberPointTransactions } from '@/hooks/queries/member-admin';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -34,7 +35,8 @@ interface AdjustPointModalRecord {
 
 export default function MemberPointsPage() {
   const { hasPermission } = usePermission();
-  const search = useMemberLedgerSearch(memberAdminKeys.pointLists);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const search = useMemberLedgerSearch(memberAdminKeys.pointLists, sort);
   const { page, pageSize, buildPagination, submittedParams } = search;
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -45,6 +47,7 @@ export default function MemberPointsPage() {
     page,
     pageSize,
     ...filterQuery,
+    ...search.listSort,
   });
   const adjustMutation = useAdjustMemberPoints();
   const adjustment = useRef<{ payload: string; requestId: string } | null>(null);
@@ -68,7 +71,7 @@ export default function MemberPointsPage() {
     ledgerTypeColumn<MemberPointTransaction>(POINT_TX_TYPE_LABELS, TYPE_COLORS),
     { title: '变动', dataIndex: 'amount', width: 100, align: 'right', render: signedNumberChange },
     { title: '变动后', dataIndex: 'balanceAfter', width: 100, align: 'right' },
-    ...ledgerTailColumns<MemberPointTransaction>(),
+    ...ledgerTailColumns<MemberPointTransaction>(sortColumn('createdAt')),
   ];
 
   return (
@@ -86,7 +89,11 @@ export default function MemberPointsPage() {
         )}
       />
 
-      <ConfigurableTable<MemberPointTransaction> columns={columns} {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无积分流水' })} />
+      <ConfigurableTable<MemberPointTransaction>
+        columns={columns}
+        onChange={(change) => changeSort(change, () => search.setPage(1))}
+        {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无积分流水' })}
+      />
 
       <EditFormModal modal={adjustModal} title="调整会员积分" width={480}>
         <MemberSelect field="memberId" required />

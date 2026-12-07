@@ -12,6 +12,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { listTableProps } from '@/components/list-page';
+import { useServerTableSort } from '@/utils/table-columns';
 import { MemberSelect } from '@/components/MemberSelect';
 import {
   memberAdminKeys,
@@ -44,7 +45,8 @@ export default function MemberWalletPage() {
   });
   // useEditModal 例外：钱包调整 / 退款动作表单（针对既有会员的资金操作，非实体新增 / 编辑）
   const formApi = useRef<FormApi | null>(null);
-  const search = useMemberLedgerSearch(memberAdminKeys.walletLists);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
+  const search = useMemberLedgerSearch(memberAdminKeys.walletLists, sort);
   const { page, pageSize, buildPagination, submittedParams } = search;
   const [modalVisible, setModalVisible] = useState(false);
   const [mode, setMode] = useState<'adjust' | 'refund'>('adjust');
@@ -57,6 +59,7 @@ export default function MemberWalletPage() {
     page,
     pageSize,
     ...filterQuery,
+    ...search.listSort,
   });
   const adjustMutation = useAdjustMemberWallet();
   const refundMutation = useRefundMemberWallet();
@@ -83,7 +86,7 @@ export default function MemberWalletPage() {
     ledgerTypeColumn<MemberWalletTransaction>(WALLET_TX_TYPE_LABELS, TYPE_COLORS),
     { title: '变动(元)', dataIndex: 'amount', width: 110, align: 'right', render: signedYuanChange },
     { title: '变动后(元)', dataIndex: 'balanceAfter', width: 110, align: 'right', render: (v: number) => yuan(v) },
-    ...ledgerTailColumns<MemberWalletTransaction>(),
+    ...ledgerTailColumns<MemberWalletTransaction>(sortColumn('createdAt')),
   ];
 
   return (
@@ -101,7 +104,11 @@ export default function MemberWalletPage() {
         ) : null}</>}
       />
 
-      <ConfigurableTable<MemberWalletTransaction> columns={columns} {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无钱包流水' })} />
+      <ConfigurableTable<MemberWalletTransaction>
+        columns={columns}
+        onChange={(change) => changeSort(change, () => search.setPage(1))}
+        {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无钱包流水' })}
+      />
 
       <MemberWalletTransactionDetail id={detailId} onClose={() => setDetailId(null)} />
       <AppModal title={mode === 'adjust' ? '调整会员余额' : '会员钱包退款'} visible={modalVisible} width={480}
