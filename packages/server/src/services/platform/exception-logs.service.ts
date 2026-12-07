@@ -3,7 +3,7 @@
  * 服务端异常归平台（tenantId 为 null），契约层已限定平台身份（platformOnly: 'multi-tenant'），这里不再叠加租户条件；
  * 告警规则复用 error_alert_rules，创建 / 查询固定 source = 'server'。
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, countDistinct } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql, countDistinct } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { exceptionLogContract, type ExceptionGroupDetail, type ExceptionOverview, type ExceptionReporterStatus } from '@zenith/shared/platform';
@@ -158,7 +158,7 @@ export async function listExceptionEvents(q: QueryOutputOf<typeof exceptionLogCo
     keywordCondition(q.hostname, [errorEvents.hostname], 'ilike'),
     ...dateRangeConditions(errorEvents.createdAt, q.startTime, q.endTime),
   );
-  return listRows({ page, pageSize, table: errorEvents, where, orderBy: [desc(errorEvents.createdAt)], map: mapEvent });
+  return listRows({ page, pageSize, table: errorEvents, where, orderBy: [q.sortBy && q.sortOrder === 'asc' ? asc(errorEvents.createdAt) : desc(errorEvents.createdAt)], map: mapEvent });
 }
 
 export async function getExceptionEvent(id: number) {

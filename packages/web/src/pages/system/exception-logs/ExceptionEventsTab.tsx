@@ -5,6 +5,7 @@ import { ERROR_LEVEL_OPTIONS, SERVER_ERROR_TYPE_OPTIONS } from '@zenith/shared/a
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { ErrorLevelTag, ErrorTypeTag } from '@/components/error-tracking';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
+import { useServerTableSort } from '@/utils/table-columns';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
 import { exceptionLogKeys, useExceptionEvents } from '@/hooks/queries/exception-logs';
@@ -28,6 +29,7 @@ interface EventFilters {
 const DEFAULT_FILTERS: EventFilters = { correlationId: '', route: '', jobType: '', hostname: '', errorType: undefined, level: undefined, range: null };
 
 export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
   const search = useListSearch<EventFilters>({ defaults: DEFAULT_FILTERS, listKey: exceptionLogKeys.eventsLists, pageSize: 20 });
   const { bind, bindKeyword, submittedParams, page, pageSize, buildPagination, handleSearch, handleReset, applySearch } = search;
   // ?correlationId= 深链：前端错误监控 / 链路追踪跳过来时按链路 ID 定位（消费即焚）
@@ -41,11 +43,11 @@ export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
     level: submittedParams.level,
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
-  const eventsQuery = useExceptionEvents({ page, pageSize, ...filterQuery }, active);
+  const eventsQuery = useExceptionEvents({ page, pageSize, ...filterQuery, ...sort }, active);
   const [detail, setDetail] = useState<ErrorEvent | null>(null);
 
   const columns = useMemo<ColumnProps<ErrorEvent>[]>(() => [
-    dateTimeColumn('时间', 'createdAt'),
+    { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
     { title: '类型', dataIndex: 'errorType', width: 130, render: (_v, record) => <ErrorTypeTag type={record.errorType} /> },
     { title: '级别', dataIndex: 'level', width: 80, render: (_v, record) => <ErrorLevelTag level={record.level} /> },
     {
@@ -73,7 +75,7 @@ export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
       desktopInlineKeys: ['detail'],
       actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setDetail(record) }],
     }),
-  ], []);
+  ], [sort, sortColumn]);
 
   return (
     <>
@@ -95,6 +97,7 @@ export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
       />
       <ConfigurableTable<ErrorEvent>
         columns={columns}
+        onChange={(change) => changeSort(change, () => search.setPage(1))}
         {...listTableProps(eventsQuery, { pagination: buildPagination })}
         empty="暂无异常事件"
       />

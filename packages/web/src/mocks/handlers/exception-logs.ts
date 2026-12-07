@@ -207,7 +207,10 @@ export const exceptionLogHandlers = [
       .filter((e) => matchesFilter(e.groupId, query.groupId) && matchesFilter(e.errorType, query.errorType) && matchesFilter(e.level, query.level))
       .filter((e) => !query.correlationId || (e.correlationId ?? '').startsWith(query.correlationId))
       .filter((e) => withinDateRange(e.createdAt, query.startTime, query.endTime));
-    return ok(paginate(filterByKeyword(filterByKeyword(filterByKeyword(list, query.route, [(e) => e.route]), query.jobType, [(e) => e.jobType]), query.hostname, [(e) => e.hostname])));
+    const sorted = query.sortBy === 'createdAt'
+      ? [...list].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id)
+      : list;
+    return ok(paginate(filterByKeyword(filterByKeyword(filterByKeyword(sorted, query.route, [(e) => e.route]), query.jobType, [(e) => e.jobType]), query.hostname, [(e) => e.hostname])));
   }),
   mock(exceptionLogContract.eventDetail, ({ params, ok }) => {
     const event = mockEvents.find((e) => e.id === params.id);
