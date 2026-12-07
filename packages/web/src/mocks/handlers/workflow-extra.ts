@@ -499,7 +499,10 @@ export const workflowExtraHandlers = [
       } }];
     });
     if (keyword) list = filterByKeyword(list, keyword, [(i) => i.title, (i) => i.serialNo, (i) => i.definitionName], { caseInsensitive: true });
-    list.sort((a, b) => (b.myActionAt ?? '').localeCompare(a.myActionAt ?? '') || b.handledTask.id - a.handledTask.id);
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    list.sort((a, b) => (query.sortBy === 'myActionAt'
+      ? direction * (a.myActionAt ?? '').localeCompare(b.myActionAt ?? '')
+      : (b.myActionAt ?? '').localeCompare(a.myActionAt ?? '')) || b.handledTask.id - a.handledTask.id);
     return ok(paginate(list));
   }),
 

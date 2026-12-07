@@ -29,7 +29,7 @@ import UrgeModal, { type UrgeTarget } from '@/components/workflow/UrgeModal';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
 import WorkflowPriorityTag, {} from '@/components/workflow/WorkflowPriorityTag';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
-import { dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
+import { dateTimeColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
 import { normalizeWorkflowFormSnapshot, resolveWorkflowFormType } from '@/utils/workflow-snapshot';
 import WorkflowSummaryLine from '@/components/workflow/WorkflowSummaryLine';
 import { useWorkflowInstanceWithDefinition, useWorkflowSelectableUsers } from '@/hooks/queries/workflow-shared';
@@ -268,9 +268,11 @@ export default function MyApplicationsPage() {
     // 草稿不参与批量操作
     extra: { getCheckboxProps: (record: WorkflowInstance) => ({ disabled: record.status === 'draft' }) },
   });
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
   const page = useListPage({
     contract: workflowInstanceContract,
     useList: useMyWorkflowInstances,
+    extraQuery: sort,
     table: { rowSelection },
   });
   const { submittedParams, applySearch, tableProps, listQuery } = page;
@@ -583,7 +585,7 @@ export default function MyApplicationsPage() {
       width: 160,
       render: renderEllipsis,
     },
-    dateTimeColumn('提交时间', 'createdAt'),
+    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     workflowInstanceStatusColumn<WorkflowInstance>(),
     createOperationColumn<WorkflowInstance>({
       // 草稿：编辑 / 提交 + 更多（删除）；已退回：修改重提 / 详情；审批中：详情 / 催办 / 撤回；已驳回：详情 / 重新提交
@@ -728,6 +730,7 @@ export default function MyApplicationsPage() {
       />
       <ConfigurableTable<WorkflowInstance>
         columns={columns}
+        onChange={(change) => changeSort(change, () => page.setPage(1))}
         {...tableProps}
       />
 

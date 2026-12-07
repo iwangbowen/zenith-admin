@@ -210,7 +210,7 @@ function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStat
       }),
     },
   });
-  const { page, pageSize, buildPagination, draftParams, bind, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
+  const { page, pageSize, setPage, buildPagination, draftParams, bind, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
     useListSearch<JobSearchParams>({
       defaults: JOB_SEARCH_DEFAULTS,
       listKey: workflowMonitorKeys.jobLists,
@@ -647,7 +647,7 @@ function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStat
 
       <ConfigurableTable<WorkflowJob>
         columns={columns}
-        onChange={(change) => changeSort(change)}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           rowSelection: canOperate ? rowSelection : undefined,

@@ -115,7 +115,12 @@ export async function listMyInstances(query: QueryOutputOf<typeof workflowInstan
         definition: { columns: { name: true } },
         initiator: { columns: { nickname: true, avatar: true } },
       },
-      orderBy: [priorityRankOrder, desc(workflowInstances.id)],
+      orderBy: [
+        ...(query.sortBy
+          ? [query.sortOrder === 'asc' ? asc(workflowInstances.createdAt) : desc(workflowInstances.createdAt)]
+          : [priorityRankOrder]),
+        desc(workflowInstances.id),
+      ],
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       });
@@ -468,7 +473,9 @@ export async function listAllInstances(query: QueryOutputOf<typeof workflowInsta
         .leftJoin(workflowCategories, eq(workflowDefinitions.categoryId, workflowCategories.id))
         .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
         .where(where)
-        .orderBy(priorityRankOrder, desc(workflowInstances.id))
+        .orderBy(priorityRankOrder, ...(query.sortBy
+          ? [query.sortOrder === 'asc' ? asc(workflowInstances.createdAt) : desc(workflowInstances.createdAt)]
+          : []), desc(workflowInstances.id))
         .$dynamic(),
       page, pageSize,
     ),

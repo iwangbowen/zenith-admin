@@ -1845,6 +1845,10 @@ export const workflowHandlers = [
 
     if (keyword) list = filterByKeyword(list, keyword, [(i) => i.title, (i) => i.serialNo, (i) => i.definitionName]);
     if (definitionId !== null) list = list.filter(i => i.definitionId === definitionId);
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id);
+    }
 
     return ok(paginate(list));
   }),
@@ -1971,6 +1975,10 @@ export const workflowHandlers = [
     if (query.status) list = list.filter((j) => j.status === query.status);
     if (keyword) {
       list = filterByKeyword(list, keyword, [(j) => j.idempotencyKey, (j) => j.correlationId, (j) => j.nodeKey], { caseInsensitive: true });
+    }
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id);
     }
     return ok(paginate(list));
   }),

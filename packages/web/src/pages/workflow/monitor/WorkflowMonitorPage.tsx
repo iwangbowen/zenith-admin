@@ -41,7 +41,7 @@ import WorkflowJobsView from './WorkflowJobsView';
 import WorkflowCompensationsView from './WorkflowCompensationsView';
 import WorkflowEngineTraceView from './WorkflowEngineTraceView';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '../../../utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
 import {
   fetchWorkflowDiagnosticBundle,
   useCancelWorkflowInstance,
@@ -83,8 +83,9 @@ export default function WorkflowMonitorPage() {
   const queryClient = useQueryClient();
   interface SearchParams { keyword: string; initiator: string; status?: string; categoryId?: number; definitionId?: number; priority?: string }
   const defaultSearchParams: SearchParams = { keyword: '', initiator: '', status: undefined, categoryId: undefined, definitionId: undefined, priority: undefined };
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, setPage, buildPagination,
     draftParams, bind, bindKeyword, submittedParams,
     handleSearch, applySearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowMonitorKeys.monitorLists });
@@ -97,7 +98,7 @@ export default function WorkflowMonitorPage() {
     initiatorKeyword: submittedParams.initiator,
     priority: enumValueOf(WORKFLOW_INSTANCE_PRIORITIES, submittedParams.priority),
   });
-  const listQuery = useWorkflowMonitorList({ page, pageSize, ...filterQuery });
+  const listQuery = useWorkflowMonitorList({ page, pageSize, ...filterQuery, ...sort });
   const data = listQuery.data ?? null;
 
   const { hasPermission } = usePermission();
@@ -603,7 +604,7 @@ export default function WorkflowMonitorPage() {
         </div>
       ),
     },
-    dateTimeColumn('提交时间', 'submittedAt'),
+    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     dateTimeColumn('最后更新', 'updatedAt'),
     {
       title: '耗时',
@@ -760,6 +761,7 @@ export default function WorkflowMonitorPage() {
 
       <ConfigurableTable<WorkflowInstanceListItem>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           rowSelection: hasPermission('workflow:instance:print') ? rowSelection : undefined,

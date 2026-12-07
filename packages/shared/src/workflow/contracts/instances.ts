@@ -531,6 +531,8 @@ export type WorkflowInstanceBatchActionResponse = z.infer<typeof workflowInstanc
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const workflowMyInstanceListQuery = paginationQuery.extend({
+  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按优先级与提交时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),
   status: queryEnum(WORKFLOW_INSTANCE_STATUS_FILTERS, { description: '实例状态', options: WORKFLOW_INSTANCE_STATUS_OPTIONS }),
   priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES, { description: '优先级', options: WORKFLOW_INSTANCE_PRIORITY_OPTIONS }),
@@ -557,6 +559,8 @@ export const workflowKeywordPageQuery = paginationQuery.extend({
 });
 
 export const workflowInstanceMonitorQuery = paginationQuery.extend({
+  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按优先级与创建时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   status: queryEnum(WORKFLOW_INSTANCE_STATUS_FILTERS, { description: '实例状态', options: WORKFLOW_INSTANCE_STATUS_OPTIONS }),
   keyword: keywordQuery(),
   categoryId: idQuery(),
