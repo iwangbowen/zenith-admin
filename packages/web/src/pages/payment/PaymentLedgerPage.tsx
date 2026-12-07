@@ -57,7 +57,7 @@ import {
 import { formatDateTimeForApi, formatDateTimeRangeForApi } from '@/utils/date';
 import { formatMinorAmount } from '@/utils/payment';
 import { confirmDanger } from '@/utils/confirm';
-import { copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import { copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag, useServerTableSort } from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { COMMON_STATUS_OPTIONS, enumValueOf } from '@zenith/shared/core';
 import { useListPage } from '@/hooks/useListPage';
@@ -237,11 +237,15 @@ export default function PaymentLedgerPage() {
   const appNameById = useMemo(() => new Map(apps.map((app) => [app.id, app.name])), [apps]);
   const merchantNameById = useMemo(() => new Map(merchants.map((merchant) => [merchant.id, merchant.name])), [merchants]);
 
+  const accountSort = useServerTableSort(['createdAt'] as const);
+  const journalSort = useServerTableSort(['postedAt'] as const);
+  const reservationSort = useServerTableSort(['createdAt', 'expiresAt'] as const);
   const defaultSearchParams: AccountSearchParams = { keyword: '', currency: undefined, status: undefined };
   const accountSearch = useListPage({
     defaults: defaultSearchParams,
     listKey: paymentLedgerAccountKeys.lists,
     useList: usePaymentLedgerAccountList,
+    extraQuery: accountSort.sort,
     toQuery: (s) => ({
       keyword: s.keyword.trim(),
       appId: s.appId,
@@ -257,6 +261,7 @@ export default function PaymentLedgerPage() {
     defaults: journalSearchDefaults,
     listKey: paymentJournalKeys.lists,
     useList: usePaymentJournalList,
+    extraQuery: journalSort.sort,
     toQuery: (s) => ({
       sourceType: s.sourceType.trim(),
       appId: s.appId,
@@ -272,6 +277,7 @@ export default function PaymentLedgerPage() {
     defaults: reservationSearchDefaults,
     listKey: paymentFundReservationKeys.lists,
     useList: usePaymentFundReservationList,
+    extraQuery: reservationSort.sort,
     toQuery: (s) => ({
       accountId: s.accountId,
       status: enumValueOf(PAYMENT_FUND_RESERVATION_STATUSES, s.status),
@@ -535,7 +541,7 @@ export default function PaymentLedgerPage() {
     { title: '应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appNameById.get(value) ?? `应用 #${value}`) },
     { title: '商户配置', dataIndex: 'channelConfigId', width: 220, render: (value: number) => renderEllipsis(merchantNameById.get(value) ?? `配置 #${value}`) },
     { title: '币种', dataIndex: 'currency', width: 80 },
-    createdAtColumn as ColumnProps<PaymentLedgerAccount>,
+    { ...createdAtColumn, ...accountSort.sortColumn('createdAt') } as ColumnProps<PaymentLedgerAccount>,
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: renderEnabledStatusTag },
   ];
 
@@ -564,7 +570,7 @@ export default function PaymentLedgerPage() {
             : <Tag color="blue">原始凭证</Tag>
       ),
     },
-    dateTimeColumn('过账时间', 'postedAt'),
+    { ...dateTimeColumn('过账时间', 'postedAt'), ...journalSort.sortColumn('postedAt') },
     createOperationColumn<PaymentJournal>({
       width: 120,
       desktopInlineKeys: ['detail'],
@@ -586,7 +592,7 @@ export default function PaymentLedgerPage() {
     { title: '币种', dataIndex: 'currency', width: 80 },
     { title: '创建原因', dataIndex: 'reason', minWidth: 180, render: renderEllipsis },
     { title: '处理原因', dataIndex: 'finalizationReason', width: 180, render: renderEllipsis },
-    dateTimeColumn('到期时间', 'expiresAt', { empty: '不限' }),
+    { ...dateTimeColumn('到期时间', 'expiresAt', { empty: '不限' }), ...reservationSort.sortColumn('expiresAt') },
     dateTimeColumn('完成时间', 'finalizedAt'),
     { title: '版本', dataIndex: 'version', width: 80, align: 'right', render: (value: number) => `v${value}` },
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: (value: PaymentFundReservationStatus) => <Tag color={RESERVATION_STATUS_COLORS[value]}>{PAYMENT_FUND_RESERVATION_STATUS_LABELS[value]}</Tag> },
@@ -654,6 +660,7 @@ export default function PaymentLedgerPage() {
           />
           <ConfigurableTable
             columns={accountColumns}
+            onChange={(change) => accountSort.changeSort(change, () => accountSearch.setPage(1))}
             {...accountSearch.tableProps}
           />
         </TabPane>
@@ -676,6 +683,7 @@ export default function PaymentLedgerPage() {
           />
           <ConfigurableTable
             columns={journalColumns}
+            onChange={(change) => journalSort.changeSort(change, () => journalSearch.setPage(1))}
             {...journalSearch.tableProps}
           />
         </TabPane>
@@ -703,6 +711,7 @@ export default function PaymentLedgerPage() {
           />
           <ConfigurableTable
             columns={reservationColumns}
+            onChange={(change) => reservationSort.changeSort(change, () => reservationSearch.setPage(1))}
             {...reservationSearch.tableProps}
           />
         </TabPane>

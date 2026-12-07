@@ -118,7 +118,11 @@ export type PaymentLedgerAccountBalance = z.infer<typeof paymentLedgerAccountBal
 
 const currencyQuery = z.string().regex(/^[A-Z]{3}$/).optional();
 
+export const paymentLedgerAccountSortFields = ['createdAt'] as const;
+
 export const paymentLedgerAccountListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentLedgerAccountSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   appId: idQuery(),
   channelConfigId: idQuery(),
@@ -127,6 +131,8 @@ export const paymentLedgerAccountListQuery = paginationQuery.extend({
 });
 
 export const paymentFundReservationListQuery = paginationQuery.extend({
+  sortBy: z.enum(['createdAt', 'expiresAt']).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   accountId: idQuery(),
   status: queryEnum(PAYMENT_FUND_RESERVATION_STATUSES),
   sourceType: keywordQuery('来源类型', { max: 64 }),
@@ -134,6 +140,8 @@ export const paymentFundReservationListQuery = paginationQuery.extend({
 });
 
 export const paymentJournalListQuery = paginationQuery.extend({
+  sortBy: z.enum(['postedAt']).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   sourceType: z.string().max(64).optional(),
   appId: idQuery(),
   channelConfigId: idQuery(),

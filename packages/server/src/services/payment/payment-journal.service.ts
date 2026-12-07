@@ -125,7 +125,9 @@ export async function listLedgerAccounts(q: QueryOutputOf<typeof paymentJournalC
     pageSize,
     table: paymentLedgerAccounts,
     where,
-    orderBy: [desc(paymentLedgerAccounts.id)],
+    orderBy: [q.sortBy
+      ? sql`${paymentLedgerAccounts[q.sortBy]} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+      : desc(paymentLedgerAccounts.id)],
     map: mapLedgerAccount,
   });
 }
@@ -328,7 +330,9 @@ export async function listJournals(q: QueryOutputOf<typeof paymentJournalContrac
     pageSize,
     count: () => db.$count(paymentJournals, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(paymentJournals).where(where).orderBy(desc(paymentJournals.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(paymentJournals).where(where).orderBy(q.sortBy
+        ? sql`${paymentJournals.postedAt} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+        : desc(paymentJournals.id)).$dynamic(), page, pageSize);
       const journalIds = rows.map((row) => row.id);
       const [lines, reversalMap] = await Promise.all([
         loadJournalLines(journalIds),
@@ -826,7 +830,9 @@ export async function listFundReservations(q: QueryOutputOf<typeof paymentJourna
     pageSize,
     table: paymentFundReservations,
     where,
-    orderBy: [desc(paymentFundReservations.id)],
+    orderBy: [q.sortBy
+      ? sql`${paymentFundReservations[q.sortBy]} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+      : desc(paymentFundReservations.id)],
     map: mapFundReservation,
   });
 }

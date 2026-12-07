@@ -153,6 +153,10 @@ export const paymentJournalHandlers = [
       && matchesFilter(account.channelConfigId, query.channelConfigId)
       && matchesFilter(account.currency, query.currency)
       && matchesFilter(account.status, query.status));
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate([...filtered].reverse()));
   }),
   mock(paymentJournalContract.createAccount, ({ body, ok }) => {
@@ -176,7 +180,11 @@ export const paymentJournalHandlers = [
       && matchesFilter(reservation.sourceType, query.sourceType)
       && matchesFilter(reservation.status, query.status)
       && withinDateRange(reservation.createdAt, query.startTime, query.endTime));
-    return ok(paginate([...filtered].reverse()));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    if (query.sortBy === 'expiresAt') filtered.sort((a, b) => direction * (a.expiresAt ?? '').localeCompare(b.expiresAt ?? '') || b.id - a.id);
+    else if (query.sortBy === 'createdAt') filtered.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    else filtered.reverse();
+    return ok(paginate(filtered));
   }),
   mock(paymentJournalContract.createReservation, ({ body, ok }) => {
     const account = requireItem(accounts, body.accountId, '账本账户不存在');
@@ -217,6 +225,10 @@ export const paymentJournalHandlers = [
       && matchesFilter(journal.channelConfigId, query.channelConfigId)
       && matchesFilter(journal.currency, query.currency)
       && withinDateRange(journal.postedAt, query.startTime, query.endTime));
+    if (query.sortBy === 'postedAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => direction * (a.postedAt ?? '').localeCompare(b.postedAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(filtered));
   }),
   mock(paymentJournalContract.detail, ({ params, ok }) => {
