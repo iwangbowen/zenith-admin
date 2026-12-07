@@ -334,7 +334,11 @@ export const cmsContentCalendarQuery = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/, '月份格式为 YYYY-MM').meta({ example: '2026-09' }),
 });
 
+export const cmsContentSortFields = ['publishedAt', 'updatedAt', 'dueAt', 'viewCount', 'likeCount', 'favoriteCount'] as const;
+
 export const cmsContentListQuery = paginationQuery.extend({
+  sortBy: z.enum(cmsContentSortFields).optional().meta({ description: '排序字段，默认置顶优先、按 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   calendarFrom: dateRangeBound('发布、到期或审稿截止起点', 'start'),
   calendarTo: dateRangeBound('发布、到期或审稿截止终点', 'end'),
   modelId: idQuery(),

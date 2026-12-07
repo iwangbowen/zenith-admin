@@ -552,7 +552,19 @@ export const cmsHandlers = [
     if (query.endTime) list = list.filter((content) => content.createdAt <= query.endTime!);
     if (query.calendarFrom || query.calendarTo) list = list.filter((content) => [content.scheduledAt, content.expireAt, content.dueAt].some((date) => date && (!query.calendarFrom || date >= query.calendarFrom) && (!query.calendarTo || date <= query.calendarTo)));
     list = filterByKeyword(list, keyword, [(c) => c.title, (c) => c.author]);
-    list = [...list].sort((a, b) => Number(b.isTop) - Number(a.isTop) || (b.topWeight ?? 0) - (a.topWeight ?? 0) || b.id - a.id);
+    if (query.sortBy === 'publishedAt' || query.sortBy === 'updatedAt' || query.sortBy === 'dueAt' || query.sortBy === 'viewCount' || query.sortBy === 'likeCount' || query.sortBy === 'favoriteCount') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list = [...list].sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    } else {
+      list = [...list].sort((a, b) => Number(b.isTop) - Number(a.isTop) || (b.topWeight ?? 0) - (a.topWeight ?? 0) || b.id - a.id);
+    }
     return ok(paginate(list.map((c) => ({ ...c, listFields: Object.fromEntries((c.modelFields ?? []).filter((field) => field.showInList).map((field) => [field.name, c.extend[field.name]])), channelName: mockCmsChannels.find((ch) => ch.id === c.channelId)?.name ?? null }))));
   }),
   // 日历按月聚合：实际发布（publishedAt）+ 三类日程（scheduledAt / dueAt / expireAt）

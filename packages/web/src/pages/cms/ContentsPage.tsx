@@ -19,13 +19,13 @@ import {
   useAllCmsSites, useAllCmsTags, useCmsContentBatchOps, useCmsContentBatchStatus, useDuplicateCmsContent, cmsContentKeys,
   useCmsContentPersistentLock, useAllCmsModels, useCmsEditorialMetrics, useSuppressCmsContent, useUnsuppressCmsContent,
 } from '@/hooks/queries/cms';
-import { CMS_CONTENT_STATUS_LABELS, CMS_CONTENT_TYPE_LABELS, CMS_CONTENT_TYPE_OPTIONS } from '@zenith/shared/cms';
+import { CMS_CONTENT_STATUS_LABELS, CMS_CONTENT_TYPE_LABELS, CMS_CONTENT_TYPE_OPTIONS, cmsContentSortFields } from '@zenith/shared/cms';
 import type { CmsChannel, CmsContentListItem, CmsContentStatus, CmsContentType, CmsEditorialStatus, CmsModelField } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CmsWidgetSourceRefsSheet, type CmsWidgetSourceTarget } from './CmsWidgetSourceRefsSheet';
 import { CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, DateRangeFilter } from '@/components/search-filters';
-import { DATE_TIME_COLUMN_WIDTH, EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { DATE_TIME_COLUMN_WIDTH, EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagList';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -167,6 +167,7 @@ export default function ContentsPage() {
     onSearch: () => setSelectedIds([]),
     onReset: () => { setChannelId(undefined); setContentType(undefined); setSelectedIds([]); },
   });
+  const { sort, sortColumn, changeSort } = useServerTableSort(cmsContentSortFields);
   const [widgetSourceTarget, setWidgetSourceTarget] = useState<CmsWidgetSourceTarget | null>(null);
   const [workflowTarget, setWorkflowTarget] = useState<CmsContentListItem | null>(null);
   // 窄屏单栏模式下的栏目树显隐（MasterDetailLayout 响应式）
@@ -244,6 +245,7 @@ export default function ContentsPage() {
     page,
     pageSize,
     ...filterQuery,
+    ...sort,
     siteId: siteId ?? 0,
   }, siteId !== undefined && activeTab !== 'calendar');
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
@@ -481,13 +483,13 @@ export default function ContentsPage() {
     },
     { title: '语言', dataIndex: 'locale', width: 90 },
     { title: '负责人', dataIndex: 'ownerId', width: 110, render: (value: number | null) => users?.find((user) => user.id === value)?.nickname ?? EMPTY_PLACEHOLDER },
-    dateTimeColumn('审稿截止', 'dueAt'),
+    { ...dateTimeColumn('审稿截止', 'dueAt'), ...sortColumn('dueAt') },
     // 作者是自由文案（署名可到 50 字符，如「内容运营中心」，90 定宽会折成两行）：加宽到 140 并单行省略（悬停看全名）
     { title: '作者', dataIndex: 'author', width: 140, render: renderEllipsis },
-    { title: '浏览', dataIndex: 'viewCount', width: 80, align: 'right' },
-    { title: '赞/藏', dataIndex: 'likeCount', width: 90, align: 'right', render: (_: number, record) => `${record.likeCount}/${record.favoriteCount}` },
+    { title: '浏览', dataIndex: 'viewCount', width: 80, align: 'right', ...sortColumn('viewCount') },
+    { title: '赞/藏', dataIndex: 'likeCount', width: 90, align: 'right', ...sortColumn('likeCount'), render: (_: number, record) => `${record.likeCount}/${record.favoriteCount}` },
     {
-      title: '发布时间', dataIndex: 'publishedAt', width: DATE_TIME_COLUMN_WIDTH,
+      title: '发布时间', dataIndex: 'publishedAt', width: DATE_TIME_COLUMN_WIDTH, ...sortColumn('publishedAt'),
       render: (v: string | null, record) => {
         if (v) return v;
         if (record.status !== 'published' && record.scheduledAt) {
@@ -500,7 +502,7 @@ export default function ContentsPage() {
         return EMPTY_PLACEHOLDER;
       },
     },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     ...[...listModelFields.values()].map(({ modelId, modelName, field }): ColumnProps<CmsContentListItem> => ({
       // 模型自定义字段列：列头是「模型名 · 字段名」（模型名可达 30+ 字符），列宽按列头文案估算（见 modelFieldColumnWidth），
       // 列级 ellipsis 让表头与单元格都单行省略，超出部分靠原生 title 悬停看全名
@@ -855,6 +857,7 @@ export default function ContentsPage() {
       />
       <ConfigurableTable
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, {
           rowKey: (record) => String(record?.id ?? ''),
           empty: '暂无内容',

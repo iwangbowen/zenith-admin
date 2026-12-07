@@ -198,7 +198,9 @@ export async function loadCmsContentListRows(q: CmsContentListFilter, options: {
     lockedByUser: { nickname: users.nickname },
   }).from(cmsContents).leftJoin(cmsChannels, eq(cmsChannels.id, cmsContents.channelId))
     .leftJoin(users, eq(users.id, cmsContents.lockedBy)).where(where)
-    .orderBy(desc(cmsContents.isTop), desc(cmsContents.topWeight), desc(cmsContents.id)).limit(options.limit).offset(options.offset ?? 0);
+    .orderBy(...(q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(cmsContents[q.sortBy]) : desc(cmsContents[q.sortBy])} nulls last`, desc(cmsContents.id)]
+      : [desc(cmsContents.isTop), desc(cmsContents.topWeight), desc(cmsContents.id)])).limit(options.limit).offset(options.offset ?? 0);
   if (!rows.length) return [];
   const drafts = await db.select({
     publicationHash: cmsContentWorkingCopies.publicationHash, publishedHash: cmsContentWorkingCopies.publishedHash,
