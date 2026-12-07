@@ -15,7 +15,7 @@ import { csvCell } from '@zenith/shared/core';
  */
 import { sql, desc, eq, and, type SQL } from 'drizzle-orm';
 import { isPlainObject, type QueryOutputOf } from '@zenith/shared/core';
-import { dbAdminContract, dbQueryFavoriteSchema } from '@zenith/shared/ops';
+import { dbAdminContract, dbAdminFilterNeedsValue, dbQueryFavoriteSchema, parseDbAdminColumnFilter, parseDbAdminFilterRange } from '@zenith/shared/ops';
 import { keywordCondition } from '../../lib/where-helpers';
 import { HTTPException } from 'hono/http-exception';
 import { db, pgClient } from '../../db';
@@ -507,7 +507,7 @@ export async function getTableStructure(schema: string, name: string): Promise<T
 // ─── 3. 表数据分页 ──────────────────────────────────────────────────────────────
 type RowsParams = QueryOutputOf<typeof dbAdminContract.tableRows>;
 
-/** 契约 `filters` 为 JSON 字符串 `{ 列名: 关键字 }`；非法 JSON / 非对象视为无列筛选，空关键字忽略 */
+/** 契约 `filters` 为按列组织的 JSON 字符串；非法 JSON / 非对象视为无列筛选 */
 function parseColumnFilters(raw: string | undefined): Array<[string, string]> {
   if (!raw) return [];
   let parsed: unknown;
@@ -620,28 +620,25 @@ export async function getTableRows(schema: string, name: string, params: RowsPar
   }
 
   const whereSql = (() => {
-    const OP_RE = /^(eq|neq|gt|gte|lt|lte|like|ilike|isnull|notnull)\|([\s\S]*)$/;
     const parsed = filterEntries
-      .map(([col, raw]) => {
-        const m = OP_RE.exec(raw);
-        if (m) return { col, op: m[1], val: m[2] };
-        return { col, op: 'ilike', val: raw };
-      })
-      .filter((f) => {
-        if (f.op === 'isnull' || f.op === 'notnull') return true;
-        return f.val.length > 0;
-      });
-    const conds = parsed.map(({ col, op, val }): SQL | undefined => {
+      .map(([col, raw]) => ({ col, ...parseDbAdminColumnFilter(raw) }))
+      .filter(({ op, value }) => !dbAdminFilterNeedsValue(op) || value.length > 0);
+    const conds = parsed.map(({ col, op, value }): SQL | undefined => {
       const c = sql.raw(quoteIdent(col));
       switch (op) {
-        case 'eq': return sql`${c}::text = ${val}`;
-        case 'neq': return sql`${c}::text <> ${val}`;
-        case 'gt': return sql`${c} > ${val}`;
-        case 'gte': return sql`${c} >= ${val}`;
-        case 'lt': return sql`${c} < ${val}`;
-        case 'lte': return sql`${c} <= ${val}`;
-        case 'like': return keywordCondition(val, [sql`${c}::text`]);
-        case 'ilike': return keywordCondition(val, [sql`${c}::text`], 'ilike');
+        case 'eq': return sql`${c}::text = ${value}`;
+        case 'neq': return sql`${c}::text <> ${value}`;
+        case 'gt': return sql`${c} > ${value}`;
+        case 'gte': return sql`${c} >= ${value}`;
+        case 'lt': return sql`${c} < ${value}`;
+        case 'lte': return sql`${c} <= ${value}`;
+        case 'like': return keywordCondition(value, [sql`${c}::text`]);
+        case 'ilike': return keywordCondition(value, [sql`${c}::text`], 'ilike');
+        case 'between': {
+          const range = parseDbAdminFilterRange(value);
+          if (!range) throw new HTTPException(400, { message: `请选择有效的日期范围：${col}` });
+          return sql`${c} BETWEEN ${range[0]} AND ${range[1]}`;
+        }
         case 'isnull': return sql`${c} IS NULL`;
         case 'notnull': return sql`${c} IS NOT NULL`;
       }

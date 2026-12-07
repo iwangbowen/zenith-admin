@@ -39,6 +39,7 @@ import {
   Network,
   MoreHorizontal,
   Search,
+  SlidersHorizontal,
   Gauge,
   Boxes,
   Server,
@@ -77,6 +78,7 @@ import {
 } from '@/components/data-grid';
 import { useTableRows, type TableRowsView } from './useTableRows';
 import { ColumnFilterButton } from './ColumnFilterButton';
+import { TableFilterSheet } from './TableFilterSheet';
 import { GridContextMenu, type GridMenuState } from './GridContextMenu';
 import { QuickOpenDialog } from './QuickOpenDialog';
 import {
@@ -94,14 +96,17 @@ import {
   useDbAdminTruncateTable,
   useDeleteDbQueryHistory,
 } from '@/hooks/queries/db-admin';
-import type {
-  DbAdminColumn as DbAdminColumnInfo,
-  DbAdminForeignKey as DbAdminForeignKeyInfo,
-  DbAdminIndex as DbAdminIndexInfo,
-  DbAdminQueryHistoryItem,
-  DbAdminSqlExportMode,
-  DbAdminTableItem,
-  DbAdminTableStructure,
+import {
+  DB_ADMIN_FILTER_OPERATOR_LABELS,
+  parseDbAdminColumnFilter,
+  parseDbAdminFilterRange,
+  type DbAdminColumn as DbAdminColumnInfo,
+  type DbAdminForeignKey as DbAdminForeignKeyInfo,
+  type DbAdminIndex as DbAdminIndexInfo,
+  type DbAdminQueryHistoryItem,
+  type DbAdminSqlExportMode,
+  type DbAdminTableItem,
+  type DbAdminTableStructure,
 } from '@zenith/shared/ops';
 import './db-admin.css';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
@@ -247,7 +252,7 @@ export default function DbAdminPage() {
   const [rowsSearch, setRowsSearch] = useState('');
   const [rowsSearchInput, setRowsSearchInput] = useState('');
   const [rowsWhere, setRowsWhere] = useState('');
-  const [rowsWhereInput, setRowsWhereInput] = useState('');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [rowsView, setRowsView] = useState<TableRowsView>('scroll');
   const [selectedRowIndexes, setSelectedRowIndexes] = useState<Set<number>>(new Set());
   const gridRef = useRef<DataGridHandle | null>(null);
@@ -370,8 +375,11 @@ export default function DbAdminPage() {
     orderDir: rowsOrderDir,
     filters: rowsFilters,
     search: rowsSearch,
-    whereRaw: rowsWhere,
+    whereRaw: canQuery ? rowsWhere : '',
   });
+  const activeColumnFilters = Object.entries(rowsFilters);
+  const activeWhere = canQuery ? rowsWhere : '';
+  const activeFilterCount = activeColumnFilters.length + Number(Boolean(activeWhere));
   const rowsPagination = rowsData.pagination;
   const dataPage = rowsPagination?.currentPage;
   const dataPageSize = rowsPagination?.pageSize;
@@ -417,7 +425,7 @@ export default function DbAdminPage() {
       setRowsSearch('');
       setRowsSearchInput('');
       setRowsWhere('');
-      setRowsWhereInput('');
+      setFilterSheetOpen(false);
       setSelectedRowIndexes(new Set());
       setPendingCount(0);
       gridRef.current?.discardPending();
@@ -448,17 +456,6 @@ export default function DbAdminPage() {
     setRowsSearch('');
     setRowsSearchInput('');
     setRowsWhere('');
-    setRowsWhereInput('');
-  };
-
-  const handleApplyWhere = (raw: string) => {
-    const s = raw.trim();
-    if (s.includes(';') || s.includes('--') || s.includes('/*')) {
-      Toast.warning('WHERE 条件不允许包含分号或注释');
-      return;
-    }
-    gridRef.current?.clearSelection();
-    setRowsWhere(s);
   };
 
   const handleRunSearch = (kw: string) => {
@@ -745,6 +742,8 @@ export default function DbAdminPage() {
       return;
     }
     setSelected(target);
+    setFilterSheetOpen(false);
+    setRowsWhere('');
     setRowsOrderBy(undefined);
     setRowsOrderDir(undefined);
     if (value != null && fk.referencedColumns.length === 1) {
@@ -803,9 +802,9 @@ export default function DbAdminPage() {
 
   const handleGridFilterChange = useCallback((column: string, encoded: string | null) => {
     setRowsFilters((prev) => {
+      if (encoded) return { ...prev, [column]: encoded };
       const next = { ...prev };
-      if (encoded === null || encoded.length === 0) delete next[column];
-      else next[column] = encoded;
+      delete next[column];
       return next;
     });
   }, []);
@@ -1147,9 +1146,7 @@ export default function DbAdminPage() {
                           <Text type="tertiary" size="small">
                             共 {rowsData.total.toLocaleString()} 行
                             {rowsOrderBy && (<> · 排序：<Text code>{rowsOrderBy} {rowsOrderDir}</Text></>)}
-                            {Object.keys(rowsFilters).length > 0 && (<> · 筛选：<Text code>{Object.keys(rowsFilters).join(', ')}</Text></>)}
                             {rowsSearch && (<> · 搜索：<Text code>{rowsSearch}</Text></>)}
-                            {rowsWhere && (<> · WHERE：<Text code>{rowsWhere.length > 40 ? rowsWhere.slice(0, 40) + '…' : rowsWhere}</Text></>)}
                             {readOnlyReason && (
                               <> · <Text type="warning">{readOnlyReason}</Text></>
                             )}
@@ -1169,19 +1166,9 @@ export default function DbAdminPage() {
                               <Radio value="scroll">无限滚动</Radio>
                               <Radio value="pagination">分页查看</Radio>
                             </RadioGroup>
-                            {canQuery && (
-                              <Input
-                                size="small"
-                                prefix={<Text size="small" strong style={{ color: 'var(--semi-color-warning)', paddingLeft: 6 }}>WHERE</Text>}
-                                placeholder={'status = \'failed\' AND duration_ms > 100'}
-                                value={rowsWhereInput}
-                                onChange={setRowsWhereInput}
-                                onEnterPress={() => handleApplyWhere(rowsWhereInput)}
-                                showClear
-                                onClear={() => { setRowsWhereInput(''); handleApplyWhere(''); }}
-                                style={{ width: 300, fontFamily: 'Menlo, Monaco, Consolas, monospace' }}
-                              />
-                            )}
+                            <Button size="small" icon={<SlidersHorizontal size={14} />} disabled={!structure} onClick={() => setFilterSheetOpen(true)}>
+                              {activeFilterCount ? `筛选（${activeFilterCount}）` : '筛选'}
+                            </Button>
                             <Input
                               size="small"
                               prefix={<Search size={14} />}
@@ -1216,11 +1203,30 @@ export default function DbAdminPage() {
                                 disabled={!structure}
                               >导入</Button>
                             )}
-                            {(rowsOrderBy || Object.keys(rowsFilters).length > 0 || rowsSearch || rowsWhere) && (
+                            {(rowsOrderBy || activeFilterCount > 0 || rowsSearch) && (
                               <Button size="small" theme="borderless" onClick={handleRowsResetAll}>重置排序 / 筛选</Button>
                             )}
                           </Space>
                         </div>
+                        {activeFilterCount > 0 && (
+                          <div className="db-admin-active-filters" aria-label="生效筛选条件">
+                            {activeColumnFilters.map(([column, encoded]) => {
+                              const { op, value } = parseDbAdminColumnFilter(encoded);
+                              const operand = op === 'between' ? parseDbAdminFilterRange(value)?.join(' 至 ') : value;
+                              const label = [column, DB_ADMIN_FILTER_OPERATOR_LABELS[op], operand].filter(Boolean).join(' ');
+                              return (
+                                <Tag key={column} closable onClose={() => handleGridFilterChange(column, null)}>
+                                  <span className="db-admin-filter-tag" title={label}>{label}</span>
+                                </Tag>
+                              );
+                            })}
+                            {activeWhere && (
+                              <Tag closable onClose={() => setRowsWhere('')}>
+                                <span className="db-admin-filter-tag" title={activeWhere}>SQL · {activeWhere}</span>
+                              </Tag>
+                            )}
+                          </div>
+                        )}
                         {selectedRowIndexes.size > 0 && (
                           <div style={{ marginBottom: 8, padding: '6px 12px', background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-small)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
                             <Text size="small">已选 <Text strong>{selectedRowIndexes.size}</Text> 行</Text>
@@ -1270,7 +1276,7 @@ export default function DbAdminPage() {
                               }}
                               headerFilterRender={(col) => (
                                 <ColumnFilterButton
-                                  columnName={col.name}
+                                  column={col}
                                   value={rowsFilters[col.name] ?? ''}
                                   onChange={(encoded) => handleGridFilterChange(col.name, encoded)}
                                 />
@@ -1450,6 +1456,22 @@ export default function DbAdminPage() {
         />
       )}
 
+      {filterSheetOpen && structure && (
+        <TableFilterSheet
+          columns={structure.columns}
+          filters={rowsFilters}
+          where={activeWhere}
+          canQuery={canQuery}
+          theme={monacoTheme}
+          onCheck={rowsData.checkFilters}
+          onApply={(filters, where) => {
+            setRowsFilters(filters);
+            setRowsWhere(where);
+            setFilterSheetOpen(false);
+          }}
+          onClose={() => setFilterSheetOpen(false)}
+        />
+      )}
       <CellDetailDrawer
         visible={detailState !== null}
         onClose={() => setDetailState(null)}

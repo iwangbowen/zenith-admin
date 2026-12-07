@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { partialMatchKey, useQueryClient } from '@tanstack/react-query';
-import { dbAdminContract } from '@zenith/shared/ops';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { hashKey, partialMatchKey, useQueryClient } from '@tanstack/react-query';
+import { dbAdminContract, type DbAdminTableRows } from '@zenith/shared/ops';
 import { api, contractKey, useApiQuery } from '@/lib/contract-query';
 import { useInfiniteTableRows } from '@/components/table-data/useInfiniteTableRows';
 import { usePagination } from '@/hooks/usePagination';
@@ -25,14 +25,17 @@ interface Params {
   whereRaw?: string;
 }
 
+function serializeFilters(filters: Record<string, string>) {
+  const active = Object.entries(filters).filter(([, value]) => value.length > 0);
+  return active.length ? JSON.stringify(Object.fromEntries(active)) : undefined;
+}
+
 export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, filters, search, whereRaw }: Params) {
   const queryClient = useQueryClient();
+  const checkedPage = useRef<{ key: string; data: DbAdminTableRows } | null>(null);
   const paginated = view === 'pagination';
   const params = useMemo(() => ({ schema: schema ?? '', name: table ?? '' }), [schema, table]);
-  const filtersQuery = useMemo(() => {
-    const active = Object.fromEntries(Object.entries(filters).filter(([, value]) => value.length > 0));
-    return Object.keys(active).length > 0 ? JSON.stringify(active) : undefined;
-  }, [filters]);
+  const filtersQuery = useMemo(() => serializeFilters(filters), [filters]);
   const criteria = useMemo(() => ({
     orderBy: orderDir ? orderBy : undefined,
     orderDir: orderBy ? orderDir : undefined,
@@ -44,9 +47,15 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
     pageSize: 20,
     resetKey: [view, params, criteria],
   });
-  const fetchPage = useCallback((page: number) => api(tableRows, {
-    params, query: { ...criteria, page, pageSize: SCROLL_BATCH_SIZE },
-  }), [params, criteria]);
+  const fetchPage = useCallback((page: number) => {
+    const input = { params, query: { ...criteria, page, pageSize: SCROLL_BATCH_SIZE } };
+    if (page === 1 && checkedPage.current) {
+      const checked = checkedPage.current;
+      checkedPage.current = null;
+      if (checked.key === hashKey(contractKey(tableRows, input))) return Promise.resolve(checked.data);
+    }
+    return api(tableRows, input);
+  }, [params, criteria]);
 
   const infinite = useInfiniteTableRows({
     enabled: enabled && !paginated,
@@ -68,6 +77,7 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
   }, [enabled, paginated, page, data?.total, isPlaceholderData, resetPage]);
 
   const refresh = useCallback(async () => {
+    checkedPage.current = null;
     // 刷新由写入触发，标记同一张表的其它页和筛选缓存过期，再重取当前视图。
     await queryClient.invalidateQueries({ queryKey: contractKey(tableRows, { params }), refetchType: 'none' });
     if (!enabled) return;
@@ -75,9 +85,28 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
     else await refreshInfinite();
   }, [queryClient, params, enabled, paginated, refetch, refreshInfinite]);
 
+  const checkFilters = async (filters: Record<string, string>, where: string, signal: AbortSignal) => {
+    const input = {
+      params,
+      query: {
+        ...criteria,
+        filters: serializeFilters(filters),
+        where: where || undefined,
+        page: 1,
+        pageSize: paginated ? pageSize : SCROLL_BATCH_SIZE,
+      },
+    };
+    const data = await api(tableRows, input, { silent: true, signal });
+    if (signal.aborted) return;
+    // 验证成功的第一页直接用于新条件，避免再发一次查询。
+    const key = contractKey(tableRows, input);
+    if (paginated) queryClient.setQueryData(key, data);
+    else checkedPage.current = { key: hashKey(key), data };
+  };
+
   const total = data?.total ?? 0;
   const pagination = buildPagination(total);
-  if (!paginated) return { ...infinite, refresh, pagination: null };
+  if (!paginated) return { ...infinite, refresh, checkFilters, pagination: null };
   return {
     rows: isPlaceholderData ? EMPTY_ROWS : data?.list ?? EMPTY_ROWS,
     total,
@@ -87,6 +116,7 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
     loadingMore: false,
     loadMore: undefined,
     refresh,
+    checkFilters,
     pagination,
   };
 }

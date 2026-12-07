@@ -472,6 +472,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
             completionDisposable = monaco.languages.registerCompletionItemProvider('sql', {
               triggerCharacters: ['.', ' '],
               provideCompletionItems: (model: MonacoEditor.ITextModel, position: Position) => {
+                if (model !== ed.getModel()) return { suggestions: [] };
                 const word = model.getWordUntilPosition(position);
                 const range = {
                   startLineNumber: position.lineNumber, endLineNumber: position.lineNumber,
@@ -524,7 +525,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
               },
             });
           }}
-          options={{ minimap: { enabled: false }, fontSize: 13, automaticLayout: true, wordWrap: 'on' }}
+          options={{ minimap: { enabled: false }, renderLineHighlight: 'none', fontSize: 13, automaticLayout: true, wordWrap: 'on' }}
         />
       </div>
 

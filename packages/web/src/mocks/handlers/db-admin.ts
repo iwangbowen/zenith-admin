@@ -1,6 +1,8 @@
 import { HttpResponse } from 'msw';
 import {
   dbAdminContract,
+  parseDbAdminColumnFilter,
+  parseDbAdminFilterRange,
   type DbAdminColumn,
   type DbAdminForeignKey,
   type DbAdminIndex,
@@ -10,7 +12,7 @@ import {
   type DbAdminTableKind,
 } from '@zenith/shared/ops';
 import { mock } from '@/mocks/utils/contract';
-import { notFound } from '@/mocks/utils/handlers';
+import { badRequest, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
 
 // ─── 类型 ──────────────────────────────────────────────────────────────────────
@@ -238,9 +240,8 @@ function applyRowsQuery(
     try {
       const filters = JSON.parse(filtersStr) as Record<string, string>;
       for (const [colName, raw] of Object.entries(filters)) {
-        const m = /^(eq|neq|gt|gte|lt|lte|like|ilike|isnull|notnull)\|([\s\S]*)$/.exec(raw);
-        const op = m ? m[1] : 'ilike';
-        const val = m ? m[2] : raw;
+        const { op, value: val } = parseDbAdminColumnFilter(raw);
+        const range = op === 'between' ? parseDbAdminFilterRange(val) : null;
         rows = rows.filter((r) => {
           const cell = r[colName];
           const cellStr = cell == null ? '' : String(cell);
@@ -252,6 +253,7 @@ function applyRowsQuery(
             case 'lt': return Number(cell) < Number(val);
             case 'lte': return Number(cell) <= Number(val);
             case 'like': return cellStr.includes(val);
+            case 'between': return cell != null && range !== null && cellStr >= range[0] && cellStr <= range[1];
             case 'isnull': return cell == null;
             case 'notnull': return cell != null;
             default: return cellStr.toLowerCase().includes(val.toLowerCase());
@@ -378,6 +380,7 @@ export const dbAdminHandlers = [
   mock(dbAdminContract.tableRows, ({ params, query, ok }) => {
     const t = findTable(params.schema, params.name);
     if (!t) return notFound('表不存在', { status: 404 });
+    if (query.where?.trim()) return badRequest('演示模式仅支持条件筛选。');
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const filtered = applyRowsQuery(t, {

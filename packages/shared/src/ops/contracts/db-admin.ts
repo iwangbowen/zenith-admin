@@ -408,7 +408,7 @@ export const dbAdminTableParam = z.object({
 export const dbAdminTableRowsQuery = paginationQuery.extend({
   orderBy: z.string().optional(),
   orderDir: queryEnum(DB_ADMIN_ORDER_DIRECTIONS),
-  filters: z.string().optional().meta({ description: 'JSON 字符串：{ 列名: 关键字 }，每列做 ILIKE 模糊匹配' }),
+  filters: z.string().optional().meta({ description: 'JSON 对象的字符串形式。键为列名，值为 op|value 或 ILIKE 关键字。各列条件按 AND 组合，between 的值为日期端点数组的 JSON。' }),
   search: z.string().optional().meta({ description: '全列模糊搜索关键字' }),
   where: z.string().max(2000).optional().meta({ description: '原生 WHERE 片段（需 system:db-admin:query 权限，可跨表子查询）' }),
 });

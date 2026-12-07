@@ -15,3 +15,67 @@
   justify-content: flex-end;
   row-gap: 4px;
 }
+
+.db-admin-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.db-admin-filter-tag {
+  display: block;
+  max-width: min(320px, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-admin-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.db-admin-filter-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+}
+
+.db-admin-filter-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 130px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.db-admin-filter-condition .db-admin-filter-value {
+  flex-basis: 180px;
+}
+
+.db-admin-filter-remove {
+  margin-left: auto;
+}
+
+.db-admin-column-filter {
+  width: min(320px, 85vw);
+  padding: 8px;
+}
+
+.db-admin-column-filter .db-admin-filter-field {
+  width: 100%;
+}
+
+.db-admin-where-editor {
+  overflow: hidden;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+}
