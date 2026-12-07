@@ -55,7 +55,7 @@ export default function LoginLogsPage() {
     status: enumValueOf(LOGIN_STATUSES, submittedParams.status),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(loginLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(loginLogSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const listQuery = useLoginLogList({ page, pageSize, ...filterQuery, ...sort });
   const data = listQuery.data?.list ?? [];
   const total = listQuery.data?.total ?? 0;

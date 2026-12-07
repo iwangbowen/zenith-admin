@@ -79,7 +79,7 @@ export default function OperationLogsPage() {
     minDurationMs: submittedParams.minDurationMs,
     maxDurationMs: submittedParams.maxDurationMs,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(operationLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(operationLogSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const listQuery = useOperationLogList({ page, pageSize, ...filterQuery, ...sort });
   const data = listQuery.data?.list ?? [];
   const total = listQuery.data?.total ?? 0;

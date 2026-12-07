@@ -46,7 +46,7 @@ interface AuditSearch { keyword: string; role?: string; range: [Date, Date] | nu
 /** 对话内容合规审计：跨用户全量消息检索 */
 export default function AiAuditPage() {
   const defaultSearchParams: AuditSearch = { keyword: '', range: null };
-  const { sort, sortColumn, changeSort } = useServerTableSort(aiAuditSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(aiAuditSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const {
     bind,
     bindKeyword,

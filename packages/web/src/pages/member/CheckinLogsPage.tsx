@@ -96,7 +96,7 @@ function CheckinDayPopoverContent({ day }: Readonly<{ day: MemberCheckinCalendar
 
 export default function CheckinLogsPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberCheckinSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberCheckinSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const {
     bind,
     bindKeyword,

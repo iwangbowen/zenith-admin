@@ -68,7 +68,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
     keyword: submittedParams.keyword.trim(),
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, { defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' } });
   const groupsQuery = useExceptionGroups({ page, pageSize, ...filterQuery, ...sort }, active);
   const overviewQuery = useExceptionOverview(OVERVIEW_DAYS, active);
   const overview = overviewQuery.data ?? null;

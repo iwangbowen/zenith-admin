@@ -101,7 +101,7 @@ export default function QualityPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt', 'severity'] as const);
   const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(['startedAt', 'passRate', 'durationMs'] as const);
   const { sort: anomalySort, sortColumn: anomalySortColumn, changeSort: changeAnomalySort } = useServerTableSort(['createdAt', 'severity'] as const);
-  const { sort: scoreSort, sortColumn: scoreSortColumn, changeSort: changeScoreSort } = useServerTableSort(['measuredAt', 'score', 'totalRules', 'passedRules', 'failedRules'] as const);
+  const { sort: scoreSort, sortColumn: scoreSortColumn, changeSort: changeScoreSort } = useServerTableSort(['measuredAt', 'score', 'totalRules', 'passedRules', 'failedRules'] as const, { defaultSort: { sortBy: 'measuredAt', sortOrder: 'desc' } });
   // 四个页签共用一组筛选与分页
   const defaultSearchParams: DqSearch = {};
   const {

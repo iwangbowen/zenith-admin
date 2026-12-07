@@ -24,7 +24,7 @@ import { ApiAccessLogDetailSheet } from './ApiAccessLogDetailSheet';
 const METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'].map((value) => ({ value, label: value }));
 
 export default function ApiAccessLogsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(apiAccessLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(apiAccessLogSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const [detailId, setDetailId] = useState<number>();
   const { hasPermission } = usePermission();
   const cleanLogsMutation = useCleanApiAccessLogs();

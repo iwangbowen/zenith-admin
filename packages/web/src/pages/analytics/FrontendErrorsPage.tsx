@@ -295,7 +295,7 @@ export default function FrontendErrorsPage() {
     keyword: submittedIssueFilters.keyword.trim(),
     environment: submittedIssueFilters.environment,
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields, { defaultSort: { sortBy: 'lastSeenAt', sortOrder: 'desc' } });
   const groupsQuery = useFrontendErrorGroups({
     page: groupPage,
     pageSize: groupPageSize,

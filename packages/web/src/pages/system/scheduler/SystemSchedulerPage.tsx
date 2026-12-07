@@ -169,7 +169,7 @@ export default function SystemSchedulerPage() {
     ...formatDateTimeRangeForApi(submittedRunSearch.timeRange),
   });
 
-  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(systemSchedulerRunSortFields);
+  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(systemSchedulerRunSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
   const runsQuery = useSystemSchedulerRuns({ page, pageSize, ...runFilterQuery, ...runSort }, activeTab === 'runs');
   const nodesQuery = useSystemSchedulerNodes({ page: nodesPage, pageSize: nodesPageSize }, activeTab === 'nodes');
   const detailQuery = useSystemSchedulerRunDetail(detailRun?.id, detailRun != null);

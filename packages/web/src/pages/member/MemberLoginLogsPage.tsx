@@ -29,7 +29,7 @@ const statusOptions = [
 ];
 
 export default function MemberLoginLogsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(memberLoginLogSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberLoginLogSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const [detailLog, setDetailLog] = useState<MemberLoginLog | null>(null);
   const {
     bind,

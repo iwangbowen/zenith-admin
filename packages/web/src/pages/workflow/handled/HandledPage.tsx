@@ -25,7 +25,7 @@ interface SearchParams {
 }
 
 export default function HandledPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(['myActionAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['myActionAt'] as const, { defaultSort: { sortBy: 'myActionAt', sortOrder: 'desc' } });
   const { page, pageSize, resetPage, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
     useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.handledLists });
   const [detailVisible, setDetailVisible] = useState(false);

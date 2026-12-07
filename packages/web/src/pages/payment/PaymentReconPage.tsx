@@ -129,7 +129,7 @@ export default function PaymentReconPage() {
   const accounts = usePaymentChannelAccounts();
   const accountOptions = useMemo(() => (accounts.data ?? []).map((account) => ({ value: account.id, label: `${account.name} · ${PAYMENT_CHANNEL_LABELS[account.channel]} · ${account.environment === 'sandbox' ? '沙箱' : '生产'}` })), [accounts.data]);
   const summary = usePaymentReconSummary(accountId);
-  const periodSort = useServerTableSort(paymentStatementPeriodSortFields);
+  const periodSort = useServerTableSort(paymentStatementPeriodSortFields, { defaultSort: { sortBy: 'billDate', sortOrder: 'desc' } });
   const caseSort = useServerTableSort(paymentReconCaseSortFields);
   const runSort = useServerTableSort(paymentReconRunSortFields);
   const adjustmentSort = useServerTableSort(paymentReconAdjustmentSortFields);

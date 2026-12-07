@@ -22,9 +22,16 @@ type SortChange = Pick<TableChange, 'extra'> & {
   sorter?: Pick<NonNullable<TableChange['sorter']>, 'dataIndex' | 'sortOrder'>;
 };
 
-/** 将 Semi 表头事件转换为服务端排序参数，并在切换排序时回到第一页。 */
-export function useServerTableSort<Field extends string>(fields: readonly Field[]) {
-  const [sort, setSort] = useState<{ sortBy?: Field; sortOrder?: 'asc' | 'desc' }>({});
+/**
+ * 将 Semi 表头事件转换为服务端排序参数，并在切换排序时回到第一页。
+ * `defaultSort` 仅用于让默认序在首屏就点亮表头箭头（须与服务端缺省排序一致），
+ * 不改变请求参数之外的行为；无单字段默认序时不传（如默认按 ID 或复合序的列表）。
+ */
+export function useServerTableSort<Field extends string>(
+  fields: readonly Field[],
+  options?: { defaultSort?: { sortBy: Field; sortOrder: 'asc' | 'desc' } },
+) {
+  const [sort, setSort] = useState<{ sortBy?: Field; sortOrder?: 'asc' | 'desc' }>(options?.defaultSort ?? {});
 
   const changeSort = ({ extra, sorter }: SortChange, resetPage?: () => void) => {
     if (extra?.changeType !== 'sorter' || !sorter) return;

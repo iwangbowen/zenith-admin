@@ -64,7 +64,7 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
     handleSearch, handleReset, applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: dbAdminKeys.backupLists });
   useListDeepLink(['status'], params => applySearch({ ...defaultSearchParams, status: enumValueOf(DB_BACKUP_STATUSES, params.status) }));
-  const { sort, sortColumn, changeSort } = useServerTableSort(dbBackupSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(dbBackupSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const listQuery = useDbBackups({ page, pageSize, status: submittedParams.status, type: submittedParams.type, ...sort }, active);
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
   const createMutation = useCreateDbBackup();

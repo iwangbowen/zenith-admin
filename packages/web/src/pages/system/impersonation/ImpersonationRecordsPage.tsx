@@ -25,7 +25,7 @@ const STATUS_COLORS: Record<ImpersonationStatus, TagColor> = {
 };
 
 export default function ImpersonationRecordsPage() {
-  const { sort, sortColumn, changeSort } = useServerTableSort(impersonationSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(impersonationSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
   const { hasPermission } = usePermission();
   const page = useListPage({
     contract: impersonationContract,
