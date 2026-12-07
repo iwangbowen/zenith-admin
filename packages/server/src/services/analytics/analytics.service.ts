@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, lte, isNotNull, sql, countDistinct, desc, inArray, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, lte, isNotNull, sql, countDistinct, desc, inArray, type SQL } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
@@ -1110,6 +1110,18 @@ export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.use
   const { page, pageSize } = q;
   const start = startOfDaysAgo(days);
   const where = buildWhere(gte(userEvents.createdAt, start), isNotNull(userEvents.distinctId), ...analyticsEventScopeFilters(q), analyticsEventScope());
+  // 聚合指标单点定义：select 投影与 ORDER BY 共用同一表达式，分页在排序后截取
+  const userStatsMetrics = {
+    totalEvents: sql<number>`COUNT(*)::integer`,
+    pageViews: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'page_view' THEN 1 ELSE 0 END)::integer`,
+    uniquePages: sql<number>`COUNT(DISTINCT ${userEvents.pagePath}) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
+    featureUses: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'feature_use' THEN 1 ELSE 0 END)::integer`,
+    totalDwellMs: sql<number | null>`SUM(CASE WHEN ${userEvents.eventType} = 'page_leave' THEN ${userEvents.durationMs} ELSE NULL END)::bigint`,
+    lastActiveAt: sql<Date | null>`MAX(${userEvents.createdAt})`,
+  };
+  const userStatsOrder = q.sortBy
+    ? sql`${userStatsMetrics[q.sortBy]} ${q.sortOrder === 'asc' ? sql`ASC` : sql`DESC`} NULLS LAST`
+    : sql`COUNT(*) DESC`;
 
   return buildListResult({
     page,
@@ -1129,19 +1141,14 @@ export async function getUserStats(q: QueryOutputOf<typeof analyticsContract.use
           userId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.userId}), MAX(${userEvents.userId}))`,
           memberId: sql<number | null>`COALESCE(MAX(${analyticsUserProfiles.memberId}), MAX(${userEvents.memberId}))`,
           username: sql<string | null>`COALESCE(MAX(${analyticsUserProfiles.displayName}), MAX(${userEvents.username}))`,
-          totalEvents: sql<number>`COUNT(*)::integer`,
-          pageViews: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'page_view' THEN 1 ELSE 0 END)::integer`,
-          uniquePages: sql<number>`COUNT(DISTINCT ${userEvents.pagePath}) FILTER (WHERE ${userEvents.eventType} = 'page_view')::int`,
-          featureUses: sql<number>`SUM(CASE WHEN ${userEvents.eventType} = 'feature_use' THEN 1 ELSE 0 END)::integer`,
-          totalDwellMs: sql<number | null>`SUM(CASE WHEN ${userEvents.eventType} = 'page_leave' THEN ${userEvents.durationMs} ELSE NULL END)::bigint`,
-          lastActiveAt: sql<Date | null>`MAX(${userEvents.createdAt})`,
+          ...userStatsMetrics,
         })
         .from(userEvents)
         .leftJoin(analyticsUserProfiles, sql`${analyticsUserProfiles.tenantId} IS NOT DISTINCT FROM ${userEvents.tenantId}
           AND ${analyticsUserProfiles.distinctId} = ${userEvents.distinctId}`)
         .where(where)
         .groupBy(userEvents.tenantId, userEvents.distinctId)
-        .orderBy(sql`COUNT(*) DESC`, userEvents.tenantId, userEvents.distinctId).$dynamic(),
+        .orderBy(userStatsOrder, userEvents.tenantId, userEvents.distinctId).$dynamic(),
       page,
       pageSize,
     ),
@@ -1181,7 +1188,9 @@ export async function listSessions(q: QueryOutputOf<typeof analyticsContract.ses
       .select()
       .from(analyticsSessions)
       .where(where)
-      .orderBy(desc(analyticsSessions.startedAt)).$dynamic(), page, pageSize),
+      .orderBy(...(q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(analyticsSessions[q.sortBy]) : desc(analyticsSessions[q.sortBy])} nulls last`, desc(analyticsSessions.id)]
+        : [desc(analyticsSessions.startedAt), desc(analyticsSessions.id)])).$dynamic(), page, pageSize),
     map: (r) => ({
       id: r.id,
       sessionId: r.sessionId,

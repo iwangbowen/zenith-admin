@@ -132,6 +132,13 @@ export const analyticsPagedDaysQuery = paginationQuery.extend({
   ...analyticsScopeQuery.shape,
 });
 
+export const analyticsUserStatsSortFields = ['totalEvents', 'pageViews', 'uniquePages', 'featureUses', 'totalDwellMs', 'lastActiveAt'] as const;
+
+export const analyticsUserStatsQuery = analyticsPagedDaysQuery.extend({
+  sortBy: z.enum(analyticsUserStatsSortFields).optional().meta({ description: '排序字段，默认按总操作次数倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+});
+
 export const analyticsFeatureStatsQuery = analyticsPagedDaysQuery.extend({
   pagePath: z.string().optional(),
 });
@@ -145,7 +152,11 @@ export const analyticsHeatmapQuery = z.object({
   ...analyticsScopeQuery.shape,
 });
 
+export const analyticsSessionSortFields = ['startedAt', 'endedAt', 'durationMs', 'eventCount', 'pageCount'] as const;
+
 export const analyticsSessionListQuery = paginationQuery.extend({
+  sortBy: z.enum(analyticsSessionSortFields).optional().meta({ description: '排序字段，默认按开始时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   username: z.string().optional(),
   deviceType: queryEnum(ANALYTICS_DEVICE_TYPES),
   ...analyticsScopeQuery.shape,
@@ -255,7 +266,7 @@ export const analyticsContract = defineContract('/api/analytics', {
   featureStats: op.get('/feature-stats', { access: { permission: 'analytics:view' }, query: analyticsFeatureStatsQuery, response: featureStatsSchema, summary: '功能使用统计' }),
   heatmap: op.get('/heatmap', { access: { permission: 'analytics:view' }, query: analyticsHeatmapQuery, response: heatmapDataSchema, summary: '点击热力图' }),
   heatmapPages: op.get('/heatmap-pages', { access: { permission: 'analytics:view' }, query: analyticsScopedDaysQuery, response: heatmapPageListSchema, summary: '热力图页面列表' }),
-  userStats: op.get('/user-stats', { access: { permission: 'analytics:view' }, query: analyticsPagedDaysQuery, response: analyticsUserStatsSchema, summary: '用户行为统计' }),
+  userStats: op.get('/user-stats', { access: { permission: 'analytics:view' }, query: analyticsUserStatsQuery, response: analyticsUserStatsSchema, summary: '用户行为统计' }),
 
   // 会话 / 漏斗 / 留存 / 获客 / 下钻 / 事件分析 / 路径 / 时间线 / 性能
   sessions: op.get('/sessions', { access: { permission: 'analytics:view' }, query: analyticsSessionListQuery, response: paginated(sessionListItemSchema), summary: '会话列表' }),

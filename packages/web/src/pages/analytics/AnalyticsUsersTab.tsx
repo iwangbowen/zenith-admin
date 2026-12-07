@@ -4,10 +4,10 @@ import { Avatar, Empty, Select, SideSheet, Spin, Tag, Typography } from '@douyin
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import DateTimeText from '@/components/DateTimeText';
-import { dateTimeColumn } from '@/utils/table-columns';
+import { dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
 import { usePagination } from '@/hooks/usePagination';
 import { useAnalyticsUserStats, useAnalyticsUserTimeline } from '@/hooks/queries/analytics';
-import type { AnalyticsUserStats } from '@zenith/shared/analytics';
+import { analyticsUserStatsSortFields, type AnalyticsUserStats } from '@zenith/shared/analytics';
 import { useBehaviorDays } from './behavior-days-context';
 import { useBehaviorScope } from './behavior-scope-context';
 import { DAYS_OPTIONS, msToReadable, numberText, sectionStyle } from './analytics-format';
@@ -27,8 +27,9 @@ export default function AnalyticsUsersTab() {
   const { siteId, appId, environment } = useBehaviorScope();
   const [timelineSubject, setTimelineSubject] = useState<Pick<UserStatsRow, 'distinctId' | 'tenantId'> | null>(null);
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
-  const { page, pageSize, buildPagination } = usePagination({ resetKey: days });
-  const userStatsQuery = useAnalyticsUserStats(days, page, pageSize, { siteId, appId, environment });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: days });
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsUserStatsSortFields, { defaultSort: { sortBy: 'totalEvents', sortOrder: 'desc' } });
+  const userStatsQuery = useAnalyticsUserStats(days, page, pageSize, { siteId, appId, environment }, sort);
   const timelineQuery = useAnalyticsUserTimeline(timelineSubject);
   const data = userStatsQuery.data ?? null;
   const loading = userStatsQuery.isFetching;
@@ -61,15 +62,16 @@ export default function AnalyticsUsersTab() {
       align: 'right',
       dataIndex: 'totalEvents',
       width: 130,
+      ...sortColumn('totalEvents'),
       render: (_value, record) => (
         <Typography.Text strong>{numberText(record.totalEvents)}</Typography.Text>
       ),
     },
-    { title: '页面访问', dataIndex: 'pageViews', width: 110 },
-    { title: '访问页面数', dataIndex: 'uniquePages', width: 120 },
-    { title: '功能使用', dataIndex: 'featureUses', width: 110 },
-    { title: '总停留', dataIndex: 'totalDwellMs', width: 130, align: 'right', render: (_value, record) => msToReadable(record.totalDwellMs) },
-    dateTimeColumn('最近活跃', 'lastActiveAt', { fixed: 'right' }),
+    { title: '页面访问', dataIndex: 'pageViews', width: 110, ...sortColumn('pageViews') },
+    { title: '访问页面数', dataIndex: 'uniquePages', width: 120, ...sortColumn('uniquePages') },
+    { title: '功能使用', dataIndex: 'featureUses', width: 110, ...sortColumn('featureUses') },
+    { title: '总停留', dataIndex: 'totalDwellMs', width: 130, align: 'right', ...sortColumn('totalDwellMs'), render: (_value, record) => msToReadable(record.totalDwellMs) },
+    { ...dateTimeColumn('最近活跃', 'lastActiveAt', { fixed: 'right' }), ...sortColumn('lastActiveAt') },
   ];
 
   return (
@@ -87,6 +89,7 @@ export default function AnalyticsUsersTab() {
         rowKey="id"
         onRefresh={() => void userStatsQuery.refetch()}
         refreshLoading={loading}
+        onChange={(change) => changeSort(change, resetPage)}
         pagination={buildPagination(data?.total ?? 0)}
         onRow={(record) => ({
           onClick: () => { if (record) openTimeline(record); },

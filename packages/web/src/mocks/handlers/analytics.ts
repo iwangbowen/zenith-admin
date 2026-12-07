@@ -652,13 +652,24 @@ export const analyticsHandlers = [
   mock(analyticsContract.heatmapPages, ({ ok }) => ok({ pages: MOCK_HEATMAP_PAGES })),
   mock(analyticsContract.heatmap, ({ query, ok }) => ok(buildMockHeatmapData(query.pagePath, query.componentArea ?? 'table'))),
 
-  mock(analyticsContract.userStats, ({ ok, paginate }) => {
+  mock(analyticsContract.userStats, ({ query, ok, paginate }) => {
     const all = USERNAMES.map((name, i) => ({ tenantId: null, distinctId: `u:${i + 1}`, memberId: null, userId: i + 1, username: name, totalEvents: rand(200, 2000), pageViews: rand(80, 600), uniquePages: rand(5, 30), featureUses: rand(40, 400), totalDwellMs: rand(600000, 6000000), lastActiveAt: mockDateTime() }));
+    if (query.sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      all.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return a.distinctId.localeCompare(b.distinctId);
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || a.distinctId.localeCompare(b.distinctId);
+      });
+    }
     return ok(paginate(all));
   }),
 
   // ─── 会话 / 漏斗 / 留存 / 下钻 / 获客 / 路径 / 时间线 ─────────────────────
-  mock(analyticsContract.sessions, ({ ok, paginate }) => {
+  mock(analyticsContract.sessions, ({ query, ok, paginate }) => {
     const all: SessionListItem[] = Array.from({ length: 86 }, (_, i) => ({
       id: 5000 - i, sessionId: `sess-${1000 + i}`, userId: rand(1, 6), username: USERNAMES[i % USERNAMES.length],
       startedAt: mockDateTime(), endedAt: mockDateTime(), durationMs: rand(20000, 900000), pageCount: rand(1, 18), eventCount: rand(2, 90),
@@ -667,6 +678,17 @@ export const analyticsHandlers = [
       deviceType: DEVICES[i % DEVICES.length], region: ['广东 深圳', '北京', '上海'][i % 3], isBounce: i % 4 === 0,
       memberId: null, source: 'web_admin', appId: 'admin', environment: 'production',
     }));
+    if (query.sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      all.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(all));
   }),
 

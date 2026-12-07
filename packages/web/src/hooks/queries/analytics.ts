@@ -3,6 +3,7 @@ import { resourceKeyOf, type AnyOperation, type BodyOf, type QueryOf } from '@ze
 import {
   analyticsCampaignContract,
   analyticsContract,
+  analyticsUserStatsSortFields,
   analyticsExperimentContract,
   analyticsSiteContract,
   frontendErrorContract,
@@ -146,8 +147,10 @@ export function useAnalyticsSessions(params: AnalyticsSessionsParams) {
   return useApiQuery(analyticsContract.sessions, { query: params }, { placeholderData: keepPreviousData });
 }
 
-export function useAnalyticsUserStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}) {
-  return useApiQuery(analyticsContract.userStats, { query: { days, page, pageSize, ...scope } }, { placeholderData: keepPreviousData });
+export type AnalyticsUserStatsSort = { sortBy?: (typeof analyticsUserStatsSortFields)[number]; sortOrder?: 'asc' | 'desc' };
+
+export function useAnalyticsUserStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}, sort: AnalyticsUserStatsSort = {}) {
+  return useApiQuery(analyticsContract.userStats, { query: { days, page, pageSize, ...scope, ...sort } }, { placeholderData: keepPreviousData });
 }
 
 export function useAnalyticsUserTimeline(subject: { distinctId: string; tenantId: number | null } | null) {

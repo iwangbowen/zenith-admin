@@ -5,11 +5,11 @@ import { Empty, SideSheet, Spin, Tag, Timeline, Typography } from '@douyinfe/sem
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { analyticsKeys, useAnalyticsSessions, useSessionTimeline } from '@/hooks/queries/analytics';
 import { useBehaviorScope } from './behavior-scope-context';
 import type { SessionListItem } from '@zenith/shared/analytics';
-import { ANALYTICS_DEVICE_TYPE_OPTIONS, USER_BEHAVIOR_EVENT_TYPE_LABELS } from '@zenith/shared/analytics';
+import { ANALYTICS_DEVICE_TYPE_OPTIONS, USER_BEHAVIOR_EVENT_TYPE_LABELS, analyticsSessionSortFields } from '@zenith/shared/analytics';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { msToReadable, sectionStyle, type DeviceFilter } from './analytics-format';
 import { useListPage } from '@/hooks/useListPage';
@@ -93,11 +93,13 @@ function SessionTimelineSheet({ id, onClose }: { id: number | null; onClose: () 
 export default function AnalyticsSessionsTab() {
   const { siteId, appId, environment } = useBehaviorScope();
   // 搜索状态：draft 绑输入框，submitted 进 query key；查询 / 重置回到第 1 页并失效会话列表
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsSessionSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearchParams,
@@ -106,6 +108,7 @@ export default function AnalyticsSessionsTab() {
     params: { siteId, appId, environment },
     useList: useAnalyticsSessions,
     toQuery: (s) => ({ username: s.username.trim(), deviceType: s.deviceType }),
+    extraQuery: sort,
   });
   const [timelineSessionId, setTimelineSessionId] = useState<number | null>(null);
 
@@ -113,9 +116,9 @@ export default function AnalyticsSessionsTab() {
     { title: '用户', dataIndex: 'username', width: 150, render: (_value, record) => record.username || (record.userId == null ? '匿名访客' : `用户 #${record.userId}`) },
     { title: '入口页', dataIndex: 'entryPage', minWidth: 200, render: (_value, record) => renderEllipsis(record.entryPage) },
     { title: '出口页', dataIndex: 'exitPage', width: 200, render: (_value, record) => renderEllipsis(record.exitPage) },
-    { title: '页数', dataIndex: 'pageCount', width: 90, align: 'right' },
-    { title: '事件', dataIndex: 'eventCount', width: 90, align: 'right' },
-    { title: '时长', dataIndex: 'durationMs', width: 120, align: 'right', render: (_value, record) => msToReadable(record.durationMs) },
+    { title: '页数', dataIndex: 'pageCount', width: 90, align: 'right', ...sortColumn('pageCount') },
+    { title: '事件', dataIndex: 'eventCount', width: 90, align: 'right', ...sortColumn('eventCount') },
+    { title: '时长', dataIndex: 'durationMs', width: 120, align: 'right', ...sortColumn('durationMs'), render: (_value, record) => msToReadable(record.durationMs) },
     {
       title: '设备 / 浏览器 / 系统',
       dataIndex: 'deviceType',
@@ -128,7 +131,7 @@ export default function AnalyticsSessionsTab() {
     },
     { title: '地域', dataIndex: 'region', width: 120, render: (_value, record) => record.region || EMPTY_PLACEHOLDER },
     { title: '跳出', dataIndex: 'isBounce', width: 90, render: (_value, record) => <Tag color={record.isBounce ? 'red' : 'green'}>{record.isBounce ? '是' : '否'}</Tag> },
-    dateTimeColumn('开始时间', 'startedAt'),
+    { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     createOperationColumn<SessionListItem>({
       width: 110,
       actions: (record) => [{ key: 'timeline', label: '时间轴', onClick: () => setTimelineSessionId(record.id) }],
@@ -153,6 +156,7 @@ export default function AnalyticsSessionsTab() {
       />
       <ConfigurableTable<SessionListItem>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
       <SessionTimelineSheet id={timelineSessionId} onClose={() => setTimelineSessionId(null)} />
