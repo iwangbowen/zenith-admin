@@ -22,9 +22,24 @@ import {
   useUpdateRetentionPolicy,
 } from '@/hooks/queries/retention';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn } from '@/utils/table-columns';
+import { booleanSorter, numberSorter, textSorter } from '@/utils/table-sorters';
 import RetentionTableDataSheet from './RetentionTableDataSheet';
 
 const { Title, Text } = Typography;
+
+const moduleSorter = textSorter<RetentionPolicy>((row) => row.module);
+const titleSorter = textSorter<RetentionPolicy>((row) => row.title);
+const tableNameSorter = textSorter<RetentionPolicy>((row) => row.tableName);
+const rowEstimateSorter = numberSorter<RetentionPolicy>((row) => row.rowEstimate);
+const sizeBytesSorter = numberSorter<RetentionPolicy>((row) => row.sizeBytes);
+const retentionDaysSorter = numberSorter<RetentionPolicy>((row) => row.retentionDays === 0 ? Infinity : row.retentionDays);
+const enabledSorter = booleanSorter<RetentionPolicy>((row) => row.enabled);
+const lastDeletedSorter = numberSorter<RetentionPolicy>((row) => row.lastRunAt ? row.lastDeleted : null);
+const lastRunAtColumn = dateTimeColumn<RetentionPolicy>('上次执行', 'lastRunAt', {
+  key: 'lastRunAt',
+  empty: '从未执行',
+  sortable: true,
+});
 
 interface EditForm {
   enabled: boolean;
@@ -112,21 +127,22 @@ export default function RetentionPage() {
         </Text>
       </div>
 
-      <ConfigurableTable<RetentionPolicy & { _rowId: string }>
+      <ConfigurableTable<RetentionPolicy>
         rowKey="key"
         loading={isLoading}
         onRefresh={() => void refetch()}
         refreshLoading={isFetching}
-        dataSource={policies.map((item) => ({ ...item, _rowId: item.key }))}
+        dataSource={policies}
         pagination={false}
         columns={[
-          { key: 'module', title: '模块', dataIndex: 'module', width: 140, ellipsis: { showTitle: false }, render: (module: string) => (
+          { key: 'module', title: '模块', dataIndex: 'module', sorter: moduleSorter, width: 140, ellipsis: { showTitle: false }, render: (module: string) => (
             <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{module}</Text>
           ) },
           {
             key: 'title',
             title: '名称',
             dataIndex: 'title',
+            sorter: titleSorter,
             width: 180,
             ellipsis: { showTitle: false },
             render: (title: string) => (
@@ -137,6 +153,7 @@ export default function RetentionPage() {
             key: 'tableName',
             title: '数据表',
             dataIndex: 'tableName',
+            sorter: tableNameSorter,
             width: 240,
             ellipsis: { showTitle: false },
             render: (tableName: string) => (
@@ -147,6 +164,7 @@ export default function RetentionPage() {
             key: 'rowEstimate',
             title: '行数',
             dataIndex: 'rowEstimate',
+            sorter: rowEstimateSorter,
             width: 110,
             align: 'right',
             render: (rows: number) => (
@@ -159,6 +177,7 @@ export default function RetentionPage() {
             key: 'sizeText',
             title: '表大小',
             dataIndex: 'sizeText',
+            sorter: sizeBytesSorter,
             width: 100,
             align: 'right',
             render: (sizeText: string) => <Text size="small">{sizeText}</Text>,
@@ -168,7 +187,8 @@ export default function RetentionPage() {
             title: '保留天数',
             align: 'right',
             dataIndex: 'retentionDays',
-            width: 100,
+            sorter: retentionDaysSorter,
+            width: 120,
             render: (days: number) => (days > 0
               ? <Tag color="blue">{days} 天</Tag>
               : <Tag color="grey">永久保留</Tag>),
@@ -177,6 +197,7 @@ export default function RetentionPage() {
             key: 'enabled',
             title: '状态',
             dataIndex: 'enabled',
+            sorter: enabledSorter,
             width: 100,
             render: (enabled: boolean) => (enabled
               ? <Tag color="green">启用</Tag>
@@ -197,15 +218,13 @@ export default function RetentionPage() {
             ],
             tagSize: 'small',
           }),
-          dateTimeColumn<RetentionPolicy & { _rowId: string }>('上次执行', 'lastRunAt', {
-            key: 'lastRunAt',
-            empty: '从未执行',
-          }),
+          lastRunAtColumn,
           {
             key: 'lastDeleted',
             title: '上次清理',
             dataIndex: 'lastDeleted',
-            width: 100,
+            sorter: lastDeletedSorter,
+            width: 120,
             render: (deleted: number | null, row: RetentionPolicy) => (row.lastRunAt
               ? `${deleted ?? 0} 行`
               : <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>),
@@ -214,10 +233,10 @@ export default function RetentionPage() {
             key: 'description',
             title: '说明',
             dataIndex: 'description',
-            width: 320,
+            minWidth: 320,
             ellipsis: true,
           },
-          createOperationColumn<RetentionPolicy & { _rowId: string }>({
+          createOperationColumn<RetentionPolicy>({
             width: 240,
             desktopInlineKeys: ['data', 'edit'],
             actions: (row) => [
