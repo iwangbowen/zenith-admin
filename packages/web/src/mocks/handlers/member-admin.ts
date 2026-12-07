@@ -97,9 +97,14 @@ export const memberAdminHandlers = [
     if (query.status) list = list.filter((m) => m.status === query.status);
     if (query.levelId) list = list.filter((m) => m.levelId === query.levelId);
     if (query.tagId) list = list.filter((m) => (m.tags ?? []).some((t) => t.id === query.tagId));
-    if (query.sortBy === 'createdAt') {
+    if (query.sortBy === 'createdAt' || query.sortBy === 'pointBalance' || query.sortBy === 'walletBalance') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
-      list = [...list].sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+      list = [...list].sort((a, b) => {
+        const cmp = query.sortBy === 'createdAt'
+          ? a.createdAt.localeCompare(b.createdAt)
+          : (a[query.sortBy] ?? 0) - (b[query.sortBy] ?? 0);
+        return direction * cmp || b.id - a.id;
+      });
     }
     return ok(paginate(list));
   }),
@@ -400,6 +405,7 @@ export const memberAdminHandlers = [
         if (query.sortBy === 'faceValue') return direction * (a.faceValue - b.faceValue) || b.id - a.id;
         if (query.sortBy === 'threshold') return direction * (a.threshold - b.threshold) || b.id - a.id;
         if (query.sortBy === 'totalQuantity') return direction * (a.totalQuantity - b.totalQuantity) || b.id - a.id;
+        if (query.sortBy === 'issuedQuantity') return direction * (a.issuedQuantity - b.issuedQuantity) || b.id - a.id;
         return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
       });
     }

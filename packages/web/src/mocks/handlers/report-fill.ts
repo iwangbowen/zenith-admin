@@ -239,6 +239,10 @@ export const reportFillHandlers = [
       && matchesFilter(item.status, query.status)
       && matchesFilter(item.templateId, query.templateId))
       .map(recordView);
+    if (query.sortBy === 'submittedAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
 
@@ -248,6 +252,10 @@ export const reportFillHandlers = [
       && matchesFilter(item.templateId, query.templateId)
       && matchesFilter(item.submitterId, query.submitterId))
       .map(recordView);
+    if (query.sortBy === 'submittedAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
 

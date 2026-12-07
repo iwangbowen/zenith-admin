@@ -277,7 +277,7 @@ export const filesHandlers = [
     });
     const direction = sortOrder === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
-      const cmp = sortBy === 'size' ? a.size - b.size : a.createdAt.localeCompare(b.createdAt);
+      const cmp = sortBy === 'size' ? a.size - b.size : sortBy === 'name' ? a.originalName.localeCompare(b.originalName) : a.createdAt.localeCompare(b.createdAt);
       return cmp * direction || b.id.localeCompare(a.id);
     });
     return ok(paginate(rows));

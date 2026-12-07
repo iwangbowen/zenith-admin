@@ -635,6 +635,17 @@ export const reportHandlers = [
       && matchesFilter(item.subscriptionId, query.subscriptionId)
       && matchesFilter(item.alertRuleId, query.alertRuleId)
       && matchesFilter(item.status, query.status));
+    if (query.sortBy === 'startedAt' || query.sortBy === 'completedAt' || query.sortBy === 'nextRetryAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * String(va).localeCompare(String(vb)) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   mock(reportDeliveryRunContract.acknowledge, ({ params, body, ok }) => {

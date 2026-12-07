@@ -183,6 +183,13 @@ export const paymentJournalHandlers = [
     const direction = query.sortOrder === 'asc' ? 1 : -1;
     if (query.sortBy === 'expiresAt') filtered.sort((a, b) => direction * (a.expiresAt ?? '').localeCompare(b.expiresAt ?? '') || b.id - a.id);
     else if (query.sortBy === 'createdAt') filtered.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    else if (query.sortBy === 'amount') filtered.sort((a, b) => direction * (Number(a.amount) - Number(b.amount)) || b.id - a.id);
+    else if (query.sortBy === 'finalizedAt') filtered.sort((a, b) => {
+      if (a.finalizedAt == null && b.finalizedAt == null) return b.id - a.id;
+      if (a.finalizedAt == null) return 1;
+      if (b.finalizedAt == null) return -1;
+      return direction * a.finalizedAt.localeCompare(b.finalizedAt) || b.id - a.id;
+    });
     else filtered.reverse();
     return ok(paginate(filtered));
   }),

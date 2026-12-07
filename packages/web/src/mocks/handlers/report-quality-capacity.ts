@@ -104,6 +104,19 @@ export const reportQualityCapacityHandlers = [
       && matchesFilter(item.type, query.type)
       && (matchesFilter(item.enabled, query.enabled)))
       .map(dqRuleView);
+    if (query.sortBy === 'severity') {
+      const rank: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * ((rank[a.severity] ?? 4) - (rank[b.severity] ?? 4)) || b.id - a.id);
+    } else if (query.sortBy === 'lastRunAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        if (a.lastRunAt == null && b.lastRunAt == null) return b.id - a.id;
+        if (a.lastRunAt == null) return 1;
+        if (b.lastRunAt == null) return -1;
+        return direction * a.lastRunAt.localeCompare(b.lastRunAt) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
 
@@ -236,11 +249,35 @@ export const reportQualityCapacityHandlers = [
       matchesFilter(item.datasetId, query.datasetId)
       && matchesFilter(item.ruleId, query.ruleId)
       && matchesFilter(item.status, query.status));
+    if (query.sortBy === 'startedAt' || query.sortBy === 'passRate' || query.sortBy === 'durationMs') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
 
-  mock(reportDqContract.scores, ({ params, ok, paginate }) =>
-    ok(paginate(mockReportDqScores.filter((item) => item.datasetId === params.id)))),
+  mock(reportDqContract.scores, ({ params, query, ok, paginate }) => {
+    const list = mockReportDqScores.filter((item) => item.datasetId === params.id);
+    if (query.sortBy === 'measuredAt' || query.sortBy === 'score' || query.sortBy === 'totalRules' || query.sortBy === 'passedRules' || query.sortBy === 'failedRules') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
+    return ok(paginate(list));
+  }),
 
   mock(reportDqContract.currentScore, ({ params, ok }) =>
     ok(mockReportDqScores.find((item) => item.datasetId === params.id) ?? null)),
@@ -249,6 +286,14 @@ export const reportQualityCapacityHandlers = [
     const list = mockReportDqAnomalies.filter((item) =>
       matchesFilter(item.datasetId, query.datasetId)
       && matchesFilter(item.status, query.status));
+    if (query.sortBy === 'severity') {
+      const rank: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * ((rank[a.severity] ?? 4) - (rank[b.severity] ?? 4)) || b.id - a.id);
+    } else if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
 

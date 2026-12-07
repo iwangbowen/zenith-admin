@@ -15,6 +15,10 @@ export const userFeedbacksHandlers = [
     if (status) list = list.filter((f) => f.status === status);
     if (startTime) list = list.filter((f) => f.createdAt >= startTime);
     if (endTime) list = list.filter((f) => f.createdAt <= `${endTime} 23:59:59`);
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
 
