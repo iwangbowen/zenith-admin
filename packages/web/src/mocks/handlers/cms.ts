@@ -552,11 +552,12 @@ export const cmsHandlers = [
     if (query.endTime) list = list.filter((content) => content.createdAt <= query.endTime!);
     if (query.calendarFrom || query.calendarTo) list = list.filter((content) => [content.scheduledAt, content.expireAt, content.dueAt].some((date) => date && (!query.calendarFrom || date >= query.calendarFrom) && (!query.calendarTo || date <= query.calendarTo)));
     list = filterByKeyword(list, keyword, [(c) => c.title, (c) => c.author]);
-    if (query.sortBy === 'publishedAt' || query.sortBy === 'updatedAt' || query.sortBy === 'dueAt' || query.sortBy === 'viewCount' || query.sortBy === 'likeCount' || query.sortBy === 'favoriteCount') {
+    const sortBy = query.sortBy;
+    if (sortBy === 'publishedAt' || sortBy === 'updatedAt' || sortBy === 'dueAt' || sortBy === 'viewCount' || sortBy === 'likeCount' || sortBy === 'favoriteCount') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list = [...list].sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[sortBy];
+        const vb = b[sortBy];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;

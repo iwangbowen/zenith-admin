@@ -19,8 +19,11 @@ import { request } from '@/utils/request';
 
 export type WorkflowInstanceListParams = QueryOf<typeof workflowInstanceContract.list>;
 
-/** 已办 / 抄送列表参数（分页 + 关键字） */
+/** 已办列表参数（分页 + 关键字） */
 export type WorkflowInstanceKeywordListParams = QueryOf<typeof workflowInstanceContract.handledMine>;
+
+/** 抄送列表参数（排序字段与已办不同：按抄送时间） */
+export type WorkflowCcListParams = QueryOf<typeof workflowInstanceContract.ccMine>;
 
 export const workflowInstanceKeys = {
   /** 「我的申请」全部分页 / 筛选条件的公共前缀 */
@@ -29,7 +32,7 @@ export const workflowInstanceKeys = {
   handledLists: contractKey(workflowInstanceContract.handledMine),
   handled: (params: WorkflowInstanceKeywordListParams) => contractKey(workflowInstanceContract.handledMine, { query: params }),
   ccLists: contractKey(workflowInstanceContract.ccMine),
-  cc: (params: WorkflowInstanceKeywordListParams) => contractKey(workflowInstanceContract.ccMine, { query: params }),
+  cc: (params: WorkflowCcListParams) => contractKey(workflowInstanceContract.ccMine, { query: params }),
   /** 全部实例详情的公共前缀（同时覆盖审批面板「实例 + 定义」组合查询，见 workflow-shared） */
   details: contractKey(workflowInstanceContract.detail),
   detail: (id: number) => contractKey(workflowInstanceContract.detail, { params: { id } }),
@@ -53,7 +56,7 @@ export function useHandledWorkflowInstances(params: WorkflowInstanceKeywordListP
   return useApiQuery(workflowInstanceContract.handledMine, { query: params }, { placeholderData: keepPreviousData });
 }
 
-export function useCcWorkflowInstances(params: WorkflowInstanceKeywordListParams) {
+export function useCcWorkflowInstances(params: WorkflowCcListParams) {
   return useApiQuery(workflowInstanceContract.ccMine, { query: params }, { placeholderData: keepPreviousData });
 }
 

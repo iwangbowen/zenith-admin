@@ -1851,7 +1851,7 @@ export const workflowHandlers = [
     } else if (query.sortBy === 'priority') {
       const rank: Record<string, number> = { low: 1, normal: 2, high: 3, urgent: 4 };
       const direction = query.sortOrder === 'asc' ? 1 : -1;
-      list.sort((a, b) => direction * ((rank[a.priority] ?? 2) - (rank[b.priority] ?? 2)) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id - a.id);
+      list.sort((a, b) => direction * ((rank[a.priority ?? ''] ?? 2) - (rank[b.priority ?? ''] ?? 2)) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id - a.id);
     }
 
     return ok(paginate(list));

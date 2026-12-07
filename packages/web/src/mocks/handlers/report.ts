@@ -635,11 +635,12 @@ export const reportHandlers = [
       && matchesFilter(item.subscriptionId, query.subscriptionId)
       && matchesFilter(item.alertRuleId, query.alertRuleId)
       && matchesFilter(item.status, query.status));
-    if (query.sortBy === 'startedAt' || query.sortBy === 'completedAt' || query.sortBy === 'nextRetryAt') {
+    const sortBy = query.sortBy;
+    if (sortBy === 'startedAt' || sortBy === 'completedAt' || sortBy === 'nextRetryAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[sortBy];
+        const vb = b[sortBy];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;

@@ -97,12 +97,13 @@ export const memberAdminHandlers = [
     if (query.status) list = list.filter((m) => m.status === query.status);
     if (query.levelId) list = list.filter((m) => m.levelId === query.levelId);
     if (query.tagId) list = list.filter((m) => (m.tags ?? []).some((t) => t.id === query.tagId));
-    if (query.sortBy === 'createdAt' || query.sortBy === 'pointBalance' || query.sortBy === 'walletBalance') {
+    const sortBy = query.sortBy;
+    if (sortBy === 'createdAt' || sortBy === 'pointBalance' || sortBy === 'walletBalance') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list = [...list].sort((a, b) => {
-        const cmp = query.sortBy === 'createdAt'
+        const cmp = sortBy === 'createdAt'
           ? a.createdAt.localeCompare(b.createdAt)
-          : (a[query.sortBy] ?? 0) - (b[query.sortBy] ?? 0);
+          : (a[sortBy] ?? 0) - (b[sortBy] ?? 0);
         return direction * cmp || b.id - a.id;
       });
     }

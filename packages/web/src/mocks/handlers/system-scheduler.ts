@@ -316,11 +316,12 @@ export const systemSchedulerHandlers = [
       .filter((item) => query.alertStatus !== 'alerted' || !!item.alertMessage)
       .filter((item) => query.alertStatus !== 'unacked' || (!!item.alertMessage && !item.alertAckAt))
       .filter((item) => withinDateRange(item.startedAt, query.startTime, query.endTime));
-    if (query.sortBy === 'startedAt' || query.sortBy === 'endedAt' || query.sortBy === 'durationMs') {
+    const sortBy = query.sortBy;
+    if (sortBy === 'startedAt' || sortBy === 'endedAt' || sortBy === 'durationMs') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       filtered.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[sortBy];
+        const vb = b[sortBy];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;

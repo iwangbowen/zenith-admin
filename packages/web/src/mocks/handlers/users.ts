@@ -87,11 +87,12 @@ export const usersHandlers = [
       if (departmentId && u.departmentId !== departmentId) return false;
       return true;
     });
-    if (query.sortBy === 'lastLoginAt' || query.sortBy === 'createdAt') {
+    const sortBy = query.sortBy;
+    if (sortBy === 'lastLoginAt' || sortBy === 'createdAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[sortBy];
+        const vb = b[sortBy];
         if (va == null && vb == null) return a.id - b.id;
         if (va == null) return 1;
         if (vb == null) return -1;

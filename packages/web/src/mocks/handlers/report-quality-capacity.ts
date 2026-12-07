@@ -249,11 +249,12 @@ export const reportQualityCapacityHandlers = [
       matchesFilter(item.datasetId, query.datasetId)
       && matchesFilter(item.ruleId, query.ruleId)
       && matchesFilter(item.status, query.status));
-    if (query.sortBy === 'startedAt' || query.sortBy === 'passRate' || query.sortBy === 'durationMs') {
+    const runSortBy = query.sortBy;
+    if (runSortBy === 'startedAt' || runSortBy === 'passRate' || runSortBy === 'durationMs') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[runSortBy];
+        const vb = b[runSortBy];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
@@ -265,11 +266,12 @@ export const reportQualityCapacityHandlers = [
 
   mock(reportDqContract.scores, ({ params, query, ok, paginate }) => {
     const list = mockReportDqScores.filter((item) => item.datasetId === params.id);
-    if (query.sortBy === 'measuredAt' || query.sortBy === 'score' || query.sortBy === 'totalRules' || query.sortBy === 'passedRules' || query.sortBy === 'failedRules') {
+    const scoreSortBy = query.sortBy;
+    if (scoreSortBy === 'measuredAt' || scoreSortBy === 'score' || scoreSortBy === 'totalRules' || scoreSortBy === 'passedRules' || scoreSortBy === 'failedRules') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       list.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[scoreSortBy];
+        const vb = b[scoreSortBy];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;

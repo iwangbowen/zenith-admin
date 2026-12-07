@@ -654,11 +654,12 @@ export const analyticsHandlers = [
 
   mock(analyticsContract.userStats, ({ query, ok, paginate }) => {
     const all = USERNAMES.map((name, i) => ({ tenantId: null, distinctId: `u:${i + 1}`, memberId: null, userId: i + 1, username: name, totalEvents: rand(200, 2000), pageViews: rand(80, 600), uniquePages: rand(5, 30), featureUses: rand(40, 400), totalDwellMs: rand(600000, 6000000), lastActiveAt: mockDateTime() }));
-    if (query.sortBy) {
+    const sortBy = query.sortBy;
+    if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       all.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[sortBy];
+        const vb = b[sortBy];
         if (va == null && vb == null) return a.distinctId.localeCompare(b.distinctId);
         if (va == null) return 1;
         if (vb == null) return -1;
@@ -678,11 +679,12 @@ export const analyticsHandlers = [
       deviceType: DEVICES[i % DEVICES.length], region: ['广东 深圳', '北京', '上海'][i % 3], isBounce: i % 4 === 0,
       memberId: null, source: 'web_admin', appId: 'admin', environment: 'production',
     }));
-    if (query.sortBy) {
+    const sortBy = query.sortBy;
+    if (sortBy) {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       all.sort((a, b) => {
-        const va = a[query.sortBy];
-        const vb = b[query.sortBy];
+        const va = a[sortBy];
+        const vb = b[sortBy];
         if (va == null && vb == null) return b.id - a.id;
         if (va == null) return 1;
         if (vb == null) return -1;
