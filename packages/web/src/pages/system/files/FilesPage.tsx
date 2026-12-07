@@ -7,7 +7,7 @@ import { ChevronDown, Plus, FolderDown, LayoutGrid, List as ListIcon, RefreshCw,
 import type { FileUploadDuplicatePolicy, ManagedFile } from '@zenith/shared/platform';
 import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS, fileContract } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
-import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
+import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { downloadBlob } from '@/utils/download';
 import { fetchManagedFileBlob, getFileFullUrl, canPreviewFile } from '@/utils/file-utils';
@@ -21,11 +21,11 @@ import { FileNameCell } from '@/components/FileNameCell';
 import { usePermission } from '@/hooks/usePermission';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { usePreferences } from '@/hooks/usePreferences';
-import { usePagination } from '@/hooks/usePagination';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { useDefaultFileStorageConfig } from '@/hooks/queries/file-storage-configs';
 import { fileKeys, invalidateAfterFilesAdded, useChunkUploadThreshold, useDeleteFiles, useDirectUploadFile, useFileDetail, useFileList, useUploadFile } from '@/hooks/queries/files';
+import type { FileListParams } from '@/hooks/queries/files';
 import { useListSearch } from '@/hooks/useListSearch';
 import { BatchDeleteButton } from '@/components/toolbar-controls';
 import { confirmAndDelete, ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -164,15 +164,16 @@ export default function FilesPage() {
   /** 本批上传的完成提示只发一次（面板常驻不再靠关闭弹窗去重） */
   const uploadNotifiedRef = useRef(false);
   const {
-    bind, bindKeyword, submittedParams,
+    bind, bindKeyword, submittedParams, page, pageSize, setPage, setPageSize, resetPage, buildPagination,
     handleSearch, handleReset, applySearch,
-  } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: fileKeys.lists });
-  // 全局搜索深链：?keyword= 消费即焚，落到文件列表筛选
-  useListDeepLink(['keyword'], (picked) => applySearch({ ...defaultSearchParams, keyword: picked.keyword ?? '' }));
-  const { page, pageSize, setPage, setPageSize, buildPagination } = usePagination({
+  } = useListSearch<SearchParams>({
+    defaults: defaultSearchParams,
+    listKey: fileKeys.lists,
     pageSize: (preferences.filesViewMode ?? 'list') === 'grid' ? FILE_GRID_PAGE_SIZE : FILE_LIST_PAGE_SIZE,
     pageSizeOpts: FILE_LIST_PAGE_SIZE_OPTIONS,
   });
+  // 全局搜索深链：?keyword= 消费即焚，落到文件列表筛选
+  useListDeepLink(['keyword'], (picked) => applySearch({ ...defaultSearchParams, keyword: picked.keyword ?? '' }));
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [batchDownloadLoading, setBatchDownloadLoading] = useState(false);
   const [detailFile, setDetailFile] = useState<ManagedFile | null>(null);
@@ -189,7 +190,20 @@ export default function FilesPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const listQuery = useFileList({ page, pageSize, ...filterQuery });
+  const [fileSort, setFileSort] = useState<Pick<FileListParams, 'sortBy' | 'sortOrder'>>({});
+  const listQuery = useFileList({ page, pageSize, ...filterQuery, ...fileSort });
+  const handleTableChange: TableProps<ManagedFile>['onChange'] = ({ extra, sorter }) => {
+    if (extra?.changeType !== 'sorter' || !sorter) return;
+    const { dataIndex, sortOrder } = sorter;
+    if (dataIndex !== 'size' && dataIndex !== 'createdAt') return;
+    const order = sortOrder === 'ascend' ? 'asc' : sortOrder === 'descend' ? 'desc' : undefined;
+    setFileSort(order ? { sortBy: dataIndex, sortOrder: order } : {});
+    resetPage();
+  };
+  const columnSortOrder = (field: NonNullable<FileListParams['sortBy']>) => {
+    if (fileSort.sortBy !== field) return false;
+    return fileSort.sortOrder === 'asc' ? 'ascend' : 'descend';
+  };
   const data = listQuery.data ?? null;
   const preview = useFilePreview(() => data?.list ?? []);
   const uploadFileMutation = useUploadFile({ allowDirect: false });
@@ -409,11 +423,13 @@ export default function FilesPage() {
     {
       title: '大小',
       dataIndex: 'size',
-      width: 100,
+      width: 110,
+      sorter: true,
+      sortOrder: columnSortOrder('size'),
       align: 'right' as const,
       render: (size: number) => formatBytes(size),
     },
-    dateTimeColumn('上传时间', 'createdAt'),
+    dateTimeColumn('上传时间', 'createdAt', { sorter: true, sortOrder: columnSortOrder('createdAt') }),
     {
       title: '上传人',
       dataIndex: 'uploaderName',
@@ -566,6 +582,7 @@ export default function FilesPage() {
       {viewMode === 'list' ? (
         <ConfigurableTable<ManagedFile>
           columns={columns}
+          onChange={handleTableChange}
           empty="暂无文件记录"
           {...listTableProps(listQuery, {
             pagination: buildPagination,
