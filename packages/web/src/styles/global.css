@@ -1732,7 +1732,7 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
   align-items: center;
 }
 
-/* View Transition 主题扩散期间关闭全部 CSS transition，防止新快照内部分区域滞后渐变并导致每帧重绘 */
+/* 切换主题时统一应用新配色，避免各区域各自渐变 */
 .theme-transitioning,
 .theme-transitioning *,
 .theme-transitioning *::before,
@@ -1746,7 +1746,7 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
   pointer-events: none;
 }
 
-/* 禁用浏览器默认的根级交叉淡入淡出：主题切换由 theme-transition.ts 的圆形扩散 clip-path 动画接管，
+/* 禁用浏览器默认的根级交叉淡入淡出：主题切换由 theme-transition.ts 应用所选动画，
    路由切换只让 RouteViewTransition 标记的页面区域参与动画（见 AdminLayout.css） */
 ::view-transition-old(root),
 ::view-transition-new(root) {

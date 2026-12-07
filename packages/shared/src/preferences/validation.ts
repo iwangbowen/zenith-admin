@@ -50,6 +50,7 @@ export const preferenceValuesSchema = z.strictObject({
   breadcrumbShowHome: z.boolean().default(true),
   tabAnimation: z.enum(C.TAB_ANIMATIONS).default('fade'),
   colorMode: z.enum(C.THEME_MODES).default('light'),
+  themeTransitionAnimation: z.enum(C.THEME_TRANSITION_ANIMATIONS).default('circle'),
   scheduledDarkMode: z.enum(C.SCHEDULED_DARK_MODES).default('off'),
   scheduledDarkStart: z.string().regex(C.SCHEDULE_TIME_PATTERN, '请使用 HH:mm 格式（如 18:00）').default('18:00'),
   scheduledDarkEnd: z.string().regex(C.SCHEDULE_TIME_PATTERN, '请使用 HH:mm 格式（如 06:00）').default('06:00'),

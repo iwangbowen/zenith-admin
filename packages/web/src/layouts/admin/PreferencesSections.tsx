@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button, Dropdown, Input, InputNumber, Popover, Radio, RadioGroup, Select, SplitButtonGroup, Switch, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Copy, Download, Info } from 'lucide-react';
 import { LOADING_STYLE_OPTIONS, TAB_STYLE_OPTIONS, DARK_SURFACE_TONE_OPTIONS, UI_SCALE_OPTIONS, FONT_FAMILY_OPTIONS, DEFAULT_SIDEBAR_WIDTH, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX } from '@/hooks/usePreferences';
@@ -12,7 +12,7 @@ import { confirmDanger } from '@/utils/confirm';
 import { LoadingIndicator } from '@/components/PageLoading';
 import { PreferenceControl, PreferenceSection } from '@/components/settings/SettingRow';
 import { useScrollPickerNav } from './useScrollPickerNav';
-import { preferenceDefinitionMap, type PreferencePath, type MultiSelectLayout } from '@zenith/shared/preferences';
+import { preferenceDefinitionMap, THEME_TRANSITION_ANIMATION_OPTIONS, type ThemeTransitionAnimation, type PreferencePath, type MultiSelectLayout } from '@zenith/shared/preferences';
 
 // 偏好设置面板各分区。所有分区组件都返回 Fragment，
 // 使设置块保持为外层 flex 容器的直接子节点（gap 布局不变）。
@@ -185,6 +185,7 @@ export function PrefsAppearanceSection({
   setThemeColor: (color: string) => void;
 }>) {
   const loadingPicker = useScrollPickerNav(preferences.loadingStyle, { pauseOffscreen: true });
+  const themeTransitionLabelId = useId();
   return (
     <PreferenceSection title={prefSection('外观')}>
 
@@ -253,6 +254,20 @@ export function PrefsAppearanceSection({
           <Radio value="dark">深色</Radio>
           <Radio value="system">系统</Radio>
         </RadioGroup>
+      </div>
+      </PreferenceControl>
+      )}
+      {matchesPref(['主题动画', '主题过渡', '深浅色切换', '外观'], 'themeTransitionAnimation') && (
+      <PreferenceControl path="themeTransitionAnimation">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span id={themeTransitionLabelId}>{preferenceDefinitionMap.themeTransitionAnimation.label}</span>
+        <Select
+          aria-labelledby={themeTransitionLabelId}
+          optionList={THEME_TRANSITION_ANIMATION_OPTIONS}
+          value={preferences.themeTransitionAnimation}
+          onChange={(value) => setPreferences({ themeTransitionAnimation: value as ThemeTransitionAnimation })}
+          style={{ width: 120 }}
+        />
       </div>
       </PreferenceControl>
       )}

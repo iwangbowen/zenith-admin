@@ -1,3 +1,5 @@
+import { createLabelOptionsFromMap } from '../core/enum-options';
+
 /** 偏好枚举的唯一来源；浏览器控件与接口校验共同使用。 */
 export const NAV_LAYOUTS = ['vertical', 'horizontal', 'mixed', 'double'] as const;
 export type NavLayout = (typeof NAV_LAYOUTS)[number];
@@ -44,6 +46,21 @@ export const BORDER_RADII = ['none', 'small', 'medium', 'large'] as const;
 export type BorderRadiusPreference = (typeof BORDER_RADII)[number];
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
+export const THEME_TRANSITION_ANIMATIONS = [
+  'circle', 'fade', 'horizontal-reveal', 'vertical-reveal', 'diagonal-reveal', 'slide-fade', 'zoom', 'none',
+] as const;
+export type ThemeTransitionAnimation = (typeof THEME_TRANSITION_ANIMATIONS)[number];
+export const THEME_TRANSITION_ANIMATION_LABELS: Record<ThemeTransitionAnimation, string> = {
+  circle: '圆形扩散',
+  fade: '淡入淡出',
+  'horizontal-reveal': '横向揭幕',
+  'vertical-reveal': '纵向揭幕',
+  'diagonal-reveal': '斜向揭幕',
+  'slide-fade': '轻滑渐显',
+  zoom: '缩放渐显',
+  none: '关闭',
+};
+export const THEME_TRANSITION_ANIMATION_OPTIONS = createLabelOptionsFromMap(THEME_TRANSITION_ANIMATION_LABELS);
 export const TOPBAR_CLOCK_MODES = ['off', '12h', '24h'] as const;
 export type TopbarClockMode = (typeof TOPBAR_CLOCK_MODES)[number];
 export const TOPBAR_CLOCK_MODE_OPTIONS = [

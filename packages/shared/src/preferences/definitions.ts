@@ -20,6 +20,7 @@ const metadata: Record<PreferencePath, Entry> = {
   tabsSize: { label: '页面标签栏尺寸', group: 'appearance', options: options(C.TAB_SIZES, ['小', '中', '大']), description: '控制页面内部标签栏的尺寸，与多标签页开关无关。' },
   tabsType: { label: '页面标签栏样式', group: 'appearance', options: options(C.TAB_TYPES, ['线条', '按钮', '卡片', '斜线']) },
   colorMode: { label: '颜色模式', group: 'appearance', options: options(C.THEME_MODES, ['浅色', '深色', '跟随系统']) },
+  themeTransitionAnimation: { label: '主题切换动画', group: 'appearance', options: C.THEME_TRANSITION_ANIMATION_OPTIONS, applicableWhen: motion, description: '手动切换浅色和深色时使用的过渡效果。' },
   scheduledDarkMode: { label: '定时深色', group: 'appearance', options: options(C.SCHEDULED_DARK_MODES, ['关闭', '自定义时段']), description: '时段内无条件使用深色；时段外跟随颜色模式。' },
   scheduledDarkStart: { label: '深色开始时间', group: 'appearance', applicableWhen: { field: 'scheduledDarkMode', equals: 'custom' }, description: 'HH:mm 24 小时制，如 18:00。' },
   scheduledDarkEnd: { label: '深色结束时间', group: 'appearance', applicableWhen: { field: 'scheduledDarkMode', equals: 'custom' }, description: 'HH:mm 24 小时制，如 06:00；可早于开始时间以跨过午夜。' },

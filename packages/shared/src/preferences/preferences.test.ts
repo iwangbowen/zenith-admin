@@ -19,9 +19,9 @@ import {
 } from './index';
 
 describe('偏好策略与个人覆盖', () => {
-  it('保留全部现有默认值，105 项策略排除个人收藏', () => {
+  it('保留全部现有默认值，106 项策略排除个人收藏', () => {
     const policy = preferencePolicySchema.parse({});
-    expect(preferenceDefinitions).toHaveLength(105);
+    expect(preferenceDefinitions).toHaveLength(106);
     expect(policy.defaults.multiSelectLayout).toBe('single-line');
     expect(policy.allowUserOverride.multiSelectLayout).toBe(true);
     expect(defaultPreferences.userDisplayMode).toBe('avatar');
@@ -29,6 +29,7 @@ describe('偏好策略与个人覆盖', () => {
     expect(defaultPreferences.tabStyle).toBe('outline');
     expect(TAB_STYLE_OPTIONS[0]).toMatchObject({ value: 'outline', isDefault: true });
     expect(defaultPreferences.showThemeToggle).toBe(true);
+    expect(defaultPreferences.themeTransitionAnimation).toBe('circle');
     expect(defaultPreferences.topbarClock).toBe('off');
     expect(defaultPreferences.topbarClockShowDate).toBe(true);
     expect(defaultPreferences.scheduledDarkMode).toBe('off');
@@ -141,12 +142,16 @@ describe('偏好依赖与互斥', () => {
 
   it('减弱动效优先，加载动画和页面内部标签栏保持适用', () => {
     const policy = preferencePolicySchema.parse({});
-    const values = resolvePreferences(policy, { reduceMotion: true, enableTabs: false });
+    const overrides = preferenceOverridesSchema.parse({ themeTransitionAnimation: 'horizontal-reveal', reduceMotion: true, enableTabs: false });
+    const values = resolvePreferences(policy, overrides);
     expect(values.routeAnimation).toBe('none');
     expect(values.tabAnimation).toBe('none');
+    expect(values.themeTransitionAnimation).toBe('none');
     expect(isPreferenceApplicable('routeAnimation', values)).toBe(false);
+    expect(isPreferenceApplicable('themeTransitionAnimation', values)).toBe(false);
     expect(isPreferenceApplicable('loadingStyle', values)).toBe(true);
     expect(isPreferenceApplicable('tabsSize', values)).toBe(true);
+    expect(resolvePreferences(policy, { ...overrides, reduceMotion: false }).themeTransitionAnimation).toBe('horizontal-reveal');
   });
 
   it('灰色与色弱互斥，强制值优先且不删除原个人选择', () => {

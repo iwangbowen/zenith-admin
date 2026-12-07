@@ -72,6 +72,7 @@ export function resolvePreferences(policy: PreferencePolicy, overrides: Preferen
   if (values.reduceMotion) {
     values.tabAnimation = 'none';
     values.routeAnimation = 'none';
+    values.themeTransitionAnimation = 'none';
   }
   return values;
 }
