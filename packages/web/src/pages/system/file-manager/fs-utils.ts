@@ -4,7 +4,22 @@
  * 权限转换、MIME 判定等都是行为敏感、回归成本高的逻辑。
  */
 import { guessMimeTypeFromName } from '@/utils/file-mime';
+import type { SftpFileEntry } from '@zenith/shared/ops';
+import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FsEntry } from './types';
+
+type RemoteEntrySorter = NonNullable<Exclude<ColumnProps<SftpFileEntry>['sorter'], boolean>>;
+
+/** Semi reverses the comparator in descending order. Keep directories ahead in either direction. */
+export function directoriesFirst(sorter: RemoteEntrySorter): RemoteEntrySorter {
+  return (a, b, direction) => {
+    if (a && b) {
+      const groupOrder = Number(b.type === 'dir') - Number(a.type === 'dir');
+      if (groupOrder) return direction === 'descend' ? -groupOrder : groupOrder;
+    }
+    return sorter(a, b, direction);
+  };
+}
 
 /** 可在线编辑的文本类扩展名（无扩展名文件如 Dockerfile/.env 亦允许） */
 const EDITABLE_EXTS = new Set([

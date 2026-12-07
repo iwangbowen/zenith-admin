@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { SftpFileEntry } from '@zenith/shared/ops';
+import { numberSorter } from '@/utils/table-sorters';
 import {
   buildBreadcrumbs,
+  directoriesFirst,
   getFileMimeType,
   isArchive,
   isEditableFile,
@@ -13,6 +16,17 @@ import {
   updateUploadPct,
   validateEntryName,
 } from './fs-utils';
+
+it('keeps remote directories ahead while reversing the file size order', () => {
+  const entries: SftpFileEntry[] = [
+    { name: 'large', path: '/large', type: 'file', size: 2_000_000, mtime: '' },
+    { name: 'dir', path: '/dir', type: 'dir', size: 0, mtime: '' },
+    { name: 'small', path: '/small', type: 'file', size: 100, mtime: '' },
+  ];
+  const sorter = directoriesFirst(numberSorter((entry: SftpFileEntry) => entry.size));
+  expect(entries.toSorted((a, b) => sorter(a, b, 'ascend')).map((entry) => entry.name)).toEqual(['dir', 'small', 'large']);
+  expect(entries.toSorted((a, b) => -sorter(a, b, 'descend')).map((entry) => entry.name)).toEqual(['dir', 'large', 'small']);
+});
 
 describe('joinPath', () => {
   it('joins POSIX paths and strips trailing separators', () => {

@@ -19,11 +19,16 @@ import {
   hostFileDownloadUrl,
 } from '@/hooks/queries/terminal-files';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeSorter, numberSorter, textSorter } from '@/utils/table-sorters';
 import type { SftpFileEntry } from '@zenith/shared/ops';
-import { permStringToOctal } from './fs-utils';
+import { directoriesFirst, permStringToOctal } from './fs-utils';
 import { formatBytes } from '@zenith/shared/core';
 
 const { Text } = Typography;
+
+const sortByName = directoriesFirst(textSorter<SftpFileEntry>((entry) => entry.name));
+const sortBySize = directoriesFirst(numberSorter<SftpFileEntry>((entry) => entry.type === 'dir' ? null : entry.size));
+const sortByMtime = directoriesFirst(dateTimeSorter<SftpFileEntry>((entry) => entry.mtime));
 
 function joinPath(dir: string, name: string): string {
   return dir === '/' ? `/${name}` : `${dir.replace(/\/+$/, '')}/${name}`;
@@ -148,6 +153,8 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
     {
       title: '名称',
       dataIndex: 'name',
+      minWidth: 220,
+      sorter: sortByName,
       render: (name: string, entry) => (
         <Button theme="borderless" size="small" onClick={() => openEntry(entry)}>
           {entry.type === 'dir' ? `📁 ${name}` : name}
@@ -155,9 +162,9 @@ export function RemoteHostFiles({ hostId }: Readonly<{ hostId: number }>) {
       ),
     },
     { title: '类型', dataIndex: 'type', width: 90, render: (value: string) => value === 'dir' ? '目录' : '文件' },
-    { title: '大小', dataIndex: 'size', width: 120, render: (value: number, entry) => entry.type === 'dir' ? EMPTY_PLACEHOLDER : formatBytes(value) },
+    { title: '大小', dataIndex: 'size', width: 120, sorter: sortBySize, render: (value: number, entry) => entry.type === 'dir' ? EMPTY_PLACEHOLDER : formatBytes(value) },
     { title: '权限', dataIndex: 'permissions', width: 120, render: (value?: string) => value ?? EMPTY_PLACEHOLDER },
-    { title: '修改时间', dataIndex: 'mtime', width: 180 },
+    { title: '修改时间', dataIndex: 'mtime', width: 180, sorter: sortByMtime },
     createOperationColumn<SftpFileEntry>({
       width: 180,
       desktopInlineKeys: ['open', 'download'],
