@@ -59,7 +59,11 @@ const exceptionActions: (z.infer<typeof paymentExceptionActionSchema> & { except
 const asyncTask = (taskType: string, title: string) => createImmediateMockTask({ taskType, title, module: '支付中心' });
 const paginate = <T,>(list: T[], page: number, pageSize: number) => ({ list: list.slice((page - 1) * pageSize, page * pageSize), total: list.length, page, pageSize });
 const reconHandlers = [
-  mock(paymentReconContract.list, ({ query, ok }) => ok(paginate(periods.filter((p) => (!query.accountId || p.accountId === query.accountId) && (!query.status || p.status === query.status) && (!query.type || p.type === query.type)), query.page, query.pageSize))),
+  mock(paymentReconContract.list, ({ query, ok }) => {
+    const rows = periods.filter((p) => (!query.accountId || p.accountId === query.accountId) && (!query.status || p.status === query.status) && (!query.type || p.type === query.type));
+    if (query.sortBy === 'billDate') rows.sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * a.billDate.localeCompare(b.billDate) || b.id - a.id);
+    return ok(paginate(rows, query.page, query.pageSize));
+  }),
   mock(paymentReconContract.detail, ({ params, ok }) => ok(requireItem(periods, params.id, '账期不存在'))),
   mock(paymentReconContract.submit, ({ body, ok }) => ok(asyncTask('payment-statement-download', `获取 ${body.billDate} 渠道账单`))),
   mock(paymentReconContract.retry, ({ params, ok }) => ok(asyncTask('payment-statement-download', `重试账期 #${params.id}`))),
@@ -68,8 +72,16 @@ const reconHandlers = [
   mock(paymentReconContract.statement, ({ params, ok }) => { const s = requireItem(statements, params.id, '账单不存在'); return ok({ ...s, files: [{ id: 1, statementId: s.id, filename: 'statement.csv', mimeType: 'text/csv', sha256: s.contentHash, providerHash: null, byteLength: 640, createdAt: SEED }] }); }),
   mock(paymentReconContract.entries, ({ params, query, ok }) => ok(paginate(entries.filter((e) => e.statementId === params.id && (!query.type || e.type === query.type)), query.page, query.pageSize))),
   mock(paymentReconContract.reconcile, ({ params, ok }) => ok(asyncTask('payment-reconcile', `核对账单 #${params.id}`))),
-  mock(paymentReconContract.runs, ({ query, ok }) => ok(paginate(runs.filter((r) => !query.status || r.status === query.status), query.page, query.pageSize))),
-  mock(paymentReconContract.cases, ({ query, ok }) => ok(paginate(cases.filter((item) => (!query.accountId || item.accountId === query.accountId) && (!query.status || item.status === query.status) && (!query.type || item.type === query.type)), query.page, query.pageSize))),
+  mock(paymentReconContract.runs, ({ query, ok }) => {
+    const rows = runs.filter((r) => !query.status || r.status === query.status);
+    if (query.sortBy === 'finishedAt') rows.sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.finishedAt ?? '').localeCompare(b.finishedAt ?? '') || b.id - a.id);
+    return ok(paginate(rows, query.page, query.pageSize));
+  }),
+  mock(paymentReconContract.cases, ({ query, ok }) => {
+    const rows = cases.filter((item) => (!query.accountId || item.accountId === query.accountId) && (!query.status || item.status === query.status) && (!query.type || item.type === query.type));
+    if (query.sortBy === 'dueAt') rows.sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.dueAt ?? '').localeCompare(b.dueAt ?? '') || b.id - a.id);
+    return ok(paginate(rows, query.page, query.pageSize));
+  }),
   mock(paymentReconContract.caseDetail, ({ params, ok }) => { const item = requireItem(cases, params.id, '差异案件不存在'); return ok({ ...item, events: caseEvents.filter((event) => event.caseId === item.id), adjustments: adjustments.filter((a) => a.caseId === item.id) }); }),
   mock(paymentReconContract.handleCase, ({ params, body, ok }) => { const item = requireItem(cases, params.id, '差异案件不存在'); if (item.version !== body.expectedVersion) return badRequest('案件已经变化，请刷新后操作'); item.status = body.action === 'investigate' ? 'investigating' : body.action === 'suspend' ? 'suspended' : body.action === 'ignore' ? 'ignored' : 'open'; item.version += 1; item.resolution = body.remark; caseEvents.push({ id: nextId++, caseId: item.id, action: body.action, actorId: 1, remark: body.remark, before: {}, after: { status: item.status }, createdAt: now(), tenantId: null }); return ok(item); }),
   mock(paymentReconContract.compensate, ({ params, request, ok }) => {
@@ -78,7 +90,11 @@ const reconHandlers = [
     recordMockOperationAudit(request, `提交对账补偿 #${params.id}`, [{ type: 'payment.recon-case', key: String(params.id) }, { type: 'tasks.async', key: String(task.id) }]);
     return ok(task);
   }),
-  mock(paymentReconContract.adjustments, ({ query, ok }) => ok(paginate(adjustments.filter((item) => !query.caseId || item.caseId === query.caseId), query.page, query.pageSize))),
+  mock(paymentReconContract.adjustments, ({ query, ok }) => {
+    const rows = adjustments.filter((item) => !query.caseId || item.caseId === query.caseId);
+    if (query.sortBy === 'amount') rows.sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * Number(a.amount ?? 0) || b.id - a.id);
+    return ok(paginate(rows, query.page, query.pageSize));
+  }),
   mock(paymentReconContract.createAdjustment, ({ params, body, ok }) => { const item: PaymentReconAdjustment = { id: nextId++, caseId: params.id, caseVersion: 1, applicationId: body.applicationId, channelConfigId: body.channelConfigId, amount: body.amount, direction: body.direction, reason: body.reason, evidence: {}, status: 'draft', workflowInstanceId: null, journalId: null, reversalOfId: null, applicantId: 1, approverId: null, approvedAt: null, executedAt: null, tenantId: null, createdBy: 1, updatedBy: 1, createdAt: now(), updatedAt: now() }; adjustments.unshift(item); return ok(item); }),
   mock(paymentReconContract.submitAdjustment, ({ params, ok }) => { const item = requireItem(adjustments, params.id, '调整单不存在'); item.status = 'pending'; return ok(item); }),
   mock(paymentReconContract.executeAdjustment, ({ params, ok }) => { const item = requireItem(adjustments, params.id, '调整单不存在'); item.status = 'executed'; item.journalId = nextId++; item.executedAt = now(); return ok(item); }),

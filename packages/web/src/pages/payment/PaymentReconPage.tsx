@@ -46,7 +46,8 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { request } from '@/utils/request';
 import { downloadBlob } from '@/utils/download';
 import { formatDateForApi } from '@/utils/date';
-import { dateColumn, dateTimeColumn } from '@/utils/table-columns';
+import { dateColumn, dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
+import { paymentReconAdjustmentSortFields, paymentReconCaseSortFields, paymentReconRunSortFields, paymentStatementPeriodSortFields } from '@zenith/shared/payment';
 import { PaymentAppField, PaymentCurrencyField, PaymentMerchantConfigField } from './payment-form-fields';
 import { useAppMerchantConfigLookup } from './payment-app-options';
 import { ReconAdjustmentDetails } from './PaymentReconAdjustmentApprovalView';
@@ -128,10 +129,14 @@ export default function PaymentReconPage() {
   const accounts = usePaymentChannelAccounts();
   const accountOptions = useMemo(() => (accounts.data ?? []).map((account) => ({ value: account.id, label: `${account.name} · ${PAYMENT_CHANNEL_LABELS[account.channel]} · ${account.environment === 'sandbox' ? '沙箱' : '生产'}` })), [accounts.data]);
   const summary = usePaymentReconSummary(accountId);
-  const periods = useListPage({ contract: paymentReconContract, useList: usePaymentStatementPeriods, params: { accountId }, resetKey: accountId });
-  const cases = useListPage({ op: paymentReconContract.cases, useList: usePaymentReconCases, params: { accountId }, resetKey: accountId });
-  const runs = useListPage({ op: paymentReconContract.runs, useList: usePaymentReconRuns, params: { accountId }, resetKey: accountId });
-  const adjustments = useListPage({ op: paymentReconContract.adjustments, useList: usePaymentReconAdjustments });
+  const periodSort = useServerTableSort(paymentStatementPeriodSortFields);
+  const caseSort = useServerTableSort(paymentReconCaseSortFields);
+  const runSort = useServerTableSort(paymentReconRunSortFields);
+  const adjustmentSort = useServerTableSort(paymentReconAdjustmentSortFields);
+  const periods = useListPage({ contract: paymentReconContract, useList: usePaymentStatementPeriods, params: { accountId }, resetKey: accountId, extraQuery: periodSort.sort });
+  const cases = useListPage({ op: paymentReconContract.cases, useList: usePaymentReconCases, params: { accountId }, resetKey: accountId, extraQuery: caseSort.sort });
+  const runs = useListPage({ op: paymentReconContract.runs, useList: usePaymentReconRuns, params: { accountId }, resetKey: accountId, extraQuery: runSort.sort });
+  const adjustments = useListPage({ op: paymentReconContract.adjustments, useList: usePaymentReconAdjustments, extraQuery: adjustmentSort.sort });
   const versions = usePaymentStatements(periodId);
   const selectedStatementId = statementId ?? versions.data?.[0]?.id;
   const statement = usePaymentStatement(selectedStatementId);
@@ -177,7 +182,7 @@ export default function PaymentReconPage() {
   const accountField = <Form.Select field="accountId" label="渠道账户" optionList={accountOptions} filter loading={accounts.isFetching} rules={required} style={fullWidth} />;
   const periodFields = <>{accountField}<Form.DatePicker field="billDate" label="账单日期" rules={required} style={fullWidth} /><PaymentCurrencyField /></>;
   const periodColumns: ColumnProps<PaymentStatementPeriod>[] = [
-    dateColumn('账期', 'billDate'), { title: '账户', dataIndex: 'accountId', width: 320, render: (id: number) => renderSingleLine(accounts.data?.find((item) => item.id === id)?.name ?? `#${id}`) },
+    { ...dateColumn('账期', 'billDate'), ...periodSort.sortColumn('billDate') }, { title: '账户', dataIndex: 'accountId', width: 320, render: (id: number) => renderSingleLine(accounts.data?.find((item) => item.id === id)?.name ?? `#${id}`) },
     { title: '类型', dataIndex: 'type', width: 110, render: (value: PaymentStatementPeriod['type']) => PAYMENT_STATEMENT_TYPE_LABELS[value] },
     { title: '状态', dataIndex: 'status', width: 110, render: (value: PaymentStatementPeriod['status']) => <Tag color={value === 'failed' ? 'red' : value === 'ready' ? 'green' : 'blue'}>{PAYMENT_STATEMENT_PERIOD_STATUS_LABELS[value]}</Tag> },
     { title: '币种', dataIndex: 'currency', width: 80 }, dateTimeColumn('下次获取', 'nextAttemptAt'), { title: '错误原因', dataIndex: 'lastError', width: 300, render: renderSingleLine },
@@ -193,13 +198,13 @@ export default function PaymentReconPage() {
     { title: '阶段', dataIndex: 'stage', width: 100, render: (value: PaymentReconCase['stage']) => PAYMENT_STATEMENT_TYPE_LABELS[value] },
     { title: '本地金额', dataIndex: 'localAmount', width: 120, render: renderAmount }, { title: '渠道金额', dataIndex: 'channelAmount', width: 120, render: renderAmount },
     { title: '状态', dataIndex: 'status', width: 100, render: (value: PaymentReconCase['status']) => PAYMENT_RECON_CASE_STATUS_LABELS[value] },
-    dateTimeColumn('处理期限', 'dueAt'), createOperationColumn<PaymentReconCase>({ width: 140, actions: (item) => [{ key: 'detail', label: '调查处理', onClick: () => openCase(item.id) }] }),
+    { ...dateTimeColumn('处理期限', 'dueAt'), ...caseSort.sortColumn('dueAt') }, createOperationColumn<PaymentReconCase>({ width: 140, actions: (item) => [{ key: 'detail', label: '调查处理', onClick: () => openCase(item.id) }] }),
   ];
   const runColumns: ColumnProps<PaymentReconRun>[] = [
     { title: '运行', dataIndex: 'id', width: 80 }, { title: '账单', dataIndex: 'statementId', width: 80 }, { title: '规则版本', dataIndex: 'ruleVersion', width: 110 },
     { title: '匹配 / 差异', key: 'counts', width: 140, render: (_: unknown, item) => `${item.matchedCount} / ${item.diffCount}` },
     { title: '状态', dataIndex: 'status', width: 110, render: (value: PaymentReconRun['status']) => PAYMENT_RECON_RUN_STATUS_LABELS[value] },
-    dateTimeColumn('完成时间', 'finishedAt'),
+    { ...dateTimeColumn('完成时间', 'finishedAt'), ...runSort.sortColumn('finishedAt') },
   ];
   const renderRunExpanded = (runItem?: PaymentReconRun) => runItem ? (
     <div className="payment-recon-expand-detail">
@@ -210,7 +215,7 @@ export default function PaymentReconPage() {
   const adjustmentColumns: ColumnProps<PaymentReconAdjustment>[] = [
     entityRelationColumn<PaymentReconAdjustment>('payment.recon-adjustment'),
     { title: '调整单', dataIndex: 'id', width: 90 }, { title: '案件', dataIndex: 'caseId', width: 90 },
-    { title: '金额', dataIndex: 'amount', width: 130, render: renderAmount }, { title: '状态', dataIndex: 'status', width: 110, render: (value: PaymentReconAdjustment['status']) => PAYMENT_RECON_ADJUSTMENT_STATUS_LABELS[value] },
+    { title: '金额', dataIndex: 'amount', ...adjustmentSort.sortColumn('amount'), width: 130, render: renderAmount }, { title: '状态', dataIndex: 'status', width: 110, render: (value: PaymentReconAdjustment['status']) => PAYMENT_RECON_ADJUSTMENT_STATUS_LABELS[value] },
     { title: '依据', dataIndex: 'reason', width: 300 }, { title: '凭证', dataIndex: 'journalId', width: 100 },
     createOperationColumn<PaymentReconAdjustment>({ width: 140, actions: (item) => [{ key: 'workflow', label: '资料与审批', onClick: () => openAdjustment(item) }] }),
   ];
@@ -254,10 +259,10 @@ export default function PaymentReconPage() {
     )}
     <div className="payment-recon-tabs">
     <Tabs activeKey={tab} onChange={setTab} keepDOM={false} collapsible="auto">
-      <Tabs.TabPane tab="账期与原件" itemKey="periods"><ListSearchToolbar page={periods} filters={['type', 'status', 'billDate']} overrides={{ billDate: (page) => <DatePicker aria-label="账单日期" placeholder="账单日期" type="date" value={page.bind('billDate').value} onChange={(value) => page.bind('billDate').onChange(value ? formatDateForApi(value as Date) : undefined)} /> }} /><ConfigurableTable columns={periodColumns} columnSettingsKey="payment-recon-periods" {...periods.tableProps} /></Tabs.TabPane>
-      <Tabs.TabPane tab="差异案件" itemKey="cases"><ListSearchToolbar page={cases} filters={['type', 'stage', 'status']} /><ConfigurableTable columns={caseColumns} columnSettingsKey="payment-recon-cases" {...cases.tableProps} /></Tabs.TabPane>
-      <Tabs.TabPane tab="核对历史" itemKey="runs"><ListSearchToolbar page={runs} filters={['status', 'statementId']} /><ConfigurableTable columns={runColumns} columnSettingsKey="payment-recon-runs" {...runs.tableProps} expandedRowRender={renderRunExpanded} rowExpandable={(item) => Boolean(item?.error)} hideExpandedColumn expandRowByClick /></Tabs.TabPane>
-      <Tabs.TabPane tab="调整审批" itemKey="adjustments"><ListSearchToolbar page={adjustments} filters={['status', 'caseId']} /><ConfigurableTable columns={adjustmentColumns} columnSettingsKey="payment-recon-adjustments" {...adjustments.tableProps} /></Tabs.TabPane>
+      <Tabs.TabPane tab="账期与原件" itemKey="periods"><ListSearchToolbar page={periods} filters={['type', 'status', 'billDate']} overrides={{ billDate: (page) => <DatePicker aria-label="账单日期" placeholder="账单日期" type="date" value={page.bind('billDate').value} onChange={(value) => page.bind('billDate').onChange(value ? formatDateForApi(value as Date) : undefined)} /> }} /><ConfigurableTable columns={periodColumns} columnSettingsKey="payment-recon-periods" onChange={(change) => periodSort.changeSort(change, () => periods.setPage(1))} {...periods.tableProps} /></Tabs.TabPane>
+      <Tabs.TabPane tab="差异案件" itemKey="cases"><ListSearchToolbar page={cases} filters={['type', 'stage', 'status']} /><ConfigurableTable columns={caseColumns} columnSettingsKey="payment-recon-cases" onChange={(change) => caseSort.changeSort(change, () => cases.setPage(1))} {...cases.tableProps} /></Tabs.TabPane>
+      <Tabs.TabPane tab="核对历史" itemKey="runs"><ListSearchToolbar page={runs} filters={['status', 'statementId']} /><ConfigurableTable columns={runColumns} columnSettingsKey="payment-recon-runs" onChange={(change) => runSort.changeSort(change, () => runs.setPage(1))} {...runs.tableProps} expandedRowRender={renderRunExpanded} rowExpandable={(item) => Boolean(item?.error)} hideExpandedColumn expandRowByClick /></Tabs.TabPane>
+      <Tabs.TabPane tab="调整审批" itemKey="adjustments"><ListSearchToolbar page={adjustments} filters={['status', 'caseId']} /><ConfigurableTable columns={adjustmentColumns} columnSettingsKey="payment-recon-adjustments" onChange={(change) => adjustmentSort.changeSort(change, () => adjustments.setPage(1))} {...adjustments.tableProps} /></Tabs.TabPane>
       <Tabs.TabPane tab="执行任务" itemKey="tasks"><ConfigurableTable columns={taskColumns} columnSettingsKey="payment-recon-tasks" {...listTableProps({ data: tasks, isFetching: tasksLoading, refetch: refreshTasks })} expandedRowRender={(task) => task ? <div className="payment-recon-expand-detail"><div className="payment-recon-expand-detail__label">错误信息</div><div className="payment-recon-expand-detail__content">{task.errorMessage || '无错误信息'}</div></div> : null} rowExpandable={(task) => Boolean(task?.errorMessage)} hideExpandedColumn expandRowByClick /></Tabs.TabPane>
       </Tabs>
     </div>

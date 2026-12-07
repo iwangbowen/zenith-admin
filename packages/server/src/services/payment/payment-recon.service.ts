@@ -35,7 +35,9 @@ export async function listStatementPeriods(q: QueryOutputOf<typeof paymentReconC
     where: buildWhere(tenantCondition(paymentStatementPeriods, currentUser()), q.accountId ? eq(paymentStatementPeriods.accountId, q.accountId) : undefined,
       q.status ? eq(paymentStatementPeriods.status, q.status) : undefined, q.type ? eq(paymentStatementPeriods.type, q.type) : undefined,
       q.billDate ? eq(paymentStatementPeriods.billDate, q.billDate.slice(0, 10)) : undefined, accountIds ? inArray(paymentStatementPeriods.accountId, accountIds) : undefined),
-    orderBy: [desc(paymentStatementPeriods.billDate), desc(paymentStatementPeriods.id)], map: mapStatementPeriod });
+    orderBy: [q.sortBy
+      ? (q.sortOrder === 'asc' ? asc(paymentStatementPeriods.billDate) : desc(paymentStatementPeriods.billDate))
+      : desc(paymentStatementPeriods.billDate), desc(paymentStatementPeriods.id)], map: mapStatementPeriod });
 }
 
 export async function getStatementPeriod(id: number) {
@@ -69,7 +71,9 @@ export async function listReconRuns(q: QueryOutputOf<typeof paymentReconContract
     q.status ? eq(paymentReconRuns.status, q.status) : undefined, statementIds ? inArray(paymentReconRuns.statementId, statementIds) : undefined);
   const { localSnapshot: _localSnapshot, ...columns } = getTableColumns(paymentReconRuns);
   return buildListResult({ page: q.page, pageSize: q.pageSize, count: () => db.$count(paymentReconRuns, where),
-    rows: () => withPagination(db.select(columns).from(paymentReconRuns).where(where).orderBy(desc(paymentReconRuns.id)).$dynamic(), q.page, q.pageSize), map: mapReconRun });
+    rows: () => withPagination(db.select(columns).from(paymentReconRuns).where(where).orderBy(q.sortBy
+      ? (q.sortOrder === 'asc' ? asc(paymentReconRuns.finishedAt) : desc(paymentReconRuns.finishedAt))
+      : desc(paymentReconRuns.id)).$dynamic(), q.page, q.pageSize), map: mapReconRun });
 }
 
 export async function listReconCases(q: QueryOutputOf<typeof paymentReconContract.cases>) {
@@ -78,7 +82,9 @@ export async function listReconCases(q: QueryOutputOf<typeof paymentReconContrac
       q.periodId ? eq(paymentReconCases.periodId, q.periodId) : undefined, q.assignedTo ? eq(paymentReconCases.assignedTo, q.assignedTo) : undefined,
       q.applicationId ? eq(paymentReconCases.applicationId, q.applicationId) : undefined, q.type ? eq(paymentReconCases.type, q.type) : undefined,
       q.stage ? eq(paymentReconCases.stage, q.stage) : undefined, q.status ? eq(paymentReconCases.status, q.status) : undefined),
-    orderBy: [desc(paymentReconCases.updatedAt), desc(paymentReconCases.id)], map: mapReconCase });
+    orderBy: [q.sortBy
+      ? (q.sortOrder === 'asc' ? asc(paymentReconCases.dueAt) : desc(paymentReconCases.dueAt))
+      : desc(paymentReconCases.updatedAt), desc(paymentReconCases.id)], map: mapReconCase });
 }
 
 export async function getReconCase(id: number) {
@@ -113,7 +119,9 @@ export async function handleReconCase(id: number, input: z.output<typeof handleP
 export async function listReconAdjustments(q: QueryOutputOf<typeof paymentReconContract.adjustments>) {
   return listRows({ table: paymentReconAdjustments, page: q.page, pageSize: q.pageSize,
     where: buildWhere(tenantCondition(paymentReconAdjustments, currentUser()), q.caseId ? eq(paymentReconAdjustments.caseId, q.caseId) : undefined,
-      q.status ? eq(paymentReconAdjustments.status, q.status) : undefined), orderBy: [desc(paymentReconAdjustments.id)], map: mapReconAdjustment });
+      q.status ? eq(paymentReconAdjustments.status, q.status) : undefined), orderBy: [q.sortBy
+        ? (q.sortOrder === 'asc' ? asc(paymentReconAdjustments.amount) : desc(paymentReconAdjustments.amount))
+        : desc(paymentReconAdjustments.id)], map: mapReconAdjustment });
 }
 
 export async function getReconSummary(q: QueryOutputOf<typeof paymentReconContract.summary>) {

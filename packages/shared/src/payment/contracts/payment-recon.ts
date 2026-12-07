@@ -107,7 +107,11 @@ export const paymentReconSummarySchema = z.object({
 }).meta({ id: 'PaymentReconSummary' });
 export type PaymentReconSummary = z.infer<typeof paymentReconSummarySchema>;
 
+export const paymentStatementPeriodSortFields = ['billDate'] as const;
+
 export const paymentStatementPeriodListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentStatementPeriodSortFields).optional().meta({ description: '排序字段，默认按账单日期倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   accountId: idQuery('渠道账户'), channel: queryEnum(PAYMENT_CHANNELS),
   status: queryEnum(PAYMENT_STATEMENT_PERIOD_STATUSES, { options: PAYMENT_STATEMENT_PERIOD_STATUS_OPTIONS }),
   type: queryEnum(PAYMENT_STATEMENT_TYPES, { options: PAYMENT_STATEMENT_TYPE_OPTIONS }), billDate: dateRangeBound('账单日期'),
@@ -115,16 +119,28 @@ export const paymentStatementPeriodListQuery = paginationQuery.extend({
 export const paymentStatementEntryListQuery = paginationQuery.extend({
   type: queryEnum(PAYMENT_STATEMENT_ENTRY_TYPES, { options: PAYMENT_STATEMENT_ENTRY_TYPE_OPTIONS }), applicationId: idQuery('支付应用'),
 });
+export const paymentReconRunSortFields = ['finishedAt'] as const;
+
 export const paymentReconRunListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentReconRunSortFields).optional().meta({ description: '排序字段，默认按运行 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   statementId: idQuery('账单'), accountId: idQuery('渠道账户'), status: queryEnum(PAYMENT_RECON_RUN_STATUSES, { options: PAYMENT_RECON_RUN_STATUS_OPTIONS }),
 });
+export const paymentReconCaseSortFields = ['dueAt'] as const;
+
 export const paymentReconCaseListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentReconCaseSortFields).optional().meta({ description: '排序字段，默认按更新时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   accountId: idQuery('渠道账户'), periodId: idQuery('账期'), assignedTo: idQuery('责任人'), applicationId: idQuery('支付应用'),
   type: queryEnum(PAYMENT_RECON_CASE_TYPES, { options: PAYMENT_RECON_CASE_TYPE_OPTIONS }),
   stage: queryEnum(PAYMENT_STATEMENT_TYPES, { options: PAYMENT_STATEMENT_TYPE_OPTIONS }),
   status: queryEnum(PAYMENT_RECON_CASE_STATUSES, { options: PAYMENT_RECON_CASE_STATUS_OPTIONS }),
 });
+export const paymentReconAdjustmentSortFields = ['amount'] as const;
+
 export const paymentReconAdjustmentListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentReconAdjustmentSortFields).optional().meta({ description: '排序字段，默认按调整单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   caseId: idQuery('差异案件'), status: queryEnum(PAYMENT_RECON_ADJUSTMENT_STATUSES, { options: PAYMENT_RECON_ADJUSTMENT_STATUS_OPTIONS }),
 });
 
