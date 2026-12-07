@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { and, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { GenerateSelfSignedCertInput } from '@zenith/shared/ops';
@@ -228,13 +228,17 @@ async function persistCertFiles(id: number, certContent: string, keyContent: str
 
 export async function listSslCertificates(query: QueryOutputOf<typeof sslCertificateContract.list>) {
   const where = buildCertificateWhere(query);
+  const direction = query.sortOrder === 'asc' ? asc : desc;
+  const orderBy = query.sortBy === 'validTo'
+    ? sql`${direction(sslCertificates.validTo)} nulls last`
+    : desc(sslCertificates.createdAt);
   return buildListResult({
     page: query.page,
     pageSize: query.pageSize,
     count: () => db.$count(sslCertificates, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select().from(sslCertificates).where(where).orderBy(desc(sslCertificates.createdAt)).$dynamic(),
+        db.select().from(sslCertificates).where(where).orderBy(orderBy, desc(sslCertificates.id)).$dynamic(),
         query.page,
         query.pageSize,
       );

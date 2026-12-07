@@ -74,6 +74,12 @@ export const sslCertificatesHandlers = [
       const matchesType = matchesFilter(cert.type, query.type);
       return matchesKeyword && matchesType;
     });
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy !== 'validTo') return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+      if (a.validTo == null || b.validTo == null) return Number(a.validTo == null) - Number(b.validTo == null) || b.id - a.id;
+      return direction * a.validTo.localeCompare(b.validTo) || b.id - a.id;
+    });
     return ok(paginate(filtered));
   }),
   mock(sslCertificateContract.detail, ({ params, ok }) => {

@@ -9,6 +9,7 @@ import {
   type SslCertDownloadKind,
   type SslCertificate,
   sslCertificateContract,
+  sslCertificateSortFields,
 } from '@zenith/shared/ops';
 import type { UploadCertSchemaInput } from '@zenith/shared/platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -27,6 +28,7 @@ import {
   useUploadSslCertificate,
 } from '@/hooks/queries/ssl-certificates';
 import { useListPage } from '@/hooks/useListPage';
+import { useServerTableSort } from '@/hooks/useServerTableSort';
 import { EditFormModal } from '@/components/EditFormModal';
 
 const STATUS_COLORS: Record<SslCertificate['status'], 'green' | 'orange' | 'red' | 'grey'> = {
@@ -51,9 +53,11 @@ function renderDaysRemaining(daysRemaining: number | null) {
 
 export default function SslCertificatesPage() {
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort<SslCertificate, typeof sslCertificateSortFields[number]>(sslCertificateSortFields);
   const page = useListPage({
     contract: sslCertificateContract,
     useList: useSslCertificateList,
+    params: sort,
     table: { empty: '暂无证书' },
   });
   const { tableProps } = page;
@@ -115,7 +119,7 @@ export default function SslCertificatesPage() {
       render: (value: SslCertificate['type']) => <Tag size="small">{SSL_CERT_TYPE_LABELS[value]}</Tag>,
     },
     { title: '颁发者', dataIndex: 'issuer', width: 220, render: renderEllipsis },
-    dateTimeColumn('有效期至', 'validTo'),
+    dateTimeColumn('有效期至', 'validTo', sortColumn('validTo')),
     {
       title: '剩余天数',
       align: 'right',
@@ -180,6 +184,7 @@ export default function SslCertificatesPage() {
 
       <ConfigurableTable
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

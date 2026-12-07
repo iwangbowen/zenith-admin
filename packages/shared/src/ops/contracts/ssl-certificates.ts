@@ -35,7 +35,11 @@ export type SslCertificateCreated = z.infer<typeof sslCertificateCreatedSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const sslCertificateSortFields = ['validTo'] as const;
+
 export const sslCertificateListQuery = paginationQuery.extend({
+  sortBy: z.enum(sslCertificateSortFields).optional().meta({ description: '按有效期排序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(undefined, { max: 256 }),
   type: queryEnum(SSL_CERT_TYPES, { options: SSL_CERT_TYPE_OPTIONS }),
 });
