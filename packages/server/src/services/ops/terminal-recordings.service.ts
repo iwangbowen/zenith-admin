@@ -91,6 +91,10 @@ export async function createRecording(userId: number, tenantId: number | null, i
 /** 分页查询全局录屏列表（管理员审计，不返回 events 字段）。 */
 export async function listRecordings(params: QueryOutputOf<typeof terminalRecordingContract.list>) {
   const { page, pageSize, keyword, operatorUserId, startTime, endTime } = params;
+  const direction = params.sortOrder === 'asc' ? asc : desc;
+  const orderBy = params.sortBy
+    ? [sql`${direction(params.sortBy === 'commandCount' ? commandCountExpr : terminalRecordings[params.sortBy])} nulls last`, desc(terminalRecordings.id)]
+    : [desc(terminalRecordings.createdAt), desc(terminalRecordings.id)];
   const where = buildWhere(
     keywordCondition(keyword, [terminalRecordings.title], 'ilike'),
     operatorUserId ? eq(terminalRecordings.userId, operatorUserId) : undefined,
@@ -102,7 +106,7 @@ export async function listRecordings(params: QueryOutputOf<typeof terminalRecord
     .from(terminalRecordings)
     .leftJoin(users, eq(terminalRecordings.userId, users.id))
     .where(where)
-    .orderBy(desc(terminalRecordings.createdAt))
+    .orderBy(...orderBy)
     .$dynamic();
 
   return buildListResult({

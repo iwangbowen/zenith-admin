@@ -8,7 +8,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import { KeyRound, ChevronDown, Tags } from 'lucide-react';
 import type { Member, MemberTag } from '@zenith/shared/member';
-import { MEMBER_STATUSES, MEMBER_STATUS_LABELS, type AdjustMemberGrowthInput } from '@zenith/shared/member';
+import { MEMBER_STATUSES, MEMBER_STATUS_LABELS, memberSortFields, type AdjustMemberGrowthInput } from '@zenith/shared/member';
 import { enumValueOf } from '@zenith/shared/core';
 import { usePermission } from '@/hooks/usePermission';
 import { useDictItems } from '@/hooks/useDictItems';
@@ -20,7 +20,7 @@ import ImportButton from '@/components/ImportButton';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, listTableProps, useRowSelection, useCrudOperationColumn } from '@/components/list-page';
-import { createdAtColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { MemberDetailDrawer } from './MemberDetailDrawer';
 import { MemberTagsManageModal } from './MemberTagsManageModal';
 import {
@@ -61,7 +61,7 @@ export default function MembersPage() {
   // useEditModal 例外：重置密码对话框（针对既有会员的动作表单，非新增 / 编辑）
   const pwdFormApi = useRef<FormApi | null>(null);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset, applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: memberAdminKeys.memberLists });
@@ -101,7 +101,8 @@ export default function MembersPage() {
     levelId: submittedParams.levelId,
     tagId: submittedParams.tagId,
   });
-  const listQuery = useMemberList({ page, pageSize, ...filterQuery });
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberSortFields);
+  const listQuery = useMemberList({ page, pageSize, ...filterQuery, ...sort });
   const levelsQuery = useMemberLevels();
   const tagsQuery = useMemberTags();
   const levels = levelsQuery.data ?? [];
@@ -267,7 +268,7 @@ export default function MembersPage() {
     }),
     { title: '积分', dataIndex: 'pointBalance', width: 90, align: 'right', render: (v?: number) => v ?? 0 },
     { title: '余额(元)', dataIndex: 'walletBalance', width: 100, align: 'right', render: (v?: number) => ((v ?? 0) / 100).toFixed(2) },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
       render: (v: string) => <Tag color={MEMBER_STATUS_COLORS[v]}>{MEMBER_STATUS_LABELS[v as keyof typeof MEMBER_STATUS_LABELS]}</Tag>,
@@ -342,6 +343,7 @@ export default function MembersPage() {
       )}
 
       <ConfigurableTable<Member> columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           rowSelection,

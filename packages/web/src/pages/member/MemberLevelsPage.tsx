@@ -8,6 +8,7 @@ import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { listTableProps, useCrudOperationColumn } from '@/components/list-page';
 import { EMPTY_PLACEHOLDER, enabledStatusColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { numberSorter } from '@/utils/table-sorters';
 import { memberAdminKeys, useDeleteMemberLevel, useMemberLevels, useSaveMemberLevel, type MemberLevelFormValues } from '@/hooks/queries/member-admin';
 import { useDictItems } from '@/hooks/useDictItems';
 import { CreateButton, RefreshButton } from '@/components/toolbar-controls';
@@ -44,10 +45,10 @@ export default function MemberLevelsPage() {
 
   const columns: ColumnProps<MemberLevel>[] = [
     { title: '等级名称', dataIndex: 'name', minWidth: 140, render: renderEllipsis },
-    { title: '等级序号', dataIndex: 'level', width: 90, align: 'right' },
-    { title: '成长值门槛', dataIndex: 'growthThreshold', width: 110, align: 'right' },
+    { title: '等级序号', dataIndex: 'level', sorter: numberSorter<MemberLevel>((r) => r.level), width: 104, align: 'right' },
+    { title: '成长值门槛', dataIndex: 'growthThreshold', sorter: numberSorter<MemberLevel>((r) => r.growthThreshold), width: 132, align: 'right' },
     { title: '折扣', dataIndex: 'discount', width: 90, align: 'right', render: (v: number) => (v >= 100 ? '无' : `${(v / 10).toFixed(1)}折`) },
-    { title: '会员数', dataIndex: 'memberCount', width: 90, align: 'right', render: (v: number | undefined, r: MemberLevel) => (
+    { title: '会员数', dataIndex: 'memberCount', sorter: numberSorter<MemberLevel>((r) => r.memberCount), width: 112, align: 'right', render: (v: number | undefined, r: MemberLevel) => (
       (v ?? 0) > 0
         ? <Typography.Text link onClick={() => navigate(`/member/members?levelId=${r.id}`)}>{v}</Typography.Text>
         : 0

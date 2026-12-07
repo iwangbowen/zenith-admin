@@ -61,6 +61,8 @@ const memberRelationSelect = {
 
 export async function listMembers(q: QueryOutputOf<typeof memberContract.list>) {
   const where = buildMemberWhere(q);
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [q.sortBy ? sql`${direction(members[q.sortBy])} nulls last` : desc(members.id), desc(members.id)];
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
@@ -68,7 +70,7 @@ export async function listMembers(q: QueryOutputOf<typeof memberContract.list>) 
     rows: () => db.query.members.findMany({
       where,
       with: memberRelationSelect,
-      orderBy: desc(members.id),
+      orderBy,
       limit: q.pageSize,
       offset: pageOffset(q.page, q.pageSize),
     }),

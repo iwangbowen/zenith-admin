@@ -5,6 +5,7 @@ import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CalendarPlus } from 'lucide-react';
 import type { MemberCheckin, MemberCheckinCalendarDay } from '@zenith/shared/member';
+import { memberCheckinSortFields } from '@zenith/shared/member';
 import { usePermission } from '@/hooks/usePermission';
 import { ListSearchToolbar } from '@/components/list-page';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -15,7 +16,7 @@ import { formatDateForApi, formatDateRangeValuesForApi } from '@/utils/date';
 import { memberAdminKeys, useCheckinCalendar, useCheckinDayMembersInfinite, useCheckinLogList, useMakeupCheckin } from '@/hooks/queries/member-admin';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { DateRangeFilter, KeywordInput } from '@/components/search-filters';
-import { dateColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { memberCellColumn, renderMemberName } from './member-admin-display';
 import { useListPage } from '@/hooks/useListPage';
@@ -95,18 +96,21 @@ function CheckinDayPopoverContent({ day }: Readonly<{ day: MemberCheckinCalendar
 
 export default function CheckinLogsPage() {
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberCheckinSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
     applySearch,
+    setPage,
     tableProps,
     filterQuery,
   } = useListPage({
     defaults: defaultSearch,
     listKey: memberAdminKeys.checkinLogLists,
     useList: useCheckinLogList,
+    extraQuery: sort,
     toQuery: (s) => {
       const [dateStart, dateEnd] = formatDateRangeValuesForApi(s.dateRange);
       return { memberKeyword: s.memberKeyword, dateStart, dateEnd };
@@ -144,9 +148,9 @@ export default function CheckinLogsPage() {
   const columns: ColumnProps<MemberCheckin>[] = [
     { title: 'ID', dataIndex: 'id', width: 90 },
     memberCellColumn<MemberCheckin>({ title: '会员昵称', width: 140, nameField: 'memberNickname', idField: 'memberId' }),
-    dateColumn('签到日期', 'checkinDate'),
-    { title: '连续天数', dataIndex: 'consecutiveDays', width: 100, align: 'right' },
-    { title: '积分奖励', dataIndex: 'pointsAwarded', width: 100, align: 'right' },
+    { ...dateColumn('签到日期', 'checkinDate'), ...sortColumn('checkinDate') },
+    { title: '连续天数', dataIndex: 'consecutiveDays', ...sortColumn('consecutiveDays'), width: 116, align: 'right' },
+    { title: '积分奖励', dataIndex: 'pointsAwarded', ...sortColumn('pointsAwarded'), width: 116, align: 'right' },
     { title: '经验奖励', dataIndex: 'experienceAwarded', width: 100, align: 'right' },
     {
       title: '类型',
@@ -157,7 +161,7 @@ export default function CheckinLogsPage() {
       ),
     },
     { title: '备注', dataIndex: 'remark', width: 180, render: renderEllipsis },
-    dateTimeColumn('签到时间', 'createdAt'),
+    { ...dateTimeColumn('签到时间', 'createdAt'), ...sortColumn('createdAt') },
   ];
   /** 点击日历某天：切回列表并按该日过滤 */
   const drillDownDate = (date: Date) => {
@@ -214,6 +218,7 @@ export default function CheckinLogsPage() {
       {view === 'list' ? (
         <ConfigurableTable<MemberCheckin>
           columns={columns}
+          onChange={(change) => changeSort(change, () => setPage(1))}
           {...tableProps}
         />
       ) : (

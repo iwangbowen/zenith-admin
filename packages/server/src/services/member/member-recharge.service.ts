@@ -4,7 +4,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 会员充值记录服务：基于支付订单（bizType=member_recharge）。
  * 充值订单由 member-wallet.service 下单，bizId = String(memberId)。
  */
-import { desc, eq, count, sql, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, count, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../db';
 import { paymentOrders, members } from '../../db/schema';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
@@ -80,6 +80,8 @@ export function buildRechargeWhere(q: MemberRechargeFilter): SQL | undefined {
 export async function listMemberRecharges(q: MemberRechargeQuery) {
   const where = buildRechargeWhere(q);
   const joinOn = sql`${members.id}::text = ${paymentOrders.bizId}`;
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [q.sortBy ? sql`${direction(paymentOrders[q.sortBy])} nulls last` : desc(paymentOrders.id), desc(paymentOrders.id)];
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,
@@ -110,7 +112,7 @@ export async function listMemberRecharges(q: MemberRechargeQuery) {
       .from(paymentOrders)
       .leftJoin(members, joinOn)
       .where(where)
-      .orderBy(desc(paymentOrders.id)).$dynamic(), q.page, q.pageSize),
+      .orderBy(...orderBy).$dynamic(), q.page, q.pageSize),
     map: (r) => mapRecharge(r as RechargeRow),
   });
 }

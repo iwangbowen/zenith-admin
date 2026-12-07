@@ -49,7 +49,11 @@ export type MemberCoupon = z.infer<typeof memberCouponSchema>;
 
 // ─── 契约（后台） ────────────────────────────────────────────────────────────
 
+export const couponSortFields = ['faceValue', 'threshold', 'totalQuantity', 'createdAt'] as const;
+
 export const couponListQuery = paginationQuery.extend({
+  sortBy: z.enum(couponSortFields).optional().meta({ description: '排序字段，默认按优惠券 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   status: queryEnum(COUPON_TEMPLATE_STATUSES),
   type: queryEnum(COUPON_TYPES),

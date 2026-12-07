@@ -32,7 +32,11 @@ export type MemberRecharge = z.infer<typeof memberRechargeSchema>;
 
 // ─── 契约（后台） ────────────────────────────────────────────────────────────
 
+export const memberRechargeSortFields = ['amount', 'paidAt', 'createdAt'] as const;
+
 export const memberRechargeListQuery = paginationQuery.extend({
+  sortBy: z.enum(memberRechargeSortFields).optional().meta({ description: '排序字段，默认按订单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('订单号 / 商户单号 / 会员昵称 / 手机号'),
   status: queryEnum(MEMBER_RECHARGE_STATUSES),
   channel: queryEnum(PAYMENT_CHANNELS),

@@ -39,6 +39,8 @@ interface UseListPageBaseOptions<TSearch, TFixed extends Record<string, unknown>
   readonly params?: TFixed;
   /** 列表查询的启用开关（等待作用域就绪时传 false） */
   readonly enabled?: boolean;
+  /** 列表查询的额外修参（如服务端排序 `sortBy` / `sortOrder`）：与筛选一起进入查询参数 */
+  readonly extraQuery?: Record<string, unknown>;
   /** 表格接线选项：`rowSelection` / `empty` / `rowKey` / `size` / `bordered`；分页由本 hook 接好 */
   readonly table?: Omit<ListTablePropsOptions<ItemOf<TList>>, 'pagination'>;
 }
@@ -146,7 +148,7 @@ export function useListPage(
     | UseListPageOptions<Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, ListQueryLike<Data>>,
 ): UseListPageReturn<Record<string, unknown>, Record<string, unknown>, ListQueryLike<Data>> {
   const listOp = isContractOptions(options) ? options.contract.list : isOperationOptions(options) ? options.op : undefined;
-  const { useList, params, enabled, table } = options;
+  const { useList, params, enabled, table, extraQuery } = options;
   const searchOptions: UseListSearchOptions<Record<string, unknown>> = listOp
     ? {
       ...options,
@@ -157,7 +159,7 @@ export function useListPage(
   const search = useListSearch<Record<string, unknown>>(searchOptions);
   const raw = listOp ? search.submittedParams : (options as UseListPageOptions<Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, ListQueryLike<Data>>).toQuery(search.submittedParams);
   const filterQuery = useFilterQuery(raw);
-  const listQuery = useList({ page: search.page, pageSize: search.pageSize, ...params, ...filterQuery }, enabled);
+  const listQuery = useList({ page: search.page, pageSize: search.pageSize, ...params, ...filterQuery, ...extraQuery }, enabled);
   const manualLoading = useManualSearchLoading(search.searchVersion, listQuery.isFetching);
   const tableProps = listTableProps<Data>(listQuery as ListQueryLike<Data>, { pagination: search.buildPagination, ...table, manualLoading });
   const filterSchema = listOp ? (listOp.query as z.ZodObject<z.ZodRawShape> | undefined) : undefined;

@@ -78,6 +78,16 @@ export const checkinHandlers = [
   // ── 管理端签到记录 / 日历 ────────────────────────────────────────
   mock(memberCheckinContract.list, ({ query, ok, paginate }) => {
     const filtered = memberCheckins.filter((item) => matchesKeyword(item, query.memberKeyword) && inDateRange(item, query.dateStart, query.dateEnd));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        if (sortBy === 'checkinDate' || sortBy === 'createdAt') {
+          return direction * a[sortBy].localeCompare(b[sortBy]) || b.id - a.id;
+        }
+        return direction * (a[sortBy] - b[sortBy]) || b.id - a.id;
+      });
+    }
     return ok(paginate(filtered));
   }),
   mock(memberCheckinContract.calendar, ({ query, ok }) => {

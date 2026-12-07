@@ -97,6 +97,10 @@ export const memberAdminHandlers = [
     if (query.status) list = list.filter((m) => m.status === query.status);
     if (query.levelId) list = list.filter((m) => m.levelId === query.levelId);
     if (query.tagId) list = list.filter((m) => (m.tags ?? []).some((t) => t.id === query.tagId));
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list = [...list].sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
   mock(memberContract.options, ({ query, ok }) => {
@@ -226,6 +230,16 @@ export const memberAdminHandlers = [
         (r.memberNickname ?? '').toLowerCase().includes(kw)
         || (r.memberPhone ?? '').includes(kw)
         || r.orderNo.toLowerCase().includes(kw));
+    }
+    if (query.sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      rows = [...rows].sort((a, b) => {
+        if (query.sortBy === 'amount') return direction * (a.amount - b.amount) || b.id - a.id;
+        const left = query.sortBy === 'paidAt' ? a.paidAt : a.createdAt;
+        const right = query.sortBy === 'paidAt' ? b.paidAt : b.createdAt;
+        if (left == null || right == null) return Number(left == null) - Number(right == null) || b.id - a.id;
+        return direction * left.localeCompare(right) || b.id - a.id;
+      });
     }
     return ok(paginate(rows));
   }),
@@ -372,6 +386,15 @@ export const memberAdminHandlers = [
     if (query.keyword) rows = filterByKeyword(rows, query.keyword, [(c) => c.name]);
     if (query.status) rows = rows.filter((c) => c.status === query.status);
     if (query.type) rows = rows.filter((c) => c.type === query.type);
+    if (query.sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      rows = [...rows].sort((a, b) => {
+        if (query.sortBy === 'faceValue') return direction * (a.faceValue - b.faceValue) || b.id - a.id;
+        if (query.sortBy === 'threshold') return direction * (a.threshold - b.threshold) || b.id - a.id;
+        if (query.sortBy === 'totalQuantity') return direction * (a.totalQuantity - b.totalQuantity) || b.id - a.id;
+        return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
+      });
+    }
     return ok(paginate(rows));
   }),
   ...mockResource(couponContract, {

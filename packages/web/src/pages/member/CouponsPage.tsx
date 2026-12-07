@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Form, Toast, Tag, Row, Col, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { couponContract, type Coupon, type CouponType, type CouponTemplateStatus, type CreateCouponInput } from '@zenith/shared/member';
+import { couponContract, couponSortFields, type Coupon, type CouponType, type CouponTemplateStatus, type CreateCouponInput } from '@zenith/shared/member';
 import { COUPON_TYPE_LABELS, COUPON_TEMPLATE_STATUS_LABELS } from '@zenith/shared/member';
 import { usePermission } from '@/hooks/usePermission';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { MemberSelect } from '@/components/MemberSelect';
-import { EMPTY_PLACEHOLDER, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, createdAtColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { formatDateTimeForApi } from '@/utils/date';
 import {
   useCouponList,
@@ -47,12 +47,14 @@ export default function CouponsPage() {
   const { hasPermission } = usePermission();
   // useEditModal 例外：向指定会员发放优惠券的动作表单，非实体新增 / 编辑
   const issueFormApi = useRef<FormApi | null>(null);
+  const { sort, sortColumn, changeSort } = useServerTableSort(couponSortFields);
   const page = useListPage({
     contract: couponContract,
     useList: useCouponList,
+    extraQuery: sort,
     table: { empty: '暂无优惠券' },
   });
-  const { tableProps } = page;
+  const { tableProps, setPage } = page;
 
   const [formType, setFormType] = useState<CouponType>('amount');
   const [formValidType, setFormValidType] = useState<'fixed' | 'relative'>('fixed');
@@ -159,9 +161,9 @@ export default function CouponsPage() {
   const columns: ColumnProps<Coupon>[] = [
     { title: '名称', dataIndex: 'name', width: 160, render: renderEllipsis, fixed: 'left' },
     { title: '类型', dataIndex: 'type', width: 90, render: (v: CouponType) => <Tag color={v === 'amount' ? 'green' : 'blue'}>{COUPON_TYPE_LABELS[v]}</Tag> },
-    { title: '面值', dataIndex: 'faceValue', width: 100, align: 'right', render: (_: number, r: Coupon) => renderFace(r) },
-    { title: '门槛', dataIndex: 'threshold', width: 110, align: 'right', render: renderThreshold },
-    { title: '已发/总量', dataIndex: 'totalQuantity', width: 110, align: 'right', render: (_: number, r: Coupon) => (
+    { title: '面值', dataIndex: 'faceValue', ...sortColumn('faceValue'), width: 118, align: 'right', render: (_: number, r: Coupon) => renderFace(r) },
+    { title: '门槛', dataIndex: 'threshold', ...sortColumn('threshold'), width: 118, align: 'right', render: renderThreshold },
+    { title: '已发/总量', dataIndex: 'totalQuantity', ...sortColumn('totalQuantity'), width: 132, align: 'right', render: (_: number, r: Coupon) => (
       r.issuedQuantity > 0
         ? <Typography.Text link onClick={() => navigate(`/member/coupon-records?couponId=${r.id}`)}>{renderQuantity(r)}</Typography.Text>
         : renderQuantity(r)
@@ -200,7 +202,11 @@ export default function CouponsPage() {
         filterTitle="优惠券筛选"
       />
 
-      <ConfigurableTable<Coupon> columns={columns} {...tableProps} />
+      <ConfigurableTable<Coupon>
+        columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
+        {...tableProps}
+      />
 
       <EditFormSheet modal={couponModal} width={700} okText="确定" formProps={{ onValueChange: (values) => { if (values.type) setFormType(values.type as CouponType); if (values.validType) setFormValidType(values.validType as 'fixed' | 'relative'); if (values.status) setFormStatus(values.status as CouponTemplateStatus); } }}>
         <Row gutter={16}>

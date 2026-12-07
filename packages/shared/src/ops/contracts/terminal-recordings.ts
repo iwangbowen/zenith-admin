@@ -30,7 +30,11 @@ export type TerminalRecordingDetail = z.infer<typeof terminalRecordingDetailSche
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const terminalRecordingSortFields = ['duration', 'commandCount', 'createdAt'] as const;
+
 export const terminalRecordingListQuery = paginationQuery.extend({
+  sortBy: z.enum(terminalRecordingSortFields).optional().meta({ description: '排序字段，默认按录制时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   operatorUserId: idQuery(),
   ...dateRangeQuery(),

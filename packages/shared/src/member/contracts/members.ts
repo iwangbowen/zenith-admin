@@ -102,7 +102,11 @@ export type MemberOverview = z.infer<typeof memberOverviewSchema>;
 
 // ─── 契约（后台） ────────────────────────────────────────────────────────────
 
+export const memberSortFields = ['createdAt'] as const;
+
 export const memberListQuery = paginationQuery.extend({
+  sortBy: z.enum(memberSortFields).optional().meta({ description: '排序字段，默认按会员 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('昵称 / 手机号 / 用户名 / 邮箱'),
   status: queryEnum(MEMBER_STATUSES),
   levelId: idQuery(),

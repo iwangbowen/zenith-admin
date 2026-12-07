@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * - 核销 redeemCoupon() 预留统一入口，供未来订单系统接入
  */
 import crypto from 'node:crypto';
-import { and, desc, eq, gt, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { coupons, memberCoupons } from '../../db/schema';
@@ -141,7 +141,9 @@ export const couponService = defineCrudService(couponContract, {
       q.status ? eq(coupons.status, q.status) : undefined,
       q.type ? eq(coupons.type, q.type) : undefined,
     ],
-    orderBy: [desc(coupons.id)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(coupons[q.sortBy]) : desc(coupons[q.sortBy])} nulls last`, desc(coupons.id)]
+      : [desc(coupons.id)],
   }),
   create: { toRow: couponCreateToRow },
   update: { toRow: couponUpdateToRow },

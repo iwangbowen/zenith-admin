@@ -1,14 +1,14 @@
 import { Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { MemberRecharge, MemberRechargeStatus } from '@zenith/shared/member';
-import { MEMBER_RECHARGE_STATUSES } from '@zenith/shared/member';
+import { MEMBER_RECHARGE_STATUSES, memberRechargeSortFields } from '@zenith/shared/member';
 import type { PaymentChannel, PaymentOrderStatus } from '@zenith/shared/payment';
 import { PAYMENT_ORDER_STATUS_TAG_COLOR } from '@/utils/payment';
 import { PAYMENT_CHANNEL_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_ORDER_STATUS_LABELS } from '@zenith/shared/payment';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar } from '@/components/list-page';
 import ExportButton from '@/components/ExportButton';
-import { dateTimeColumn, renderCodeEllipsis, renderEllipsis } from '../../utils/table-columns';
+import { dateTimeColumn, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '../../utils/table-columns';
 import { formatDateRangeValuesForApi } from '@/utils/date';
 import { memberAdminKeys, useMemberRechargeList } from '@/hooks/queries/member-admin';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
@@ -29,18 +29,21 @@ const statusOptions = MEMBER_RECHARGE_STATUSES.map((v) => ({ value: v, label: PA
 const channelOptions = (Object.keys(PAYMENT_CHANNEL_LABELS) as PaymentChannel[]).map((v) => ({ value: v, label: PAYMENT_CHANNEL_LABELS[v] }));
 
 export default function MemberRechargesPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(memberRechargeSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
     applySearch,
+    setPage,
     tableProps,
     filterQuery,
   } = useListPage({
     defaults: defaultSearch,
     listKey: memberAdminKeys.rechargeLists,
     useList: useMemberRechargeList,
+    extraQuery: sort,
     toQuery: (s) => {
       const [dateStart, dateEnd] = formatDateRangeValuesForApi(s.dateRange);
       return { keyword: s.keyword, status: s.status, channel: s.channel, dateStart, dateEnd };
@@ -56,13 +59,13 @@ export default function MemberRechargesPage() {
     // 昵称上限 32 字（member.nickname），240 可用宽 208 约 14 汉字，长昵称省略 + tooltip
     memberCellColumn<MemberRecharge>({ width: 240, nameField: 'memberNickname', idField: 'memberId', ellipsis: true }),
     { title: '手机号', dataIndex: 'memberPhone', width: 130, render: (v: string | null) => v ?? '—' },
-    { title: '金额(元)', dataIndex: 'amount', width: 110, align: 'right', render: (v: number) => <span style={{ fontWeight: 600 }}>{(v / 100).toFixed(2)}</span> },
+    { title: '金额(元)', dataIndex: 'amount', ...sortColumn('amount'), width: 136, align: 'right', render: (v: number) => <span style={{ fontWeight: 600 }}>{(v / 100).toFixed(2)}</span> },
     { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => PAYMENT_CHANNEL_LABELS[v] ?? v },
     { title: '支付方式', dataIndex: 'payMethod', width: 130, render: (v: string) => PAYMENT_METHOD_LABELS[v as keyof typeof PAYMENT_METHOD_LABELS] ?? v },
     { title: '说明', dataIndex: 'subject', minWidth: 160, render: (v: string) => renderEllipsis(v) },
     { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: PaymentOrderStatus) => <Tag color={PAYMENT_ORDER_STATUS_TAG_COLOR[v]}>{PAYMENT_ORDER_STATUS_LABELS[v] ?? v}</Tag> },
-    dateTimeColumn('支付时间', 'paidAt', { fixed: 'right' }),
-    dateTimeColumn('创建时间', 'createdAt', { fixed: 'right' }),
+    { ...dateTimeColumn('支付时间', 'paidAt', { fixed: 'right' }), ...sortColumn('paidAt') },
+    { ...dateTimeColumn('创建时间', 'createdAt', { fixed: 'right' }), ...sortColumn('createdAt') },
   ];
 
   return (
@@ -91,6 +94,7 @@ export default function MemberRechargesPage() {
 
       <ConfigurableTable<MemberRecharge>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...tableProps}
       />
     </div>

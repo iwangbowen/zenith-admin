@@ -18,12 +18,12 @@ import {
   useTerminalRecordingDetail,
   useTerminalRecordingList,
 } from '@/hooks/queries/terminal';
-import { terminalRecordingContract, type TerminalRecording, type TerminalRecordingDetail, type TerminalRecordingEvent } from '@zenith/shared/ops';
+import { terminalRecordingContract, terminalRecordingSortFields, type TerminalRecording, type TerminalRecordingDetail, type TerminalRecordingEvent } from '@zenith/shared/ops';
 import { FilterSelect } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { CLEAR_LOGS_LABELS } from '@/hooks/useClearLogs';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useListPage } from '@/hooks/useListPage';
 
 interface CommandItem {
@@ -101,9 +101,11 @@ function getKeyCommandLabel(cmd: string): string | null {
 
 export default function TerminalRecordingsPage() {
   const queryClient = useQueryClient();
+  const { sort, sortColumn, changeSort } = useServerTableSort(terminalRecordingSortFields);
   const page = useListPage({
     contract: terminalRecordingContract,
     useList: useTerminalRecordingList,
+    extraQuery: sort,
     table: { empty: '暂无录屏记录，使用 Web 终端后会自动保存' },
   });
   const { resetPage, tableProps } = page;
@@ -188,14 +190,16 @@ export default function TerminalRecordingsPage() {
       title: '时长',
       align: 'right',
       dataIndex: 'duration',
-      width: 90,
+      ...sortColumn('duration'),
+      width: 108,
       render: (v: number) => formatClock(v),
     },
     {
       title: '命令数',
       align: 'right',
       dataIndex: 'commandCount',
-      width: 80,
+      ...sortColumn('commandCount'),
+      width: 120,
       render: (v: number) => (v > 0 ? <Tag color="green" size="small">{v}</Tag> : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
     },
     {
@@ -204,7 +208,7 @@ export default function TerminalRecordingsPage() {
       width: 110,
       render: (v: string) => v || EMPTY_PLACEHOLDER,
     },
-    dateTimeColumn('录制时间', 'createdAt'),
+    { ...dateTimeColumn<TerminalRecording>('录制时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<TerminalRecording>({
       desktopInlineKeys: ['play', 'detail', 'delete'],
       width: 240,
@@ -260,6 +264,7 @@ export default function TerminalRecordingsPage() {
 
       <ConfigurableTable
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

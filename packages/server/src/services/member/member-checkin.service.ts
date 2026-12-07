@@ -49,7 +49,12 @@ export function buildCheckinWhere(params: { memberId?: number; memberKeyword?: s
 }
 
 /** 签到明细的统一列集（含会员昵称）与排序：管理端列表与导出中心共用，两边字段不再各写一份 */
-export function selectCheckinRows(where: SQL | undefined) {
+export function selectCheckinRows(
+  where: SQL | undefined,
+  sort?: { by: 'consecutiveDays' | 'pointsAwarded' | 'checkinDate' | 'createdAt'; order?: 'asc' | 'desc' },
+) {
+  const direction = sort?.order === 'asc' ? asc : desc;
+  const orderBy = sort ? sql`${direction(memberCheckins[sort.by])} nulls last` : desc(memberCheckins.createdAt);
   return db
     .select({
       id: memberCheckins.id,
@@ -66,7 +71,7 @@ export function selectCheckinRows(where: SQL | undefined) {
     .from(memberCheckins)
     .leftJoin(members, eq(memberCheckins.memberId, members.id))
     .where(where)
-    .orderBy(desc(memberCheckins.createdAt))
+    .orderBy(orderBy)
     .$dynamic();
 }
 
@@ -76,7 +81,11 @@ export async function listMemberCheckins(params: QueryOutputOf<typeof memberChec
     page: params.page,
     pageSize: params.pageSize,
     count: () => db.$count(memberCheckins, where),
-    rows: () => withPagination(selectCheckinRows(where), params.page, params.pageSize),
+    rows: () => withPagination(
+      selectCheckinRows(where, params.sortBy ? { by: params.sortBy, order: params.sortOrder } : undefined),
+      params.page,
+      params.pageSize,
+    ),
     map: (row) => mapMemberCheckin(row, row.memberNickname),
   });
 }
