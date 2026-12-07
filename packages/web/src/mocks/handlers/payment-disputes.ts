@@ -130,7 +130,16 @@ export const paymentDisputeHandlers = [
       (!query.overdueOnly || d.overdue) &&
       withinDateRange(d.createdAt, query.startTime, query.endTime),
     ).map(({ replies: _r, ...rest }) => rest);
-    return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'amount') return direction * (a.amount - b.amount) || b.id - a.id;
+      if (query.sortBy === 'deadline') {
+        if (a.deadline == null || b.deadline == null) return Number(a.deadline == null) - Number(b.deadline == null) || b.id - a.id;
+        return direction * a.deadline.localeCompare(b.deadline) || b.id - a.id;
+      }
+      return b.id - a.id;
+    });
+    return ok(paginate(filtered));
   }),
   mock(paymentDisputeContract.detail, ({ params, ok }) => {
     const d = disputes.find((x) => x.id === params.id);

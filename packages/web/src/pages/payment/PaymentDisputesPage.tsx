@@ -10,6 +10,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import ExportButton from '@/components/ExportButton';
 import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
+import { useServerTableSort } from '@/hooks/useServerTableSort';
 import { usePermission } from '@/hooks/usePermission';
 import {
   paymentDisputeKeys,
@@ -24,6 +25,7 @@ import {
 import { enumValueOf } from '@zenith/shared/core';
 import { PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNELS, PAYMENT_DISPUTE_ROUTE_LABELS, PAYMENT_DISPUTE_ROUTE_OPTIONS, PAYMENT_DISPUTE_ROUTES, PAYMENT_DISPUTE_STATUS_LABELS, PAYMENT_DISPUTE_STATUS_OPTIONS, PAYMENT_DISPUTE_STATUSES, PAYMENT_DISPUTE_REPLY_AUTHOR_LABELS, PAYMENT_DISPUTE_TYPE_LABELS, PAYMENT_DISPUTE_TYPE_OPTIONS, PAYMENT_DISPUTE_TYPES, PAYMENT_ORDER_STATUS_LABELS, PAYMENT_CHANNEL_OPTIONS } from '@zenith/shared/payment';
 import type { PaymentChannel, PaymentDispute, PaymentDisputeRoute, PaymentDisputeStatus, PaymentDisputeType } from '@zenith/shared/payment';
+import { paymentDisputeSortFields } from '@zenith/shared/payment';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
@@ -43,7 +45,7 @@ export default function PaymentDisputesPage() {
   const { hasPermission } = usePermission();
   const canHandle = hasPermission('payment:dispute:handle');
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch({ defaults: defaultSearchParams, listKey: paymentDisputeKeys.lists });
@@ -59,7 +61,8 @@ export default function PaymentDisputesPage() {
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
     route: enumValueOf(PAYMENT_DISPUTE_ROUTES, submittedParams.route),
   });
-  const listQuery = usePaymentDisputeList({ page, pageSize, ...filterQuery });
+  const { sort, sortColumn, changeSort } = useServerTableSort<PaymentDispute, typeof paymentDisputeSortFields[number]>(paymentDisputeSortFields);
+  const listQuery = usePaymentDisputeList({ page, pageSize, ...filterQuery, ...sort });
   const statsQuery = usePaymentDisputeStats();
   const stats = statsQuery.data ?? null;
   const detailQuery = usePaymentDisputeDetail(detailId ?? undefined);
@@ -153,7 +156,7 @@ export default function PaymentDisputesPage() {
     copyableNoColumn('订单号', 'orderNo'),
     { title: '渠道', dataIndex: 'channel', width: 90, render: (v: PaymentChannel) => PAYMENT_CHANNEL_LABELS[v] },
     { title: '类型', dataIndex: 'type', width: 100, render: (v: PaymentDisputeType) => PAYMENT_DISPUTE_TYPE_LABELS[v] },
-    { title: '涉诉金额', dataIndex: 'amount', width: 100, align: 'right', render: (v: number) => yuan(v) },
+    { title: '涉诉金额', dataIndex: 'amount', ...sortColumn('amount'), width: 120, align: 'right', render: (v: number) => yuan(v) },
     { title: '投诉人', dataIndex: 'complainant', minWidth: 140, render: renderEllipsis },
     {
       title: '分流', dataIndex: 'route', width: 140,
@@ -165,7 +168,7 @@ export default function PaymentDisputesPage() {
       },
     },
     {
-      title: '处理时效', dataIndex: 'deadline', width: 180,
+      title: '处理时效', dataIndex: 'deadline', ...sortColumn('deadline'), width: 180,
       render: (v: string | null, r) => {
         if (!v) return EMPTY_PLACEHOLDER;
         return r.overdue ? <Tag color="red">已超时 {v}</Tag> : <span>{v}</span>;
@@ -234,6 +237,7 @@ export default function PaymentDisputesPage() {
       <ConfigurableTable
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps({ ...listQuery, refetch: () => { void listQuery.refetch(); void statsQuery.refetch(); } }, { pagination: buildPagination })}
       />
 

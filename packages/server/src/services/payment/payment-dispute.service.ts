@@ -9,7 +9,7 @@ import type { DomainEventType } from '@zenith/shared/platform';
  * 状态机：pending →(商户回复) processing →(完结/退款) resolved | refunded。
  * 投诉退款直接复用支付中心 refund()（含审批阈值链路），退款单号回填工单。
  */
-import { and, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomInt } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -81,12 +81,15 @@ export async function buildDisputesWhere(q: ListDisputesQuery) {
 export async function listDisputes(q: ListDisputesQuery) {
   const { page, pageSize } = q;
   const where = await buildDisputesWhere(q);
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(paymentDisputes.id)];
+  if (q.sortBy) orderBy.unshift(sql`${direction(paymentDisputes[q.sortBy])} nulls last`);
   return listRows({
     page,
     pageSize,
     table: paymentDisputes,
     where,
-    orderBy: [desc(paymentDisputes.id)],
+    orderBy,
     map: mapDispute,
   });
 }

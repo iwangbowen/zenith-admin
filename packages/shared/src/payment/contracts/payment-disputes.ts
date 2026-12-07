@@ -85,7 +85,11 @@ export type PaymentDisputeStats = z.infer<typeof paymentDisputeStatsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentDisputeSortFields = ['amount', 'deadline'] as const;
+
 export const paymentDisputeListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentDisputeSortFields).optional().meta({ description: '排序字段，默认按工单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   status: queryEnum(PAYMENT_DISPUTE_STATUSES),
   channel: queryEnum(PAYMENT_CHANNELS),
