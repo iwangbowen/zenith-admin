@@ -12,6 +12,7 @@ import type { AiUsageByModel } from '@/hooks/queries/ai-usage';
 import { DateRangeFilter } from '@/components/search-filters';
 import { formatDurationMs } from '@/utils/format';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { numberSorter } from '@/utils/table-sorters';
 
 const { Text } = Typography;
 
@@ -33,6 +34,17 @@ function formatCostYuan(fen: number | null | undefined) {
   return `¥${(fen / 100).toFixed(2)}`;
 }
 
+const modelColumns: ColumnProps<AiUsageByModel>[] = [
+  { title: '模型', dataIndex: 'model', minWidth: 180 },
+  { title: '供应商', dataIndex: 'provider', width: 140, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+  { title: '回复数', dataIndex: 'messages', sorter: numberSorter<AiUsageByModel>((row) => row.messages), width: 110, align: 'right', render: formatNumber },
+  { title: '输入Token', dataIndex: 'tokensInput', width: 120, align: 'right', render: formatNumber },
+  { title: '输出Token', dataIndex: 'tokensOutput', width: 120, align: 'right', render: formatNumber },
+  { title: '总Token', dataIndex: 'totalTokens', sorter: numberSorter<AiUsageByModel>((row) => row.totalTokens), width: 120, align: 'right', render: formatNumber },
+  { title: '首字延迟', dataIndex: 'avgTtftMs', sorter: numberSorter<AiUsageByModel>((row) => row.avgTtftMs), width: 120, align: 'right', render: formatDurationMs },
+  { title: '预估成本', dataIndex: 'costFen', sorter: numberSorter<AiUsageByModel>((row) => row.costFen), width: 120, render: formatCostYuan },
+];
+
 export default function AiUsagePage() {
   // 区间必选：清空时回到默认区间；重置重新取「默认区间」
   const { bind, submittedParams, handleSearch, handleReset } = useListSearch<{ range: [Date, Date] }>({
@@ -53,17 +65,6 @@ export default function AiUsagePage() {
     () => [...(stats?.byUser ?? [])].sort((a, b) => b.totalTokens - a.totalTokens).slice(0, 10),
     [stats?.byUser],
   );
-
-  const modelColumns: ColumnProps<AiUsageByModel>[] = [
-    { title: '模型', dataIndex: 'model', width: 180 },
-    { title: '供应商', dataIndex: 'provider', width: 140, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
-    { title: '回复数', dataIndex: 'messages', width: 90, align: 'right', render: (value: number) => formatNumber(value) },
-    { title: '输入Token', dataIndex: 'tokensInput', width: 120, align: 'right', render: (value: number) => formatNumber(value) },
-    { title: '输出Token', dataIndex: 'tokensOutput', width: 120, align: 'right', render: (value: number) => formatNumber(value) },
-    { title: '总Token', dataIndex: 'totalTokens', width: 120, align: 'right', render: (value: number) => formatNumber(value) },
-    { title: '首字延迟', dataIndex: 'avgTtftMs', width: 100, align: 'right', render: (value: number | null) => formatDurationMs(value) },
-    { title: '预估成本', dataIndex: 'costFen', width: 110, render: (value: number | null) => formatCostYuan(value) },
-  ];
 
   const userChartData = useMemo(
     () => userData.map((u) => ({ name: u.nickname || u.username, totalTokens: u.totalTokens })),
