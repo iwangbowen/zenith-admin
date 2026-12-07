@@ -7,10 +7,11 @@
 import { Popover, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps, Data } from '@douyinfe/semi-ui/lib/es/table';
 import { Check } from 'lucide-react';
-import { COMMON_STATUS_LABELS } from '@zenith/shared/core';
+import { COMMON_STATUS_LABELS, getByPath } from '@zenith/shared/core';
 import DateTimeText from '@/components/DateTimeText';
 import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagList';
 import { formatDate } from './date';
+import { dateTimeSorter, enumSorter } from './table-sorters';
 import { EMPTY_PLACEHOLDER } from './empty-placeholder';
 
 export { EMPTY_PLACEHOLDER };
@@ -136,6 +137,7 @@ export interface OverflowTagColumnOptions<RecordType extends Data = Data> {
   readonly minWidth?: number;
   /** 右侧固定（状态列常用）；其余列属性按需透传仍走外层展开 */
   readonly fixed?: ColumnProps<RecordType>['fixed'];
+  readonly sorter?: ColumnProps<RecordType>['sorter'];
   readonly contentWidth: number | string;
   /** 固定标签数收起（透传 TagGroup）；缺省按列宽自适应 */
   readonly maxTagCount?: number;
@@ -163,6 +165,7 @@ export function overflowTagColumn<RecordType extends Data = Data>({
   width,
   minWidth,
   fixed,
+  sorter,
   contentWidth,
   maxTagCount,
   getItems,
@@ -178,6 +181,7 @@ export function overflowTagColumn<RecordType extends Data = Data>({
     dataIndex,
     ...(width != null ? { width } : { minWidth }),
     ...(fixed == null ? {} : { fixed }),
+    ...(sorter == null ? {} : { sorter }),
     render: (value: unknown, record: RecordType) => {
       const items = getItems(value, record);
       if (items.length === 0) return typeof empty === 'function' ? empty(value, record) : empty;
@@ -219,14 +223,16 @@ export function renderEnabledStatusTag(value: string): React.ReactNode {
  * enabledStatusColumn({ fixed: undefined })   // 弹窗内的小表格不固定
  */
 export function enabledStatusColumn<RecordType extends Data = Data>(
-  options: Omit<ColumnProps<RecordType>, 'render'> = {},
+  options: Omit<ColumnProps<RecordType>, 'render'> & { sortable?: boolean } = {},
 ): ColumnProps<RecordType> {
+  const { sortable, dataIndex = 'status', ...rest } = options;
   return {
     title: '状态',
-    dataIndex: 'status',
+    dataIndex,
     width: 80,
     fixed: 'right',
-    ...options,
+    ...(sortable ? { sorter: enumSorter<RecordType>((row) => getByPath(row, dataIndex) as string | undefined, ['disabled', 'enabled']) } : {}),
+    ...rest,
     render: renderEnabledStatusTag,
   };
 }
@@ -244,6 +250,8 @@ type TimeColumnOptions<RecordType extends Data> = Omit<
   empty?: string;
   /** 数值时间戳的单位，默认毫秒；unix 秒时间戳传 'second' */
   unit?: TimeUnit;
+  /** 启用客户端时间排序；显式 sorter 优先。 */
+  sortable?: boolean;
 };
 
 function createTimeColumn<RecordType extends Data>(
@@ -253,11 +261,12 @@ function createTimeColumn<RecordType extends Data>(
   dataIndex: string,
   options: TimeColumnOptions<RecordType> = {},
 ): ColumnProps<RecordType> {
-  const { empty = EMPTY_PLACEHOLDER, width = defaultWidth, unit = 'millisecond', ...rest } = options;
+  const { empty = EMPTY_PLACEHOLDER, width = defaultWidth, unit = 'millisecond', sortable, ...rest } = options;
   return {
     title,
     dataIndex,
     width,
+    ...(sortable ? { sorter: dateTimeSorter<RecordType>((row) => getByPath(row, dataIndex) as DateColumnValue, unit) } : {}),
     ...rest,
     render: (value: unknown) => {
       if (!value) return empty;
