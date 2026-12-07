@@ -171,7 +171,7 @@ export default function TerminalSessionsPage() {
       width: 150,
       render: (_: number, r) => `${r.cols} 列 × ${r.rows} 行`,
     },
-    dateTimeColumn('开始时间', 'startedAt'),
+    { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     {
       title: '空闲', dataIndex: 'idleSeconds', ...sortColumn('idleSeconds'), width: 100, align: 'right',
       render: (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m`),

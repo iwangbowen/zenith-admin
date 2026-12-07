@@ -9,7 +9,7 @@ import AppModal from '@/components/AppModal';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { ListSearchToolbar, useRowSelection } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
-import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, useServerTableSort } from '@/utils/table-columns';
 import { formatDateTimeRangeForApi, parseDateTimeParam } from '@/utils/date';
 import { usePermission } from '@/hooks/usePermission';
 import type { MonitorAlertEvent, MonitorAlertHandleStatus } from '@zenith/shared/platform';
@@ -24,6 +24,7 @@ import {
   MONITOR_ALERT_NOTIFY_STATUSES,
   MONITOR_ALERT_NOTIFY_STATUS_OPTIONS,
   MONITOR_METRICS,
+  monitorAlertEventSortFields,
 } from '@zenith/shared/platform';
 import {
   monitorAlertKeys,
@@ -115,11 +116,13 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
     ...defaultSearchParams,
     ...initialFilters,
   });
+  const { sort, sortColumn, changeSort } = useServerTableSort(monitorAlertEventSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
     filterQuery,
   } = useListPage({
@@ -139,6 +142,7 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
       ...formatDateTimeRangeForApi(s.timeRange),
     }),
     table: { rowSelection: canHandle ? rowSelection : undefined },
+    extraQuery: sort,
   });
 
 
@@ -166,11 +170,11 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
   }
 
   const columns: ColumnProps<MonitorAlertEvent>[] = [
-    dateTimeColumn('触发时间', 'triggeredAt'),
+    { ...dateTimeColumn('触发时间', 'triggeredAt'), ...sortColumn('triggeredAt') },
     { title: '规则', dataIndex: 'ruleName', width: 160, render: renderEllipsis },
     { title: '触发条件', dataIndex: 'metric', width: 210, render: (_: unknown, r: MonitorAlertEvent) => <MonitorMetricCondition metric={r.metric} operator={r.operator} threshold={r.threshold} /> },
     { title: '实际值', dataIndex: 'value', width: 130, render: (v: number, r: MonitorAlertEvent) => <b>{formatMonitorMetricValue(r.metric, v)}</b> },
-    { title: '级别', dataIndex: 'level', width: 80, render: (v: string) => <MonitorAlertLevelTag level={v} /> },
+    { title: '级别', dataIndex: 'level', width: 80, ...sortColumn('level'), render: (v: string) => <MonitorAlertLevelTag level={v} /> },
     { title: '描述', dataIndex: 'message', minWidth: 280, render: renderEllipsis },
     {
       title: '通知状态', dataIndex: 'notifyStatus', width: 120,
@@ -307,6 +311,7 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
       <ConfigurableTable<MonitorAlertEvent>
         columns={columns}
         empty="暂无告警记录"
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

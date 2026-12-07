@@ -6,7 +6,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import ExportButton from '@/components/ExportButton';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, enabledStatusColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, enabledStatusColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -25,7 +25,7 @@ import {
   useTerminatePaymentContract,
 } from '@/hooks/queries/payment-contracts';
 import { enumValueOf } from '@zenith/shared/core';
-import { PAYMENT_CHANNELS, PAYMENT_CONTRACT_STATUS_LABELS, PAYMENT_CONTRACT_STATUSES, PAYMENT_DEDUCT_METHODS, PAYMENT_DEDUCT_PERIOD_LABELS, PAYMENT_DEDUCT_PERIOD_OPTIONS, PAYMENT_CONTRACT_STATUS_OPTIONS, PAYMENT_CHANNEL_OPTIONS } from '@zenith/shared/payment';
+import { PAYMENT_CHANNELS, PAYMENT_CONTRACT_STATUS_LABELS, PAYMENT_CONTRACT_STATUSES, PAYMENT_DEDUCT_METHODS, PAYMENT_DEDUCT_PERIOD_LABELS, PAYMENT_DEDUCT_PERIOD_OPTIONS, PAYMENT_CONTRACT_STATUS_OPTIONS, PAYMENT_CHANNEL_OPTIONS, paymentContractSortFields } from '@zenith/shared/payment';
 import type { CreatePaymentContractInput, CreatePaymentDeductPlanInput, PaymentChannel, PaymentContract, PaymentContractSignResult, PaymentContractStatus, PaymentDeductMethod, PaymentDeductPeriod, PaymentDeductPlan } from '@zenith/shared/payment';
 import { CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
@@ -87,10 +87,12 @@ export default function PaymentContractsPage() {
       channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
     }),
   }), [submittedParams, effectiveContractAppId]);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentContractSortFields);
   const contractQuery = usePaymentContractList({
     page: cPage,
     pageSize: cPageSize,
     ...filterQuery,
+    ...sort,
   }, effectiveContractAppId != null);
   // 未选中 / 暂无支付应用时，刷新或查询退回刷新应用列表，避免向契约接口发送 applicationId=0
   const refreshContractList = () => {
@@ -235,12 +237,12 @@ export default function PaymentContractsPage() {
     { ...paymentMoneyColumn<PaymentContract>('每期金额', 'planAmount'), width: 100 },
     { title: '签约账号', dataIndex: 'signerAccount', width: 160, render: renderEllipsis },
     { title: '业务', dataIndex: 'bizType', width: 140, render: (v: string, r) => renderEllipsis(`${v}:${r.bizId}`) },
-    { title: '已扣期数', dataIndex: 'totalDeductCount', width: 90, align: 'right' },
-    { title: '连续失败', dataIndex: 'failCount', width: 90, align: 'right', render: (v: number) => (v > 0 ? <Tag color="red">{v} 次</Tag> : '0') },
+    { title: '已扣期数', dataIndex: 'totalDeductCount', width: 90, align: 'right', ...sortColumn('totalDeductCount') },
+    { title: '连续失败', dataIndex: 'failCount', width: 90, align: 'right', ...sortColumn('failCount'), render: (v: number) => (v > 0 ? <Tag color="red">{v} 次</Tag> : '0') },
     { title: '币种/版本', width: 100, render: (_: unknown, record: PaymentContract) => `${record.currency} · v${record.version}` },
-    dateTimeColumn('下次扣款', 'nextDeductAt'),
-    dateTimeColumn('上次扣款', 'lastDeductAt'),
-    createdAtColumn as ColumnProps<PaymentContract>,
+    { ...dateTimeColumn('下次扣款', 'nextDeductAt'), ...sortColumn('nextDeductAt') },
+    { ...dateTimeColumn('上次扣款', 'lastDeductAt'), ...sortColumn('lastDeductAt') },
+    { ...(createdAtColumn as ColumnProps<PaymentContract>), ...sortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: PaymentContractStatus) => <Tag color={CONTRACT_STATUS_COLOR[v]}>{PAYMENT_CONTRACT_STATUS_LABELS[v]}</Tag> },
     createOperationColumn<PaymentContract>({
       width: 210,
@@ -355,6 +357,7 @@ export default function PaymentContractsPage() {
           )}
           <ConfigurableTable
             columns={contractColumns}
+            onChange={(change) => changeSort(change, () => setCPage(1))}
             {...listTableProps(contractQuery, {
               pagination: buildCPagination,
               empty: effectiveContractAppId != null ? '暂无数据' : '请先选择支付应用',

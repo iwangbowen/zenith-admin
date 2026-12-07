@@ -6,7 +6,7 @@
  * 指标全集与标签/单位/租户口径由 `@zenith/shared/platform` 的 MONITOR_METRIC_META 单点定义，
  * 指标由启动装配注册，按本轮启用的规则读取。
  */
-import { and, eq, desc, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, desc, gte, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { monitorAlertRules, monitorAlertEvents, users } from '../../db/schema';
@@ -368,6 +368,12 @@ export function buildEventListWhere(q: MonitorAlertEventQuery) {
 export async function listEvents(q: MonitorAlertEventQuery) {
   const { page, pageSize } = q;
   const where = buildEventListWhere(q);
+  const levelRank = sql<number>`case ${monitorAlertEvents.level} when 'info' then 0 when 'warning' then 1 when 'critical' then 2 else 3 end`;
+  const orderBy = q.sortBy === 'level'
+    ? [q.sortOrder === 'asc' ? asc(levelRank) : desc(levelRank), desc(monitorAlertEvents.id)]
+    : q.sortBy === 'triggeredAt'
+      ? [q.sortOrder === 'asc' ? asc(monitorAlertEvents.triggeredAt) : desc(monitorAlertEvents.triggeredAt), desc(monitorAlertEvents.id)]
+      : [desc(monitorAlertEvents.id)];
   return buildListResult({
     page,
     pageSize,
@@ -377,7 +383,7 @@ export async function listEvents(q: MonitorAlertEventQuery) {
       .from(monitorAlertEvents)
       .leftJoin(users, eq(users.id, monitorAlertEvents.handledBy))
       .where(where)
-      .orderBy(desc(monitorAlertEvents.id)).$dynamic(), page, pageSize),
+      .orderBy(...orderBy).$dynamic(), page, pageSize),
     map: (item) => mapEvent(item.row, item.handledByName),
   });
 }

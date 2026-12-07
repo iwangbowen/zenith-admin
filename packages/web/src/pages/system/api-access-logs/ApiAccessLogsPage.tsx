@@ -59,12 +59,12 @@ export default function ApiAccessLogsPage() {
     { title: '请求路径', dataIndex: 'path', minWidth: 280, render: (v: string) => renderEllipsis(v) },
     { title: '模块', dataIndex: 'module', width: 150, render: (v: string | null) => renderEllipsis(v) },
     { title: '操作', dataIndex: 'operationName', width: 210, render: (v: string | null) => renderEllipsis(v) },
-    { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', render: (v: number | null) => v == null ? '—' : `${v} ms` },
+    { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', ...sortColumn('durationMs'), render: (v: number | null) => v == null ? '—' : `${v} ms` },
     { title: 'IP 地址', dataIndex: 'ip', width: 145, render: (v: string | null) => v ?? '—' },
     copyableNoColumn<ApiAccessLogListItem>('关联 ID', 'correlationId', { width: 300 }),
     { ...dateTimeColumn('请求时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<ApiAccessLogListItem>({ width: 90, desktopInlineKeys: ['detail'], actions: (row) => [{ key: 'detail', label: '详情', onClick: () => setDetailId(row.id) }] }),
-  ], []);
+  ], [sortColumn]);
 
   return (
     <div className="page-container">

@@ -131,7 +131,21 @@ const contractHandlers = [
       matchesFilter(c.planId, query.planId) &&
       matchesFilter(c.bizType, query.bizType),
     );
-    return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
+    const list = [...filtered];
+    if (query.sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    } else {
+      list.sort((a, b) => b.id - a.id);
+    }
+    return ok(paginate(list));
   }),
   mock(paymentSigningContract.contractDetail, ({ params, query, ok }) => {
     const c = findScopedContract(params.id, query.applicationId);

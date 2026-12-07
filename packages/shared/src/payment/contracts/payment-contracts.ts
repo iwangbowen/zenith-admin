@@ -77,7 +77,11 @@ export type PaymentContractSignResult = z.infer<typeof paymentContractSignResult
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentContractSortFields = ['nextDeductAt', 'lastDeductAt', 'totalDeductCount', 'failCount', 'createdAt'] as const;
+
 export const paymentContractListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentContractSortFields).optional().meta({ description: '排序字段，默认按签约协议倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   applicationId: requiredIdQuery(),
   keyword: keywordQuery(),
   status: queryEnum(PAYMENT_CONTRACT_STATUSES),

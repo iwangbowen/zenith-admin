@@ -1,4 +1,4 @@
-import { eq, desc, and, or, exists, inArray, isNotNull, gt, lte, sql, arrayContains } from 'drizzle-orm';
+import { asc, eq, desc, and, or, exists, inArray, isNotNull, gt, lte, sql, arrayContains } from 'drizzle-orm';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { db } from '../../db';
@@ -501,7 +501,7 @@ export async function listAuditMessages(params: QueryOutputOf<typeof aiAuditCont
     .innerJoin(aiConversations, eq(aiMessages.conversationId, aiConversations.id))
     .leftJoin(users, eq(aiConversations.userId, users.id))
     .where(where)
-    .orderBy(desc(aiMessages.createdAt), desc(aiMessages.id));
+    .orderBy(params.sortBy ? (params.sortOrder === 'asc' ? asc(aiMessages.createdAt) : desc(aiMessages.createdAt)) : desc(aiMessages.createdAt), desc(aiMessages.id));
 
   const countQuery = db
     .select({ count: sql<number>`count(*)::int` })

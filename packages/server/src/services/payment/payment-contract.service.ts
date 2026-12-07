@@ -12,7 +12,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 次日重试，达到计划 maxRetries 自动暂停。
  * 资金安全：payment_orders 活跃业务单唯一索引保证同协议同一时刻至多一笔进行中扣款单。
  */
-import { and, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomInt, randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -221,7 +221,9 @@ export async function listContracts(q: ListContractsQuery) {
     rows: () => db.query.paymentContracts.findMany({
       where,
       with: { plan: { columns: { name: true, period: true, customDays: true, amount: true } } },
-      orderBy: desc(paymentContracts.id),
+      orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(paymentContracts[q.sortBy]) : desc(paymentContracts[q.sortBy])} nulls last`, desc(paymentContracts.id)]
+        : [desc(paymentContracts.id)],
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

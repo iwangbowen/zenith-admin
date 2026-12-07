@@ -207,7 +207,7 @@ export default function ExportJobsPage() {
     { title: '格式', dataIndex: 'format', width: 80, render: (value: ExportJobFormat) => value.toUpperCase() },
     { title: '模式', dataIndex: 'executionMode', width: 90, render: (value: string) => (value === 'sync' ? '同步' : '异步') },
     { title: '进度', dataIndex: 'rowCount', width: 180, render: (_: number | null, record: ExportJob) => renderProgress(record) },
-    { title: '大小', dataIndex: 'fileSize', width: 110, align: 'right', render: (size: number | null) => (size == null ? EMPTY_PLACEHOLDER : formatBytes(size)) },
+    { title: '大小', dataIndex: 'fileSize', width: 110, align: 'right', ...sortColumn('fileSize'), render: (size: number | null) => (size == null ? EMPTY_PLACEHOLDER : formatBytes(size)) },
     overflowTagColumn<ExportJob>({
       title: '安全',
       dataIndex: 'raw',

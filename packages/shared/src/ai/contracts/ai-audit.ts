@@ -5,7 +5,11 @@ import { aiFeedbackContextSchema, aiFeedbackItemSchema, aiMessageIdParam } from 
 
 // ─── 查询参数 ────────────────────────────────────────────────────────────────
 
+export const aiAuditSortFields = ['createdAt'] as const;
+
 export const aiAuditMessageQuery = paginationQuery.extend({
+  sortBy: z.enum(aiAuditSortFields).optional().meta({ description: '排序字段，默认按消息时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: z.string().max(200).optional().meta({ description: '内容关键词' }),
   userId: idQuery('按用户 ID 筛选'),
   role: queryEnum(['user', 'assistant'] as const, '按消息角色筛选'),

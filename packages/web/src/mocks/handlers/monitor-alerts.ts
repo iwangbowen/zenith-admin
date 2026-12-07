@@ -257,6 +257,16 @@ export const monitorAlertsHandlers = [
     // 时间范围为闭区间，与服务端 dateRangeConditions 一致
     if (startTime) filtered = filtered.filter((e) => e.triggeredAt >= startTime);
     if (endTime) filtered = filtered.filter((e) => e.triggeredAt <= endTime);
+    if (query.sortBy === 'triggeredAt' || query.sortBy === 'level') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      const levelRank: Record<string, number> = { info: 0, warning: 1, critical: 2 };
+      filtered.sort((a, b) => {
+        const cmp = query.sortBy === 'level'
+          ? (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3)
+          : a.triggeredAt.localeCompare(b.triggeredAt);
+        return direction * cmp || b.id - a.id;
+      });
+    }
     return ok(paginate(filtered), 'success');
   }),
 

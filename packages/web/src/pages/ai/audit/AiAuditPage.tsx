@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { aiAuditContract } from '@zenith/shared/ai';
+import { aiAuditContract, aiAuditSortFields } from '@zenith/shared/ai';
 import type { AiFeedbackItem } from '@zenith/shared/ai';
 import { keepPreviousData } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
@@ -11,7 +11,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import AppModal from '@/components/AppModal';
 import AiConversationContextModal from '../components/AiConversationContextModal';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { contractKey, useApiQuery } from '@/lib/contract-query';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
 import { AiMessageSnippet, AiUserCell } from '../ai-display';
@@ -46,11 +46,13 @@ interface AuditSearch { keyword: string; role?: string; range: [Date, Date] | nu
 /** 对话内容合规审计：跨用户全量消息检索 */
 export default function AiAuditPage() {
   const defaultSearchParams: AuditSearch = { keyword: '', range: null };
+  const { sort, sortColumn, changeSort } = useServerTableSort(aiAuditSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     pageSizeOpts: [10, 20, 50],
@@ -61,6 +63,7 @@ export default function AiAuditPage() {
       const [startDate, endDate] = formatDateRangeValuesForApi(s.range);
       return { keyword: s.keyword, role: enumValueOf(AUDIT_ROLES, s.role), startDate, endDate };
     },
+    extraQuery: sort,
   });
   const [contextMsgId, setContextMsgId] = useState<number | null>(null);
   const [traceMsg, setTraceMsg] = useState<AiFeedbackItem | null>(null);
@@ -96,7 +99,7 @@ export default function AiAuditPage() {
       render: renderEllipsis,
     },
     { title: '模型', dataIndex: 'model', width: 130, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
-    dateTimeColumn('时间', 'createdAt', { fixed: 'right' }),
+    { ...dateTimeColumn('时间', 'createdAt', { fixed: 'right' }), ...sortColumn('createdAt') },
     createOperationColumn<AiFeedbackItem>({
       width: 180,
       desktopInlineKeys: ['context', 'trace'],
@@ -132,6 +135,7 @@ export default function AiAuditPage() {
       />
       <ConfigurableTable<AiFeedbackItem>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
       <AiConversationContextModal

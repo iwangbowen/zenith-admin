@@ -134,7 +134,11 @@ export const monitorAlertRuleListQuery = paginationQuery.extend({
 
 export type MonitorAlertRuleQuery = z.infer<typeof monitorAlertRuleListQuery>;
 
+export const monitorAlertEventSortFields = ['triggeredAt', 'level'] as const;
+
 export const monitorAlertEventListQuery = paginationQuery.extend({
+  sortBy: z.enum(monitorAlertEventSortFields).optional().meta({ description: '排序字段，默认按事件倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(undefined, { max: 128 }),
   metric: queryEnum(MONITOR_METRICS),
   level: queryEnum(MONITOR_ALERT_LEVELS, { description: '级别' }),

@@ -181,7 +181,7 @@ export default function PaymentPreauthsPage() {
     { title: '冻结事由', dataIndex: 'subject', minWidth: 180, render: renderEllipsis },
     { title: '付款人', dataIndex: 'payerAccount', width: 150, render: renderEllipsis },
     { ...paymentMoneyColumn<PaymentPreauth>('冻结金额', 'frozenAmount'), ...sortColumn('frozenAmount'), width: 124 },
-    { ...paymentMoneyColumn<PaymentPreauth>('转支付金额', 'capturedAmount'), width: 110 },
+    { ...paymentMoneyColumn<PaymentPreauth>('转支付金额', 'capturedAmount'), ...sortColumn('capturedAmount'), width: 110 },
     copyableNoColumn('转支付订单', 'captureOrderNo'),
     { title: '币种/版本', width: 100, render: (_: unknown, record: PaymentPreauth) => `${record.currency} · v${record.version}` },
     dateTimeColumn('冻结时间', 'frozenAt'),
