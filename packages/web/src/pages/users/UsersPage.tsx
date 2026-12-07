@@ -7,7 +7,7 @@ import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ChevronsUpDown, ChevronsDownUp, Building2, KeyRound } from 'lucide-react';
 import type { CreateUserInput, User, Role, Department, Position, UserOnlineStatus } from '@zenith/shared/identity';
 import { USER_STATUSES, enumValueOf, type BodyOf } from '@zenith/shared/core';
-import { userContract, USER_ONLINE_STATUS_OPTIONS } from '@zenith/shared/identity';
+import { userContract, USER_ONLINE_STATUS_OPTIONS, userSortFields } from '@zenith/shared/identity';
 import { UserAvatar } from '@/components/UserAvatar';
 import { formatDateForApi, formatDateTimeRangeForApi } from '@/utils/date';
 import { formatPasswordPolicyHint, type PasswordRules as PasswordPolicy } from '@zenith/shared/settings';
@@ -24,7 +24,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import './UsersPage.css';
-import { createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis } from '../../utils/table-columns';
+import { createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../utils/table-columns';
 import { UserMenuPermissionModal } from './UserMenuPermissionModal';
 import { UserDataScopeModal } from './UserDataScopeModal';
 import { UserAvatarModal } from './UserAvatarModal';
@@ -129,10 +129,11 @@ export default function UsersPage() {
   const canListPositions = hasPermission('system:position:list');
   const { updateUser, user: currentUser, impersonation, startImpersonation } = useAuth();
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, buildPagination, resetPage,
     draftParams, bind, bindKeyword, submittedParams,
     handleSearch, applySearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: userKeys.lists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(userSortFields);
   useListDeepLink(['keyword'], (params) => applySearch({ ...defaultSearchParams, keyword: params.keyword ?? '' }));
   const [batchPasswordModalVisible, setBatchPasswordModalVisible] = useState(false);
   // useEditModal 例外：批量重置密码对话框（针对选中用户的动作表单，非新增 / 编辑）
@@ -183,7 +184,7 @@ export default function UsersPage() {
     status: enumValueOf(USER_STATUSES, submittedParams.status),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
-  const listQuery = useUserList({ page, pageSize, ...filterQuery });
+  const listQuery = useUserList({ page, pageSize, ...filterQuery, ...sort });
   const userList = listQuery.data?.list ?? EMPTY_USERS;
   const saveMutation = useSaveUser();
   const resetPasswordMutation = useResetUserPassword();
@@ -512,9 +513,9 @@ export default function UsersPage() {
       width: 80,
       render: (gender: string | null | undefined) => gender ? <DictTag dictCode="user_gender" value={gender} /> : null,
     },
-    dateTimeColumn('最近登录', 'lastLoginAt'),
+    { ...dateTimeColumn('最近登录', 'lastLoginAt'), ...sortColumn('lastLoginAt') },
     dateTimeColumn('最近活跃', 'lastActiveAt'),
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     createOperationColumn<User>({
       width: 180,
@@ -646,7 +647,7 @@ export default function UsersPage() {
         ];
       },
     }),
-  ], [hasPermission, canEditProfile, canEditOrganization, canAssignRoles, canListDepartments, status, deleteMutation, handleUnlock, kickUserSessions, refetchUserList, openEdit, openPassword, openDetail, canImpersonate, openImpersonate, canViewUserLogs]);
+  ], [hasPermission, canEditProfile, canEditOrganization, canAssignRoles, canListDepartments, status, deleteMutation, handleUnlock, kickUserSessions, refetchUserList, openEdit, openPassword, openDetail, canImpersonate, openImpersonate, canViewUserLogs, sortColumn]);
 
   const [showDeptTree, setShowDeptTree] = useState(false);
   const [isLayoutNarrow, setIsLayoutNarrow] = useState(false);
@@ -795,6 +796,7 @@ export default function UsersPage() {
 
       <ConfigurableTable<User>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           empty: '暂无数据',

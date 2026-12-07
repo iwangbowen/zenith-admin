@@ -1,5 +1,5 @@
 import { buildListResult } from '../../lib/list-query';
-import { desc, eq, and, or, gte, lt, lte, count, sql, inArray, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, and, or, gte, lt, lte, count, sql, inArray, type SQL } from 'drizzle-orm';
 import { buildWhere, dateRangeConditions, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { db } from '../../db';
 import { loginLogs } from '../../db/schema';
@@ -42,7 +42,9 @@ export async function listLoginLogs(q: QueryOutputOf<typeof loginLogContract.lis
     pageSize,
     count: () => db.$count(loginLogs, finalWhere),
     rows: async () => {
-      const rows = await withPagination(db.select().from(loginLogs).where(finalWhere).orderBy(desc(loginLogs.createdAt)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(loginLogs).where(finalWhere).orderBy(...(q.sortBy
+        ? [q.sortOrder === 'asc' ? asc(loginLogs[q.sortBy]) : desc(loginLogs[q.sortBy]), desc(loginLogs.id)]
+        : [desc(loginLogs.createdAt), desc(loginLogs.id)])).$dynamic(), page, pageSize);
       const nicknameMap = await getNicknameMap(rows.map((r) => r.username));
       return rows.map((r) => ({ ...r, nickname: nicknameMap.get(r.username) ?? null, createdAt: formatDateTime(r.createdAt) }));
     },

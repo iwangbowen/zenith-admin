@@ -87,6 +87,10 @@ export const loginLogsHandlers = [
       if (status && log.status !== status) return false;
       return true;
     });
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
 

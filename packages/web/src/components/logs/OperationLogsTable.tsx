@@ -20,6 +20,8 @@ interface OperationLogsTableProps {
   readonly loading?: boolean;
   readonly pagination?: TableProps<OperationLog>['pagination'];
   readonly onRefresh?: () => void;
+  readonly onChange?: TableProps<OperationLog>['onChange'];
+  readonly sortColumn?: (field: 'createdAt' | 'durationMs') => Pick<ColumnProps<OperationLog>, 'sorter' | 'sortOrder'>;
   readonly columnSettings?: boolean;
   readonly columnSettingsKey?: string;
 }
@@ -110,6 +112,8 @@ export function OperationLogsTable({
   loading,
   pagination,
   onRefresh,
+  onChange,
+  sortColumn,
   columnSettings,
   columnSettingsKey,
 }: OperationLogsTableProps) {
@@ -163,9 +167,10 @@ export function OperationLogsTable({
       align: 'right',
       dataIndex: 'durationMs',
       width: 120,
+      ...(sortColumn ? sortColumn('durationMs') : {}),
       render: (v: number | null) => v === null ? '-' : `${v} ms`,
     },
-    dateTimeColumn('操作时间', 'createdAt'),
+    { ...dateTimeColumn('操作时间', 'createdAt'), ...(sortColumn ? sortColumn('createdAt') : {}) },
     entityRelationColumn<OperationLog>('platform.operation-log', undefined, { fixed: 'right' }),
     {
       title: '状态',
@@ -181,7 +186,7 @@ export function OperationLogsTable({
       width: 100,
       actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setDetailLog(record) }],
     }),
-  ], []);
+  ], [sortColumn]);
 
   return (
     <>
@@ -193,6 +198,7 @@ export function OperationLogsTable({
         pagination={pagination}
         rowKey="id"
         onRefresh={onRefresh}
+        onChange={onChange}
         columnSettings={columnSettings}
         columnSettingsKey={columnSettingsKey}
       />

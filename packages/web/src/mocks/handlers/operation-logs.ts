@@ -84,6 +84,17 @@ export const operationLogsHandlers = [
       if (maxDurationMs !== null && (log.durationMs === null || log.durationMs > maxDurationMs)) return false;
       return true;
     });
+    if (query.sortBy === 'createdAt' || query.sortBy === 'durationMs') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      const value = (log: (typeof list)[number]) => query.sortBy === 'durationMs' ? log.durationMs : log.createdAt;
+      list.sort((a, b) => {
+        const [va, vb] = [value(a), value(b)];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
 

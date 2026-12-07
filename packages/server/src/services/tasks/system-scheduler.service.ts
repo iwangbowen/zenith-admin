@@ -3,7 +3,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { systemSchedulerContract, type JobStuckItem } from '@zenith/shared/platform';
 import { buildListResult, listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
-import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { CronExpressionParser } from 'cron-parser';
 import { db } from '../../db';
@@ -298,12 +298,15 @@ export async function listSystemSchedulerRuns(query: QueryOutputOf<typeof system
     query.alertStatus === 'unacked' ? and(isNotNull(systemSchedulerRuns.alertMessage), sql`${systemSchedulerRuns.alertAckAt} is null`) : undefined,
     ...dateRangeConditions(systemSchedulerRuns.startedAt, query.startTime, query.endTime),
   );
+  const direction = query.sortOrder === 'asc' ? asc : desc;
   return listRows({
     page,
     pageSize,
     table: systemSchedulerRuns,
     where,
-    orderBy: [desc(systemSchedulerRuns.startedAt), desc(systemSchedulerRuns.id)],
+    orderBy: query.sortBy
+      ? [sql`${direction(systemSchedulerRuns[query.sortBy])} nulls last`, desc(systemSchedulerRuns.id)]
+      : [desc(systemSchedulerRuns.startedAt), desc(systemSchedulerRuns.id)],
     map: mapRun,
   });
 }

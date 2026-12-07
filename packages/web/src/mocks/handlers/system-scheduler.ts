@@ -315,8 +315,20 @@ export const systemSchedulerHandlers = [
       .filter((item) => matchesFilter(item.status, query.status))
       .filter((item) => query.alertStatus !== 'alerted' || !!item.alertMessage)
       .filter((item) => query.alertStatus !== 'unacked' || (!!item.alertMessage && !item.alertAckAt))
-      .filter((item) => withinDateRange(item.startedAt, query.startTime, query.endTime))
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+      .filter((item) => withinDateRange(item.startedAt, query.startTime, query.endTime));
+    if (query.sortBy === 'startedAt' || query.sortBy === 'endedAt' || query.sortBy === 'durationMs') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    } else {
+      filtered.sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id - a.id);
+    }
     return ok(paginate(filtered));
   }),
 

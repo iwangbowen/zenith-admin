@@ -87,6 +87,17 @@ export const usersHandlers = [
       if (departmentId && u.departmentId !== departmentId) return false;
       return true;
     });
+    if (query.sortBy === 'lastLoginAt' || query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[query.sortBy];
+        const vb = b[query.sortBy];
+        if (va == null && vb == null) return a.id - b.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * String(va).localeCompare(String(vb)) || a.id - b.id;
+      });
+    }
     const paged = paginate(list);
     // 与服务端 listUsers 同口径：在线状态 + 多会话最新活跃时间，离线为 null
     const lastActiveMap = new Map<number, string>();

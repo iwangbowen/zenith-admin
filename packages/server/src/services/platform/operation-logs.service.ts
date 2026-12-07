@@ -1,4 +1,4 @@
-import { count, desc, and, or, gte, lt, lte, sql, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { asc, count, desc, and, or, gte, lt, lte, sql, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { operationLogContract } from '@zenith/shared/platform';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
@@ -56,7 +56,9 @@ export async function listOperationLogs(q: QueryOutputOf<typeof operationLogCont
     pageSize,
     count: () => db.$count(operationLogs, finalWhere),
     rows: async () => {
-      const rows = await withPagination(db.select().from(operationLogs).where(finalWhere).orderBy(desc(operationLogs.createdAt)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(operationLogs).where(finalWhere).orderBy(...(q.sortBy
+        ? [q.sortOrder === 'asc' ? asc(operationLogs[q.sortBy]) : desc(operationLogs[q.sortBy]), desc(operationLogs.id)]
+        : [desc(operationLogs.createdAt), desc(operationLogs.id)])).$dynamic(), page, pageSize);
       const nicknameMap = await getNicknameMap(rows.map((r) => r.username));
       return rows.map((r) => ({ ...r, nickname: r.username ? nicknameMap.get(r.username) ?? null : null, createdAt: formatDateTime(r.createdAt) }));
     },

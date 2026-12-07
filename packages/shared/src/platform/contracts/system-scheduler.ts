@@ -151,7 +151,11 @@ export type SystemSchedulerCleanupResult = z.infer<typeof systemSchedulerCleanup
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const systemSchedulerRunSortFields = ['startedAt', 'endedAt', 'durationMs'] as const;
+
 export const systemSchedulerRunListQuery = paginationQuery.extend({
+  sortBy: z.enum(systemSchedulerRunSortFields).optional().meta({ description: '排序字段，默认按开始时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   taskName: z.string().optional(),
   taskType: queryEnum(SYSTEM_SCHEDULER_TASK_TYPES),
   triggerType: queryEnum(SYSTEM_SCHEDULER_TRIGGER_TYPES),

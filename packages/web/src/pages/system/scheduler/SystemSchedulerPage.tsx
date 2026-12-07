@@ -6,7 +6,7 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
 import { enumValueOf } from '@zenith/shared/core';
 import type { SystemSchedulerNode, SystemSchedulerRun, SystemSchedulerRunStatus, SystemSchedulerTask, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';
-import { PROCESS_ROLE_LABELS, SYSTEM_SCHEDULER_ALERT_FILTERS, SYSTEM_SCHEDULER_RUN_STATUSES, SYSTEM_SCHEDULER_TASK_TYPES, SYSTEM_SCHEDULER_TRIGGER_TYPES } from '@zenith/shared/platform';
+import { PROCESS_ROLE_LABELS, SYSTEM_SCHEDULER_ALERT_FILTERS, SYSTEM_SCHEDULER_RUN_STATUSES, SYSTEM_SCHEDULER_TASK_TYPES, SYSTEM_SCHEDULER_TRIGGER_TYPES, systemSchedulerRunSortFields } from '@zenith/shared/platform';
 import { NOTIFY_CHANNEL_LABELS, NOTIFY_CHANNEL_OPTIONS } from '@zenith/shared/messaging';
 import UserSelect from '@/components/UserSelect';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -24,7 +24,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
 import { formatDurationMs as formatDuration } from '@/utils/format';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import {
   systemSchedulerKeys,
@@ -169,7 +169,8 @@ export default function SystemSchedulerPage() {
     ...formatDateTimeRangeForApi(submittedRunSearch.timeRange),
   });
 
-  const runsQuery = useSystemSchedulerRuns({ page, pageSize, ...runFilterQuery }, activeTab === 'runs');
+  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(systemSchedulerRunSortFields);
+  const runsQuery = useSystemSchedulerRuns({ page, pageSize, ...runFilterQuery, ...runSort }, activeTab === 'runs');
   const nodesQuery = useSystemSchedulerNodes({ page: nodesPage, pageSize: nodesPageSize }, activeTab === 'nodes');
   const detailQuery = useSystemSchedulerRunDetail(detailRun?.id, detailRun != null);
   const runTaskMutation = useRunSystemSchedulerTask();
@@ -491,9 +492,9 @@ export default function SystemSchedulerPage() {
       render: (value: SystemSchedulerTriggerType) => <Tag color={triggerTypeMap[value].color}>{triggerTypeMap[value].label}</Tag>,
     },
     { title: '状态', dataIndex: 'status', width: 110, render: (value: SystemSchedulerRunStatus) => statusTag(value) },
-    dateTimeColumn('开始时间', 'startedAt'),
-    dateTimeColumn('结束时间', 'endedAt'),
-    { title: '耗时', dataIndex: 'durationMs', width: 110, align: 'right', render: formatDuration },
+    { ...dateTimeColumn('开始时间', 'startedAt'), ...runSortColumn('startedAt') },
+    { ...dateTimeColumn('结束时间', 'endedAt'), ...runSortColumn('endedAt') },
+    { title: '耗时', dataIndex: 'durationMs', width: 110, align: 'right', ...runSortColumn('durationMs'), render: formatDuration },
     { title: '执行节点', dataIndex: 'nodeHostname', width: 240, render: (_: unknown, record) => renderEllipsis(renderNode(record.nodeHostname, record.nodePid)) },
     { title: 'Job ID', dataIndex: 'jobId', width: 220, render: renderEllipsis },
     {
@@ -666,6 +667,7 @@ export default function SystemSchedulerPage() {
 
           <ConfigurableTable<SystemSchedulerRun>
             columns={runColumns}
+            onChange={(change) => changeRunSort(change, () => runSearch.setPage(1))}
             {...listTableProps(runsQuery, { pagination: buildPagination })}
             columnSettingsKey="system-scheduler-runs"
           />

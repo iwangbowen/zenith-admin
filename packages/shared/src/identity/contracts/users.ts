@@ -132,7 +132,11 @@ export type ManagedUserPreferences = z.infer<typeof managedUserPreferencesSchema
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const userSortFields = ['lastLoginAt', 'createdAt'] as const;
+
 export const userListQuery = paginationQuery.extend({
+  sortBy: z.enum(userSortFields).optional().meta({ description: '排序字段，默认按用户 ID 顺序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('用户名 / 昵称'),
   phone: keywordQuery('手机号'),
   email: keywordQuery('邮箱'),

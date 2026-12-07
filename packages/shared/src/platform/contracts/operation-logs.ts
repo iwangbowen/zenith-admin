@@ -72,7 +72,11 @@ export type OperationLogStats = z.infer<typeof operationLogStatsSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const operationLogSortFields = ['createdAt', 'durationMs'] as const;
+
 export const operationLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(operationLogSortFields).optional().meta({ description: '排序字段，默认按操作时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   /** 精确按操作人筛选（用户管理 → 操作记录等「某个人的记录」场景）；`username` 是模糊关键字，不能用来定位到某个人 */
   userId: idQuery(),
   username: keywordQuery('用户名 / 昵称', { description: '按用户名 / 昵称匹配' }),

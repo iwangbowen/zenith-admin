@@ -9,7 +9,8 @@ import { formatDateTimeRangeForApi, parseDateTimeParam } from '@/utils/date';
 import LoginLogStatsPanel from './LoginLogStatsPanel';
 import { loginLogKeys, useCleanLoginLogs, useLoginLogList } from '@/hooks/queries/login-logs';
 import { enumValueOf } from '@zenith/shared/core';
-import { LOGIN_EVENT_TYPE_OPTIONS, LOGIN_EVENT_TYPES, LOGIN_STATUS_OPTIONS, LOGIN_STATUSES } from '@zenith/shared/identity';
+import { LOGIN_EVENT_TYPE_OPTIONS, LOGIN_EVENT_TYPES, LOGIN_STATUS_OPTIONS, LOGIN_STATUSES, loginLogSortFields } from '@zenith/shared/identity';
+import { useServerTableSort } from '@/utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 
@@ -54,7 +55,8 @@ export default function LoginLogsPage() {
     status: enumValueOf(LOGIN_STATUSES, submittedParams.status),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
-  const listQuery = useLoginLogList({ page, pageSize, ...filterQuery });
+  const { sort, sortColumn, changeSort } = useServerTableSort(loginLogSortFields);
+  const listQuery = useLoginLogList({ page, pageSize, ...filterQuery, ...sort });
   const data = listQuery.data?.list ?? [];
   const total = listQuery.data?.total ?? 0;
   const cleanLogsMutation = useCleanLoginLogs();
@@ -101,6 +103,8 @@ export default function LoginLogsPage() {
             dataSource={data}
             loading={listQuery.isFetching}
             onRefresh={() => void listQuery.refetch()}
+            onChange={(change) => changeSort(change, () => setPage(1))}
+            sortColumn={sortColumn}
             pagination={buildPagination(total)}
           />
         </TabPane>

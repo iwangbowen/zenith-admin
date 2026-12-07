@@ -1,6 +1,6 @@
 import { buildListResult } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
-import { eq, and, ne, inArray, notInArray, exists, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, and, ne, inArray, notInArray, exists, sql, type SQL } from 'drizzle-orm';
 import { hashPassword } from '../../lib/password';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
@@ -272,7 +272,12 @@ export async function listUsers(q: QueryOutputOf<typeof userContract.list>) {
     pageSize,
     count: () => db.$count(users, where),
     rows: async () => {
-      const rawList = await findUsersWithRelations({ where, limit: pageSize, offset: pageOffset(page, pageSize), orderBy: users.id });
+      const rawList = await findUsersWithRelations({
+        where, limit: pageSize, offset: pageOffset(page, pageSize),
+        orderBy: q.sortBy
+          ? [sql`${q.sortOrder === 'asc' ? asc(users[q.sortBy]) : desc(users[q.sortBy])} nulls last`, asc(users.id)]
+          : users.id,
+      });
       const challengeRequired = await batchLoginChallengeRequired(rawList.map((u) => u.username));
       // 同一用户多会话取最新活跃时间；离线用户为 null，前端显示占位符
       const lastActiveMap = new Map<number, Date>();

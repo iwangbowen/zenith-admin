@@ -14,6 +14,8 @@ interface LoginLogsTableProps {
   readonly loading?: boolean;
   readonly pagination?: TableProps<LoginLog>['pagination'];
   readonly onRefresh?: () => void;
+  readonly onChange?: TableProps<LoginLog>['onChange'];
+  readonly sortColumn?: (field: 'createdAt') => Pick<ColumnProps<LoginLog>, 'sorter' | 'sortOrder'>;
   readonly columnSettings?: boolean;
   readonly columnSettingsKey?: string;
 }
@@ -48,6 +50,8 @@ export function LoginLogsTable({
   loading,
   pagination,
   onRefresh,
+  onChange,
+  sortColumn,
   columnSettings,
   columnSettingsKey,
 }: LoginLogsTableProps) {
@@ -75,7 +79,7 @@ export function LoginLogsTable({
     { title: '地点', dataIndex: 'location', width: 180, render: (v: string | null) => v ?? '-' },
     { title: '浏览器', dataIndex: 'browser', width: 150, render: (v: string | null) => renderEllipsis(v ?? '-') },
     { title: '操作系统', dataIndex: 'os', width: 180, render: (v: string | null) => renderEllipsis(v ?? '-') },
-    dateTimeColumn('操作时间', 'createdAt'),
+    { ...dateTimeColumn('操作时间', 'createdAt'), ...(sortColumn ? sortColumn('createdAt') : {}) },
     {
       title: '状态',
       dataIndex: 'status',
@@ -99,7 +103,7 @@ export function LoginLogsTable({
         </Button>
       ),
     },
-  ], []);
+  ], [sortColumn]);
 
   return (
     <>
@@ -111,6 +115,7 @@ export function LoginLogsTable({
         pagination={pagination}
         rowKey="id"
         onRefresh={onRefresh}
+        onChange={onChange}
         columnSettings={columnSettings}
         columnSettingsKey={columnSettingsKey}
       />

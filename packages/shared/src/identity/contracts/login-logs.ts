@@ -57,7 +57,11 @@ export type LoginLogStats = z.infer<typeof loginLogStatsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const loginLogSortFields = ['createdAt'] as const;
+
 export const loginLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(loginLogSortFields).optional().meta({ description: '排序字段，默认按登录时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   /** 精确按用户筛选（用户管理 → 登录记录等「某个人的记录」场景）；`username` 是模糊关键字，不能用来定位到某个人 */
   userId: idQuery(),
   username: keywordQuery('用户名 / 昵称'),

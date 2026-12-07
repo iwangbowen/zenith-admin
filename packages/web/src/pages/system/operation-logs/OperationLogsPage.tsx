@@ -12,7 +12,8 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { DateRangeFilter, FilterSelect, KeywordInput, NumberFilter, StatusSelect } from '@/components/search-filters';
 import { enumValueOf } from '@zenith/shared/core';
-import { OPERATION_LOG_RESULT_OPTIONS, OPERATION_LOG_RESULTS } from '@zenith/shared/platform';
+import { OPERATION_LOG_RESULT_OPTIONS, OPERATION_LOG_RESULTS, operationLogSortFields } from '@zenith/shared/platform';
+import { useServerTableSort } from '@/utils/table-columns';
 
 const METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ value, label: value }));
 /** 模拟登录筛选：与契约 `impersonated` 的 queryBool 文案一致（该页为映射模式，控件手写） */
@@ -78,7 +79,8 @@ export default function OperationLogsPage() {
     minDurationMs: submittedParams.minDurationMs,
     maxDurationMs: submittedParams.maxDurationMs,
   });
-  const listQuery = useOperationLogList({ page, pageSize, ...filterQuery });
+  const { sort, sortColumn, changeSort } = useServerTableSort(operationLogSortFields);
+  const listQuery = useOperationLogList({ page, pageSize, ...filterQuery, ...sort });
   const data = listQuery.data?.list ?? [];
   const total = listQuery.data?.total ?? 0;
   const cleanLogsMutation = useCleanOperationLogs();
@@ -145,6 +147,8 @@ export default function OperationLogsPage() {
             dataSource={data}
             loading={listQuery.isFetching}
             onRefresh={() => void listQuery.refetch()}
+            onChange={(change) => changeSort(change, () => setPage(1))}
+            sortColumn={sortColumn}
             pagination={buildPagination(total)}
           />
         </TabPane>
