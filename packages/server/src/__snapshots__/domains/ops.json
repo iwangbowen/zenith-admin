@@ -114,6 +114,7 @@
   "GET /api/public/app-releases/latest",
   "GET /api/retention-policies",
   "GET /api/retention-policies/:key/preview",
+  "GET /api/retention-policies/:key/rows",
   "GET /api/ssh-profiles",
   "GET /api/ssh-profiles/:id",
   "GET /api/ssh-sftp/:profileId/content",
