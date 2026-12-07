@@ -24,14 +24,14 @@ export interface NewRowDraft {
 export interface EditorState {
   pending: PendingMap;
   newRows: NewRowDraft[];
-  /** 已标记删除的行（pkKey） */
-  deletedKeys: Set<string>;
+  /** 暂存删除时保存主键，翻页后仍能生成完整的变更集。 */
+  deletedRows: Map<string, Row>;
 }
 
 export const EMPTY_EDITOR_STATE: EditorState = {
   pending: new Map(),
   newRows: [],
-  deletedKeys: new Set(),
+  deletedRows: new Map(),
 };
 
 const MAX_HISTORY = 100;
@@ -114,23 +114,11 @@ export interface EditorMutations {
 }
 
 /** 纯函数：完整状态导出为事务变更集（已删除行的 update 暂存自动剔除） */
-export function editorMutations(state: EditorState, rows: Row[], pkColumns: string[]): EditorMutations {
+export function editorMutations(state: EditorState, pkColumns: string[]): EditorMutations {
   const updates = pendingToUpdates(state.pending).filter(
-    (u) => !state.deletedKeys.has(pkKeyOf(u.pk, pkColumns)),
+    (u) => !state.deletedRows.has(pkKeyOf(u.pk, pkColumns)),
   );
-  const deletes: Array<{ pk: Record<string, unknown> }> = [];
-  if (state.deletedKeys.size > 0 && pkColumns.length > 0) {
-    // 从当前行集恢复 pk 值（deletedKeys 只是 key，需要行数据映射回对象）
-    const seen = new Set<string>();
-    for (const row of rows) {
-      const pk = pkOfRow(row, pkColumns);
-      const key = pkKeyOf(pk, pkColumns);
-      if (state.deletedKeys.has(key) && !seen.has(key)) {
-        seen.add(key);
-        deletes.push({ pk });
-      }
-    }
-  }
+  const deletes = Array.from(state.deletedRows.values(), (pk) => ({ pk }));
   const inserts = state.newRows
     .map((d) => Object.fromEntries(Object.entries(d.values).filter(([, v]) => v !== undefined)))
     .filter((values) => Object.keys(values).length > 0);
@@ -141,7 +129,7 @@ export function editorMutations(state: EditorState, rows: Row[], pkColumns: stri
 export function editorCounts(state: EditorState): { modified: number; added: number; deleted: number; total: number } {
   const modified = pendingCellCount(state.pending);
   const added = state.newRows.length;
-  const deleted = state.deletedKeys.size;
+  const deleted = state.deletedRows.size;
   return { modified, added, deleted, total: modified + added + deleted };
 }
 
@@ -159,15 +147,16 @@ export function stateToggleDeleteRows(
   state: EditorState, rows: Row[], pkColumns: string[], deleted: boolean,
 ): EditorState {
   if (pkColumns.length === 0 || rows.length === 0) return state;
-  const next = new Set(state.deletedKeys);
+  const next = new Map(state.deletedRows);
   let changed = false;
   for (const row of rows) {
-    const key = pkKeyOf(pkOfRow(row, pkColumns), pkColumns);
-    if (deleted && !next.has(key)) { next.add(key); changed = true; }
+    const pk = pkOfRow(row, pkColumns);
+    const key = pkKeyOf(pk, pkColumns);
+    if (deleted && !next.has(key)) { next.set(key, pk); changed = true; }
     else if (!deleted && next.has(key)) { next.delete(key); changed = true; }
   }
   if (!changed) return state;
-  return { ...state, deletedKeys: next };
+  return { ...state, deletedRows: next };
 }
 
 export function stateAddNewRow(state: EditorState, clientId: number, initial: Row = {}): EditorState {
@@ -327,8 +316,8 @@ export function useGridEditor(options: UseGridEditorOptions) {
   }, [entryForRow]);
 
   const isRowDeleted = useCallback((row: Row): boolean => {
-    if (stateRef.current.deletedKeys.size === 0 || pkColumnsRef.current.length === 0) return false;
-    return stateRef.current.deletedKeys.has(pkKeyOf(pkOfRow(row, pkColumnsRef.current), pkColumnsRef.current));
+    if (stateRef.current.deletedRows.size === 0 || pkColumnsRef.current.length === 0) return false;
+    return stateRef.current.deletedRows.has(pkKeyOf(pkOfRow(row, pkColumnsRef.current), pkColumnsRef.current));
   }, []);
 
   const counts = useMemo(() => editorCounts(state), [state]);
@@ -355,7 +344,7 @@ export function useGridEditor(options: UseGridEditorOptions) {
     dirtyColumnsOfRow,
     isRowDeleted,
     getMutations: useCallback(
-      (rows: Row[]) => editorMutations(stateRef.current, rows, pkColumnsRef.current),
+      () => editorMutations(stateRef.current, pkColumnsRef.current),
       [],
     ),
   };

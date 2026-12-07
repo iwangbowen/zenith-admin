@@ -22,7 +22,7 @@ const row1 = { id: 1, name: 'Alice', age: 30 };
 const row2 = { id: 2, name: 'Bob', age: 25 };
 
 function fresh(): EditorState {
-  return { pending: new Map(), newRows: [], deletedKeys: new Set() };
+  return { pending: new Map(), newRows: [], deletedRows: new Map() };
 }
 
 describe('stagePendingCell', () => {
@@ -104,10 +104,10 @@ describe('pkKeyOf', () => {
 describe('删除标记（stateToggleDeleteRows）', () => {
   it('标记与取消删除', () => {
     let s = stateToggleDeleteRows(fresh(), [row1, row2], PK, true);
-    expect(s.deletedKeys.size).toBe(2);
+    expect(s.deletedRows.size).toBe(2);
     s = stateToggleDeleteRows(s, [row1], PK, false);
-    expect(s.deletedKeys.size).toBe(1);
-    expect(s.deletedKeys.has(pkKeyOf({ id: 2 }, PK))).toBe(true);
+    expect(s.deletedRows.size).toBe(1);
+    expect(s.deletedRows.has(pkKeyOf({ id: 2 }, PK))).toBe(true);
   });
 
   it('重复标记无变化（返回原引用）', () => {
@@ -141,7 +141,7 @@ describe('editorMutations', () => {
     s = stateToggleDeleteRows(s, [row2], PK, true);
     s = stateAddNewRow(s, 1, {});
     s = stateUpdateNewRowCell(s, 1, 'name', 'New');
-    const m = editorMutations(s, [row1, row2], PK);
+    const m = editorMutations(s, PK);
     expect(m.inserts).toEqual([{ name: 'New' }]);
     expect(m.updates).toHaveLength(1);
     expect(m.updates[0].changes).toEqual({ name: 'X' });
@@ -152,7 +152,7 @@ describe('editorMutations', () => {
     let s = fresh();
     s = stateStageCell(s, row1, PK, 'name', 'X');
     s = stateToggleDeleteRows(s, [row1], PK, true);
-    const m = editorMutations(s, [row1], PK);
+    const m = editorMutations(s, PK);
     expect(m.updates).toHaveLength(0);
     expect(m.deletes).toEqual([{ pk: { id: 1 } }]);
   });
@@ -160,7 +160,7 @@ describe('editorMutations', () => {
   it('空值新增行不导出（全 undefined 过滤）', () => {
     let s = fresh();
     s = stateAddNewRow(s, 1, {});
-    const m = editorMutations(s, [], PK);
+    const m = editorMutations(s, PK);
     expect(m.inserts).toHaveLength(0);
   });
 });

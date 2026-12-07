@@ -2,3 +2,16 @@
 .db-admin-schema-collapse .semi-collapse-content {
   padding: 0;
 }
+
+.db-admin-rows-pagination {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.db-admin-rows-pagination .semi-page {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 4px;
+}

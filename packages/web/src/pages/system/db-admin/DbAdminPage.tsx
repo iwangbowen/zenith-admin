@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,7 +10,10 @@ import {
   Input,
   List,
   Modal,
+  Pagination,
   Popconfirm,
+  Radio,
+  RadioGroup,
   Select,
   Space,
   Spin,
@@ -49,6 +52,7 @@ import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
 import { usePreferences } from '@/hooks/usePreferences';
 import { usePagination } from '@/hooks/usePagination';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, listTableProps } from '@/components/list-page';
@@ -71,7 +75,7 @@ import {
   type DataGridColumn,
   type DataGridHandle,
 } from '@/components/data-grid';
-import { useTableRowsInfinite } from './useTableRowsInfinite';
+import { useTableRows, type TableRowsView } from './useTableRows';
 import { ColumnFilterButton } from './ColumnFilterButton';
 import { GridContextMenu, type GridMenuState } from './GridContextMenu';
 import { QuickOpenDialog } from './QuickOpenDialog';
@@ -153,6 +157,7 @@ function tableSecondary(t: TableItem, includeSchema = false): string {
 
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const { hasPermission } = usePermission();
   const { preferences: { syncPageStateToUrl } } = usePreferences();
   const canQuery = hasPermission('system:db-admin:query');
@@ -243,6 +248,7 @@ export default function DbAdminPage() {
   const [rowsSearchInput, setRowsSearchInput] = useState('');
   const [rowsWhere, setRowsWhere] = useState('');
   const [rowsWhereInput, setRowsWhereInput] = useState('');
+  const [rowsView, setRowsView] = useState<TableRowsView>('scroll');
   const [selectedRowIndexes, setSelectedRowIndexes] = useState<Set<number>>(new Set());
   const gridRef = useRef<DataGridHandle | null>(null);
   const [gridMenu, setGridMenu] = useState<GridMenuState | null>(null);
@@ -355,17 +361,28 @@ export default function DbAdminPage() {
   // 列名缓存：用于 SQL 控制台自动补全；按需在 loadStructure 后追加，透传给 SqlConsole
   const structureColumnsCacheRef = useRef<Map<string, string[]>>(new Map());
 
-  // 表数据：无限滚动加载（滚动近底自动取下一批）
-  const rowsData = useTableRowsInfinite({
+  const rowsData = useTableRows({
     schema: selected?.schema,
     table: selected?.name,
     enabled: innerTab === 'data' && selected !== null,
+    view: rowsView,
     orderBy: rowsOrderBy,
     orderDir: rowsOrderDir,
     filters: rowsFilters,
     search: rowsSearch,
     whereRaw: rowsWhere,
   });
+  const rowsPagination = rowsData.pagination;
+  const dataPage = rowsPagination?.currentPage;
+  const dataPageSize = rowsPagination?.pageSize;
+
+  // 页码、视图或查询条件变化后，旧行下标不能再用于选区、详情和右键菜单。
+  useLayoutEffect(() => {
+    gridRef.current?.clearSelection();
+    gridRef.current?.scrollToTop();
+    setGridMenu(null);
+    setDetailState(null);
+  }, [selected, rowsView, dataPage, dataPageSize, rowsOrderBy, rowsOrderDir, rowsFilters, rowsSearch, rowsWhere]);
 
   // Ctrl+P / Cmd+P 快速打开（拦截浏览器打印）
   useEffect(() => {
@@ -1141,6 +1158,17 @@ export default function DbAdminPage() {
                             )}
                           </Text>
                           <Space wrap>
+                            <RadioGroup
+                              aria-label="表数据查看方式"
+                              type="button"
+                              buttonSize="small"
+                              value={rowsView}
+                              disabled={pendingSaving}
+                              onChange={(event) => setRowsView(event.target.value as TableRowsView)}
+                            >
+                              <Radio value="scroll">无限滚动</Radio>
+                              <Radio value="pagination">分页查看</Radio>
+                            </RadioGroup>
                             {canQuery && (
                               <Input
                                 size="small"
@@ -1215,14 +1243,14 @@ export default function DbAdminPage() {
                           </div>
                         )}
                         <div style={{ flex: 1, minHeight: 0 }}>
-                          {rowsData.loading && rowsData.rows.length === 0 ? (
+                          {!rowsPagination && rowsData.loading && rowsData.rows.length === 0 && pendingCount === 0 ? (
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Spin /></div>
                           ) : (
                             <DataGrid
                               ref={gridRef}
                               columns={gridColumns}
                               rows={rowsData.rows}
-                              totalRows={rowsData.total}
+                              totalRows={rowsPagination ? undefined : rowsData.total}
                               hasMore={rowsData.hasMore}
                               loadingMore={rowsData.loadingMore}
                               refreshing={rowsData.refreshing}
@@ -1253,10 +1281,24 @@ export default function DbAdminPage() {
                               onPendingCountChange={handleCountsChange}
                               statusExtra={pendingBar}
                               storageKey={selected ? `db-admin:grid:${selected.schema}.${selected.name}` : undefined}
-                              emptyText="无数据"
+                              emptyText={rowsData.loading ? '正在加载…' : '无数据'}
                             />
                           )}
                         </div>
+                        {rowsPagination && (
+                          <div className="db-admin-rows-pagination">
+                            <Pagination
+                              currentPage={rowsPagination.currentPage}
+                              pageSize={rowsPagination.pageSize}
+                              total={rowsPagination.total}
+                              onPageChange={rowsPagination.onPageChange}
+                              size="small"
+                              hoverShowPageSelect
+                              showQuickJumper={!isMobile}
+                              disabled={rowsData.loading || pendingSaving}
+                            />
+                          </div>
+                        )}
                       </div>
                     </TabPane>
                     <TabPane tab={`索引（${structure?.indexes.length ?? 0}）`} itemKey="indexes">

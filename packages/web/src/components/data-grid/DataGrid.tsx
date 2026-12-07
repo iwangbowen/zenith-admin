@@ -814,7 +814,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     clearSelection: () => dispatchSel({ type: 'clear' }),
     scrollToTop: () => { scrollRef.current?.scrollTo({ top: 0 }); },
     copySelection: doCopySelection,
-    getMutations: () => gridEditorRef.current.getMutations(rowsRef.current),
+    getMutations: () => gridEditorRef.current.getMutations(),
     discardPending: () => {
       gridEditorRef.current.discardAll();
       setEditing(null);
