@@ -7,12 +7,12 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { formatDateTime, formatDateTimeRangeForApi } from '@/utils/date';
 import { enumValueOf } from '@zenith/shared/core';
-import { PAYMENT_CHANNELS, PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNEL_OPTIONS } from '@zenith/shared/payment';
+import { PAYMENT_CHANNELS, PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNEL_OPTIONS, paymentNotifyLogSortFields } from '@zenith/shared/payment';
 import type { PaymentChannel, PaymentNotifyLog } from '@zenith/shared/payment';
 import { paymentLogKeys, usePaymentLogDetail, usePaymentLogList } from '@/hooks/queries/payment-logs';
 import { ListSearchToolbar } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
-import { copyableNoColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { copyableNoColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { JsonBlock } from '@/components/JsonBlock';
 import { PaymentExpandedDetail } from './payment-expanded-detail';
 import AppModal from '@/components/AppModal';
@@ -45,16 +45,19 @@ export default function PaymentLogsPage() {
     const next = new URLSearchParams(searchParams); next.delete('notifyLogId'); setSearchParams(next, { replace: true });
   }, [linkedLogId, linkedLogQuery.data, linkedLogQuery.isError, searchParams, setSearchParams]);
   function closeDetail() { setDetailLogId(undefined); if (!searchParams.has('notifyLogId')) return; const next = new URLSearchParams(searchParams); next.delete('notifyLogId'); setSearchParams(next, { replace: true }); }
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentNotifyLogSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    setPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearch,
     listKey: paymentLogKeys.lists,
     useList: usePaymentLogList,
+    extraQuery: sort,
     toQuery: (s) => ({
       keyword: s.keyword,
       channel: enumValueOf(PAYMENT_CHANNELS, s.channel),
@@ -76,7 +79,7 @@ export default function PaymentLogsPage() {
     { title: '结果', dataIndex: 'result', width: 150, render: renderEllipsis },
     { title: '说明', dataIndex: 'message', width: 220, render: renderEllipsis },
     { title: 'IP', dataIndex: 'ip', width: 150, render: renderEllipsis },
-    dateTimeColumn('时间', 'createdAt'),
+    { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
   ];
 
   /** 行内展开：请求头与原始 Body（无内容的行不可展开） */
@@ -123,6 +126,7 @@ export default function PaymentLogsPage() {
       <ConfigurableTable
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...tableProps}
         expandedRowRender={renderExpanded}
         rowExpandable={(r) => !!(r && (r.rawBody || r.headers))}

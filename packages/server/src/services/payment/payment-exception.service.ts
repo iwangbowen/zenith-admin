@@ -8,7 +8,7 @@
  * 异常只落库、不自动改单；运营人员通过异常中心决定确认入账、原路退款或挂账。
  */
 import { createHash } from 'node:crypto';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { BodyOf, QueryOutputOf } from '@zenith/shared/core';
 import { PAYMENT_EXCEPTION_ACTION_LABELS, paymentExceptionActionSchema, paymentExceptionSchema, paymentOpsContract, type PaymentException } from '@zenith/shared/payment';
@@ -88,12 +88,13 @@ export async function listPaymentExceptions(q: PaymentExceptionListQuery) {
     ...dateRangeConditions(paymentExceptions.createdAt, q.startTime, q.endTime),
     tenantCondition(paymentExceptions, currentUser()),
   );
+  const direction = q.sortOrder === 'asc' ? sql`asc` : sql`desc`;
   return listRows({
     page: q.page,
     pageSize: q.pageSize,
     table: paymentExceptions,
     where,
-    orderBy: [desc(paymentExceptions.id)],
+    orderBy: [q.sortBy ? sql`${paymentExceptions[q.sortBy]} ${direction} nulls last` : desc(paymentExceptions.id)],
     map: mapPaymentException,
   });
 }

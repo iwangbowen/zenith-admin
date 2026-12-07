@@ -13,6 +13,7 @@ import {
   PAYMENT_EXCEPTION_STATUS_LABELS,
   PAYMENT_EXCEPTION_STATUS_OPTIONS,
   PAYMENT_EXCEPTION_TYPES,
+  paymentExceptionSortFields,
   PAYMENT_EXCEPTION_ACTION_LABELS,
   PAYMENT_EXCEPTION_ACTION_OPTIONS,
   paymentOpsContract,
@@ -20,7 +21,7 @@ import {
   PAYMENT_EXCEPTION_TYPE_OPTIONS,
   type PaymentException,
 } from '@zenith/shared/payment';
-import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { formatYuan } from '@/utils/payment';
 import { paymentEventKeys, useHandlePaymentException, usePaymentExceptionActions, usePaymentExceptionList } from '@/hooks/queries/payment-events';
 import { formatDateTimeRangeForApi } from '@/utils/date';
@@ -45,16 +46,19 @@ type ExceptionInput = BodyOf<typeof paymentOpsContract.handleException>;
 type ExceptionForm = Omit<ExceptionInput, 'dueAt'> & { dueAt?: Date };
 
 export default function PaymentExceptionsPanel() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentExceptionSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    setPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearch,
     listKey: paymentEventKeys.exceptionLists,
     useList: usePaymentExceptionList,
+    extraQuery: sort,
     toQuery: (s) => ({
       keyword: s.keyword,
       status: enumValueOf(PAYMENT_EXCEPTION_STATUSES, s.status),
@@ -87,10 +91,10 @@ export default function PaymentExceptionsPanel() {
     { title: '订单号', dataIndex: 'orderNo', width: 220, render: renderEllipsis },
     { title: '退款单号', dataIndex: 'refundNo', width: 220, render: renderEllipsis },
     { title: '渠道', dataIndex: 'channel', width: 100, render: (value: PaymentException['channel']) => value ? PAYMENT_CHANNEL_LABELS[value] ?? value : '—' },
-    { title: '金额', dataIndex: 'amount', width: 110, align: 'right', render: (value: number | null | undefined) => value == null ? '—' : formatYuan(value) },
+    { title: '金额', dataIndex: 'amount', ...sortColumn('amount'), width: 124, align: 'right', render: (value: number | null | undefined) => value == null ? '—' : formatYuan(value) },
     { title: '说明', dataIndex: 'message', minWidth: 260, render: renderEllipsis },
-    dateTimeColumn('创建时间', 'createdAt'),
-    dateTimeColumn('处理期限', 'dueAt'),
+    { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
+    { ...dateTimeColumn('处理期限', 'dueAt'), ...sortColumn('dueAt') },
     { title: '责任人', dataIndex: 'assignedTo', width: 120, render: (id: number | null) => id ? toUserOptions(users.data ?? []).find(x => x.value === id)?.label ?? `#${id}` : '—' },
     { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: (value: PaymentException['status']) => <Tag color={STATUS_COLOR[value]}>{PAYMENT_EXCEPTION_STATUS_LABELS[value]}</Tag> },
     createOperationColumn<PaymentException>({
@@ -123,6 +127,7 @@ export default function PaymentExceptionsPanel() {
       <ConfigurableTable<PaymentException>
         columns={columns}
         empty="暂无支付异常"
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...tableProps}
       />
       <EditFormModal modal={modal} title="处理支付异常" width={640}>

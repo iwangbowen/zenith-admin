@@ -10,9 +10,10 @@ import PaymentExceptionsPanel from './PaymentExceptionsPanel';
 import { usePermission } from '@/hooks/usePermission';
 import { PAYMENT_EVENT_ATTEMPT_STATUS_LABELS, PAYMENT_OUTBOX_EVENT_STATUS_LABELS, PAYMENT_OUTBOX_EVENT_STATUS_OPTIONS, PAYMENT_OUTBOX_EVENT_STATUSES, type PaymentEventAttempt, type PaymentOutboxEvent } from '@zenith/shared/payment';
 import { paymentEventKeys, usePaymentEventAttempts, usePaymentEventList, usePaymentOpsHealth, useRedispatchPaymentEvent } from '@/hooks/queries/payment-events';
+import { paymentOutboxEventSortFields } from '@zenith/shared/payment';
 import { ListSearchToolbar } from '@/components/list-page';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
-import { copyableNoColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { copyableNoColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { enumValueOf } from '@zenith/shared/core';
 import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
@@ -84,17 +85,20 @@ function PaymentEventExpandedDetail({ event }: Readonly<{ event: PaymentOutboxEv
 export default function PaymentEventsPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['events', 'exceptions'] as const, 'events');
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentOutboxEventSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
     applySearch,
+    setPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearch,
     listKey: paymentEventKeys.lists,
     useList: usePaymentEventList,
+    extraQuery: sort,
     toQuery: (s) => ({ keyword: s.keyword, status: enumValueOf(PAYMENT_OUTBOX_EVENT_STATUSES, s.status), type: s.type }),
   });
   useListDeepLink(['status'], (picked) => applySearch({ ...defaultSearch, status: enumValueOf(PAYMENT_OUTBOX_EVENT_STATUSES, picked.status) }));
@@ -117,9 +121,9 @@ export default function PaymentEventsPage() {
     { title: '事件类型', dataIndex: 'type', width: 180, render: renderEllipsis },
     { title: '消费者', dataIndex: 'consumerKey', width: 220, render: renderEllipsis },
     { title: '当前轮次', dataIndex: 'generation', width: 90, align: 'right' },
-    { title: '本轮次数', dataIndex: 'attempts', width: 90, align: 'right' },
+    { title: '本轮次数', dataIndex: 'attempts', ...sortColumn('attempts'), width: 116, align: 'right' },
     { title: '当前错误', dataIndex: 'lastError', minWidth: 260, render: renderEllipsis },
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     dateTimeColumn('完成时间', 'finishedAt'),
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: (v: PaymentOutboxEvent['status']) => <Tag color={EVENT_STATUS_COLOR[v]}>{PAYMENT_OUTBOX_EVENT_STATUS_LABELS[v]}</Tag> },
     createOperationColumn<PaymentOutboxEvent>({
@@ -170,6 +174,7 @@ export default function PaymentEventsPage() {
           <ConfigurableTable
             columns={columns}
             empty="暂无数据"
+            onChange={(change) => changeSort(change, () => setPage(1))}
             {...tableProps}
             expandedRowRender={renderExpanded}
             expandRowByClick

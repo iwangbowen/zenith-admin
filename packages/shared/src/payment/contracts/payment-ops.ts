@@ -83,14 +83,22 @@ export const paymentExceptionActionSchema = z.object({
   operatorId: z.int().nullable(), createdAt: z.string(),
 }).meta({ id: 'PaymentExceptionAction' });
 
+export const paymentExceptionSortFields = ['createdAt', 'amount', 'dueAt'] as const;
+
 export const paymentExceptionListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentExceptionSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('订单号 / 退款单号 / 错误信息'),
   status: queryEnum(PAYMENT_EXCEPTION_STATUSES, { options: PAYMENT_EXCEPTION_STATUS_OPTIONS }),
   type: queryEnum(PAYMENT_EXCEPTION_TYPES, { options: PAYMENT_EXCEPTION_TYPE_OPTIONS }),
   ...dateRangeQuery(),
 });
 
+export const paymentOutboxEventSortFields = ['createdAt', 'attempts'] as const;
+
 export const paymentOutboxEventListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentOutboxEventSortFields).optional().meta({ description: '排序字段，默认按投递 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('订单号 / 消费者'),
   status: queryEnum(PAYMENT_OUTBOX_EVENT_STATUSES, { description: '消费者状态', options: PAYMENT_OUTBOX_EVENT_STATUS_OPTIONS }),
   type: keywordQuery('事件类型'),

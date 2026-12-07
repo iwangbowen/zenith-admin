@@ -71,12 +71,18 @@ export async function listPaymentEvents(q: QueryOutputOf<typeof paymentOpsContra
   const where = buildWhere(scope, q.status ? eq(eventConsumerDeliveries.status, q.status) : undefined,
     keywordCondition(q.type, [eventOutbox.eventType], 'ilike'),
     keywordCondition(q.keyword, [sql`${eventOutbox.payload}->>'orderNo'`, eventConsumerDeliveries.consumerKey], 'ilike'));
+  const direction = q.sortOrder === 'asc' ? sql`asc` : sql`desc`;
+  const orderBy = q.sortBy === 'attempts'
+    ? sql`${eventConsumerDeliveries.attempts} ${direction} nulls last`
+    : q.sortBy === 'createdAt'
+      ? sql`${eventOutbox.occurredAt} ${direction} nulls last`
+      : desc(eventConsumerDeliveries.id);
   return buildListResult({ page, pageSize,
     count: async () => Number((await db.select({ count: sql<number>`count(*)::int` }).from(eventConsumerDeliveries)
       .innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId)).where(where))[0]?.count ?? 0),
     rows: () => withPagination(db.select({ delivery: eventConsumerDeliveries, event: eventOutbox })
       .from(eventConsumerDeliveries).innerJoin(eventOutbox, eq(eventOutbox.id, eventConsumerDeliveries.eventId))
-      .where(where).orderBy(desc(eventConsumerDeliveries.id)).$dynamic(), page, pageSize),
+      .where(where).orderBy(orderBy).$dynamic(), page, pageSize),
     map: mapOutboxEvent,
   });
 }

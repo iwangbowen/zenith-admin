@@ -1578,7 +1578,9 @@ export async function listNotifyLogs(q: QueryOutputOf<typeof paymentNotifyLogCon
     pageSize,
     table: paymentNotifyLogs,
     where: finalWhere,
-    orderBy: [desc(paymentNotifyLogs.id)],
+    orderBy: [q.sortBy
+      ? sql`${paymentNotifyLogs.createdAt} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+      : desc(paymentNotifyLogs.id)],
     map: mapNotifyLog,
   });
 }

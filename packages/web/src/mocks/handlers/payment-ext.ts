@@ -214,7 +214,13 @@ const opsHandlers = [
       (e) => e.refundNo,
       (e) => e.message,
     ]).filter((e) => matchesFilter(e.status, query.status) && matchesFilter(e.type, query.type));
-    return ok(paginate([...filtered].reverse()));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    const rows = [...filtered];
+    if (query.sortBy === 'amount') rows.sort((a, b) => direction * ((a.amount ?? 0) - (b.amount ?? 0)) || b.id - a.id);
+    else if (query.sortBy === 'dueAt') rows.sort((a, b) => direction * (a.dueAt ?? '').localeCompare(b.dueAt ?? '') || b.id - a.id);
+    else if (query.sortBy === 'createdAt') rows.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    else rows.reverse();
+    return ok(paginate(rows));
   }),
   mock(paymentOpsContract.handleException, ({ params, body, ok }) => {
     const item = requireItem(mockPaymentExceptions, params.id, '支付异常不存在');
@@ -233,7 +239,12 @@ const opsHandlers = [
   mock(paymentOpsContract.events, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(outboxEvents, query.keyword, [(e) => e.orderNo])
       .filter((e) => matchesFilter(e.status, query.status) && matchesFilter(e.type, query.type));
-    return ok(paginate([...filtered].reverse()));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    const rows = [...filtered];
+    if (query.sortBy === 'attempts') rows.sort((a, b) => direction * ((a.attempts ?? 0) - (b.attempts ?? 0)) || b.id - a.id);
+    else if (query.sortBy === 'createdAt') rows.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    else rows.reverse();
+    return ok(paginate(rows));
   }),
   mock(paymentOpsContract.eventAttempts, ({ params, ok }) => {
     requireItem(outboxEvents, params.id, '事件不存在');

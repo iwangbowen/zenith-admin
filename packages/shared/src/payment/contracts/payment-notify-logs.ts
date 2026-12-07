@@ -30,7 +30,11 @@ export type PaymentNotifyLog = z.infer<typeof paymentNotifyLogSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentNotifyLogSortFields = ['createdAt'] as const;
+
 export const paymentNotifyLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentNotifyLogSortFields).optional().meta({ description: '排序字段，默认按日志 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   channel: queryEnum(PAYMENT_CHANNELS),
   scene: queryEnum(['payment', 'refund']),

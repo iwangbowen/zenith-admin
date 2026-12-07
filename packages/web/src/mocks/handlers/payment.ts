@@ -417,6 +417,10 @@ export const paymentHandlers = [
         (matchesFilter(l.signatureValid, query.signatureValid)) &&
         withinDateRange(l.createdAt, query.startTime, query.endTime),
     );
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate(filtered));
   }),
 ];
