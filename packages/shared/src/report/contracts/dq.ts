@@ -108,6 +108,8 @@ export const reportDqAnomalySchema = z.object({
 export type ReportDqAnomaly = z.infer<typeof reportDqAnomalySchema>;
 
 export const reportDqRuleListQuery = paginationQuery.extend({
+  sortBy: z.enum(['lastRunAt']).optional().meta({ description: '排序字段，默认按规则 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   datasetId: idQuery(),
   type: queryEnum(REPORT_DQ_RULE_TYPES),
   enabled: queryBool(),

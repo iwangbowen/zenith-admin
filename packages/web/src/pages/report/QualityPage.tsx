@@ -24,7 +24,7 @@ import {
   useUpdateReportDqAnomalyStatus,
 } from '@/hooks/queries/report-dq';
 import { useEnabledReportDatasets } from '@/hooks/queries/report-datasets';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 import { REPORT_DQ_ANOMALY_STATUS_LABELS, REPORT_DQ_ANOMALY_STATUS_OPTIONS, REPORT_DQ_TRIGGER_LABELS } from '@zenith/shared/report';
 import {
@@ -98,6 +98,7 @@ const ENABLED_OPTIONS = [{ value: 'true', label: '启用' }, { value: 'false', l
 export default function QualityPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'scores', 'anomalies', 'runs'] as const, 'rules');
+  const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt'] as const);
   // 四个页签共用一组筛选与分页
   const defaultSearchParams: DqSearch = {};
   const {
@@ -118,6 +119,7 @@ export default function QualityPage() {
     defaults: defaultSearchParams,
     listKey: reportDqKeys.lists,
     extraKeys: [reportDqKeys.runLists, reportDqKeys.anomalyLists, reportDqKeys.scoreLists, reportDqKeys.currentScores],
+    extraQuery: sort,
     useList: useReportDqRuleList,
     toQuery: (s) => ({
       datasetId: s.datasetId,
@@ -224,7 +226,7 @@ export default function QualityPage() {
     { title: '严重度', dataIndex: 'severity', width: 90, render: (v: ReportDqRule['severity']) => <Tag color={severityColor[v]}>{severityOptions.find((i) => i.value === v)?.label}</Tag> },
     { title: 'Cron', dataIndex: 'cron', width: 160, render: (v) => renderEllipsis(v || '仅手动') },
     { title: '时区', dataIndex: 'timezone', width: 150, render: renderEllipsis },
-    dateTimeColumn('最近运行', 'lastRunAt'),
+    { ...dateTimeColumn('最近运行', 'lastRunAt'), ...sortColumn('lastRunAt') },
     ruleStatus.column({ dataIndex: 'enabled' }),
     operationColumn,
   ];
@@ -338,7 +340,7 @@ export default function QualityPage() {
             <CreateButton permission="report:dq:create" onClick={openCreate} />,
           )}
           {rulesQuery.isError && <Banner type="danger" description={rulesQuery.error instanceof Error ? rulesQuery.error.message : '质量规则加载失败'} />}
-          <ConfigurableTable<ReportDqRule> columns={ruleColumns} {...tableProps} />
+          <ConfigurableTable<ReportDqRule> columns={ruleColumns} onChange={(change) => changeSort(change, () => setPage(1))} {...tableProps} />
         </TabPane>
         <TabPane tab="数据集评分" itemKey="scores">
           {commonToolbar()}

@@ -92,12 +92,16 @@ export const reportFillTemplateListQuery = paginationQuery.extend({
 });
 
 export const reportFillMyRecordsQuery = paginationQuery.extend({
+  sortBy: z.enum(['submittedAt']).optional().meta({ description: '排序字段，默认按更新时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(undefined, { max: 128 }),
   status: queryEnum(REPORT_FILL_RECORD_STATUSES),
   templateId: idQuery(),
 });
 
 export const reportFillAdminRecordsQuery = paginationQuery.extend({
+  sortBy: z.enum(['submittedAt']).optional().meta({ description: '排序字段，默认按更新时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   status: queryEnum(REPORT_FILL_RECORD_STATUSES),
   templateId: idQuery(),
   submitterId: idQuery(),

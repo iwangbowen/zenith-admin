@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { CronExpressionParser } from 'cron-parser';
 import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CreateReportDqRuleInput, ReportDqAnomaly, ReportDqRule, ReportDqRuleConfig, ReportDqRuleType, ReportDqRun, ReportDqScore, ReportField, RunReportDqRuleInput, UpdateReportDqAnomalyStatusInput, UpdateReportDqRuleInput } from '@zenith/shared/report';
 import { db } from '../../db';
 import {
@@ -328,7 +328,9 @@ export async function listReportDqRules(query: QueryOutputOf<typeof reportDqCont
             .from(reportDqRules)
             .innerJoin(reportDatasets, eq(reportDatasets.id, reportDqRules.datasetId))
             .where(where)
-            .orderBy(desc(reportDqRules.id)).$dynamic(), page, pageSize),
+            .orderBy(query.sortBy
+              ? (query.sortOrder === 'asc' ? asc(reportDqRules.lastRunAt) : desc(reportDqRules.lastRunAt))
+              : desc(reportDqRules.id)).$dynamic(), page, pageSize),
     map: (row) => mapReportDqRule(row.rule, row.datasetName),
   });
 }

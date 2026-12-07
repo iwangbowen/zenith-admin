@@ -3,7 +3,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { reportFillRecords, reportFillTemplates, users } from '../../db/schema';
 import { currentUser } from '../../lib/context';
@@ -113,7 +113,9 @@ export async function listMyReportFillRecords(query: QueryOutputOf<typeof report
     pageSize,
     count: () => db.$count(reportFillRecords, where),
     rows: () => withPagination(selectRecordListRows().where(where)
-            .orderBy(desc(reportFillRecords.updatedAt)).$dynamic(), page, pageSize),
+            .orderBy(query.sortBy
+              ? (query.sortOrder === 'asc' ? asc(reportFillRecords.submittedAt) : desc(reportFillRecords.submittedAt))
+              : desc(reportFillRecords.updatedAt)).$dynamic(), page, pageSize),
     map: mapRecordListRow,
   });
 }
@@ -134,7 +136,9 @@ export async function listAdminReportFillRecords(query: QueryOutputOf<typeof rep
     pageSize,
     count: () => db.$count(reportFillRecords, where),
     rows: () => withPagination(selectRecordListRows().where(where)
-            .orderBy(desc(reportFillRecords.updatedAt)).$dynamic(), page, pageSize),
+            .orderBy(query.sortBy
+              ? (query.sortOrder === 'asc' ? asc(reportFillRecords.submittedAt) : desc(reportFillRecords.submittedAt))
+              : desc(reportFillRecords.updatedAt)).$dynamic(), page, pageSize),
     map: mapRecordListRow,
   });
 }
