@@ -8,7 +8,8 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { ruleKeys, useRuleExecutions } from '@/hooks/queries/rules';
 import { formatDateTimeRangeValuesForApi } from '@/utils/date';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
+import { ruleExecutionSortFields } from '@zenith/shared/rules';
 import { JsonBlock } from '@/components/JsonBlock';
 
 const { Text } = Typography;
@@ -35,8 +36,9 @@ const MATCHED_OPTIONS = [{ value: 'true', label: '命中' }, { value: 'false', l
 
 /** 规则中心 · 执行记录（决策表/决策流/评分卡/名单统一 trace / 审计） */
 export default function RuleExecutionsPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(ruleExecutionSortFields);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: {}, listKey: ruleKeys.executions.all });
@@ -47,10 +49,11 @@ export default function RuleExecutionsPage() {
     page, pageSize, ...submittedFilters,
     matched: matched === undefined ? undefined : matched === 'true',
     dateStart, dateEnd,
+    ...sort,
   });
 
   const columns: ColumnProps<RuleExecution>[] = [
-    dateTimeColumn('时间', 'createdAt'),
+    { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
     { title: '类型', dataIndex: 'refKind', width: 90, render: (k: RuleRefKind) => <Tag size="small" color={REF_KIND_COLORS[k]}>{RULE_REF_KIND_LABELS[k] ?? k}</Tag> },
     { title: '规则 Key', dataIndex: 'ruleKey', width: 170, render: (t: string) => <Text code>{t}</Text> },
     { title: '调用方名称', dataIndex: 'callerName', width: 170, render: (n: string | null) => (n ? <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>{n}</Text> : EMPTY_PLACEHOLDER) },
@@ -128,6 +131,7 @@ export default function RuleExecutionsPage() {
         expandedRowRender={renderExpanded}
         hideExpandedColumn={false}
         expandRowByClick
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
     </div>

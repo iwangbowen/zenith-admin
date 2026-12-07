@@ -537,7 +537,11 @@ export const workflowMyInstanceListQuery = paginationQuery.extend({
   definitionId: idQuery(),
 });
 
+export const workflowPendingMineSortFields = ['createdAt'] as const;
+
 export const workflowPendingMineQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowPendingMineSortFields).optional().meta({ description: '排序字段，默认按优先级与提交时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES),
   overdue: queryBool(),
   keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),

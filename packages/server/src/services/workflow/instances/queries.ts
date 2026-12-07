@@ -202,7 +202,9 @@ export async function listPendingMine(query: QueryOutputOf<typeof workflowInstan
     withPagination(
       selectTaskJoinedInstanceRows()
         .where(where)
-        .orderBy(priorityRankOrder, desc(workflowTasks.createdAt), desc(workflowTasks.id))
+        .orderBy(...(query.sortBy
+          ? [query.sortOrder === 'asc' ? asc(workflowTasks.createdAt) : desc(workflowTasks.createdAt), desc(workflowTasks.id)]
+          : [priorityRankOrder, desc(workflowTasks.createdAt), desc(workflowTasks.id)]))
         .$dynamic(),
       page, pageSize,
     ),

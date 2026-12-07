@@ -19,7 +19,8 @@ import { WorkflowMySignGroupsModal } from '@/components/workflow/WorkflowMySignG
 import SavedViewsBar from '@/components/workflow/SavedViewsBar';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useQuickPhrases } from '@/hooks/useQuickPhrases';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '../../../utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
+import { workflowPendingMineSortFields } from '@zenith/shared/workflow';
 import { useWorkflowSelectableUsers } from '@/hooks/queries/workflow-shared';
 import { ApiError } from '@/lib/query';
 import {
@@ -56,6 +57,7 @@ type ConsultState = { taskId: number; userIds: number[]; question: string } | nu
 
 export default function PendingApprovalsPage() {
   const queryClient = useQueryClient();
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields);
   const {
     page, pageSize, setPage, buildPagination,
     bind, bindKeyword, submittedParams,
@@ -91,7 +93,7 @@ export default function PendingApprovalsPage() {
   });
 
   const listParams = { page, pageSize, ...filterQuery };
-  const listQuery = usePendingWorkflowTasks(listParams);
+  const listQuery = usePendingWorkflowTasks({ ...listParams, ...sort });
   const definitionsQuery = usePendingWorkflowDefinitionOptions();
   const usersQuery = useWorkflowSelectableUsers({ enabled: consult !== null });
   const myConsultsQuery = useMyWorkflowConsults(myConsultsVisible);
@@ -250,7 +252,7 @@ export default function PendingApprovalsPage() {
         ? <Typography.Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{v}</Typography.Text>
         : <span style={{ color: 'var(--semi-color-text-2)' }}>{EMPTY_PLACEHOLDER}</span>),
     },
-    dateTimeColumn('提交时间', 'createdAt'),
+    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<PendingItem>({
       width: 290,
       desktopInlineKeys: ['detail', 'approve', 'reject'],
@@ -321,6 +323,7 @@ export default function PendingApprovalsPage() {
       />
       <ConfigurableTable<PendingItem>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           rowKey: 'pendingTaskId',

@@ -28,7 +28,11 @@ export type RuleExecution = z.infer<typeof ruleExecutionSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const ruleExecutionSortFields = ['createdAt'] as const;
+
 export const ruleExecutionListQuery = paginationQuery.extend({
+  sortBy: z.enum(ruleExecutionSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   refKind: queryEnum(RULE_REF_KINDS),
   refId: idQuery(),
   caller: keywordQuery('调用方'),

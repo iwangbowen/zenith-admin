@@ -86,6 +86,10 @@ export const decisionTablesHandlers = [
       && (matched === undefined || e.matched === matched)
       && (!dateStart || e.createdAt >= dateStart)
       && (!dateEnd || e.createdAt <= dateEnd));
+    if (query.sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
   mock(decisionTableContract.usages, ({ params, ok }) => {

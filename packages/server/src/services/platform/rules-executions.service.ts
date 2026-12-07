@@ -4,7 +4,7 @@
  * 写入走内存队列批量落盘（削峰，不阻塞求值热路径），流水尽力而为，不阻断业务；
  * 每条记录携带 refKind / caller / version，执行记录页可按资产类型与调用方分析。
  */
-import { desc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { RuleExecution, RuleExecutionSource, RuleHitPolicy, RuleRefKind } from '@zenith/shared/rules';
 import { ruleExecutionContract, RULE_CALLER_LABELS } from '@zenith/shared/rules';
@@ -98,7 +98,9 @@ export async function listRuleExecutions(q: QueryOutputOf<typeof ruleExecutionCo
     pageSize,
     count: () => db.$count(ruleExecutions, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(ruleExecutions).where(where).orderBy(desc(ruleExecutions.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(ruleExecutions).where(where)
+        .orderBy(q.sortBy ? (q.sortOrder === 'asc' ? asc(ruleExecutions.createdAt) : desc(ruleExecutions.createdAt)) : desc(ruleExecutions.id))
+        .$dynamic(), page, pageSize);
       const callerNameOf = await resolveCallerNames(rows.map((r) => r.caller));
       return rows.map((r): RuleExecution => ({
         id: r.id,
