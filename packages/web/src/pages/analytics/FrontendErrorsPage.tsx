@@ -71,6 +71,7 @@ import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { usePagination } from '@/hooks/usePagination';
 import { useListSearch } from '@/hooks/useListSearch';
+import { useErrorGroupSort } from '@/hooks/useErrorGroupSort';
 import { usePermission } from '@/hooks/usePermission';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
@@ -294,10 +295,12 @@ export default function FrontendErrorsPage() {
     keyword: submittedIssueFilters.keyword.trim(),
     environment: submittedIssueFilters.environment,
   });
+  const { sort, sortColumn, onSortChange } = useErrorGroupSort(issueSearch.resetPage);
   const groupsQuery = useFrontendErrorGroups({
     page: groupPage,
     pageSize: groupPageSize,
     ...groupFilterQuery,
+    ...sort,
   }, activeTab === 'issues');
   const detailQuery = useFrontendErrorGroupDetail(detailGroupId, detailVisible);
   const detail = detailQuery.data ?? null;
@@ -508,6 +511,7 @@ export default function FrontendErrorsPage() {
       title: '触发',
       align: 'right',
       dataIndex: 'count',
+      ...sortColumn('count'),
       width: 100,
       render: (_value, record) => <Tag color={record.count >= 10 ? 'red' : 'grey'}>{record.count}</Tag>,
     },
@@ -517,7 +521,7 @@ export default function FrontendErrorsPage() {
       width: 120,
       render: (_value, record) => <TrendSparkline data={record.trend} />,
     },
-    { title: '影响用户', dataIndex: 'affectedUsers', width: 110 },
+    { title: '影响用户', dataIndex: 'affectedUsers', ...sortColumn('affectedUsers'), width: 120 },
     {
       title: '处理人',
       dataIndex: 'assigneeName',
@@ -525,7 +529,7 @@ export default function FrontendErrorsPage() {
       render: (_value, record) => record.assigneeName || EMPTY_PLACEHOLDER,
     },
     dateTimeColumn('首次', 'firstSeenAt'),
-    dateTimeColumn('最近', 'lastSeenAt'),
+    dateTimeColumn('最近', 'lastSeenAt', sortColumn('lastSeenAt')),
     {
       title: '状态',
       dataIndex: 'status',
@@ -567,7 +571,7 @@ export default function FrontendErrorsPage() {
         }),
       ],
     }),
-  ], [batchDeleteMutation, detailGroupId, openGroupDetail, setSelectedRowKeys, updateGroupStatus]);
+  ], [batchDeleteMutation, detailGroupId, openGroupDetail, setSelectedRowKeys, sortColumn, updateGroupStatus]);
 
   const eventColumns = useMemo<ColumnProps<ErrorEvent>[]>(() => [
     { title: '类型', dataIndex: 'errorType', width: 140, render: (_value, record) => <TypeTag type={record.errorType} /> },
@@ -768,6 +772,7 @@ export default function FrontendErrorsPage() {
 
           <ConfigurableTable<ErrorGroup>
             columns={issueColumns}
+            onChange={onSortChange}
             {...listTableProps(groupsQuery, {
               pagination: buildGroupPagination,
               rowSelection,

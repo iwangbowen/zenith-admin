@@ -22,6 +22,7 @@ import {
 } from '@/hooks/queries/exception-logs';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { useListSearch } from '@/hooks/useListSearch';
+import { useErrorGroupSort } from '@/hooks/useErrorGroupSort';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateTimeRangeForApi } from '@/utils/date';
@@ -67,7 +68,8 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
     keyword: submittedParams.keyword.trim(),
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
-  const groupsQuery = useExceptionGroups({ page, pageSize, ...filterQuery }, active);
+  const { sort, sortColumn, onSortChange } = useErrorGroupSort(search.resetPage);
+  const groupsQuery = useExceptionGroups({ page, pageSize, ...filterQuery, ...sort }, active);
   const overviewQuery = useExceptionOverview(OVERVIEW_DAYS, active);
   const overview = overviewQuery.data ?? null;
   const reporterQuery = useExceptionReporterStatus(active);
@@ -119,12 +121,12 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
         </Button>
       ),
     },
-    { title: '次数', dataIndex: 'count', width: 90, align: 'right', render: (_v, record) => <Tag color={record.count >= 10 ? 'red' : 'grey'}>{record.count}</Tag> },
+    { title: '次数', dataIndex: 'count', ...sortColumn('count'), width: 100, align: 'right', render: (_v, record) => <Tag color={record.count >= 10 ? 'red' : 'grey'}>{record.count}</Tag> },
     { title: '7 日趋势', dataIndex: 'trend', width: 120, render: (_v, record) => <TrendSparkline data={record.trend} /> },
-    { title: '影响用户', dataIndex: 'affectedUsers', width: 100, align: 'right' },
+    { title: '影响用户', dataIndex: 'affectedUsers', ...sortColumn('affectedUsers'), width: 120, align: 'right' },
     { title: '处理人', dataIndex: 'assigneeName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     dateTimeColumn('首次', 'firstSeenAt'),
-    dateTimeColumn('最近', 'lastSeenAt'),
+    dateTimeColumn('最近', 'lastSeenAt', sortColumn('lastSeenAt')),
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: (_v, record) => <ErrorStatusTag status={record.status} /> },
     createOperationColumn<ErrorGroup>({
       width: 220,
@@ -144,7 +146,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
       ],
     }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- openDetail / closeDetail / updateStatus 每次渲染重建但只读最新 searchParams，列定义无需随之重算
-  ], [batchDeleteMutation, canManage, detailGroupId]);
+  ], [batchDeleteMutation, canManage, detailGroupId, sortColumn]);
 
   const reporterHealthy = reporter ? reporter.enabled && !reporter.paused : true;
 
@@ -211,6 +213,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
 
       <ConfigurableTable<ErrorGroup>
         columns={columns}
+        onChange={onSortChange}
         {...listTableProps(groupsQuery, { pagination: buildPagination, rowSelection: canManage ? rowSelection : undefined })}
         empty="暂无服务端异常"
       />
