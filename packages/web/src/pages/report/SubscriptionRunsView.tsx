@@ -14,7 +14,7 @@ const STATUS_COLORS: Record<ReportDeliveryStatus, 'grey' | 'blue' | 'green' | 'o
 };
 
 export default function SubscriptionRunsView({ active }: Readonly<{ active: boolean }>) {
-  const { sort, sortColumn, changeSort } = useServerTableSort(['startedAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['startedAt', 'completedAt', 'nextRetryAt'] as const);
   const page = useListPage({ op: reportDeliveryRunContract.list, useList: useReportDeliveryRunList, enabled: active, extraQuery: sort, table: { empty: '暂无投递记录' } });
   useListDeepLink(['status'], (picked) => page.applySearch({ status: enumValueOf(REPORT_DELIVERY_STATUSES, picked.status) }));
   return (
@@ -24,7 +24,7 @@ export default function SubscriptionRunsView({ active }: Readonly<{ active: bool
         { title: 'ID', dataIndex: 'id', width: 80 },
         { title: '投递目标', dataIndex: 'targetName', minWidth: 180, render: renderEllipsis },
         { title: '触发方式', dataIndex: 'triggerType', width: 100, render: (value: ReportDeliveryRun['triggerType']) => REPORT_DELIVERY_TRIGGER_LABELS[value] },
-        { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') }, dateTimeColumn('完成时间', 'completedAt'), dateTimeColumn('下次重试', 'nextRetryAt'),
+        { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') }, { ...dateTimeColumn('完成时间', 'completedAt'), ...sortColumn('completedAt') }, { ...dateTimeColumn('下次重试', 'nextRetryAt'), ...sortColumn('nextRetryAt') },
         { title: '错误', dataIndex: 'errorMessage', width: 260, render: renderEllipsis },
         { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: (status: ReportDeliveryStatus) => <Tag color={STATUS_COLORS[status]}>{REPORT_DELIVERY_STATUS_LABELS[status]}</Tag> },
       ]} />

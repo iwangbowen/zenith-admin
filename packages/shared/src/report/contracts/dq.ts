@@ -108,12 +108,12 @@ export const reportDqAnomalySchema = z.object({
 export type ReportDqAnomaly = z.infer<typeof reportDqAnomalySchema>;
 
 export const reportDqScoreListQuery = paginationQuery.extend({
-  sortBy: z.enum(['measuredAt']).optional().meta({ description: '排序字段，默认按测量时间倒序' }),
+  sortBy: z.enum(['measuredAt', 'score', 'totalRules', 'passedRules', 'failedRules']).optional().meta({ description: '排序字段，默认按测量时间倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
 });
 
 export const reportDqRuleListQuery = paginationQuery.extend({
-  sortBy: z.enum(['lastRunAt']).optional().meta({ description: '排序字段，默认按规则 ID 倒序' }),
+  sortBy: z.enum(['lastRunAt', 'severity']).optional().meta({ description: '排序字段，默认按规则 ID 倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   datasetId: idQuery(),
   type: queryEnum(REPORT_DQ_RULE_TYPES),
@@ -121,7 +121,7 @@ export const reportDqRuleListQuery = paginationQuery.extend({
 });
 
 export const reportDqRunListQuery = paginationQuery.extend({
-  sortBy: z.enum(['startedAt']).optional().meta({ description: '排序字段，默认按运行 ID 倒序' }),
+  sortBy: z.enum(['startedAt', 'passRate', 'durationMs']).optional().meta({ description: '排序字段，默认按运行 ID 倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   datasetId: idQuery(),
   ruleId: idQuery(),
@@ -129,7 +129,7 @@ export const reportDqRunListQuery = paginationQuery.extend({
 });
 
 export const reportDqAnomalyListQuery = paginationQuery.extend({
-  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按异常 ID 倒序' }),
+  sortBy: z.enum(['createdAt', 'severity']).optional().meta({ description: '排序字段，默认按异常 ID 倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   datasetId: idQuery(),
   status: queryEnum(REPORT_DQ_ANOMALY_STATUSES),

@@ -250,9 +250,9 @@ export async function listDeliveryRuns(query: QueryOutputOf<typeof reportDeliver
       .from(reportDeliveryRuns)
       .leftJoin(users, eq(users.id, reportDeliveryRuns.acknowledgedBy))
       .where(where)
-      .orderBy(query.sortBy
-        ? (query.sortOrder === 'asc' ? asc(reportDeliveryRuns.startedAt) : desc(reportDeliveryRuns.startedAt))
-        : desc(reportDeliveryRuns.id)).$dynamic(), page, pageSize),
+      .orderBy(...(query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(reportDeliveryRuns[query.sortBy]) : desc(reportDeliveryRuns[query.sortBy])} nulls last`, desc(reportDeliveryRuns.id)]
+        : [desc(reportDeliveryRuns.id)])).$dynamic(), page, pageSize),
   ]);
   const runIds = rows.map((item) => item.row.id);
   const attemptsMap = includeAttempts ? await listAttemptsForRunIds(runIds) : new Map<number, ReportDeliveryAttempt[]>();

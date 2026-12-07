@@ -64,7 +64,7 @@ export const reportDeliveryRunSchema = z.object({
 export type ReportDeliveryRun = z.infer<typeof reportDeliveryRunSchema>;
 
 export const reportDeliveryRunListQuery = paginationQuery.extend({
-  sortBy: z.enum(['startedAt']).optional().meta({ description: '排序字段，默认按投递 ID 倒序' }),
+  sortBy: z.enum(['startedAt', 'completedAt', 'nextRetryAt']).optional().meta({ description: '排序字段，默认按投递 ID 倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   targetType: queryEnum(['subscription', 'alert'] as const),
   subscriptionId: idQuery(),

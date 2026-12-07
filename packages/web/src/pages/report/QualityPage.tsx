@@ -98,10 +98,10 @@ const ENABLED_OPTIONS = [{ value: 'true', label: '启用' }, { value: 'false', l
 export default function QualityPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'scores', 'anomalies', 'runs'] as const, 'rules');
-  const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt'] as const);
-  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(['startedAt'] as const);
-  const { sort: anomalySort, sortColumn: anomalySortColumn, changeSort: changeAnomalySort } = useServerTableSort(['createdAt'] as const);
-  const { sort: scoreSort, sortColumn: scoreSortColumn, changeSort: changeScoreSort } = useServerTableSort(['measuredAt'] as const);
+  const { sort, sortColumn, changeSort } = useServerTableSort(['lastRunAt', 'severity'] as const);
+  const { sort: runSort, sortColumn: runSortColumn, changeSort: changeRunSort } = useServerTableSort(['startedAt', 'passRate', 'durationMs'] as const);
+  const { sort: anomalySort, sortColumn: anomalySortColumn, changeSort: changeAnomalySort } = useServerTableSort(['createdAt', 'severity'] as const);
+  const { sort: scoreSort, sortColumn: scoreSortColumn, changeSort: changeScoreSort } = useServerTableSort(['measuredAt', 'score', 'totalRules', 'passedRules', 'failedRules'] as const);
   // 四个页签共用一组筛选与分页
   const defaultSearchParams: DqSearch = {};
   const {
@@ -226,7 +226,7 @@ export default function QualityPage() {
     { title: '数据集', dataIndex: 'datasetName', width: 160, render: renderEllipsis },
     { title: '类型', dataIndex: 'type', width: 120, render: (v) => ruleTypeOptions.find((item) => item.value === v)?.label ?? v },
     { title: '字段', dataIndex: 'field', width: 120, render: renderEllipsis },
-    { title: '严重度', dataIndex: 'severity', width: 90, render: (v: ReportDqRule['severity']) => <Tag color={severityColor[v]}>{severityOptions.find((i) => i.value === v)?.label}</Tag> },
+    { title: '严重度', dataIndex: 'severity', width: 90, ...sortColumn('severity'), render: (v: ReportDqRule['severity']) => <Tag color={severityColor[v]}>{severityOptions.find((i) => i.value === v)?.label}</Tag> },
     { title: 'Cron', dataIndex: 'cron', width: 160, render: (v) => renderEllipsis(v || '仅手动') },
     { title: '时区', dataIndex: 'timezone', width: 150, render: renderEllipsis },
     { ...dateTimeColumn('最近运行', 'lastRunAt'), ...sortColumn('lastRunAt') },
@@ -238,8 +238,8 @@ export default function QualityPage() {
     { title: '数据集', dataIndex: 'datasetId', width: 150, render: (v: number, r) => renderEllipsis(r.datasetName || `#${v}`) },
     { title: '触发方式', dataIndex: 'triggerType', width: 110, render: (v: ReportDqRun['triggerType']) => REPORT_DQ_TRIGGER_LABELS[v] ?? v },
     { title: '检查/失败行', width: 140, render: (_v, r) => `${r.checkedRows} / ${r.failedRows}` },
-    { title: '通过率', dataIndex: 'passRate', width: 110, align: 'right', render: (v) => formatDqPassRate(v) },
-    { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', render: (v) => v == null ? EMPTY_PLACEHOLDER : `${v}ms` },
+    { title: '通过率', dataIndex: 'passRate', width: 110, align: 'right', ...runSortColumn('passRate'), render: (v) => formatDqPassRate(v) },
+    { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', ...runSortColumn('durationMs'), render: (v) => v == null ? EMPTY_PLACEHOLDER : `${v}ms` },
     { ...dateTimeColumn('开始时间', 'startedAt'), ...runSortColumn('startedAt') },
     { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: (v: ReportDqRunStatus) => <Tag color={runStatusColor[v]}>{dqRunStatusLabel(v)}</Tag> },
   ];
@@ -247,7 +247,7 @@ export default function QualityPage() {
     { title: '异常', dataIndex: 'title', minWidth: 230, render: renderEllipsis },
     { title: '数据集', dataIndex: 'datasetId', width: 150, render: (v: number, r) => renderEllipsis(r.datasetName || `#${v}`) },
     { title: '规则', dataIndex: 'ruleId', width: 150, render: (v: number | null, r) => renderEllipsis(v ? r.ruleName || `#${v}` : null) },
-    { title: '严重度', dataIndex: 'severity', width: 90, render: (v: ReportDqAnomaly['severity']) => <Tag color={severityColor[v]}>{severityOptions.find((item) => item.value === v)?.label ?? v}</Tag> },
+    { title: '严重度', dataIndex: 'severity', width: 90, ...anomalySortColumn('severity'), render: (v: ReportDqAnomaly['severity']) => <Tag color={severityColor[v]}>{severityOptions.find((item) => item.value === v)?.label ?? v}</Tag> },
     { title: '详情', dataIndex: 'detail', width: 260, render: renderEllipsis },
     { ...dateTimeColumn('发现时间', 'createdAt'), ...anomalySortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: ReportDqAnomalyStatus) => <Tag>{REPORT_DQ_ANOMALY_STATUS_LABELS[v] ?? v}</Tag> },
@@ -262,7 +262,7 @@ export default function QualityPage() {
     }),
   ];
   const scoreColumns: ColumnProps<ReportDqScore>[] = [
-    { title: '评分', dataIndex: 'score', width: 160, render: (v) => {
+    { title: '评分', dataIndex: 'score', width: 160, ...scoreSortColumn('score'), render: (v) => {
       const score = Number(v);
       const displayScore = Number.isFinite(score) ? score.toFixed(2) : EMPTY_PLACEHOLDER;
       return (
@@ -272,9 +272,9 @@ export default function QualityPage() {
         </div>
       );
     } },
-    { title: '规则总数', dataIndex: 'totalRules', width: 100, align: 'right' },
-    { title: '通过', dataIndex: 'passedRules', width: 90 },
-    { title: '失败', dataIndex: 'failedRules', width: 90 },
+    { title: '规则总数', dataIndex: 'totalRules', width: 100, align: 'right', ...scoreSortColumn('totalRules') },
+    { title: '通过', dataIndex: 'passedRules', width: 90, ...scoreSortColumn('passedRules') },
+    { title: '失败', dataIndex: 'failedRules', width: 90, ...scoreSortColumn('failedRules') },
     overflowTagColumn<ReportDqScore>({
       title: '维度明细',
       dataIndex: 'dimensions',

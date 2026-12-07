@@ -320,6 +320,12 @@ export async function listReportDqRules(query: QueryOutputOf<typeof reportDqCont
     query.type ? eq(reportDqRules.type, query.type) : undefined,
     query.enabled !== undefined ? eq(reportDqRules.enabled, query.enabled) : undefined,
   );
+  const ruleSeverityRank = sql<number>`case ${reportDqRules.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`;
+  const ruleOrderBy = query.sortBy === 'severity'
+    ? [query.sortOrder === 'asc' ? asc(ruleSeverityRank) : desc(ruleSeverityRank), desc(reportDqRules.id)]
+    : query.sortBy
+      ? [query.sortOrder === 'asc' ? asc(reportDqRules.lastRunAt) : desc(reportDqRules.lastRunAt), desc(reportDqRules.id)]
+      : [desc(reportDqRules.id)];
   return buildListResult({
     page,
     pageSize,
@@ -328,9 +334,7 @@ export async function listReportDqRules(query: QueryOutputOf<typeof reportDqCont
             .from(reportDqRules)
             .innerJoin(reportDatasets, eq(reportDatasets.id, reportDqRules.datasetId))
             .where(where)
-            .orderBy(query.sortBy
-              ? (query.sortOrder === 'asc' ? asc(reportDqRules.lastRunAt) : desc(reportDqRules.lastRunAt))
-              : desc(reportDqRules.id)).$dynamic(), page, pageSize),
+            .orderBy(...ruleOrderBy).$dynamic(), page, pageSize),
     map: (row) => mapReportDqRule(row.rule, row.datasetName),
   });
 }
@@ -610,9 +614,9 @@ export async function listReportDqRuns(query: QueryOutputOf<typeof reportDqContr
     pageSize,
     table: reportDqRuns,
     where,
-    orderBy: [query.sortBy
-      ? (query.sortOrder === 'asc' ? asc(reportDqRuns.startedAt) : desc(reportDqRuns.startedAt))
-      : desc(reportDqRuns.id)],
+    orderBy: query.sortBy
+      ? [sql`${query.sortOrder === 'asc' ? asc(reportDqRuns[query.sortBy]) : desc(reportDqRuns[query.sortBy])} nulls last`, desc(reportDqRuns.id)]
+      : [desc(reportDqRuns.id)],
   });
   const { ruleNames, datasetNames } = await resolveDqNames(rows);
   return {
@@ -633,7 +637,9 @@ export async function listReportDqScores(datasetId: number, query: QueryOutputOf
     pageSize,
     table: reportDqScores,
     where,
-    orderBy: [query.sortBy && query.sortOrder === 'asc' ? asc(reportDqScores.measuredAt) : desc(reportDqScores.measuredAt)],
+    orderBy: query.sortBy
+      ? [sql`${query.sortOrder === 'asc' ? asc(reportDqScores[query.sortBy]) : desc(reportDqScores[query.sortBy])} nulls last`, desc(reportDqScores.id)]
+      : [desc(reportDqScores.measuredAt), desc(reportDqScores.id)],
     map: mapReportDqScore,
   });
 }
@@ -662,9 +668,13 @@ export async function listReportDqAnomalies(query: QueryOutputOf<typeof reportDq
     pageSize,
     table: reportDqAnomalies,
     where,
-    orderBy: [query.sortBy
-      ? (query.sortOrder === 'asc' ? asc(reportDqAnomalies.createdAt) : desc(reportDqAnomalies.createdAt))
-      : desc(reportDqAnomalies.id)],
+    orderBy: query.sortBy === 'severity'
+      ? [query.sortOrder === 'asc'
+        ? asc(sql<number>`case ${reportDqAnomalies.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`)
+        : desc(sql<number>`case ${reportDqAnomalies.severity} when 'low' then 0 when 'medium' then 1 when 'high' then 2 when 'critical' then 3 else 4 end`), desc(reportDqAnomalies.id)]
+      : query.sortBy
+        ? [query.sortOrder === 'asc' ? asc(reportDqAnomalies.createdAt) : desc(reportDqAnomalies.createdAt), desc(reportDqAnomalies.id)]
+        : [desc(reportDqAnomalies.id)],
   });
   const { ruleNames, datasetNames } = await resolveDqNames(rows);
   return {
