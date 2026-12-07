@@ -62,7 +62,17 @@ const memberRelationSelect = {
 export async function listMembers(q: QueryOutputOf<typeof memberContract.list>) {
   const where = buildMemberWhere(q);
   const direction = q.sortOrder === 'asc' ? asc : desc;
-  const orderBy = [q.sortBy ? sql`${direction(members[q.sortBy])} nulls last` : desc(members.id), desc(members.id)];
+  // 积分/余额不在 members 表上（在账户子表），按子表余额子查询排序；无账户记录按 0 与映射口径一致（子查询为 null 时排最后，实际均有账户行）
+  const orderBy = [
+    q.sortBy === 'pointBalance'
+      ? sql`${direction(sql`(select balance from member_point_accounts where member_id = ${members.id})`)} nulls last`
+      : q.sortBy === 'walletBalance'
+        ? sql`${direction(sql`(select balance from member_wallets where member_id = ${members.id})`)} nulls last`
+        : q.sortBy
+          ? sql`${direction(members.createdAt)} nulls last`
+          : desc(members.id),
+    desc(members.id),
+  ];
   return buildListResult({
     page: q.page,
     pageSize: q.pageSize,

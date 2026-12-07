@@ -131,7 +131,7 @@ export const paymentLedgerAccountListQuery = paginationQuery.extend({
 });
 
 export const paymentFundReservationListQuery = paginationQuery.extend({
-  sortBy: z.enum(['createdAt', 'expiresAt']).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortBy: z.enum(['createdAt', 'expiresAt', 'amount', 'finalizedAt']).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   accountId: idQuery(),
   status: queryEnum(PAYMENT_FUND_RESERVATION_STATUSES),

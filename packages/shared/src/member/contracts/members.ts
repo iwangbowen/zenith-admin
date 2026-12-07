@@ -102,7 +102,7 @@ export type MemberOverview = z.infer<typeof memberOverviewSchema>;
 
 // ─── 契约（后台） ────────────────────────────────────────────────────────────
 
-export const memberSortFields = ['createdAt'] as const;
+export const memberSortFields = ['createdAt', 'pointBalance', 'walletBalance'] as const;
 
 export const memberListQuery = paginationQuery.extend({
   sortBy: z.enum(memberSortFields).optional().meta({ description: '排序字段，默认按会员 ID 倒序' }),

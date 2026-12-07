@@ -158,7 +158,7 @@ export const fileListQuery = paginationQuery.extend({
   provider: queryEnum(FILE_STORAGE_PROVIDERS),
   fileType: queryEnum(FILE_TYPE_FILTERS),
   ...dateRangeQuery('上传时间'),
-  sortBy: z.enum(['size', 'createdAt']).optional().meta({ description: '排序字段，默认按上传时间' }),
+  sortBy: z.enum(['size', 'createdAt', 'name']).optional().meta({ description: '排序字段，默认按上传时间' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
 });
 

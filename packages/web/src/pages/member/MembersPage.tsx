@@ -266,8 +266,8 @@ export default function MembersPage() {
       })),
       popoverWidth: 160,
     }),
-    { title: '积分', dataIndex: 'pointBalance', width: 90, align: 'right', render: (v?: number) => v ?? 0 },
-    { title: '余额(元)', dataIndex: 'walletBalance', width: 100, align: 'right', render: (v?: number) => ((v ?? 0) / 100).toFixed(2) },
+    { title: '积分', dataIndex: 'pointBalance', width: 90, align: 'right', ...sortColumn('pointBalance'), render: (v?: number) => v ?? 0 },
+    { title: '余额(元)', dataIndex: 'walletBalance', width: 100, align: 'right', ...sortColumn('walletBalance'), render: (v?: number) => ((v ?? 0) / 100).toFixed(2) },
     { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',

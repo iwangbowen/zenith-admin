@@ -539,7 +539,7 @@ export const workflowMyInstanceListQuery = paginationQuery.extend({
   definitionId: idQuery(),
 });
 
-export const workflowPendingMineSortFields = ['createdAt'] as const;
+export const workflowPendingMineSortFields = ['createdAt', 'priority'] as const;
 
 export const workflowPendingMineQuery = paginationQuery.extend({
   sortBy: z.enum(workflowPendingMineSortFields).optional().meta({ description: '排序字段，默认按优先级与提交时间倒序' }),

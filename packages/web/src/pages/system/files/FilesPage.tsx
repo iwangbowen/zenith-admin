@@ -195,9 +195,9 @@ export default function FilesPage() {
   const handleTableChange: TableProps<ManagedFile>['onChange'] = ({ extra, sorter }) => {
     if (extra?.changeType !== 'sorter' || !sorter) return;
     const { dataIndex, sortOrder } = sorter;
-    if (dataIndex !== 'size' && dataIndex !== 'createdAt') return;
+    if (dataIndex !== 'size' && dataIndex !== 'createdAt' && dataIndex !== 'originalName') return;
     const order = sortOrder === 'ascend' ? 'asc' : sortOrder === 'descend' ? 'desc' : undefined;
-    setFileSort(order ? { sortBy: dataIndex, sortOrder: order } : {});
+    setFileSort(order ? { sortBy: dataIndex === 'originalName' ? 'name' : dataIndex, sortOrder: order } : {});
     resetPage();
   };
   const columnSortOrder = (field: NonNullable<FileListParams['sortBy']>) => {
@@ -397,6 +397,8 @@ export default function FilesPage() {
       title: '文件名',
       dataIndex: 'originalName',
       minWidth: 220,
+      sorter: true,
+      sortOrder: columnSortOrder('name'),
       ellipsis: { showTitle: false },
       render: (name: string, record: ManagedFile) => {
         // 与操作列“预览”一致：仅可预览类型渲染为可点击

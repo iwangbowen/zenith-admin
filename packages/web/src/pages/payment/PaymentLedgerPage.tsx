@@ -239,7 +239,7 @@ export default function PaymentLedgerPage() {
 
   const accountSort = useServerTableSort(['createdAt'] as const);
   const journalSort = useServerTableSort(['postedAt'] as const);
-  const reservationSort = useServerTableSort(['createdAt', 'expiresAt'] as const);
+  const reservationSort = useServerTableSort(['createdAt', 'expiresAt', 'amount', 'finalizedAt'] as const);
   const defaultSearchParams: AccountSearchParams = { keyword: '', currency: undefined, status: undefined };
   const accountSearch = useListPage({
     defaults: defaultSearchParams,
@@ -586,14 +586,14 @@ export default function PaymentLedgerPage() {
     { title: '账本账户', dataIndex: 'accountId', width: 200, render: (value: number) => renderEllipsis(accountNameById.get(value) ?? `账户 #${value}`) },
     { title: '来源类型', dataIndex: 'sourceType', width: 140, render: renderEllipsis },
     { title: '来源标识', dataIndex: 'sourceId', width: 180, render: renderEllipsis },
-    { title: '金额', dataIndex: 'amount', width: 130, align: 'right', render: (value: string, record) => formatMinorAmount(value, record.currency) },
+    { title: '金额', dataIndex: 'amount', width: 130, align: 'right', ...reservationSort.sortColumn('amount'), render: (value: string, record) => formatMinorAmount(value, record.currency) },
     { title: '应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appNameById.get(value) ?? `应用 #${value}`) },
     { title: '商户配置', dataIndex: 'channelConfigId', width: 220, render: (value: number) => renderEllipsis(merchantNameById.get(value) ?? `配置 #${value}`) },
     { title: '币种', dataIndex: 'currency', width: 80 },
     { title: '创建原因', dataIndex: 'reason', minWidth: 180, render: renderEllipsis },
     { title: '处理原因', dataIndex: 'finalizationReason', width: 180, render: renderEllipsis },
     { ...dateTimeColumn('到期时间', 'expiresAt', { empty: '不限' }), ...reservationSort.sortColumn('expiresAt') },
-    dateTimeColumn('完成时间', 'finalizedAt'),
+    { ...dateTimeColumn('完成时间', 'finalizedAt'), ...reservationSort.sortColumn('finalizedAt') },
     { title: '版本', dataIndex: 'version', width: 80, align: 'right', render: (value: number) => `v${value}` },
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: (value: PaymentFundReservationStatus) => <Tag color={RESERVATION_STATUS_COLORS[value]}>{PAYMENT_FUND_RESERVATION_STATUS_LABELS[value]}</Tag> },
     createOperationColumn<PaymentFundReservation>({

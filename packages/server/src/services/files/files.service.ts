@@ -136,7 +136,7 @@ export async function readGeneratedManagedFile(id: string, tenantId: number | nu
 export async function listManagedFiles(query: QueryOutputOf<typeof fileContract.list> & { visibility?: FileVisibility }) {
   const user = currentUser();
   const { page, pageSize } = query;
-  const sortColumn = query.sortBy === 'size' ? managedFiles.size : managedFiles.createdAt;
+  const sortColumn = query.sortBy === 'size' ? managedFiles.size : query.sortBy === 'name' ? managedFiles.originalName : managedFiles.createdAt;
   const sortDirection = query.sortOrder === 'asc' ? asc : desc;
   const fileTypeCondition: SQL | undefined = query.fileType === 'image'
     ? like(managedFiles.mimeType, 'image/%')

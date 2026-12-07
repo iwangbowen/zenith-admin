@@ -163,7 +163,7 @@ export default function CouponsPage() {
     { title: '类型', dataIndex: 'type', width: 90, render: (v: CouponType) => <Tag color={v === 'amount' ? 'green' : 'blue'}>{COUPON_TYPE_LABELS[v]}</Tag> },
     { title: '面值', dataIndex: 'faceValue', ...sortColumn('faceValue'), width: 118, align: 'right', render: (_: number, r: Coupon) => renderFace(r) },
     { title: '门槛', dataIndex: 'threshold', ...sortColumn('threshold'), width: 118, align: 'right', render: renderThreshold },
-    { title: '已发/总量', dataIndex: 'totalQuantity', ...sortColumn('totalQuantity'), width: 132, align: 'right', render: (_: number, r: Coupon) => (
+    { title: '已发/总量', dataIndex: 'issuedQuantity', ...sortColumn('issuedQuantity'), width: 132, align: 'right', render: (_: number, r: Coupon) => (
       r.issuedQuantity > 0
         ? <Typography.Text link onClick={() => navigate(`/member/coupon-records?couponId=${r.id}`)}>{renderQuantity(r)}</Typography.Text>
         : renderQuantity(r)

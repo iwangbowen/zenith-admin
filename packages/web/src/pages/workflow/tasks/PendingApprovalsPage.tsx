@@ -230,6 +230,7 @@ export default function PendingApprovalsPage() {
       title: '优先级',
       dataIndex: 'priority',
       width: 80,
+      ...sortColumn('priority'),
       render: (v: PendingItem['priority']) => <WorkflowPriorityTag priority={v} />,
     },
     {

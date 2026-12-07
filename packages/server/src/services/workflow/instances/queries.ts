@@ -32,6 +32,8 @@ import { resolveUserNames } from '../../../lib/user-nicknames';
 
 /** 优先级排序：urgent > high > normal > low（用于审批/申请列表置顶加急） */
 const priorityRankOrder = sql`CASE ${workflowInstances.priority} WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END`;
+/** 优先级数值（low=1 … urgent=4）：表头排序时升序为低→高、降序为高→低，与数值字段语义一致 */
+const priorityValueOrder = sql`CASE ${workflowInstances.priority} WHEN 'urgent' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END`;
 
 /** 实例标题或流程名称模糊匹配条件（需联表 workflowDefinitions） */
 function titleOrDefinitionNameLike(keyword: string) {
@@ -207,9 +209,11 @@ export async function listPendingMine(query: QueryOutputOf<typeof workflowInstan
     withPagination(
       selectTaskJoinedInstanceRows()
         .where(where)
-        .orderBy(...(query.sortBy
-          ? [query.sortOrder === 'asc' ? asc(workflowTasks.createdAt) : desc(workflowTasks.createdAt), desc(workflowTasks.id)]
-          : [priorityRankOrder, desc(workflowTasks.createdAt), desc(workflowTasks.id)]))
+        .orderBy(...(query.sortBy === 'priority'
+          ? [query.sortOrder === 'asc' ? asc(priorityValueOrder) : desc(priorityValueOrder), desc(workflowTasks.createdAt), desc(workflowTasks.id)]
+          : query.sortBy
+            ? [query.sortOrder === 'asc' ? asc(workflowTasks.createdAt) : desc(workflowTasks.createdAt), desc(workflowTasks.id)]
+            : [priorityRankOrder, desc(workflowTasks.createdAt), desc(workflowTasks.id)]))
         .$dynamic(),
       page, pageSize,
     ),
