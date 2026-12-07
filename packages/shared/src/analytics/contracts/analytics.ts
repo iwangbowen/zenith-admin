@@ -112,6 +112,8 @@ export const analyticsDaysQuery = z.object({ days: daysQuery(365, 30) });
 export const analyticsScopedDaysQuery = analyticsDaysQuery.extend({ ...analyticsScopeQuery.shape });
 
 /** Web Vitals 性能看板：统一筛选 + 拆分维度 + 趋势指标 */
+export const analyticsPerfSortFields = ['count', 'p75', 'p90', 'p99'] as const;
+
 export const analyticsPerfQuery = z.object({
   days: daysQuery(365, 30),
   siteId: idQuery('站点 ID'),
@@ -121,6 +123,8 @@ export const analyticsPerfQuery = z.object({
   pagePath: z.string().max(256).optional().meta({ description: '按路由精确筛选' }),
   metric: queryEnum(ANALYTICS_PERF_METRICS).default('LCP').meta({ description: '拆分与趋势使用的指标' }),
   groupBy: queryEnum(ANALYTICS_PERF_GROUP_DIMENSIONS).default('route').meta({ description: '拆分维度' }),
+  sortBy: z.enum(analyticsPerfSortFields).optional().meta({ description: '性能分组排序字段，默认按样本量' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '性能分组排序方向，默认降序' }),
 });
 
 export const analyticsPagedDaysQuery = paginationQuery.extend({

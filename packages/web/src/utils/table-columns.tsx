@@ -26,13 +26,13 @@ type SortChange = Pick<TableChange, 'extra'> & {
 export function useServerTableSort<Field extends string>(fields: readonly Field[]) {
   const [sort, setSort] = useState<{ sortBy?: Field; sortOrder?: 'asc' | 'desc' }>({});
 
-  const changeSort = ({ extra, sorter }: SortChange, resetPage: () => void) => {
+  const changeSort = ({ extra, sorter }: SortChange, resetPage?: () => void) => {
     if (extra?.changeType !== 'sorter' || !sorter) return;
     const sortBy = enumValueOf(fields, sorter.dataIndex);
     if (!sortBy) return;
     const order = sorter.sortOrder === 'ascend' ? 'asc' : sorter.sortOrder === 'descend' ? 'desc' : undefined;
     setSort(order ? { sortBy, sortOrder: order } : {});
-    resetPage();
+    resetPage?.();
   };
 
   const sortColumn = useCallback((field: Field) => ({

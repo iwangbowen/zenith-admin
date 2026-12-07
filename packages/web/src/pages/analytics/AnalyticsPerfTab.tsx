@@ -8,6 +8,7 @@ import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { formatDurationMs } from '@/utils/format';
+import { useServerTableSort } from '@/utils/table-columns';
 import {
   ANALYTICS_DEVICE_TYPE_OPTIONS,
   ANALYTICS_ENVIRONMENT_OPTIONS,
@@ -16,6 +17,7 @@ import {
   ANALYTICS_PERF_METRIC_LABELS,
   ANALYTICS_PERF_METRIC_OPTIONS,
   ANALYTICS_PERF_METRICS,
+  analyticsPerfSortFields,
 } from '@zenith/shared/analytics';
 import type {
   AnalyticsDeviceType,
@@ -53,6 +55,7 @@ export default function AnalyticsPerfTab() {
 
   const [debouncedAppId] = useDebouncedValue(appId.trim(), { wait: 400 });
   const [debouncedRoute] = useDebouncedValue(route.trim(), { wait: 400 });
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsPerfSortFields);
 
   const query = useAnalyticsPerfStats({
     days,
@@ -63,6 +66,7 @@ export default function AnalyticsPerfTab() {
     deviceType,
     metric,
     groupBy,
+    ...sort,
   });
   const data = query.data;
   const items = data?.items ?? [];
@@ -87,22 +91,25 @@ export default function AnalyticsPerfTab() {
 
   const columns: ColumnProps<PerfGroupItem>[] = [
     { title: groupByLabel(groupBy), dataIndex: 'label', minWidth: 220, render: (value: string) => value || '—' },
-    { title: '样本量', dataIndex: 'count', width: 100 },
+    { title: '样本量', dataIndex: 'count', ...sortColumn('count'), width: 110 },
     {
       title: 'P75',
       dataIndex: 'p75',
+      ...sortColumn('p75'),
       width: 120,
       render: (value: number | null) => formatMetricValue(metric, value),
     },
     {
       title: 'P90',
       dataIndex: 'p90',
+      ...sortColumn('p90'),
       width: 120,
       render: (value: number | null) => formatMetricValue(metric, value),
     },
     {
       title: 'P99',
       dataIndex: 'p99',
+      ...sortColumn('p99'),
       width: 120,
       render: (value: number | null) => formatMetricValue(metric, value),
     },
@@ -114,9 +121,9 @@ export default function AnalyticsPerfTab() {
     },
     {
       title: '样本',
-      dataIndex: 'count',
+      key: 'sampleQuality',
       width: 100,
-      render: (value: number) => value < MIN_RELIABLE_SAMPLES ? <Tag color="orange" size="small">样本不足</Tag> : <Tag color="green" size="small">足够</Tag>,
+      render: (_value: unknown, row) => row.count < MIN_RELIABLE_SAMPLES ? <Tag color="orange" size="small">样本不足</Tag> : <Tag color="green" size="small">足够</Tag>,
     },
   ];
 
@@ -210,12 +217,13 @@ export default function AnalyticsPerfTab() {
         <LineChart {...chartSpec} options={chartOptions} height={280} />
       )}
 
-      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>{groupByLabel(groupBy)}</Typography.Title>
+      <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>{groupByLabel(groupBy)}（前 30）</Typography.Title>
       <ConfigurableTable
         bordered
         rowKey="key"
         loading={query.isFetching}
         columns={columns}
+        onChange={changeSort}
         dataSource={groups}
         onRefresh={() => void query.refetch()}
         refreshLoading={query.isFetching}

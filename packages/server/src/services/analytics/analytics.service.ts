@@ -1563,6 +1563,14 @@ export async function getPerfStats(q: QueryOutputOf<typeof analyticsContract.per
           ? sql<string>`${userEvents.environment}`
           : sql<string>`COALESCE(${userEvents.sdkVersion}, 'unknown')`;
 
+  const groupMetrics = {
+    count: sql<number>`COUNT(*)::int`,
+    p75: sql<number | null>`ROUND((PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+    p90: sql<number | null>`ROUND((PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+    p99: sql<number | null>`ROUND((PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
+  };
+  const groupOrder = q.sortOrder === 'asc' ? sql`ASC` : sql`DESC`;
+
   const [rows, groupRows, seriesRows] = await Promise.all([
     db
       .select({
@@ -1579,16 +1587,13 @@ export async function getPerfStats(q: QueryOutputOf<typeof analyticsContract.per
     db
       .select({
         key: groupExpr,
-        count: sql<number>`COUNT(*)::int`,
+        ...groupMetrics,
         avg: sql<number | null>`ROUND(AVG(${userEvents.metricValue})::numeric, 2)`,
-        p75: sql<number | null>`ROUND((PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
-        p90: sql<number | null>`ROUND((PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
-        p99: sql<number | null>`ROUND((PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY ${userEvents.metricValue}))::numeric, 2)`,
       })
       .from(userEvents)
       .where(buildWhere(baseWhere, eq(userEvents.metricName, q.metric)))
       .groupBy(groupExpr)
-      .orderBy(desc(sql`COUNT(*)`))
+      .orderBy(sql`${groupMetrics[q.sortBy ?? 'count']} ${groupOrder} NULLS LAST`, groupExpr)
       .limit(30),
     db
       .select({

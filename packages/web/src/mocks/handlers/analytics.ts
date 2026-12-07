@@ -916,8 +916,8 @@ export const analyticsHandlers = [
             ? ['生产环境', '预发环境']
             : ['v3.49.0', 'v3.48.2'];
     const groups = labels.map((label, index) => {
-      const count = rand(180, 1600) - index * 120;
-      const p75 = metric === 'CLS' ? 0.05 + index * 0.02 : rand(1200, 2800) + index * 260;
+      const count = 1_600 - index * 350;
+      const p75 = metric === 'CLS' ? 0.05 + index * 0.02 : 1_200 + index * 480;
       return {
         key: label,
         label,
@@ -929,6 +929,9 @@ export const analyticsHandlers = [
         rating: (index === 0 ? 'good' : index === 1 ? 'needs-improvement' : 'poor') as 'good' | 'needs-improvement' | 'poor',
       };
     });
+    const field = query.sortBy ?? 'count';
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    groups.sort((a, b) => direction * (a[field] - b[field]) || a.key.localeCompare(b.key));
     return ok({
       items: [
         { metricName: 'LCP', count: 1820, avg: 2180, p75: 2450, p90: 3200, p99: 4800, rating: 'needs-improvement' },
