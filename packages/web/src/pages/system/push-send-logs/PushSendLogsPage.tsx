@@ -28,7 +28,8 @@ import {
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar } from '@/components/list-page';
 import { StatusSelect } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { pushSendLogSortFields } from '@zenith/shared/messaging';
 import { shortDate } from '@/utils/date';
 import { usePushSendLogList, usePushSendLogStats } from '@/hooks/queries/push';
 import { SEND_LOG_STATUS_OPTIONS } from '../send-log-constants';
@@ -108,9 +109,11 @@ function PushStatsSection() {
 }
 
 export default function PushSendLogsPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(pushSendLogSortFields);
   const page = useListPage({
     contract: pushSendLogContract,
     useList: usePushSendLogList,
+    extraQuery: sort,
   });
   const { tableProps } = page;
 
@@ -152,8 +155,8 @@ export default function PushSendLogsPage() {
       },
     },
     { title: '错误信息', dataIndex: 'errorMsg', width: 220, render: renderEllipsis },
-    dateTimeColumn('发送时间', 'sentAt'),
-    createdAtColumn,
+    { ...dateTimeColumn('发送时间', 'sentAt'), ...sortColumn('sentAt') },
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 80, fixed: 'right',
       render: (v: SendStatus) => <SendStatusTag value={v} />,
@@ -180,6 +183,7 @@ export default function PushSendLogsPage() {
       <ConfigurableTable<PushSendLog>
         columns={columns}
         empty="暂无推送记录"
+        onChange={(change) => changeSort(change, () => page.setPage(1))}
         {...tableProps}
       />
     </div>

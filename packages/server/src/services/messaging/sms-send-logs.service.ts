@@ -1,4 +1,4 @@
-import { and, eq, desc } from 'drizzle-orm';
+import { and, asc, eq, desc } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
@@ -45,7 +45,9 @@ export async function listSmsSendLogs(q: QueryOutputOf<typeof smsSendLogContract
         .leftJoin(smsConfigs, eq(smsSendLogs.configId, smsConfigs.id))
         .leftJoin(users, eq(smsSendLogs.userId, users.id))
         .where(where)
-        .orderBy(desc(smsSendLogs.id))
+        .orderBy(...(q.sortBy
+          ? [q.sortOrder === 'asc' ? asc(smsSendLogs[q.sortBy]) : desc(smsSendLogs[q.sortBy]), desc(smsSendLogs.id)]
+          : [desc(smsSendLogs.id)]))
         .$dynamic(),
       q.page,
       q.pageSize,

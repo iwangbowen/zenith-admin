@@ -42,7 +42,10 @@ export const apiAccessLogsHandlers = [
       if (query.maxDurationMs != null && (row.durationMs == null || row.durationMs > query.maxDurationMs)) return false;
       return true;
     });
-    list.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    if (query.sortBy === 'durationMs') list.sort((a, b) => direction * ((a.durationMs ?? 0) - (b.durationMs ?? 0)) || b.id - a.id);
+    else if (query.sortBy === 'createdAt') list.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);
+    else list.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
     // Parse through the summary schema so Demo cannot accidentally expose detail payloads in a list.
     return ok(paginate(list.map((row) => apiAccessLogListItemSchema.parse(row))));
   }),

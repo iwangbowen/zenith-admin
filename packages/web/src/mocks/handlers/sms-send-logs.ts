@@ -17,6 +17,10 @@ export const smsSendLogsHandlers = [
       if (query.source && l.source !== query.source) return false;
       return true;
     });
+    if (query.sortBy === 'sentAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => direction * (a.sentAt ?? '').localeCompare(b.sentAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(filtered));
   }),
 

@@ -1,7 +1,7 @@
 /**
  * App 推送发送记录（追加型日志,回执回调更新送达状态）。
  */
-import { and, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import { pushSendLogSchema, type PushDeliveryStatus, type PushProvider, type PushSendLogStats, type pushSendLogContract } from '@zenith/shared/messaging';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
@@ -38,7 +38,9 @@ export async function listPushSendLogs(q: QueryOutputOf<typeof pushSendLogContra
       const rows = await db.query.pushSendLogs.findMany({
         where,
         with: { app: { columns: { name: true } } },
-        orderBy: desc(pushSendLogs.id),
+        orderBy: q.sortBy
+          ? [q.sortOrder === 'asc' ? asc(pushSendLogs[q.sortBy]) : desc(pushSendLogs[q.sortBy]), desc(pushSendLogs.id)]
+          : desc(pushSendLogs.id),
         limit: pageSize,
         offset: pageOffset(page, pageSize),
       });

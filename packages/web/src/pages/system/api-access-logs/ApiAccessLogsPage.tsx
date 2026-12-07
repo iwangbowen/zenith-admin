@@ -17,18 +17,21 @@ import { ClearLogsButtons } from '@/components/logs/ClearLogsControl';
 import { clearLogsTarget } from '@/hooks/useClearLogs';
 import { confirmDanger } from '@/utils/confirm';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { copyableNoColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { copyableNoColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { apiAccessLogSortFields } from '@zenith/shared/platform';
 import { ApiAccessLogDetailSheet } from './ApiAccessLogDetailSheet';
 
 const METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'].map((value) => ({ value, label: value }));
 
 export default function ApiAccessLogsPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(apiAccessLogSortFields);
   const [detailId, setDetailId] = useState<number>();
   const { hasPermission } = usePermission();
   const cleanLogsMutation = useCleanApiAccessLogs();
   const page = useListPage({
     contract: apiAccessLogContract,
     useList: useApiAccessLogList,
+    extraQuery: sort,
     pageSize: 20,
     table: { empty: '暂无 API 访问记录' },
   });
@@ -59,7 +62,7 @@ export default function ApiAccessLogsPage() {
     { title: '耗时', dataIndex: 'durationMs', width: 100, align: 'right', render: (v: number | null) => v == null ? '—' : `${v} ms` },
     { title: 'IP 地址', dataIndex: 'ip', width: 145, render: (v: string | null) => v ?? '—' },
     copyableNoColumn<ApiAccessLogListItem>('关联 ID', 'correlationId', { width: 300 }),
-    dateTimeColumn('请求时间', 'createdAt'),
+    { ...dateTimeColumn('请求时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<ApiAccessLogListItem>({ width: 90, desktopInlineKeys: ['detail'], actions: (row) => [{ key: 'detail', label: '详情', onClick: () => setDetailId(row.id) }] }),
   ], []);
 
@@ -99,7 +102,11 @@ export default function ApiAccessLogsPage() {
         filterTitle="API 访问日志筛选"
         actionTitle="日志操作"
       />
-      <ConfigurableTable<ApiAccessLogListItem> columns={columns} {...page.tableProps} />
+      <ConfigurableTable<ApiAccessLogListItem>
+        columns={columns}
+        onChange={(change) => changeSort(change, () => page.setPage(1))}
+        {...page.tableProps}
+      />
       <ApiAccessLogDetailSheet id={detailId} onClose={() => setDetailId(undefined)} />
     </div>
   );

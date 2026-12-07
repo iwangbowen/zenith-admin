@@ -6,7 +6,7 @@
  * `impersonation_sessions` 记录审计事实（谁 / 模拟了谁 / 原因 / 模式 / 起止 / 结束方式），
  * 并作为鉴权中间件的权威兜底（已结束 / 已到期的记录让令牌立即失效，不依赖 Redis 黑名单存活）。
  */
-import { and, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { impersonationContract, impersonationSessionSchema, type ImpersonationState, type SessionClientKind, type StartImpersonationInput } from '@zenith/shared/identity';
@@ -240,7 +240,11 @@ export async function listImpersonationSessions(q: QueryOutputOf<typeof imperson
     count: () => db.$count(impersonationSessions, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select().from(impersonationSessions).where(where).orderBy(desc(impersonationSessions.startedAt), desc(impersonationSessions.id)).$dynamic(),
+        db.select().from(impersonationSessions).where(where)
+          .orderBy(...(q.sortBy
+            ? [q.sortOrder === 'asc' ? asc(impersonationSessions[q.sortBy]) : desc(impersonationSessions[q.sortBy]), desc(impersonationSessions.id)]
+            : [desc(impersonationSessions.startedAt), desc(impersonationSessions.id)]))
+          .$dynamic(),
         page,
         pageSize,
       );

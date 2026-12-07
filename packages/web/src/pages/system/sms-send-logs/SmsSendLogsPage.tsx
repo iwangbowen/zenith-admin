@@ -8,7 +8,8 @@ import ExportButton from '@/components/ExportButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '../../../utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
+import { smsSendLogSortFields } from '@zenith/shared/messaging';
 import { useSmsTemplateList } from '@/hooks/queries/sms-templates';
 import {
   smsSendLogKeys,
@@ -31,6 +32,7 @@ interface TestSmsFormValues {
 }
 
 export default function SmsSendLogsPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(smsSendLogSortFields);
   const { hasPermission: can } = usePermission();
 
   interface SearchParams { keyword: string; phone: string; filterStatus?: SendStatus; filterSource?: SendSource }
@@ -40,12 +42,14 @@ export default function SmsSendLogsPage() {
     bindKeyword,
     handleSearch,
     handleReset,
+    setPage,
     tableProps,
     filterQuery,
   } = useListPage({
     defaults: defaultSearchParams,
     listKey: smsSendLogKeys.lists,
     useList: useSmsSendLogList,
+    extraQuery: sort,
     toQuery: (s) => ({ keyword: s.keyword, phone: s.phone, status: s.filterStatus, source: s.filterSource }),
   });
 
@@ -76,7 +80,7 @@ export default function SmsSendLogsPage() {
     { title: '内容', dataIndex: 'content', render: renderEllipsis },
     sendLogSourceColumn<SmsSendLog>(),
     sendLogOperatorColumn<SmsSendLog>(),
-    dateTimeColumn('发送时间', 'sentAt'),
+    { ...dateTimeColumn('发送时间', 'sentAt'), ...sortColumn('sentAt') },
     sendLogErrorColumn<SmsSendLog>(),
     sendLogStatusColumn<SmsSendLog>(),
     createOperationColumn<SmsSendLog>({
@@ -115,6 +119,7 @@ export default function SmsSendLogsPage() {
 
       <ConfigurableTable<SmsSendLog>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...tableProps}
       />
 

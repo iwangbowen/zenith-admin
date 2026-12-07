@@ -36,7 +36,11 @@ export type EmailSendResult = z.infer<typeof emailSendResultSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const emailSendLogSortFields = ['sentAt', 'createdAt'] as const;
+
 export const emailSendLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(emailSendLogSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('主题'),
   toEmail: keywordQuery('收件邮箱'),
   status: queryEnum(SEND_STATUSES),

@@ -16,7 +16,8 @@ import { useForceEndImpersonation, useImpersonationList } from '@/hooks/queries/
 import { useListPage } from '@/hooks/useListPage';
 import { usePermission } from '@/hooks/usePermission';
 import { confirmDanger } from '@/utils/confirm';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { impersonationSortFields } from '@zenith/shared/identity';
 
 const STATUS_COLORS: Record<ImpersonationStatus, TagColor> = {
   active: 'orange',
@@ -24,10 +25,12 @@ const STATUS_COLORS: Record<ImpersonationStatus, TagColor> = {
 };
 
 export default function ImpersonationRecordsPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(impersonationSortFields);
   const { hasPermission } = usePermission();
   const page = useListPage({
     contract: impersonationContract,
     useList: useImpersonationList,
+    extraQuery: sort,
     table: { empty: '暂无模拟登录记录' },
   });
   const forceEndMutation = useForceEndImpersonation();
@@ -56,8 +59,8 @@ export default function ImpersonationRecordsPage() {
     { title: '原因', dataIndex: 'reason', minWidth: 220, render: renderEllipsis },
     { title: 'IP 地址', dataIndex: 'ip', width: 130, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
     { title: '地点', dataIndex: 'location', width: 150, render: (v: string | null) => renderEllipsis(v ?? EMPTY_PLACEHOLDER) },
-    dateTimeColumn('开始时间', 'startedAt'),
-    dateTimeColumn('到期时间', 'expiresAt'),
+    { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
+    { ...dateTimeColumn('到期时间', 'expiresAt'), ...sortColumn('expiresAt') },
     dateTimeColumn('结束时间', 'endedAt', { empty: EMPTY_PLACEHOLDER }),
     {
       title: '结束方式',
@@ -93,7 +96,11 @@ export default function ImpersonationRecordsPage() {
         filters={['keyword', 'status', ['startTime', 'endTime']]}
         filterTitle="模拟登录记录筛选"
       />
-      <ConfigurableTable<ImpersonationSession> columns={columns} {...page.tableProps} />
+      <ConfigurableTable<ImpersonationSession>
+        columns={columns}
+        onChange={(change) => changeSort(change, () => page.setPage(1))}
+        {...page.tableProps}
+      />
     </div>
   );
 }

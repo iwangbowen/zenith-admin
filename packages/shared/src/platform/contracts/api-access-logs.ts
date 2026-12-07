@@ -48,6 +48,8 @@ export type ApiAccessLog = z.infer<typeof apiAccessLogSchema>;
 export const apiAccessLogListItemSchema = apiAccessLogSchema.omit({ queryParams: true, requestBody: true, userAgent: true, errorMessage: true }).meta({ id: 'ApiAccessLogListItem' });
 export type ApiAccessLogListItem = z.infer<typeof apiAccessLogListItemSchema>;
 
+export const apiAccessLogSortFields = ['createdAt', 'durationMs'] as const;
+
 export const apiAccessLogListQuery = paginationQuery.extend({
   userId: idQuery(),
   deviceId: idQuery(),
@@ -71,6 +73,8 @@ export const apiAccessLogListQuery = paginationQuery.extend({
   ...dateRangeQuery('请求时间'),
   minDurationMs: z.coerce.number().int().nonnegative().optional(),
   maxDurationMs: z.coerce.number().int().nonnegative().optional(),
+  sortBy: z.enum(apiAccessLogSortFields).optional().meta({ description: '排序字段，默认按请求时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
 });
 
 export const apiAccessLogContract = defineContract('/api/api-access-logs', {

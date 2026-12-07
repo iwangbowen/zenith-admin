@@ -126,6 +126,10 @@ export const pushHandlers = [
     }
     if (query.provider) list = list.filter((l) => l.provider === query.provider);
     if (query.status) list = list.filter((l) => l.status === query.status);
+    if (query.sortBy === 'sentAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.sentAt ?? '').localeCompare(b.sentAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
 

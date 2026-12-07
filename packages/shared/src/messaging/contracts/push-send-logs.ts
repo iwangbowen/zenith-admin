@@ -51,7 +51,11 @@ export type PushSendLogStats = z.infer<typeof pushSendLogStatsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const pushSendLogSortFields = ['sentAt', 'createdAt'] as const;
+
 export const pushSendLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(pushSendLogSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('标题 / 内容 / 事件 key', { description: '按标题 / 内容 / 事件 key 模糊匹配', max: 256 }),
   provider: queryEnum(PUSH_PROVIDERS),
   status: queryEnum(SEND_STATUSES),

@@ -42,7 +42,11 @@ export type SmsSendResult = z.infer<typeof smsSendResultSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const smsSendLogSortFields = ['sentAt', 'createdAt'] as const;
+
 export const smsSendLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(smsSendLogSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('内容'),
   phone: keywordQuery('手机号'),
   provider: queryEnum(SMS_PROVIDERS),

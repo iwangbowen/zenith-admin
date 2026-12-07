@@ -6,7 +6,8 @@ import ExportButton from '@/components/ExportButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '../../../utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
+import { emailSendLogSortFields } from '@zenith/shared/messaging';
 import { useEmailTemplateList } from '@/hooks/queries/email-templates';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -32,6 +33,7 @@ interface TestEmailFormValues {
 }
 
 export default function EmailSendLogsPage() {
+  const { sort, sortColumn, changeSort } = useServerTableSort(emailSendLogSortFields);
   const { hasPermission: can } = usePermission();
 
   interface SearchParams { keyword: string; toEmail: string; filterStatus?: SendStatus; filterSource?: SendSource }
@@ -41,12 +43,14 @@ export default function EmailSendLogsPage() {
     bindKeyword,
     handleSearch,
     handleReset,
+    setPage,
     tableProps,
     filterQuery,
   } = useListPage({
     defaults: defaultSearchParams,
     listKey: emailSendLogKeys.lists,
     useList: useEmailSendLogList,
+    extraQuery: sort,
     toQuery: (s) => ({ keyword: s.keyword, toEmail: s.toEmail, status: s.filterStatus, source: s.filterSource }),
   });
 
@@ -75,7 +79,7 @@ export default function EmailSendLogsPage() {
     sendLogSourceColumn<EmailSendLog>(),
     sendLogOperatorColumn<EmailSendLog>(),
     { title: 'IP', dataIndex: 'ip', width: 130, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
-    dateTimeColumn('发送时间', 'sentAt'),
+    { ...dateTimeColumn('发送时间', 'sentAt'), ...sortColumn('sentAt') },
     sendLogErrorColumn<EmailSendLog>(),
     sendLogStatusColumn<EmailSendLog>(),
     createOperationColumn<EmailSendLog>({
@@ -114,6 +118,7 @@ export default function EmailSendLogsPage() {
 
       <ConfigurableTable<EmailSendLog>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...tableProps}
       />
 

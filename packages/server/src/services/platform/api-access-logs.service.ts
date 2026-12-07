@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { apiAccessLogContract, apiAccessLogSchema, apiAccessLogListItemSchema } from '@zenith/shared/platform';
@@ -65,7 +65,15 @@ export async function listApiAccessLogs(q: QueryOutputOf<typeof apiAccessLogCont
     page: q.page,
     pageSize: q.pageSize,
     count: () => db.$count(apiAccessLogs, where),
-    rows: () => withPagination(db.select(apiAccessLogSummaryColumns).from(apiAccessLogs).where(where).orderBy(desc(apiAccessLogs.createdAt), desc(apiAccessLogs.id)).$dynamic(), q.page, q.pageSize),
+    rows: () => withPagination(
+      db.select(apiAccessLogSummaryColumns).from(apiAccessLogs).where(where)
+        .orderBy(...(q.sortBy
+          ? [q.sortOrder === 'asc' ? asc(apiAccessLogs[q.sortBy]) : desc(apiAccessLogs[q.sortBy]), desc(apiAccessLogs.id)]
+          : [desc(apiAccessLogs.createdAt), desc(apiAccessLogs.id)]))
+        .$dynamic(),
+      q.page,
+      q.pageSize,
+    ),
     map: mapApiAccessLogSummary,
   });
 }

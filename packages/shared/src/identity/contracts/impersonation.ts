@@ -60,7 +60,11 @@ export type ImpersonationStartResult = z.infer<typeof impersonationStartResultSc
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const impersonationSortFields = ['startedAt', 'expiresAt'] as const;
+
 export const impersonationListQuery = paginationQuery.extend({
+  sortBy: z.enum(impersonationSortFields).optional().meta({ description: '排序字段，默认按开始时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('操作人 / 目标用户 / 原因'),
   status: queryEnum(IMPERSONATION_STATUSES, { description: '状态；空 = 全部', options: IMPERSONATION_STATUS_OPTIONS }),
   ...dateRangeQuery('开始时间'),

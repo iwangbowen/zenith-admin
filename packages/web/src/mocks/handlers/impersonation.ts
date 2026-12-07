@@ -111,6 +111,9 @@ export const impersonationHandlers = [
   mock(impersonationContract.list, ({ query, ok, paginate }) => {
     const list = filterByKeyword(mockImpersonationSessions, query.keyword, [(r) => r.impersonatorName, (r) => r.targetUsername, (r) => r.reason])
       .filter((r) => matchesFilter(r.status, query.status) && withinDateRange(r.startedAt, query.startTime, query.endTime));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    if (query.sortBy === 'startedAt') list.sort((a, b) => direction * a.startedAt.localeCompare(b.startedAt) || b.id - a.id);
+    else if (query.sortBy === 'expiresAt') list.sort((a, b) => direction * a.expiresAt.localeCompare(b.expiresAt) || b.id - a.id);
     return ok(paginate(list));
   }),
 
