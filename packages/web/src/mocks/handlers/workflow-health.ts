@@ -2,6 +2,7 @@ import { summarizeWorkflowHealth, workflowHealthContract, type WorkflowHealthIss
 import { mock } from '@/mocks/utils/contract';
 import { mockWorkflowInstances, mockWorkflowTasks } from '@/mocks/data/workflow';
 import { mockDateTime } from '@/mocks/utils/date';
+import { matchesFilter } from '@/mocks/utils/filter';
 
 function minutesAgoText(minutes: number): string {
   const d = new Date(Date.now() - minutes * 60_000);
@@ -10,7 +11,7 @@ function minutesAgoText(minutes: number): string {
 }
 
 export const workflowHealthHandlers = [
-  mock(workflowHealthContract.summary, ({ query, ok }) => {
+  mock(workflowHealthContract.summary, ({ query, ok, paginate }) => {
     const thresholdMinutes = query.thresholdMinutes ?? 30;
     const issues: WorkflowHealthIssue[] = [];
     for (const task of mockWorkflowTasks) {
@@ -36,6 +37,9 @@ export const workflowHealthHandlers = [
         });
       }
     }
-    return ok(summarizeWorkflowHealth(issues, { thresholdMinutes, checkedAt: mockDateTime() }));
+    const filtered = issues.filter(issue => matchesFilter(issue.type, query.type) && matchesFilter(issue.severity, query.severity));
+    const summary = summarizeWorkflowHealth(filtered, { thresholdMinutes, checkedAt: mockDateTime() }, query);
+    const { list, page, pageSize, total } = paginate(summary.issues);
+    return ok({ ...summary, issues: list, page, pageSize, total, truncated: total > pageSize });
   }),
 ];

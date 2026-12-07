@@ -71,7 +71,7 @@ import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { usePagination } from '@/hooks/usePagination';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useErrorGroupSort } from '@/hooks/useErrorGroupSort';
+import { errorGroupSortFields } from '@zenith/shared/analytics';
 import { usePermission } from '@/hooks/usePermission';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
@@ -96,7 +96,7 @@ import {
   useUpdateFrontendErrorGroup,
 } from '@/hooks/queries/analytics';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { toUserOptions } from '@/hooks/queries/users';
 import { formatBytes } from '@zenith/shared/core';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -295,7 +295,7 @@ export default function FrontendErrorsPage() {
     keyword: submittedIssueFilters.keyword.trim(),
     environment: submittedIssueFilters.environment,
   });
-  const { sort, sortColumn, onSortChange } = useErrorGroupSort(issueSearch.resetPage);
+  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields);
   const groupsQuery = useFrontendErrorGroups({
     page: groupPage,
     pageSize: groupPageSize,
@@ -772,7 +772,7 @@ export default function FrontendErrorsPage() {
 
           <ConfigurableTable<ErrorGroup>
             columns={issueColumns}
-            onChange={onSortChange}
+            onChange={(change) => changeSort(change, issueSearch.resetPage)}
             {...listTableProps(groupsQuery, {
               pagination: buildGroupPagination,
               rowSelection,

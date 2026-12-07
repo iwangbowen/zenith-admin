@@ -8,9 +8,8 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import ExportButton from '@/components/ExportButton';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useServerTableSort } from '@/hooks/useServerTableSort';
 import { usePermission } from '@/hooks/usePermission';
 import {
   paymentDisputeKeys,
@@ -61,7 +60,7 @@ export default function PaymentDisputesPage() {
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
     route: enumValueOf(PAYMENT_DISPUTE_ROUTES, submittedParams.route),
   });
-  const { sort, sortColumn, changeSort } = useServerTableSort<PaymentDispute, typeof paymentDisputeSortFields[number]>(paymentDisputeSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentDisputeSortFields);
   const listQuery = usePaymentDisputeList({ page, pageSize, ...filterQuery, ...sort });
   const statsQuery = usePaymentDisputeStats();
   const stats = statsQuery.data ?? null;

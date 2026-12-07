@@ -1,13 +1,16 @@
-import type { WorkflowHealthIssue, WorkflowHealthSummary } from './contracts/health';
+import type { WorkflowHealthIssue, WorkflowHealthSort, WorkflowHealthSummary } from './contracts/health';
 import { WORKFLOW_HEALTH_ISSUE_TYPES } from './constants';
 import type { WorkflowEngineDefinitionSnapshot, WorkflowEngineIntrospection, WorkflowEngineOutboxEvent, WorkflowEngineQueueSnapshot, WorkflowEngineRuntimeIssue, WorkflowEngineRuntimeTask, WorkflowEngineTriggerExecution } from './contracts/engine';
 import type { WorkflowEngineComponentStatus, WorkflowEngineQueueKey } from './types';
 
-/** 巡检问题排序：critical 优先，其后按滞留时长倒序（返回新数组） */
-export function sortWorkflowHealthIssues(issues: readonly WorkflowHealthIssue[]): WorkflowHealthIssue[] {
+/** 巡检问题默认严重优先，其后按滞留时长倒序（返回新数组）。 */
+export function sortWorkflowHealthIssues(issues: readonly WorkflowHealthIssue[], { sortBy, sortOrder }: WorkflowHealthSort = {}): WorkflowHealthIssue[] {
+  const direction = sortOrder === 'asc' ? 1 : -1;
   return [...issues].sort((a, b) => {
-    const severity = (b.severity === 'critical' ? 1 : 0) - (a.severity === 'critical' ? 1 : 0);
-    return severity || b.ageMinutes - a.ageMinutes;
+    const severity = Number(a.severity === 'critical') - Number(b.severity === 'critical');
+    const age = a.ageMinutes - b.ageMinutes;
+    const selected = sortBy === 'ageMinutes' ? age : sortBy === 'severity' ? severity : 0;
+    return direction * selected || -severity || -age || a.id.localeCompare(b.id);
   });
 }
 
@@ -18,8 +21,9 @@ export function sortWorkflowHealthIssues(issues: readonly WorkflowHealthIssue[])
 export function summarizeWorkflowHealth(
   issues: readonly WorkflowHealthIssue[],
   meta: { thresholdMinutes: number; checkedAt: string },
+  sort?: WorkflowHealthSort,
 ): WorkflowHealthSummary {
-  const sorted = sortWorkflowHealthIssues(issues);
+  const sorted = sortWorkflowHealthIssues(issues, sort);
   const critical = sorted.filter((issue) => issue.severity === 'critical').length;
   return {
     healthy: sorted.length === 0,

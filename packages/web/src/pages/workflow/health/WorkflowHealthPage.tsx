@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Button, Card, Descriptions, Modal, Select, SideSheet, Table, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { useNavigate } from 'react-router';
-import { usePagination } from '@/hooks/usePagination';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { WORKFLOW_HEALTH_ISSUE_TYPE_LABELS, WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS, workflowTaskContract, type WorkflowHealthIssue, type WorkflowHealthSummary } from '@zenith/shared/workflow';
+import { WORKFLOW_HEALTH_ISSUE_TYPE_LABELS, WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS, workflowHealthSortFields, workflowTaskContract, type WorkflowHealthIssue, type WorkflowHealthSummary } from '@zenith/shared/workflow';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
@@ -12,7 +11,7 @@ import { useWorkflowHealthSummary, workflowHealthKeys } from '@/hooks/queries/wo
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useApiMutation } from '@/lib/contract-query';
 import { FilterSelect } from '@/components/search-filters';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -38,17 +37,17 @@ export default function WorkflowHealthPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('active');
   const [selectedIssue, setSelectedIssue] = useState<WorkflowHealthIssue | null>(null);
-  const { page, pageSize, buildPagination } = usePagination();
   const { hasPermission } = usePermission();
   const [issueType, setIssueType] = useState<WorkflowHealthIssue['type'] | undefined>();
   // 等待阈值走「草稿 → 查询」并回源健康汇总；问题类型为即时本地过滤，重置时一并清空
-  const { bind, submittedParams, handleSearch, handleReset } = useListSearch<{ thresholdMinutes: number }>({
+  const { bind, submittedParams, handleSearch, handleReset, page, pageSize, resetPage, buildPagination } = useListSearch<{ thresholdMinutes: number }>({
     defaults: { thresholdMinutes: 30 },
     listKey: workflowHealthKeys.all,
     onReset: () => setIssueType(undefined),
   });
   const [detailInstanceId, setDetailInstanceId] = useState<number | null>(null);
-  const summaryQuery = useWorkflowHealthSummary({ thresholdMinutes: submittedParams.thresholdMinutes, type: issueType, page, pageSize });
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowHealthSortFields);
+  const summaryQuery = useWorkflowHealthSummary({ thresholdMinutes: submittedParams.thresholdMinutes, type: issueType, page, pageSize, ...sort });
   const data: WorkflowHealthSummary | null = summaryQuery.data ?? null;
 
   // 与任务监控同一入口：非 0 code（如催办限频）由 api() 抛错走全局提示
@@ -65,6 +64,7 @@ export default function WorkflowHealthPage() {
     {
       title: '级别',
       dataIndex: 'severity',
+      ...sortColumn('severity'),
       width: 90,
       render: (v: WorkflowHealthIssue['severity']) => (
         <Tag color={v === 'critical' ? 'red' : 'orange'} size="small">{v === 'critical' ? '严重' : '警告'}</Tag>
@@ -104,7 +104,7 @@ export default function WorkflowHealthPage() {
     { title: '任务', dataIndex: 'taskId', width: 90, render: (v: number | null) => v ? `#${v}` : EMPTY_PLACEHOLDER },
     { title: '节点', dataIndex: 'nodeName', width: 160, render: (_: unknown, row) => row.nodeName ?? row.nodeKey ?? EMPTY_PLACEHOLDER },
     { title: '状态', dataIndex: 'status', width: 110, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
-    { title: '等待时长', dataIndex: 'ageMinutes', width: 110, align: 'right', render: (v: number) => `${v} 分钟` },
+    { title: '等待时长', dataIndex: 'ageMinutes', ...sortColumn('ageMinutes'), width: 120, align: 'right', render: (v: number) => `${v} 分钟` },
     dateTimeColumn('创建时间', 'createdAt'),
     createOperationColumn<WorkflowHealthIssue>({
       width: 180,
@@ -153,7 +153,7 @@ export default function WorkflowHealthPage() {
               placeholder="全部问题类型"
               items={WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS}
               value={issueType}
-              onChange={setIssueType}
+              onChange={(value) => { setIssueType(value); resetPage(); }}
               width={220}
               prefix="问题类型"
             />
@@ -175,6 +175,7 @@ export default function WorkflowHealthPage() {
 
       <ConfigurableTable
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps({ ...summaryQuery, data: { list: data?.issues ?? [], total: data?.total ?? 0 } }, { pagination: buildPagination })}
       />
       </TabPane>

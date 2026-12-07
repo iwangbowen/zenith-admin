@@ -18,7 +18,7 @@ import { deleteAction, ListSearchToolbar } from '@/components/list-page';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { formatDateTime } from '@/utils/date';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import {
   downloadSslCertificate,
   useDeleteSslCertificates,
@@ -28,7 +28,6 @@ import {
   useUploadSslCertificate,
 } from '@/hooks/queries/ssl-certificates';
 import { useListPage } from '@/hooks/useListPage';
-import { useServerTableSort } from '@/hooks/useServerTableSort';
 import { EditFormModal } from '@/components/EditFormModal';
 
 const STATUS_COLORS: Record<SslCertificate['status'], 'green' | 'orange' | 'red' | 'grey'> = {
@@ -53,7 +52,7 @@ function renderDaysRemaining(daysRemaining: number | null) {
 
 export default function SslCertificatesPage() {
   const { hasPermission } = usePermission();
-  const { sort, sortColumn, changeSort } = useServerTableSort<SslCertificate, typeof sslCertificateSortFields[number]>(sslCertificateSortFields);
+  const { sort, sortColumn, changeSort } = useServerTableSort(sslCertificateSortFields);
   const page = useListPage({
     contract: sslCertificateContract,
     useList: useSslCertificateList,

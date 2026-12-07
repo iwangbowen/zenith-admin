@@ -284,7 +284,7 @@ export async function getWorkflowHealthSummary(thresholdMinutes = 30, options: {
   const unknownTaskIds = new Set(unknownJobs.map(row => row.job.taskId));
   const enriched = issues.filter(issue => issue.type === 'external_result_unknown' || !issue.taskId || !unknownTaskIds.has(issue.taskId)).map(issue => ({ ...issue, fingerprint: issue.id, ruleVersion: 'workflow-health-v2' }));
   const filtered = enriched.filter(issue => (!query.type || issue.type === query.type) && (!query.severity || issue.severity === query.severity));
-  const result = summarizeWorkflowHealth(filtered, { thresholdMinutes, checkedAt: formatDateTime(now) });
+  const result = summarizeWorkflowHealth(filtered, { thresholdMinutes, checkedAt: formatDateTime(now) }, query);
   const { page, pageSize } = query;
   return { ...result, scope: options.systemWide ? 'platform' : 'business', coverage: { instances: runningRows.length, tasks: taskRows.length, rules: WORKFLOW_HEALTH_ISSUE_TYPES.length, complete: true }, total: result.issues.length, page, pageSize, truncated: !options.allIssues && result.issues.length > pageSize, issues: options.allIssues ? result.issues : result.issues.slice((page - 1) * pageSize, page * pageSize) };
 }

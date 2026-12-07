@@ -4,10 +4,11 @@
  * 提供常用的预置列对象和 render 辅助函数，避免在每个页面重复手写。
  */
 /* eslint-disable react-refresh/only-export-components -- 纯工具模块（列工厂 / render 辅助 / 常量再导出），不导出组件 */
+import { useCallback, useState } from 'react';
 import { Popover, Tag, Typography } from '@douyinfe/semi-ui';
-import type { ColumnProps, Data } from '@douyinfe/semi-ui/lib/es/table';
+import type { ColumnProps, Data, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Check } from 'lucide-react';
-import { COMMON_STATUS_LABELS, getByPath } from '@zenith/shared/core';
+import { COMMON_STATUS_LABELS, enumValueOf, getByPath } from '@zenith/shared/core';
 import DateTimeText from '@/components/DateTimeText';
 import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagList';
 import { formatDate } from './date';
@@ -15,6 +16,32 @@ import { dateTimeSorter, enumSorter } from './table-sorters';
 import { EMPTY_PLACEHOLDER } from './empty-placeholder';
 
 export { EMPTY_PLACEHOLDER };
+
+type TableChange = Parameters<NonNullable<TableProps<Data>['onChange']>>[0];
+type SortChange = Pick<TableChange, 'extra'> & {
+  sorter?: Pick<NonNullable<TableChange['sorter']>, 'dataIndex' | 'sortOrder'>;
+};
+
+/** 将 Semi 表头事件转换为服务端排序参数，并在切换排序时回到第一页。 */
+export function useServerTableSort<Field extends string>(fields: readonly Field[]) {
+  const [sort, setSort] = useState<{ sortBy?: Field; sortOrder?: 'asc' | 'desc' }>({});
+
+  const changeSort = ({ extra, sorter }: SortChange, resetPage: () => void) => {
+    if (extra?.changeType !== 'sorter' || !sorter) return;
+    const sortBy = enumValueOf(fields, sorter.dataIndex);
+    if (!sortBy) return;
+    const order = sorter.sortOrder === 'ascend' ? 'asc' : sorter.sortOrder === 'descend' ? 'desc' : undefined;
+    setSort(order ? { sortBy, sortOrder: order } : {});
+    resetPage();
+  };
+
+  const sortColumn = useCallback((field: Field) => ({
+    sorter: true,
+    sortOrder: sort.sortBy === field ? (sort.sortOrder === 'asc' ? 'ascend' : 'descend') : false,
+  } as const), [sort]);
+
+  return { sort, sortColumn, changeSort };
+}
 
 /** 日期时间列（YYYY-MM-DD HH:mm:ss）统一宽度 */
 export const DATE_TIME_COLUMN_WIDTH = 180;

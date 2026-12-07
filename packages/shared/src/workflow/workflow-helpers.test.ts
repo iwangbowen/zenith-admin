@@ -150,4 +150,12 @@ describe('summarizeWorkflowHealth', () => {
     expect(summary.issues.map((i) => i.id)).toEqual(['c', 'b', 'e', 'd', 'f', 'a']);
     expect(summarizeWorkflowHealth([], { thresholdMinutes: 30, checkedAt: 'now' }).healthy).toBe(true);
   });
+
+  it('按指定列和方向排序，同值按严重度、等待时长和 ID 稳定排序', () => {
+    const ids = (rows: WorkflowHealthIssue[]) => rows.map((row) => row.id);
+    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'ageMinutes', sortOrder: 'asc' }))).toEqual(['e', 'b', 'a', 'f', 'd', 'c']);
+    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'ageMinutes', sortOrder: 'desc' }))).toEqual(['c', 'd', 'f', 'a', 'b', 'e']);
+    expect(ids(sortWorkflowHealthIssues(issues, { sortBy: 'severity', sortOrder: 'asc' }))).toEqual(['d', 'f', 'a', 'c', 'b', 'e']);
+    expect(ids(sortWorkflowHealthIssues([issues[0]!, { ...issues[0]!, id: '0' }]))).toEqual(['0', 'a']);
+  });
 });

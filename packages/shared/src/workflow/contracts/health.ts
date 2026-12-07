@@ -56,7 +56,11 @@ export type WorkflowHealthSummary = z.infer<typeof workflowHealthSummarySchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowHealthSortFields = ['ageMinutes', 'severity'] as const;
+
 export const workflowHealthQuery = z.object({
+  sortBy: z.enum(workflowHealthSortFields).optional().meta({ description: '排序字段，默认严重优先、等待时长倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(100),
   definitionId: idQuery(),
@@ -66,6 +70,8 @@ export const workflowHealthQuery = z.object({
   type: queryEnum(WORKFLOW_HEALTH_ISSUE_TYPES),
   thresholdMinutes: z.coerce.number().int().min(1).max(24 * 60).optional().meta({ description: '卡滞判定阈值（分钟），默认 30' }),
 });
+
+export type WorkflowHealthSort = Pick<z.output<typeof workflowHealthQuery>, 'sortBy' | 'sortOrder'>;
 
 export const workflowHealthContract = defineContract('/api/workflows/health', {
   summary: op.get('/', { access: { permission: 'workflow:health:view' }, query: workflowHealthQuery, response: workflowHealthSummarySchema, summary: '工作流健康巡检' }),

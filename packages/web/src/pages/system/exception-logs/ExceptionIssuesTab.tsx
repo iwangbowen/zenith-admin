@@ -22,11 +22,11 @@ import {
 } from '@/hooks/queries/exception-logs';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { useListSearch } from '@/hooks/useListSearch';
-import { useErrorGroupSort } from '@/hooks/useErrorGroupSort';
+import { errorGroupSortFields } from '@zenith/shared/analytics';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateTimeRangeForApi } from '@/utils/date';
-import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
 import { ExceptionEventDetailSheet } from './ExceptionEventDetailSheet';
 import { ExceptionIssueDetailSheet } from './ExceptionIssueDetailSheet';
 
@@ -68,7 +68,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
     keyword: submittedParams.keyword.trim(),
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
-  const { sort, sortColumn, onSortChange } = useErrorGroupSort(search.resetPage);
+  const { sort, sortColumn, changeSort } = useServerTableSort(errorGroupSortFields);
   const groupsQuery = useExceptionGroups({ page, pageSize, ...filterQuery, ...sort }, active);
   const overviewQuery = useExceptionOverview(OVERVIEW_DAYS, active);
   const overview = overviewQuery.data ?? null;
@@ -213,7 +213,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
 
       <ConfigurableTable<ErrorGroup>
         columns={columns}
-        onChange={onSortChange}
+        onChange={(change) => changeSort(change, search.resetPage)}
         {...listTableProps(groupsQuery, { pagination: buildPagination, rowSelection: canManage ? rowSelection : undefined })}
         empty="暂无服务端异常"
       />
