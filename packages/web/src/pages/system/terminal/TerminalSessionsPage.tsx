@@ -14,7 +14,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { useListSearch, useManualSearchLoading } from '@/hooks/useListSearch';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useTerminalPreferences } from './useTerminalPreferences';
 import { resolveTheme, toXtermTheme } from './themes';
 import {
@@ -23,6 +23,7 @@ import {
   useTerminalSessionList,
 } from '@/hooks/queries/terminal';
 import type { TerminalSession, TerminalSessionKind } from '@zenith/shared/ops';
+import { terminalSessionSortFields } from '@zenith/shared/ops';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -125,7 +126,7 @@ export default function TerminalSessionsPage() {
   interface SearchParams { keyword: string; kind?: TerminalSessionKind }
   const defaultSearchParams: SearchParams = { keyword: '', kind: undefined };
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     draftParams, bindKeyword, submittedParams, searchVersion,
     handleSearch, applySearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: terminalKeys.sessionLists });
@@ -140,7 +141,8 @@ export default function TerminalSessionsPage() {
     kind: submittedParams.kind,
   });
 
-  const listQuery = useTerminalSessionList({ page, pageSize, ...filterQuery }, { refetchInterval: autoRefresh ? 5000 : false });
+  const { sort, sortColumn, changeSort } = useServerTableSort(terminalSessionSortFields);
+  const listQuery = useTerminalSessionList({ page, pageSize, ...filterQuery, ...sort }, { refetchInterval: autoRefresh ? 5000 : false });
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
   const terminateMutation = useTerminateTerminalSession();
 
@@ -165,12 +167,13 @@ export default function TerminalSessionsPage() {
     {
       title: '字符网格',
       dataIndex: 'cols',
-      width: 140,
+      ...sortColumn('cols'),
+      width: 150,
       render: (_: number, r) => `${r.cols} 列 × ${r.rows} 行`,
     },
     dateTimeColumn('开始时间', 'startedAt'),
     {
-      title: '空闲', dataIndex: 'idleSeconds', width: 90, align: 'right',
+      title: '空闲', dataIndex: 'idleSeconds', ...sortColumn('idleSeconds'), width: 100, align: 'right',
       render: (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m`),
     },
     overflowTagColumn<TerminalSession>({
@@ -241,6 +244,7 @@ export default function TerminalSessionsPage() {
 
       <ConfigurableTable<TerminalSession>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { rowKey: 'sessionId', pagination: buildPagination, empty: '暂无活动终端会话', loadingMode: 'initial', manualLoading })}
       />
 

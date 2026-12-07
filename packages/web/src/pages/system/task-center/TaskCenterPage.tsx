@@ -5,7 +5,7 @@ import { Button, Descriptions, InputNumber, Modal, Select, SideSheet, Spin, Swit
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Eraser, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { enumValueOf } from '@zenith/shared/core';
-import { ASYNC_TASK_ITEM_STATUSES, ASYNC_TASK_STATUSES, isAsyncTaskTerminal } from '@zenith/shared/tasks';
+import { ASYNC_TASK_ITEM_STATUSES, ASYNC_TASK_STATUSES, asyncTaskSortFields, isAsyncTaskTerminal } from '@zenith/shared/tasks';
 import type { AsyncTask, AsyncTaskItem, AsyncTaskItemStatus, AsyncTaskStatus, AsyncTaskTypeMeta, AsyncTaskTypeStat } from '@zenith/shared/tasks';
 import { asyncTaskItemColumns, asyncTaskStatusColumn } from '@/components/async-task-columns';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -25,7 +25,7 @@ import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { ASYNC_TASK_STATUS_TAG_MAP as statusTagMap, asyncTaskRateColor as rateColor } from '@/utils/async-task';
 import { formatDurationMs as formatDuration } from '@/utils/format';
 import { formatDateTime } from '@/utils/date';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import {
   asyncTaskKeys,
   useAsyncTaskAction,
@@ -112,7 +112,7 @@ export default function TaskCenterPage() {
   const [refreshInterval, setRefreshInterval] = useState(0);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, setPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
     applySearch,
@@ -145,7 +145,8 @@ export default function TaskCenterPage() {
     createdBy: submittedParams.createdBy,
   });
 
-  const listQuery = useAsyncTaskList({ page, pageSize, ...filterQuery }, { refetchInterval });
+  const { sort, sortColumn, changeSort } = useServerTableSort(asyncTaskSortFields);
+  const listQuery = useAsyncTaskList({ page, pageSize, ...filterQuery, ...sort }, { refetchInterval });
   const statsQuery = useAsyncTaskStats({ refetchInterval });
   const typesQuery = useAsyncTaskTypes();
   const itemsQuery = useAsyncTaskItems({
@@ -380,6 +381,7 @@ export default function TaskCenterPage() {
       title: '数量',
       align: 'right',
       dataIndex: 'totalCount',
+      ...sortColumn('totalCount'),
       width: 140,
       render: (_: number | null, record: AsyncTask) => (
         <Typography.Text size="small">
@@ -392,13 +394,14 @@ export default function TaskCenterPage() {
       title: '执行次数',
       align: 'right',
       dataIndex: 'attempts',
-      width: 100,
+      ...sortColumn('attempts'),
+      width: 116,
       render: (value: number, record: AsyncTask) => (
         <Typography.Text size="small">{value} / {record.maxAttempts}</Typography.Text>
       ),
     },
     { title: '提交人', dataIndex: 'createdByName', width: 120, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
-    dateTimeColumn('提交时间', 'createdAt'),
+    { ...dateTimeColumn<AsyncTask>('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     dateTimeColumn('完成时间', 'completedAt'),
     {
       title: '错误信息',
@@ -608,6 +611,7 @@ export default function TaskCenterPage() {
           <ConfigurableTable
             bordered
             columns={columns}
+            onChange={(change) => changeSort(change, () => setPage(1))}
             dataSource={data}
             loading={tableLoading}
             onRefresh={handleRefresh}

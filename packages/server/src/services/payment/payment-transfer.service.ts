@@ -8,7 +8,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 高额转账先进入四眼审批，审批前严禁调用渠道；未知结果只允许查单收敛，杜绝双付；
  * 转账成功写入不可变会计凭证，并捕获资金预占。
  */
-import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import { createHash, randomUUID } from 'node:crypto';
@@ -581,13 +581,16 @@ export async function listTransfers(q: ListTransfersQuery) {
     ...dateRangeConditions(paymentTransfers.createdAt, q.startTime, q.endTime),
     tenantCondition(paymentTransfers, currentUser()),
   );
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(paymentTransfers.id)];
+  if (q.sortBy) orderBy.unshift(sql`${direction(paymentTransfers[q.sortBy])} nulls last`);
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(paymentTransfers, where),
     rows: () => db.query.paymentTransfers.findMany({
       where,
-      orderBy: desc(paymentTransfers.id),
+      orderBy,
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       with: { operator: { columns: { nickname: true, username: true } } },

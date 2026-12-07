@@ -162,7 +162,11 @@ export type AsyncTaskCleanupResult = z.infer<typeof asyncTaskCleanupResultSchema
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const asyncTaskSortFields = ['createdAt', 'totalCount', 'attempts'] as const;
+
 export const asyncTaskListQuery = paginationQuery.extend({
+  sortBy: z.enum(asyncTaskSortFields).optional().meta({ description: '排序字段，默认按任务 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   taskType: keywordQuery('任务类型'),
   taskTypes: keywordQuery('任务类型列表', { max: 2000, description: '逗号分隔的精确任务类型，最多 20 项' })
     .transform((value) => value ? [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))] : undefined)

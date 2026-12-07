@@ -1,6 +1,6 @@
 import type { QueryOutputOf } from '@zenith/shared/core';
 /** 支付预授权：应用/商户精确作用域、CAS 状态机与 unknown 查单恢复。 */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomUUID } from 'node:crypto';
 import { db } from '../../db';
@@ -123,6 +123,9 @@ export async function listPreauths(q: QueryOutputOf<typeof paymentPreauthContrac
     ...dateRangeConditions(paymentPreauths.createdAt, q.startTime, q.endTime),
     preauthsTenantCondition(),
   );
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(paymentPreauths.id)];
+  if (q.sortBy) orderBy.unshift(sql`${direction(paymentPreauths[q.sortBy])} nulls last`);
   return buildListResult({
     page,
     pageSize,
@@ -130,7 +133,7 @@ export async function listPreauths(q: QueryOutputOf<typeof paymentPreauthContrac
     rows: () => db.query.paymentPreauths.findMany({
       where,
       with: { operator: { columns: { nickname: true } } },
-      orderBy: desc(paymentPreauths.id),
+      orderBy,
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

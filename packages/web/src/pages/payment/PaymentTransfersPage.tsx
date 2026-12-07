@@ -7,7 +7,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import { EditFormModal } from '@/components/EditFormModal';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/hooks/useAuth';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -30,6 +30,7 @@ import type {
   PaymentTransferApprovalStatus,
   PaymentTransferStatus,
 } from '@zenith/shared/payment';
+import { paymentTransferSortFields } from '@zenith/shared/payment';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { formatDateTimeRangeForApi } from '@/utils/date';
@@ -69,7 +70,7 @@ export default function PaymentTransfersPage() {
   const [rejectTarget, setRejectTarget] = useState<PaymentTransfer | null>(null);
   const [rejectRemark, setRejectRemark] = useState('');
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentTransferKeys.lists });
@@ -82,10 +83,12 @@ export default function PaymentTransfersPage() {
     approvalStatus: enumValueOf(PAYMENT_TRANSFER_APPROVAL_STATUSES, submittedParams.approvalStatus),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentTransferSortFields);
   const listQuery = usePaymentTransferList({
     page,
     pageSize,
     ...filterQuery,
+    ...sort,
   });
   const summaryQuery = usePaymentTransferSummary(filterQuery);
   const summary = summaryQuery.data ?? null;
@@ -175,7 +178,7 @@ export default function PaymentTransfersPage() {
     { title: '支付应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appById.get(value)?.name ?? `应用 #${value}`) },
     { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} /> },
     { title: '收款账号', dataIndex: 'receiverAccount', width: 180, render: (v: string, r: PaymentTransfer) => renderEllipsis(r.receiverName ? `${r.receiverName}（${v}）` : v) },
-    { title: '金额', dataIndex: 'amount', width: 110, align: 'right', render: (v: number) => <Typography.Text type="danger">{yuan(v)}</Typography.Text> },
+    { title: '金额', dataIndex: 'amount', ...sortColumn('amount'), width: 110, align: 'right', render: (v: number) => <Typography.Text type="danger">{yuan(v)}</Typography.Text> },
     copyableNoColumn('资金预占 ID', 'fundReservationId', { width: 130 }),
     copyableNoColumn('渠道单号', 'channelTransferNo', { width: 300 }),
     { title: '失败原因', dataIndex: 'failReason', minWidth: 180, render: (v: string | null) => (v ? <Typography.Text type="danger" ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }}>{v}</Typography.Text> : EMPTY_PLACEHOLDER) },
@@ -184,7 +187,7 @@ export default function PaymentTransfersPage() {
     { title: '操作人', dataIndex: 'operatorName', width: 110, render: renderEllipsis },
     { title: '币种/版本', width: 100, render: (_: unknown, record: PaymentTransfer) => `${record.currency} · v${record.version}` },
     dateTimeColumn('完成时间', 'finishedAt'),
-    createdAtColumn as ColumnProps<PaymentTransfer>,
+    { ...(createdAtColumn as ColumnProps<PaymentTransfer>), ...sortColumn('createdAt') },
     {
       title: '审批', dataIndex: 'approvalStatus', width: 100, fixed: 'right',
       render: (v: PaymentTransferApprovalStatus) => (v === 'none'
@@ -267,6 +270,7 @@ export default function PaymentTransfersPage() {
       <ConfigurableTable<PaymentTransfer>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps({ ...listQuery, refetch: () => { void listQuery.refetch(); void summaryQuery.refetch(); } }, { pagination: buildPagination })}
       />
 

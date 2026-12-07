@@ -5,7 +5,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 按渠道 + 账期聚合成功订单生成结算批次（净额 = 收款 - 手续费 - 退款 - 分账），
  * 本地应结、渠道出款与银行到账各自依据资金事实推进。
  */
-import { and, between, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -59,12 +59,15 @@ export async function listSettlements(q: QueryOutputOf<typeof paymentSettlementC
     q.status ? eq(paymentSettlementBatches.status, q.status) : undefined,
     tenantCondition(paymentSettlementBatches, currentUser()),
   );
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(paymentSettlementBatches.id)];
+  if (q.sortBy) orderBy.unshift(sql`${direction(paymentSettlementBatches[q.sortBy])} nulls last`);
   return listRows({
     page,
     pageSize,
     table: paymentSettlementBatches,
     where,
-    orderBy: [desc(paymentSettlementBatches.id)],
+    orderBy,
     map: mapSettlementBatch,
   });
 }

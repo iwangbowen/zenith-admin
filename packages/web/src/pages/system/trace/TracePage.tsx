@@ -20,6 +20,7 @@ import { computeEffectiveLevels } from '@/components/log-workbench/log-search';
 import { LOG_PALETTE_STYLES, useLogPalette } from '@/components/log-workbench/log-palettes';
 import '@/components/log-workbench/LogContentView.css';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import { FilterSelect } from '@/components/search-filters';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import ObservabilityLink from '@/components/observability/ObservabilityLink';
@@ -245,16 +246,16 @@ function RecentTracesPanel({ onView }: { onView: (correlationId: string) => void
   const [days, setDays] = useState(7);
   const tracesQuery = useRecentTraces(days);
   const columns: ColumnProps<TraceListEntry>[] = [
-    dateTimeColumn('最近活动', 'ts'),
+    { ...dateTimeColumn<TraceListEntry>('最近活动', 'ts'), sorter: dateTimeSorter<TraceListEntry>((row) => row.ts) },
     { title: '入口摘要', dataIndex: 'title', minWidth: 220, render: (v: string) => renderEllipsis(v) },
     { title: '业务关联 ID', dataIndex: 'correlationId', width: 390, render: (v: string) => <ObservabilityLink correlationId={v} compact expand /> },
     {
       title: '状态', dataIndex: 'status', width: 90,
       render: (v: TraceNodeStatus) => <Tag size="small" color={STATUS_META[v].color}>{TRACE_NODE_STATUS_LABELS[v]}</Tag>,
     },
-    { title: '节点', dataIndex: 'nodeCount', width: 70, align: 'right' },
+    { title: '节点', dataIndex: 'nodeCount', width: 84, align: 'right', sorter: numberSorter<TraceListEntry>((row) => row.nodeCount) },
     {
-      title: '失败', dataIndex: 'failedCount', width: 70, align: 'right',
+      title: '失败', dataIndex: 'failedCount', width: 84, align: 'right', sorter: numberSorter<TraceListEntry>((row) => row.failedCount),
       render: (v: number) => (v > 0 ? <Text type="danger" size="small">{v}</Text> : <Text type="tertiary" size="small">0</Text>),
     },
     createOperationColumn<TraceListEntry>({

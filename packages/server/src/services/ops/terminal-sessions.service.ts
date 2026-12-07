@@ -230,7 +230,7 @@ function mapMeta(m: TerminalSessionMeta) {
 
 /** 分页列出活动终端会话（内存注册表，进程内分页）。 */
 export function listTerminalSessions(params: QueryOutputOf<typeof terminalSessionContract.list>) {
-  const { page, pageSize, keyword, kind } = params;
+  const { page, pageSize, keyword, kind, sortBy } = params;
   const user = currentUser();
   let all = listSessionsMeta().filter((s) => canAccessTerminalSession(user, s.tenantId));
   if (kind) all = all.filter((s) => s.kind === kind);
@@ -239,6 +239,16 @@ export function listTerminalSessions(params: QueryOutputOf<typeof terminalSessio
     all = all.filter(
       (s) => s.username.toLowerCase().includes(kw) || s.label.toLowerCase().includes(kw) || s.clientIp.includes(kw),
     );
+  }
+  if (sortBy) {
+    const direction = params.sortOrder === 'desc' ? -1 : 1;
+    const now = Date.now();
+    const valueOf = (session: (typeof all)[number]) => {
+      if (sortBy === 'idleSeconds') return now - session.lastActivityAt;
+      if (sortBy === 'cols') return session.cols;
+      return session.startedAt;
+    };
+    all = [...all].sort((a, b) => direction * (valueOf(a) - valueOf(b)));
   }
   const total = all.length;
   const list = all.slice(pageOffset(page, pageSize), page * pageSize).map(mapMeta);

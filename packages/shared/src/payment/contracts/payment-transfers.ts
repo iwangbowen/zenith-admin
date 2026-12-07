@@ -53,7 +53,11 @@ export type PaymentTransferSummary = z.infer<typeof paymentTransferSummarySchema
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentTransferSortFields = ['amount', 'createdAt'] as const;
+
 export const paymentTransferListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentTransferSortFields).optional().meta({ description: '排序字段，默认按转账单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: queryEnum(PAYMENT_TRANSFER_STATUSES),

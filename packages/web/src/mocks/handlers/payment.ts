@@ -244,6 +244,17 @@ export const paymentHandlers = [
         (query.maxAmount == null || o.amount <= query.maxAmount) &&
         withinDateRange(o.createdAt, query.startTime, query.endTime),
     );
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'amount') return direction * (a.amount - b.amount) || b.id - a.id;
+      if (query.sortBy === 'paidAt' || query.sortBy === 'createdAt') {
+        const left = a[query.sortBy];
+        const right = b[query.sortBy];
+        if (left == null || right == null) return Number(left == null) - Number(right == null) || b.id - a.id;
+        return direction * left.localeCompare(right) || b.id - a.id;
+      }
+      return b.id - a.id;
+    });
     return ok(paginate(filtered));
   }),
   mock(paymentOrderContract.createOrder, ({ body, request, ok }) => {
@@ -361,6 +372,18 @@ export const paymentHandlers = [
         matchesFilter(r.approvalStatus, query.approvalStatus) &&
         withinDateRange(r.createdAt, query.startTime, query.endTime),
     );
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'refundAmount') return direction * (a.refundAmount - b.refundAmount) || b.id - a.id;
+      if (query.sortBy === 'totalAmount') return direction * (a.totalAmount - b.totalAmount) || b.id - a.id;
+      if (query.sortBy === 'refundedAt' || query.sortBy === 'createdAt') {
+        const left = a[query.sortBy];
+        const right = b[query.sortBy];
+        if (left == null || right == null) return Number(left == null) - Number(right == null) || b.id - a.id;
+        return direction * left.localeCompare(right) || b.id - a.id;
+      }
+      return b.id - a.id;
+    });
     return ok(paginate(filtered));
   }),
   // 退款查单同步（Demo 模式将处理中退款置为成功）

@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 内部负责：解析渠道配置、解密密钥组装 AdapterContext、订单状态机、事务落库、
  * 回调验签后处理、发支付事件。所有渠道差异封装在适配器内，业务层无感知。
  */
-import { and, desc, eq, exists, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { createHash, randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -1342,12 +1342,15 @@ export async function buildOrdersWhere(q: PaymentOrderListFilter, executor: DbEx
 export async function listOrders(q: ListOrdersQuery) {
   const { page, pageSize } = q;
   const finalWhere = await buildOrdersWhere(q);
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(paymentOrders.id)];
+  if (q.sortBy) orderBy.unshift(sql`${direction(paymentOrders[q.sortBy])} nulls last`);
   return listRows({
     page,
     pageSize,
     table: paymentOrders,
     where: finalWhere,
-    orderBy: [desc(paymentOrders.id)],
+    orderBy,
     map: mapOrder,
   });
 }
@@ -1443,12 +1446,15 @@ export function buildRefundsWhere(q: PaymentRefundListFilter) {
 export async function listRefunds(q: ListRefundsQuery) {
   const { page, pageSize } = q;
   const finalWhere = buildRefundsWhere(q);
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(paymentRefunds.id)];
+  if (q.sortBy) orderBy.unshift(sql`${direction(paymentRefunds[q.sortBy])} nulls last`);
   return listRows({
     page,
     pageSize,
     table: paymentRefunds,
     where: finalWhere,
-    orderBy: [desc(paymentRefunds.id)],
+    orderBy,
     map: mapRefund,
   });
 }

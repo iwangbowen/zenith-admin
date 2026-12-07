@@ -142,7 +142,15 @@ export { settlements as mockPaymentSettlements, mockSettlementLines };
 const settlementHandlers = [
   mock(paymentSettlementContract.list, ({ query, ok, paginate }) => {
     const filtered = settlements.filter((s) => matchesFilter(s.channel, query.channel) && matchesFilter(s.status, query.status));
-    return ok(paginate([...filtered].reverse()));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'grossAmount') return direction * (a.grossAmount - b.grossAmount) || b.id - a.id;
+      if (query.sortBy === 'netAmount') return direction * (a.netAmount - b.netAmount) || b.id - a.id;
+      if (query.sortBy === 'orderCount') return direction * (a.orderCount - b.orderCount) || b.id - a.id;
+      if (query.sortBy === 'createdAt') return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
+      return b.id - a.id;
+    });
+    return ok(paginate(filtered));
   }),
   mock(paymentSettlementContract.items, ({ params, ok }) => {
     const batchId = params.id;
@@ -799,7 +807,13 @@ const transferHandlers = [
         matchesFilter(t.approvalStatus, query.approvalStatus) &&
         withinDateRange(t.createdAt, query.startTime, query.endTime),
     );
-    return ok(paginate([...filtered].reverse()));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'amount') return direction * (a.amount - b.amount) || b.id - a.id;
+      if (query.sortBy === 'createdAt') return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
+      return b.id - a.id;
+    });
+    return ok(paginate(filtered));
   }),
   mock(paymentTransferContract.detail, ({ params, ok }) => {
     const t = requireItem(transfers, params.id, '转账单不存在');

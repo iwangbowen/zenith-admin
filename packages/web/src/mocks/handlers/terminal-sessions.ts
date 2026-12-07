@@ -34,6 +34,15 @@ export const terminalSessionsHandlers = [
       if (keyword && !includesKeyword(keyword, s.username, s.label, s.clientIp, { caseInsensitive: true })) return false;
       return true;
     });
+    if (query.sortBy) {
+      const direction = query.sortOrder === 'desc' ? -1 : 1;
+      const pick = query.sortBy === 'idleSeconds'
+        ? (s: (typeof list)[number]) => s.idleSeconds
+        : query.sortBy === 'cols'
+          ? (s: (typeof list)[number]) => s.cols
+          : (s: (typeof list)[number]) => new Date(s.startedAt).getTime();
+      list.sort((a, b) => direction * (pick(a) - pick(b)));
+    }
     return ok(paginate(list));
   }),
 

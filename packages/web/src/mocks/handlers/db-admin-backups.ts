@@ -11,6 +11,13 @@ export const dbAdminBackupsHandlers = [
     let filtered = [...mockBackups];
     if (query.status) filtered = filtered.filter((b) => b.status === query.status);
     if (query.type) filtered = filtered.filter((b) => b.type === query.type);
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'fileSize') return direction * ((a.fileSize ?? 0) - (b.fileSize ?? 0)) || b.id - a.id;
+      if (query.sortBy === 'durationMs') return direction * ((a.durationMs ?? 0) - (b.durationMs ?? 0)) || b.id - a.id;
+      if (query.sortBy === 'createdAt') return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
+      return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+    });
     return ok(paginate(filtered));
   }),
 

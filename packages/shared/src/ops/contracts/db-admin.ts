@@ -421,7 +421,11 @@ export const dbAdminBackendPidParam = z.object({
   pid: z.coerce.number().int().meta({ description: '数据库后端进程 PID', example: 12345 }),
 });
 
+export const dbBackupSortFields = ['fileSize', 'durationMs', 'createdAt'] as const;
+
 export const dbBackupListQuery = paginationQuery.extend({
+  sortBy: z.enum(dbBackupSortFields).optional().meta({ description: '排序字段，默认按创建时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   status: queryEnum(DB_BACKUP_STATUSES),
   type: queryEnum(DB_BACKUP_TYPES),
 });

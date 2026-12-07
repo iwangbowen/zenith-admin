@@ -645,6 +645,14 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
   min-width: 100%;
 }
 
+/* 可排序表头：排序图标与标题同行。Semi 默认允许标题折行，定宽列加上 caretup/caretdown 后
+   剩余宽度不足时会变成「执行次 / 数」两行表头，行高被顶高且与其他表头不对齐。
+   标题保持单行，列宽按「文字 + 图标 + 单元格内边距」留足。 */
+.semi-table-row-head .semi-table-column-sorter-wrapper,
+.semi-table-row-head .semi-table-row-head-title {
+  white-space: nowrap;
+}
+
 .responsive-table-actions {
   display: inline-flex;
   align-items: center;

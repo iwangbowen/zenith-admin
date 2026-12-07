@@ -8,6 +8,7 @@ import {
   DB_BACKUP_TYPE_LABELS,
   DB_BACKUP_TYPE_OPTIONS,
   dbAdminContract,
+  dbBackupSortFields,
   type CreateDbBackupInput,
   type DbBackup,
   type DbBackupCreated,
@@ -26,7 +27,7 @@ import { dbAdminKeys, useCreateDbBackup, useDbBackups, useDeleteDbBackup, useMar
 import { urlOf } from '@/lib/contract-query';
 import { formatDurationMs } from '@/utils/format';
 import { request } from '@/utils/request';
-import { createdAtColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, useServerTableSort } from '@/utils/table-columns';
 import { EditFormModal } from '@/components/EditFormModal';
 import { isDbBackupStuck } from '@/utils/stuck-jobs';
 import { confirmDanger } from '@/utils/confirm';
@@ -58,12 +59,13 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
   useEffect(() => { if (active) setActivated(true); }, [active]);
 
   const {
-    page, pageSize, setPage, buildPagination,
+    page, pageSize, setPage, resetPage, buildPagination,
     bind, submittedParams, searchVersion,
     handleSearch, handleReset, applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: dbAdminKeys.backupLists });
   useListDeepLink(['status'], params => applySearch({ ...defaultSearchParams, status: enumValueOf(DB_BACKUP_STATUSES, params.status) }));
-  const listQuery = useDbBackups({ page, pageSize, status: submittedParams.status, type: submittedParams.type }, active);
+  const { sort, sortColumn, changeSort } = useServerTableSort(dbBackupSortFields);
+  const listQuery = useDbBackups({ page, pageSize, status: submittedParams.status, type: submittedParams.type, ...sort }, active);
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
   const createMutation = useCreateDbBackup();
   const deleteMutation = useDeleteDbBackup();
@@ -112,19 +114,21 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
     {
       title: '文件大小',
       dataIndex: 'fileSize',
-      width: 100,
+      ...sortColumn('fileSize'),
+      width: 116,
       align: 'right' as const,
       render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : formatBytes(v)),
     },
     {
       title: '耗时',
       dataIndex: 'durationMs',
-      width: 90,
+      ...sortColumn('durationMs'),
+      width: 100,
       align: 'right' as const,
       render: (v: number | null) => formatDurationMs(v),
     },
     { title: '创建者', dataIndex: 'createdByName', width: 100, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态',
       dataIndex: 'status',
@@ -191,6 +195,7 @@ export function BackupsPanel({ canMaintain, active }: Readonly<{ canMaintain: bo
 
       <ConfigurableTable<DbBackup>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination, loadingMode: 'initial', manualLoading })}
       />
 

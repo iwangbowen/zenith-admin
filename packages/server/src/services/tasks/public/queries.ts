@@ -1,6 +1,6 @@
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { asyncTaskContract } from '@zenith/shared/tasks';
-import { desc, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../../db';
 import { asyncTasks, users } from '../../../db/schema';
 import { buildListResult, emptyListResult } from '../../../lib/list-query';
@@ -38,14 +38,23 @@ async function creatorCondition(createdBy: string): Promise<SQL | null> {
   return inArray(asyncTasks.createdBy, matched.map((row) => row.id));
 }
 
-async function queryTasks(where: SQL | undefined, page: number, pageSize: number) {
+async function queryTasks(
+  where: SQL | undefined,
+  page: number,
+  pageSize: number,
+  sort?: Pick<AsyncTaskListFilter, 'sortBy' | 'sortOrder'>,
+) {
+  const direction = sort?.sortOrder === 'asc' ? asc : desc;
+  const orderBy = sort?.sortBy
+    ? [sql`${direction(asyncTasks[sort.sortBy])} nulls last`, desc(asyncTasks.id)]
+    : [desc(asyncTasks.id)];
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(asyncTasks, where),
     rows: () => withPagination(db.select(asyncTaskWithCreator).from(asyncTasks)
       .leftJoin(users, eq(users.id, asyncTasks.createdBy))
-      .where(where).orderBy(desc(asyncTasks.id)).$dynamic(), page, pageSize),
+      .where(where).orderBy(...orderBy).$dynamic(), page, pageSize),
     map: mapAsyncTask,
   });
 }
@@ -59,7 +68,10 @@ export async function listAsyncTasks(query: QueryOutputOf<typeof asyncTaskContra
     if (!cond) return emptyListResult(page, pageSize);
     extra = cond;
   }
-  return queryTasks(buildAsyncTaskWhere(query, await asyncTaskScopedWhere(), extra), page, pageSize);
+  return queryTasks(buildAsyncTaskWhere(query, await asyncTaskScopedWhere(), extra), page, pageSize, {
+    sortBy: query.sortBy,
+    sortOrder: query.sortOrder,
+  });
 }
 
 /** 当前用户自己的任务列表（业务页面进度展示） */

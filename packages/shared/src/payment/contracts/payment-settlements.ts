@@ -64,7 +64,11 @@ export const paymentSettlementEvidenceSchema = z.object({
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentSettlementSortFields = ['grossAmount', 'netAmount', 'orderCount', 'createdAt'] as const;
+
 export const paymentSettlementListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentSettlementSortFields).optional().meta({ description: '排序字段，默认按批次 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: queryEnum(PAYMENT_SETTLEMENT_STATUSES),
 });

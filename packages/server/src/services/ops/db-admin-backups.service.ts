@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { CreateDbBackupInput } from '@zenith/shared/ops';
@@ -84,6 +84,8 @@ export async function listDbBackups(q: QueryOutputOf<typeof dbAdminContract.back
     q.status ? eq(dbBackups.status, q.status) : undefined,
     q.type ? eq(dbBackups.type, q.type) : undefined,
   );
+  const direction = q.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [q.sortBy ? sql`${direction(dbBackups[q.sortBy])} nulls last` : desc(dbBackups.createdAt), desc(dbBackups.id)];
   return buildListResult({
     page,
     pageSize,
@@ -91,7 +93,7 @@ export async function listDbBackups(q: QueryOutputOf<typeof dbAdminContract.back
     rows: () => db.query.dbBackups.findMany({
       where,
       with: { createdByUser: { columns: { nickname: true } } },
-      orderBy: desc(dbBackups.createdAt),
+      orderBy,
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

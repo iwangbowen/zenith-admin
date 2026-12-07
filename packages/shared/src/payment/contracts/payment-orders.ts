@@ -71,7 +71,11 @@ export type CreatePaymentResponse = z.infer<typeof createPaymentResponseSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentOrderSortFields = ['amount', 'paidAt', 'createdAt'] as const;
+
 export const paymentOrderListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentOrderSortFields).optional().meta({ description: '排序字段，默认按订单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('支付单号 / 渠道尝试号 / 业务单号 / 渠道流水号 / 标题'),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: queryEnum(PAYMENT_ORDER_STATUSES),

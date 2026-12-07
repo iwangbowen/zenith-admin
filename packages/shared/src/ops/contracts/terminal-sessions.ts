@@ -28,7 +28,11 @@ export type TerminalSession = z.infer<typeof terminalSessionSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const terminalSessionSortFields = ['idleSeconds', 'startedAt', 'cols'] as const;
+
 export const terminalSessionListQuery = paginationQuery.extend({
+  sortBy: z.enum(terminalSessionSortFields).optional().meta({ description: '排序字段，默认按会话注册顺序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认升序' }),
   keyword: keywordQuery(),
   kind: queryEnum(TERMINAL_SESSION_KINDS),
 });

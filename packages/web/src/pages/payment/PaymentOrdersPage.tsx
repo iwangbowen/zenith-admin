@@ -18,6 +18,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { enumValueOf, type BodyOf } from '@zenith/shared/core';
 import { createPaymentSchema, PAYMENT_CASHIER_METHODS, PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNEL_OPTIONS, PAYMENT_CHANNELS, PAYMENT_METHOD_LABELS, PAYMENT_ORDER_STATUS_LABELS, PAYMENT_ORDER_STATUSES, PAYMENT_REFUND_STATUS_LABELS, PAYMENT_METHOD_OPTIONS, PAYMENT_ORDER_STATUS_OPTIONS, paymentOrderContract } from '@zenith/shared/payment';
 import type { CreateRefundInput, PaymentCashierMethod, PaymentChannel, PaymentMethod, PaymentOrder, PaymentOrderStatus, PaymentRefund, PaymentRefundResult, PaymentRefundStatus, CreatePaymentResult, PaymentStats } from '@zenith/shared/payment';
+import { paymentOrderSortFields } from '@zenith/shared/payment';
 import {
   paymentOrderKeys,
   useClosePaymentOrder,
@@ -39,7 +40,7 @@ import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput, NumberFilter, StatusSelect } from '@/components/search-filters';
 import { useEditModal } from '@/hooks/useEditModal';
-import { copyableNoColumn, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { copyableNoColumn, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { usePaymentAppList } from '@/hooks/queries/payment-apps';
 
@@ -93,7 +94,7 @@ export default function PaymentOrdersPage() {
 
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset, applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentOrderKeys.lists });
@@ -128,7 +129,8 @@ export default function PaymentOrdersPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const listQuery = usePaymentOrderList({ page, pageSize, ...filterQuery });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentOrderSortFields);
+  const listQuery = usePaymentOrderList({ page, pageSize, ...filterQuery, ...sort });
   const statsQuery = usePaymentStats();
   const stats: PaymentStats | null = statsQuery.data ?? null;
   const detailQuery = usePaymentOrderDetail(detailId, detailId !== undefined);
@@ -279,12 +281,12 @@ export default function PaymentOrdersPage() {
     copyableNoColumn('订单号', 'orderNo'),
     { title: '标题', dataIndex: 'subject', minWidth: 240, render: renderEllipsis },
     { title: '支付应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appNameById.get(value) ?? `应用 #${value}`) },
-    { ...paymentMoneyColumn<PaymentOrder>('金额', 'amount'), width: 110 },
+    { ...paymentMoneyColumn<PaymentOrder>('金额', 'amount'), ...sortColumn('amount'), width: 110 },
     { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} /> },
     { title: '方式', dataIndex: 'payMethod', width: 150, render: (v: PaymentMethod) => PAYMENT_METHOD_LABELS[v] },
     { title: '业务类型', dataIndex: 'bizType', width: 240, render: renderEllipsis },
-    dateTimeColumn('支付时间', 'paidAt'),
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn<PaymentOrder>('支付时间', 'paidAt'), ...sortColumn('paidAt') },
+    { ...dateTimeColumn<PaymentOrder>('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 110, fixed: 'right',
       render: (v: PaymentOrderStatus) => <Tag color={PAYMENT_ORDER_STATUS_TAG_COLOR[v]}>{PAYMENT_ORDER_STATUS_LABELS[v]}</Tag>,
@@ -383,6 +385,7 @@ export default function PaymentOrdersPage() {
           <ConfigurableTable<PaymentOrder>
             columns={columns}
             empty="暂无数据"
+            onChange={(change) => changeSort(change, resetPage)}
             {...listTableProps(listQuery, { pagination: buildPagination })}
           />
         </TabPane>

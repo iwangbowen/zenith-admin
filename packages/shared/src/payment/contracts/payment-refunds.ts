@@ -45,7 +45,11 @@ export type PaymentRefundResult = z.infer<typeof paymentRefundResultSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentRefundSortFields = ['refundAmount', 'totalAmount', 'refundedAt', 'createdAt'] as const;
+
 export const paymentRefundListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentRefundSortFields).optional().meta({ description: '排序字段，默认按退款单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: queryEnum(PAYMENT_REFUND_STATUSES),

@@ -807,7 +807,15 @@ export const asyncTasksHandlers = [
 
   mock(asyncTaskContract.list, ({ query, ok, paginate }) => {
     tickAll();
-    return ok(paginate(filterTasks(query, tasks)));
+    const rows = filterTasks(query, tasks);
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      if (query.sortBy === 'totalCount') return direction * ((a.totalCount ?? 0) - (b.totalCount ?? 0)) || b.id - a.id;
+      if (query.sortBy === 'attempts') return direction * (a.attempts - b.attempts) || b.id - a.id;
+      if (query.sortBy === 'createdAt') return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
+      return b.id - a.id;
+    });
+    return ok(paginate(rows));
   }),
 
   mock(asyncTaskContract.cleanup, ({ ok }) => ok({ cleaned: 0 }, '已清理 0 条任务记录')),

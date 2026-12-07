@@ -7,7 +7,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import { EditFormModal } from '@/components/EditFormModal';
-import { copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -21,6 +21,7 @@ import {
 } from '@/hooks/queries/payment-preauths';
 import { enumValueOf } from '@zenith/shared/core';
 import { PAYMENT_CHANNELS, PAYMENT_PREAUTH_METHOD_LABELS, PAYMENT_PREAUTH_METHODS, PAYMENT_PREAUTH_STATUS_LABELS, PAYMENT_PREAUTH_STATUS_OPTIONS, PAYMENT_PREAUTH_STATUSES, PAYMENT_CHANNEL_OPTIONS } from '@zenith/shared/payment';
+import { paymentPreauthSortFields } from '@zenith/shared/payment';
 import type { CreatePaymentPreauthInput, PaymentChannel, PaymentPreauth, PaymentPreauthMethod, PaymentPreauthStatus } from '@zenith/shared/payment';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { listTableProps, ListSearchToolbar } from '@/components/list-page';
@@ -45,7 +46,7 @@ export default function PaymentPreauthsPage() {
   const canManage = hasPermission('payment:preauth:manage');
   const latestCreateResult = useRef<PaymentPreauth | null>(null);
   const {
-    page, pageSize, setPage, buildPagination,
+    page, pageSize, setPage, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch({ defaults: defaultSearchParams, listKey: paymentPreauthKeys.lists });
@@ -63,7 +64,9 @@ export default function PaymentPreauthsPage() {
     status: enumValueOf(PAYMENT_PREAUTH_STATUSES, submittedParams.status),
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
   });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentPreauthSortFields);
   const listQuery = usePaymentPreauthList({
+    ...sort,
     applicationId: effectivePreauthAppId ?? 0,
     page,
     pageSize,
@@ -177,12 +180,12 @@ export default function PaymentPreauthsPage() {
     { title: '渠道', dataIndex: 'channel', width: 90, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} textOnly /> },
     { title: '冻结事由', dataIndex: 'subject', minWidth: 180, render: renderEllipsis },
     { title: '付款人', dataIndex: 'payerAccount', width: 150, render: renderEllipsis },
-    { ...paymentMoneyColumn<PaymentPreauth>('冻结金额', 'frozenAmount'), width: 110 },
+    { ...paymentMoneyColumn<PaymentPreauth>('冻结金额', 'frozenAmount'), ...sortColumn('frozenAmount'), width: 124 },
     { ...paymentMoneyColumn<PaymentPreauth>('转支付金额', 'capturedAmount'), width: 110 },
     copyableNoColumn('转支付订单', 'captureOrderNo'),
     { title: '币种/版本', width: 100, render: (_: unknown, record: PaymentPreauth) => `${record.currency} · v${record.version}` },
     dateTimeColumn('冻结时间', 'frozenAt'),
-    createdAtColumn as ColumnProps<PaymentPreauth>,
+    { ...(createdAtColumn as ColumnProps<PaymentPreauth>), ...sortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: PaymentPreauthStatus) => <Tag color={STATUS_COLOR[v]}>{PAYMENT_PREAUTH_STATUS_LABELS[v]}</Tag> },
     createOperationColumn<PaymentPreauth>({
       width: 170,
@@ -250,6 +253,7 @@ export default function PaymentPreauthsPage() {
 
       <ConfigurableTable<PaymentPreauth>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(
           { ...listQuery, isFetching: appsFetching || listQuery.isFetching },
           { pagination: buildPagination, empty: effectivePreauthAppId != null ? '暂无数据' : '请先选择支付应用' },

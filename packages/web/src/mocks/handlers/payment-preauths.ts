@@ -55,7 +55,14 @@ export const paymentPreauthHandlers = [
       matchesFilter(p.status, query.status) && matchesFilter(p.channel, query.channel) &&
       withinDateRange(p.createdAt, query.startTime, query.endTime),
     );
-    return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (query.sortBy === 'frozenAmount') return direction * (a.frozenAmount - b.frozenAmount) || b.id - a.id;
+      if (query.sortBy === 'capturedAmount') return direction * ((a.capturedAmount ?? 0) - (b.capturedAmount ?? 0)) || b.id - a.id;
+      if (query.sortBy === 'createdAt') return direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id;
+      return b.id - a.id;
+    });
+    return ok(paginate(filtered));
   }),
   mock(paymentPreauthContract.create, ({ body, ok }) => {
     const now = mockDateTime();

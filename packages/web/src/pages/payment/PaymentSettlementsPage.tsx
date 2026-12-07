@@ -9,7 +9,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { formatDateForApi } from '@/utils/date';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -26,6 +26,7 @@ import {
 } from '@/hooks/queries/payment-settlements';
 import { enumValueOf } from '@zenith/shared/core';
 import { PAYMENT_CHANNELS, PAYMENT_SETTLEMENT_STATUS_LABELS, PAYMENT_SETTLEMENT_STATUSES, PAYMENT_CHANNEL_OPTIONS, PAYMENT_SETTLEMENT_STATUS_OPTIONS } from '@zenith/shared/payment';
+import { paymentSettlementSortFields } from '@zenith/shared/payment';
 import type { CreatePaymentSettlementInput, PaymentChannel, PaymentSettlementBatch, PaymentSettlementItem, PaymentSettlementStatus } from '@zenith/shared/payment';
 import { abortSubmit } from '@/lib/abort-submit';
 import { FilterSelect, StatusSelect } from '@/components/search-filters';
@@ -56,14 +57,16 @@ export default function PaymentSettlementsPage() {
   const [detailBatch, setDetailBatch] = useState<PaymentSettlementBatch | null>(null);
   const linkedBatchQuery = usePaymentSettlementDetail(linkedBatchId, linkedBatchId !== undefined);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentSettlementKeys.lists });
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentSettlementSortFields);
   const listQuery = usePaymentSettlementList({
     page,
     pageSize,
+    ...sort,
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
     status: enumValueOf(PAYMENT_SETTLEMENT_STATUSES, submittedParams.status),
   });
@@ -172,19 +175,19 @@ export default function PaymentSettlementsPage() {
     },
     { title: '币种', dataIndex: 'currency', width: 80 },
     { title: '账期', dataIndex: 'periodStart', width: 240, render: (_: unknown, r: PaymentSettlementBatch) => <span style={{ whiteSpace: 'nowrap' }}>{r.periodStart} ~ {r.periodEnd}</span> },
-    { title: '订单数', dataIndex: 'orderCount', width: 80, align: 'right' },
-    { ...paymentMoneyColumn<PaymentSettlementBatch>('收款', 'grossAmount'), width: 110 },
+    { title: '订单数', dataIndex: 'orderCount', ...sortColumn('orderCount'), width: 104, align: 'right' },
+    { ...paymentMoneyColumn<PaymentSettlementBatch>('收款', 'grossAmount'), ...sortColumn('grossAmount'), width: 110 },
     { ...paymentMoneyColumn<PaymentSettlementBatch>('手续费', 'feeAmount'), width: 100 },
     { ...paymentMoneyColumn<PaymentSettlementBatch>('退款', 'refundAmount'), width: 100 },
     { title: '分账', dataIndex: 'sharingAmount', width: 100, align: 'right', render: (v: number) => yuan(v ?? 0) },
-    { title: '净额', dataIndex: 'netAmount', width: 120, align: 'right', render: (v: number) => <Typography.Text strong type={v < 0 ? 'danger' : 'success'}>{yuan(v)}</Typography.Text> },
+    { title: '净额', dataIndex: 'netAmount', ...sortColumn('netAmount'), width: 120, align: 'right', render: (v: number) => <Typography.Text strong type={v < 0 ? 'danger' : 'success'}>{yuan(v)}</Typography.Text> },
     { ...paymentMoneyColumn<PaymentSettlementBatch>('银行已到账', 'receivedAmount'), width: 125 },
     { title: '剩余待到账', width: 125, align: 'right', render: (_, r) => yuan(r.netAmount - r.receivedAmount) },
     { title: '渠道出款参考号', dataIndex: 'payoutReference', width: 180, render: renderEllipsis },
     dateTimeColumn('渠道出款时间', 'paidOutAt'),
     { title: '失败原因', dataIndex: 'failureReason', minWidth: 200, render: renderEllipsis },
     dateTimeColumn('到账时间', 'settledAt'),
-    createdAtColumn as ColumnProps<PaymentSettlementBatch>,
+    { ...(createdAtColumn as ColumnProps<PaymentSettlementBatch>), ...sortColumn('createdAt') },
     { title: '版本', dataIndex: 'version', width: 80, align: 'right', render: (v: number) => `v${v}` },
     { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: (v: PaymentSettlementStatus) => <Tag color={STATUS_COLOR[v]}>{PAYMENT_SETTLEMENT_STATUS_LABELS[v]}</Tag> },
     createOperationColumn<PaymentSettlementBatch>({
@@ -271,6 +274,7 @@ export default function PaymentSettlementsPage() {
       <ConfigurableTable<PaymentSettlementBatch>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

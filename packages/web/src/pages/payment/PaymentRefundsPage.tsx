@@ -13,6 +13,7 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { enumValueOf } from '@zenith/shared/core';
 import { PAYMENT_CHANNEL_LABELS, PAYMENT_CHANNEL_OPTIONS, PAYMENT_CHANNELS, PAYMENT_REFUND_APPROVAL_STATUSES, PAYMENT_REFUND_STATUS_LABELS, PAYMENT_REFUND_APPROVAL_STATUS_LABELS, PAYMENT_REFUND_STATUS_OPTIONS, PAYMENT_REFUND_STATUSES, PAYMENT_REFUND_APPROVAL_STATUS_OPTIONS } from '@zenith/shared/payment';
 import type { PaymentChannel, PaymentRefund, PaymentRefundStatus, PaymentRefundApprovalStatus } from '@zenith/shared/payment';
+import { paymentRefundSortFields } from '@zenith/shared/payment';
 import {
   paymentRefundKeys,
   useApprovePaymentRefund,
@@ -23,7 +24,7 @@ import {
 } from '@/hooks/queries/payment-refunds';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 
@@ -40,7 +41,7 @@ export default function PaymentRefundsPage() {
     ? Number(refundIdParam) : undefined;
   const { hasPermission } = usePermission();
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, resetPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentRefundKeys.lists });
@@ -59,7 +60,8 @@ export default function PaymentRefundsPage() {
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
 
-  const listQuery = usePaymentRefundList({ page, pageSize, ...filterQuery });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentRefundSortFields);
+  const listQuery = usePaymentRefundList({ page, pageSize, ...filterQuery, ...sort });
   const detailQuery = usePaymentRefundDetail(detail?.id, !!detail);
   const linkedDetailQuery = usePaymentRefundDetail(linkedRefundId, linkedRefundId !== undefined);
   const refundDetail = detail ? (detailQuery.data ?? detail) : null;
@@ -151,11 +153,11 @@ export default function PaymentRefundsPage() {
   const columns: ColumnProps<PaymentRefund>[] = [
     copyableNoColumn('退款单号', 'refundNo', { flex: true }),
     copyableNoColumn('原订单号', 'orderNo'),
-    { title: '退款金额', dataIndex: 'refundAmount', width: 110, align: 'right', render: (v: number) => yuan(v) },
-    { title: '原单金额', dataIndex: 'totalAmount', width: 110, align: 'right', render: (v: number) => yuan(v) },
+    { title: '退款金额', dataIndex: 'refundAmount', ...sortColumn('refundAmount'), width: 124, align: 'right', render: (v: number) => yuan(v) },
+    { title: '原单金额', dataIndex: 'totalAmount', ...sortColumn('totalAmount'), width: 124, align: 'right', render: (v: number) => yuan(v) },
     { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <Tag color={PAYMENT_CHANNEL_TAG_COLOR[v]}>{PAYMENT_CHANNEL_LABELS[v]}</Tag> },
-    dateTimeColumn('退款时间', 'refundedAt'),
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn<PaymentRefund>('退款时间', 'refundedAt'), ...sortColumn('refundedAt') },
+    { ...dateTimeColumn<PaymentRefund>('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '审批', dataIndex: 'approvalStatus', width: 100, fixed: 'right',
       render: (v: PaymentRefundApprovalStatus) => (v === 'none' ? <Typography.Text type="tertiary">-</Typography.Text> : <Tag color={APPROVAL_COLOR[v]}>{PAYMENT_REFUND_APPROVAL_STATUS_LABELS[v]}</Tag>),
@@ -201,6 +203,7 @@ export default function PaymentRefundsPage() {
       <ConfigurableTable
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 
