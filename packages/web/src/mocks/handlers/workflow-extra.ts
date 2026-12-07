@@ -451,8 +451,12 @@ export const workflowExtraHandlers = [
     if (keyword) all = filterByKeyword(all, keyword, [(i) => i.title, (i) => i.serialNo, (i) => i.definitionName], { caseInsensitive: true });
     const list: WorkflowInstance[] = all.map((i, idx) => {
       const ccTaskId = 90000 + idx;
-      return { ...i, ccTaskId, ccReadAt: ccReadState.has(ccTaskId) ? mockDateTime() : null };
+      return { ...i, ccTaskId, ccDeliveredAt: i.ccDeliveredAt ?? i.createdAt, ccReadAt: ccReadState.has(ccTaskId) ? mockDateTime() : null };
     });
+    if (query.sortBy === 'ccDeliveredAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * (a.ccDeliveredAt ?? '').localeCompare(b.ccDeliveredAt ?? '') || b.id - a.id);
+    }
     return ok(paginate(list));
   }),
   mock(workflowInstanceContract.ccUnreadCount, ({ ok }) => {

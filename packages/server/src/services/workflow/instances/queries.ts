@@ -248,7 +248,9 @@ export async function listMyCc(query: QueryOutputOf<typeof workflowInstanceContr
     query.definitionId !== undefined ? eq(workflowInstances.definitionId, query.definitionId) : undefined,
     query.priority ? eq(workflowInstances.priority, query.priority) : undefined,
   );
-  const { total, rows } = await queryTaskJoinedInstancePage({ where, orderBy: desc(workflowTasks.id), page, pageSize });
+  const { total, rows } = await queryTaskJoinedInstancePage({ where, orderBy: query.sortBy
+    ? (query.sortOrder === 'asc' ? asc(workflowTasks.createdAt) : desc(workflowTasks.createdAt))
+    : desc(workflowTasks.id), page, pageSize });
   const activeNodeKeys = await loadActiveNodeKeysByInstance(rows.map((row) => row.inst.id));
   return {
     list: rows.map((r) => mapInstance(r.inst, {

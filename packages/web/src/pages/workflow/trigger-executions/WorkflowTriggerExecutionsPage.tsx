@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { InputNumber, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import DateTimeText from '@/components/DateTimeText';
-import { EMPTY_PLACEHOLDER, createdAtColumn, renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, createdAtColumn, renderCodeEllipsis, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
@@ -15,6 +15,7 @@ import {
   WORKFLOW_TRIGGER_EXECUTION_STATUS_LABELS,
   WORKFLOW_TRIGGER_EXECUTION_STATUS_OPTIONS,
   WORKFLOW_TRIGGER_TYPE_LABELS,
+  workflowTriggerExecutionSortFields,
   type WorkflowTriggerExecution,
   type WorkflowTriggerExecutionStatus,
   type WorkflowTriggerType,
@@ -43,16 +44,19 @@ export default function WorkflowTriggerExecutionsPage() {
 
   interface SearchParams { status?: WorkflowTriggerExecutionStatus; instanceId: number | undefined; nodeKey: string }
   const defaultSearchParams: SearchParams = { status: undefined, instanceId: undefined, nodeKey: '' };
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowTriggerExecutionSortFields);
   const {
     bind,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearchParams,
     listKey: workflowTriggerExecutionKeys.lists,
     useList: useWorkflowTriggerExecutionList,
     toQuery: (s) => ({ status: s.status, instanceId: s.instanceId, nodeKey: s.nodeKey }),
+    extraQuery: sort,
   });
 
 
@@ -99,6 +103,7 @@ export default function WorkflowTriggerExecutionsPage() {
       align: 'right',
       dataIndex: 'durationMs',
       width: 90,
+      ...sortColumn('durationMs'),
       render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : `${v} ms`),
     },
     {
@@ -108,7 +113,7 @@ export default function WorkflowTriggerExecutionsPage() {
       render: (v: string | null) =>
         v ? <Typography.Text type="danger" ellipsis={{ rows: 1, showTooltip: true }}>{v}</Typography.Text> : EMPTY_PLACEHOLDER,
     },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     // 固定列必须连续贴在两端：状态若夹在中间，会被抽到右侧固定层，原位留下空洞，表头表体错位
     {
       title: '状态',
@@ -153,6 +158,7 @@ export default function WorkflowTriggerExecutionsPage() {
 
       <ConfigurableTable<WorkflowTriggerExecution>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

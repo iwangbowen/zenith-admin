@@ -8,7 +8,8 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceDetailSheet';
-import { dateTimeColumn } from '../../../utils/table-columns';
+import { workflowCcMineSortFields } from '@zenith/shared/workflow';
+import { dateTimeColumn, useServerTableSort } from '../../../utils/table-columns';
 import { useListSearch } from '@/hooks/useListSearch';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { KeywordInput } from '@/components/search-filters';
@@ -28,8 +29,9 @@ interface SearchParams {
 }
 
 export default function CcToMePage() {
-  const { page, pageSize, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
+  const { page, pageSize, setPage, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
     useListSearch<SearchParams>({ defaults: { keyword: '' }, listKey: workflowInstanceKeys.ccLists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowCcMineSortFields);
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [forwardTarget, setForwardTarget] = useState<WorkflowInstance | null>(null);
@@ -38,7 +40,7 @@ export default function CcToMePage() {
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
 
-  const listQuery = useCcWorkflowInstances({ page, pageSize, ...filterQuery });
+  const listQuery = useCcWorkflowInstances({ page, pageSize, ...filterQuery, ...sort });
   const markReadMutation = useMarkWorkflowCcRead();
   const forwardMutation = useForwardWorkflowCc();
   const usersQuery = useWorkflowSelectableUsers({ enabled: forwardTarget !== null });
@@ -89,7 +91,7 @@ export default function CcToMePage() {
     workflowSerialNoColumn<WorkflowInstance>(),
     workflowDefinitionNameColumn<WorkflowInstance>(),
     workflowInitiatorColumn<WorkflowInstance>(),
-    dateTimeColumn('抄送时间', 'ccDeliveredAt'),
+    { ...dateTimeColumn('抄送时间', 'ccDeliveredAt'), ...sortColumn('ccDeliveredAt') },
     {
       title: '阅读',
       dataIndex: 'ccReadAt',
@@ -122,6 +124,7 @@ export default function CcToMePage() {
       />
       <ConfigurableTable<WorkflowInstance>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
       <WorkflowInstanceDetailSheet

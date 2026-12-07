@@ -1,7 +1,7 @@
 import { workflowTriggerExecutionContract } from '@zenith/shared/workflow';
 import { workflowJobScope } from './workflow-access';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { desc, eq, sql, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { workflowJobExecutions, workflowJobs, workflowTasks, workflowInstances } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { tenantCondition } from '../../lib/tenant';
@@ -111,13 +111,17 @@ export async function listTriggerExecutions(params: QueryOutputOf<typeof workflo
     params.status ? sql`${triggerExecutionStatusSql} = ${params.status}` : undefined,
   );
 
+  const direction = params.sortOrder === 'asc' ? asc : desc;
+  const orderBy = [desc(workflowJobExecutions.id)];
+  if (params.sortBy) orderBy.unshift(sql`${direction(workflowJobExecutions[params.sortBy])} nulls last`);
+
   return buildListResult({
     page,
     pageSize,
     count: () => countJobExecutions(where),
     rows: () => withPagination(triggerExecutionsQuery()
       .where(where)
-      .orderBy(desc(workflowJobExecutions.id)).$dynamic(), page, pageSize),
+      .orderBy(...orderBy).$dynamic(), page, pageSize),
     map: mapTriggerExecution,
   });
 }

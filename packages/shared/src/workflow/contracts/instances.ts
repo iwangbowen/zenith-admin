@@ -550,6 +550,16 @@ export const workflowPendingMineQuery = paginationQuery.extend({
   definitionId: idQuery(),
 });
 
+export const workflowCcMineSortFields = ['ccDeliveredAt'] as const;
+
+export const workflowCcMineQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowCcMineSortFields).optional().meta({ description: '排序字段，默认按抄送任务倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+  definitionId: idQuery(),
+  priority: queryEnum(WORKFLOW_INSTANCE_PRIORITIES),
+  keyword: keywordQuery('申请标题 / 业务编号 / 流程名称'),
+});
+
 export const workflowKeywordPageQuery = paginationQuery.extend({
   sortBy: z.enum(['myActionAt']).optional().meta({ description: '排序字段，默认按处理时间倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
@@ -623,7 +633,7 @@ export const workflowInstanceContract = defineContract('/api/workflows', {
   pendingMineCount: op.get('/instances/pending-mine/count', { access: { permission: ['workflow:task:list', 'workflow:task:handle'] }, response: workflowCountSchema, summary: '待我审批总数' }),
   pendingDefinitionOptions: op.get('/instances/pending-mine/definitions', { access: { permission: ['workflow:task:list', 'workflow:task:handle'] }, response: z.array(workflowDefinitionOptionSchema), summary: '待我审批的流程筛选选项' }),
   monitor: op.get('/instances/all', { access: { permission: 'workflow:instance:monitor' }, query: workflowInstanceMonitorQuery, response: workflowInstanceMonitorPageSchema, summary: '全局流程实例列表' }),
-  ccMine: op.get('/instances/cc-mine', { access: { permission: 'workflow:instance:list' }, query: workflowKeywordPageQuery, response: paginated(workflowInstanceSchema), summary: '抄送我的列表' }),
+  ccMine: op.get('/instances/cc-mine', { access: { permission: 'workflow:instance:list' }, query: workflowCcMineQuery, response: paginated(workflowInstanceSchema), summary: '抄送我的列表' }),
   handledMine: op.get('/instances/handled-mine', { access: { permission: ['workflow:task:list', 'workflow:task:handle'] }, query: workflowKeywordPageQuery, response: paginated(workflowHandledInstanceItemSchema), summary: '我已办列表（按处理任务）' }),
   ccUnreadCount: op.get('/instances/cc-mine/unread-count', { access: { permission: 'workflow:instance:list' }, response: workflowCountSchema, summary: '抄送未读数' }),
   workbenchSummary: op.get('/instances/workbench-summary', { access: { permission: ['workflow:task:list', 'workflow:task:handle', 'workflow:instance:list', 'workflow:instance:create'] }, response: workflowWorkbenchSummarySchema, summary: '发起工作台概览：待我审批 / 协办 / 抄送未读 / 退回 / 草稿 / 审批中计数' }),

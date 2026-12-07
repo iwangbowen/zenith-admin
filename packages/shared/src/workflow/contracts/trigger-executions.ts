@@ -26,7 +26,11 @@ export type WorkflowTriggerExecution = z.infer<typeof workflowTriggerExecutionSc
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowTriggerExecutionSortFields = ['createdAt', 'durationMs'] as const;
+
 export const workflowTriggerExecutionListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowTriggerExecutionSortFields).optional().meta({ description: '排序字段，默认按执行记录倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   instanceId: idQuery(),
   nodeKey: keywordQuery('节点标识'),
   status: queryEnum(WORKFLOW_TRIGGER_EXECUTION_STATUSES, { options: WORKFLOW_TRIGGER_EXECUTION_STATUS_OPTIONS }),
