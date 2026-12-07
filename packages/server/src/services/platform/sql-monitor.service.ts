@@ -74,6 +74,7 @@ function mapQuery(row: RawQueryRow, maxChars: number): SqlMonitorQuery {
 async function listLiveQueries(query: SqlQueryListQuery): Promise<QueryStatsResult> {
   const settings = await getSettings('sqlMonitor');
   const sort = query.sort ?? 'totalMs';
+  const direction = query.sortOrder === 'asc' ? sql`ASC` : sql`DESC`;
   const keyword = query.keyword?.trim();
   const keywordFilter = keyword
     ? keywordCondition(keyword, [sql`query`, sql`queryid::text`], 'ilike')
@@ -95,7 +96,7 @@ async function listLiveQueries(query: SqlQueryListQuery): Promise<QueryStatsResu
       WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
         AND queryid IS NOT NULL
         ${keywordFilter ? sql`AND ${keywordFilter}` : sql``}
-      ORDER BY ${sortSql(sort)} DESC
+      ORDER BY ${sortSql(sort)} ${direction} NULLS LAST, queryid, userid, toplevel
       LIMIT ${Math.min(query.limit ?? 50, settings.sampleLimit)}
     `)) as unknown as RawQueryRow[];
     return { available: true, reason: null, list: rows.map((row) => mapQuery(row, settings.queryTextMaxChars)) };

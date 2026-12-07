@@ -13,7 +13,7 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
+import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
   Activity,
   Archive,
@@ -52,6 +52,7 @@ import {
 } from '@/hooks/queries/sql-monitor';
 import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderCodeEllipsis } from '@/utils/table-columns';
+import { numberSorter } from '@/utils/table-sorters';
 import DateTimeText from '@/components/DateTimeText';
 import { SQL_MONITOR_QUERY_SORT_OPTIONS, type SqlMonitorQuery, type SqlMonitorSession, type SqlMonitorLock, type SqlMonitorHistoryPoint, type MonitorHistoryRange } from '@zenith/shared/platform';
 import './SqlMonitorPage.css';
@@ -82,6 +83,8 @@ const numberFormatter = new Intl.NumberFormat('zh-CN');
 
 const defaultQueryParams: SqlMonitorQueriesParams = { sort: 'totalMs', limit: 50 };
 const defaultHistoryParams: SqlMonitorHistoryParams = { range: '1h' };
+const sessionDurationSorter = numberSorter<SqlMonitorSession>((row) => row.querySeconds);
+const lockWaitSorter = numberSorter<SqlMonitorLock>((row) => row.waitSeconds);
 
 function formatNumber(value: number | null | undefined): string {
   return value == null || !Number.isFinite(value) ? EMPTY_PLACEHOLDER : numberFormatter.format(value);
@@ -146,14 +149,23 @@ function QueryTable({
   loading,
   fetching,
   onRefresh,
+  sort,
+  onChange,
   emptyText = '暂无 SQL 统计',
 }: Readonly<{
   queries: SqlMonitorQuery[];
   loading: boolean;
   fetching: boolean;
   onRefresh: () => void;
+  sort?: Pick<SqlMonitorQueriesParams, 'sort' | 'sortOrder'>;
+  onChange?: TableProps<SqlMonitorQuery>['onChange'];
   emptyText?: string;
 }>) {
+  const sortable = (field: SqlMonitorQueriesParams['sort']) => onChange ? {
+    sorter: true,
+    sortOrder: sort?.sort === field && sort?.sortOrder
+      ? (sort.sortOrder === 'asc' ? 'ascend' : 'descend') : false,
+  } as const : {};
   const columns: ColumnProps<SqlMonitorQuery>[] = [
     {
       key: 'query',
@@ -170,10 +182,10 @@ function QueryTable({
       width: 190,
       render: (value: string) => renderCodeEllipsis(value),
     },
-    { key: 'calls', title: '调用次数', dataIndex: 'calls', width: 110, align: 'right', render: (value: number) => formatNumber(value) },
-    { key: 'totalMs', title: '总耗时', dataIndex: 'totalMs', width: 110, align: 'right', render: (value: number) => formatMs(value) },
-    { key: 'meanMs', title: '平均耗时', dataIndex: 'meanMs', width: 110, align: 'right', render: (value: number) => formatMs(value) },
-    { key: 'rows', title: '返回行数', dataIndex: 'rows', width: 110, align: 'right', render: (value: number) => formatNumber(value) },
+    { key: 'calls', title: '调用次数', dataIndex: 'calls', ...sortable('calls'), width: 120, align: 'right', render: (value: number) => formatNumber(value) },
+    { key: 'totalMs', title: '总耗时', dataIndex: 'totalMs', ...sortable('totalMs'), width: 110, align: 'right', render: (value: number) => formatMs(value) },
+    { key: 'meanMs', title: '平均耗时', dataIndex: 'meanMs', ...sortable('meanMs'), width: 120, align: 'right', render: (value: number) => formatMs(value) },
+    { key: 'rows', title: '返回行数', dataIndex: 'rows', ...sortable('rows'), width: 120, align: 'right', render: (value: number) => formatNumber(value) },
     { key: 'cacheHitRatio', title: '缓存命中', dataIndex: 'cacheHitRatio', width: 105, align: 'right', render: (value: number | null) => formatRatio(value) },
   ];
 
@@ -181,6 +193,7 @@ function QueryTable({
     <ConfigurableTable<SqlMonitorQuery>
       rowKey="queryId"
       columns={columns}
+      onChange={onChange}
       dataSource={queries}
       loading={loading}
       pagination={false}
@@ -276,6 +289,16 @@ export default function SqlMonitorPage() {
     });
   };
 
+  const handleQuerySort: TableProps<SqlMonitorQuery>['onChange'] = ({ extra, sorter }) => {
+    if (extra?.changeType !== 'sorter' || !sorter) return;
+    const field = sorter.dataIndex;
+    if (field !== 'calls' && field !== 'totalMs' && field !== 'meanMs' && field !== 'rows') return;
+    const sortOrder = sorter.sortOrder === 'ascend' ? 'asc' : sorter.sortOrder === 'descend' ? 'desc' : undefined;
+    const sort = sortOrder ? field : defaultQueryParams.sort;
+    setQueryDraft((current) => ({ ...current, sort, sortOrder }));
+    setQueryParams((current) => ({ ...current, sort, sortOrder }));
+  };
+
   const handleSessionAction = (session: SqlMonitorSession, action: 'cancel' | 'terminate') => {
     if (!session.backendStartToken || session.isCurrent) return;
     const label = action === 'cancel' ? '取消查询' : '终止会话';
@@ -341,7 +364,7 @@ export default function SqlMonitorPage() {
         ? <Text type="warning" size="small">{[row.waitEventType, row.waitEvent].filter(Boolean).join(' / ')}</Text>
         : <Text type="tertiary">{EMPTY_PLACEHOLDER}</Text>,
     },
-    { key: 'querySeconds', title: '查询耗时', dataIndex: 'querySeconds', width: 110, align: 'right', render: (value: number | null) => formatSeconds(value) },
+    { key: 'querySeconds', title: '查询耗时', dataIndex: 'querySeconds', sorter: sessionDurationSorter, width: 120, align: 'right', render: (value: number | null) => formatSeconds(value) },
     { key: 'queryStart', ...dateTimeColumn<SqlMonitorSession>('开始时间', 'queryStart') },
     {
       key: 'query', title: '当前 SQL', dataIndex: 'query', minWidth: 360,
@@ -381,7 +404,7 @@ export default function SqlMonitorPage() {
     { key: 'lockType', title: '锁类型', dataIndex: 'lockType', width: 130 },
     { key: 'mode', title: '模式', dataIndex: 'mode', width: 180, ellipsis: true },
     { key: 'granted', title: '状态', dataIndex: 'granted', width: 100, render: (value: boolean) => <Tag size="small" color={value ? 'green' : 'red'}>{value ? '已获得' : '等待中'}</Tag> },
-    { key: 'waitSeconds', title: '等待时长', dataIndex: 'waitSeconds', width: 110, align: 'right', render: (value: number | null) => formatSeconds(value) },
+    { key: 'waitSeconds', title: '等待时长', dataIndex: 'waitSeconds', sorter: lockWaitSorter, width: 120, align: 'right', render: (value: number | null) => formatSeconds(value) },
     { key: 'query', title: '相关 SQL', dataIndex: 'query', minWidth: 320, render: (value: string | null) => renderQueryText(value) },
   ];
 
@@ -489,7 +512,7 @@ export default function SqlMonitorPage() {
                 <Select
                   value={queryDraft.sort}
                   optionList={SQL_MONITOR_QUERY_SORT_OPTIONS}
-                  onChange={(value) => setQueryDraft((current) => ({ ...current, sort: value as SqlMonitorQueriesParams['sort'] }))}
+                  onChange={(value) => setQueryDraft((current) => ({ ...current, sort: value as SqlMonitorQueriesParams['sort'], sortOrder: 'desc' }))}
                   insetLabel="排序"
                   insetLabelId="sql-monitor-sort-label"
                   aria-labelledby="sql-monitor-sort-label"
@@ -497,11 +520,13 @@ export default function SqlMonitorPage() {
                 />
                 <SearchButton onClick={handleQuery}>查询</SearchButton>
               </Space>
-              {queryParams.keyword || queryParams.sort !== defaultQueryParams.sort ? <Button type="tertiary" onClick={() => { setQueryDraft(defaultQueryParams); setQueryParams(defaultQueryParams); }}>重置筛选</Button> : null}
+              {queryParams.keyword || queryParams.sortOrder || queryParams.sort !== defaultQueryParams.sort ? <Button type="tertiary" onClick={() => { setQueryDraft(defaultQueryParams); setQueryParams(defaultQueryParams); }}>重置筛选</Button> : null}
             </div>
             {queryError && !queryResponse ? <ErrorState error={queryError} onRetry={() => void queriesQuery.refetch()} /> : (
               <QueryTable
                 queries={queryResponse?.list ?? []}
+                sort={queryParams}
+                onChange={handleQuerySort}
                 loading={queriesQuery.isPending && !queryResponse}
                 fetching={queriesQuery.isFetching}
                 onRefresh={() => void queriesQuery.refetch()}

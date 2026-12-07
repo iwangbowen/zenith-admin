@@ -7,11 +7,12 @@ export const sqlMonitorHandlers = [
 
   mock(sqlMonitorContract.queries, ({ query, ok }) => {
     const keyword = query.keyword?.trim().toLowerCase();
+    const direction = query.sortOrder === 'asc' ? 1 : -1;
     const list = [...sqlMonitorQueries]
       .filter((item) => !keyword || item.queryId.toLowerCase().includes(keyword) || item.query?.toLowerCase().includes(keyword))
       .sort((a, b) => {
         const sort = query.sort ?? 'totalMs';
-        return (b[sort] as number) - (a[sort] as number);
+        return direction * (a[sort] - b[sort]) || a.queryId.localeCompare(b.queryId, 'en', { numeric: true });
       })
       .slice(0, query.limit ?? 50);
     return ok({ stats: { available: true, reason: null }, list }, 'success');

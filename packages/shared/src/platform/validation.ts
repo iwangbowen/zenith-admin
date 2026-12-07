@@ -540,6 +540,7 @@ export const monitorHistoryQuerySchema = z.object({
 export const sqlMonitorQueriesQuerySchema = z.object({
   keyword: keywordQuery('SQL / Query ID', { max: 200 }),
   sort: queryEnum(SQL_MONITOR_QUERY_SORTS, { description: '排序方式', options: SQL_MONITOR_QUERY_SORT_OPTIONS }).default('totalMs'),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   limit: z.coerce.number().int().min(1).max(200).default(50).meta({ description: '最多返回条数' }),
 });
 
