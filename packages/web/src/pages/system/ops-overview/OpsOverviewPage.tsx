@@ -12,6 +12,7 @@ import type { OpsOverview, OpsOverviewSection } from '@zenith/shared/ops';
 import { useOpsOverview } from '@/hooks/queries/ops-overview';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatBytes } from '@zenith/shared/core';
 
@@ -47,6 +48,10 @@ interface CapabilityRow {
 }
 
 type HostMatrixItem = NonNullable<OpsOverview['hosts']['data']>[number];
+const loadSorter = numberSorter<HostMatrixItem>((row) => row.snapshot?.load1);
+const memorySorter = numberSorter<HostMatrixItem>((row) => row.snapshot?.memUsagePercent);
+const diskSorter = numberSorter<HostMatrixItem>((row) => row.snapshot?.diskUsagePercent);
+const probedAtSorter = dateTimeSorter<HostMatrixItem>((row) => row.probedAt);
 
 function buildCapabilityRows(data: OpsOverview): CapabilityRow[] {
   return [
@@ -299,7 +304,7 @@ export default function OpsOverviewPage() {
           pagination={false}
           dataSource={remoteHosts}
           columns={[
-            { title: '主机', dataIndex: 'name', width: 150 },
+            { title: '主机', dataIndex: 'name', minWidth: 150, ellipsis: true },
             { title: '连接地址', dataIndex: 'address', width: 220 },
             {
               title: '状态',
@@ -312,19 +317,28 @@ export default function OpsOverviewPage() {
               ),
             },
             {
+              key: 'title:CPU / 负载',
               title: 'CPU / 负载',
-              width: 130,
+              dataIndex: 'snapshot.load1',
+              sorter: loadSorter,
+              width: 150,
               render: (_value: unknown, record: HostMatrixItem) =>
                 record.snapshot ? `${record.snapshot.cpuCores ?? EMPTY_PLACEHOLDER} 核 / ${record.snapshot.load1 ?? EMPTY_PLACEHOLDER}` : EMPTY_PLACEHOLDER,
             },
             {
+              key: 'title:内存',
               title: '内存',
+              dataIndex: 'snapshot.memUsagePercent',
+              sorter: memorySorter,
               width: 100,
               render: (_value: unknown, record: HostMatrixItem) =>
                 record.snapshot?.memUsagePercent == null ? EMPTY_PLACEHOLDER : `${record.snapshot.memUsagePercent}%`,
             },
             {
+              key: 'title:磁盘',
               title: '磁盘',
+              dataIndex: 'snapshot.diskUsagePercent',
+              sorter: diskSorter,
               width: 100,
               render: (_value: unknown, record: HostMatrixItem) =>
                 record.snapshot?.diskUsagePercent == null ? EMPTY_PLACEHOLDER : `${record.snapshot.diskUsagePercent}%`,
@@ -332,6 +346,7 @@ export default function OpsOverviewPage() {
             {
               title: '最近采集',
               dataIndex: 'probedAt',
+              sorter: probedAtSorter,
               width: 180,
               render: (value: string | null, record: HostMatrixItem) =>
                 value ?? record.probeError ?? '从未探测',

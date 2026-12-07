@@ -11,6 +11,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import { MetricMeter } from '@/components/data-viz/MetricMeter';
 import {
   useDbAdminActivity,
@@ -38,6 +39,15 @@ type TableMaintenance = DbAdminTableMaintenance;
 type IndexInfoRow = DbAdminIndexInfoRow;
 type ColumnDiff = DbAdminColumnDiff;
 type TableDrift = DbAdminTableDrift;
+
+const lastVacuum = (row: TableMaintenance) => row.lastVacuum ?? row.lastAutovacuum;
+const lastAnalyze = (row: TableMaintenance) => row.lastAnalyze ?? row.lastAutoanalyze;
+const activityDurationSorter = numberSorter<ActivityConnection>((row) => row.querySeconds);
+const deadTuplesSorter = numberSorter<TableMaintenance>((row) => row.deadTuples);
+const tableSizeSorter = numberSorter<TableMaintenance>((row) => row.sizeBytes);
+const vacuumSorter = dateTimeSorter(lastVacuum);
+const analyzeSorter = dateTimeSorter(lastAnalyze);
+const indexSizeSorter = numberSorter<IndexInfoRow>((row) => row.sizeBytes);
 
 function fmtDuration(seconds: number | null): string {
   if (seconds == null) return EMPTY_PLACEHOLDER;
@@ -130,7 +140,7 @@ function ActivityPanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
     } },
     // client_addr 带掩码（172.28.0.1/32）整行放得下；IPv6 截断显示
     { title: '来源', dataIndex: 'clientAddr', width: 160, render: (v: string | null) => v ? renderEllipsis(v) : <Text type="tertiary">本地</Text> },
-    { title: '耗时', dataIndex: 'querySeconds', width: 90, align: 'right', render: (v: number | null) => {
+    { title: '耗时', dataIndex: 'querySeconds', sorter: activityDurationSorter, width: 90, align: 'right', render: (v: number | null) => {
       const danger = v != null && v > 30;
       return <Text type={danger ? 'danger' : undefined}>{fmtDuration(v)}</Text>;
     }},
@@ -221,7 +231,7 @@ function MaintenancePanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
     // 表名是弹性主列（标识符最长 63 字符），其余列定宽
     { title: '表', minWidth: 260, render: (_: unknown, r) => renderStrongEllipsis(qualifiedName(r.schema, r.name)) },
     { title: '活元组', dataIndex: 'liveTuples', width: 100, align: 'right', render: (v: number) => v.toLocaleString() },
-    { title: '死元组', dataIndex: 'deadTuples', width: 220, ellipsis: { showTitle: false }, render: (v: number, r) => (
+    { title: '死元组', dataIndex: 'deadTuples', sorter: deadTuplesSorter, width: 220, ellipsis: { showTitle: false }, render: (v: number, r) => (
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
         <span style={{ flexShrink: 0, minWidth: 56 }}>{v.toLocaleString()}</span>
         <MetricMeter
@@ -235,9 +245,9 @@ function MaintenancePanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
         <Text type={r.deadRatio > 20 ? 'danger' : undefined} size="small" style={{ flexShrink: 0 }}>{r.deadRatio}%</Text>
       </div>
     )},
-    { title: '大小', dataIndex: 'sizeText', width: 90, align: 'right' },
-    { title: '上次 VACUUM', width: 160, ellipsis: { showTitle: false }, render: (_: unknown, r) => <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{r.lastVacuum ?? r.lastAutovacuum ?? '从未'}</Text> },
-    { title: '上次 ANALYZE', width: 160, ellipsis: { showTitle: false }, render: (_: unknown, r) => <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{r.lastAnalyze ?? r.lastAutoanalyze ?? '从未'}</Text> },
+    { title: '大小', dataIndex: 'sizeText', sorter: tableSizeSorter, width: 110, align: 'right' },
+    { key: 'title:上次 VACUUM', title: '上次 VACUUM', dataIndex: 'lastVacuum', sorter: vacuumSorter, width: 180, ellipsis: { showTitle: false }, render: (_: unknown, r) => <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{lastVacuum(r) ?? '从未'}</Text> },
+    { key: 'title:上次 ANALYZE', title: '上次 ANALYZE', dataIndex: 'lastAnalyze', sorter: analyzeSorter, width: 180, ellipsis: { showTitle: false }, render: (_: unknown, r) => <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{lastAnalyze(r) ?? '从未'}</Text> },
   ];
   if (canMaintain) {
     columns.push(createOperationColumn<TableMaintenance>({
@@ -331,7 +341,7 @@ function IndexHealthPanel() {
     { title: '表', width: 260, render: (_: unknown, r) => renderEllipsis(qualifiedName(r.schema, r.table)) },
     // 表达式索引没有普通列，显示占位符
     { title: '列', dataIndex: 'columns', width: 240, render: (v: string[]) => renderEllipsis(v.join(', ')) },
-    { title: '大小', dataIndex: 'sizeText', width: 90, align: 'right' },
+    { title: '大小', dataIndex: 'sizeText', sorter: indexSizeSorter, width: 110, align: 'right' },
     { title: '扫描次数', dataIndex: 'scans', width: 90, render: (v: number) => <Tag color="amber" size="small">{v}</Tag> },
     createOperationColumn<IndexInfoRow>({
       width: 140,
