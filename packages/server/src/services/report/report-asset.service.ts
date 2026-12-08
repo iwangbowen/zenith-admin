@@ -1,10 +1,11 @@
+import { listOrderBy } from '../../lib/list-order';
 import { exactTenantCondition } from '../../lib/tenant';
 import { requireRow } from '../../lib/db-assert';
 import { emptyListResult, listRows } from '../../lib/list-query';
 import { randomUUID } from 'node:crypto';
 import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { asc, and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { createReportDashboardSchema, createReportDatasetSchema, createReportPrintTemplateSchema, reportAssetContract, reportGridItemSchema, reportWidgetSchema, reportAssetTemplateSchema, reportDeprecationNoticeSchema, reportAssetUsageLogSchema } from '@zenith/shared/report';
@@ -125,6 +126,7 @@ async function catalogRowsForType(
     updatedEnd?: Date;
   },
   limit: number,
+  ascending: boolean,
 ): Promise<CatalogRowsResult> {
   const accessibleIds = await listAccessibleReportResourceIds(resourceType);
   if (accessibleIds && accessibleIds.length === 0) return { rows: [], total: 0 };
@@ -151,7 +153,7 @@ async function catalogRowsForType(
       const where = catalogResourceWhere(reportDatasources, reportTenantScope(reportDatasources));
       const [total, rows] = await Promise.all([
         db.$count(reportDatasources, where),
-        db.select().from(reportDatasources).where(where).orderBy(desc(reportDatasources.updatedAt)).limit(limit),
+        db.select().from(reportDatasources).where(where).orderBy((ascending ? asc : desc)(reportDatasources.updatedAt), desc(reportDatasources.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -162,7 +164,7 @@ async function catalogRowsForType(
       const where = catalogResourceWhere(reportDatasets, reportTenantScope(reportDatasets));
       const [total, rows] = await Promise.all([
         db.$count(reportDatasets, where),
-        db.select().from(reportDatasets).where(where).orderBy(desc(reportDatasets.updatedAt)).limit(limit),
+        db.select().from(reportDatasets).where(where).orderBy((ascending ? asc : desc)(reportDatasets.updatedAt), desc(reportDatasets.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -179,7 +181,7 @@ async function catalogRowsForType(
       );
       const [total, rows] = await Promise.all([
         db.$count(reportDashboards, where),
-        db.select().from(reportDashboards).where(where).orderBy(desc(reportDashboards.updatedAt)).limit(limit),
+        db.select().from(reportDashboards).where(where).orderBy((ascending ? asc : desc)(reportDashboards.updatedAt), desc(reportDashboards.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -196,7 +198,7 @@ async function catalogRowsForType(
       );
       const [total, rows] = await Promise.all([
         db.$count(reportMetrics, where),
-        db.select().from(reportMetrics).where(where).orderBy(desc(reportMetrics.updatedAt)).limit(limit),
+        db.select().from(reportMetrics).where(where).orderBy((ascending ? asc : desc)(reportMetrics.updatedAt), desc(reportMetrics.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -207,7 +209,7 @@ async function catalogRowsForType(
       const where = catalogResourceWhere(reportPrintTemplates, reportTenantScope(reportPrintTemplates));
       const [total, rows] = await Promise.all([
         db.$count(reportPrintTemplates, where),
-        db.select().from(reportPrintTemplates).where(where).orderBy(desc(reportPrintTemplates.updatedAt)).limit(limit),
+        db.select().from(reportPrintTemplates).where(where).orderBy((ascending ? asc : desc)(reportPrintTemplates.updatedAt), desc(reportPrintTemplates.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -224,7 +226,7 @@ async function catalogRowsForType(
       );
       const [total, rows] = await Promise.all([
         db.$count(reportFillTemplates, where),
-        db.select().from(reportFillTemplates).where(where).orderBy(desc(reportFillTemplates.updatedAt)).limit(limit),
+        db.select().from(reportFillTemplates).where(where).orderBy((ascending ? asc : desc)(reportFillTemplates.updatedAt), desc(reportFillTemplates.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -235,7 +237,7 @@ async function catalogRowsForType(
       const where = catalogResourceWhere(reportAssetTemplates, reportTenantScope(reportAssetTemplates));
       const [total, rows] = await Promise.all([
         db.$count(reportAssetTemplates, where),
-        db.select().from(reportAssetTemplates).where(where).orderBy(desc(reportAssetTemplates.updatedAt)).limit(limit),
+        db.select().from(reportAssetTemplates).where(where).orderBy((ascending ? asc : desc)(reportAssetTemplates.updatedAt), desc(reportAssetTemplates.id)).limit(limit),
       ]);
       return { total, rows: rows.map((row) => ({
         resourceType, resourceId: row.id, tenantId: row.tenantId, name: row.name, ownerId: row.ownerId,
@@ -256,6 +258,7 @@ export async function listReportAssetCatalog(query: Omit<QueryOutputOf<typeof re
     ? [...new Set(query.types)]
     : REPORT_ASSET_RESOURCE_TYPES;
   const fetchLimit = pageOffset(page, pageSize) + pageSize;
+  const ascending = query.sortBy === 'updatedAt' && query.sortOrder === 'asc';
   const groups = await Promise.all(types.map((type) => catalogRowsForType(type, {
     keyword: query.keyword,
     ownerId: query.ownerId,
@@ -264,9 +267,12 @@ export async function listReportAssetCatalog(query: Omit<QueryOutputOf<typeof re
     status: query.status,
     updatedStart,
     updatedEnd,
-  }, fetchLimit)));
+  }, fetchLimit, ascending)));
+  const direction = ascending ? 1 : -1;
   const rows = groups.flatMap((group) => group.rows)
-    .sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
+    .sort((left, right) => direction * (left.updatedAt.getTime() - right.updatedAt.getTime())
+      || left.resourceType.localeCompare(right.resourceType)
+      || right.resourceId - left.resourceId);
   const paged = rows.slice(pageOffset(page, pageSize), pageOffset(page, pageSize) + pageSize);
   const ownerIds = [...new Set(paged.flatMap((row) => row.ownerId ? [row.ownerId] : []))];
   const folderIds = [...new Set(paged.flatMap((row) => row.folderId ? [row.folderId] : []))];
@@ -488,7 +494,7 @@ export async function listReportDeprecationNotices(query: QueryOutputOf<typeof r
   );
   const [total, rows] = await Promise.all([
     db.$count(reportDeprecationNotices, where),
-    withPagination(db.select().from(reportDeprecationNotices).where(where).orderBy(desc(reportDeprecationNotices.id)).$dynamic(), page, pageSize),
+    withPagination(db.select().from(reportDeprecationNotices).where(where).orderBy(...listOrderBy(query.sortBy ? reportDeprecationNotices[query.sortBy] : undefined, query.sortOrder, [desc(reportDeprecationNotices.id)])).$dynamic(), page, pageSize),
   ]);
   const list = [];
   for (const row of rows) {
@@ -637,7 +643,7 @@ export async function listReportAssetTemplates(query: QueryOutputOf<typeof repor
     pageSize,
     table: reportAssetTemplates,
     where,
-    orderBy: [desc(reportAssetTemplates.id)],
+    orderBy: listOrderBy(query.sortBy ? reportAssetTemplates[query.sortBy] : undefined, query.sortOrder, [desc(reportAssetTemplates.id)]),
     map: (row) => mapReportAssetTemplate(row),
   });
 }

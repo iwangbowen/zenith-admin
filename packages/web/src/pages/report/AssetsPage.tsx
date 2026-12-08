@@ -1,3 +1,4 @@
+import { reportAssetCatalogSortFields, reportAssetTemplateSortFields, reportDeprecationSortFields } from '@zenith/shared/report';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Banner, Col, Empty, Form, Input, Modal, Row, Select, SideSheet, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -34,7 +35,7 @@ import { ReportFolderFilter, ReportOwnerFilter } from './report-filters';
 import { useReportOwnerFolderOptions } from './report-lookups';
 import { formatDateTimeForApi, formatDateTimeRangeValuesForApi } from '@/utils/date';
 import DateTimeText from '@/components/DateTimeText';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
 import { normalizeTemplateApplyValues, parseJsonObject } from './report-platform-utils';
 import { REPORT_RESOURCE_TYPE_OPTIONS } from './report-platform-options';
 import { CreateButton } from '@/components/toolbar-controls';
@@ -79,6 +80,9 @@ export default function AssetsPage() {
   // 三个 Tab 各自分页：资产目录 / 可复用模板走 useListSearch，「使用与弃用」Tab 的闲置资产与弃用公告共用一份分页
   const catalog = useListSearch<CatalogSearchParams>({ defaults: defaultCatalogSearch, listKey: reportAssetKeys.lists });
   const templates = useListSearch<TemplateSearchParams>({ defaults: defaultTemplateSearch, listKey: reportAssetKeys.templateLists });
+  const catalogSort = useServerTableSort(reportAssetCatalogSortFields, { defaultSort: { sortBy: 'updatedAt', sortOrder: 'desc' } });
+  const templateSort = useServerTableSort(reportAssetTemplateSortFields);
+  const noticeSort = useServerTableSort(reportDeprecationSortFields);
   const usagePagination = usePagination();
   const [activeTab, setActiveTab] = useUrlTabState(['catalog', 'templates', 'usage'] as const, 'catalog');
   const [usageTarget, setUsageTarget] = useState<ReportAssetCatalogItem | null>(null);
@@ -105,12 +109,12 @@ export default function AssetsPage() {
     keyword: templates.submittedParams.keyword,
     type: templates.submittedParams.type,
   });
-  const catalogQuery = useReportAssetCatalog({ page: catalog.page, pageSize: catalog.pageSize, ...catalogFilterQuery });
+  const catalogQuery = useReportAssetCatalog({ page: catalog.page, pageSize: catalog.pageSize, ...catalogFilterQuery, ...catalogSort.sort });
   const noticeAssetsQuery = useReportAssetCatalog({ page: 1, pageSize: 200, types: noticeResourceType }, hasPermission('report:asset:list'));
   const usageQuery = useReportAssetUsage(usageTarget?.resourceType, usageTarget?.resourceId, usageDays, !!usageTarget);
-  const templatesQuery = useReportAssetTemplateList({ page: templates.page, pageSize: templates.pageSize, ...templateFilterQuery });
+  const templatesQuery = useReportAssetTemplateList({ page: templates.page, pageSize: templates.pageSize, ...templateFilterQuery, ...templateSort.sort });
   const { page, pageSize, buildPagination } = usagePagination;
-  const noticesQuery = useReportDeprecationList({ page, pageSize });
+  const noticesQuery = useReportDeprecationList({ page, pageSize, ...noticeSort.sort });
   const topQuery = useTopReportAssets({ days: usageDays, limit: 20 });
   const inactiveQuery = useInactiveReportAssets({ days: Math.max(usageDays, 90), page, pageSize });
   const trendQuery = useReportAssetUsageTrend({ days: usageDays, bucket: 'day' });
@@ -199,7 +203,7 @@ export default function AssetsPage() {
     { title: '负责人', dataIndex: 'ownerName', width: 180, render: renderEllipsis },
     { title: '目录', dataIndex: 'folderName', width: 150, render: (v) => v || EMPTY_PLACEHOLDER },
     { title: '生命周期', dataIndex: 'lifecycleStatus', width: 110, render: (v: string | null) => v ? <Tag>{REPORT_DASHBOARD_LIFECYCLE_LABELS[v as keyof typeof REPORT_DASHBOARD_LIFECYCLE_LABELS] ?? v}</Tag> : EMPTY_PLACEHOLDER },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...(activeTab === 'catalog' ? catalogSort.sortColumn('updatedAt') : {}) },
     {
       title: '状态', dataIndex: 'status', width: 100, fixed: 'right',
       render: (v: string | null, r) => r.deprecationEffectiveAt
@@ -240,12 +244,12 @@ export default function AssetsPage() {
   });
 
   const templateColumns: ColumnProps<ReportAssetTemplate>[] = [
-    { title: '模板名称', dataIndex: 'name', minWidth: 190, render: renderEllipsis },
+    { title: '模板名称', dataIndex: 'name', minWidth: 190, ...templateSort.sortColumn('name'), render: renderEllipsis },
     { title: '编码', dataIndex: 'code', width: 150, render: renderEllipsis },
     { title: '类型', dataIndex: 'type', width: 130, render: (v) => templateTypeOptions.find((item) => item.value === v)?.label ?? v },
     { title: '负责人', dataIndex: 'ownerName', width: 180, render: renderEllipsis },
     { title: '版本/使用', width: 120, render: (_v, r) => `v${r.version} / ${r.usageCount}` },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...templateSort.sortColumn('updatedAt') },
     { title: '状态', dataIndex: 'status', width: 100, fixed: 'right', render: renderEnabledStatusTag },
     operationColumn,
   ];
@@ -274,8 +278,8 @@ export default function AssetsPage() {
   const noticeColumns: ColumnProps<ReportDeprecationNotice>[] = [
     { title: '公告标题', dataIndex: 'title', minWidth: 220, render: renderEllipsis },
     { title: '资源', width: 150, render: (_v, r) => `${r.resourceType} #${r.resourceId}` },
-    dateTimeColumn('生效时间', 'effectiveAt'),
-    dateTimeColumn('到期时间', 'expiresAt'),
+    { ...dateTimeColumn('生效时间', 'effectiveAt'), ...noticeSort.sortColumn('effectiveAt') },
+    { ...dateTimeColumn('到期时间', 'expiresAt'), ...noticeSort.sortColumn('expiresAt') },
     { title: '状态', dataIndex: 'publishedAt', width: 100, fixed: 'right', render: (v) => <Tag color={v ? 'orange' : 'grey'}>{v ? '已发布' : '草稿'}</Tag> },
     operationColumn2,
   ];
@@ -325,7 +329,7 @@ export default function AssetsPage() {
             actions={<ExportButton entity="report.assets" query={catalogFilterQuery} />}
           />
           {catalogQuery.isError && <Banner type="danger" description={catalogQuery.error instanceof Error ? catalogQuery.error.message : '资产目录加载失败'} />}
-          <ConfigurableTable<ReportAssetCatalogItem> columns={catalogColumns} {...listTableProps(catalogQuery, { rowKey: (r) => `${r!.resourceType}-${r!.resourceId}`, pagination: catalog.buildPagination, empty: <Empty title="暂无匹配资产" /> })} />
+          <ConfigurableTable<ReportAssetCatalogItem> columns={catalogColumns} onChange={(change) => catalogSort.changeSort(change, catalog.resetPage)} {...listTableProps(catalogQuery, { rowKey: (r) => `${r!.resourceType}-${r!.resourceId}`, pagination: catalog.buildPagination, empty: <Empty title="暂无匹配资产" /> })} />
         </TabPane>
 
         <TabPane tab="可复用模板" itemKey="templates">
@@ -337,7 +341,7 @@ export default function AssetsPage() {
             create={<CreateButton permission="report:asset-template:create" onClick={() => openTemplate()} />}
           />
           {templatesQuery.isError && <Banner type="danger" description="资产模板加载失败" />}
-          <ConfigurableTable<ReportAssetTemplate> columns={templateColumns} {...listTableProps(templatesQuery, { pagination: templates.buildPagination, empty: <Empty title="暂无资产模板" /> })} />
+          <ConfigurableTable<ReportAssetTemplate> columns={templateColumns} onChange={(change) => templateSort.changeSort(change, templates.resetPage)} {...listTableProps(templatesQuery, { pagination: templates.buildPagination, empty: <Empty title="暂无资产模板" /> })} />
         </TabPane>
 
         <TabPane tab="使用与弃用" itemKey="usage">
@@ -353,7 +357,7 @@ export default function AssetsPage() {
           <Typography.Title heading={5} style={{ marginTop: 20 }}>闲置资产</Typography.Title>
           <ConfigurableTable<ReportAssetCatalogItem> columns={catalogColumns} {...listTableProps(inactiveQuery, { rowKey: (r) => `${r!.resourceType}-${r!.resourceId}`, pagination: buildPagination, empty: <Empty title="暂无闲置资产" /> })} />
           <Typography.Title heading={5} style={{ marginTop: 20 }}>弃用公告</Typography.Title>
-          <ConfigurableTable<ReportDeprecationNotice> columns={noticeColumns} {...listTableProps(noticesQuery, { pagination: buildPagination, empty: <Empty title="暂无弃用公告" /> })} />
+          <ConfigurableTable<ReportDeprecationNotice> columns={noticeColumns} onChange={(change) => noticeSort.changeSort(change, usagePagination.resetPage)} {...listTableProps(noticesQuery, { pagination: buildPagination, empty: <Empty title="暂无弃用公告" /> })} />
         </TabPane>
       </Tabs>
 

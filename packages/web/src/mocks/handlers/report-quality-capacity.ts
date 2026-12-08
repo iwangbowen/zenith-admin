@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import type { ReportAssetCatalogItem, ReportAssetTemplate, ReportAssetTemplateApplyResult, ReportAssetUsageSummary, ReportDeprecationNotice, ReportDqRule, ReportDqRun, ReportMaterializationSnapshot, ReportQueryQuota, ReportResourceType, ReportSlaRule } from '@zenith/shared/report';
 import { reportAssetContract, reportDqContract, reportMaterializationContract, reportQueryCapacityContract, reportSlaContract } from '@zenith/shared/report';
 import {
@@ -559,6 +560,12 @@ export const reportQualityCapacityHandlers = [
       && matchesFilter(item.folderId, query.folderId)
       && matchesFilter(item.lifecycleStatus, query.lifecycle)
       && matchesFilter(item.status, query.status));
+    if (query.sortBy === 'updatedAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((left, right) => direction * left.updatedAt.localeCompare(right.updatedAt)
+        || left.resourceType.localeCompare(right.resourceType)
+        || right.resourceId - left.resourceId);
+    }
     return ok(paginate(list));
   }),
 
@@ -595,7 +602,7 @@ export const reportQualityCapacityHandlers = [
       matchesFilter(item.resourceType, query.resourceType)
       && matchesFilter(item.resourceId, query.resourceId)
       && (query.published === undefined || Boolean(item.publishedAt) === query.published));
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(reportAssetContract.createDeprecation, ({ body, ok }) => {
@@ -647,7 +654,7 @@ export const reportQualityCapacityHandlers = [
       includesKeyword(query.keyword, item.name, item.code)
       && matchesFilter(item.type, query.type)
       && matchesFilter(item.status, query.status));
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(reportAssetContract.templateDetail, ({ params, ok }) => {

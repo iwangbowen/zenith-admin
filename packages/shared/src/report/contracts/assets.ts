@@ -125,7 +125,11 @@ export type ReportAssetTemplateApplyResult = z.infer<typeof reportAssetTemplateA
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const reportAssetCatalogSortFields = ['updatedAt'] as const;
+
 export const reportAssetCatalogQuery = paginationQuery.extend({
+  sortBy: z.enum(reportAssetCatalogSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery(undefined, { max: 128 }),
   types: z.string().optional().meta({ description: '资源类型，逗号分隔' }),
   ownerId: idQuery(),
@@ -160,13 +164,21 @@ export const reportAssetTrendQuery = z.object({
   resourceId: idQuery(),
 });
 
+export const reportDeprecationSortFields = ['effectiveAt', 'expiresAt'] as const;
+
 export const reportDeprecationListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportDeprecationSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   resourceType: queryEnum(REPORT_RESOURCE_TYPES),
   resourceId: idQuery(),
   published: queryBool(),
 });
 
+export const reportAssetTemplateSortFields = ['name', 'updatedAt'] as const;
+
 export const reportAssetTemplateListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportAssetTemplateSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery(undefined, { max: 128 }),
   type: queryEnum(REPORT_ASSET_TEMPLATE_TYPES),
   status: entityStatusQuery,
