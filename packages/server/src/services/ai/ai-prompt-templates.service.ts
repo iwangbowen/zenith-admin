@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { eq, and, or, asc, desc, sql } from 'drizzle-orm';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
@@ -50,7 +51,7 @@ export async function listPromptTemplates(q: QueryOutputOf<typeof aiPromptTempla
     .select()
     .from(aiPromptTemplates)
     .where(where)
-    .orderBy(asc(aiPromptTemplates.sort), desc(aiPromptTemplates.createdAt));
+    .orderBy(...listOrderBy(q.sortBy ? aiPromptTemplates[q.sortBy] : undefined, q.sortOrder, [asc(aiPromptTemplates.sort), desc(aiPromptTemplates.createdAt)]));
 
   return buildListResult({
     page: page,

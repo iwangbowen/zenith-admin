@@ -49,7 +49,11 @@ export type MpFanBlacklistResult = z.infer<typeof mpFanBlacklistResultSchema>;
 
 // ─── 查询参数 ────────────────────────────────────────────────────────────────
 
+export const mpFanSortFields = ['nickname', 'subscribeTime'] as const;
+
 export const mpFanListQuery = paginationQuery.extend({
+  sortBy: z.enum(mpFanSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   ...mpAccountIdQuery.shape,
   keyword: keywordQuery('昵称 / openid / 备注'),
   subscribe: queryEnum(MP_FAN_SUBSCRIBES, { options: MP_FAN_SUBSCRIBE_OPTIONS }),

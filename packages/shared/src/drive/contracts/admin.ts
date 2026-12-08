@@ -77,7 +77,11 @@ export const driveAdminShareLinkListQuery = driveShareLinkListQuery.extend({
   createdBy: z.coerce.number().int().positive().optional(),
 });
 
+export const driveAdminActivitySortFields = ['createdAt'] as const;
+
 export const driveAdminActivityListQuery = paginationQuery.extend({
+  sortBy: z.enum(driveAdminActivitySortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery(),
   spaceId: idQuery(),
   actorId: idQuery(),

@@ -1,3 +1,5 @@
+import { useServerTableSort } from '@/utils/table-columns';
+import { textSorter } from '@/utils/table-sorters';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Button, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -79,19 +81,24 @@ export default function AIProvidersPage() {
   // 扁平数据 + 组间排序（常用服务商排前），分组由表格 groupBy 完成
   // 配置名称支持拼音首字母 / 全拼；拼音词典就绪后重算，pinyinReady 仅作为重算信号
   const pinyinReady = usePinyinReady();
+  const { sort, sortColumn, changeSort } = useServerTableSort(['name', 'defaultModel'] as const);
   const flatData = useMemo<AiProviderConfig[]>(() => {
     const filtered = list.filter(
       (item) =>
         textMatches(item.name, search) ||
         (item.models ?? []).some((m) => textMatches(m, search)),
     );
-    return [...filtered].sort(
+    const { sortBy, sortOrder } = sort;
+    const compare = sortBy ? textSorter((item: AiProviderConfig) => item[sortBy]) : null;
+    const direction = sortOrder === 'asc' ? 1 : -1;
+    return filtered.sort(
       (a, b) =>
         (COMMON_ORDER.get(a.providerId) ?? 999) - (COMMON_ORDER.get(b.providerId) ?? 999)
-        || a.providerId.localeCompare(b.providerId),
+        || a.providerId.localeCompare(b.providerId)
+        || (compare ? direction * compare(a, b) : 0),
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, search, pinyinReady]);
+  }, [list, search, pinyinReady, sort]);
 
   // providerId → 配置数（组头计数）
   const groupCounts = useMemo(() => {
@@ -142,11 +149,13 @@ export default function AIProvidersPage() {
     {
       title: '名称',
       dataIndex: 'name',
+      ...sortColumn('name'),
       minWidth: 320,
     },
     {
       title: '模型',
       dataIndex: 'defaultModel',
+      ...sortColumn('defaultModel'),
       width: 220,
       render: (_: unknown, record: AiProviderConfig) => {
         const extra = (record.models ?? []).length - 1;
@@ -187,6 +196,7 @@ export default function AIProvidersPage() {
         columns={columns}
         {...listTableProps(listQuery)}
         dataSource={flatData}
+        onChange={(change) => changeSort(change)}
         groupBy={(record?: AiProviderConfig) => record?.providerId ?? ''}
         clickGroupedRowToExpand
         renderGroupSection={(groupKey) => {

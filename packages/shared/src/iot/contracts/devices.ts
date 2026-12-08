@@ -147,7 +147,11 @@ export type IotDeviceLog = z.infer<typeof iotDeviceLogSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const iotDeviceSortFields = ['name', 'lastSeenAt'] as const;
+
 export const iotDeviceListQuery = paginationQuery.extend({
+  sortBy: z.enum(iotDeviceSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery(' SN / 设备名'),
   status: entityStatusQuery,
   productId: idQuery(),

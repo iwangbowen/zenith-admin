@@ -1,3 +1,6 @@
+import { listOrderBy } from '../../lib/list-order';
+import type { QueryOutputOf } from '@zenith/shared/core';
+import { appWebhookContract } from '@zenith/shared/open-platform';
 import { randomBytes, createHmac, randomUUID } from 'node:crypto';
 import { listRows } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
@@ -253,13 +256,7 @@ async function getExternalDeliveryRow(
 
 // ─── 订阅 CRUD ────────────────────────────────────────────────────────────────
 
-export async function listSubscriptions(opts: {
-  page: number;
-  pageSize: number;
-  clientId?: string;
-  status?: 'enabled' | 'disabled';
-  keyword?: string;
-}, domain: AppWebhookDomain = 'all') {
+export async function listSubscriptions(opts: QueryOutputOf<typeof appWebhookContract.list>, domain: AppWebhookDomain = 'all') {
   const { page, pageSize, clientId, status, keyword } = opts;
   const tenantId = currentTenantId();
   const where = buildWhere(
@@ -273,7 +270,7 @@ export async function listSubscriptions(opts: {
     pageSize: pageSize,
     table: appWebhookSubscriptions,
     where,
-    orderBy: [desc(appWebhookSubscriptions.createdAt)],
+    orderBy: listOrderBy(opts.sortBy ? appWebhookSubscriptions[opts.sortBy] : undefined, opts.sortOrder, [desc(appWebhookSubscriptions.createdAt)]),
         map: mapSubscription,
   });
 }

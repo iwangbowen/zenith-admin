@@ -1,3 +1,4 @@
+import { driveSpaceSortFields } from '@zenith/shared/drive';
 import { useEffect, useState } from 'react';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Checkbox, Input, InputNumber, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -21,7 +22,7 @@ import {
   useSpaceQuotaRequests, useTransferDriveSpace, useUnarchiveDriveSpace,
 } from '@/hooks/queries/drive';
 import { confirmDanger } from '@/utils/confirm';
-import { EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, renderEnabledStatusTag } from '@/utils/table-columns';
 import { DriveSpaceFormSheet, type DriveSpaceFormTarget } from '../components/DriveSpaceFormSheet';
 import { DriveSubjectPicker, type SubjectGrant } from '../components/DriveSubjectPicker';
 import { roleAtLeast } from '../drive-utils';
@@ -136,7 +137,8 @@ function QuotaRequestModal({ space, onClose }: { readonly space: DriveSpace | nu
 export default function DriveSpacesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination, draftParams, setField, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveSpaceSortFields);
+  const { page, pageSize, buildPagination, resetPage, draftParams, setField, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({ defaults: { keyword: '', type: undefined, archived: false }, listKey: driveKeys.spaceLists });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -144,7 +146,7 @@ export default function DriveSpacesPage() {
     type: submittedParams.type,
     archived: submittedParams.archived ? true : undefined,
   });
-  const listQuery = useDriveSpaceList({ page, pageSize, ...filterQuery });
+  const listQuery = useDriveSpaceList({ page, pageSize, ...filterQuery, ...sort });
   const remove = useDeleteDriveSpaces();
   const archive = useArchiveDriveSpace();
   const unarchive = useUnarchiveDriveSpace();
@@ -166,7 +168,7 @@ export default function DriveSpacesPage() {
 
   // 页面宽约 1190px：去掉低价值的创建时间列、收窄辅助列，让名称列保持可读；打开空间点名称即可
   const columns: ColumnProps<DriveSpace>[] = [
-    driveSpaceNameColumn(navigate),
+    { ...driveSpaceNameColumn(navigate), ...sortColumn('name') },
     driveSpaceTypeColumn,
     driveSpaceOwnerColumn(),
     { title: '我的角色', dataIndex: 'myRole', width: 90, render: (v: DriveRole | null | undefined) => (v ? DRIVE_ROLE_LABELS[v] : EMPTY_PLACEHOLDER) },
@@ -215,6 +217,7 @@ export default function DriveSpacesPage() {
         filterTitle="空间筛选"
       />
       <ConfigurableTable<DriveSpace> columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

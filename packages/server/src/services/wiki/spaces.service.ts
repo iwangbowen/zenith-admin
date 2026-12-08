@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { HTTPException } from 'hono/http-exception';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
@@ -49,7 +50,7 @@ export async function listWikiSpaces(q: QueryOutputOf<typeof wikiSpaceContract.l
     pageSize,
     table: wikiSpaces,
     where,
-    orderBy: [asc(wikiSpaces.sort), asc(wikiSpaces.id)],
+    orderBy: listOrderBy(q.sortBy ? wikiSpaces[q.sortBy] : undefined, q.sortOrder, [asc(wikiSpaces.sort), asc(wikiSpaces.id)]),
   });
 
   const ids = rows.map((r) => r.id);

@@ -40,7 +40,11 @@ export type AiPromptTemplateVersion = z.infer<typeof aiPromptTemplateVersionSche
 
 // ─── 路径 / 查询参数 ─────────────────────────────────────────────────────────
 
+export const aiPromptTemplateSortFields = ['name', 'usageCount', 'createdAt'] as const;
+
 export const aiPromptTemplateListQuery = paginationQuery.extend({
+  sortBy: z.enum(aiPromptTemplateSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   scope: queryEnum(AI_PROMPT_SCOPES, { description: '作用域；system / user', options: AI_PROMPT_SCOPE_OPTIONS }),
   keyword: keywordQuery(undefined, { description: '搜索关键词（名称或描述）', max: 100 }),
 });

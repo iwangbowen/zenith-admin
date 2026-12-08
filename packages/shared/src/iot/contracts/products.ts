@@ -90,7 +90,11 @@ export type IotThingModel = z.infer<typeof iotThingModelSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const iotProductSortFields = ['name', 'createdAt'] as const;
+
 export const iotProductListQuery = paginationQuery.extend({
+  sortBy: z.enum(iotProductSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('名称 / 描述'),
   status: entityStatusQuery,
 });

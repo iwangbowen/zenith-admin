@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { appWebhookContract, paymentWebhookContract, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
 import type { AppWebhookContract, AppWebhookSubscription, AppWebhookDelivery } from '@zenith/shared/open-platform';
 import { mock } from '@/mocks/utils/contract';
@@ -95,7 +96,7 @@ function createAppWebhookHandlers(contract: AppWebhookContract, paymentScope = f
       if (query.keyword) filtered = filterByKeyword(filtered, query.keyword, [(s) => s.name, (s) => s.url]);
       if (query.clientId) filtered = filtered.filter((s) => s.clientId === query.clientId);
       if (query.status) filtered = filtered.filter((s) => s.status === query.status);
-      return ok(paginate(filtered));
+      return ok(paginate(sortMockRows(filtered, query)));
     }),
 
     mock(contract.create, ({ body, ok }) => {

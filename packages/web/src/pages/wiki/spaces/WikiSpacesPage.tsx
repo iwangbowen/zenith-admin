@@ -1,3 +1,4 @@
+import { wikiSpaceSortFields } from '@zenith/shared/wiki';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { Col, Form, Row, Select, SideSheet, Spin, Toast, Typography } from '@douyinfe/semi-ui';
@@ -9,7 +10,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar, useStatusToggle } from '@/components/list-page';
 import { CreateButton } from '@/components/toolbar-controls';
 import { UserTransferSelect } from '@/components/UserTransferSelect';
-import { createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
@@ -32,7 +33,9 @@ export default function WikiSpacesPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(wikiSpaceSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: wikiSpaceContract,
     useList: useWikiSpaceList,
   });
@@ -99,7 +102,7 @@ export default function WikiSpacesPage() {
 
   const columns: ColumnProps<WikiSpace>[] = [
     {
-      title: '空间名称', dataIndex: 'name', width: 180,
+      title: '空间名称', dataIndex: 'name', ...sortColumn('name'), width: 180,
       render: (v: string, record: WikiSpace) => (
         <Text
           link
@@ -121,7 +124,7 @@ export default function WikiSpacesPage() {
       title: 'AI 同步', dataIndex: 'aiSyncEnabled', width: 90,
       render: (v: boolean) => (v ? '开启' : '关闭'),
     },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     createOperationColumn<WikiSpace>({
       width: 180,
@@ -155,6 +158,7 @@ export default function WikiSpacesPage() {
       <ConfigurableTable<WikiSpace>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

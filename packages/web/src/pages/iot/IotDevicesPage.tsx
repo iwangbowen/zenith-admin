@@ -1,3 +1,4 @@
+import { iotDeviceSortFields } from '@zenith/shared/iot';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Col, Form, Row, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -10,7 +11,7 @@ import { CreateButton } from '@/components/toolbar-controls';
 import ExportButton from '@/components/ExportButton';
 import ImportButton from '@/components/ImportButton';
 import AppModal from '@/components/AppModal';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, copyableNoColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
 import OverflowTagList from '@/components/OverflowTagList';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
@@ -164,10 +165,11 @@ export default function IotDevicesPage() {
     clearSelection();
   }
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(iotDeviceSortFields);
   const columns: ColumnProps<IotDevice>[] = [
     copyableNoColumn('SN', 'sn', { width: 190 }),
     {
-      title: '设备名称', dataIndex: 'name', minWidth: 150,
+      title: '设备名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 150,
       render: (v: string) => renderEllipsis(v),
     },
     {
@@ -234,7 +236,7 @@ export default function IotDevicesPage() {
       title: '固件', dataIndex: 'firmwareVersion', width: 90,
       render: (v: string | null) => v ?? EMPTY_PLACEHOLDER,
     },
-    dateTimeColumn<IotDevice>('最后在线', 'lastSeenAt'),
+    { ...dateTimeColumn<IotDevice>('最后在线', 'lastSeenAt'), ...sortColumn('lastSeenAt') },
     enabledStatusColumn(),
     createOperationColumn<IotDevice>({
       width: 120,
@@ -283,6 +285,7 @@ export default function IotDevicesPage() {
 
   const canBatch = hasPermission('iot:device:batch');
   const page = useListPage({
+    extraQuery: sort,
     contract: iotDeviceContract,
     useList: useIotDeviceList,
     table: { empty: '暂无设备，点击「注册设备」接入第一台设备', rowSelection: canBatch ? rowSelection : undefined },
@@ -339,6 +342,7 @@ export default function IotDevicesPage() {
 
       <ConfigurableTable<IotDevice>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

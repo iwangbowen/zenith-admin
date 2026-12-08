@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { mpFanContract } from '@zenith/shared/mp';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem } from '@/mocks/utils/crud';
@@ -16,7 +17,7 @@ export const mpFansHandlers = [
       if (query.blacklisted !== undefined && f.blacklisted !== query.blacklisted) return false;
       return true;
     });
-    return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
+    return ok(paginate(sortMockRows([...filtered].sort((a, b) => b.id - a.id), query)));
   }),
 
   mock(mpFanContract.sync, ({ body, ok }) => {

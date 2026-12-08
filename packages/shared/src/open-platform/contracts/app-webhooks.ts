@@ -90,7 +90,11 @@ export type OpenWebhookEventMeta = z.infer<typeof openWebhookEventMetaSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const appWebhookSortFields = ['name', 'lastDeliveryAt'] as const;
+
 export const appWebhookListQuery = paginationQuery.extend({
+  sortBy: z.enum(appWebhookSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   clientId: z.string().optional(),
   status: entityStatusQuery,
   keyword: keywordQuery('名称 / 回调地址'),

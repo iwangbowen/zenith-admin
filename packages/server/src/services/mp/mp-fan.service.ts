@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { eq, and, inArray, sql, desc } from 'drizzle-orm';
 import { requireFirstRow } from '../../lib/db-assert';
 import { listRows } from '../../lib/list-query';
@@ -110,7 +111,7 @@ export async function listMpFans(q: QueryOutputOf<typeof mpFanContract.list>) {
     pageSize: q.pageSize,
     table: mpFans,
     where,
-    orderBy: [desc(mpFans.id)],
+    orderBy: listOrderBy(q.sortBy ? mpFans[q.sortBy] : undefined, q.sortOrder, [desc(mpFans.id)]),
     map: mapMpFan,
   });
 }

@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { HttpResponse } from 'msw';
 import { fillPath } from '@zenith/shared/core';
 import {
@@ -302,7 +303,7 @@ const spaceHandlers = [
     if (keyword) list = filterByKeyword(list, keyword, [(s) => s.name, (s) => s.ownerName]);
     if (query.type) list = list.filter((s) => s.type === query.type);
     if (query.status) list = list.filter((s) => s.status === query.status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   mock(driveSpaceContract.archive, ({ params, ok }) => {
     const space = requireItem(mockDriveSpaces, params.id, '空间不存在', { status: 404 });
@@ -1156,7 +1157,7 @@ const adminHandlers = [
       const daysUntilFull = s.quotaBytes && dailyGrowthBytes > 0 ? Math.max(0, Math.ceil((s.quotaBytes - s.usedBytes) / dailyGrowthBytes)) : null;
       return { ...s, dailyGrowthBytes, daysUntilFull };
     });
-    return ok(paginate(decorated));
+    return ok(paginate(sortMockRows(decorated, query)));
   }),
   mock(driveAdminContract.createDepartmentSpace, ({ body, ok }) => {
     if (mockDriveSpaces.some((s) => s.type === 'department' && s.departmentId === body.departmentId)) return badRequest('该部门已有部门空间', { status: 400 });
@@ -1229,7 +1230,7 @@ const adminHandlers = [
     if (query.spaceId) list = list.filter((a) => a.spaceId === query.spaceId);
     if (query.actorId) list = list.filter((a) => a.actorId === query.actorId);
     if (query.action) list = list.filter((a) => a.action === query.action);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   // ─── 合规治理 ────────────────────────────────────────────────────────────
   mock(driveAdminContract.shareAccessLogs, ({ query, ok, paginate }) => {

@@ -40,7 +40,11 @@ export type WikiSpaceMember = z.infer<typeof wikiSpaceMemberSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const wikiSpaceSortFields = ['name', 'createdAt'] as const;
+
 export const wikiSpaceListQuery = paginationQuery.extend({
+  sortBy: z.enum(wikiSpaceSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('名称 / 描述'),
   visibility: queryEnum(WIKI_SPACE_VISIBILITIES, { options: WIKI_SPACE_VISIBILITY_OPTIONS }),
   status: entityStatusQuery,

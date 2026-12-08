@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { MP_MATERIAL_TYPES, mpMaterialContract, type MpMaterial, type MpMaterialType } from '@zenith/shared/mp';
 import { mock } from '@/mocks/utils/contract';
 import { requireItem } from '@/mocks/utils/crud';
@@ -15,7 +16,7 @@ export const mpMaterialsHandlers = [
       if (query.keyword && !includesKeyword(query.keyword, m.name)) return false;
       return true;
     });
-    return ok(paginate(filtered));
+    return ok(paginate(sortMockRows(filtered, query)));
   }),
 
   mock(mpMaterialContract.sync, ({ body, ok }) => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { asc, and, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
 import { tryGetContext } from 'hono/context-storage';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { driveActivitySchema, type DriveActivity, type DriveActivityAction, type DriveNodeType } from '@zenith/shared/drive';
@@ -109,13 +109,13 @@ async function listActivitiesWhere(q: DriveActivityListQuery, extra?: SQL): Prom
   );
 }
 
-async function paginateActivities(where: SQL | undefined, page: number, pageSize: number) {
+async function paginateActivities(where: SQL | undefined, page: number, pageSize: number, sortOrder: DriveActivityListQuery['sortOrder'] = 'desc') {
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(driveActivities, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveActivities).where(where).orderBy(desc(driveActivities.createdAt), desc(driveActivities.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(driveActivities).where(where).orderBy((sortOrder === 'asc' ? asc : desc)(driveActivities.createdAt), desc(driveActivities.id)).$dynamic(), page, pageSize);
       const [names, spaceRows] = await Promise.all([
         resolveUserNames(rows.map((r) => r.actorId)),
         rows.length ? db.select({ id: driveSpaces.id, name: driveSpaces.name }).from(driveSpaces).where(inArray(driveSpaces.id, [...new Set(rows.map((r) => r.spaceId))])) : Promise.resolve([]),
@@ -151,7 +151,7 @@ export async function listDriveActivitiesForAdmin(q: DriveActivityListQuery) {
     }
   }
   const where = await listActivitiesWhere(q, scope);
-  return paginateActivities(where, page, pageSize);
+  return paginateActivities(where, page, pageSize, q.sortBy ? q.sortOrder : undefined);
 }
 
 /** 统计某动作自 since 起的次数（管理统计用） */

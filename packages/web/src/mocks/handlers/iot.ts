@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { currentMockSession, isMockPlatformAdmin } from '@/mocks/utils/auth';
 import dayjs from 'dayjs';
 import { recordMockIotEvent } from '@/mocks/data/entity-watch-events';
@@ -401,7 +402,7 @@ export const iotHandlers = [
     let list = mockIotProducts.map(productWithCounts);
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(p) => p.name, (p) => p.description]);
     if (query.status) list = list.filter((p) => p.status === query.status);
-    return ok(paginate([...list].sort((a, b) => b.id - a.id)));
+    return ok(paginate(sortMockRows([...list].sort((a, b) => b.id - a.id), query)));
   }),
   mock(iotProductContract.create, ({ body, ok }) => {
     const now = mockDateTime();
@@ -1004,7 +1005,7 @@ export const iotHandlers = [
     if (query.groupId) list = list.filter((d) => d.groupIds.includes(query.groupId!));
     if (query.nodeType) list = list.filter((d) => d.nodeType === query.nodeType);
     if (query.gatewayId) list = list.filter((d) => d.gatewayId === query.gatewayId);
-    return ok(paginate(list.sort((a, b) => b.id - a.id)));
+    return ok(paginate(sortMockRows(list.sort((a, b) => b.id - a.id), query)));
   }),
 
   // ─── 设备子资源 ──────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { aiPromptTemplateSortFields } from '@zenith/shared/ai';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { Button, Col, Form, Modal, Row, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -6,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { aiPromptTemplateContract, type AiPromptTemplate, type AiPromptScope, type CreateAiPromptTemplateInput } from '@zenith/shared/ai';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { usePermission } from '@/hooks/usePermission';
-import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import {
   aiPromptKeys,
   useAiPromptDetail,
@@ -55,7 +56,9 @@ function normalizeNullable(value: unknown) {
 export default function PromptTemplatesPage() {
   const { hasPermission } = usePermission();
   const queryClient = useQueryClient();
+  const { sort, sortColumn, changeSort } = useServerTableSort(aiPromptTemplateSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: aiPromptTemplateContract,
     useList: useAiPromptList,
   });
@@ -106,13 +109,13 @@ export default function PromptTemplatesPage() {
   });
 
   const columns: ColumnProps<AiPromptTemplate>[] = [
-    { title: '名称', dataIndex: 'name', width: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 180, render: renderEllipsis },
     { title: '分类', dataIndex: 'category', width: 120, render: renderEllipsis },
     { title: '范围', dataIndex: 'scope', width: 100, render: (scope: AiPromptScope) => scopeTag(scope) },
     { title: '内容', dataIndex: 'content', minWidth: 360, render: renderEllipsis },
-    { title: '使用次数', dataIndex: 'usageCount', width: 90, align: 'right' },
+    { title: '使用次数', dataIndex: 'usageCount', ...sortColumn('usageCount'), width: 116, align: 'right' },
     { title: '排序', dataIndex: 'sort', width: 80 },
-    createdAtColumn as ColumnProps<AiPromptTemplate>,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态',
       dataIndex: 'isEnabled',
@@ -137,6 +140,7 @@ export default function PromptTemplatesPage() {
         columns={columns}
 
         empty="暂无提示词模板"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

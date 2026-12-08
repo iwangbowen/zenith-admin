@@ -1,3 +1,4 @@
+import { mpMaterialSortFields } from '@zenith/shared/mp';
 import { useState } from 'react';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
 import { Button, Form, Input, Modal, Select, Tag, Toast, Upload, Typography } from '@douyinfe/semi-ui';
@@ -8,7 +9,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { EMPTY_PLACEHOLDER, createdAtColumn, renderEllipsis } from '../../utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, createdAtColumn, renderEllipsis } from '../../utils/table-columns';
 import { useMpAccounts } from './useMpAccounts';
 import { MpAccountRequiredBanner } from './MpAccountRequiredBanner';
 import { MpAccountSwitcher } from './MpAccountSwitcher';
@@ -28,7 +29,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function MpMaterialsPage() {
   const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
+  const { sort, sortColumn, changeSort } = useServerTableSort(mpMaterialSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: mpMaterialContract,
     useList: useMpMaterialList,
     params: { accountId: currentId ?? 0 },
@@ -73,11 +76,11 @@ export default function MpMaterialsPage() {
           : <Tag type="light">{MP_MATERIAL_TYPE_LABELS[r.type]}</Tag>
       ),
     },
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 180, render: renderEllipsis },
     { title: '类型', dataIndex: 'type', width: 90, render: (v: MpMaterialType) => MP_MATERIAL_TYPE_LABELS[v] },
     { title: '微信 MediaID', dataIndex: 'wechatMediaId', width: 200, render: (v: string | null) => v || '— 未同步' },
-    { title: '大小', dataIndex: 'fileSize', width: 100, align: 'right' as const, render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : formatBytes(v)) },
-    createdAtColumn,
+    { title: '大小', dataIndex: 'fileSize', ...sortColumn('fileSize'), width: 100, align: 'right' as const, render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : formatBytes(v)) },
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     createOperationColumn<MpMaterial>({
       width: 170,
       desktopInlineKeys: ['rename', 'delete'],
@@ -116,6 +119,7 @@ export default function MpMaterialsPage() {
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
       <ConfigurableTable columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

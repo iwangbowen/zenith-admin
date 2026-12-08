@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { aiPromptTemplateContract } from '@zenith/shared/ai';
 import type { AiPromptTemplate } from '@zenith/shared/ai';
 import { SEED_AI_PROMPT_TEMPLATES } from '@zenith/shared/seed';
@@ -26,7 +27,7 @@ export const aiPromptTemplatesHandlers = [
     if (keyword) {
       list = filterByKeyword(list, keyword, [(item) => item.name, (item) => item.content, (item) => item.description, (item) => item.category], { caseInsensitive: true });
     }
-    return ok(paginate(list), 'success');
+    return ok(paginate(sortMockRows(list, query)), 'success');
   }),
 
   // 静态 /available 早于动态 /:id

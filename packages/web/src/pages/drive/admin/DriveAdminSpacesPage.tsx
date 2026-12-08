@@ -1,3 +1,4 @@
+import { driveSpaceSortFields } from '@zenith/shared/drive';
 import { lazy, Suspense, useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Button, Checkbox, Form, Input, InputNumber, Select, Skeleton, Toast, Typography, withField } from '@douyinfe/semi-ui';
@@ -26,7 +27,7 @@ import {
 import { confirmDanger, confirmDangerAsync } from '@/utils/confirm';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useHandoffDriveSpace } from '@/hooks/queries/drive-collaboration';
-import { EMPTY_PLACEHOLDER, overflowTagColumn } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, overflowTagColumn } from '@/utils/table-columns';
 import { driveSpaceDefaultRoleColumn, driveSpaceNameColumn, driveSpaceOwnerColumn, driveSpaceTypeColumn, driveSpaceUsageColumn } from '../drive-space-columns';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -98,7 +99,8 @@ export default function DriveAdminSpacesPage() {
   const { hasPermission } = usePermission();
   const canEdit = hasPermission('drive:admin:space:edit');
   const statsQuery = useDriveAdminStats();
-  const { page, pageSize, buildPagination, draftParams, setField, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveSpaceSortFields);
+  const { page, pageSize, buildPagination, resetPage, draftParams, setField, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({ defaults: { keyword: '', type: undefined, status: undefined, orphaned: false, archived: false }, listKey: driveKeys.adminSpacesPrefix, extraKeys: [driveKeys.adminStats] });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -108,7 +110,7 @@ export default function DriveAdminSpacesPage() {
     orphaned: submittedParams.orphaned,
     archived: submittedParams.archived ? true : undefined,
   });
-  const listQuery = useDriveAdminSpaces({ page, pageSize, ...filterQuery });
+  const listQuery = useDriveAdminSpaces({ page, pageSize, ...filterQuery, ...sort });
   const update = useAdminUpdateDriveSpace();
   const remove = useAdminDeleteDriveSpace();
   const submitRecalc = useRecalcDriveUsage();
@@ -152,7 +154,7 @@ export default function DriveAdminSpacesPage() {
   const stats = statsQuery.data;
   // 页面宽约 1190px：创建时间 / 外链开关移出列表（外链关闭以标签提示，编辑弹窗可改），保证名称列可读且无横向滚动
   const columns: ColumnProps<DriveSpace>[] = [
-    driveSpaceNameColumn(navigate),
+    { ...driveSpaceNameColumn(navigate), ...sortColumn('name') },
     driveSpaceTypeColumn,
     driveSpaceOwnerColumn({ orphanTag: true }),
     driveSpaceDefaultRoleColumn,
@@ -242,6 +244,7 @@ export default function DriveAdminSpacesPage() {
         actionTitle="空间治理操作"
       />
       <ConfigurableTable<DriveSpace> columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

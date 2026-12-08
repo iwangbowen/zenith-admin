@@ -135,7 +135,11 @@ export type WikiDocReadReceipts = z.infer<typeof wikiDocReadReceiptsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const wikiDocSortFields = ['title', 'deletedAt'] as const;
+
 export const wikiDocListQuery = paginationQuery.extend({
+  sortBy: z.enum(wikiDocSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('标题 / 摘要 / 正文'),
   spaceId: idQuery(),
   status: queryEnum(WIKI_DOC_STATUSES),

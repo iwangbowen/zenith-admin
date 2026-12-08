@@ -1,3 +1,4 @@
+import { appWebhookSortFields } from '@zenith/shared/open-platform';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -33,7 +34,7 @@ import { confirmDanger } from '@/utils/confirm';
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
 import { compactParams } from '@/lib/query';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
 
@@ -72,8 +73,9 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
 
   interface SearchParams { keyword: string; clientId?: string; status?: string }
   const defaultSearchParams: SearchParams = { keyword: '', clientId: undefined, status: undefined };
+  const { sort, sortColumn, changeSort } = useServerTableSort(appWebhookSortFields);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, buildPagination, resetPage,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({
@@ -114,6 +116,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
     page,
     pageSize,
     ...filterQuery,
+    ...sort,
   }, scope);
   const deliveryQuery = useWebhookDeliveries({
     subscriptionId: drawerSub?.id,
@@ -247,7 +250,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
 
   const columns: ColumnProps<AppWebhookSubscription>[] = [
     { title: 'ID', dataIndex: 'id', width: 60 },
-    { title: '名称', dataIndex: 'name', width: 200, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', width: 200, ...sortColumn('name'), render: renderEllipsis },
     { title: '所属应用', dataIndex: 'clientId', width: 200, render: (v: string | null) => <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 190 }}>{v ? (appOptions.find((a) => a.clientId === v)?.name ?? v) : '系统内部'}</Text> },
     { title: '回调地址', dataIndex: 'url', minWidth: 240, render: (v: string) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 230 }}>{v}</Text> },
     overflowTagColumn<AppWebhookSubscription>({
@@ -266,7 +269,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
       empty: <Tag size="small" color="grey">{paymentScope ? '未配置' : '全部非支付事件'}</Tag>,
     }),
     { title: '签名', dataIndex: 'signMode', width: 90, render: (v: string) => v === 'hmacSha256' ? <Tag size="small" color="orange">HMAC</Tag> : <Text type="tertiary">无</Text> },
-    dateTimeColumn('最近投递', 'lastDeliveryAt'),
+    { ...dateTimeColumn('最近投递', 'lastDeliveryAt'), ...sortColumn('lastDeliveryAt') },
     enabledStatusColumn(),
     operationColumn,
   ];
@@ -336,6 +339,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
         columns={columns}
 
         empty={paymentScope ? '暂无支付 Webhook 订阅' : '暂无 Webhook 订阅'}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

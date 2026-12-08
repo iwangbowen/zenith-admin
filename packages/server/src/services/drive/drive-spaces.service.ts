@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
@@ -227,7 +228,7 @@ export async function listDriveSpaces(q: QueryOutputOf<typeof driveSpaceContract
     pageSize,
     count: () => db.$count(driveSpaces, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveSpaces).where(where).orderBy(asc(driveSpaces.sort), asc(driveSpaces.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(driveSpaces).where(where).orderBy(...listOrderBy(q.sortBy ? driveSpaces[q.sortBy] : undefined, q.sortOrder, [asc(driveSpaces.sort), asc(driveSpaces.id)])).$dynamic(), page, pageSize);
       return decorateSpaces(rows, { withRole: true, withCounts: true });
     },
   });
@@ -247,7 +248,7 @@ export async function listDriveSpacesForAdmin(q: QueryOutputOf<typeof driveAdmin
     pageSize,
     count: () => db.$count(driveSpaces, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveSpaces).where(where).orderBy(asc(driveSpaces.type), asc(driveSpaces.sort), asc(driveSpaces.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(driveSpaces).where(where).orderBy(...listOrderBy(q.sortBy ? driveSpaces[q.sortBy] : undefined, q.sortOrder, [asc(driveSpaces.type), asc(driveSpaces.sort), asc(driveSpaces.id)])).$dynamic(), page, pageSize);
       return decorateSpaces(rows, { withCounts: true, withGrowth: true });
     },
   });

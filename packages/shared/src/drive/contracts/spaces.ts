@@ -83,7 +83,11 @@ export type DriveQuotaRequest = z.infer<typeof driveQuotaRequestSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const driveSpaceSortFields = ['name'] as const;
+
 export const driveSpaceListQuery = paginationQuery.extend({
+  sortBy: z.enum(driveSpaceSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery(),
   type: queryEnum(DRIVE_SPACE_TYPES),
   status: entityStatusQuery,

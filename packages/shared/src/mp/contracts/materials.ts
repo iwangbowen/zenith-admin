@@ -24,7 +24,11 @@ export type MpMaterial = z.infer<typeof mpMaterialSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const mpMaterialSortFields = ['name', 'fileSize', 'createdAt'] as const;
+
 export const mpMaterialListQuery = paginationQuery.extend({
+  sortBy: z.enum(mpMaterialSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   ...mpAccountIdQuery.shape,
   type: queryEnum(MP_MATERIAL_TYPES, { options: MP_MATERIAL_TYPE_OPTIONS }),
   keyword: keywordQuery('素材名'),

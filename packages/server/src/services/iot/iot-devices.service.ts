@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { iotProductContract, iotDeviceContract, iotProductSchema, iotDeviceSchema } from '@zenith/shared/iot';
 import type { QueryOutputOf } from '@zenith/shared/core';
 /**
@@ -80,7 +81,7 @@ export async function listIotProducts(q: QueryOutputOf<typeof iotProductContract
     count: () => db.$count(iotProducts, where),
     rows: async () => {
       const rows = await withPagination(
-        db.select().from(iotProducts).where(where).orderBy(desc(iotProducts.id)).$dynamic(),
+        db.select().from(iotProducts).where(where).orderBy(...listOrderBy(q.sortBy ? iotProducts[q.sortBy] : undefined, q.sortOrder, [desc(iotProducts.id)])).$dynamic(),
         page,
         pageSize,
       );
@@ -245,7 +246,7 @@ export async function listIotDevices(q: QueryOutputOf<typeof iotDeviceContract.l
           .leftJoin(iotProducts, eq(iotDevices.productId, iotProducts.id))
           .leftJoin(gatewayAlias, eq(iotDevices.gatewayId, gatewayAlias.id))
           .where(where)
-          .orderBy(desc(iotDevices.id))
+          .orderBy(...listOrderBy(q.sortBy ? iotDevices[q.sortBy] : undefined, q.sortOrder, [desc(iotDevices.id)]))
           .$dynamic(),
         page,
         pageSize,

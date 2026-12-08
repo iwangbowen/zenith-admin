@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
@@ -150,7 +151,7 @@ export async function listWikiDocs(q: WikiDocListQuery) {
     count: () => db.$count(wikiDocs, where),
     rows: async () => attachDocExtras(await withPagination(
       db.select(wikiDocListColumns).from(wikiDocs).where(where)
-        .orderBy(desc(wikiDocs.isPinned), asc(wikiDocs.sort), desc(wikiDocs.updatedAt)).$dynamic(),
+        .orderBy(...listOrderBy(q.sortBy ? wikiDocs[q.sortBy] : undefined, q.sortOrder, [desc(wikiDocs.isPinned), asc(wikiDocs.sort), desc(wikiDocs.updatedAt)])).$dynamic(),
       page,
       pageSize,
     ), { spaceName: true }),

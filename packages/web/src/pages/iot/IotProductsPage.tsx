@@ -1,10 +1,11 @@
+import { iotProductSortFields } from '@zenith/shared/iot';
 import { useState } from 'react';
 import { Form, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { CreateButton } from '@/components/toolbar-controls';
-import { createdAtColumn, overflowTagColumn, renderEllipsis, EMPTY_PLACEHOLDER, enabledStatusColumn } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, overflowTagColumn, renderEllipsis, EMPTY_PLACEHOLDER, enabledStatusColumn } from '@/utils/table-columns';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
@@ -29,7 +30,9 @@ export default function IotProductsPage() {
   const { hasPermission } = usePermission();
   const [modelProduct, setModelProduct] = useState<IotProduct | null>(null);
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(iotProductSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: iotProductContract,
     useList: useIotProductList,
     table: { empty: '暂无 IoT 产品' },
@@ -59,7 +62,7 @@ export default function IotProductsPage() {
 
   const columns: ColumnProps<IotProduct>[] = [
     {
-      title: '产品名称', dataIndex: 'name', width: 180,
+      title: '产品名称', dataIndex: 'name', ...sortColumn('name'), width: 180,
       render: (v: string) => renderEllipsis(v),
     },
     overflowTagColumn<IotProduct>({
@@ -88,7 +91,7 @@ export default function IotProductsPage() {
       title: '设备数', dataIndex: 'deviceCount', width: 90, align: 'right',
       render: (v: number) => <Text strong>{v}</Text>,
     },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     enabledStatusColumn(),
     createOperationColumn<IotProduct>({
       width: 220,
@@ -122,6 +125,7 @@ export default function IotProductsPage() {
 
       <ConfigurableTable<IotProduct>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

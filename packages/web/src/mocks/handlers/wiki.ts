@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import {
   wikiCommentContract, wikiDocContract, wikiGovernanceContract,
   wikiSpaceContract, wikiStatsContract, wikiTagContract, wikiTemplateContract,
@@ -164,7 +165,7 @@ const spaceHandlers = [
     list = filterByKeyword(list, query.keyword, [(s) => s.name, (s) => s.description]);
     if (query.visibility) list = list.filter((s) => s.visibility === query.visibility);
     if (query.status) list = list.filter((s) => s.status === query.status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(wikiSpaceContract.listMembers, ({ params, ok }) =>
@@ -281,7 +282,7 @@ const docHandlers = [
     const { keyword } = query;
     let list = mockWikiDocs.filter((d) => d.deletedAt);
     list = filterByKeyword(list, keyword, [(d) => d.title]);
-    return ok(paginate(list.map(toListDoc)));
+    return ok(paginate(sortMockRows(list.map(toListDoc), query)));
   }),
 
   mock(wikiDocContract.list, ({ query, ok, paginate }) => {
@@ -298,7 +299,7 @@ const docHandlers = [
       );
       list = list.filter((d) => submittedIds.has(d.id));
     }
-    return ok(paginate(list.map(toListDoc)));
+    return ok(paginate(sortMockRows(list.map(toListDoc), query)));
   }),
 
   mock(wikiDocContract.create, ({ body, ok }) => {

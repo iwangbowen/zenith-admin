@@ -1,3 +1,4 @@
+import { mpFanSortFields } from '@zenith/shared/mp';
 import { ListSearchToolbar } from '@/components/list-page';
 import { Avatar, Button, Form, Modal, Space, Tag, Toast } from '@douyinfe/semi-ui';
 import { RefreshCw, Ban } from 'lucide-react';
@@ -5,7 +6,7 @@ import { type MpFan, type MpFanSubscribe, type UpdateMpFanInput, mpFanContract }
 import { usePermission } from '@/hooks/usePermission';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '../../utils/table-columns';
+import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '../../utils/table-columns';
 import { useMpAccounts } from './useMpAccounts';
 import { MpAccountRequiredBanner } from './MpAccountRequiredBanner';
 import { MpAccountSwitcher } from './MpAccountSwitcher';
@@ -35,7 +36,9 @@ export default function MpFansPage() {
   const tagsQuery = useMpTagOptions(currentId);
   const tags = tagsQuery.data?.list ?? [];
   const tagMap = new Map(tags.map((t) => [t.id, t.name]));
+  const { sort, sortColumn, changeSort } = useServerTableSort(mpFanSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: mpFanContract,
     resetKey: currentId,
     useList: useMpFanList,
@@ -106,7 +109,7 @@ export default function MpFansPage() {
 
   const columns = [
     {
-      title: '粉丝', dataIndex: 'nickname', width: 200,
+      title: '粉丝', dataIndex: 'nickname', ...sortColumn('nickname'), width: 200,
       render: (v: string | null, record: MpFan) => (
         <Space>
           <Avatar size="extra-small" src={record.avatar ?? undefined} color="blue">{(v ?? '?').slice(0, 1)}</Avatar>
@@ -131,7 +134,7 @@ export default function MpFansPage() {
       popoverWidth: 200,
     }),
     { title: '备注', dataIndex: 'remark', minWidth: 140, render: renderEllipsis },
-    dateTimeColumn('关注时间', 'subscribeTime'),
+    { ...dateTimeColumn('关注时间', 'subscribeTime'), ...sortColumn('subscribeTime') },
     {
       title: '会员', dataIndex: 'memberId', width: 130, align: 'center' as const,
       render: (v: number | null) => (v ? <Tag color="green" type="light">已绑定 #{v}</Tag> : <Tag color="grey" type="light">未绑定</Tag>),
@@ -209,6 +212,7 @@ export default function MpFansPage() {
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
       <ConfigurableTable columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

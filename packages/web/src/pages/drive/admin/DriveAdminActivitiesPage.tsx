@@ -1,3 +1,4 @@
+import { driveAdminActivitySortFields } from '@zenith/shared/drive';
 import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -11,7 +12,7 @@ import UserSelect from '@/components/UserSelect';
 import { useListSearch } from '@/hooks/useListSearch';
 import { driveKeys, useDriveAdminActivities, useDriveSpaceList } from '@/hooks/queries/drive';
 import { formatDateTimeRangeForApi } from '@/utils/date';
-import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { describeActivityDetail } from '../drive-utils';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
@@ -27,7 +28,8 @@ const DANGER_ACTIONS: DriveActivityAction[] = ['delete', 'purge', 'share_revoke'
 
 export default function DriveAdminActivitiesPage() {
   const navigate = useNavigate();
-  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveAdminActivitySortFields);
+  const { page, pageSize, buildPagination, resetPage, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({ defaults: { keyword: '', spaceId: undefined, actorId: undefined, action: undefined, timeRange: null }, listKey: driveKeys.adminActivitiesPrefix });
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({
@@ -37,11 +39,11 @@ export default function DriveAdminActivitiesPage() {
     action: submittedParams.action,
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
-  const query = useDriveAdminActivities({ page, pageSize, ...filterQuery });
+  const query = useDriveAdminActivities({ page, pageSize, ...filterQuery, ...sort });
   const spacesQuery = useDriveSpaceList({ page: 1, pageSize: 200 });
 
   const columns: ColumnProps<DriveActivity>[] = [
-    dateTimeColumn('时间', 'createdAt'),
+    { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
     { title: '操作人', dataIndex: 'actorName', width: 110, render: (v: string | null, a: DriveActivity) => renderEllipsis(v ?? (a.shareId ? '外链访客' : null)) },
     { title: '动作', dataIndex: 'action', width: 110, render: (v: DriveActivityAction) => <Tag size="small" color={DANGER_ACTIONS.includes(v) ? 'orange' : 'blue'}>{DRIVE_ACTIVITY_ACTION_LABELS[v]}</Tag> },
     { title: '对象', dataIndex: 'nodeName', minWidth: 220, ellipsis: { showTitle: false },
@@ -82,6 +84,7 @@ export default function DriveAdminActivitiesPage() {
         actionTitle="动态审计操作"
       />
       <ConfigurableTable<DriveActivity> columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(query, { pagination: buildPagination })}
       />
       {query.data?.total === 0 && <Typography.Text type="tertiary">暂无动态记录。</Typography.Text>}
