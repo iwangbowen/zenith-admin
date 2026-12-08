@@ -219,6 +219,12 @@
   改写 `minWidth` 声明最小宽度；其余列一律写固定 `width`。**禁止**页面传 `scroll.x`
   （`ConfigurableTable` 按各列宽度之和自动推导，传入值会被忽略并在开发期告警）；
   虚拟化表格只传 `scroll.y`。所有列都写 `width` 时组件会挑一列兜底并告警，不得依赖兜底
+- **表头排序**：接口分页或截取榜单时走契约排序，使用 `useServerTableSort` 绑定表头与查询参数，切换排序回到第一页。
+  仅在完整数据集已经加载时使用客户端比较器。手动分页的全量数据先排序再切页。
+  数值、日期、枚举按原始值或业务顺序比较，统一复用 `utils/table-sorters.ts`。
+  树形、拖拽排序及业务固定顺序列表保留其业务顺序。接线见 [数据获取与缓存 → 表头排序](../../../../docs/frontend/data-fetching.md#表头排序)。
+- **排序列宽**：标题和排序图标共用表头的单行空间，定宽列的 `width` 和弹性主列的 `minWidth` 均须包含标题、图标、间距及内边距。
+  增加排序时在桌面和窄屏检查标题单行、图标完整可见；容器不足时由表格横向滚动。
 - **操作列**：一律经 `components/ResponsiveTableActions.tsx` 的 `createOperationColumn` 创建；
   动作只用纯文字 `label`（不加图标、不包 `Popconfirm`；删除用 `deleteAction`，其它确认走 `Modal.confirm` / `confirmDanger`），
   危险操作加 `danger: true`；桌面端内联动作**不超过 3 个**，其余用 `desktopInlineKeys` 收进「更多」菜单

@@ -94,6 +94,9 @@
   `and(...conditions)`、只带一个展开实参的 `buildWhere(...conditions)`、`page = 1` / `pageSize = 10` 解构默认值与 `q.page ?? 1`；
   前台渲染 / 引擎内部的分页视图模型与循环拼装的条件数组属例外，
   加 `eslint-disable-next-line no-restricted-syntax -- 理由` 注明
+- **列表排序契约**：在对应列表操作的 query schema 中声明可选的 `sortBy` / `sortOrder`。
+  `sortBy` 通过领域契约导出的 `xxxSortFields as const` 和 `z.enum(xxxSortFields)` 限制字段，表头复用同一字段集合。
+  `sortOrder` 取 `asc` / `desc`。缺少 `sortBy` 时按列表默认顺序，有字段且省略方向时按降序。
 - **契约操作命名**：标准 CRUD 固定为 `list` / `detail` / `create` / `update` / `remove`，可选 `all`（下拉源）/
   `removeBatch`（`DELETE /batch`）——web 的 `createResourceQueries` 按此约定派生 hooks；其余操作按业务动词命名
 - **契约积木**：路径 `{id}` 用 `idParam`；查询串里的关联 ID 筛选（`channelId` / `taskId`…）用 `idQuery(description?)`，
@@ -163,6 +166,10 @@
   可见范围为空等无需查库的短路用 `emptyListResult(page, pageSize)`（额外信封字段用 `{ ...emptyListResult(page, pageSize), extra }`），
   **禁止**手写 `{ list: [], total: 0, page, pageSize }`（ESLint 封禁）。只有聚合 count、需要额外包络字段等特殊形态才手写 `Promise.all`，
   且同样禁止串行 `await`
+- **分页列表排序**：先应用可见范围和筛选，再对命中的完整数据集排序，最后分页或截取榜单。
+  `defineCrudService` 可按契约中与主表列同名的字段排序；显式列表的普通列用 `lib/list-order.ts` 的 `listOrderBy`。
+  派生金额、聚合值和业务等级按其真实计算口径排序，等级用明确的等级顺序，应用版本用 `@zenith/shared/ops` 的 `compareSemver`。
+  可空字段在两个方向均置底，同值用默认排序键和唯一键稳定排列。实时会话等内存列表也须先排序再切页。
 - **存在性断言**：「取首行，不存在则抛 HTTPException」用 `lib/db-assert.ts` 的 `requireRow(row, message, status?)` /
   `requireFirstRow(queryPromise, message)`；查询本身（投影、租户 / 数据范围条件）留在调用方，**禁止**为此再抽 `ensureById(table, id)` 之类隐藏条件的通用查询
 - **按请求 id 访问必须带租户条件**（`services/tenant-isolation.test.ts` 静态守卫）：对带 `tenantId` 列的表，凡以请求侧 id
@@ -334,6 +341,9 @@
 - **handler 由契约绑定**：一律 `mock(xxxContract.op, ({ params, query, body, ok, paginate }) => ...)`
   （`mocks/utils/contract.ts`）；路径、方法与入参解析来自契约，`ok(data)` 的载荷按契约响应类型检查。
   **禁止** `http.get('/api/...')` 路径字面量、**禁止**自行 `new URL(request.url).searchParams` / `request.json()` 解析入参
+- **列表排序**：`mockResource` 读取契约中的排序参数，在分页前按行字段比较。
+  自定义 handler 对普通字段使用 `mocks/utils/resource.ts` 的 `sortMockRows`，派生值与业务枚举使用对应的业务比较逻辑。
+  Demo 与真实接口采用相同的默认序、业务顺序、空值位置和同值规则。
 - **失败响应统一**：`mocks/utils/handlers.ts` 的 `fail` / `badRequest` / `unauthorized` / `forbidden` / `notFound` /
   `conflict` / `locked`；**禁止**内联 `HttpResponse.json({ code, message, data })`，**也禁止**在 handler 文件内自建同名局部 helper
 - **静态路径先于动态路径**：`mock(op)` 把 `{id}` 转成 `:id`，MSW 按数组顺序首个命中即返回——`all`（`/all`）、

@@ -151,6 +151,33 @@ const listQuery = useXxxList({ page, pageSize, ...filterQuery }, { refetchInterv
 <ConfigurableTable<Xxx> columns={columns} {...listTableProps(listQuery, { pagination: buildPagination })} />
 ```
 
+### 表头排序
+
+服务端分页的列表从领域契约导入排序字段，通过 `useServerTableSort` 将表头状态接入查询。
+`sort` 经 `extraQuery` 合并到 `useListPage` 的请求参数和查询键。使用 `useListSearch` 的页面将 `...sort` 传给对应的域查询 hook。
+
+```tsx
+const { sort, sortColumn, changeSort } = useServerTableSort(xxxSortFields);
+const page = useListPage({ contract: xxxContract, useList: useXxxList, extraQuery: sort });
+const columns: ColumnProps<Xxx>[] = [
+  { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name') },
+  { ...createdAtColumn, ...sortColumn('createdAt') },
+];
+
+<ConfigurableTable<Xxx>
+  columns={columns}
+  onChange={(change) => changeSort(change, page.resetPage)}
+  {...page.tableProps}
+/>;
+```
+
+配置 `defaultSort` 时，字段和方向应与服务端默认单字段排序一致。复合默认序或未展示的默认排序字段省略此选项。
+取消表头排序时，查询省略 `sortBy` 和 `sortOrder`，由服务端应用列表默认顺序。
+
+接口一次返回全量数据时，直接为列设置 `sorter`，使用 `numberSorter`、`textSorter`、`dateTimeSorter`、
+`booleanSorter` 或 `enumSorter` 从记录读取原始值。日期列等公共列支持 `sortable` 选项。
+分页由表格管理时，表格会先排序再取页；页面自行切片时，将排序应用于筛选后的完整数组。
+
 ## 弹窗 / 抽屉懒加载
 
 新增/编辑弹窗统一用 `useEditModal`。它负责打开状态、详情懒加载、表单校验、保存、成功提示、关闭与表单重挂载。
