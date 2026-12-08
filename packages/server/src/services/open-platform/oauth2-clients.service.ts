@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import { buildListResult, listRows } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
@@ -97,7 +98,7 @@ export async function listOAuth2Clients(opts: QueryOutputOf<typeof oauth2ClientC
     pageSize: pageSize,
     table: oauth2Clients,
     where,
-    orderBy: [desc(oauth2Clients.createdAt)],
+    orderBy: listOrderBy(opts.sortBy ? oauth2Clients[opts.sortBy] : undefined, opts.sortOrder, [desc(oauth2Clients.createdAt)]),
         map: mapClientRow,
   });
 }

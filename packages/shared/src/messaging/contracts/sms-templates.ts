@@ -25,7 +25,11 @@ export type SmsTemplate = z.infer<typeof smsTemplateSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const smsTemplateSortFields = ['name', 'createdAt'] as const;
+
 export const smsTemplateListQuery = paginationQuery.extend({
+  sortBy: z.enum(smsTemplateSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('名称 / 编码'),
   provider: queryEnum(SMS_PROVIDERS, { options: SMS_PROVIDER_OPTIONS }),
   status: entityStatusQuery,

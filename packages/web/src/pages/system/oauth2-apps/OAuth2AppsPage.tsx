@@ -1,3 +1,4 @@
+import { oauth2ClientSortFields } from '@zenith/shared/open-platform';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Tag, Modal, Form, Toast, Typography, Checkbox, Banner, Row, Col, TextArea } from '@douyinfe/semi-ui';
@@ -5,7 +6,7 @@ import { enumValueOf } from '@zenith/shared/core';
 import { OAUTH2_GRANT_TYPE_LABELS, OAUTH2_GRANT_TYPES, OAUTH2_SCOPE_LABELS, OAUTH2_SCOPES, OPEN_APP_ENVIRONMENT_OPTIONS, oauth2ClientContract } from '@zenith/shared/open-platform';
 import type { OAuth2Client, OAuth2GrantType } from '@zenith/shared/open-platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { copyableNoColumn, createdAtColumn, overflowTagColumn } from '@/utils/table-columns';
+import { useServerTableSort, copyableNoColumn, createdAtColumn, overflowTagColumn } from '@/utils/table-columns';
 import { openAppEnvironmentColumn, openAppReviewStatusColumn, openAppScopesColumn } from '../../open-platform/open-app-columns';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
@@ -64,7 +65,9 @@ export default function OAuth2AppsPage() {
     disabled: !canManage,
     messages: { disabled: '已禁用' },
   });
+  const { sort, sortColumn, changeSort } = useServerTableSort(oauth2ClientSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: oauth2ClientContract,
     useList: useOAuth2AppList,
   });
@@ -217,6 +220,7 @@ export default function OAuth2AppsPage() {
     {
       title: '应用名称',
       dataIndex: 'name',
+      ...sortColumn('name'),
       minWidth: 160,
       render: (v: string) => <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>{v}</Text>,
     },
@@ -259,7 +263,7 @@ export default function OAuth2AppsPage() {
       width: 100,
       render: (v: boolean) => (v ? <Tag color="orange" size="small">已开启</Tag> : <Text type="tertiary">仅 Bearer</Text>),
     },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     operationColumn,
   ];
@@ -276,6 +280,7 @@ export default function OAuth2AppsPage() {
       <ConfigurableTable<OAuth2Client>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

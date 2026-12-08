@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { oauth2ClientContract } from '@zenith/shared/open-platform';
 import type { OAuth2Client, OAuth2ClientCreated, OAuth2MyGrant, OAuth2Token, OAuth2UserGrant } from '@zenith/shared/open-platform';
 import { mock } from '@/mocks/utils/contract';
@@ -142,7 +143,7 @@ export const oauth2AppsHandlers = [
       && matchesFilter(client.environment, query.environment)
       && matchesFilter(client.reviewStatus, query.reviewStatus),
     );
-    return ok(paginate(filtered));
+    return ok(paginate(sortMockRows(filtered, query)));
   }),
 
   // 应用选项（供 Webhook/SDK 下拉）

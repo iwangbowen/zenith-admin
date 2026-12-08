@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import {
   enterpriseAuthContract,
   identityProviderContract,
@@ -178,7 +179,7 @@ export const identityProvidersHandlers = [
     if (keyword) list = filterByKeyword(list, keyword, [(item) => item.name, (item) => item.code]);
     if (type) list = list.filter((item) => item.type === type);
     if (status) list = list.filter((item) => item.status === status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   ...mockResource(identityProviderContract, {
     store: providers,

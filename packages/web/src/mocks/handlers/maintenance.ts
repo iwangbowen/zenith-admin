@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { maintenanceContract, publicMaintenanceStatusSchema, type MaintenanceLog, type MaintenanceStatus } from '@zenith/shared/ops';
 import { mock } from '@/mocks/utils/contract';
 import { mockDateTime } from '@/mocks/utils/date';
@@ -32,7 +33,7 @@ export const maintenanceHandlers = [
   mock(maintenanceContract.access, ({ ok }) => ok({ canView: true, canManage: true, canViewLogs: true, canBypass: true })),
   mock(maintenanceContract.detail, ({ ok }) => ok(readStatus())),
   mock(maintenanceContract.recipients, ({ ok }) => ok([{ id: 1, username: 'admin', nickname: '演示管理员' }])),
-  mock(maintenanceContract.logs, ({ query, ok, paginate }) => ok(paginate([...periods].reverse().filter((p) => matchesFilter(p.status, query.status) && (!query.keyword || (p.message + p.reason).includes(query.keyword)) && withinDateRange(p.createdAt, query.startTime, query.endTime))))),
+  mock(maintenanceContract.logs, ({ query, ok, paginate }) => ok(paginate(sortMockRows([...periods].reverse().filter((p) => matchesFilter(p.status, query.status) && (!query.keyword || (p.message + p.reason).includes(query.keyword)) && withinDateRange(p.createdAt, query.startTime, query.endTime)), query)))),
   mock(maintenanceContract.log, ({ params, ok }) => { const p = periods.find((p) => p.id === params.id); if (!p) throw new MockHttpError(notFound('维护记录不存在')); return ok(p); }),
   mock(maintenanceContract.update, ({ body, ok }) => {
     check(body.version); if (status.current?.status === 'scheduled') throw new MockHttpError(conflict('先处理已有计划', { status: 409 }));

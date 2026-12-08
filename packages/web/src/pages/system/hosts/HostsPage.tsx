@@ -1,3 +1,4 @@
+import { textSorter } from '@/utils/table-sorters';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
 import { Button, Col, Descriptions, Dropdown, Form, Row, SideSheet, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -180,7 +181,7 @@ export default function HostsPage() {
   });
 
   const columns: ColumnProps<OpsHost>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 160, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', sorter: textSorter((row: OpsHost) => row.name), minWidth: 160, render: renderEllipsis },
     copyableNoColumn('连接地址', 'host', {
       width: 230,
       displayText: (_v, record) => `${record.username}@${record.host}:${record.port}`,

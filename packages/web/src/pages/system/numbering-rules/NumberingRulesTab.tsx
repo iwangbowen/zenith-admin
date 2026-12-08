@@ -1,3 +1,4 @@
+import { numberingRuleSortFields } from '@zenith/shared/platform';
 import { useRef, useState } from 'react';
 import { Banner, Button, Descriptions, Divider, Empty, Modal, SideSheet, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +21,7 @@ import {
   useNumberingVersions, usePublishNumberingRule, useSaveNumberingRule,
 } from '@/hooks/queries/numbering';
 import { abortSubmit } from '@/lib/abort-submit';
-import { copyableNoColumn, createdAtColumn, renderEllipsis, renderEnabledStatusTag, updatedAtColumn } from '@/utils/table-columns';
+import { useServerTableSort, copyableNoColumn, createdAtColumn, renderEllipsis, renderEnabledStatusTag, updatedAtColumn } from '@/utils/table-columns';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 import { NumberingRuleEditor } from './NumberingRuleEditor';
 import { NumberingDefaultsSheet } from './NumberingDefaultsSheet';
@@ -95,7 +96,8 @@ export function NumberingRulesTab() {
   const [details, setDetails] = useState<NumberingRule | null>(null);
   const [defaultsVisible, setDefaultsVisible] = useState(false);
   const copySource = useRef<NumberingRule | null>(null);
-  const page = useListPage({ contract: numberingRuleContract, useList: useNumberingRuleList, table: { empty: <Empty description="还没有编号规则，可以新增一条规则并预览效果。" /> } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(numberingRuleSortFields);
+  const page = useListPage({ extraQuery: sort, contract: numberingRuleContract, useList: useNumberingRuleList, table: { empty: <Empty description="还没有编号规则，可以新增一条规则并预览效果。" /> } });
   const save = useSaveNumberingRule();
   const remove = useDeleteNumberingRules();
   const publish = usePublishNumberingRule();
@@ -126,7 +128,7 @@ export function NumberingRulesTab() {
     ],
   });
   const columns: ColumnProps<NumberingRule>[] = [
-    { title: '规则名称', dataIndex: 'name', width: 180, render: renderEllipsis },
+    { title: '规则名称', dataIndex: 'name', width: 180, ...sortColumn('name'), render: renderEllipsis },
     copyableNoColumn('规则编码', 'code', { width: 190 }),
     { title: '适用业务类型', dataIndex: 'scene', width: 140, render: scene => getNumberingScene(scene).label },
     { key: 'example', title: '编号示例', width: 240, render: (_, rule) => renderEllipsis(sample(rule)) },
@@ -134,14 +136,14 @@ export function NumberingRulesTab() {
     { key: 'resetPeriod', title: '重置周期', width: 100, render: (_, rule) => NUMBERING_RESET_PERIOD_LABELS[rule.draft.resetPeriod] },
     { title: '发布版本', dataIndex: 'currentVersion', width: 100, render: version => version ? `v${version}` : <Tag color="grey">未发布</Tag> },
     { title: '状态', dataIndex: 'status', width: 90, render: renderEnabledStatusTag },
-    updatedAtColumn, operationColumn,
+    { ...updatedAtColumn, ...sortColumn('updatedAt') }, operationColumn,
   ];
   return (
     <>
       <ListSearchToolbar page={page} filters={['keyword', 'scene', 'status']} create={<CreateButton permission="system:numbering:create" onClick={() => { copySource.current = null; modal.openCreate(); }} />}
         actions={<Button onClick={() => setDefaultsVisible(true)}>默认规则</Button>} />
       {page.listQuery.isError && <Banner type="danger" description="编号规则加载失败，请点击查询重试。" closeIcon={null} />}
-      <ConfigurableTable<NumberingRule> columns={columns} {...page.tableProps} />
+      <ConfigurableTable<NumberingRule> columns={columns} onChange={(change) => changeSort(change, page.resetPage)} {...page.tableProps} />
       <EditFormSheet modal={modal} width={1120} okText="保存草稿" className="numbering-editor-sheet"
         bodyClassName="numbering-editor-body" formProps={{ className: 'numbering-editor-form' }}>
         <NumberingRuleEditor editing={modal.isEdit} sequenceLocked={!!modal.editing?.currentVersion} />

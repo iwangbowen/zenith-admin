@@ -128,7 +128,11 @@ export const updateDraftFileBucketAccessSchema = z.object({
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const fileStorageConfigSortFields = ['name', 'updatedAt'] as const;
+
 export const fileStorageConfigListQuery = paginationQuery.extend({
+  sortBy: z.enum(fileStorageConfigSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   status: entityStatusQuery,
   ...dateRangeQuery('更新时间'),
 });

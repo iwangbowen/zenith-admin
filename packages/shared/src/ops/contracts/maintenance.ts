@@ -23,7 +23,11 @@ export const maintenanceAccessSchema = z.object({ canView: z.boolean(), canManag
 export type MaintenanceStatus = z.infer<typeof maintenanceStatusSchema>;
 export type MaintenanceLog = z.infer<typeof maintenanceLogSchema>;
 export type PublicMaintenanceStatus = z.infer<typeof publicMaintenanceStatusSchema>;
+export const maintenanceLogSortFields = ['scheduledStartAt', 'startedAt', 'endedAt'] as const;
+
 export const maintenanceLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(maintenanceLogSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   status: queryEnum(MAINTENANCE_LOG_STATUSES, { description: '维护状态', options: MAINTENANCE_LOG_STATUS_OPTIONS }),
   keyword: keywordQuery('提示 / 原因 / 操作人'), ...dateRangeQuery('维护记录创建时间'),
 });

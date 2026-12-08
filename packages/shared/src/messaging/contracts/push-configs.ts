@@ -32,7 +32,11 @@ export type PushTestSendResult = z.infer<typeof pushTestSendResultSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const pushConfigSortFields = ['name', 'createdAt'] as const;
+
 export const pushConfigListQuery = paginationQuery.extend({
+  sortBy: z.enum(pushConfigSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('名称 / 备注', { max: 256 }),
   provider: queryEnum(PUSH_PROVIDERS),
   status: entityStatusQuery,

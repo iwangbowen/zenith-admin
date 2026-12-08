@@ -114,7 +114,11 @@ export type OAuth2MyGrant = z.infer<typeof oauth2MyGrantSchema>;
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 /** 应用列表筛选（管理端与开发者中心共用） */
+export const oauth2ClientSortFields = ['name', 'createdAt'] as const;
+
 export const oauth2ClientListQuery = paginationQuery.extend({
+  sortBy: z.enum(oauth2ClientSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('应用名称'),
   environment: queryEnum(OPEN_APP_ENVIRONMENTS, { options: OPEN_APP_ENVIRONMENT_OPTIONS }),
   reviewStatus: queryEnum(OPEN_APP_REVIEW_STATUSES, { options: OPEN_APP_REVIEW_STATUS_OPTIONS }),

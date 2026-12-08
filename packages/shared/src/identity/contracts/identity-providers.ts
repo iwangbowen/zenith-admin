@@ -94,7 +94,11 @@ export type IdentityProviderSyncResult = z.infer<typeof identityProviderSyncResu
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const identityProviderSortFields = ['name', 'createdAt'] as const;
+
 export const identityProviderListQuery = paginationQuery.extend({
+  sortBy: z.enum(identityProviderSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('名称 / 编码'),
   tenantId: idQuery(),
   type: queryEnum(IDENTITY_PROVIDER_TYPES),

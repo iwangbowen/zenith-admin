@@ -1,3 +1,5 @@
+import { compareSemver } from '@zenith/shared/ops';
+import { sortMockRows } from '../utils/resource';
 /**
  * 应用版本管理 Mock（Demo 模式）。
  *
@@ -168,7 +170,12 @@ export const appReleasesHandlers = [
     if (query.status) list = list.filter((r) => r.status === query.status);
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(r) => r.version, (r) => r.notes]);
     list = list.sort((a, b) => b.id - a.id);
-    return ok(paginate(list));
+    if (query.sortBy === 'version') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * compareSemver(a.version, b.version) || b.id - a.id);
+      return ok(paginate(list));
+    }
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(appReleaseContract.detail, ({ params, ok }) => {

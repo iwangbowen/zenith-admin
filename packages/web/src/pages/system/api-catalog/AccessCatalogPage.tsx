@@ -1,3 +1,5 @@
+import { useServerTableSort } from '@/utils/table-columns';
+import { textSorter } from '@/utils/table-sorters';
 import { useCallback, useMemo, useState, useTransition } from 'react';
 import { Banner, Radio, RadioGroup, Select, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import { CircleCheck, CircleSlash, Fingerprint, Globe, KeyRound, Layers, Lock, ShieldCheck } from 'lucide-react';
@@ -7,6 +9,7 @@ import UserSelect from '@/components/UserSelect';
 import { FilterSelect } from '@/components/search-filters';
 import { config } from '@/config';
 import { apiCatalogKeys, useApiCatalog, useRolePermissionSets, useUserPermissionSet } from '@/hooks/queries/permission-matrix';
+import { useEventCallback } from '@/hooks/useEventCallback';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePermission } from '@/hooks/usePermission';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
@@ -14,6 +17,7 @@ import { ApiCatalogSearchBar, ApiCatalogTable, type PermissionLabels } from './A
 import ApiOperationSheet from './ApiOperationSheet';
 import PermissionDirectoryTab from './PermissionDirectoryTab';
 import {
+  apiCatalogSortFields,
   EMPTY_FILTERS,
   VERDICT_LABELS,
   hasActiveFilter,
@@ -95,7 +99,9 @@ export default function AccessCatalogPage() {
     refetchOnSearch: false,
     resetKey: [subjectKind, roleId, userId],
   });
-  const { submittedParams, applySearch, page, pageSize, buildPagination } = search;
+  const { submittedParams, applySearch, page, pageSize, buildPagination, resetPage } = search;
+  const { sort, sortColumn, changeSort } = useServerTableSort(apiCatalogSortFields);
+  const handleSort = useEventCallback((change: Parameters<typeof changeSort>[0]) => changeSort(change, resetPage));
   // 目录过滤在浏览器内完成：用 transition 让表格先进入 loading，再提交过滤结果
   const [isFiltering, startFilteringTransition] = useTransition();
   const applyFilterSearch = useCallback((params: CatalogFilters) => {
@@ -133,7 +139,14 @@ export default function AccessCatalogPage() {
     matchesCatalogFilters(row, submittedParams) && (verdictFilter === undefined || verdictOf?.(row) === verdictFilter)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [rows, submittedParams, verdictFilter, verdictOf, pinyinReady]);
-  const pageRows = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
+  const sorted = useMemo(() => {
+    const { sortBy, sortOrder } = sort;
+    if (!sortBy) return filtered;
+    const compare = textSorter((row: CatalogRow) => row[sortBy]);
+    const direction = sortOrder === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => direction * compare(a, b));
+  }, [filtered, sort]);
+  const pageRows = useMemo(() => sorted.slice((page - 1) * pageSize, page * pageSize), [sorted, page, pageSize]);
   // 表格已 memo：分页配置按 total / 页码稳定引用，避免每次渲染新对象把它拖下水
   const pagination = useMemo(() => buildPagination(filtered.length), [buildPagination, filtered.length]);
 
@@ -238,6 +251,8 @@ export default function AccessCatalogPage() {
 
       <ApiCatalogTable
         rows={pageRows}
+        sortColumn={sortColumn}
+        onChange={handleSort}
         permissionLabels={permissionLabels}
         pagination={pagination}
         loading={tableLoading}

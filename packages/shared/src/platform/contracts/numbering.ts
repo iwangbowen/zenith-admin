@@ -77,7 +77,11 @@ export const numberingPreviewResultSchema = z.object({ numbers: z.array(z.string
 export type NumberingPreviewResult = z.infer<typeof numberingPreviewResultSchema>;
 
 const sceneQuery = queryEnum(NUMBERING_SCENE_CODES, { description: '编号业务', options: NUMBERING_SCENE_OPTIONS });
+export const numberingRuleSortFields = ['name', 'updatedAt'] as const;
+
 export const numberingRuleListQuery = paginationQuery.extend({
+  sortBy: z.enum(numberingRuleSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('规则名称 / 编码'), scene: sceneQuery, status: entityStatusQuery,
 });
 
@@ -103,10 +107,19 @@ export const numberingDefaultContract = defineContract('/api/numbering-defaults'
   reset: op.delete('/{scene}', { access: { permission: 'system:numbering:bind' }, audit: '恢复业务默认编号规则', params: numberingSceneParam, body: resetNumberingDefaultSchema, response: numberingDefaultSchema, summary: '删除租户覆盖并恢复平台默认' }),
 }, { auditModule: '编号规则', tags: ['NumberingDefaults'] });
 
+export const numberingAllocationSortFields = ['createdAt'] as const;
+
 export const numberingAllocationContract = defineContract('/api/numbering-allocations', {
   list: op.get('/', {
     access: { permission: 'system:numbering:allocation' },
-    query: paginationQuery.extend({ scene: sceneQuery, ruleId: idQuery('编号规则 ID'), keyword: keywordQuery('编号 / 业务键'), ...dateRangeQuery('生成时间') }),
+    query: paginationQuery.extend({
+      scene: sceneQuery,
+      ruleId: idQuery('编号规则 ID'),
+      keyword: keywordQuery('编号 / 业务键'),
+      ...dateRangeQuery('生成时间'),
+      sortBy: z.enum(numberingAllocationSortFields).optional().meta({ description: '排序字段' }),
+      sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
+    }),
     response: paginated(numberingAllocationSchema), summary: '编号分配记录（幂等与防重数据）',
   }),
 }, { tags: ['NumberingAllocations'] });

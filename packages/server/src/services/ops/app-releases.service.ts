@@ -1,3 +1,5 @@
+import { compareSemver } from '@zenith/shared/ops';
+export { compareSemver } from '@zenith/shared/ops';
 /**
  * 应用版本管理（在线升级）。
  *
@@ -41,28 +43,6 @@ import { releaseManagedFiles, retainManagedFiles } from '../files/file-gc.servic
 import { countActiveDevices, getDeviceVersionDistribution, upsertDeviceHeartbeat } from './client-devices.service';
 import { pickEntity } from '../../lib/entity-map';
 import { localDate } from "../../lib/datetime-sql";
-
-// ─── semver 比较（无依赖实现；仅服务本模块的版本新旧判断）────────────────────
-
-function parseSemver(v: string) {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?/.exec(v);
-  if (!m) return null;
-  return { nums: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ?? null };
-}
-
-/** a>b 返回正数，a<b 返回负数，相等返回 0；非法输入退化为字符串比较 */
-export function compareSemver(a: string, b: string): number {
-  const pa = parseSemver(a);
-  const pb = parseSemver(b);
-  if (!pa || !pb) return a.localeCompare(b);
-  for (let i = 0; i < 3; i++) {
-    if (pa.nums[i] !== pb.nums[i]) return pa.nums[i] - pb.nums[i];
-  }
-  if (pa.pre === pb.pre) return 0;
-  if (pa.pre === null) return 1; // 正式版 > 预发布版
-  if (pb.pre === null) return -1;
-  return pa.pre.localeCompare(pb.pre);
-}
 
 /** 灰度命中：同一设备对同一版本的结论恒定（sha256(releaseId:deviceId) 落桶） */
 export function rolloutHit(deviceId: string, releaseId: number, percent: number): boolean {
@@ -208,6 +188,38 @@ function buildAppReleaseWhere(q: AppReleaseListFilter & { id?: number }) {
 export async function listAppReleases(q: QueryOutputOf<typeof appReleaseContract.list>) {
   const { page, pageSize } = q;
   const where = buildAppReleaseWhere(q);
+  if (q.sortBy === 'version') {
+    // 先按版本号为全部命中记录排序，只读取当页的应用与制品。
+    const candidates = await db.select({ id: appReleases.id, version: appReleases.version })
+      .from(appReleases).where(where);
+    const direction = q.sortOrder === 'asc' ? 1 : -1;
+    candidates.sort((a, b) => direction * compareSemver(a.version, b.version) || b.id - a.id);
+    const offset = pageOffset(page, pageSize);
+    const ids = candidates.slice(offset, offset + pageSize).map((item) => item.id);
+
+    return buildListResult({
+      page,
+      pageSize,
+      count: async () => candidates.length,
+      rows: async () => {
+        if (!ids.length) return [];
+        const rows = await db.query.appReleases.findMany({
+          where: and(where, inArray(appReleases.id, ids)),
+          with: {
+            app: { columns: { appKey: true, name: true } },
+            artifacts: true,
+          },
+        });
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        return ids.flatMap((id) => {
+          const row = byId.get(id);
+          return row ? [row] : [];
+        });
+      },
+      map: mapAppRelease,
+    });
+  }
+
   return buildListResult({
     page,
     pageSize,
@@ -218,7 +230,7 @@ export async function listAppReleases(q: QueryOutputOf<typeof appReleaseContract
         app: { columns: { appKey: true, name: true } },
         artifacts: true,
       },
-      orderBy: [desc(appReleases.createdAt), desc(appReleases.id)],
+      orderBy: [q.sortBy === 'createdAt' && q.sortOrder === 'asc' ? asc(appReleases.createdAt) : desc(appReleases.createdAt), desc(appReleases.id)],
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

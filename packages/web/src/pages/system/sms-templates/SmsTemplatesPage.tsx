@@ -1,3 +1,4 @@
+import { smsTemplateSortFields } from '@zenith/shared/messaging';
 import { Col, Form, Row } from '@douyinfe/semi-ui';
 import { SMS_PROVIDER_OPTIONS, smsTemplateContract } from '@zenith/shared/messaging';
 import type { CreateSmsTemplateInput, SmsTemplate } from '@zenith/shared/messaging';
@@ -7,7 +8,7 @@ import { useEditModal } from '@/hooks/useEditModal';
 import InsertShortLinkButton from '@/components/short-link/InsertShortLinkButton';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
-import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '../../../utils/table-columns';
+import { useServerTableSort, createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '../../../utils/table-columns';
 import {
   useDeleteSmsTemplate,
   useSaveSmsTemplate,
@@ -22,7 +23,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function SmsTemplatesPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
+  const { sort, sortColumn, changeSort } = useServerTableSort(smsTemplateSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: smsTemplateContract,
     useList: useSmsTemplateList,
   });
@@ -65,7 +68,7 @@ export default function SmsTemplatesPage() {
   });
 
   const columns = [
-    { title: '模板名称', dataIndex: 'name', width: 160 },
+    { title: '模板名称', dataIndex: 'name', ...sortColumn('name'), width: 160 },
     { title: '模板编码', dataIndex: 'code', width: 180 },
     { title: '服务商模板号', dataIndex: 'templateCode', width: 180, render: renderEllipsis },
     { title: '签名', dataIndex: 'signName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
@@ -74,7 +77,7 @@ export default function SmsTemplatesPage() {
       render: (v: string) => SMS_PROVIDER_OPTIONS.find((p) => p.value === v)?.label ?? v,
     },
     { title: '内容', dataIndex: 'content', render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     operationColumn,
   ];
@@ -90,6 +93,7 @@ export default function SmsTemplatesPage() {
 
       <ConfigurableTable<SmsTemplate>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

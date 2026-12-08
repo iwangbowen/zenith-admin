@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { stableStringify, type QueryOutputOf } from '@zenith/shared/core';
 import { listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
@@ -191,7 +192,7 @@ export async function listFileStorageConfigs(q: QueryOutputOf<typeof fileStorage
     pageSize,
     table: fileStorageConfigs,
     where,
-    orderBy: [desc(fileStorageConfigs.isDefault), asc(fileStorageConfigs.id)],
+    orderBy: listOrderBy(q.sortBy ? fileStorageConfigs[q.sortBy] : undefined, q.sortOrder, [desc(fileStorageConfigs.isDefault), asc(fileStorageConfigs.id)]),
     map: mapFileStorageConfig,
   });
 }

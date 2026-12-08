@@ -1,3 +1,4 @@
+import { maintenanceLogSortFields } from '@zenith/shared/ops';
 import { useState } from 'react';
 import { Banner, Button, SideSheet, Space, Spin, TabPane, Tabs } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -10,20 +11,31 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { useListPage } from '@/hooks/useListPage';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import './maintenance.css';
 
 function MaintenanceHistory() {
-  const page = useListPage({ op: maintenanceContract.logs, useList: useMaintenanceLogs });
+  const { sort, sortColumn, changeSort } = useServerTableSort(maintenanceLogSortFields);
+  const page = useListPage({
+    extraQuery: sort,
+    op: maintenanceContract.logs,
+    useList: useMaintenanceLogs,
+  });
+  const { tableProps } = page;
   const [detail, setDetail] = useState<MaintenanceLog | null>(null);
   const columns: ColumnProps<MaintenanceLog>[] = [
-    dateTimeColumn('计划开始','scheduledStartAt'), dateTimeColumn('实际开始','startedAt'), dateTimeColumn('结束时间','endedAt'),
+    { ...dateTimeColumn('计划开始', 'scheduledStartAt'), ...sortColumn('scheduledStartAt') },
+    { ...dateTimeColumn('实际开始', 'startedAt'), ...sortColumn('startedAt') },
+    { ...dateTimeColumn('结束时间', 'endedAt'), ...sortColumn('endedAt') },
     { title: '维护提示', dataIndex: 'message', render: renderEllipsis },
     { title: '状态', dataIndex: 'status', width: 110, render: (value) => MAINTENANCE_LOG_STATUS_OPTIONS.find((item) => item.value === value)?.label },
     { title: '开启人', dataIndex: 'startedByName', width: 180, render: renderEllipsis },
     createOperationColumn({ width: 80, actions: (row) => [{ key: 'detail', label: '详情', onClick: () => setDetail(row) }] }),
   ];
-  return <><ListSearchToolbar page={page} filters={['keyword','status',['startTime','endTime']]} /><ConfigurableTable columns={columns} {...page.tableProps} />
+  return <><ListSearchToolbar page={page} filters={['keyword','status',['startTime','endTime']]} /><ConfigurableTable columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
+        {...tableProps}
+      />
     <SideSheet title="维护详情" visible={!!detail} onCancel={() => setDetail(null)} width={720} closeOnEsc>
       {detail ? <MaintenanceDetail key={detail.id} detail={detail} /> : null}
     </SideSheet></>;

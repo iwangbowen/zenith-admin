@@ -1,3 +1,4 @@
+import { textSorter } from '@/utils/table-sorters';
 import { useMemo, useState } from 'react';
 import {
   Banner,
@@ -218,6 +219,7 @@ export default function RateLimitPage() {
     {
       title: '规则',
       dataIndex: 'name',
+      sorter: textSorter((row: RateLimitRule) => row.name),
       width: 260,
       render: (name: string) => (
         <Text strong ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>

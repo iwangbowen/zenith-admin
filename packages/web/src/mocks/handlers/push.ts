@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 /**
  * App 推送 Mock（Demo 模式）：配置 CRUD / 测试发送 / 发送记录 / 设备中心。
  */
@@ -24,7 +25,7 @@ export const pushHandlers = [
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(c) => c.name, (c) => c.remark]);
     if (query.provider) list = list.filter((c) => c.provider === query.provider);
     if (query.status) list = list.filter((c) => c.status === query.status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(pushConfigContract.detail, ({ params, ok }) => {

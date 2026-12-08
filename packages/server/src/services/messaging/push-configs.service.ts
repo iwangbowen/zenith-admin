@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 /**
  * App 推送配置。
  *
@@ -69,7 +70,7 @@ export async function listPushConfigs(q: QueryOutputOf<typeof pushConfigContract
     rows: () => db.query.pushConfigs.findMany({
       where,
       with: { app: { columns: { name: true } } },
-      orderBy: pushConfigs.id,
+      orderBy: listOrderBy(q.sortBy ? pushConfigs[q.sortBy] : undefined, q.sortOrder, [pushConfigs.id]),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

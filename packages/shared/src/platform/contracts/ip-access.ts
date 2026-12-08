@@ -53,7 +53,11 @@ export type IpAccessLog = z.infer<typeof ipAccessLogSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const ipAccessLogSortFields = ['createdAt'] as const;
+
 export const ipAccessLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(ipAccessLogSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   ip: keywordQuery('IP'),
   blockType: queryEnum(IP_ACCESS_BLOCK_TYPES, { description: '拦截类型', options: IP_ACCESS_BLOCK_TYPE_OPTIONS }),
   ...dateRangeQuery('拦截时间'),

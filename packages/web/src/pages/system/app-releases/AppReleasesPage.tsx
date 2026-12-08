@@ -1,3 +1,4 @@
+import { appReleaseSortFields } from '@zenith/shared/ops';
 /**
  * 应用版本管理页。
  *
@@ -70,7 +71,7 @@ import {
   StatCard,
   StatGrid,
 } from '@/components/charts';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -473,8 +474,9 @@ const defaultSearchParams: SearchParams = { appId: undefined, channel: undefined
 function ReleaseManageTab({ active }: { active: boolean }) {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(appReleaseSortFields);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, buildPagination, resetPage,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: appReleaseKeys.lists });
@@ -487,7 +489,7 @@ function ReleaseManageTab({ active }: { active: boolean }) {
     keyword: submittedParams.keyword,
   });
 
-  const listQuery = useAppReleaseList({ page, pageSize, ...filterQuery }, active);
+  const listQuery = useAppReleaseList({ page, pageSize, ...filterQuery, ...sort }, active);
 
   const appsQuery = useAllClientApps(active);
   const apps = useMemo(() => appsQuery.data ?? [], [appsQuery.data]);
@@ -551,7 +553,7 @@ function ReleaseManageTab({ active }: { active: boolean }) {
 
   const columns: ColumnProps<AppRelease>[] = [
     {
-      title: '版本号', dataIndex: 'version', width: 120,
+      title: '版本号', dataIndex: 'version', width: 120, ...sortColumn('version'),
       render: (v: string) => <Text strong>{v}</Text>,
     },
     { title: '应用', dataIndex: 'appName', minWidth: 140, render: renderEllipsis },
@@ -576,7 +578,7 @@ function ReleaseManageTab({ active }: { active: boolean }) {
     },
     { title: '制品数', dataIndex: 'artifactCount', width: 80 },
     dateTimeColumn('发布时间', 'publishedAt', { empty: '未发布' }),
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
       render: (v: AppReleaseStatus) => <Tag color={STATUS_TAG_COLORS[v]} size="small">{APP_RELEASE_STATUS_LABELS[v]}</Tag>,
@@ -644,6 +646,7 @@ function ReleaseManageTab({ active }: { active: boolean }) {
       <ConfigurableTable<AppRelease>
         columns={columns}
         empty="暂无版本，点击「新增版本」创建草稿"
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

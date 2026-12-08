@@ -1,3 +1,4 @@
+import { oauth2ClientSortFields } from '@zenith/shared/open-platform';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Checkbox, Col, Form, Modal, Row, SideSheet, Toast, Typography } from '@douyinfe/semi-ui';
@@ -21,7 +22,7 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
 import { MetricMeter, type MetricMeterTone } from '@/components/data-viz/MetricMeter';
-import { copyableNoColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import { useServerTableSort, copyableNoColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
 import { openAppEnvironmentColumn, openAppReviewStatusColumn, openAppScopesColumn } from '../open-app-columns';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
@@ -68,7 +69,9 @@ function UsageLine({ label, used, limit, percentage }: Readonly<{
 
 export default function MyAppsPage() {
   const navigate = useNavigate();
+  const { sort, sortColumn, changeSort } = useServerTableSort(oauth2ClientSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: developerAppContract,
     useList: useMyAppList,
     table: { empty: '还没有应用，创建一个沙箱应用开始接入' },
@@ -168,12 +171,12 @@ export default function MyAppsPage() {
   });
 
   const columns: ColumnProps<OAuth2Client>[] = [
-    { title: '应用名称', dataIndex: 'name', minWidth: 240, render: renderEllipsis },
+    { title: '应用名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 240, render: renderEllipsis },
     copyableNoColumn('Client ID', 'clientId', { width: 270 }),
     openAppEnvironmentColumn(),
     openAppReviewStatusColumn(),
     openAppScopesColumn(),
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '状态',
       dataIndex: 'status',
@@ -194,6 +197,7 @@ export default function MyAppsPage() {
       />
       <ConfigurableTable<OAuth2Client>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

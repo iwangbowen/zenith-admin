@@ -1,3 +1,4 @@
+import { fileStorageConfigSortFields } from '@zenith/shared/platform';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Radio, Row, Select, Space, Switch, Tag, Toast, Tooltip, Typography, useFormState } from '@douyinfe/semi-ui';
@@ -9,7 +10,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import ExportButton from '@/components/ExportButton';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
 import { abortSubmit } from '@/lib/abort-submit';
@@ -327,7 +328,9 @@ export default function FileStorageConfigsPage() {
   const { hasPermission } = usePermission();
   const canCreateConfig = hasPermission('system:file:config:create');
   const canManageBucketAccess = hasPermission('system:file:config:bucket-access');
+  const { sort, sortColumn, changeSort } = useServerTableSort(fileStorageConfigSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: fileStorageConfigContract,
     useList: useFileStorageConfigList,
   });
@@ -735,6 +738,7 @@ export default function FileStorageConfigsPage() {
     {
       title: '配置名称',
       dataIndex: 'name',
+      ...sortColumn('name'),
       minWidth: 180,
       render: renderEllipsis,
     },
@@ -826,7 +830,7 @@ export default function FileStorageConfigsPage() {
         );
       },
     },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     status.column(),
     operationColumn,
   ];
@@ -857,6 +861,7 @@ export default function FileStorageConfigsPage() {
 
       <ConfigurableTable<FileStorageConfig>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

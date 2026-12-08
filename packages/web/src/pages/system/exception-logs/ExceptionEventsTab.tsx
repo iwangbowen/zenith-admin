@@ -75,7 +75,7 @@ export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
       desktopInlineKeys: ['detail'],
       actions: (record) => [{ key: 'detail', label: '详情', onClick: () => setDetail(record) }],
     }),
-  ], [sort, sortColumn]);
+  ], [sortColumn]);
 
   return (
     <>

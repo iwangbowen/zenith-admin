@@ -1,3 +1,4 @@
+import { textSorter } from '@/utils/table-sorters';
 import { useMemo, useState } from 'react';
 import { Banner, Button, Form, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -118,6 +119,7 @@ export default function FirewallPage() {
     {
       title: '协议',
       dataIndex: 'protocol',
+      sorter: textSorter((row: FirewallRule) => row.protocol),
       width: 90,
       render: (value: FirewallRule['protocol']) => <Tag color="blue" size="small" type="light">{FIREWALL_PROTOCOL_LABELS[value]}</Tag>,
     },
@@ -127,8 +129,8 @@ export default function FirewallPage() {
       width: 110,
       render: (value: string) => <span style={{ fontFamily: 'monospace' }}>{value}</span>,
     },
-    { title: '来源', dataIndex: 'from', width: 180 },
-    { title: '目标', dataIndex: 'to', width: 180 },
+    { title: '来源', dataIndex: 'from', sorter: textSorter((row: FirewallRule) => row.from), width: 180 },
+    { title: '目标', dataIndex: 'to', sorter: textSorter((row: FirewallRule) => row.to), width: 180 },
     {
       title: '方向',
       dataIndex: 'direction',

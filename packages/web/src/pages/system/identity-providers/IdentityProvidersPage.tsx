@@ -1,3 +1,4 @@
+import { identityProviderSortFields } from '@zenith/shared/identity';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import type { IdentityProviderType, TenantIdentityProvider } from '@zenith/share
 import { IDENTITY_PROVIDER_STATUSES, IDENTITY_PROVIDER_TYPES, SUPER_ADMIN_CODE, identityProviderContract } from '@zenith/shared/identity';
 import { enumValueOf, type BodyOf } from '@zenith/shared/core';
 import ConfigurableTable from '@/components/ConfigurableTable';
-import { createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
 import { useAllRoles } from '@/hooks/queries/roles';
 import { useIsPlatformAdmin } from '@/hooks/useIsPlatformAdmin';
 import {
@@ -114,13 +115,16 @@ export default function IdentityProvidersPage() {
   const [ldapSearchVisible, setLdapSearchVisible] = useState(false);
   const [ldapSearchProvider, setLdapSearchProvider] = useState<TenantIdentityProvider | null>(null);
   const [ldapSearchKeyword, setLdapSearchKeyword] = useState('');
+  const { sort, sortColumn, changeSort } = useServerTableSort(identityProviderSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
     tableProps,
+    resetPage,
   } = useListPage({
+    extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: identityProviderKeys.lists,
     useList: useIdentityProviderList,
@@ -297,7 +301,7 @@ export default function IdentityProvidersPage() {
   });
 
   const columns: ColumnProps<TenantIdentityProvider>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 180, render: renderEllipsis },
     { title: '编码', dataIndex: 'code', width: 130, render: renderEllipsis },
     { title: '租户', dataIndex: 'tenantName', width: 160, render: (value) => renderEllipsis(value || '平台') },
     {
@@ -312,7 +316,7 @@ export default function IdentityProvidersPage() {
       width: 280,
       render: (_value, row) => renderEllipsis(isDirectoryType(row.type) ? (row.ldapUrl || row.ldapBaseDn) : row.type === 'oidc' ? row.issuer : row.samlEntityId),
     },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     operationColumn,
   ];
@@ -337,6 +341,7 @@ export default function IdentityProvidersPage() {
 
       <ConfigurableTable<TenantIdentityProvider>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

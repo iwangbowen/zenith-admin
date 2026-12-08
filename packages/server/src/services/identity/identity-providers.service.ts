@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { provisionUserRoles } from './authority-write.service';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
@@ -251,7 +252,7 @@ export async function listIdentityProviders(query: QueryOutputOf<typeof identity
     rows: () => db.query.tenantIdentityProviders.findMany({
       where,
       with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
-      orderBy: desc(tenantIdentityProviders.id),
+      orderBy: listOrderBy(query.sortBy ? tenantIdentityProviders[query.sortBy] : undefined, query.sortOrder, [desc(tenantIdentityProviders.id)]),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

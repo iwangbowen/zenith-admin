@@ -22,7 +22,11 @@ export type EmailTemplate = z.infer<typeof emailTemplateSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const emailTemplateSortFields = ['name', 'createdAt'] as const;
+
 export const emailTemplateListQuery = paginationQuery.extend({
+  sortBy: z.enum(emailTemplateSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   keyword: keywordQuery('名称 / 编码'),
   status: entityStatusQuery,
 });

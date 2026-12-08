@@ -1,3 +1,4 @@
+import { ipAccessLogSortFields } from '@zenith/shared/platform';
 import { config } from '@/config';
 import { useIsPlatformAdmin } from '@/hooks/useIsPlatformAdmin';
 import ForbiddenPage from '@/pages/forbidden/ForbiddenPage';
@@ -11,7 +12,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { type IpAccessLog, ipAccessLogContract, IP_ACCESS_BLOCK_TYPE_OPTIONS } from '@zenith/shared/platform';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { usePermission } from '@/hooks/usePermission';
-import { dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
+import { useServerTableSort, dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
 import { useIpAccessLogs, useIpAccessLogHealth } from '@/hooks/queries/ip-access';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
@@ -22,7 +23,9 @@ import { useListPage } from '@/hooks/useListPage';
 function IpAccessLogsTab() {
   const [detail, setDetail] = useState<IpAccessLog | null>(null);
   const health = useIpAccessLogHealth();
+  const { sort, sortColumn, changeSort } = useServerTableSort(ipAccessLogSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: ipAccessLogContract,
     useList: useIpAccessLogs,
   });
@@ -42,7 +45,7 @@ function IpAccessLogsTab() {
     { title: '请求方法', dataIndex: 'method', width: 100 },
     { title: '命中地址', dataIndex: 'matchedEntry', width: 180, render: renderEllipsis },
     { title: '策略版本', dataIndex: 'policyVersion', width: 100 },
-    dateTimeColumn('拦截时间', 'createdAt'),
+    { ...dateTimeColumn('拦截时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<IpAccessLog>({ width: 80, actions: (row) => [{ key: 'detail', label: '详情', onClick: () => setDetail(row) }] }),
   ];
 
@@ -61,6 +64,7 @@ function IpAccessLogsTab() {
       />
       <ConfigurableTable<IpAccessLog>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
       <SideSheet title="拦截详情" visible={!!detail} onCancel={() => setDetail(null)} width={600}>

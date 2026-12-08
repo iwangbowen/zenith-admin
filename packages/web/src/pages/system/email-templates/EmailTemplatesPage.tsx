@@ -1,3 +1,4 @@
+import { emailTemplateSortFields } from '@zenith/shared/messaging';
 import { Col, Form, Row } from '@douyinfe/semi-ui';
 import { emailTemplateContract, type CreateEmailTemplateInput, type EmailTemplate } from '@zenith/shared/messaging';
 import { usePermission } from '@/hooks/usePermission';
@@ -5,7 +6,7 @@ import { useDictItems } from '@/hooks/useDictItems';
 import { useEditModal } from '@/hooks/useEditModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
-import { createdAtColumn, renderEllipsis } from '../../../utils/table-columns';
+import { useServerTableSort, createdAtColumn, renderEllipsis } from '../../../utils/table-columns';
 import {
   useDeleteEmailTemplate,
   useEmailTemplateDetail,
@@ -20,7 +21,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 export default function EmailTemplatesPage() {
   const { hasPermission: can } = usePermission();
   const { options: statusOptions } = useDictItems('common_status');
+  const { sort, sortColumn, changeSort } = useServerTableSort(emailTemplateSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: emailTemplateContract,
     useList: useEmailTemplateList,
   });
@@ -62,12 +65,12 @@ export default function EmailTemplatesPage() {
   });
 
   const columns = [
-    { title: '模板名称', dataIndex: 'name', width: 160 },
+    { title: '模板名称', dataIndex: 'name', ...sortColumn('name'), width: 160 },
     { title: '模板编码', dataIndex: 'code', width: 180 },
     { title: '邮件主题', dataIndex: 'subject', render: renderEllipsis },
     { title: '变量', dataIndex: 'variables', width: 200, render: renderEllipsis },
     { title: '备注', dataIndex: 'remark', render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     operationColumn,
   ];
@@ -83,6 +86,7 @@ export default function EmailTemplatesPage() {
 
       <ConfigurableTable<EmailTemplate>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

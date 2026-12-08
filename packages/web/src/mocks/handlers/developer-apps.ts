@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { openCmsContract } from '@zenith/shared/cms';
 import { developerAppContract, openGatewayContract } from '@zenith/shared/open-platform';
 import type { OAuth2Client, OAuth2ClientCreated, OpenApiDebugEndpoint } from '@zenith/shared/open-platform';
@@ -55,7 +56,7 @@ export const developerAppsHandlers = [
       && matchesFilter(app.environment, query.environment)
       && matchesFilter(app.reviewStatus, query.reviewStatus),
     );
-    return ok(paginate(filtered));
+    return ok(paginate(sortMockRows(filtered, query)));
   }),
   mock(developerAppContract.create, ({ body, ok }) => {
     const rawSecret = secret();

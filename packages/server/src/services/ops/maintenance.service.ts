@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { eq, desc, inArray, isNull, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type * as z from 'zod';
@@ -129,7 +130,7 @@ export async function listMaintenanceLogs(q: QueryOutputOf<typeof maintenanceCon
   return listRows({ page: q.page, pageSize: q.pageSize, table: maintenanceLogs, where: buildWhere(
     q.status ? eq(maintenanceLogs.status, q.status) : undefined,
     keywordCondition(q.keyword, [maintenanceLogs.message, maintenanceLogs.reason, maintenanceLogs.startedByName]),
-    ...dateRangeConditions(maintenanceLogs.createdAt, q.startTime, q.endTime)), orderBy: [desc(maintenanceLogs.id)], map: mapPeriod });
+    ...dateRangeConditions(maintenanceLogs.createdAt, q.startTime, q.endTime)), orderBy: listOrderBy(q.sortBy ? maintenanceLogs[q.sortBy] : undefined, q.sortOrder, [desc(maintenanceLogs.id)]), map: mapPeriod });
 }
 export async function getMaintenanceLog(id: number) {
   await assertLogReader();

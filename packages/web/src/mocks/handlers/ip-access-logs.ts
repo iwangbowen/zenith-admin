@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { ipAccessLogContract, ipAccessContract } from '@zenith/shared/platform';
 import { evaluateIpAccess } from '@zenith/shared/settings';
 import { assertMockSettingsBase, mockSettingsEnvelope } from '@/mocks/data/settings';
@@ -26,6 +27,6 @@ export const ipAccessLogsHandlers = [
       if (!withinDateRange(log.createdAt, startTime, endTime)) return false;
       return true;
     });
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 ];

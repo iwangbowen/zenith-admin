@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import type { AzureContainerAccessLevel, FileBucketAccessInfo, FileStorageConfig, FolderEntry, ManagedFile, StorageBrowseResult, UpdateFileBucketAccess } from '@zenith/shared/platform';
 import { fillPath } from '@zenith/shared/core';
 import { FILE_BUCKET_ACCESS_SUPPORT, fileContract, fileStorageConfigContract, getFileBucketAccessChangeError, parseUploadCorsTarget } from '@zenith/shared/platform';
@@ -414,7 +415,7 @@ export const filesHandlers = [
       if (query.status && c.status !== query.status) return false;
       return true;
     });
-    const page = paginate(filtered);
+    const page = paginate(sortMockRows(filtered, query));
     return ok({ ...page, list: page.list.map(stripStorageSecrets) });
   }),
 

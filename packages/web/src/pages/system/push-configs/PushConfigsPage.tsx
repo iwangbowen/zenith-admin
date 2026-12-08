@@ -1,3 +1,4 @@
+import { pushConfigSortFields } from '@zenith/shared/messaging';
 import { FormPasswordInput } from '@/components/PasswordInput';
 /**
  * App 推送配置页。
@@ -19,7 +20,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar, useStatusToggle } from '@/components/list-page';
 import { CreateButton } from '@/components/toolbar-controls';
-import { createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useAllClientApps } from '@/hooks/queries/app-releases';
@@ -87,7 +88,9 @@ function TestSendModal({ config, onClose }: { config: PushConfig | null; onClose
 
 export default function PushConfigsPage() {
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(pushConfigSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: pushConfigContract,
     useList: usePushConfigList,
   });
@@ -125,7 +128,7 @@ export default function PushConfigsPage() {
 
   const columns: ColumnProps<PushConfig>[] = [
     { title: '所属应用', dataIndex: 'appName', width: 140, render: renderEllipsis },
-    { title: '名称', dataIndex: 'name', width: 160, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 160, render: renderEllipsis },
     {
       title: '供应商', dataIndex: 'provider', width: 100,
       render: (v: PushProvider) => PUSH_PROVIDER_LABELS[v],
@@ -136,7 +139,7 @@ export default function PushConfigsPage() {
       render: (v: boolean) => <Tag color={v ? 'green' : 'grey'} size="small">{v ? '生产' : '开发'}</Tag>,
     },
     { title: '备注', dataIndex: 'remark', minWidth: 180, render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     createOperationColumn<PushConfig>({
       width: 180,
@@ -168,6 +171,7 @@ export default function PushConfigsPage() {
       <ConfigurableTable<PushConfig>
         columns={columns}
         empty="暂无推送配置,新增聚合供应商凭证后即可推送"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

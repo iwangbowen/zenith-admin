@@ -12,6 +12,8 @@ import { textMatches } from '@/utils/pinyin';
 export type HttpMethod = ApiCatalogItem['method'];
 
 /** 目录条目 + 稳定行键（同一路径不同方法各占一行） */
+export const apiCatalogSortFields = ['domainLabel', 'method', 'fullPath', 'summary'] as const;
+
 export interface CatalogRow extends ApiCatalogItem {
   readonly key: string;
 }

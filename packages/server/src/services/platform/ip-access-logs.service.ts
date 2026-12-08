@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { desc, eq } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { ipAccessLogContract } from '@zenith/shared/platform';
@@ -23,7 +24,7 @@ export async function listIpAccessLogs(q: QueryOutputOf<typeof ipAccessLogContra
     pageSize,
     table: ipAccessLogs,
     where: finalWhere,
-    orderBy: [desc(ipAccessLogs.createdAt)],
+    orderBy: listOrderBy(q.sortBy ? ipAccessLogs[q.sortBy] : undefined, q.sortOrder, [desc(ipAccessLogs.createdAt)]),
     map: entityMapper(ipAccessLogSchema, (row: typeof ipAccessLogs.$inferSelect) => ({ blockType: row.blockType as IpAccessBlockType })),
   });
 }

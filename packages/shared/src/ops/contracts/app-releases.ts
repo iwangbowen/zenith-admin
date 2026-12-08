@@ -171,7 +171,11 @@ export const clientAppListQuery = paginationQuery.extend({
   status: entityStatusQuery,
 });
 
+export const appReleaseSortFields = ['version', 'createdAt'] as const;
+
 export const appReleaseListQuery = paginationQuery.extend({
+  sortBy: z.enum(appReleaseSortFields).optional().meta({ description: '排序字段' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向' }),
   appId: idQuery(),
   channel: queryEnum(APP_RELEASE_CHANNELS),
   status: queryEnum(APP_RELEASE_STATUSES),

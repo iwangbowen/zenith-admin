@@ -1,3 +1,4 @@
+import { textSorter } from '@/utils/table-sorters';
 import { useState, useEffect, useRef } from 'react';
 import { Button, Tag, Toast, SideSheet, Typography, Empty } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -118,6 +119,7 @@ export default function ServicesPage() {
     overflowTagColumn<SystemdService>({
       title: '状态',
       dataIndex: 'activeState',
+      sorter: textSorter((row: SystemdService) => row.activeState),
       width: 130,
       contentWidth: 98,
       getItems: (_, r) => [
@@ -128,7 +130,7 @@ export default function ServicesPage() {
       tagSize: 'small',
     }),
     {
-      title: '加载状态', dataIndex: 'loadState', width: 100,
+      title: '加载状态', dataIndex: 'loadState', sorter: textSorter((row: SystemdService) => row.loadState), width: 100,
       render: (v: string) => <Tag size="small" color={v === 'loaded' ? 'blue' : 'grey'}>{v}</Tag>,
     },
     createOperationColumn<SystemdService>({

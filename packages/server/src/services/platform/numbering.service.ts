@@ -1,3 +1,4 @@
+import { listOrderBy } from '../../lib/list-order';
 import { asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type * as z from 'zod';
 import { HTTPException } from 'hono/http-exception';
@@ -76,7 +77,7 @@ export function listNumberingRules(q: QueryOutputOf<typeof numberingRuleContract
   return listRows({ ...q, table: numberingRules, where: buildWhere(
     readableRuleScope(), keywordCondition(q.keyword, [numberingRules.name, numberingRules.code]),
     q.scene ? eq(numberingRules.scene, q.scene) : undefined, q.status ? eq(numberingRules.status, q.status) : undefined,
-  ), orderBy: [desc(numberingRules.id)], map: mapRule });
+  ), orderBy: listOrderBy(q.sortBy ? numberingRules[q.sortBy] : undefined, q.sortOrder, [desc(numberingRules.id)]), map: mapRule });
 }
 
 export async function getNumberingRule(id: number) { return mapRule(await ensureNumberingRule(id)); }
@@ -324,7 +325,7 @@ export function listNumberingAllocations(q: QueryOutputOf<typeof numberingAlloca
     q.ruleId ? eq(numberingAllocations.ruleId, q.ruleId) : undefined,
     keywordCondition(q.keyword, [numberingAllocations.number, numberingAllocations.businessKey]),
     ...dateRangeConditions(numberingAllocations.createdAt, q.startTime, q.endTime),
-  ), orderBy: [desc(numberingAllocations.id)], map: mapAllocation });
+  ), orderBy: listOrderBy(q.sortBy ? numberingAllocations[q.sortBy] : undefined, q.sortOrder, [desc(numberingAllocations.id)]), map: mapAllocation });
 }
 
 export const numberingRuleService = { list: listNumberingRules, get: getNumberingRule, create: createNumberingRule, update: updateNumberingRule, remove: removeNumberingRule };

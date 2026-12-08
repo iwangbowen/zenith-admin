@@ -1,6 +1,7 @@
+import type { apiCatalogSortFields } from './catalog-model';
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
-import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
+import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { PaginationProps } from '@douyinfe/semi-ui/lib/es/pagination';
 import { SECURITY_SCHEME_LABELS, type OperationVerdict } from '@zenith/shared/permission-catalog-core';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -123,6 +124,8 @@ export function ApiCatalogSearchBar({ rows, permissionLabels, search, extraFilte
 export interface ApiCatalogTableProps {
   /** 当前页的行（调用方按 page / pageSize 切片） */
   readonly rows: readonly CatalogRow[];
+  readonly sortColumn: (field: (typeof apiCatalogSortFields)[number]) => Pick<ColumnProps<CatalogRow>, 'sorter' | 'sortOrder'>;
+  readonly onChange: NonNullable<TableProps<CatalogRow>['onChange']>;
   readonly permissionLabels: PermissionLabels;
   readonly pagination: PaginationProps;
   readonly loading?: boolean;
@@ -137,15 +140,16 @@ export interface ApiCatalogTableProps {
  * 目录表格。memo：页面因输入草稿 / 开关详情抽屉重渲染时不跟着重渲染——
  * 调用方须传稳定引用（`pageRows` / `pagination` / `verdictOf` 均已 memo，`onOpen` 为 setState）
  */
-export const ApiCatalogTable = memo(function ApiCatalogTable({ rows, permissionLabels, pagination, loading, onRefresh, refreshLoading, onOpen, verdictOf }: ApiCatalogTableProps) {
+export const ApiCatalogTable = memo(function ApiCatalogTable({ rows, sortColumn, onChange, permissionLabels, pagination, loading, onRefresh, refreshLoading, onOpen, verdictOf }: ApiCatalogTableProps) {
   const onRow = useCallback((row?: CatalogRow) => ({ onClick: () => { if (row) onOpen(row); }, style: { cursor: 'pointer' } }), [onOpen]);
   const columns = useMemo<ColumnProps<CatalogRow>[]>(() => [
-    { title: '模块', dataIndex: 'domainLabel', width: 110 },
-    { title: '方法', dataIndex: 'method', width: 90, render: (method: CatalogRow['method']) => <MethodTag method={method} /> },
-    copyableNoColumn<CatalogRow>('路径', 'fullPath', { flex: true }),
+    { title: '模块', dataIndex: 'domainLabel', width: 110, ...sortColumn('domainLabel') },
+    { title: '方法', dataIndex: 'method', width: 100, ...sortColumn('method'), render: (method: CatalogRow['method']) => <MethodTag method={method} /> },
+    { ...copyableNoColumn<CatalogRow>('路径', 'fullPath', { flex: true }), ...sortColumn('fullPath') },
     {
       title: '名称',
       dataIndex: 'summary',
+      ...sortColumn('summary'),
       width: 220,
       render: (summary: string, row: CatalogRow) => (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
@@ -171,7 +175,7 @@ export const ApiCatalogTable = memo(function ApiCatalogTable({ rows, permissionL
         },
       }]
       : []),
-  ], [verdictOf, permissionLabels]);
+  ], [verdictOf, permissionLabels, sortColumn]);
 
   return (
     <ConfigurableTable<CatalogRow>
@@ -179,6 +183,7 @@ export const ApiCatalogTable = memo(function ApiCatalogTable({ rows, permissionL
       size="small"
       rowKey="key"
       columns={columns}
+      onChange={onChange}
       dataSource={rows as CatalogRow[]}
       pagination={pagination}
       loading={loading}

@@ -1,3 +1,4 @@
+import { numberSorter, textSorter } from '@/utils/table-sorters';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Col, Form, Radio, Row, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
@@ -144,17 +145,20 @@ export default function NginxSitesPage() {
     {
       title: '站点名',
       dataIndex: 'name',
+      sorter: textSorter((row: NginxSite) => row.name),
       width: 180,
       render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
     },
     {
       title: '域名',
       dataIndex: 'serverName',
+      sorter: textSorter((row: NginxSite) => row.serverName),
       render: renderEllipsis,
     },
     {
       title: '端口',
       dataIndex: 'listenPort',
+      sorter: numberSorter((row: NginxSite) => row.listenPort),
       width: 100,
       render: (value: number | null) => value ?? EMPTY_PLACEHOLDER,
     },
