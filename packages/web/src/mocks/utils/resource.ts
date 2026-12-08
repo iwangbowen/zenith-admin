@@ -74,6 +74,11 @@ export interface MockResourceOptions<C extends MockResourceContract, T extends R
   readonly exclude?: readonly MockOpName[];
 }
 
+/** 同值兜底：ID 倒序（与服务端默认序的 desc(id) 一致），数值/字符串均可 */
+function compareIdsDesc(a: IdLike, b: IdLike): number {
+  return typeof a === 'number' && typeof b === 'number' ? b - a : String(b).localeCompare(String(a));
+}
+
 function pickFilter<T>(meta: FilterMeta | undefined, key: string, value: unknown, item: T, options: { keyword?: (item: T) => unknown[]; match?: Record<string, ((item: T) => unknown) | undefined> }): boolean {
   if (value === undefined || value === null || value === '') return true;
   const getter = options.match?.[key];
@@ -108,13 +113,31 @@ export function mockResource<C extends MockResourceContract, T extends Row>(cont
       const dateOf = options.dateField ?? ((item: T) => item.createdAt);
       let rows = store.filter((item) => {
         for (const [key, value] of Object.entries(q)) {
-          if (key === 'page' || key === 'pageSize' || key === start || key === end) continue;
+          if (key === 'page' || key === 'pageSize' || key === 'sortBy' || key === 'sortOrder' || key === start || key === end) continue;
           if (!pickFilter(metas[key], key, value, item, options as never)) return false;
         }
         if ((start || end) && !withinDateRange(dateOf(item), start ? (q[start] as string | undefined) : undefined, end ? (q[end] as string | undefined) : undefined)) return false;
         return options.filter ? options.filter(item, q as never) : true;
       });
-      if (options.sort) rows = [...rows].sort(options.sort);
+      // 契约声明 sortBy 时按行字段排序（空值置底，与服务端 nulls last 一致），
+      // 工厂默认序（options.sort）保留为同值兜底；未声明排序时保持既有行为。
+      const sortBy = typeof q.sortBy === 'string' ? q.sortBy : undefined;
+      if (sortBy) {
+        const direction = q.sortOrder === 'asc' ? 1 : -1;
+        rows = [...rows].sort((a, b) => {
+          const va = (a as Record<string, unknown>)[sortBy];
+          const vb = (b as Record<string, unknown>)[sortBy];
+          if (va == null && vb == null) return compareIdsDesc(a.id, b.id);
+          if (va == null) return 1;
+          if (vb == null) return -1;
+          const cmp = typeof va === 'number' && typeof vb === 'number'
+            ? va - vb
+            : typeof va === 'boolean' && typeof vb === 'boolean'
+              ? Number(va) - Number(vb)
+              : String(va).localeCompare(String(vb), 'zh-Hans-CN');
+          return direction * cmp || (options.sort ? options.sort(a, b) : 0) || compareIdsDesc(a.id, b.id);
+        });
+      } else if (options.sort) rows = [...rows].sort(options.sort);
       return ok(paginate(rows) as never);
     }));
   }

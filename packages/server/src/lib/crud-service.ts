@@ -1,5 +1,5 @@
-import { eq, inArray, type SQL } from 'drizzle-orm';
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import type * as z from 'zod';
 import type { AnyOperation, PaginatedResponse, QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../db';
@@ -170,12 +170,19 @@ export function defineCrudService<C extends CrudContractLike, T extends CrudTabl
 
   const list = (query: CrudListQueryOf<C>) => {
     const spec = config.list(query);
+    // 契约声明 sortBy 时按对应列排序（空值置底），规格默认序保留为同值兜底；
+    // 未声明排序或字段不是表列时保持规格默认序不变（存量资源零影响）。
+    const { sortBy, sortOrder } = query as { sortBy?: unknown; sortOrder?: unknown };
+    const sortColumn = typeof sortBy === 'string' ? (table as unknown as Record<string, unknown>)[sortBy] : undefined;
+    const orderBy = sortColumn instanceof PgColumn
+      ? [sql`${sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn)} nulls last`, ...spec.orderBy]
+      : spec.orderBy;
     return listRows<T, CrudEntityOf<C>>({
       page: query.page,
       pageSize: query.pageSize,
       table,
       where: buildWhere(...(spec.where ?? []), scope()),
-      orderBy: spec.orderBy,
+      orderBy,
       map,
     });
   };
