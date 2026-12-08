@@ -8,10 +8,10 @@ import { SearchToolbar } from '@/components/SearchToolbar';
 import { usePermission } from '@/hooks/usePermission';
 import { usePagination } from '@/hooks/usePagination';
 import { useCmsCommentList, useCmsCommentAction } from '@/hooks/queries/cms';
-import { CMS_COMMENT_STATUS_LABELS } from '@zenith/shared/cms';
+import { CMS_COMMENT_STATUS_LABELS, cmsCommentSortFields } from '@zenith/shared/cms';
 import type { CmsComment, CmsCommentStatus } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { FilterSelect } from '@/components/search-filters';
@@ -30,8 +30,9 @@ export default function CommentsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['pending', 'approved', 'rejected', 'all'] as const, 'pending');
   const [source, setSource] = useState<'member' | 'guest' | undefined>(undefined);
   // 站点 / Tab / 来源任一变化即回到第 1 页（渲染期派生，新作用域首个请求就带 page=1）
-  const { page, pageSize, buildPagination } = usePagination({ resetKey: [siteId, activeTab, source] });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: [siteId, activeTab, source] });
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const { sort, sortColumn, changeSort } = useServerTableSort(cmsCommentSortFields);
 
   const listQuery = useCmsCommentList({
     page,
@@ -39,6 +40,7 @@ export default function CommentsPage() {
     siteId: siteId ?? 0,
     status: activeTab === 'all' ? undefined : activeTab,
     source,
+    ...sort,
   }, siteId !== undefined);
   const actionMutation = useCmsCommentAction();
   const canAudit = hasPermission('cms:comment:audit');
@@ -82,9 +84,9 @@ export default function CommentsPage() {
       render: (v: string, record: CmsComment) => renderEllipsis(record.parentId > 0 && record.parentNickname ? `回复 @${record.parentNickname}：${v}` : v),
     },
     { title: '所属内容', dataIndex: 'contentTitle', width: 200, render: renderEllipsis },
-    { title: '点赞', dataIndex: 'likeCount', width: 80, align: 'right' },
+    { title: '点赞', dataIndex: 'likeCount', width: 104, align: 'right', ...sortColumn('likeCount') },
     { title: 'IP', dataIndex: 'ip', width: 130, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
-    dateTimeColumn('提交时间', 'createdAt'),
+    { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
       render: (v: CmsCommentStatus) => <Tag size="small" color={STATUS_COLORS[v]}>{CMS_COMMENT_STATUS_LABELS[v]}</Tag>,
@@ -143,6 +145,7 @@ export default function CommentsPage() {
       </SearchToolbar>
       <ConfigurableTable<CmsComment>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, {
           pagination: (total) => buildPagination(total, () => setSelectedIds([])),
           rowKey: (record) => String(record?.id ?? ''),

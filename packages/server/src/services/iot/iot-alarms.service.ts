@@ -11,7 +11,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 去重：`uq_iot_alarms_active`（同规则同设备仅一条 firing）+ insert onConflictDoNothing。
  * 通知：唯一入口 notify()，接收人来自规则 notifyUserIds，为空则只留告警记录。
  */
-import { and, count, desc, eq, exists, inArray, isNotNull, isNull, lt, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { alias as aliasedTable } from 'drizzle-orm/pg-core';
 import type { CreateIotAlarmRuleInput, IotAlarmRuleType, UpdateIotAlarmRuleInput } from '@zenith/shared/iot';
 import { IOT_ALARM_LEVEL_LABELS, IOT_COMPARE_OP_LABELS, IOT_ONLINE_TTL_SECONDS } from '@zenith/shared/iot';
@@ -209,7 +209,13 @@ export async function listIotAlarms(q: QueryOutputOf<typeof iotAlarmContract.lis
       return Number(row?.value ?? 0);
     },
     rows: () => withPagination(
-      base.where(where).orderBy(desc(iotAlarms.firedAt), desc(iotAlarms.id)).$dynamic(),
+      base.where(where).orderBy(...(q.sortBy === 'level'
+        ? [q.sortOrder === 'asc'
+          ? asc(sql<number>`case ${iotAlarms.level} when 'warning' then 0 when 'critical' then 1 else 2 end`)
+          : desc(sql<number>`case ${iotAlarms.level} when 'warning' then 0 when 'critical' then 1 else 2 end`), desc(iotAlarms.firedAt), desc(iotAlarms.id)]
+        : q.sortBy
+          ? [sql`${q.sortOrder === 'asc' ? asc(iotAlarms[q.sortBy]) : desc(iotAlarms[q.sortBy])} nulls last`, desc(iotAlarms.id)]
+          : [desc(iotAlarms.firedAt), desc(iotAlarms.id)])).$dynamic(),
       page,
       pageSize,
     ),

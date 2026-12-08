@@ -179,7 +179,9 @@ export async function listCmsComments(q: QueryOutputOf<typeof cmsCommentContract
         ))
         .leftJoin(members, eq(cmsComments.memberId, members.id))
         .where(where)
-        .orderBy(desc(cmsComments.id))
+        .orderBy(...(q.sortBy
+          ? [sql`${q.sortOrder === 'asc' ? asc(cmsComments[q.sortBy]) : desc(cmsComments[q.sortBy])} nulls last`, desc(cmsComments.id)]
+          : [desc(cmsComments.id)]))
         .$dynamic(),
       q.page, q.pageSize,
     ),

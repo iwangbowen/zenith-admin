@@ -83,7 +83,11 @@ export type IotMaintenanceWindow = z.infer<typeof iotMaintenanceWindowSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const iotAlarmSortFields = ['firedAt', 'resolvedAt', 'level'] as const;
+
 export const iotAlarmListQuery = paginationQuery.extend({
+  sortBy: z.enum(iotAlarmSortFields).optional().meta({ description: '排序字段，默认按触发时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('规则名 / 告警内容 / 设备名 / SN '),
   status: queryEnum(IOT_ALARM_STATUSES),
   level: queryEnum(IOT_ALARM_LEVELS),

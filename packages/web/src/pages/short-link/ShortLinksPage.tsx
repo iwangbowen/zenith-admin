@@ -26,6 +26,8 @@ import {
   shortLinkContract,
 } from '@zenith/shared/short-link';
 import type { CreateShortLinkInput, ShortLink } from '@zenith/shared/short-link';
+import { shortLinkSortFields } from '@zenith/shared/short-link';
+import { useServerTableSort } from '@/utils/table-columns';
 import ShortLinkStatsDrawer from './ShortLinkStatsDrawer';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
@@ -64,11 +66,13 @@ export default function ShortLinksPage() {
   const [qrLink, setQrLink] = useState<ShortLink | null>(null);
   const [statsLink, setStatsLink] = useState<ShortLink | null>(null);
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(shortLinkSortFields);
   const page = useListPage({
     contract: shortLinkContract,
     onSearch: clearSelection,
     onReset: clearSelection,
     useList: useShortLinkList,
+    extraQuery: sort,
     table: { rowSelection },
   });
   const { tableProps, filterQuery } = page;
@@ -153,13 +157,14 @@ export default function ShortLinksPage() {
       ),
     },
     {
-      title: '访问量', dataIndex: 'totalPv', width: 90,
+      title: '访问量', dataIndex: 'totalPv', width: 104,
+      ...sortColumn('totalPv'),
       render: (v: number, record: ShortLink) => (
         <Text type={record.expired ? 'tertiary' : undefined}>{v}</Text>
       ),
     },
-    dateTimeColumn('有效期', 'expiresAt', { empty: '永久' }),
-    createdAtColumn,
+    { ...dateTimeColumn('有效期', 'expiresAt', { empty: '永久' }), ...sortColumn('expiresAt') },
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     createOperationColumn<ShortLink>({
       width: 180,
@@ -209,6 +214,7 @@ export default function ShortLinksPage() {
       <ConfigurableTable<ShortLink>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

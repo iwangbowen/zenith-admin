@@ -679,7 +679,25 @@ export const iotHandlers = [
     if (query.level) list = list.filter((a) => a.level === query.level);
     if (query.ruleType) list = list.filter((a) => a.ruleType === query.ruleType);
     if (query.deviceId) list = list.filter((a) => a.deviceId === query.deviceId);
-    return ok(paginate(list.sort((a, b) => b.id - a.id)));
+    const sortBy = query.sortBy;
+    if (sortBy === 'level') {
+      const rank: Record<string, number> = { warning: 0, critical: 1 };
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * ((rank[a.level] ?? 2) - (rank[b.level] ?? 2)) || b.firedAt.localeCompare(a.firedAt) || b.id - a.id);
+    } else if (sortBy === 'firedAt' || sortBy === 'resolvedAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * String(va).localeCompare(String(vb)) || b.id - a.id;
+      });
+    } else {
+      list.sort((a, b) => b.id - a.id);
+    }
+    return ok(paginate(list));
   }),
   mock(iotAlarmContract.acknowledge, ({ params, ok }) => {
     const alarm = mockIotAlarms.find((a) => a.id === params.id);

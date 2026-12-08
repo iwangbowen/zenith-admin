@@ -1246,7 +1246,19 @@ export const cmsP2Handlers = [
     if (status) list = list.filter((c) => c.status === status);
     if (source === 'member') list = list.filter((c) => c.memberId != null);
     if (source === 'guest') list = list.filter((c) => c.memberId == null);
-    return ok(paginate([...list].sort((a, b) => b.id - a.id)));
+    const sortBy = query.sortBy;
+    const sorted = sortBy
+      ? [...list].sort((a, b) => {
+        const direction = query.sortOrder === 'asc' ? 1 : -1;
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      })
+      : [...list].sort((a, b) => b.id - a.id);
+    return ok(paginate(sorted));
   }),
   mock(cmsCommentContract.batchDelete, ({ body, ok }) => {
     removeByIds(mockCmsComments, body.ids);
@@ -1329,7 +1341,19 @@ export const cmsP2Handlers = [
     if (folderId === 0) list = list.filter((r) => r.folderId == null);
     else if (folderId) list = list.filter((r) => r.folderId === folderId);
     list = filterByKeyword(list, keyword, [(r) => r.name]);
-    const sorted = [...list].sort((a, b) => b.id - a.id)
+    const sortBy = query.sortBy;
+    const sortedRows = sortBy
+      ? [...list].sort((a, b) => {
+        const direction = query.sortOrder === 'asc' ? 1 : -1;
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      })
+      : [...list].sort((a, b) => b.id - a.id);
+    const sorted = sortedRows
       .map((r) => ({ ...mockCmsResourceWithMedia(r), refCount: collectMockResourceRefs(r).length }));
     return ok(paginate(sorted));
   }),

@@ -89,7 +89,11 @@ export const cmsResourceFolderSchema: z.ZodType<CmsResourceFolder> = cmsResource
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const cmsResourceSortFields = ['createdAt', 'size'] as const;
+
 export const cmsResourceListQuery = paginationQuery.extend({
+  sortBy: z.enum(cmsResourceSortFields).optional().meta({ description: '排序字段，默认按资源 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   siteId: requiredIdQuery(),
   type: queryEnum(CMS_RESOURCE_TYPES),
   keyword: keywordQuery(undefined, { max: 100 }),

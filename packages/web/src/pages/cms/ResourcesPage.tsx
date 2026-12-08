@@ -32,7 +32,8 @@ import { CmsSiteSelect } from './CmsSiteSelect';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { DateRangeFilter, FilterSelect, KeywordInput } from '@/components/search-filters';
 import { confirmDelete } from '@/utils/confirm';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { cmsResourceSortFields } from '@zenith/shared/cms';
 import { canPreviewFile } from '@/utils/file-utils';
 import { abortSubmit } from '@/lib/abort-submit';
 import { formatBytes, mapTree } from '@zenith/shared/core';
@@ -327,6 +328,7 @@ export default function ResourcesPage() {
     onReset: () => setSelectedIds([]),
   });
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const { sort, sortColumn, changeSort } = useServerTableSort(cmsResourceSortFields);
   const [moveModalVisible, setMoveModalVisible] = useState(false);
   const [renameTarget, setRenameTarget] = useState<CmsResource | null>(null);
   const [cropTarget, setCropTarget] = useState<CmsResource | null>(null);
@@ -350,6 +352,7 @@ export default function ResourcesPage() {
     page,
     pageSize,
     ...filterQuery,
+    ...sort,
   }, siteId !== undefined);
   // 点击预览列内容进入预览，与文件列表页同一套设施（图集 / 文件弹窗 / 兜底新窗口）
   const preview = useFilePreview(() => (listQuery.data?.list ?? []).map(toPreviewFile));
@@ -590,12 +593,12 @@ export default function ResourcesPage() {
       title: '媒体信息', dataIndex: 'width', width: 160,
       render: (_: number | null, record: CmsResource) => cmsResourceMediaSummary(record) || EMPTY_PLACEHOLDER,
     },
-    { title: '大小', dataIndex: 'size', width: 100, align: 'right', render: (v: number) => formatBytes(v) },
+    { title: '大小', dataIndex: 'size', width: 104, align: 'right', ...sortColumn('size'), render: (v: number) => formatBytes(v) },
     {
       title: '引用数', dataIndex: 'refCount', width: 90, align: 'right',
       render: (v: number | undefined) => (v ? <Tag size="small" color="blue">{v}</Tag> : <Tag size="small" color="grey">孤立</Tag>),
     },
-    dateTimeColumn('上传时间', 'createdAt'),
+    { ...dateTimeColumn('上传时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<CmsResource>({
       width: 240,
       desktopInlineKeys: ['references', 'rename', 'delete'],
@@ -779,6 +782,7 @@ export default function ResourcesPage() {
                 <input ref={replaceInputRef} type="file" style={{ display: 'none' }} onChange={(e) => void handleReplaceFile(e)} />
                 <ConfigurableTable<CmsResource>
                   columns={columns}
+                  onChange={(change) => changeSort(change, () => setPage(1))}
                   {...listTableProps(listQuery, {
                     rowKey: (record) => String(record?.id ?? ''),
                     empty: '暂无素材，请先选择站点后上传',

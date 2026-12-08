@@ -90,6 +90,18 @@ export const shortLinksHandlers = [
     }
     if (query.status) list = list.filter((x) => x.status === query.status);
     if (query.bizType) list = list.filter((x) => x.bizType === query.bizType);
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
 

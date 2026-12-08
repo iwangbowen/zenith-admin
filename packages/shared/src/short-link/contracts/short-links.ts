@@ -75,7 +75,11 @@ export type ShortLinkStats = z.infer<typeof shortLinkStatsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const shortLinkSortFields = ['totalPv', 'expiresAt', 'createdAt'] as const;
+
 export const shortLinkListQuery = paginationQuery.extend({
+  sortBy: z.enum(shortLinkSortFields).optional().meta({ description: '排序字段，默认按短链 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('短码 / 标题 / 目标地址'),
   status: entityStatusQuery,
   bizType: queryEnum(SHORT_LINK_BIZ_TYPES, { options: SHORT_LINK_BIZ_TYPE_OPTIONS }),

@@ -38,7 +38,11 @@ export type CmsPendingCommentCount = z.infer<typeof cmsPendingCommentCountSchema
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const cmsCommentSortFields = ['createdAt', 'likeCount'] as const;
+
 export const cmsCommentListQuery = paginationQuery.extend({
+  sortBy: z.enum(cmsCommentSortFields).optional().meta({ description: '排序字段，默认按评论 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   siteId: requiredIdQuery(),
   status: queryEnum(CMS_COMMENT_STATUSES),
   source: queryEnum(CMS_COMMENT_SOURCES, '来源筛选：member=会员评论 guest=游客评论'),

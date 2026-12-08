@@ -7,7 +7,8 @@ import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-fi
 import { CreateButton } from '@/components/toolbar-controls';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import UserSelect from '@/components/UserSelect';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn, useServerTableSort } from '@/utils/table-columns';
+import { iotAlarmSortFields } from '@zenith/shared/iot';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { formatDateForApi } from '@/utils/date';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -64,10 +65,11 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
 }) {
   const { hasPermission } = usePermission();
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, setPage, buildPagination,
     bind, bindKeyword, submittedParams,
     handleSearch, handleReset, applySearch,
   } = useListSearch<AlarmSearchParams>({ defaults: defaultAlarmSearch, listKey: iotAlarmKeys.lists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(iotAlarmSortFields, { defaultSort: { sortBy: 'firedAt', sortOrder: 'desc' } });
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
@@ -80,6 +82,7 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
     page,
     pageSize,
     ...filterQuery,
+    ...sort,
   });
   // 统计卡：以最小页读取 total（复用列表契约，无需独立聚合接口）
   const todayStart = `${formatDateForApi(new Date())} 00:00:00`;
@@ -130,7 +133,8 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
 
   const columns: ColumnProps<IotAlarm>[] = [
     {
-      title: '级别', dataIndex: 'level', width: 80,
+      title: '级别', dataIndex: 'level', width: 104,
+      ...sortColumn('level'),
       render: (v: IotAlarm['level']) => (
         <Tag size="small" color={IOT_ALARM_LEVEL_COLORS[v]}>{IOT_ALARM_LEVEL_LABELS[v]}</Tag>
       ),
@@ -161,8 +165,8 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
       title: '处理人', width: 110,
       render: (_: unknown, r: IotAlarm) => renderEllipsis(handlerName(r)),
     },
-    dateTimeColumn<IotAlarm>('触发时间', 'firedAt'),
-    dateTimeColumn<IotAlarm>('恢复时间', 'resolvedAt'),
+    { ...dateTimeColumn<IotAlarm>('触发时间', 'firedAt'), ...sortColumn('firedAt') },
+    { ...dateTimeColumn<IotAlarm>('恢复时间', 'resolvedAt'), ...sortColumn('resolvedAt') },
     overflowTagColumn<IotAlarm>({
       // 状态 + 「升」标记：超宽时收进 +N
       title: '状态',
@@ -242,6 +246,7 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
       />
       <ConfigurableTable<IotAlarm>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, { pagination: buildPagination, empty: '暂无告警记录' })}
       />
 

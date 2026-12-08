@@ -1,7 +1,7 @@
 import { requireRow } from '../../lib/db-assert';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { buildListResult } from '../../lib/list-query';
-import { eq, and, desc, gt, inArray, isNull, notInArray } from 'drizzle-orm';
+import { asc, eq, and, desc, gt, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { cmsResourceContract, cmsResourceSchema } from '@zenith/shared/cms';
 import { db } from '../../db';
@@ -68,7 +68,9 @@ export async function listCmsResources(q: QueryOutputOf<typeof cmsResourceContra
         db.select({ resource: cmsResources, folderName: cmsResourceFolders.name })
           .from(cmsResources)
           .leftJoin(cmsResourceFolders, eq(cmsResources.folderId, cmsResourceFolders.id))
-          .where(where).orderBy(desc(cmsResources.id)).$dynamic(),
+          .where(where).orderBy(...(q.sortBy
+            ? [sql`${q.sortOrder === 'asc' ? asc(cmsResources[q.sortBy]) : desc(cmsResources[q.sortBy])} nulls last`, desc(cmsResources.id)]
+            : [desc(cmsResources.id)])).$dynamic(),
         q.page, q.pageSize,
       );
       const refCounts = await countCmsResourceRefs(rows.map((row) => row.resource.id), q.siteId);
