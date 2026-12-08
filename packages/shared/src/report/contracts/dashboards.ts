@@ -205,7 +205,11 @@ export type ReportDashboardRevisionConflict = z.infer<typeof reportDashboardRevi
 
 // ─── 契约：仪表盘 ────────────────────────────────────────────────────────────
 
+export const reportDashboardSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const reportDashboardListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportDashboardSortFields).optional().meta({ description: '排序字段，默认按仪表盘 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   folderId: idQuery(),
   ownerId: idQuery(),

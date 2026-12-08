@@ -6,7 +6,8 @@ import { FolderTree, Star } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { ShareModal, VersionModal } from './components/DashboardOpsModals';
-import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, renderEllipsis } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportDashboardSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { enumValueOf, USER_STATUSES } from '@zenith/shared/core';
@@ -50,6 +51,7 @@ export default function DashboardListPage() {
 
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportDashboardSortFields);
   const {
     draftParams,
     setDraftParams,
@@ -58,6 +60,7 @@ export default function DashboardListPage() {
     handleSearch,
     applySearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearchParams,
@@ -72,6 +75,7 @@ export default function DashboardListPage() {
       ownerId: s.ownerId,
       folderId: s.folderId,
     }),
+    extraQuery: sort,
     table: { empty: '暂无数据', rowSelection: hasPermission('report:dashboard:update') ? rowSelection : undefined },
   });
   useListDeepLink(['keyword'], (params) => applySearch({ ...defaultSearchParams, keyword: params.keyword ?? '' }));
@@ -193,7 +197,7 @@ export default function DashboardListPage() {
       ),
     },
     {
-      title: '名称', dataIndex: 'name', minWidth: 200,
+      title: '名称', dataIndex: 'name', minWidth: 200, ...sortColumn('name'),
       render: (v: string, record: ReportDashboard) => (
         <Typography.Text
           link
@@ -209,7 +213,7 @@ export default function DashboardListPage() {
     { title: '目录', dataIndex: 'folderName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '组件数', dataIndex: 'widgets', width: 80, render: (w: ReportWidget[]) => (w?.length ?? 0) },
     { title: '备注', dataIndex: 'remark', width: 180, render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     { title: '治理提示', dataIndex: '__warnings', width: 90, render: (_: unknown, record) => deprecatedIds.has(record.id) ? <Tag color="red" size="small">已弃用</Tag> : EMPTY_PLACEHOLDER },
     { title: '生命周期', dataIndex: 'lifecycleStatus', width: 90, fixed: 'right', render: (value: ReportDashboard['lifecycleStatus']) => lifecycleTag(value) },
     enabledStatusColumn(),
@@ -283,6 +287,7 @@ export default function DashboardListPage() {
 
       <ConfigurableTable<ReportDashboard>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

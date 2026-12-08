@@ -3,7 +3,7 @@ import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQu
 import { buildListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
 import { aggregateReportRows, compare as compareReportValue, reportAlertContract, reportAlertRuleSchema } from '@zenith/shared/report';
-import { and, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { reportAlertRules, reportDeliveryRuns } from '../../db/schema';
 import { pageOffset } from '../../lib/pagination';
@@ -141,7 +141,9 @@ export async function listAlerts(query: QueryOutputOf<typeof reportAlertContract
       const rows = await db.query.reportAlertRules.findMany({
       where,
       with: { dataset: { columns: { name: true } }, metric: { columns: { name: true } } },
-      orderBy: desc(reportAlertRules.id),
+      orderBy: query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(reportAlertRules[query.sortBy]) : desc(reportAlertRules[query.sortBy])} nulls last`, desc(reportAlertRules.id)]
+        : desc(reportAlertRules.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       });

@@ -3,7 +3,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { emptyListResult, listRows } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { reportFillRecords, reportFillTemplates, workflowDefinitions } from '../../db/schema';
 import { currentUser } from '../../lib/context';
@@ -92,7 +92,9 @@ export async function listReportFillTemplates(query: QueryOutputOf<typeof report
     pageSize,
     table: reportFillTemplates,
     where,
-    orderBy: [desc(reportFillTemplates.updatedAt)],
+    orderBy: query.sortBy
+      ? [sql`${query.sortOrder === 'asc' ? asc(reportFillTemplates[query.sortBy]) : desc(reportFillTemplates[query.sortBy])} nulls last`, desc(reportFillTemplates.id)]
+      : [desc(reportFillTemplates.updatedAt), desc(reportFillTemplates.id)],
     map: mapReportFillTemplate,
   });
 }

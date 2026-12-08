@@ -84,7 +84,11 @@ export type ReportFillRecord = z.infer<typeof reportFillRecordSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const reportFillTemplateSortFields = ['name', 'code', 'updatedAt', 'createdAt'] as const;
+
 export const reportFillTemplateListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportFillTemplateSortFields).optional().meta({ description: '排序字段，默认按模板 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(undefined, { max: 128 }),
   status: queryEnum(REPORT_FILL_TEMPLATE_STATUSES),
   ownerId: idQuery(),

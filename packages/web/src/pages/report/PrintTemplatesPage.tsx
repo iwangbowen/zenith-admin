@@ -7,7 +7,8 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { useExportJobRunner } from '@/hooks/useExportJobRunner';
 import ReportParamDialog from '@/components/ReportParamDialog';
 import { buildReportParamInitialValues } from '@/components/report-param-utils';
-import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportPrintSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useReportDesignerDatasets } from '@/hooks/queries/report-designer';
@@ -39,9 +40,11 @@ export default function PrintTemplatesPage() {
   const exportResolveRef = useRef<((value: Record<string, unknown> | null) => void) | null>(null);
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportPrintSortFields);
   const page = useListPage({
     contract: reportPrintContract,
     useList: useReportPrintTemplateList,
+    extraQuery: sort,
     table: { empty: '暂无数据', rowSelection: hasPermission('report:print:update') ? rowSelection : undefined },
   });
   const { tableProps } = page;
@@ -182,7 +185,7 @@ export default function PrintTemplatesPage() {
 
   const columns: ColumnProps<ReportPrintTemplate>[] = [
     {
-      title: '名称', dataIndex: 'name', minWidth: 200,
+      title: '名称', dataIndex: 'name', minWidth: 200, ...sortColumn('name'),
       render: (v: string, record: ReportPrintTemplate) => hasPermission('report:print:list') && record.sourceType !== 'entity' ? (
         <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => void openPreview(record)}>{v}</Typography.Text>
       ) : renderEllipsis(v),
@@ -196,7 +199,7 @@ export default function PrintTemplatesPage() {
     { title: '负责人', dataIndex: 'ownerName', width: 180, render: (v: string | null) => renderEllipsis(v) },
     { title: '目录', dataIndex: 'folderName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '备注', dataIndex: 'remark', width: 200, render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     statusToggle.column(),
     createOperationColumn<ReportPrintTemplate>({
       width: 240,
@@ -246,6 +249,7 @@ export default function PrintTemplatesPage() {
 
       <ConfigurableTable<ReportPrintTemplate>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

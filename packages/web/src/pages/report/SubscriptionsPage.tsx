@@ -5,7 +5,8 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { CronBuilderPopover } from '@/components/CronBuilderPopover';
 import { FormTimezoneSelect } from '@/components/FormTimezoneSelect';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportSubscriptionSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useQueryClient } from '@tanstack/react-query';
@@ -48,9 +49,11 @@ export default function SubscriptionsPage() {
   const queryClient = useQueryClient();
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportSubscriptionSortFields);
   const page = useListPage({
     contract: reportSubscriptionContract,
     useList: useReportSubscriptionList,
+    extraQuery: sort,
     enabled: activeTab === 'subscriptions',
     table: { empty: '暂无订阅', rowSelection: hasPermission('report:subscription:update') ? rowSelection : undefined },
   });
@@ -121,7 +124,7 @@ export default function SubscriptionsPage() {
     { title: 'Cron', dataIndex: 'cron', width: 130, render: renderEllipsis },
     { title: '时区', dataIndex: 'timezone', width: 150, render: renderEllipsis },
     { title: '错过策略', dataIndex: 'misfirePolicy', width: 110, render: (value: string) => REPORT_MISFIRE_POLICY_OPTIONS.find((item) => item.value === value)?.label ?? value },
-    dateTimeColumn('下次执行', 'nextRunAt'),
+    { ...dateTimeColumn('下次执行', 'nextRunAt'), ...sortColumn('nextRunAt') },
     overflowTagColumn<ReportDashboardSubscription>({
       title: '通道',
       dataIndex: 'channels',
@@ -136,7 +139,7 @@ export default function SubscriptionsPage() {
       popoverWidth: 170,
     }),
     { title: '收件邮箱', dataIndex: 'recipients', minWidth: 200, render: renderEllipsis },
-    dateTimeColumn('上次推送', 'lastRunAt'),
+    { ...dateTimeColumn('上次推送', 'lastRunAt'), ...sortColumn('lastRunAt') },
     {
       title: '最近投递',
       dataIndex: 'lastDeliveryStatus',
@@ -184,6 +187,7 @@ export default function SubscriptionsPage() {
       />
       <ConfigurableTable<ReportDashboardSubscription>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
         </TabPane>

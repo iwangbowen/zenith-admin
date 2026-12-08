@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import {
   reportAlertRules,
@@ -186,7 +186,9 @@ export async function listDatasets(query: QueryOutputOf<typeof reportDatasetCont
               folder: { columns: { name: true } },
               owner: { columns: { nickname: true, username: true } },
             },
-            orderBy: desc(reportDatasets.id),
+            orderBy: query.sortBy
+              ? [sql`${query.sortOrder === 'asc' ? asc(reportDatasets[query.sortBy]) : desc(reportDatasets[query.sortBy])} nulls last`, desc(reportDatasets.id)]
+              : desc(reportDatasets.id),
             limit: pageSize,
             offset: pageOffset(page, pageSize),
           }),

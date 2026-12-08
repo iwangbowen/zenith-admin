@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  */
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { config } from '../../config';
 import {
@@ -235,7 +235,9 @@ export async function listDashboards(query: QueryOutputOf<typeof reportDashboard
           folder: { columns: { name: true } },
           owner: { columns: { nickname: true, username: true } },
         },
-        orderBy: desc(reportDashboards.id),
+        orderBy: query.sortBy
+          ? [sql`${query.sortOrder === 'asc' ? asc(reportDashboards[query.sortBy]) : desc(reportDashboards[query.sortBy])} nulls last`, desc(reportDashboards.id)]
+          : desc(reportDashboards.id),
         limit: pageSize,
         offset: pageOffset(page, pageSize),
       });

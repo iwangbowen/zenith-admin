@@ -103,7 +103,11 @@ export type ReportPrintRenderResult = z.infer<typeof reportPrintRenderResultSche
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const reportPrintSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const reportPrintListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportPrintSortFields).optional().meta({ description: '排序字段，默认按打印模板 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   folderId: idQuery(),
   ownerId: idQuery(),

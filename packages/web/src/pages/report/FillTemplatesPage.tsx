@@ -22,7 +22,8 @@ import {
   useReportFillTemplateList,
   useUpdateReportFillTemplate,
 } from '@/hooks/queries/report-fill';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportFillTemplateSortFields } from '@zenith/shared/report';
 import FormDesigner from '@/pages/workflow/designer/components/FormDesigner';
 import WorkflowFormRenderer from '@/pages/workflow/designer/components/WorkflowFormRenderer';
 import { isRevisionConflict, validateFillTemplateInput } from './report-p2-utils';
@@ -54,6 +55,7 @@ function templateStatusTag(status: ReportFillTemplate['status']) {
 export default function FillTemplatesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportFillTemplateSortFields);
   const {
     bind,
     bindKeyword,
@@ -61,11 +63,13 @@ export default function FillTemplatesPage() {
     handleReset,
     tableProps,
     listQuery,
+    resetPage,
   } = useListPage({
     defaults: DEFAULT_SEARCH,
     listKey: reportFillKeys.templateLists,
     useList: useReportFillTemplateList,
     toQuery: (s) => ({ keyword: s.keyword, status: s.status, ownerId: s.ownerId, folderId: s.folderId }),
+    extraQuery: sort,
   });
 
   const [fields, setFields] = useState<WorkflowFormField[]>([]);
@@ -220,8 +224,8 @@ export default function FillTemplatesPage() {
   }
 
   const columns: ColumnProps<ReportFillTemplate>[] = [
-    { title: '模板名称', dataIndex: 'name', minWidth: 190, render: renderEllipsis },
-    { title: '编码', dataIndex: 'code', width: 220, render: renderEllipsis },
+    { title: '模板名称', dataIndex: 'name', minWidth: 190, ...sortColumn('name'), render: renderEllipsis },
+    { title: '编码', dataIndex: 'code', width: 220, ...sortColumn('code'), render: renderEllipsis },
     { title: '负责人', dataIndex: 'ownerName', width: 110, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
     { title: '目录', dataIndex: 'folderName', width: 130, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
     {
@@ -234,7 +238,7 @@ export default function FillTemplatesPage() {
     },
     { title: '版本', dataIndex: 'revision', width: 72 },
     { title: '描述', dataIndex: 'description', width: 180, render: renderEllipsis },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     {
       title: '状态',
       dataIndex: 'status',
@@ -339,6 +343,7 @@ export default function FillTemplatesPage() {
       />
       <ConfigurableTable<ReportFillTemplate>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
         columnSettingsKey="report-fill-templates"
       />

@@ -173,7 +173,11 @@ export type ReportDatasetRefs = z.infer<typeof reportDatasetRefsSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const reportDatasetSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const reportDatasetListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportDatasetSortFields).optional().meta({ description: '排序字段，默认按数据集 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   folderId: idQuery(),
   ownerId: idQuery(),

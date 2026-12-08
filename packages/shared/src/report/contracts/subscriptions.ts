@@ -31,7 +31,11 @@ export const reportDashboardSubscriptionSchema = z.object({
 
 export type ReportDashboardSubscription = z.infer<typeof reportDashboardSubscriptionSchema>;
 
+export const reportSubscriptionSortFields = ['nextRunAt', 'lastRunAt'] as const;
+
 export const reportSubscriptionListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportSubscriptionSortFields).optional().meta({ description: '排序字段，默认按订阅 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   dashboardId: idQuery(),
   enabled: queryBool(),

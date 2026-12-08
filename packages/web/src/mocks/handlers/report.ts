@@ -194,6 +194,18 @@ export const reportHandlers = [
   mock(reportDatasourceContract.list, ({ query, ok, paginate }) => {
     const list = mockReportDatasources.filter((d) =>
       includesKeyword(query.keyword, d.name) && matchesFilter(d.type, query.type) && matchesFilter(d.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   ...mockResource(reportDatasourceContract, {
@@ -280,6 +292,18 @@ export const reportHandlers = [
       includesKeyword(query.keyword, d.name)
       && matchesFilter(d.datasourceId, query.datasourceId)
       && matchesFilter(d.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   ...mockResource(reportDatasetContract, {
@@ -407,6 +431,18 @@ export const reportHandlers = [
       && matchesFilter(d.status, query.status)
       && matchesFilter(d.categoryId, query.categoryId)
       && (!query.favorited || !!d.favorited));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   ...mockResource(reportDashboardContract, {
@@ -507,6 +543,18 @@ export const reportHandlers = [
   }),
   mock(reportAlertContract.list, ({ query, ok, paginate }) => {
     const list = filterByKeyword(mockReportAlerts, query.keyword, [(a) => a.name]);
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   ...mockResource(reportAlertContract, {
@@ -551,6 +599,18 @@ export const reportHandlers = [
     if (query.entityKind) list = list.filter((t) => t.entityKind === query.entityKind);
     // 指定参照时同时命中该参照的专用模板与通用模板（entityRefId 为空），与服务端口径一致
     if (query.entityRefId) list = list.filter((t) => t.entityRefId == null || t.entityRefId === query.entityRefId);
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   ...mockResource(reportPrintContract, {
@@ -610,6 +670,18 @@ export const reportHandlers = [
   }),
   mock(reportSubscriptionContract.list, ({ query, ok, paginate }) => {
     const list = filterByKeyword(mockReportSubscriptions, query.keyword, [(s) => s.dashboardName]);
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   mock(reportSubscriptionContract.create, ({ body, ok }) => {

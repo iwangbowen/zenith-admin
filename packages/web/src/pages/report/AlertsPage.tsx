@@ -6,7 +6,8 @@ import { CronBuilderPopover } from '@/components/CronBuilderPopover';
 import { FormTimezoneSelect } from '@/components/FormTimezoneSelect';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { formatDateTime } from '@/utils/date';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportAlertSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -97,6 +98,7 @@ export default function AlertsPage() {
 
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportAlertSortFields);
   const {
     draftParams,
     setDraftParams,
@@ -104,6 +106,7 @@ export default function AlertsPage() {
     bindKeyword,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearchParams,
@@ -115,6 +118,7 @@ export default function AlertsPage() {
       metricId: s.metricId,
       enabled: s.enabled ? s.enabled === 'enabled' : undefined,
     }),
+    extraQuery: sort,
     table: { empty: '暂无预警', rowSelection: hasPermission('report:alert:update') ? rowSelection : undefined },
   });
   const [historyTarget, setHistoryTarget] = useState<ReportAlertRule | null>(null);
@@ -242,7 +246,7 @@ export default function AlertsPage() {
   }
 
   const columns: ColumnProps<ReportAlertRule>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     {
       title: '来源', dataIndex: 'datasetName', width: 180,
       render: (_: unknown, record) => (
@@ -285,7 +289,7 @@ export default function AlertsPage() {
         </Tooltip>
       ),
     },
-    dateTimeColumn('下次执行', 'nextRunAt'),
+    { ...dateTimeColumn('下次执行', 'nextRunAt'), ...sortColumn('nextRunAt') },
     { title: '时区', dataIndex: 'timezone', width: 150, render: renderEllipsis },
     { title: '错过策略', dataIndex: 'misfirePolicy', width: 110, render: (value: string) => REPORT_MISFIRE_POLICY_OPTIONS.find((item) => item.value === value)?.label ?? value },
     {
@@ -359,6 +363,7 @@ export default function AlertsPage() {
 
       <ConfigurableTable<ReportAlertRule>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

@@ -3,7 +3,7 @@ import { exactTenantCondition } from '../../lib/tenant';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { reportMetricContract, formatReportValue, reportMetricSchema } from '@zenith/shared/report';
 import type { CreateReportMetricInput, ReportFieldFormat, ReportMetric, ReportMetricEvaluation, ReportMetricLifecycleActionInput, ReportMetricRefs, ReportMetricType, ReportWidget, ReportDashboardSnapshot, UpdateReportMetricInput } from '@zenith/shared/report';
 import { db } from '../../db';
@@ -124,7 +124,9 @@ export async function listReportMetrics(query: QueryOutputOf<typeof reportMetric
               owner: { columns: { nickname: true, username: true } },
               dataset: { columns: { name: true } },
             },
-            orderBy: desc(reportMetrics.id),
+            orderBy: query.sortBy
+              ? [sql`${query.sortOrder === 'asc' ? asc(reportMetrics[query.sortBy]) : desc(reportMetrics[query.sortBy])} nulls last`, desc(reportMetrics.id)]
+              : desc(reportMetrics.id),
             limit: pageSize,
             offset: pageOffset(page, pageSize),
           }),

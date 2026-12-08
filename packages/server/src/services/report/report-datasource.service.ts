@@ -9,7 +9,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { reportDatasources, reportDatasets } from '../../db/schema';
 import { pageOffset } from '../../lib/pagination';
@@ -248,7 +248,9 @@ export async function listDatasources(query: QueryOutputOf<typeof reportDatasour
               folder: { columns: { name: true } },
               owner: { columns: { nickname: true, username: true } },
             },
-            orderBy: desc(reportDatasources.id),
+            orderBy: query.sortBy
+              ? [sql`${query.sortOrder === 'asc' ? asc(reportDatasources[query.sortBy]) : desc(reportDatasources[query.sortBy])} nulls last`, desc(reportDatasources.id)]
+              : desc(reportDatasources.id),
             limit: pageSize,
             offset: pageOffset(page, pageSize),
           }),

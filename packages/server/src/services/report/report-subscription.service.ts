@@ -2,7 +2,7 @@ import { requireRow } from '../../lib/db-assert';
 import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
 import { buildListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, inArray, lte, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lte, isNotNull, sql } from 'drizzle-orm';
 import { aggregateReportRows, reportSubscriptionContract, reportDashboardSubscriptionSchema } from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { config } from '../../config';
@@ -144,7 +144,9 @@ export async function listSubscriptions(query: QueryOutputOf<typeof reportSubscr
       const rows = await db.query.reportDashboardSubscriptions.findMany({
       where,
       with: { dashboard: { columns: { name: true } } },
-      orderBy: desc(reportDashboardSubscriptions.id),
+      orderBy: query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(reportDashboardSubscriptions[query.sortBy]) : desc(reportDashboardSubscriptions[query.sortBy])} nulls last`, desc(reportDashboardSubscriptions.id)]
+        : desc(reportDashboardSubscriptions.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       });

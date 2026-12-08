@@ -6,7 +6,8 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportDatasourceSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -37,9 +38,11 @@ export default function DataSourcesPage() {
   const navigate = useNavigate();
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportDatasourceSortFields);
   const page = useListPage({
     contract: reportDatasourceContract,
     useList: useReportDatasourceList,
+    extraQuery: sort,
     table: { empty: '暂无数据', rowSelection: hasPermission('report:datasource:update') ? rowSelection : undefined },
   });
   const { tableProps } = page;
@@ -187,7 +190,7 @@ export default function DataSourcesPage() {
   }
 
   const columns: ColumnProps<ReportDatasource>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     { title: '类型', dataIndex: 'type', width: 90, render: (t: ReportDatasourceType) => renderReportDatasourceTypeTag(t) },
     { title: '负责人', dataIndex: 'ownerName', width: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '目录', dataIndex: 'folderName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
@@ -231,7 +234,7 @@ export default function DataSourcesPage() {
       },
     },
     { title: '备注', dataIndex: 'remark', width: 180, render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     statusToggle.column(),
     createOperationColumn<ReportDatasource>({
       width: 180,
@@ -280,6 +283,7 @@ export default function DataSourcesPage() {
 
       <ConfigurableTable<ReportDatasource>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

@@ -7,7 +7,8 @@ import { Play, Upload as UploadIcon, Sparkles, Blocks } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { useExportJobRunner } from '@/hooks/useExportJobRunner';
-import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { reportDatasetSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -95,9 +96,11 @@ export default function DatasetsPage() {
   }, [datasources]);
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
+  const { sort, sortColumn, changeSort } = useServerTableSort(reportDatasetSortFields);
   const page = useListPage({
     contract: reportDatasetContract,
     useList: useReportDatasetList,
+    extraQuery: sort,
     table: { empty: '暂无数据', rowSelection: hasPermission('report:dataset:update') ? rowSelection : undefined },
   });
   useListDeepLink(['keyword'], (params) => page.applySearch({ keyword: params.keyword ?? '' }));
@@ -493,7 +496,7 @@ export default function DatasetsPage() {
 
   const columns: ColumnProps<ReportDataset>[] = [
     {
-      title: '名称', dataIndex: 'name', minWidth: 180,
+      title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'),
       render: (v: string, record: ReportDataset) => hasPermission('report:dataset:update') ? (
         <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => openEdit(record)}>{v}</Typography.Text>
       ) : v,
@@ -506,7 +509,7 @@ export default function DatasetsPage() {
       render: (t: ReportDatasourceType) => renderReportDatasourceTypeTag(t),
     },
     { title: '字段数', dataIndex: 'fields', width: 80, render: (f: ReportField[]) => (f?.length ?? 0) },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     overflowTagColumn<ReportDataset>({
       title: '治理提示',
       dataIndex: '__warnings',
@@ -592,6 +595,7 @@ export default function DatasetsPage() {
 
       <ConfigurableTable<ReportDataset>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

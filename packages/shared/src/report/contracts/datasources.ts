@@ -94,7 +94,11 @@ export type ReportDatasourceTestResult = z.infer<typeof reportDatasourceTestResu
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const reportDatasourceSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const reportDatasourceListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportDatasourceSortFields).optional().meta({ description: '排序字段，默认按数据源 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   folderId: idQuery(),
   ownerId: idQuery(),

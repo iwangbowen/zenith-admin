@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { reportPrintContract, ReportPrintValidationError, renderPrintContent, reportPrintTemplateSchema } from '@zenith/shared/report';
 import { db } from '../../db';
 import { reportDatasets, reportPrintTemplates } from '../../db/schema';
@@ -136,7 +136,9 @@ export async function listPrintTemplates(query: QueryOutputOf<typeof reportPrint
               folder: { columns: { name: true } },
               owner: { columns: { nickname: true, username: true } },
             },
-            orderBy: desc(reportPrintTemplates.id),
+            orderBy: query.sortBy
+              ? [sql`${query.sortOrder === 'asc' ? asc(reportPrintTemplates[query.sortBy]) : desc(reportPrintTemplates[query.sortBy])} nulls last`, desc(reportPrintTemplates.id)]
+              : desc(reportPrintTemplates.id),
             limit: pageSize,
             offset: pageOffset(page, pageSize),
           }),

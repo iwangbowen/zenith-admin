@@ -74,7 +74,11 @@ export type ReportMetricLookupOption = z.infer<typeof reportMetricLookupOptionSc
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const reportMetricSortFields = ['name', 'code', 'updatedAt', 'revision'] as const;
+
 export const reportMetricListQuery = paginationQuery.extend({
+  sortBy: z.enum(reportMetricSortFields).optional().meta({ description: '排序字段，默认按指标 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   datasetId: idQuery(),
   folderId: idQuery(),
