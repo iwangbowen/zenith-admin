@@ -116,5 +116,5 @@ await notify('workflow.task.created', {
 - [ ] 事件已注册且 `label` / 分组在偏好矩阵、策略中心显示正确
 - [ ] `npm run lint -w @zenith/server` 通过（未触发直调渠道封禁）
 - [ ] 触发一次业务动作：站内信收到、深链可跳转；投递日志出现对应 decision 记录
-- [ ] 关闭该事件渠道偏好后再触发：不再送达，日志记 `suppressed / preference_off`
+- [ ] 将默认开启且未锁定的事件渠道通过个人偏好关闭后再触发，日志记 `suppressed / user_preference_off`。默认未开启的候选渠道记 `suppressed / channel_default_off`
 - [ ] 用了 `dedupeKey` 的场景重复触发不产生重复消息

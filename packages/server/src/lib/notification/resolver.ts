@@ -248,7 +248,7 @@ export async function resolveDispatchPlan(input: ResolveInput): Promise<Recipien
           channel,
           allowed: channel === recipient.channel && hasNotificationAdapter(channel),
           reasonCode: channel !== recipient.channel
-            ? 'preference_off' as const
+            ? 'recipient_channel_mismatch' as const
             : hasNotificationAdapter(channel) ? null : 'channel_unavailable' as const,
           deferUntil: null,
         })),
@@ -266,26 +266,15 @@ export async function resolveDispatchPlan(input: ResolveInput): Promise<Recipien
       }
 
       const override = pickOverride(overrides, channel, tenantId);
-      const preference = preferenceMap.get(`${key}|${channel}`);
-      const fallback = defaultEnabled(event, policy, channel);
       const locked = event.mandatory === true || override?.locked === true;
-
-      let enabled: boolean;
-      if (event.mandatory) {
-        // 强制事件跳过收件人偏好，但仍允许管理员通过覆盖调整投递渠道
-        enabled = override ? override.enabled : fallback;
-      } else if (override?.locked) {
-        enabled = override.enabled;
-      } else if (preference !== undefined) {
-        enabled = preference;
-      } else if (override) {
-        enabled = override.enabled;
-      } else {
-        enabled = fallback;
-      }
+      // 必达事件和管理员锁定的渠道跳过个人偏好。
+      const preference = locked ? undefined : preferenceMap.get(`${key}|${channel}`);
+      const enabled = preference ?? override?.enabled ?? defaultEnabled(event, policy, channel);
 
       if (!enabled) {
-        return { channel, allowed: false, reasonCode: 'preference_off', deferUntil: null };
+        const reasonCode = preference === false ? 'user_preference_off'
+          : override ? 'policy_off' : 'channel_default_off';
+        return { channel, allowed: false, reasonCode, deferUntil: null };
       }
       if (settings?.globalMuted && !event.mandatory) {
         return { channel, allowed: false, reasonCode: 'globally_muted', deferUntil: null };

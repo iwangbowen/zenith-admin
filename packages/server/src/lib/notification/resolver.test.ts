@@ -97,13 +97,13 @@ describe('resolveDispatchPlan 渠道优先级', () => {
     mockQueries([], [], [settingsRow({ digestMode: 'hourly', globalMuted: true })]);
     expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({ allowed: false, reasonCode: 'globally_muted' });
     mockQueries([], [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: false }], [settingsRow({ digestMode: 'hourly' })]);
-    expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({ allowed: false, reasonCode: 'preference_off' });
+    expect(channelOf(await resolveDispatchPlan(input), 'email')).toMatchObject({ allowed: false, reasonCode: 'user_preference_off' });
   });
   it('无任何覆盖时按事件默认渠道投递，非默认的可选渠道保持关闭', async () => {
     mockQueries([], [], []);
     const plan = await resolve(baseEvent);
     expect(channelOf(plan, 'inapp')).toMatchObject({ allowed: true, reasonCode: null });
-    expect(channelOf(plan, 'email')).toMatchObject({ allowed: false, reasonCode: 'preference_off' });
+    expect(channelOf(plan, 'email')).toMatchObject({ allowed: false, reasonCode: 'channel_default_off' });
   });
 
   it('用户偏好可以关闭默认渠道，也可以打开非默认渠道', async () => {
@@ -112,14 +112,18 @@ describe('resolveDispatchPlan 渠道优先级', () => {
       { recipientType: 'user', recipientId: 1, channel: 'email', enabled: true },
     ], []);
     const plan = await resolve(baseEvent);
-    expect(channelOf(plan, 'inapp')).toMatchObject({ allowed: false, reasonCode: 'preference_off' });
+    expect(channelOf(plan, 'inapp')).toMatchObject({ allowed: false, reasonCode: 'user_preference_off' });
     expect(channelOf(plan, 'email')).toMatchObject({ allowed: true });
   });
 
   it('mandatory 事件忽略用户偏好，强制投递', async () => {
-    mockQueries([], [{ recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false }], []);
+    mockQueries([], [
+      { recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false },
+      { recipientType: 'user', recipientId: 1, channel: 'email', enabled: false },
+    ], []);
     const plan = await resolve({ ...baseEvent, mandatory: true });
     expect(channelOf(plan, 'inapp')).toMatchObject({ allowed: true });
+    expect(channelOf(plan, 'email')).toMatchObject({ allowed: false, reasonCode: 'channel_default_off' });
   });
 
   it('租户覆盖 locked 时压过用户偏好；未 locked 时用户偏好优先', async () => {
@@ -135,7 +139,19 @@ describe('resolveDispatchPlan 渠道优先级', () => {
       [{ recipientType: 'user', recipientId: 1, channel: 'email', enabled: false }],
       [],
     );
-    expect(channelOf(await resolve(baseEvent), 'email')).toMatchObject({ allowed: false, reasonCode: 'preference_off' });
+    expect(channelOf(await resolve(baseEvent), 'email')).toMatchObject({ allowed: false, reasonCode: 'user_preference_off' });
+  });
+
+  it('以生效的管理员关闭策略归因，区分平台默认和被锁定忽略的个人偏好', async () => {
+    mockQueries([{ tenantId: null, channel: 'inapp', enabled: false, locked: false }], [], []);
+    expect(channelOf(await resolve(baseEvent), 'inapp')).toMatchObject({ allowed: false, reasonCode: 'policy_off' });
+
+    mockQueries(
+      [{ tenantId: 10, channel: 'inapp', enabled: false, locked: true }],
+      [{ recipientType: 'user', recipientId: 1, channel: 'inapp', enabled: false }],
+      [],
+    );
+    expect(channelOf(await resolve(baseEvent), 'inapp')).toMatchObject({ allowed: false, reasonCode: 'policy_off' });
   });
 
   it('租户级覆盖优先于平台级覆盖', async () => {
@@ -229,6 +245,6 @@ describe('resolveDispatchPlan 渠道策略与外部收件人', () => {
       policy: null,
     });
     expect(plan[0].channels.find((item) => item.channel === 'email')).toMatchObject({ allowed: true });
-    expect(plan[0].channels.find((item) => item.channel === 'inapp')).toMatchObject({ allowed: false });
+    expect(plan[0].channels.find((item) => item.channel === 'inapp')).toMatchObject({ allowed: false, reasonCode: 'recipient_channel_mismatch' });
   });
 });

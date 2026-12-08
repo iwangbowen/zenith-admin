@@ -361,7 +361,7 @@ export type NotificationDecision = (typeof NOTIFICATION_DECISIONS)[number];
 
 export const NOTIFICATION_DECISION_LABELS: Record<NotificationDecision, string> = {
   sent: '已发送',
-  suppressed: '按偏好抑制',
+  suppressed: '已抑制',
   deferred: '延后发送',
   deduped: '重复已忽略',
   failed: '发送失败',
@@ -376,6 +376,10 @@ export const NOTIFICATION_DECISION_OPTIONS: Array<{ value: NotificationDecision;
  */
 export const NOTIFICATION_REASON_CODES = [
   'preference_off',
+  'channel_default_off',
+  'user_preference_off',
+  'policy_off',
+  'recipient_channel_mismatch',
   'globally_muted',
   'channel_unavailable',
   'unreachable',
@@ -389,7 +393,11 @@ export const NOTIFICATION_REASON_CODES = [
 export type NotificationReasonCode = (typeof NOTIFICATION_REASON_CODES)[number];
 
 export const NOTIFICATION_REASON_CODE_LABELS: Record<NotificationReasonCode, string> = {
-  preference_off: '收件人已关闭该事件的此渠道',
+  preference_off: '未投递（原因未细分）',
+  channel_default_off: '该渠道默认未开启',
+  user_preference_off: '收件人已关闭该事件的此渠道',
+  policy_off: '管理员策略已关闭该渠道',
+  recipient_channel_mismatch: '外部收件人与渠道不匹配',
   globally_muted: '收件人已开启全局免打扰',
   channel_unavailable: '该渠道未启用或未注册适配器',
   unreachable: '收件人缺少该渠道的可达地址',

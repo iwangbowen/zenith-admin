@@ -328,7 +328,7 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       const outcomes = await tx.select({ status: schema.analyticsCampaignDeliveries.status, reason: schema.analyticsCampaignDeliveries.reason })
         .from(schema.analyticsCampaignDeliveries).where(eq(schema.analyticsCampaignDeliveries.campaignId, campaign.id));
       expect(outcomes).toEqual(expect.arrayContaining([
-        { status: 'sent', reason: null }, { status: 'skipped', reason: 'preference_off' }, { status: 'skipped', reason: '收件人已不满足渠道条件' },
+        { status: 'sent', reason: null }, { status: 'skipped', reason: 'user_preference_off' }, { status: 'skipped', reason: '收件人已不满足渠道条件' },
       ]));
 
       for (const number of [2, 3, 4]) {

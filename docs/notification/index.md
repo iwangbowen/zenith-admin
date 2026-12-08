@@ -134,21 +134,25 @@
 | decision | 含义 |
 | --- | --- |
 | `sent` | 已投递 |
-| `suppressed` | 被偏好、全局免打扰、渠道不可用、不可达或频控抑制 |
+| `suppressed` | 渠道未开启，或因静音、渠道不可用、不可达、收件人不匹配或频控而未投递 |
 | `deferred` | 因免打扰或摘要延后 |
 | `deduped` | 幂等键命中，重复投递被忽略 |
 | `failed` | 渠道投递失败 |
 
 | reasonCode | 含义 |
 | --- | --- |
-| `preference_off` | 收件人关闭该事件/渠道，或 external 收件人与候选渠道不匹配 |
+| `channel_default_off` | 事件默认未开启该渠道 |
+| `user_preference_off` | 收件人的个人偏好关闭该事件渠道 |
+| `policy_off` | 生效的管理员策略关闭该渠道 |
+| `recipient_channel_mismatch` | 外部收件人的指定渠道与当前候选渠道不匹配 |
+| `preference_off` | 未记录具体原因的投递抑制 |
 | `globally_muted` | 收件人开启全局免打扰 |
 | `channel_unavailable` | 渠道未启用或没有适配器 |
 | `unreachable` | 收件人缺少邮箱、手机号、Webhook 地址等可达地址 |
 | `rate_limited` | 触发事件频控 |
 | `quiet_hours` | 命中免打扰时段 |
 | `digest` | 进入摘要队列 |
-| `delivery_error` | 渠道发送异常 |
+| `delivery_error` | 解析收件地址或调用渠道时发生异常，异常文本见「失败详情」 |
 
 `GET /api/notification-policies/dispatches` 可按事件、渠道、决策、收件人类型、收件人 ID 与派发时间查询日志。
 

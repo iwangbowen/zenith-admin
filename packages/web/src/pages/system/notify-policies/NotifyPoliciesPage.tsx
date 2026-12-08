@@ -279,7 +279,7 @@ function DispatchLogTab() {
       title: '归因', dataIndex: 'reasonCode', width: 240,
       render: (v: string | null) => renderEllipsis(v ? (NOTIFICATION_REASON_CODE_LABELS[v as NotificationReasonCode] ?? v) : null),
     },
-    { title: '详情', dataIndex: 'reasonDetail', render: renderEllipsis },
+    { title: '失败详情', dataIndex: 'reasonDetail', render: renderEllipsis },
     {
       title: '结论', dataIndex: 'decision', width: 110, fixed: 'right' as const,
       render: (v: NotificationDecision) => <Tag color={DECISION_TAG_COLOR[v]} type="light">{NOTIFICATION_DECISION_LABELS[v]}</Tag>,
