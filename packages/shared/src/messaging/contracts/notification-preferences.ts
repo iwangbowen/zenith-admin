@@ -15,9 +15,9 @@ import { saveNotificationPreferencesSchema, saveNotificationSettingsSchema } fro
 export const notificationMatrixChannelSchema = z.object({
   channel: z.enum(NOTIFICATION_CHANNELS),
   available: z.boolean().meta({ description: '该事件是否开放此渠道（不开放的渠道不渲染开关）' }),
-  enabled: z.boolean().meta({ description: '当前生效值（偏好 → 租户/平台覆盖 → 事件默认 逐层求值）' }),
-  locked: z.boolean().meta({ description: '管理员已锁定，用户不可修改' }),
-  defaultEnabled: z.boolean().meta({ description: '无任何覆盖时的默认值，用于「恢复默认」与稀疏存储判断' }),
+  enabled: z.boolean().meta({ description: '必达或锁定时使用策略默认值，其余情况个人偏好优先' }),
+  locked: z.boolean().meta({ description: '必达或管理员锁定时，用户不可修改' }),
+  defaultEnabled: z.boolean().meta({ description: '当前作用域下无个人偏好时的生效值' }),
 }).meta({ id: 'NotificationMatrixChannel' });
 
 export type NotificationMatrixChannel = z.infer<typeof notificationMatrixChannelSchema>;

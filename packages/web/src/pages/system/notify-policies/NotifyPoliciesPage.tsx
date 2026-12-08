@@ -54,8 +54,13 @@ function ChannelPolicyCell({ event, canSave }: Readonly<{ event: NotificationPol
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
       {event.channels.map((cell) => {
         const effective = cell.override?.enabled ?? cell.defaultEnabled;
-        const locked = cell.override?.locked ?? false;
+        const locked = cell.override?.locked ?? cell.defaultLocked;
         const overridden = cell.override !== null;
+        const inheritedLock = !overridden && cell.defaultLocked;
+        const lockAction = locked ? '解锁' : '锁定';
+        const lockTooltip = inheritedLock
+          ? '继承平台锁定，点击后在当前租户创建解锁覆盖'
+          : locked ? '已锁定：用户不可自行修改，点击解锁' : '未锁定：用户可自行开关，点击锁定';
         return (
           <span key={cell.channel} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Text type="tertiary" size="small">{NOTIFICATION_CHANNEL_LABELS[cell.channel]}</Text>
@@ -72,11 +77,11 @@ function ChannelPolicyCell({ event, canSave }: Readonly<{ event: NotificationPol
               aria-label={`${event.label} - ${NOTIFICATION_CHANNEL_LABELS[cell.channel]}`}
             />
             {!event.mandatory && (
-              <Tooltip content={locked ? '已锁定：用户不可自行修改，点击解锁' : '未锁定：用户可自行开关，点击锁定'}>
+              <Tooltip content={lockTooltip}>
                 <Button
                   theme="borderless"
                   size="small"
-                  disabled={!canSave}
+                  disabled={!canSave || saveMutation.isPending || resetMutation.isPending}
                   icon={locked ? <Lock size={13} /> : <Unlock size={13} style={{ color: 'var(--semi-color-text-3)' }} />}
                   onClick={() => {
                     saveMutation.mutate(
@@ -84,7 +89,7 @@ function ChannelPolicyCell({ event, canSave }: Readonly<{ event: NotificationPol
                       { onSuccess: () => Toast.success(locked ? '已解锁' : '已锁定') },
                     );
                   }}
-                  aria-label={locked ? '解锁' : '锁定'}
+                  aria-label={inheritedLock ? '继承平台锁定，覆盖后解锁' : lockAction}
                 />
               </Tooltip>
             )}

@@ -13,6 +13,7 @@ import type {
   InAppMessageType,
   NotificationChannel,
   NotificationEventGroup,
+  NotificationRecipientType,
   NotificationSeverity,
 } from './constants';
 
@@ -38,6 +39,8 @@ export interface NotificationEventDef {
    * 避免用户给「短信」打上勾却因为该事件根本没有短信模板而永远收不到。
    */
   availableChannels?: readonly NotificationChannel[];
+  /** 可为该事件配置个人偏好的收件人类型，省略时对用户和会员开放。 */
+  preferenceRecipientTypes?: readonly PersonalNotificationRecipientType[];
   /** 强制事件：收件人不可关闭（仅限账号安全等必达场景），矩阵中显示为锁定 */
   mandatory?: boolean;
   /** 穿透免打扰时段直接投递 */
@@ -61,6 +64,8 @@ export interface NotificationEventDef {
   /** 默认正文模板，支持 `{{var}}` 占位 */
   content: string;
 }
+
+export type PersonalNotificationRecipientType = Exclude<NotificationRecipientType, 'external'>;
 
 /**
  * 保留字面量类型的注册函数。
@@ -667,6 +672,7 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
     severity: 'normal',
     defaultChannels: ['inapp'],
     availableChannels: ['inapp'],
+    preferenceRecipientTypes: ['member'],
     vars: eventVars<{ campaignName: string; prizeName: string }>(),
     title: '恭喜中奖',
     content: '你在活动「{{campaignName}}」中抽中了「{{prizeName}}」，奖励已发放，请注意查收。',
@@ -674,6 +680,7 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
   'member.lifecycle.onboarding': {
     group: 'growth', label: '新人激活提醒', severity: 'normal',
     defaultChannels: ['inapp'],
+    preferenceRecipientTypes: ['member'],
     rateLimit: { limit: 1, windowMinutes: 24 * 60, memberOnly: true },
     vars: eventVars<Record<string, never>>(),
     title: '开启你的会员权益',
@@ -682,6 +689,7 @@ export const NOTIFICATION_EVENTS = defineNotificationEvents({
   'member.lifecycle.expiring': {
     group: 'growth', label: '积分及卡券到期提醒', severity: 'normal',
     defaultChannels: ['inapp'],
+    preferenceRecipientTypes: ['member'],
     rateLimit: { limit: 2, windowMinutes: 24 * 60, memberOnly: true },
     vars: eventVars<{ expiresOn: string; assets: string; couponIds: number[] }>(),
     title: '会员权益即将到期',
@@ -977,4 +985,8 @@ export function isNotificationEventKey(key: string): key is NotificationEventKey
  */
 export function eventAvailableChannels(def: NotificationEventDef): readonly NotificationChannel[] {
   return def.availableChannels ?? def.defaultChannels;
+}
+
+export function supportsNotificationPreference(def: NotificationEventDef, recipientType: PersonalNotificationRecipientType): boolean {
+  return !def.hidden && (def.preferenceRecipientTypes?.includes(recipientType) ?? true);
 }

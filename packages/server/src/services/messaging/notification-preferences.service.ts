@@ -11,16 +11,14 @@
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import {
-  NOTIFICATION_EVENT_GROUP_LABELS,
+  DEFAULT_NOTIFICATION_RECIPIENT_SETTINGS,
   NOTIFICATION_EVENT_KEYS,
+  buildNotificationMatrix,
   eventAvailableChannels,
   getNotificationEvent,
+  getNotificationPolicyChannel,
   isNotificationEventKey,
-  type NotificationChannel,
-  type NotificationEventGroup,
-  type NotificationEventKey,
-  type NotificationMatrixChannel,
-  type NotificationMatrixEvent,
+  resolveNotificationPreferenceChange,
   type NotificationMatrixGroup,
   type NotificationRecipientSettings,
   type SaveNotificationPreferencesInput,
@@ -29,70 +27,27 @@ import {
 import { db } from '../../db';
 import {
   members,
-  notificationEventOverrides,
   notificationPreferences,
   notificationRecipientSettings,
   users,
-  type NotificationEventOverrideRow,
 } from '../../db/schema';
-import { currentTenantId, currentUserId } from '../../lib/context';
+import { currentUserId, effectiveTenantId } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
-import { inheritedTenantCondition } from '../../lib/tenant';
 import type { UnsubscribePayload } from '../../lib/notification/unsubscribe';
+import { loadNotificationOverrides } from './notification-overrides';
 
-interface RecipientRef {
-  type: 'user' | 'member';
-  id: number;
-}
-
-function currentRecipient(): RecipientRef {
-  return { type: 'user', id: currentUserId() };
-}
-
-/** 当前作用域可见的覆盖行：平台行 + 本租户行（租户行优先）。 */
-async function loadEffectiveOverrides(tenantId: number | null): Promise<NotificationEventOverrideRow[]> {
-  return db.select().from(notificationEventOverrides).where(
-    inheritedTenantCondition(notificationEventOverrides.tenantId, tenantId),
-  );
-}
-
-function pickOverride(
-  rows: NotificationEventOverrideRow[],
-  eventKey: string,
-  channel: NotificationChannel,
-  tenantId: number | null,
-): NotificationEventOverrideRow | undefined {
-  const matched = rows.filter((row) => row.eventKey === eventKey && row.channel === channel);
-  if (tenantId !== null) {
-    const tenantRow = matched.find((row) => row.tenantId === tenantId);
-    if (tenantRow) return tenantRow;
-  }
-  return matched.find((row) => row.tenantId === null);
-}
-
-/** 无用户偏好时该渠道的生效值（覆盖 → 事件默认）。 */
-function baselineEnabled(
-  overrides: NotificationEventOverrideRow[],
-  eventKey: string,
-  channel: NotificationChannel,
-  tenantId: number | null,
-): { enabled: boolean; locked: boolean } {
-  const def = getNotificationEvent(eventKey as NotificationEventKey);
-  const override = pickOverride(overrides, eventKey, channel, tenantId);
-  return {
-    enabled: override ? override.enabled : def.defaultChannels.includes(channel),
-    locked: override?.locked ?? false,
-  };
+function currentRecipient() {
+  return { type: 'user' as const, id: currentUserId() };
 }
 
 // ─── 偏好矩阵 ─────────────────────────────────────────────────────────────────
 
 export async function getMyNotificationMatrix(): Promise<NotificationMatrixGroup[]> {
   const recipient = currentRecipient();
-  const tenantId = currentTenantId();
+  const tenantId = effectiveTenantId();
 
-  const [overrides, prefRows] = await Promise.all([
-    loadEffectiveOverrides(tenantId),
+  const [findOverride, prefRows] = await Promise.all([
+    loadNotificationOverrides(tenantId),
     db.select().from(notificationPreferences).where(and(
       eq(notificationPreferences.recipientType, recipient.type),
       eq(notificationPreferences.recipientId, recipient.id),
@@ -100,62 +55,18 @@ export async function getMyNotificationMatrix(): Promise<NotificationMatrixGroup
   ]);
   const prefMap = new Map(prefRows.map((row) => [`${row.eventKey}|${row.channel}`, row.enabled]));
 
-  const groups = new Map<NotificationEventGroup, NotificationMatrixEvent[]>();
-  for (const key of NOTIFICATION_EVENT_KEYS) {
-    const def = getNotificationEvent(key);
-    if (def.hidden) continue;
-    const channels: NotificationMatrixChannel[] = eventAvailableChannels(def).map((channel) => {
-      const baseline = baselineEnabled(overrides, key, channel, tenantId);
-      const pref = prefMap.get(`${key}|${channel}`);
-      const locked = def.mandatory === true || baseline.locked;
-      return {
-        channel,
-        available: true,
-        enabled: locked ? baseline.enabled : (pref ?? baseline.enabled),
-        locked,
-        defaultEnabled: baseline.enabled,
-      };
-    });
-    const events = groups.get(def.group) ?? [];
-    events.push({
-      key,
-      label: def.label,
-      description: def.description,
-      severity: def.severity,
-      mandatory: def.mandatory === true,
-      channels,
-    });
-    groups.set(def.group, events);
-  }
-
-  return [...groups.entries()].map(([group, events]) => ({
-    group,
-    label: NOTIFICATION_EVENT_GROUP_LABELS[group],
-    events,
-  }));
+  return buildNotificationMatrix(recipient.type, tenantId, findOverride, (key, channel) => prefMap.get(`${key}|${channel}`));
 }
 
 export async function saveMyNotificationPreferences(input: SaveNotificationPreferencesInput): Promise<void> {
   const recipient = currentRecipient();
-  const tenantId = currentTenantId();
-  const overrides = await loadEffectiveOverrides(tenantId);
+  const tenantId = effectiveTenantId();
+  const findOverride = await loadNotificationOverrides(tenantId);
 
   await db.transaction(async (tx) => {
     for (const item of input.items) {
-      if (!isNotificationEventKey(item.eventKey)) {
-        throw new HTTPException(400, { message: `未知的通知事件：${item.eventKey}` });
-      }
-      const def = getNotificationEvent(item.eventKey);
-      if (def.hidden || !eventAvailableChannels(def).includes(item.channel)) {
-        throw new HTTPException(400, { message: `事件「${def.label}」不支持渠道 ${item.channel}` });
-      }
-      if (def.mandatory) {
-        throw new HTTPException(400, { message: `「${def.label}」为必达通知，不可关闭` });
-      }
-      const baseline = baselineEnabled(overrides, item.eventKey, item.channel, tenantId);
-      if (baseline.locked) {
-        throw new HTTPException(400, { message: `「${def.label}」的 ${item.channel} 渠道已由管理员统一管理` });
-      }
+      const change = resolveNotificationPreferenceChange(item, recipient.type, tenantId, findOverride);
+      if ('error' in change) throw new HTTPException(400, { message: change.error });
 
       const rowKey = and(
         eq(notificationPreferences.recipientType, recipient.type),
@@ -163,7 +74,7 @@ export async function saveMyNotificationPreferences(input: SaveNotificationPrefe
         eq(notificationPreferences.eventKey, item.eventKey),
         eq(notificationPreferences.channel, item.channel),
       );
-      if (item.enabled === baseline.enabled) {
+      if (item.enabled === change.defaultEnabled) {
         // 与生效默认一致 → 删行保持稀疏，让默认值的后续调整能继续作用于该用户
         await tx.delete(notificationPreferences).where(rowKey);
       } else {
@@ -189,14 +100,7 @@ export async function saveMyNotificationPreferences(input: SaveNotificationPrefe
 
 // ─── 全局设置 ─────────────────────────────────────────────────────────────────
 
-const DEFAULT_SETTINGS = {
-  globalMuted: false,
-  timezone: 'Asia/Shanghai',
-  quietStart: null as string | null,
-  quietEnd: null as string | null,
-  digestMode: 'realtime' as const,
-  digestHour: 9,
-};
+const DEFAULT_SETTINGS = DEFAULT_NOTIFICATION_RECIPIENT_SETTINGS;
 
 export async function getMyNotificationSettings(): Promise<NotificationRecipientSettings> {
   const recipient = currentRecipient();
@@ -261,7 +165,7 @@ export async function applyUnsubscribe(payload: UnsubscribePayload): Promise<App
     });
 
   const tenantId = await lookupRecipientTenantId(payload);
-  const overrides = await loadEffectiveOverrides(tenantId);
+  const findOverride = await loadNotificationOverrides(tenantId);
 
   const labels: string[] = [];
   const lockedLabels: string[] = [];
@@ -272,7 +176,8 @@ export async function applyUnsubscribe(payload: UnsubscribePayload): Promise<App
       // hidden：摘要等元事件不在偏好矩阵，写入的退订行用户永远看不见也改不回；
       // mandatory / locked：派发时偏好被跳过，写了也不生效——「退订成功却继续收到」是合规事故
       if (def.hidden || def.mandatory) continue;
-      if (baselineEnabled(overrides, eventKey, 'email', tenantId).locked) {
+      const policy = getNotificationPolicyChannel(eventKey, 'email', tenantId, findOverride);
+      if (policy.override?.locked ?? policy.defaultLocked) {
         lockedLabels.push(def.label);
         continue;
       }

@@ -7,6 +7,7 @@
 export * from './constants';
 export * from './contracts';
 export * from './notification-events';
+export * from './notification-policy';
 export * from './types';
 export * from './validation';
 export * from './permissions';

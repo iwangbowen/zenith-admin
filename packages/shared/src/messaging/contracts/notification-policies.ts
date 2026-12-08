@@ -16,6 +16,7 @@ export const notificationPolicyChannelSchema = z.object({
   channel: z.enum(NOTIFICATION_CHANNELS),
   available: z.boolean(),
   defaultEnabled: z.boolean().meta({ description: '租户视图 = 平台覆盖 ?? 事件默认；平台视图 = 事件默认' }),
+  defaultLocked: z.boolean().meta({ description: '当前作用域未覆盖时继承的渠道锁定状态' }),
   override: z.object({ enabled: z.boolean(), locked: z.boolean() }).nullable().meta({ description: '当前作用域的覆盖；null = 未覆盖' }),
 }).meta({ id: 'NotificationPolicyChannel' });
 

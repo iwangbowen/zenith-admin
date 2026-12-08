@@ -84,6 +84,7 @@
 | `templates` | 渠道模板 code；未配置时使用事件自带 title/content 模板 |
 | `rateLimit` | 同一收件人、同一事件、同一渠道在窗口内的成功投递上限 |
 | `hidden` | 不出现在偏好矩阵，例如 `messaging.digest` |
+| `preferenceRecipientTypes` | 可配置个人偏好的收件人类型。仅发给会员的业务事件声明 `['member']`，并保留在管理端事件策略目录中 |
 
 ## 渠道
 
@@ -106,11 +107,13 @@
 
 管理员通过 `/api/notification-policies/events` 读取事件目录与当前作用域覆盖，通过 `/api/notification-policies/overrides` 保存覆盖，通过 `/api/notification-policies/overrides/reset` 恢复默认。
 
-覆盖存储在 `notification_event_overrides`，是稀疏表：只保存与代码默认值不同的 `eventKey + channel`。`tenantId = null` 表示平台级覆盖；租户视图读取平台覆盖与本租户覆盖，租户覆盖优先。`locked = true` 时用户偏好不能关闭该渠道。
+覆盖存储在 `notification_event_overrides`，按作用域、事件和渠道保存。`tenantId = null` 表示平台级覆盖。租户没有自定义覆盖时，同时继承平台的开关与锁定状态；租户写入覆盖后按租户值生效，恢复默认后重新继承平台策略。`locked = true` 时该渠道按策略值生效。
 
 ### 个人偏好
 
 用户通过 `/api/notification-preferences/matrix` 读取偏好矩阵，通过同路径 `PUT` 保存开关；全局设置由 `/api/notification-preferences/settings` 读写。
+
+个人中心以当前平台或租户视角读取策略，保存时按同一视角检查锁定状态。偏好矩阵只接受适用于当前收件人类型的事件。
 
 偏好存储在 `notification_preferences`，也是稀疏表：保存值等于“事件默认 + 平台/租户覆盖”的生效默认时会删行。全局设置存 `notification_recipient_settings`：
 

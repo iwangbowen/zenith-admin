@@ -8,8 +8,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import {
-  NOTIFICATION_EVENT_GROUP_LABELS,
-  NOTIFICATION_EVENT_KEYS,
+  buildNotificationPolicyEvents,
   eventAvailableChannels,
   getNotificationEvent,
   isNotificationEventKey,
@@ -26,62 +25,25 @@ import {
   notificationOutbox,
   notificationEventOverrides,
   users,
-  type NotificationEventOverrideRow,
 } from '../../db/schema';
 import { effectiveTenantId, currentUser } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
-import { exactTenantCondition, inheritedTenantCondition, tenantCondition, tenantScope } from '../../lib/tenant';
+import { exactTenantCondition, tenantCondition, tenantScope } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where-helpers';
 import { buildListResult } from '../../lib/list-query';
 import { notify } from './notification-outbox.service';
+import { loadNotificationOverrides } from './notification-overrides';
 
 /** 当前管理作用域：平台管理员为 null，租户管理员为其租户 ID。 */
 function policyScopeTenantId(): number | null {
   return effectiveTenantId();
 }
 
-async function loadScopeOverrides(tenantId: number | null): Promise<NotificationEventOverrideRow[]> {
-  return db.select().from(notificationEventOverrides).where(
-    inheritedTenantCondition(notificationEventOverrides.tenantId, tenantId),
-  );
-}
-
 // ─── 事件目录与覆盖 ───────────────────────────────────────────────────────────
 
 export async function listNotificationPolicyEvents(): Promise<NotificationPolicyEvent[]> {
   const tenantId = policyScopeTenantId();
-  const overrides = await loadScopeOverrides(tenantId);
-
-  return NOTIFICATION_EVENT_KEYS
-    .filter((key) => !getNotificationEvent(key).hidden)
-    .map((key) => {
-      const def = getNotificationEvent(key);
-      return {
-        key,
-        group: def.group,
-        groupLabel: NOTIFICATION_EVENT_GROUP_LABELS[def.group],
-        label: def.label,
-        description: def.description,
-        severity: def.severity,
-        mandatory: def.mandatory === true,
-        bypassQuietHours: def.bypassQuietHours === true || def.severity === 'critical',
-        channels: eventAvailableChannels(def).map((channel) => {
-          const matched = overrides.filter((row) => row.eventKey === key && row.channel === channel);
-          const platformRow = matched.find((row) => row.tenantId === null);
-          const scopeRow = tenantId === null ? platformRow : matched.find((row) => row.tenantId === tenantId);
-          // 租户视图的「默认」= 平台覆盖 ?? 事件默认；平台视图的「默认」= 事件默认
-          const upstreamDefault = tenantId !== null && platformRow
-            ? platformRow.enabled
-            : def.defaultChannels.includes(channel);
-          return {
-            channel,
-            available: true,
-            defaultEnabled: upstreamDefault,
-            override: scopeRow ? { enabled: scopeRow.enabled, locked: scopeRow.locked } : null,
-          };
-        }),
-      };
-    });
+  return buildNotificationPolicyEvents(tenantId, await loadNotificationOverrides(tenantId));
 }
 
 function ensureManagedEventChannel(eventKey: string, channel: NotificationChannel) {

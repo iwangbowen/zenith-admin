@@ -47,6 +47,7 @@
 | `bypassQuietHours: true` | 待办、催办、告警等不该等到早上的事件；`critical` 已自动穿透 |
 | `availableChannels` | 用户可自行开关的渠道全集，只列有投递支撑的渠道——用户勾了却永远收不到，比没有开关更糟 |
 | `hidden: true` | 派发层自身触发的元事件（如摘要），不进偏好矩阵 |
+| `preferenceRecipientTypes: ['member']` | 仅向会员发送的业务事件，在策略目录中仍可由管理员管理 |
 | `rateLimit` | 同一收件人可能被短时间轰炸的事件；告警必达事件不要配 |
 
 ## 标签语义

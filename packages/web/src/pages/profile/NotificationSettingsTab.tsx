@@ -291,7 +291,7 @@ export default function NotificationSettingsTab() {
 
       <div className="section-title" style={{ marginTop: 32 }}>订阅偏好</div>
       <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
-        按事件与渠道选择接收方式；带锁标记的为必达通知或已由管理员统一管理。
+        按事件与渠道选择接收方式。锁定状态取自当前视角的通知策略，个人偏好随账号保存。
       </Text>
       <Collapse defaultActiveKey={defaultActiveKeys} keepDOM>
         {groups.map((group) => (
