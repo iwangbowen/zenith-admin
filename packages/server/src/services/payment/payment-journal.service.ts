@@ -1,6 +1,6 @@
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { createHash, randomUUID } from 'node:crypto';
-import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { PAYMENT_LEDGER_STANDARD_ACCOUNTS, type SystemPaymentJournalInput, type CreatePaymentFundReservationInput, type CreatePaymentLedgerAccountInput, type PaymentActiveReservationAmount, type PaymentFundReservation, type PaymentJournal, type PaymentJournalLine, type PaymentLedgerAccount, type PaymentLedgerAccountBalance, type PaymentLedgerAccountCode, type PostPaymentJournalInput, type TransitionPaymentFundReservationInput, paymentJournalContract } from '@zenith/shared/payment';
@@ -120,14 +120,19 @@ export async function listLedgerAccounts(q: QueryOutputOf<typeof paymentJournalC
     q.status ? eq(paymentLedgerAccounts.status, q.status) : undefined,
     tenantCondition(paymentLedgerAccounts, currentUser()),
   );
+  // 余额按账户正常方向的借贷净额、可用余额再减未过期活跃预占（与 getLedgerAccountBalance 同口径）
+  const balanceExpr = sql`(case when ${paymentLedgerAccounts.normalBalance} = 'debit' then 1 else -1 end) * coalesce((select sum(${paymentJournalLines.debitAmount} - ${paymentJournalLines.creditAmount}) from ${paymentJournalLines} where ${paymentJournalLines.accountId} = ${paymentLedgerAccounts.id}), 0)`;
+  const availableExpr = sql`(${balanceExpr}) - coalesce((select sum(${paymentFundReservations.amount}) from ${paymentFundReservations} where ${paymentFundReservations.accountId} = ${paymentLedgerAccounts.id} and ${paymentFundReservations.status} = 'active' and (${paymentFundReservations.expiresAt} is null or ${paymentFundReservations.expiresAt} > now())), 0)`;
   return listRows({
     page,
     pageSize,
     table: paymentLedgerAccounts,
     where,
-    orderBy: [q.sortBy
-      ? sql`${paymentLedgerAccounts[q.sortBy]} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
-      : desc(paymentLedgerAccounts.id)],
+    orderBy: q.sortBy === 'balance' || q.sortBy === 'available'
+      ? [sql`${q.sortOrder === 'asc' ? asc(q.sortBy === 'balance' ? balanceExpr : availableExpr) : desc(q.sortBy === 'balance' ? balanceExpr : availableExpr)} nulls last`, desc(paymentLedgerAccounts.id)]
+      : [q.sortBy
+        ? sql`${paymentLedgerAccounts[q.sortBy]} ${q.sortOrder === 'asc' ? sql`asc` : sql`desc`} nulls last`
+        : desc(paymentLedgerAccounts.id)],
     map: mapLedgerAccount,
   });
 }

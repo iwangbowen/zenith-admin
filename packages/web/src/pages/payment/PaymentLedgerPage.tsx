@@ -237,7 +237,7 @@ export default function PaymentLedgerPage() {
   const appNameById = useMemo(() => new Map(apps.map((app) => [app.id, app.name])), [apps]);
   const merchantNameById = useMemo(() => new Map(merchants.map((merchant) => [merchant.id, merchant.name])), [merchants]);
 
-  const accountSort = useServerTableSort(['createdAt'] as const);
+  const accountSort = useServerTableSort(['createdAt', 'balance', 'available'] as const);
   const journalSort = useServerTableSort(['postedAt'] as const);
   const reservationSort = useServerTableSort(['createdAt', 'expiresAt', 'amount', 'finalizedAt'] as const);
   const defaultSearchParams: AccountSearchParams = { keyword: '', currency: undefined, status: undefined };
@@ -536,8 +536,8 @@ export default function PaymentLedgerPage() {
     { title: '账户名称', dataIndex: 'name', minWidth: 240, render: renderEllipsis },
     { title: '科目', dataIndex: 'code', width: 130, render: (value: PaymentLedgerAccountCode) => PAYMENT_LEDGER_ACCOUNT_CODE_LABELS[value] },
     { title: '余额方向', dataIndex: 'normalBalance', width: 100, render: (value: PaymentLedgerNormalBalance) => PAYMENT_LEDGER_NORMAL_BALANCE_LABELS[value] },
-    { title: '账面余额', key: 'balance', dataIndex: 'id', width: 150, align: 'right', render: (value: number) => <AccountBalanceCell accountId={value} field="balance" /> },
-    { title: '可用余额', key: 'available', dataIndex: 'id', width: 150, align: 'right', render: (value: number) => <AccountBalanceCell accountId={value} field="available" /> },
+    { title: '账面余额', key: 'balance', dataIndex: 'balance', width: 150, align: 'right', ...accountSort.sortColumn('balance'), render: (_value: unknown, record) => <AccountBalanceCell accountId={record.id} field="balance" /> },
+    { title: '可用余额', key: 'available', dataIndex: 'available', width: 150, align: 'right', ...accountSort.sortColumn('available'), render: (_value: unknown, record) => <AccountBalanceCell accountId={record.id} field="available" /> },
     { title: '应用', dataIndex: 'appId', width: 200, render: (value: number) => renderEllipsis(appNameById.get(value) ?? `应用 #${value}`) },
     { title: '商户配置', dataIndex: 'channelConfigId', width: 220, render: (value: number) => renderEllipsis(merchantNameById.get(value) ?? `配置 #${value}`) },
     { title: '币种', dataIndex: 'currency', width: 80 },

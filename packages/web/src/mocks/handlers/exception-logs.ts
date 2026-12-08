@@ -207,9 +207,12 @@ export const exceptionLogHandlers = [
       .filter((e) => matchesFilter(e.groupId, query.groupId) && matchesFilter(e.errorType, query.errorType) && matchesFilter(e.level, query.level))
       .filter((e) => !query.correlationId || (e.correlationId ?? '').startsWith(query.correlationId))
       .filter((e) => withinDateRange(e.createdAt, query.startTime, query.endTime));
-    const sorted = query.sortBy === 'createdAt'
-      ? [...list].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id)
-      : list;
+    const levelRank: Record<string, number> = { info: 0, warning: 1, error: 2, fatal: 3 };
+    const sorted = query.sortBy === 'level'
+      ? [...list].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * ((levelRank[a.level] ?? 4) - (levelRank[b.level] ?? 4)) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id - a.id)
+      : query.sortBy === 'createdAt'
+        ? [...list].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.id - a.id)
+        : list;
     return ok(paginate(filterByKeyword(filterByKeyword(filterByKeyword(sorted, query.route, [(e) => e.route]), query.jobType, [(e) => e.jobType]), query.hostname, [(e) => e.hostname])));
   }),
   mock(exceptionLogContract.eventDetail, ({ params, ok }) => {

@@ -29,7 +29,7 @@ interface EventFilters {
 const DEFAULT_FILTERS: EventFilters = { correlationId: '', route: '', jobType: '', hostname: '', errorType: undefined, level: undefined, range: null };
 
 export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
-  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt'] as const, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(['createdAt', 'level'] as const, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const search = useListSearch<EventFilters>({ defaults: DEFAULT_FILTERS, listKey: exceptionLogKeys.eventsLists, pageSize: 20 });
   const { bind, bindKeyword, submittedParams, page, pageSize, buildPagination, handleSearch, handleReset, applySearch } = search;
   // ?correlationId= 深链：前端错误监控 / 链路追踪跳过来时按链路 ID 定位（消费即焚）
@@ -49,7 +49,7 @@ export function ExceptionEventsTab({ active }: Readonly<{ active: boolean }>) {
   const columns = useMemo<ColumnProps<ErrorEvent>[]>(() => [
     { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
     { title: '类型', dataIndex: 'errorType', width: 130, render: (_v, record) => <ErrorTypeTag type={record.errorType} /> },
-    { title: '级别', dataIndex: 'level', width: 80, render: (_v, record) => <ErrorLevelTag level={record.level} /> },
+    { title: '级别', dataIndex: 'level', width: 104, ...sortColumn('level'), render: (_v, record) => <ErrorLevelTag level={record.level} /> },
     {
       title: '异常信息',
       dataIndex: 'message',

@@ -85,7 +85,7 @@ export const exceptionGroupBatchStatusQuery = z.object({
 });
 
 export const exceptionEventListQuery = paginationQuery.extend({
-  sortBy: z.enum(['createdAt']).optional().meta({ description: '排序字段，默认按发生时间倒序' }),
+  sortBy: z.enum(['createdAt', 'level']).optional().meta({ description: '排序字段，默认按发生时间倒序' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   groupId: idQuery('分组'),
   errorType: queryEnum(SERVER_ERROR_TYPES, { description: '异常类型', options: SERVER_ERROR_TYPE_OPTIONS }),

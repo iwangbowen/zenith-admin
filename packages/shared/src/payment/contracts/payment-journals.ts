@@ -118,7 +118,7 @@ export type PaymentLedgerAccountBalance = z.infer<typeof paymentLedgerAccountBal
 
 const currencyQuery = z.string().regex(/^[A-Z]{3}$/).optional();
 
-export const paymentLedgerAccountSortFields = ['createdAt'] as const;
+export const paymentLedgerAccountSortFields = ['createdAt', 'balance', 'available'] as const;
 
 export const paymentLedgerAccountListQuery = paginationQuery.extend({
   sortBy: z.enum(paymentLedgerAccountSortFields).optional().meta({ description: '排序字段，默认按记录 ID 倒序' }),

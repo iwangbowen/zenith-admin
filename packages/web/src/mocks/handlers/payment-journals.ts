@@ -153,6 +153,26 @@ export const paymentJournalHandlers = [
       && matchesFilter(account.channelConfigId, query.channelConfigId)
       && matchesFilter(account.currency, query.currency)
       && matchesFilter(account.status, query.status));
+    if (query.sortBy === 'balance' || query.sortBy === 'available') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      const balanceOf = (accountId: number, normalBalance: string) => {
+        let debit = 0n;
+        let credit = 0n;
+        for (const journal of journals) for (const line of journal.lines) {
+          if (line.accountId === accountId) { debit += BigInt(line.debitAmount); credit += BigInt(line.creditAmount); }
+        }
+        const signed = normalBalance === 'debit' ? debit - credit : credit - debit;
+        if (query.sortBy === 'balance') return signed;
+        const reserved = reservations.filter((r) => r.accountId === accountId && r.status === 'active').reduce((sum, r) => sum + BigInt(r.amount), 0n);
+        return signed - reserved;
+      };
+      filtered.sort((a, b) => {
+        const va = balanceOf(a.id, a.normalBalance);
+        const vb = balanceOf(b.id, b.normalBalance);
+        return direction * (va < vb ? -1 : va > vb ? 1 : 0) || b.id - a.id;
+      });
+      return ok(paginate(filtered));
+    }
     if (query.sortBy === 'createdAt') {
       const direction = query.sortOrder === 'asc' ? 1 : -1;
       filtered.sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt) || b.id - a.id);

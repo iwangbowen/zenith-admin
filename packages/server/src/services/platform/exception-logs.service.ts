@@ -158,7 +158,10 @@ export async function listExceptionEvents(q: QueryOutputOf<typeof exceptionLogCo
     keywordCondition(q.hostname, [errorEvents.hostname], 'ilike'),
     ...dateRangeConditions(errorEvents.createdAt, q.startTime, q.endTime),
   );
-  return listRows({ page, pageSize, table: errorEvents, where, orderBy: [q.sortBy && q.sortOrder === 'asc' ? asc(errorEvents.createdAt) : desc(errorEvents.createdAt)], map: mapEvent });
+  const levelRank = sql<number>`case ${errorEvents.level} when 'info' then 0 when 'warning' then 1 when 'error' then 2 when 'fatal' then 3 else 4 end`;
+  return listRows({ page, pageSize, table: errorEvents, where, orderBy: q.sortBy === 'level'
+    ? [q.sortOrder === 'asc' ? asc(levelRank) : desc(levelRank), desc(errorEvents.createdAt), desc(errorEvents.id)]
+    : [q.sortBy && q.sortOrder === 'asc' ? asc(errorEvents.createdAt) : desc(errorEvents.createdAt), desc(errorEvents.id)], map: mapEvent });
 }
 
 export async function getExceptionEvent(id: number) {
