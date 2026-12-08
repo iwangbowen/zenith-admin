@@ -85,7 +85,7 @@
 | `sms_send_logs` | 180 | 短信发送日志 |
 | `in_app_messages` | 365 | 站内信 |
 | `notification_outbox` | 90 | 通知 outbox |
-| `notification_dispatches` | 180 | 通知投递记录 |
+| `notification_dispatches` | 180 | 通知派发留痕（「收件人 × 渠道」决策），见[通知中心](../notification/index.md#投递留痕的保留与清理) |
 | `user_events` | 180 | 用户行为事件（CMS v2 可信事件至少保留 400 天，支撑同比对比） |
 | `analytics_sessions` | 180 | 行为分析会话 |
 | `error_events` | 90 | 前端错误事件 |
@@ -133,5 +133,6 @@
 ## 注意事项
 
 - 数据保留策略主要面向日志与运行痕迹，不替代业务归档。
+- 会员看板「到期提醒券核销转化」读取 `notification_outbox` 与 `notification_dispatches` 的生效配置：任一策略启用且保留天数落在 1–59 天时判定证据不足、指标显示不可用；停用或 `0`（永久保留）不受影响。
 - 需要租户隔离的策略在代码中显式配置 per-tenant 行为。
 - 自定义清理策略应保证可重复执行，并返回删除行数。
