@@ -1,3 +1,4 @@
+import { workflowDefinitionSortFields } from '@zenith/shared/workflow';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,7 @@ import WorkflowTemplateFormModal, { type WorkflowTemplateFormValues } from '../c
 import CategorySidebar from './components/CategorySidebar';
 import { TemplateGalleryModal } from './components/TemplateGalleryModal';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
-import { dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
+import { useServerTableSort, dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
 import {
   useBatchDeleteWorkflowDefinitions,
   useBatchDisableWorkflowDefinitions,
@@ -67,6 +68,7 @@ export default function WorkflowDefinitionsPage() {
   const queryClient = useQueryClient();
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const canBatchOperate = hasPermission('workflow:definition:publish') || hasPermission('workflow:definition:delete');
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDefinitionSortFields);
   const {
     draftParams,
     bind,
@@ -74,7 +76,9 @@ export default function WorkflowDefinitionsPage() {
     applySearch,
     handleReset,
     tableProps,
+    resetPage,
   } = useListPage({
+    extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: workflowDefinitionKeys.lists,
     // 条件变化后勾选的行可能已不在结果集里，一并清空
@@ -252,6 +256,7 @@ export default function WorkflowDefinitionsPage() {
     {
       title: '流程名称',
       dataIndex: 'name',
+      ...sortColumn('name'),
       minWidth: 260,
       render: renderEllipsis,
     },
@@ -296,7 +301,7 @@ export default function WorkflowDefinitionsPage() {
       width: 90,
       render: renderEllipsis,
     },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     {
       title: '状态',
       dataIndex: 'status',
@@ -491,6 +496,7 @@ export default function WorkflowDefinitionsPage() {
           />
           <ConfigurableTable<WorkflowDefinition>
             columns={columns}
+            onChange={(change) => changeSort(change, resetPage)}
             {...tableProps}
           />
           {historyTarget && (

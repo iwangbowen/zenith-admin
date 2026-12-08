@@ -1,3 +1,4 @@
+import { workflowScheduleSortFields } from '@zenith/shared/workflow';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { useMemo, useState } from 'react';
 import { Form, Space, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -21,7 +22,7 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
-import { dateTimeColumn, enabledStatusColumn } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, enabledStatusColumn } from '@/utils/table-columns';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
 import { FilterSelect } from '@/components/search-filters';
 import { useListPage } from '@/hooks/useListPage';
@@ -68,7 +69,9 @@ export default function WorkflowSchedulesPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowScheduleSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: workflowScheduleContract,
     useList: useWorkflowScheduleList,
   });
@@ -208,10 +211,11 @@ export default function WorkflowSchedulesPage() {
         </span>
       ),
     },
-    dateTimeColumn('下次执行', 'nextRunAt'),
+    { ...dateTimeColumn('下次执行', 'nextRunAt'), ...sortColumn('nextRunAt') },
     {
       title: '最近执行',
       dataIndex: 'lastRunAt',
+      ...sortColumn('lastRunAt'),
       width: 220,
       render: (_value: string | null, record) => (
         <Space spacing={6}>
@@ -250,6 +254,7 @@ export default function WorkflowSchedulesPage() {
 
       <ConfigurableTable<WorkflowSchedule>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

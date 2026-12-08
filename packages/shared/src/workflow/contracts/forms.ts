@@ -28,7 +28,11 @@ export type WorkflowForm = z.infer<typeof workflowFormSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowFormSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const workflowFormListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowFormSortFields).optional().meta({ description: '排序字段，默认按表单 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('名称 / 编码'),
   status: entityStatusQuery,
   categoryId: idQuery(),

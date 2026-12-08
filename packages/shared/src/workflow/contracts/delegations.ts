@@ -29,7 +29,11 @@ export type WorkflowDelegation = z.infer<typeof workflowDelegationSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowDelegationSortFields = ['createdAt', 'updatedAt'] as const;
+
 export const workflowDelegationListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowDelegationSortFields).optional().meta({ description: '排序字段，默认按委托 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   principalId: idQuery(),
   scope: queryEnum(WORKFLOW_DELEGATION_SCOPES, 'mine=我作为委托人 / 代理人的规则；all=全部（需管理权限）'),
 });

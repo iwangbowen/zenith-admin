@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { workflowAutomationContract, assertWorkflowAutomationTemplateSyntax, WorkflowAutomationTemplateError } from '@zenith/shared/workflow';
 import type { WorkflowAutomation, WorkflowAutomationRun } from '@zenith/shared/workflow';
 import { mock } from '@/mocks/utils/contract';
@@ -29,7 +30,7 @@ export const workflowAutomationsHandlers = [
     if (query.ruleId) list = list.filter((run) => run.ruleId === query.ruleId);
     if (query.instanceId) list = list.filter((run) => run.instanceId === query.instanceId);
     if (query.status) list = list.filter((run) => run.status === query.status);
-    return ok(paginate(list.sort((a, b) => b.id - a.id)));
+    return ok(paginate(sortMockRows(list.sort((a, b) => b.id - a.id), query)));
   }),
   mock(workflowAutomationContract.retryRun, ({ params, ok }) => {
     const run = requireItem(mockWorkflowAutomationRuns, params.id, '自动化动作不存在');
@@ -43,7 +44,7 @@ export const workflowAutomationsHandlers = [
     if (query.trigger) list = list.filter((a) => a.trigger === query.trigger);
     if (query.status) list = list.filter((a) => a.status === query.status);
     list.sort((a, b) => a.sort - b.sort || a.id - b.id);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(workflowAutomationContract.detail, ({ params, ok }) => {

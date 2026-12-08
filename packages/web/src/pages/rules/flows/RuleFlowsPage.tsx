@@ -1,3 +1,4 @@
+import { decisionFlowSortFields } from '@zenith/shared/rules';
 import { JsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
@@ -5,7 +6,7 @@ import { Button, Form, Input, List, Modal, Select, SideSheet, Space, Tag, Toast,
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { decisionFlowContract, type RuleDecisionFlow, type RuleFlowEvaluateResult, type RuleFlowStep } from '@zenith/shared/rules';
-import { EMPTY_PLACEHOLDER, createdAtColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, createdAtColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { usePermission } from '@/hooks/usePermission';
@@ -41,7 +42,9 @@ export default function RuleFlowsPage() {
   const canEdit = hasPermission('rule:flow:update');
   const canDelete = hasPermission('rule:flow:delete');
   const canPublish = hasPermission('rule:flow:publish');
+  const { sort, sortColumn, changeSort } = useServerTableSort(decisionFlowSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: decisionFlowContract,
     useList: useRuleFlowList,
   });
@@ -129,14 +132,14 @@ export default function RuleFlowsPage() {
 
   const columns: ColumnProps<RuleDecisionFlow>[] = [
     { title: 'Key', dataIndex: 'key', width: 240, render: (t: string) => <Text code>{t}</Text> },
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 180, render: renderEllipsis },
     { title: '步骤', width: 220, render: (_: unknown, r: RuleDecisionFlow) => (
       <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 200 }}>
         {r.steps.map((s) => s.label || s.tableKey).join(' → ') || EMPTY_PLACEHOLDER}
       </Text>
     ) },
     { title: '版本', dataIndex: 'version', width: 70 },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     // 固定列必须连续贴在末尾：createdAtColumn 不带 fixed，夹在状态与操作列之间会撕开右侧固定层
     overflowTagColumn<RuleDecisionFlow>({
       title: '状态',
@@ -165,6 +168,7 @@ export default function RuleFlowsPage() {
         create={canCreate ? <CreateButton onClick={openCreate} /> : null}
       />
       <ConfigurableTable columns={columns} empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

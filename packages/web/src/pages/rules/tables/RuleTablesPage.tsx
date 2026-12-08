@@ -1,3 +1,4 @@
+import { decisionTableSortFields } from '@zenith/shared/rules';
 import { csvCell } from '@zenith/shared/core';
 import { useState, useMemo } from 'react';
 import { confirmAndDelete, ListSearchToolbar } from '@/components/list-page';
@@ -5,7 +6,7 @@ import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, Tag, M
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Save, Upload } from 'lucide-react';
 import { type RuleDecisionTable, type RuleEvaluateResult, type RuleTestRunResult, type RuleHitPolicy, type RuleTestCase, type RuleUsageItem, type RuleDecisionTableSettings, type RuleShadowRunResult, type RuleSimulateResult, decisionTableContract } from '@zenith/shared/rules';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import DecisionTableEditor from './DecisionTableEditor';
@@ -141,7 +142,9 @@ export default function RuleTablesPage() {
   const canCreate = hasPermission('rule:table:create');
   const canDelete = hasPermission('rule:table:delete');
   const canPublish = hasPermission('rule:table:publish');
+  const { sort, sortColumn, changeSort } = useServerTableSort(decisionTableSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: decisionTableContract,
     useList: useRuleDecisionTableList,
   });
@@ -756,11 +759,11 @@ export default function RuleTablesPage() {
 
   const columns: ColumnProps<RuleDecisionTable>[] = [
     copyableNoColumn<RuleDecisionTable>('Key', 'key', { width: 200 }),
-    { title: '名称', dataIndex: 'name', minWidth: 160, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 160, render: renderEllipsis },
     { title: '命中策略', dataIndex: 'hitPolicy', width: 110, render: (p: string) => HIT_POLICIES.find((x) => x.value === p)?.label ?? p },
     { title: '规模', width: 120, render: (_: unknown, r: RuleDecisionTable) => <Text type="tertiary" size="small">{r.inputs.length}入/{r.outputs.length}出/{r.rules.length}行</Text> },
     { title: '版本', dataIndex: 'version', width: 70 },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     // 固定列必须连续贴在末尾：createdAtColumn 不带 fixed，夹在状态与操作列之间会撕开右侧固定层
     overflowTagColumn<RuleDecisionTable>({
       title: '状态',
@@ -826,6 +829,7 @@ export default function RuleTablesPage() {
         filterTitle="决策表筛选"
       />
       <ConfigurableTable columns={columns} empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

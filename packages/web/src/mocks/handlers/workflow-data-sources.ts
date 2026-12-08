@@ -5,7 +5,7 @@ import { requireItem } from '@/mocks/utils/crud';
 import { mockWorkflowDataSources, MOCK_DATA_SOURCE_OPTIONS } from '@/mocks/data/workflow-data-sources';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { mockResource } from '@/mocks/utils/resource';
+import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 
 export const workflowDataSourcesHandlers = [
   // 代理拉取选项（demo 返回示例数据 + 关键词过滤）
@@ -29,7 +29,7 @@ export const workflowDataSourcesHandlers = [
     let list = [...mockWorkflowDataSources];
     if (keyword) list = filterByKeyword(list, keyword, [(x) => x.name, (x) => x.url]);
     if (query.status) list = list.filter((x) => x.status === query.status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   ...mockResource(workflowDataSourceContract, {
     store: mockWorkflowDataSources,

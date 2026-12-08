@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { prepareMockAccess } from '@/mocks/utils/access-workflow';
 import { numberMockWorkflowInstance, pinMockWorkflowNumbering, requirePinnedMockWorkflowNumbering } from '@/mocks/utils/workflow-numbering';
 import { withMockNumberingTransaction } from '@/mocks/utils/numbering';
@@ -1413,7 +1414,7 @@ export const workflowHandlers = [
     if (status) list = list.filter(d => d.status === status);
     if (formType) list = list.filter(d => d.formType === formType);
 
-    const page = paginate(list);
+    const page = paginate(sortMockRows(list, query));
     return ok({ ...page, list: page.list.map(resolveWorkflowDefinition) });
   }),
 

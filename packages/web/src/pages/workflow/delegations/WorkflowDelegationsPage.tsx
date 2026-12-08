@@ -1,3 +1,4 @@
+import { workflowDelegationSortFields } from '@zenith/shared/workflow';
 import { useMemo } from 'react';
 import { Form, Select, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -17,7 +18,7 @@ import {
 import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, listTableProps, useCrudOperationColumn } from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
-import { dateTimeColumn } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn } from '@/utils/table-columns';
 import { EditFormModal } from '@/components/EditFormModal';
 
 type Scope = 'mine' | 'all';
@@ -54,12 +55,13 @@ function renderDelegationStatus(record: WorkflowDelegation) {
 
 export default function WorkflowDelegationsPage() {
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDelegationSortFields);
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, buildPagination, resetPage,
     bind, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: workflowDelegationKeys.lists });
-  const listQuery = useWorkflowDelegationList({ page, pageSize, scope: submittedParams.scope });
+  const listQuery = useWorkflowDelegationList({ page, pageSize, scope: submittedParams.scope, ...sort });
   const usersQuery = useWorkflowSelectableUsers();
   const definitionsQuery = useWorkflowDefinitionList({ page: 1, pageSize: 200 });
   const saveMutation = useSaveWorkflowDelegation();
@@ -155,7 +157,7 @@ export default function WorkflowDelegationsPage() {
         return <span style={{ whiteSpace: 'nowrap' }}>{start} ~ {end}</span>;
       },
     },
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '状态',
       dataIndex: 'active',
@@ -191,6 +193,7 @@ export default function WorkflowDelegationsPage() {
 
       <ConfigurableTable<WorkflowDelegation>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

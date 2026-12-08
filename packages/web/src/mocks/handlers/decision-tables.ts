@@ -6,7 +6,7 @@ import { badRequest, notFound, conflict } from '@/mocks/utils/handlers';
 import { mockDecisionTables, getNextTableId, mockDecisionVersions, getNextVersionId, mockTestCases, getNextCaseId, mockExecutions, getNextExecId } from '@/mocks/data/decision-tables';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { mockResource } from '@/mocks/utils/resource';
+import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 
 const get = (obj: Record<string, unknown>, path: string) => path.split('.').reduce<unknown>((o, k) => (o == null ? o : (o as Record<string, unknown>)[k]), obj);
 const SIMPLE_PATH = /^[a-zA-Z_$][\w$]*(\.[a-zA-Z_$][\w$]*)*$/;
@@ -72,7 +72,7 @@ export const decisionTablesHandlers = [
     let list = [...mockDecisionTables];
     if (keyword) list = filterByKeyword(list, keyword, [(t) => t.name, (t) => t.key]);
     if (status) list = list.filter((t) => t.status === status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   mock(ruleExecutionContract.list, ({ query, ok, paginate }) => {
     const { refKind, refId, caller, bizRef, ruleKey, source, matched, dateStart, dateEnd } = query;

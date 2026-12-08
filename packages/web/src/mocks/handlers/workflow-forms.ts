@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { workflowFormContract } from '@zenith/shared/workflow';
 import type { WorkflowForm } from '@zenith/shared/workflow';
 import { mock } from '@/mocks/utils/contract';
@@ -26,7 +27,7 @@ export const workflowFormsHandlers = [
     if (query.categoryId) list = list.filter((form) => form.categoryId === query.categoryId);
 
     list = list.sort((a, b) => b.id - a.id).map(withUsage);
-    return ok(paginate(list), 'success');
+    return ok(paginate(sortMockRows(list, query)), 'success');
   }),
 
   mock(workflowFormContract.enabled, ({ ok }) => {

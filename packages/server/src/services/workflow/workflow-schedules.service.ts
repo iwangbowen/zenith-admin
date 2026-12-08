@@ -106,7 +106,9 @@ export async function listSchedules(query: QueryOutputOf<typeof workflowSchedule
       .leftJoin(workflowDefinitions, eq(workflowSchedules.definitionId, workflowDefinitions.id))
       .leftJoin(users, eq(workflowSchedules.initiatorId, users.id))
       .where(where)
-      .orderBy(desc(workflowSchedules.id)).$dynamic(), page, pageSize),
+      .orderBy(...(query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(workflowSchedules[query.sortBy]) : desc(workflowSchedules[query.sortBy])} nulls last`, desc(workflowSchedules.id)]
+        : [desc(workflowSchedules.id)])).$dynamic(), page, pageSize),
     map: (r) => mapSchedule(r.row, { definitionName: r.definitionName, initiatorName: r.initiatorName }),
   });
 }

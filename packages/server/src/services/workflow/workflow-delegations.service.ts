@@ -1,6 +1,6 @@
 import { workflowDelegationContract, workflowDelegationSchema } from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { workflowDelegations } from '../../db/schema';
 import { HTTPException } from 'hono/http-exception';
@@ -105,7 +105,9 @@ export async function listWorkflowDelegations(q: QueryOutputOf<typeof workflowDe
         delegate: { columns: { nickname: true, username: true } },
         definition: { columns: { name: true } },
       },
-      orderBy: desc(workflowDelegations.id),
+      orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(workflowDelegations[q.sortBy]) : desc(workflowDelegations[q.sortBy])} nulls last`, desc(workflowDelegations.id)]
+        : desc(workflowDelegations.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

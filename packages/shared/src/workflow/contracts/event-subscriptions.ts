@@ -87,7 +87,11 @@ export const workflowEventDeliveryCountSchema = z.object({ count: z.int() }).met
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowEventSubscriptionSortFields = ['createdAt', 'updatedAt'] as const;
+
 export const workflowEventSubscriptionListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowEventSubscriptionSortFields).optional().meta({ description: '排序字段，默认按订阅 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   definitionId: idQuery(),
   enabled: queryBool('启用状态', { labels: ['启用', '禁用'] }),

@@ -348,7 +348,11 @@ export type WorkflowDefinitionHealthReport = z.infer<typeof workflowDefinitionHe
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowDefinitionSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const workflowDefinitionListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowDefinitionSortFields).optional().meta({ description: '排序字段，默认按定义 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('名称'),
   status: queryEnum(WORKFLOW_DEFINITION_STATUSES, { options: WORKFLOW_DEFINITION_STATUS_OPTIONS }),
   formType: queryEnum(WORKFLOW_FORM_TYPES, { description: '表单类型', options: WORKFLOW_FORM_TYPE_OPTIONS }),

@@ -1,3 +1,4 @@
+import { textSorter } from '@/utils/table-sorters';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Space, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -126,6 +127,7 @@ export default function WorkflowTemplatesPage() {
     {
       title: '模板名称',
       dataIndex: 'name',
+      sorter: textSorter((row: WorkflowTemplate) => row.name),
       width: 220,
       render: (name: string, record: WorkflowTemplate) => (
         <Space spacing={8} align="center">

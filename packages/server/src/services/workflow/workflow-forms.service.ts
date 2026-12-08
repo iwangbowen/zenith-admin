@@ -111,7 +111,9 @@ export async function listWorkflowForms(query: QueryOutputOf<typeof workflowForm
         category: { columns: { name: true } },
         createdByUser: { columns: { nickname: true } },
       },
-      orderBy: desc(workflowForms.id),
+      orderBy: query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(workflowForms[query.sortBy]) : desc(workflowForms[query.sortBy])} nulls last`, desc(workflowForms.id)]
+        : desc(workflowForms.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       });

@@ -1,3 +1,4 @@
+import { workflowAutomationSortFields, workflowAutomationRunSortFields } from '@zenith/shared/workflow';
 import { useDictItems } from '@/hooks/useDictItems';
 import { JsonEditor } from '@/components/JsonEditor';
 /**
@@ -30,7 +31,7 @@ import {
 import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, listTableProps, useCrudOperationColumn } from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, enabledStatusColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, dateTimeColumn, enabledStatusColumn, renderEllipsis } from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { FilterSelect } from '@/components/search-filters';
 import ModalFooter from '@/components/ModalFooter';
@@ -122,15 +123,16 @@ const RUN_STATUS_META: Record<WorkflowAutomationRun['status'], { label: string; 
 
 /** 单条规则的动作执行记录抽屉 */
 function AutomationRunsSheet({ rule, onClose }: { rule: WorkflowAutomation | null; onClose: () => void }) {
-  const { page, pageSize, buildPagination } = usePagination(20);
-  const runsQuery = useWorkflowAutomationRunList({ ruleId: rule?.id, page, pageSize }, !!rule);
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowAutomationRunSortFields);
+  const { page, pageSize, buildPagination, resetPage } = usePagination(20);
+  const runsQuery = useWorkflowAutomationRunList({ ruleId: rule?.id, page, pageSize, ...sort }, !!rule);
   const total = runsQuery.data?.total ?? 0;
   const retry = useRetryWorkflowAutomationRun();
   const { hasPermission } = usePermission();
   const [targetInstanceId, setTargetInstanceId] = useState<number | null>(null);
 
   const columns: ColumnProps<WorkflowAutomationRun>[] = [
-    dateTimeColumn('时间', 'createdAt'),
+    { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '触发实例', dataIndex: 'instanceTitle', width: 200,
       render: (_v, r) => r.instanceTitle
@@ -190,6 +192,7 @@ function AutomationRunsSheet({ rule, onClose }: { rule: WorkflowAutomation | nul
       ) : (
         <ConfigurableTable<WorkflowAutomationRun>
           columns={columns}
+          onChange={(change) => changeSort(change, resetPage)}
           {...listTableProps(runsQuery, { pagination: buildPagination, loadingMode: 'initial' })}
         />
       )}
@@ -327,7 +330,9 @@ export default function WorkflowAutomationsPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const canEditAutomation = hasPermission('workflow:definition:edit');
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowAutomationSortFields);
   const listPage = useListPage({
+    extraQuery: sort,
     contract: workflowAutomationContract,
     useList: useWorkflowAutomationList,
   });
@@ -442,7 +447,7 @@ export default function WorkflowAutomationsPage() {
     // 所属流程 / 名称：单行省略（Semi 列级 ellipsis，悬停出原生 title），不换行撑高行高
     { title: '所属流程', dataIndex: 'definitionName', width: 290, ellipsis: { showTitle: true },
       render: (_v, r) => r.definitionName ?? `#${r.definitionId}` },
-    { title: '名称', dataIndex: 'name', minWidth: 220, ellipsis: { showTitle: true } },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 220, ellipsis: { showTitle: true } },
     {
       title: '触发时机', dataIndex: 'trigger', width: 110,
       render: (v: WorkflowAutomationTrigger) => {
@@ -455,7 +460,7 @@ export default function WorkflowAutomationsPage() {
       render: (v: WorkflowAutomationAction[]) => v?.length ?? 0,
     },
     { title: '排序', dataIndex: 'sort', width: 70 },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     // 固定列必须连续贴在两端：状态若夹在中间，会被抽到右侧固定层，原位留下空洞，表头表体错位
     enabledStatusColumn({ width: 90 }),
     operationColumn,
@@ -486,6 +491,7 @@ export default function WorkflowAutomationsPage() {
 
       <ConfigurableTable<WorkflowAutomation>
         columns={columns}
+        onChange={(change) => changeSort(change, listPage.resetPage)}
         {...tableProps}
       />
 

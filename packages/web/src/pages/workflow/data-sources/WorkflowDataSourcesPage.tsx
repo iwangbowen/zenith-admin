@@ -1,10 +1,11 @@
+import { workflowDataSourceSortFields } from '@zenith/shared/workflow';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { Button, Form, Spin, Row, Col, Typography, Tag, Empty } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import AppModal from '@/components/AppModal';
-import { createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, renderEllipsis } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import { workflowDataSourceContract, type WorkflowDataSource, type WorkflowDataSourceOption } from '@zenith/shared/workflow';
 import {
@@ -37,8 +38,10 @@ interface DataSourceFormValues {
 export default function WorkflowDataSourcesPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowDataSourceSortFields);
   const page = useListPage({
     contract: workflowDataSourceContract,
+    extraQuery: sort,
     useList: useWorkflowDataSourceList,
     table: { empty: '暂无数据' },
   });
@@ -119,12 +122,12 @@ export default function WorkflowDataSourcesPage() {
   });
 
   const columns: ColumnProps<WorkflowDataSource>[] = [
-    { title: '名称', dataIndex: 'name', width: 160, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 160, render: renderEllipsis },
     { title: '方法', dataIndex: 'method', width: 80, render: (m: string) => <Tag size="small" color={m === 'POST' ? 'orange' : 'blue'}>{m}</Tag> },
     { title: '接口地址', dataIndex: 'url', minWidth: 280, render: renderEllipsis },
     { title: '取值/显示字段', dataIndex: 'valueField', width: 150, render: (_: unknown, r: WorkflowDataSource) => `${r.valueField} / ${r.labelField}` },
     { title: '备注', dataIndex: 'remark', width: 160, render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     operationColumn,
   ];
@@ -140,6 +143,7 @@ export default function WorkflowDataSourcesPage() {
 
       <ConfigurableTable<WorkflowDataSource>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

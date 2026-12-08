@@ -2,7 +2,7 @@
  * 评分卡服务（规则中心）：CRUD、发布快照与求值。
  * 发布采用单快照（publishedSnapshot），运行时按快照执行；编辑态求值仅用于测试。
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type {
@@ -84,7 +84,9 @@ export async function listRuleScorecards(q: QueryOutputOf<typeof ruleScorecardCo
     pageSize,
     table: ruleScorecards,
     where,
-    orderBy: [desc(ruleScorecards.id)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(ruleScorecards[q.sortBy]) : desc(ruleScorecards[q.sortBy])} nulls last`, desc(ruleScorecards.id)]
+      : [desc(ruleScorecards.id)],
         map: mapRuleScorecard,
   });
 }

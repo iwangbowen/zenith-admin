@@ -1,6 +1,6 @@
 import { workflowEventSubscriptionContract, workflowEventSubscriptionSchema, workflowEventDeliveryState, isWorkflowSubscriptionConnector, isWorkflowSubscriptionUrl, resolveWorkflowSubscriptionSecret } from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { db } from '../../db';
@@ -138,7 +138,9 @@ export async function listSubscriptions(q: QueryOutputOf<typeof workflowEventSub
     }).from(workflowEventSubscriptions)
       .leftJoin(workflowDefinitions, eq(workflowEventSubscriptions.definitionId, workflowDefinitions.id))
       .where(where)
-      .orderBy(desc(workflowEventSubscriptions.id)).$dynamic(), page, pageSize),
+      .orderBy(...(q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(workflowEventSubscriptions[q.sortBy]) : desc(workflowEventSubscriptions[q.sortBy])} nulls last`, desc(workflowEventSubscriptions.id)]
+        : [desc(workflowEventSubscriptions.id)])).$dynamic(), page, pageSize),
     map: (r) => mapSubscription(r.sub, r.definitionName),
   });
 }

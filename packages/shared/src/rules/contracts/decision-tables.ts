@@ -215,7 +215,11 @@ export type RuleSimulateResult = z.infer<typeof ruleSimulateResultSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const decisionTableSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const decisionTableListQuery = paginationQuery.extend({
+  sortBy: z.enum(decisionTableSortFields).optional().meta({ description: '排序字段，默认按决策表 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('名称'),
   status: queryEnum(RULE_DECISION_STATUSES),
 });

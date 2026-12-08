@@ -53,13 +53,21 @@ export type WorkflowAutomationRun = z.infer<typeof workflowAutomationRunSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowAutomationSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const workflowAutomationListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowAutomationSortFields).optional().meta({ description: '排序字段，默认按业务顺序排列' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   definitionId: idQuery(),
   trigger: queryEnum(WORKFLOW_AUTOMATION_TRIGGERS, { options: WORKFLOW_AUTOMATION_TRIGGER_OPTIONS }),
   status: entityStatusQuery,
 });
 
+export const workflowAutomationRunSortFields = ['createdAt'] as const;
+
 export const workflowAutomationRunListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowAutomationRunSortFields).optional().meta({ description: '排序字段，默认按运行记录倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   ruleId: idQuery(),
   instanceId: idQuery(),
   status: queryEnum(WORKFLOW_AUTOMATION_RUN_STATUSES),

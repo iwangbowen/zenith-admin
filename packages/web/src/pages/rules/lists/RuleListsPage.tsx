@@ -1,9 +1,10 @@
+import { ruleListSortFields } from '@zenith/shared/rules';
 import { useState } from 'react';
 import { confirmAndDelete, ListSearchToolbar } from '@/components/list-page';
 import { Button, DatePicker, Form, Input, Modal, Select, SideSheet, Space, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { RULE_LIST_TYPE_OPTIONS, type RuleList, type RuleListItem, type RuleUsageItem, ruleListContract } from '@zenith/shared/rules';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { usePagination } from '@/hooks/usePagination';
@@ -43,7 +44,9 @@ export default function RuleListsPage() {
   const canEdit = hasPermission('rule:list:update');
   const canDelete = hasPermission('rule:list:delete');
   const canManageItems = hasPermission('rule:list:item');
+  const { sort, sortColumn, changeSort } = useServerTableSort(ruleListSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: ruleListContract,
     useList: useRuleListList,
   });
@@ -147,11 +150,11 @@ export default function RuleListsPage() {
 
   const columns: ColumnProps<RuleList>[] = [
     { title: 'Key', dataIndex: 'key', width: 170, render: (t: string) => <Text code>{t}</Text> },
-    { title: '名称', dataIndex: 'name', width: 170, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 170, render: renderEllipsis },
     { title: '类型', dataIndex: 'type', width: 90, render: (t: string) => <Tag size="small" color={TYPE_META[t]?.color}>{TYPE_META[t]?.text ?? t}</Tag> },
     { title: '条目数', dataIndex: 'itemCount', width: 90, align: 'right' },
     { title: '描述', dataIndex: 'description', render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     // 固定列必须连续贴在末尾：createdAtColumn 不带 fixed，夹在状态与操作列之间会撕开右侧固定层
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: renderEnabledStatusTag },
     createOperationColumn<RuleList>({
@@ -175,6 +178,7 @@ export default function RuleListsPage() {
         filterTitle="名单筛选"
       />
       <ConfigurableTable columns={columns} empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

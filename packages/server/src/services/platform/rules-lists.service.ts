@@ -1,7 +1,7 @@
 /**
  * 名单库服务（规则中心）：黑/白/灰名单 CRUD、条目管理（含过期）与运行时命中判定。
  */
-import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { ruleListSchema, type RuleListType, type RuleListCheckResult, type RuleUsageItem } from '@zenith/shared/rules';
@@ -58,7 +58,9 @@ export async function listRuleLists(q: QueryOutputOf<typeof ruleListContract.lis
     pageSize,
     count: () => db.$count(ruleLists, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(ruleLists).where(where).orderBy(desc(ruleLists.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(ruleLists).where(where).orderBy(...(q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(ruleLists[q.sortBy]) : desc(ruleLists[q.sortBy])} nulls last`, desc(ruleLists.id)]
+        : [desc(ruleLists.id)])).$dynamic(), page, pageSize);
       const ids = rows.map((r) => r.id);
       const counts = ids.length
         ? await db.select({ listId: ruleListItems.listId, count: sql<number>`count(*)::int` })

@@ -6,7 +6,7 @@ import { badRequest, notFound } from '@/mocks/utils/handlers';
 import { mockWorkflowConnectors, getNextConnectorId } from '@/mocks/data/workflow-connectors';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { mockResource } from '@/mocks/utils/resource';
+import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 
 const hasCred = (c?: Record<string, string | undefined>) => !!c && Object.values(c).some((v) => v != null && v !== '');
 
@@ -16,7 +16,7 @@ export const workflowConnectorsHandlers = [
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(x) => x.name, (x) => x.code]);
     if (query.type) list = list.filter((x) => x.type === query.type);
     if (query.status) list = list.filter((x) => x.status === query.status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   // 测试调用（demo 返回成功探测结果）

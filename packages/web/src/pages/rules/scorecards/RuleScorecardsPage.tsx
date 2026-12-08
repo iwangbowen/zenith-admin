@@ -1,3 +1,4 @@
+import { ruleScorecardSortFields } from '@zenith/shared/rules';
 import { JsonEditor } from '@/components/JsonEditor';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
@@ -5,7 +6,7 @@ import { Banner, Button, Divider, Input, InputNumber, Modal, Select, Space, Tag,
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Plus, Trash2 } from 'lucide-react';
 import { RULE_SCORECARD_BAND_OP_OPTIONS, RULE_SCORECARD_VARIABLE_TYPE_OPTIONS, type RuleScorecard, type RuleScorecardBand, type RuleScorecardEvaluateResult, type RuleScorecardGrade, type RuleScorecardVariable, ruleScorecardContract } from '@zenith/shared/rules';
-import { createdAtColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { usePermission } from '@/hooks/usePermission';
@@ -55,7 +56,9 @@ export default function RuleScorecardsPage() {
   const canDelete = hasPermission('rule:scorecard:delete');
   const canPublish = hasPermission('rule:scorecard:publish');
   const canEvaluate = hasPermission('rule:scorecard:evaluate');
+  const { sort, sortColumn, changeSort } = useServerTableSort(ruleScorecardSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: ruleScorecardContract,
     useList: useRuleScorecardList,
   });
@@ -167,7 +170,7 @@ export default function RuleScorecardsPage() {
   const columns: ColumnProps<RuleScorecard>[] = [
     { title: 'Key', dataIndex: 'key', width: 170, render: renderEllipsis },
     {
-      title: '名称', dataIndex: 'name', width: 210,
+      title: '名称', dataIndex: 'name', ...sortColumn('name'), width: 210,
       render: (v: string, r) => (
         <Space spacing={4}>
           <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 130 }}>{v}</Text>
@@ -180,7 +183,7 @@ export default function RuleScorecardsPage() {
     { title: '等级档', dataIndex: 'grades', width: 84, align: 'right', render: (v: RuleScorecardGrade[]) => v?.length ?? 0 },
     { title: '版本', dataIndex: 'version', width: 70, render: (v: number, r) => (r.publishedAt ? `v${v}` : EMPTY_PLACEHOLDER) },
     { title: '描述', dataIndex: 'description', minWidth: 220, render: renderEllipsis },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
       render: (v: string) => <Tag color={STATUS_META[v]?.color}>{STATUS_META[v]?.text ?? v}</Tag>,
@@ -201,6 +204,7 @@ export default function RuleScorecardsPage() {
         columns={columns}
 
         empty="暂无评分卡"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

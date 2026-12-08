@@ -107,7 +107,9 @@ export async function listWorkflowAutomations(q: QueryOutputOf<typeof workflowAu
     count: () => db.$count(workflowAutomations, where),
     rows: () => db.query.workflowAutomations.findMany({
       where,
-      orderBy: [asc(workflowAutomations.sort), desc(workflowAutomations.id)],
+      orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(workflowAutomations[q.sortBy]) : desc(workflowAutomations[q.sortBy])} nulls last`, desc(workflowAutomations.id)]
+        : [asc(workflowAutomations.sort), desc(workflowAutomations.id)],
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       with: { definition: { columns: { name: true } } },
@@ -127,7 +129,9 @@ export async function listWorkflowAutomationRuns(q: QueryOutputOf<typeof workflo
   );
   return buildListResult({
     page, pageSize, count: () => db.$count(workflowJobs, where),
-    rows: () => db.query.workflowJobs.findMany({ where, orderBy: [desc(workflowJobs.id)], limit: pageSize,
+    rows: () => db.query.workflowJobs.findMany({ where, orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(workflowJobs.createdAt) : desc(workflowJobs.createdAt)} nulls last`, desc(workflowJobs.id)]
+        : [desc(workflowJobs.id)], limit: pageSize,
       offset: pageOffset(page, pageSize), with: { executions: { orderBy: [desc(workflowJobExecutions.id)], limit: 1 } } }),
     map: mapAutomationRun,
   });

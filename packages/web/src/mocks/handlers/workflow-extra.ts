@@ -57,7 +57,7 @@ import { advanceMockWorkflowGraph, applyMockInitiatorSelections, buildMockApprov
 import { mockUsers } from '@/mocks/data/users';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { mockResource } from '@/mocks/utils/resource';
+import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 import { getNextWorkflowFormId, mockWorkflowForms } from '@/mocks/data/workflow-forms';
 import { currentMockSession } from '@/mocks/utils/auth';
 
@@ -665,7 +665,7 @@ export const workflowExtraHandlers = [
   }),
 
   // ── 定时发起 ──
-  mock(workflowScheduleContract.list, ({ ok, paginate }) => ok(paginate(mockSchedules))),
+  mock(workflowScheduleContract.list, ({ query, ok, paginate }) => ok(paginate(sortMockRows(mockSchedules, query)))),
   mock(workflowScheduleContract.create, ({ body, ok }) => {
     const { definition: def, initiator } = requireMockScheduleConfiguration(body.definitionId, body.initiatorId);
     const now = mockDateTime();
@@ -1054,7 +1054,7 @@ export const workflowExtraHandlers = [
   }),
 
   // ── 审批代理 / 离岗委托 ──
-  mock(workflowDelegationContract.list, ({ ok, paginate }) => ok(paginate(mockDelegations))),
+  mock(workflowDelegationContract.list, ({ query, ok, paginate }) => ok(paginate(sortMockRows(mockDelegations, query)))),
   ...mockResource(workflowDelegationContract, {
     store: mockDelegations,
     notFound: '委托规则不存在',

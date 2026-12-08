@@ -9,7 +9,7 @@ import { mockPaymentRiskRules } from './payment-bext';
 import { evaluateMockDecisionTable } from './decision-tables';
 import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
-import { mockResource } from '@/mocks/utils/resource';
+import { mockResource, sortMockRows } from '@/mocks/utils/resource';
 
 /** mock 决策流求值：与后端 rules-flow 引擎语义对齐（条件跳过/命名空间合并/逐步 trace） */
 function evaluateFlow(steps: RuleFlowStep[], input: Record<string, unknown>) {
@@ -93,7 +93,7 @@ export const rulesP2Handlers = [
     let list = [...mockDecisionFlows];
     if (keyword) list = filterByKeyword(list, keyword, [(t) => t.name, (t) => t.key]);
     if (status) list = list.filter((t) => t.status === status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   mock(decisionFlowContract.create, ({ body, ok }) => {
     const now = mockDateTime();
@@ -162,7 +162,7 @@ export const rulesP2Handlers = [
     let list = [...mockRuleScorecards];
     if (keyword) list = filterByKeyword(list, keyword, [(t) => t.name, (t) => t.key]);
     if (status) list = list.filter((t) => t.status === status);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   mock(ruleScorecardContract.evaluateByKey, ({ body, ok }) => {
     const r = mockRuleScorecards.find((t) => t.key === body.key);
@@ -231,7 +231,7 @@ export const rulesP2Handlers = [
     let list: RuleList[] = mockRuleLists.map((l) => ({ ...l, itemCount: mockRuleListItems.filter((i) => i.listId === l.id).length }));
     if (keyword) list = filterByKeyword(list, keyword, [(t) => t.name, (t) => t.key]);
     if (type) list = list.filter((t) => t.type === type);
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
   mock(ruleListContract.check, ({ body, ok }) => {
     const { key, value } = body;

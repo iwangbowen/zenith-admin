@@ -1,3 +1,4 @@
+import { workflowFormSortFields } from '@zenith/shared/workflow';
 import { useMemo } from 'react';
 import { Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -16,7 +17,7 @@ import {
 import { CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { useListPage } from '@/hooks/useListPage';
 
 type StatusFilter = WorkflowFormStatus | undefined;
@@ -43,13 +44,16 @@ export default function WorkflowFormsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
   const { items: statusItems } = useDictItems('common_status');
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowFormSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
     tableProps,
+    resetPage,
   } = useListPage({
+    extraQuery: sort,
     defaults: defaultSearchParams,
     listKey: workflowFormKeys.lists,
     useList: useWorkflowFormList,
@@ -101,6 +105,7 @@ export default function WorkflowFormsPage() {
     {
       title: '表单名称',
       dataIndex: 'name',
+      ...sortColumn('name'),
       minWidth: 220,
     },
     {
@@ -136,7 +141,7 @@ export default function WorkflowFormsPage() {
       width: 120,
       render: (value: string | null | undefined) => value || EMPTY_PLACEHOLDER,
     },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     {
       title: '状态',
       dataIndex: 'status',
@@ -175,6 +180,7 @@ export default function WorkflowFormsPage() {
 
       <ConfigurableTable<WorkflowForm>
         columns={columns}
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
     </div>

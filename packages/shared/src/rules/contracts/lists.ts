@@ -55,7 +55,11 @@ export type RuleListCheckResult = z.infer<typeof ruleListCheckResultSchema>;
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const ruleListSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const ruleListListQuery = paginationQuery.extend({
+  sortBy: z.enum(ruleListSortFields).optional().meta({ description: '排序字段，默认按词表 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('名称'),
   type: queryEnum(RULE_LIST_TYPES, { options: RULE_LIST_TYPE_OPTIONS }),
 });

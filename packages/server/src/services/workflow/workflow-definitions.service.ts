@@ -78,7 +78,7 @@ export function mapDefinitionVersion(
 }
 
 // ─── 业务逻辑 ─────────────────────────────────────────────────────────────────
-import { eq, and, desc, inArray, ne, type SQL } from 'drizzle-orm';
+import { asc, eq, and, desc, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { db } from '../../db';
 import { pageOffset } from '../../lib/pagination';
@@ -177,7 +177,9 @@ export async function listDefinitions(query: QueryOutputOf<typeof workflowDefini
         category: { columns: { name: true, color: true, icon: true } },
         form: { columns: { name: true, schema: true, tenantId: true } },
       },
-      orderBy: desc(workflowDefinitions.id),
+      orderBy: query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(workflowDefinitions[query.sortBy]) : desc(workflowDefinitions[query.sortBy])} nulls last`, desc(workflowDefinitions.id)]
+        : desc(workflowDefinitions.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),

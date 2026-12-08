@@ -66,7 +66,11 @@ export type RuleScorecardEvaluateResult = z.infer<typeof ruleScorecardEvaluateRe
 
 // ─── 入参 ────────────────────────────────────────────────────────────────────
 
+export const ruleScorecardSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const ruleScorecardListQuery = paginationQuery.extend({
+  sortBy: z.enum(ruleScorecardSortFields).optional().meta({ description: '排序字段，默认按评分卡 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('名称'),
   status: queryEnum(RULE_DECISION_STATUSES, { options: RULE_DECISION_STATUS_OPTIONS }),
 });

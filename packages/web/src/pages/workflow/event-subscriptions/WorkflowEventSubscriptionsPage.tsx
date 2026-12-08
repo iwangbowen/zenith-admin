@@ -1,3 +1,4 @@
+import { workflowEventSubscriptionSortFields } from '@zenith/shared/workflow';
 /**
  * 工作流事件订阅管理页面
  *
@@ -37,7 +38,7 @@ import { CreateButton } from '@/components/toolbar-controls';
 import { ListSearchToolbar, listTableProps, useCrudOperationColumn } from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
 import { TextBlock } from '@/components/TextBlock';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn } from '@/utils/table-columns';
+import { useServerTableSort, EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn } from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { DateRangeFilter, FilterSelect, StatusSelect } from '@/components/search-filters';
 import { useListPage } from '@/hooks/useListPage';
@@ -69,7 +70,9 @@ export default function WorkflowEventSubscriptionsPage() {
   const { hasPermission } = usePermission();
   const canManageEventSubscription = hasPermission('workflow:event-subscription:edit');
   const canRetryEventDelivery = hasPermission('workflow:event-delivery:retry');
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowEventSubscriptionSortFields);
   const page = useListPage({
+    extraQuery: sort,
     contract: workflowEventSubscriptionContract,
     useList: useWorkflowEventSubscriptionList,
   });
@@ -275,7 +278,7 @@ export default function WorkflowEventSubscriptionsPage() {
     { title: '签名', dataIndex: 'signMode', width: 100,
       render: (v: string) => v === 'hmacSha256' ? <Tag color="green" size="small">HMAC</Tag> : <Tag size="small">无</Tag>,
     },
-    dateTimeColumn('更新时间', 'updatedAt'),
+    { ...dateTimeColumn('更新时间', 'updatedAt'), ...sortColumn('updatedAt') },
     {
       title: '状态', dataIndex: 'enabled', width: 90, fixed: 'right',
       render: (v: boolean, r) => canManageEventSubscription
@@ -355,6 +358,7 @@ export default function WorkflowEventSubscriptionsPage() {
 
       <ConfigurableTable<WorkflowEventSubscription>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

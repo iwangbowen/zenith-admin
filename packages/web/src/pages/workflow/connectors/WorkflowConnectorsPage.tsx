@@ -1,3 +1,4 @@
+import { workflowConnectorSortFields } from '@zenith/shared/workflow';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import AppModal from '@/components/AppModal';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
-import { createdAtColumn, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, createdAtColumn, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import { WORKFLOW_CONNECTOR_BREAKER_STATE_LABELS, WORKFLOW_CONNECTOR_INVOCATION_SOURCE_LABELS, WORKFLOW_CONNECTOR_TYPE_LABELS, WORKFLOW_CONNECTOR_RUNTIME_TYPE_OPTIONS, WORKFLOW_CONNECTOR_HTTP_METHOD_OPTIONS, WORKFLOW_CONNECTOR_AUTH_OPTIONS, WORKFLOW_CONNECTOR_CONTENT_OPTIONS, isWorkflowHttpConnector, workflowConnectorConfigFields, workflowConnectorConfigFromFields, type WorkflowConnectorConfigFields, type WorkflowConnector, type WorkflowConnectorType, type WorkflowConnectorBreakerState, type WorkflowConnectorInvokeResult, type WorkflowConnectorHttpConfig, type WorkflowConnectorInvocation, workflowConnectorContract } from '@zenith/shared/workflow';
 import {
@@ -55,8 +56,10 @@ function parseJsonObject(text: string | undefined, label: string): Record<string
 export default function WorkflowConnectorsPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowConnectorSortFields);
   const page = useListPage({
     contract: workflowConnectorContract,
+    extraQuery: sort,
     useList: useWorkflowConnectorList,
     table: { empty: '暂无连接器' },
   });
@@ -194,7 +197,7 @@ export default function WorkflowConnectorsPage() {
 
   const columns: ColumnProps<WorkflowConnector>[] = [
     // 名称 / 编码：单行省略（Semi 列级 ellipsis，悬停出原生 title），不换行撑高行高
-    { title: '名称', dataIndex: 'name', minWidth: 200, ellipsis: { showTitle: true }, render: (v: string) => v || EMPTY_PLACEHOLDER },
+    { title: '名称', dataIndex: 'name', ...sortColumn('name'), minWidth: 200, ellipsis: { showTitle: true }, render: (v: string) => v || EMPTY_PLACEHOLDER },
     { title: '编码', dataIndex: 'code', width: 270, className: 'table-cell-muted', ellipsis: { showTitle: true } },
     { title: '类型', dataIndex: 'type', width: 100, render: (t: WorkflowConnectorType) => <Tag size="small" color={t === 'http' ? 'blue' : 'grey'}>{WORKFLOW_CONNECTOR_TYPE_LABELS[t] ?? t}</Tag> },
     { title: '目标', dataIndex: 'config', width: 240, render: (_: unknown, r: WorkflowConnector) => {
@@ -203,7 +206,7 @@ export default function WorkflowConnectorsPage() {
     } },
     { title: '凭据', dataIndex: 'hasCredentials', width: 80, render: (v: boolean) => v ? <Tag size="small" color="green">已配</Tag> : <Tag size="small" color="grey">无</Tag> },
     { title: '熔断', dataIndex: 'breakerState', width: 80, render: (s: WorkflowConnectorBreakerState) => { const color = BREAKER_COLORS[s] ?? BREAKER_COLORS.closed; return <Tag size="small" color={color}>{WORKFLOW_CONNECTOR_BREAKER_STATE_LABELS[s] ?? s}</Tag>; } },
-    createdAtColumn,
+    { ...createdAtColumn, ...sortColumn('createdAt') },
     status.column(),
     operationColumn,
   ];
@@ -228,6 +231,7 @@ export default function WorkflowConnectorsPage() {
 
       <ConfigurableTable<WorkflowConnector>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

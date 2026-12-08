@@ -1,3 +1,4 @@
+import { sortMockRows } from '../utils/resource';
 import { workflowEventSubscriptionContract, workflowEventDeliveryState, isWorkflowSubscriptionConnector, isWorkflowSubscriptionUrl, resolveWorkflowSubscriptionSecret } from '@zenith/shared/workflow';
 import type { WorkflowEventDelivery, WorkflowEventSubscription, WorkflowJobStatus, WorkflowJobExecutionStatus } from '@zenith/shared/workflow';
 import { maskSecret as maskSecretValue } from '@zenith/shared/core';
@@ -256,7 +257,7 @@ export const workflowEventSubscriptionsHandlers = [
     if (query.enabled !== undefined) list = list.filter((item) => item.enabled === query.enabled);
     list.sort((a, b) => b.id - a.id);
 
-    return ok(paginate(list));
+    return ok(paginate(sortMockRows(list, query)));
   }),
 
   mock(workflowEventSubscriptionContract.create, ({ body, ok }) => {

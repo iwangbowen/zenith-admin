@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, gte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { ruleDecisionTableVersionSchema, type RuleDecisionInput, type RuleDecisionOutput, type RuleDecisionRow, type RuleHitPolicy, type RuleEvaluateResult, type RuleTestRunResult, type RuleCaseResult, type RuleDecisionTableSettings, type RuleUsageItem, type RuleTableStats, type RuleShadowRunResult, type RuleShadowDiffSample, type RuleSimulateResult, type RuleSimulateRowResult } from '@zenith/shared/rules';
@@ -98,7 +98,9 @@ export async function listDecisionTables(q: QueryOutputOf<typeof decisionTableCo
     pageSize,
     count: () => db.$count(ruleDecisionTables, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(ruleDecisionTables).where(where).orderBy(desc(ruleDecisionTables.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(ruleDecisionTables).where(where).orderBy(...(q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(ruleDecisionTables[q.sortBy]) : desc(ruleDecisionTables[q.sortBy])} nulls last`, desc(ruleDecisionTables.id)]
+        : [desc(ruleDecisionTables.id)])).$dynamic(), page, pageSize);
       // dirty 标记：批量取本页各表最新快照并与编辑态对比
       const ids = rows.map((r) => r.id);
       const versionRows = ids.length

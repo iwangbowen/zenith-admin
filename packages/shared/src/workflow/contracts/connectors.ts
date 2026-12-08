@@ -73,7 +73,11 @@ export type WorkflowConnectorInvocation = z.infer<typeof workflowConnectorInvoca
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowConnectorSortFields = ['name', 'createdAt', 'updatedAt'] as const;
+
 export const workflowConnectorListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowConnectorSortFields).optional().meta({ description: '排序字段，默认按连接器 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   type: queryEnum(WORKFLOW_CONNECTOR_TYPES),
   status: entityStatusQuery,
   keyword: keywordQuery(),

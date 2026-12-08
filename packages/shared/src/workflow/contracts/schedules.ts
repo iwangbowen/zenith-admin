@@ -48,7 +48,11 @@ const scheduleRunParam = idParam.extend({ jobId: idParam.shape.id });
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const workflowScheduleSortFields = ['nextRunAt', 'lastRunAt', 'createdAt'] as const;
+
 export const workflowScheduleListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowScheduleSortFields).optional().meta({ description: '排序字段，默认按定时规则 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   definitionId: idQuery(),
   status: entityStatusQuery,
 });
