@@ -37,6 +37,14 @@ export function useResetNotificationOverride() {
 export function useNotificationDispatches(params: NotificationDispatchListParams) {
   return useApiQuery(notificationPolicyContract.dispatches, { query: params }, { placeholderData: keepPreviousData });
 }
+
+export function useNotificationDispatchContent(id: number) {
+  return useApiQuery(notificationPolicyContract.dispatchContent, { params: { id } }, {
+    gcTime: 0,
+    staleTime: 0,
+  });
+}
+
 export function useNotificationOutboxDetail(id: number | undefined, enabled = true) {
   return useApiQuery(notificationPolicyContract.outboxDetail, { params: { id: id ?? 0 } }, {
     ...ENTITY_RELATION_REFRESH_OPTIONS,

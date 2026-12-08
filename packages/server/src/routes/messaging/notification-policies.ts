@@ -6,6 +6,8 @@ import { notificationPolicyContract } from '@zenith/shared/messaging';
 import { currentUser } from '../../lib/context';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
+import { withHttpLog } from '../../middleware/http-logger';
+import { getNotificationDispatchContent } from '../../services/messaging/notification-dispatch-content.service';
 import {
   listNotificationDispatches,
   getNotificationOutbox,
@@ -46,6 +48,13 @@ const testFireRoute = defineContractRoute(notificationPolicyContract.testFire, {
 const dispatchesRoute = defineContractRoute(notificationPolicyContract.dispatches, {
   handler: async (c) => c.json(okBody(await listNotificationDispatches(c.req.valid('query'))), 200),
 });
+const dispatchContentRoute = defineContractRoute(notificationPolicyContract.dispatchContent, {
+  middleware: [withHttpLog('access')] as const,
+  handler: async (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(okBody(await getNotificationDispatchContent(c.req.valid('param').id)), 200);
+  },
+});
 const outboxDetailRoute = defineContractRoute(notificationPolicyContract.outboxDetail, {
   handler: async (c) => c.json(okBody(await getNotificationOutbox(c.req.valid('param').id)), 200),
 });
@@ -56,6 +65,7 @@ router.openapiRoutes([
   resetOverrideRoute,
   testFireRoute,
   dispatchesRoute,
+  dispatchContentRoute,
   outboxDetailRoute,
 ] as const);
 

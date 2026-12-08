@@ -57,6 +57,19 @@ export const notificationDispatchSchema = z.object({
 
 export type NotificationDispatch = z.infer<typeof notificationDispatchSchema>;
 
+export const notificationDispatchContentSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('available'),
+    source: z.enum(['original', 'preview']),
+    title: z.string(),
+    content: z.string(),
+    format: z.enum(['text', 'html']),
+  }),
+  z.object({ status: z.literal('unavailable') }),
+]).meta({ id: 'NotificationDispatchContent' });
+
+export type NotificationDispatchContent = z.infer<typeof notificationDispatchContentSchema>;
+
 export const notificationOutboxSchema = z.object({
   id: z.int(), eventKey: z.string(), status: z.string(), link: z.string().nullable(), attempts: z.int(),
   lastError: z.string().nullable(), scheduledAt: z.string().nullable(), tenantId: z.int().nullable(), createdAt: z.string(),
@@ -86,5 +99,6 @@ export const notificationPolicyContract = defineContract('/api/notification-poli
   resetOverride: op.post('/overrides/reset', { access: { permission: 'system:notify-policy:save' }, audit: '重置通知策略覆盖', body: resetNotificationOverrideSchema, summary: '重置事件渠道覆盖（恢复默认）' }),
   testFire: op.post('/test-fire', { access: { permission: 'system:notify-policy:test' }, audit: '测试触发通知事件', body: testFireNotificationSchema, response: notificationTestFireResultSchema, summary: '测试触发事件（真实派发给当前管理员）' }),
   dispatches: op.get('/dispatches', { access: { permission: 'system:notify-policy:list' }, query: notificationDispatchListQuery, response: paginated(notificationDispatchSchema), summary: '通知派发日志（含抑制归因）' }),
+  dispatchContent: op.get('/dispatches/{id}/content', { access: { permission: 'system:notify-policy:list' }, params: idParam, response: notificationDispatchContentSchema, summary: '查看单次通知投递的内容' }),
   outboxDetail: op.get('/outbox/{id}', { access: { permission: 'system:notify-policy:list' }, params: idParam, response: notificationOutboxSchema, summary: '通知事件详情' }),
 }, { auditModule: '通知策略', tags: ['NotificationPolicies'] });

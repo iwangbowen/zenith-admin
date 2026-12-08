@@ -25,7 +25,7 @@ export function recordMockOperationAudit(request: Request, description: string, 
   recordMockSubjects({ type: 'platform.operation-log', key: String(id) }, subjects);
 }
 
-export function recordMockNotification(eventKey: NotificationEventKey, subjects: readonly CanonicalEntityRef[] = [], recipientId = 1) {
+export function recordMockNotification(eventKey: NotificationEventKey, subjects: readonly CanonicalEntityRef[] = [], recipientId = 1, messageId?: number) {
   const event = NOTIFICATION_EVENTS[eventKey];
   const recipient = mockUsers.find((user) => user.id === recipientId);
   const id = (mockNotificationOutboxes.at(-1)?.id ?? 0) + 1;
@@ -36,7 +36,7 @@ export function recordMockNotification(eventKey: NotificationEventKey, subjects:
   mockNotificationDispatches.push({
     id: 1000 + id, outboxId: id, eventKey, eventLabel: event.label,
     recipientType: 'user', recipientId, recipientName: recipient?.nickname || recipient?.username || null, recipientAddress: null,
-    channel: 'inapp', decision: 'sent', reasonCode: null, reasonDetail: null, providerMsgId: null, tenantId: null, createdAt,
+    channel: 'inapp', decision: 'sent', reasonCode: null, reasonDetail: null, providerMsgId: messageId === undefined ? null : String(messageId), tenantId: null, createdAt,
   });
   return id;
 }

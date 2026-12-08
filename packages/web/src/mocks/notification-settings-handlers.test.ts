@@ -4,7 +4,10 @@ import {
   notificationPolicyContract,
   notificationPolicyEventSchema,
   notificationPreferenceContract,
+  notificationDispatchContentSchema,
 } from '@zenith/shared/messaging';
+import { mockNotificationDispatches, mockNotificationOutboxes } from './data/entity-subjects';
+import { mockInAppMessages } from './data/in-app-messages';
 import { notificationPoliciesHandlers, notificationPreferencesHandlers } from './handlers/notification-policies';
 import { mockAccessToken } from './utils/auth';
 
@@ -27,6 +30,33 @@ async function call(op: { fullPath: string; method: string }, token: string, bod
 }
 
 describe('Demo notification settings', () => {
+  it('reads a linked inbox message and reports unavailable after its removal', async () => {
+    const response = await call(notificationPolicyContract.testFire, platform, { eventKey });
+    expect(response.status).toBe(200);
+    const outboxId = (await response.json()).data.outboxId;
+    const dispatch = mockNotificationDispatches.find(row => row.outboxId === outboxId)!;
+    const contentOp = {
+      ...notificationPolicyContract.dispatchContent,
+      fullPath: notificationPolicyContract.dispatchContent.fullPath.replace('{id}', String(dispatch.id)),
+    };
+    try {
+      const message = mockInAppMessages.find(row => String(row.id) === dispatch.providerMsgId)!;
+      const content = await call(contentOp, platform);
+      expect(notificationDispatchContentSchema.parse((await content.json()).data)).toMatchObject({
+        status: 'available', source: 'original', title: message.title, content: message.content,
+      });
+      expect((await call(contentOp, tenant)).status).toBe(404);
+
+      mockInAppMessages.splice(mockInAppMessages.indexOf(message), 1);
+      const missing = await call(contentOp, platform);
+      expect(notificationDispatchContentSchema.parse((await missing.json()).data)).toEqual({ status: 'unavailable' });
+    } finally {
+      mockNotificationDispatches.splice(mockNotificationDispatches.indexOf(dispatch), 1);
+      const outbox = mockNotificationOutboxes.find(row => row.id === outboxId)!;
+      mockNotificationOutboxes.splice(mockNotificationOutboxes.indexOf(outbox), 1);
+    }
+  });
+
   it('shares tenant policy, inherited locks and recipient filtering with the personal matrix', async () => {
     const policy = { eventKey, channel, enabled: true, locked: true };
     const tenantOverride = { ...policy, enabled: false, locked: false };

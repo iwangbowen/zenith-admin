@@ -27,7 +27,7 @@ import { renderTemplate } from '../sms-sender';
 import { getNotificationAdapter } from './registry';
 import { resolveDispatchPlan, type ChannelResolution } from './resolver';
 import { normalizeTemplateVars } from './template-vars';
-import type { ResolvedRecipient } from './types';
+import { NotificationDeliveryError, type ResolvedRecipient } from './types';
 import { exactTenantCondition } from '../tenant';
 import { findEnabledUserInTenant } from '../user-nicknames';
 
@@ -350,7 +350,13 @@ async function deliverOne(
   } catch (err) {
     const detail = describeError(err);
     logger.warn('[notification] 渠道投递失败', { eventKey, channel, recipient: recipientTag(recipient), detail });
-    records.push({ ...base, decision: 'failed', reasonCode: 'delivery_error', reasonDetail: detail });
+    records.push({
+      ...base,
+      decision: 'failed',
+      reasonCode: 'delivery_error',
+      reasonDetail: detail,
+      providerMsgId: err instanceof NotificationDeliveryError ? err.providerMsgId : null,
+    });
     summary.failed += 1;
   }
 }

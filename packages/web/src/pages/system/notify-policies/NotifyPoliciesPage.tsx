@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Button, Descriptions, Modal, SideSheet, Spin, Switch, Tabs, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Lock, RotateCcw, Unlock } from 'lucide-react';
+import DOMPurify from 'dompurify';
 import { NOTIFICATION_CHANNEL_LABELS, NOTIFICATION_DECISION_LABELS, NOTIFICATION_DECISION_OPTIONS, NOTIFICATION_REASON_CODE_LABELS, NOTIFICATION_SEVERITY_LABELS, type NotificationChannel, type NotificationDecision, type NotificationDispatch, type NotificationPolicyEvent, type NotificationReasonCode, NOTIFICATION_CHANNEL_OPTIONS } from '@zenith/shared/messaging';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -24,6 +25,7 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import {
   notificationPolicyKeys,
+  useNotificationDispatchContent,
   useNotificationDispatches,
   useNotificationOutboxDetail,
   useNotificationPolicyEvents,
@@ -231,7 +233,13 @@ const defaultDispatchParams: DispatchSearchParams = {
 
 const CHANNEL_OPTIONS = NOTIFICATION_CHANNEL_OPTIONS;
 
+function dispatchRecipientLabel(record: NotificationDispatch) {
+  return record.recipientName ?? record.recipientAddress
+    ?? (record.recipientId !== null ? `#${record.recipientId}` : EMPTY_PLACEHOLDER);
+}
+
 function DispatchLogTab() {
+  const [selectedDispatch, setSelectedDispatch] = useState<NotificationDispatch>();
   const eventsQuery = useNotificationPolicyEvents();
   const eventOptions = useMemo(
     () => (eventsQuery.data ?? []).map((event) => ({ value: event.key, label: `${event.groupLabel} · ${event.label}` })),
@@ -263,9 +271,7 @@ function DispatchLogTab() {
       // 收件人回退链依次是展示名 / 可达地址（裸邮箱、Webhook 地址可以很长）/ #ID，
       // 三者都可能超过列宽：加宽到 200 并单行省略，长值出 tooltip 而不是换行
       title: '收件人', dataIndex: 'recipientName', width: 200,
-      render: (_v, record) => renderEllipsis(record?.recipientName
-        ?? record?.recipientAddress
-        ?? (record && record.recipientId !== null ? `#${record.recipientId}` : null)),
+      render: (_v, record) => renderEllipsis(record && dispatchRecipientLabel(record)),
     },
     {
       // 渠道标签来自 NOTIFICATION_CHANNEL_LABELS（最长「聊天卡片」/「App 推送」约 56px），
@@ -284,6 +290,11 @@ function DispatchLogTab() {
       title: '结论', dataIndex: 'decision', width: 110, fixed: 'right' as const,
       render: (v: NotificationDecision) => <Tag color={DECISION_TAG_COLOR[v]} type="light">{NOTIFICATION_DECISION_LABELS[v]}</Tag>,
     },
+    createOperationColumn<NotificationDispatch>({
+      width: 120,
+      desktopInlineKeys: ['view-notification'],
+      actions: (record) => [{ key: 'view-notification', label: '查看通知', onClick: () => setSelectedDispatch(record) }],
+    }),
   ];
 
   return (
@@ -318,6 +329,35 @@ function DispatchLogTab() {
         columns={columns}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
+      <SideSheet title="通知投递详情" visible={selectedDispatch !== undefined} onCancel={() => setSelectedDispatch(undefined)} width={480} closeOnEsc>
+        {selectedDispatch && <DispatchContent key={selectedDispatch.id} dispatch={selectedDispatch} />}
+      </SideSheet>
+    </>
+  );
+}
+
+function DispatchContent({ dispatch }: { dispatch: NotificationDispatch }) {
+  const query = useNotificationDispatchContent(dispatch.id);
+  const result = query.data;
+  return (
+    <>
+      <Descriptions align="left" layout="horizontal" column={1} style={{ width: '100%', overflowWrap: 'anywhere' }} data={[
+        { key: '事件', value: dispatch.eventLabel }, { key: '收件人', value: dispatchRecipientLabel(dispatch) },
+        { key: '渠道', value: NOTIFICATION_CHANNEL_LABELS[dispatch.channel] },
+        { key: '派发时间', value: dispatch.createdAt }, { key: '结论', value: NOTIFICATION_DECISION_LABELS[dispatch.decision] },
+        ...(dispatch.reasonDetail ? [{ key: '失败详情', value: dispatch.reasonDetail, span: 2 }] : []),
+      ]} />
+      {query.isPending ? <Spin /> : query.isError ? <Text type="danger">{query.error.message || '无法读取通知内容'}</Text>
+        : result?.status === 'unavailable' ? <Text type="tertiary">原文不可用</Text>
+        : result?.status === 'available' && (
+          <section style={{ marginTop: 16, overflowWrap: 'anywhere' }}>
+            <Tag>{result.source === 'preview' ? '内容预览' : dispatch.decision === 'failed' ? '尝试发送的内容' : '投递原文'}</Tag>
+            <Typography.Title heading={5} style={{ margin: '12px 0' }}>{result.title}</Typography.Title>
+            {result.format === 'html'
+              ? <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(result.content, { ALLOWED_ATTR: [], FORBID_TAGS: ['a', 'img', 'svg', 'iframe', 'object', 'form', 'style'] }) }} />
+              : <Text style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{result.content}</Text>}
+          </section>
+        )}
     </>
   );
 }

@@ -47,6 +47,13 @@ export interface DeliveryResult {
   suppressed?: 'source_unavailable';
 }
 
+export class NotificationDeliveryError extends Error {
+  constructor(cause: unknown, readonly providerMsgId: string) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'NotificationDeliveryError';
+  }
+}
+
 export interface NotificationChannelAdapter {
   channel: NotificationChannel;
   /**

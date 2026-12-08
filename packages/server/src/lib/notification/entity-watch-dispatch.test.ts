@@ -9,6 +9,7 @@ vi.mock('./registry', () => ({ getNotificationAdapter: () => ({ resolveAddress: 
 vi.mock('./resolver', () => ({ resolveDispatchPlan: async () => [{ recipient: { type: 'user', id: 1 }, channels: [{ channel: 'email', allowed: true, reasonCode: null, deferUntil: null }] }] }));
 vi.mock('../../services/platform/entity-watch-delivery-guard', () => ({ authorizeEntityWatchDelivery: mocks.guard }));
 import { deliverOutboxRow } from './dispatch';
+import { NotificationDeliveryError } from './types';
 
 const row = { id: 5, eventKey: 'platform.entity.changed', recipients: [{ type: 'user', id: 1 }],
   vars: { watchId: 7, eventId: 11, objectTitle: 'PRIVATE OLD OBJECT', eventLabel: 'OLD EVENT' },
@@ -39,5 +40,14 @@ describe('guarded object-watch delivery', () => {
     mocks.guard.mockRejectedValue(new Error('authorization database offline'));
     await expect(deliverOutboxRow(row)).rejects.toThrow('authorization database offline');
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps the email log reference when sending fails after the channel recorded the content', async () => {
+    mocks.guard.mockResolvedValue({ vars: {}, link: null });
+    mocks.send.mockRejectedValueOnce(new NotificationDeliveryError(new Error('SMTP unavailable'), '42'));
+    expect(await deliverOutboxRow(row)).toMatchObject({ sent: 0, failed: 1 });
+    expect(mocks.insert).toHaveBeenCalledWith([expect.objectContaining({
+      decision: 'failed', reasonCode: 'delivery_error', reasonDetail: 'SMTP unavailable', providerMsgId: '42',
+    })]);
   });
 });

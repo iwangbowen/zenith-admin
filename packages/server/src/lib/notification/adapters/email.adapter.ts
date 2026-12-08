@@ -12,6 +12,7 @@ import { emailSendLogs, members, users } from '../../../db/schema';
 import { sendMail } from '../../email';
 import { escapeHtml } from '@zenith/shared/core';
 import { buildUnsubscribeUrl } from '../unsubscribe';
+import { NotificationDeliveryError } from '../types';
 import type { DeliveryContext, DeliveryResult, NotificationChannelAdapter } from '../types';
 
 async function lookupEmail(recipient: NotificationRecipient): Promise<string | null> {
@@ -91,7 +92,7 @@ export const emailAdapter: NotificationChannelAdapter = {
         errorMsg: (err instanceof Error ? err.message : String(err)).slice(0, 500),
         sentAt: new Date(),
       }).where(eq(emailSendLogs.id, log.id));
-      throw err;
+      throw new NotificationDeliveryError(err, String(log.id));
     }
 
     await db.update(emailSendLogs).set({ status: 'success', sentAt: new Date() })

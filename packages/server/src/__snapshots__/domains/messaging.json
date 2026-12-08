@@ -56,6 +56,7 @@
   "GET /api/in-app-templates",
   "GET /api/in-app-templates/:id",
   "GET /api/notification-policies/dispatches",
+  "GET /api/notification-policies/dispatches/:id/content",
   "GET /api/notification-policies/events",
   "GET /api/notification-policies/outbox/:id",
   "GET /api/notification-preferences/matrix",
