@@ -4,6 +4,8 @@ import {
   analyticsCampaignContract,
   analyticsContract,
   analyticsUserStatsSortFields,
+  analyticsPageStatsSortFields,
+  analyticsFeatureStatsSortFields,
   analyticsExperimentContract,
   analyticsSiteContract,
   frontendErrorContract,
@@ -135,12 +137,15 @@ export function useAnalyticsPerfStats(params: AnalyticsPerfParams) {
 
 // ─── 页面 / 功能 / 会话 / 用户 ────────────────────────────────────────────────
 
-export function useAnalyticsPageStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}) {
-  return useApiQuery(analyticsContract.pageStats, { query: { days, page, pageSize, ...scope } }, { placeholderData: keepPreviousData });
+export type AnalyticsPageStatsSort = { sortBy?: (typeof analyticsPageStatsSortFields)[number]; sortOrder?: 'asc' | 'desc' };
+export type AnalyticsFeatureStatsSort = { sortBy?: (typeof analyticsFeatureStatsSortFields)[number]; sortOrder?: 'asc' | 'desc' };
+
+export function useAnalyticsPageStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}, sort: AnalyticsPageStatsSort = {}) {
+  return useApiQuery(analyticsContract.pageStats, { query: { days, page, pageSize, ...scope, ...sort } }, { placeholderData: keepPreviousData });
 }
 
-export function useAnalyticsFeatureStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}) {
-  return useApiQuery(analyticsContract.featureStats, { query: { days, page, pageSize, ...scope } }, { placeholderData: keepPreviousData });
+export function useAnalyticsFeatureStats(days: number, page = 1, pageSize = 20, scope: AnalyticsScopeParams = {}, sort: AnalyticsFeatureStatsSort = {}) {
+  return useApiQuery(analyticsContract.featureStats, { query: { days, page, pageSize, ...scope, ...sort } }, { placeholderData: keepPreviousData });
 }
 
 export function useAnalyticsSessions(params: AnalyticsSessionsParams) {

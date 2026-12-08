@@ -44,7 +44,9 @@ import { confirmDanger, confirmDelete } from '@/utils/confirm';
 import { useEditModal } from '@/hooks/useEditModal';
 import { abortSubmit } from '@/lib/abort-submit';
 import { toUserOptions } from '@/hooks/queries/users';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, dateColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, dateColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { analyticsEventSortFields } from '@zenith/shared/analytics';
+import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import { JsonBlock } from '@/components/JsonBlock';
 import { msToReadable, nullableText, trimToNull } from './analytics-format';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -220,10 +222,12 @@ export default function AnalyticsDataPage() {
     endTime,
   });
 
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsEventSortFields, { defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' } });
   const eventsQuery = useAnalyticsEvents({
     page: eventList.page,
     pageSize: eventList.pageSize,
     ...eventFilterQuery,
+    ...sort,
   });
   const detailQuery = useAnalyticsEventDetail(detailEventId, detailVisible && canReadDetail);
   const eventDetail = detailQuery.data ?? null;
@@ -417,8 +421,8 @@ export default function AnalyticsDataPage() {
         );
       },
     },
-    { title: '时长', dataIndex: 'durationMs', width: 90, align: 'right', render: (value: number | null) => msToReadable(value) },
-    dateTimeColumn('时间', 'createdAt'),
+    { title: '时长', dataIndex: 'durationMs', width: 104, align: 'right', ...sortColumn('durationMs'), render: (value: number | null) => msToReadable(value) },
+    { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
     createOperationColumn<EventListItem>({
       width: 100,
       desktopInlineKeys: ['detail'],
@@ -469,13 +473,13 @@ export default function AnalyticsDataPage() {
   ];
 
   const rollupColumns: ColumnProps<AnalyticsRollupItem>[] = [
-    dateColumn('日期', 'statDate'),
-    { title: 'PV', dataIndex: 'pv', width: 100, align: 'right' },
-    { title: 'UV', dataIndex: 'uv', width: 100, align: 'right' },
-    { title: '会话', dataIndex: 'sessions', width: 100 },
-    { title: '事件', dataIndex: 'events', width: 100 },
-    { title: '跳出会话', dataIndex: 'bounceSessions', width: 110 },
-    { title: '总停留', dataIndex: 'totalDwellMs', minWidth: 140, align: 'right', render: (value: number) => msToReadable(value) },
+    { ...dateColumn('日期', 'statDate'), sorter: dateTimeSorter((row) => row.statDate) },
+    { title: 'PV', dataIndex: 'pv', width: 104, align: 'right', sorter: numberSorter((row) => row.pv) },
+    { title: 'UV', dataIndex: 'uv', width: 104, align: 'right', sorter: numberSorter((row) => row.uv) },
+    { title: '会话', dataIndex: 'sessions', width: 104, sorter: numberSorter((row) => row.sessions) },
+    { title: '事件', dataIndex: 'events', width: 104, sorter: numberSorter((row) => row.events) },
+    { title: '跳出会话', dataIndex: 'bounceSessions', width: 124, sorter: numberSorter((row) => row.bounceSessions) },
+    { title: '总停留', dataIndex: 'totalDwellMs', minWidth: 140, align: 'right', sorter: numberSorter((row) => row.totalDwellMs), render: (value: number) => msToReadable(value) },
   ];
 
   const renderEventDetail = () => {
@@ -838,6 +842,7 @@ export default function AnalyticsDataPage() {
 
           <ConfigurableTable
             columns={eventColumns}
+            onChange={(change) => changeSort(change, () => eventList.setPage(1))}
             {...listTableProps(eventsQuery, { pagination: eventList.buildPagination, empty: '暂无数据' })}
           />
 

@@ -830,21 +830,28 @@ export async function getPageStats(q: QueryOutputOf<typeof analyticsContract.pag
     analyticsEventScope(),
   );
 
+  const pageStatsMetrics = {
+    visits: sql<number>`COUNT(*)::integer`,
+    avgMs: sql<number | null>`ROUND(AVG(${userEvents.durationMs}))::integer`,
+    medianMs: sql<number | null>`(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ${userEvents.durationMs}))::integer`,
+    p90Ms: sql<number | null>`(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY ${userEvents.durationMs}))::integer`,
+  };
+  const pageStatsOrder = q.sortBy
+    ? sql`${pageStatsMetrics[q.sortBy]} ${q.sortOrder === 'asc' ? sql`ASC` : sql`DESC`} NULLS LAST`
+    : sql`COUNT(*) DESC`;
+
   const [rows, totals, total] = await Promise.all([
     withPagination(
       db
         .select({
           pagePath: userEvents.pagePath,
           pageTitle: sql<string | null>`MAX(${userEvents.pageTitle})`,
-          visits: sql<number>`COUNT(*)::integer`,
-          avgMs: sql<number | null>`ROUND(AVG(${userEvents.durationMs}))::integer`,
-          medianMs: sql<number | null>`(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ${userEvents.durationMs}))::integer`,
-          p90Ms: sql<number | null>`(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY ${userEvents.durationMs}))::integer`,
+          ...pageStatsMetrics,
         })
         .from(userEvents)
         .where(where)
         .groupBy(userEvents.pagePath)
-        .orderBy(sql`COUNT(*) DESC`, userEvents.pagePath).$dynamic(),
+        .orderBy(pageStatsOrder, userEvents.pagePath).$dynamic(),
       page,
       pageSize,
     ),
@@ -901,7 +908,7 @@ export async function getFeatureStats(q: QueryOutputOf<typeof analyticsContract.
         .from(userEvents)
         .where(where)
         .groupBy(userEvents.pagePath, userEvents.elementKey)
-        .orderBy(sql`COUNT(*) DESC`, userEvents.pagePath).$dynamic(),
+        .orderBy(q.sortBy === 'count' && q.sortOrder === 'asc' ? sql`COUNT(*) ASC` : sql`COUNT(*) DESC`, userEvents.pagePath, userEvents.elementKey).$dynamic(),
       page,
       pageSize,
     ),
@@ -1765,7 +1772,9 @@ export async function listAnalyticsEvents(q: EventListQuery) {
       })
       .from(userEvents)
       .where(where)
-      .orderBy(desc(userEvents.createdAt)).$dynamic(), page, pageSize),
+      .orderBy(...(q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(userEvents[q.sortBy]) : desc(userEvents[q.sortBy])} nulls last`, desc(userEvents.id)]
+        : [desc(userEvents.createdAt), desc(userEvents.id)])).$dynamic(), page, pageSize),
     map: ({ properties, ...r }) => {
       // $api 事件行内摘要：免去逐条点开详情排查接口问题
       const props = (properties ?? null) as { url?: unknown; status?: unknown } | null;

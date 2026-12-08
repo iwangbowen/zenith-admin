@@ -139,7 +139,18 @@ export const analyticsUserStatsQuery = analyticsPagedDaysQuery.extend({
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
 });
 
+export const analyticsPageStatsSortFields = ['visits', 'avgMs', 'medianMs', 'p90Ms'] as const;
+
+export const analyticsPageStatsQuery = analyticsPagedDaysQuery.extend({
+  sortBy: z.enum(analyticsPageStatsSortFields).optional().meta({ description: '排序字段，默认按访问次数倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+});
+
+export const analyticsFeatureStatsSortFields = ['count'] as const;
+
 export const analyticsFeatureStatsQuery = analyticsPagedDaysQuery.extend({
+  sortBy: z.enum(analyticsFeatureStatsSortFields).optional().meta({ description: '排序字段，默认按使用次数倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   pagePath: z.string().optional(),
 });
 
@@ -193,7 +204,11 @@ export const analyticsSavedReportListQuery = z.object({
   type: z.enum(ANALYTICS_SAVED_REPORT_TYPES).default('funnel'),
 });
 
+export const analyticsEventSortFields = ['createdAt', 'durationMs'] as const;
+
 export const analyticsEventListQuery = paginationQuery.extend({
+  sortBy: z.enum(analyticsEventSortFields).optional().meta({ description: '排序字段，默认按发生时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   eventType: queryEnum(userBehaviorEventTypeEnum.options),
   eventName: z.string().optional(),
   username: z.string().optional(),
@@ -262,7 +277,7 @@ export const analyticsContract = defineContract('/api/analytics', {
   realtime: op.get('/realtime', { access: { permission: 'analytics:view' }, query: analyticsScopeQuery, response: realtimeStatsSchema, summary: '实时概况' }),
 
   // 页面 / 功能 / 热力图 / 用户
-  pageStats: op.get('/page-stats', { access: { permission: 'analytics:view' }, query: analyticsPagedDaysQuery, response: pageStatsSchema, summary: '页面停留统计' }),
+  pageStats: op.get('/page-stats', { access: { permission: 'analytics:view' }, query: analyticsPageStatsQuery, response: pageStatsSchema, summary: '页面停留统计' }),
   featureStats: op.get('/feature-stats', { access: { permission: 'analytics:view' }, query: analyticsFeatureStatsQuery, response: featureStatsSchema, summary: '功能使用统计' }),
   heatmap: op.get('/heatmap', { access: { permission: 'analytics:view' }, query: analyticsHeatmapQuery, response: heatmapDataSchema, summary: '点击热力图' }),
   heatmapPages: op.get('/heatmap-pages', { access: { permission: 'analytics:view' }, query: analyticsScopedDaysQuery, response: heatmapPageListSchema, summary: '热力图页面列表' }),

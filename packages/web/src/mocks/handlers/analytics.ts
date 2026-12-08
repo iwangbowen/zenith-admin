@@ -647,8 +647,25 @@ export const analyticsHandlers = [
   }),
 
   // ─── 页面 / 功能 / 热力图 / 用户 ───────────────────────────────────────────
-  mock(analyticsContract.pageStats, ({ ok, paginate }) => ok({ ...paginate(MOCK_PAGE_ITEMS), totalVisits: 2847, avgDwellMs: 58400 })),
-  mock(analyticsContract.featureStats, ({ ok, paginate }) => ok({ ...paginate(MOCK_FEATURE_ITEMS), totalEvents: 8924 })),
+  mock(analyticsContract.pageStats, ({ query, ok, paginate }) => {
+    const sortBy = query.sortBy;
+    const items = sortBy ? [...MOCK_PAGE_ITEMS].sort((a, b) => {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      const va = a[sortBy];
+      const vb = b[sortBy];
+      if (va == null && vb == null) return a.pagePath.localeCompare(b.pagePath);
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return direction * (va - vb) || a.pagePath.localeCompare(b.pagePath);
+    }) : MOCK_PAGE_ITEMS;
+    return ok({ ...paginate(items), totalVisits: 2847, avgDwellMs: 58400 });
+  }),
+  mock(analyticsContract.featureStats, ({ query, ok, paginate }) => {
+    const items = query.sortBy === 'count'
+      ? [...MOCK_FEATURE_ITEMS].sort((a, b) => (query.sortOrder === 'asc' ? 1 : -1) * (a.count - b.count) || a.pagePath.localeCompare(b.pagePath))
+      : MOCK_FEATURE_ITEMS;
+    return ok({ ...paginate(items), totalEvents: 8924 });
+  }),
   mock(analyticsContract.heatmapPages, ({ ok }) => ok({ pages: MOCK_HEATMAP_PAGES })),
   mock(analyticsContract.heatmap, ({ query, ok }) => ok(buildMockHeatmapData(query.pagePath, query.componentArea ?? 'table'))),
 
@@ -1087,7 +1104,19 @@ export const analyticsHandlers = [
     };
     return ok(detail);
   }),
-  mock(analyticsContract.events, ({ ok, paginate }) => ok(paginate(MOCK_EVENTS))),
+  mock(analyticsContract.events, ({ query, ok, paginate }) => {
+    const sortBy = query.sortBy;
+    const items = sortBy ? [...MOCK_EVENTS].sort((a, b) => {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      const va = a[sortBy];
+      const vb = b[sortBy];
+      if (va == null && vb == null) return b.id - a.id;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+    }) : MOCK_EVENTS;
+    return ok(paginate(items));
+  }),
   mock(analyticsContract.clean, ({ ok }) => ok(null, '共删除 1024 条事件数据')),
 
   // ─── 站点管理 ──────────────────────────────────────────────────────────────

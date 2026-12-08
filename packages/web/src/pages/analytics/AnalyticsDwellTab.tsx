@@ -5,7 +5,8 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { BarChart3, Clock, Eye } from 'lucide-react';
 import { TreemapChart, chartOptions, makeTreemapSpec, datumNumber, useChartPalette, StatCard, StatGrid, type TreemapNode } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
-import { renderEllipsis } from '@/utils/table-columns';
+import { renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { analyticsPageStatsSortFields } from '@zenith/shared/analytics';
 import { usePagination } from '@/hooks/usePagination';
 import { useAnalyticsPageStats } from '@/hooks/queries/analytics';
 import type { PageStats } from '@zenith/shared/analytics';
@@ -73,11 +74,12 @@ export default function AnalyticsDwellTab() {
   const [days, setDays] = useBehaviorDays();
   const { siteId, appId, environment } = useBehaviorScope();
   // 天数切换回到第 1 页（resetKey），不会先用旧页码请求一次
-  const { page, pageSize, buildPagination } = usePagination({ resetKey: days });
+  const { page, pageSize, buildPagination, resetPage } = usePagination({ resetKey: days });
+  const { sort, sortColumn, changeSort } = useServerTableSort(analyticsPageStatsSortFields, { defaultSort: { sortBy: 'visits', sortOrder: 'desc' } });
   // 图表固定订阅第 1 页：它是 TOP N 概览，不能跟着表格翻页；
   // 表格停在第 1 页且页长相同时，TanStack 会把两个查询去重成一个请求
   const chartQuery = useAnalyticsPageStats(days, 1, CHART_TOP_N, { siteId, appId, environment });
-  const pageStatsQuery = useAnalyticsPageStats(days, page, pageSize, { siteId, appId, environment });
+  const pageStatsQuery = useAnalyticsPageStats(days, page, pageSize, { siteId, appId, environment }, sort);
   const data = pageStatsQuery.data ?? null;
   const loading = pageStatsQuery.isFetching;
   const rows = useMemo<PageStatsRow[]>(() => (data?.list ?? []).map((item) => ({ ...item, id: item.pagePath })), [data]);
@@ -113,18 +115,19 @@ export default function AnalyticsDwellTab() {
       minWidth: 200,
       render: (value) => renderEllipsis(String(value)),
     },
-    { title: '访问次数', dataIndex: 'visits', width: 120, align: 'right', render: (value) => numberText(Number(value)) },
+    { title: '访问次数', dataIndex: 'visits', width: 128, align: 'right', ...sortColumn('visits'), render: (value) => numberText(Number(value)) },
     {
       title: '平均停留',
       align: 'right',
       dataIndex: 'avgMs',
-      width: 130,
+      width: 132,
+      ...sortColumn('avgMs'),
       render: (_value, record) => (
         <Typography.Text strong>{msToReadable(record.avgMs)}</Typography.Text>
       ),
     },
-    { title: '中位数', dataIndex: 'medianMs', width: 120, align: 'right', render: (_value, record) => msToReadable(record.medianMs) },
-    { title: 'P90', dataIndex: 'p90Ms', width: 120, align: 'right', render: (_value, record) => msToReadable(record.p90Ms) },
+    { title: '中位数', dataIndex: 'medianMs', width: 120, align: 'right', ...sortColumn('medianMs'), render: (_value, record) => msToReadable(record.medianMs) },
+    { title: 'P90', dataIndex: 'p90Ms', width: 120, align: 'right', ...sortColumn('p90Ms'), render: (_value, record) => msToReadable(record.p90Ms) },
   ];
 
   return (
@@ -152,6 +155,7 @@ export default function AnalyticsDwellTab() {
         rowKey="id"
         onRefresh={() => void pageStatsQuery.refetch()}
         refreshLoading={loading}
+        onChange={(change) => changeSort(change, resetPage)}
         pagination={buildPagination(data?.total ?? 0)}
       />
     </div>
