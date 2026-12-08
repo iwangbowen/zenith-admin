@@ -129,6 +129,18 @@ export const directorySyncHandlers = [
     let list = [...mockDirectorySyncRuns];
     if (sourceId) list = list.filter((r) => r.sourceId === sourceId);
     if (status) list = list.filter((r) => r.status === status);
+    const sortBy = query.sortBy;
+    if (sortBy === 'startedAt' || sortBy === 'finishedAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * String(va).localeCompare(String(vb)) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
 

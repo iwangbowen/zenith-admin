@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { workflowJobCapabilities, workflowScheduleContract, workflowScheduleRunSchema, type WorkflowScheduleRun, type WorkflowScheduleLaunchPayload } from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
@@ -39,7 +39,11 @@ export async function listScheduleRuns(scheduleId: number, query: QueryOutputOf<
     count: () => db.$count(workflowJobs, where),
     rows: () => withPagination(db.select({ job: workflowJobs, instanceTitle: workflowInstances.title })
       .from(workflowJobs).leftJoin(workflowInstances, eq(workflowInstances.id, workflowJobs.instanceId))
-      .where(where).orderBy(desc(workflowJobs.id)).$dynamic(), page, pageSize),
+      .where(where).orderBy(...(query.sortBy === 'scheduledAt'
+        ? [sql`${query.sortOrder === 'asc' ? asc(sql`(${workflowJobs.payload}->>'scheduledAt')`) : desc(sql`(${workflowJobs.payload}->>'scheduledAt')`)} nulls last`, desc(workflowJobs.id)]
+        : query.sortBy === 'attempts'
+          ? [query.sortOrder === 'asc' ? asc(workflowJobs.attempts) : desc(workflowJobs.attempts), desc(workflowJobs.id)]
+          : [desc(workflowJobs.id)])).$dynamic(), page, pageSize),
     map: (r) => mapRun(r.job, schedule.definitionName ?? null, r.instanceTitle),
   });
 }

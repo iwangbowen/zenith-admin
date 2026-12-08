@@ -27,7 +27,8 @@ import {
 import { confirmDanger } from '@/utils/confirm';
 import { canPreviewFile, fetchManagedFileBlob } from '@/utils/file-utils';
 import { downloadBlob } from '@/utils/download';
-import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { driveShareLinkSortFields } from '@zenith/shared/drive';
 import { nodeDownloadUrl, nodeToManagedFile, roleAtLeast } from '../drive-utils';
 import {
   shareLinkAccessColumn, shareLinkCapabilitiesColumn, shareLinkCopyAction, shareLinkExpireColumn, shareLinkFileColumn, shareLinkStateColumn,
@@ -67,7 +68,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
   const watermark = useDrivePreviewWatermark(useAuth().user);
   const spacesQuery = useMyDriveSpaces();
   const listKey = driveKeys.viewOf(view === 'links' ? 'links' : view);
-  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+  const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<ViewSearch>({ defaults: { keyword: '', spaceId: undefined }, listKey });
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({ keyword: submittedParams.keyword });
@@ -76,6 +77,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
     spaceId: submittedParams.spaceId,
   });
   const baseParams = { page, pageSize, ...filterQuery };
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveShareLinkSortFields);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const shared = useDriveSharedWithMe(baseParams, view === 'shared');
@@ -83,7 +85,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
   const recent = useDriveRecent(baseParams, view === 'recent');
   // 个人视图中只有回收站支持按空间筛选
   const recycle = useDriveRecycle({ page, pageSize, ...recycleFilterQuery }, view === 'recycle');
-  const links = useMyDriveShareLinks(baseParams, view === 'links');
+  const links = useMyDriveShareLinks({ ...baseParams, ...sort }, view === 'links');
 
   const active = view === 'shared' ? shared : view === 'starred' ? starred : view === 'recent' ? recent : view === 'recycle' ? recycle : links;
   const rows = useMemo(() => (active.data?.list ?? []) as AnyNode[] | DriveShareLink[], [active.data?.list]);
@@ -167,8 +169,8 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
     shareLinkFileColumn((l) => onOpenDetail(l.nodeId)),
     shareLinkStateColumn(),
     shareLinkCapabilitiesColumn,
-    shareLinkAccessColumn,
-    shareLinkExpireColumn,
+    { ...shareLinkAccessColumn, dataIndex: 'accessCount', width: 128, ...sortColumn('accessCount') },
+    { ...shareLinkExpireColumn, ...sortColumn('expireAt') },
     createOperationColumn<DriveShareLink>({ width: 150, desktopInlineKeys: ['copy'], actions: (l) => [
       shareLinkCopyAction(l),
       { key: 'node', label: '查看文件', onClick: () => onOpenDetail(l.nodeId) },
@@ -217,6 +219,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
       {view === 'links' ? (
         <ConfigurableTable<DriveShareLink>
           columns={linkColumns}
+          onChange={(change) => changeSort(change, () => setPage(1))}
           {...listTableProps<DriveShareLink>(
             { data: { list: rows as DriveShareLink[], total }, isFetching: active.isFetching, refetch: active.refetch },
             { pagination: buildPagination, empty: <Empty description={VIEW_EMPTY[view]} /> },

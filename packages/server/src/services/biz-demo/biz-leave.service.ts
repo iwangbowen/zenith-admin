@@ -7,7 +7,7 @@ import type { QueryOutputOf, BodyOf } from '@zenith/shared/core';
  * 提交审批时通过 workflow-biz-bridge 发起并关联工作流实例（businessKey = biz_leave + leaveId），
  * 业务数据不进入流程；流程终态由 biz-leave-subscribers 回写本表状态。
  */
-import { and, desc, eq, isNull, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { BizLeave, CreateBizLeaveInput } from '@zenith/shared/biz';
 import { BIZ_LEAVE_STATUSES } from '@zenith/shared/biz';
@@ -111,7 +111,9 @@ export async function listBizLeaves(query: BizLeaveListQuery) {
     pageSize,
     count: () => db.$count(bizLeaves, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(bizLeaves).where(where).orderBy(desc(bizLeaves.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(bizLeaves).where(where).orderBy(...(query.sortBy
+        ? [sql`${query.sortOrder === 'asc' ? asc(bizLeaves[query.sortBy]) : desc(bizLeaves[query.sortBy])} nulls last`, desc(bizLeaves.id)]
+        : [desc(bizLeaves.id)])).$dynamic(), page, pageSize);
       const nameMap = await buildApplicantNameMap(rows.map((r) => r.createdBy));
       return rows.map((r) => mapBizLeave(r, r.createdBy != null ? nameMap.get(r.createdBy) ?? null : null));
     },

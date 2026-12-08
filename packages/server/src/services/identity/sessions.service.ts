@@ -58,6 +58,10 @@ export async function listSessions(q: QueryOutputOf<typeof sessionContract.list>
     sessions = sessions.filter((s) => s.username.includes(keyword) || s.nickname.includes(keyword) || s.ip.includes(keyword));
   }
   if (client) sessions = sessions.filter((s) => (s.client ?? 'web') === client);
+  if (q.sortBy) {
+    const direction = q.sortOrder === 'asc' ? 1 : -1;
+    sessions = [...sessions].sort((a, b) => direction * (a[q.sortBy].getTime() - b[q.sortBy].getTime()) || a.tokenId.localeCompare(b.tokenId));
+  }
   const departmentByUserId = new Map<number, string | null>();
   const userIds = [...new Set(sessions.map((s) => s.userId))];
   if (userIds.length > 0) {

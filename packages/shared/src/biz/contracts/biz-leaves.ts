@@ -31,7 +31,11 @@ export type BizLeave = z.infer<typeof bizLeaveSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const bizLeaveSortFields = ['startDate', 'days', 'createdAt'] as const;
+
 export const bizLeaveListQuery = paginationQuery.extend({
+  sortBy: z.enum(bizLeaveSortFields).optional().meta({ description: '排序字段，默认按请假单倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('请假单号 / 事由'),
   status: queryEnum(BIZ_LEAVE_STATUSES, '按业务状态过滤'),
 });

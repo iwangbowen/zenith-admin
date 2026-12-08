@@ -831,6 +831,18 @@ const shareLinkHandlers = [
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(l) => l.nodeName, (l) => l.remark]);
     if (query.state) list = list.filter((l) => l.state === query.state);
     if (query.kind) list = list.filter((l) => l.kind === query.kind);
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   mock(driveShareLinkContract.accessLogs, ({ params, ok, paginate }) =>
@@ -1196,6 +1208,18 @@ const adminHandlers = [
     let list = mockDriveShareLinks.map(withState);
     if (query.keyword) list = filterByKeyword(list, query.keyword, [(l) => l.nodeName, (l) => l.remark, (l) => l.createdByName]);
     if (query.state) list = list.filter((l) => l.state === query.state);
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
   mock(driveAdminContract.revokeShareLink, ({ params, ok }) => (revokeShareLink(params.id) ? ok(null, '已撤销') : notFound('外链不存在', { status: 404 }))),

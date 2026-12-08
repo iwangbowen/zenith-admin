@@ -53,13 +53,20 @@ export const workflowScheduleListQuery = paginationQuery.extend({
   status: entityStatusQuery,
 });
 
+export const workflowScheduleRunSortFields = ['scheduledAt', 'attempts'] as const;
+
+export const workflowScheduleRunListQuery = paginationQuery.extend({
+  sortBy: z.enum(workflowScheduleRunSortFields).optional().meta({ description: '排序字段，默认按执行记录倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+});
+
 export const workflowScheduleContract = defineContract('/api/workflows/schedules', {
   list: op.get('/', { access: { permission: 'workflow:schedule:list' }, query: workflowScheduleListQuery, response: paginated(workflowScheduleSchema), summary: '定时发起规则列表' }),
   create: op.post('/', { access: { permission: 'workflow:schedule:create' }, audit: '新建定时发起', body: createWorkflowScheduleSchema, response: workflowScheduleSchema, summary: '新建定时发起' }),
   update: op.put('/{id}', { access: { permission: 'workflow:schedule:edit' }, audit: '更新定时发起', params: idParam, body: updateWorkflowScheduleSchema, response: workflowScheduleSchema, summary: '更新定时发起' }),
   remove: op.delete('/{id}', { access: { permission: 'workflow:schedule:delete' }, audit: '删除定时发起', params: idParam, summary: '删除定时发起' }),
   run: op.post('/{id}/run', { access: { permission: 'workflow:schedule:edit' }, audit: '手动触发定时发起', params: idParam, response: workflowScheduleSchema, summary: '立即执行一次' }),
-  runs: op.get('/{id}/runs', { access: { permission: 'workflow:schedule:list' }, params: idParam, query: paginationQuery, response: paginated(workflowScheduleRunSchema), summary: '定时发起周期与执行状态' }),
+  runs: op.get('/{id}/runs', { access: { permission: 'workflow:schedule:list' }, params: idParam, query: workflowScheduleRunListQuery, response: paginated(workflowScheduleRunSchema), summary: '定时发起周期与执行状态' }),
   runDetail: op.get('/{id}/runs/{jobId}', { access: { permission: 'workflow:schedule:list' }, params: scheduleRunParam, response: workflowScheduleRunDetailSchema, summary: '定时周期执行尝试与实例' }),
   retryRun: op.post('/{id}/runs/{jobId}/retry', { access: { permission: 'workflow:schedule:edit' }, audit: '补发原定时周期', params: scheduleRunParam, response: workflowScheduleRunDetailSchema, summary: '按原周期重试或补发' }),
 }, { auditModule: '工作流管理', tags: ['WorkflowSchedules'] });

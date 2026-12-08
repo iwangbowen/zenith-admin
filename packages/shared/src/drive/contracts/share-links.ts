@@ -75,7 +75,11 @@ export const driveShareShortLinkSchema = z.object({
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const driveShareLinkSortFields = ['createdAt', 'expireAt', 'accessCount', 'downloadCount'] as const;
+
 export const driveShareLinkListQuery = paginationQuery.extend({
+  sortBy: z.enum(driveShareLinkSortFields).optional().meta({ description: '排序字段，默认按外链 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   spaceId: idQuery(),
   kind: queryEnum(DRIVE_SHARE_KINDS),

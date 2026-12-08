@@ -5,7 +5,8 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { DateRangeFilter, FilterSelect, StatusSelect } from '@/components/search-filters';
-import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis, EMPTY_PLACEHOLDER, useServerTableSort } from '@/utils/table-columns';
+import { directorySyncRunSortFields } from '@zenith/shared/identity';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch, useManualSearchLoading } from '@/hooks/useListSearch';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
@@ -65,10 +66,11 @@ export default function DirectorySyncLogsPage() {
   const { hasPermission } = usePermission();
 
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, setPage, buildPagination,
     bind, submittedParams, searchVersion,
     handleSearch, handleReset, applySearch,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: directorySyncRunKeys.lists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(directorySyncRunSortFields);
   useListDeepLink(['status'], (params) => applySearch({ ...defaultSearchParams, status: enumValueOf(DIRECTORY_SYNC_RUN_STATUSES, params.status) }));
 
   const listQuery = useDirectorySyncRunList({
@@ -76,6 +78,7 @@ export default function DirectorySyncLogsPage() {
     pageSize,
     sourceId: submittedParams.sourceId,
     status: enumValueOf(DIRECTORY_SYNC_RUN_STATUSES, submittedParams.status),
+    ...sort,
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
   const manualLoading = useManualSearchLoading(searchVersion, listQuery.isFetching);
@@ -147,8 +150,8 @@ export default function DirectorySyncLogsPage() {
         </span>
       ),
     },
-    dateTimeColumn('开始时间', 'startedAt'),
-    dateTimeColumn('结束时间', 'finishedAt'),
+    { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
+    { ...dateTimeColumn('结束时间', 'finishedAt'), ...sortColumn('finishedAt') },
     {
       title: '状态', dataIndex: 'status', width: 100, fixed: 'right',
       render: (_: unknown, r: DirectorySyncRun) => (
@@ -222,6 +225,7 @@ export default function DirectorySyncLogsPage() {
 
       <ConfigurableTable<DirectorySyncRun>
         columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, {
           pagination: buildPagination,
           empty: '暂无同步记录',

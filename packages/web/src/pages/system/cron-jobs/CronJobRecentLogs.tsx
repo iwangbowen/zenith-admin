@@ -1,7 +1,7 @@
 import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { CronJobLog, CronRunStatus, CronRunTrigger } from '@zenith/shared/platform';
-import { CRON_RUN_STATUSES, CRON_RUN_STATUS_OPTIONS, CRON_RUN_TRIGGERS, CRON_RUN_TRIGGER_LABELS, CRON_RUN_TRIGGER_OPTIONS } from '@zenith/shared/platform';
+import { CRON_RUN_STATUSES, CRON_RUN_STATUS_OPTIONS, CRON_RUN_TRIGGERS, CRON_RUN_TRIGGER_LABELS, CRON_RUN_TRIGGER_OPTIONS, cronJobLogSortFields } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -10,7 +10,7 @@ import type { UseListSearchReturn } from '@/hooks/useListSearch';
 import { useCronJobAllLogs } from '@/hooks/queries/cron-jobs';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { formatDurationMs } from '@/utils/format';
-import { DATE_TIME_COLUMN_WIDTH, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { DATE_TIME_COLUMN_WIDTH, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { RelativeTime, TRIGGER_TAG, statusMeta, type RecentLogsSearchParams } from './cron-dashboard-shared';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
@@ -25,6 +25,7 @@ interface Props {
 /** 执行记录：可按状态 / 任务 / 关键字 / 时间筛选的分页表 */
 export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props) {
   const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } = search;
+  const { sort, sortColumn, changeSort } = useServerTableSort(cronJobLogSortFields, { defaultSort: { sortBy: 'startedAt', sortOrder: 'desc' } });
   const query = useFilterQuery({
     page,
     pageSize,
@@ -32,6 +33,7 @@ export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props
     status: submittedParams.status,
     trigger: submittedParams.trigger,
     jobId: submittedParams.jobId,
+    ...sort,
     ...formatDateTimeRangeForApi(submittedParams.range),
   });
   const logsQuery = useCronJobAllLogs(query);
@@ -40,6 +42,7 @@ export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props
     {
       // 复合列：精确时刻 + 相对时间
       title: '开始时间', dataIndex: 'startedAt', width: DATE_TIME_COLUMN_WIDTH,
+      ...sortColumn('startedAt'),
       render: (v: string) => (
         <div className="cron-cell">
           <span>{v}</span>
@@ -73,18 +76,20 @@ export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props
       ),
     },
     {
-      title: '耗时', dataIndex: 'durationMs', width: 96, align: 'right',
+      title: '耗时', dataIndex: 'durationMs', width: 104, align: 'right',
+      ...sortColumn('durationMs'),
       render: (v: number | null, r: CronJobLog) => (r.status === 'running' ? <span style={{ color: 'var(--semi-color-text-2)' }}>运行中</span> : formatDurationMs(v)),
     },
     {
-      title: '调度延迟', dataIndex: 'latencyMs', width: 100, align: 'right',
+      title: '调度延迟', dataIndex: 'latencyMs', width: 116, align: 'right',
+      ...sortColumn('latencyMs'),
       render: (v: number | null, r: CronJobLog) => (
         <span title={r.scheduledAt ? `计划 ${r.scheduledAt}` : undefined} style={v != null && v >= 10_000 ? { color: 'var(--semi-color-warning)' } : undefined}>
           {formatDurationMs(v == null ? null : Math.max(v, 0))}
         </span>
       ),
     },
-    dateTimeColumn('结束时间', 'endedAt'),
+    { ...dateTimeColumn('结束时间', 'endedAt'), ...sortColumn('endedAt') },
     {
       title: '节点', dataIndex: 'nodeId', width: 150,
       render: (v: string | null) => <span className="cron-mono" style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>{renderEllipsis(v)}</span>,
@@ -116,6 +121,7 @@ export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props
       <ConfigurableTable<CronJobLog>
         columnSettingsKey="cron-jobs-recent-logs"
         columns={columns}
+        onChange={(change) => changeSort(change, () => search.setPage(1))}
         {...listTableProps(logsQuery, { pagination: buildPagination, empty: '暂无执行记录' })}
       />
     </>

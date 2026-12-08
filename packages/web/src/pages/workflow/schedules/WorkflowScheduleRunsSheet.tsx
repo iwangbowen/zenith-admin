@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Empty, Modal, SideSheet, Space, Spin, Tag, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS, type WorkflowSchedule, type WorkflowScheduleRun } from '@zenith/shared/workflow';
+import { WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS, workflowScheduleRunSortFields, type WorkflowSchedule, type WorkflowScheduleRun } from '@zenith/shared/workflow';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import DateTimeText from '@/components/DateTimeText';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -12,25 +12,26 @@ import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceD
 import { usePermission } from '@/hooks/usePermission';
 import { usePagination } from '@/hooks/usePagination';
 import { useRetryWorkflowScheduleRun, useWorkflowScheduleRunDetail, useWorkflowScheduleRuns } from '@/hooks/queries/workflow-schedules';
-import { dateTimeColumn } from '@/utils/table-columns';
+import { dateTimeColumn, useServerTableSort } from '@/utils/table-columns';
 import { WORKFLOW_JOB_STATUS_META } from '../monitor/constants';
 
 export default function WorkflowScheduleRunsSheet({ schedule, onClose }: Readonly<{ schedule: WorkflowSchedule; onClose: () => void }>) {
   const pagination = usePagination({ pageSize: 20, resetKey: schedule.id });
-  const runs = useWorkflowScheduleRuns(schedule.id, { page: pagination.page, pageSize: pagination.pageSize });
+  const { sort, sortColumn, changeSort } = useServerTableSort(workflowScheduleRunSortFields);
+  const runs = useWorkflowScheduleRuns(schedule.id, { page: pagination.page, pageSize: pagination.pageSize, ...sort });
   const [selectedRun, setSelectedRun] = useState<number | null>(null);
   const [instanceId, setInstanceId] = useState<number | null>(null);
   const detail = useWorkflowScheduleRunDetail(schedule.id, selectedRun);
   const retry = useRetryWorkflowScheduleRun();
   const { hasPermission } = usePermission();
   const columns: ColumnProps<WorkflowScheduleRun>[] = [
-    dateTimeColumn('计划周期', 'scheduledAt'),
+    { ...dateTimeColumn('计划周期', 'scheduledAt'), ...sortColumn('scheduledAt') },
     { title: '触发方式', dataIndex: 'trigger', width: 100, render: (value: WorkflowScheduleRun['trigger']) => WORKFLOW_SCHEDULE_RUN_TRIGGER_LABELS[value] },
     { title: '执行状态', dataIndex: 'status', width: 110, render: (status: WorkflowScheduleRun['status'], run) => {
       const meta = WORKFLOW_JOB_STATUS_META[status];
       return <Tag color={meta.color} size="small">{status === 'pending' && run.attempts > 0 ? '等待重试' : meta.text}</Tag>;
     } },
-    { title: '尝试', dataIndex: 'attempts', width: 75, render: (value: number, run) => `${value}/${run.maxAttempts}` },
+    { title: '尝试', dataIndex: 'attempts', width: 104, ...sortColumn('attempts'), render: (value: number, run) => `${value}/${run.maxAttempts}` },
     { title: '下次尝试', dataIndex: 'runAt', width: 180, render: (value: string, run) => run.status === 'pending' ? <DateTimeText value={value} /> : '—' },
     { title: '审批实例', dataIndex: 'instanceTitle', minWidth: 220, render: (_value, run) => (
       <WorkflowInstanceCell instanceId={run.instanceId} title={run.instanceTitle ?? (typeof run.payload.title === 'string' ? run.payload.title : null)}
@@ -56,7 +57,7 @@ export default function WorkflowScheduleRunsSheet({ schedule, onClose }: Readonl
           <RefreshButton onClick={() => void runs.refetch()} loading={runs.isFetching} />
         </Space>
         {runs.data?.total === 0 ? <Empty description="暂无执行记录，定时触发或立即执行后在这里查看" style={{ marginTop: 64 }} /> : (
-          <ConfigurableTable<WorkflowScheduleRun> columns={columns} {...listTableProps(runs, { pagination: pagination.buildPagination, loadingMode: 'initial' })} />
+          <ConfigurableTable<WorkflowScheduleRun> columns={columns} onChange={(change) => changeSort(change, pagination.resetPage)} {...listTableProps(runs, { pagination: pagination.buildPagination, loadingMode: 'initial' })} />
         )}
       </SideSheet>
       <SideSheet visible={selectedRun !== null} title="周期执行尝试" onCancel={() => setSelectedRun(null)} width={620} closeOnEsc>

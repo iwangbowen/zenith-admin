@@ -259,7 +259,11 @@ export const cronJobListQuery = paginationQuery.extend({
   status: entityStatusQuery,
 });
 
+export const cronJobLogSortFields = ['startedAt', 'endedAt', 'durationMs', 'latencyMs'] as const;
+
 export const cronJobLogListQuery = paginationQuery.extend({
+  sortBy: z.enum(cronJobLogSortFields).optional().meta({ description: '排序字段，默认按开始时间倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   jobId: idQuery(),
   status: queryEnum(CRON_RUN_STATUSES, '按执行状态筛选'),
   trigger: queryEnum(CRON_RUN_TRIGGERS, '按触发方式筛选'),

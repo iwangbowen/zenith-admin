@@ -1,6 +1,6 @@
 import { buildListResult, listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
-import { eq, and, desc, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { asc, eq, and, desc, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { CronExpressionParser } from 'cron-parser';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type {
@@ -161,7 +161,9 @@ export async function listAllCronJobLogs(q: QueryOutputOf<typeof cronJobContract
     pageSize,
     table: cronJobLogs,
     where,
-    orderBy: [desc(cronJobLogs.startedAt)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(cronJobLogs[q.sortBy]) : desc(cronJobLogs[q.sortBy])} nulls last`, desc(cronJobLogs.id)]
+      : [desc(cronJobLogs.startedAt), desc(cronJobLogs.id)],
     map: mapLog,
   });
 }

@@ -13,6 +13,11 @@ export const sessionsHandlers = [
       if (keyword && !includesKeyword(keyword, s.username, s.nickname, s.ip)) return false;
       return true;
     });
+    const sortBy = query.sortBy;
+    if (sortBy === 'loginAt' || sortBy === 'lastActiveAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => direction * String(a[sortBy]).localeCompare(String(b[sortBy])) || a.tokenId.localeCompare(b.tokenId));
+    }
     return ok(paginate(list));
   }),
 

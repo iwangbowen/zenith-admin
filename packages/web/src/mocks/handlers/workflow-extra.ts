@@ -702,10 +702,16 @@ export const workflowExtraHandlers = [
     createScheduleRun(s);
     return ok(s, '已加入执行队列');
   }),
-  mock(workflowScheduleContract.runs, ({ params, ok, paginate }) => {
+  mock(workflowScheduleContract.runs, ({ params, query, ok, paginate }) => {
     requireItem(mockSchedules, params.id, '定时规则不存在');
     const runs = mockScheduleRuns.filter((r) => r.scheduleId === params.id);
     runs.forEach(observeScheduleRun);
+    const sortBy = query.sortBy;
+    if (sortBy === 'scheduledAt' || sortBy === 'attempts') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      runs.sort((a, b) => direction * (sortBy === 'attempts' ? a.attempts - b.attempts : String(a.scheduledAt).localeCompare(String(b.scheduledAt))) || b.id - a.id);
+      return ok(paginate(runs));
+    }
     return ok(paginate([...runs].reverse()));
   }),
   mock(workflowScheduleContract.runDetail, ({ params, ok }) => {

@@ -32,6 +32,18 @@ export const cronJobsHandlers = [
         && matchesFilter(l.status, query.status)
         && (from == null || l.ts >= from)
         && (to == null || l.ts <= to));
+    const sortBy = query.sortBy;
+    if (sortBy === 'startedAt' || sortBy === 'endedAt' || sortBy === 'durationMs' || sortBy === 'latencyMs') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = sortBy === 'startedAt' ? a.ts : a[sortBy];
+        const vb = sortBy === 'startedAt' ? b.ts : b[sortBy];
+        if (va == null && vb == null) return b.ts - a.ts;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.ts - a.ts;
+      });
+    }
     return ok(paginate(list));
   }),
 

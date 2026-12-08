@@ -236,21 +236,23 @@ async function buildShareWhere(q: ShareLinkListFilter, extra?: SQL): Promise<SQL
   );
 }
 
-async function paginateShares(where: SQL | undefined, page: number, pageSize: number) {
+async function paginateShares(where: SQL | undefined, page: number, pageSize: number, sortBy?: string, sortOrder?: string) {
   return buildListResult({
     page,
     pageSize,
     count: () => db.$count(driveShareLinks, where),
     rows: async () => {
-      const rows = await withPagination(db.select().from(driveShareLinks).where(where).orderBy(desc(driveShareLinks.id)).$dynamic(), page, pageSize);
+      const rows = await withPagination(db.select().from(driveShareLinks).where(where).orderBy(...(sortBy
+        ? [sql`${sortOrder === 'asc' ? asc(driveShareLinks[sortBy as 'createdAt' | 'expireAt' | 'accessCount' | 'downloadCount']) : desc(driveShareLinks[sortBy as 'createdAt' | 'expireAt' | 'accessCount' | 'downloadCount'])} nulls last`, desc(driveShareLinks.id)]
+        : [desc(driveShareLinks.id)])).$dynamic(), page, pageSize);
       return mapShareLinks(rows);
     },
   });
 }
 
 export async function listMyShareLinks(q: QueryOutputOf<typeof driveShareLinkContract.list>) {
-  const { page, pageSize } = q;
-  return paginateShares(await buildShareWhere({ ...q, createdBy: currentUserId() }), page, pageSize);
+  const { page, pageSize, sortBy, sortOrder } = q;
+  return paginateShares(await buildShareWhere({ ...q, createdBy: currentUserId() }), page, pageSize, sortBy, sortOrder);
 }
 
 /** 节点的外链（需 viewer，manager 可见全部，其他人只见自己创建的） */
@@ -273,7 +275,7 @@ export async function listShareLinksForAdmin(q: QueryOutputOf<typeof driveAdminC
         .where(inArray(driveNodes.spaceId, db.select({ id: driveSpaces.id }).from(driveSpaces).where(cond))));
     }
   }
-  return paginateShares(await buildShareWhere(q, scope), page, pageSize);
+  return paginateShares(await buildShareWhere(q, scope), page, pageSize, q.sortBy, q.sortOrder);
 }
 
 async function ensureShareEditable(id: number): Promise<{ share: DriveShareLinkRow; node: DriveNodeRow }> {

@@ -3,7 +3,7 @@ import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useNavigate } from 'react-router-dom';
-import { DRIVE_SHARE_LINK_STATE_OPTIONS, type DriveShareLink, type DriveShareLinkState } from '@zenith/shared/drive';
+import { DRIVE_SHARE_LINK_STATE_OPTIONS, driveShareLinkSortFields, type DriveShareLink, type DriveShareLinkState } from '@zenith/shared/drive';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -14,7 +14,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { driveKeys, useAdminRevokeDriveShareLink, useDriveAdminShareLinks, useDriveShareAccessLogs } from '@/hooks/queries/drive';
 import { confirmDanger } from '@/utils/confirm';
 import { formatDateTimeRangeForApi } from '@/utils/date';
-import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import {
   shareLinkAccessColumn, shareLinkCapabilitiesColumn, shareLinkCopyAction, shareLinkExpireColumn, shareLinkFileColumn, shareLinkStateColumn,
 } from '../drive-share-link-columns';
@@ -52,15 +52,16 @@ function AccessLogsModal({ link, onClose }: { readonly link: DriveShareLink | nu
 export default function DriveAdminShareLinksPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const { page, pageSize, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
+  const { page, pageSize, setPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
     useListSearch<SearchParams>({ defaults: { keyword: '', state: undefined, timeRange: null }, listKey: driveKeys.adminShareLinksPrefix });
+  const { sort, sortColumn, changeSort } = useServerTableSort(driveShareLinkSortFields);
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,
     state: submittedParams.state,
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
-  const query = useDriveAdminShareLinks({ page, pageSize, ...filterQuery });
+  const query = useDriveAdminShareLinks({ page, pageSize, ...filterQuery, ...sort });
   const revoke = useAdminRevokeDriveShareLink();
   const [logsOf, setLogsOf] = useState<DriveShareLink | null>(null);
 
@@ -69,9 +70,9 @@ export default function DriveAdminShareLinksPage() {
     shareLinkFileColumn((l) => navigate(`/drive?space=${l.spaceId}`)),
     { title: '分享人', dataIndex: 'createdByName', width: 110, render: renderEllipsis },
     shareLinkCapabilitiesColumn,
-    shareLinkAccessColumn,
+    { ...shareLinkAccessColumn, dataIndex: 'accessCount', width: 128, ...sortColumn('accessCount') },
     { title: '备注', dataIndex: 'remark', width: 140, render: renderEllipsis },
-    shareLinkExpireColumn,
+    { ...shareLinkExpireColumn, ...sortColumn('expireAt') },
     shareLinkStateColumn({ fixed: 'right' }),
     createOperationColumn<DriveShareLink>({ width: 210, desktopInlineKeys: ['logs', 'revoke'], actions: (l) => [
       { key: 'logs', label: '访问记录', onClick: () => setLogsOf(l) },
@@ -97,6 +98,7 @@ export default function DriveAdminShareLinksPage() {
         filterTitle="外链筛选"
       />
       <ConfigurableTable<DriveShareLink> columns={columns}
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(query, { pagination: buildPagination })}
       />
       <AccessLogsModal link={logsOf} onClose={() => setLogsOf(null)} />

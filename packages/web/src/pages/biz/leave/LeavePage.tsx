@@ -7,14 +7,14 @@ import { useDebouncedValue } from '@tanstack/react-pacer';
 import { Button, Form, Modal, Space, Spin, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import dayjs from 'dayjs';
-import { BIZ_LEAVE_STATUS_LABELS, BIZ_LEAVE_TYPES, bizLeaveContract, type BizLeave, type BizLeaveStatus, type CreateBizLeaveInput } from '@zenith/shared/biz';
+import { BIZ_LEAVE_STATUS_LABELS, BIZ_LEAVE_TYPES, bizLeaveContract, bizLeaveSortFields, type BizLeave, type BizLeaveStatus, type CreateBizLeaveInput } from '@zenith/shared/biz';
 import { enumValueOf } from '@zenith/shared/core';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import WorkflowSideSheet from '@/components/workflow/WorkflowSideSheet';
 import { useDictItems } from '@/hooks/useDictItems';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateRangeValuesForApi } from '@/utils/date';
-import { copyableNoColumn, createdAtColumn, DATE_RANGE_COLUMN_WIDTH, renderEllipsis } from '@/utils/table-columns';
+import { copyableNoColumn, createdAtColumn, DATE_RANGE_COLUMN_WIDTH, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import {
   useBizLeaveList, useBizLeaveRecord, useDeleteBizLeave, useReopenBizLeave,
   useSaveBizLeave, useSubmitBizLeave, useBizLeaveWorkflowPreview, useBizLeaveWorkflowContext,
@@ -64,7 +64,8 @@ export default function LeavePage() {
   const deepLinked = useBizLeaveRecord(deepLinkedId);
   const { hasPermission } = usePermission();
   const { options: leaveTypeOptions, getLabel: getLeaveTypeLabel } = useDictItems('leave_type');
-  const page = useListPage({ contract: bizLeaveContract, useList: useBizLeaveList, table: { loadingMode: 'initial' } });
+  const { sort, sortColumn, changeSort } = useServerTableSort(bizLeaveSortFields);
+  const page = useListPage({ contract: bizLeaveContract, useList: useBizLeaveList, extraQuery: sort, table: { loadingMode: 'initial' } });
   useListDeepLink(['keyword'], (params) => page.applySearch({ keyword: params.keyword ?? '', status: undefined }));
   const saveMutation = useSaveBizLeave();
   const submitMutation = useSubmitBizLeave();
@@ -154,11 +155,11 @@ export default function LeavePage() {
     entityRelationColumn<BizLeave>('biz.leave'),
     copyableNoColumn<BizLeave>('请假单号', 'leaveNo', { width: 230 }),
     { title: '请假类型', dataIndex: 'leaveType', width: 110, render: (v: string) => getLeaveTypeLabel(v) },
-    { title: '日期', key: 'dateRange', width: DATE_RANGE_COLUMN_WIDTH,
+    { title: '日期', dataIndex: 'startDate', width: DATE_RANGE_COLUMN_WIDTH, ...sortColumn('startDate'),
       render: (_: unknown, record: BizLeave) => <span style={{ whiteSpace: 'nowrap' }}>{record.startDate} ~ {record.endDate}</span> },
-    { title: '天数', dataIndex: 'days', width: 90, align: 'right', render: (v: number) => `${v} 天` },
+    { title: '天数', dataIndex: 'days', width: 104, align: 'right', ...sortColumn('days'), render: (v: number) => `${v} 天` },
     { title: '事由', dataIndex: 'reason', render: renderEllipsis },
-    createdAtColumn as ColumnProps<BizLeave>,
+    { ...(createdAtColumn as ColumnProps<BizLeave>), ...sortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 110, fixed: 'right', render: (v: BizLeaveStatus) => <Tag color={STATUS_COLORS[v]}>{BIZ_LEAVE_STATUS_LABELS[v]}</Tag> },
     operationColumn,
   ];
@@ -185,7 +186,7 @@ export default function LeavePage() {
   return (
     <div className="page-container">
       <ListSearchToolbar page={page} filters={['keyword', 'status']} create={<CreateButton onClick={openCreate}>新建请假</CreateButton>} />
-      <ConfigurableTable<BizLeave> columns={columns} columnSettingsKey="biz-leave" {...page.tableProps} />
+      <ConfigurableTable<BizLeave> columns={columns} columnSettingsKey="biz-leave" onChange={(change) => changeSort(change, page.resetPage)} {...page.tableProps} />
       <WorkflowSideSheet title={canEdit ? (editing ? '编辑请假单' : '新建请假单') : '请假详情'}
         visible={modal.visible} onCancel={modal.close} variant="split"
         footerLeft={instanceId && canOpenWorkflow

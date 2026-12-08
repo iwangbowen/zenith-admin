@@ -27,7 +27,11 @@ export type OnlineSession = z.infer<typeof onlineSessionSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const onlineSessionSortFields = ['loginAt', 'lastActiveAt'] as const;
+
 export const sessionListQuery = paginationQuery.extend({
+  sortBy: z.enum(onlineSessionSortFields).optional().meta({ description: '排序字段，默认按登录顺序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery('用户名 / 昵称 / IP '),
   client: queryEnum(SESSION_CLIENT_KINDS, { description: '登录终端；空 = 全部', options: SESSION_CLIENT_KIND_OPTIONS }),
 });

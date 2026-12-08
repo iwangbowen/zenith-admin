@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { RadioGroup, Radio, Space, Toast, Typography } from '@douyinfe/semi-ui';
-import { sessionContract, type OnlineSession } from '@zenith/shared/identity';
+import { onlineSessionSortFields, sessionContract, type OnlineSession } from '@zenith/shared/identity';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
@@ -9,16 +9,18 @@ import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagL
 import { ListSearchToolbar } from '@/components/list-page';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { SessionClientTag } from '@/components/SessionClientTag';
-import { copyableNoColumn, dateTimeColumn, renderEllipsis } from '../../../utils/table-columns';
+import { copyableNoColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
 import { useForceLogoutSession, useForceLogoutUserSessions, useSessionList } from '@/hooks/queries/sessions';
 import { confirmDanger } from '@/utils/confirm';
 import { useListPage } from '@/hooks/useListPage';
 
 export default function OnlineSessionsPage() {
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(onlineSessionSortFields);
   const page = useListPage({
     contract: sessionContract,
     useList: useSessionList,
+    extraQuery: sort,
     table: { rowKey: 'tokenId', empty: '暂无在线用户' },
   });
   const { tableProps } = page;
@@ -95,8 +97,8 @@ export default function OnlineSessionsPage() {
     { title: '登录地点', dataIndex: 'location', width: 180, render: renderEllipsis },
     { title: '浏览器', dataIndex: 'browser', width: 160, render: renderEllipsis },
     { title: '操作系统', dataIndex: 'os', width: 160, render: renderEllipsis },
-    dateTimeColumn('登录时间', 'loginAt'),
-    dateTimeColumn('最近活跃', 'lastActiveAt'),
+    { ...dateTimeColumn('登录时间', 'loginAt'), ...sortColumn('loginAt') },
+    { ...dateTimeColumn('最近活跃', 'lastActiveAt'), ...sortColumn('lastActiveAt') },
     createOperationColumn<OnlineSession>({
       width: 120,
       actions: (record) => [
@@ -121,6 +123,7 @@ export default function OnlineSessionsPage() {
 
       <ConfigurableTable<OnlineSession>
         columns={columns}
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
     </div>

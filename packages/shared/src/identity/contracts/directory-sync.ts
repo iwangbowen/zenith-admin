@@ -167,7 +167,11 @@ export const directorySyncSourceContract = defineContract('/api/directory-sync/s
 
 // ─── 契约：同步记录 / 冲突 ───────────────────────────────────────────────────
 
+export const directorySyncRunSortFields = ['startedAt', 'finishedAt'] as const;
+
 export const directorySyncRunListQuery = paginationQuery.extend({
+  sortBy: z.enum(directorySyncRunSortFields).optional().meta({ description: '排序字段，默认按同步记录倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   sourceId: idQuery(),
   status: queryEnum(DIRECTORY_SYNC_RUN_STATUSES),
   ...dateRangeQuery('开始时间'),

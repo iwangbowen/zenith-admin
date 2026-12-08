@@ -19,6 +19,15 @@ export const bizLeaveHandlers = [
     let list = [...mockBizLeaves].sort((a, b) => b.id - a.id);
     if (query.status) list = list.filter((l) => l.status === query.status);
     if (keyword) list = filterByKeyword(list, keyword, [(l) => l.leaveNo, (l) => l.reason], { caseInsensitive: true });
+    const sortBy = query.sortBy;
+    if (sortBy === 'startDate' || sortBy === 'days' || sortBy === 'createdAt') {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(list));
   }),
 

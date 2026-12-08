@@ -1,7 +1,7 @@
 import { buildListResult, listRows } from '../../lib/list-query';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import crypto from 'node:crypto';
 import { db } from '../../db';
@@ -336,7 +336,9 @@ export async function listDirectorySyncRuns(q: QueryOutputOf<typeof directorySyn
     rows: () => db.query.directorySyncRuns.findMany({
       where,
       with: { source: { columns: { name: true } } },
-      orderBy: desc(directorySyncRuns.id),
+      orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(directorySyncRuns[q.sortBy]) : desc(directorySyncRuns[q.sortBy])} nulls last`, desc(directorySyncRuns.id)]
+        : [desc(directorySyncRuns.id)],
       limit: pageSize,
       offset: pageOffset(page, pageSize),
     }),
