@@ -16,6 +16,7 @@ import type { PaymentReportGroupBy, PaymentReportRow } from '@zenith/shared/paym
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { DateRangeFilter } from '@/components/search-filters';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { numberSorter, textSorter } from '@/utils/table-sorters';
 
 const yuan = formatYuan;
 const groupByOptions = PAYMENT_REPORT_GROUP_BY_OPTIONS;
@@ -150,18 +151,18 @@ export default function PaymentReportsPage() {
 
   const showCompareCols = Boolean(prev);
   const columns: ColumnProps<PaymentReportRow>[] = [
-    { title: PAYMENT_REPORT_GROUP_BY_LABELS[summary?.groupBy ?? 'day'], dataIndex: 'label', width: 160 },
-    { title: '收款', dataIndex: 'gross', width: 130, align: 'right', render: (v: number) => yuan(v) },
-    { title: '手续费', dataIndex: 'fee', width: 120, align: 'right', render: (v: number) => yuan(v) },
-    { title: '退款', dataIndex: 'refund', width: 120, align: 'right', render: (v: number) => yuan(v) },
-    { title: '分账', dataIndex: 'sharing', width: 120, align: 'right', render: (v: number) => yuan(v ?? 0) },
-    { title: '净额', dataIndex: 'net', width: 130, align: 'right', render: (v: number) => yuan(v) },
-    { title: '成功笔数', dataIndex: 'count', width: 100, align: 'right' },
-    { title: '笔均', dataIndex: 'avg', width: 110, align: 'right', render: (_: unknown, r: PaymentReportRow) => (r.count > 0 ? yuan(Math.round(r.gross / r.count)) : EMPTY_PLACEHOLDER) },
-    { title: '退款率', dataIndex: 'refundRate', width: 100, align: 'right', render: (_: unknown, r: PaymentReportRow) => (r.gross > 0 ? `${((r.refund / r.gross) * 100).toFixed(1)}%` : EMPTY_PLACEHOLDER) },
+    { title: PAYMENT_REPORT_GROUP_BY_LABELS[summary?.groupBy ?? 'day'], dataIndex: 'label', width: 160, sorter: textSorter((r) => r.label) },
+    { title: '收款', dataIndex: 'gross', width: 130, align: 'right', sorter: numberSorter((r) => r.gross), render: (v: number) => yuan(v) },
+    { title: '手续费', dataIndex: 'fee', width: 120, align: 'right', sorter: numberSorter((r) => r.fee), render: (v: number) => yuan(v) },
+    { title: '退款', dataIndex: 'refund', width: 120, align: 'right', sorter: numberSorter((r) => r.refund), render: (v: number) => yuan(v) },
+    { title: '分账', dataIndex: 'sharing', width: 120, align: 'right', sorter: numberSorter((r) => r.sharing), render: (v: number) => yuan(v ?? 0) },
+    { title: '净额', dataIndex: 'net', width: 130, align: 'right', sorter: numberSorter((r) => r.net), render: (v: number) => yuan(v) },
+    { title: '成功笔数', dataIndex: 'count', width: 124, align: 'right', sorter: numberSorter((r) => r.count) },
+    { title: '笔均', dataIndex: 'avg', width: 110, align: 'right', sorter: numberSorter((r) => (r.count > 0 ? r.gross / r.count : null)), render: (_: unknown, r: PaymentReportRow) => (r.count > 0 ? yuan(Math.round(r.gross / r.count)) : EMPTY_PLACEHOLDER) },
+    { title: '退款率', dataIndex: 'refundRate', width: 110, align: 'right', sorter: numberSorter((r) => (r.gross > 0 ? r.refund / r.gross : null)), render: (_: unknown, r: PaymentReportRow) => (r.gross > 0 ? `${((r.refund / r.gross) * 100).toFixed(1)}%` : EMPTY_PLACEHOLDER) },
     ...(showCompareCols ? [
-      { title: '收款环比', dataIndex: 'grossDelta', width: 110, align: 'right' as const, render: (_: unknown, r: PaymentReportRow) => <DeltaText cur={r.gross} prev={prevRowMap.get(r.key)?.gross} /> },
-      { title: '净额环比', dataIndex: 'netDelta', width: 110, align: 'right' as const, render: (_: unknown, r: PaymentReportRow) => <DeltaText cur={r.net} prev={prevRowMap.get(r.key)?.net} /> },
+      { title: '收款环比', dataIndex: 'grossDelta', width: 124, align: 'right' as const, sorter: numberSorter((r: PaymentReportRow) => calcDelta(r.gross, prevRowMap.get(r.key)?.gross)), render: (_: unknown, r: PaymentReportRow) => <DeltaText cur={r.gross} prev={prevRowMap.get(r.key)?.gross} /> },
+      { title: '净额环比', dataIndex: 'netDelta', width: 124, align: 'right' as const, sorter: numberSorter((r: PaymentReportRow) => calcDelta(r.net, prevRowMap.get(r.key)?.net)), render: (_: unknown, r: PaymentReportRow) => <DeltaText cur={r.net} prev={prevRowMap.get(r.key)?.net} /> },
     ] : []),
   ];
 

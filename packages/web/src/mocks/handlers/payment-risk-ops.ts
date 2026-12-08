@@ -53,6 +53,19 @@ export const paymentRiskOpsHandlers = [
       matchesFilter(h.action, query.action) && matchesFilter(h.dimension, query.dimension) && matchesFilter(h.channel, query.channel) &&
       withinDateRange(h.createdAt, query.startTime, query.endTime),
     );
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+      return ok(paginate(filtered));
+    }
     return ok(paginate([...filtered].sort((a, b) => b.id - a.id)));
   }),
   mock(paymentRiskOpsContract.hitDetail, ({ params, ok }) => ok(requireItem(hits, params.id, '风控命中记录不存在'))),

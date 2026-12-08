@@ -78,7 +78,11 @@ export const paymentChannelDiagnosticsSchema = z.object({
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentChannelSortFields = ['name', 'createdAt'] as const;
+
 export const paymentChannelListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentChannelSortFields).optional().meta({ description: '排序字段，默认按配置 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: entityStatusQuery,

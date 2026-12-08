@@ -8,7 +8,8 @@ import { Plus } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { paymentSharingOrderSortFields, paymentSharingReceiverSortFields } from '@zenith/shared/payment';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -64,11 +65,14 @@ export default function PaymentSharingPage() {
 
   // ── 接收方 / 分账单 / 冲正记录：三组独立的搜索 + 分页 ──
   const defaultSearchParams: { keyword: string } = { keyword: '' };
+  const { sort: receiverSort, sortColumn: receiverSortColumn, changeSort: changeReceiverSort } = useServerTableSort(paymentSharingReceiverSortFields);
+  const { sort: orderSort, sortColumn: orderSortColumn, changeSort: changeOrderSort } = useServerTableSort(paymentSharingOrderSortFields);
   const receiverSearch = useListPage({
     defaults: defaultSearchParams,
     listKey: paymentSharingKeys.receiverLists,
     useList: usePaymentSharingReceivers,
     toQuery: (s) => ({ keyword: s.keyword }),
+    extraQuery: receiverSort,
     table: { empty: '暂无数据' },
   });
   const orderSearchDefaults: { keyword: string; status?: string } = { keyword: '' };
@@ -77,6 +81,7 @@ export default function PaymentSharingPage() {
     listKey: paymentSharingKeys.orderLists,
     useList: usePaymentSharingOrders,
     toQuery: (s) => ({ keyword: s.keyword, status: enumValueOf(PAYMENT_SHARING_ORDER_STATUSES, s.status) }),
+    extraQuery: orderSort,
     table: { empty: '暂无数据' },
   });
   const reversalSearchDefaults: { status?: string } = {};
@@ -264,12 +269,12 @@ export default function PaymentSharingPage() {
 
   const receiverColumns: ColumnProps<PaymentSharingReceiver>[] = [
     entityRelationColumn<PaymentSharingReceiver>('payment.sharing-receiver'),
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', minWidth: 180, ...receiverSortColumn('name'), render: renderEllipsis },
     { title: '类型', dataIndex: 'receiverType', width: 90, render: (v: PaymentSharingReceiverType) => PAYMENT_SHARING_RECEIVER_TYPE_LABELS[v] },
     copyableNoColumn('账号', 'account', { width: 200 }),
-    { title: '默认比例', dataIndex: 'ratioBps', width: 110, align: 'right', render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : `${(v / 100).toFixed(2)}%`) },
+    { title: '默认比例', dataIndex: 'ratioBps', width: 124, align: 'right', ...receiverSortColumn('ratioBps'), render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : `${(v / 100).toFixed(2)}%`) },
     { title: '自动分账', dataIndex: 'autoShare', width: 100, render: (v: boolean) => (v ? <Tag color="green">自动</Tag> : <Tag color="grey">手动</Tag>) },
-    createdAtColumn as ColumnProps<PaymentSharingReceiver>,
+    { ...(createdAtColumn as ColumnProps<PaymentSharingReceiver>), ...receiverSortColumn('createdAt') },
     receiverStatus.column(),
     createOperationColumn<PaymentSharingReceiver>({
       width: 150,
@@ -294,11 +299,11 @@ export default function PaymentSharingPage() {
     copyableNoColumn('分账单号', 'sharingNo'),
     copyableNoColumn('订单号', 'orderNo'),
     { title: '接收方', dataIndex: 'receiverName', minWidth: 150, render: renderEllipsis },
-    { title: '分账金额', dataIndex: 'amount', width: 110, align: 'right', render: (v: number) => yuan(v) },
+    { title: '分账金额', dataIndex: 'amount', width: 124, align: 'right', ...orderSortColumn('amount'), render: (v: number) => yuan(v) },
     copyableNoColumn('渠道分账号', 'channelSharingNo', { width: 300 }),
     { title: '版本', dataIndex: 'version', width: 70, align: 'right', render: (v: number) => `v${v}` },
-    dateTimeColumn('完成时间', 'finishedAt'),
-    createdAtColumn as ColumnProps<PaymentSharingOrder>,
+    { ...dateTimeColumn('完成时间', 'finishedAt'), ...orderSortColumn('finishedAt') },
+    { ...(createdAtColumn as ColumnProps<PaymentSharingOrder>), ...orderSortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 100, render: (v: PaymentSharingOrderStatus) => <Tag color={ORDER_STATUS_COLOR[v]}>{PAYMENT_SHARING_ORDER_STATUS_LABELS[v]}</Tag> },
     createOperationColumn<PaymentSharingOrder>({
       width: 100,
@@ -356,6 +361,7 @@ export default function PaymentSharingPage() {
           />
           <ConfigurableTable
             columns={receiverColumns}
+            onChange={(change) => changeReceiverSort(change, receiverSearch.resetPage)}
             {...receiverSearch.tableProps}
           />
         </TabPane>
@@ -379,6 +385,7 @@ export default function PaymentSharingPage() {
           />
           <ConfigurableTable
             columns={orderColumns}
+            onChange={(change) => changeOrderSort(change, orderSearch.resetPage)}
             {...orderSearch.tableProps}
           />
         </TabPane>

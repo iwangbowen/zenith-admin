@@ -7,7 +7,8 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { paymentRiskHitSortFields, paymentRiskRuleSortFields } from '@zenith/shared/payment';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -81,16 +82,20 @@ export default function PaymentRiskRulesPage() {
   const [reviewRemark, setReviewRemark] = useState('');
 
   // ── 规则 ──
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentRiskRuleSortFields);
+  const { sort: hitSort, sortColumn: hitSortColumn, changeSort: changeHitSort } = useServerTableSort(paymentRiskHitSortFields);
   const {
     bind,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearch,
     listKey: paymentRiskKeys.lists,
     useList: usePaymentRiskRuleList,
     toQuery: (s) => ({ scope: enumValueOf(PAYMENT_RISK_SCOPES, s.scope), status: enumValueOf(USER_STATUSES, s.status) }),
+    extraQuery: sort,
   });
   const [scopeWatch, setScopeWatch] = useState<PaymentRiskScope>('global');
 
@@ -110,6 +115,7 @@ export default function PaymentRiskRulesPage() {
     page: hitSearch.page,
     pageSize: hitSearch.pageSize,
     ...hitFilterQuery,
+    ...hitSort,
   });
   // 已提交筛选 → 契约查询参数：只映射一次
   const reviewFilterQuery = useFilterQuery({
@@ -249,14 +255,14 @@ export default function PaymentRiskRulesPage() {
   }
 
   const columns: ColumnProps<PaymentRiskRule>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 220, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', minWidth: 220, ...sortColumn('name'), render: renderEllipsis },
     { title: '作用域', dataIndex: 'scope', width: 100, render: (v: PaymentRiskScope) => PAYMENT_RISK_SCOPE_LABELS[v] },
     { title: '范围', dataIndex: 'channel', width: 150, render: (_: unknown, r: PaymentRiskRule) =>
       renderEllipsis(r.scope === 'channel' ? (r.channel ? PAYMENT_CHANNEL_LABELS[r.channel] : null) : r.scope === 'bizType' ? r.bizType : '全局') },
     { title: '命中动作', dataIndex: 'action', width: 100, render: (v: PaymentRiskAction) => (v === 'review' ? <Tag color="orange">人工审核</Tag> : <Tag color="red">直接拦截</Tag>) },
-    { title: '单笔上限', dataIndex: 'singleLimit', width: 110, align: 'right', render: (v: number | null) => yuan(v) },
-    { title: '当日限额', dataIndex: 'dailyLimit', width: 110, align: 'right', render: (v: number | null) => yuan(v) },
-    { title: '当日笔数', dataIndex: 'dailyCountLimit', width: 95, align: 'right', render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : v) },
+    { title: '单笔上限', dataIndex: 'singleLimit', width: 124, align: 'right', ...sortColumn('singleLimit'), render: (v: number | null) => yuan(v) },
+    { title: '当日限额', dataIndex: 'dailyLimit', width: 124, align: 'right', ...sortColumn('dailyLimit'), render: (v: number | null) => yuan(v) },
+    { title: '当日笔数', dataIndex: 'dailyCountLimit', width: 124, align: 'right', ...sortColumn('dailyCountLimit'), render: (v: number | null) => (v == null ? EMPTY_PLACEHOLDER : v) },
     overflowTagColumn<PaymentRiskRule>({
       title: '黑名单',
       dataIndex: 'blockListKeys',
@@ -305,10 +311,10 @@ export default function PaymentRiskRulesPage() {
     { title: '命中详情', dataIndex: 'dimensionValue', width: 180, render: renderEllipsis },
     { title: '渠道', dataIndex: 'channel', width: 90, render: (v: PaymentChannel) => PAYMENT_CHANNEL_LABELS[v] },
     { title: '业务', dataIndex: 'bizType', width: 140, render: (v: string, r) => renderEllipsis(`${v}:${r.bizId}`) },
-    { title: '金额', dataIndex: 'amount', width: 100, align: 'right', render: (v: number) => yuan(v) },
+    { title: '金额', dataIndex: 'amount', width: 104, align: 'right', ...hitSortColumn('amount'), render: (v: number) => yuan(v) },
     copyableNoColumn('订单号', 'orderNo'),
     { title: 'IP', dataIndex: 'clientIp', width: 150, render: renderEllipsis },
-    dateTimeColumn('命中时间', 'createdAt', { fixed: 'right' }),
+    { ...dateTimeColumn('命中时间', 'createdAt', { fixed: 'right' }), ...hitSortColumn('createdAt') },
   ];
 
   const reviewColumns: ColumnProps<PaymentRiskReview>[] = [
@@ -363,6 +369,7 @@ export default function PaymentRiskRulesPage() {
           />
           <ConfigurableTable
  columns={columns} empty="暂无数据"
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
         </TabPane>
@@ -386,6 +393,7 @@ export default function PaymentRiskRulesPage() {
           />
           <ConfigurableTable
             columns={hitColumns}
+            onChange={(change) => changeHitSort(change, () => hitSearch.setPage(1))}
             {...listTableProps(hitQuery, { pagination: hitSearch.buildPagination, empty: '暂无数据' })}
           />
         </TabPane>

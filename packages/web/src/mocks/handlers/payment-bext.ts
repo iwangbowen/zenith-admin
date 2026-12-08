@@ -81,6 +81,19 @@ const feeRules: PaymentFeeRule[] = [
 const feeHandlers = [
   mock(paymentFeeRuleContract.list, ({ query, ok, paginate }) => {
     const filtered = feeRules.filter((r) => matchesFilter(r.channel, query.channel) && matchesFilter(r.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.priority - a.priority || b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.priority - a.priority || b.id - a.id;
+      });
+      return ok(paginate(filtered));
+    }
     return ok(paginate([...filtered].sort((a, b) => b.priority - a.priority)));
   }),
   ...mockResource(paymentFeeRuleContract, {
@@ -276,6 +289,19 @@ const sharingReversalIdempotency = new Map<string, { requestHash: string; revers
 const sharingHandlers = [
   mock(paymentSharingContract.receivers, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(receivers, query.keyword, [(r) => r.name]).filter((r) => matchesFilter(r.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+      return ok(paginate(filtered));
+    }
     return ok(paginate([...filtered].reverse()));
   }),
   mock(paymentSharingContract.receiverDetail, ({ params, ok }) => {
@@ -303,6 +329,19 @@ const sharingHandlers = [
   mock(paymentSharingContract.orders, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(sharingOrders, query.keyword, [(o) => o.orderNo])
       .filter((o) => matchesFilter(o.status, query.status) && matchesFilter(o.receiverId, query.receiverId));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+      return ok(paginate(filtered));
+    }
     return ok(paginate([...filtered].reverse()));
   }),
   mock(paymentSharingContract.orderDetail, ({ params, ok }) => {
@@ -407,6 +446,19 @@ function computeLinkStatus(l: PaymentLink): PaymentLinkStatus {
 const linkHandlers = [
   mock(paymentLinkContract.list, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(links, query.keyword, [(l) => l.subject]).filter((l) => matchesFilter(computeLinkStatus(l), query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+      return ok(paginate(filtered.map((l) => ({ ...l, status: computeLinkStatus(l) }))));
+    }
     return ok(paginate([...filtered].reverse().map((l) => ({ ...l, status: computeLinkStatus(l) }))));
   }),
   mock(paymentLinkContract.detail, ({ params, ok }) => {
@@ -618,6 +670,19 @@ const appHandlers = [
   mock(paymentAppContract.list, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(apps, query.keyword, [(a) => a.name, (a) => a.openClientKey, (a) => a.openClientName])
       .filter((a) => matchesFilter(a.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+      return ok(paginate(filtered.map((a) => fillPaymentAppConfigNames({ ...a }))));
+    }
     return ok(paginate([...filtered].reverse().map((a) => fillPaymentAppConfigNames({ ...a }))));
   }),
   mock(paymentAppContract.detail, ({ params, ok }) => {
@@ -674,6 +739,19 @@ const riskRules = mockPaymentRiskRules;
 const riskHandlers = [
   mock(paymentRiskRuleContract.list, ({ query, ok, paginate }) => {
     const filtered = riskRules.filter((r) => matchesFilter(r.scope, query.scope) && matchesFilter(r.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+      return ok(paginate(filtered));
+    }
     return ok(paginate([...filtered].reverse()));
   }),
   ...mockResource(paymentRiskRuleContract, {

@@ -1,7 +1,7 @@
 import { paymentAppContract, paymentAppSchema } from '@zenith/shared/payment';
 import type { QueryOutputOf } from '@zenith/shared/core';
 /** 支付应用：开放平台客户端的一对一支付路由画像。 */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import { buildListResult } from '../../lib/list-query';
@@ -53,7 +53,9 @@ export async function listApps(q: QueryOutputOf<typeof paymentAppContract.list>)
     count: () => db.$count(paymentApps, where),
     rows: () => db.query.paymentApps.findMany({
       where,
-      orderBy: desc(paymentApps.id),
+      orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(paymentApps[q.sortBy]) : desc(paymentApps[q.sortBy])} nulls last`, desc(paymentApps.id)]
+        : desc(paymentApps.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       with: APP_RELATIONS,

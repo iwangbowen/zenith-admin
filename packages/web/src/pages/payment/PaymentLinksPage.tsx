@@ -9,7 +9,8 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
 import { formatDateTimeForApi } from '@/utils/date';
-import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { paymentLinkSortFields } from '@zenith/shared/payment';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import { PAYMENT_CASHIER_METHODS, PAYMENT_LINK_PAY_METHODS, PAYMENT_METHOD_LABELS, PAYMENT_LINK_STATUS_LABELS, paymentLinkContract } from '@zenith/shared/payment';
@@ -57,9 +58,11 @@ const paymentAppOptionLabel = (app: PaymentApp) => `${app.name} · ${app.openCli
 export default function PaymentLinksPage() {
   const { hasPermission } = usePermission();
   const qrContainerRef = useRef<HTMLDivElement | null>(null);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentLinkSortFields);
   const page = useListPage({
     contract: paymentLinkContract,
     useList: usePaymentLinkList,
+    extraQuery: sort,
   });
   const { tableProps } = page;
 
@@ -168,12 +171,12 @@ export default function PaymentLinksPage() {
   const columns: ColumnProps<PaymentLink>[] = [
     { title: '标题', dataIndex: 'subject', minWidth: 180, render: renderEllipsis },
     { title: '支付应用', dataIndex: 'appId', width: 200, render: (v: number) => renderEllipsis(appNameById.get(v) ?? `应用 #${v}`) },
-    { ...paymentMoneyColumn<PaymentLink>('金额', 'amount', { empty: '用户填写' }), width: 110 },
+    { ...paymentMoneyColumn<PaymentLink>('金额', 'amount', { empty: '用户填写' }), ...sortColumn('amount'), width: 110 },
     { title: '支付方式', dataIndex: 'payMethod', width: 130, render: (v: PaymentCashierMethod | null) => (v ? PAYMENT_METHOD_LABELS[v] : '用户选择') },
     { title: '业务类型', dataIndex: 'bizType', width: 140, render: renderEllipsis },
-    { title: '已用/预占/上限', dataIndex: 'usedCount', width: 150, align: 'right', render: (_: unknown, r: PaymentLink) => `${r.usedCount} / ${r.reservedCount} / ${r.maxUses ?? '∞'}` },
-    dateTimeColumn('失效时间', 'expiredAt', { empty: '永久' }),
-    createdAtColumn as ColumnProps<PaymentLink>,
+    { title: '已用/预占/上限', dataIndex: 'usedCount', width: 160, align: 'right', ...sortColumn('usedCount'), render: (_: unknown, r: PaymentLink) => `${r.usedCount} / ${r.reservedCount} / ${r.maxUses ?? '∞'}` },
+    { ...dateTimeColumn('失效时间', 'expiredAt', { empty: '永久' }), ...sortColumn('expiredAt') },
+    { ...(createdAtColumn as ColumnProps<PaymentLink>), ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',
       render: (v: PaymentLink['status']) => <Tag color={LINK_STATUS_COLOR[v]}>{PAYMENT_LINK_STATUS_LABELS[v]}</Tag>,
@@ -233,6 +236,7 @@ export default function PaymentLinksPage() {
       <ConfigurableTable<PaymentLink>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

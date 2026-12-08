@@ -9,7 +9,7 @@ import type { QueryOutputOf, SubjectRef } from '@zenith/shared/core';
  * 每次命中均落留痕（payment_risk_hits）；审核放行后用户重新下单复用挂起订单继续支付，
  * 拒绝则本地关闭挂起订单（渠道侧从未下单）。
  */
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
 import { db } from '../../db';
@@ -376,7 +376,9 @@ export async function listRiskHits(q: QueryOutputOf<typeof paymentRiskOpsContrac
     pageSize,
     table: paymentRiskHits,
     where,
-    orderBy: [desc(paymentRiskHits.id)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(paymentRiskHits[q.sortBy]) : desc(paymentRiskHits[q.sortBy])} nulls last`, desc(paymentRiskHits.id)]
+      : [desc(paymentRiskHits.id)],
     map: mapRiskHit,
   });
 }

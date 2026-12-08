@@ -5,7 +5,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 密钥字段（APIv3 Key / 商户私钥 / 支付宝应用私钥）以 encryptField 加密存储，
  * 响应中绝不返回明文，仅以 hasXxx 布尔位标识是否已配置。
  */
-import { and, asc, desc, eq, isNotNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { createPublicKey, randomBytes } from 'node:crypto';
 import { db } from '../../db';
@@ -96,7 +96,9 @@ export async function listChannelConfigs(q: QueryOutputOf<typeof paymentChannelC
     pageSize,
     table: paymentChannelConfigs,
     where: finalWhere,
-    orderBy: [desc(paymentChannelConfigs.id)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(paymentChannelConfigs[q.sortBy]) : desc(paymentChannelConfigs[q.sortBy])} nulls last`, desc(paymentChannelConfigs.id)]
+      : [desc(paymentChannelConfigs.id)],
     map: mapChannelConfig,
   });
 }

@@ -146,6 +146,18 @@ export const paymentHandlers = [
   mock(paymentChannelContract.channels, ({ query, ok, paginate }) => {
     const filtered = filterByKeyword(mockPaymentChannels, query.keyword, [(c) => c.name])
       .filter((c) => matchesFilter(c.channel, query.channel) && matchesFilter(c.status, query.status));
+    const sortBy = query.sortBy;
+    if (sortBy) {
+      const direction = query.sortOrder === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const va = a[sortBy];
+        const vb = b[sortBy];
+        if (va == null && vb == null) return b.id - a.id;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return direction * (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) || b.id - a.id;
+      });
+    }
     return ok(paginate(filtered));
   }),
   mock(paymentChannelContract.channelDetail, ({ params, ok }) => {

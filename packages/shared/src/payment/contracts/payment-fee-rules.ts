@@ -26,7 +26,11 @@ export type PaymentFeeRule = z.infer<typeof paymentFeeRuleSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentFeeRuleSortFields = ['name', 'rateBps', 'priority'] as const;
+
 export const paymentFeeRuleListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentFeeRuleSortFields).optional().meta({ description: '排序字段，默认按优先级倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   channel: queryEnum(PAYMENT_CHANNELS),
   status: entityStatusQuery,
 });

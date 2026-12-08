@@ -81,7 +81,11 @@ export type PaymentCashierSession = z.infer<typeof paymentCashierSessionSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentLinkSortFields = ['usedCount', 'createdAt', 'expiredAt', 'amount'] as const;
+
 export const paymentLinkListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentLinkSortFields).optional().meta({ description: '排序字段，默认按链接 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   status: queryEnum(PAYMENT_LINK_STATUSES, { options: PAYMENT_LINK_STATUS_OPTIONS }),
 });

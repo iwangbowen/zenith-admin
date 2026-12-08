@@ -4,7 +4,8 @@ import { Form } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { createdAtColumn, renderEllipsis } from '@/utils/table-columns';
+import { createdAtColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { paymentFeeRuleSortFields } from '@zenith/shared/payment';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import {
@@ -49,16 +50,18 @@ export default function PaymentFeeRulesPage() {
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const {
-    page, pageSize, buildPagination,
+    page, pageSize, setPage, buildPagination,
     bind, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearch, listKey: paymentFeeKeys.lists });
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentFeeRuleSortFields);
 
   const listQuery = usePaymentFeeRuleList({
     page,
     pageSize,
     channel: enumValueOf(PAYMENT_CHANNELS, submittedParams.channel),
     status: enumValueOf(USER_STATUSES, submittedParams.status),
+    ...sort,
   });
   const saveMutation = useSavePaymentFeeRule();
   const toggleMutation = useSavePaymentFeeRule();
@@ -101,13 +104,13 @@ export default function PaymentFeeRulesPage() {
   });
 
   const columns: ColumnProps<PaymentFeeRule>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     { title: '渠道', dataIndex: 'channel', width: 100, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} /> },
     { title: '支付方式', dataIndex: 'payMethod', width: 160, render: (v: PaymentMethod | null) => (v ? PAYMENT_METHOD_LABELS[v] : '全部') },
-    { title: '费率', dataIndex: 'rateBps', width: 90, align: 'right', render: (v: number) => `${(v / 100).toFixed(2)}%` },
+    { title: '费率', dataIndex: 'rateBps', width: 104, align: 'right', ...sortColumn('rateBps'), render: (v: number) => `${(v / 100).toFixed(2)}%` },
     { ...paymentMoneyColumn<PaymentFeeRule>('固定费', 'fixedFee'), width: 100 },
     { title: '限额(低/高)', dataIndex: 'minFee', width: 150, align: 'right', render: (_: unknown, r: PaymentFeeRule) => `${yuan(r.minFee)} / ${yuan(r.maxFee)}` },
-    { title: '优先级', dataIndex: 'priority', width: 80 },
+    { title: '优先级', dataIndex: 'priority', width: 104, ...sortColumn('priority') },
     createdAtColumn as ColumnProps<PaymentFeeRule>,
     status.column(),
     createOperationColumn<PaymentFeeRule>({
@@ -153,6 +156,7 @@ export default function PaymentFeeRulesPage() {
       <ConfigurableTable<PaymentFeeRule>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, () => setPage(1))}
         {...listTableProps(listQuery, { pagination: buildPagination })}
       />
 

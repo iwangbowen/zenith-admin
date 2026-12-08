@@ -22,7 +22,8 @@ import {
 import { useDictItems } from '@/hooks/useDictItems';
 import { CreateButton } from '@/components/toolbar-controls';
 import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { paymentChannelSortFields } from '@zenith/shared/payment';
 import { deleteAction, ListSearchToolbar, useStatusToggle } from '@/components/list-page';
 import { PaymentChannelTag } from './payment-display';
 import { useListPage } from '@/hooks/useListPage';
@@ -65,11 +66,13 @@ function normalizeChannelFormValues(values: Record<string, unknown>): Record<str
 export default function PaymentChannelsPage() {
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentChannelSortFields);
   const {
     bind,
     bindKeyword,
     handleSearch,
     handleReset,
+    resetPage,
     tableProps,
   } = useListPage({
     defaults: defaultSearch,
@@ -80,6 +83,7 @@ export default function PaymentChannelsPage() {
       channel: enumValueOf(PAYMENT_CHANNELS, s.channel),
       status: enumValueOf(USER_STATUSES, s.status),
     }),
+    extraQuery: sort,
   });
 
   const [formChannel, setFormChannel] = useState<PaymentChannel>('wechat');
@@ -163,7 +167,7 @@ export default function PaymentChannelsPage() {
   }
 
   const columns: ColumnProps<PaymentChannelConfig>[] = [
-    { title: '名称', dataIndex: 'name', minWidth: 200, render: renderEllipsis },
+    { title: '名称', dataIndex: 'name', minWidth: 200, ...sortColumn('name'), render: renderEllipsis },
     { title: '渠道', dataIndex: 'channel', width: 110, render: (v: PaymentChannel) => <PaymentChannelTag channel={v} /> },
     {
       // 「设为默认」在此列原位操作（非默认行点击即设），操作列因此无需「更多」收纳
@@ -179,7 +183,7 @@ export default function PaymentChannelsPage() {
       },
     },
     { title: '沙箱', dataIndex: 'sandbox', width: 80, render: (v: boolean) => (v ? <Tag color="grey">沙箱</Tag> : EMPTY_PLACEHOLDER) },
-    dateTimeColumn('创建时间', 'createdAt'),
+    { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
     status.column(),
     createOperationColumn<PaymentChannelConfig>({
       width: 240,
@@ -234,6 +238,7 @@ export default function PaymentChannelsPage() {
       <ConfigurableTable<PaymentChannelConfig>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
       />
 

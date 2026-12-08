@@ -30,7 +30,11 @@ export type PaymentApp = z.infer<typeof paymentAppSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentAppSortFields = ['name', 'createdAt'] as const;
+
 export const paymentAppListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentAppSortFields).optional().meta({ description: '排序字段，默认按应用 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   status: entityStatusQuery,
 });

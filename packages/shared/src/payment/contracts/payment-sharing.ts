@@ -68,12 +68,20 @@ export type PaymentSharingReversal = z.infer<typeof paymentSharingReversalSchema
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentSharingReceiverSortFields = ['name', 'ratioBps', 'createdAt'] as const;
+
 export const paymentSharingReceiverListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentSharingReceiverSortFields).optional().meta({ description: '排序字段，默认按接收方 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   status: entityStatusQuery,
 });
 
+export const paymentSharingOrderSortFields = ['amount', 'createdAt', 'finishedAt'] as const;
+
 export const paymentSharingOrderListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentSharingOrderSortFields).optional().meta({ description: '排序字段，默认按分账单倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   status: queryEnum(PAYMENT_SHARING_ORDER_STATUSES),
   receiverId: idQuery(),

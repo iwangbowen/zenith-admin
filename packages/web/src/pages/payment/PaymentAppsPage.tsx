@@ -8,7 +8,8 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { useAllPaymentChannelConfigsLookup } from '@/hooks/queries/payment-channels';
 import { useDeletePaymentApp, usePaymentAppList, useSavePaymentApp } from '@/hooks/queries/payment-apps';
 import { useOpenAppOptions } from '@/hooks/queries/open-platform';
-import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, copyableNoColumn, createdAtColumn, renderEllipsis, renderEnabledStatusTag, useServerTableSort } from '@/utils/table-columns';
+import { paymentAppSortFields } from '@zenith/shared/payment';
 import { paymentAppContract, type CreatePaymentAppInput, type PaymentApp, type PaymentChannel, type PaymentChannelConfig } from '@zenith/shared/payment';
 import { useDictItems } from '@/hooks/useDictItems';
 import { CreateButton } from '@/components/toolbar-controls';
@@ -36,9 +37,11 @@ export default function PaymentAppsPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('payment:app:manage');
   const [environmentWatch, setEnvironmentWatch] = useState<PaymentApp['environment'] | null>(null);
+  const { sort, sortColumn, changeSort } = useServerTableSort(paymentAppSortFields);
   const page = useListPage({
     contract: paymentAppContract,
     useList: usePaymentAppList,
+    extraQuery: sort,
   });
   const { tableProps } = page;
   const saveMutation = useSavePaymentApp();
@@ -101,7 +104,7 @@ export default function PaymentAppsPage() {
   }
 
   const columns: ColumnProps<PaymentApp>[] = [
-    { title: '应用名称', dataIndex: 'name', minWidth: 180, render: renderEllipsis },
+    { title: '应用名称', dataIndex: 'name', minWidth: 180, ...sortColumn('name'), render: renderEllipsis },
     { title: '开放客户端', dataIndex: 'openClientName', width: 180, render: renderEllipsis },
     copyableNoColumn('Client ID', 'openClientKey', { width: 260 }),
     { title: '环境', dataIndex: 'environment', width: 90, render: (v: PaymentApp['environment']) => <Tag color={v === 'sandbox' ? 'orange' : 'blue'}>{v === 'sandbox' ? '沙箱' : '生产'}</Tag> },
@@ -109,7 +112,7 @@ export default function PaymentAppsPage() {
     { title: '支付宝配置', dataIndex: 'alipayConfigName', width: 160, render: renderEllipsis },
     { title: '云闪付配置', dataIndex: 'unionpayConfigName', width: 160, render: renderEllipsis },
     { title: '备注', dataIndex: 'remark', width: 180, render: renderEllipsis },
-    createdAtColumn as ColumnProps<PaymentApp>,
+    { ...(createdAtColumn as ColumnProps<PaymentApp>), ...sortColumn('createdAt') },
     { title: '状态', dataIndex: 'status', width: 90, fixed: 'right', render: renderEnabledStatusTag },
     createOperationColumn<PaymentApp>({
       width: 150,
@@ -139,6 +142,7 @@ export default function PaymentAppsPage() {
       <ConfigurableTable<PaymentApp>
         columns={columns}
         empty="暂无数据"
+        onChange={(change) => changeSort(change, page.resetPage)}
         {...tableProps}
       />
 

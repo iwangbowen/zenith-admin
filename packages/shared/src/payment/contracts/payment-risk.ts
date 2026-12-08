@@ -79,7 +79,11 @@ export type PaymentRiskReview = z.infer<typeof paymentRiskReviewSchema>;
 
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
+export const paymentRiskRuleSortFields = ['name', 'singleLimit', 'dailyLimit', 'dailyCountLimit'] as const;
+
 export const paymentRiskRuleListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentRiskRuleSortFields).optional().meta({ description: '排序字段，默认按规则 ID 倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   scope: queryEnum(PAYMENT_RISK_SCOPES),
   status: entityStatusQuery,
 });
@@ -92,7 +96,11 @@ export const paymentRiskRuleContract = defineContract('/api/payment/risk-rules',
   remove: op.delete('/{id}', { access: { permission: 'payment:risk:delete' }, audit: '删除支付风控规则', params: idParam, summary: '删除风控规则' }),
 }, { auditModule: '支付中心', tags: ['支付中心-风控'] });
 
+export const paymentRiskHitSortFields = ['createdAt', 'amount'] as const;
+
 export const paymentRiskHitListQuery = paginationQuery.extend({
+  sortBy: z.enum(paymentRiskHitSortFields).optional().meta({ description: '排序字段，默认按命中记录倒序' }),
+  sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
   keyword: keywordQuery(),
   action: queryEnum(PAYMENT_RISK_ACTIONS),
   dimension: queryEnum(PAYMENT_RISK_HIT_QUERY_DIMENSIONS),

@@ -5,7 +5,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 后台生成可分享的收款链接（固定/用户填写金额，可限次/限时），
  * 公开端点按 token 展示并下单（复用 payment.service.createPayment）。
  */
-import { and, desc, eq, gt, inArray, isNull, like, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -104,7 +104,9 @@ export async function listLinks(q: ListLinksQuery) {
     pageSize,
     table: paymentLinks,
     where,
-    orderBy: [desc(paymentLinks.id)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(paymentLinks[q.sortBy]) : desc(paymentLinks[q.sortBy])} nulls last`, desc(paymentLinks.id)]
+      : [desc(paymentLinks.id)],
     map: mapLink,
   });
 }

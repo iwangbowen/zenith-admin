@@ -8,7 +8,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 编号中心按订单 ID + 接收方 ID 稳定取号，保证事件重复投递幂等；
  * 渠道调用失败的分账单由 cron retryFailedSharingOrders 兜底重试（上限 3 次）。
  */
-import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { randomUUID } from 'node:crypto';
 import { allocateBusinessNumber, attachBusinessNumber } from '../platform/numbering-runtime';
@@ -80,7 +80,9 @@ export async function listReceivers(q: QueryOutputOf<typeof paymentSharingContra
     pageSize,
     table: paymentSharingReceivers,
     where,
-    orderBy: [desc(paymentSharingReceivers.id)],
+    orderBy: q.sortBy
+      ? [sql`${q.sortOrder === 'asc' ? asc(paymentSharingReceivers[q.sortBy]) : desc(paymentSharingReceivers[q.sortBy])} nulls last`, desc(paymentSharingReceivers.id)]
+      : [desc(paymentSharingReceivers.id)],
     map: mapReceiver,
   });
 }
@@ -159,7 +161,9 @@ export async function listSharingOrders(q: QueryOutputOf<typeof paymentSharingCo
     count: () => db.$count(paymentSharingOrders, where),
     rows: () => db.query.paymentSharingOrders.findMany({
       where,
-      orderBy: desc(paymentSharingOrders.id),
+      orderBy: q.sortBy
+        ? [sql`${q.sortOrder === 'asc' ? asc(paymentSharingOrders[q.sortBy]) : desc(paymentSharingOrders[q.sortBy])} nulls last`, desc(paymentSharingOrders.id)]
+        : desc(paymentSharingOrders.id),
       limit: pageSize,
       offset: pageOffset(page, pageSize),
       with: { receiver: { columns: { name: true } } },
