@@ -7,6 +7,7 @@ import { db } from '../../db';
 import { cmsForms, cmsFormSubmissions } from '../../db/schema';
 import type { CmsFormRow, CmsFormSubmissionRow, CmsSiteRow } from '../../db/schema';
 import { buildWhere, withPagination, keywordCondition } from '../../lib/where-helpers';
+import { cmsGenerationContext } from './cms-generation-context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { sanitizeUserText } from './cms-sensitive-words.service';
 import { assertSiteAccess } from './cms-sites.service';
@@ -52,7 +53,14 @@ export async function getCmsFormByCode(siteId: number, code: string): Promise<Cm
   const [row] = await db.select().from(cmsForms)
     .where(and(eq(cmsForms.siteId, siteId), eq(cmsForms.code, code), eq(cmsForms.status, 'enabled')))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  // 代次内的表单定义以冻结版本为准，live 停用状态作为紧急门禁即时拦截（候选预览除外）
+  const generation = cmsGenerationContext();
+  if (generation && !generation.candidate) {
+    const [live] = await db.execute<{ status: string }>(sql`SELECT status FROM public.cms_forms WHERE id = ${row.id}`);
+    if (live && live.status !== 'enabled') return null;
+  }
+  return row;
 }
 
 // ─── 前台提交 ─────────────────────────────────────────────────────────────────

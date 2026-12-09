@@ -120,7 +120,7 @@ export default function SurveysPage() {
 
   const changeStatus = async (record: CmsInteraction, status: CmsInteractionStatus) => {
     await statusMutation.mutateAsync({ params: { id: record.id }, body: { status } });
-    Toast.success(status === 'published' ? '已发布' : status === 'closed' ? '已关闭' : '已转为草稿');
+    Toast.success(status === 'published' ? '已批准发布，待发布中心激活后前台生效' : status === 'closed' ? '已关闭（即时生效）' : '已转为草稿');
   };
 
   const submitBatch = (status: 'published' | 'closed') => {

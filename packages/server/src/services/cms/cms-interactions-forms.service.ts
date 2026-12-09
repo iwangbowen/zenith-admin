@@ -31,6 +31,7 @@ import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { resolveEffectiveCmsSite } from './cms-site-inheritance.service';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
+import { cmsGenerationContext } from './cms-generation-context';
 import { resolveCmsSlug } from './cms-slug';
 import { isCaptchaEnabled } from './cms-captcha.service';
 import {
@@ -353,6 +354,18 @@ function isInteractionOpen(row: CmsInteractionRow, now = new Date()): boolean {
   return true;
 }
 
+/**
+ * 代次快照内的问卷定义以冻结版本为准，但 live 状态（关闭/退回草稿）作为紧急门禁即时覆盖，
+ * 使「关闭问卷」不必等下一次发布激活；候选预览（candidate）仍看冻结快照。
+ */
+async function applyLiveInteractionGate<T extends { id: number; status: string }>(row: T | undefined): Promise<T | null> {
+  if (!row) return null;
+  const generation = cmsGenerationContext();
+  if (!generation || generation.candidate) return row;
+  const [live] = await db.execute<{ status: string }>(sql`SELECT status FROM public.cms_interactions WHERE id = ${row.id}`);
+  return live && live.status !== row.status ? { ...row, status: live.status } : row;
+}
+
 export async function getPublicCmsInteractionByCode(siteId: number, code: string) {
   const effective = await resolveEffectiveCmsSite(siteId).catch(() => null);
   if (!effective || !effective.chain.every((site) => site.status === 'enabled')) return null;
@@ -364,7 +377,8 @@ export async function getPublicCmsInteractionByCode(siteId: number, code: string
     ),
     with: { questions: true },
   });
-  return row ?? null;
+  const gated = await applyLiveInteractionGate(row);
+  return gated && gated.status !== 'draft' ? gated : null;
 }
 
 export async function getPublicCmsInteractionById(id: number, siteId: number) {
@@ -378,7 +392,8 @@ export async function getPublicCmsInteractionById(id: number, siteId: number) {
     ),
     with: { questions: true },
   });
-  return row ?? null;
+  const gated = await applyLiveInteractionGate(row);
+  return gated && gated.status !== 'draft' ? gated : null;
 }
 
 /** 判断条件显示题目在本次作答下是否可见；不可见的题目不参与必答校验也不落库 */

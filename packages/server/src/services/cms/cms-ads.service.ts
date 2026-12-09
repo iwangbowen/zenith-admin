@@ -1,4 +1,4 @@
-import { cmsGenerationNow } from './cms-generation-context';
+import { cmsGenerationNow, cmsGenerationContext } from './cms-generation-context';
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import type { QueryOutputOf } from '@zenith/shared/core';
@@ -44,14 +44,17 @@ export async function ensureCmsAdExists(id: number): Promise<CmsAdRow> {
 // ─── 前台渲染：站点投放中广告（按 slot code 分组）──────────────────────────────
 export async function getActiveAds(siteId: number, baseUrl = ''): Promise<Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]>> {
   const now = cmsGenerationNow();
+  const generation = cmsGenerationContext();
   const rows = await db.select({ ad: cmsAds, slotCode: cmsAdSlots.code })
     .from(cmsAds)
     .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
-    .where(and(
+    .where(buildWhere(
       eq(cmsAdSlots.siteId, siteId),
       eq(cmsAds.status, 'enabled'),
       or(isNull(cmsAds.startAt), lte(cmsAds.startAt, now)),
       or(isNull(cmsAds.endAt), gte(cmsAds.endAt, now)),
+      // 代次内的广告以下线 live 状态为准（紧急停用即时生效，不必等下一次激活）；候选预览仍看冻结快照
+      generation && !generation.candidate ? sql`NOT EXISTS (SELECT 1 FROM public.cms_ads live WHERE live.id = ${cmsAds.id} AND live.status <> 'enabled')` : undefined,
     ))
     .orderBy(asc(cmsAds.sort), asc(cmsAds.id));
   const map: Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]> = {};

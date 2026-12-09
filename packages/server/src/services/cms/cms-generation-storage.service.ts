@@ -19,12 +19,14 @@ import { cmsBuildArtifactFile } from './cms-release-build-artifacts';
 import { assertCmsDeploymentStorageAvailable } from './cms-deployment-storage-state';
 import { pinCmsGenerationRead, readCmsGenerationSnapshot } from './cms-generation-read';
 
-/** Only publication definitions are copied. Sessions, permissions, submissions and telemetry remain live. */
+/** Only publication definitions are copied. Sessions, permissions, submissions and telemetry remain live.
+ * 定义类（站点栏目内容/模型/页面部件/互动/表单/广告）进代次快照、经发布单激活生效；评论/答卷/提交/广告事件等运行时记录保持 live。 */
 const SITE_TABLES = [
   'cms_channels', 'cms_contents', 'cms_tags', 'cms_vocabularies', 'cms_content_collections', 'cms_resources', 'cms_resource_folders',
   'cms_pages', 'cms_widgets', 'cms_widget_refs', 'cms_widget_source_refs',
   'cms_friend_link_groups', 'cms_friend_links', 'cms_link_words', 'cms_redirects', 'cms_search_words',
   'cms_asset_versions',
+  'cms_interactions', 'cms_interaction_questions', 'cms_forms', 'cms_ad_slots', 'cms_ads',
 ] as const;
 const GLOBAL_DEFINITION_TABLES = ['cms_sites', 'cms_site_inheritances', 'cms_models', 'cms_model_fields', 'cms_model_versions'] as const;
 const CONTENT_RELATION_TABLES = ['cms_content_tags', 'cms_content_channels', 'cms_content_relations'] as const;
@@ -75,7 +77,11 @@ export async function createCmsGenerationStorage(tx: DbTransaction, siteId: numb
       ? sql``
       : (CONTENT_RELATION_TABLES as readonly string[]).includes(table)
         ? sql` WHERE content_id IN (SELECT id FROM ${sql.raw(baseGenerationId ? `${identifier(cmsGenerationSchemaName(baseGenerationId))}.cms_content_projection` : 'public.cms_contents')} WHERE site_id = ${siteId})`
-        : sql` WHERE site_id = ${siteId}`;
+        : table === 'cms_interaction_questions'
+          ? sql` WHERE interaction_id IN (SELECT id FROM public.cms_interactions WHERE site_id = ${siteId})`
+          : table === 'cms_ads'
+            ? sql` WHERE slot_id IN (SELECT id FROM public.cms_ad_slots WHERE site_id = ${siteId})`
+            : sql` WHERE site_id = ${siteId}`;
     const configTable = (CMS_CONFIGURATION_TABLES as readonly string[]).includes(table);
     const useBase = baseGenerationId && (configTable || table === 'cms_contents' || (CONTENT_RELATION_TABLES as readonly string[]).includes(table));
     const sourceTable = useBase && table === 'cms_sites' ? 'cms_site_projection' : useBase && table === 'cms_resources' ? 'cms_resource_projection' : useBase && table === 'cms_contents' ? 'cms_content_projection' : table;
@@ -88,7 +94,9 @@ export async function createCmsGenerationStorage(tx: DbTransaction, siteId: numb
       const names = copied.map(column => identifier(column.name)).join(',');
       const selected = copied.map(column => table === 'cms_sites' && column.name === 'settings'
         ? `jsonb_strip_nulls(jsonb_build_object(${CMS_PUBLIC_SITE_SETTINGS.map(key => `'${key}', settings->'${key}'`).join(',')}))`
-        : identifier(column.name)).join(',');
+        : (table === 'cms_interactions' || table === 'cms_forms') && column.name === 'turnstile_secret'
+          ? `NULL::varchar AS ${identifier(column.name)}`
+          : identifier(column.name)).join(',');
       await tx.execute(sql`${sql.raw(`INSERT INTO ${schema}.${name} (${names}) OVERRIDING SYSTEM VALUE SELECT ${selected} FROM ${identifier(sourceNamespace)}.${identifier(sourceTable)}`)}${scope}`);
     }
     const frozen = configuration.tables[table];
