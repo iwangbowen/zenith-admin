@@ -18,7 +18,9 @@ import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
 import { assertSiteAccess } from './cms-sites.service';
 import { assertChannelAccess, ensureCmsChannelExists } from './cms-channels.service';
 import { db } from '../../db';
-import { cmsContentWorkingCopies, workflowDefinitions, workflowInstances } from '../../db/schema';
+import { cmsContentWorkingCopies, roles, userRoles, users, workflowDefinitions, workflowInstances } from '../../db/schema';
+import { runWithCurrentUser } from '../../lib/context';
+import type { JwtPayload } from '../../middleware/auth';
 import logger from '../../lib/logger';
 import { startWorkflowForBiz, onWorkflowResult } from '../../lib/workflow-biz-bridge';
 import { approveCmsRevision, bindCmsReviewRevision, getCmsReviewRevision, requireCmsWorkingCopy } from './cms-content-revisions.service';
@@ -152,7 +154,18 @@ export function registerCmsWorkflowSubscribers(): void {
         }).where(eq(cmsContentWorkingCopies.contentId, contentId));
       });
       const { publishCmsContent } = await import('./cms-contents.service');
-      await publishCmsContent(contentId, { fromWorkflow: true, skipAccessCheck: true, revisionId: revision.id });
+      const publish = () => publishCmsContent(contentId, { fromWorkflow: true, skipAccessCheck: true, revisionId: revision.id });
+      // 本回调由领域事件 outbox 消费者异步执行、没有请求登录态，而建单/发布权限断言依赖 currentUser：
+      // 按流程发起人身份执行（审批已通过，发布动作仅落单），发起人行不存在时回落无身份直调并让错误暴露
+      const initiatorId = instance.initiatorId;
+      const [initiator] = initiatorId ? await db.select({ id: users.id, username: users.username, tenantId: users.tenantId }).from(users).where(eq(users.id, initiatorId)).limit(1) : [];
+      if (initiator) {
+        // 角色须从库加载真实绑定：平台管理员旁路与发布权限都依赖 payload.roles / DB 权限，前端伪造空角色会误判无权访问站点
+        const roleCodes = (await db.select({ code: roles.code }).from(userRoles).innerJoin(roles, eq(userRoles.roleId, roles.id)).where(eq(userRoles.userId, initiator.id))).map((row) => row.code);
+        await runWithCurrentUser({ userId: initiator.id, username: initiator.username, roles: roleCodes, tenantId: initiator.tenantId } as JwtPayload, publish);
+      } else {
+        await publish();
+      }
       logger.info(`[cms-workflow] 内容 #${contentId} 的修订 #${revision.id} 审核通过，发布单已提交`);
     },
     onRejected: async (_tx, instance) => {
