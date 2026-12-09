@@ -19,7 +19,7 @@
 | 搭建页面 | `/p/{slug}/`，或页面自定义的 `path`（如 `/about.html`、`/zh/about/`） |
 | 互动问卷 | `/interaction/{code}/` |
 | 搜索 | `/search?q=`（永远动态） |
-| 草稿预览 | `/__cms/{siteCode}/preview/{id}?exp=&sig=`（签名校验） |
+| 草稿预览 | `/__cms/{siteCode}/preview/{id}?rid=&gid=&exp=&sig=`（绑定修订与授权的签名校验） |
 | 主题样式资产 | `/_assets/theme.{hash}.css` |
 | 前台岛脚本资产 | `/_assets/islands.{hash}.js`（全站同一份，`type="module"` 外链） |
 | 站点资源 | `/sitemap.xml`、`/robots.txt`、`/rss.xml`、`/{channelPath}/rss.xml` |
@@ -31,10 +31,10 @@
 | 模式 | 行为 | 适用 |
 |------|------|------|
 | `dynamic` | 纯 SSR + Redis 页面缓存；公开内容变更会清理该站点页面与 sitemap/RSS 缓存 | 内容高频变化 |
-| `hybrid`（默认） | 静态文件命中直返；miss 时 SSR 渲染并**回写**静态文件 | 通用推荐 |
+| `hybrid`（默认） | 静态文件命中直返；miss 时 SSR 渲染，并在本次只读快照事务结束后以当前版本做 fence 双检后**回写**静态文件（下次直返） | 通用推荐 |
 | `static` | 仅发布任务生成，miss 由当前请求 SSR 兜底且不回写 | 高安全静态托管 |
 
-静态产物：首页、栏目全分页（上限 50 页）、站内详情页、标签页、搭建页、`sitemap.xml`（5 万条上限）、`robots.txt`、RSS。外链栏目和外链型内容只返回解析后的跳转，不生成详情 HTML。写入采用 `.tmp` + rename 原子操作。产物统一落在 `{siteCode}/` 单棵树下。dynamic 模式 Redis 页面缓存 key 绑定当前 cache epoch，形如 `cms:page:{siteId}:{epoch}:{path}`；公开变更先递增 epoch，再清理旧 key，因此并发请求不会读回变更前的缓存。
+静态产物：首页、栏目全分页（上限 50 页）、站内详情页、标签页、搭建页、`sitemap.xml`（5 万条上限）、`robots.txt`、RSS。外链栏目和外链型内容只返回解析后的跳转，不生成详情 HTML。写入采用 `.tmp` + rename 原子操作。未激活代次时产物落在 `{siteCode}/` 单棵树下；发布单激活后以 `{siteCode}/generation-{id}/` 为当前树，hybrid miss 的回写只写当前代次目录，历史代次目录保持只读。dynamic 模式 Redis 页面缓存 key 绑定当前 cache epoch，形如 `cms:page:{siteId}:{epoch}:{path}`；公开变更先递增 epoch，再清理旧 key，因此并发请求不会读回变更前的缓存。
 
 ### 栏目级静态化开关
 

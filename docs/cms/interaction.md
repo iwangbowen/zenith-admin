@@ -2,7 +2,7 @@
 
 ## 会员互动（点赞 / 收藏 / 浏览历史）
 
-前台详情页底部渲染**互动条**（点赞/收藏按钮 + 计数，静态页可用）：内联 JS 读取会员 token（`zenith_member_token`），已登录调用 `/api/member/cms/contents/{id}/like|favorite` 并自动上报浏览历史；未登录点击跳会员端登录。
+前台详情页底部渲染**互动条**（点赞/收藏按钮 + 计数，静态页可用）：由 likes 岛（`data-island="likes"`）读取会员 token（`zenith_member_token`），已登录调用 `/api/member/cms/contents/{id}/like|favorite` 并自动上报浏览历史；未登录点击跳会员端登录。
 
 - **点赞/收藏**：会员×内容唯一（`cms_content_likes` / `cms_content_favorites`），计数原子回写 `cms_contents.like_count/favorite_count`，后台内容列表展示「赞/藏」列
 - **浏览历史**：`cms_member_view_history` 去重累计，每人保留最近 100 条；会员中心「我的收藏」「浏览历史」页支持取消收藏/清空
@@ -19,15 +19,15 @@
 - 前台表单：题目按 `page_no` 分页（进度 + 上一页/下一页），条件显示随选择实时联动；多选的必答与最少/最多选择数、矩阵每行必答、「其他」填空是否为空均在**浏览器侧先校验**并把错误内联渲染到对应题目下（提交失败也不再用 `alert()`）。分页只影响可见性，跨页答案统一提交；提交出错时自动翻回出错那一页。填写内容按站点+标识存 localStorage 草稿，刷新可断点续答，提交成功后自动清除。
 - 答卷写入 `cms_interaction_responses + cms_interaction_answers`，IP 只保存加盐哈希；`repeat_key` 与显式请求幂等键分别有唯一屏障。选择题按参与人数统计，文本题仅管理接口返回，公共状态与提交响应不会包含 `texts`。题目替换与提交共用 interaction 行锁，已有答卷后不能换题——此时用 `POST /api/cms/interactions/{id}/copy` 生成草稿副本；问卷级配置及题目的 `label/type/required/options/minChoices/maxChoices/sort/allowOther/otherLabel/ratingMax/matrixRows/pageNo/visibleWhen` 全量复制，标识自动加 `-copy` 后缀去重、答卷数归零。
 - 答卷明细与导出均关联题目输出可读答案（`answerDetails`：选项 value 反查文案，选项被改名/删除时回退原始 value）；答卷可按具体问卷筛选，选定单份问卷导出时按题目展开为**宽表**（一题一列、表头即题干），跨问卷导出回退为答案 JSON 单列。
-- 批量发布/关闭走任务中心 `cms-interactions-batch-status`，含 checkpoint、行级 items、权限复验、取消与重试；答卷导出实体为 `cms.interaction-responses`，原始导出另需 `cms:interaction:export-raw`。
-- 后台设计器（`pages/cms/interaction/`）为全屏三步弹窗：①基本信息（标题自动生成拼音访问标识）②题目设计（题目/选项/矩阵行均可上下移、题目可复制、选项行内增删或「批量编辑」按行粘贴，可设分页与条件显示，内置满意度/NPS/报名/体验评分/单题投票模板）③参与与展示（Turnstile 收进「高级」折叠，验证码策略切换时才必填）。右侧常驻前台样式预览（≥lg 宽度），按页分组渲染全部题型。`kind=poll` 在 UI 层即收敛为单道选择题、隐藏其他题型与分页，「每位会员一次」在参与范围非仅会员时禁选并自动回退；题目排序/删除后条件引用自动重算，失效即清空；校验错误定位到具体题目卡片与出错步骤，已有答卷时顶部 Banner 提示并锁定题目结构。
+- 批量发布/关闭走任务中心 `cms-interactions-batch-status`，含 checkpoint、行级 items、权限复验、取消与重试；答卷导出实体为 `cms.interaction-responses`，经导出中心导出（敏感列默认脱敏）。问卷定义已纳入发布代次：后台「发布」仅批准上线状态，前台以冻结快照渲染，须经发布中心激活生效；「关闭」为紧急门禁即时生效。
+- 后台设计器（`pages/cms/interaction/`）为全屏三步弹窗：①基本信息（访问标识留空由服务端按标题生成拼音）②题目设计（题目/选项/矩阵行均可上下移、题目可复制、选项行内增删或「批量编辑」按行粘贴，可设分页与条件显示，内置满意度/NPS/报名/体验评分/单题投票模板）③参与与展示（Turnstile 收进「高级」折叠，验证码策略切换时才必填）。右侧常驻前台样式预览（≥lg 宽度），按页分组渲染全部题型。`kind=poll` 在 UI 层即收敛为单道选择题、隐藏其他题型与分页，「每位会员一次」在参与范围非仅会员时禁选并自动回退；题目排序/删除后条件引用自动重算，失效即清空；校验错误定位到具体题目卡片与出错步骤，已有答卷时顶部 Banner 提示并锁定题目结构。
 - 结果统计按题型分化：选择题给选项分布，评分/NPS/数字给 `average`（NPS 另给 `npsScore` 净推荐值：推荐者 9-10 占比 - 贬损者 0-6 占比），矩阵给按行的分布，文本/日期给最近样本；`answered` 为该题实际作答人数（条件显示题会小于总答卷数）。
 - 统计全部在 SQL 侧 `GROUP BY` 聚合（数组与标量答案由 `LATERAL` 统一摊平），不把答案拉进内存，无结果集规模上限。后台结果面板为三个 Tab：**题目分布**（含文本/日期/「其他」填空的分页浏览与关键词搜索，`GET /{id}/stats/texts`）、**交叉分析**（两道单选/多选题的联合分布，`GET /{id}/stats/cross`）、**提交趋势**（按天补齐空缺日期，`GET /{id}/stats/trend`）。
 
 ## 评论
 
 - **提交**：前台原生 form POST `/api/public/cms/comments`（静态页可用），Redis IP 限流（60s 5 次）+ 蜜罐字段 + 规则中心名单守卫 + 敏感词过滤，入库后待审核
-- **树形回复**：支持两级回复树——回复「回复」时自动挂到顶级评论下；前台每条评论带「回复」按钮（内联 JS 定位表单并填充 parentId）
+- **树形回复**：支持两级回复树——回复「回复」时自动挂到顶级评论下；前台每条评论带「回复」按钮（comments 岛定位表单并填充 parentId）
 - **点赞**：匿名点赞 `/api/public/cms/comments/{id}/like`，同 IP 对同评论 24h 去重
 - **审核**：后台按状态 Tab 批量通过/拒绝/删除（权限 `cms:comment:list|audit|delete`），过审自动触发详情页静态刷新；列表展示回复对象、点赞数和「观察主体」徽标（`riskFlag = 'watchlist'`）
 
@@ -85,7 +85,7 @@
 - SideSheet 底部**内嵌 iframe 实时预览**，保存后自动刷新，可新窗口打开
 - `cms_page_block_acls` 以 `pageId + blockId + user|role + subjectId` 授权。平台超管旁路；无 ACL 时继承页面编辑权限，配置任一 ACL 后 fail-closed。
 - 页面详情返回每个区块的 `canManage/aclConfigured/disabledReason`。页面更新与 ACL 设置先锁站点，再在事务内重读页面和启用角色授权；无权区块内容与其相对顺序必须不变，但允许删除排在其前面的有权区块。新区块仍要求页面编辑权限，设置 ACL 独立要求 `cms:page:acl`。
-- 展示条件仅 `always/guest/member/dateRange`。所有条件区块都由服务端按当前会话与时间过滤，绝不先输出再用 CSS 隐藏；为避免静态产物跨时间边界泄露，含 guest/member/dateRange 条件的页面统一标记为 dynamic。可选会员认证同时校验 JWT、JTI 黑名单、Redis 会话和会员状态，任一失败按游客。
+- 展示条件受众仅 `always/guest/member/vip`，可与时间窗（`startAt`/`endAt`）组合。所有条件区块都由服务端按当前会话与时间过滤，绝不先输出再用 CSS 隐藏；为避免静态产物跨时间边界泄露，含非 `always` 受众或时间窗条件的页面统一标记为 dynamic。可选会员认证同时校验 JWT、JTI 黑名单、Redis 会话和会员状态，任一失败按游客。
 
 ## 友链
 
