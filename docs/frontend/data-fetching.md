@@ -153,6 +153,8 @@ const listQuery = useXxxList({ page, pageSize, ...filterQuery }, { refetchInterv
 
 ### 表头排序
 
+可排序表头一次应用一列。连续点击同一列会依次升序、降序和取消排序，切换到另一列时从该列的升序开始。
+
 服务端分页的列表从领域契约导入排序字段，通过 `useServerTableSort` 将表头状态接入查询。
 `sort` 经 `extraQuery` 合并到 `useListPage` 的请求参数和查询键。使用 `useListSearch` 的页面将 `...sort` 传给对应的域查询 hook。
 
@@ -177,6 +179,9 @@ const columns: ColumnProps<Xxx>[] = [
 接口一次返回全量数据时，直接为列设置 `sorter`，使用 `numberSorter`、`textSorter`、`dateTimeSorter`、
 `booleanSorter` 或 `enumSorter` 从记录读取原始值。日期列等公共列支持 `sortable` 选项。
 分页由表格管理时，表格会先排序再取页；页面自行切片时，将排序应用于筛选后的完整数组。
+
+`ConfigurableTable` 自动为可排序列启用 `showSortTip`。本地非受控排序使用 Semi 原生提示；列传入 `sortOrder` 时，Semi 会关闭原生提示，
+公共组件通过表头的 `title` 提示下一次点击的动作，点击行为与图标仍由 Semi 渲染。直接使用 Semi `Table` 的场景（例如报表组件）从 `@/utils/table-sorters` 导入 `withTableSortTips`，传入 `columns={withTableSortTips(columns)}`。
 
 ## 弹窗 / 抽屉懒加载
 

@@ -1,3 +1,4 @@
+import type { ColumnProps, Data } from '@douyinfe/semi-ui/lib/es/table';
 import { parseDateTimeParam } from './date';
 
 type SortDirection = 'ascend' | 'descend';
@@ -50,5 +51,35 @@ export function enumSorter<Row>(pick: ValuePicker<Row, string>, order: readonly 
   return numberSorter((row: Row) => {
     const value = pick(row);
     return value == null ? null : ranks.get(value);
+  });
+}
+
+export function getNextSortTip(direction: 'asc' | 'desc' | null): string {
+  if (direction === 'asc') return '点击降序';
+  if (direction === 'desc') return '取消排序';
+  return '点击升序';
+}
+
+/** Semi 在传入 sortOrder 时会关闭原生提示，用表头 title 补齐并保留原生排序控件。 */
+export function withTableSortTips<RecordType extends Data>(
+  columns: ColumnProps<RecordType>[],
+): ColumnProps<RecordType>[] {
+  return columns.map((column) => {
+    const children = column.children ? withTableSortTips(column.children) : undefined;
+    const next = children ? { ...column, children } : column;
+    if (!column.sorter || column.showSortTip === false) return next;
+    if (!('sortOrder' in column)) return { ...next, showSortTip: true };
+
+    const order = column.sortOrder ?? column.defaultSortOrder;
+    const direction = order === 'ascend' ? 'asc' : order === 'descend' ? 'desc' : null;
+    const tip = getNextSortTip(direction);
+    return {
+      ...next,
+      showSortTip: true,
+      onHeaderCell: (...args) => {
+        const props = column.onHeaderCell?.(...args);
+        return { ...props, title: props?.title ? `${props.title}\n${tip}` : tip };
+      },
+    };
   });
 }

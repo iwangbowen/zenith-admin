@@ -8,6 +8,7 @@ import type { ColumnProps, Data, TableProps } from '@douyinfe/semi-ui/lib/es/tab
 import type { TableSizePreference } from '@/hooks/usePreferences';
 import { ZENITH_OPERATION_COLUMN_SYMBOL, type ZenithOperationColumnMarker } from './table-column-meta';
 import { resolveFlexColumns, stripFlexColumnProps, type FlexColumnProps } from './table-flex-columns';
+import { withTableSortTips } from '@/utils/table-sorters';
 
 type TableRecord = Data;
 type ConfigurableColumn<RecordType extends TableRecord> = Omit<ColumnProps<RecordType>, 'children'> & {
@@ -407,6 +408,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
       : undefined;
     return resolveFlexColumns(flexColumns, { scroll, rowSelection, expandedRowRender, hideExpandedColumn, sticky, fill });
   }, [effectiveColumns, scroll, rowSelection, expandedRowRender, hideExpandedColumn, sticky, resizable, virtualized, virtualizedWrapperWidth, virtualizedChrome]);
+  const columnsWithSortTips = useMemo(() => withTableSortTips(resolvedLayout.columns), [resolvedLayout.columns]);
   // 表头 table 在同一次渲染里读取该值（Semi 会随 columns 变化重渲染表头）
   headerTableWidthRef.current = virtualized && !resizable ? resolvedLayout.columnsTotalWidth : 0;
 
@@ -580,7 +582,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
         loading={effectiveLoading}
         bordered={effectiveBordered}
         className={tableClassName}
-        columns={resolvedLayout.columns}
+        columns={columnsWithSortTips}
         scroll={resolvedLayout.scroll}
         rowSelection={rowSelection}
         expandedRowRender={expandedRowRender}

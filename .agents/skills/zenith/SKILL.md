@@ -27,6 +27,7 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 | 后端测试 | 新增 test、领域契约、跨域回归、affected 测试、测试基准 | [testing.md](./references/testing.md)：测试归属、验证范围、领域快照和基准采集 |
 | 领域事件 / 持久化 Outbox | 事件发布、消费者、Webhook 交接、失败重试、租约恢复 | [领域事件规范](../../../docs/backend/domain-events.md) |
 | 多选下拉展示 | Select / TreeSelect 多选、标签折叠、选择时换行 | [前端约束 → 表单与展示组件](./references/constraints-frontend.md#表单与展示组件) 与 [多选下拉展示](./references/crud-frontend.md#多选下拉展示) |
+| 表头排序 | 列表排序、排序提示、`showSortTip` | [前端约束 → 搜索栏与表格](./references/constraints-frontend.md#搜索栏与表格) 与 [表头排序接线](../../../docs/frontend/data-fetching.md#表头排序) |
 | 跨对象关联视图 | 关联信息、对象详情关联、反查来源、关联分组、对象时间线、关系下钻 | [entity-relations.md](./references/entity-relations.md)：锚点、Provider、权限、摘要状态、详情下钻和验收 |
 | 业务模块接入审批 | 业务系统主导流程、业务表单内查看流程、审批预览 / 轮次 | [业务模块接入工作流](../../../docs/workflow/business-integration.md)：业务契约、公共流程容器、seed 与 Demo 的接入规范 |
 | 发送通知 / 新增通知事件 | 发通知、通知用户、订阅提醒、接入通知中心、加通知事件 | [notifications.md](./references/notifications.md)：事件注册、`notify()` 调用、渠道策略 |

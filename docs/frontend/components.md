@@ -23,6 +23,8 @@
 容器更宽时由弹性主列吸收剩余空间，操作列等固定宽度列不会被拉伸；虚拟化表格（`virtualized` + `scroll.y`）同样适用，
 组件内部负责表头与行的对齐。
 
+可排序列默认启用 `showSortTip`，受控排序通过表头的 `title` 显示提示。 [表头排序](./data-fetching.md#表头排序)
+
 ```tsx
 const columns: ColumnProps<User>[] = [
   { title: '用户名', dataIndex: 'username', minWidth: 200 },   // 弹性主列
@@ -305,7 +307,7 @@ const operationColumn = createOperationColumn<User>({
 
 - **`entity-relations/`** 提供关联面板、对象时间线、实体徽标与关注入口。 [关联视图](../guide/entity-relations.md) [对象关注](../guide/entity-watches.md)
 - **`charts/`**：指标卡、空图表、VChart spec 构建工具和统一调色板。页面只需要指标卡时直接从 `@/components/charts/StatCard` 导入，避免桶文件带入 VChart 依赖。
-- **`data-grid/`**：db-admin 数据浏览用虚拟滚动可编辑表格，包含单元格编辑、选择、剪贴板、列宽、本地排序与 xlsx 导出工具。
+- **`data-grid/`**：db-admin 数据浏览用虚拟滚动可编辑表格，包含单元格编辑、选择、剪贴板、列宽、本地排序与 xlsx 导出工具。`showSortTip` 默认开启，排序按钮提示打开菜单，支持点击表头发起服务端排序时，表头同时提示下一步动作。
 - **`data-viz/`**：轻量条形可视化组件 `MetricMeter` 与 `DataBar`。
 - **`logs/`**：日志列表、清理和统计图组件。
 - **`permissions/`**：菜单权限与数据权限面板。

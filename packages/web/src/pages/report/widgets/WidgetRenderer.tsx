@@ -19,6 +19,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '@/hooks/usePagination';
 import { DataBar } from '@/components/data-viz/DataBar';
 import { iframeSandboxFor, safeHttpUrl, safeLinkUrl } from '@/utils/safe-url';
 import { reportTableColumnSortOrder, reportTableSortQuery } from './table-query';
+import { withTableSortTips } from '@/utils/table-sorters';
 
 // ─── 工具 ────────────────────────────────────────────────────────────────────
 function toNumber(v: unknown): number {
@@ -323,7 +324,7 @@ export const WidgetRenderer = memo(function WidgetRenderer({
         <div style={{ height: '100%', overflow: useVirtual ? 'hidden' : 'auto' }}>
           <Table
             size="small" bordered={false}
-            columns={useVirtual ? tableColumns.map((c) => ({ width: 140, ...c })) : tableColumns}
+            columns={withTableSortTips(useVirtual ? tableColumns.map((c) => ({ width: 140, ...c })) : tableColumns)}
             dataSource={dataSource} rowKey="__rk"
             pagination={paginated ? {
               pageSize: activePageSize,

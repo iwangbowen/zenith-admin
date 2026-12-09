@@ -12,6 +12,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Dropdown, Spin, Toast } from '@douyinfe/semi-ui';
 import { ArrowDown, ArrowUp, ArrowUpDown, Database, KeyRound, Link2, Plus, X } from 'lucide-react';
+import { getNextSortTip } from '@/utils/table-sorters';
 
 import type {
   CellPos,
@@ -196,7 +197,7 @@ const GridRow = memo(function GridRow(props: GridRowProps) {
 export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataGrid(props, ref) {
   const {
     columns, rows: rawRows, totalRows, hasMore, loadingMore, onLoadMore,
-    sortState, onSortChange, refreshing,
+    sortState, onSortChange, showSortTip = true, refreshing,
     onOpenDetail, onRowDoubleClick, onCellContextMenu,
     headerFilterRender, onFkClick, onSelectedRowsChange,
     editable, isColumnEditable, onPendingCountChange,
@@ -921,6 +922,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
             const localSorted = localSort?.column === col.name ? localSort.dir : null;
             const sorted = serverSorted ?? localSorted;
             const pinned = pinnedLefts[ci] !== undefined;
+            const columnTitle = col.comment ? `${col.name} · ${col.comment}` : col.name;
+            const sortTip = showSortTip && onSortChange ? getNextSortTip(serverSorted) : undefined;
             const sortMenu = (
               <Dropdown.Menu>
                 <Dropdown.Item
@@ -957,7 +960,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
                 key={col.name}
                 className={`dg-header-cell${pinned ? ' dg-header-cell--pinned' : ''}`}
                 style={{ width: widths[ci], left: pinnedLefts[ci] }}
-                title={col.comment ? `${col.name} · ${col.comment}` : col.name}
+                title={sortTip ? `${columnTitle}\n${sortTip}` : columnTitle}
                 onClick={() => handleHeaderClick(col.name)}
               >
                 {col.isPrimaryKey && <KeyRound size={11} className="dg-pk-icon" />}
@@ -973,6 +976,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
                       type="button"
                       className="dg-cell-action dg-header-sort-btn"
                       aria-label={`排序 ${col.name}`}
+                      title={showSortTip ? '打开排序菜单' : undefined}
                       style={sorted ? { color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)' } : undefined}
                     >
                       {(() => {

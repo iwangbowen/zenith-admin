@@ -111,6 +111,8 @@ export interface DataGridProps {
   /** 受控排序状态（表头点击循环 asc → desc → none；服务端排序） */
   sortState?: SortState | null;
   onSortChange?: (s: SortState | null) => void;
+  /** 显示表头和排序菜单的悬停提示，默认开启。 */
+  showSortTip?: boolean;
   /** 数据刷新中（旧数据保持显示，状态条示忙）——配合 stale-while-revalidate 防闪烁 */
   refreshing?: boolean;
   /** 打开单元格详情（Enter / 角标 / 右键菜单由父层调用） */
