@@ -122,11 +122,11 @@ export async function exportCmsSite(siteId: number) {
         ?? await db.query.cmsContents.findFirst({
           where: and(eq(cmsContents.id, c.mappingSourceId), eq(cmsContents.siteId, siteId)),
         });
-      if (!source) {
-        throw new HTTPException(400, { message: `映射内容 #${c.mappingSourceId} 不属于导出站点，无法安全物化` });
+      // 跨站映射（分发目标站的常态）：源行不在本导出站点时，用副本自身已物化的正文/扩展字段导出，不因单条映射中断整包
+      if (source) {
+        body = source.body;
+        extend = source.extend;
       }
-      body = source.body;
-      extend = source.extend;
     }
     return exportRow({ ...c, body, extend }, [
       'siteId', 'searchVector', 'viewCount', 'likeCount', 'favoriteCount', 'version',
@@ -414,8 +414,11 @@ function importedMediaData(value: unknown, label: string): Record<string, unknow
     image.thumb = importedCmsAsset(image.thumb, `${label}.images[${index}].thumb`);
   }
   media.images = imageList;
-  media.mediaUrl = importedCmsAsset(media.mediaUrl, `${label}.mediaUrl`);
-  media.poster = importedCmsAsset(media.poster, `${label}.poster`);
+  // 未配置的媒体地址不写入键：快照 schema 的 mediaUrl/poster 为 string optional（非 nullable），显式 null 会在工作稿快照解析时失败
+  const mediaUrl = importedCmsAsset(media.mediaUrl, `${label}.mediaUrl`);
+  if (mediaUrl) media.mediaUrl = mediaUrl; else delete media.mediaUrl;
+  const poster = importedCmsAsset(media.poster, `${label}.poster`);
+  if (poster) media.poster = poster; else delete media.poster;
   if (media.mediaType !== undefined && !['video', 'audio'].includes(String(media.mediaType))) throw new HTTPException(400, { message: `${label}.mediaType 格式无效` });
   if (typeof media.duration === 'string' && media.duration.length > 20) throw new HTTPException(400, { message: `${label}.duration 过长` });
   return media;
