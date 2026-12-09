@@ -23,13 +23,13 @@ export function buildCmsSiteBlueprint(input: CmsSiteBlueprintInput) {
   const channels = definitions[input.blueprint].map(([name, code, modelId], index) => ({ id: index + 1, name, code, slug: code, path: code, modelId, parentId: 0, type: 'list', pageSize: 12, sort: index, status: 'enabled', visible: true }));
   const models = [{ id: 1, code: 'event', name: '活动', ownerSiteId: 1 }, { id: 2, code: 'person', name: '人物', ownerSiteId: 1 }, { id: 3, code: 'download', name: '资料', ownerSiteId: 1 }];
   const field = (modelId: number, name: string, label: string, fieldType: string, required = false) => ({ modelId, name, label, fieldType, required, showInDetail: true, optionSource: 'manual', options: [] });
-  const modelFields = [field(1, 'starts_at', '开始时间', 'datetime', true), field(1, 'ends_at', '结束时间', 'datetime'), field(1, 'venue', '活动地点', 'text', true), field(1, 'organizer', '主办方', 'text'),
+  const modelFields = [field(1, 'starts-at', '开始时间', 'datetime', true), field(1, 'ends-at', '结束时间', 'datetime'), field(1, 'venue', '活动地点', 'text', true), field(1, 'organizer', '主办方', 'text'),
     field(2, 'name', '姓名', 'text', true), field(2, 'role', '身份', 'text', true), field(2, 'portrait', '肖像', 'image'), field(2, 'biography', '人物简介', 'textarea'),
-    field(3, 'file', '下载文件', 'file', true), field(3, 'version', '资料版本', 'text'), field(3, 'issued_at', '发布日期', 'date'), field(3, 'description', '资料说明', 'textarea')];
+    field(3, 'file', '下载文件', 'file', true), field(3, 'version', '资料版本', 'text'), field(3, 'issued-at', '发布日期', 'date'), field(3, 'description', '资料说明', 'textarea')];
   const homeSections: CmsHomeSection[] = channels.slice(0, 6).map((channel, index) => ({ id: `section-${channel.code}`, source: 'channel', channelId: channel.id, title: channel.name,
     count: index === 0 ? 6 : 4, style: index === 0 ? 'feature-list' : 'cards', imageRatio: 'wide', focusX: 50, focusY: 50 }));
-  const modelDisplays: CmsModelDisplay[] = [{ modelId: 1, kind: 'event', fields: { startsAt: 'starts_at', endsAt: 'ends_at', venue: 'venue', organizer: 'organizer' } },
-    { modelId: 2, kind: 'person', fields: { name: 'name', role: 'role', portrait: 'portrait', biography: 'biography' } }, { modelId: 3, kind: 'download', fields: { file: 'file', version: 'version', issuedAt: 'issued_at', description: 'description' } }];
+  const modelDisplays: CmsModelDisplay[] = [{ modelId: 1, kind: 'event', fields: { startsAt: 'starts-at', endsAt: 'ends-at', venue: 'venue', organizer: 'organizer' } },
+    { modelId: 2, kind: 'person', fields: { name: 'name', role: 'role', portrait: 'portrait', biography: 'biography' } }, { modelId: 3, kind: 'download', fields: { file: 'file', version: 'version', issuedAt: 'issued-at', description: 'description' } }];
   const widgets = [{ id: 1, name: '常用栏目', code: 'quick-links', defaultRendererKey: 'list-sidebar', draftData: { items: channels.slice(0, 5).map((channel) => ({ id: `channel-${channel.id}`, sourceType: 'channel', sourceId: channel.id, title: channel.name })) } }];
   return { version: 2, site: { id: 1, name: input.name, code: input.code, title: input.name, theme: 'default', staticMode: 'hybrid', settings: { themeConfig: { homeSections, modelDisplays, footerText: input.name } } },
     models, modelFields, channels: [...channels, { id: 90, name: '联系我们', code: 'contact', slug: 'contact', path: 'contact', type: 'page', parentId: 0, modelId: null, sort: 90, status: 'enabled', visible: true, settings: { formCode: 'contact' } }],
