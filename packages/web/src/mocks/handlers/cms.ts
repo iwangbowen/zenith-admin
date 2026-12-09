@@ -1,4 +1,5 @@
 import { stageMockCmsConfigurationDraft, submitMockCmsContentBatch, submitMockCmsWithdrawal } from './cms-releases';
+import { slugifyName } from '@/utils/slug';
 import { cmsBodyDocumentSchema, diffCmsDocumentBlocks } from '@zenith/shared/cms';
 import { mockCmsFeedback, mockCmsNoResultKeywords, syncMockCmsFeedbackSubmissions } from '../data/cms-operations';
 import { mockCmsPagePresetVersions } from '../data/cms-page-presets';
@@ -446,9 +447,10 @@ export const cmsHandlers = [
   }),
   mock(cmsChannelContract.create, ({ body, ok }) => {
     const now = mockDateTime();
-    const { parentId, slug, siteId } = body;
+    const { parentId, siteId } = body;
+    // 与服务端一致：slug 留空按名称生成；code 留空取 slug，站点内冲突追加序号
+    const slug = body.slug?.trim() || slugifyName(body.name);
     const parent = mockCmsChannels.find((c) => c.id === parentId);
-    // 与服务端一致：code 留空取 slug，站点内冲突追加序号
     const usedCodes = new Set(mockCmsChannels.filter((c) => c.siteId === siteId).map((c) => c.code));
     let code = body.code?.trim() || slug;
     for (let i = 2; usedCodes.has(code) && i < 1000; i++) code = `${slug}-${i}`;
@@ -888,19 +890,21 @@ export const cmsHandlers = [
   }),
   mock(cmsTagContract.create, async ({ body, ok }) => {
     await validateMockCmsTermPlacement(body.siteId, body);
-    if (mockCmsTags.some(row => row.siteId === body.siteId && (row.name === body.name || row.slug === body.slug))) return conflict('同站点下名称或标识已存在', { status: 409 });
+    const slug = body.slug?.trim() || slugifyName(body.name, 100);
+    if (mockCmsTags.some(row => row.siteId === body.siteId && (row.name === body.name || row.slug === slug))) return conflict('同站点下名称或标识已存在', { status: 409 });
     const now = mockDateTime();
-    const row = { ...body, id: getNextCmsTagId(), groupName: body.groupName ?? null, vocabularyId: body.vocabularyId ?? null, parentId: body.parentId ?? null, contentCount: 0, createdAt: now, updatedAt: now };
+    const row = { ...body, slug, id: getNextCmsTagId(), groupName: body.groupName ?? null, vocabularyId: body.vocabularyId ?? null, parentId: body.parentId ?? null, contentCount: 0, createdAt: now, updatedAt: now };
     mockCmsTags.push(row);
     stageMockCmsConfigurationDraft(row.siteId);
     return ok(row, '创建成功');
   }),
   mock(cmsTagContract.update, async ({ params, body, ok }) => {
     const row = requireItem(mockCmsTags, params.id, '标签不存在', { status: 404 });
-    const candidate = { ...row, ...body };
+    const candidateSlug = body.slug === undefined ? row.slug : body.slug.trim() || slugifyName(body.name ?? row.name, 100);
+    const candidate = { ...row, ...body, slug: candidateSlug };
     await validateMockCmsTermPlacement(row.siteId, candidate, row.id);
     if (mockCmsTags.some(item => item.id !== row.id && item.siteId === row.siteId && (item.name === candidate.name || item.slug === candidate.slug))) return conflict('同站点下名称或标识已存在', { status: 409 });
-    Object.assign(row, body, { updatedAt: mockDateTime() }); stageMockCmsConfigurationDraft(row.siteId); return ok(row);
+    Object.assign(row, body, { slug: candidateSlug }, { updatedAt: mockDateTime() }); stageMockCmsConfigurationDraft(row.siteId); return ok(row);
   }),
   mock(cmsTagContract.remove, ({ params, ok }) => {
     const current = requireItem(mockCmsTags, params.id, '标签不存在', { status: 404 });

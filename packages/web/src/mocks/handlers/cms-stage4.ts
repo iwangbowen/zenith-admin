@@ -1,4 +1,5 @@
 import { assertMockCmsCas, freezeMockCmsRevision } from '@/mocks/utils/cms-revisions';
+import { slugifyName } from '@/utils/slug';
 import { mockCmsPagePresetVersions } from '../data/cms-page-presets';
 import { stageMockCmsConfigurationDraft, submitMockCmsContentRelease } from './cms-releases';
 import { assertMockCmsManualAudit } from '@/mocks/utils/workflow-business';
@@ -452,10 +453,17 @@ export const cmsStage4Handlers = [
   }),
   mock(cmsInteractionContract.create, ({ body, ok }) => {
     const id = getNextCmsInteractionId();
+    // 与服务端一致：访问标识留空按标题生成并在站内去重
+    let code = body.code?.trim() || slugifyName(body.title, 50);
+    if (!body.code?.trim()) {
+      const taken = new Set(mockCmsInteractions.filter((item) => item.siteId === body.siteId).map((item) => item.code));
+      const base = code;
+      for (let i = 2; taken.has(code); i++) code = `${base.slice(0, 44)}-${i}`;
+    }
     const interaction: CmsInteraction = {
       id,
       siteId: body.siteId,
-      code: body.code,
+      code,
       kind: body.kind,
       title: body.title,
       description: body.description || null,
