@@ -331,8 +331,8 @@ function requireCmsSlug(value: unknown, label: string, maxLength = 100): string 
 
 function requireCmsFieldName(value: unknown, label: string): string {
   const name = str(value);
-  if (!name || name.length > 50 || !/^[a-z][a-z0-9_]*$/.test(name)) {
-    throw new HTTPException(400, { message: `${label}格式无效，仅允许小写字母、数字和下划线` });
+  if (!name || name.length > 50 || !/^[a-z][a-z0-9-]*$/.test(name)) {
+    throw new HTTPException(400, { message: `${label}格式无效，仅允许小写字母、数字和中划线` });
   }
   return name;
 }

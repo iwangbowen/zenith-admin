@@ -51,7 +51,7 @@ function FieldDefinitionRow({ field, siblingsPath, siteId, depth, root }: Readon
   const availableTypes = fieldOptions.map((option) => ({ ...option, disabled: depth >= CMS_MODEL_MAX_DEPTH && structuredTypes.has(option.value) }));
   return <>
     <div className="auto-grid" style={{ '--auto-grid-cols': 2 } as CSSProperties}>
-      <Form.Input field={`${field}.name`} label="字段标识" placeholder="小写字母，如 venue" maxLength={50} rules={[{ required: true, message: '请输入字段标识' }, { pattern: /^[a-z][a-z0-9_]*$/, message: '使用小写字母、数字与下划线' }]} />
+      <Form.Input field={`${field}.name`} label="字段标识" placeholder="小写字母，如 venue" maxLength={50} rules={[{ required: true, message: '请输入字段标识' }, { pattern: /^[a-z][a-z0-9-]*$/, message: '使用小写字母、数字与中划线' }]} />
       <Form.Input field={`${field}.label`} label="字段名称" maxLength={100} rules={[{ required: true, message: '请输入字段名称' }]} />
       <Form.Select field={`${field}.fieldType`} label="字段类型" optionList={availableTypes}
         onChange={(next) => {
@@ -153,7 +153,7 @@ export default function ModelFieldRules({ field, siteId, siblingsPath = 'fields'
     </>}
     {type === 'blocks' && <ArrayField field={`${field}.configuration.blockTypes`}>{({ arrayFields, addWithInitValue }) => <Space vertical align="start" style={{ width: '100%' }}>
       {arrayFields.map(({ field: block, key, remove }) => <div key={key} style={{ width: '100%', padding: 12, background: 'var(--surface-card)', borderRadius: 'var(--semi-border-radius-medium)' }}>
-        <Space wrap><Form.Input field={`${block}.code`} label="区块标识" maxLength={50} rules={[{ required: true }, { pattern: /^[a-z][a-z0-9_]*$/, message: '使用小写字母、数字与下划线' }]} />
+        <Space wrap><Form.Input field={`${block}.code`} label="区块标识" maxLength={50} rules={[{ required: true }, { pattern: /^[a-z][a-z0-9-]*$/, message: '使用小写字母、数字与中划线' }]} />
           <Form.Input field={`${block}.label`} label="区块名称" maxLength={100} rules={[{ required: true }]} /><Button type="danger" theme="borderless" onClick={remove}>删除区块</Button></Space>
         <ComponentVersionPicker field={`${block}.componentVersionId`} fieldsPath={`${block}.fields`} siteId={siteId} />
         <div hidden={!!getByPath(state.values, `${block}.componentVersionId`)}><CmsFieldDefinitionsEditor field={`${block}.fields`} siteId={siteId} depth={depth + 1} /></div>

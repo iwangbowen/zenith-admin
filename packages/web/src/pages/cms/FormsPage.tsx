@@ -227,7 +227,7 @@ export default function FormsPage() {
                     <Row gutter={16} style={{ paddingRight: 40 }}>
                       <Col span={12}>
                         <Form.Input field={`${field}[name]`} label="字段标识" placeholder="英文，如 venue"
-                          rules={[{ required: true, message: '必填' }, { pattern: /^[a-z][a-z0-9_]*$/, message: '小写字母开头' }]} />
+                          rules={[{ required: true, message: '必填' }, { pattern: /^[a-z][a-z0-9-]*$/, message: '小写字母开头，仅含小写字母/数字/中划线' }]} />
                       </Col>
                       <Col span={12}>
                         <Form.Input field={`${field}[label]`} label="字段名称"
