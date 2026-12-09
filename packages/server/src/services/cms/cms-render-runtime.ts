@@ -39,7 +39,7 @@ export const CMS_RENDER_NON_OUTPUT_DEPENDENCIES = new Set([
   'cms-page-presets.service', // Combinations are instantiated into page snapshots before rendering.
   'cms-media.service', // Frozen revision preparation; resulting derivative fields enter the persisted content dependency hash.
   'cms-content-change-state', 'cms-vocabularies.service', 'cms-model-compiler', 'cms-components.service',
-  'cms-configuration-snapshot.service', 'cms-configuration-drafts.service',
+  'cms-configuration-snapshot.service', 'cms-configuration-drafts.service', 'cms-slug',
 ]);
 
 const SHARED_RENDER_MODULES = new Set(['page-image', 'page-block-quality', 'configuration-state', 'constants', 'link', 'resource-selection', 'model-design', 'site-composition', 'cms-media', 'cms-media-validation', 'telemetry', 'document', 'validation', 'design-validation', 'content-revision', 'types',

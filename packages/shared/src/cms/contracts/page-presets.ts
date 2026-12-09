@@ -36,5 +36,5 @@ export const cmsPagePresetContract = defineContract('/api/cms/page-presets', {
   saveVersion: op.post('/{id}/versions', { access: { permission: 'cms:page:update' }, audit: '保存 CMS 页面组合新版本', params: idParam, body: saveCmsPagePresetVersionSchema, response: cmsPagePresetSchema, summary: '按预期版本追加组合版本' }),
   copy: op.post('/{id}/copy', { access: { permission: 'cms:page:update' }, audit: '复制 CMS 页面组合', params: idParam, body: copyCmsPagePresetSchema, response: cmsPagePresetSchema, summary: '复制本站组合' }),
   usages: op.get('/{id}/usages', { access: { permission: 'cms:page:list' }, params: idParam, response: z.array(cmsPagePresetUsageSchema), summary: '使用页面、来源版本与更新影响' }),
-  instantiate: op.post('/{id}/instantiate', { access: { permission: 'cms:page:list' }, params: idParam, body: instantiateCmsPagePresetSchema, response: z.object({ blocks: z.array(cmsPageBlockViewSchema) }), summary: '按固定参数生成独立区块快照' }),
+  instantiate: op.post('/{id}/instantiate', { access: { permission: ['cms:page:update', 'cms:page:create'] }, params: idParam, body: instantiateCmsPagePresetSchema, response: z.object({ blocks: z.array(cmsPageBlockViewSchema) }), summary: '按固定参数生成独立区块快照' }),
 }, { auditModule: 'CMS内容管理', tags: ['CMS-页面组合'] });

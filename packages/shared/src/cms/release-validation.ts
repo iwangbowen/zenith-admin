@@ -16,6 +16,10 @@ export const createCmsReleaseSchema = z.object({
     try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
   }, '请选择有效的 IANA 时区'),
   autoActivate: z.boolean().default(false),
+}).superRefine((value, ctx) => {
+  if (!value.revisionIds.length && !value.withdrawContentIds.length && !value.pageIds.length && !value.widgetIds.length && !value.includeSiteConfiguration) {
+    ctx.addIssue({ code: 'custom', path: ['revisionIds'], message: '至少选择一项发布范围（内容、页面、页面部件或站点配置）' });
+  }
 });
 export const activateCmsReleaseSchema = z.object({ expectedGenerationId: z.int().positive().nullable() });
 export const suppressCmsContentSchema = z.object({ reason: z.string().trim().min(1).max(1000) });

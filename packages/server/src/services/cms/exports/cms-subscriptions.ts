@@ -66,8 +66,6 @@ export const cmsSubscriptionsExportDefinition = defineExport<Record<string, unkn
   formats: ['xlsx', 'csv'],
   permissions: {
     export: 'cms:subscription:export',
-    exportRaw: 'cms:subscription:export-raw',
-    requireExportRawPermission: true,
   },
   execution: { mode: 'auto', syncMaxRows: 5000, forceAsyncWhenSensitive: true, forceAsyncWhenRaw: false, syncModeOverridesAsyncPolicies: false },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 3 },

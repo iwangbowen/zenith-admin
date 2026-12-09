@@ -8,9 +8,9 @@ export const cmsCollectionDefinitionSchema = z.object({
   modelId: z.int().positive().nullable().default(null), channelIds: z.array(z.int().positive()).max(100).default([]),
   tagIds: z.array(z.int().positive()).max(100).default([]), locale: z.string().max(35).nullable().default(null),
   contentType: z.enum(CMS_CONTENT_TYPES).nullable().default(null),
-  filters: z.array(z.object({ field: z.string().regex(/^[a-z][a-z0-9_]*$/).max(50), op: z.enum(['eq', 'gte', 'lte']), value: z.union([z.string().max(1000), z.number(), z.boolean()]) })).max(20).default([]),
+  filters: z.array(z.object({ field: z.string().regex(/^[a-z][a-z0-9-]*$/).max(50), op: z.enum(['eq', 'gte', 'lte']), value: z.union([z.string().max(1000), z.number(), z.boolean()]) })).max(20).default([]),
   pinnedIds: z.array(z.int().positive()).max(100).default([]), excludedIds: z.array(z.int().positive()).max(100).default([]),
-  sort: z.enum(CMS_COLLECTION_SORTS).default('publishedAt'), sortField: z.string().regex(/^[a-z][a-z0-9_]*$/).max(50).nullable().default(null),
+  sort: z.enum(CMS_COLLECTION_SORTS).default('publishedAt'), sortField: z.string().regex(/^[a-z][a-z0-9-]*$/).max(50).nullable().default(null),
   direction: z.enum(['asc', 'desc']).default('desc'), limit: z.int().min(1).max(100).default(12),
 }).superRefine((value, ctx) => {
   if ((value.filters.length || value.sort === 'field') && !value.modelId) ctx.addIssue({ code: 'custom', path: ['modelId'], message: '字段筛选和排序需要指定内容模型' });

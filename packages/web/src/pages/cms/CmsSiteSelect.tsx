@@ -24,7 +24,8 @@ function readStoredSiteId(): number | undefined {
   }
 }
 
-function storeSiteId(id: number): void {
+/** 写入共享「当前站点」（建站成功后自动切到新站等场景复用同一持久化键） */
+export function storeCmsSiteId(id: number): void {
   try {
     localStorage.setItem(CMS_SITE_STORAGE_KEY, String(id));
   } catch {
@@ -84,7 +85,7 @@ export function CmsSiteSelect({ value, onChange, width = 200 }: Readonly<CmsSite
       value={value}
       onChange={(v) => {
         if (typeof v !== 'number') return;
-        storeSiteId(v);
+        storeCmsSiteId(v);
         onChangeRef.current(v);
       }}
       style={{ width }}

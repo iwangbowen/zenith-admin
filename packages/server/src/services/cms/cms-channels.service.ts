@@ -3,7 +3,7 @@ import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { eq, asc, and, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { pinyin } from 'pinyin-pro';
+import { slugifyCmsName, resolveCmsSlug } from './cms-slug';
 import { cmsChannelContract, cmsChannelFieldsSchema } from '@zenith/shared/cms';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
@@ -215,11 +215,13 @@ export async function createCmsChannel(data: CreateCmsChannelInput) {
         listTemplate: data.listTemplate,
         detailTemplate: data.detailTemplate,
       });
-      const path = await computePath(tx, data.siteId, data.parentId ?? 0, data.slug);
+      const slug = resolveCmsSlug(data.slug, data.name, 'channel');
+      const path = await computePath(tx, data.siteId, data.parentId ?? 0, slug);
       await assertChannelPathFree(tx, data.siteId, path);
-      const code = await resolveChannelCode(tx, data.siteId, data.code, data.slug);
+      const code = await resolveChannelCode(tx, data.siteId, data.code, slug);
       const [created] = await tx.insert(cmsChannels).values({
         ...await canonicalizeCmsResourceFields(tx, data.siteId, safeData, 'channel'),
+        slug,
         code,
         path,
       }).returning();
@@ -262,7 +264,7 @@ export async function updateCmsChannel(id: number, data: UpdateCmsChannelInput) 
   });
 
   const nextParentId = data.parentId ?? current.parentId;
-  const nextSlug = data.slug ?? current.slug;
+  const nextSlug = data.slug === undefined ? current.slug : resolveCmsSlug(data.slug, data.name ?? current.name, 'channel');
   if (nextParentId === id) throw new HTTPException(400, { message: '父栏目不能是自身' });
   if (nextParentId !== 0 && nextParentId !== current.parentId) {
     await assertChannelAccess(nextParentId);
@@ -309,7 +311,7 @@ export async function updateCmsChannel(id: number, data: UpdateCmsChannelInput) 
         ? current.code
         : await resolveChannelCode(tx, current.siteId, data.code, nextSlug, id);
       const [updated] = await tx.update(cmsChannels)
-        .set({ ...await canonicalizeCmsResourceFields(tx, current.siteId, safeData, 'channel'), code, path })
+        .set({ ...await canonicalizeCmsResourceFields(tx, current.siteId, safeData, 'channel'), slug: nextSlug, code, path })
         .where(and(
           eq(cmsChannels.id, id),
         )).returning();
@@ -376,17 +378,8 @@ export async function deleteCmsChannel(id: number) {
 
 // ─── 栏目运维（合并 / 清空 / 批量新增 / 拼音 slug）─────────────────────────
 
-/**
- * 汉字名称 → 拼音 slug（非拼音字符转中划线，兜底 channel-时间戳）。
- * strategy：initials=首字母缩写（政务公开→zwgk，国内政府/企业站 URL 惯例）；pinyin=逐字全拼。
- */
-export function slugifyChannelName(name: string, strategy: 'initials' | 'pinyin' = 'pinyin'): string {
-  const py = strategy === 'initials'
-    ? pinyin(name, { pattern: 'first', toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('')
-    : pinyin(name, { toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('-');
-  const slug = py.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
-  return slug || `channel-${Date.now()}`;
-}
+/** 拼音 slug 生成收口在 cms-slug.ts（栏目/标签/互动共用同一实现）；此处保留导出名兼容既有引用。 */
+export { slugifyCmsName as slugifyChannelName } from './cms-slug';
 
 /** 批量新增的行解析：支持「名称|slug」显式指定 slug，未指定时按策略自动生成 */
 function parseBatchChannelEntry(entry: string, strategy: 'initials' | 'pinyin'): { name: string; slug: string } {
@@ -397,7 +390,7 @@ function parseBatchChannelEntry(entry: string, strategy: 'initials' | 'pinyin'):
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 100);
-  return { name, slug: explicit || slugifyChannelName(name, strategy) };
+  return { name, slug: explicit || slugifyCmsName(name, strategy, 'channel') };
 }
 
 /**

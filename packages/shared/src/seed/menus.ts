@@ -107,13 +107,6 @@ export function collectMenuSubtreeIds(rootId: number): number[] {
   return result;
 }
 
-/** CMS 明细导出（raw export）权限码，非超管演示角色排除 */
-export const CMS_RAW_EXPORT_PERMISSIONS: readonly string[] = [
-  'cms:subscription:export-raw',
-  'cms:ad-event:export-raw',
-  'cms:interaction:export-raw',
-];
-
 /** 为初始角色选择操作能力。所选页面自身的读能力随页面生效。 */
 export function explicitPermissionCodesForPageIds(pageIds: readonly number[], excluded: readonly string[] = []): string[] {
   const pages = SEED_MENUS.filter(menu => menu.type === 'menu' && pageIds.includes(menu.id));

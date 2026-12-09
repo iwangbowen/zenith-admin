@@ -39,16 +39,15 @@ function definition(exportPermission: string, rawPermission: string): AnyExportD
   } as AnyExportDefinition;
 }
 
-describe('CMS raw export permissions', () => {
+describe('raw export permissions', () => {
   beforeEach(() => {
     permissionMock.values = [];
     permissionMock.get.mockImplementation(async () => permissionMock.values);
   });
 
   it.each([
-    ['cms:ad-event:export', 'cms:ad-event:export-raw'],
-    ['cms:interaction:export', 'cms:interaction:export-raw'],
-    ['cms:subscription:export', 'cms:subscription:export-raw'],
+    ['system:user:export', 'system:user:export-raw'],
+    ['system:tenant:list', 'system:tenant:export-raw'],
   ])('does not let ordinary %s holders request raw data', async (normal, raw) => {
     permissionMock.values = [normal];
     await expect(assertExportPermission(definition(normal, raw), false, user)).resolves.toBeUndefined();

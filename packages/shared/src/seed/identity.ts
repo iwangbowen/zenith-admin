@@ -1,5 +1,5 @@
 import type { Department, DirectorySyncSource, Position, Role, Tenant, TenantPackage } from '../identity/contracts';
-import { CMS_RAW_EXPORT_PERMISSIONS, CMS_ROOT_MENU_ID, DRIVE_WORKBENCH_MENU_ID, SEED_MENUS, WIKI_DOC_CENTER_MENU_ID, collectMenuSubtreeIds, explicitPermissionCodesForPageIds } from './menus';
+import { CMS_ROOT_MENU_ID, DRIVE_WORKBENCH_MENU_ID, SEED_MENUS, WIKI_DOC_CENTER_MENU_ID, collectMenuSubtreeIds, explicitPermissionCodesForPageIds } from './menus';
 import { SEED_DATE } from './_base';
 import { ALL_PERMISSIONS } from '../permissions';
 
@@ -70,7 +70,7 @@ export const SEED_ROLES: Role[] = [
     updatedAt: SEED_DATE,
     // 首页 + CMS 子树 + 个人中心（改密码）+ 公告中心 / 站内信（收公告与审稿 / 退回通知）
     menuIds: [1, 11, 12, 13, ...CMS_PAGE_IDS],
-    permissionCodes: explicitPermissionCodesForPageIds(CMS_PAGE_IDS, CMS_RAW_EXPORT_PERMISSIONS),
+    permissionCodes: explicitPermissionCodesForPageIds(CMS_PAGE_IDS),
   },
 ];
 

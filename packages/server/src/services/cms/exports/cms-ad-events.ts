@@ -86,8 +86,6 @@ export const cmsAdEventsExportDefinition = defineExport<Record<string, unknown>,
   formats: ['xlsx', 'csv'],
   permissions: {
     export: 'cms:ad-event:export',
-    exportRaw: 'cms:ad-event:export-raw',
-    requireExportRawPermission: true,
   },
   execution: { mode: 'auto', syncMaxRows: 5000, forceAsyncWhenSensitive: true, forceAsyncWhenRaw: true, syncModeOverridesAsyncPolicies: false },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 1 },

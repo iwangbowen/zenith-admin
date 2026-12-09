@@ -22,7 +22,6 @@ import {
   useCmsChannelUsers, useSetCmsChannelUsers, useCmsChannelSampleContent, CMS_CHANNEL_SAMPLE_CONTENT_QUERY,
 } from '@/hooks/queries/cms';
 import { useAllUsers } from '@/hooks/queries/users';
-import { slugifyName } from '@/utils/slug';
 import { confirmDelete as confirmDeleteModal } from '@/utils/confirm';
 import { CMS_CHANNEL_DETAIL_PATH_RULE_LABELS, CMS_CHANNEL_DETAIL_PATH_RULES, CMS_CHANNEL_STATIC_MODE_LABELS, CMS_CHANNEL_STATIC_MODES, CMS_CHANNEL_TYPE_LABELS } from '@zenith/shared/cms';
 import type { CmsChannel } from '@zenith/shared/cms';
@@ -432,19 +431,10 @@ export default function ChannelsPage() {
             field="name"
             label="栏目名称"
             rules={[{ required: true, message: '请输入栏目名称' }]}
-            onBlur={() => {
-              // 新建且 slug 为空时按名称自动生成拼音标识
-              if (editingRecord) return;
-              const api = formApi.current;
-              const name = api?.getValue('name');
-              if (typeof name === 'string' && name.trim() && !api?.getValue('slug')) {
-                api?.setValue('slug', slugifyName(name));
-              }
-            }}
           />
         </Col>
         <Col span={24} lg={12}>
-          <Form.Input field="slug" label="URL 标识" placeholder="小写字母/数字/中划线" rules={[{ required: true, message: '请输入 URL 标识' }]} />
+          <Form.Input field="slug" label="URL 标识" placeholder="留空按名称自动生成，或填小写字母/数字/中划线" />
         </Col>
         <Col span={24} lg={12}>
           <Form.Input

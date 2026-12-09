@@ -171,7 +171,7 @@ export async function submitCmsWidgetBatchTask(input: {
 }) {
   const permission: Permission = `cms:widget:${input.action}`;
   if (!(await hasPermission(permission))) {
-    throw new Error(`缺少 ${permission} 权限`);
+    throw new HTTPException(403, { message: `缺少 ${permission} 权限` });
   }
   const row = await submitAsyncTask({
     taskType: 'cms-widget-batch',
@@ -245,7 +245,7 @@ export function registerCmsWidgetTaskHandlers(): void {
       const action = payload.action;
       if (!action || ids.length === 0) throw new Error('缺少页面部件批量操作参数');
       const permission: Permission = `cms:widget:${action}`;
-      if (!(await hasPermission(permission))) throw new Error(`任务创建者缺少 ${permission} 权限`);
+      if (!(await hasPermission(permission))) throw new HTTPException(403, { message: `任务创建者缺少 ${permission} 权限` });
      let processed = Number(ctx.checkpoint?.processed ?? 0);
       let succeeded = Number(ctx.checkpoint?.succeeded ?? 0);
       let failed = Number(ctx.checkpoint?.failed ?? 0);

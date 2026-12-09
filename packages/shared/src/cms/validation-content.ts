@@ -16,7 +16,7 @@ export const previewCmsContentWorkflowSchema = z.object({
 
 export const cmsModelFieldSchema = z.object({
   id: z.number().int().positive().optional(),
-  name: z.string().min(1, '字段标识不能为空').max(50).regex(/^[a-z][a-z0-9_]*$/, '字段标识须以小写字母开头，仅含小写字母/数字/下划线'),
+  name: z.string().min(1, '字段标识不能为空').max(50).regex(/^[a-z][a-z0-9-]*$/, '字段标识须以小写字母开头，仅含小写字母/数字/中划线'),
   label: z.string().min(1, '字段名称不能为空').max(100),
   fieldType: z.enum(CMS_FIELD_TYPES).default('text'),
   configuration: cmsFieldConfigurationSchema.nullable().optional(),
@@ -64,7 +64,8 @@ export const createCmsChannelSchema = z.object({
   name: z.string().min(1, '栏目名称不能为空').max(100),
   /** 栏目标识（站内唯一）：留空时服务端按 slug 自动生成 */
   code: z.string().max(50).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线').optional(),
-  slug: z.string().min(1, 'URL 标识不能为空').max(100).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线'),
+  /** URL 标识：留空时服务端按栏目名称自动生成 */
+  slug: z.union([z.string().max(100).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线'), z.literal('')]).optional(),
   type: z.enum(['list', 'page', 'link']).default('list'),
   linkUrl: cmsLinkUrlSchema.nullable().optional(),
   listTemplate: z.string().max(50).nullable().optional(),
@@ -113,7 +114,8 @@ export const createCmsContentSchema = z.object({
     poster: cmsAssetUrlSchema.optional(),
     duration: z.string().max(20).optional(),
   }).default({}),
-  title: z.string().min(1, '标题不能为空').max(255),
+  /** 标题：工作稿阶段可为空（提审/发布时由编辑校验拦截），不再写入占位字面量 */
+  title: z.string().max(255).default(''),
   /** 标题样式（加粗 / 颜色）；color 为 #rrggbb */
   titleStyle: z.object({
     bold: z.boolean().optional(),
@@ -197,7 +199,8 @@ export type BatchCmsContentStatusInput = z.input<typeof batchCmsContentStatusSch
 export const createCmsTagSchema = z.object({
   siteId: z.number().int().positive(),
   name: z.string().min(1, '标签名称不能为空').max(50),
-  slug: z.string().min(1, 'URL 标识不能为空').max(100).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线'),
+  /** URL 标识：留空时服务端按名称自动生成 */
+  slug: z.union([z.string().max(100).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线'), z.literal('')]).optional(),
   groupName: z.string().max(50).nullable().optional(),
   vocabularyId: z.int().positive().nullable().optional(),
   parentId: z.int().positive().nullable().optional(),

@@ -1,5 +1,5 @@
 import { FormJsonEditor } from '@/components/JsonEditor';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Form } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -12,7 +12,6 @@ import { cmsTagContract, type CmsTag, type CmsVocabulary, type CreateCmsTagInput
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CreateButton } from '@/components/toolbar-controls';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
-import { slugifyName } from '@/utils/slug';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -49,18 +48,7 @@ export default function TagsPage({ vocabulary }: Readonly<{ vocabulary?: CmsVoca
   });
   const deleteMutation = useDeleteCmsTags();
 
-  // 新建时按名称自动生成拼音 slug；用户手改过（当前值 ≠ 上次自动值）则不再覆盖
-  const lastAutoSlug = useRef('');
-  const handleNameChange = (value: string) => {
-    if (modal.isEdit) return;
-    const api = modal.formApi.current;
-    if (!api) return;
-    const current = (api.getValue('slug') as string | undefined) ?? '';
-    if (current && current !== lastAutoSlug.current) return;
-    const next = slugifyName(value, 100);
-    lastAutoSlug.current = next;
-    api.setValue('slug', next);
-  };
+  // URL 标识留空由服务端按名称生成（前端不预填，避免自动值与手输拼接）
 
   const columns: ColumnProps<CmsTag>[] = [
     { title: '标签名称', dataIndex: 'name', minWidth: 180 },
@@ -109,8 +97,8 @@ export default function TagsPage({ vocabulary }: Readonly<{ vocabulary?: CmsVoca
       />
 
       <EditFormModal modal={modal} width={480}>
-        <Form.Input field="name" label="标签名称" onChange={(v) => handleNameChange(String(v ?? ''))} rules={[{ required: true, message: '请输入标签名称' }]} />
-        <Form.Input field="slug" label="URL 标识" placeholder="输入名称自动生成，可修改" rules={[{ required: true, message: '请输入 URL 标识' }]} />
+        <Form.Input field="name" label="标签名称" rules={[{ required: true, message: '请输入标签名称' }]} />
+        <Form.Input field="slug" label="URL 标识" placeholder="留空按名称自动生成，可修改" />
         <Form.Input field="groupName" label="分组" placeholder="可选，如「产品」「行业」，便于归类管理" maxLength={50} />
         {vocabulary ? <>
           <Form.Select field="parentId" label="父词条" showClear optionList={(allTags.data ?? []).filter(term => term.vocabularyId === vocabulary.id && term.id !== modal.editing?.id).map(term => ({ value: term.id, label: term.name }))} />

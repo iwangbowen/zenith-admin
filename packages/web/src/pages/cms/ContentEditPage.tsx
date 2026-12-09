@@ -494,7 +494,7 @@ export default function ContentEditPage() {
     try {
       values = opts?.silent ? { ...formApi.current?.getValues() } : (await formApi.current?.validate()) ?? {};
       if (!values.channelId) return null;
-      if (!String(values.title ?? '').trim()) values.title = '未命名内容';
+      // 标题为空时按空字符串保存工作稿（不再写入「未命名内容」占位字面量）；提审/发布期由严格校验拦截
     } catch (err) {
       if (!opts?.silent) {
         const issues = flattenFormErrors(err);
@@ -762,16 +762,16 @@ export default function ContentEditPage() {
         </Space>
         <Space spacing={8}>
           {isLayoutNarrow ? <Tooltip content="信息与发布设置"><Button theme="borderless" icon={<PanelRight size={14} />} onClick={() => setShowEditorOnNarrow(false)} /></Tooltip> : null}
-          <Tooltip content="保存"><Button theme="borderless" icon={<Save size={14} />} loading={saveMutation.isPending} disabled={isReadOnly || actionMutation.isPending} onClick={() => void handleSaveDraft()} /></Tooltip>
-          <Tooltip content="工作稿预览"><Button theme="borderless" icon={<Eye size={14} />} loading={previewMutation.isPending || saveMutation.isPending} onClick={() => void handlePreview()} /></Tooltip>
+          <Tooltip content="保存"><Button theme="borderless" aria-label="保存" icon={<Save size={14} />} loading={saveMutation.isPending} disabled={isReadOnly || actionMutation.isPending} onClick={() => void handleSaveDraft()}>保存</Button></Tooltip>
+          <Tooltip content="工作稿预览"><Button theme="borderless" aria-label="工作稿预览" icon={<Eye size={14} />} loading={previewMutation.isPending || saveMutation.isPending} onClick={() => void handlePreview()}>预览</Button></Tooltip>
           {workflowMode ? (
-            <Tooltip content="保存并提交审核"><Button theme="borderless" type="primary" icon={<Send size={14} />} loading={saveMutation.isPending || actionMutation.isPending}
+            <Tooltip content="保存并提交审核"><Button theme="borderless" type="primary" aria-label="保存并提交审核" icon={<Send size={14} />} loading={saveMutation.isPending || actionMutation.isPending}
               disabled={isReadOnly || workflowBusy || !!workflowPreviewQuery.error || (detail?.editorialStatus === 'pending') || !hasPermission('cms:content:update')}
-              onClick={() => void handleSaveAndSubmit()} /></Tooltip>
+              onClick={() => void handleSaveAndSubmit()}>提交审核</Button></Tooltip>
           ) : hasPermission('cms:content:publish') ? (
-            <Tooltip content="保存并申请发布"><Button theme="borderless" type="primary" icon={<Send size={14} />} loading={actionMutation.isPending}
+            <Tooltip content="保存并申请发布"><Button theme="borderless" type="primary" aria-label="保存并申请发布" icon={<Send size={14} />} loading={actionMutation.isPending}
               disabled={isReadOnly || saveMutation.isPending || workflowBusy || !workflowPreview || !!workflowPreviewQuery.error}
-              onClick={() => void handleSaveAndPublish()} /></Tooltip>
+              onClick={() => void handleSaveAndPublish()}>申请发布</Button></Tooltip>
           ) : null}
           <Dropdown
             trigger="click"
@@ -791,7 +791,7 @@ export default function ContentEditPage() {
             }
           >
             <span style={{ display: 'inline-flex' }}>
-              <Tooltip content="更多"><Button theme="borderless" icon={<MoreHorizontal size={14} />} /></Tooltip>
+              <Tooltip content="更多"><Button theme="borderless" aria-label="更多" icon={<MoreHorizontal size={14} />} /></Tooltip>
             </span>
           </Dropdown>
         </Space>

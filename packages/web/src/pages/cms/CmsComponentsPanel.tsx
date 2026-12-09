@@ -39,7 +39,7 @@ export default function CmsComponentsPanel({ siteId }: Readonly<{ siteId?: numbe
     },
   });
   const operationColumn = useCrudOperationColumn<CmsComponentListItem>({
-    permission: 'cms:model', width: 220, desktopInlineKeys: ['edit', 'impact'],
+    permission: 'cms:component', width: 220, desktopInlineKeys: ['edit', 'impact'],
     edit: row => modal.openEdit(row),
     remove: row => remove.mutateAsync(row.id),
     hidden: { remove: row => !!row.publishedVersionId }, label: row => row.name,
@@ -55,7 +55,7 @@ export default function CmsComponentsPanel({ siteId }: Readonly<{ siteId?: numbe
     operationColumn,
   ];
   return <>
-    <ListSearchToolbar page={page} filters={['keyword', 'status']} create={<CreateButton permission="cms:model:create" disabled={!siteId} onClick={modal.openCreate} />} />
+    <ListSearchToolbar page={page} filters={['keyword', 'status']} create={<CreateButton permission="cms:component:create" disabled={!siteId} onClick={modal.openCreate} />} />
     <ConfigurableTable<CmsComponentListItem> columns={columns} {...page.tableProps} />
     <EditFormSheet modal={modal} width={920}>
       <div className="auto-grid" style={{ '--auto-grid-cols': 2 } as CSSProperties}>

@@ -11,7 +11,6 @@ import { mediaUp } from '@/lib/breakpoints';
 import { usePermission } from '@/hooks/usePermission';
 import { useCmsInteractionDetail, useSaveCmsInteraction } from '@/hooks/queries/cms';
 import { formatDateTimeForApi } from '@/utils/date';
-import { slugifyName } from '@/utils/slug';
 import InteractionPreview from './InteractionPreview';
 import QuestionDesigner from './QuestionDesigner';
 import { INTERACTION_TEMPLATES } from './interaction-templates';
@@ -103,10 +102,6 @@ export default function InteractionEditPage() {
 
   // useEditModal 例外：整页编辑器（路由页，保存后跳转列表）；详情到达后经 formKey 重挂载
   const formApi = useRef<FormApi<InteractionFormValues> | null>(null);
-  /** 用户是否手动改过访问标识：手改后不再由标题自动生成 */
-  const codeTouched = useRef(false);
-  /** 标记「本次 code 变更来自自动生成」，避免误判为用户手改 */
-  const autoCoding = useRef(false);
 
   const [step, setStep] = useState(0);
   const [showPreview, setShowPreview] = useState(true);
@@ -151,7 +146,6 @@ export default function InteractionEditPage() {
     setLive(values);
     setQuestions(detail ? (detail.questions ?? []).map(questionToDraft) : [createQuestion('single')]);
     setFormKey(`${detail?.id ?? 'new'}-${Date.now()}`);
-    codeTouched.current = !!detail;
   }, [editingId, detailQuery.data]);
 
   const initValues = live;
@@ -173,19 +167,7 @@ export default function InteractionEditPage() {
 
   const handleValueChange = (values: InteractionFormValues, changed: Partial<InteractionFormValues>) => {
     const changedKeys = Object.keys(changed) as (keyof InteractionFormValues)[];
-    if (changedKeys.includes('code')) {
-      if (autoCoding.current) autoCoding.current = false;
-      else codeTouched.current = true;
-    }
-    // 新增时由标题自动生成访问标识（用户手改过则不再覆盖）
-    if (changedKeys.includes('title') && !editingId && !codeTouched.current) {
-      const slug = slugifyName(String(changed.title ?? ''), 50);
-      if (slug && slug !== values.code) {
-        autoCoding.current = true;
-        formApi.current?.setValue('code', slug);
-        values = { ...values, code: slug };
-      }
-    }
+    // 访问标识留空由服务端按标题生成（前端不预填，避免自动值与手输拼接）
     // 「每位会员一次」仅适用于仅会员参与，切换参与范围时自动回退
     if (changedKeys.includes('participantScope')
       && values.participantScope !== 'member'
@@ -205,11 +187,6 @@ export default function InteractionEditPage() {
       setQuestionErrors(new Map());
       if (!formApi.current?.getValue('title')?.trim()) {
         formApi.current?.setValue('title', template.suggestedTitle);
-        const slug = slugifyName(template.suggestedTitle, 50);
-        if (slug && !codeTouched.current && !editingId) {
-          autoCoding.current = true;
-          formApi.current?.setValue('code', slug);
-        }
         setLive((current) => ({ ...current, title: template.suggestedTitle }));
       }
       Toast.success(`已套用模板「${template.name}」`);
@@ -340,7 +317,6 @@ export default function InteractionEditPage() {
                       label="访问标识"
                       disabled={!!editingId}
                       rules={[
-                        { required: true, message: '请输入访问标识' },
                         { pattern: cmsSlugRegex, message: '标识仅支持小写字母、数字、中划线' },
                         { max: 50, message: '标识最多 50 个字符' },
                       ]}

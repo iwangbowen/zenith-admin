@@ -41,7 +41,8 @@ export const cmsInteractionQuestionSchema = z.strictObject({
 
 const cmsInteractionBaseSchema = z.object({
   siteId: z.number().int().positive(),
-  code: z.string().min(1, '互动标识不能为空').max(50).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线'),
+  /** 访问标识：留空时服务端按标题自动生成（更新时 omit，不可变更） */
+  code: z.union([z.string().max(50).regex(cmsSlugRegex, '标识仅支持小写字母、数字、中划线'), z.literal('')]).optional(),
   kind: z.enum(['survey', 'poll']).default('survey'),
   title: z.string().min(1, '标题不能为空').max(200),
   description: z.string().max(2000).nullable().optional(),

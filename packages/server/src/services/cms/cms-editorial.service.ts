@@ -93,7 +93,7 @@ export async function checkCmsWorkingQuality(id: number) {
   const issues: CmsQualityIssue[] = [];
   const warn = (rule: string, fieldPath: string, message: string) => issues.push({ rule, fieldPath, message, severity: 'warning' });
   // Dependency validation uses a rollback-only transaction: GET does not create binary versions.
-  if (!snapshot.title.trim() || snapshot.title === '未命名内容') issues.push({ rule: 'title', fieldPath: 'title', message: '请填写正式标题', severity: 'error' });
+  if (!snapshot.title.trim()) issues.push({ rule: 'title', fieldPath: 'title', message: '请填写正式标题', severity: 'error' });
   if (!snapshot.summary?.trim()) warn('summary', 'summary', '建议填写摘要，便于检索和分享');
   if (!snapshot.coverImage) warn('cover', 'coverImage', '尚未选择封面');
   if (!snapshot.seoTitle) warn('seo', 'seoTitle', '未设置独立 SEO 标题，将使用内容标题');

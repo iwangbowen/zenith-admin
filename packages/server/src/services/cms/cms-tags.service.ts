@@ -17,6 +17,7 @@ import type { CmsTagRow } from '../../db/schema';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
+import { slugifyCmsName } from './cms-slug';
 import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper } from '../../lib/entity-map';
 
@@ -106,7 +107,14 @@ export async function createCmsTag(input: CreateCmsTagInput) {
   const row = await db.transaction(async tx => {
     await lockCmsSiteForMutation(tx, data.siteId);
     await assertCmsTermPlacement(tx, data.siteId, data);
-    try { return requireRow((await tx.insert(cmsTags).values(data).returning())[0], '词条创建失败'); }
+    // 标识留空时服务端按名称生成并在站内去重；显式值逐字使用（冲突由唯一约束兜底报错）
+    let slug = data.slug?.trim() || '';
+    if (!slug) {
+      slug = slugifyCmsName(data.name, 'pinyin', 'tag');
+      const taken = new Set((await tx.select({ slug: cmsTags.slug }).from(cmsTags).where(eq(cmsTags.siteId, data.siteId))).map((r) => r.slug));
+      for (let i = 2; taken.has(slug); i++) slug = `${slugifyCmsName(data.name, 'pinyin', 'tag').slice(0, 90)}-${i}`;
+    }
+    try { return requireRow((await tx.insert(cmsTags).values({ ...data, slug }).returning())[0], '词条创建失败'); }
     catch (error) { rethrowPgUniqueViolation(error, '同站点下名称或标识已存在'); throw error; }
   });
   await refreshCmsPublicConfiguration(row.siteId, '创建标签或分类词条', `tag:${row.id}`);
@@ -118,6 +126,10 @@ export async function updateCmsTag(id: number, input: UpdateCmsTagInput) {
   const row = await db.transaction(async tx => {
     await lockCmsSiteForMutation(tx, current.siteId);
     const locked = requireRow((await tx.select().from(cmsTags).where(eq(cmsTags.id, id)).for('update'))[0], '词条不存在');
+    // 清空标识视为按名称重新生成（未提交该字段则保持不变）
+    if (data.slug !== undefined && !data.slug.trim()) {
+      data.slug = slugifyCmsName(data.name ?? locked.name, 'pinyin', 'tag');
+    }
     await assertCmsTermPlacement(tx, current.siteId, { ...locked, ...data }, id);
     if (data.vocabularyId !== undefined && data.vocabularyId !== locked.vocabularyId && await tx.$count(cmsTags, eq(cmsTags.parentId, id))) throw new HTTPException(409, { message: '包含子词条，不能直接切换词表' });
     try { return requireRow((await tx.update(cmsTags).set(data).where(eq(cmsTags.id, id)).returning())[0], '词条不存在'); }

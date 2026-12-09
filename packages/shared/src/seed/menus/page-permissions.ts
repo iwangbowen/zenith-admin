@@ -203,7 +203,7 @@ export const PAGE_READ_PERMISSION_BY_NAME: Readonly<Record<string, string>> = {
   CmsErrorProneWords: 'cms:word:list',
   CmsInteractions: 'cms:interaction:list',
   CmsInteractionEdit: 'cms:interaction:list',
-  CmsStats: 'cms:site:list',
+  CmsStats: 'cms:stat:view',
   CmsPublishing: 'cms:publish:view',
   CmsSubscriptions: 'cms:subscription:list',
   CmsDistribution: 'cms:distribution:list',

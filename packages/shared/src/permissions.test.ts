@@ -28,7 +28,8 @@ describe('权限码注册表', () => {
 
   it('CMS 页面访问权限覆盖独立看板、统计与内容工作台入口', () => {
     expect(CMS_PERMISSIONS['cms:dashboard:view'].menu).toBe('CmsDashboard');
-    expect(CMS_PERMISSIONS['cms:site:list'].menu).toEqual(['CmsSites', 'CmsDashboard', 'CmsStats', 'CmsWorkspace']);
+    expect(CMS_PERMISSIONS['cms:site:list'].menu).toEqual(['CmsSites', 'CmsDashboard', 'CmsWorkspace']);
+    expect(CMS_PERMISSIONS['cms:stat:view'].menu).toBe('CmsStats');
     expect(CMS_PERMISSIONS['cms:content:list'].menu).toEqual(['CmsContents', 'CmsContentEdit', 'CmsWorkspace']);
     expect(CMS_PERMISSIONS['cms:form:list'].menu).toEqual(['CmsForms', 'CmsWorkspace']);
     expect(CMS_PERMISSIONS['cms:editorial-task:manage'].menu).toBe('CmsWorkspace');

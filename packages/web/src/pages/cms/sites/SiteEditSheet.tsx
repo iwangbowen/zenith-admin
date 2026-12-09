@@ -27,6 +27,7 @@ import {
 } from './site-form-mapping';
 import type { TemplateDefaultsState } from './site-form-mapping';
 import { siteIndentOptions } from './site-tree-utils';
+import { storeCmsSiteId } from '../CmsSiteSelect';
 import { CmsModelFieldControl } from '../model-field-renderer';
 import { FormSliderInput } from '@/components/SliderInput';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
@@ -186,7 +187,8 @@ export default function SiteEditSheet({ open, site: initialSite, onClose, initia
         },
         onSaved: (record) => {
           confirmedSite.current = record;
-          if (!initialSite) setCreatedSite(record);
+          // 新建站点后自动切换为当前站点，避免还要回列表手动下拉切换
+          if (!initialSite) { setCreatedSite(record); storeCmsSiteId(record.id); }
         },
         onUploaded: (key, value) => {
           preparedImages.uploaded(key, value);

@@ -20,6 +20,6 @@ describe('permission feature registry', () => {
   it('keeps every page binding for shared permissions', () => {
     const bindings = buildPermissionDirectory(SEED_MENUS).items.find(item => item.code === 'cms:site:list')!.pageBindings;
     expect(bindings.length).toBeGreaterThan(1);
-    expect(bindings.map((binding) => binding.title)).toEqual(expect.arrayContaining(['站点管理', '访问统计', '数据看板', '内容工作台']));
+    expect(bindings.map((binding) => binding.title)).toEqual(expect.arrayContaining(['站点管理', '数据看板', '内容工作台']));
   });
 });

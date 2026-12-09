@@ -92,8 +92,6 @@ export const cmsInteractionResponsesExportDefinition = defineExport<Record<strin
   formats: ['xlsx', 'csv'],
   permissions: {
     export: 'cms:interaction:export',
-    exportRaw: 'cms:interaction:export-raw',
-    requireExportRawPermission: true,
   },
   execution: { mode: 'auto', syncMaxRows: 3000, forceAsyncWhenSensitive: true, forceAsyncWhenRaw: true, syncModeOverridesAsyncPolicies: false },
   retention: { normalDays: 7, sensitiveDays: 3, rawDays: 1 },

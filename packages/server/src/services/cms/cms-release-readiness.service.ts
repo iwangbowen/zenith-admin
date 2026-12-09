@@ -114,7 +114,7 @@ export async function inspectCmsReleaseReadiness(executor: DbExecutor, release: 
           checks.push(makeCmsReleaseCheck({ siteId, object, code: 'model-version', fieldPath: 'modelVersionId', message: error.message }));
         }
       }
-      if (!snapshot.title.trim() || snapshot.title === '未命名内容') checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: 'title', fieldPath: 'title', message: '请填写正式标题' }));
+      if (!snapshot.title.trim()) checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: 'title', fieldPath: 'title', message: '请填写正式标题' }));
       for (const [fieldPath, code, message] of [['summary', 'summary', '建议填写摘要，便于检索和分享'], ['coverImage', 'cover', '尚未选择封面'], ['seoTitle', 'seo', '未设置独立 SEO 标题，将使用内容标题']] as const) {
         if (!snapshot[fieldPath]?.trim()) checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code, fieldPath, message, severity: 'warning' }));
       }

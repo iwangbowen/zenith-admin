@@ -46,7 +46,7 @@ export function CmsComponentPublishSheet({ component, siteId, onClose }: Readonl
   const { hasPermission } = usePermission();
   return <SideSheet title={`组件发布影响 · ${component?.name ?? ''}`} visible={component !== null} width={760} onCancel={onClose}
     footer={<ModalFooter onCancel={onClose} okText="发布组件版本" loading={publish.isPending}
-      disabled={!query.data || query.isFetching || !component?.hasUnpublishedChanges || !hasPermission('cms:model:update')}
+      disabled={!query.data || query.isFetching || !component?.hasUnpublishedChanges || !hasPermission('cms:component:update')}
       onOk={() => { if (component) publish.mutate({ params: { id: component.id }, query: { siteId }, body: { expectedVersion: component.version } }, { onSuccess: () => { Toast.success('组件版本已发布'); onClose(); } }); }} />}>
     <Spin spinning={query.isFetching}>
       {query.isError && <Banner type="danger" description="影响分析加载失败，请关闭后重试。" />}

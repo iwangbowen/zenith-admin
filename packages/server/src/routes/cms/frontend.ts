@@ -135,6 +135,8 @@ export function createCmsFrontendRoutes(): Hono {
     const target = await resolveTarget(c.req.header('host'), pathname);
     if (!target) return next();
     const { sitePath, baseUrl, isPreview } = target;
+    // hybrid 回写意图：deliver 在只读快照事务内渲染、只记录意图，事务结束后在裸连接上执行 fence+写文件（见下方收尾）
+    let runHybridWriteback: (() => Promise<void>) | undefined;
     const deliver = async () => {
     const site = await resolveSiteByCode(target.site.code) ?? target.site;
     const generation = cmsGenerationContext();
@@ -191,6 +193,14 @@ export function createCmsFrontendRoutes(): Hono {
     const indexNowKey = (site.settings as Record<string, unknown> | null)?.indexNowKey;
     if (typeof indexNowKey === 'string' && indexNowKey && sitePath === `${indexNowKey}.txt`) {
       return c.text(indexNowKey);
+    }
+
+    // 站点 favicon：外链/站内路径直跳，句柄型或未配置时返回内置默认图（避免浏览器 /favicon.ico 404 噪声）
+    if (sitePath === 'favicon.ico') {
+      const favicon = (site as { favicon?: string | null }).favicon?.trim();
+      if (favicon && /^https?:\/\//.test(favicon)) return c.redirect(favicon);
+      if (favicon?.startsWith('/')) return c.redirect(`${baseUrl}${favicon}`);
+      return c.text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#2f6fed"/><text x="16" y="22" font-size="16" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif">Z</text></svg>', 200, { 'Content-Type': 'image/svg+xml' });
     }
 
     // robots.txt / sitemap.xml（始终动态生成，保证实时；sitemap 带 Redis 缓存）
@@ -291,8 +301,9 @@ export function createCmsFrontendRoutes(): Hono {
     if (result.status === 200) {
       const ttl = PAGE_CACHE_TTL_BY_KIND[result.kind] ?? PAGE_CACHE_TTL_DEFAULT_SECONDS;
       if (!generation && !dynamicPage && !isPreview && site.staticMode === 'hybrid') {
-        // 混合模式：miss 即渲染并回写，下次直接命中静态文件
-        void withCmsStaticWriteFence(
+        // 混合模式：miss 即渲染并回写，下次直接命中静态文件。
+        // 回写（fence 双检 + 写文件）必须逃出本快照事务：事务内经 ALS 代理的 db 查 fence 会在提交后抛 UNSAFE_TRANSACTION，故只记录意图、事务结束后再执行。
+        runHybridWriteback = () => withCmsStaticWriteFence(
           async () => {
             await assertCmsPublishFence(db, {
               siteId: site.id,
@@ -301,15 +312,13 @@ export function createCmsFrontendRoutes(): Hono {
               expectedTemplateRefsRevision: site.templateRefsRevision,
               expectedPublicRevision: site.publicRevision,
             });
-           await assertCmsHybridWriteSafe(site.id, renderStartedAt);
+            await assertCmsHybridWriteSafe(site.id, renderStartedAt);
             if (await readCmsCacheEpoch(site.id) !== renderCacheEpoch) {
               throw new Error('CMS 缓存 epoch 已变化，放弃旧 SSR 回写');
             }
           },
           () => writeStaticFile(site.code, sitePath, result.html),
-        ).catch((err) => {
-          logger.error(`[CMS] 静态回写失败 site=${site.code} path=${sitePath}`, err);
-        });
+        );
       }
      if (!runtimeBlocked && !dynamicPage && !isPreview && site.staticMode === 'dynamic') {
         if (await readCmsCacheEpoch(site.id) === renderCacheEpoch) {
@@ -322,7 +331,14 @@ export function createCmsFrontendRoutes(): Hono {
     }
     return respond(c, result);
     };
-    return /^preview\/\d+\/?$/.test(sitePath) ? deliver() : withCmsPublicGeneration(target.site.id, deliver);
+    const response = /^preview\/\d+\/?$/.test(sitePath) ? await deliver() : await withCmsPublicGeneration(target.site.id, deliver);
+    // 快照事务已结束：此时执行回写意图，db 不再被 ALS 作用域绑到已提交的只读 tx，fence 读到的是当前版本（过期即放弃回写，语义不变）
+    if (runHybridWriteback) {
+      void runHybridWriteback().catch((err) => {
+        logger.error(`[CMS] 静态回写失败 site=${target.site.code} path=${sitePath}`, err);
+      });
+    }
+    return response;
   });
 
   return app;

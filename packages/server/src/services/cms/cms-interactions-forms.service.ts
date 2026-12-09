@@ -31,6 +31,7 @@ import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { resolveEffectiveCmsSite } from './cms-site-inheritance.service';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
+import { resolveCmsSlug } from './cms-slug';
 import { isCaptchaEnabled } from './cms-captcha.service';
 import {
   type CmsResolvedCaptchaProvider,
@@ -148,9 +149,16 @@ export async function createCmsInteraction(input: CreateCmsInteractionInput) {
   const { questions, startAt, endAt } = input;
   try {
     const id = await db.transaction(async (tx) => {
+      // 访问标识：显式值逐字使用；留空按标题生成并在站内去重（显式冲突由唯一约束报错）
+      let code = resolveCmsSlug(input.code, input.title, 'interaction').slice(0, 50);
+      if (!input.code?.trim()) {
+        const taken = new Set((await tx.select({ code: cmsInteractions.code }).from(cmsInteractions).where(eq(cmsInteractions.siteId, input.siteId))).map((r) => r.code));
+        const base = code;
+        for (let i = 2; taken.has(code); i++) code = `${base.slice(0, 44)}-${i}`;
+      }
       const [row] = await tx.insert(cmsInteractions).values({
         siteId: input.siteId,
-        code: input.code,
+        code,
         kind: input.kind ?? 'survey',
         title: input.title,
         description: input.description ?? null,

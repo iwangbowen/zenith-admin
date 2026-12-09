@@ -44,7 +44,8 @@ export default defineRouteDomain({
   mounts: () => [
     [memberAuthContract.basePath, memberAuthRoutes, { feature: 'member' }],
     [memberRenewalContract.basePath, memberRenewalRoutes, { feature: 'member' }],
-    [memberCmsContract.basePath, memberCmsRoutes, { feature: 'member' }],
+    // CMS 内容互动（点赞/收藏/评论/投稿/订阅）随 cms 许可启用：前台内容页依赖这些接口，只买 member 许可不应解锁 CMS 后台面之外的写入面
+    [memberCmsContract.basePath, memberCmsRoutes, { feature: 'cms' }],
     // 会员端设备推送绑定；须先于会员自助资源根挂载
     [memberPushContract.basePath, memberPushRoutes, { feature: 'member' }],
     [memberSelfContract.basePath, memberSelfRoutes, { feature: 'member' }],

@@ -6,7 +6,7 @@ import { CMS_FIELD_OPTION_SOURCES, CMS_FIELD_TYPES, CMS_MODEL_MAX_DEPTH, CMS_MOD
 const optionSchema = z.object({ label: z.string().min(1).max(200), value: z.string().max(200) });
 const nestedFieldBaseSchema = z.object({
   id: z.string().min(1).max(100).optional(),
-  name: z.string().regex(/^[a-z][a-z0-9_]*$/).max(50), label: z.string().min(1).max(100),
+  name: z.string().regex(/^[a-z][a-z0-9-]*$/).max(50), label: z.string().min(1).max(100),
   fieldType: z.enum(CMS_FIELD_TYPES), required: z.boolean().optional(), searchable: z.boolean().optional(),
   defaultValue: z.unknown().optional(), placeholder: z.string().max(200).nullable().optional(),
   optionSource: z.enum(CMS_FIELD_OPTION_SOURCES).optional(), dictCode: z.string().max(64).nullable().optional(),

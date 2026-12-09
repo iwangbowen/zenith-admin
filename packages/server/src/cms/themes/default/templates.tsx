@@ -314,8 +314,8 @@ function BodyPagination({ p }: { p: CmsDetailContext['content']['bodyPagination'
 function InteractionBar({ content }: { content: CmsDetailContext['content'] }) {
   return (
     <div className="interaction-bar" id="interaction-bar" data-island="likes" data-content-id={content.id}>
-      <button type="button" id="btn-like" aria-label="点赞">👍 赞 <span id="like-count">{content.likeCount}</span></button>
-      <button type="button" id="btn-fav" aria-label="收藏">⭐ 收藏 <span id="fav-count">{content.favoriteCount}</span></button>
+      <button type="button" id="btn-like" aria-label="点赞">赞 <span id="like-count">{content.likeCount}</span></button>
+      <button type="button" id="btn-fav" aria-label="收藏">收藏 <span id="fav-count">{content.favoriteCount}</span></button>
       <span className="interaction-hint">登录会员后可点赞收藏，同步至会员中心</span>
     </div>
   );

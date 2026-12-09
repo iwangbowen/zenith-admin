@@ -93,7 +93,7 @@ export const cleanupCmsAdEventsSchema = z.object({
 });
 
 export const cmsFormFieldSchema = z.object({
-  name: z.string().min(1).max(50).regex(/^[a-z][a-z0-9_]*$/, '字段标识须以小写字母开头'),
+  name: z.string().min(1).max(50).regex(/^[a-z][a-z0-9-]*$/, '字段标识须以小写字母开头，仅含小写字母/数字/中划线'),
   label: z.string().min(1).max(100),
   fieldType: z.enum(['text', 'textarea', 'select', 'radio', 'email', 'mobile', 'url', 'number']).default('text'),
   required: z.boolean().default(false),

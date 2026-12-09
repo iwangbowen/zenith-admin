@@ -62,7 +62,7 @@ export const cmsFormSubmissionsExportDefinition = defineExport<Record<string, un
   sourcePath: '/cms/forms',
   sheetName: '提交数据',
   formats: ['xlsx', 'csv'],
-  permissions: { export: 'cms:form:manage', exportRaw: 'cms:form:export-raw', requireExportRawPermission: true },
+  permissions: { export: 'cms:form:manage' },
   execution: { mode: 'sync', syncMaxRows: 5000, syncModeOverridesAsyncPolicies: true },
   retention: RETENTION_7_DAYS,
   columns: [

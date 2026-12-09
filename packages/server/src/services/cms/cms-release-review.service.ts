@@ -14,7 +14,7 @@ import { inspectCmsReleaseReadiness, suggestCmsReleaseDependencies } from './cms
 import { inspectCmsReleaseDependencies, uniqueCmsReleaseChecks } from './cms-release-preflight.service';
 import { formatDateTime } from '../../lib/datetime';
 
-const CONFIGURATION_KINDS: Record<string, CmsReleaseChange['kind']> = { cms_sites: 'site', cms_channels: 'channel', cms_pages: 'page', cms_widgets: 'widget', cms_resources: 'resource' };
+const CONFIGURATION_KINDS: Record<string, CmsReleaseChange['kind']> = { cms_sites: 'site', cms_channels: 'channel', cms_pages: 'page', cms_widgets: 'widget', cms_resources: 'resource', cms_site_inheritances: 'site' };
 const kindOf = (table: string): CmsReleaseChange['kind'] => CONFIGURATION_KINDS[table] ?? 'navigation';
 const hrefOf = (kind: CmsReleaseChange['kind'], siteId: number, id: number) => {
   if (kind === 'content') return `/cms/contents/edit?id=${id}&siteId=${siteId}`;
@@ -93,7 +93,8 @@ export async function getCmsReleaseReview(id: number): Promise<CmsReleaseReview>
       const after = scopeRows(incoming);
       const previous = comparisonGenerationId ? await readCmsGenerationConfigurationRows(tx, comparisonGenerationId, table) : [];
       const before = scopeRows(previous);
-      const rowKey = (row: Record<string, unknown>) => String(row.id ?? `${row.site_id}:${row.component}`);
+      // cms_site_inheritances 主键即 site_id（无 id/component 列），行键与标题按下行特判，避免拼出 undefined
+      const rowKey = (row: Record<string, unknown>) => table === 'cms_site_inheritances' ? String(row.site_id) : String(row.id ?? `${row.site_id}:${row.component}`);
       const beforeMap = new Map(before.map((row) => [rowKey(row), row])); const afterMap = new Map(after.map((row) => [rowKey(row), row]));
       const keys = new Set([...afterMap.keys(), ...(release.configurationSnapshot.deleteIds?.[table] ?? []).map(String), ...(release.configurationSnapshot.replaceAll.includes(table) ? beforeMap.keys() : [])]);
       for (const key of keys) {
@@ -101,7 +102,8 @@ export async function getCmsReleaseReview(id: number): Promise<CmsReleaseReview>
         const fields = cmsReleaseFieldDiffs(left, right);
         if (!fields.length) continue;
         const kind = kindOf(table); const target = right ?? left!; const objectId = Number(target.id ?? target.site_id);
-        report.changes.push({ kind, id: objectId, title: String(target.name ?? target.title ?? target.code ?? `${table} #${key}`),
+        const fallbackTitle = table === 'cms_site_inheritances' ? `站点继承设置（站点 #${target.site_id}）` : `${table} #${key}`;
+        report.changes.push({ kind, id: objectId, title: String(target.name ?? target.title ?? target.code ?? fallbackTitle),
           operation: right ? left ? 'update' : 'create' : 'remove', fields, editPath: hrefOf(kind, release.siteId, objectId), paths: [...new Set([...rowPath(table, left), ...rowPath(table, right)])] });
         if (['site', 'channel', 'widget', 'navigation'].includes(kind)) report.wholeSiteAffected = true;
       }

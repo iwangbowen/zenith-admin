@@ -439,7 +439,7 @@ export default function ContentsPage() {
         </span>
       ),
       dataIndex: 'title',
-      minWidth: 400,
+      minWidth: 260,
       render: (v: string, record) => {
         const flags = titleFlagItems(record);
         return (

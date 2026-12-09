@@ -26,7 +26,7 @@ export function inspectMockCmsReleaseReadiness(release: CmsRelease, configuratio
     if (!enabledChannelIds.has(content.channelId)) checks.push(makeCmsReleaseCheck({ siteId, object, code: 'content-channel', fieldPath: 'channelId', message: '所属栏目未有效启用' }));
     if (suppressed.has(content.id)) checks.push(makeCmsReleaseCheck({ siteId, object, code: 'suppression', message: '内容仍处于紧急撤下状态' }));
     if (content.expireAt && new Date(content.expireAt.replace(' ', 'T')).getTime() <= at) checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: 'content-expiry', fieldPath: 'expireAt', message: '内容在本次上线时已过期' }));
-    if (!content.title.trim() || content.title === '未命名内容') checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: 'title', fieldPath: 'title', message: '请填写正式标题' }));
+    if (!content.title.trim()) checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: 'title', fieldPath: 'title', message: '请填写正式标题' }));
     for (const [fieldPath, message] of [['summary', '建议填写摘要，便于检索和分享'], ['coverImage', '尚未选择封面'], ['seoTitle', '未设置独立 SEO 标题，将使用内容标题']] as const) {
       if (!content[fieldPath]?.trim()) checks.push(makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: fieldPath, fieldPath, message, severity: 'warning' }));
     }
