@@ -7,7 +7,7 @@ import { Eraser, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { enumValueOf } from '@zenith/shared/core';
 import { ASYNC_TASK_ITEM_STATUSES, ASYNC_TASK_STATUSES, asyncTaskSortFields, isAsyncTaskTerminal } from '@zenith/shared/tasks';
 import type { AsyncTask, AsyncTaskItem, AsyncTaskItemStatus, AsyncTaskStatus, AsyncTaskTypeMeta, AsyncTaskTypeStat } from '@zenith/shared/tasks';
-import { asyncTaskItemColumns, asyncTaskStatusColumn } from '@/components/async-task-columns';
+import { asyncTaskItemColumns, asyncTaskStatusColumn, taskErrorRowExpansion } from '@/components/async-task-columns';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
@@ -292,18 +292,6 @@ export default function TaskCenterPage() {
     });
   };
 
-  const handleShowError = (record: AsyncTask) => {
-    Modal.error({
-      title: `任务失败 #${record.id}`,
-      content: (
-        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
-          {record.errorMessage ?? '未返回失败原因'}
-        </Typography.Paragraph>
-      ),
-      okText: '知道了',
-    });
-  };
-
   const openDetail = (record: AsyncTask) => {
     setDetailTask(record);
     setItemStatusFilter(undefined);
@@ -371,8 +359,8 @@ export default function TaskCenterPage() {
       ];
 
   const columns: ColumnProps<AsyncTask>[] = [
+    { title: '任务ID', dataIndex: 'id', width: 110 },
     entityRelationColumn<AsyncTask>('tasks.async'),
-    { title: '任务ID', dataIndex: 'id', width: 90 },
     { title: '任务名称', dataIndex: 'title', minWidth: 220, render: renderEllipsis },
     { title: '任务类型', dataIndex: 'taskType', width: 200, render: renderEllipsis },
     { title: '模块', dataIndex: 'module', width: 160, render: renderEllipsis },
@@ -403,14 +391,6 @@ export default function TaskCenterPage() {
     { title: '提交人', dataIndex: 'createdByName', width: 120, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
     { ...dateTimeColumn<AsyncTask>('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     dateTimeColumn('完成时间', 'completedAt'),
-    {
-      title: '错误信息',
-      dataIndex: 'errorMessage',
-      width: 160,
-      render: (value: string | null, record: AsyncTask) => (value ? (
-        <Button theme="borderless" type="danger" size="small" onClick={() => handleShowError(record)}>查看失败原因</Button>
-      ) : EMPTY_PLACEHOLDER),
-    },
     asyncTaskStatusColumn<AsyncTask>(110),
     createOperationColumn<AsyncTask>({
       // 取消 / 断点恢复 / 重新开始 / 删除 随任务状态出现，统一进更多；行内只保留详情
@@ -609,6 +589,7 @@ export default function TaskCenterPage() {
           />
 
           <ConfigurableTable
+            {...taskErrorRowExpansion}
             bordered
             columns={columns}
             onChange={(change) => changeSort(change, () => setPage(1))}

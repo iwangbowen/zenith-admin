@@ -1,14 +1,35 @@
 /**
- * 异步任务表格公共列工厂 —— 任务中心与业务 Demo 页（任务中心接入示例）共用。
- *
- * 与 workflow-task-columns.tsx 同一思路：按列复用而非合并整表。
- * 收敛的是「列渲染语义」：任务状态 Tag（含取消中 / 等待重试两个派生态）与任务项明细列。
+ * 任务列表共用的状态列、任务项明细列和失败原因展开行。
  */
-import { Tag } from '@douyinfe/semi-ui';
+import { Button, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { AsyncTask, AsyncTaskItem, AsyncTaskItemStatus, AsyncTaskStatus } from '@zenith/shared/tasks';
 import { ASYNC_TASK_ITEM_STATUS_TAG_MAP, ASYNC_TASK_STATUS_TAG_MAP } from '@/utils/async-task';
+import { copyTextWithToast } from '@/utils/clipboard';
 import { renderCodeEllipsis, renderEllipsis } from '@/utils/table-columns';
+
+export const taskErrorRowExpansion = {
+  hideExpandedColumn: true,
+  rowExpandable: (record?: Pick<AsyncTask, 'errorMessage'>) => Boolean(record?.errorMessage?.trim()),
+  expandedRowRender(record?: Pick<AsyncTask, 'errorMessage'>) {
+    const message = record?.errorMessage;
+    if (!message) return null;
+
+    return (
+      <div>
+        <Space spacing={8}>
+          <Typography.Text strong>失败原因</Typography.Text>
+          <Button size="small" theme="borderless" onClick={() => void copyTextWithToast(message, { success: '已复制失败原因' })}>
+            复制失败原因
+          </Button>
+        </Space>
+        <Typography.Paragraph type="danger" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {message}
+        </Typography.Paragraph>
+      </div>
+    );
+  },
+};
 
 /** 任务状态 Tag：执行中且已请求取消 → 「取消中」，排队中且有下次执行时间 → 「等待重试」，其余按状态映射 */
 export function renderAsyncTaskStatus(value: AsyncTaskStatus, record: Pick<AsyncTask, 'cancelRequested' | 'nextRunAt'>) {

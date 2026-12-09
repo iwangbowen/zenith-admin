@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import ExportJobDetails from '@/components/ExportJobDetails';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Descriptions, Modal, SideSheet, Space, Spin, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Descriptions, SideSheet, Space, Spin, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { EXPORT_JOB_STATUSES, exportJobContract, exportJobSortFields, type ExportEntityMeta, type ExportJob, type ExportJobDownload, type ExportJobFormat, type ExportJobStatus } from '@zenith/shared/tasks';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
 import { urlOf } from '@/lib/contract-query';
 import { request } from '@/utils/request';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import { taskErrorRowExpansion } from '@/components/async-task-columns';
 import type { OverflowTagItem } from '@/components/OverflowTagList';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
@@ -172,18 +173,6 @@ export default function ExportJobsPage() {
     navigate(sourcePath);
   };
 
-  const handleShowError = (record: ExportJob) => {
-    Modal.error({
-      title: `导出失败 #${record.id}`,
-      content: (
-        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
-          {record.errorMessage ?? '未返回失败原因'}
-        </Typography.Paragraph>
-      ),
-      okText: '知道了',
-    });
-  };
-
   const handleBatchDelete = () => {
     if (selectedRowKeys.length === 0) return;
     confirmAndDelete({
@@ -201,7 +190,7 @@ export default function ExportJobsPage() {
   };
 
   const columns: ColumnProps<ExportJob>[] = [
-    { title: '任务ID', dataIndex: 'id', width: 90 },
+    { title: '任务ID', dataIndex: 'id', width: 110 },
     { title: '模块', dataIndex: 'moduleName', width: 120 },
     { title: '文件名', dataIndex: 'filename', minWidth: 260, render: renderEllipsis },
     { title: '格式', dataIndex: 'format', width: 80, render: (value: ExportJobFormat) => value.toUpperCase() },
@@ -226,22 +215,6 @@ export default function ExportJobsPage() {
     { title: '下载次数', dataIndex: 'downloadCount', width: 100, align: 'right' },
     { ...dateTimeColumn('过期时间', 'expiresAt'), ...sortColumn('expiresAt') },
     { ...dateTimeColumn('创建时间', 'createdAt'), ...sortColumn('createdAt') },
-    {
-      title: '错误信息',
-      dataIndex: 'errorMessage',
-      width: 240,
-      render: (value: string | null, record: ExportJob) => value ? (
-        <Button
-          theme="borderless"
-          type="danger"
-          size="small"
-          icon={<AlertTriangle size={13} />}
-          onClick={() => handleShowError(record)}
-        >
-          查看失败原因
-        </Button>
-      ) : EMPTY_PLACEHOLDER,
-    },
     {
       title: '状态',
       dataIndex: 'status',
@@ -372,6 +345,7 @@ export default function ExportJobsPage() {
             columns={columns}
             onChange={(change) => changeSort(change, () => page.setPage(1))}
             {...tableProps}
+            {...taskErrorRowExpansion}
           />
         </Tabs.TabPane>
 
