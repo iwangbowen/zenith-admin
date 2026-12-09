@@ -43,7 +43,8 @@ describe('CMS object-level access wiring', () => {
   });
 
   it('keeps public rendering explicitly separate from admin ACL filtering', async () => {
-    const text = await source('cms-render.service.ts');
+    // cms-render.service 已拆为 render-assets / page-renderers / site-router，守卫覆盖全部渲染子模块
+    const text = (await source('render-assets.ts')) + (await source('page-renderers.ts')) + (await source('site-router.ts'));
     expect(text).toContain("listCmsChannelTree({ siteId: site.id, status: 'enabled' }, { skipAccessCheck: true })");
     expect(text).toContain('searchCmsContents({ siteId: site.id, keyword, page, pageSize: SEARCH_PAGE_SIZE, skipAccessCheck: true, trackKeyword: Boolean(track) })');
   });

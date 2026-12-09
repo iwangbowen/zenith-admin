@@ -102,7 +102,9 @@ describe('CMS 链接协议', () => {
     expect(service).toContain('buildCmsLinkResolver');
     expect(service).toContain('MAX_HOPS');
 
-    const render = await readFile(new URL('./cms-render.service.ts', import.meta.url), 'utf8');
+    // cms-render.service 已拆为子模块，链接解析出口分布在 page-renderers / render-assets
+    const render = (await readFile(new URL('./page-renderers.ts', import.meta.url), 'utf8'))
+      + (await readFile(new URL('./render-assets.ts', import.meta.url), 'utf8'));
     // 列表项 / 详情页 302 / 栏目页 302 / RSS 四个出口都必须走解析
     expect(render).toContain('resolveLink');
     expect(render).toContain('resolveCmsLink(site.id, baseUrl, row.externalLink)');
