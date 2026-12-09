@@ -1,0 +1,187 @@
+/* ===== Layout picker (inside Preferences SideSheet) ===== */
+.layout-picker__option {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.layout-picker__option:hover {
+  border-color: var(--semi-color-primary-light-hover);
+  background: var(--semi-color-primary-light-default);
+}
+
+.layout-picker__option--active {
+  border-color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+
+.layout-picker__preview {
+  width: 72px;
+  height: 48px;
+  border-radius: var(--semi-border-radius-small);
+  border: 1.5px solid var(--semi-color-border);
+  overflow: hidden;
+  position: relative;
+  background: var(--surface-card);
+}
+
+/* Vertical: left sidebar + content */
+.layout-picker__preview--vertical::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  background: var(--semi-color-fill-1);
+}
+.layout-picker__preview--vertical::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 14px;
+  height: 4px;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-primary);
+  box-shadow: 0 6px 0 var(--semi-color-fill-2), 0 12px 0 var(--semi-color-fill-2);
+}
+
+/* Horizontal: top bar + content */
+.layout-picker__preview--horizontal::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  background: var(--semi-color-fill-1);
+}
+.layout-picker__preview--horizontal::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  width: 10px;
+  height: 4px;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-primary);
+  box-shadow: 18px 0 0 var(--semi-color-fill-2), 32px 0 0 var(--semi-color-fill-2);
+}
+
+/* Mixed: 顶部条（一级分类导航条目）+ 左侧栏（所选模块的子菜单条目）+ 内容区，
+   条目画法与 vertical / horizontal 预览一致（首项主色，其余 fill-2）。 */
+.layout-picker__preview--mixed::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  background:
+    linear-gradient(var(--semi-color-primary), var(--semi-color-primary)) no-repeat 6px 4px / 10px 4px,
+    linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 24px 4px / 10px 4px,
+    linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 38px 4px / 10px 4px;
+  background-color: var(--semi-color-fill-1);
+}
+.layout-picker__preview--mixed::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 0;
+  width: 22px;
+  background:
+    linear-gradient(var(--semi-color-primary), var(--semi-color-primary)) no-repeat 4px 6px / 14px 4px,
+    linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 4px 12px / 14px 4px,
+    linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 4px 18px / 14px 4px;
+  background-color: var(--semi-color-fill-1);
+}
+
+/* Double: 窄图标轨 + 宽子导航列 + 内容区。
+   宽度比例对齐实际双列布局（--sidebar-collapsed-width : --sidebar-double-sub-width），
+   次列用 repeating-linear-gradient 画出子菜单条目，避免与实际「空空如也」的两条竖条混淆。 */
+.layout-picker__preview--double::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  background:
+    /* 次列子菜单条目 */
+    repeating-linear-gradient(to bottom, var(--semi-color-fill-2) 0 3px, transparent 3px 9px) no-repeat 11px 8px / 18px calc(100% - 16px),
+    /* 首列图标轨 */
+    linear-gradient(var(--semi-color-fill-2), var(--semi-color-fill-2)) no-repeat 0 0 / 8px 100%;
+  background-color: var(--semi-color-fill-1);
+}
+.layout-picker__preview--double::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 4px;
+  height: 3px;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-primary);
+  box-shadow: 0 7px 0 var(--semi-color-fill-0), 0 14px 0 var(--semi-color-fill-0);
+}
+
+.layout-picker__option--active .layout-picker__preview {
+  border-color: var(--semi-color-primary-light-hover);
+}
+
+.layout-picker__label {
+  font-size: 12px;
+  color: var(--semi-color-text-1);
+}
+
+.layout-picker__option--active .layout-picker__label {
+  color: var(--semi-color-primary);
+  font-weight: 500;
+}
+
+/* ===== Preferences SideSheet 滚动性能与层隔离 ===== */
+.preferences-sidesheet .semi-sidesheet-inner {
+  overflow: hidden;
+  isolation: isolate;
+  will-change: transform;
+}
+
+.preferences-sidesheet .semi-sidesheet-body {
+  background-color: var(--semi-color-bg-1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: layout style paint;
+  will-change: scroll-position;
+}
+
+.preferences-sidesheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 24px;
+}
+
+.preferences-sidesheet .preference-control {
+  contain: layout style;
+}
+
+/* 滚动期间跳过子项命中测试与悬浮过渡，并暂停加载动画预览，避免 120Hz 掉帧与 Tooltip 误触发 */
+.preferences-sidesheet__body[data-scrolling="true"] {
+  pointer-events: none;
+}
+
+.preferences-sidesheet__body[data-scrolling="true"] .loading-style-picker * {
+  animation-play-state: paused !important;
+}
+

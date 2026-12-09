@@ -1,0 +1,430 @@
+/* ── 标签页风格：线条即上方基础规则，其余风格只声明差异 ──
+   分段 / 胶囊 / 描边：页签浮于标签栏；
+   卡片 / 浏览器 / 编辑器：当前页签取内容区底色，与内容区连成一体。 */
+
+/* ── 分段：浅灰轨道包住全部页签，当前页签浮起（与 Semi 按钮式单选组同一套 token） ── */
+.admin-tabs-bar[data-tab-style="segment"] {
+  --tabs-gap: 2px;
+  --tabs-padding: 2px;
+  --tab-padding-y: 4px;
+  --tab-padding-x: 12px;
+}
+
+.admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  flex: 0 1 auto;
+  margin: 4px 12px;
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--semi-color-fill-0);
+}
+
+/* 轨道只包住页签，切换器仍贴栏尾 */
+.admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__switcher {
+  margin-left: auto;
+}
+
+[data-tab-style="segment"] .admin-tab-item {
+  border-radius: var(--semi-border-radius-small);
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+[data-tab-style="segment"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-1);
+  color: var(--color-text);
+}
+
+[data-tab-style="segment"] .admin-tab-item--active {
+  background: var(--semi-color-bg-3);
+  box-shadow: 0 1px 2px var(--semi-color-shadow), 0 1px 4px var(--semi-color-shadow);
+}
+
+/* ── 胶囊：当前页签主题色实底 ── */
+.admin-tabs-bar[data-tab-style="pill"] {
+  --tabs-gap: 4px;
+  --tabs-padding: 4px 12px;
+  --tab-padding-y: 6px;
+  --tab-padding-x: 14px;
+}
+
+[data-tab-style="pill"] .admin-tab-item {
+  border-radius: 999px;
+  transition: background 0.15s, color 0.15s;
+}
+
+[data-tab-style="pill"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+  color: var(--color-text);
+}
+
+[data-tab-style="pill"] .admin-tab-item--active {
+  background: var(--semi-color-primary);
+  color: #fff;
+}
+
+/* 主题色实底上关闭按钮与固定标记改为反白：默认的次要文字色看不清，主题色图钉直接隐形 */
+[data-tab-style="pill"] .admin-tab-item--active .admin-tab-item__close,
+[data-tab-style="pill"] .admin-tab-item--active .admin-tab-item__pin {
+  color: inherit;
+}
+
+[data-tab-style="pill"] .admin-tab-item--active .admin-tab-item__close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ── 描边：每个页签独立描边，当前页签主题色描边 ── */
+.admin-tabs-bar[data-tab-style="outline"] {
+  --tabs-gap: 6px;
+  --tabs-padding: 4px 12px;
+  --tab-padding-y: 5px;
+  --tab-padding-x: 12px;
+}
+
+[data-tab-style="outline"] .admin-tab-item {
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+[data-tab-style="outline"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  border-color: var(--semi-color-text-3);
+  color: var(--color-text);
+}
+
+[data-tab-style="outline"] .admin-tab-item--active {
+  border-color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+
+/* 靠底色 / 描边标记当前页签的风格不画下划线 */
+[data-tab-style="segment"] .admin-tab-item::after,
+[data-tab-style="pill"] .admin-tab-item::after,
+[data-tab-style="outline"] .admin-tab-item::after,
+[data-tab-style="card"] .admin-tab-item::after {
+  display: none;
+}
+
+/* ── 卡片：经典卡片页签，当前页签与内容区相连 ── */
+.admin-tabs-bar[data-tab-style="card"] {
+  --tabs-gap: 4px;
+  --tabs-padding: 5px 8px 0;
+  --tab-padding-y: 7px;
+  --tab-padding-x: 14px;
+  /* 栏底分隔线画在栏内（inset 阴影）：当前页签的不透明底色正好盖住它，与内容区连成一体，
+     不必用负外边距压住栏的边框（那会撑出滚动区的纵向滚动条） */
+  box-shadow: inset 0 -1px 0 var(--semi-color-border);
+}
+
+.admin-tabs-bar[data-tab-style="card"] .admin-tabs-bar__scroll {
+  align-items: flex-end;
+}
+
+[data-tab-style="card"] .admin-tab-item {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--semi-border-radius-medium) var(--semi-border-radius-medium) 0 0;
+  background: var(--semi-color-fill-0);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+[data-tab-style="card"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-1);
+  color: var(--color-text);
+}
+
+[data-tab-style="card"] .admin-tab-item--active {
+  border-color: var(--semi-color-border);
+  background: var(--color-content-bg);
+}
+
+/* ── 浏览器（Chrome）：页签条深一档，当前页签取内容区底色，底部以外凹圆弧与内容区相连 ── */
+.admin-tabs-bar[data-tab-style="chrome"] {
+  --tabs-gap: 0px;
+  --tabs-padding: 6px 16px 0;
+  --tab-padding-y: 5px;
+  --tab-padding-x: 14px;
+  /* 未激活页签与条带底边的留白；激活页签用等量内边距补齐，直达内容区 */
+  --chrome-tab-gap: 4px;
+  /* 条带色：浅色在底色上叠一层填充，深色见下方「深色模式」覆盖（叠白会让条带比当前页签更亮） */
+  --tabs-strip: var(--semi-color-fill-0);
+  background-image: linear-gradient(var(--tabs-strip), var(--tabs-strip));
+}
+
+.admin-tabs-bar[data-tab-style="chrome"] .admin-tabs-bar__scroll {
+  align-items: flex-end;
+}
+
+[data-tab-style="chrome"] .admin-tab-item {
+  margin: 0 3px var(--chrome-tab-gap);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- Chrome 造型值：与激活标签顶角、径向渐变圆弧半径耦合，不随圆角偏好缩放 */
+  border-radius: 10px;
+  transition: background 0.15s, color 0.15s;
+}
+
+/* 相邻标签之间的细分隔线 */
+[data-tab-style="chrome"] .admin-tab-item + .admin-tab-item::before {
+  content: '';
+  position: absolute;
+  left: -3.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 14px;
+  background: var(--semi-color-border);
+}
+
+/* 激活 / 悬停标签两侧隐藏分隔线（与 Chrome 行为一致；激活标签的 ::before 为圆弧，不在此列） */
+[data-tab-style="chrome"] .admin-tab-item:hover:not(.admin-tab-item--active)::before,
+[data-tab-style="chrome"] .admin-tab-item--active + .admin-tab-item::before,
+[data-tab-style="chrome"] .admin-tab-item:hover + .admin-tab-item:not(.admin-tab-item--active)::before {
+  display: none;
+}
+
+/* 悬停：上下留空的浮动圆角矩形高亮 */
+[data-tab-style="chrome"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+  color: var(--color-text);
+}
+
+/* 激活：连体式——取内容区底色、顶部圆角、底部两侧外凹圆弧 */
+/* 注：圆弧选择器带 .admin-tabs-bar__scroll 提升特异性，确保 ::before 圆弧不被上方分隔线规则覆盖 */
+[data-tab-style="chrome"] .admin-tab-item--active {
+  z-index: 1;
+  margin-bottom: 0;
+  padding-bottom: calc(var(--tab-padding-y) + var(--chrome-tab-gap));
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- Chrome 造型值：与径向渐变圆弧半径 10px 耦合 */
+  border-radius: 10px 10px 0 0;
+  background: var(--color-content-bg);
+}
+
+[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before,
+[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
+  content: '';
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  transform: none;
+}
+
+[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before {
+  display: block;
+  left: -10px;
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--color-content-bg) 10px);
+}
+
+[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
+  left: auto;
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--color-content-bg) 10px);
+}
+
+/* ── 编辑器（VS Code）：平铺页签以竖线分隔，当前页签取内容区底色，外侧主题色标记 ── */
+.admin-tabs-bar[data-tab-style="editor"] {
+  --tabs-gap: 0px;
+  --tabs-padding: 0;
+  --tab-padding-x: 14px;
+  background-image: linear-gradient(var(--semi-color-fill-0), var(--semi-color-fill-0));
+}
+
+[data-tab-style="editor"] .admin-tab-item {
+  border-right: 1px solid var(--semi-color-border);
+  transition: background 0.15s, color 0.15s;
+}
+
+[data-tab-style="editor"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+  color: var(--color-text);
+}
+
+[data-tab-style="editor"] .admin-tab-item--active {
+  background: var(--color-content-bg);
+}
+
+[data-tab-style="editor"] .admin-tab-item--active::after {
+  top: 0;
+  bottom: auto;
+  border-radius: 0;
+}
+
+/* ── 深色模式 ──
+   填充 token 在深色下是叠白：条带 / 轨道会比当前页签（内容区底色 / bg-3）更亮，层次倒置。
+   浏览器条带改为内容区底色压暗（当前页签更亮，与 Chrome 深色一致），悬停取条带与当前页签的中间值；
+   分段轨道改为标签栏底色压暗，浮起的当前页签才看得出来，悬停降一档以免与当前页签同亮。
+   以内容区 / 标签栏底色为基准混色，「深色底色档位」切到更深时层次依旧成立。 */
+body[theme-mode='dark'] .admin-tabs-bar[data-tab-style="chrome"] {
+  --tabs-strip: color-mix(in srgb, var(--color-content-bg), var(--semi-color-black) 35%);
+}
+
+body[theme-mode='dark'] [data-tab-style="chrome"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: color-mix(in srgb, var(--color-content-bg) 50%, transparent);
+}
+
+body[theme-mode='dark'] .admin-tabs-bar[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  background: color-mix(in srgb, var(--color-header-bg), var(--semi-color-black) 35%);
+}
+
+body[theme-mode='dark'] [data-tab-style="segment"] .admin-tab-item:hover:not(.admin-tab-item--active) {
+  background: var(--semi-color-fill-0);
+}
+
+/* 缩略图同步 */
+body[theme-mode='dark'] .tab-style-preview[data-tab-style="chrome"] .tab-style-preview__bar {
+  background: color-mix(in srgb, var(--color-content-bg), var(--semi-color-black) 35%);
+}
+
+body[theme-mode='dark'] .tab-style-preview[data-tab-style="segment"] .tab-style-preview__tabs {
+  background: color-mix(in srgb, var(--color-header-bg), var(--semi-color-black) 35%);
+}
+
+/* ── 紧凑模式：降低页签栏高度，同时保留足够的点击空间 ── */
+.admin-tabs-bar--compact {
+  --tabs-gap: 8px;
+  --tabs-padding: 0 10px;
+  --tab-padding-y: 7px;
+  --tab-font-size: 12px;
+}
+
+.admin-tabs-bar--compact .admin-tab-item {
+  gap: 3px;
+}
+
+.admin-tabs-bar--compact .admin-tab-item__text {
+  max-width: 104px;
+}
+
+.admin-tabs-bar--compact .admin-tab-item__close {
+  width: 14px;
+  height: 14px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="segment"] {
+  --tabs-gap: 2px;
+  --tabs-padding: 2px;
+  --tab-padding-y: 2px;
+  --tab-padding-x: 10px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="segment"] .admin-tabs-bar__scroll {
+  margin: 3px 8px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="pill"] {
+  --tabs-gap: 3px;
+  --tabs-padding: 3px 8px;
+  --tab-padding-y: 4px;
+  --tab-padding-x: 10px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="outline"] {
+  --tabs-gap: 4px;
+  --tabs-padding: 3px 8px;
+  --tab-padding-y: 3px;
+  --tab-padding-x: 10px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="card"] {
+  --tabs-gap: 2px;
+  --tabs-padding: 3px 8px 0;
+  --tab-padding-y: 5px;
+  --tab-padding-x: 10px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="chrome"] {
+  --tabs-padding: 4px 10px 0;
+  --tab-padding-y: 3px;
+  --tab-padding-x: 10px;
+}
+
+.admin-tabs-bar--compact[data-tab-style="editor"] {
+  --tab-padding-x: 10px;
+}
+
+/* ── 标签栏放底部：内容区在上、标签栏在下 ── */
+.admin-tabs-bar--bottom {
+  border-top: 1px solid var(--semi-color-border);
+}
+
+/* 激活指示线贴内容一侧：默认线条从底部移到顶部 */
+.admin-tabs-bar--bottom .admin-tab-item--active::after {
+  top: 0;
+  bottom: auto;
+  border-radius: 0 0 var(--semi-border-radius-small) var(--semi-border-radius-small);
+}
+
+/* 与内容区相连的风格不画栏顶边框：卡片改画在栏内，浏览器 / 编辑器靠条带底色区分 */
+.admin-tabs-bar--bottom[data-tab-style="card"],
+.admin-tabs-bar--bottom[data-tab-style="chrome"],
+.admin-tabs-bar--bottom[data-tab-style="editor"] {
+  border-top: none;
+}
+
+/* 卡片：开口朝上与内容融合 */
+.admin-tabs-bar--bottom[data-tab-style="card"] {
+  --tabs-padding: 0 8px 5px;
+  box-shadow: inset 0 1px 0 var(--semi-color-border);
+}
+
+.admin-tabs-bar--bottom.admin-tabs-bar--compact[data-tab-style="card"] {
+  --tabs-padding: 0 8px 3px;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="card"] .admin-tabs-bar__scroll {
+  align-items: flex-start;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="card"] .admin-tab-item {
+  border: 1px solid transparent;
+  border-top: 0;
+  border-radius: 0 0 var(--semi-border-radius-medium) var(--semi-border-radius-medium);
+}
+
+.admin-tabs-bar--bottom[data-tab-style="card"] .admin-tab-item--active {
+  border-color: var(--semi-color-border);
+}
+
+/* 浏览器：连体圆弧翻转朝上 */
+.admin-tabs-bar--bottom[data-tab-style="chrome"] {
+  --tabs-padding: 0 16px 6px;
+}
+
+.admin-tabs-bar--bottom.admin-tabs-bar--compact[data-tab-style="chrome"] {
+  --tabs-padding: 0 10px 4px;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll {
+  align-items: flex-start;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tab-item {
+  margin: var(--chrome-tab-gap) 3px 0;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tab-item--active {
+  margin-top: 0;
+  padding-top: calc(var(--tab-padding-y) + var(--chrome-tab-gap));
+  padding-bottom: var(--tab-padding-y);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- Chrome 造型值：顶部规则 10px 10px 0 0 的垂直翻转，与径向渐变圆弧半径 10px 耦合 */
+  border-radius: 0 0 10px 10px;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before,
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
+  top: 0;
+  bottom: auto;
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::before {
+  background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--color-content-bg) 10px);
+}
+
+.admin-tabs-bar--bottom[data-tab-style="chrome"] .admin-tabs-bar__scroll .admin-tab-item--active::after {
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--color-content-bg) 10px);
+}
+
+/* 编辑器：主题色标记保持在外侧（栏底） */
+.admin-tabs-bar--bottom[data-tab-style="editor"] .admin-tab-item--active::after {
+  top: auto;
+  bottom: 0;
+}
+

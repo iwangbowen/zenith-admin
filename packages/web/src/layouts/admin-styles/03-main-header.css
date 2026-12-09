@@ -1,0 +1,115 @@
+/* ===== Main area ===== */
+.admin-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  background: var(--color-content-bg);
+}
+
+/* Header */
+.admin-header {
+  position: relative;
+  z-index: 8;
+  height: var(--header-height);
+  background: var(--color-header-bg);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* 右侧贴边：头像胶囊自带 8px 右内边距，caret 中心落在 X-15，
+     与下方标签栏 TabSwitcher（28px 宽贴边，箭头中心 X-14）对齐 */
+  padding: 0 0 0 20px;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.admin-header__breadcrumb {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.admin-header__breadcrumb .semi-breadcrumb {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.admin-header__breadcrumb .semi-breadcrumb-item-title {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (--sm-down) {
+  .admin-header {
+    padding: 0 10px;
+    gap: 8px;
+  }
+}
+
+.admin-header__user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  transition: background 0.15s;
+}
+
+.admin-header__user:hover {
+  background: var(--color-layout-hover);
+}
+
+.admin-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-topbar-clock {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-theme-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.admin-theme-btn:hover {
+  background: var(--color-layout-hover);
+  color: var(--color-text);
+}
+
+.admin-header__username {
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+/* 用户菜单触发器右侧的倒三角：弱化色，菜单展开时翻转 */
+.admin-header__user-caret {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  transition: transform 0.15s ease-out;
+}
+
+.admin-header__user--open .admin-header__user-caret {
+  transform: rotate(180deg);
+}
+

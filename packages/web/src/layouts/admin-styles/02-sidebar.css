@@ -1,0 +1,359 @@
+/* ===== Sidebar ===== */
+.admin-sidebar {
+  width: var(--sidebar-width);
+  background: var(--color-sidebar-bg);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border);
+}
+
+.admin-sidebar--collapsed {
+  width: var(--sidebar-collapsed-width);
+}
+
+.admin-sidebar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  border: 0;
+  padding: 0 4px 0 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.admin-sidebar__title {
+  color: var(--color-sidebar-title);
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  min-width: 0;
+  padding-right: 4px;
+  overflow: visible;
+  opacity: 1;
+}
+
+.admin-sidebar__nav {
+  height: 100%;
+  width: 100%;
+}
+
+.admin-sidebar__nav.semi-navigation {
+  height: 100%;
+  width: 100%;
+  /* 透明而非复制侧边栏底色：Semi Nav 自带 background-color: var(--semi-color-nav-bg)，
+     不覆盖就不会跟随侧边栏的深色底色档位；透明则始终透出 .admin-sidebar 本身。 */
+  background: transparent;
+  border-right: none;
+  padding-right: 0;
+  display: flex;
+  flex-direction: column;
+  /* 关闭 Semi 自带的 width / padding-left 过渡，由 useSidebarTransition 统一走合成器位移动画 */
+  transition: none;
+}
+
+/* 修复 Semi Nav 内部布局：让 inner 和 header-list-outer 正确分配高度 */
+.admin-sidebar__nav .semi-navigation-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-sidebar__nav .semi-navigation-header-list-outer {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* 折叠态内列固定为折叠宽度：收起过渡期间侧栏底色临时延展时，Logo 与图标仍锚定在左轨不右跳 */
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-inner {
+  width: var(--sidebar-collapsed-width);
+}
+
+.admin-sidebar__nav .semi-navigation-header {
+  height: var(--header-height);
+  padding: 0 14px;
+  border-bottom: none;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.admin-sidebar__nav .semi-navigation-header .semi-navigation-header-logo {
+  margin-right: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.admin-sidebar__nav .semi-navigation-header .semi-navigation-header-text {
+  overflow: visible;
+}
+
+.admin-sidebar__nav .semi-navigation-list-wrapper {
+  padding: 4px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* Sticky group headers: 进一步插入到 sidebar 全部规则之后（避免 no-descending-specificity 告警） */
+
+.admin-nav-link-wrapper {
+  display: block;
+  width: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+
+/* 紧凑布局：减小菜单项内边距，去除 Semi 默认的固定高度和 margin-bottom；一级菜单字体样式与子级菜单保持一致 */
+.admin-sidebar__nav .semi-navigation-item,
+.admin-sidebar__nav .semi-navigation-sub-title {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  font-size: 13px;
+  height: auto !important;
+  margin-bottom: 0 !important;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+/* 确保一级菜单和子级菜单的字体样式一致 */
+.admin-sidebar__nav .semi-navigation-item-text,
+.admin-sidebar__nav .semi-navigation-sub-text,
+.admin-sidebar__nav .semi-navigation-sub-title-text {
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.admin-sidebar__nav .semi-navigation-item,
+.admin-sidebar__nav .semi-navigation-sub {
+  border-radius: var(--semi-border-radius-medium);
+}
+
+/* 紧凑布局：去除 Semi 默认的子项 margin-top */
+.admin-sidebar__nav .semi-navigation-sub .semi-navigation-item,
+.admin-sidebar__nav .semi-navigation-sub .semi-navigation-sub-wrap {
+  margin-top: 2px !important;
+}
+
+/* hover 只高亮被悬停的那一项，不让父容器发光 */
+.admin-sidebar__nav .semi-navigation-item-normal:hover,
+.admin-sidebar__nav .semi-navigation-sub-title:hover {
+  background: var(--color-sidebar-hover);
+}
+
+/* 顶部导航 hover：紧跟 sidebar 同类规则，满足 no-descending-specificity 约束 */
+.admin-topbar__nav .semi-navigation-item-normal:hover,
+.admin-topbar__nav .semi-navigation-sub-title:hover {
+  background: var(--color-sidebar-hover);
+}
+
+/* 顶部导航选中：叶子项与目录标题统一用底色高亮（覆盖 Semi 默认下划线样式）*/
+.admin-topbar__nav .semi-navigation-item-selected,
+.admin-topbar__nav .semi-navigation-sub-title-selected {
+  background: var(--color-sidebar-active) !important;
+  color: var(--color-sidebar-text-active, var(--color-primary));
+  font-weight: 600;
+}
+
+/* 顶部目录容器不响应 hover 背景 */
+.admin-topbar__nav .semi-navigation-sub-wrap:hover {
+  background: transparent;
+}
+
+/* 避免 semi-navigation-sub-wrap 容器和 ul 响应 hover 背景 */
+.admin-sidebar__nav .semi-navigation-sub-wrap:hover,
+.admin-sidebar__nav .semi-navigation-sub:hover {
+  background: transparent;
+}
+
+.admin-sidebar__nav .semi-navigation-item-selected,
+.admin-sidebar__nav .semi-navigation-sub-selected {
+  background: var(--color-sidebar-active) !important;
+}
+
+.admin-sidebar__nav .semi-navigation-footer {
+  border-top: 1px solid var(--color-border);
+  padding: 0 8px !important;
+  height: var(--header-height) !important;
+  min-height: var(--header-height) !important;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.admin-sidebar__nav .semi-navigation-footer .semi-button {
+  justify-content: flex-start;
+  height: 28px !important;
+  padding: 0 8px !important;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-header {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-header .semi-navigation-header-logo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .admin-sidebar__brand {
+  justify-content: center;
+  width: 100%;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-header .admin-sidebar__title {
+  display: none;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-list-wrapper {
+  width: 100%;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-list {
+  width: 100%;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub {
+  width: 100%;
+  padding-left: 0;
+  padding-right: 0;
+  justify-content: center;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-sub,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-wrap {
+  margin-bottom: 0;
+}
+
+/* 防止 Semi transition:all 导致图标位移速度不一 */
+.admin-sidebar__nav .semi-navigation-item-icon,
+.admin-sidebar__nav .semi-navigation-sub-icon {
+  transition: none !important;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-icon,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-icon {
+  margin-right: 0;
+  width: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 子菜单项图标通过 .semi-navigation-item-inner 容器来居中
+   （叶子项图标直接在 li 上，已由 justify-content: center 覆盖） */
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-inner {
+  justify-content: center;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-title {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* 折叠状态下，选中的叶子菜单项去掉背景，与目录项保持一致 */
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-selected {
+  background: transparent !important;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-icon-info,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-icon-info {
+  margin: 0 !important;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-icon .semi-icon,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-icon .semi-icon {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-icon .semi-icon svg,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-icon .semi-icon svg {
+  margin: 0 auto;
+}
+
+/* 折叠状态：移除文字/箭头占位（Semi 自带 opacity:0 过渡处理淡出效果） */
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-text,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-text,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-title-text {
+  max-width: 0 !important;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-icon-toggle-right,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-item-icon-toggle-left,
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-sub-toggle-icon {
+  max-width: 0 !important;
+  overflow: hidden;
+  margin: 0 !important;
+}
+
+.admin-sidebar__nav.semi-navigation-collapsed .semi-navigation-footer .semi-button {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* 折叠状态下，Semi UI 弹出的子菜单最大高度限制及极窄滚动条 */
+.semi-navigation-popup {
+  max-height: calc(100vh - 20px) !important;
+  overflow-y: auto !important;
+}
+
+/* 子级菜单缩进 — 一级子项
+   注意：用 item-normal 排除 semi-navigation-sub-wrap 容器本身被缩进 */
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub > .semi-navigation-item-normal,
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub > .semi-navigation-sub-wrap > .semi-navigation-sub-title,
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+  padding-left: 28px !important;
+}
+
+/* 子级菜单缩进 — 二级子项（文件配置、文件列表，以及二级目录标题如邮件/短信/站内信管理） */
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub > .semi-navigation-sub-wrap > .semi-navigation-sub-title,
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+  padding-left: 44px !important;
+}
+
+/* 子级菜单缩进 — 三级子项（二级目录下的叶子，如 邮件配置/邮件模板/邮件发送记录） */
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
+.admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+  padding-left: 60px !important;
+}
+
+/* Sticky group headers: 只对顶层分组标题（系统管理、系统设置等）启用 sticky */
+/* 由 .admin-sidebar--sticky-nav 类名控制开关，通过用户偏好设置切换 */
+/* 使用 > 直接子选择器，避免影响二级 sub-wrap（文件管理、审计日志）的标题 */
+/* top: -8px 将 sticky 阈值设为 border edge（消除 semi-navigation-list-wrapper 的 padding-top: 8px 间隙） */
+.admin-sidebar--sticky-nav .admin-sidebar__nav:not(.semi-navigation-collapsed) .semi-navigation-list > .semi-navigation-sub-wrap > .semi-navigation-sub-title {
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  background: var(--color-sidebar-bg) !important;
+}
+

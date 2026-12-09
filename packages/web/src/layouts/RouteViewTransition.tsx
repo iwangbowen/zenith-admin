@@ -6,7 +6,7 @@ import { ROUTE_BACK_TRANSITION_TYPE } from './route-transition-types';
 type AnimatedRouteAnimation = Exclude<RouteAnimation, 'none'>;
 
 /**
- * 偏好值 → View Transition class；对应动画定义在 AdminLayout.css 的 `::view-transition-*(.route-vt-*)`。
+ * 偏好值 → View Transition class；对应动画定义在 layouts/admin-styles/16-layout-modes-route.css 的 `::view-transition-*(.route-vt-*)`。
  * 「左滑」按 Transition 类型区分方向：页签栏上切到左侧页签（ROUTE_BACK_TRANSITION_TYPE）时反向滑动。
  */
 const ENTER_CLASS: Record<AnimatedRouteAnimation, ViewTransitionClass> = {

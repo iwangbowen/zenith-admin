@@ -1755,7 +1755,7 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
 }
 
 /* 禁用浏览器默认的根级交叉淡入淡出：主题切换由 theme-transition.ts 应用所选动画，
-   路由切换只让 RouteViewTransition 标记的页面区域参与动画（见 AdminLayout.css） */
+   路由切换只让 RouteViewTransition 标记的页面区域参与动画（见 layouts/admin-styles/16-layout-modes-route.css） */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

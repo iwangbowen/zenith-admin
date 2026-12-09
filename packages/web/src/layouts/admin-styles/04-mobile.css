@@ -1,0 +1,301 @@
+/* ===== Mobile header / navigation drawer ===== */
+.admin-mobile-header {
+  height: var(--header-height);
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--color-header-bg);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.admin-mobile-header__menu,
+.admin-mobile-header__brand {
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.admin-mobile-header__menu {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  padding: 0;
+  flex-shrink: 0;
+  /* 独立点击区：与品牌区保持间距并加边框，避免窄屏下视觉重叠不易发现 */
+  margin-right: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.admin-mobile-header__menu:focus-visible {
+  outline: 2px solid var(--semi-color-focus-border);
+  outline-offset: 1px;
+}
+
+.admin-mobile-header__menu:hover,
+.admin-mobile-header__brand:hover {
+  background: var(--color-layout-hover);
+}
+
+.admin-mobile-header__brand {
+  min-width: 0;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  border-radius: var(--radius);
+  padding: 0 6px;
+  text-align: left;
+}
+
+.admin-mobile-header__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.admin-mobile-nav-sheet .semi-sidesheet-inner {
+  max-width: 86vw;
+}
+
+.admin-mobile-nav-sheet__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+/* 抽屉 body 改为纵向弹性容器：搜索入口固定，菜单列表占满剩余高度。
+   此前菜单用 `calc(100vh - header)` 按视口硬算高度，会超出 body 实际可用高度，
+   形成 body 与菜单列表两层嵌套滚动，且底部菜单项滚不到。 */
+.admin-mobile-nav-sheet .semi-sidesheet-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.admin-mobile-nav-sheet__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  width: calc(100% - 24px);
+  /* 44px 满足触控目标下限，避免与下方菜单项误触 */
+  min-height: 44px;
+  margin: 10px 12px 4px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--semi-color-fill-0);
+  color: var(--semi-color-text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.admin-mobile-nav-sheet__search:active {
+  background: var(--semi-color-fill-1);
+  border-color: var(--semi-color-primary);
+}
+
+.admin-mobile-nav {
+  width: 100%;
+  /* 由抽屉 body 的弹性布局分配高度，不再按视口推算（见上方 body 规则） */
+  flex: 1;
+  min-height: 0;
+  background: var(--color-sidebar-bg);
+  border-right: 0;
+}
+
+.admin-mobile-nav.semi-navigation {
+  border-right: 0;
+}
+
+.admin-mobile-nav .semi-navigation-list-wrapper {
+  padding: 8px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.admin-mobile-nav .semi-navigation-item,
+.admin-mobile-nav .semi-navigation-sub-title {
+  min-height: 42px;
+  border-radius: var(--semi-border-radius-medium);
+  font-size: 14px;
+}
+
+.admin-mobile-nav .semi-navigation-sub > .semi-navigation-item-normal,
+.admin-mobile-nav .semi-navigation-sub > .semi-navigation-sub-wrap > .semi-navigation-sub-title,
+.admin-mobile-nav .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+  padding-left: 28px !important;
+}
+
+.admin-mobile-nav .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
+.admin-mobile-nav .semi-navigation-sub .semi-navigation-sub > .semi-navigation-sub-wrap > .semi-navigation-sub-title,
+.admin-mobile-nav .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+  padding-left: 44px !important;
+}
+
+.admin-mobile-nav .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .semi-navigation-item-normal,
+.admin-mobile-nav .semi-navigation-sub .semi-navigation-sub .semi-navigation-sub > .admin-nav-link-wrapper > .semi-navigation-item {
+  padding-left: 60px !important;
+}
+
+.mobile-quick-pages-panel {
+  width: min(88vw, 340px);
+  max-height: min(72vh, 620px);
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.mobile-quick-pages-section {
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--semi-color-border);
+}
+
+.mobile-quick-pages-section:last-child {
+  border-bottom: 0;
+}
+
+.mobile-quick-pages-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 8px;
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mobile-quick-pages-section__header button {
+  border: 0;
+  background: transparent;
+  color: var(--semi-color-text-2);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.mobile-quick-pages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mobile-quick-pages-empty {
+  padding: 14px 6px;
+  text-align: center;
+  color: var(--semi-color-text-2);
+  font-size: 13px;
+}
+
+.mobile-quick-pages-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  border-radius: var(--semi-border-radius-medium);
+  padding: 0 4px 0 0;
+}
+
+.mobile-quick-pages-item:hover,
+.mobile-quick-pages-item--active {
+  background: var(--semi-color-fill-0);
+}
+
+.mobile-quick-pages-item--active .mobile-quick-pages-item__title {
+  color: var(--semi-color-primary);
+  font-weight: 600;
+}
+
+.mobile-quick-pages-item__main {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  color: var(--semi-color-text-0);
+  padding: 0 8px;
+}
+
+.mobile-quick-pages-item__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--semi-color-text-2);
+  flex-shrink: 0;
+}
+
+.mobile-quick-pages-item__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.mobile-quick-pages-item__meta {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--semi-color-text-3);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+@media (--sm-down) {
+  .admin-tabs-bar {
+    padding: 0 10px;
+    gap: 10px;
+  }
+}
+
+/* ===== 下滑隐藏顶栏（偏好设置：下滑自动隐藏顶栏） ===== */
+/* 顶栏在布局流里，收起时用负 margin 让内容区接管这段高度；
+   状态落在顶栏自身（data-header-hidden）而非 .admin-layout，避免切换时触发整页样式重算；
+   不写 margin-top 的 CSS transition，显隐过渡由 useAutoHideHeader 以 GPU translate3d 合成动画驱动。 */
+.admin-header[data-header-hidden],
+.admin-topbar[data-header-hidden] {
+  margin-top: calc(-1 * var(--header-height));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Content */
+.admin-content {
+  flex: 1;
+  background: var(--color-content-bg);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  position: relative;
+}
+

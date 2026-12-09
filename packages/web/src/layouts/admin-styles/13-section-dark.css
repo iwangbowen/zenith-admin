@@ -1,0 +1,88 @@
+/* ===== 分区深色模式（浅色主题下单独启用的深色区域） =====
+   侧边栏 / 顶栏 / 头部根元素挂 .semi-always-dark（见 AdminLayout.tsx）走 Semi 官方局部暗色：
+   --semi-color-* 来自 Semi 深色色盘，布局自有的 --color-* 由 global.css 的
+   `body .semi-always-dark` 统一映射（与全局深色共用）。此处只补品牌主色：该规则会把
+   --semi-color-primary 复位成 Semi 默认蓝，盖掉 applyThemeColor 挂在 body 上的主题色；
+   弹层挂载点靠 .admin-dark-popup-root.semi-always-dark 抬高特异性，压过 Semi 自身的
+   `body .semi-always-dark`（同为 0,1,1 时依赖打包顺序，不可靠）。 */
+.admin-layout--sidebar-dark .admin-sidebar,
+.admin-layout--header-dark .admin-topbar,
+.admin-layout--header-dark .admin-header,
+.admin-dark-popup-root.semi-always-dark {
+  --semi-color-primary: var(--admin-section-dark-primary);
+  --semi-color-primary-hover: var(--admin-section-dark-primary-hover);
+  --semi-color-primary-active: var(--admin-section-dark-primary-active);
+  --semi-color-primary-light-default: var(--admin-section-dark-primary-light-default);
+  --semi-color-primary-light-hover: var(--admin-section-dark-primary-light-hover);
+  --semi-color-primary-light-active: var(--admin-section-dark-primary-light-active);
+  --color-primary: var(--admin-section-dark-primary);
+  --color-sidebar-active: var(--admin-section-dark-sidebar-active);
+}
+
+/* 分区深色的弹层挂载点（useSectionDarkPopup.ts 动态创建）。
+   侧边栏 / 顶栏自身 overflow: hidden，不能直接作容器，故挂到 body 下：
+   零尺寸 + 定位于文档原点，Semi 以 containerRect 做坐标换算，效果与默认的 body 完全一致。 */
+.admin-dark-popup-root {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* ===== 深色底色档位（偏好设置：标准 bg-1 / 更深 bg-0，三区各自独立） =====
+   浅色下 bg-0 与 bg-1 同为白色，类名无需按明暗切换，只在深色表面上生效。
+   侧边栏与顶部除根元素外还要各自列出区域元素：分区深色会把同名变量声明在这些元素上
+   （global.css 的 `body .semi-always-dark`，0,1,1），继承值压不过，需靠 0,2,0 的后代选择器。
+   主区域不参与分区深色，声明在根元素即可，同时让卡片风格页签的激活项跟着变。 */
+.admin-layout--dark-sidebar-deep,
+.admin-layout--dark-sidebar-deep .admin-sidebar {
+  --color-sidebar-bg: var(--semi-color-bg-0);
+}
+
+.admin-layout--dark-header-deep,
+.admin-layout--dark-header-deep .admin-topbar,
+.admin-layout--dark-header-deep .admin-header {
+  --color-header-bg: var(--semi-color-bg-0);
+}
+
+.admin-layout--dark-content-deep {
+  --color-content-bg: var(--semi-color-bg-0);
+}
+
+/* ===== 减弱动效模式 ===== */
+/* 置零布局内所有装饰性过渡与动画时长；排除加载指示类（spin / progress / loading），保持功能性反馈 */
+.admin-layout--reduce-motion *:not([class*="spin"]):not([class*="progress"]):not([class*="loading"]),
+.admin-layout--reduce-motion *:not([class*="spin"]):not([class*="progress"]):not([class*="loading"])::before,
+.admin-layout--reduce-motion *:not([class*="spin"]):not([class*="progress"]):not([class*="loading"])::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+/* ===== 偏好设置分区标题 ===== */
+.prefs-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -10px; /* 容器 gap 24px，压缩标题与首个设置项的间距 */
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--semi-color-text-2);
+  user-select: none;
+}
+
+.prefs-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--semi-color-border);
+}
+
+/* ===== 偏好重置按钮 ===== */
+.prefs-reset-btn {
+  margin-top: 12px;
+}
+

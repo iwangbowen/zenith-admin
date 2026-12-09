@@ -1,27 +1,22 @@
-import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { RouteErrorBoundary } from '@/components/PageErrorBoundary';
 import ExportConfigHost from '@/components/ExportConfigHost';
 import { BackTop, Divider, SideSheet, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react';
 import { ensurePinyin } from '@/utils/pinyin';
-import { copyText } from '@/utils/clipboard';
 import { scopedStorageKey } from '@/utils/storage';
 import MenuSearchInput, { type FlatMenuItem } from '@/components/MenuSearchInput';
 import { TopbarClock } from '@/components/TopbarClock';
 import type { User, Menu } from '@zenith/shared/identity';
 import type { ThemeMode } from '@/hooks/useTheme';
-import { usePreferences, useRouteAnimation, type NavLayout, DEFAULT_SIDEBAR_WIDTH } from '@/hooks/usePreferences';
+import { usePreferences, type NavLayout, DEFAULT_SIDEBAR_WIDTH } from '@/hooks/usePreferences';
 import { getThemeColorVars } from '@/lib/theme-color';
-import { applyBorderRadius } from '@/lib/border-radius';
-import { applyFontFamily, applyUiScale } from '@/lib/typography';
 import { useThemeController } from '@/providers/theme-controller';
-import { useTabsStore, type TabItem } from '@/hooks/useTabsStore';
-import { useEventCallback } from '@/hooks/useEventCallback';
+import { useTabsStore } from '@/hooks/useTabsStore';
 import { TabsMetaContext } from '@/hooks/useTabMeta';
 import KeepAliveOutlet from './KeepAliveOutlet';
 import RouteViewTransition from './RouteViewTransition';
-import { navigateWithDirection } from './route-transition-types';
 import { useWorkflowRealtime } from '@/hooks/useWorkflowNotifications';
 import { useMarkMyInAppMessageRead } from '@/hooks/queries/in-app-messages';
 import { useMarkAllInboxMessagesRead } from '@/hooks/queries/inbox';
@@ -41,15 +36,13 @@ const AnnouncementDetailModal = lazy(() => import('@/components/AnnouncementDeta
 const PreferencesSheetBody = lazy(() => import('./admin/PreferencesSheetBody'));
 import TaskTray from '@/components/TaskTray';
 import { KeywordInput } from '@/components/search-filters';
-import { TabSwitcher, type RecentlyClosedTab } from './TabSwitcher';
-import { TabBarItem, type TabBarItemActions } from './admin/TabBarItem';
+import { TabSwitcher } from './TabSwitcher';
+import { TabBarItem } from './admin/TabBarItem';
 import { useLockScreen } from '@/hooks/useLockScreen';
 import { useFavoriteMenus } from '@/hooks/useFavoriteMenus';
 import { useRecentMenus } from '@/hooks/useRecentMenus';
 import { usePageTracker } from '@/hooks/usePageTracker';
-import { useMediaQuery, useIsMobile } from '@/hooks/useMediaQuery';
-import { mediaDown } from '@/lib/breakpoints';
-import { findBreadcrumbs, findNavItemAncestorKeys, updateMessageRead, computeTabClosableFlags } from './admin/utils';
+import { findNavItemAncestorKeys, updateMessageRead, computeTabClosableFlags } from './admin/utils';
 import { useMySettings } from '@/hooks/queries/settings-projections';
 import { useFullscreen } from './admin/useFullscreen';
 import { usePreferencesPanel } from './admin/usePreferencesPanel';
@@ -82,10 +75,30 @@ import { TopBar } from './admin/TopBar';
 import { DoubleSidebar } from './admin/DoubleSidebar';
 import { SidebarNav } from './admin/SidebarNav';
 import { HeaderBreadcrumb } from './admin/HeaderBreadcrumb';
+import { useSidebarCollapseState } from './admin/useSidebarCollapseState';
+import { useAppearanceEffects } from './admin/useAppearanceEffects';
+import { useLayoutOverlays } from './admin/useLayoutOverlays';
+import { useLockPasswordModal } from './admin/useLockPasswordModal';
+import { useTabInteractions } from './admin/useTabInteractions';
 const EntityRelationBackButton = lazy(() => import('@/components/entity-relations/EntityRelationBackButton'));
 import { ShortcutsModal } from './admin/ShortcutsModal';
 import { ImportPreferencesModal, LockPasswordModal, MessageDetailModal } from './admin/LayoutModals';
-import './AdminLayout.css';
+import './admin-styles/01-shell.css';
+import './admin-styles/02-sidebar.css';
+import './admin-styles/03-main-header.css';
+import './admin-styles/04-mobile.css';
+import './admin-styles/05-preference-panels.css';
+import './admin-styles/06-preference-pickers.css';
+import './admin-styles/07-tabs-bar.css';
+import './admin-styles/08-tabs-styles.css';
+import './admin-styles/09-tabs-side.css';
+import './admin-styles/10-notifications.css';
+import './admin-styles/11-previews-animations.css';
+import './admin-styles/12-double-sidebar.css';
+import './admin-styles/13-section-dark.css';
+import './admin-styles/14-responsive.css';
+import './admin-styles/15-lock-screen.css';
+import './admin-styles/16-layout-modes-route.css';
 
 interface AdminLayoutProps {
   readonly user: Omit<User, 'password'>;
@@ -98,89 +111,33 @@ const TAB_EVICTION_NOTICE_KEY = scopedStorageKey('zenith_tab_eviction_notice_sho
 
 export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLayoutProps) {
   const { preferences, setPreferences, resetPreferences, canEditPreference } = usePreferences();
-  // hover 模式下侧边栏应保持收起：刷新页面后依据偏好恢复收起状态
-  const [collapsed, setCollapsed] = useState(() => preferences.sidebarHoverTrigger ?? false);
-  const autoCollapsedRef = useRef(false);
+  const {
+    collapsed,
+    effectiveCollapsed,
+    handleCollapseChange,
+    handleSidebarMouseEnter,
+    handleSidebarMouseLeave,
+    isMobileNav,
+    mobileNavVisible,
+    setMobileNavVisible,
+    mobilePagesVisible,
+    setMobilePagesVisible,
+  } = useSidebarCollapseState(preferences.sidebarHoverTrigger ?? false);
+
   // 内容区是顶栏下滑隐藏的唯一滚动容器
   const contentRef = useRef<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLDivElement | null>(null);
-  // hover 模式：鼠标悬浮时侧边栏临时滑出
-  const [sidebarHovered, setSidebarHovered] = useState(false);
-  // 响应式断点统一走 useMediaQuery，断点值来自 @/lib/breakpoints（与 CSS 对齐）
-  const isMobileNav = useIsMobile();                 // < 768：启用移动端导航
-  const isBelowLg = useMediaQuery(mediaDown('lg'));  // < 992：侧边栏自动收起
-  const [mobileNavVisible, setMobileNavVisible] = useState(false);
-  const [mobilePagesVisible, setMobilePagesVisible] = useState(false);
 
   const flatMenus = useFlatMenus(menuTree);
-  // hover 模式下实际用于渲染的 collapsed：开启 hover 模式且已收起且鼠标悬浮时临时展开
-  const effectiveCollapsed = (preferences.sidebarHoverTrigger && collapsed && sidebarHovered) ? false : collapsed;
   const { mode, themeColor, isDark, setThemeMode, setThemeColor } = useThemeController();
 
   const handleThemeModeChange = useCallback((newMode: ThemeMode) => {
     setThemeMode(newMode);
   }, [setThemeMode]);
 
-  // ─── 响应式侧边栏断点 ──────────────────────────────────────────────────────
-  // < 992：自动收起侧栏；变宽时仅在「自动收起」状态下还原，尊重用户的手动操作
-  useEffect(() => {
-    if (isBelowLg) {
-      autoCollapsedRef.current = true;
-      setCollapsed(true);
-    } else if (autoCollapsedRef.current) {
-      autoCollapsedRef.current = false;
-      setCollapsed(false);
-    }
-  }, [isBelowLg]);
 
-  // 离开移动端时关闭移动导航相关浮层
-  useEffect(() => {
-    if (!isMobileNav) {
-      setMobileNavVisible(false);
-      setMobilePagesVisible(false);
-    }
-  }, [isMobileNav]);
-
-  const handleCollapseChange = useCallback((isCollapsed: boolean) => {
-    autoCollapsedRef.current = false;
-    setCollapsed(isCollapsed);
-  }, []);
-
-  // ─── hover 模式开关联动 ─────────────────────────────────────────────────────
-  // 开启时收起侧边栏（含服务器偏好异步覆盖本地缓存的场景）；从开启切回关闭时还原展开。
-  // 定义在断点效果之后，确保宽窗口下 hover 模式的收起优先生效。
-  const sidebarHoverTrigger = preferences.sidebarHoverTrigger ?? false;
-  const prevHoverTriggerRef = useRef(sidebarHoverTrigger);
-  useEffect(() => {
-    const prev = prevHoverTriggerRef.current;
-    prevHoverTriggerRef.current = sidebarHoverTrigger;
-    if (sidebarHoverTrigger) {
-      autoCollapsedRef.current = false;
-      setSidebarHovered(false);
-      setCollapsed(true);
-    } else if (prev && !isBelowLg) {
-      // 仅在「开启 → 关闭」时还原，避免干扰手动收起或断点自动收起
-      setCollapsed(false);
-    }
-  }, [sidebarHoverTrigger, isBelowLg]);
-
-  // ─── 全局圆角 ──────────────────────────────────────────────────────────────
-  // 覆盖 body 上的 Semi 圆角 token，Portal 弹层同样生效
-  useEffect(() => {
-    applyBorderRadius(preferences.borderRadius ?? 'medium');
-  }, [preferences.borderRadius]);
-
-  // ─── 界面缩放 / 字体 ────────────────────────────────────────────────────────
-  useEffect(() => {
-    applyUiScale(preferences.uiScale);
-  }, [preferences.uiScale]);
-  useEffect(() => {
-    applyFontFamily(preferences.fontFamily);
-  }, [preferences.fontFamily]);
-
-  const reduceMotion = preferences.reduceMotion ?? false;
-  const routeAnimation = useRouteAnimation();
+  const { reduceMotion, routeAnimation } = useAppearanceEffects(preferences);
 
   // ─── 布局开关：水印 / 快捷聊天 / 意见反馈入口，来自运行时设置的登录用户投影（一次请求）──────
   const mySettings = useMySettings().data;
@@ -198,7 +155,11 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   const quickChatEnabled = mySettings?.ui.quickChatEnabled ?? false;
   const feedbackEntryEnabled = mySettings?.ui.feedbackEntryEnabled ?? false;
   const preferencesEntryEnabled = mySettings?.ui.preferencesEntryEnabled ?? true;
-  const [feedbackVisible, setFeedbackVisible] = useState(false);
+  const {
+    feedbackVisible, setFeedbackVisible,
+    shortcutsVisible, setShortcutsVisible,
+    isContentFullscreen, setIsContentFullscreen,
+  } = useLayoutOverlays();
 
   // Fullscreen
   const { isFullscreen, toggleFullscreen } = useFullscreen();
@@ -251,27 +212,20 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       label: m.breadcrumb.length ? `${m.breadcrumb.join(' / ')} / ${m.title}` : m.title,
     })),
   ], [flatMenus]);
-  const [shortcutsVisible, setShortcutsVisible] = useState(false);
   const { favorites, isFavorite, toggle: toggleFavorite } = useFavoriteMenus();
-  const [isContentFullscreen, setIsContentFullscreen] = useState(false);
-  const [lockPasswordModalVisible, setLockPasswordModalVisible] = useState(false);
-  const [lockPasswordModalMode, setLockPasswordModalMode] = useState<'set' | 'change'>('set');
-  const [newLockPassword, setNewLockPassword] = useState('');
-  const [confirmLockPassword, setConfirmLockPassword] = useState('');
+  const {
+    lockPasswordModalVisible, setLockPasswordModalVisible,
+    lockPasswordModalMode,
+    newLockPassword, setNewLockPassword,
+    confirmLockPassword, setConfirmLockPassword,
+    handleOpenLockPasswordModal,
+  } = useLockPasswordModal();
   const { isLocked, lock, verifyLockPassword, doUnlock, setLockPassword, clearLockPassword, hasPassword } = useLockScreen();
 
   // ─── 无操作自动锁屏 ─────────────────────────────────────────────────────────
   const autoLockMinutes = Number(preferences.autoLockMinutes) || 0;
   useAutoLock(autoLockMinutes, preferences.enableLockScreen, isLocked, hasPassword, lock);
-  const dragSrcKey = useRef<string | null>(null);
-  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
-  const [exitingTabKeys, setExitingTabKeys] = useState<Set<string>>(new Set());
-  const [enteringTabKeys, setEnteringTabKeys] = useState<Set<string>>(new Set());
-  // 最近关闭的标签快照（会话内有效，供标签切换器重开；批量关闭不计入）
-  const [recentlyClosed, setRecentlyClosed] = useState<RecentlyClosedTab[]>([]);
-  const prevTabsLengthRef = useRef(0);
   const [manualTopKey, setManualTopKey] = useState<string | null>(null);
-  const [tabRefreshVersion, setTabRefreshVersion] = useState<Record<string, number>>({});
   const navigate = useNavigate();
   const location = useLocation();
   const entityNavigation = useEntityRelationNavigationSession();
@@ -285,29 +239,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   );
   usePageTracker(currentPageTitle);
 
-  // ─── Tabs 拖拽排序 ──────────────────────────────────────────────────────────
-  const handleDragStart = useCallback((key: string) => {
-    dragSrcKey.current = key;
-  }, []);
-
-  const handleDragOver = useCallback((e: React.DragEvent, key: string) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (dragSrcKey.current !== key) setDragOverKey(key);
-  }, []);
-
-  const handleDrop = useCallback((key: string) => {
-    if (dragSrcKey.current && dragSrcKey.current !== key) {
-      reorderTabs(dragSrcKey.current, key);
-    }
-    dragSrcKey.current = null;
-    setDragOverKey(null);
-  }, [reorderTabs]);
-
-  const handleDragEnd = useCallback(() => {
-    dragSrcKey.current = null;
-    setDragOverKey(null);
-  }, []);
 
   // ─── Tabs 滚动 ─────────────────────────────────────────────────────────────
   const { activeTabRef, tabsBarRef, tabsScrollRef } = useTabsBarScroll(activeKey, tabs.length, preferences.enableTabs, preferences.tabsPosition === 'left' || preferences.tabsPosition === 'right');
@@ -482,175 +413,37 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     [preferences.enableTabs, setTabMeta, removeTab],
   );
 
-  // Track entering tabs (new tab added since last render)
-  useEffect(() => {
-    const prev = prevTabsLengthRef.current;
-    if (tabs.length > prev && preferences.tabAnimation !== 'none') {
-      const newTab = tabs.at(-1);
-      if (newTab) {
-        setEnteringTabKeys((s) => new Set([...s, newTab.key]));
-        setTimeout(() => {
-          setEnteringTabKeys((s) => { const n = new Set(s); n.delete(newTab.key); return n; });
-        }, 420);
-      }
-    }
-    prevTabsLengthRef.current = tabs.length;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabs.length]);
-
-  // 页签栏发起的导航：目标页签在当前页签左侧 → 后退方向，「左滑」路由动画反向播放（其余动画不受影响）
-  const navigateToTab = useEventCallback((key: string) => {
-    const from = tabs.findIndex((t) => t.key === activeKey);
-    const to = tabs.findIndex((t) => t.key === key);
-    navigateWithDirection(navigate, key, from >= 0 && to >= 0 && to < from);
+  const {
+    dragSrcKey,
+    dragOverKey,
+    exitingTabKeys,
+    enteringTabKeys,
+    recentlyClosed,
+    tabRefreshVersion,
+    handleTabChange,
+    handleTabClose,
+    handleTabRefresh,
+    handleTabReopen,
+    tabActions,
+  } = useTabInteractions({
+    tabs,
+    activeKey,
+    setActiveKey,
+    removeTab,
+    closeOthers,
+    closeLeft,
+    closeRight,
+    closeAll,
+    reorderTabs,
+    pinTab,
+    unpinTab,
+    navigate,
+    location,
+    preferences,
+    menuTree,
+    toggleFavorite,
+    setIsContentFullscreen,
   });
-
-  const doRemoveTab = (key: string) => {
-    const currentActive = activeKey;
-    // 最近关闭快照（会话内有效，供标签切换器重开）：重开走路由导航，标题/图标由路由元数据重新解析
-    const closing = tabs.find((t) => t.key === key);
-    if (closing?.closable) {
-      const snapshot = { key: closing.key, title: closing.title, ...(closing.icon ? { icon: closing.icon } : {}), closedAt: Date.now() };
-      setRecentlyClosed((prev) => [snapshot, ...prev.filter((t) => t.key !== key)].slice(0, 10));
-    }
-    removeTab(key);
-    if (key === currentActive) {
-      const idx = tabs.findIndex((t) => t.key === key);
-      const remaining = tabs.filter((t) => t.key !== key);
-      if (remaining.length > 0) {
-        const nextTab = remaining[Math.min(idx, remaining.length - 1)];
-        navigateToTab(nextTab.key);
-      } else {
-        navigateToTab('/');
-      }
-    }
-  };
-
-  const handleTabChange = useEventCallback((key: string) => {
-    setActiveKey(key);
-    navigateToTab(key);
-  });
-
-  // 重开最近关闭的标签：走路由导航重建（标题/图标由路由元数据重新解析），历史保留
-  const handleTabReopen = useEventCallback((key: string) => {
-    navigateToTab(key);
-  });
-
-  const handleTabClose = useEventCallback((key: string) => {
-    if (preferences.tabAnimation === 'none') {
-      doRemoveTab(key);
-      return;
-    }
-    setExitingTabKeys((s) => new Set([...s, key]));
-    setTimeout(() => {
-      setExitingTabKeys((s) => { const n = new Set(s); n.delete(key); return n; });
-      doRemoveTab(key);
-    }, 280);
-  });
-
-  const handleTabRefresh = useEventCallback((key: string) => {
-    if (location.pathname !== key) {
-      navigateToTab(key);
-    }
-    // 包进 Transition：刷新导致的页面重建才会触发 <ViewTransition> 过渡（与导航一致）
-    startTransition(() => {
-      setTabRefreshVersion((prev) => ({
-        ...prev,
-        [key]: (prev[key] ?? 0) + 1,
-      }));
-    });
-  });
-
-  // ─── 页签操作 ──────────────────────────────────────────────────────────────
-  const handleTabDoubleClick = useEventCallback((tab: TabItem) => {
-    const action = preferences.tabDoubleClickAction ?? 'refresh';
-    if (action === 'refresh') handleTabRefresh(tab.key);
-    else if (action === 'close' && tab.closable) handleTabClose(tab.key);
-  });
-
-  const handleTabPinToggle = useEventCallback((tab: TabItem) => {
-    if (tab.pinned) unpinTab(tab.key);
-    else pinTab(tab.key);
-  });
-
-  const handleToggleContentFullscreen = useEventCallback(() => {
-    setIsContentFullscreen((v) => !v);
-  });
-
-  const toggleFavoriteById = useEventCallback((menuId: number) => {
-    toggleFavorite(menuId);
-  });
-
-  const handleCopyTabName = useEventCallback((tab: TabItem) => {
-    void copyText(tab.title);
-  });
-
-  const handleCopyTabLink = useEventCallback((tab: TabItem) => {
-    void copyText(`${window.location.origin}${tab.key}`);
-  });
-
-  const handleCopyTabBreadcrumb = useEventCallback((tab: TabItem) => {
-    const crumbs = findBreadcrumbs(menuTree, tab.key);
-    const path = crumbs.length > 0 ? crumbs.map((c) => c.title).join(' / ') : tab.title;
-    void copyText(path);
-  });
-
-  const handleOpenTabInNewWindow = useEventCallback((tab: TabItem) => {
-    window.open(tab.key, '_blank');
-  });
-
-  const handleCloseOthers = useEventCallback((key: string) => {
-    navigateToTab(closeOthers(key));
-  });
-
-  const handleCloseLeft = useEventCallback((key: string) => {
-    navigateToTab(closeLeft(key));
-  });
-
-  const handleCloseRight = useEventCallback((key: string) => {
-    navigateToTab(closeRight(key));
-  });
-
-  const handleCloseAll = useEventCallback(() => {
-    closeAll();
-    navigateToTab('/');
-  });
-
-  const handleDragLeave = useEventCallback(() => {
-    setDragOverKey(null);
-  });
-
-  // 操作集合经 useEventCallback 全部稳定化，此 useMemo 因而只计算一次；
-  // 这是 memo 化的 TabBarItem 能在 AdminLayout 无关重渲染时整体跳过的前提。
-  const tabActions = useMemo<TabBarItemActions>(() => ({
-    onSelect: handleTabChange,
-    onClose: handleTabClose,
-    onRefresh: handleTabRefresh,
-    onDoubleClick: handleTabDoubleClick,
-    onMiddleClick: (tab) => handleTabClose(tab.key),
-    onPinToggle: handleTabPinToggle,
-    onToggleFullscreen: handleToggleContentFullscreen,
-    onToggleFavorite: toggleFavoriteById,
-    onCopyName: handleCopyTabName,
-    onCopyLink: handleCopyTabLink,
-    onCopyBreadcrumb: handleCopyTabBreadcrumb,
-    onOpenInNewWindow: handleOpenTabInNewWindow,
-    onCloseOthers: handleCloseOthers,
-    onCloseLeft: handleCloseLeft,
-    onCloseRight: handleCloseRight,
-    onCloseAll: handleCloseAll,
-    onDragStart: handleDragStart,
-    onDragOver: handleDragOver,
-    onDrop: handleDrop,
-    onDragEnd: handleDragEnd,
-    onDragLeave: handleDragLeave,
-  }), [
-    handleTabChange, handleTabClose, handleTabRefresh, handleTabDoubleClick,
-    handleTabPinToggle, handleToggleContentFullscreen, toggleFavoriteById,
-    handleCopyTabName, handleCopyTabLink, handleCopyTabBreadcrumb, handleOpenTabInNewWindow,
-    handleCloseOthers, handleCloseLeft, handleCloseRight, handleCloseAll,
-    handleDragStart, handleDragOver, handleDrop, handleDragEnd, handleDragLeave,
-  ]);
 
   const outletRefreshKey = `${location.pathname}:${tabRefreshVersion[location.pathname] ?? 0}`;
 
@@ -996,20 +789,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     </div>
   );
 
-  const handleSidebarMouseEnter = useCallback(() => {
-    if (preferences.sidebarHoverTrigger && collapsed) setSidebarHovered(true);
-  }, [preferences.sidebarHoverTrigger, collapsed]);
 
-  const handleSidebarMouseLeave = useCallback(() => {
-    if (preferences.sidebarHoverTrigger) setSidebarHovered(false);
-  }, [preferences.sidebarHoverTrigger]);
-
-  const handleOpenLockPasswordModal = useCallback((m: 'set' | 'change') => {
-    setLockPasswordModalMode(m);
-    setNewLockPassword('');
-    setConfirmLockPassword('');
-    setLockPasswordModalVisible(true);
-  }, []);
 
   const handleOpenImportPrefs = useCallback(() => {
     setImportPrefsVisible(true);

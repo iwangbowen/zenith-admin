@@ -1,0 +1,279 @@
+.admin-tabs-bar {
+  /* 页签栏度量：风格、紧凑与方位只改这几个变量，属性只在下方基础规则里写一次。
+     各风格的取值都让栏高与线条风格一致（常规 38px / 紧凑 30px），切换风格时内容区不跳动。 */
+  --tabs-gap: 16px;
+  --tabs-padding: 0 16px;
+  --tab-padding-y: 10px;
+  --tab-padding-x: 0px;
+  --tab-font-size: 13px;
+
+  display: flex;
+  align-items: stretch;
+  background: var(--color-header-bg);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+/* 滚动区：承载所有标签项 */
+.admin-tabs-bar__scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--tabs-gap);
+  padding: var(--tabs-padding);
+  overflow-x: auto;
+  /* 页签进出场动画的位移不应撑出纵向滚动条 */
+  overflow-y: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-tabs-bar__scroll::-webkit-scrollbar {
+  height: 0;
+}
+
+/* TabSwitcher chevron — fixed at the right edge, never scrolls */
+.admin-tabs-bar__switcher {
+  height: 100%;
+  border-left: 1px solid var(--semi-color-border);
+  flex-shrink: 0;
+}
+
+.admin-tab-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--tab-padding-y) var(--tab-padding-x);
+  font-size: var(--tab-font-size);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: color 0.15s;
+}
+
+.admin-tab-item:hover {
+  color: var(--color-text);
+}
+
+.admin-tab-item--active {
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.admin-tab-item--dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.admin-tab-item--drag-over {
+  box-shadow: -2px 0 0 0 var(--color-primary);
+}
+
+.admin-tab-item--active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--color-primary);
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+}
+
+/* 自动隐藏把手呼吸明暗：缓慢轻微起伏 */
+@keyframes admin-tabs-autohide-hint {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* ── 自动隐藏标签栏（仅 hover 可用设备；触屏退回流内常显）──
+   锚点在流内零占位，通过绝对定位 + GPU translate3d 滑出/收回，
+   悬停展开与延迟收起全程零布局重排，不再挤压下方/侧边长表格。 */
+.admin-tabs-autohide-anchor {
+  display: contents;
+}
+
+@media (hover: hover) {
+  .admin-tabs-autohide-anchor {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    z-index: 6;
+  }
+
+  .admin-tabs-autohide-anchor--top,
+  .admin-tabs-autohide-anchor--bottom {
+    height: 0;
+  }
+
+  .admin-tabs-autohide-anchor--left,
+  .admin-tabs-autohide-anchor--right {
+    width: 0;
+  }
+
+  /* 8px 边缘悬停热区（位置固定不随滑出位移） */
+  .admin-tabs-autohide-anchor::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+  }
+
+  .admin-tabs-autohide-anchor--top::before {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+  }
+
+  .admin-tabs-autohide-anchor--bottom::before {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+  }
+
+  .admin-tabs-autohide-anchor--left::before {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 8px;
+  }
+
+  .admin-tabs-autohide-anchor--right::before {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 8px;
+  }
+
+  /* 居中提示把手：收起态呼吸明暗，展开时立刻隐藏 */
+  .admin-tabs-autohide-anchor::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    border-radius: var(--semi-border-radius-small);
+    background: var(--semi-color-primary);
+    opacity: 1;
+    transition: opacity 0.15s ease 0.6s;
+    pointer-events: none;
+  }
+
+  .admin-tabs-autohide-anchor--top::after {
+    top: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 3px;
+  }
+
+  .admin-tabs-autohide-anchor--bottom::after {
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 3px;
+  }
+
+  .admin-tabs-autohide-anchor--left::after {
+    left: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 56px;
+  }
+
+  .admin-tabs-autohide-anchor--right::after {
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 56px;
+  }
+
+  .admin-tabs-autohide-anchor:not(:hover):not(:focus-within)::after {
+    animation: admin-tabs-autohide-hint 6s ease-in-out 0.75s infinite;
+  }
+
+  .admin-tabs-autohide-anchor:hover::after,
+  .admin-tabs-autohide-anchor:focus-within::after {
+    opacity: 0;
+    animation: none;
+    transition: none;
+  }
+
+  .admin-tabs-autohide-anchor > .admin-tabs-bar--autohide {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    transition:
+      transform 0.24s cubic-bezier(0.2, 0, 0, 1) 0.45s,
+      opacity 0.18s ease 0.48s;
+  }
+
+  .admin-tabs-autohide-anchor--top > .admin-tabs-bar--autohide {
+    top: 0;
+    left: 0;
+    right: 0;
+    transform: translate3d(0, -100%, 0);
+  }
+
+  .admin-tabs-autohide-anchor--bottom > .admin-tabs-bar--autohide {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+
+  .admin-tabs-autohide-anchor--left > .admin-tabs-bar--autohide {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+
+  .admin-tabs-autohide-anchor--right > .admin-tabs-bar--autohide {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+
+  .admin-tabs-autohide-anchor:hover > .admin-tabs-bar--autohide,
+  .admin-tabs-autohide-anchor:focus-within > .admin-tabs-bar--autohide {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: var(--semi-shadow-elevated);
+    transition:
+      transform 0.2s cubic-bezier(0.2, 0, 0, 1) 0.05s,
+      opacity 0.14s ease 0.05s;
+  }
+
+  /* 减弱动效：即时显隐 */
+  .admin-tabs-autohide-anchor--no-motion::after,
+  .admin-tabs-autohide-anchor--no-motion > .admin-tabs-bar--autohide,
+  .admin-tabs-autohide-anchor--no-motion:hover > .admin-tabs-bar--autohide,
+  .admin-tabs-autohide-anchor--no-motion:focus-within > .admin-tabs-bar--autohide {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-tabs-autohide-anchor::after,
+  .admin-tabs-autohide-anchor > .admin-tabs-bar--autohide,
+  .admin-tabs-autohide-anchor:hover > .admin-tabs-bar--autohide,
+  .admin-tabs-autohide-anchor:focus-within > .admin-tabs-bar--autohide {
+    transition: none;
+    animation: none;
+  }
+}
+

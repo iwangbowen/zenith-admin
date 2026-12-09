@@ -1,0 +1,164 @@
+/* ===== 双列侧边栏布局 =====
+   首列两种形态由偏好 doubleRailStyle 决定（见 DoubleSidebar.tsx）：
+   - .admin-sidebar--double-icon：仅图标，宽度与单列「收起侧边栏」一致（--sidebar-collapsed-width）；
+   - .admin-sidebar--double-icon-text：图标 + 文字，名称直接可读，但条目更高。 */
+
+.admin-sidebar--double {
+  --double-rail-width: var(--sidebar-double-rail-width);
+
+  width: calc(var(--double-rail-width) + var(--sidebar-double-sub-width));
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.admin-sidebar--double.admin-sidebar--double-icon {
+  --double-rail-width: var(--sidebar-collapsed-width);
+}
+
+.double-sidebar__rail {
+  width: var(--double-rail-width);
+  flex-shrink: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 8px;
+}
+
+/* 仅图标形态与单列收起态一致：短导航不需要滚动提示，保持轨道干净；
+   图标 + 文字形态条目更高、矮窗口会溢出，因此保留全局细滚动条作为提示。 */
+.admin-sidebar--double-icon .double-sidebar__rail {
+  scrollbar-width: none;
+}
+
+.admin-sidebar--double-icon .double-sidebar__rail::-webkit-scrollbar {
+  display: none;
+}
+
+.double-sidebar__logo {
+  width: 100%;
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  margin-bottom: 6px;
+  padding: 0;
+  transition: opacity 0.15s;
+}
+
+.double-sidebar__logo:hover {
+  opacity: 0.8;
+}
+
+.double-sidebar__rail-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.double-sidebar__rail-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  min-height: 46px;
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--color-sidebar-text);
+  transition: background 0.15s, color 0.15s;
+}
+
+/* 仅图标：条目压到单列收起态的高度，20 个一级模块约 720px，常规窗口不再触发滚动 */
+.admin-sidebar--double-icon .double-sidebar__rail-item {
+  height: 34px;
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+}
+
+.admin-sidebar--double-icon .double-sidebar__rail-icon {
+  font-size: 18px;
+}
+
+.double-sidebar__rail-item:hover {
+  background: var(--color-sidebar-hover);
+  color: var(--color-sidebar-title);
+}
+
+.double-sidebar__rail-item--active {
+  background: var(--color-sidebar-active);
+  color: var(--semi-color-primary);
+}
+
+.double-sidebar__rail-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.double-sidebar__rail-label {
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  max-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.double-sidebar__sub {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.double-sidebar__sub-title {
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-sidebar-title);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sub-nav inside double sidebar: remove right border */
+.double-sidebar__sub-nav.semi-navigation {
+  border-right: none !important;
+}
+
+/* When selected top-level item is a leaf, collapse right panel */
+.admin-sidebar--double-no-sub {
+  width: var(--double-rail-width);
+}
+
+.admin-sidebar--double-no-sub .double-sidebar__sub {
+  display: none;
+}
+

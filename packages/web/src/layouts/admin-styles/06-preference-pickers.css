@@ -1,0 +1,543 @@
+/* ===== Loading style picker (inside Preferences SideSheet) ===== */
+.loading-style-picker__heading,
+.tab-style-picker__heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  color: var(--semi-color-text-0);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.loading-style-picker__heading svg {
+  color: var(--semi-color-text-2);
+  cursor: help;
+}
+
+.loading-style-picker__nav,
+.tab-style-picker__nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.loading-style-picker__nav-button,
+.tab-style-picker__nav-button {
+  flex-shrink: 0;
+}
+
+.loading-style-picker,
+.tab-style-picker {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+/* 抽屉中一次陈列全部加载动画预览，取消全局 will-change 以避免 40+ 常驻合成层拖慢滚动 */
+.loading-style-picker .page-loading-indicator,
+.loading-style-picker .page-loading-indicator * {
+  will-change: auto;
+}
+
+.loading-style-picker__option[data-offscreen="true"] * {
+  animation: none !important;
+}
+
+.loading-style-picker::-webkit-scrollbar,
+.tab-style-picker::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.loading-style-picker__option {
+  flex: 0 0 80px;
+  min-width: 0;
+  padding: 8px 2px 6px;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  border: 0;
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.loading-style-picker__option:hover {
+  background: var(--semi-color-fill-0);
+}
+
+.loading-style-picker__option:focus-visible {
+  outline: 2px solid var(--semi-color-focus-border);
+  outline-offset: 2px;
+}
+
+.loading-style-picker__option--active {
+  background: var(--semi-color-primary-light-default);
+}
+
+.loading-style-picker__preview {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  overflow: hidden;
+}
+
+.loading-style-picker__preview .page-loading-indicator {
+  transform: scale(0.62);
+}
+
+.loading-style-picker__label {
+  display: block;
+  padding-top: 4px;
+  overflow: hidden;
+  color: var(--semi-color-text-1);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loading-style-picker__option--active .loading-style-picker__label {
+  color: var(--semi-color-primary);
+  font-weight: 500;
+}
+
+/* ===== Tab style picker (inside Preferences SideSheet)：单行滚动，每项一个迷你窗口缩略图 ===== */
+.tab-style-picker__nav {
+  /* 缩略图比例与导航布局缩略图一致（3:2）；翻页按钮对齐缩略图中线，而不是缩略图 + 文字整体的中线 */
+  --tab-preview-height: 48px;
+  --tab-preview-inset: 3px;
+
+  align-items: flex-start;
+}
+
+.tab-style-picker__nav-button {
+  margin-top: calc(var(--tab-preview-inset) + var(--tab-preview-height) / 2 - 12px);
+}
+
+.tab-style-picker__option {
+  display: flex;
+  flex: 0 0 80px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  /* 留出选中描边与聚焦环的空间，避免被滚动容器裁掉 */
+  padding: var(--tab-preview-inset);
+  border: 0;
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab-style-picker__option:focus-visible {
+  outline: 2px solid var(--semi-color-focus-border);
+  outline-offset: -2px;
+}
+
+.tab-style-picker__label {
+  overflow: hidden;
+  color: var(--semi-color-text-1);
+  font-size: 12px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-style-picker__option--active .tab-style-picker__label {
+  color: var(--semi-color-primary);
+  font-weight: 500;
+}
+
+/* 迷你窗口：标签栏 + 内容区（三行示意文本在内容区内垂直居中）。
+   方位跟随「标签栏位置」（data-position）与「折叠垂直页签」（data-collapsed），与实际页签栏一一对应 */
+.tab-style-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: var(--tab-preview-height);
+  overflow: hidden;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-small);
+  background: var(--color-content-bg);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.tab-style-preview::after {
+  content: '';
+  flex: 1;
+  margin: 0 8px;
+  background:
+    linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)) no-repeat 0 calc(50% - 6px) / 100% 3px,
+    linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)) no-repeat 0 50% / 80% 3px,
+    linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)) no-repeat 0 calc(50% + 6px) / 50% 3px;
+}
+
+.tab-style-picker__option:hover .tab-style-preview {
+  border-color: var(--semi-color-primary-light-hover);
+}
+
+.tab-style-picker__option--active .tab-style-preview {
+  border-color: var(--semi-color-primary);
+  box-shadow: 0 0 0 1px var(--semi-color-primary);
+}
+
+.tab-style-preview__bar {
+  display: flex;
+  flex-shrink: 0;
+  height: 16px;
+  padding: 0 6px;
+  background: var(--color-header-bg);
+}
+
+.tab-style-preview__tabs {
+  display: flex;
+  gap: 2px;
+}
+
+/* 页签：一道短横线代表标题（折叠时为小方块代表图标），颜色 / 底色 / 位置经变量按风格与方位覆盖 */
+.tab-style-preview__tab {
+  --preview-text: var(--semi-color-text-3);
+  --preview-bg: transparent;
+  --preview-text-pos: center;
+  --preview-text-size: 10px 3px;
+
+  position: relative;
+  width: 16px;
+  background: linear-gradient(var(--preview-text), var(--preview-text)) var(--preview-text-pos) / var(--preview-text-size) no-repeat, var(--preview-bg);
+}
+
+.tab-style-preview__tab--active {
+  --preview-text: var(--semi-color-primary);
+}
+
+/* ── 横向（顶部）：各风格 ── */
+
+/* 线条 */
+.tab-style-preview[data-tab-style="line"] .tab-style-preview__tabs {
+  gap: 4px;
+}
+
+.tab-style-preview[data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 -2px 0 var(--semi-color-primary);
+}
+
+/* 分段 / 胶囊 / 描边：页签浮于栏内，三者页签同高（10px） */
+.tab-style-preview[data-tab-style="pill"] .tab-style-preview__bar,
+.tab-style-preview[data-tab-style="outline"] .tab-style-preview__bar {
+  padding: 3px 6px;
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__bar {
+  padding: 2px 6px;
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__tabs {
+  gap: 0;
+  padding: 1px;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-fill-1);
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__tab {
+  border-radius: var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-tab-style="segment"] .tab-style-preview__tab--active {
+  --preview-bg: var(--semi-color-bg-3);
+  box-shadow: 0 1px 2px var(--semi-color-shadow), 0 1px 3px var(--semi-color-shadow);
+}
+
+.tab-style-preview[data-tab-style="pill"] .tab-style-preview__tab {
+  border-radius: 999px;
+}
+
+.tab-style-preview[data-tab-style="pill"] .tab-style-preview__tab--active {
+  --preview-text: #fff;
+  --preview-bg: var(--semi-color-primary);
+}
+
+.tab-style-preview[data-tab-style="outline"] .tab-style-preview__tab {
+  border-radius: var(--semi-border-radius-small);
+  box-shadow: inset 0 0 0 1px var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="outline"] .tab-style-preview__tab--active {
+  --preview-bg: var(--semi-color-primary-light-default);
+  box-shadow: inset 0 0 0 1px var(--semi-color-primary);
+}
+
+/* 卡片 / 浏览器 / 编辑器：当前页签取内容区底色，与内容区连成一体 */
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__bar {
+  padding: 3px 6px 0;
+  box-shadow: inset 0 -1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__tabs,
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tabs {
+  gap: 1px;
+}
+
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__tab {
+  --preview-bg: var(--semi-color-fill-0);
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+}
+
+.tab-style-preview[data-tab-style="card"] .tab-style-preview__tab--active {
+  --preview-bg: var(--color-content-bg);
+  box-shadow: inset 1px 1px 0 var(--semi-color-border), inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__bar,
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__bar {
+  /* 实际条带用 fill-0；缩略图尺寸下太淡，加深一档 */
+  background: linear-gradient(var(--semi-color-fill-1), var(--semi-color-fill-1)), var(--color-header-bg);
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__bar {
+  padding: 3px 9px 0;
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active {
+  --preview-bg: var(--color-content-bg);
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+}
+
+/* 当前页签两侧连向内容区的外凹圆弧 */
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::before {
+  left: -4px;
+  background: radial-gradient(circle at 0 0, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  right: -4px;
+  background: radial-gradient(circle at 100% 0, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__bar {
+  padding: 0;
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__tabs {
+  gap: 0;
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__tab {
+  width: 20px;
+  box-shadow: inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-tab-style="editor"] .tab-style-preview__tab--active {
+  --preview-bg: var(--color-content-bg);
+  box-shadow: inset 0 2px 0 var(--semi-color-primary), inset -1px 0 0 var(--semi-color-border);
+}
+
+/* ── 底部：标签栏在下，标记与连体造型翻转朝向内容区 ── */
+.tab-style-preview[data-position="bottom"] {
+  flex-direction: column-reverse;
+}
+
+.tab-style-preview[data-position="bottom"] .tab-style-preview__bar {
+  box-shadow: inset 0 1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__bar,
+.tab-style-preview[data-position="bottom"][data-tab-style="editor"] .tab-style-preview__bar {
+  box-shadow: none;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 2px 0 var(--semi-color-primary);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="card"] .tab-style-preview__bar {
+  padding: 0 6px 3px;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="card"] .tab-style-preview__tab {
+  border-radius: 0 0 var(--semi-border-radius-small) var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="card"] .tab-style-preview__tab--active {
+  box-shadow: inset 1px -1px 0 var(--semi-color-border), inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__bar {
+  padding: 0 9px 3px;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active {
+  border-radius: 0 0 var(--semi-border-radius-small) var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  top: 0;
+  bottom: auto;
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::before {
+  background: radial-gradient(circle at 0 100%, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  background: radial-gradient(circle at 100% 100%, transparent 3.5px, var(--color-content-bg) 4px);
+}
+
+.tab-style-preview[data-position="bottom"][data-tab-style="editor"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 -2px 0 var(--semi-color-primary), inset -1px 0 0 var(--semi-color-border);
+}
+
+/* ── 左右：标签栏为侧边一列，页签为行；分界线画在贴内容一侧 ── */
+.tab-style-preview[data-position="left"] {
+  flex-direction: row;
+}
+
+.tab-style-preview[data-position="right"] {
+  flex-direction: row-reverse;
+}
+
+.tab-style-preview[data-position="left"]::after,
+.tab-style-preview[data-position="right"]::after {
+  margin: 0 6px;
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"] .tab-style-preview__bar {
+  flex-direction: column;
+  width: 28px;
+  height: auto;
+  padding: 4px 3px;
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__bar {
+  box-shadow: inset -1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="right"] .tab-style-preview__bar {
+  box-shadow: inset 1px 0 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__tabs,
+.tab-style-preview[data-position="right"] .tab-style-preview__tabs {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tab-style-preview[data-position="left"] .tab-style-preview__tab,
+.tab-style-preview[data-position="right"] .tab-style-preview__tab {
+  --preview-text-pos: 4px 50%;
+  --preview-text-size: 12px 3px;
+
+  width: auto;
+  height: 9px;
+}
+
+/* 线条：行撑满栏宽，指示线贴住分界线 */
+.tab-style-preview[data-position="left"][data-tab-style="line"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"][data-tab-style="line"] .tab-style-preview__bar,
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__bar {
+  padding: 4px 0;
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset -2px 0 0 var(--semi-color-primary);
+}
+
+.tab-style-preview[data-position="right"][data-tab-style="line"] .tab-style-preview__tab--active {
+  box-shadow: inset 2px 0 0 var(--semi-color-primary);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="segment"] .tab-style-preview__bar,
+.tab-style-preview[data-position="right"][data-tab-style="segment"] .tab-style-preview__bar {
+  padding: 3px;
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="segment"] .tab-style-preview__tabs,
+.tab-style-preview[data-position="right"][data-tab-style="segment"] .tab-style-preview__tabs {
+  gap: 0;
+}
+
+/* 卡片 / 浏览器：退化为行，当前行取内容区底色 */
+.tab-style-preview[data-position="left"][data-tab-style="card"] .tab-style-preview__tab,
+.tab-style-preview[data-position="right"][data-tab-style="card"] .tab-style-preview__tab,
+.tab-style-preview[data-position="left"][data-tab-style="chrome"] .tab-style-preview__tab--active,
+.tab-style-preview[data-position="right"][data-tab-style="chrome"] .tab-style-preview__tab--active {
+  border-radius: var(--semi-border-radius-small);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="card"] .tab-style-preview__tab--active,
+.tab-style-preview[data-position="right"][data-tab-style="card"] .tab-style-preview__tab--active {
+  box-shadow: inset 0 0 0 1px var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-position="left"][data-tab-style="chrome"] .tab-style-preview__tab--active::after,
+.tab-style-preview[data-position="right"][data-tab-style="chrome"] .tab-style-preview__tab--active::before,
+.tab-style-preview[data-position="right"][data-tab-style="chrome"] .tab-style-preview__tab--active::after {
+  display: none;
+}
+
+/* 编辑器：行以横线分隔，主题色标记在外侧（左栏在左、右栏在右） */
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__tabs,
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__tabs {
+  gap: 0;
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__tab,
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__tab {
+  height: 10px;
+  box-shadow: inset 0 -1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="left"][data-tab-style="editor"] .tab-style-preview__tab--active {
+  box-shadow: inset 2px 0 0 var(--semi-color-primary), inset 0 -1px 0 var(--semi-color-border);
+}
+
+.tab-style-preview[data-position="right"][data-tab-style="editor"] .tab-style-preview__tab--active {
+  box-shadow: inset -2px 0 0 var(--semi-color-primary), inset 0 -1px 0 var(--semi-color-border);
+}
+
+/* ── 折叠垂直页签：窄图标栏，页签为正方形图块，标题换成图标小方块 ── */
+.tab-style-preview[data-collapsed] .tab-style-preview__bar {
+  width: 14px;
+  padding: 4px 2px;
+}
+
+.tab-style-preview[data-collapsed] .tab-style-preview__tab {
+  --preview-text-pos: center;
+  --preview-text-size: 4px 4px;
+
+  height: 10px;
+}
+
+.tab-style-preview[data-collapsed][data-tab-style="line"] .tab-style-preview__bar,
+.tab-style-preview[data-collapsed][data-tab-style="editor"] .tab-style-preview__bar {
+  padding: 4px 0;
+}
+
+.tab-style-preview[data-collapsed][data-tab-style="segment"] .tab-style-preview__bar {
+  padding: 3px 2px;
+}
+
+.tab-style-preview[data-collapsed][data-tab-style="segment"] .tab-style-preview__tab {
+  height: 8px;
+}
+

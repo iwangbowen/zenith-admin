@@ -1,0 +1,151 @@
+/* ===== 通知弹层（公告 / 站内信）=====
+   标题行右侧放「全部已读」；单条「已读」与时间戳同一行，避免挤压消息正文。
+   标题栏与时间行均锁定高度，防止「全部已读」按钮消失或「标为已读」切换为「已读」时列表上下跳动。 */
+.notification-popover__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 45px;
+  padding: 12px 16px 8px;
+  font-weight: 600;
+  font-size: 14px;
+  border-bottom: 1px solid var(--semi-color-border);
+}
+
+.notification-popover__header .semi-button {
+  height: 24px;
+  min-height: 24px;
+}
+
+.notification-popover__item {
+  transition: opacity 0.15s ease;
+}
+
+/* 标题与语义标签固定同一行：标题单行省略，标签紧随其后。
+   若允许换行（wrap），长标题会先占满整行，把标签挤到第二行。 */
+.notification-popover__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.notification-popover__title-row > .notification-popover__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-popover__time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 22px;
+}
+
+.notification-popover__time-row > .semi-typography {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-popover__read-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 64px;
+  min-width: 64px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.notification-popover__read-state {
+  color: var(--semi-color-text-3);
+  font-size: 11px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.notification-popover__mark-read {
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 4px !important;
+  color: var(--semi-color-primary) !important;
+  font-size: 12px !important;
+}
+
+.notification-popover__mark-read:hover {
+  color: var(--semi-color-primary) !important;
+}
+
+/* Semi List.Item 的内容区默认 min-width: auto（flex 子项不收缩），
+   长标题会把行撑宽并带出横向滚动条；允许收缩并兜底隐藏横向溢出 */
+.notification-popover__list .semi-list-item-body {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.notification-popover__list .semi-list-item-body-main {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ===== Notification badge dot ===== */
+/* 按钮 32px、图标 16px 居中：圆点压住图标右上角（24,8），不再飘在按钮盒子角上 */
+.admin-notify-badge .semi-badge-dot {
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  background-color: var(--semi-color-danger) !important;
+  box-shadow: 0 0 0 1.5px var(--color-header-bg) !important;
+  border-radius: 50% !important;
+  top: 6px !important;
+  right: 6px !important;
+}
+
+/* 顶栏图标数字徽标：Semi 默认以按钮边角为中心压边（translate 50%,-50%），18px 高徽标会向上探出约 9px，
+   在 40px 高顶栏下顶部超出 .admin-layout（overflow: hidden）被裁掉；往右上微调，仍压住右上角但顶部留在顶栏内 */
+.admin-notify-badge .semi-badge-count.semi-badge-rightTop {
+  top: 5px !important;
+  right: -2px !important;
+}
+
+/* 任务托盘悬浮列表：Semi List.Item 内容区是 flex 子项（min-width: auto 不收缩），
+   长标题会把行撑宽并在 overflow-y: auto 下带出横向滚动条；允许收缩 + 兜底隐藏横向溢出 */
+.task-tray-list {
+  overflow-x: hidden;
+}
+.task-tray-list .semi-list-item-body {
+  min-width: 0;
+}
+.task-tray-list .semi-list-item-body-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 解决各种菜单模式（侧边栏折叠、顶部水平导航）弹出的子菜单无法滚动的问题 */
+.semi-portal .semi-dropdown-wrapper:has(.semi-navigation-item) {
+  max-height: calc(100vh - 80px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.semi-portal .semi-dropdown-wrapper:has(.semi-navigation-item)::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+

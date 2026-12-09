@@ -1,0 +1,148 @@
+/* AdminLayout — 飞书风格自定义侧边栏 */
+
+.admin-layout {
+  display: flex;
+  flex-direction: column;
+  /* iOS Safari 的 100vh 等于工具栏隐藏时的大视口高度：工具栏可见时外壳底部会被顶出
+     可视区，而外壳定高 + overflow hidden 使这段内容滚不到（分页器等被截断）。
+     dvh 跟随动态视口，100vh 仅作旧浏览器兜底。与移动审批端 .ap-page 保持一致。 */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ===== Top bar (horizontal / mixed modes) ===== */
+.admin-topbar {
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  background: var(--color-header-bg);
+  box-shadow: var(--topbar-shadow);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.admin-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  margin-left: 8px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  transition: background 0.15s;
+}
+
+.admin-topbar__brand:hover {
+  background: var(--color-sidebar-hover);
+}
+
+.admin-topbar__nav {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ===== 顶部水平导航（基于 Semi Nav mode="horizontal"）===== */
+
+.admin-topnav {
+  height: 100%;
+}
+
+/* 隐藏探测 Nav：仅用于宽度测量，不可见、不占位、不换行 */
+.admin-topnav__probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+}
+
+.admin-topnav__probe .semi-navigation-list {
+  flex-wrap: nowrap;
+}
+
+/* 可见 Nav 充满顶栏高度、透明背景、去掉默认底边 */
+.admin-topnav__nav.semi-navigation-horizontal {
+  height: 100%;
+  background: transparent;
+  border-bottom: none;
+  padding: 0 4px;
+}
+
+.admin-topnav__nav .semi-navigation-inner,
+.admin-topnav__nav .semi-navigation-header-list-outer,
+.admin-topnav__nav .semi-navigation-list-wrapper {
+  height: 100%;
+}
+
+.admin-topnav__nav .semi-navigation-list {
+  height: 100%;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+/* 顶级胶囊：仅作用于真正的可视项（叶子 item-normal、目录 sub-title），
+   不作用于 sub-wrap 容器，避免目录项「容器 padding + 标题 padding」双重内边距
+   导致目录项之间的视觉间距比叶子项大（顶部/混合模式间距统一为 4px）*/
+.admin-topbar__nav .semi-navigation-item-normal,
+.admin-topbar__nav .semi-navigation-sub-title {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--semi-border-radius-medium);
+  font-size: 13px;
+  color: var(--color-sidebar-text);
+}
+
+/* 目录容器 sub-wrap 不承担胶囊内边距，仅作居中占位，使其紧贴内部 sub-title 胶囊；
+   保留 flex 居中以保证目录标题与叶子项垂直对齐 */
+.admin-topbar__nav .semi-navigation-sub-wrap {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0;
+}
+
+/* 统一项间距：清除 Semi 水平导航默认的不一致 margin（非末项 margin-right 比末项大），改用 list 的 gap */
+.admin-topnav__nav.semi-navigation-horizontal .semi-navigation-list > .semi-navigation-item,
+.admin-topnav__nav.semi-navigation-horizontal .semi-navigation-list > .admin-nav-link-wrapper,
+.admin-topnav__nav.semi-navigation-horizontal .semi-navigation-list .semi-navigation-item {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* renderWrapper 在水平方向需 inline-flex（默认 block/100% 会破坏行布局）*/
+.admin-topbar__nav .admin-nav-link-wrapper {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+}
+
+/* 去除 Semi 水平导航选中项默认的底部指示条 */
+.admin-topbar__nav .semi-navigation-item-normal::after,
+.admin-topbar__nav .semi-navigation-sub-title::after {
+  display: none;
+}
+
+/* 徽标文案（如聊天未读）：与导航文字并排，顶栏与侧边栏共用 */
+.admin-nav-badge-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ===== Body (sidebar + main side by side) ===== */
+.admin-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  min-height: 0;
+}
+

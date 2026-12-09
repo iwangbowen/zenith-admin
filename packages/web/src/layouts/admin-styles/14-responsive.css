@@ -1,0 +1,77 @@
+/* ===== 响应式：小屏幕自动折叠 (< 992px) ===== */
+/* 由 JS matchMedia 控制 collapsed 状态，此处无需额外 CSS */
+
+/* ===== 响应式：Header 右侧操作区窄屏优化 ===== */
+
+/* 移动端专用入口默认隐藏，仅窄屏显示 */
+.admin-header-action--pages,
+.admin-header-action--more {
+  display: none;
+}
+
+/* < 992px：隐藏用户名与倒三角，只保留头像 */
+@media (--lg-down) {
+  .admin-header__username,
+  .admin-header__user-caret {
+    display: none;
+  }
+
+  /* 偏好设置为「仅昵称」时没有头像可退：保留昵称（超宽省略）与倒三角，避免触发器变成空白 */
+  .admin-header__user--no-avatar .admin-header__username {
+    display: block;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-header__user--no-avatar .admin-header__user-caret {
+    display: block;
+  }
+}
+
+/* < 768px：使用移动端顶部栏，页面入口和常用功能入口分离展示 */
+@media (--md-down) {
+  .admin-mobile-header {
+    display: flex;
+  }
+
+  .admin-mobile-header .admin-header__actions {
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+
+  .admin-mobile-header .admin-menu-search,
+  .admin-mobile-header .admin-header__actions > .admin-header-action:not(.admin-header-action--pages):not(.admin-header-action--more),
+  .admin-mobile-header .admin-header__actions > .semi-select,
+  .admin-mobile-header .admin-header__actions > div[style*="width: 1"] {
+    display: none !important;
+  }
+
+  .admin-topbar__brand .admin-sidebar__title {
+    display: none;
+  }
+
+  .admin-header-action--announce,
+  .admin-header-action--message,
+  .admin-theme-btn--theme {
+    display: none !important;
+  }
+
+  .admin-header-action--pages,
+  .admin-header-action--more {
+    display: inline-flex;
+  }
+
+  .admin-tabs-bar {
+    display: none;
+  }
+}
+
+/* < 540px：隐藏全屏按钮 */
+@media (--sm-down) {
+  .admin-theme-btn--fullscreen {
+    display: none;
+  }
+}
+
