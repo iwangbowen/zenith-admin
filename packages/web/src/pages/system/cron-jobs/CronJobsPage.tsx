@@ -18,6 +18,7 @@ import { usePagination } from '@/hooks/usePagination';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '../../../utils/table-columns';
 import CronJobDashboard from './CronJobDashboard';
 import { TRIGGER_TAG } from './cron-dashboard-shared';
+import { cronLogExpansion } from './cron-log-expansion';
 import {
   useClearCronJobLogs,
   useClearCronJobLogsOfJob,
@@ -57,7 +58,7 @@ const buildRunLogColumns = (outputWidth: number) => [
     title: '执行次数',
     align: 'right' as const,
     dataIndex: 'executionCount',
-    width: 90,
+    width: 110,
   },
   dateTimeColumn('开始时间', 'startedAt'),
   dateTimeColumn('结束时间', 'endedAt'),
@@ -89,7 +90,7 @@ const buildRunLogColumns = (outputWidth: number) => [
   {
     title: '输出 / 错误',
     dataIndex: 'output',
-    width: outputWidth,
+    minWidth: outputWidth,
     render: (v: string | null, r: CronJobLog) => (r.errorMessage
       ? <span style={{ color: 'var(--semi-color-danger)' }}>{renderEllipsis(r.errorMessage)}</span>
       : renderEllipsis(v)),
@@ -504,12 +505,13 @@ export default function CronJobsPage() {
             {
               title: '任务名称',
               dataIndex: 'jobName',
-              width: 160,
-              render: renderEllipsis,
+              width: 180,
+              ellipsis: true,
             },
             ...buildRunLogColumns(260),
           ]}
           {...listTableProps(allLogsQuery, { pagination: buildAllLogsPagination })}
+          {...cronLogExpansion}
         />
       </SideSheet>
 
@@ -530,6 +532,7 @@ export default function CronJobsPage() {
           columnSettingsKey="cron-job-logs"
           columns={buildRunLogColumns(270)}
           {...listTableProps(jobLogsQuery, { pagination: buildLogsPagination })}
+          {...cronLogExpansion}
         />
       </SideSheet>
     </div>

@@ -275,8 +275,8 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
   ];
 
   const deliveryColumns: ColumnProps<AppWebhookDelivery>[] = [
+    { title: '事件', dataIndex: 'eventType', minWidth: 150, ellipsis: true, render: (v: string) => OPEN_WEBHOOK_EVENT_LABELS[v] ?? v },
     dateTimeColumn('时间', 'createdAt'),
-    { title: '事件', dataIndex: 'eventType', minWidth: 130, render: (v: string) => OPEN_WEBHOOK_EVENT_LABELS[v] ?? v },
     { title: '尝试', dataIndex: 'attempt', width: 60 },
     { title: '响应码', dataIndex: 'responseStatus', width: 80, render: (v: number | null) => v ?? EMPTY_PLACEHOLDER },
     { title: '耗时', dataIndex: 'durationMs', width: 80, align: 'right', render: (v: number | null) => v != null ? `${v}ms` : EMPTY_PLACEHOLDER },
@@ -414,7 +414,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
             pagination: deliveries.buildPagination,
           })}
           expandedRowRender={renderDeliveryExpanded}
-          hideExpandedColumn={false}
+          hideExpandedColumn
         />
       </SideSheet>
     </div>

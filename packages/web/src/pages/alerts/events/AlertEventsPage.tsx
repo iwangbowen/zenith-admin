@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Descriptions, Form, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { Button, Descriptions, Form, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -87,6 +87,33 @@ const HANDLE_ACTION_META: Record<
   },
 };
 
+function formatNotifyChannels(event: MonitorAlertEvent) {
+  return event.notifyChannels.map((channel) => MONITOR_CHANNEL_LABELS[channel] ?? channel).join('、');
+}
+
+function renderAlertEventDetails(event?: MonitorAlertEvent) {
+  if (!event) return null;
+
+  const channels = formatNotifyChannels(event);
+  const textStyle = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } as const;
+  const hasHandleDetails = event.handleStatus !== 'pending' || Boolean(event.handleNote?.trim());
+
+  return (
+    <Descriptions size="small" data={[
+      ...(event.message?.trim() ? [{ key: '告警描述', value: <Typography.Text style={textStyle}>{event.message}</Typography.Text> }] : []),
+      ...(channels || event.notifyStatus === 'skipped' ? [{ key: '通知渠道', value: channels || '规则未配置任何通知渠道' }] : []),
+      ...(event.notifyError?.trim() ? [{ key: '通知错误', value: <Typography.Text type="danger" style={textStyle}>{event.notifyError}</Typography.Text> }] : []),
+      ...(hasHandleDetails ? [
+        { key: '处理状态', value: HANDLE_CONFIG[event.handleStatus]?.label ?? event.handleStatus },
+        { key: '处理人', value: event.handledByName ?? EMPTY_PLACEHOLDER },
+        { key: '处理时间', value: event.handledAt ?? EMPTY_PLACEHOLDER },
+        ...(event.acknowledgedAt ? [{ key: '认领时间', value: event.acknowledgedAt }] : []),
+        { key: '处理备注', value: <Typography.Text style={textStyle}>{event.handleNote ?? '暂无备注'}</Typography.Text> },
+      ] : []),
+    ]} />
+  );
+}
+
 /**
  * 告警事件面板：表格 + 全套筛选（保留查询条件） + 批量处理 + 导出 + 处理弹窗。
  * `ruleId` 锁定单规则时由调用方传入（规则页抽屉）；路由页不传，改从 URL 取。
@@ -109,7 +136,6 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
     { ids: number[]; handleStatus: MonitorAlertHandleStatus } | null
   >(null);
   const [handleFormApi, setHandleFormApi] = useState<FormApi | null>(null);
-  const [detailTarget, setDetailTarget] = useState<MonitorAlertEvent | null>(null);
 
   // 调用方携带的筛选作为初始条件，保证跳转/打开时表单控件与列表结果一致
   const searchDefaults: () => (SearchParams) = () => ({
@@ -170,8 +196,8 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
   }
 
   const columns: ColumnProps<MonitorAlertEvent>[] = [
+    { title: '规则', dataIndex: 'ruleName', width: 180, ellipsis: true, render: (value: string) => value || EMPTY_PLACEHOLDER },
     { ...dateTimeColumn('触发时间', 'triggeredAt'), ...sortColumn('triggeredAt') },
-    { title: '规则', dataIndex: 'ruleName', width: 160, render: renderEllipsis },
     { title: '触发条件', dataIndex: 'metric', width: 210, render: (_: unknown, r: MonitorAlertEvent) => <MonitorMetricCondition metric={r.metric} operator={r.operator} threshold={r.threshold} /> },
     { title: '实际值', dataIndex: 'value', width: 130, render: (v: number, r: MonitorAlertEvent) => <b>{formatMonitorMetricValue(r.metric, v)}</b> },
     { title: '级别', dataIndex: 'level', width: 80, ...sortColumn('level'), render: (v: string) => <MonitorAlertLevelTag level={v} /> },
@@ -180,7 +206,7 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
       title: '通知状态', dataIndex: 'notifyStatus', width: 120,
       render: (_: unknown, r: MonitorAlertEvent) => {
         const config = NOTIFY_CONFIG[r.notifyStatus];
-        const channels = r.notifyChannels.map((c) => MONITOR_CHANNEL_LABELS[c] ?? c).join('、');
+        const channels = formatNotifyChannels(r);
         const tip = r.notifyError
           ?? (r.notifyStatus === 'skipped' ? '规则未配置任何通知渠道' : channels ? `已尝试渠道：${channels}` : undefined);
         const tag = <Tag color={config?.color ?? 'grey'} size="small">{config?.label ?? r.notifyStatus}</Tag>;
@@ -203,8 +229,8 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
       render: (s: string) => <MonitorAlertStateTag state={s} okText="已恢复" />,
     },
     createOperationColumn<MonitorAlertEvent>({
-      desktopInlineKeys: ['ack', 'close', 'handleDetail'],
-      width: 250,
+      desktopInlineKeys: ['ack', 'close'],
+      width: 180,
       actions: (record) => [
         {
           key: 'viewLog',
@@ -233,12 +259,6 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
           label: '撤销认领',
           hidden: !canHandle || record.handleStatus === 'pending',
           onClick: () => openHandleModal([record.id], 'pending'),
-        },
-        {
-          key: 'handleDetail',
-          label: '处理详情',
-          hidden: record.handleStatus === 'pending',
-          onClick: () => setDetailTarget(record),
         },
       ],
     }),
@@ -313,32 +333,13 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
         empty="暂无告警记录"
         onChange={(change) => changeSort(change, resetPage)}
         {...tableProps}
+        hideExpandedColumn
+        rowExpandable={(event) => Boolean(event && (
+          event.message?.trim() || event.notifyError?.trim() || event.notifyChannels.length ||
+          event.notifyStatus === 'skipped' || event.handleStatus !== 'pending' || event.handleNote?.trim()
+        ))}
+        expandedRowRender={renderAlertEventDetails}
       />
-
-      {/* 处理详情只读弹窗：行快照透视，不走 useEditModal（非新增 / 编辑） */}
-      <AppModal
-        title="处理详情"
-        visible={detailTarget !== null}
-        footer={null}
-        onCancel={() => setDetailTarget(null)}
-        closeOnEsc
-        width={480}
-        fullscreenable={false}
-      >
-        {detailTarget && (
-          <Descriptions
-            size="small"
-            row
-            data={[
-              { key: '处理状态', value: HANDLE_CONFIG[detailTarget.handleStatus]?.label ?? detailTarget.handleStatus },
-              { key: '处理人', value: detailTarget.handledByName ?? EMPTY_PLACEHOLDER },
-              { key: '处理时间', value: detailTarget.handledAt ?? EMPTY_PLACEHOLDER },
-              ...(detailTarget.acknowledgedAt ? [{ key: '认领时间', value: detailTarget.acknowledgedAt }] : []),
-              { key: '处理备注', value: detailTarget.handleNote ?? '暂无备注' },
-            ]}
-          />
-        )}
-      </AppModal>
 
       {/* 处理弹窗不走 useEditModal：它不是实体的新增 / 编辑，而是对既有记录的状态流转 */}
       <AppModal

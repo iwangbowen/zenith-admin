@@ -13,6 +13,7 @@ import { formatDurationMs } from '@/utils/format';
 import { DATE_TIME_COLUMN_WIDTH, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { RelativeTime, TRIGGER_TAG, statusMeta, type RecentLogsSearchParams } from './cron-dashboard-shared';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import { cronLogExpansion } from './cron-log-expansion';
 
 interface Props {
   readonly jobOptions: readonly { value: number; label: string }[];
@@ -41,13 +42,13 @@ export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props
   const columns: ColumnProps<CronJobLog>[] = [
     {
       // 复合列：精确时刻 + 相对时间
-      title: '开始时间', dataIndex: 'startedAt', width: DATE_TIME_COLUMN_WIDTH,
+      title: '开始时间', dataIndex: 'startedAt', width: DATE_TIME_COLUMN_WIDTH + 36,
       ...sortColumn('startedAt'),
       render: (v: string) => (
-        <div className="cron-cell">
+        <span className="cron-cell cron-cell--inline">
           <span>{v}</span>
           <RelativeTime value={v} now={now} className="cron-cell__sub" />
-        </div>
+        </span>
       ),
     },
     {
@@ -123,6 +124,7 @@ export function CronJobRecentLogs({ jobOptions, now, search, onViewLogs }: Props
         columns={columns}
         onChange={(change) => changeSort(change, () => search.setPage(1))}
         {...listTableProps(logsQuery, { pagination: buildPagination, empty: '暂无执行记录' })}
+        {...cronLogExpansion}
       />
     </>
   );

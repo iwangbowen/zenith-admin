@@ -201,6 +201,12 @@
   white-space: nowrap;
 }
 
+.cron-cell--inline {
+  display: inline-flex;
+  max-width: calc(100% - 24px);
+  vertical-align: middle;
+}
+
 .cron-cell__main {
   display: inline-flex;
   align-items: center;

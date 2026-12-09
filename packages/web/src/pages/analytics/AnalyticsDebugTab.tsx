@@ -38,8 +38,8 @@ export default function AnalyticsDebugTab({ active }: Readonly<{ active: boolean
   const manualLoading = useManualSearchLoading(searchVersion, debugQuery.isFetching);
 
   const columns: ColumnProps<AnalyticsDebugEvent>[] = [
+    { title: '事件名', dataIndex: 'eventName', width: 180, ellipsis: true, render: (value: string | null) => nullableText(value) },
     dateTimeColumn('时间', 'createdAt'),
-    { title: '事件名', dataIndex: 'eventName', width: 160, render: (value: string | null) => nullableText(value) },
     { title: '类型', dataIndex: 'eventType', width: 110, render: (value: string) => labelOf(USER_BEHAVIOR_EVENT_TYPE_LABELS, value) },
     { title: '来源', dataIndex: 'source', width: 110, render: (value: string) => labelOf(ANALYTICS_EVENT_SOURCE_LABELS, value) },
     { title: '应用', dataIndex: 'appId', width: 90 },
@@ -89,7 +89,7 @@ export default function AnalyticsDebugTab({ active }: Readonly<{ active: boolean
         columns={columns}
         {...listTableProps(debugQuery, { pagination: buildPagination, empty: '暂无最近事件', loadingMode: 'initial', manualLoading })}
         expandedRowRender={renderExpanded}
-        hideExpandedColumn={false}
+        hideExpandedColumn
         expandRowByClick
       />
     </div>

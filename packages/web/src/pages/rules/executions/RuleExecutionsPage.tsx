@@ -53,8 +53,8 @@ export default function RuleExecutionsPage() {
   });
 
   const columns: ColumnProps<RuleExecution>[] = [
+    { title: '类型', dataIndex: 'refKind', width: 110, render: (k: RuleRefKind) => <Tag size="small" color={REF_KIND_COLORS[k]}>{RULE_REF_KIND_LABELS[k] ?? k}</Tag> },
     { ...dateTimeColumn('时间', 'createdAt'), ...sortColumn('createdAt') },
-    { title: '类型', dataIndex: 'refKind', width: 90, render: (k: RuleRefKind) => <Tag size="small" color={REF_KIND_COLORS[k]}>{RULE_REF_KIND_LABELS[k] ?? k}</Tag> },
     { title: '规则 Key', dataIndex: 'ruleKey', width: 170, render: (t: string) => <Text code>{t}</Text> },
     { title: '调用方名称', dataIndex: 'callerName', width: 170, render: (n: string | null) => (n ? <Text size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>{n}</Text> : EMPTY_PLACEHOLDER) },
     { title: '调用方', dataIndex: 'caller', width: 260, render: (c: string | null) => (c ? <Text type="tertiary" size="small" code ellipsis={{ showTooltip: true }} style={{ maxWidth: 240 }}>{c}</Text> : EMPTY_PLACEHOLDER) },
@@ -129,7 +129,7 @@ export default function RuleExecutionsPage() {
         empty="暂无执行记录"
 
         expandedRowRender={renderExpanded}
-        hideExpandedColumn={false}
+        hideExpandedColumn
         expandRowByClick
         onChange={(change) => changeSort(change, resetPage)}
         {...listTableProps(listQuery, { pagination: buildPagination })}

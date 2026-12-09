@@ -132,9 +132,10 @@ function renderMockPrintTemplate(
 }
 
 let nextDeliveryRunId = 8000;
+const demoSubscriptionRunId = nextDeliveryRunId++;
 const mockDeliveryRuns: ReportDeliveryRun[] = [
   {
-    id: nextDeliveryRunId++,
+    id: demoSubscriptionRunId,
     targetType: 'subscription',
     subscriptionId: 1,
     dashboardId: 1,
@@ -142,16 +143,43 @@ const mockDeliveryRuns: ReportDeliveryRun[] = [
     triggerType: 'scheduled',
     status: 'success',
     idempotencyKey: 'mock-subscription-1',
-    attempt: 1,
+    attempt: 2,
     maxAttempts: 3,
-    durationMs: 1200,
+    durationMs: 61200,
     errorMessage: null,
     payloadSummary: { dashboardName: '示例仪表盘', channelCount: 1 },
     startedAt: mockDateTimeOffset(-86400000),
-    completedAt: mockDateTimeOffset(-86398800),
+    completedAt: mockDateTimeOffset(-86338800),
     nextRetryAt: null,
     createdAt: mockDateTimeOffset(-86400000),
-    updatedAt: mockDateTimeOffset(-86398800),
+    updatedAt: mockDateTimeOffset(-86338800),
+    attempts: [
+      {
+        id: 1,
+        runId: demoSubscriptionRunId,
+        channel: 'inApp',
+        attempt: 1,
+        status: 'failed',
+        durationMs: 800,
+        errorMessage: 'Demo 模式：首次投递超时',
+        startedAt: mockDateTimeOffset(-86400000),
+        completedAt: mockDateTimeOffset(-86399200),
+        createdAt: mockDateTimeOffset(-86400000),
+        updatedAt: mockDateTimeOffset(-86399200),
+      },
+      {
+        id: 2,
+        runId: demoSubscriptionRunId,
+        channel: 'inApp',
+        attempt: 2,
+        status: 'success',
+        durationMs: 1200,
+        startedAt: mockDateTimeOffset(-86340000),
+        completedAt: mockDateTimeOffset(-86338800),
+        createdAt: mockDateTimeOffset(-86340000),
+        updatedAt: mockDateTimeOffset(-86338800),
+      },
+    ],
   },
   {
     id: nextDeliveryRunId++,
