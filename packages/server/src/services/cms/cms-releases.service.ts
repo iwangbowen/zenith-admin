@@ -230,7 +230,9 @@ async function restoreProjection(tx: DbTransaction, siteId: number, generationId
   const notExplicitlyPublished = explicitlyPublishedIds.length ? `target.id NOT IN (${explicitlyPublishedIds.join(',')})` : 'true';
   const priorOffline = previousGenerationId ? `EXISTS (SELECT 1 FROM "${cmsGenerationSchemaName(previousGenerationId)}".cms_content_projection prior WHERE prior.id=target.id AND prior.status='offline')` : 'false';
   const assignments = names.map((name) => name === 'status'
-    ? `status=CASE WHEN target.status='offline' AND snapshot.status='published' AND ${notExplicitlyPublished} AND NOT (${priorOffline}) THEN target.status ELSE snapshot.status END`
+    // 手动离线守卫（保护运营显式下线不被后续发布单轮换意外恢复）：仅当上代快照同样为 published（即离线不是上代带下来的）且内容版本未被投影推进过时才保留 offline；
+    // 上代已 offline 的内容（被上一代带下线）回滚恢复 snapshot.status，避免视图 identity=published 守卫与离线状态死锁
+    ? `status=CASE WHEN target.status='offline' AND snapshot.status='published' AND ${notExplicitlyPublished} AND NOT (${priorOffline}) AND target.version=snapshot.version THEN target.status ELSE snapshot.status END`
     : `"${name}" = snapshot."${name}"`).join(',');
   await tx.execute(sql.raw(`UPDATE public.cms_contents target SET ${assignments},updated_at=now() FROM "${schema}".cms_content_projection snapshot WHERE target.id=snapshot.id AND target.site_id=${siteId} AND target.locked_at IS NULL AND target.deleted_at IS NULL AND target.archived_at IS NULL`));
   await tx.execute(sql`UPDATE public.cms_contents SET status='offline' WHERE site_id=${siteId} AND status='published' AND id NOT IN (${sql.raw(`SELECT id FROM "${schema}".cms_content_projection` )})`);
