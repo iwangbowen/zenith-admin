@@ -15,10 +15,13 @@ graph LR
     end
     subgraph 审核发布
         C --> D{审核模式}
-        D -->|简单模式| D1[人工发布/驳回]
+        D -->|简单模式| D1[批准修订并申请发布]
         D -->|工作流模式| D2[审批流程]
-        D1 & D2 --> E[增量静态化]
-        E --> F[搜索引擎推送 + Webhook]
+        D1 --> E[发布单与候选构建]
+        D2 -->|审核通过| E
+        E --> F[激活公开代次]
+        F --> F1[交付验证]
+        F --> F2[搜索推送与 Webhook]
     end
     subgraph 前台呈现
         T[主题（default/docs/gov-portal/magazine/news-portal）] --> T1[Theme API 首页取数]
@@ -58,7 +61,7 @@ graph LR
 | 访问统计 | `/cms/stats` | 行为采集开关与统计时区、总览/内容/来源/搜索/转化/采集质量六个视图 | [行为采集与统计](./telemetry) |
 | 采集中心 | `/cms/collect` | CSS 选择器采集 + 图片本地化 | [互动与运营](./interaction) |
 | 页面部件 | `/cms/widgets` | 手工榜单/实时来源内容块，草稿-发布-下线、主题插槽绑定、引用定向刷新 | [渲染与静态化](./static-and-render) |
-| 页面搭建 | `/cms/pages` | 区块拖拽（内容列表支持栏目/标签聚合取数、widget-ref 部件引用）、用户/角色 ACL、展示条件与实时预览 | [互动与运营](./interaction) |
+| 页面搭建 | `/cms/pages` | 区块编排、内容集合或栏目与标签取数、组合预设、区块权限、展示条件与工作稿预览 | [互动与运营](./interaction#页面搭建) |
 | 会员订阅 | `/cms/subscriptions` | 站点/栏目/作者订阅聚合、脱敏明细与导出 | [互动与运营](./interaction) |
 | 发布中心 | `/cms/publishing` | 发布单与候选部署、通用任务队列投影、产物、失败恢复与导出 | [发布单与公开代次](./publication-generations) |
 | 内容分发 | `/cms/distribution` | 跨站 copy/mapping/定时同步、冲突治理、行级结果与导出 | [站群与分发](./site-groups-and-distribution) |
@@ -68,16 +71,17 @@ graph LR
 > 自动恢复同一站点（恢复优先级：已存站点 → 默认站点 → 首个可见站点）。
 > 栏目管理 / 内容管理 / 素材中心三页统一为左右两栏（`MasterDetailLayout`）：左栏站点切换器 + 栏目树/文件夹树
 > （可拖宽、宽度持久化、窄屏折叠单栏），右栏为编辑区或数据列表。
+> 站点域名、标签 URL 标识、词表与集合编码、发布单排期均单行显示，悬浮可查看被省略的值。
 
 ## 架构总览
 
 ```text
 浏览器（前台访客）
-   │ Host 匹配 / __cms/{code} 预览前缀
+   │ Host 匹配或 __cms/{code} 站点入口
    ▼
 CMS 前台路由（Hono 兜底路由）
    ├─ 301/302 重定向 → 草稿预览（签名链接）→ robots/sitemap/RSS
-   ├─ 静态文件命中（hybrid/static 模式）
+   ├─ 当前公开代次的静态文件（hybrid/static 模式）
    ├─ Redis 页面缓存（dynamic 模式，按页面类型分级 TTL）
    └─ React SSR 渲染（主题注册表 default/docs/gov-portal/magazine/news-portal）→ ETag 协商缓存
 后台管理（React SPA /cms/*）
@@ -132,7 +136,7 @@ SEO 与采集：`cms_redirects` / `cms_link_words` / `cms_push_logs` / `cms_sear
 
 「内容工作台」（`/cms/workspace`）按站点汇总我的稿件、待审核、逾期稿件、未解决批注、待发布修改、待办理反馈和编辑事项；服务端根据内容查询、审核、表单查询和编辑事项管理权限分别标记可用队列，并继续执行站点与栏目数据范围校验。工作台页面需要 `cms:site:list` 选择站点，以及 `cms:content:list`、`cms:form:list` 或 `cms:editorial-task:manage` 中至少一项；编辑事项列表与详情由 `cms:editorial-task:manage` 控制。
 
-建站工作区仍位于「站点管理」的站点行内工作区，承载站点配置检查、栏目/页面快捷入口和组合预览，不再放在数据看板。
+建站工作区从「站点管理」的站点行打开，提供站点配置检查、栏目和页面快捷入口，以及组合预览。
 
 ## 权限码
 
@@ -143,10 +147,10 @@ SEO 与采集：`cms_redirects` / `cms_link_words` / `cms_push_logs` / `cms_sear
 ## 企业级治理
 
 - **栏目级数据权限**：非平台超管必须在「栏目管理 → 授权用户」中显式绑定后，才可管理对应栏目内容（列表、详情、状态流转与批量操作均按主栏目校验）；未绑定默认拒绝，平台超管不受限。表 `cms_channel_users`。
-- **部门数据权限**：内容创建时快照创建人 `created_by` 与其部门 `dept_id`；内容列表接入系统数据权限（`getDataScopeCondition`），角色数据范围为 本部门/本部门及以下/指定部门/仅本人 时自动过滤。
+- **部门数据权限**：内容记录创建人 `created_by` 与创建时所属部门 `dept_id`。内容列表、详情、编辑和发布对象校验按系统数据范围限制可见稿件。站点与栏目授权同时生效。
 - **模型站群归属**：内容模型分「平台共享 / 站点专属」，专属模型仅归属站点可见可绑定，跨站绑定服务端拦截；详见[内容模型](./content-models#站群归属治理)。
-- **站点导入导出**：版本 `2` 的整站 JSON 包包含站点配置、模型及字段、栏目树、标签、受控词表、内容集合、素材、内容及关联、友链分组、SEO/广告/表单、互动问卷定义与题目、搭建页面、页面部件和主题插槽引用。导入会恢复模型绑定、栏目静态化与详情归档规则、内容 `staticPath`、页面 `path`/首页标记和全部包内实体引用；内容、页面部件和互动问卷统一落为草稿。域名、默认站点标记、父站继承关系、源站用户绑定、主题插槽绑定及分析/Webhook/CDN/推送/验证码密钥等环境绑定不迁移；非平台管理员仅获得按当前操作者权限创建的目标初始访问绑定，并通过 `skipped`/`warnings` 明确返回。导入数据和整站发布 outbox 在同一事务提交，提交后才入队，因此 `static`/`hybrid` 站点不会长期停留在“数据已存在但从未生成产物”的状态。接口 `GET /api/cms/sites/{id}/export`、`POST /api/cms/sites/import`，详细边界见[站群与分发](./site-groups-and-distribution#站点导入导出)。
-- **CDN 刷新**：站点设置「CDN 刷新」配置 purge webhook 地址与令牌后，增量静态化/整站重建完成自动 POST 变更路径（请求体 `{ siteCode, origin, purgeAll, paths, urls }`，配置令牌时通过 `Authorization` 请求头发送），失败仅记日志不影响静态化结果。
+- **站点导入导出**使用整站 JSON 包。受控词表层级、内容集合条件及页面引用在新站重建，稿件、页面部件与问卷进入目标站草稿。包范围、重新绑定项和上线步骤见[站点导入导出](./site-groups-and-distribution#站点导入导出)。
+- **CDN 刷新与交付**：配置 purge webhook 后由后台任务发送刷新请求，并分别在源站和公开入口核验页面。发布中心记录实际观测到的代次与路径，见[交付和运行边界](./publication-generations#交付和运行边界)。
 - **多语言站点关联**：站点设置「多语言站点关联」配置本站语言与关联站点（`语言代码=站点标识` 每行一条）后，前台所有页面输出 `<link rel="alternate" hreflang>` 且页头显示语言切换；关联站点 URL 取绑定域名（无域名回退预览路径）。
 - **公开提交名单守卫**：评论与自定义表单提交复用规则中心统一求值门面 `decide()`。`risk_blacklist` 命中直接返回 403，`cms_watchlist` 命中放行但评论写入 `cms_comments.risk_flag = 'watchlist'`，审核队列展示「观察主体」徽标；名单规则的配置与留痕见 [规则中心](/rules/evaluation)。
 - **素材授权与撤权**：素材带来源、许可、到期与撤权标记（`cms_asset_rights`），撤权/过期即时作用于前台与 Headless，历史部署无法撤销该门禁；修订快照按 id 固定素材版本，替换素材只产生新版本而不改变已发布修订。
@@ -156,5 +160,4 @@ SEO 与采集：`cms_redirects` / `cms_link_words` / `cms_push_logs` / `cms_sear
 
 - 所有公开 URL（栏目、内容、搭建页、标签、互动和资源）由服务端 resolver 生成；内容实体返回 `canonicalUrl`/`previewUrl`，主题和管理端不拼接 `channelPath + slug + 扩展名`。
 - HTML 正文、单页正文和富文本区块写入前经过 `sanitizeCmsHtml`；CMS link 字段只接受安全站内路径、`entity:` 引用和 `http(s)`/明确允许的 `mailto`/`tel`。资源句柄按 `siteId` 隔离，跨站句柄拒绝。
-- 内容/栏目/页面/部件等公开语义变更通过发布任务中心异步处理；事务 outbox 提交后先清理站点 Redis 页面和 sitemap/RSS 元数据缓存，再异步生成或删除静态文件。整站/主题快照使用 `publicRevision`，路径级增量任务使用对象版本与路径快照；旧任务不能覆盖更新后的产物。
-- 公开内容由**发布单与候选部署**决定：编辑保存只改工作稿，构建成功并在站点锁内激活后才切换线上投影。完整顺序与运行边界见[发布单与公开代次](./publication-generations)。
+- **公开内容和配置**由发布单固定。构建成功后，在站点锁内激活并切换线上投影；运行时撤下和授权校验继续生效。发布与缓存规则见[发布单与公开代次](./publication-generations)和[渲染与静态化](./static-and-render)。

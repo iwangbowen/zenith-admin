@@ -19,7 +19,7 @@ Base：`/api/open/v1/cms`
 |---|---|
 | `cms:read` | 读取栏目树、已发布内容、增量同步 |
 | `cms:write` | 创建/更新内容、提交审核、移入回收站 |
-| `cms:publish` | 绕过审核直接发布 |
+| `cms:publish` | 提交内容发布单，仍遵循站点审核规则 |
 
 ### 写入授权（fail-closed）
 
@@ -33,7 +33,7 @@ Base：`/api/open/v1/cms`
 2. 授权行开启「允许直接发布」
 3. 站点编辑 →「内容策略」开启「允许开放 API 直接发布」（默认关闭）
 
-默认关闭是有意的：外部创建先写入草稿并立即提交审核，最终进入 `pending`；只有三重开关同时满足时才直接发布。站点导入包则统一保留为草稿，由后台显式审核或排期。
+创建内容默认保存工作稿并提交审核，工作稿进入 `pending`。选择直接发布时，简单审核站点可批准修订并提交发布单，工作流站点须先取得对应修订的流程批准。发布单构建并激活后，公开读取接口才返回该修订。
 
 ## 只读端点
 
@@ -128,17 +128,15 @@ GET /api/open/v1/cms/contents/{idOrSlug}?siteCode=main
 
 | 方法 | 路径 | scope | 说明 |
 |---|---|---|---|
-| `POST` | `/cms/contents` | `cms:write` | 创建图文内容，默认落草稿并提交审核；`publish: true` 且三重开关全开时直接发布 |
-| `PATCH` | `/cms/contents/{id}` | `cms:write` | 更新图文基础字段；带 `expectedVersion` 时版本不符返回 409。`publish` 只能用于创建或独立发布端点 |
+| `POST` | `/cms/contents` | `cms:write` | 创建图文内容并提交审核。`publish: true` 请求进入发布流程，须满足直接发布条件和站点审核规则 |
+| `PATCH` | `/cms/contents/{id}` | `cms:write` | 更新工作稿中的图文基础字段 |
 | `POST` | `/cms/contents/{id}/submit` | `cms:write` | 提交审核 |
-| `POST` | `/cms/contents/{id}/publish` | `cms:publish` | 直接发布 |
+| `POST` | `/cms/contents/{id}/publish` | `cms:publish` | 申请发布，由任务中心构建候选部署并激活 |
 | `DELETE` | `/cms/contents/{id}` | `cms:write` | 移入回收站（彻底删除仅限后台） |
 
 开放写入当前支持 `channel`、标题/摘要/作者/来源、正文、SEO 字段、`extend` 和外链等图文基础字段；
 不接受 `contentType`、`mediaData`、附件、标签、副栏目、相关文章和排期字段，这些能力走后台 CMS API。
-写入复用后台既有的 `createCmsContent` / `updateCmsContent` 管线，因此**版本快照、操作日志、
-发布 outbox、静态产物、敏感词替换、编辑锁校验、素材句柄归一化与引用索引**全部自动生效，
-开放 API 不另起一套写路径。
+开放写入复用 CMS 的工作稿、校验、修订、审批和发布流程。更新、提审、申请发布及回收均须传入当前工作稿的 `expectedVersion`，版本不符时返回 409。申请发布的响应返回内容状态，正式上线由[发布单激活](./publication-generations)决定。
 
 - 幂等：创建接口挂 `idempotencyGuard`，可用 `X-Idempotency-Key` 显式控制
 - 来源标记：未显式提供 `source` 时自动写入 `开放应用: {AppKey}`；后台内容列表可据此筛出外部稿件

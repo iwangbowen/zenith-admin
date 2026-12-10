@@ -23,7 +23,7 @@
 | `array` | 重复组件（同构子字段可增删排序） | 对象数组 |
 | `blocks` | 动态区块（按区块类型解释子字段） | 带 `blockType` 的对象数组 |
 
-复合字段的子字段类型收敛为 `CMS_COMPONENT_FIELD_TYPES`（`text` / `textarea` / `richtext` / `number` / `date` / `datetime` / `switch`）——子字段内不再嵌套媒体与选项类字段。子字段同样可勾选「发布必填」，`object` 递归校验，`array` / `blocks` 逐项校验。
+复合字段的子字段使用同一套字段类型，可包含媒体、选项和其他复合字段。字段树最多嵌套 6 层、共 500 个字段。子字段可设置发布必填，`object` 递归校验，`array` 与 `blocks` 逐项校验。
 
 ## 字段配置项
 
@@ -31,7 +31,7 @@
 
 | 配置 | 作用 |
 |------|------|
-| 标识 `name` / 名称 `label` | `name` 为 `extend` 的 JSON key（`^[a-z][a-z0-9_]*$`），`label` 为表单与前台展示名 |
+| 标识 `name` / 名称 `label` | `name` 是 `extend` 的 JSON key，最多 50 个字符，以小写字母开头，其余字符为小写字母、数字或中划线（`^[a-z][a-z0-9-]*$`）。`label` 用于表单与前台展示 |
 | 必填 `required` | **发布必填**——见下方「校验分层」 |
 | 检索 `searchable` | 值纳入全文检索（权重 C），并开放给 Headless API 的 `extend.{字段}` 过滤 |
 | 列表显示 `showInList` | 字段值注入前台**列表项**（卡片角标场景，如评分/平台），后台内容列表同样展示 |
@@ -53,7 +53,7 @@
 | `fields` | `object` / `array` | 子字段定义 |
 | `blockTypes`（`{ code, label, fields }`） | `blocks` | 允许的区块类型及其子字段 |
 
-字段标识 `name` 在同一模型内必须唯一；编辑字段规则只产出**模型工作稿**，不会改变已发出内容的解释方式（见「模型版本」）。
+字段标识 `name` 在同级字段中必须唯一。模型字段、可复用组件的嵌套字段和站点迁移包使用相同的标识规则，例如 `starts-at`、`issued-at`。编辑字段规则生成模型工作稿，已发布内容由其固定模型版本解释（见[模型版本](#模型版本)）。
 
 ### 选项来源（select / radio / checkbox）
 

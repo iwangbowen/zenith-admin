@@ -2,7 +2,7 @@
 
 CMS 的访问统计由**前台行为采集**驱动：已发布页面加载 analytics SDK 的 CMS 采集器（island `analytics`），按站点签名的页面上下文上报事件；服务端把可信事实写入与「数据分析」共用的 `user_events` 事件库，CMS 统计页只读带可信标记的 v2 事实。预览页、爬虫、探针与非法上下文一律拒收，因此**发布版与候选版构建不产生运营指标**。
 
-管理入口：`/cms/stats`（权限 `cms:stat:view`）。采集开关与统计时区属于**站点配置**（站点管理行内「访问采集配置」直达统计页「质量」Tab），表：`cms_telemetry_receipts`（接收/拒收/重复诊断）、`cms_telemetry_outbox`（转化投递），事件落 `user_events`。
+管理入口为「访问统计」(`/cms/stats`)，页面及统计接口使用 `cms:stat:view`，站点选择按站点查看权限执行。站点管理的「访问采集配置」可直达「采集质量」。接收诊断存入 `cms_telemetry_receipts`，转化投递使用 `cms_telemetry_outbox`，可信事件存入 `user_events`。
 
 ## 采集链路
 
@@ -84,7 +84,7 @@ CMS 的访问统计由**前台行为采集**驱动：已发布页面加载 analy
 | 互动与转化 | 入口转化归因（服务端归因事件，非客户端采集目录）：`cms.entry` / `cms.read` / `cms.topic_click` / `cms.download` / `cms.form_complete` / `cms.vote_complete` 计数与访客数，以及按内容 × 发布版本的旅程明细 |
 | 采集质量 | 采集状态（未启用 / 待发布 / 采集中 / 无数据 / 需关注）、配置与线上生效配置差异、接收·拒收·重复、事件类型分布、延迟 P95、待投递与失败转化、缺页面/缺访客事件 |
 
-采集设置（`PUT /api/cms/telemetry/{id}`，权限 `cms:site:update`）只有两项：**启用访问采集**与**站点统计时区**。保存写回站点配置后，需**发布站点配置**才会进入线上页面，因此质量 Tab 会显示 `pending_publication` 直到新配置随发布单激活。`stats/visits` 与 `stats/search` 两个概览视图、“数据看板”的累计浏览量均读取同一批事实。
+采集设置通过 `PUT /api/cms/telemetry/{id}` 保存，权限为 `cms:site:update`。采集开关与统计时区随站点配置发布，开启采集要求运行时站点配置和当前公开代次均已启用。停用后服务端停止接收运营事件。「采集质量」显示配置与线上生效状态，访问统计和数据看板使用同一批可信事实。
 
 ## 数据保留
 

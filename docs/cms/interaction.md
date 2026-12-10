@@ -2,7 +2,7 @@
 
 ## 会员互动（点赞 / 收藏 / 浏览历史）
 
-前台详情页底部渲染**互动条**（点赞/收藏按钮 + 计数，静态页可用）：由 likes 岛（`data-island="likes"`）读取会员 token（`zenith_member_token`），已登录调用 `/api/member/cms/contents/{id}/like|favorite` 并自动上报浏览历史；未登录点击跳会员端登录。
+五套内置主题的默认详情页渲染点赞与收藏互动条。`likes` 岛（`data-island="likes"`）读取会员会话，登录后调用 `/api/member/cms/contents/{id}/like|favorite` 并上报浏览历史，游客点击进入 `/member.html#/`。公开站点须同源提供会员前台、会员资源与 API，并使用一致的部署标识，见[前端部署](../guide/deployment#前端部署)。
 
 - **点赞/收藏**：会员×内容唯一（`cms_content_likes` / `cms_content_favorites`），计数原子回写 `cms_contents.like_count/favorite_count`，后台内容列表展示「赞/藏」列
 - **浏览历史**：`cms_member_view_history` 去重累计，每人保留最近 100 条；会员中心「我的收藏」「浏览历史」页支持取消收藏/清空
@@ -16,10 +16,10 @@
 - 题目扩展能力：单选/多选可开「其他 ___」自由填空（答案存 `__other__:自由文本`，统计归入同一桶且原文回传）；矩阵题的行存 `matrix_rows`、列复用 `options`，答案存 `rowId::optionValue`；`page_no` 支持分页问卷；`visible_when`（`{questionIndex, op: any|none, values}`）支持条件显示，**只能依赖排在前面的单选/多选题**，条件未命中的题目服务端不做必答校验也不落库。
 - 参与范围 `anonymous|member`，重复策略 `once_per_member|once_per_ip|multiple`，结果可见性 `always|after_submit|after_close|hidden`，验证码 `inherit|none|math|turnstile`。Turnstile 复用统一 captcha adapter，密钥只写不回显，验证失败或依赖故障均 fail-closed。
 - 前台页 `/interaction/{code}/`，正文嵌入标记 `[互动:code]`；公开提交 `/api/public/cms/interactions/{siteCode}/{code}/submit`，会员提交 `/api/member/cms/interactions/{id}/submit?siteId={siteId}`。会员接口同时按互动 id、站点 id 和站点祖先链启用状态校验，避免跨站枚举。
-- 前台表单：题目按 `page_no` 分页（进度 + 上一页/下一页），条件显示随选择实时联动；多选的必答与最少/最多选择数、矩阵每行必答、「其他」填空是否为空均在**浏览器侧先校验**并把错误内联渲染到对应题目下（提交失败也不再用 `alert()`）。分页只影响可见性，跨页答案统一提交；提交出错时自动翻回出错那一页。填写内容按站点+标识存 localStorage 草稿，刷新可断点续答，提交成功后自动清除。
+- 题目按 `page_no` 分页，条件显示随作答联动。必答、选择数量、矩阵与「其他」填空在题目下显示校验结果。跨页答案统一提交，有错误时定位到对应题目页。浏览器按站点与问卷标识保存填写草稿，刷新后可续答，提交成功后清除。
 - 答卷写入 `cms_interaction_responses + cms_interaction_answers`，IP 只保存加盐哈希；`repeat_key` 与显式请求幂等键分别有唯一屏障。选择题按参与人数统计，文本题仅管理接口返回，公共状态与提交响应不会包含 `texts`。题目替换与提交共用站点锁及 interaction 行锁。问卷设置为发布状态后即固定题目结构，需要换题时用 `POST /api/cms/interactions/{id}/copy` 生成草稿副本。问卷级配置及题目的 `label/type/required/options/minChoices/maxChoices/sort/allowOther/otherLabel/ratingMax/matrixRows/pageNo/visibleWhen` 全量复制，标识自动加 `-copy` 后缀去重、答卷数归零。
 - 答卷明细与导出均关联题目输出可读答案（`answerDetails`：选项 value 反查文案，选项被改名/删除时回退原始 value）；答卷可按具体问卷筛选，选定单份问卷导出时按题目展开为**宽表**（一题一列、表头即题干），跨问卷导出回退为答案 JSON 单列。
-- 批量发布/关闭走任务中心 `cms-interactions-batch-status`，含 checkpoint、行级 items、权限复验、取消与重试；答卷导出实体为 `cms.interaction-responses`，经导出中心导出（敏感列默认脱敏）。问卷定义已纳入发布代次：后台「发布」仅批准上线状态，前台以冻结快照渲染，须经发布中心激活生效；「关闭」为紧急门禁即时生效。
+- 批量发布和关闭由任务中心 `cms-interactions-batch-status` 执行并记录逐行结果。答卷通过导出中心的 `cms.interaction-responses` 导出，敏感列默认脱敏。问卷定义进入配置发布单，激活后由该代次渲染页面和校验答卷。「关闭」即时停止接收答卷。提交处理期间若公开代次切换，返回 409 并提示刷新后重试。
 - 后台设计器（`pages/cms/interaction/`）为全屏三步弹窗：①基本信息（访问标识留空由服务端按标题生成拼音）②题目设计（题目/选项/矩阵行均可上下移、题目可复制、选项行内增删或「批量编辑」按行粘贴，可设分页与条件显示，内置满意度/NPS/报名/体验评分/单题投票模板）③参与与展示（Turnstile 收进「高级」折叠，验证码策略切换时才必填）。右侧常驻前台样式预览（≥lg 宽度），按页分组渲染全部题型。`kind=poll` 在 UI 层即收敛为单道选择题、隐藏其他题型与分页，「每位会员一次」在参与范围非仅会员时禁选并自动回退；题目排序/删除后条件引用自动重算，失效即清空；校验错误定位到具体题目卡片与出错步骤，发布状态或已有答卷时顶部 Banner 提示并锁定题目结构。
 - 结果统计按题型分化：选择题给选项分布，评分/NPS/数字给 `average`（NPS 另给 `npsScore` 净推荐值：推荐者 9-10 占比 - 贬损者 0-6 占比），矩阵给按行的分布，文本/日期给最近样本；`answered` 为该题实际作答人数（条件显示题会小于总答卷数）。
 - 统计全部在 SQL 侧 `GROUP BY` 聚合（数组与标量答案由 `LATERAL` 统一摊平），不把答案拉进内存，无结果集规模上限。后台结果面板为三个 Tab：**题目分布**（含文本/日期/「其他」填空的分页浏览与关键词搜索，`GET /{id}/stats/texts`）、**交叉分析**（两道单选/多选题的联合分布，`GET /{id}/stats/cross`）、**提交趋势**（按天补齐空缺日期，`GET /{id}/stats/trend`）。
@@ -33,14 +33,15 @@
 
 ## 自定义表单
 
-- 表单定义（8 种字段类型：`text` / `textarea` / `select` / `radio` / `email` / `mobile` / `url` / `number` + 必填 + 选项 + 字段级验证规则）。同一表单内字段 `name` 必须唯一；`select`/`radio` 的提交值必须命中已配置选项，定义阶段应配置至少两个不同 value。前台按栏目 `settings.formCode` 绑定展示，原生 form POST 提交（`POST /api/public/cms/forms/{siteCode}/{formCode}`）
+- 表单支持 `text`、`textarea`、`select`、`radio`、`email`、`mobile`、`url` 和 `number`。同一表单内字段 `name` 必须唯一，选择题的提交值须命中已配置选项。
+- 单页栏目通过 `settings.formCode` 绑定表单，五套内置主题使用公共组件渲染。原生表单提交至 `POST /api/public/cms/forms/{siteCode}/{formCode}`，渲染和校验使用当前公开代次的字段定义。停用即时生效，提交处理期间切换代次时返回 409 并提示刷新。
 - 提交防护：IP 限流 + 蜜罐 + 按字段定义校验 + 规则中心名单守卫 + 敏感词；名单主体包含 IP，以及字段类型或字段名匹配 `email|phone|mobile|tel` 的联系方式
 - **通知邮箱**：配置后新提交异步邮件通知（多邮箱逗号分隔）
 - **数据导出**：提交数据抽屉支持导出中心导出（entity `cms.form-submissions`，按表单字段动态生成列）
 
 ## 广告
 
-- 广告位（模板引用标识）+ 广告（图片/链接/投放时间窗/排序）
+- 广告位由模板按标识引用。图片、链接、时间窗与排序随配置发布单激活，展示、事件令牌和跳转目标读取同一公开代次，停用即时生效。
 - 页面渲染后先从 `/api/public/cms/ads/tokens/{siteCode}` 领取 5 分钟一次性事件令牌，再上报曝光或启用 `/api/public/cms/ads/{id}/click?token=`。令牌签名绑定 site/ad/page、可信代理解析后的访客指纹、通道和可选会员；伪造 UA、篡改或重放均拒绝，静态页同样在浏览器渲染后领取新令牌。
 - 点击只允许仍在投放且站点仍启用的广告，广告跳转目标由服务端限制为站内相对路径或无凭据的 http/https URL；友链、内链词、重定向、主题参数、页面区块和页面部件的链接字段均在写入层执行共享 URL policy，拒绝 `javascript:`、`data:`、协议相对地址、反斜杠和其他危险协议。
 - `cms_ad_events` 追加记录 site/ad/slot、impression/click、发生时间、访客/IP 哈希、UA/设备/来源/路径及可选会员。曝光按广告+访客+60 秒桶、点击按 10 秒桶去重。
@@ -73,16 +74,18 @@
 
 ## 页面搭建
 
-区块 JSON 装配式页面（默认 `/p/{slug}/`，isHome 可接管站点首页），6 种区块：hero / richtext / image / content-list / columns / **widget-ref**（引用「页面部件」，部件内容变化时定向刷新引用页面，见 [渲染与静态化](./static-and-render#页面部件与主题插槽)）。区块 `richtext` HTML 由服务端净化；`hero.image/buttonUrl`、`image.src/linkUrl` 和手工部件 URL 按字段使用素材地址或 CMS link policy（安全站内路径、已解析的 `entity:` 引用或允许的 http(s) 等协议），不能把任意协议字符串写入公开页面。
+页面由区块 JSON 编排，默认地址为 `/p/{slug}/`，`isHome` 可接管站点首页。每页最多 50 个区块，支持 `hero`、`richtext`、`image`、`content-list`、`columns` 和 `widget-ref`。`widget-ref` 引用[页面部件](./static-and-render#页面部件与主题插槽)，图片和链接字段按 CMS 素材与链接规则校验。
 
-**content-list 取数**：按栏目（留空取全站）或**按标签跨栏目聚合**（选择站点标签后优先于栏目条件——专题页典型场景，如防汛专题聚合要闻/政策/通知多个栏目的同标签内容），配合取数模式（最新/推荐/热门）与条数（1-20）。
+`richtext` 区块从空正文开始，HTML 由服务端净化。没有可展示正文或媒体时省略该区块的输出，发布前质量检查会提示补充内容。
 
-**自定义访问路径**：页面可设 `path` 覆盖默认的 `/p/{slug}/`，支持 `about`（→ `/about/`）、`about.html`、多级 `zh/about` 等形态。入库前归一为「无前后斜杠、无 `/index.html`」，使 URL 生成、静态产物路径与前台路由查表共用同一 key。保存时拦截三类冲突：系统保留首段（`p` / `tag` / `interaction` / `search` / `preview` / `api` / `assets`）与 `robots.txt`、`sitemap.xml`、`rss.xml`；站点内已被其他页面占用；与本站栏目路径相同（栏目侧有对称校验，批量建栏目时遇冲突自动改名而非报错）。改 `path` 或 `slug` 时按变更前路径删除旧产物，不留可访问的孤儿页面。
+`content-list` 可引用[内容集合](./content-organization#内容集合)。未选集合时按标签跨栏目聚合，或按栏目取数，栏目留空表示全站。支持最新、推荐和热门模式，区块展示 1–20 条内容。
+
+页面 `path` 可覆盖 `/p/{slug}/`，支持 `about`（→ `/about/`）、`about.html` 和 `zh/about` 等形式。保存时归一化路径，并检查系统保留地址、其他页面及栏目占用情况。路径和页面标识随配置发布单激活，公开路由与静态产物采用同一解析结果。
 
 搭建器：
 
 - 区块卡片**原生拖拽排序**（保留上移/下移按钮做键盘可达性兜底）
-- SideSheet 底部**内嵌 iframe 实时预览**，保存后自动刷新，可新窗口打开
+- 点击「保存后预览工作稿」打开后台预览工作台，可以对照工作稿、候选和线上版本。组合预设支持保存整页或选中的区块、定义可替换参数，以及按指定版本实例化。
 - `cms_page_block_acls` 以 `pageId + blockId + user|role + subjectId` 授权。平台超管旁路；无 ACL 时继承页面编辑权限，配置任一 ACL 后 fail-closed。
 - 页面详情返回每个区块的 `canManage/aclConfigured/disabledReason`。页面更新与 ACL 设置先锁站点，再在事务内重读页面和启用角色授权；无权区块内容与其相对顺序必须不变，但允许删除排在其前面的有权区块。新区块仍要求页面编辑权限，设置 ACL 独立要求 `cms:page:acl`。
 - 展示条件受众仅 `always/guest/member/vip`，可与时间窗（`startAt`/`endAt`）组合。所有条件区块都由服务端按当前会话与时间过滤，绝不先输出再用 CSS 隐藏；为避免静态产物跨时间边界泄露，含非 `always` 受众或时间窗条件的页面统一标记为 dynamic。可选会员认证同时校验 JWT、JTI 黑名单、Redis 会话和会员状态，任一失败按游客。
