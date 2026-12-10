@@ -1140,9 +1140,11 @@ export async function importCmsSite(payload: unknown, options: { blueprint?: boo
       if (!parsed.success) {
         throw new HTTPException(400, { message: `互动问卷 #${oldId} 格式无效：${parsed.error.issues[0]?.message ?? '未知错误'}` });
       }
-      const { questions: parsedQuestions, startAt, endAt, ...interaction } = parsed.data;
+      const { questions: parsedQuestions, startAt, endAt, code, ...interaction } = parsed.data;
+      if (!code) throw new HTTPException(400, { message: `互动问卷 #${oldId} 缺少访问标识` });
       const [created] = await tx.insert(cmsInteractions).values({
         ...interaction,
+        code,
         status: 'draft',
         turnstileSecret: null,
         startAt: parseDateTimeInput(startAt ?? undefined),
