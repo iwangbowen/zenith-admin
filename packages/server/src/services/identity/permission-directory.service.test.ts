@@ -10,8 +10,13 @@ describe('permission directory page bindings', () => {
     const item = directory.items.find((entry) => entry.code === 'cms:site:list');
 
     expect(item?.surface).toBe('page');
-    expect(item?.pageBindings.map((page) => page.title)).toEqual(expect.arrayContaining(['站点管理', '内容工作台', '访问统计', '数据看板']));
+    expect(item?.pageBindings.map((page) => page.title)).toEqual(expect.arrayContaining(['站点管理', '内容工作台', '数据看板']));
     expect(item?.pageBindings.length).toBeGreaterThan(1);
+  });
+
+  it('binds the visit statistics page to its statistics permission', () => {
+    const item = directory.items.find((entry) => entry.code === 'cms:stat:view');
+    expect(item?.pageBindings).toContainEqual(expect.objectContaining({ title: '访问统计', path: '/cms/stats' }));
   });
 
   it('returns all operation page bindings without changing their operation classification', () => {
