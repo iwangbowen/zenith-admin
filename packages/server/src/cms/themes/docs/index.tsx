@@ -6,7 +6,8 @@ import type {
 } from '../types';
 import { CMS_WIDGET_RENDERER_KEYS } from '@zenith/shared/cms';
 import { renderCmsWidgetHtml } from '../widgets';
-import { Breadcrumbs, CaptchaBox, FrontForm, FrontFormField, Pagination, SeoHead, SinglePageArticle, TagLinks, SearchResultLink, SearchResultList } from '../_shared';
+import { AttachmentList, Breadcrumbs, FrontForm, MediaBlock, ModelFieldTable, Pagination, RelatedArticles, SeoHead, SinglePageArticle, TagLinks, SearchResultLink, SearchResultList } from '../_shared';
+import { BodyPagination, CommentsBlock, InteractionBar } from '../_shared/content-engagement';
 
 /** 暗色变量组；注册进主题对象 darkVars 供样式装配 */
 export const DOCS_THEME_DARK_VARS = '--text:#dfdfd6; --text-2:#98989f; --border:#3c3f44; --bg:#1b1b1f; --bg-2:#242429;';
@@ -143,8 +144,13 @@ function DetailTemplate(ctx: CmsDetailContext) {
           {content.publishedAt ? <time>更新于 {content.publishedAt}</time> : null}
           <span>{content.viewCount} 阅读</span>
         </div>
+        <MediaBlock content={content} />
+        {content.modelFields.length > 0 ? <ModelFieldTable fields={content.modelFields} /> : null}
         <div className="body" dangerouslySetInnerHTML={{ __html: content.body }} />
+        <BodyPagination p={content.bodyPagination} />
+        <AttachmentList items={content.attachments} />
         <TagLinks tags={content.tags} className="tags" wrapName />
+        <InteractionBar content={content} />
       </article>
       {(content.prev || content.next) ? (
         <nav className="article-nav">
@@ -156,24 +162,8 @@ function DetailTemplate(ctx: CmsDetailContext) {
           ) : <span />}
         </nav>
       ) : null}
-      <section className="comments">
-        <h2>评论（{ctx.comments.length}）</h2>
-        {ctx.comments.map((cm, i) => (
-          <div className="comment-item" key={`${cm.nickname}-${i}`}>
-            <div className="meta"><b>{cm.nickname}</b>{cm.isMember ? <span className="member-badge">会员</span> : null}<time>{cm.createdAt}</time></div>
-            <p>{cm.content}</p>
-          </div>
-        ))}
-        <form className="front-form" method="post" action={ctx.commentForm.action}>
-          <input type="hidden" name="contentId" value={ctx.commentForm.contentId} />
-          <input type="hidden" name="returnUrl" value={ctx.commentForm.returnUrl} />
-          <input className="hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-          <FrontFormField label="昵称" required><input type="text" name="nickname" required maxLength={50} /></FrontFormField>
-          <FrontFormField label="评论内容" required><textarea name="content" required maxLength={1000} /></FrontFormField>
-          {ctx.commentForm.captchaEnabled ? <CaptchaBox provider="math" /> : null}
-          <button type="submit">提交评论（审核后显示）</button>
-        </form>
-      </section>
+      <RelatedArticles items={ctx.related} />
+      <CommentsBlock comments={ctx.comments} form={ctx.commentForm} />
     </Layout>
   );
 }

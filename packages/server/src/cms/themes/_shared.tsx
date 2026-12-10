@@ -16,10 +16,12 @@ import { config } from '../../config';
 /** 暗色初始化脚本（head 内先行执行防闪烁）+ 切换按钮事件委托 */
 export const THEME_TOGGLE_SCRIPT = `(function(){try{
 var t=localStorage.getItem('cms_theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}
+var mode=document.querySelector('meta[name="cms-theme-mode"]');
 document.addEventListener('click',function(e){
 var b=e.target&&e.target.closest?e.target.closest('.theme-toggle'):null;if(!b)return;
 var h=document.documentElement;var cur=h.getAttribute('data-theme');
-var next=cur==='dark'?'light':(cur==='light'?'dark':(window.matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark'));
+var dark=cur==='dark'||(!cur&&(mode&&mode.content==='dark'||window.matchMedia('(prefers-color-scheme: dark)').matches));
+var next=dark?'light':'dark';
 h.setAttribute('data-theme',next);localStorage.setItem('cms_theme',next);});
 }catch(e){}})();`;
 
@@ -93,7 +95,7 @@ export function SeoHead({ ctx, langAlternates = false, children }: SeoHeadProps)
       {/* 前台岛脚本：module 默认 defer，放 head 以尽早并行下载；无 src 才需要 CSP 哈希，外链由 'self' 放行 */}
       {assets.jsHref ? <script type="module" src={assets.jsHref} /> : null}
       {assets.darkMode !== 'light' ? (
-        <script dangerouslySetInnerHTML={{ __html: THEME_TOGGLE_SCRIPT }} />
+        <><meta name="cms-theme-mode" content={assets.darkMode} /><script dangerouslySetInnerHTML={{ __html: THEME_TOGGLE_SCRIPT }} /></>
       ) : null}
       {children}
     </head>

@@ -17,7 +17,8 @@ import type {
   CmsCustomPageContext, CmsInteractionPageContext,
   CmsTheme,
 } from '../types';
-import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, ThemeFooterLinks, externalLinkProps, PublishedDate, SinglePageArticle, TagLinks, loadHomeBlocks, SearchResultLink, SearchResultList } from '../_shared';
+import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, FrontForm, ThemeFooterLinks, externalLinkProps, PublishedDate, SinglePageArticle, TagLinks, loadHomeBlocks, SearchResultLink, SearchResultList } from '../_shared';
+import { BodyPagination, CommentsBlock, InteractionBar } from '../_shared/content-engagement';
 import { defineHomeTemplate } from '../sdk';
 import { renderCmsWidgetHtml } from '../widgets';
 import { CMS_WIDGET_RENDERER_KEYS } from '@zenith/shared/cms';
@@ -277,12 +278,15 @@ function ArticleBody({ ctx, wide = false, plain = false }: { ctx: CmsDetailConte
         {content.modelFields.length > 0 ? <ModelFieldTable fields={content.modelFields} /> : null}
         <MediaBlock content={content} />
         <div className="body" dangerouslySetInnerHTML={{ __html: content.body }} />
+        <BodyPagination p={content.bodyPagination} />
         <AttachmentList items={content.attachments} />
         <TagLinks tags={content.tags} className="tags" />
         {!plain && content.author ? <div className="footnote">责任编辑：{content.author}</div> : null}
+        <InteractionBar content={content} />
       </article>
       <ArticleNav prev={content.prev} next={content.next} />
       <RelatedArticles items={ctx.related} title="延伸阅读" />
+      <CommentsBlock comments={ctx.comments} form={ctx.commentForm} />
     </>
   );
 }
@@ -323,6 +327,7 @@ function PageTemplate(ctx: CmsPageContext) {
     <NewsLayout ctx={ctx} currentUrl={ctx.channel.url}>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <SinglePageArticle ctx={ctx} />
+      {ctx.form ? <FrontForm form={ctx.form} /> : null}
     </NewsLayout>
   );
 }

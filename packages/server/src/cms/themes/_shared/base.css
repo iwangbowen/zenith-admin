@@ -78,3 +78,66 @@
   line-height: 0;
   cursor: pointer;
 }
+
+.body-pagination { display: flex; gap: 6px; justify-content: center; margin: 20px 0 4px; flex-wrap: wrap; }
+.body-pagination a, .body-pagination span { padding: 5px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); font-size: 14px; }
+.body-pagination .current { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ── 互动 / 评论 / 表单 ──────────────────────────────────────── */
+.interaction-bar { display: flex; align-items: center; gap: 12px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--bg-3, var(--border)); flex-wrap: wrap; justify-content: center; }
+.interaction-bar button { padding: 8px 22px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); font-size: 14px; cursor: pointer; color: var(--text); transition: all .15s ease; }
+.interaction-bar button:hover { border-color: var(--primary); color: var(--primary); }
+.interaction-bar button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.interaction-hint { font-size: 12px; color: var(--text-2); }
+.comments { max-width: 860px; margin: 34px auto 0; }
+.comments h2 { font-size: 18px; font-weight: 700; margin-bottom: 14px; }
+.comment-item { padding: 12px 14px; border-radius: var(--radius-sm, 4px); margin-bottom: 8px; background: var(--bg-2); }
+.comment-item .meta { font-size: 12px; color: var(--text-2); margin-bottom: 5px; display: flex; gap: 10px; }
+.comment-item .meta b { color: var(--text); font-weight: 600; }
+.comment-item .meta .member-badge { display: inline-block; padding: 0 7px; border-radius: 3px; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-size: 11px; line-height: 18px; }
+.comment-item p { font-size: 14px; overflow-wrap: anywhere; }
+.comment-actions { display: flex; gap: 8px; margin-top: 8px; }
+.comment-actions button, #cancel-reply { font-size: 12px; color: var(--text-2); background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 2px 12px; cursor: pointer; transition: all .15s ease; }
+.comment-actions button:hover, #cancel-reply:hover { border-color: var(--primary); color: var(--primary); }
+.front-form { max-width: 860px; margin: 24px auto 0; display: flex; flex-direction: column; gap: 14px; }
+.front-form label { font-size: 14px; font-weight: 500; display: block; }
+.front-form label .req { color: #d93a3a; }
+/* 标题文本与必填星号保持同行，控件另起整行（纵向 flex 会把三者拆成三行） */
+.front-form label:not(.front-form-row) > :is(input, textarea, select) { margin-top: 6px; }
+.front-form label:not(.front-form-row) > span:not(.req) { display: block; margin-top: 6px; }
+.front-form input:not([type="radio"], [type="checkbox"], [type="hidden"]), .front-form textarea, .front-form select { border: 1px solid var(--border); border-radius: 4px; padding: 8px 13px; font-size: 14px; font-family: inherit; width: 100%; background: var(--bg); color: var(--text); outline: none; transition: border-color .15s ease; }
+.front-form input:not([type="radio"], [type="checkbox"], [type="hidden"]):focus, .front-form textarea:focus, .front-form select:focus { border-color: var(--primary); }
+.front-form textarea { min-height: 96px; resize: vertical; }
+.front-form button { align-self: flex-start; background: var(--primary); color: #fff; border: none; border-radius: 4px; padding: 9px 28px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s ease; }
+.front-form button:hover { background: color-mix(in srgb, var(--primary) 88%, #000); }
+.front-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ── 问卷 / 投票 ─────────────────────────────────────────────── */
+.survey-desc { color: var(--text-2); margin-bottom: 16px; }
+.survey-hint { font-size: 13px; color: #8a5a00; background: #fff8dc; padding: 9px 14px; border-radius: var(--radius-sm, 4px); }
+.survey-question { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); padding: 16px 18px; margin: 14px 0; background: var(--bg); }
+.survey-question legend { font-weight: 600; font-size: 15px; padding: 0 6px; }
+.survey-options { display: flex; flex-direction: column; gap: 9px; }
+.survey-option { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.survey-other-text { margin-left: 24px; max-width: 320px; }
+.survey-scale { display: flex; flex-wrap: wrap; gap: 10px; }
+.survey-scale-item { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+.survey-matrix-wrap { overflow-x: auto; }
+.survey-matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
+.survey-matrix th, .survey-matrix td { border: 1px solid var(--border); padding: 7px 10px; text-align: center; }
+.survey-matrix th[scope="row"] { text-align: left; font-weight: 400; }
+.survey-choice-hint { display: block; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+.survey-error { margin: 8px 0 0; font-size: 13px; color: #d93a3a; }
+.survey-question-invalid { border-color: #d93a3a; }
+.survey-form-error { margin: 12px 0 0; padding: 9px 14px; border-radius: var(--radius-sm, 4px); background: rgba(217, 58, 58, .08); font-size: 13px; color: #d93a3a; }
+.survey-restored { margin: 0 0 12px; font-size: 13px; color: var(--text-2); }
+.survey-restored button { margin-left: 6px; }
+.survey-pager { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.survey-progress { flex: 1; font-size: 13px; color: var(--text-2); }
+.interaction-metric { margin: 4px 0 8px; font-size: 13px; color: var(--primary); font-weight: 600; }
+.survey-done { padding: 36px; text-align: center; font-size: 16px; color: var(--primary); }
+.poll-bar-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; }
+.poll-bar-label { flex: 0 0 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poll-bar-track { flex: 1; height: 10px; border-radius: 5px; background: var(--bg-3, var(--border)); overflow: hidden; }
+.poll-bar-fill { display: block; height: 100%; border-radius: 5px; background: var(--primary); }
+.poll-bar-num { flex: 0 0 90px; text-align: right; color: var(--text-2); font-size: 12px; }

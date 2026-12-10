@@ -12,7 +12,8 @@ import type {
   CmsCustomPageContext, CmsInteractionPageContext,
   CmsTheme, CmsNavItem as CmsNavItemType,
 } from '../types';
-import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, ThemeFooterLinks, PublishedDate, SinglePageArticle, externalLinkProps, loadHomeBlocks, SearchResultList } from '../_shared';
+import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, FrontForm, TagLinks, ThemeFooterLinks, PublishedDate, SinglePageArticle, externalLinkProps, loadHomeBlocks, SearchResultList } from '../_shared';
+import { BodyPagination, CommentsBlock, InteractionBar } from '../_shared/content-engagement';
 import { defineHomeTemplate } from '../sdk';
 import { renderCmsWidgetHtml } from '../widgets';
 import { CMS_WIDGET_RENDERER_KEYS } from '@zenith/shared/cms';
@@ -232,10 +233,14 @@ function DetailTemplate(ctx: CmsDetailContext) {
         {content.modelFields.length > 0 ? <ModelFieldTable fields={content.modelFields} /> : null}
         <MediaBlock content={content} />
         <div className="body" dangerouslySetInnerHTML={{ __html: content.body }} />
+        <BodyPagination p={content.bodyPagination} />
         <AttachmentList items={content.attachments} />
+        <TagLinks tags={content.tags} className="tags" />
+        <InteractionBar content={content} />
       </article>
       <ArticleNav prev={content.prev} next={content.next} />
       <RelatedArticles items={ctx.related} />
+      <CommentsBlock comments={ctx.comments} form={ctx.commentForm} />
     </GovLayout>
   );
 }
@@ -247,6 +252,7 @@ function PageTemplate(ctx: CmsPageContext) {
     <GovLayout ctx={ctx} currentUrl={ctx.channel.url}>
       <Breadcrumbs items={ctx.breadcrumbs} />
       <SinglePageArticle ctx={ctx} />
+      {ctx.form ? <FrontForm form={ctx.form} /> : null}
     </GovLayout>
   );
 }

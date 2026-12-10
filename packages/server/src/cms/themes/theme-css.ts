@@ -56,7 +56,7 @@ export function buildThemeOverrides(
   let css = '';
   if (primary) css += `:root { --primary: ${primary}; }\n`;
   if (darkMode !== 'light' && darkVars) {
-    css += `html[data-theme="dark"] { ${darkVars} }\n`;
+    css += darkMode === 'dark' ? `html:not([data-theme="light"]) { ${darkVars} }\n` : `html[data-theme="dark"] { ${darkVars} }\n`;
     if (darkMode === 'auto') {
       css += `@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { ${darkVars} } }\n`;
     }
