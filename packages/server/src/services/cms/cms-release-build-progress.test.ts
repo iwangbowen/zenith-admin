@@ -2,13 +2,39 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CmsDeploymentRow, CmsReleaseRow } from '../../db/schema';
 import type { TaskRunContext } from '../../lib/task-center/types';
 
-const mocks = vi.hoisted(() => ({ verifyArtifacts: vi.fn() }));
+const mocks = vi.hoisted(() => ({ verifyArtifacts: vi.fn(), transaction: vi.fn() }));
+vi.mock('../../db', async original => ({ ...await original<typeof import('../../db')>(), db: { transaction: mocks.transaction } }));
 vi.mock('./cms-generation-storage.service', async (original) => ({
   ...await original<typeof import('./cms-generation-storage.service')>(),
   verifyCmsGenerationArtifacts: mocks.verifyArtifacts,
 }));
 vi.mock('./cms-deployment-storage-state', () => ({ assertCmsDeploymentStorageAvailable: vi.fn() }));
-import { buildCmsReleaseCandidate } from './cms-release-build.service';
+import { buildCmsReleaseCandidate, freezeCmsProjectionWithRetry } from './cms-release-build.service';
+
+describe('CMS candidate snapshot serialization retries', () => {
+  beforeEach(() => { mocks.transaction.mockReset(); });
+
+  it('starts a new repeatable-read transaction after a wrapped serialization conflict', async () => {
+    const conflict = new Error('update failed', { cause: { code: '40001' } });
+    mocks.transaction.mockRejectedValueOnce(conflict).mockResolvedValueOnce('frozen');
+    const freeze = vi.fn();
+    await expect(freezeCmsProjectionWithRetry(freeze)).resolves.toBe('frozen');
+    expect(mocks.transaction.mock.calls).toEqual([[freeze, { isolationLevel: 'repeatable read' }], [freeze, { isolationLevel: 'repeatable read' }]]);
+  });
+
+  it('limits retries for persistent conflicts', async () => {
+    const conflict = Object.assign(new Error('serialization conflict'), { code: '40001' });
+    mocks.transaction.mockRejectedValue(conflict);
+    await expect(freezeCmsProjectionWithRetry(vi.fn())).rejects.toThrow('serialization conflict');
+    expect(mocks.transaction).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not retry an invalid projection', async () => {
+    mocks.transaction.mockRejectedValueOnce(new Error('invalid projection input'));
+    await expect(freezeCmsProjectionWithRetry(vi.fn())).rejects.toThrow('invalid projection input');
+    expect(mocks.transaction).toHaveBeenCalledOnce();
+  });
+});
 
 describe('CMS completed candidate task progress', () => {
   beforeEach(() => { vi.clearAllMocks(); });

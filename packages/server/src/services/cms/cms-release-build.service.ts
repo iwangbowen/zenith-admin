@@ -4,6 +4,7 @@ import type { CmsDeploymentBuildPlan, CmsDeploymentBuildMetrics, CmsBuildPerform
 import { db, withDbExecutor, withoutDbExecutor } from '../../db';
 import { cmsChannels, cmsContents, cmsContentRevisions, cmsContentWorkingCopies, cmsDeployments, cmsReleases, cmsSites, type CmsReleaseRow, type CmsDeploymentRow, type CmsDeploymentSnapshot } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
+import { isPgError } from '../../lib/db-errors';
 import { config } from '../../config';
 import { createConcurrencyLimiter } from '../../lib/concurrency';
 import { TaskCancelledError } from '../../lib/task-center';
@@ -38,6 +39,17 @@ export function newCmsDeploymentBuildPlan(): CmsDeploymentBuildPlan {
 }
 
 type ExecutionGuard = (tx: DbTransaction) => Promise<void>;
+
+/** An advisory lock can wait after PostgreSQL has already taken the repeatable-read snapshot. */
+export async function freezeCmsProjectionWithRetry<T>(freeze: (tx: DbTransaction) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.transaction(freeze, { isolationLevel: 'repeatable read' });
+    } catch (error) {
+      if (attempt >= 3 || !isPgError(error, '40001')) throw error;
+    }
+  }
+}
 
 /** Short committed phases make the frozen projection and each artifact recoverable independently. */
 export async function buildCmsReleaseCandidate(release: CmsReleaseRow, deployment: CmsDeploymentRow, ctx: TaskRunContext, guard: ExecutionGuard, options?: CmsReleaseBuildOptions): Promise<void> {
@@ -127,7 +139,7 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
     if (!plan.frozenAt) {
       await progress('projection', '冻结发布输入与公开投影', 0, 1);
       const buildAt = new Date();
-      await db.transaction(async (tx) => {
+      await freezeCmsProjectionWithRetry(async (tx) => {
         await acquireCmsSitePublishLock(tx, release.siteId);
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-generation-build'), ${generationId})`);
         const visibilityEpoch = await readCmsVisibilityEpoch(tx, release.siteId);
@@ -174,7 +186,7 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
         await assertCurrent();
         await persist(tx);
         await tx.update(cmsDeployments).set({ snapshot: manifest.snapshot }).where(eq(cmsDeployments.id, generationId));
-      }, { isolationLevel: 'repeatable read' });
+      });
     }
 
     const buildAt = new Date(plan.frozenAt!);
