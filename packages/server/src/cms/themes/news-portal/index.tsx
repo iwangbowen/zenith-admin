@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import type {
   CmsBaseContext, CmsContentItem, CmsListContext, CmsDetailContext,
   CmsPageContext, CmsSearchContext, CmsTagPageContext, CmsNotFoundContext,
+  CmsCustomPageContext, CmsInteractionPageContext,
   CmsTheme,
 } from '../types';
 import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, ThemeFooterLinks, externalLinkProps, PublishedDate, SinglePageArticle, TagLinks, loadHomeBlocks, SearchResultLink, SearchResultList } from '../_shared';
@@ -369,6 +370,33 @@ function NotFoundTemplate(ctx: CmsNotFoundContext) {
   );
 }
 
+/** 可视化搭建页面：本主题 Layout 包裹区块 HTML（主题只负责布局，区块样式由 blocks 渲染器自带） */
+function CustomPageTemplate(ctx: CmsCustomPageContext) {
+  return (
+    <NewsLayout ctx={ctx}>
+      <div dangerouslySetInnerHTML={{ __html: ctx.blocksHtml }} />
+    </NewsLayout>
+  );
+}
+
+/** 前台统一互动问卷页：本主题 Layout 包裹问卷岛（与 default 模板同契约，样式由岛脚本自带） */
+function InteractionTemplate(ctx: CmsInteractionPageContext) {
+  const { interaction } = ctx;
+  return (
+    <NewsLayout ctx={ctx} currentUrl={`${ctx.baseUrl}/interaction/${interaction.code}/`}>
+      <Breadcrumbs items={ctx.breadcrumbs} />
+      <article className="article survey">
+        <h1>{interaction.title}</h1>
+        {interaction.description ? <p className="survey-desc">{interaction.description}</p> : null}
+        {interaction.participantScope === 'member' ? <p className="survey-hint">本互动仅限登录会员参与</p> : null}
+        <div className="cms-interaction" data-island="survey" data-site={ctx.site.code} data-site-id={ctx.site.id} data-code={interaction.code} data-member-submit-api={ctx.submit.memberSubmitApi}>
+          <noscript>请启用 JavaScript 后参与互动。</noscript>
+        </div>
+      </article>
+    </NewsLayout>
+  );
+}
+
 export const newsPortalTheme: CmsTheme = {
   code: 'news-portal',
   label: '新闻门户',
@@ -381,6 +409,8 @@ export const newsPortalTheme: CmsTheme = {
     tag: TagTemplate,
     notFound: NotFoundTemplate,
   },
+  customPage: CustomPageTemplate,
+  interaction: InteractionTemplate,
   extraListTemplates: {
     'list-headline': { label: '纯标题两栏（要闻/通知）', component: ListHeadlineTemplate },
     'list-photo': { label: '图片网格（图片/视频新闻）', component: ListPhotoTemplate },

@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import type {
   CmsBaseContext, CmsContentItem, CmsListContext, CmsDetailContext,
   CmsPageContext, CmsSearchContext, CmsTagPageContext, CmsNotFoundContext,
+  CmsCustomPageContext, CmsInteractionPageContext,
   CmsTheme, CmsNavItem as CmsNavItemType,
 } from '../types';
 import { SeoHead, Breadcrumbs, Pagination, ModelFieldTable, MediaBlock, ArticleNav, RelatedArticles, AttachmentList, ThemeFooterLinks, PublishedDate, SinglePageArticle, externalLinkProps, loadHomeBlocks, SearchResultList } from '../_shared';
@@ -284,6 +285,33 @@ function NotFoundTemplate(ctx: CmsNotFoundContext) {
   );
 }
 
+/** 可视化搭建页面：本主题 Layout 包裹区块 HTML（主题只负责布局，区块样式由 blocks 渲染器自带） */
+function CustomPageTemplate(ctx: CmsCustomPageContext) {
+  return (
+    <GovLayout ctx={ctx}>
+      <div dangerouslySetInnerHTML={{ __html: ctx.blocksHtml }} />
+    </GovLayout>
+  );
+}
+
+/** 前台统一互动问卷页：本主题 Layout 包裹问卷岛（与 default 模板同契约，样式由岛脚本自带） */
+function InteractionTemplate(ctx: CmsInteractionPageContext) {
+  const { interaction } = ctx;
+  return (
+    <GovLayout ctx={ctx} currentUrl={`${ctx.baseUrl}/interaction/${interaction.code}/`}>
+      <Breadcrumbs items={ctx.breadcrumbs} />
+      <article className="article survey">
+        <h1>{interaction.title}</h1>
+        {interaction.description ? <p className="survey-desc">{interaction.description}</p> : null}
+        {interaction.participantScope === 'member' ? <p className="survey-hint">本互动仅限登录会员参与</p> : null}
+        <div className="cms-interaction" data-island="survey" data-site={ctx.site.code} data-site-id={ctx.site.id} data-code={interaction.code} data-member-submit-api={ctx.submit.memberSubmitApi}>
+          <noscript>请启用 JavaScript 后参与互动。</noscript>
+        </div>
+      </article>
+    </GovLayout>
+  );
+}
+
 // ─── 主题注册 ─────────────────────────────────────────────────────────────────
 
 export const govPortalTheme: CmsTheme = {
@@ -298,6 +326,8 @@ export const govPortalTheme: CmsTheme = {
     tag: TagTemplate,
     notFound: NotFoundTemplate,
   },
+  customPage: CustomPageTemplate,
+  interaction: InteractionTemplate,
   extraListTemplates: {
     'list-compact': { label: '紧凑公文列表', component: ListTemplate },
   },
