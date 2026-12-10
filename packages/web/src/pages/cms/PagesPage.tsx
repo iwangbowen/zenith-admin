@@ -178,7 +178,7 @@ export default function PagesPage() {
   function addBlock(type: CmsPageBlockType) {
     const defaults: Record<CmsPageBlockType, Record<string, unknown>> = {
       hero: { ...cmsPageImageDefaults('hero'), title: '标题文案', subtitle: '', image: '', buttonText: '', buttonUrl: '' },
-      richtext: { html: '<p>在这里输入内容…</p>' },
+      richtext: { html: '' },
       image: { ...cmsPageImageDefaults('image'), src: '', imageAlt: '', linkUrl: '' },
       'content-list': { title: '最新内容', mode: 'latest', count: 5 },
       columns: { items: [{ title: '特性一', description: '' }, { title: '特性二', description: '' }, { title: '特性三', description: '' }] },

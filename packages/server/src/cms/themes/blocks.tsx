@@ -5,7 +5,7 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CSSProperties } from 'react';
-import { cmsPageImagePresentation, isValidCmsAssetUrl, isDirectCmsHref, type CmsPageBlock } from '@zenith/shared/cms';
+import { cmsPageHtmlHasContent, cmsPageImagePresentation, isValidCmsAssetUrl, isDirectCmsHref, type CmsPageBlock } from '@zenith/shared/cms';
 import type { CmsContentItem } from './types';
 import { sanitizeCmsHtml } from '../../services/cms/cms-html-sanitizer';
 import type { CmsResolvedWidget } from '@zenith/shared/cms';
@@ -84,7 +84,9 @@ function HeroBlock({ props }: { props: Record<string, unknown> }) {
 }
 
 function RichtextBlock({ props }: { props: Record<string, unknown> }) {
-  return <section className="pb-richtext" dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(str(props.html)) }} />;
+  const html = sanitizeCmsHtml(str(props.html));
+  if (!cmsPageHtmlHasContent(html)) return null;
+  return <section className="pb-richtext" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function ImageBlock({ props }: { props: Record<string, unknown> }) {
