@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@zenith/shared": "^3.0.0",
-    "rrweb": "^2.3.1",
+    "rrweb": "^2.4.0",
     "web-vitals": "^6.2.3"
   }
 }

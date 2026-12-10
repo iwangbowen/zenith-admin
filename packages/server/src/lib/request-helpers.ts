@@ -1,10 +1,26 @@
 import type { Context } from 'hono';
+import { matchedRoutes } from 'hono/route';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { UAParser } from 'ua-parser-js';
 import ipRangeCheck from 'ip-range-check';
 import { REPORTED_CLIENT_LABEL_MAX_LENGTH } from '@zenith/shared/core';
 import { SESSION_CLIENT_HEADER, SESSION_CLIENT_KINDS, type SessionClientKind } from '@zenith/shared/identity';
 import { config } from '../config';
+
+/** Hono 5 restores the middleware's route index after next(). Prefer the matched endpoint template over the CMS catch-all. */
+export function getRequestRoute(c: Context): string {
+  const routes = matchedRoutes(c);
+  const method = c.req.method === 'HEAD' ? 'GET' : c.req.method;
+  const endpoint = routes.find((route) =>
+    route.method === method && route.path !== '/*' && route.path !== '*',
+  );
+  if (endpoint) return endpoint.path;
+  for (let index = routes.length - 1; index >= 0; index--) {
+    const { path } = routes[index];
+    if (path !== '/*' && path !== '*') return path;
+  }
+  return routes.at(-1)?.path ?? '';
+}
 
 /**
  * 从请求头中提取客户端真实 IP。

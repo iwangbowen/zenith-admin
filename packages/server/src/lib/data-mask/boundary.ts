@@ -68,7 +68,8 @@ function interceptJson(c: Context, decisions: readonly FieldMaskDecision[]): voi
     }
     return (original as (...args: unknown[]) => Response)(object, ...rest);
   };
-  (c as unknown as { json: unknown }).json = masked;
+  // Hono 5 exposes json as a getter. Shadow it on this request's context only.
+  Object.defineProperty(c, 'json', { configurable: true, writable: true, value: masked });
 }
 
 /** 为契约路由 handler 施加请求侧回写保护与响应侧脱敏；无敏感字段的操作原样返回 */

@@ -86,6 +86,22 @@ describe('API access logging with real Hono requests and a database sink substit
     expect((await onlyRecord()).requestBody).toBeNull();
   });
 
+  it('keeps credential path parameters out of the log when a catch-all also matches', async () => {
+    const app = makeApp();
+    app.get('/api/probe/:token', (c) => c.json({ ok: true }));
+    app.get('*', (c) => c.text('fallback'));
+    await app.request('/api/probe/path-credential');
+    expect(await onlyRecord()).toMatchObject({ path: '/api/probe/:token', routePath: '/api/probe/:token' });
+  });
+
+  it('uses the first matching endpoint when a static path precedes a parameter route', async () => {
+    const app = makeApp();
+    app.get('/api/probe/current', (c) => c.json({ ok: true }));
+    app.get('/api/probe/:id', (c) => c.json({ ok: true }));
+    await app.request('/api/probe/current');
+    expect(await onlyRecord()).toMatchObject({ routePath: '/api/probe/current' });
+  });
+
   it('never reads an unconsumed JSON request or clones a streaming response', async () => {
     const app = makeApp();
     let consumed: boolean | undefined;

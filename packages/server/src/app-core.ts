@@ -32,6 +32,7 @@ import { CONTRACT_SECURITY_SCHEMES } from './lib/contract-route';
 import { OAuth2Error, oauth2ErrorBody } from './lib/oauth2-error';
 import { SessionRevokedException, sessionRevokedBody } from './lib/session-liveness';
 import { registerZenithMetrics } from './lib/prometheus-metrics';
+import { getRequestRoute } from './lib/request-helpers';
 import { httpMetricsMiddleware } from './middleware/http-metrics';
 import { httpLoggerMiddleware } from './middleware/http-logger';
 import { captureRawBody, captureRequestBody } from './lib/raw-body-cache';
@@ -57,7 +58,13 @@ declare module 'hono' {
 export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCache: OpenApiDocCache = createOpenApiDocCache()) {
   const app = new OpenAPIHono();
   const promRegistry = new Registry();
-  const { printMetrics, registerMetrics } = prometheus({ collectDefaultMetrics: true, registry: promRegistry });
+  // @hono/prometheus 1.0 still reads the route from the request property removed in Hono 5.
+  const routeLabel = { customLabels: { route: getRequestRoute } };
+  const { printMetrics, registerMetrics } = prometheus({
+    collectDefaultMetrics: true,
+    registry: promRegistry,
+    metricOptions: { requestDuration: routeLabel, requestsTotal: routeLabel },
+  });
   // 业务/系统指标（CPU/内存/HTTP/WS/DB/Redis 等）注册到同一 Registry，由 GET /metrics 统一输出
   registerZenithMetrics(promRegistry);
 

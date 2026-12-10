@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { routePath } from 'hono/route';
 import { redactBody } from '../sanitize';
 import type { RequestSnapshot } from './types';
 
@@ -75,9 +76,10 @@ async function readRequestBody(c: Context, maxBytes: number): Promise<unknown> {
   return parseText(await c.req.raw.clone().text());
 }
 
-function redactRecord(record: Record<string, string> | null, extraKeys: readonly string[]): Record<string, string> | null {
+function redactRecord(record: Record<string, string | undefined> | null, extraKeys: readonly string[]): Record<string, string> | null {
   if (!record) return null;
-  return redactExtraKeys(redactBody(record), extraKeys) as Record<string, string>;
+  const entries = Object.entries(record).filter(([, value]) => value !== undefined);
+  return redactExtraKeys(redactBody(Object.fromEntries(entries)), extraKeys) as Record<string, string>;
 }
 
 /**
@@ -93,7 +95,7 @@ export async function snapshotRequest(
   const base: RequestSnapshot = {
     method,
     url,
-    route: c.req.routePath || null,
+    route: routePath(c) || null,
     status: options.status ?? null,
     ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || null,
     headers: pickHeaders(c.req.raw.headers),

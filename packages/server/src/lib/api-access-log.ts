@@ -7,7 +7,7 @@ import type { MemberJwtPayload } from '../middleware/member-auth';
 import type { OpenPrincipal } from '../middleware/open-gateway';
 import { clampAuditJson } from './audit-clamp';
 import { redactBody, truncateVarchar } from './sanitize';
-import { getClientIp, getPlatformVersion, resolveRequestClient } from './request-helpers';
+import { getClientIp, getPlatformVersion, getRequestRoute, resolveRequestClient } from './request-helpers';
 import { lookupIpLocation } from './ip-location';
 import { getEffectiveTenantId } from './tenant';
 import { PROCESS_HOSTNAME, PROCESS_PID } from './process-identity';
@@ -72,6 +72,7 @@ export async function captureApiAccessRequest(c: Context): Promise<{ query: Reco
   const query: Record<string, string> = {};
   let bytes = 0;
   for (const [key, value] of Object.entries(c.req.query()).slice(0, MAX_QUERY_KEYS)) {
+    if (value === undefined) continue;
     const name = key.slice(0, 128);
     const safeValue = sensitiveKey(key) ? '***' : value.slice(0, 1024);
     bytes += Buffer.byteLength(name) + Buffer.byteLength(safeValue);
@@ -88,7 +89,7 @@ export async function captureApiAccessRequest(c: Context): Promise<{ query: Reco
     if (cache?.json || cache?.text) {
       let skipPending: ReturnType<typeof setImmediate> | undefined;
       try {
-        // Hono 4.13 caches json() as text. Only parse a complete bounded cached string.
+        // Only parse a complete bounded cached string.
         const cachedJson = cache.json ?? cache.text!.then((text) => Buffer.byteLength(text) <= API_ACCESS_BODY_MAX_BYTES ? JSON.parse(text) as unknown : null);
         const parsed = await Promise.race([cachedJson, new Promise<typeof BODY_NOT_READY>((resolve) => {
           skipPending = setImmediate(() => resolve(BODY_NOT_READY));
@@ -102,11 +103,14 @@ export async function captureApiAccessRequest(c: Context): Promise<{ query: Reco
   return { query, body };
 }
 
-function loggedPath(c: Context): string {
+function loggedPath(c: Context, route: string): string {
   const limitedPath = c.get('rateLimitSafePath') as string | undefined;
   if (limitedPath) return limitedPath;
   // Tokens in path parameters are credentials too: retain their template only.
-  return Object.keys(c.req.param()).some(sensitiveKey) ? c.req.routePath || c.req.path : c.req.path;
+  for (const [, name] of route.matchAll(/\/:([^/{?]+)/g)) {
+    if (sensitiveKey(name)) return route;
+  }
+  return c.req.path;
 }
 
 export function buildApiAccessLogEntry(c: Context, snapshot: Awaited<ReturnType<typeof captureApiAccessRequest>>, startedAt: number, startedTick: number): NewApiAccessLog {
@@ -118,6 +122,7 @@ export function buildApiAccessLogEntry(c: Context, snapshot: Awaited<ReturnType<
   const client = resolveRequestClient(c.req.header('user-agent') ?? '', getPlatformVersion(c), user?.os);
   const operation = c.get('apiAccessOperation');
   const error = c.error;
+  const route = getRequestRoute(c);
   return {
     tenantId: user ? getEffectiveTenantId(user) : member?.tenantId ?? principal?.tenantId ?? device?.tenantId ?? null,
     accessorId: user ? `user:${user.userId}` : member ? `member:${member.memberId}` : principal ? `app:${principal.app.clientId}` : device ? `device:${device.id}` : null,
@@ -131,8 +136,8 @@ export function buildApiAccessLogEntry(c: Context, snapshot: Awaited<ReturnType<
     accessorType: user ? 'admin_user' : member ? 'member_user' : principal ? 'open_application' : device ? 'device_client' : 'anonymous',
     credentialType: user ? (user.authType === 'apiToken' ? 'admin_api_token' : 'admin_session') : member ? 'member_session' : principal?.channel === 'signature' ? 'open_signature' : principal ? 'open_oauth' : device ? 'device_signature' : 'none',
     method: c.req.method.slice(0, 16),
-    path: loggedPath(c).slice(0, 512),
-    routePath: truncateVarchar(c.req.routePath === '/*' ? undefined : c.req.routePath, 512),
+    path: loggedPath(c, route).slice(0, 512),
+    routePath: truncateVarchar(route === '/*' ? undefined : route, 512),
     correlationId: truncateVarchar(c.get('requestId'), 64),
     queryParams: snapshot.query,
     requestBody: snapshot.body,
