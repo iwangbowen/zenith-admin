@@ -4,7 +4,8 @@ import { config } from '../../config';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { cmsAssetVersions, cmsDeliveryRuns, cmsDeliveryStates, cmsDeployments, cmsReleaseActivations, cmsSiteGenerations, cmsSites } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
-import { persistAsyncTask } from '../../lib/task-center';
+import { currentUserOrNull } from '../../lib/context';
+import { persistAsyncTask, persistSystemAsyncTask } from '../../lib/task-center';
 import { readCmsVisibilityEpoch } from './cms-delivery-state';
 import { contentUrl } from './cms-urls';
 
@@ -86,7 +87,8 @@ export async function insertCmsDeliveryRun(tx: DbTransaction, siteId: number, in
   }).returning({ id: cmsDeliveryRuns.id });
   await tx.update(cmsDeliveryRuns).set({ status: 'superseded', error: '已被新的公开版本或验证请求替代', completedAt: new Date() }).where(and(eq(cmsDeliveryRuns.siteId, siteId), ne(cmsDeliveryRuns.id, run.id), inArray(cmsDeliveryRuns.status, ['activated', 'cache_refreshing', 'checking'])));
   await tx.insert(cmsDeliveryStates).values({ siteId, visibilityEpoch: identity.visibilityEpoch, latestRunId: run.id }).onConflictDoUpdate({ target: cmsDeliveryStates.siteId, set: { latestRunId: run.id, updatedAt: new Date() } });
-  const task = await persistAsyncTask(tx, { taskType: CMS_DELIVERY_TASK, title: `CMS 交付验证 #${run.id}`, tenantId: null, payload: { deliveryRunId: run.id, siteId }, idempotencyKey: `cms-delivery:${run.id}` });
+  const taskInput = { taskType: CMS_DELIVERY_TASK, title: `CMS 交付验证 #${run.id}`, tenantId: null, payload: { deliveryRunId: run.id, siteId }, idempotencyKey: `cms-delivery:${run.id}` };
+  const task = currentUserOrNull() ? await persistAsyncTask(tx, taskInput) : await persistSystemAsyncTask(tx, taskInput, null);
   await tx.update(cmsDeliveryRuns).set({ taskId: task.id }).where(eq(cmsDeliveryRuns.id, run.id));
   return { id: run.id, taskId: task.id };
 }

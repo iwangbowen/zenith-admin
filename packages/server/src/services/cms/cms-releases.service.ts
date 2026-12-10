@@ -15,11 +15,11 @@ import { entityMapper } from '../../lib/entity-map';
 import { currentUserOrNull, hasPermission } from '../../lib/context';
 import { listRows } from '../../lib/list-query';
 import { buildWhere, dateRangeConditions, keywordCondition } from '../../lib/where-helpers';
-import { enqueueAsyncTask, persistAsyncTask, registerTaskHandler } from '../../lib/task-center';
+import { enqueueAsyncTask, persistAsyncTask, persistSystemAsyncTask, registerTaskHandler } from '../../lib/task-center';
 import { assertSiteAccess, ensureCmsSiteExists, invalidateSiteCache } from './cms-sites.service';
 import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { invalidateCmsSiteCaches } from './cms-cache.service';
-import { applyCmsRevisionProjection, loadCmsPublishableRevision, markCmsRevisionPublished, requireCmsWorkingCopy } from './cms-content-revisions.service';
+import { applyCmsRevisionProjection, clearCmsRevisionSchedule, loadCmsPublishableRevision, loadCmsRevision, markCmsRevisionPublished, requireCmsWorkingCopy } from './cms-content-revisions.service';
 import { buildCmsReleaseCandidate, newCmsDeploymentBuildPlan } from './cms-release-build.service';
 import { dropCmsBuildStorage } from './cms-release-build-storage';
 import { cmsGenerationSchemaName, hashCmsDeploymentManifest, readCmsGenerationConfigurationRows, verifyCmsGenerationArtifacts, withCmsGenerationTransaction } from './cms-generation-storage.service';
@@ -189,7 +189,10 @@ export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: 
     if (blocking) throw new HTTPException(409, { message: blocking });
     const [deployment] = await tx.insert(cmsDeployments).values({ siteId: locked.siteId, releaseId: id, buildPlan: newCmsDeploymentBuildPlan() }).returning();
     const [updated] = await tx.update(cmsReleases).set({ status: 'building', deploymentId: deployment.id, error: null }).where(eq(cmsReleases.id, id)).returning();
-    const task = await persistAsyncTask(tx, { taskType: RELEASE_BUILD_TASK, title: `CMS 发布单：${locked.name}`, tenantId: null, payload: { siteId: locked.siteId, releaseId: id, deploymentId: deployment.id }, idempotencyKey: `cms-release:${id}:deployment:${deployment.id}` });
+    const taskInput = { taskType: RELEASE_BUILD_TASK, title: `CMS 发布单：${locked.name}`, tenantId: null, payload: { siteId: locked.siteId, releaseId: id, deploymentId: deployment.id }, idempotencyKey: `cms-release:${id}:deployment:${deployment.id}` };
+    const task = options?.skipAccessCheck
+      ? await persistSystemAsyncTask(tx, { ...taskInput, payload: { ...taskInput.payload, system: true } }, null)
+      : await persistAsyncTask(tx, taskInput);
     await tx.update(cmsDeployments).set({ taskIds: [task.id] }).where(eq(cmsDeployments.id, deployment.id));
     return { release: updated, task };
   });
@@ -249,7 +252,7 @@ export async function createCmsContentRelease(input: { contentId: number; revisi
   if (input.expectedVersion != null && working.version !== input.expectedVersion) throw new HTTPException(409, { message: '工作稿版本已变化，请刷新后重试' });
   const [pending] = await db.select().from(cmsReleases).where(and(eq(cmsReleases.siteId, revision.siteId),
     eq(cmsReleases.source, 'content'), eq(cmsReleases.autoActivate, true),
-    input.skipAccessCheck ? sql`true` : await cmsReleaseScope(revision.siteId),
+    input.skipAccessCheck ? sql`jsonb_array_length(${cmsReleases.items})=1` : await cmsReleaseScope(revision.siteId),
     inArray(cmsReleases.status, ['draft', 'building', 'ready', 'scheduled']),
     sql`${cmsReleases.items} @> ${JSON.stringify([{ contentId: input.contentId, revisionId: input.revisionId }])}::jsonb`,
   )).orderBy(desc(cmsReleases.id)).limit(1);
@@ -362,6 +365,7 @@ export async function activateCmsRelease(id: number, expectedGenerationId: numbe
       const [candidate] = await tx.select({ publishedAt: sql<Date | null>`cms_contents.published_at`.mapWith(cmsContents.publishedAt) }).from(sql.raw(`"${cmsGenerationSchemaName(deployment.id)}".cms_content_projection AS cms_contents`)).where(eq(cmsContents.id, revision.contentId)).limit(1);
       await applyCmsRevisionProjection(tx, revision, { publishedAt: candidate?.publishedAt ?? now, generationId: deployment.id });
       await markCmsRevisionPublished(tx, revision.contentId, revision.id);
+      await clearCmsRevisionSchedule(tx, revision);
     }
     if (rollback) await restoreProjection(tx, locked.siteId, deployment.id, current, []);
     else for (const item of locked.items.filter((entry) => entry.action === 'withdraw')) {
@@ -392,7 +396,8 @@ export async function activateCmsRelease(id: number, expectedGenerationId: numbe
         webhooks.push(await insertCmsContentWebhookOutbox(tx, content.status === 'published' ? 'cms.content.published' : 'cms.content.offline', content));
         await logContentOp(tx, content.id, content.status === 'published' ? 'published' : 'offlined', `${rollback ? '回滚' : '激活'}发布单 #${locked.id}，激活记录 #${activation.id}`);
         if (content.status === 'published') notifications.push(await insertCmsSubscriptionNotificationOutbox(tx, content));
-        effects.push(await persistAsyncTask(tx, { taskType: 'cms-publication-effects', title: `内容交付：${content.title}`, tenantId: null, payload: { contentId: content.id, contentVersion: content.version, activationId: activation.id, siteId: locked.siteId }, idempotencyKey: `cms-publication-effects:${activation.id}:${content.id}` }));
+        const effect = { taskType: 'cms-publication-effects', title: `内容交付：${content.title}`, tenantId: null, payload: { contentId: content.id, contentVersion: content.version, activationId: activation.id, siteId: locked.siteId }, idempotencyKey: `cms-publication-effects:${activation.id}:${content.id}` };
+        effects.push(actor ? await persistAsyncTask(tx, effect) : await persistSystemAsyncTask(tx, effect, null));
       }
     }
     const visibleIds = affectedIds.filter(contentId => nextRevisions.has(contentId));
@@ -418,9 +423,15 @@ export async function activateCmsRelease(id: number, expectedGenerationId: numbe
 
 export async function cancelCmsRelease(id: number): Promise<CmsRelease> {
   const release = await requireRelease(id);
-  const [row] = await db.update(cmsReleases).set({ status: 'cancelled' }).where(and(eq(cmsReleases.id, id), inArray(cmsReleases.status, ['draft', 'building', 'ready', 'scheduled', 'failed']))).returning();
-  if (!row) throw new HTTPException(409, { message: '已生效的发布单不能取消，请使用回滚或撤下' });
-  return mapRelease({ ...row, siteId: release.siteId });
+  return db.transaction(async tx => {
+    await acquireCmsSitePublishLock(tx, release.siteId);
+    const [row] = await tx.update(cmsReleases).set({ status: 'cancelled' }).where(and(eq(cmsReleases.id, id), inArray(cmsReleases.status, ['draft', 'building', 'ready', 'scheduled', 'failed']))).returning();
+    if (!row) throw new HTTPException(409, { message: '已生效的发布单不能取消，请使用回滚或撤下' });
+    if (row.source === 'content') {
+      for (const item of row.items) if (item.revisionId) await clearCmsRevisionSchedule(tx, await loadCmsRevision(tx, item.revisionId));
+    }
+    return mapRelease(row);
+  });
 }
 
 export async function suppressCmsContent(contentId: number, reason: string, suppressed: boolean): Promise<void> {
@@ -463,7 +474,7 @@ export async function activateScheduledCmsReleases(): Promise<number> {
       }
       await activateCmsRelease(row.id, row.baseGenerationId, false, undefined, { skipAccessCheck: true }); activated++;
     }
-    catch (error) { await db.update(cmsReleases).set({ status: 'failed', error: error instanceof Error ? error.message : String(error) }).where(and(eq(cmsReleases.id, row.id), eq(cmsReleases.status, 'scheduled'))); }
+    catch (error) { await db.update(cmsReleases).set({ status: 'failed', error: error instanceof Error ? error.message : String(error) }).where(and(eq(cmsReleases.id, row.id), inArray(cmsReleases.status, ['scheduled', 'draft']))); }
   }
   return activated;
 }
@@ -472,8 +483,10 @@ export function registerCmsReleaseTaskHandler(): void {
   registerTaskHandler({ taskType: RELEASE_BUILD_TASK, title: 'CMS 发布单构建', module: 'CMS内容管理', allowConcurrent: true, maxAttempts: 3, retryDelayMs: 5000, affinity: 'node',
     async run(ctx) {
       const releaseId = Number(ctx.payload.releaseId); const deploymentId = Number(ctx.payload.deploymentId);
-      // 系统创建的构建任务（定时发布/工作流回调）无还原登录主体：权限已在创建环节校验，跳过访问范围校验
-      const skipAccessCheck = !currentUserOrNull();
+      const [owner] = await db.select({ taskIds: cmsDeployments.taskIds }).from(cmsDeployments).where(and(eq(cmsDeployments.id, deploymentId), eq(cmsDeployments.releaseId, releaseId))).limit(1);
+      if (!owner?.taskIds.includes(ctx.taskId)) return { skipped: true };
+      // Only a task explicitly persisted for a system-approved release uses the scheduled execution path.
+      const skipAccessCheck = ctx.payload.system === true && !currentUserOrNull();
       const release = await requireRelease(releaseId, { skipAccessCheck });
       if (release.deploymentId !== deploymentId || !['building', 'failed', 'ready', 'scheduled'].includes(release.status)) return { skipped: true };
       try {

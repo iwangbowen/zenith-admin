@@ -124,6 +124,17 @@ export async function markCmsRevisionPublished(tx: DbTransaction, contentId: num
   }).where(eq(cmsContentWorkingCopies.contentId, contentId));
 }
 
+/** Consume only the plan belonging to this approved revision; later draft edits keep their own schedule. */
+export async function clearCmsRevisionSchedule(tx: DbTransaction, revision: Pick<CmsContentRevisionRow, 'id' | 'contentId' | 'snapshot'>): Promise<void> {
+  const scheduledAt = revision.snapshot.scheduledAt;
+  if (!scheduledAt) return;
+  await tx.update(cmsContentWorkingCopies).set({
+    snapshot: sql`jsonb_set(${cmsContentWorkingCopies.snapshot}, '{scheduledAt}', 'null'::jsonb)`,
+    version: sql`${cmsContentWorkingCopies.version} + 1`,
+  }).where(and(eq(cmsContentWorkingCopies.contentId, revision.contentId), eq(cmsContentWorkingCopies.approvedRevisionId, revision.id),
+    sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt'=${scheduledAt}`));
+}
+
 /** Trusted import/collection/member/distribution boundaries still carry a captured CAS token. */
 export async function writeCmsSystemWorkingCopy(tx: DbTransaction, identity: CmsContentRow, patch: Record<string, unknown>, expectedVersion: number) {
   const working = await requireCmsWorkingCopy(tx, identity.id, true);

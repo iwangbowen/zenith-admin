@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { JOB_MONITOR_SCHEDULE_GRACE_MS, type JobStuckItem } from '@zenith/shared/platform';
 import { db } from '../../db';
-import { cmsContents, cmsContentWorkingCopies, cmsContentRevisions } from '../../db/schema';
+import { cmsContents, cmsContentWorkingCopies, cmsContentRevisions, cmsReleases } from '../../db/schema';
 import { config } from '../../config';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
@@ -26,7 +26,11 @@ export function cmsContentScheduledDueCondition(asOf: Date) {
     sql`${cmsContentRevisions.snapshot}->>'scheduledAt' is not null`,
     sql`${cmsContentScheduledTime()} <= ${asOf.toISOString()}::timestamptz`,
     sql`${cmsContentWorkingCopies.publishedRevisionId} is distinct from ${cmsContentRevisions.id}`,
-    isNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt),
+    sql`${cmsContentWorkingCopies.snapshot}->>'scheduledAt' = ${cmsContentRevisions.snapshot}->>'scheduledAt'`,
+    isNull(cmsContents.deletedAt), isNull(cmsContents.lockedAt), isNull(cmsContents.archivedAt),
+    // Once a release owns the revision, its own state machine owns retries and cancellation.
+    sql`not exists (select 1 from ${cmsReleases} where ${cmsReleases.siteId}=${cmsContents.siteId}
+      and ${cmsReleases.items} @> jsonb_build_array(jsonb_build_object('contentId',${cmsContents.id},'revisionId',${cmsContentRevisions.id},'action','publish')))`,
   );
 }
 

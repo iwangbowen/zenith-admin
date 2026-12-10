@@ -8,8 +8,8 @@ import { withDbExecutor } from '../../db';
 import { runWithCurrentUser } from '../../lib/context';
 import { createCmsContent, updateCmsContent } from './cms-contents-write.service';
 import { getCmsContent, listCmsContents } from './cms-contents-query.service';
-import { freezeCmsContentRevision, markCmsRevisionPublished, requireCmsWorkingCopy } from './cms-content-revisions.service';
-import { cmsContentContract } from '@zenith/shared/cms';
+import { clearCmsRevisionSchedule, freezeCmsContentRevision, markCmsRevisionPublished, requireCmsWorkingCopy } from './cms-content-revisions.service';
+import { cmsContentContract, cmsContentRevisionSnapshotSchema } from '@zenith/shared/cms';
 
 const connection = process.env.TEST_DATABASE_URL;
 const client = connection ? createPgClient(connection, { max: 1, onnotice: () => undefined }) : null;
@@ -43,5 +43,27 @@ describe.skipIf(!connection)('CMS work/publication comparison PostgreSQL lifecyc
         expect(restored.hasUnpublishedChanges).toBe(false);
       }); throw rollback;
     })); } catch (error) { if (error !== rollback) throw error; }
+  }, 30_000);
+  it('consumes a matching approved schedule once and preserves a newer working-copy schedule', async () => {
+    const target = new URL(connection!);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.pathname !== '/zenith_review') throw new Error('Requires disposable local zenith_review database');
+    const testDb = drizzle(client!, { schema, casing: 'snake_case' }); const rollback = new Error('rollback');
+    try { await testDb.transaction(async tx => {
+      const [site] = await tx.insert(schema.cmsSites).values({ name: 'QA schedule', code: `qa-schedule-${randomUUID().slice(0, 8)}` }).returning();
+      const [channel] = await tx.insert(schema.cmsChannels).values({ siteId: site.id, name: 'News', code: 'news', slug: 'news', path: 'news' }).returning();
+      const [content] = await tx.insert(schema.cmsContents).values({ siteId: site.id, channelId: channel.id, title: 'Scheduled' }).returning();
+      const snapshot = cmsContentRevisionSnapshotSchema.parse({ channelId: channel.id, title: 'Scheduled', scheduledAt: '2026-12-31 09:00:00' });
+      const [revision] = await tx.insert(schema.cmsContentRevisions).values({ contentId: content.id, version: 1, sourceVersion: 1, kind: 'publication', hash: 'fixture', title: 'Scheduled', snapshot }).returning();
+      await tx.insert(schema.cmsContentWorkingCopies).values({ contentId: content.id, snapshot, approvedRevisionId: revision.id });
+      await clearCmsRevisionSchedule(tx, revision);
+      await clearCmsRevisionSchedule(tx, revision);
+      const completed = await requireCmsWorkingCopy(tx, content.id);
+      expect(completed.snapshot.scheduledAt).toBeNull();
+      expect(completed.version).toBe(2);
+      await tx.update(schema.cmsContentWorkingCopies).set({ snapshot: { ...snapshot, scheduledAt: '2027-01-01 09:00:00' } }).where(eq(schema.cmsContentWorkingCopies.contentId, content.id));
+      await clearCmsRevisionSchedule(tx, revision);
+      expect((await requireCmsWorkingCopy(tx, content.id)).snapshot.scheduledAt).toBe('2027-01-01 09:00:00');
+      throw rollback;
+    }); } catch (error) { if (error !== rollback) throw error; }
   }, 30_000);
 });

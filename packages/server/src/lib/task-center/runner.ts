@@ -15,7 +15,7 @@ import { ensureLocalNodeQueue, getSystemJobState, isQueueNotFoundError, register
 import { asyncTaskDispatchOptions, dispatchNeedsReplacement } from './dispatch-policy';
 import { PROCESS_ID } from '../process-identity';
 import { captureException } from '../error-tracking/reporter';
-import { currentUser, currentUserOrNull, runWithCurrentUser, currentCorrelationId, runWithCorrelationId, currentParentRef, runWithParentRef } from '../context';
+import { currentUser, runWithCurrentUser, currentCorrelationId, runWithCorrelationId, currentParentRef, runWithParentRef } from '../context';
 import { exactTenantCondition, getCreateTenantId } from '../tenant';
 import { buildWhere, nullableEq } from '../where-helpers';
 import type { JwtPayload } from '../../middleware/auth';
@@ -89,23 +89,11 @@ export async function submitAsyncTask(input: SubmitAsyncTaskInput): Promise<Asyn
   return row;
 }
 
-/**
- * 解析任务提交主体：有登录用户时按用户归属；无登录态的系统上下文（定时扫描、工作流回调等）
- * 若调用方已显式给出 tenantId（含 null），按系统主体（createdBy=null）提交，保持原有抛错边界不变。
- */
-function resolveTaskSubmitPrincipal(input: SubmitAsyncTaskInput): { userId: number | null; tenantId: number | null } {
-  if (input.subjectRefs?.length && input.tenantId === undefined) throw new Error('Task subjects require their business tenant');
-  const user = currentUserOrNull();
-  if (!user) {
-    if (input.tenantId === undefined) return { userId: currentUser().userId, tenantId: null };
-    return { userId: null, tenantId: input.tenantId };
-  }
-  return { userId: user.userId, tenantId: input.tenantId !== undefined ? input.tenantId : getCreateTenantId(user) };
-}
-
 /** Transactional submit result for callers that must atomically attach domain references. */
 export async function persistAsyncTaskWithResult(executor: DbTransaction, input: SubmitAsyncTaskInput): Promise<{ row: AsyncTaskRow; created: boolean }> {
-  return persistTaskForPrincipalWithResult(executor, input, resolveTaskSubmitPrincipal(input));
+  const user = currentUser();
+  if (input.subjectRefs?.length && input.tenantId === undefined) throw new Error('Task subjects require their business tenant');
+  return persistTaskForPrincipalWithResult(executor, input, { userId: user.userId, tenantId: input.tenantId !== undefined ? input.tenantId : getCreateTenantId(user) });
 }
 
 /** 事务内入口：全部读取和写入共用 tx，调用方提交后再投递。 */
@@ -113,7 +101,7 @@ export async function persistAsyncTask(
   executor: DbTransaction,
   input: SubmitAsyncTaskInput,
 ): Promise<AsyncTaskRow> {
-  return (await persistTaskForPrincipalWithResult(executor, input, resolveTaskSubmitPrincipal(input))).row;
+  return (await persistAsyncTaskWithResult(executor, input)).row;
 }
 
 /** Periodic business scanners submit jobs with an explicit tenant and system actor. */

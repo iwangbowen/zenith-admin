@@ -58,9 +58,10 @@ describe.skipIf(process.env.RUN_JOB_MONITOR_DB_TESTS !== '1')('remaining schedul
         select id from cms_releases where ${cmsReleaseDueCondition(grace)} order by id`);
       expect(rows.map(row => row.id)).toEqual([1]);
       const contentRows = await executor.execute<{ id: number }>(sql`
-        with cms_contents(id,deleted_at,locked_at) as (values (1,null::timestamptz,null::timestamptz),(2,null,null),(3,now(),null),(4,null,now()),(5,null,null),(6,null,null)),
-        cms_content_working_copies(content_id,approved_revision_id,published_revision_id) as (values (1,11,null::int),(2,12,12),(3,13,null),(4,14,null),(5,15,null),(6,16,null)),
-        cms_content_revisions(id,snapshot) as (values (11,'{"scheduledAt":"2026-10-03 15:50:00"}'::jsonb),(12,'{"scheduledAt":"2026-10-03 15:50:00"}'),(13,'{"scheduledAt":"2026-10-03 15:50:00"}'),(14,'{"scheduledAt":"2026-10-03 15:50:00"}'),(15,'{"scheduledAt":"2026-10-03 16:01:00"}'),(16,'{}'))
+        with cms_contents(id,site_id,deleted_at,locked_at,archived_at) as (values (1,1,null::timestamptz,null::timestamptz,null::timestamptz),(2,1,null,null,null),(3,1,now(),null,null),(4,1,null,now(),null),(5,1,null,null,null),(6,1,null,null,null),(7,1,null,null,null),(8,1,null,null,null)),
+        cms_content_revisions(id,snapshot) as (values (11,'{"scheduledAt":"2026-10-03 15:50:00"}'::jsonb),(12,'{"scheduledAt":"2026-10-03 15:50:00"}'),(13,'{"scheduledAt":"2026-10-03 15:50:00"}'),(14,'{"scheduledAt":"2026-10-03 15:50:00"}'),(15,'{"scheduledAt":"2026-10-03 16:01:00"}'),(16,'{}'),(17,'{"scheduledAt":"2026-10-03 15:50:00"}'),(18,'{"scheduledAt":"2026-10-03 15:50:00"}')),
+        cms_content_working_copies as (select id-10 as content_id,id as approved_revision_id,case when id=12 then id else null end as published_revision_id,case when id=18 then '{}'::jsonb else snapshot end as snapshot from cms_content_revisions),
+        cms_releases(site_id,items) as (values (1,'[{"contentId":7,"revisionId":17,"action":"publish"}]'::jsonb))
         select cms_contents.id from cms_content_working_copies inner join cms_contents on cms_contents.id=cms_content_working_copies.content_id
         inner join cms_content_revisions on cms_content_revisions.id=cms_content_working_copies.approved_revision_id where ${cmsContentScheduledDueCondition(grace)} order by cms_contents.id
       `);

@@ -392,7 +392,8 @@ export async function prepareCmsContentPublication(id: number, options?: Publish
 export async function publishCmsContent(id: number, options?: PublishCmsContentOptions) {
   const prepared = await prepareCmsContentPublication(id, options);
   const { createCmsContentRelease } = await import('./cms-releases.service');
-  await createCmsContentRelease({ contentId: id, revisionId: prepared.revisionId, expectedVersion: prepared.version, skipAccessCheck: options?.skipAccessCheck });
+  await createCmsContentRelease({ contentId: id, revisionId: prepared.revisionId, expectedVersion: prepared.version,
+    skipAccessCheck: options?.fromWorkflow === true || (options?.skipAccessCheck === true && options.scheduledAtBefore !== undefined) });
   return getCmsContent(id, { skipAccessCheck: options?.skipAccessCheck });
 }
 
