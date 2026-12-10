@@ -4,6 +4,21 @@
 
 ---
 
+## v3.76.0 - 2026-12-10
+
+### Changed
+
+#### 依赖升级
+
+- 根目录与全部工作区的直接依赖统一升级至 npm registry 最新版本（51 项声明），包括 Hono 5.0.1、Mastra Core 1.89.0、Vite 8.4.2、File Viewer 3.4.0 与 Electron 45.7.0，并同步更新 `package-lock.json` 与 MSW Service Worker。
+
+### Fixed
+
+#### Hono 5 适配
+
+- 适配 Hono 5 路由索引恢复与 `Context.json` getter 变化：契约路由在当前请求上下文上覆盖脱敏响应、访问日志与 Prometheus 指标使用匹配到的端点模板，修复登录等接口在 Hono 5 下返回 500 的问题，并补充带兜底路由的回归用例。
+- 浏览器构建复用 Acorn 的 ESM 入口，避免 MDX 与 `acorn-jsx` 同时带入 ESM / CommonJS 两份实现，后台入口 JS 总量（45.96 MiB）回到 46 MiB 预算内。
+
 ## v3.75.0 - 2026-12-10
 
 ### Added
