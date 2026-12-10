@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Popover, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Popover, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import MonthCalendar from '@/components/MonthCalendar';
 import { useCmsContentCalendar } from '@/hooks/queries/cms-contents';
@@ -8,7 +8,7 @@ import type { CmsContentCalendarDay, CmsContentCalendarEventKind } from '@zenith
 
 const { Text } = Typography;
 
-/** 事件类型的展示顺序与样式（图例、格子徽标、悬浮列表共用一处） */
+/** 事件类型的展示顺序与样式（图例、格子徽标、当天明细共用一处） */
 const EVENT_KINDS: { kind: CmsContentCalendarEventKind; label: string; color: TagColor; dot: string }[] = [
   { kind: 'published', label: '已发布', color: 'green', dot: 'var(--semi-color-success)' },
   { kind: 'scheduled', label: '计划发布', color: 'blue', dot: 'var(--semi-color-primary)' },
@@ -19,7 +19,7 @@ const EVENT_KINDS: { kind: CmsContentCalendarEventKind; label: string; color: Ta
 const kindMeta = (kind: CmsContentCalendarEventKind) => EVENT_KINDS.find((entry) => entry.kind === kind);
 
 /**
- * 内容日历：月视图格子显示当日事件数量，悬浮格子列出当天明细，点击标题进编辑页。
+ * 内容日历：月视图格子显示当日事件数量，点击数量查看当天明细。
  *
  * 口径 = 实际发布时间（`cms_contents.published_at`）+ 稿件上的三类日程（计划发布 / 审稿截止 / 过期下线）。
  * 直接发布的内容没有计划发布时间，只有实际发布时间，所以「今天发布了什么」在日历里以已发布事件呈现。
@@ -42,9 +42,9 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
           {day.items.map((item) => (
             <div key={`${item.kind}-${item.contentId}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Tag color={kindMeta(item.kind)?.color} size="small">{kindMeta(item.kind)?.label}</Tag>
-              <Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }} onClick={() => onOpen(item.contentId)}>
-                {item.title || `#${item.contentId}`}
-              </Text>
+              <Button theme="borderless" size="small" onClick={() => onOpen(item.contentId)}>
+                <Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: 160 }}>{item.title || `#${item.contentId}`}</Text>
+              </Button>
             </div>
           ))}
         </div>
@@ -68,15 +68,17 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
         <MonthCalendar
           month={month}
           onMonthChange={setMonth}
-          hint="格子显示当日件数，悬浮查看明细；点击标题进入编辑页。"
+          hint="点击当日数量查看明细，选中标题进入编辑页。"
           height={520}
           dateGridRender={(_, date) => {
             const day = dayMap.get(dayjs(date).format('YYYY-MM-DD'));
             if (!day) return null;
+            const summary = EVENT_KINDS.filter(item => day.counts[item.kind] > 0);
             return (
-              <Popover content={renderDayDetail(day)} trigger="hover" position="top" showArrow>
-                <div style={{ position: 'absolute', bottom: 6, left: 4, right: 4, display: 'flex', flexWrap: 'wrap', gap: 4, cursor: 'pointer' }}>
-                  {EVENT_KINDS.filter((item) => day.counts[item.kind] > 0).map((item) => (
+              <Popover content={renderDayDetail(day)} trigger="click" position="top" showArrow>
+                <button type="button" aria-label={`${day.date} ${summary.map(item => `${item.label} ${day.counts[item.kind]} 项`).join('，')}`}
+                  style={{ position: 'absolute', bottom: 6, left: 4, right: 4, display: 'flex', flexWrap: 'wrap', gap: 4, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }}>
+                  {summary.map((item) => (
                     <span
                       key={item.kind}
                       style={{
@@ -95,7 +97,7 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
                       {day.counts[item.kind]}
                     </span>
                   ))}
-                </div>
+                </button>
               </Popover>
             );
           }}

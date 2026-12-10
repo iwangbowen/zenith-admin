@@ -294,7 +294,7 @@
 
 ### 内容日历
 
-内容管理页的「内容日历」Tab 是月视图：格子显示当日事件件数，悬浮列出当天明细并可点击进编辑页。数据来自按月聚合接口 `GET /api/cms/contents/calendar?siteId=&month=`（不翻页，`counts` 是精确值，明细每天最多 20 条）。
+内容管理页的「内容日历」Tab 是月视图。点击当日件数展开明细，选中标题打开编辑页。数据来自按月聚合接口 `GET /api/cms/contents/calendar?siteId=&month=`（不翻页，`counts` 是精确值，明细每天最多 20 条）。
 
 事件口径分两类，缺一不可：
 
