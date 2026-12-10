@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { REPORTED_CLIENT_LABEL_MAX_LENGTH } from '@zenith/shared/core';
-import { getClientInfo, getClientIp, parseUserAgent, resolveReportedClient, resolveRequestClient } from './request-helpers';
+import { getClientInfo, getClientIp, getRequestRoute, parseUserAgent, resolveReportedClient, resolveRequestClient } from './request-helpers';
 import { config } from '../config';
 
 async function ipFor(headers: Record<string, string>): Promise<string> {
@@ -91,6 +91,32 @@ describe('getClientInfo', () => {
     config.trustedProxyCidrs.splice(0, config.trustedProxyCidrs.length, '127.0.0.1/32');
     const { ip } = await infoFor({ 'x-forwarded-for': 'a'.repeat(200) });
     expect(ip.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe('getRequestRoute', () => {
+  it('resolves the endpoint template after middleware next() in Hono 5', async () => {
+    let route = '';
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      await next();
+      route = getRequestRoute(c);
+    });
+    app.get('/api/probe/:id', (c) => c.json({ ok: true }));
+    await app.request('/api/probe/7');
+    expect(route).toBe('/api/probe/:id');
+  });
+
+  it('keeps the CMS catch-all as a stable low-cardinality route', async () => {
+    let route = '';
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      await next();
+      route = getRequestRoute(c);
+    });
+    app.get('*', (c) => c.text(c.req.path));
+    await app.request('/news/2026/hello');
+    expect(route).toBe('/*');
   });
 });
 

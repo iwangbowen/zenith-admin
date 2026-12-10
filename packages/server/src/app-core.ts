@@ -7,7 +7,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { cors } from 'hono/cors';
 import { timing } from 'hono/timing';
-import { httpInstrumentationMiddleware } from '@hono/otel';
 import { prometheus } from '@hono/prometheus';
 import { compress } from 'hono/compress';
 import { secureHeaders } from 'hono/secure-headers';
@@ -33,6 +32,7 @@ import { OAuth2Error, oauth2ErrorBody } from './lib/oauth2-error';
 import { SessionRevokedException, sessionRevokedBody } from './lib/session-liveness';
 import { registerZenithMetrics } from './lib/prometheus-metrics';
 import { getRequestRoute } from './lib/request-helpers';
+import { createHttpInstrumentationMiddleware } from './lib/otel-http';
 import { httpMetricsMiddleware } from './middleware/http-metrics';
 import { httpLoggerMiddleware } from './middleware/http-logger';
 import { captureRawBody, captureRequestBody } from './lib/raw-body-cache';
@@ -72,15 +72,7 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   // 监控页指标采集（自带的轻量收集器，独立于 Prometheus）
   app.use('*', httpMetricsMiddleware);
   if (config.otel.enabled) {
-    app.use(
-      '*',
-      httpInstrumentationMiddleware({
-        serviceName: config.otel.serviceName,
-        serviceVersion: config.otel.serviceVersion,
-        captureRequestHeaders: ['x-request-id', 'user-agent'],
-        captureResponseHeaders: ['x-request-id'],
-      }),
-    );
+    app.use('*', createHttpInstrumentationMiddleware());
   }
   app.use('*', requestId());
   // AsyncLocalStorage 上下文（允许 currentUser()/getCtx() 在辅助函数中零参取值）

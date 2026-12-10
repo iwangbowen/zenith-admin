@@ -19,7 +19,8 @@ export function getRequestRoute(c: Context): string {
     const { path } = routes[index];
     if (path !== '/*' && path !== '*') return path;
   }
-  return routes.at(-1)?.path ?? '';
+  const fallback = routes.at(-1)?.path;
+  return fallback === '*' ? '/*' : fallback ?? '';
 }
 
 /**
