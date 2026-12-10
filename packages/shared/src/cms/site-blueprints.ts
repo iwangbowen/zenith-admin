@@ -41,12 +41,16 @@ export function buildCmsSiteBlueprint(input: CmsSiteBlueprintInput) {
   };
 }
 
-export function remapCmsSiteComposition(settings: Record<string, unknown>, channels: ReadonlyMap<number, number>, models: ReadonlyMap<number, number>) {
+export function remapCmsSiteComposition(settings: Record<string, unknown>, channels: ReadonlyMap<number, number>, models: ReadonlyMap<number, number>, collections: ReadonlyMap<number, number> = new Map()) {
   const output = structuredClone(settings);
   const config = output.themeConfig as Record<string, unknown> | undefined;
   if (!config) return output;
   const mapped = (map: ReadonlyMap<number, number>, id: number, label: string) => { const next = map.get(id); if (!next) throw new Error(`${label}没有随配置包提供`); return next; };
-  if (Array.isArray(config.homeSections)) config.homeSections = config.homeSections.map((row: CmsHomeSection) => ({ ...row, channelId: row.channelId == null ? null : mapped(channels, row.channelId, '首页栏目') }));
+  if (Array.isArray(config.homeSections)) config.homeSections = config.homeSections.map((row: CmsHomeSection) => ({
+    ...row,
+    channelId: row.channelId == null ? null : mapped(channels, row.channelId, '首页栏目'),
+    ...(row.collectionId != null ? { collectionId: mapped(collections, row.collectionId, '首页内容集合') } : {}),
+  }));
   if (Array.isArray(config.modelDisplays)) config.modelDisplays = config.modelDisplays.map((row: CmsModelDisplay) => ({ ...row, modelId: mapped(models, row.modelId, '展示模型') }));
   return output;
 }

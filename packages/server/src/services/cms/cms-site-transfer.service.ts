@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
 import {
   cmsSites, cmsChannels, cmsContents, cmsTags, cmsContentTags, cmsContentChannels, cmsContentRelations,
+  cmsVocabularies, cmsContentCollections, cmsContentCollectionVersions,
   cmsFriendLinkGroups, cmsFriendLinks, cmsRedirects, cmsLinkWords, cmsAdSlots, cmsAds, cmsForms, cmsPages,
   cmsResourceFolders, cmsResources,
   cmsModels, cmsModelFields,
@@ -21,7 +22,7 @@ import { ensureCmsSiteExists, assertSiteAccess, invalidateSiteCache } from './cm
 import { isCmsPlatformAdmin } from './cms-access';
 import { normalizeNewCmsSiteSettings, redactCmsSiteSettings } from './cms-site-settings';
 import { sanitizeCmsHtml } from './cms-html-sanitizer';
-import { CMS_SECRET_MASK, cmsPagePathSchema, cmsSlugRegex, cmsStaticPathSchema, cmsWidgetDataSchema, createCmsFormSchema, createCmsInteractionSchema, isValidCmsAssetUrl, isValidCmsLink, parseCmsLink, remapCmsEntityLink } from '@zenith/shared/cms';
+import { CMS_SECRET_MASK, cmsPagePathSchema, cmsSlugRegex, cmsStaticPathSchema, cmsWidgetDataSchema, cmsCollectionDefinitionSchema, createCmsCollectionSchema, createCmsFormSchema, createCmsInteractionSchema, createCmsTagSchema, createCmsVocabularySchema, inspectCmsTermHierarchy, isValidCmsAssetUrl, isValidCmsLink, parseCmsLink, remapCmsEntityLink } from '@zenith/shared/cms';
 import type { CmsPageBlock, CmsWidgetData } from '@zenith/shared/cms';
 import { parseCmsImportSiteCode } from './cms-import-security';
 import { currentUser } from '../../lib/context';
@@ -38,6 +39,7 @@ import { invalidateLinkWordCache } from './cms-link-words.service';
 import { enqueueCmsPublishOutboxes, insertCmsSiteRefsRebuildOutbox } from './cms-publish-outbox.service';
 import { isThemeRegistered } from '../../cms/themes/registry';
 import { assertSiteTemplateSettings, assertSiteThemeConfig, assertTemplateName } from './cms-template-refs.service';
+import { validateCmsCollectionDefinition } from './cms-content-collections.service';
 
 /**
  * 站点导入导出（P5 企业级治理）：整站结构与内容打包为 JSON，用于备份迁移 / 环境同步。
@@ -73,9 +75,11 @@ export async function exportCmsSite(siteId: number) {
   await assertAllCmsSiteChannelsAccess(siteId);
   const site = await ensureCmsSiteExists(siteId);
 
-  const [channels, tags, contents, friendLinkGroups, friendLinks, redirects, linkWords, adSlots, forms, interactions, pages, widgets, widgetSlots, resourceFolders, resources, models] = await Promise.all([
+  const [channels, tags, vocabularies, collections, contents, friendLinkGroups, friendLinks, redirects, linkWords, adSlots, forms, interactions, pages, widgets, widgetSlots, resourceFolders, resources, models] = await Promise.all([
     db.select().from(cmsChannels).where(eq(cmsChannels.siteId, siteId)),
     db.select().from(cmsTags).where(eq(cmsTags.siteId, siteId)),
+    db.select().from(cmsVocabularies).where(eq(cmsVocabularies.siteId, siteId)),
+    db.select().from(cmsContentCollections).where(eq(cmsContentCollections.siteId, siteId)),
     // 回收站内容不导出；归档内容保留
     db.select().from(cmsContents).where(and(eq(cmsContents.siteId, siteId), isNull(cmsContents.deletedAt))),
     db.select().from(cmsFriendLinkGroups).where(eq(cmsFriendLinkGroups.siteId, siteId)),
@@ -150,6 +154,8 @@ export async function exportCmsSite(siteId: number) {
     modelFields: modelFields.map((r) => exportRow(r)),
     channels: channels.map((r) => exportRow(r, ['siteId'])),
     tags: tags.map((r) => exportRow(r, ['siteId', 'contentCount'])),
+    vocabularies: vocabularies.map((r) => exportRow(r, ['siteId'])),
+    collections: collections.map((r) => exportRow(r, ['siteId', 'version'])),
     contents: exportedContents,
     contentTags: contentTags.map((r) => ({ contentId: r.contentId, tagId: r.tagId })),
     contentChannels: contentChannels.map((r) => ({ contentId: r.contentId, channelId: r.channelId })),
@@ -293,6 +299,7 @@ function remapImportedWidgetBlocks(
   value: unknown,
   widgetIdMap: ReadonlyMap<number, number>,
   channelIdMap: ReadonlyMap<number, number>,
+  collectionIdMap: ReadonlyMap<number, number>,
 ): CmsPageBlock[] {
   if (value == null) return [];
   if (!Array.isArray(value)) {
@@ -313,10 +320,12 @@ function remapImportedWidgetBlocks(
     // content-list blocks may still carry a numeric channelId.  Keep the block
     // only when the referenced channel was imported; an invalid reference must
     // not silently point at an unrelated channel in the destination site.
-    if (props.channelId == null || props.channelId === '') return [raw];
-    const mappedChannel = channelIdMap.get(Number(props.channelId));
-    if (!mappedChannel) throw new HTTPException(400, { message: `页面区块 ${String(block.id)} 引用的栏目未随包提供` });
-    return [{ ...block, props: { ...props, channelId: mappedChannel } }];
+    const label = `页面区块 ${String(block.id)}`;
+    return [{ ...block, props: {
+      ...props,
+      ...(props.channelId == null || props.channelId === '' ? {} : { channelId: requireMappedId(channelIdMap, props.channelId, `${label} 栏目`) }),
+      ...(props.collectionId == null ? {} : { collectionId: requireMappedId(collectionIdMap, props.collectionId, `${label} 内容集合`) }),
+    } }];
   });
   return sanitizeCmsPageBlocks(blocks);
 }
@@ -511,7 +520,7 @@ export async function importCmsSite(payload: unknown, options: { blueprint?: boo
     throw new HTTPException(400, { message: '导入文件格式不正确或版本不兼容' });
   }
   const packageArrays = [
-    'resourceFolders', 'resources', 'models', 'modelFields', 'channels', 'tags', 'contents',
+    'resourceFolders', 'resources', 'models', 'modelFields', 'channels', 'tags', 'vocabularies', 'collections', 'contents',
     'contentTags', 'contentChannels', 'contentRelations', 'friendLinkGroups', 'friendLinks',
     'redirects', 'linkWords', 'adSlots', 'ads', 'forms', 'interactions', 'interactionQuestions',
     'pages', 'widgets', 'widgetSlots',
@@ -785,18 +794,34 @@ export async function importCmsSite(payload: unknown, options: { blueprint?: boo
       throw new HTTPException(400, { message: '导入栏目树包含缺失父节点或循环引用' });
     }
 
-    // 3. 标签
+    // 3. 词表和标签。先固定所有来源关系，再创建目标 ID。
+    const vocabularyIdMap = new Map<number, number>();
+    const vocabularySourceIds = new Set<number>();
+    for (const row of data.vocabularies ?? []) {
+      const id = requireSourceId(row.id, '词表 id', vocabularySourceIds);
+      const input = createCmsVocabularySchema.safeParse({ ...row, siteId });
+      if (!input.success) throw new HTTPException(400, { message: `词表 #${id} 格式无效：${input.error.issues[0]?.message}` });
+      const [created] = await tx.insert(cmsVocabularies).values({ ...input.data, modelIds: input.data.modelIds.map(modelId => requireMappedId(modelIdMap, modelId, '词表模型')) }).returning({ id: cmsVocabularies.id });
+      vocabularyIdMap.set(id, created.id);
+    }
     const tagIdMap = new Map<number, number>();
     const tagSourceIds = new Set<number>();
-    for (const tag of (data.tags ?? []) as PlainRow[]) {
+    const tags = new Map((data.tags ?? []).map(tag => {
       const oldId = requireSourceId(tag.id, '标签 id', tagSourceIds);
-      const [created] = await tx.insert(cmsTags).values({
-        siteId,
-        name: str(tag.name) ?? `tag-${oldId}`,
-        slug: requireCmsSlug(tag.slug, `标签 #${oldId} slug`),
-        groupName: str(tag.groupName),
-      }).returning({ id: cmsTags.id });
+      const parsed = createCmsTagSchema.safeParse({ ...tag, siteId });
+      if (!parsed.success) throw new HTTPException(400, { message: `标签 #${oldId} 格式无效：${parsed.error.issues[0]?.message}` });
+      return [oldId, { ...parsed.data, id: oldId, slug: requireCmsSlug(parsed.data.slug, `标签 #${oldId} slug`) }];
+    }));
+    for (const [oldId, tag] of tags) {
+      const issue = await inspectCmsTermHierarchy(siteId, tag, oldId, async id => tags.get(id));
+      if (issue) throw new HTTPException(400, { message: `标签 #${oldId}：${issue}` });
+      const { id: _id, parentId: _parentId, vocabularyId, ...values } = tag;
+      const [created] = await tx.insert(cmsTags).values({ ...values, vocabularyId: vocabularyId == null ? null : requireMappedId(vocabularyIdMap, vocabularyId, '标签词表') }).returning({ id: cmsTags.id });
       tagIdMap.set(oldId, created.id);
+    }
+    for (const [oldId, tag] of tags) {
+      if (tag.parentId == null) continue;
+      await tx.update(cmsTags).set({ parentId: requireMappedId(tagIdMap, tag.parentId, '父词条') }).where(eq(cmsTags.id, requireMappedId(tagIdMap, oldId, '词条')));
     }
 
     // 4. 内容（searchVector 重建；发布/排期/归档状态统一降级为草稿）
@@ -894,12 +919,32 @@ export async function importCmsSite(payload: unknown, options: { blueprint?: boo
     // source-site numeric ID.
     data = remapImportedEntityLinks(data, contentIdMap, channelIdMap) as Partial<CmsSiteExportPackage>;
 
+    const collectionIdMap = new Map<number, number>();
+    const collectionSourceIds = new Set<number>();
+    for (const row of data.collections ?? []) {
+      const id = requireSourceId(row.id, '内容集合 id', collectionSourceIds);
+      const parsed = createCmsCollectionSchema.safeParse({ ...row, siteId });
+      if (!parsed.success) throw new HTTPException(400, { message: `内容集合 #${id} 格式无效：${parsed.error.issues[0]?.message}` });
+      const source = parsed.data.definition;
+      const definition = cmsCollectionDefinitionSchema.parse({ ...source, modelVersionId: null,
+        modelId: source.modelId == null ? null : requireMappedId(modelIdMap, source.modelId, '集合模型'),
+        channelIds: source.channelIds.map(id => requireMappedId(channelIdMap, id, '集合栏目')),
+        tagIds: source.tagIds.map(id => requireMappedId(tagIdMap, id, '集合词条')),
+        pinnedIds: source.pinnedIds.map(id => requireMappedId(contentIdMap, id, '集合固定内容')),
+        excludedIds: source.excludedIds.map(id => requireMappedId(contentIdMap, id, '集合排除内容')),
+      });
+      await validateCmsCollectionDefinition(siteId, definition, tx, false);
+      const [created] = await tx.insert(cmsContentCollections).values({ ...parsed.data, definition }).returning({ id: cmsContentCollections.id, version: cmsContentCollections.version });
+      await tx.insert(cmsContentCollectionVersions).values({ siteId, collectionId: created.id, name: parsed.data.name, version: created.version, definition });
+      collectionIdMap.set(id, created.id);
+    }
+
     // Channels and contents were inserted before their maps existed. Apply
     // the remapped scalar/JSON fields back to those rows and rebuild resource
     // refs from the actual persisted values.
     const remappedSiteAfterEntities = (data.site ?? {}) as PlainRow;
     let composedSettings: Record<string, unknown>;
-    try { composedSettings = remapCmsSiteComposition(remapModelCodesInSettings(importedSiteSettings(remappedSiteAfterEntities.settings), modelCodeMap), channelIdMap, modelIdMap); }
+    try { composedSettings = remapCmsSiteComposition(remapModelCodesInSettings(importedSiteSettings(remappedSiteAfterEntities.settings), modelCodeMap), channelIdMap, modelIdMap, collectionIdMap); }
     catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '建站编排引用无法映射' }); }
     await assertCmsSiteComposition(themeCode, composedSettings, siteId, tx);
     await tx.update(cmsSites).set({
@@ -1175,7 +1220,7 @@ export async function importCmsSite(payload: unknown, options: { blueprint?: boo
       .map((content) => str(content.staticPath)?.trim())
       .filter((value): value is string => !!value));
     for (const p of (data.pages ?? []) as PlainRow[]) {
-      const blocks = remapImportedWidgetBlocks(p.blocks, widgetIdMap, channelIdMap);
+      const blocks = remapImportedWidgetBlocks(p.blocks, widgetIdMap, channelIdMap, collectionIdMap);
       const isHome = p.isHome === true && !importedHome;
       if (isHome) importedHome = true;
       const slug = requireCmsSlug(p.slug, `页面 #${num(p.id)} slug`);
@@ -1249,6 +1294,8 @@ export async function importCmsSite(payload: unknown, options: { blueprint?: boo
         counts: {
           channels: channelIdMap.size,
           tags: tagIdMap.size,
+          vocabularies: vocabularyIdMap.size,
+          collections: collectionIdMap.size,
           contents: contentIdMap.size,
           resourceFolders: folderIdMap.size,
           resources: resourceIdMap.size,

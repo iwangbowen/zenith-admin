@@ -30,7 +30,7 @@ async function requireCollection(id: number) {
   const row = requireRow((await db.select().from(cmsContentCollections).where(eq(cmsContentCollections.id, id)).limit(1))[0], '内容集合不存在');
   await assertSiteAccess(row.siteId); return row;
 }
-async function validateDefinition(siteId: number, definition: CmsCollectionDefinition, executor: DbExecutor = db, checkAccess = true) {
+export async function validateCmsCollectionDefinition(siteId: number, definition: CmsCollectionDefinition, executor: DbExecutor = db, checkAccess = true) {
   if (checkAccess) await assertChannelsAccess(definition.channelIds);
   const channels = definition.channelIds.length ? await executor.$count(cmsChannels, and(eq(cmsChannels.siteId, siteId), inArray(cmsChannels.id, definition.channelIds))) : 0;
   if (channels !== new Set(definition.channelIds).size) throw new HTTPException(400, { message: '栏目不属于本站' });
@@ -71,10 +71,10 @@ export async function saveCmsContentCollection(id: number | undefined, input: Bo
   const siteId = current?.siteId ?? (input as BodyOf<typeof cmsContentCollectionContract.create>).siteId;
   await ensureCmsSiteExists(siteId); await assertSiteAccess(siteId);
   const definition = cmsCollectionDefinitionSchema.parse(input.definition ?? current?.definition);
-  await validateDefinition(siteId, definition);
+  await validateCmsCollectionDefinition(siteId, definition);
   const saved = await db.transaction(async tx => {
     await lockCmsSiteForMutation(tx, siteId);
-    await validateDefinition(siteId, definition, tx, false);
+    await validateCmsCollectionDefinition(siteId, definition, tx, false);
     try {
       let row: typeof cmsContentCollections.$inferSelect;
       if (current) {

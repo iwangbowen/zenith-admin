@@ -1808,7 +1808,7 @@ export const cmsP2Handlers = [
       site: { name: site?.name ?? '演示站点', code: site?.code ?? 'demo' },
       resourceFolders: [],
       resources: [],
-      channels: [], tags: [], contents: [], contentTags: [], contentChannels: [], contentRelations: [],
+      channels: [], tags: [], vocabularies: [], collections: [], contents: [], contentTags: [], contentChannels: [], contentRelations: [],
       friendLinks: [], redirects: [], linkWords: [], adSlots: [], ads: [], forms: [],
       pages: mockCmsPages.filter((page) => page.siteId === params.id),
       widgets: mockCmsWidgets.filter((widget) => widget.siteId === params.id),
@@ -1822,7 +1822,7 @@ export const cmsP2Handlers = [
     });
   }),
   mock(cmsSiteContract.import, ({ body, ok }) => {
-    const pkg = body as { site?: { name?: string; code?: string }; widgets?: unknown[]; widgetSlots?: unknown[] };
+    const pkg = body as { site?: { name?: string; code?: string }; widgets?: unknown[]; widgetSlots?: unknown[]; vocabularies?: unknown[]; collections?: unknown[] };
     const widgetCount = pkg.widgets?.length ?? 0;
     const skippedWidgetSlots = pkg.widgetSlots?.length ?? 0;
     return ok({
@@ -1830,7 +1830,7 @@ export const cmsP2Handlers = [
       siteName: pkg.site?.name ?? '导入站点',
       siteCode: `${pkg.site?.code ?? 'imported'}-2`,
       counts: {
-        channels: 0, tags: 0, contents: 0, friendLinks: 0, redirects: 0, linkWords: 0, adSlots: 0, ads: 0, forms: 0,
+        channels: 0, tags: 0, vocabularies: pkg.vocabularies?.length ?? 0, collections: pkg.collections?.length ?? 0, contents: 0, friendLinks: 0, redirects: 0, linkWords: 0, adSlots: 0, ads: 0, forms: 0,
         interactions: 0, interactionQuestions: 0, resourceFolders: 0, resources: 0, models: 0, modelFields: 0, friendLinkGroups: 0,
         widgets: widgetCount, pages: 0,
       },

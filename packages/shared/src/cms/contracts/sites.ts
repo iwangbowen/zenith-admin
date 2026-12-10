@@ -246,6 +246,8 @@ export const cmsSiteImportResultSchema = z.object({
   counts: z.object({
     channels: z.int(),
     tags: z.int(),
+    vocabularies: z.int(),
+    collections: z.int(),
     contents: z.int(),
     friendLinks: z.int(),
     redirects: z.int(),
