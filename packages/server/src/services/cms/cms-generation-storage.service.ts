@@ -101,10 +101,11 @@ export async function createCmsGenerationStorage(tx: DbTransaction, siteId: numb
     }
     const frozen = configuration.tables[table];
     if (configTable && frozen) {
+      const insertOnly = Boolean(baseGenerationId && configuration.insertOnly?.includes(table) && !configuration.replaceAll.includes(table));
       if (configuration.replaceAll.includes(table)) await tx.execute(sql.raw(`DELETE FROM ${schema}.${name}`));
       else if (table === 'cms_widget_refs' && configuration.pageIds?.length) await tx.execute(sql`DELETE FROM ${sql.raw(`${schema}.${name}`)} WHERE owner_type='page' AND owner_id IN (${sql.join(configuration.pageIds.map((id) => sql`${id}`), sql`,`)})`);
       else if (table === 'cms_widget_source_refs' && configuration.widgetIds?.length) await tx.execute(sql`DELETE FROM ${sql.raw(`${schema}.${name}`)} WHERE widget_id IN (${sql.join(configuration.widgetIds.map((id) => sql`${id}`), sql`,`)})`);
-      else if (frozen.length) await tx.execute(sql`DELETE FROM ${sql.raw(`${schema}.${name}`)} WHERE id IN (${sql.join(frozen.map((row) => sql`${Number(row.id)}`), sql`,`)})`);
+      else if (frozen.length && !insertOnly) await tx.execute(sql`DELETE FROM ${sql.raw(`${schema}.${name}`)} WHERE id IN (${sql.join(frozen.map((row) => sql`${Number(row.id)}`), sql`,`)})`);
       const removedIds = configuration.deleteIds?.[table] ?? [];
       if (removedIds.length) await tx.execute(sql`DELETE FROM ${sql.raw(`${schema}.${name}`)} WHERE id IN (${sql.join(removedIds.map((id) => sql`${id}`), sql`,`)})`);
       const groups = new Map<string, Record<string, unknown>[]>();
@@ -113,7 +114,7 @@ export async function createCmsGenerationStorage(tx: DbTransaction, siteId: numb
         if (!names) throw new HTTPException(409, { message: '固定配置缺少可用字段，请重新准备发布单' });
         const batch = groups.get(names) ?? []; batch.push(row); groups.set(names, batch);
       }
-      for (const [names, rows] of groups) await tx.execute(sql`INSERT INTO ${sql.raw(`${schema}.${name} (${names})`)} OVERRIDING SYSTEM VALUE SELECT ${sql.raw(names)} FROM jsonb_populate_recordset(NULL::${sql.raw(`public.${name}`)}, ${JSON.stringify(rows)}::jsonb)`);
+      for (const [names, rows] of groups) await tx.execute(sql`INSERT INTO ${sql.raw(`${schema}.${name} (${names})`)} OVERRIDING SYSTEM VALUE SELECT ${sql.raw(names)} FROM jsonb_populate_recordset(NULL::${sql.raw(`public.${name}`)}, ${JSON.stringify(rows)}::jsonb)${insertOnly ? sql` ON CONFLICT (id) DO NOTHING` : sql``}`);
     }
     if (table === 'cms_sites') {
       await tx.execute(sql.raw(`ALTER TABLE ${schema}.cms_sites RENAME TO cms_site_projection`));

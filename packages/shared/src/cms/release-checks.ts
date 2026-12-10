@@ -5,9 +5,9 @@ import { inspectCmsPageBlocks } from './page-block-quality';
 import { parseCmsLink } from './link';
 import { cmsReleaseFieldLabel } from './release-review';
 import { walkCmsStructuredValues, type CmsFieldDefinition } from './model-design';
-import { validateCmsVocabularySelection } from './taxonomy';
+import { CMS_TAXONOMY_MAX_DEPTH, validateCmsVocabularySelection } from './taxonomy';
 
-export const CMS_RELEASE_CHECK_RULE_VERSION = 'cms-release-readiness-v1';
+export const CMS_RELEASE_CHECK_RULE_VERSION = 'cms-release-readiness-v2';
 
 type CmsChannelState = {
   id: number;
@@ -79,10 +79,25 @@ export function makeCmsReleaseCheck(input: Pick<CmsReleaseCheck, 'object' | 'cod
 }
 
 export function inspectCmsReleaseTaxonomy(siteId: number, object: CmsReleaseCheck['object'], configuration: CmsConfigurationSnapshot, modelId: number | null, tagIds: readonly number[]): CmsReleaseCheck[] {
-  const terms = (configuration.tables.cms_tags ?? []).filter(row => tagIds.includes(Number(row.id))).map(row => ({ id: Number(row.id), vocabularyId: row.vocabulary_id == null ? null : Number(row.vocabulary_id) }));
+  const allTerms = (configuration.tables.cms_tags ?? []).map(row => ({ id: Number(row.id), vocabularyId: row.vocabulary_id == null ? null : Number(row.vocabulary_id), parentId: row.parent_id == null ? null : Number(row.parent_id) }));
+  const termsById = new Map(allTerms.map(row => [row.id, row]));
+  const terms = allTerms.filter(row => tagIds.includes(row.id));
   const vocabularies = (configuration.tables.cms_vocabularies ?? []).map(row => ({ id: Number(row.id), name: String(row.name), modelIds: (row.model_ids ?? []) as number[], required: row.required === true, maxSelections: Number(row.max_selections), status: String(row.status) }));
   const issues = validateCmsVocabularySelection(vocabularies, terms, modelId, true);
   if (terms.length !== new Set(tagIds).size) issues.unshift('所选标签或分类词条不在候选配置中');
+  for (const term of terms) {
+    const seen = new Set([term.id]);
+    let parentId = term.parentId;
+    while (parentId !== null) {
+      const parent = termsById.get(parentId);
+      if (!parent || parent.vocabularyId !== term.vocabularyId || seen.has(parentId) || seen.size >= CMS_TAXONOMY_MAX_DEPTH) {
+        issues.push(`分类词条 #${term.id} 的父级层次在候选配置中不完整或无效`);
+        break;
+      }
+      seen.add(parentId);
+      parentId = parent.parentId;
+    }
+  }
   return issues.map(message => makeCmsReleaseCheck({ siteId, object, kind: 'quality', code: 'taxonomy', fieldPath: 'tagIds', fieldLabel: '标签与分类', message }));
 }
 

@@ -25,4 +25,9 @@ describe('configuration publication draft merging', () => {
     expect(mergeCmsConfigurationSnapshots({ tables: { cms_pages: [{ id: 1 }] }, replaceAll: [], deleteIds: { cms_pages: [2] } },
       { tables: { cms_pages: [{ id: 3 }] }, replaceAll: ['cms_pages'] })).toMatchObject({ tables: { cms_pages: [{ id: 3 }] }, deleteIds: { cms_pages: [] } });
   });
+  it('keeps online taxonomy definitions when a content dependency is applied to a newer generation', () => {
+    const next = mergeCmsConfigurationSnapshots({ tables: { cms_tags: [{ id: 1, name: 'Online' }] }, replaceAll: [] },
+      { tables: { cms_tags: [{ id: 1, name: 'Older candidate' }, { id: 2, name: 'New child', parent_id: 1 }] }, replaceAll: [], insertOnly: ['cms_tags'] });
+    expect(next.tables.cms_tags).toEqual([{ id: 1, name: 'Online' }, { id: 2, name: 'New child', parent_id: 1 }]);
+  });
 });

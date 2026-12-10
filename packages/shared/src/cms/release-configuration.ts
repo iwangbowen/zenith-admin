@@ -17,7 +17,9 @@ export function mergeCmsConfigurationSnapshots(previous: CmsConfigurationSnapsho
       && !(table === 'cms_widget_refs' && row.owner_type === 'page' && incoming.pageIds?.includes(Number(row.owner_id)))
       && !(table === 'cms_widget_source_refs' && incoming.widgetIds?.includes(Number(row.widget_id))));
     const byId = new Map(retained.map((row) => [key(row), row]));
-    for (const row of additions) byId.set(key(row), structuredClone(row));
+    for (const row of additions) {
+      if (!incoming.insertOnly?.includes(table) || !byId.has(key(row))) byId.set(key(row), structuredClone(row));
+    }
     merged.tables[table] = [...byId.values()];
     const restored = new Set(additions.map((row) => Number(row.id)));
     merged.deleteIds[table] = [...new Set([...(merged.deleteIds[table] ?? []), ...deleted])].filter((id) => !restored.has(id));

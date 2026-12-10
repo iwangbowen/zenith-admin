@@ -11,6 +11,7 @@ import { withCmsGenerationContext } from './cms-generation-context';
 import { createCmsGenerationStorage, cmsGenerationSchemaName, hasCmsGenerationTable, readCmsGenerationConfigurationRows, sealCmsGenerationStorage } from './cms-generation-storage.service';
 import { readPublicCmsCollection, resolveCmsCollection } from './cms-content-collections.service';
 import { inspectCmsReleaseReadiness } from './cms-release-readiness.service';
+import { withCmsRevisionTaxonomyRows } from './cms-releases.service';
 import { cmsBuildSchema, createCmsBuildStorage, cmsBuildDependencyHashes, dropCmsBuildStorage } from './cms-release-build-storage';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -18,6 +19,42 @@ const client = connection ? createPgClient(connection, { max: 1, onnotice: () =>
 afterAll(async () => { await client?.end(); });
 
 describe.skipIf(!connection)('CMS frozen release build inputs', () => {
+  it('captures a referenced taxonomy hierarchy without publishing edits to existing terms', async () => {
+    const url = new URL(connection!);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/zenith_review') throw new Error('Requires a migrated disposable local zenith_review database');
+    const testDb = drizzle(client!, { schema, casing: 'snake_case' });
+    const rollback = new Error('rollback taxonomy fixtures');
+    try {
+      await testDb.transaction(async tx => {
+        const [site] = await tx.insert(schema.cmsSites).values({ name: 'Taxonomy fixture', code: `qa-taxonomy-${randomUUID().slice(0, 8)}` }).returning();
+        const [existing] = await tx.insert(schema.cmsTags).values({ siteId: site.id, name: 'Online term', slug: 'existing' }).returning();
+        const [release] = await tx.insert(schema.cmsReleases).values({ siteId: site.id, name: 'Taxonomy fixture' }).returning();
+        const [base] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id }).returning();
+        await createCmsGenerationStorage(tx, site.id, base.id);
+        await sealCmsGenerationStorage(tx, base.id, []);
+        await tx.update(schema.cmsTags).set({ name: 'Unpublished edit' }).where(eq(schema.cmsTags.id, existing.id));
+        const [vocabulary] = await tx.insert(schema.cmsVocabularies).values({ siteId: site.id, name: 'New vocabulary', code: 'new-vocabulary' }).returning();
+        const [parent] = await tx.insert(schema.cmsTags).values({ siteId: site.id, name: 'Parent', slug: 'parent', vocabularyId: vocabulary.id }).returning();
+        const [child] = await tx.insert(schema.cmsTags).values({ siteId: site.id, name: 'Child', slug: 'child', vocabularyId: vocabulary.id, parentId: parent.id }).returning();
+        const configuration = await withCmsRevisionTaxonomyRows(tx, site.id, base.id, [existing.id, child.id], { tables: {}, replaceAll: [] });
+        expect(configuration.tables.cms_tags.map(row => row.id).sort()).toEqual([parent.id, child.id].sort());
+        expect(configuration.tables.cms_vocabularies.map(row => row.id)).toEqual([vocabulary.id]);
+        const [candidate] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id }).returning();
+        await createCmsGenerationStorage(tx, site.id, candidate.id, base.id, configuration);
+        const terms = await readCmsGenerationConfigurationRows(tx, candidate.id, 'cms_tags', ['id', 'name', 'parent_id']);
+        expect(terms).toEqual(expect.arrayContaining([{ id: existing.id, name: 'Online term', parent_id: null }, { id: parent.id, name: 'Parent', parent_id: null }, { id: child.id, name: 'Child', parent_id: parent.id }]));
+        // Rebase onto a newer generation that already contains a subsequently published term.
+        await tx.update(schema.cmsTags).set({ name: 'Newer public child' }).where(eq(schema.cmsTags.id, child.id));
+        const [newBase] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id }).returning();
+        await createCmsGenerationStorage(tx, site.id, newBase.id);
+        await sealCmsGenerationStorage(tx, newBase.id, []);
+        const [rebased] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id }).returning();
+        await createCmsGenerationStorage(tx, site.id, rebased.id, newBase.id, configuration);
+        expect(await readCmsGenerationConfigurationRows(tx, rebased.id, 'cms_tags', ['id', 'name'])).toContainEqual({ id: child.id, name: 'Newer public child' });
+        throw rollback;
+      });
+    } catch (error) { if (error !== rollback) throw error; }
+  }, 90_000);
   it('copies the immutable base and captures runtime inputs separately without changing live data', async () => {
     const url = new URL(connection!);
     if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/zenith_review') throw new Error('Requires a migrated disposable local zenith_review database');

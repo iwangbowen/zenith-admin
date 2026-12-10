@@ -22,7 +22,7 @@ import { invalidateCmsSiteCaches } from './cms-cache.service';
 import { applyCmsRevisionProjection, loadCmsPublishableRevision, markCmsRevisionPublished, requireCmsWorkingCopy } from './cms-content-revisions.service';
 import { buildCmsReleaseCandidate, newCmsDeploymentBuildPlan } from './cms-release-build.service';
 import { dropCmsBuildStorage } from './cms-release-build-storage';
-import { cmsGenerationSchemaName, hashCmsDeploymentManifest, verifyCmsGenerationArtifacts, withCmsGenerationTransaction } from './cms-generation-storage.service';
+import { cmsGenerationSchemaName, hashCmsDeploymentManifest, readCmsGenerationConfigurationRows, verifyCmsGenerationArtifacts, withCmsGenerationTransaction } from './cms-generation-storage.service';
 import { ensureSiteThemeCssAsset, renderSitePath } from './cms-render.service';
 import { stripCmsPreviewScripts } from './cms-preview';
 import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
@@ -138,6 +138,7 @@ export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: 
       if (!original || original.siteId !== input.siteId || cmsReleaseInputFingerprint(original) !== expectedSource.fingerprint) throw new HTTPException(409, { message: '发布草稿已有变化，请重新审阅后再准备' });
     }
     const configuration = captured ?? await captureCmsConfiguration(tx, input.siteId, expectedSource ? { ...input, allowDeletedSelection: true } : input);
+    const baseGenerationId = captured ? captured.baseGenerationId : await activeGeneration(input.siteId, tx);
     const items: CmsRelease['items'] = [];
     const referencedTagIds = new Set<number>();
     for (const id of ids) {
@@ -154,10 +155,10 @@ export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: 
       if (rows.length !== withdrawals.length) throw new HTTPException(404, { message: '撤下内容不存在或不属于本站' });
       items.push(...rows.map((row) => ({ contentId: row.id, revisionId: null, title: row.title, action: 'withdraw' as const })));
     }
-    if (referencedTagIds.size) configuration.snapshot = await withCmsRevisionTaxonomyRows(tx, input.siteId, [...referencedTagIds], configuration.snapshot);
+    if (referencedTagIds.size) configuration.snapshot = await withCmsRevisionTaxonomyRows(tx, input.siteId, baseGenerationId, [...referencedTagIds], configuration.snapshot);
     configuration.snapshot.publicContentGuards = items.length ? await tx.select({ id: cmsContents.id, version: cmsContents.version, status: cmsContents.status }).from(cmsContents).where(inArray(cmsContents.id, items.map((item) => item.contentId))) : [];
     const [row] = await tx.insert(cmsReleases).values({
-      siteId: input.siteId, name: input.name, source, items, configurationItems: configuration.items, configurationSnapshot: configuration.snapshot, baseGenerationId: captured ? captured.baseGenerationId : await activeGeneration(input.siteId, tx),
+      siteId: input.siteId, name: input.name, source, items, configurationItems: configuration.items, configurationSnapshot: configuration.snapshot, baseGenerationId,
       activateAt, timeZone: input.timeZone,
       autoActivate: input.autoActivate || Boolean(input.activateAt),
     }).returning();
@@ -196,28 +197,46 @@ export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: 
   return mapRelease(result.release);
 }
 
-/**
- * 把修订引用的分类词条与所属词表行并入候选配置快照。
- * 就绪检查以候选配置（基代次 + 本单快照）为准；词条尚未进入当前代次时，
- * 单内容发布不应被阻断——按 id 并集补齐引用的词条行，不改变快照的整表替换语义。
- */
-async function withCmsRevisionTaxonomyRows(tx: DbTransaction, siteId: number, tagIds: readonly number[], snapshot: CmsReleaseRow['configurationSnapshot']): Promise<CmsReleaseRow['configurationSnapshot']> {
-  const ids = [...new Set(tagIds)];
-  if (!ids.length) return snapshot;
-  const tagRows = await tx.execute<{ row: Record<string, unknown> }>(sql`SELECT to_jsonb(t) AS row FROM public.cms_tags t WHERE t.site_id=${siteId} AND t.id IN (${sql.join(ids.map((id) => sql`${id}`), sql`,`)})`);
-  const vocabularyIds = [...new Set(tagRows.map((entry) => entry.row.vocabulary_id).filter((id) => id != null).map(Number))];
-  const vocabularyRows = vocabularyIds.length
-    ? await tx.execute<{ row: Record<string, unknown> }>(sql`SELECT to_jsonb(t) AS row FROM public.cms_vocabularies t WHERE t.site_id=${siteId} AND t.id IN (${sql.join(vocabularyIds.map((id) => sql`${id}`), sql`,`)})`)
-    : [];
+type TaxonomyTable = 'cms_tags' | 'cms_vocabularies';
+
+/** Capture only taxonomy definitions missing from the selected public baseline. */
+export async function withCmsRevisionTaxonomyRows(tx: DbTransaction, siteId: number, baseGenerationId: number | null, tagIds: readonly number[], snapshot: CmsReleaseRow['configurationSnapshot']): Promise<CmsReleaseRow['configurationSnapshot']> {
   const next = structuredClone(snapshot);
-  const mergeRows = (table: string, rows: readonly Record<string, unknown>[]) => {
-    if (!rows.length) return;
-    const byId = new Map((next.tables[table] ?? []).map((row) => [Number(row.id), row]));
-    for (const row of rows) byId.set(Number(row.id), row);
-    next.tables[table] = [...byId.values()];
+  const effectiveRows = async (table: TaxonomyTable, columns: string[]) => {
+    const base = baseGenerationId && !snapshot.replaceAll.includes(table)
+      ? await readCmsGenerationConfigurationRows(tx, baseGenerationId, table, columns) : [];
+    const rows = new Map(base.map(row => [Number(row.id), row]));
+    for (const row of snapshot.tables[table] ?? []) {
+      if (!snapshot.insertOnly?.includes(table) || !rows.has(Number(row.id))) rows.set(Number(row.id), row);
+    }
+    return rows;
   };
-  mergeRows('cms_tags', tagRows.map((entry) => entry.row));
-  mergeRows('cms_vocabularies', vocabularyRows.map((entry) => entry.row));
+  const captureMissing = async (table: TaxonomyTable, ids: number[], effective: Map<number, Record<string, unknown>>) => {
+    const missing = ids.filter(id => !effective.has(id));
+    if (!missing.length || snapshot.replaceAll.includes(table)) return;
+    const rows = await tx.execute<{ row: Record<string, unknown> }>(sql`SELECT to_jsonb(t) AS row FROM public.${sql.identifier(table)} t WHERE t.site_id=${siteId} AND ${inArray(sql`t.id`, missing)}`);
+    if (!rows.length) return;
+    next.tables[table] = [...(next.tables[table] ?? []), ...rows.map(entry => entry.row)];
+    next.insertOnly = [...new Set([...(next.insertOnly ?? []), table])];
+    for (const { row } of rows) effective.set(Number(row.id), row);
+  };
+  const tags = await effectiveRows('cms_tags', ['id', 'parent_id', 'vocabulary_id']);
+  const seen = new Set<number>();
+  const vocabularyIds = new Set<number>();
+  let pending = [...new Set(tagIds)];
+  while (pending.length) {
+    await captureMissing('cms_tags', pending, tags);
+    const parents = new Set<number>();
+    for (const id of pending) {
+      seen.add(id);
+      const tag = tags.get(id);
+      if (tag?.vocabulary_id != null) vocabularyIds.add(Number(tag.vocabulary_id));
+      if (tag?.parent_id != null) parents.add(Number(tag.parent_id));
+    }
+    pending = [...parents].filter(id => !seen.has(id));
+  }
+  const vocabularies = await effectiveRows('cms_vocabularies', ['id']);
+  await captureMissing('cms_vocabularies', [...vocabularyIds], vocabularies);
   return next;
 }
 
@@ -229,24 +248,14 @@ export async function createCmsContentRelease(input: { contentId: number; revisi
   const working = await requireCmsWorkingCopy(db, input.contentId);
   if (input.expectedVersion != null && working.version !== input.expectedVersion) throw new HTTPException(409, { message: '工作稿版本已变化，请刷新后重试' });
   const [pending] = await db.select().from(cmsReleases).where(and(eq(cmsReleases.siteId, revision.siteId),
+    eq(cmsReleases.source, 'content'), eq(cmsReleases.autoActivate, true),
     input.skipAccessCheck ? sql`true` : await cmsReleaseScope(revision.siteId),
     inArray(cmsReleases.status, ['draft', 'building', 'ready', 'scheduled']),
     sql`${cmsReleases.items} @> ${JSON.stringify([{ contentId: input.contentId, revisionId: input.revisionId }])}::jsonb`,
   )).orderBy(desc(cmsReleases.id)).limit(1);
   if (pending) {
     if (pending.status !== 'draft') return mapRelease(pending);
-    const referencedTagIds = new Set(revision.snapshot.tagIds ?? []);
-    const capturedTagIds = new Set((pending.configurationSnapshot.tables.cms_tags ?? []).map((row) => Number(row.id)));
-    if (![...referencedTagIds].some((id) => !capturedTagIds.has(id))) {
-      return buildCmsRelease(pending.id, { skipAccessCheck: input.skipAccessCheck });
-    }
-    // 发布单快照不可变（DB 触发器）：缺引用词条的旧草稿不能原地补齐，作废后按当前修订重新创建
-    await db.transaction(async (tx) => {
-      const [locked] = await tx.select().from(cmsReleases).where(eq(cmsReleases.id, pending.id)).for('update').limit(1);
-      if (locked?.status === 'draft') {
-        await tx.update(cmsReleases).set({ status: 'cancelled' }).where(eq(cmsReleases.id, pending.id));
-      }
-    });
+    return buildCmsRelease(pending.id, { skipAccessCheck: input.skipAccessCheck });
   }
   const created = await createCmsRelease({ siteId: revision.siteId, name: `发布：${revision.payload.title}`, revisionIds: [revision.id], withdrawContentIds: [], autoActivate: true,
     pageIds: [], widgetIds: [], includeSiteConfiguration: false,

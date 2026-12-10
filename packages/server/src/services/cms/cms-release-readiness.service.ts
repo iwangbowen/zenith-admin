@@ -20,7 +20,7 @@ const GRAPH_COLUMNS = {
   cms_pages: 'id,name,status,blocks,path,slug,is_home',
   cms_widgets: 'id,name,status,published_name,published_data',
   cms_widget_refs: 'id,owner_type,owner_id,field,widget_id',
-  cms_tags: 'id,slug,vocabulary_id',
+  cms_tags: 'id,slug,vocabulary_id,parent_id',
   cms_vocabularies: 'id,name,model_ids,required,max_selections,status',
   cms_content_collections: 'id,name,site_id',
 } as const;
@@ -39,7 +39,7 @@ async function candidateConfiguration(executor: DbExecutor, release: CmsReleaseR
     const rows = await executor.execute<{ row: Record<string, unknown> }>(sql`SELECT to_jsonb(candidate) AS row FROM (SELECT ${sql.raw(columns)} FROM public.${sql.identifier(table)} WHERE ${sql.identifier(key)}=${release.siteId}) candidate`);
     previous.tables[table] = rows.map(entry => entry.row);
   }
-  return mergeCmsConfigurationSnapshots(previous, release.configurationSnapshot);
+  return mergeCmsConfigurationSnapshots(previous, release.baseGenerationId ? release.configurationSnapshot : { ...release.configurationSnapshot, insertOnly: [] });
 }
 
 type ModelReference = { id: number; fieldPath: string; fieldLabel: string; modelIds?: readonly number[] };
