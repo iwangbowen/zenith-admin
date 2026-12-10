@@ -188,8 +188,8 @@ export default function SitesPage() {
     {
       title: '域名',
       dataIndex: 'domain',
-      width: 180,
-      render: (v: string | null) => v || <span style={{ color: 'var(--semi-color-text-2)' }}>未绑定</span>,
+      width: 260,
+      render: (v: string | null) => v ? renderEllipsis(v) : <span style={{ color: 'var(--semi-color-text-2)' }}>未绑定</span>,
     },
     { title: '访问采集配置', width: 200, render: (_: unknown, record) => <Typography.Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%', '--semi-color-link': 'var(--semi-color-primary)', '--semi-color-link-hover': 'var(--semi-color-primary-hover)', '--semi-color-link-active': 'var(--semi-color-primary-active)', '--semi-color-link-visited': 'var(--semi-color-primary)' } as React.CSSProperties} onClick={() => navigate(`/cms/stats?siteId=${record.id}&tab=quality`)}>{(record.settings.telemetry as { enabled?: boolean } | undefined)?.enabled ? '已启用 · 查看生效状态' : '未启用 · 查看详情'}</Typography.Text> },
     {

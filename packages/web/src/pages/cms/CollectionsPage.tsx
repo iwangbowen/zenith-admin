@@ -12,6 +12,7 @@ import { EditFormSheet } from '@/components/EditFormModal';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
+import { renderEllipsis } from '@/utils/table-columns';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import CmsContentReferenceInput from './CmsContentReferenceInput';
 import { flattenChannels } from './channel-tree';
@@ -40,7 +41,9 @@ export default function CollectionsPage() {
     <ListSearchToolbar keyword={<><CmsSiteSelect value={siteId} onChange={value => { setSiteId(value); page.setPage(1); }} /><KeywordInput {...page.bindKeyword('keyword')} placeholder="搜索集合名称 / 编码" /></>}
       onSearch={page.toolbarProps.onSearch} onReset={page.toolbarProps.onReset} create={<CreateButton permission="cms:collection:manage" onClick={modal.openCreate} />} />
     <ConfigurableTable<CmsContentCollection> {...page.tableProps} columns={[
-      { title: '集合名称', dataIndex: 'name', minWidth: 180 }, { title: '编码', dataIndex: 'code', width: 130 }, { title: '版本', dataIndex: 'version', width: 80 },
+      { title: '集合名称', dataIndex: 'name', minWidth: 180 },
+      { title: '编码', dataIndex: 'code', width: 260, render: renderEllipsis },
+      { title: '版本', dataIndex: 'version', width: 80 },
       { title: '条数', width: 80, render: (_, row) => row.definition.limit },
       operationColumn,
     ]} />

@@ -10,6 +10,7 @@ import { useListPage } from '@/hooks/useListPage';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useAllCmsModels } from '@/hooks/queries/cms-models';
 import { useCmsVocabularyList, useSaveCmsVocabulary, useDeleteCmsVocabularies } from '@/hooks/queries/cms-vocabularies';
+import { renderEllipsis } from '@/utils/table-columns';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import TagsPage from './TagsPage';
 
@@ -31,7 +32,8 @@ export default function TaxonomyPage() {
     <ListSearchToolbar keyword={<><CmsSiteSelect value={siteId} onChange={value => { setSiteId(value); page.setPage(1); }} /><KeywordInput placeholder="搜索词表名称 / 编码" {...page.bindKeyword('keyword')} /></>}
       onSearch={page.toolbarProps.onSearch} onReset={page.toolbarProps.onReset} create={<CreateButton permission="cms:taxonomy:manage" onClick={modal.openCreate} />} />
     <ConfigurableTable<CmsVocabulary> {...page.tableProps} columns={[
-      { title: '词表', dataIndex: 'name', minWidth: 160 }, { title: '编码', dataIndex: 'code', width: 130 },
+      { title: '词表', dataIndex: 'name', minWidth: 160 },
+      { title: '编码', dataIndex: 'code', width: 260, render: renderEllipsis },
       { title: '发布必选', dataIndex: 'required', width: 100, render: value => value ? '是' : '否' },
       { title: '最多选择', dataIndex: 'maxSelections', width: 100 }, { title: '状态', dataIndex: 'status', width: 100, render: value => value === 'enabled' ? '启用' : '停用' },
       operationColumn,

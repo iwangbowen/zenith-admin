@@ -68,7 +68,11 @@ export default function CmsReleasesPanel() {
     { title: '发布单', dataIndex: 'name', minWidth: 230, render: (value, record) => <Space><span>{value}</span>{record.source === 'configuration' && record.status === 'draft' ? <Tag color="blue">配置变更汇总</Tag> : null}</Space> },
     // 「0 发布 / 0 撤下」在 120 定宽下会折行（内容宽约 124），按内容宽加宽并单行省略
     { title: '范围', width: 150, render: (_value, record) => renderEllipsis(`${record.items.filter((item) => item.action === 'publish').length} 发布 / ${record.items.filter((item) => item.action === 'withdraw').length} 撤下`) },
-    { title: '排期', width: 220, render: (_value, record) => record.activateAt ? `${record.activateAt}（${record.timeZone}）` : record.autoActivate ? '构建成功后激活' : '手动激活' },
+    {
+      title: '排期',
+      width: 300,
+      render: (_value, record) => renderEllipsis(record.activateAt ? `${record.activateAt}（${record.timeZone}）` : record.autoActivate ? '构建成功后激活' : '手动激活'),
+    },
     { title: '公开代次', dataIndex: 'deploymentId', width: 110 },
     dateTimeColumn('创建时间', 'createdAt'),
     { title: '状态', dataIndex: 'status', width: 110, render: (status: CmsRelease['status']) => <Tag color={RELEASE_COLORS[status]}>{RELEASE_LABELS[status]}</Tag> },
