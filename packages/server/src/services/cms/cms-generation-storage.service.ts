@@ -73,19 +73,19 @@ export async function createCmsGenerationStorage(tx: DbTransaction, siteId: numb
       WHERE table_schema = 'public' AND table_name = ${table} AND is_generated = 'NEVER'
       ORDER BY ordinal_position
     `);
+    const configTable = (CMS_CONFIGURATION_TABLES as readonly string[]).includes(table);
+    const useBase = baseGenerationId && (configTable || table === 'cms_contents' || (CONTENT_RELATION_TABLES as readonly string[]).includes(table));
+    const sourceNamespace = useBase ? cmsGenerationSchemaName(baseGenerationId!) : 'public';
     const scope = (GLOBAL_DEFINITION_TABLES as readonly string[]).includes(table)
       ? sql``
       : (CONTENT_RELATION_TABLES as readonly string[]).includes(table)
         ? sql` WHERE content_id IN (SELECT id FROM ${sql.raw(baseGenerationId ? `${identifier(cmsGenerationSchemaName(baseGenerationId))}.cms_content_projection` : 'public.cms_contents')} WHERE site_id = ${siteId})`
         : table === 'cms_interaction_questions'
-          ? sql` WHERE interaction_id IN (SELECT id FROM public.cms_interactions WHERE site_id = ${siteId})`
+          ? sql` WHERE interaction_id IN (SELECT id FROM ${sql.identifier(sourceNamespace)}.cms_interactions WHERE site_id = ${siteId})`
           : table === 'cms_ads'
-            ? sql` WHERE slot_id IN (SELECT id FROM public.cms_ad_slots WHERE site_id = ${siteId})`
+            ? sql` WHERE slot_id IN (SELECT id FROM ${sql.identifier(sourceNamespace)}.cms_ad_slots WHERE site_id = ${siteId})`
             : sql` WHERE site_id = ${siteId}`;
-    const configTable = (CMS_CONFIGURATION_TABLES as readonly string[]).includes(table);
-    const useBase = baseGenerationId && (configTable || table === 'cms_contents' || (CONTENT_RELATION_TABLES as readonly string[]).includes(table));
     const sourceTable = useBase && table === 'cms_sites' ? 'cms_site_projection' : useBase && table === 'cms_resources' ? 'cms_resource_projection' : useBase && table === 'cms_contents' ? 'cms_content_projection' : table;
-    const sourceNamespace = useBase ? cmsGenerationSchemaName(baseGenerationId!) : 'public';
     const sourceColumns = useBase ? await tx.execute<{ name: string }>(sql`SELECT column_name AS name FROM information_schema.columns WHERE table_schema=${sourceNamespace} AND table_name=${sourceTable}`) : columns;
     const available = new Set(sourceColumns.map(column => column.name));
     // Omitted target columns receive their declared defaults; missing new tables receive no working rows.
@@ -211,7 +211,14 @@ export async function cmsGenerationNeedsDynamicDelivery(siteId: number): Promise
         OR NOT EXISTS (SELECT 1 FROM ${sql.raw(schema)}.cms_contents visible WHERE visible.id=p.id AND visible.status='published')
       )
     ) OR EXISTS (SELECT 1 FROM public.cms_content_suppressions WHERE site_id=${siteId})
-    OR EXISTS (SELECT 1 FROM public.cms_asset_rights rights JOIN ${sql.raw(schema)}.cms_resource_projection resource ON resource.id=rights.resource_id WHERE rights.revoked OR rights.expires_at<=now()) AS blocked
+    OR EXISTS (SELECT 1 FROM public.cms_asset_rights rights JOIN ${sql.raw(schema)}.cms_resource_projection resource ON resource.id=rights.resource_id WHERE rights.revoked OR rights.expires_at<=now())
+    OR EXISTS (SELECT 1 FROM ${sql.raw(schema)}.cms_forms f WHERE f.status='enabled' AND NOT EXISTS (SELECT 1 FROM public.cms_forms live WHERE live.id=f.id AND live.status='enabled'))
+    OR EXISTS (SELECT 1 FROM ${sql.raw(schema)}.cms_interactions i WHERE i.status='published' AND NOT EXISTS (SELECT 1 FROM public.cms_interactions live WHERE live.id=i.id AND live.status='published'))
+    OR EXISTS (SELECT 1 FROM ${sql.raw(schema)}.cms_ads a WHERE a.status='enabled' AND NOT EXISTS (SELECT 1 FROM public.cms_ads live WHERE live.id=a.id AND live.status='enabled'))
+    OR EXISTS (SELECT 1 FROM ${sql.raw(schema)}.cms_ads a JOIN public.cms_deployments d ON d.id=${context.generationId}
+      WHERE a.status='enabled' AND ((a.start_at>(d.snapshot->>'createdAt')::timestamptz AND a.start_at<=now()) OR (a.end_at>(d.snapshot->>'createdAt')::timestamptz AND a.end_at<=now())))
+    OR EXISTS (SELECT 1 FROM ${sql.raw(schema)}.cms_interactions i JOIN public.cms_deployments d ON d.id=${context.generationId}
+      WHERE i.status='published' AND ((i.start_at>(d.snapshot->>'createdAt')::timestamptz AND i.start_at<=now()) OR (i.end_at>(d.snapshot->>'createdAt')::timestamptz AND i.end_at<=now()))) AS blocked
   `);
   return rows[0]?.blocked === true;
 }

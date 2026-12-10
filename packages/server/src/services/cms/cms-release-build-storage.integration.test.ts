@@ -12,6 +12,7 @@ import { createCmsGenerationStorage, cmsGenerationSchemaName, hasCmsGenerationTa
 import { readPublicCmsCollection, resolveCmsCollection } from './cms-content-collections.service';
 import { inspectCmsReleaseReadiness } from './cms-release-readiness.service';
 import { withCmsRevisionTaxonomyRows } from './cms-releases.service';
+import { captureCmsConfiguration } from './cms-configuration-snapshot.service';
 import { cmsBuildSchema, createCmsBuildStorage, cmsBuildDependencyHashes, dropCmsBuildStorage } from './cms-release-build-storage';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -19,6 +20,40 @@ const client = connection ? createPgClient(connection, { max: 1, onnotice: () =>
 afterAll(async () => { await client?.end(); });
 
 describe.skipIf(!connection)('CMS frozen release build inputs', () => {
+  it('freezes interaction, form and advertising definitions at release capture and keeps staging on that generation', async () => {
+    const url = new URL(connection!);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/zenith_review') throw new Error('Requires a migrated disposable local zenith_review database');
+    const testDb = drizzle(client!, { schema, casing: 'snake_case' });
+    const rollback = new Error('rollback definition fixtures');
+    try { await testDb.transaction(async tx => {
+      const [site] = await tx.insert(schema.cmsSites).values({ name: 'Definitions fixture', code: `qa-definitions-${randomUUID().slice(0, 8)}` }).returning();
+      const [form] = await tx.insert(schema.cmsForms).values({ siteId: site.id, code: 'form', name: 'Frozen form', turnstileSecret: 'fixture' }).returning();
+      const [interaction] = await tx.insert(schema.cmsInteractions).values({ siteId: site.id, code: 'survey', kind: 'survey', title: 'Frozen survey', status: 'published', turnstileSecret: 'fixture' }).returning();
+      const [question] = await tx.insert(schema.cmsInteractionQuestions).values({ interactionId: interaction.id, label: 'Frozen question' }).returning();
+      const [slot] = await tx.insert(schema.cmsAdSlots).values({ siteId: site.id, code: 'home-ad', name: 'Frozen slot' }).returning();
+      const [ad] = await tx.insert(schema.cmsAds).values({ slotId: slot.id, name: 'Frozen ad' }).returning();
+      const { snapshot } = await captureCmsConfiguration(tx, site.id, { includeSiteConfiguration: true });
+      expect(snapshot.tables.cms_forms[0]).not.toHaveProperty('turnstile_secret');
+      expect(snapshot.tables.cms_interactions[0]).not.toHaveProperty('turnstile_secret');
+      await tx.update(schema.cmsForms).set({ name: 'Edited form' }).where(eq(schema.cmsForms.id, form.id));
+      await tx.update(schema.cmsInteractions).set({ title: 'Edited survey' }).where(eq(schema.cmsInteractions.id, interaction.id));
+      await tx.update(schema.cmsAds).set({ name: 'Edited ad' }).where(eq(schema.cmsAds.id, ad.id));
+      const [release] = await tx.insert(schema.cmsReleases).values({ siteId: site.id, name: 'Frozen definitions' }).returning();
+      const [base] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id }).returning();
+      await createCmsGenerationStorage(tx, site.id, base.id, null, snapshot);
+      await createCmsBuildStorage(tx, site.id, base.id);
+      await sealCmsGenerationStorage(tx, base.id, []);
+      const [candidate] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id }).returning();
+      await createCmsGenerationStorage(tx, site.id, candidate.id, base.id);
+      expect(await readCmsGenerationConfigurationRows(tx, candidate.id, 'cms_forms', ['id', 'name', 'turnstile_secret'])).toEqual([{ id: form.id, name: 'Frozen form', turnstile_secret: null }]);
+      expect(await readCmsGenerationConfigurationRows(tx, candidate.id, 'cms_interactions', ['id', 'title'])).toEqual([{ id: interaction.id, title: 'Frozen survey' }]);
+      expect(await readCmsGenerationConfigurationRows(tx, candidate.id, 'cms_interaction_questions', ['id', 'label'])).toEqual([{ id: question.id, label: 'Frozen question' }]);
+      expect(await readCmsGenerationConfigurationRows(tx, candidate.id, 'cms_ads', ['id', 'name'])).toEqual([{ id: ad.id, name: 'Frozen ad' }]);
+      const [staging] = await tx.execute<{ form: string | null }>(sql`select to_regclass(${`${cmsBuildSchema(base.id)}.cms_forms`})::text AS form`);
+      expect(staging.form).toBeNull();
+      throw rollback;
+    }); } catch (error) { if (error !== rollback) throw error; }
+  }, 90_000);
   it('captures a referenced taxonomy hierarchy without publishing edits to existing terms', async () => {
     const url = new URL(connection!);
     if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/zenith_review') throw new Error('Requires a migrated disposable local zenith_review database');

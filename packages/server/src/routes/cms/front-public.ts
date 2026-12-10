@@ -188,7 +188,7 @@ export function createCmsFrontPublicRoutes() {
   app.post('/forms/:siteCode/:formCode', async (c) => {
     const body = await c.req.parseBody();
     const backUrl = safeReturnUrl(body.returnUrl);
-    const respond = (title: string, text: string, status: 200 | 400 | 404 | 429 | 500 = 200) =>
+    const respond = (title: string, text: string, status: 200 | 400 | 404 | 409 | 429 | 500 = 200) =>
       c.newResponse(messagePage(title, text, backUrl), status, { 'Content-Type': 'text/html; charset=utf-8' });
 
     if (typeof body.website === 'string' && body.website) {
@@ -196,7 +196,7 @@ export function createCmsFrontPublicRoutes() {
     }
     const site = await resolveSiteByCode(c.req.param('siteCode'));
     if (!site) return respond('提交失败', '站点不存在', 404);
-    const form = await getCmsFormByCode(site.id, c.req.param('formCode'));
+    const form = await getCmsFormByCode(site.id, c.req.param('formCode'), { forSubmission: true });
     if (!form) return respond('提交失败', '表单不存在或已停用', 404);
     try {
       await submitCmsForm({
@@ -208,7 +208,7 @@ export function createCmsFrontPublicRoutes() {
       });
     } catch (err) {
       const msg = err instanceof HTTPException ? err.message : '提交失败，请稍后再试';
-      const status = err instanceof HTTPException ? (err.status as 400 | 429) : 500;
+      const status = err instanceof HTTPException ? (err.status as 400 | 404 | 409 | 429) : 500;
       return respond('提交失败', msg, status);
     }
     return respond('提交成功', form.successMessage?.trim() || '我们已收到您的信息。');

@@ -8,6 +8,7 @@ import {
   eq,
   inArray,
   sql,
+  type SQL,
   } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { createCmsInteractionSchema, CMS_INTERACTION_CHOICE_QUESTION_TYPES, CMS_INTERACTION_MATRIX_SEPARATOR, CMS_INTERACTION_NPS_MAX, CMS_INTERACTION_OTHER_PREFIX, CMS_INTERACTION_OTHER_VALUE, cmsInteractionContract, cmsInteractionSchema } from '@zenith/shared/cms';
@@ -19,6 +20,7 @@ import {
   cmsInteractionResponses,
   cmsInteractions,
   cmsSites,
+  cmsSiteGenerations,
 } from '../../db/schema';
 import type {
   CmsInteractionQuestionRow,
@@ -32,6 +34,8 @@ import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { resolveEffectiveCmsSite } from './cms-site-inheritance.service';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
 import { cmsGenerationContext } from './cms-generation-context';
+import { withCmsPublicGeneration } from './cms-generation-storage.service';
+import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { resolveCmsSlug } from './cms-slug';
 import { isCaptchaEnabled } from './cms-captcha.service';
 import {
@@ -150,6 +154,7 @@ export async function createCmsInteraction(input: CreateCmsInteractionInput) {
   const { questions, startAt, endAt } = input;
   try {
     const id = await db.transaction(async (tx) => {
+      await acquireCmsSitePublishLock(tx, input.siteId);
       // 访问标识：显式值逐字使用；留空按标题生成并在站内去重（显式冲突由唯一约束报错）
       let code = resolveCmsSlug(input.code, input.title, 'interaction').slice(0, 50);
       if (!input.code?.trim()) {
@@ -189,13 +194,15 @@ export async function updateCmsInteraction(id: number, input: UpdateCmsInteracti
   const initial = await ensureCmsInteractionExists(id);
   await assertSiteAccess(initial.siteId);
   await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, initial.siteId);
     const [current] = await tx.select().from(cmsInteractions)
       .where(eq(cmsInteractions.id, id))
       .for('update')
       .limit(1);
     requireRow(current, '互动问卷不存在');
-    if (input.questions && current.responseCount > 0) {
-      throw new HTTPException(409, { message: '已有答卷的互动问卷不可替换题目；请用「复制」生成副本后修改' });
+    if (current.status !== 'draft' || current.responseCount > 0) {
+      if (input.questions || (input.kind !== undefined && input.kind !== current.kind)) throw new HTTPException(409, { message: '已发布或已有答卷的互动问卷不可替换题目；请用「复制」生成草稿副本后修改' });
+      if (input.status === 'draft') throw new HTTPException(409, { message: '已发布的互动问卷不能退回草稿，请关闭或复制问卷' });
     }
     const currentQuestions = await tx.select().from(cmsInteractionQuestions)
       .where(eq(cmsInteractionQuestions.interactionId, id))
@@ -216,16 +223,10 @@ export async function updateCmsInteraction(id: number, input: UpdateCmsInteracti
       thankYouMessage: input.thankYouMessage ?? current.thankYouMessage,
       startAt: input.startAt === undefined ? formatNullableDateTime(current.startAt) : input.startAt,
       endAt: input.endAt === undefined ? formatNullableDateTime(current.endAt) : input.endAt,
-      questions: input.questions ?? currentQuestions.map((question) => ({
-        id: question.id,
-        label: question.label,
-        type: question.type,
-        required: question.required,
-        options: question.options,
-        minChoices: question.minChoices,
-        maxChoices: question.maxChoices,
-        sort: question.sort,
-      })),
+      questions: input.questions ?? currentQuestions.map(question => {
+        const { interactionId: _interactionId, ...definition } = mapCmsInteractionQuestion(question);
+        return definition;
+      }),
     } satisfies CreateCmsInteractionInput;
     assertInteractionDefinition(merged);
     const { questions, startAt, endAt, turnstileSecret, ...rest } = input;
@@ -247,10 +248,13 @@ export async function updateCmsInteraction(id: number, input: UpdateCmsInteracti
 export async function setCmsInteractionStatus(id: number, status: 'draft' | 'published' | 'closed') {
   const current = await ensureCmsInteractionExists(id);
   await assertSiteAccess(current.siteId);
-  if (status === 'draft' && current.responseCount > 0) {
-    throw new HTTPException(409, { message: '已有答卷的互动问卷不能退回草稿' });
-  }
-  const [row] = await db.update(cmsInteractions).set({ status }).where(eq(cmsInteractions.id, id)).returning();
+  const row = await db.transaction(async tx => {
+    await acquireCmsSitePublishLock(tx, current.siteId);
+    const [locked] = await tx.select().from(cmsInteractions).where(eq(cmsInteractions.id, id)).for('update').limit(1);
+    requireRow(locked, '互动问卷不存在');
+    if (status === 'draft' && (locked.status !== 'draft' || locked.responseCount > 0)) throw new HTTPException(409, { message: '已发布的互动问卷不能退回草稿，请关闭或复制问卷' });
+    return (await tx.update(cmsInteractions).set({ status }).where(eq(cmsInteractions.id, id)).returning())[0];
+  });
   await refreshCmsPublicConfiguration(row.siteId, '互动问卷状态更新', `interaction:${row.id}:${row.updatedAt.getTime()}`);
   return mapCmsInteraction(row);
 }
@@ -258,7 +262,10 @@ export async function setCmsInteractionStatus(id: number, status: 'draft' | 'pub
 export async function deleteCmsInteraction(id: number): Promise<void> {
   const current = await ensureCmsInteractionExists(id);
   await assertSiteAccess(current.siteId);
-  await db.delete(cmsInteractions).where(eq(cmsInteractions.id, id));
+  await db.transaction(async tx => {
+    await acquireCmsSitePublishLock(tx, current.siteId);
+    await tx.delete(cmsInteractions).where(eq(cmsInteractions.id, id));
+  });
   await refreshCmsPublicConfiguration(current.siteId, '互动问卷删除', `interaction:${current.id}:deleted:${Date.now()}`);
 }
 
@@ -358,42 +365,36 @@ function isInteractionOpen(row: CmsInteractionRow, now = new Date()): boolean {
  * 代次快照内的问卷定义以冻结版本为准，但 live 状态（关闭/退回草稿）作为紧急门禁即时覆盖，
  * 使「关闭问卷」不必等下一次发布激活；候选预览（candidate）仍看冻结快照。
  */
-async function applyLiveInteractionGate<T extends { id: number; status: string }>(row: T | undefined): Promise<T | null> {
+type CmsPublicInteraction = CmsInteractionRow & { questions: CmsInteractionQuestionRow[]; generationId: number | null };
+
+async function applyLiveInteractionGate(row: (CmsInteractionRow & { questions: CmsInteractionQuestionRow[] }) | undefined): Promise<CmsPublicInteraction | null> {
   if (!row) return null;
   const generation = cmsGenerationContext();
-  if (!generation || generation.candidate) return row;
-  const [live] = await db.execute<{ status: string }>(sql`SELECT status FROM public.cms_interactions WHERE id = ${row.id}`);
-  return live && live.status !== row.status ? { ...row, status: live.status } : row;
+  const result = { ...row, generationId: generation?.generationId ?? null };
+  if (!generation || generation.candidate) return result;
+  const [live] = await db.execute<{ status: CmsInteractionRow['status']; responseCount: number; turnstileSecret: string | null }>(sql`SELECT status,response_count AS "responseCount",turnstile_secret AS "turnstileSecret" FROM public.cms_interactions WHERE id=${row.id} AND site_id=${row.siteId}`);
+  if (!live || live.status === 'draft') return null;
+  return { ...result, status: live.status === 'closed' ? 'closed' : result.status, responseCount: live.responseCount, turnstileSecret: live.turnstileSecret };
 }
 
 export async function getPublicCmsInteractionByCode(siteId: number, code: string) {
-  const effective = await resolveEffectiveCmsSite(siteId).catch(() => null);
-  if (!effective || !effective.chain.every((site) => site.status === 'enabled')) return null;
-  const row = await db.query.cmsInteractions.findFirst({
-    where: and(
-      eq(cmsInteractions.siteId, siteId),
-      eq(cmsInteractions.code, code),
-      inArray(cmsInteractions.status, ['published', 'closed']),
-    ),
-    with: { questions: true },
-  });
-  const gated = await applyLiveInteractionGate(row);
-  return gated && gated.status !== 'draft' ? gated : null;
+  return findPublicCmsInteraction(siteId, eq(cmsInteractions.code, code));
 }
 
 export async function getPublicCmsInteractionById(id: number, siteId: number) {
-  const effective = await resolveEffectiveCmsSite(siteId).catch(() => null);
-  if (!effective || !effective.chain.every((site) => site.status === 'enabled')) return null;
-  const row = await db.query.cmsInteractions.findFirst({
-    where: and(
-      eq(cmsInteractions.id, id),
-      eq(cmsInteractions.siteId, siteId),
-      inArray(cmsInteractions.status, ['published', 'closed']),
-    ),
-    with: { questions: true },
+  return findPublicCmsInteraction(siteId, eq(cmsInteractions.id, id));
+}
+
+async function findPublicCmsInteraction(siteId: number, condition: SQL) {
+  return withCmsPublicGeneration(siteId, async () => {
+    const effective = await resolveEffectiveCmsSite(siteId).catch(() => null);
+    if (!effective || !effective.chain.every((site) => site.status === 'enabled')) return null;
+    const row = await db.query.cmsInteractions.findFirst({
+      where: and(condition, eq(cmsInteractions.siteId, siteId), inArray(cmsInteractions.status, ['published', 'closed'])),
+      with: { questions: true },
+    });
+    return applyLiveInteractionGate(row);
   });
-  const gated = await applyLiveInteractionGate(row);
-  return gated && gated.status !== 'draft' ? gated : null;
 }
 
 /** 判断条件显示题目在本次作答下是否可见；不可见的题目不参与必答校验也不落库 */
@@ -598,7 +599,7 @@ export interface SubmitCmsInteractionMeta {
 }
 
 export async function submitCmsInteraction(
-  interaction: CmsInteractionRow & { questions: CmsInteractionQuestionRow[] },
+  interaction: CmsPublicInteraction,
   input: SubmitCmsInteractionInput,
   meta: SubmitCmsInteractionMeta,
 ): Promise<{ responseId: number; duplicate: boolean; message: string; results: CmsInteractionPublicStats | null }> {
@@ -612,17 +613,22 @@ export async function submitCmsInteraction(
   const rawRequestKey = meta.idempotencyKey ?? input.idempotencyKey;
   const requestKey = rawRequestKey ? hashCmsRequestKey(`${interaction.id}:${rawRequestKey}`) : null;
   const transactionResult = await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, interaction.siteId);
+    const [pointer] = await tx.select({ id: cmsSiteGenerations.activeGenerationId }).from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, interaction.siteId)).limit(1);
+    if ((pointer?.id ?? null) !== interaction.generationId) throw new HTTPException(409, { message: '问卷公开版本已变化，请刷新页面后重新提交' });
     const [locked] = await tx.select().from(cmsInteractions)
       .where(eq(cmsInteractions.id, interaction.id))
       .for('update')
       .limit(1);
-    if (!locked || !isInteractionOpen(locked)) {
+    if (!locked || locked.status !== 'published') {
       throw new HTTPException(400, { message: '互动问卷未开放或已关闭' });
     }
-    if (locked.participantScope === 'member' && !meta.memberId) {
+    const published = interaction.generationId ? { ...interaction, turnstileSecret: locked.turnstileSecret } : locked;
+    if (!isInteractionOpen(published)) throw new HTTPException(400, { message: '互动问卷未开放或已关闭' });
+    if (published.participantScope === 'member' && !meta.memberId) {
       throw new HTTPException(401, { message: '该互动仅限登录会员参与' });
     }
-    const currentCaptcha = await resolveCmsInteractionCaptchaInternal(locked, tx);
+    const currentCaptcha = await resolveCmsInteractionCaptchaInternal(published, tx);
     if (
       currentCaptcha.provider !== verifiedCaptcha.provider
       || currentCaptcha.siteKey !== verifiedCaptcha.siteKey
@@ -630,11 +636,11 @@ export async function submitCmsInteraction(
     ) {
       throw new HTTPException(409, { message: '验证码策略已更新，请刷新后重试' });
     }
-    const questions = await tx.select().from(cmsInteractionQuestions)
+    const questions = interaction.generationId ? interaction.questions : await tx.select().from(cmsInteractionQuestions)
       .where(eq(cmsInteractionQuestions.interactionId, locked.id))
       .orderBy(asc(cmsInteractionQuestions.sort), asc(cmsInteractionQuestions.id));
     const answers = validateInteractionAnswers(questions, input);
-    const repeatKey = repeatKeyFor(locked.repeatPolicy, meta.memberId, ipHash);
+    const repeatKey = repeatKeyFor(published.repeatPolicy, meta.memberId, ipHash);
     const rows = await tx.insert(cmsInteractionResponses).values({
       interactionId: locked.id,
       memberId: meta.memberId,
@@ -653,9 +659,9 @@ export async function submitCmsInteraction(
       await tx.update(cmsInteractions)
         .set({ responseCount: sql`${cmsInteractions.responseCount} + 1` })
         .where(eq(cmsInteractions.id, locked.id));
-      await enqueueCmsTelemetryConversion(tx,locked.siteId,'vote',created.id,input.attribution,meta.memberId,`interaction:${locked.id}`,locked.title);
+      await enqueueCmsTelemetryConversion(tx,locked.siteId,'vote',created.id,input.attribution,meta.memberId,`interaction:${locked.id}`,published.title);
     }
-    return { responseId: created?.id ?? null, repeatKey, interaction: locked };
+    return { responseId: created?.id ?? null, repeatKey, interaction: published };
   });
   let responseId = transactionResult.responseId;
   let duplicate = false;

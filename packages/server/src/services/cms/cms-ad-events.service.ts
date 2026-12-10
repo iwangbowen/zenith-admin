@@ -1,7 +1,7 @@
 import { uniquePositiveInts } from '@zenith/shared/core';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { buildListResult } from '../../lib/list-query';
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { desc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { cmsAdContract, cmsAdEventSchema, parseCmsLink } from '@zenith/shared/cms';
 import type { CmsAdEventType } from '@zenith/shared/cms';
@@ -23,6 +23,8 @@ import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { hashCmsRequestKey, hashCmsVisitor, hashCmsIp } from './cms-visitor';
 import { pickEntity } from '../../lib/entity-map';
 import { resolveCmsLink } from './cms-link.service';
+import { cmsGenerationContext } from './cms-generation-context';
+import { withCmsPublicGeneration } from './cms-generation-storage.service';
 import { localDate } from "../../lib/datetime-sql";
 
 const EVENT_DEDUPE_SECONDS: Record<CmsAdEventType, number> = {
@@ -38,7 +40,7 @@ export interface CmsAdEventMeta {
   memberId: number | null;
   occurredAt?: Date;
   host?: string | null;
-  expectedSiteId?: number;
+  expectedSiteId: number;
 }
 
 export function normalizeCmsAdClickUrl(raw: string | null | undefined): string | null {
@@ -51,11 +53,13 @@ export function normalizeCmsAdClickUrl(raw: string | null | undefined): string |
   return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
 }
 
-function activeAdWhere(now: Date): SQL {
-  return and(
+export function activeCmsAdWhere(now: Date): SQL {
+  const generation = cmsGenerationContext();
+  return buildWhere(
     eq(cmsAds.status, 'enabled'),
     or(isNull(cmsAds.startAt), lte(cmsAds.startAt, now)),
     or(isNull(cmsAds.endAt), gte(cmsAds.endAt, now)),
+    generation && !generation.candidate ? sql`EXISTS (SELECT 1 FROM public.cms_ads live WHERE live.id=${cmsAds.id} AND live.status='enabled')` : undefined,
   )!;
 }
 
@@ -145,44 +149,46 @@ export async function recordCmsAdImpressions(ids: number[], meta: CmsAdEventMeta
   const unique = uniquePositiveInts(ids).slice(0, 50);
   if (unique.length === 0) return 0;
   const now = meta.occurredAt ?? new Date();
-  const rows = await db.select({ id: cmsAds.id, slotId: cmsAds.slotId, siteId: cmsAdSlots.siteId })
+  const rows = await withCmsPublicGeneration(meta.expectedSiteId, () => db.select({ id: cmsAds.id, slotId: cmsAds.slotId, siteId: cmsAdSlots.siteId })
     .from(cmsAds)
     .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
     .innerJoin(cmsSites, eq(cmsAdSlots.siteId, cmsSites.id))
     .where(buildWhere(
       inArray(cmsAds.id, unique),
-      activeAdWhere(now),
+      activeCmsAdWhere(now),
       eq(cmsSites.status, 'enabled'),
-      meta.expectedSiteId ? eq(cmsAdSlots.siteId, meta.expectedSiteId) : undefined,
-    ));
+      eq(cmsAdSlots.siteId, meta.expectedSiteId),
+      sql`EXISTS (SELECT 1 FROM public.cms_sites live WHERE live.id=${meta.expectedSiteId} AND live.status='enabled')`,
+    )));
   return recordAcceptedEvents(rows, 'impression', meta);
 }
 
 async function loadCmsAdClickTarget(id: number, meta: CmsAdEventMeta) {
-  const now = meta.occurredAt ?? new Date();
-  const [row] = await db.select({
-    id: cmsAds.id,
-    slotId: cmsAds.slotId,
-    siteId: cmsAdSlots.siteId,
-    siteCode: cmsSites.code,
-    linkUrl: cmsAds.linkUrl,
-  })
-    .from(cmsAds)
-    .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
-    .innerJoin(cmsSites, eq(cmsAdSlots.siteId, cmsSites.id))
-    .where(buildWhere(
-      eq(cmsAds.id, id),
-      activeAdWhere(now),
-      eq(cmsSites.status, 'enabled'),
-      meta.expectedSiteId ? eq(cmsAdSlots.siteId, meta.expectedSiteId) : undefined,
-    ))
-    .limit(1);
-  if (!row) return null;
-  if (!normalizeCmsAdClickUrl(row.linkUrl)) return null;
-  const previewBase = `/__cms/${row.siteCode}`;
-  const baseUrl = meta.path === previewBase || meta.path?.startsWith(`${previewBase}/`) ? previewBase : '';
-  const target = await resolveCmsLink(row.siteId, baseUrl, row.linkUrl);
-  return target && normalizeCmsAdClickUrl(target.url) ? { row, url: target.url } : null;
+  return withCmsPublicGeneration(meta.expectedSiteId, async () => {
+    const now = meta.occurredAt ?? new Date();
+    const [row] = await db.select({
+      id: cmsAds.id,
+      slotId: cmsAds.slotId,
+      siteId: cmsAdSlots.siteId,
+      siteCode: cmsSites.code,
+      linkUrl: cmsAds.linkUrl,
+    })
+      .from(cmsAds)
+      .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
+      .innerJoin(cmsSites, eq(cmsAdSlots.siteId, cmsSites.id))
+      .where(buildWhere(
+        eq(cmsAds.id, id),
+        activeCmsAdWhere(now),
+        eq(cmsSites.status, 'enabled'),
+        eq(cmsAdSlots.siteId, meta.expectedSiteId),
+        sql`EXISTS (SELECT 1 FROM public.cms_sites live WHERE live.id=${meta.expectedSiteId} AND live.status='enabled')`,
+      )).limit(1);
+    if (!row || !normalizeCmsAdClickUrl(row.linkUrl)) return null;
+    const previewBase = `/__cms/${row.siteCode}`;
+    const baseUrl = meta.path === previewBase || meta.path?.startsWith(`${previewBase}/`) ? previewBase : '';
+    const target = await resolveCmsLink(row.siteId, baseUrl, row.linkUrl);
+    return target && normalizeCmsAdClickUrl(target.url) ? { row, url: target.url } : null;
+  });
 }
 
 /** 公开导航与事件计数分离：旧页面可抵达仍有效的目标，但不能补记过期/重复事件。 */

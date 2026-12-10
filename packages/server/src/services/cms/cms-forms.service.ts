@@ -4,10 +4,12 @@ import { buildListResult, listRows } from '../../lib/list-query';
 import { eq, asc, desc, and, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
-import { cmsForms, cmsFormSubmissions } from '../../db/schema';
+import { cmsForms, cmsFormSubmissions, cmsSiteGenerations } from '../../db/schema';
 import type { CmsFormRow, CmsFormSubmissionRow, CmsSiteRow } from '../../db/schema';
 import { buildWhere, withPagination, keywordCondition } from '../../lib/where-helpers';
 import { cmsGenerationContext } from './cms-generation-context';
+import { withCmsPublicGeneration } from './cms-generation-storage.service';
+import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { sanitizeUserText } from './cms-sensitive-words.service';
 import { assertSiteAccess } from './cms-sites.service';
@@ -49,23 +51,26 @@ export async function ensureCmsFormExists(id: number): Promise<CmsFormRow> {
 }
 
 /** 前台渲染/提交：按站点+标识取启用表单 */
-export async function getCmsFormByCode(siteId: number, code: string): Promise<CmsFormRow | null> {
-  const [row] = await db.select().from(cmsForms)
-    .where(and(eq(cmsForms.siteId, siteId), eq(cmsForms.code, code), eq(cmsForms.status, 'enabled')))
-    .limit(1);
-  if (!row) return null;
-  // 代次内的表单定义以冻结版本为准，live 停用状态作为紧急门禁即时拦截（候选预览除外）
-  const generation = cmsGenerationContext();
-  if (generation && !generation.candidate) {
-    const [live] = await db.execute<{ status: string }>(sql`SELECT status FROM public.cms_forms WHERE id = ${row.id}`);
-    if (live && live.status !== 'enabled') return null;
-  }
-  return row;
+export async function getCmsFormByCode(siteId: number, code: string, options?: { forSubmission?: boolean }): Promise<(CmsFormRow & { generationId: number | null }) | null> {
+  return withCmsPublicGeneration(siteId, async () => {
+    const [row] = await db.select().from(cmsForms)
+      .where(and(eq(cmsForms.siteId, siteId), eq(cmsForms.code, code), eq(cmsForms.status, 'enabled'))).limit(1);
+    if (!row) return null;
+    const generation = cmsGenerationContext();
+    const result = { ...row, generationId: generation?.generationId ?? null };
+    if (generation && !generation.candidate) {
+      // Operational status and credentials remain live. The public field definition is frozen.
+      const [live] = await db.execute<{ status: string; turnstileSecret: string | null; notifyEmail: string | null }>(sql`SELECT status,turnstile_secret AS "turnstileSecret",notify_email AS "notifyEmail" FROM public.cms_forms WHERE id=${row.id} AND site_id=${siteId}`);
+      if (live?.status !== 'enabled') return null;
+      if (options?.forSubmission) return { ...result, turnstileSecret: live.turnstileSecret, notifyEmail: live.notifyEmail };
+    }
+    return result;
+  });
 }
 
 // ─── 前台提交 ─────────────────────────────────────────────────────────────────
 export interface SubmitFormInput {
-  form: CmsFormRow;
+  form: CmsFormRow & { generationId: number | null };
   site: CmsSiteRow;
   raw: Record<string, unknown>;
   ip: string;
@@ -88,6 +93,14 @@ export async function submitCmsForm(input: SubmitFormInput) {
     data[name] = value ? await sanitizeUserText(value) : '';
   }
   const row = await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, input.site.id);
+    const [pointer] = await tx.select({ id: cmsSiteGenerations.activeGenerationId }).from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, input.site.id)).limit(1);
+    if ((pointer?.id ?? null) !== input.form.generationId) throw new HTTPException(409, { message: '表单所在的公开版本已变化，请刷新页面后重新提交' });
+    const [live] = await tx.select().from(cmsForms).where(eq(cmsForms.id, input.form.id)).for('update').limit(1);
+    if (live?.status !== 'enabled') throw new HTTPException(404, { message: '表单不存在或已停用' });
+    if ((!input.form.generationId && live.updatedAt.getTime() !== input.form.updatedAt.getTime()) || live.turnstileSecret !== input.form.turnstileSecret) {
+      throw new HTTPException(409, { message: '表单配置已变化，请刷新页面后重新提交' });
+    }
     const [submission] = await tx.insert(cmsFormSubmissions).values({ formId: input.form.id, data, ip: input.ip, userAgent: input.userAgent }).returning();
     await createCmsFeedbackForSubmission(tx, input.form, submission);
     await enqueueCmsTelemetryConversion(tx,input.site.id,'form',submission.id,input.raw._cmsAttribution,null,`form:${input.form.id}`,input.form.name);
@@ -214,6 +227,7 @@ export async function createCmsForm(data: CreateCmsFormInput) {
   });
   try {
     const row = await db.transaction(async (tx) => {
+      await acquireCmsSitePublishLock(tx, data.siteId);
       const [created] = await tx.insert(cmsForms).values({
         ...data,
         fields: await canonicalizeCmsResourceContent(tx, data.siteId, normalizeCmsFormFields(data.fields)),
@@ -241,6 +255,7 @@ export async function updateCmsForm(id: number, data: UpdateCmsFormInput) {
   });
   try {
     const row = await db.transaction(async (tx) => {
+      await acquireCmsSitePublishLock(tx, current.siteId);
       const [updated] = await tx.update(cmsForms).set({
         ...rest,
         ...(fields !== undefined
@@ -263,6 +278,7 @@ export async function deleteCmsForm(id: number) {
   await assertSiteAccess(current.siteId);
   await assertCmsSubmissionsDeletable(id);
   await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, current.siteId);
     await tx.delete(cmsForms).where(eq(cmsForms.id, id));
     await deleteCmsResourceRefsForOwner(tx, 'form', [id], current.siteId);
   });

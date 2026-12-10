@@ -23,14 +23,17 @@ export async function captureCmsConfiguration(tx: DbTransaction, siteId: number,
     const wholeTable = all || options.configurationTables?.includes(table) === true;
     if (!wholeTable && !(table === 'cms_pages' && pageIds.length) && !(table === 'cms_widgets' && widgetIds.length)
       && !(table === 'cms_widget_refs' && pageIds.length) && !(table === 'cms_widget_source_refs' && widgetIds.length)) continue;
-    const scope = table === 'cms_sites' || table === 'cms_site_inheritances' ? sql`` : sql` WHERE t.site_id=${siteId}`;
+    const scope = table === 'cms_sites' || table === 'cms_site_inheritances' ? sql``
+      : table === 'cms_interaction_questions' ? sql` WHERE t.interaction_id IN (SELECT id FROM public.cms_interactions WHERE site_id=${siteId})`
+      : table === 'cms_ads' ? sql` WHERE t.slot_id IN (SELECT id FROM public.cms_ad_slots WHERE site_id=${siteId})`
+      : sql` WHERE t.site_id=${siteId}`;
     const selection = !all && table === 'cms_pages' ? sql` AND t.id IN (${sql.join(pageIds.map((id) => sql`${id}`), sql`,`)})`
       : !all && table === 'cms_widgets' ? sql` AND t.id IN (${sql.join(widgetIds.map((id) => sql`${id}`), sql`,`)})`
       : !all && table === 'cms_widget_refs' ? sql` AND t.owner_type='page' AND t.owner_id IN (${sql.join(pageIds.map((id) => sql`${id}`), sql`,`)})`
       : !all && table === 'cms_widget_source_refs' ? sql` AND t.widget_id IN (${sql.join(widgetIds.map((id) => sql`${id}`), sql`,`)})` : sql``;
     const projection = table === 'cms_sites'
       ? sql.raw(`to_jsonb(t) || jsonb_build_object('settings', jsonb_strip_nulls(jsonb_build_object(${CMS_PUBLIC_SITE_SETTINGS.map((key) => `'${key}',t.settings->'${key}'`).join(',')})))`)
-      : sql.raw('to_jsonb(t)');
+      : table === 'cms_interactions' || table === 'cms_forms' ? sql.raw("to_jsonb(t) - 'turnstile_secret'") : sql.raw('to_jsonb(t)');
     const rows = await tx.execute<{ row: Record<string, unknown> }>(sql`SELECT ${projection} AS row FROM ${sql.raw(`public.${table}`)} t${scope}${selection}`);
     snapshot.tables[table] = rows.map((entry) => entry.row);
     if (wholeTable) snapshot.replaceAll.push(table);

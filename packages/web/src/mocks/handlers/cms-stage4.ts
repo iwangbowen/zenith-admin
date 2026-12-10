@@ -488,7 +488,10 @@ export const cmsStage4Handlers = [
   }),
   mock(cmsInteractionContract.update, ({ params, body, ok }) => {
     const interaction = requireItem(mockCmsInteractions, params.id, '互动问卷不存在', { status: 404 });
-    if (body.questions && interaction.responseCount > 0) return conflict('已有答卷，不可替换题目', { status: 409 });
+    if (interaction.status !== 'draft' || interaction.responseCount > 0) {
+      if (body.questions || (body.kind !== undefined && body.kind !== interaction.kind)) return conflict('已发布或已有答卷，不可替换题目', { status: 409 });
+      if (body.status === 'draft') return conflict('已发布的互动问卷不能退回草稿', { status: 409 });
+    }
     const { turnstileSecret, questions, ...safeBody } = body;
     Object.assign(interaction, safeBody, {
       turnstileSecretConfigured: turnstileSecret ? true : interaction.turnstileSecretConfigured,
@@ -526,6 +529,7 @@ export const cmsStage4Handlers = [
   }),
   mock(cmsInteractionContract.setStatus, ({ params, body, ok }) => {
     const interaction = requireItem(mockCmsInteractions, params.id, '互动问卷不存在', { status: 404 });
+    if (body.status === 'draft' && (interaction.status !== 'draft' || interaction.responseCount > 0)) return conflict('已发布的互动问卷不能退回草稿', { status: 409 });
     interaction.status = body.status;
     interaction.updatedAt = mockDateTime();
     stageMockCmsConfigurationDraft(interaction.siteId);

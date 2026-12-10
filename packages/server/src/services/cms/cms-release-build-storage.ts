@@ -13,7 +13,7 @@ import { resolveCmsThemeSlotsForRender } from './cms-widgets.service';
 import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
 import { cmsRenderRuntimeHashFromEntry } from './cms-render-runtime';
 
-const RENDER_RUNTIME_TABLES = ['cms_comments', 'cms_ad_slots', 'cms_ads', 'cms_forms', 'cms_interactions', 'cms_interaction_questions', 'cms_asset_rights', 'dicts', 'dict_items'] as const;
+const RENDER_RUNTIME_TABLES = ['cms_comments', 'cms_asset_rights', 'dicts', 'dict_items'] as const;
 export function cmsBuildSchema(id: number): string { return `${cmsGenerationSchemaName(id)}_build`; }
 
 /** Runtime rows affect HTML, but remain live for public requests. Only build reads use these copies. */
@@ -29,9 +29,7 @@ export async function createCmsBuildStorage(tx: DbTransaction, siteId: number, i
   await tx.execute(sql.raw(`CREATE VIEW "${schema}".cms_resources AS SELECT * FROM "${generation}".cms_resources`));
   for (const table of RENDER_RUNTIME_TABLES) {
     const scope = table === 'dicts' || table === 'dict_items' ? 'true'
-      : table === 'cms_ads' ? `slot_id IN (SELECT id FROM public.cms_ad_slots WHERE site_id=${siteId})`
-      : table === 'cms_interaction_questions' ? `interaction_id IN (SELECT id FROM public.cms_interactions WHERE site_id=${siteId})`
-        : table === 'cms_asset_rights' ? `resource_id IN (SELECT id FROM public.cms_resources WHERE site_id=${siteId})`
+      : table === 'cms_asset_rights' ? `resource_id IN (SELECT id FROM public.cms_resources WHERE site_id=${siteId})`
           : `site_id=${siteId}`;
     await tx.execute(sql.raw(`CREATE TABLE "${schema}"."${table}" (LIKE public."${table}" INCLUDING ALL)`));
     await tx.execute(sql.raw(`INSERT INTO "${schema}"."${table}" OVERRIDING SYSTEM VALUE SELECT * FROM public."${table}" WHERE ${scope}`));
@@ -129,7 +127,7 @@ export async function cmsBuildDependencyHashes(tx: DbTransaction, generationId: 
   const transitions = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(id::text || ':' || coalesce((expire_at<=${buildAt.toISOString()}::timestamptz)::text,'none') || ':' || coalesce((top_expire_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY id),'')) AS hash FROM ${sql.raw(`"${runtime}".cms_contents`)}`);
   const windows: string[] = [];
   for (const table of ['cms_ads', 'cms_interactions'] as const) {
-    const rows = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(id::text || ':' || coalesce((start_at<=${buildAt.toISOString()}::timestamptz)::text,'none') || ':' || coalesce((end_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY id),'')) AS hash FROM ${sql.raw(`"${runtime}"."${table}"`)}`);
+    const rows = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(id::text || ':' || coalesce((start_at<=${buildAt.toISOString()}::timestamptz)::text,'none') || ':' || coalesce((end_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY id),'')) AS hash FROM ${sql.raw(`"${schema}"."${table}"`)}`);
     windows.push(rows[0].hash);
   }
   const rights = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(resource_id::text || ':' || coalesce((expires_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY resource_id),'')) AS hash FROM ${sql.raw(`"${runtime}".cms_asset_rights`)}`);

@@ -1,6 +1,6 @@
 import { requireRow } from '../../lib/db-assert';
 import { randomUUID } from 'node:crypto';
-import { and, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { CmsAdEventType } from '@zenith/shared/cms';
 import { config } from '../../config';
@@ -8,7 +8,8 @@ import { db } from '../../db';
 import { cmsAds, cmsAdSlots, cmsSites } from '../../db/schema';
 import redis from '../../lib/redis';
 import { createSignedTokenCodec } from '../../lib/signed-token';
-import { normalizeCmsAdClickUrl } from './cms-ad-events.service';
+import { activeCmsAdWhere, normalizeCmsAdClickUrl } from './cms-ad-events.service';
+import { withCmsPublicGeneration } from './cms-generation-storage.service';
 import { hashCmsIp, hashCmsVisitor } from './cms-visitor';
 import { verifyCmsAdRenderProof } from './cms-ad-render-proof';
 
@@ -111,7 +112,7 @@ export async function issueCmsAdEventTokens(input: {
   )).limit(1);
   requireRow(site, '站点不存在或未启用');
   const now = new Date();
-  const rows = await db.select({
+  const rows = await withCmsPublicGeneration(site.id, () => db.select({
     id: cmsAds.id,
     linkUrl: cmsAds.linkUrl,
   })
@@ -120,10 +121,8 @@ export async function issueCmsAdEventTokens(input: {
     .where(and(
       inArray(cmsAds.id, ids),
       eq(cmsAdSlots.siteId, site.id),
-      eq(cmsAds.status, 'enabled'),
-      or(isNull(cmsAds.startAt), lte(cmsAds.startAt, now)),
-      or(isNull(cmsAds.endAt), gte(cmsAds.endAt, now)),
-    ));
+      activeCmsAdWhere(now),
+    )));
   const visitorHash = hashCmsVisitor(input.ip, input.userAgent);
   const expiresAt = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
   return rows.map((row) => {

@@ -114,7 +114,7 @@ export default function InteractionEditPage() {
   const detailQuery = useCmsInteractionDetail(editingId, !!editingId);
   const editingDetail = detailQuery.data;
   const saveMutation = useSaveCmsInteraction();
-  const questionsLocked = (editingDetail?.responseCount ?? 0) > 0;
+  const questionsLocked = !!editingDetail && (editingDetail.status !== 'draft' || editingDetail.responseCount > 0);
   const kind = live.kind;
   const siteId = editingDetail?.siteId ?? routeSiteId;
   const canSave = hasPermission('cms:interaction:manage');
@@ -288,7 +288,7 @@ export default function InteractionEditPage() {
             <Banner
               type="warning"
               closeIcon={null}
-              description={`已收集 ${editingDetail?.responseCount ?? 0} 份答卷，题目结构已锁定；仍可调整标题、时间、状态与展示策略。`}
+              description="题目结构已锁定。可以修改标题、时间和展示策略，或复制问卷后编辑题目。"
             />
           ) : null}
 
@@ -371,7 +371,7 @@ export default function InteractionEditPage() {
                     rules={[{ required: true, message: '请输入提交后提示语' }]}
                   />
                   <Form.RadioGroup field="status" label="状态">
-                    <Form.Radio value="draft">草稿</Form.Radio>
+                    <Form.Radio value="draft" disabled={questionsLocked}>草稿</Form.Radio>
                     <Form.Radio value="published">进行中</Form.Radio>
                     <Form.Radio value="closed">已关闭</Form.Radio>
                   </Form.RadioGroup>

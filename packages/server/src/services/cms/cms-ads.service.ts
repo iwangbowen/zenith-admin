@@ -1,8 +1,8 @@
-import { cmsGenerationNow, cmsGenerationContext } from './cms-generation-context';
+import { cmsGenerationNow } from './cms-generation-context';
 import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { eq, asc, and, or, isNull, lte, gte, inArray, sql } from 'drizzle-orm';
+import { eq, asc, and, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { cmsAdContract, cmsAdSlotSchema, cmsAdSchema } from '@zenith/shared/cms';
 import { db } from '../../db';
@@ -15,9 +15,10 @@ import { canonicalizeCmsResourceFields, deleteCmsResourceRefsForOwner, isSafeCms
 import type { CreateCmsAdSlotInput, UpdateCmsAdSlotInput, CreateCmsAdInput, UpdateCmsAdInput } from '@zenith/shared/cms';
 import { ensureCmsSiteExists } from './cms-sites.service';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
-import { normalizeCmsAdClickUrl } from './cms-ad-events.service';
+import { activeCmsAdWhere, normalizeCmsAdClickUrl } from './cms-ad-events.service';
 import { buildCmsLinkResolver, ensureCmsLinkTargetExists } from './cms-link.service';
 import { refreshCmsPublicConfiguration } from './cms-public-config-refresh.service';
+import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { pickEntity } from '../../lib/entity-map';
 
 // ─── 数据映射 ─────────────────────────────────────────────────────────────────
@@ -44,17 +45,12 @@ export async function ensureCmsAdExists(id: number): Promise<CmsAdRow> {
 // ─── 前台渲染：站点投放中广告（按 slot code 分组）──────────────────────────────
 export async function getActiveAds(siteId: number, baseUrl = ''): Promise<Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]>> {
   const now = cmsGenerationNow();
-  const generation = cmsGenerationContext();
   const rows = await db.select({ ad: cmsAds, slotCode: cmsAdSlots.code })
     .from(cmsAds)
     .innerJoin(cmsAdSlots, eq(cmsAds.slotId, cmsAdSlots.id))
     .where(buildWhere(
       eq(cmsAdSlots.siteId, siteId),
-      eq(cmsAds.status, 'enabled'),
-      or(isNull(cmsAds.startAt), lte(cmsAds.startAt, now)),
-      or(isNull(cmsAds.endAt), gte(cmsAds.endAt, now)),
-      // 代次内的广告以下线 live 状态为准（紧急停用即时生效，不必等下一次激活）；候选预览仍看冻结快照
-      generation && !generation.candidate ? sql`NOT EXISTS (SELECT 1 FROM public.cms_ads live WHERE live.id = ${cmsAds.id} AND live.status <> 'enabled')` : undefined,
+      activeCmsAdWhere(now),
     ))
     .orderBy(asc(cmsAds.sort), asc(cmsAds.id));
   const map: Record<string, { id: number; name: string; image: string | null; linkUrl: string | null }[]> = {};
@@ -161,6 +157,7 @@ export async function createCmsAd(data: CreateCmsAdInput) {
   }
   const { startAt, endAt, ...rest } = data;
   const row = await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, slot.siteId);
     const [created] = await tx.insert(cmsAds).values({
       ...await canonicalizeCmsResourceFields(tx, slot.siteId, rest, 'ad'),
       startAt: parseDateTimeInput(startAt),
@@ -188,6 +185,7 @@ export async function updateCmsAd(id: number, data: UpdateCmsAdInput) {
   }
   const { startAt, endAt, ...rest } = data;
   const row = await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, slot.siteId);
     const [updated] = await tx.update(cmsAds).set({
       ...await canonicalizeCmsResourceFields(tx, slot.siteId, rest, 'ad'),
       ...(startAt !== undefined ? { startAt: parseDateTimeInput(startAt) } : {}),
@@ -205,6 +203,7 @@ export async function deleteCmsAd(id: number) {
   const slot = await ensureCmsAdSlotExists(current.slotId);
   await assertSiteAccess(slot.siteId);
   await db.transaction(async (tx) => {
+    await acquireCmsSitePublishLock(tx, slot.siteId);
     await tx.delete(cmsAds).where(eq(cmsAds.id, id));
     await deleteCmsResourceRefsForOwner(tx, 'ad', [id], slot.siteId);
   });
