@@ -128,6 +128,7 @@ VITE_DEPLOYMENT_ID=zenith-admin npm run build
 - 管理后台前端路由回退到 `index.html`，`member.html` 和 `approval.html` 直接提供对应入口。HTML 使用 `Cache-Control: no-cache, must-revalidate`，带哈希的静态资源可以长缓存。
 - `gzip_static on` 可利用预生成的 `.gz`，其余响应按代理配置动态压缩。`.br` 需要支持 Brotli 的 Nginx 模块。
 - Mastra Studio 使用 `/studio/` 的静态入口和 `/api/mastra`。CMS 自定义域名站点应在代理层转发给 Server 渲染。 [CMS 渲染与静态化](../cms/static-and-render.md)
+- CMS 站点启用会员互动时，站点的公开域名同时提供 Web 构建产物中的 `/member.html` 和 `/assets-member/`，并将 `/api` 与 CMS 页面请求代理给 Server。会员 SPA 与 CMS 页面共用浏览器 Origin 和相同的 `VITE_DEPLOYMENT_ID`，以读取同一会员会话。开发联调从 Web 的 `/__cms/{siteCode}/` 入口访问。
 
 ### Mastra Studio
 
