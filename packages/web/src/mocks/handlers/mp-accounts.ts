@@ -7,14 +7,24 @@ import { mockMpAccounts, getNextMpAccountId } from '@/mocks/data/mp-accounts';
 import { mockDateTime } from '@/mocks/utils/date';
 import { includesKeyword } from '@/mocks/utils/filter';
 
-/** 列表脱敏：appSecret 显示掩码 */
+/** 列表脱敏：appSecret / token / encodingAesKey 显示掩码 */
 function maskSafe(a: MpAccount): MpAccount {
-  return { ...a, appSecret: a.appSecret ? SECRET_PLACEHOLDER : '' };
+  return {
+    ...a,
+    appSecret: a.appSecret ? SECRET_PLACEHOLDER : '',
+    token: a.token ? SECRET_PLACEHOLDER : '',
+    encodingAesKey: a.encodingAesKey ? SECRET_PLACEHOLDER : null,
+  };
 }
 
-/** 编辑回显：appSecret 留空 */
+/** 编辑回显：appSecret 留空，token/AESKey 掩码（提交时留空/掩码表示保持原值） */
 function maskForEdit(a: MpAccount): MpAccount {
-  return { ...a, appSecret: '' };
+  return {
+    ...a,
+    appSecret: '',
+    token: a.token ? SECRET_PLACEHOLDER : '',
+    encodingAesKey: a.encodingAesKey ? SECRET_PLACEHOLDER : null,
+  };
 }
 
 export const mpAccountsHandlers = [
@@ -69,6 +79,10 @@ export const mpAccountsHandlers = [
     }
     const next = { ...body };
     if (!next.appSecret) delete next.appSecret; // 留空表示保持原值
+    if (!next.token || next.token === SECRET_PLACEHOLDER) delete next.token;
+    if (!next.encodingAesKey || next.encodingAesKey === SECRET_PLACEHOLDER) delete next.encodingAesKey;
+    if (!next.token || next.token === SECRET_PLACEHOLDER) delete next.token;
+    if (!next.encodingAesKey || next.encodingAesKey === SECRET_PLACEHOLDER) delete next.encodingAesKey;
     if (next.isDefault) mockMpAccounts.forEach((x) => { if (x.id !== a.id) x.isDefault = false; });
     Object.assign(a, next, { updatedAt: mockDateTime() });
     return ok(maskSafe(a), '更新成功');
@@ -81,9 +95,42 @@ export const mpAccountsHandlers = [
     return ok(maskSafe(a), '操作成功');
   }),
 
+  mock(mpAccountContract.serverConfig, ({ params, ok }) => {
+    const a = requireItem(mockMpAccounts, params.id, '公众号不存在', { status: 404 });
+    return ok({
+      accountId: a.id,
+      appId: a.appId,
+      token: a.token,
+      encodingAesKey: a.encodingAesKey ?? null,
+      encryptMode: a.encryptMode,
+    });
+  }),
+
   mock(mpAccountContract.testConnection, ({ params, ok }) => {
     requireItem(mockMpAccounts, params.id, '公众号不存在', { status: 404 });
     return ok({ success: true, message: '连接成功（Demo 模式，未真实调用微信接口）' }, '连接成功');
+  }),
+
+  mock(mpAccountContract.serverConfig, ({ params, ok }) => {
+    const a = requireItem(mockMpAccounts, params.id, '公众号不存在', { status: 404 });
+    return ok({
+      accountId: a.id,
+      appId: a.appId,
+      token: a.token,
+      encodingAesKey: a.encodingAesKey ?? null,
+      encryptMode: a.encryptMode,
+    });
+  }),
+
+  mock(mpAccountContract.serverConfig, ({ params, ok }) => {
+    const a = requireItem(mockMpAccounts, params.id, '公众号不存在', { status: 404 });
+    return ok({
+      accountId: a.id,
+      appId: a.appId,
+      token: a.token,
+      encodingAesKey: a.encodingAesKey ?? null,
+      encryptMode: a.encryptMode,
+    });
   }),
 
   mock(mpAccountContract.remove, ({ params, ok }) => {

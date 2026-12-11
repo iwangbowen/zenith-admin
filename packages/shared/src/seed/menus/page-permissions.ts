@@ -158,7 +158,7 @@ export const PAGE_READ_PERMISSION_BY_NAME: Readonly<Record<string, string>> = {
   MpStatistics: 'mp:statistics:view',
   MpBroadcasts: 'mp:broadcast:list',
   MpQrcodes: 'mp:qrcode:list',
-  MpOAuth: 'mp:oauth:build',
+  MpOAuth: 'mp:oauth:view',
   MpKfAccounts: 'mp:kf:list',
   MpKfSessions: 'mp:kf:session:list',
   MpConditionalMenus: 'mp:condmenu:list',

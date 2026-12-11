@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
+import { RE2JS } from 're2js';
 import {
   mpAutoReplyContract,
   mpAutoReplySchema,
@@ -38,6 +39,7 @@ const mpAutoReplyCrud = defineCrudService(mpAutoReplyContract, {
   create: {
     before: async (data) => {
       await ensureMpAccountExists(data.accountId);
+      assertAutoReplyContentRules(data);
       // 关注回复 / 默认回复 每账号仅允许一条
       if (data.replyType === 'subscribe' || data.replyType === 'default') {
         const [existing] = await db.select({ id: mpAutoReplies.id }).from(mpAutoReplies)
@@ -64,10 +66,42 @@ export const {
 
 export const getMpAutoReplyBeforeAudit = mpAutoReplyCrud.get;
 
+/**
+ * 自动回复内容组合规则（创建/更新合并后共用）：
+ * 关键词回复必须有关键词；文本须有内容；图片/语音/视频须有素材；图文须有文章；regex 须可编译（RE2 语义，天然防 ReDoS）。
+ */
+export function assertAutoReplyContentRules(d: {
+  replyType?: string;
+  keyword?: string | null;
+  matchType?: string;
+  contentType?: string;
+  content?: string | null;
+  mediaId?: string | null;
+  newsArticles?: unknown[] | null;
+}): void {
+  if (d.replyType === 'keyword' && !d.keyword) throw new HTTPException(400, { message: '关键词回复必须填写关键词' });
+  if (d.contentType === 'text' && !d.content) throw new HTTPException(400, { message: '请填写回复内容' });
+  if (d.contentType && ['image', 'voice', 'video'].includes(d.contentType) && !d.mediaId) throw new HTTPException(400, { message: '请选择素材' });
+  if (d.contentType === 'news' && !(d.newsArticles && d.newsArticles.length > 0)) throw new HTTPException(400, { message: '请至少添加一篇图文' });
+  if (d.matchType === 'regex' && d.keyword) {
+    try { RE2JS.compile(d.keyword); } catch { throw new HTTPException(400, { message: '正则表达式不合法' }); }
+  }
+}
+
 export async function updateMpAutoReply(id: number, data: Parameters<typeof mpAutoReplyCrud.update>[1]) {
   const existing = await ensureMpAutoReplyExists(id);
   // 空补丁直接返回，避免 Drizzle "No values to set"
   if (Object.keys(data).length === 0) return mapMpAutoReply(existing);
+  // 合并现有行后再校验组合规则，防止部分更新写出创建期禁止的非法状态
+  assertAutoReplyContentRules({
+    replyType: existing.replyType,
+    keyword: data.keyword ?? existing.keyword,
+    matchType: data.matchType ?? existing.matchType,
+    contentType: data.contentType ?? existing.contentType,
+    content: data.content ?? existing.content,
+    mediaId: data.mediaId ?? existing.mediaId,
+    newsArticles: (data.newsArticles ?? existing.newsArticles) as unknown[] | null,
+  });
   return mpAutoReplyCrud.update(id, data);
 }
 
@@ -103,7 +137,8 @@ function toResolved(row: MpAutoReplyRow): ResolvedReply {
 function keywordMatches(text: string, keyword: string, matchType: string): boolean {
   if (matchType === 'exact') return text === keyword;
   if (matchType === 'regex') {
-    try { return new RegExp(keyword).test(text); } catch { return false; }
+    // RE2 线性时间匹配：语法合法的回溯型模式（如 (a+)+$）在 RE2 下不会卡死事件循环
+    try { return RE2JS.compile(keyword).test(text); } catch { return false; }
   }
   return text.includes(keyword);
 }
@@ -123,7 +158,7 @@ async function logUnmatchedKeyword(accountId: number, tenantId: number | null, t
  * - 文本消息 → 关键词回复（按 sort，exact/contain/regex），未命中则记录热词并回默认回复
  * 返回结构化回复（含富媒体 + 是否转人工），无匹配返回 null。
  */
-export async function resolveAutoReply(accountId: number, input: { event?: string; text?: string }, tenantId: number | null = null): Promise<ResolvedReply | null> {
+export async function resolveAutoReply(accountId: number, input: { event?: string; text?: string }, tenantId: number | null = null, opts?: { recordUnmatched?: boolean }): Promise<ResolvedReply | null> {
   if (input.event === 'subscribe') {
     const [r] = await db.select().from(mpAutoReplies)
       .where(and(eq(mpAutoReplies.accountId, accountId), eq(mpAutoReplies.replyType, 'subscribe'), eq(mpAutoReplies.status, 'enabled')))
@@ -138,8 +173,10 @@ export async function resolveAutoReply(accountId: number, input: { event?: strin
       if (!r.keyword) continue;
       if (keywordMatches(input.text, r.keyword, r.matchType)) return toResolved(r);
     }
-    // 未命中关键词：记录热词（最佳努力）
-    try { await logUnmatchedKeyword(accountId, tenantId, input.text); } catch { /* ignore */ }
+    // 未命中关键词：记录热词（最佳努力；微信重试时不重复计数）
+    if (opts?.recordUnmatched !== false) {
+      try { await logUnmatchedKeyword(accountId, tenantId, input.text); } catch { /* ignore */ }
+    }
     const [def] = await db.select().from(mpAutoReplies)
       .where(and(eq(mpAutoReplies.accountId, accountId), eq(mpAutoReplies.replyType, 'default'), eq(mpAutoReplies.status, 'enabled')))
       .limit(1);

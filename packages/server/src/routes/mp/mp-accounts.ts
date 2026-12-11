@@ -12,6 +12,7 @@ import {
   setMpAccountDefault,
   testMpAccountConnection,
   getMpAccountDefaultAudit,
+  getMpServerConfig,
 } from '../../services/mp/mp-account.service';
 import { mountCrud } from '../_crud';
 
@@ -31,6 +32,10 @@ const testConnectionRoute = defineContractRoute(mpAccountContract.testConnection
   handler: async (c) => c.json(okBody(await testMpAccountConnection(c.req.valid('param').id), '连接成功'), 200),
 });
 
+const serverConfigRoute = defineContractRoute(mpAccountContract.serverConfig, {
+  handler: async (c) => c.json(okBody(await getMpServerConfig(c.req.valid('param').id)), 200),
+});
+
 mountCrud(mpAccountsRouter, mpAccountContract,
   {
     list: listMpAccounts,
@@ -40,7 +45,7 @@ mountCrud(mpAccountsRouter, mpAccountContract,
     remove: deleteMpAccount,
   },
   {},
-  [setDefaultRoute, testConnectionRoute],
+  [setDefaultRoute, testConnectionRoute, serverConfigRoute],
 );
 
 export default mpAccountsRouter;

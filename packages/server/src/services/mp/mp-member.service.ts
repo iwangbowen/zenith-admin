@@ -1,4 +1,4 @@
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, sql } from 'drizzle-orm';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db';
@@ -34,22 +34,26 @@ async function insertMember(tx: DbTransaction, data: { nickname: string; avatar:
   return member.id;
 }
 
-/** 由粉丝创建并绑定一个新会员（管理端「创建会员」）。 */
+/** 由粉丝创建并绑定一个新会员（管理端「创建会员」）。绑定条件更新防并发双建孤儿会员：建会员与回填同事务，回填失败整体回滚。 */
 export async function createMemberForFan(fanId: number) {
   const fan = await getFanScoped(fanId);
   if (fan.memberId) throw new HTTPException(400, { message: '该粉丝已绑定会员' });
-  const tenantId = currentCreateTenantId();
+  const tenantId = fan.tenantId ?? currentCreateTenantId();
   const updated = await db.transaction(async (tx) => {
     const memberId = await insertMember(tx, { nickname: fan.nickname ?? '', avatar: fan.avatar ?? null, tenantId });
-    const [f] = await tx.update(mpFans).set({ memberId }).where(eq(mpFans.id, fanId)).returning();
+    const [f] = await tx.update(mpFans).set({ memberId }).where(and(eq(mpFans.id, fanId), sql`${mpFans.memberId} is null`)).returning();
+    if (!f) throw new HTTPException(400, { message: '该粉丝已绑定会员' });
     return f;
   });
   return mapMpFan(updated);
 }
 
-/** 绑定到已有会员。 */
+/** 绑定到已有会员（已绑定其他会员时拒绝静默覆盖，须先解绑） */
 export async function bindFanToMember(fanId: number, memberId: number) {
-  await getFanScoped(fanId);
+  const fan = await getFanScoped(fanId);
+  if (fan.memberId && fan.memberId !== memberId) {
+    throw new HTTPException(400, { message: '该粉丝已绑定其他会员，请先解绑后再绑定' });
+  }
   const [member] = await db.select({ id: members.id }).from(members).where(and(eq(members.id, memberId), tenantScope(members))).limit(1);
   requireRow(member, '会员不存在');
   const [f] = await db.update(mpFans).set({ memberId }).where(eq(mpFans.id, fanId)).returning();
@@ -60,6 +64,29 @@ export async function unbindFanMember(fanId: number) {
   await getFanScoped(fanId);
   const [f] = await db.update(mpFans).set({ memberId: null }).where(eq(mpFans.id, fanId)).returning();
   return mapMpFan(f);
+}
+
+/**
+ * 同步粉丝订阅状态（公开回调 subscribe/unsubscribe 调用，无登录上下文）。
+ * 关注时 upsert 粉丝行并记录事件时间；取关时仅更新状态（不清除关注时间）。
+ */
+export async function syncFanSubscribeState(
+  accountId: number,
+  tenantId: number | null,
+  openid: string,
+  subscribe: 'subscribed' | 'unsubscribed',
+  at: Date,
+): Promise<void> {
+  await db.insert(mpFans).values({
+    accountId,
+    openid,
+    subscribe,
+    subscribeTime: subscribe === 'subscribed' ? at : null,
+    tenantId,
+  }).onConflictDoUpdate({
+    target: [mpFans.accountId, mpFans.openid],
+    set: subscribe === 'subscribed' ? { subscribe, subscribeTime: at } : { subscribe },
+  });
 }
 
 /**
@@ -80,7 +107,7 @@ export async function autoCreateMemberOnSubscribe(
     unionid: info?.unionid ?? null,
     subscribe: 'subscribed',
     tenantId,
-  }).onConflictDoNothing({ target: [mpFans.accountId, mpFans.openid] });
+  }).onConflictDoUpdate({ target: [mpFans.accountId, mpFans.openid], set: { subscribe: 'subscribed' } });
 
   const [fan] = await db.select().from(mpFans).where(and(eq(mpFans.accountId, accountId), eq(mpFans.openid, openid))).limit(1);
   if (!fan || fan.memberId) return;

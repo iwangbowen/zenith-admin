@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ListSearchToolbar } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,6 +9,7 @@ import {
   Empty,
   Form,
   Input,
+  Pagination,
   Rating,
   Select,
   Space,
@@ -75,10 +76,11 @@ export default function MpKfSessionsPage() {
   const queryClient = useQueryClient();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const [tab, setTab] = useUrlTabState(['waiting', 'active', 'closed'] as const, 'waiting');
-  // 会话列表固定取前 50 条，不分页；只用 useListSearch 的搜索态与回源语义
-  const { bindKeyword, submittedParams, handleSearch, handleReset } = useListSearch<{ keyword: string }>({
+  const { bindKeyword, submittedParams, handleSearch, handleReset, page, pageSize, setPage, setPageSize } = useListSearch<{ keyword: string }>({
     defaults: { keyword: '' },
     listKey: mpKfSessionKeys.lists,
+    pageSize: 50,
+    resetKey: currentId,
   });
   // 页面已用 ?tab= 承载页签态，选中会话不再入 URL（同页两个写 URL 的 hook 会竞写震荡，以 tab 为准）
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -97,11 +99,17 @@ export default function MpKfSessionsPage() {
   const filterQuery = useFilterQuery({
     keyword: submittedParams.keyword,
   });
+  // 切公众号必须清掉上一个公众号的选中会话与回复草稿，否则详情/草稿会串到错误账号的粉丝上
+  useEffect(() => {
+    setSelectedId(null);
+    setReplyText('');
+  }, [currentId]);
+
   const listQuery = useMpKfSessionList({
     accountId: currentId ?? 0,
     status: tab,
-    page: 1,
-    pageSize: 50,
+    page,
+    pageSize,
     ...filterQuery,
   }, !!currentId);
   const statsQuery = useMpKfSessionStats(currentId);
@@ -191,8 +199,9 @@ export default function MpKfSessionsPage() {
 
   const handleSaveConfig = async () => {
     if (!currentId) return;
+    if (!configFormRef.current) { Toast.warning('配置加载中，请稍候再保存'); abortSubmit('validation'); }
     let values: UpdateMpKfRoutingConfigInput;
-    try { values = (await configFormRef.current?.validate())!; } catch { abortSubmit('validation'); }
+    try { values = await configFormRef.current.validate(); } catch { abortSubmit('validation'); }
     await saveConfigMutation.mutateAsync({ query: { accountId: currentId }, body: values });
     Toast.success('已保存');
     setConfigVisible(false);
@@ -301,6 +310,18 @@ export default function MpKfSessionsPage() {
                     </div>
                   ))}
                 </Spin>
+                {(listQuery.data?.total ?? 0) > pageSize && (
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0' }}>
+                    <Pagination
+                      size="small"
+                      currentPage={page}
+                      pageSize={pageSize}
+                      total={listQuery.data?.total ?? 0}
+                      onPageChange={(p) => setPage(p)}
+                      onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+                    />
+                  </div>
+                )}
               </MasterDetailLayout.Body>
             </>
           )}
@@ -328,10 +349,14 @@ export default function MpKfSessionsPage() {
                   {detail.status !== 'closed' && can('mp:kf:session:close') && (
                     <Button size="small" type="danger" icon={<XCircle size={14} />} onClick={handleClose}>结束</Button>
                   )}
-                  {detail.status === 'closed' && can('mp:kf:session:close') && (
-                    <Button size="small" icon={<Star size={14} />} onClick={() => { setRateValue(detail.rating ?? 5); setRateRemark(detail.ratingRemark ?? ''); setRateVisible(true); }}>
-                      {detail.rating ? `评分 ${detail.rating}★` : '满意度评分'}
-                    </Button>
+                  {detail.status === 'closed' && can('mp:kf:session:rate') && (
+                    detail.rating ? (
+                      <Tag size="small" color="yellow" type="light">评分 {detail.rating}★</Tag>
+                    ) : (
+                      <Button size="small" icon={<Star size={14} />} onClick={() => { setRateValue(5); setRateRemark(''); setRateVisible(true); }}>
+                        满意度评分
+                      </Button>
+                    )
                   )}
                 </Space>
               </div>
@@ -370,7 +395,7 @@ export default function MpKfSessionsPage() {
 
                   {detail.status === 'active' && can('mp:kf:session:reply') && (
                     <div style={{ borderTop: '1px solid var(--semi-color-border)', padding: 12, display: 'flex', gap: 8 }}>
-                      <Input value={replyText} onChange={setReplyText} placeholder="输入回复内容，回车发送"
+                      <Input value={replyText} onChange={setReplyText} placeholder="输入回复内容，回车发送" maxLength={2000}
                         onEnterPress={() => void handleSend()} disabled={replyMutation.isPending} />
                       <Button type="primary" theme="solid" icon={<Send size={14} />} loading={replyMutation.isPending}
                         disabled={!replyText.trim()} onClick={() => void handleSend()}>发送</Button>
@@ -414,9 +439,9 @@ export default function MpKfSessionsPage() {
             <Form.Switch field="enabled" label="启用会话治理" />
             <Form.Select field="strategy" label="分配策略" style={{ width: '100%' }}
               optionList={MP_KF_ROUTING_STRATEGY_OPTIONS} />
-            <Form.InputNumber field="maxConcurrent" label="单客服最大并发" min={1} max={100} style={{ width: '100%' }} />
-            <Form.InputNumber field="waitTimeoutMinutes" label="排队超时(分钟)" min={1} max={1440} style={{ width: '100%' }} />
-            <Form.InputNumber field="idleTimeoutMinutes" label="空闲超时(分钟)" min={1} max={1440} style={{ width: '100%' }} />
+            <Form.InputNumber field="maxConcurrent" label="单客服最大并发" min={1} max={100} style={{ width: '100%' }} rules={[{ required: true, message: '必填' }]} />
+            <Form.InputNumber field="waitTimeoutMinutes" label="排队超时(分钟)" min={1} max={1440} style={{ width: '100%' }} rules={[{ required: true, message: '请输入排队超时' }]} />
+            <Form.InputNumber field="idleTimeoutMinutes" label="空闲超时(分钟)" min={1} max={1440} style={{ width: '100%' }} rules={[{ required: true, message: '请输入空闲超时' }]} />
             <Form.Switch field="autoCloseEnabled" label="空闲自动结束" />
             <Form.TextArea field="welcomeText" label="接入欢迎语" maxCount={500} maxLength={500} autosize rows={2} placeholder="客服接入后自动发送（留空则不发送）" />
           </Form>

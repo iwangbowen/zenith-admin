@@ -196,15 +196,16 @@ export function guard(opts: GuardOptions) {
               // 响应体非 JSON（纯文本 / 二进制等）
             }
             if (rawText && auditOpts.recordResponseBody !== false) {
+              // 响应体落审计前先脱敏（token/secret 等敏感字段不得明文进 operation_logs）；
               // JSON 响应结构化裁剪（保证合法）；非 JSON 按 UTF-8 字节安全截断，均 ≤ 16KB
               responseBodyStr = isJson
-                ? clampAuditJson(resJson, AUDIT_SNAPSHOT_BUDGET_BYTES)
+                ? clampAuditJson(redactBody(resJson), AUDIT_SNAPSHOT_BUDGET_BYTES)
                 : sliceUtf8Text(rawText, AUDIT_SNAPSHOT_BUDGET_BYTES);
             }
             if (afterData === undefined && isJson && resJson && typeof resJson === 'object') {
               const body = resJson as { code?: number; data?: unknown };
               if (body.code === 0 && body.data != null) {
-                afterData = clampAuditJson(body.data, AUDIT_SNAPSHOT_BUDGET_BYTES);
+                afterData = clampAuditJson(redactBody(body.data), AUDIT_SNAPSHOT_BUDGET_BYTES);
               }
             }
           } catch {

@@ -6,8 +6,9 @@ import { mpMessages, mpFans } from '../../db/schema';
 import type { MpMessageRow } from '../../db/schema';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { formatDateTime } from '../../lib/datetime';
-import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
+import { tenantScope } from '../../lib/tenant';
 import { ensureMpAccountExists } from './mp-account.service';
+import { ensureFanExists } from './mp-fan.service';
 import { assertContentSafe } from './mp-security.service';
 import { sendCustomServiceMessage, WechatApiError } from '../../lib/wechat';
 import type { SendMpMessageInput } from '@zenith/shared/messaging';
@@ -81,7 +82,8 @@ export async function listConversations(accountId: number) {
 /** 发送客服消息（文本/图片/语音/视频/图文）：调微信下发，成功后落库为出站消息 */
 export async function sendCustomMessage(input: SendMpMessageInput) {
   const account = await ensureMpAccountExists(input.accountId);
-  const tenantId = currentCreateTenantId();
+  await ensureFanExists(input.accountId, input.openid);
+  const tenantId = account.tenantId;
   try {
     await assertContentSafe(account, input.content);
     await sendCustomServiceMessage(account, input.openid, { msgType: input.msgType, content: input.content, mediaId: input.mediaId });

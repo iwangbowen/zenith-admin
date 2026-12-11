@@ -31,8 +31,9 @@ import { EditFormModal } from '@/components/EditFormModal';
 /** 表单里定时发送用 DatePicker 的 Date，提交时再格式化为接口字符串 */
 interface BroadcastFormValues { content?: string; mediaId?: string; tagId?: number; scheduledAt?: Date }
 
-const STATUS_META: Record<MpBroadcastStatus, { label: string; color: 'grey' | 'green' | 'red' }> = {
+const STATUS_META: Record<MpBroadcastStatus, { label: string; color: 'grey' | 'green' | 'red' | 'orange' }> = {
   draft: { label: '草稿', color: 'grey' },
+  sending: { label: '发送中', color: 'orange' },
   sent: { label: '已发送', color: 'green' },
   failed: { label: '失败', color: 'red' },
 };
@@ -43,7 +44,7 @@ export default function MpBroadcastsPage() {
   const {
     page, pageSize, buildPagination,
     bind, submittedParams, handleSearch, handleReset,
-  } = useListSearch<{ status?: MpBroadcastStatus }>({ defaults: { status: undefined }, listKey: mpBroadcastKeys.lists });
+  } = useListSearch<{ status?: MpBroadcastStatus }>({ defaults: { status: undefined }, listKey: mpBroadcastKeys.lists, resetKey: currentId });
 
   const listQuery = useMpBroadcastList({ accountId: currentId ?? 0, page, pageSize, status: submittedParams.status }, !!currentId);
   const auxQuery = useMpBroadcastAux(currentId);

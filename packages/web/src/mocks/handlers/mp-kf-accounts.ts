@@ -24,7 +24,7 @@ export const mpKfAccountsHandlers = [
     const now = mockDateTime();
     const item: MpKfAccount = {
       id: getNextMpKfAccountId(), accountId: body.accountId, kfAccount: body.kfAccount, nickname: body.nickname,
-      avatar: null, kfId: null, inviteStatus: 'none', inviteWx: null, status: 'enabled', createdAt: now, updatedAt: now,
+      avatar: null, kfId: null, inviteStatus: 'none', inviteWx: null, status: body.status ?? 'enabled', createdAt: now, updatedAt: now,
     };
     mockMpKfAccounts.push(item);
     return ok(item, '创建成功');
@@ -32,7 +32,8 @@ export const mpKfAccountsHandlers = [
 
   mock(mpKfAccountContract.update, ({ params, body, ok }) => {
     const k = requireItem(mockMpKfAccounts, params.id, '客服账号不存在', { status: 404 });
-    k.nickname = body.nickname;
+    if (body.nickname !== undefined) k.nickname = body.nickname;
+    if (body.status !== undefined) k.status = body.status;
     k.updatedAt = mockDateTime();
     return ok(k, '更新成功');
   }),

@@ -36,6 +36,13 @@
       "when": 1796988241333,
       "tag": "0004_open_platform_menu_seed_drift",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796994078540,
+      "tag": "0005_gorgeous_thunderball",
+      "breakpoints": true
     }
   ]
 }

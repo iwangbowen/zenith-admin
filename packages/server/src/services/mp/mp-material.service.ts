@@ -1,10 +1,11 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
+import { fileTypeFromBuffer } from 'file-type';
 import { mpMaterialContract, mpMaterialSchema, type MpMaterialType } from '@zenith/shared/mp';
 import { db } from '../../db';
 import { mpMaterials } from '../../db/schema';
 import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper } from '../../lib/entity-map';
-import { currentCreateTenantId } from '../../lib/tenant';
 import { keywordCondition } from '../../lib/where-helpers';
 import { ensureMpAccountExists } from './mp-account.service';
 import { batchGetWechatMaterials, deleteWechatMaterial, uploadWechatMaterial } from '../../lib/wechat';
@@ -63,6 +64,30 @@ export const {
 
 export const getMpMaterialBeforeAudit = mpMaterialCrud.get;
 
+/** 素材大小上限（与微信永久素材限制对齐，防超大包先全量入内存） */
+const MATERIAL_SIZE_LIMITS: Record<string, number> = {
+  image: 10 * 1024 * 1024,
+  voice: 2 * 1024 * 1024,
+  video: 10 * 1024 * 1024,
+  thumb: 64 * 1024,
+};
+
+/** 上传前文件嗅探：按内容识别真实类型并与声明类型比对（沙箱短路也在此之后拦截） */
+async function assertMaterialFile(file: Blob, type: MpMaterialType): Promise<void> {
+  const limit = MATERIAL_SIZE_LIMITS[type] ?? MATERIAL_SIZE_LIMITS.image;
+  if (file.size > limit) throw new HTTPException(400, { message: `素材文件超过大小上限（${Math.round(limit / 1024 / 1024 * 10) / 10}MB）` });
+  if (file.size === 0) throw new HTTPException(400, { message: '素材文件不能为空' });
+  const head = Buffer.from(await file.slice(0, 4100).arrayBuffer());
+  const detected = await fileTypeFromBuffer(head);
+  const expectedMimePrefix = type === 'image' || type === 'thumb' ? 'image/' : type === 'voice' ? 'audio/' : 'video/';
+  if (detected && !detected.mime.startsWith(expectedMimePrefix)) {
+    throw new HTTPException(400, { message: '素材文件内容与所选类型不符' });
+  }
+  if (!detected && type === 'image') {
+    throw new HTTPException(400, { message: '无法识别图片文件内容' });
+  }
+}
+
 /** 上传二进制素材到微信永久素材库，并登记本地。 */
 export async function uploadMpMaterial(
   accountId: number,
@@ -73,6 +98,7 @@ export async function uploadMpMaterial(
   videoMeta?: { title: string; introduction: string },
 ) {
   const account = await ensureMpAccountExists(accountId);
+  await assertMaterialFile(file, type);
   let result;
   try {
     result = await uploadWechatMaterial(account, type, file, filename, videoMeta);
@@ -86,14 +112,14 @@ export async function uploadMpMaterial(
     wechatMediaId: result.mediaId,
     url: result.url,
     fileSize: file.size,
-    tenantId: currentCreateTenantId(),
+    tenantId: account.tenantId,
   }).returning();
   return mapMpMaterial(row);
 }
 
 export async function syncMpMaterials(accountId: number): Promise<{ success: boolean; created: number; updated: number; total: number }> {
   const account = await ensureMpAccountExists(accountId);
-  const tenantId = currentCreateTenantId();
+  const tenantId = account.tenantId;
   const types = ['image', 'voice', 'video'] as const;
   const PAGE = 20;
   let created = 0;

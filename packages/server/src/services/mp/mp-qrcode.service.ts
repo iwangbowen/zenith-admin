@@ -1,4 +1,5 @@
 import { eq, and, desc, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
 import { requireFirstRow } from '../../lib/db-assert';
 import { listRows } from '../../lib/list-query';
 import { db } from '../../db';
@@ -47,6 +48,10 @@ export async function listMpQrcodes(q: QueryOutputOf<typeof mpQrcodeContract.lis
 /** 创建带参二维码：调微信 qrcode/create 换取 ticket，落库本地登记。 */
 export async function createMpQrcode(data: CreateMpQrcodeInput) {
   const account = await ensureMpAccountExists(data.accountId);
+  // 场景值在公众号内唯一（DB 部分唯一索引兜底并发，前置查重给出友好错误且避免先调微信后撞唯一键）
+  const [dup] = await db.select({ id: mpQrcodes.id }).from(mpQrcodes)
+    .where(and(eq(mpQrcodes.accountId, data.accountId), eq(mpQrcodes.sceneStr, data.sceneStr), tenantScope(mpQrcodes))).limit(1);
+  if (dup) throw new HTTPException(400, { message: '该场景值已存在' });
   let result;
   try {
     result = await createWechatQrcode(account, { type: data.type, sceneStr: data.sceneStr, expireSeconds: data.expireSeconds });
@@ -99,5 +104,7 @@ export async function rewardScanPoints(accountId: number, sceneStr: string, open
     .where(and(eq(mpFans.accountId, accountId), eq(mpFans.openid, openid))).limit(1);
   if (!fan?.memberId) return;
   const { changePoints } = await import('../member/member-points.service');
-  await changePoints({ memberId: fan.memberId, type: 'earn', amount: qr.rewardPoints, bizType: 'mp_scan_reward', bizId: sceneStr, remark: '公众号扫码关注奖励' });
+  // 积分幂等键按「场景 + 自然日」：同一会员同场景每天最多奖励一次（防反复扫码刷分，又不终身封顶）
+  const dayKey = new Date().toISOString().slice(0, 10);
+  await changePoints({ memberId: fan.memberId, type: 'earn', amount: qr.rewardPoints, bizType: 'mp_scan_reward', bizId: `${sceneStr}:${dayKey}`, remark: '公众号扫码关注奖励' });
 }

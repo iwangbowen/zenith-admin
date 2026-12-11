@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { usePermission } from '@/hooks/usePermission';
 import { Button, Select, Input, Toast, Banner, Typography, Card, Tag } from '@douyinfe/semi-ui';
 import { Link2, Copy } from 'lucide-react';
 import { fillPath } from '@zenith/shared/core';
@@ -12,6 +13,7 @@ import { MpAccountSwitcher } from './MpAccountSwitcher';
 import { useGenerateMpJsConfig, useGenerateMpOAuthUrl } from '@/hooks/queries/mp-oauth';
 
 export default function MpOAuthPage() {
+  const { hasPermission: can } = usePermission();
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const [scope, setScope] = useState<MpOAuthScope>('snsapi_base');
   const [redirectUri, setRedirectUri] = useState('');
@@ -23,6 +25,18 @@ export default function MpOAuthPage() {
   const generateUrlMutation = useGenerateMpOAuthUrl();
   const jsConfigMutation = useGenerateMpJsConfig();
 
+  // 切换公众号后旧链接/旧签名不再属于当前账号，立即清除避免误用
+  useEffect(() => {
+    setGenUrl('');
+    setJsConfig(null);
+  }, [currentId]);
+
+  // 切公众号必须清掉上一个账号生成的结果，避免旧链接/签名被误认为新账号的
+  useEffect(() => {
+    setGenUrl('');
+    setJsConfig(null);
+  }, [currentId]);
+
   const handleJsConfig = async () => {
     if (!currentId) { Toast.error('请先选择公众号'); return; }
     if (!jsUrl.trim()) { Toast.error('请填写页面 URL'); return; }
@@ -30,8 +44,10 @@ export default function MpOAuthPage() {
     setJsConfig(data);
   };
 
-  // 微信回跳的公开回调地址：路径由契约派生，展示给用户填入公众平台
-  const callbackUrl = currentId ? `${config.apiBaseUrl}${fillPath(mpOAuthPublicContract.callback.fullPath, { accountId: currentId })}` : '';
+  // 微信回跳的公开回调地址：路径由契约派生，展示给用户填入公众平台（须绝对地址，apiBaseUrl 为空时同源兜底）
+  const callbackUrl = currentId
+    ? `${(config.apiBaseUrl && /^https?:\/\//.test(config.apiBaseUrl) ? config.apiBaseUrl : globalThis.location.origin).replace(/\/$/, '')}${fillPath(mpOAuthPublicContract.callback.fullPath, { accountId: currentId })}`
+    : '';
 
   const handleGenerate = async () => {
     if (!currentId) { Toast.error('请先选择公众号'); return; }
@@ -80,7 +96,7 @@ export default function MpOAuthPage() {
         </div>
 
         <div>
-          <Button type="primary" icon={<Link2 size={14} />} loading={generateUrlMutation.isPending} disabled={!currentId} onClick={handleGenerate}>生成授权链接</Button>
+          <Button type="primary" icon={<Link2 size={14} />} loading={generateUrlMutation.isPending} disabled={!currentId || !can('mp:oauth:build')} onClick={handleGenerate}>生成授权链接</Button>
         </div>
 
         {genUrl && (
@@ -110,7 +126,7 @@ export default function MpOAuthPage() {
           <Input style={{ marginTop: 4 }} value={jsUrl} onChange={setJsUrl} placeholder="https://your-h5.example.com/page" />
         </div>
         <div>
-          <Button type="primary" icon={<Link2 size={14} />} loading={jsConfigMutation.isPending} disabled={!currentId} onClick={handleJsConfig}>生成签名</Button>
+          <Button type="primary" icon={<Link2 size={14} />} loading={jsConfigMutation.isPending} disabled={!currentId || !can('mp:jssdk:config')} onClick={handleJsConfig}>生成签名</Button>
         </div>
         {jsConfig && (
           <Typography.Paragraph style={{ wordBreak: 'break-all', margin: 0, padding: 8, background: 'var(--semi-color-fill-0)', borderRadius: 'var(--semi-border-radius-medium)', fontSize: 12, fontFamily: 'monospace' }}>

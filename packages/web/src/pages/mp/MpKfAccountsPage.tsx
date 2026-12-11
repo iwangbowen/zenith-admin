@@ -32,6 +32,7 @@ export default function MpKfAccountsPage() {
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const page = useListPage({
     contract: mpKfAccountContract,
+    resetKey: currentId,
     useList: useMpKfAccountList,
     params: { accountId: currentId ?? 0 },
     enabled: !!currentId,

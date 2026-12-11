@@ -146,5 +146,5 @@ export const mpKfSessionContract = defineContract('/api/mp/kf-sessions', {
   transfer: op.post('/{id}/transfer', { access: { permission: 'mp:kf:session:transfer' }, audit: '转接会话', params: idParam, body: transferMpKfSessionSchema, response: mpKfSessionSchema, summary: '转接会话' }),
   close: op.post('/{id}/close', { access: { permission: 'mp:kf:session:close' }, audit: '结束会话', params: idParam, body: closeMpKfSessionSchema, response: mpKfSessionSchema, summary: '结束会话' }),
   reply: op.post('/{id}/reply', { access: { permission: 'mp:kf:session:reply' }, audit: '会话回复', params: idParam, body: replyMpKfSessionSchema, response: mpKfSessionSchema, summary: '会话内回复粉丝' }),
-  rate: op.post('/{id}/rate', { access: { permission: 'mp:kf:session:close' }, audit: '会话满意度评分', params: idParam, body: rateMpKfSessionSchema, response: mpKfSessionSchema, summary: '记录会话满意度' }),
+  rate: op.post('/{id}/rate', { access: { permission: 'mp:kf:session:rate' }, audit: '会话满意度评分', params: idParam, body: rateMpKfSessionSchema, response: mpKfSessionSchema, summary: '记录会话满意度' }),
 }, { auditModule: '公众号多客服会话', tags: ['公众号多客服会话'] });

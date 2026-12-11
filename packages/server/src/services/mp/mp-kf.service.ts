@@ -4,7 +4,6 @@ import { db } from '../../db';
 import { mpKfAccounts } from '../../db/schema';
 import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper } from '../../lib/entity-map';
-import { currentCreateTenantId } from '../../lib/tenant';
 import { keywordCondition } from '../../lib/where-helpers';
 import { ensureMpAccountExists } from './mp-account.service';
 import { getWechatKfList, addWechatKfAccount, updateWechatKfAccount, delWechatKfAccount } from '../../lib/wechat';
@@ -38,18 +37,25 @@ const mpKfAccountCrud = defineCrudService(mpKfAccountContract, {
       accountId: data.accountId,
       kfAccount: data.kfAccount,
       nickname: data.nickname,
+      status: data.status ?? 'enabled',
     }),
   },
   update: {
     before: async (data, existing) => {
-      const account = await ensureMpAccountExists(existing.accountId);
-      try {
-        await updateWechatKfAccount(account, existing.kfAccount, data.nickname);
-      } catch (err) {
-        return mapWechatError(err);
+      // 仅昵称变更时同步微信；纯状态变更（启停客服）只落本地
+      if (data.nickname !== undefined && data.nickname !== existing.nickname) {
+        const account = await ensureMpAccountExists(existing.accountId);
+        try {
+          await updateWechatKfAccount(account, existing.kfAccount, data.nickname);
+        } catch (err) {
+          return mapWechatError(err);
+        }
       }
     },
-    toRow: (data) => ({ nickname: data.nickname }),
+    toRow: (data) => ({
+      ...(data.nickname !== undefined ? { nickname: data.nickname } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {}),
+    }),
   },
   remove: {
     before: async (existing) => {
@@ -88,7 +94,7 @@ export async function syncMpKfAccounts(accountId: number): Promise<{ success: bo
   } catch (err) {
     return mapWechatError(err);
   }
-  const tenantId = currentCreateTenantId();
+  const tenantId = account.tenantId;
   let created = 0;
   let updated = 0;
   await db.transaction(async (tx) => {

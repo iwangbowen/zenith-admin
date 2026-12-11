@@ -36,6 +36,17 @@ export const mpConnectionTestSchema = z.object({
 
 export type MpConnectionTest = z.infer<typeof mpConnectionTestSchema>;
 
+/** 服务器配置明文端点响应（独立权限 mp:account:token；列表/详情一律掩码） */
+export const mpServerConfigSchema = z.object({
+  accountId: z.int(),
+  appId: z.string(),
+  token: z.string(),
+  encodingAesKey: z.string().nullable(),
+  encryptMode: z.enum(MP_ENCRYPT_MODES),
+}).meta({ id: 'MpServerConfig' });
+
+export type MpServerConfig = z.infer<typeof mpServerConfigSchema>;
+
 // ─── 查询参数 ────────────────────────────────────────────────────────────────
 
 export const mpAccountListQuery = paginationQuery.extend({
@@ -58,6 +69,13 @@ export const mpAccountContract = defineContract('/api/mp/accounts', {
     response: mpConnectionTestSchema,
     summary: '测试公众号连接',
     description: '使用账号 AppID/AppSecret 向微信换取 access_token，验证配置有效性并缓存 token。',
+  }),
+  serverConfig: op.get('/{id}/server-config', {
+    access: { permission: 'mp:account:token' },
+    params: idParam,
+    response: mpServerConfigSchema,
+    summary: '获取服务器配置（明文 Token/AESKey）',
+    description: '仅拥有 mp:account:token 权限时返回回调 Token 与 EncodingAESKey 明文；列表/详情返回掩码。',
   }),
   remove: op.delete('/{id}', { access: { permission: 'mp:account:delete' }, audit: '删除公众号', params: idParam, summary: '删除公众号' }),
 }, { auditModule: '公众号管理', tags: ['公众号管理'] });

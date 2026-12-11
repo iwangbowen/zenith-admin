@@ -7,7 +7,7 @@ import { db } from '../../db';
 import { mpFans, mpTags } from '../../db/schema';
 import type { MpFanRow } from '../../db/schema';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
-import { exactTenantCondition, tenantScope, currentCreateTenantId } from '../../lib/tenant';
+import { exactTenantCondition, tenantScope } from '../../lib/tenant';
 import { ensureMpAccountExists } from './mp-account.service';
 import { getFollowerOpenids, batchGetFanInfo, getWechatBlacklist, batchBlacklistFans, batchUnblacklistFans, WechatApiError } from '../../lib/wechat';
 import { mpFanSchema, type UpdateMpFanInput, type MpFanSubscribe, type mpFanContract } from '@zenith/shared/mp';
@@ -22,6 +22,23 @@ export function mapMpFan(row: MpFanRow) {
 
 export async function ensureMpFanExists(id: number): Promise<MpFanRow> {
   return requireFirstRow(db.select().from(mpFans).where(and(eq(mpFans.id, id), tenantScope(mpFans))).limit(1), '粉丝不存在');
+}
+
+/** 按公众号 + openid 校验粉丝存在（发送类接口的前置守卫，避免向不存在/跨账号粉丝「发送成功」的假台账） */
+export async function ensureFanExists(accountId: number, openid: string): Promise<MpFanRow> {
+  const [fan] = await db.select().from(mpFans)
+    .where(and(eq(mpFans.accountId, accountId), eq(mpFans.openid, openid), tenantScope(mpFans))).limit(1);
+  if (!fan) throw new HTTPException(400, { message: '粉丝不存在或不属于该公众号' });
+  if (fan.blacklisted) throw new HTTPException(400, { message: '该粉丝已被拉黑，无法发送消息' });
+  return fan;
+}
+
+/** 批量校验粉丝归属，返回存在的 openid 集合（批量发送逐个计失败时用） */
+export async function findExistingFanOpenids(accountId: number, openids: string[]): Promise<Set<string>> {
+  if (openids.length === 0) return new Set();
+  const rows = await db.select({ openid: mpFans.openid, blacklisted: mpFans.blacklisted }).from(mpFans)
+    .where(buildWhere(and(eq(mpFans.accountId, accountId), inArray(mpFans.openid, openids)), tenantScope(mpFans)));
+  return new Set(rows.filter((r) => !r.blacklisted).map((r) => r.openid));
 }
 
 export async function getMpFanBeforeAudit(id: number) {
@@ -142,7 +159,7 @@ export async function updateMpFan(id: number, data: UpdateMpFanInput) {
 /** 从微信同步粉丝到本地（不覆盖本地备注 / 标签） */
 export async function syncMpFans(accountId: number): Promise<{ success: boolean; synced: number; total: number }> {
   const account = await ensureMpAccountExists(accountId);
-  const tenantId = currentCreateTenantId();
+  const tenantId = account.tenantId;
 
   // 预载微信标签 id → 本地标签 id 映射，用于新粉丝标签初始化
   const tagRows = await db.select({ id: mpTags.id, wechatTagId: mpTags.wechatTagId })
@@ -205,9 +222,11 @@ export async function blacklistMpFans(accountId: number, openids: string[]): Pro
   } catch (err) {
     mapWechatErr(err);
   }
-  await db.update(mpFans).set({ blacklisted: true })
-    .where(and(eq(mpFans.accountId, accountId), inArray(mpFans.openid, openids), tenantScope(mpFans)));
-  return { success: true, count: openids.length };
+  const updated = await db.update(mpFans).set({ blacklisted: true })
+    .where(and(eq(mpFans.accountId, accountId), inArray(mpFans.openid, openids), tenantScope(mpFans)))
+    .returning({ id: mpFans.id });
+  // count 为本地实际命中行数（不存在的 openid 不计入）
+  return { success: true, count: updated.length };
 }
 
 /** 移出黑名单：调微信 batchunblacklist，成功后本地标记 blacklisted=false */
@@ -218,9 +237,10 @@ export async function unblacklistMpFans(accountId: number, openids: string[]): P
   } catch (err) {
     mapWechatErr(err);
   }
-  await db.update(mpFans).set({ blacklisted: false })
-    .where(and(eq(mpFans.accountId, accountId), inArray(mpFans.openid, openids), tenantScope(mpFans)));
-  return { success: true, count: openids.length };
+  const updated = await db.update(mpFans).set({ blacklisted: false })
+    .where(and(eq(mpFans.accountId, accountId), inArray(mpFans.openid, openids), tenantScope(mpFans)))
+    .returning({ id: mpFans.id });
+  return { success: true, count: updated.length };
 }
 
 /** 从微信同步黑名单：将远端黑名单 openid 在本地标记，其余取消标记 */

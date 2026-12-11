@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, Select, Spin, Tag, Toast, Empty } from '@douyinfe/semi-ui';
+import { Button, Input, Modal, Select, Spin, Tag, Toast, Empty } from '@douyinfe/semi-ui';
 import { RefreshCw, Save, Send, Trash2, Plus } from 'lucide-react';
 import type { MpMenu, MpMenuButton } from '@zenith/shared/mp';
 import { usePermission } from '@/hooks/usePermission';
@@ -51,6 +51,11 @@ export default function MpMenuPage() {
         : deleteMutation.isPending ? 'delete'
           : '';
 
+  // 当前展示的菜单必须归属当前选中公众号：切账号在途/失败时数据仍是上一个账号，
+  // 禁止用旧数据保存到新账号（跨账号污染）。缓存命中时 isFetching 可能为 false，必须比对 accountId。
+  const menuReady = !!currentId && menuQuery.isSuccess && menuQuery.data?.accountId === currentId;
+  const editorDisabled = !menuReady || (!can('mp:menu:save') && !can('mp:menu:publish'));
+
   useEffect(() => {
     if (!currentId) {
       setButtons([]);
@@ -59,12 +64,12 @@ export default function MpMenuPage() {
       setActiveL1(null);
       return;
     }
-    if (!menuQuery.isSuccess) return;
+    if (!menuReady) return;
     setMenu(menuQuery.data ?? null);
     setButtons(menuQuery.data?.buttons ?? []);
     setSelected(null);
     setActiveL1(null);
-  }, [currentId, menuQuery.data, menuQuery.isSuccess]);
+  }, [currentId, menuQuery.data, menuReady]);
 
   const getSelectedBtn = (): MpMenuButton | null => {
     if (!selected) return null;
@@ -74,7 +79,7 @@ export default function MpMenuPage() {
   };
 
   const mutateSelected = (fn: (b: MpMenuButton) => void) => {
-    if (!selected) return;
+    if (editorDisabled || !selected) return;
     const next = clone(buttons);
     const target = selected.l2 == null ? next[selected.l1] : next[selected.l1].sub_button![selected.l2];
     fn(target);
@@ -82,6 +87,7 @@ export default function MpMenuPage() {
   };
 
   const addFirstLevel = () => {
+    if (editorDisabled) return;
     if (buttons.length >= 3) { Toast.warning('一级菜单最多 3 个'); return; }
     const next = [...clone(buttons), { name: '新菜单' }];
     setButtons(next);
@@ -91,6 +97,7 @@ export default function MpMenuPage() {
   };
 
   const addSub = (l1: number) => {
+    if (editorDisabled) return;
     const next = clone(buttons);
     const parent = next[l1];
     parent.sub_button = parent.sub_button ?? [];
@@ -103,7 +110,7 @@ export default function MpMenuPage() {
   };
 
   const removeSelected = () => {
-    if (!selected) return;
+    if (editorDisabled || !selected) return;
     const next = clone(buttons);
     if (selected.l2 == null) {
       next.splice(selected.l1, 1);
@@ -132,31 +139,49 @@ export default function MpMenuPage() {
   };
 
   const doSave = async () => {
-    if (!currentId) return;
+    if (!currentId || editorDisabled) return;
     const data = await saveMutation.mutateAsync({ body: { accountId: currentId, buttons } });
     Toast.success('已保存草稿');
     setMenu(data ?? null);
+    setButtons(data?.buttons ?? buttons);
   };
 
-  const doPublish = async () => {
-    if (!currentId) return;
-    const data = await publishMutation.mutateAsync({ accountId: currentId, buttons });
-    Toast.success('已保存并发布到微信');
-    setMenu(data ?? null);
+  const doPublish = () => {
+    if (!currentId || editorDisabled) return;
+    Modal.confirm({
+      title: '发布到微信？',
+      content: '将先保存当前草稿，再发布到微信公众号菜单，发布后线上立即生效。',
+      okText: '发布到微信',
+      cancelText: '取消',
+      onOk: async () => {
+        const data = await publishMutation.mutateAsync({ accountId: currentId as number, buttons });
+        Toast.success('已保存并发布到微信');
+        setMenu(data ?? null);
+        setButtons(data?.buttons ?? buttons);
+      },
+    });
   };
 
-  const doPull = async () => {
-    if (!currentId) return;
-    const data = await pullMutation.mutateAsync({ body: { accountId: currentId } });
-    Toast.success('已从微信拉取');
-    setMenu(data ?? null);
-    setButtons(data?.buttons ?? []);
-    setSelected(null);
-    setActiveL1(null);
+  const doPull = () => {
+    if (!currentId || !menuReady) return;
+    Modal.confirm({
+      title: '从微信拉取并覆盖本地菜单？',
+      content: '将以微信端当前菜单覆盖本地未保存的编辑内容，此操作不可撤销。',
+      okText: '拉取并覆盖',
+      cancelText: '取消',
+      onOk: async () => {
+        const data = await pullMutation.mutateAsync({ body: { accountId: currentId as number } });
+        Toast.success('已从微信拉取');
+        setMenu(data ?? null);
+        setButtons(data?.buttons ?? []);
+        setSelected(null);
+        setActiveL1(null);
+      },
+    });
   };
 
   const doDelete = () => {
-    if (!currentId) return;
+    if (!currentId || !menuReady) return;
     confirmAndDelete({
       title: '确定要删除微信端的自定义菜单吗？',
       run: () => deleteMutation.mutateAsync({ body: { accountId: currentId } }),
@@ -171,6 +196,7 @@ export default function MpMenuPage() {
   };
 
   const doClear = () => {
+    if (editorDisabled) return;
     confirmDelete({
       title: '确定要清空本地菜单配置吗？',
       content: '此操作仅清空编辑器内容，不影响微信端已发布的菜单。',
@@ -209,16 +235,16 @@ export default function MpMenuPage() {
     ? <Tag color="green" type="light">已发布{menu.publishedAt ? ` · ${menu.publishedAt.slice(5, 16)}` : ''}</Tag>
     : <Tag color="grey" type="light">草稿</Tag>) : null;
   const pullButton = can('mp:menu:pull') ? (
-    <Button icon={<RefreshCw size={14} />} loading={busy === 'pull'} disabled={!currentId} onClick={() => void doPull()}>从微信拉取</Button>
+    <Button icon={<RefreshCw size={14} />} loading={busy === 'pull'} disabled={!menuReady} onClick={() => doPull()}>从微信拉取</Button>
   ) : null;
   const saveButton = can('mp:menu:save') ? (
-    <Button icon={<Save size={14} />} loading={busy === 'save'} disabled={!currentId} onClick={() => void doSave()}>保存草稿</Button>
+    <Button icon={<Save size={14} />} loading={busy === 'save'} disabled={editorDisabled} onClick={() => void doSave()}>保存草稿</Button>
   ) : null;
   const publishButton = can('mp:menu:publish') ? (
-    <Button type="primary" icon={<Send size={14} />} loading={busy === 'publish'} disabled={!currentId} onClick={() => void doPublish()}>发布到微信</Button>
+    <Button type="primary" icon={<Send size={14} />} loading={busy === 'publish'} disabled={editorDisabled} onClick={() => doPublish()}>发布到微信</Button>
   ) : null;
   const deleteButton = can('mp:menu:delete') ? (
-    <Button type="danger" icon={<Trash2 size={14} />} loading={busy === 'delete'} disabled={!currentId} onClick={doDelete}>删除微信菜单</Button>
+    <Button type="danger" icon={<Trash2 size={14} />} loading={busy === 'delete'} disabled={!menuReady} onClick={doDelete}>删除微信菜单</Button>
   ) : null;
   const mobileSaveButton = can('mp:menu:publish') ? saveButton : null;
   const mobileActions = pullButton || mobileSaveButton || deleteButton ? <>{pullButton}{mobileSaveButton}{deleteButton}</> : null;
@@ -425,7 +451,7 @@ export default function MpMenuPage() {
             <div style={{ display: 'flex', gap: 0, borderTop: '1px solid var(--semi-color-border)' }}>
               <button
                 type="button"
-                disabled={!currentId || actionBusy || !canEditMenu}
+                disabled={!currentId || actionBusy || !canEditMenu || editorDisabled}
                 onClick={() => void (can('mp:menu:publish') ? doPublish() : doSave())}
                 style={{
                   flex: 1,
@@ -480,6 +506,7 @@ export default function MpMenuPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   <FieldRow label="菜单名称">
                     <Input
+                      disabled={editorDisabled}
                       value={sel.name}
                       maxLength={selected?.l2 == null ? 16 : 60}
                       showClear
@@ -497,6 +524,7 @@ export default function MpMenuPage() {
                     <>
                       <FieldRow label="菜单内容">
                         <Select
+                          disabled={editorDisabled}
                           style={{ width: 220 }}
                           value={sel.type ?? 'view'}
                           optionList={CONTENT_TYPE_OPTIONS}

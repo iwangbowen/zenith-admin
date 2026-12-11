@@ -13,6 +13,7 @@
   "GET /api/docs",
   "GET /api/mp/accounts",
   "GET /api/mp/accounts/:id",
+  "GET /api/mp/accounts/:id/server-config",
   "GET /api/mp/auto-replies",
   "GET /api/mp/auto-replies/unmatched",
   "GET /api/mp/broadcasts",

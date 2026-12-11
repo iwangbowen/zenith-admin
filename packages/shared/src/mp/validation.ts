@@ -10,6 +10,7 @@ import {
   MP_ENCRYPT_MODES,
   MP_KF_ROUTING_STRATEGIES,
   MP_MATERIAL_TYPES,
+  MP_MENU_BUTTON_TYPES,
   MP_QRCODE_TYPES,
   MP_REPLY_CONTENT_TYPES,
 } from './constants';
@@ -117,6 +118,16 @@ export const rateConversationSchema = z.object({
 export type RateConversationInput = z.infer<typeof rateConversationSchema>;
 
 
+/** 外链地址仅允许 http(s) 或站内相对路径（拒绝 javascript:/data: 等协议） */
+export function isMpHttpUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value) || value.startsWith('/');
+}
+
+/** 微信 EncodingAESKey：43 字符 Base64 */
+export function isValidMpEncodingAesKey(value: string | null | undefined): boolean {
+  return !!value && /^[A-Za-z0-9+/]{43}={0,2}$/.test(value) && value.replace(/=+$/, '').length === 43;
+}
+
 // ─── 公众号管理 ────────────────────────────────────────────────────────────────
 /** 仅携带所属公众号的请求体（同步 / 菜单发布等按账号触发的操作） */
 export const mpAccountIdBody = z.object({
@@ -133,20 +144,26 @@ export const createMpAccountSchema = z.object({
   appId: z.string().min(1, 'AppID 不能为空').max(64),
   appSecret: z.string().min(1, 'AppSecret 不能为空').max(128),
   token: z.string().min(1, 'Token 不能为空').max(64).regex(/^[A-Za-z0-9]+$/, 'Token 只能包含字母和数字'),
-  encodingAesKey: z.string().max(64).optional(),
+  // 空串/null 归一为未填写（明文模式与历史表单提交习惯兼容）
+  encodingAesKey: z.preprocess((v) => (v === '' || v == null ? undefined : v), z.string().max(64).optional()),
   encryptMode: z.enum(MP_ENCRYPT_MODES).default('plaintext'),
   type: z.enum(MP_ACCOUNT_TYPES).default('service'),
-  qrCodeUrl: z.string().max(500).optional(),
+  qrCodeUrl: z.string().max(500).refine(isMpHttpUrl, { message: '二维码地址仅支持 http(s) URL 或站内路径' }).optional(),
   isDefault: z.boolean().default(false),
   autoCreateMember: z.boolean().default(false),
   contentCheckEnabled: z.boolean().default(false),
   status: entityStatusSchema.default('enabled'),
   remark: z.string().max(500).optional(),
+}).refine((d) => d.encryptMode === 'plaintext' || isValidMpEncodingAesKey(d.encodingAesKey), {
+  message: '兼容/安全模式下 EncodingAESKey 必须为 43 字符',
+  path: ['encodingAesKey'],
 });
 
 
 export const updateMpAccountSchema = partialForUpdate(createMpAccountSchema).extend({
   appSecret: z.string().max(128).optional(), // 更新时留空表示保持原值
+  // 掩码占位同样表示保持原值（列表/详情回填的 ****** 不得触发字母数字正则误杀）
+  token: z.union([z.string().max(64).regex(/^[A-Za-z0-9]+$/, 'Token 只能包含字母和数字'), z.literal('******')]).optional(),
 });
 
 
@@ -196,8 +213,8 @@ export type BindMpFanMemberInput = z.infer<typeof bindMpFanMemberSchema>;
 export const mpReplyArticleSchema = z.object({
   title: z.string().min(1, '标题不能为空').max(120),
   description: z.string().max(300).optional(),
-  picUrl: z.string().max(1024).optional(),
-  url: z.string().min(1, '图文链接不能为空').max(1024),
+  picUrl: z.string().max(1024).refine(isMpHttpUrl, { message: '图片地址仅支持 http(s) URL 或站内路径' }).optional(),
+  url: z.string().min(1, '图文链接不能为空').max(1024).refine(isMpHttpUrl, { message: '图文链接仅支持 http(s) URL 或站内路径' }),
 });
 
 
@@ -221,6 +238,10 @@ const mpAutoReplyBase = z.object({
 
 export const createMpAutoReplySchema = mpAutoReplyBase
   .refine((d) => d.replyType !== 'keyword' || !!d.keyword, { message: '关键词回复必须填写关键词', path: ['keyword'] })
+  .refine((d) => {
+    if (d.matchType !== 'regex' || !d.keyword) return true;
+    try { new RegExp(d.keyword); return true; } catch { return false; }
+  }, { message: '正则表达式不合法', path: ['keyword'] })
   .refine((d) => d.contentType !== 'text' || !!d.content, { message: '请填写回复内容', path: ['content'] })
   .refine((d) => !(['image', 'voice', 'video'] as string[]).includes(d.contentType) || !!d.mediaId, { message: '请选择素材', path: ['mediaId'] })
   .refine((d) => d.contentType !== 'news' || (d.newsArticles?.length ?? 0) > 0, { message: '请至少添加一篇图文', path: ['newsArticles'] });
@@ -239,15 +260,46 @@ export type UpdateMpAutoReplyInput = z.infer<typeof updateMpAutoReplySchema>;
 /** 递归 schema：按钮可嵌套 sub_button，注册组件名后 OpenAPI 以 $ref 终止展开 */
 export const mpMenuButtonSchema: z.ZodType<MpMenuButton, MpMenuButton> = lazyRecursive(() => z.object({
   name: z.string().min(1, '按钮名称不能为空').max(60),
-  type: z.string().max(32).optional(),
+  // 空串归一为未设置（父级菜单的历史形态）
+  type: z.union([z.enum(MP_MENU_BUTTON_TYPES), z.literal('')]).optional().transform((v) => (v === '' || v == null ? undefined : v)),
   key: z.string().max(128).optional(),
-  url: z.string().max(1024).optional(),
+  url: z.string().max(1024).refine((v) => v === '' || isMpHttpUrl(v), { message: '菜单链接仅支持 http(s) URL 或站内路径' }).optional(),
   appid: z.string().max(64).optional(),
   pagepath: z.string().max(256).optional(),
   media_id: z.string().max(128).optional(),
   article_id: z.string().max(128).optional(),
   sub_button: z.array(mpMenuButtonSchema).max(5).optional(),
 })).meta({ id: 'MpMenuButton' });
+
+/** 菜单结构与完整性校验（服务端保存宽松、发布严格共用） */
+export function validateMpMenuButtons(buttons: MpMenuButton[], requireComplete: boolean): string | null {
+  const KEY_REQUIRED = ['click', 'scancode_push', 'scancode_waitmsg', 'pic_sysphoto', 'pic_photo_or_album', 'pic_weixin', 'location_select'];
+  const checkLeaf = (b: MpMenuButton, where: string): string | null => {
+    if (!b.type) return requireComplete ? `菜单「${where}」未设置类型` : null;
+    if (KEY_REQUIRED.includes(b.type) && requireComplete && !b.key) return `菜单「${where}」缺少 key`;
+    if (b.type === 'view' && requireComplete && !(b.url && isMpHttpUrl(b.url))) return `菜单「${where}」缺少有效的 url`;
+    if (b.type === 'miniprogram' && requireComplete && !(b.appid && b.pagepath && b.url)) return `小程序菜单「${where}」缺少 appid/pagepath/url`;
+    if (b.type === 'media_id' && requireComplete && !b.media_id) return `菜单「${where}」缺少 media_id`;
+    if ((b.type === 'article_id' || b.type === 'article_view_limited') && requireComplete && !b.article_id) return `菜单「${where}」缺少 article_id`;
+    return null;
+  };
+  const walk = (list: MpMenuButton[], depth: number): string | null => {
+    for (const b of list) {
+      const where = b.name || '(未命名)';
+      if (b.sub_button && b.sub_button.length > 0) {
+        if (depth > 1) return `菜单「${where}」不允许嵌套子菜单（仅支持两级）`;
+        if (requireComplete && b.type) return `菜单「${where}」含子菜单时不能再设置类型`;
+        const err = walk(b.sub_button, depth + 1);
+        if (err) return err;
+      } else {
+        const err = checkLeaf(b, where);
+        if (err) return err;
+      }
+    }
+    return null;
+  };
+  return walk(buttons, 1);
+}
 
 
 export const saveMpMenuSchema = z.object({
@@ -286,7 +338,7 @@ export const createMpConditionalMenuSchema = z.object({
 export const updateMpConditionalMenuSchema = z.object({
   name: z.string().min(1).max(64).optional(),
   buttons: z.array(mpMenuButtonSchema).min(1).max(3).optional(),
-  matchRule: mpMenuMatchRuleSchema.optional(),
+  matchRule: mpMenuMatchRuleSchema.refine((r) => Object.values(r).some((v) => v && v.length > 0), { message: '至少设置一个匹配条件' }).optional(),
 });
 
 
@@ -328,7 +380,7 @@ export const createMpMaterialSchema = z.object({
   accountId: z.number().int().positive(),
   type: z.enum(MP_MATERIAL_TYPES).default('image'),
   name: z.string().min(1, '素材名称不能为空').max(200),
-  url: z.string().max(1000).optional(),
+  url: z.string().max(1000).refine(isMpHttpUrl, { message: '素材地址仅支持 http(s) URL 或站内路径' }).optional(),
   fileSize: z.number().int().nonnegative().optional(),
 });
 
@@ -351,9 +403,9 @@ export const mpArticleSchema = z.object({
   author: z.string().max(60).optional(),
   digest: z.string().max(200).optional(),
   content: z.string().min(1, '正文不能为空'),
-  thumbUrl: z.string().max(1000).optional(),
+  thumbUrl: z.string().max(1000).refine(isMpHttpUrl, { message: '封面地址仅支持 http(s) URL 或站内路径' }).optional(),
   thumbMediaId: z.string().max(128).optional(),
-  contentSourceUrl: z.string().max(1000).optional(),
+  contentSourceUrl: z.string().max(1000).refine(isMpHttpUrl, { message: '原文地址仅支持 http(s) URL 或站内路径' }).optional(),
   showCoverPic: z.boolean().optional(),
 });
 
@@ -363,12 +415,12 @@ export type MpArticle = z.infer<typeof mpArticleSchema>;
 
 export const createMpDraftSchema = z.object({
   accountId: z.number().int().positive(),
-  articles: z.array(mpArticleSchema).min(1, '至少需要一篇图文'),
+  articles: z.array(mpArticleSchema).min(1, '至少需要一篇图文').max(8, '一篇文章的图文条数最多 8 篇'),
 });
 
 
 export const updateMpDraftSchema = z.object({
-  articles: z.array(mpArticleSchema).min(1, '至少需要一篇图文'),
+  articles: z.array(mpArticleSchema).min(1, '至少需要一篇图文').max(8, '一篇文章的图文条数最多 8 篇'),
 });
 
 
@@ -386,7 +438,7 @@ const mpBroadcastBase = z.object({
   tagId: z.number().int().positive().optional(),
   content: z.string().max(2000).optional(),
   mediaId: z.string().max(128).optional(),
-  scheduledAt: z.string().max(32).nullish(),
+  scheduledAt: z.string().max(32).refine((v) => !v || !Number.isNaN(Date.parse(v)), { message: '定时发送时间格式不正确' }).nullish(),
 });
 
 
@@ -426,7 +478,7 @@ export type SetMpTemplateIndustryInput = z.infer<typeof setMpTemplateIndustrySch
 // JS-SDK 配置签名
 export const getMpJsConfigSchema = z.object({
   accountId: z.number().int().positive(),
-  url: z.string().min(1, '请输入页面 URL').max(1000),
+  url: z.string().min(1, '请输入页面 URL').max(1000).refine((v) => /^https?:\/\//i.test(v), { message: '页面 URL 仅支持 http(s)' }),
 });
 
 
@@ -452,14 +504,16 @@ export type CreateMpQrcodeInput = z.infer<typeof createMpQrcodeSchema>;
 // 公众号多客服账号
 export const createMpKfAccountSchema = z.object({
   accountId: z.number().int().positive(),
-  kfAccount: z.string().min(1, '客服账号不能为空').max(64),
+  kfAccount: z.string().min(1, '客服账号不能为空').max(64).regex(/^[^\s@]+@[^\s@]+$/, '客服账号格式应为 账号@公众号微信号'),
   nickname: z.string().min(1, '客服昵称不能为空').max(64),
+  status: entityStatusSchema.default('enabled'),
 });
 
 
 export const updateMpKfAccountSchema = z.object({
-  nickname: z.string().min(1, '客服昵称不能为空').max(64),
-});
+  nickname: z.string().min(1, '客服昵称不能为空').max(64).optional(),
+  status: entityStatusSchema.optional(),
+}).refine((d) => d.nickname !== undefined || d.status !== undefined, { message: '至少提交一项变更' });
 
 
 export type CreateMpKfAccountInput = z.infer<typeof createMpKfAccountSchema>;

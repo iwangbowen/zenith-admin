@@ -16,8 +16,8 @@ export const mpAccounts = pgTable('mp_accounts', {
   name: varchar({ length: 100 }).notNull(),
   /** 微信号 / 原始 ID（gh_xxx） */
   account: varchar({ length: 100 }),
-  /** 公众号 AppID（全局唯一） */
-  appId: varchar({ length: 64 }).notNull().unique('mp_accounts_app_id_unique'),
+  /** 公众号 AppID（同租户内唯一，见下方 coalesce 唯一索引） */
+  appId: varchar({ length: 64 }).notNull(),
   /** 公众号 AppSecret（响应中脱敏） */
   appSecret: varchar({ length: 128 }).notNull().default(''),
   /** 服务器配置 Token（回调签名校验用） */
@@ -42,6 +42,10 @@ export const mpAccounts = pgTable('mp_accounts', {
   ...timestampColumns(),
 }, (t) => [
   index('mp_accounts_tenant_idx').on(t.tenantId),
+  // AppID 同租户唯一（tenant_id 为 NULL 的平台账号以 0 归一，保证唯一比较生效）
+  uniqueIndex('mp_accounts_tenant_appid_uq').on(sql`coalesce(${t.tenantId}, 0)`, t.appId),
+  // 默认公众号同租户唯一（部分唯一索引兜底并发设默认）
+  uniqueIndex('mp_accounts_tenant_default_uq').on(sql`coalesce(${t.tenantId}, 0)`).where(sql`${t.isDefault}`),
 ]);
 
 export type MpAccountRow = typeof mpAccounts.$inferSelect;
@@ -180,6 +184,8 @@ export const mpAutoReplies = pgTable('mp_auto_replies', {
   ...timestampColumns(),
 }, (t) => [index('mp_auto_replies_tenant_idx').on(t.tenantId), 
   index('mp_auto_replies_account_type_idx').on(t.accountId, t.replyType),
+  // 关注/默认回复每账号仅一条（部分唯一索引兜底并发创建；服务层先查后写给友好错误）
+  uniqueIndex('mp_auto_replies_singleton_uq').on(t.accountId, t.replyType).where(sql`${t.replyType} in ('subscribe', 'default')`),
 ]);
 
 export type MpAutoReplyRow = typeof mpAutoReplies.$inferSelect;
@@ -317,7 +323,7 @@ export type MpMessageTemplateRow = typeof mpMessageTemplates.$inferSelect;
 export type NewMpMessageTemplate = typeof mpMessageTemplates.$inferInsert;
 
 // 公众号模板消息发送记录（追加型）
-export const mpTemplateSendStatusEnum = pgEnum('mp_template_send_status', ['success', 'failed']);
+export const mpTemplateSendStatusEnum = pgEnum('mp_template_send_status', ['pending', 'success', 'failed']);
 
 export const mpTemplateSendLogs = pgTable('mp_template_send_logs', {
   id: idColumn(),
@@ -326,7 +332,7 @@ export const mpTemplateSendLogs = pgTable('mp_template_send_logs', {
   openid: varchar({ length: 64 }).notNull(),
   data: jsonb().$type<Record<string, unknown>>(),
   url: varchar({ length: 1000 }),
-  status: mpTemplateSendStatusEnum().notNull().default('success'),
+  status: mpTemplateSendStatusEnum().notNull().default('pending'),
   errorMsg: text(),
   /** 微信返回的 msgid */
   msgId: varchar({ length: 64 }),
@@ -345,7 +351,7 @@ export const mpBroadcastTypeEnum = pgEnum('mp_broadcast_type', ['text', 'image',
 
 export const mpBroadcastTargetEnum = pgEnum('mp_broadcast_target', ['all', 'tag']);
 
-export const mpBroadcastStatusEnum = pgEnum('mp_broadcast_status', ['draft', 'sent', 'failed']);
+export const mpBroadcastStatusEnum = pgEnum('mp_broadcast_status', ['draft', 'sending', 'sent', 'failed']);
 
 export const mpBroadcasts = pgTable('mp_broadcasts', {
   id: idColumn(),
@@ -404,7 +410,8 @@ export const mpQrcodes = pgTable('mp_qrcodes', {
   ...timestampColumns(),
 }, (t) => [index('mp_qrcodes_tenant_idx').on(t.tenantId), 
   index('mp_qrcodes_account_idx').on(t.accountId),
-  index('mp_qrcodes_account_scene_idx').on(t.accountId, t.sceneStr),
+  // 场景值公众号内唯一（扫码计数与奖励都按场景定位，重复行会污染计数与奖励金额）
+  uniqueIndex('mp_qrcodes_account_scene_uq').on(t.accountId, t.sceneStr),
 ]);
 
 export type MpQrcodeRow = typeof mpQrcodes.$inferSelect;

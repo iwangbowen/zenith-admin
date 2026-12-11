@@ -136,9 +136,36 @@ export const MP_MATERIAL_TYPE_OPTIONS: Array<{ value: MpMaterialType; label: str
   createLabelOptionsFromMap(MP_MATERIAL_TYPE_LABELS);
 
 // ─── 模板消息 ────────────────────────────────────────────────────────────────
-export const MP_TEMPLATE_SEND_STATUSES = ['success', 'failed'] as const;
+export const MP_TEMPLATE_SEND_STATUSES = ['pending', 'success', 'failed'] as const;
 
 export type MpTemplateSendStatus = (typeof MP_TEMPLATE_SEND_STATUSES)[number];
+
+export const MP_TEMPLATE_SEND_STATUS_LABELS: Record<MpTemplateSendStatus, string> = {
+  pending: '发送中',
+  success: '成功',
+  failed: '失败',
+};
+
+export const MP_TEMPLATE_SEND_STATUS_OPTIONS: Array<{ value: MpTemplateSendStatus; label: string }> =
+  createLabelOptions(MP_TEMPLATE_SEND_STATUSES, MP_TEMPLATE_SEND_STATUS_LABELS);
+
+/** 自定义菜单按钮类型（微信公众平台合法类型） */
+export const MP_MENU_BUTTON_TYPES = [
+  'click',
+  'view',
+  'miniprogram',
+  'media_id',
+  'article_id',
+  'article_view_limited',
+  'scancode_push',
+  'scancode_waitmsg',
+  'pic_sysphoto',
+  'pic_photo_or_album',
+  'pic_weixin',
+  'location_select',
+] as const;
+
+export type MpMenuButtonType = (typeof MP_MENU_BUTTON_TYPES)[number];
 
 // ─── 群发 ────────────────────────────────────────────────────────────────────
 export const MP_BROADCAST_TYPES = ['text', 'image', 'mpnews'] as const;
@@ -158,12 +185,13 @@ export const MP_BROADCAST_TARGETS = ['all', 'tag'] as const;
 
 export type MpBroadcastTarget = (typeof MP_BROADCAST_TARGETS)[number];
 
-export const MP_BROADCAST_STATUSES = ['draft', 'sent', 'failed'] as const;
+export const MP_BROADCAST_STATUSES = ['draft', 'sending', 'sent', 'failed'] as const;
 
 export type MpBroadcastStatus = (typeof MP_BROADCAST_STATUSES)[number];
 
 export const MP_BROADCAST_STATUS_LABELS: Record<MpBroadcastStatus, string> = {
   draft: '草稿',
+  sending: '发送中',
   sent: '已发送',
   failed: '失败',
 };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Spin, Typography, Skeleton, Card, Button, Toast } from '@douyinfe/semi-ui';
+import { Spin, Typography, Skeleton, Card, Button, Toast, Empty } from '@douyinfe/semi-ui';
 import { Users, UserCheck, UserMinus, Tags, Image, FileText, MessageSquare, Reply, BarChart3 } from 'lucide-react';
 import type { MpStats } from '@zenith/shared/mp';
 import { formatDateForApi, shortDate } from '@/utils/date';
@@ -80,7 +80,14 @@ export default function MpStatisticsPage() {
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
       <Spin spinning={statsQuery.isFetching && !!stats}>
-        {(statsQuery.isFetching && !stats) ? (
+        {(statsQuery.isError && !stats) ? (
+          <Empty
+            description="统计数据加载失败，请稍后重试"
+            style={{ padding: 48 }}
+          >
+            <Button size="small" onClick={() => void statsQuery.refetch()}>重新加载</Button>
+          </Empty>
+        ) : (statsQuery.isFetching && !stats) ? (
           <Skeleton
             loading
             active

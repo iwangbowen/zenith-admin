@@ -3,14 +3,15 @@ import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { db } from '../../db';
 import { mpConditionalMenus } from '../../db/schema';
 import type { MpConditionalMenuRow } from '../../db/schema';
-import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
+import { tenantScope } from '../../lib/tenant';
 import { ensureMpAccountExists } from './mp-account.service';
 import {
   addConditionalWechatMenu, delConditionalWechatMenu, tryMatchWechatMenu, WechatApiError,
   type WechatMenuMatchRule,
 } from '../../lib/wechat';
 import { mapWechatError } from '../../lib/wechat-error';
-import { mpConditionalMenuSchema, type MpConditionalMenu, type MpMenuButton, type MpMenuMatchRule, type CreateMpConditionalMenuInput, type UpdateMpConditionalMenuInput } from '@zenith/shared/mp';
+import { HTTPException } from 'hono/http-exception';
+import { mpConditionalMenuSchema, validateMpMenuButtons, type MpConditionalMenu, type MpMenuButton, type MpMenuMatchRule, type CreateMpConditionalMenuInput, type UpdateMpConditionalMenuInput } from '@zenith/shared/mp';
 import { pickEntity } from '../../lib/entity-map';
 
 export function mapMpConditionalMenu(row: MpConditionalMenuRow): MpConditionalMenu {
@@ -49,10 +50,16 @@ export async function listMpConditionalMenus(accountId: number): Promise<MpCondi
   return rows.map(mapMpConditionalMenu);
 }
 
+function assertButtons(buttons: MpMenuButton[], requireComplete: boolean): void {
+  const err = validateMpMenuButtons(buttons, requireComplete);
+  if (err) throw new HTTPException(400, { message: err });
+}
+
 export async function createMpConditionalMenu(data: CreateMpConditionalMenuInput): Promise<MpConditionalMenu> {
-  await ensureMpAccountExists(data.accountId);
+  const account = await ensureMpAccountExists(data.accountId);
+  assertButtons(data.buttons, false);
   const [row] = await db.insert(mpConditionalMenus).values({
-    accountId: data.accountId, name: data.name, buttons: data.buttons, matchRule: data.matchRule, status: 'draft', tenantId: currentCreateTenantId(),
+    accountId: data.accountId, name: data.name, buttons: data.buttons, matchRule: data.matchRule, status: 'draft', tenantId: account.tenantId,
   }).returning();
   return mapMpConditionalMenu(row);
 }
@@ -61,7 +68,7 @@ export async function updateMpConditionalMenu(id: number, data: UpdateMpConditio
   await ensureExists(id);
   const patch: Partial<typeof mpConditionalMenus.$inferInsert> = {};
   if (data.name !== undefined) patch.name = data.name;
-  if (data.buttons !== undefined) patch.buttons = data.buttons;
+  if (data.buttons !== undefined) { assertButtons(data.buttons, false); patch.buttons = data.buttons; }
   if (data.matchRule !== undefined) patch.matchRule = data.matchRule;
   // 内容有变更则回到草稿（需重新发布到微信）
   if (data.buttons !== undefined || data.matchRule !== undefined) patch.status = 'draft';
@@ -76,6 +83,8 @@ export async function publishMpConditionalMenu(id: number): Promise<MpConditiona
   const account = await ensureMpAccountExists(existing.accountId);
   const buttons = (existing.buttons ?? []) as MpMenuButton[];
   requireRow(buttons[0], '菜单为空，无法发布', 400);
+  assertButtons(buttons, true);
+  requireRow(Object.values((existing.matchRule ?? {}) as MpMenuMatchRule).some((v) => v && v.length > 0), '匹配规则为空，无法发布', 400);
   let menuId: string;
   try {
     if (existing.menuId) {

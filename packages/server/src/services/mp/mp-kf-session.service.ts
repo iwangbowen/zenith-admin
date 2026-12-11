@@ -110,11 +110,13 @@ async function loadMappedSession(id: number): Promise<MpKfSession | null> {
   return r ? mapSession(r) : null;
 }
 
-// ─── WebSocket 实时推送（广播给所有后台连接，前端按 accountId 过滤）──────────────
+// ─── WebSocket 实时推送（广播给所有后台连接，前端按 accountId 过滤刷新）──────────────
+// 载荷最小化：只推会话标识与状态，不含 openid/昵称/对话明文（前端据此走鉴权接口拉详情），
+// 避免无租户过滤的广播泄露他租户粉丝 PII 与客服对话内容。
 async function notifySession(type: 'mp-kf:session-new' | 'mp-kf:session-update', id: number): Promise<void> {
   try {
     const m = await loadMappedSession(id);
-    if (m) broadcast({ type, payload: m });
+    if (m) broadcast({ type, payload: { id: m.id, accountId: m.accountId, status: m.status, kfId: m.kfId } });
   } catch (err) {
     logger.warn(`[mp-kf-session] WS 推送失败: ${(err as Error).message}`);
   }
@@ -122,7 +124,7 @@ async function notifySession(type: 'mp-kf:session-new' | 'mp-kf:session-update',
 
 function notifyMessage(payload: { sessionId: number; accountId: number; openid: string; direction: 'in' | 'out'; msgType: MpMessageType; content: string | null; createdAt: string }): void {
   try {
-    broadcast({ type: 'mp-kf:session-message', payload });
+    broadcast({ type: 'mp-kf:session-message', payload: { sessionId: payload.sessionId, accountId: payload.accountId, direction: payload.direction, msgType: payload.msgType, createdAt: payload.createdAt } });
   } catch { /* ignore */ }
 }
 
@@ -451,9 +453,11 @@ export async function getMpKfSessionStats(accountId: number): Promise<MpKfSessio
   };
 }
 
-/** 记录会话满意度评分（1-5） */
+/** 记录会话满意度评分（1-5）：仅已结束会话可评，且每会话只评一次（防提前刷分/反复覆盖） */
 export async function rateMpKfSession(id: number, rating: number, remark?: string): Promise<MpKfSession> {
   const session = await ensureSession(id);
+  if (session.status !== 'closed') throw new HTTPException(400, { message: '会话结束后才能评分' });
+  if (session.rating != null) throw new HTTPException(400, { message: '该会话已评分，不可重复评分' });
   await db.update(mpKfSessions).set({ rating, ratingRemark: remark ?? null }).where(eq(mpKfSessions.id, session.id));
   return (await loadMappedSession(id))!;
 }
@@ -505,7 +509,8 @@ export async function acceptMpKfSession(id: number, data: AcceptMpKfSessionInput
   const session = await ensureSession(id);
   if (session.status !== 'waiting') throw new HTTPException(400, { message: '仅排队中的会话可接入' });
   await ensureKf(session.accountId, data.kfId);
-  const cfg = (await getEnabledConfigRow(session.accountId)) ?? (await getOrCreateConfigRow(session.accountId));
+  await assertKfCapacity(session.accountId, data.kfId);
+  const cfg = (await getEnabledConfigRow(session.accountId)) ?? defaultRoutingConfigRow(session.accountId);
   await assignKf({ session, toKfId: data.kfId, type: 'accept', operatorId: operatorId(), cfg, detail: '人工接入', sendWelcome: true });
   void notifySession('mp-kf:session-update', id);
   return (await loadMappedSession(id))!;
@@ -516,6 +521,7 @@ export async function transferMpKfSession(id: number, data: TransferMpKfSessionI
   if (session.status !== 'active') throw new HTTPException(400, { message: '仅进行中的会话可转接' });
   if (session.kfId === data.toKfId) throw new HTTPException(400, { message: '不能转接给当前客服' });
   await ensureKf(session.accountId, data.toKfId);
+  await assertKfCapacity(session.accountId, data.toKfId);
   const now = new Date();
   await db.update(mpKfSessions).set({ kfId: data.toKfId, lastMsgAt: now }).where(eq(mpKfSessions.id, id));
   await logEvent({
@@ -574,11 +580,32 @@ export async function replyMpKfSession(id: number, data: ReplyMpKfSessionInput):
 }
 
 // ─── 路由治理配置 ───────────────────────────────────────────────────────────────
+/** 未落库时的默认配置视图（不插入行；enabled=false 与「缺行不建会话」语义一致，避免纯读接口把治理打开） */
+function defaultRoutingConfigRow(accountId: number): MpKfRoutingConfigRow {
+  return {
+    id: 0,
+    accountId,
+    tenantId: null,
+    enabled: false,
+    strategy: 'least_active',
+    maxConcurrent: 5,
+    waitTimeoutMinutes: 3,
+    idleTimeoutMinutes: 15,
+    autoCloseEnabled: true,
+    welcomeText: null,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+    createdBy: null,
+    updatedBy: null,
+  } as MpKfRoutingConfigRow;
+}
+
 async function getOrCreateConfigRow(accountId: number): Promise<MpKfRoutingConfigRow> {
   const [existing] = await db.select().from(mpKfRoutingConfigs).where(and(eq(mpKfRoutingConfigs.accountId, accountId), tenantScope(mpKfRoutingConfigs))).limit(1);
   if (existing) return existing;
   try {
-    const [row] = await db.insert(mpKfRoutingConfigs).values({ accountId, tenantId: currentCreateTenantId() }).returning();
+    const account = await getAccountRowById(accountId);
+    const [row] = await db.insert(mpKfRoutingConfigs).values({ accountId, tenantId: account?.tenantId ?? currentCreateTenantId() }).returning();
     return row;
   } catch {
     const [row] = await db.select().from(mpKfRoutingConfigs).where(eq(mpKfRoutingConfigs.accountId, accountId)).limit(1);
@@ -588,7 +615,17 @@ async function getOrCreateConfigRow(accountId: number): Promise<MpKfRoutingConfi
 
 export async function getMpKfRoutingConfig(accountId: number): Promise<MpKfRoutingConfig> {
   await ensureMpAccountExists(accountId);
-  return mapConfig(await getOrCreateConfigRow(accountId));
+  // 只读：无行时返回默认关闭视图，不落库（避免打开配置页即把治理打开）
+  const [existing] = await db.select().from(mpKfRoutingConfigs).where(and(eq(mpKfRoutingConfigs.accountId, accountId), tenantScope(mpKfRoutingConfigs))).limit(1);
+  return mapConfig(existing ?? defaultRoutingConfigRow(accountId));
+}
+
+/** 人工接入/转接容量守卫：目标客服进行中会话数不得达到配置并发上限 */
+async function assertKfCapacity(accountId: number, kfId: number): Promise<void> {
+  const cfg = (await getEnabledConfigRow(accountId)) ?? defaultRoutingConfigRow(accountId);
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(mpKfSessions)
+    .where(and(eq(mpKfSessions.accountId, accountId), eq(mpKfSessions.kfId, kfId), eq(mpKfSessions.status, 'active')));
+  if (n >= cfg.maxConcurrent) throw new HTTPException(400, { message: '该客服已达到最大并发会话数' });
 }
 
 export async function getMpKfRoutingConfigBeforeAudit(accountId: number): Promise<MpKfRoutingConfig> {

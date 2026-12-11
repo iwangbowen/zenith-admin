@@ -12,11 +12,12 @@ import { clearDefaultFlag } from '../../lib/default-flag';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { refreshMpAccessToken, clearMpAccessToken, WechatApiError } from '../../lib/wechat';
 import type { DbExecutor } from '../../db/types';
+import { isValidMpEncodingAesKey } from '@zenith/shared/mp';
 import type { CreateMpAccountInput, UpdateMpAccountInput, mpAccountContract } from '@zenith/shared/mp';
 import { SECRET_PLACEHOLDER } from '@zenith/shared/core';
 import type { QueryOutputOf } from '@zenith/shared/core';
 
-/** 列表 / 详情 / 写操作返回：appSecret 脱敏 */
+/** 列表 / 详情 / 写操作返回：appSecret / token / encodingAesKey 一律掩码（明文仅经 server-config 端点） */
 export function mapMpAccountSafe(row: MpAccountRow) {
   return {
     id: row.id,
@@ -24,8 +25,8 @@ export function mapMpAccountSafe(row: MpAccountRow) {
     account: row.account ?? null,
     appId: row.appId,
     appSecret: row.appSecret ? SECRET_PLACEHOLDER : '',
-    token: row.token,
-    encodingAesKey: row.encodingAesKey ?? null,
+    token: row.token ? SECRET_PLACEHOLDER : '',
+    encodingAesKey: row.encodingAesKey ? SECRET_PLACEHOLDER : null,
     encryptMode: row.encryptMode,
     type: row.type,
     qrCodeUrl: row.qrCodeUrl ?? null,
@@ -98,7 +99,15 @@ async function clearOtherDefaults(executor: DbExecutor, tenantId: number | null)
   await clearDefaultFlag(executor, mpAccounts, and(eq(mpAccounts.isDefault, true), exactTenantCondition(mpAccounts.tenantId, tenantId)));
 }
 
+/** 兼容/安全模式必须配有效的 EncodingAESKey（43 字符），否则回调解密必失败 */
+export function assertMpEncryptConfig(encryptMode: string, encodingAesKey: string | null | undefined): void {
+  if (encryptMode !== 'plaintext' && !isValidMpEncodingAesKey(encodingAesKey)) {
+    throw new HTTPException(400, { message: '兼容/安全模式下 EncodingAESKey 必须为 43 字符' });
+  }
+}
+
 export async function createMpAccount(data: CreateMpAccountInput) {
+  assertMpEncryptConfig(data.encryptMode, data.encodingAesKey);
   try {
     return await db.transaction(async (tx) => {
       const tenantId = currentCreateTenantId();
@@ -114,7 +123,14 @@ export async function createMpAccount(data: CreateMpAccountInput) {
 export async function updateMpAccount(id: number, data: UpdateMpAccountInput) {
   const existing = await ensureMpAccountExists(id);
   const patch: Partial<typeof mpAccounts.$inferInsert> = { ...data };
-  if (!data.appSecret) delete patch.appSecret; // 留空表示保持原值
+  // 留空或掩码占位表示保持原值（掩码回写会把密钥覆盖成占位串，必须在此拦截）
+  if (!data.appSecret || data.appSecret === SECRET_PLACEHOLDER) delete patch.appSecret;
+  if (!data.token || data.token === SECRET_PLACEHOLDER) delete patch.token;
+  if (!data.encodingAesKey || data.encodingAesKey === SECRET_PLACEHOLDER) delete patch.encodingAesKey;
+  assertMpEncryptConfig(
+    (patch.encryptMode ?? existing.encryptMode) as string,
+    (patch.encodingAesKey ?? existing.encodingAesKey) as string | null | undefined,
+  );
   // 无任何有效字段变更：直接返回，避免 Drizzle "No values to set"
   if (Object.keys(patch).length === 0) return mapMpAccountSafe(existing);
   try {
@@ -135,6 +151,18 @@ export async function deleteMpAccount(id: number) {
   await ensureMpAccountExists(id);
   await db.delete(mpAccounts).where(eq(mpAccounts.id, id));
   await clearMpAccessToken(id);
+}
+
+/** 服务器配置明文（独立权限 mp:account:token 守卫；供微信后台填配置与编辑回显） */
+export async function getMpServerConfig(id: number) {
+  const row = await ensureMpAccountExists(id);
+  return {
+    accountId: row.id,
+    appId: row.appId,
+    token: row.token,
+    encodingAesKey: row.encodingAesKey ?? null,
+    encryptMode: row.encryptMode,
+  };
 }
 
 /** 设为默认公众号（同租户内唯一） */

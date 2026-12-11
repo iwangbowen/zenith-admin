@@ -15,6 +15,7 @@ import {
   useMpAccountDetail,
   useMpAccountList,
   useSaveMpAccount,
+  useMpServerConfig,
   useSetDefaultMpAccount,
   useTestMpAccount,
 } from '@/hooks/queries/mp-accounts';
@@ -45,6 +46,7 @@ export default function MpAccountsPage() {
   const { tableProps } = page;
 
   const [configRecord, setConfigRecord] = useState<MpAccount | null>(null);
+  const serverConfigQuery = useMpServerConfig(configRecord?.id, !!configRecord);
   const saveMutation = useSaveMpAccount();
   const modal = useEditModal<MpAccount, Partial<CreateMpAccountInput>>({
     entityName: '公众号',
@@ -56,8 +58,9 @@ export default function MpAccountsPage() {
       account: record.account ?? undefined,
       appId: record.appId,
       appSecret: '',
-      token: record.token,
-      encodingAesKey: record.encodingAesKey ?? undefined,
+      // token/AESKey 详情已掩码：编辑留空表示保持原值（服务端按占位/空处理）
+      token: '',
+      encodingAesKey: undefined,
       encryptMode: record.encryptMode,
       type: record.type,
       qrCodeUrl: record.qrCodeUrl ?? undefined,
@@ -69,7 +72,12 @@ export default function MpAccountsPage() {
     }),
     beforeSave: (values, { isEdit }) => {
       const payload = { ...values };
-      if (isEdit && !payload.appSecret) delete payload.appSecret;
+      if (isEdit) {
+        if (!payload.appSecret) delete payload.appSecret;
+        // Token/AESKey 留空或掩码占位表示保持原值，禁止把掩码写回覆盖真实密钥
+        if (!payload.token || payload.token === '******') delete payload.token;
+        if (!payload.encodingAesKey || payload.encodingAesKey === '******') delete payload.encodingAesKey;
+      }
       return payload;
     },
     labelWidth: 120,
@@ -106,7 +114,7 @@ export default function MpAccountsPage() {
     remove: deleteMutation,
     title: (record) => `确定要删除公众号「${record.name}」吗？`,
     extra: (record) => [
-      { key: 'config', label: '服务器配置', onClick: () => setConfigRecord(record) },
+      { key: 'config', label: '服务器配置', hidden: !can('mp:account:token'), onClick: () => setConfigRecord(record) },
       {
         key: 'default',
         label: '设为默认',
@@ -211,8 +219,8 @@ export default function MpAccountsPage() {
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Input field="token" label="Token" placeholder="服务器配置 Token，仅限字母数字"
-                rules={[{ required: true, message: '请输入 Token' }]} />
+              <Form.Input field="token" label="Token" placeholder={modal.isEdit ? '不修改请留空' : '服务器配置 Token，仅限字母数字'}
+                rules={modal.isEdit ? [] : [{ required: true, message: '请输入 Token' }]} />
             </Col>
             <Col span={12}>
               <Form.Select field="encryptMode" label="消息加解密" style={{ width: '100%' }} optionList={MP_ENCRYPT_MODE_OPTIONS}
@@ -244,8 +252,8 @@ export default function MpAccountsPage() {
             <Banner type="info" fullMode={false} closeIcon={null}
               description="将以下信息填入微信公众平台「设置与开发 → 基本配置 → 服务器配置(URL/Token/EncodingAESKey)」，提交后微信会回调校验本地址。需保证服务器可被公网访问。" />
             <ConfigRow label="服务器地址(URL)" value={buildCallbackUrl(configRecord.id)} />
-            <ConfigRow label="Token" value={configRecord.token} />
-            <ConfigRow label="EncodingAESKey" value={configRecord.encodingAesKey || '（未配置）'} copyable={!!configRecord.encodingAesKey} />
+            <ConfigRow label="Token" value={serverConfigQuery.data?.token ?? '加载中…'} copyable={!!serverConfigQuery.data?.token} />
+            <ConfigRow label="EncodingAESKey" value={serverConfigQuery.data?.encodingAesKey || '（未配置）'} copyable={!!serverConfigQuery.data?.encodingAesKey} />
             <ConfigRow label="消息加解密方式"
               value={MP_ENCRYPT_MODE_LABELS[configRecord.encryptMode]}
               copyable={false} />

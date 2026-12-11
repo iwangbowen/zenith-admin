@@ -6,13 +6,15 @@
  *
  * 校验逻辑见 lib/wechat。账号查询不做租户过滤（回调无登录上下文）。
  */
+import { createHash } from 'node:crypto';
 import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-openapi';
 import { validationHook } from '../../lib/openapi-schemas';
 import { getMpAccountForCallback } from '../../services/mp/mp-account.service';
 import { storeInboundMessage, storeOutboundAutoReply } from '../../services/mp/mp-message.service';
 import { resolveAutoReply } from '../../services/mp/mp-auto-reply.service';
 import { incrementQrcodeScan, rewardScanPoints } from '../../services/mp/mp-qrcode.service';
-import { autoCreateMemberOnSubscribe } from '../../services/mp/mp-member.service';
+import { autoCreateMemberOnSubscribe, syncFanSubscribeState } from '../../services/mp/mp-member.service';
+import redis from '../../lib/redis';
 import { onFanInboundMessage } from '../../services/mp/mp-kf-session.service';
 import { handleTemplateSendReceipt } from '../../services/mp/mp-template.service';
 import { verifyWechatSignature, msgSignature, timingSafeCompare, decryptWechatMessage, encryptWechatMessage, parseWechatXml, buildWechatXml, buildPassiveReplyXml, summarizePassiveReply } from '../../lib/wechat';
@@ -112,9 +114,13 @@ const receiveRoute = defineOpenAPIRoute({
     if (!account) return c.text('', 404);
     if (account.status === 'disabled') return c.text('', 200);
 
+    // 先看 Content-Length 粗拦截（无长度头时仍以读后长度兜底），避免先把巨大的 body 全量读入内存
+    const contentLength = Number(c.req.header('content-length') ?? '');
+    if (Number.isFinite(contentLength) && contentLength > MAX_CALLBACK_BODY) return c.text('', 403);
     const rawBody = await c.req.raw.clone().text();
     if (rawBody.length > MAX_CALLBACK_BODY) return c.text('', 403);
-    const encrypted = encryptType === 'aes' || account.encryptMode !== 'plaintext';
+    // 按报文实际形态判定加密：兼容模式允许明文与密文双通道，安全模式恒为密文
+    const encrypted = encryptType === 'aes' || /<Encrypt>/.test(rawBody);
 
     let plainXml: string;
     if (encrypted) {
@@ -146,6 +152,17 @@ const receiveRoute = defineOpenAPIRoute({
     if (!openid) return c.text('', 200);
     const msgType = normalizeType(f.MsgType ?? 'text');
 
+    // 重放防护：同一 (timestamp, nonce) 只处理一次（微信重试会更换 timestamp/nonce，不受影响）；
+    // 明文模式 signature 不覆盖报文体，被截获的合法签名对不能在窗口外反复伪造。Redis 故障时放行（fail-open）。
+    if (timestamp && nonce) {
+      try {
+        const fresh = await redis.set(`mp:callback:replay:${accountId}:${timestamp}:${nonce}`, '1', 'EX', 900, 'NX');
+        if (fresh === null) return c.text('', 200);
+      } catch (err) {
+        logger.warn(`[mp-callback] 重放检查失败（放行）: ${(err as Error).message}`);
+      }
+    }
+
     // 落库失败属可重试错误（如 DB 抖动）：返回非 200 让微信重试，避免消息永久丢失
     let isNew: boolean;
     try {
@@ -165,6 +182,30 @@ const receiveRoute = defineOpenAPIRoute({
       return c.text('', 500);
     }
 
+    // ── 订阅状态同步 + 关注即注册会员（必须先于扫码奖励：当次扫码的新粉丝须先建行/建会员才可能领到奖励） ──
+    const eventTime = f.CreateTime ? new Date(Number(f.CreateTime) * 1000) : new Date();
+    if (isNew && msgType === 'event' && f.Event === 'subscribe') {
+      try {
+        await syncFanSubscribeState(accountId, account.tenantId, openid, 'subscribed', eventTime);
+      } catch (err) {
+        logger.warn(`[mp-callback] 订阅状态同步失败: ${(err as Error).message}`);
+      }
+      if (account.autoCreateMember) {
+        try {
+          await autoCreateMemberOnSubscribe(accountId, account.tenantId, openid, {});
+        } catch (err) {
+          logger.warn(`[mp-callback] 关注自动建会员失败: ${(err as Error).message}`);
+        }
+      }
+    }
+    if (isNew && msgType === 'event' && f.Event === 'unsubscribe') {
+      try {
+        await syncFanSubscribeState(accountId, account.tenantId, openid, 'unsubscribed', eventTime);
+      } catch (err) {
+        logger.warn(`[mp-callback] 取关状态同步失败: ${(err as Error).message}`);
+      }
+    }
+
     // ── 带参二维码扫码计数（仅首次去重后；SCAN=已关注扫码，subscribe+qrscene=扫码关注） ──
     if (isNew && msgType === 'event' && (f.Event === 'SCAN' || f.Event === 'subscribe')) {
       const scene = f.Event === 'SCAN' ? (f.EventKey ?? '') : (f.EventKey ?? '').replace(/^qrscene_/, '');
@@ -175,15 +216,6 @@ const receiveRoute = defineOpenAPIRoute({
         } catch (err) {
           logger.warn(`[mp-callback] 扫码计数/奖励失败: ${(err as Error).message}`);
         }
-      }
-    }
-
-    // ── 关注即注册会员（账号开启 autoCreateMember 时，首次关注自动建会员） ──
-    if (isNew && msgType === 'event' && f.Event === 'subscribe' && account.autoCreateMember) {
-      try {
-        await autoCreateMemberOnSubscribe(accountId, account.tenantId, openid, {});
-      } catch (err) {
-        logger.warn(`[mp-callback] 关注自动建会员失败: ${(err as Error).message}`);
       }
     }
 
@@ -211,7 +243,8 @@ const receiveRoute = defineOpenAPIRoute({
       if (msgType === 'event' && f.Event === 'subscribe') {
         reply = await resolveAutoReply(accountId, { event: 'subscribe' }, account.tenantId);
       } else if (msgType === 'text') {
-        reply = await resolveAutoReply(accountId, { text: f.Content ?? '' }, account.tenantId);
+        // 微信重试（非首次落库）仍返回被动回复，但不再重复计未命中热词
+        reply = await resolveAutoReply(accountId, { text: f.Content ?? '' }, account.tenantId, { recordUnmatched: isNew });
       }
 
       if (reply) {
@@ -249,4 +282,3 @@ const receiveRoute = defineOpenAPIRoute({
 router.openapiRoutes([verifyRoute, receiveRoute] as const);
 
 export default router;
-import { createHash } from 'node:crypto';

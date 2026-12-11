@@ -32,6 +32,7 @@ export default function MpMaterialsPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(mpMaterialSortFields);
   const page = useListPage({
     extraQuery: sort,
+    resetKey: currentId,
     contract: mpMaterialContract,
     useList: useMpMaterialList,
     params: { accountId: currentId ?? 0 },

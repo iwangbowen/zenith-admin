@@ -122,6 +122,7 @@ import { mpKfSessionsHandlers } from './mp-kf-sessions';
 import { mpConditionalMenusHandlers } from './mp-conditional-menus';
 import { mpSecurityHandlers } from './mp-security';
 import { mpJsSdkHandlers } from './mp-jssdk';
+import { mpOAuthHandlers } from './mp-oauth';
 import { smsTemplatesHandlers } from './sms-templates';
 import { smsSendLogsHandlers } from './sms-send-logs';
 import { aiProvidersHandlers } from './ai-providers';
@@ -263,6 +264,8 @@ export const handlers = [
   ...mpConditionalMenusHandlers,
   ...mpSecurityHandlers,
   ...mpJsSdkHandlers,
+  ...mpOAuthHandlers,
+  ...mpOAuthHandlers,
   ...smsTemplatesHandlers,
   ...smsSendLogsHandlers,
   ...inAppTemplatesHandlers,

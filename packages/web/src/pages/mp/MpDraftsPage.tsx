@@ -28,6 +28,7 @@ export default function MpDraftsPage() {
   const { accounts, currentId, setCurrentId, loading: accountsLoading } = useMpAccounts();
   const page = useListPage({
     contract: mpDraftContract,
+    resetKey: currentId,
     useList: useMpDraftList,
     params: { accountId: currentId ?? 0 },
     enabled: !!currentId,

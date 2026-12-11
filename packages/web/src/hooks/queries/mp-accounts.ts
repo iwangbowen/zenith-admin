@@ -27,6 +27,11 @@ export function useSetDefaultMpAccount() {
   });
 }
 
+/** 服务器配置明文（Token/AESKey）：独立权限 mp:account:token 守卫，弹窗打开时才请求 */
+export function useMpServerConfig(id: number | null | undefined, enabled = true) {
+  return useApiQuery(mpAccountContract.serverConfig, { params: { id: id ?? 0 } }, { enabled: !!id && enabled });
+}
+
 /** 测试连接只校验凭证并缓存 access_token，不改变任何已缓存的账号数据 */
 export function useTestMpAccount() {
   return useApiMutation(mpAccountContract.testConnection);
