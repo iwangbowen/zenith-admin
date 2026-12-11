@@ -56,11 +56,26 @@ jobs:
       - name: Build
         env:
           VITE_DEPLOYMENT_ID: ci-build
+          # hidden sourcemap 只进本次构建供 bundle 归因，不进交付 dist
+          ZENITH_ANALYZE: '1'
         run: npm run build
 
-      # 产物预算：入口关键路径文件数 / 体积、壳层增量、chunk 总数超过 packages/web/bundle-budget.json 即失败
+      # 产物预算：入口关键路径文件数 / 体积、壳层增量、chunk 总数超过 packages/web/bundle-budget.json 即失败；
+      # chunk 环检测（TDZ 风险）一并在 check:bundle 内执行
       - name: Bundle budget
         run: npm run check:bundle -w @zenith/web
+
+      # 基线棘轮：任何指标高于 bundle-budget.baseline.json（只降不升）即失败；基线须由生产构建 --write 生成并提交
+      - name: Bundle baseline ratchet
+        if: hashFiles('packages/web/bundle-budget.baseline.json') != ''
+        run: npm run bundle:baseline -w @zenith/web -- --check
+
+      # 启动冒烟（TDZ 白屏）：体积门禁测不了运行时求值顺序，nightly 用真实浏览器守三入口启动
+      - name: Smoke bundle (nightly)
+        if: github.event_name == 'schedule'
+        run: |
+          npx playwright install chromium
+          npm run smoke -w @zenith/web
 
   server-plan:
     name: Plan Server tests

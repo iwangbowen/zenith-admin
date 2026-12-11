@@ -1,0 +1,49 @@
+{
+  "$comment": "Bundle 基线（实测值，只降不升；由 scripts/bundle-baseline.mjs --write 生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。",
+  "generatedAt": "2026-12-11T15:05:19.333Z",
+  "dist": "packages/web/dist",
+  "metrics": {
+    "totals": {
+      "maxJsChunks": 1149
+    },
+    "index.html": {
+      "maxCriticalFiles": 5,
+      "maxCriticalGzKB": 317.2,
+      "maxTotalJsChunks": 905,
+      "maxTotalJsMB": 46,
+      "routes": {
+        "AdminLayout": {
+          "maxFiles": 37,
+          "maxGzKB": 667.2
+        },
+        "DashboardPage": {
+          "maxFiles": 16,
+          "maxGzKB": 616.8
+        }
+      },
+      "authenticatedFirstScreen": {
+        "maxFiles": 49,
+        "maxGzKB": 992.4
+      }
+    },
+    "member.html": {
+      "maxCriticalFiles": 5,
+      "maxCriticalGzKB": 268,
+      "maxTotalJsChunks": 60,
+      "maxTotalJsMB": 2
+    },
+    "approval.html": {
+      "maxCriticalFiles": 5,
+      "maxCriticalGzKB": 218.1,
+      "maxTotalJsChunks": 184,
+      "maxTotalJsMB": 22
+    }
+  },
+  "exceptions": [],
+  "history": [
+    {
+      "at": "2026-12-11T15:05:19.339Z",
+      "note": "baseline --write"
+    }
+  ]
+}

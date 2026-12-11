@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { Data } from '@douyinfe/semi-ui/lib/es/table';
 import * as z from 'zod';
 import { contractKey, type ResourceContract } from '@/lib/contract-query';
-import { listTableProps, type ListQueryLike, type ListTablePropsOptions } from '@/components/list-page';
+import { listTableProps, type ListQueryLike, type ListTablePropsOptions } from '@/utils/list-table-props';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { useListSearch, useManualSearchLoading, type UseListSearchOptions, type UseListSearchReturn } from '@/hooks/useListSearch';
 import type { CompactParams } from '@/lib/query';
