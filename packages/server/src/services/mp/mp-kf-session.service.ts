@@ -9,7 +9,7 @@
  * 鉴权路由（list/detail/stats/accept/transfer/close/reply/config）走 tenantScope；
  * 回调接入钩子 onFanInboundMessage 与定时任务 runMpKfSessionTimeouts 无登录上下文，按 accountId 直接查询。
  */
-import { eq, and, ne, lt, gte, inArray, desc, asc, sql, type SQL } from 'drizzle-orm';
+import { eq, and, ne, lt, gte, inArray, isNull, desc, asc, sql, type SQL } from 'drizzle-orm';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { alias } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
@@ -453,12 +453,14 @@ export async function getMpKfSessionStats(accountId: number): Promise<MpKfSessio
   };
 }
 
-/** 记录会话满意度评分（1-5）：仅已结束会话可评，且每会话只评一次（防提前刷分/反复覆盖） */
+/** 记录会话满意度评分（1-5）：仅已结束会话可评，且每会话只评一次（条件更新防并发双写覆盖） */
 export async function rateMpKfSession(id: number, rating: number, remark?: string): Promise<MpKfSession> {
   const session = await ensureSession(id);
   if (session.status !== 'closed') throw new HTTPException(400, { message: '会话结束后才能评分' });
-  if (session.rating != null) throw new HTTPException(400, { message: '该会话已评分，不可重复评分' });
-  await db.update(mpKfSessions).set({ rating, ratingRemark: remark ?? null }).where(eq(mpKfSessions.id, session.id));
+  const updated = await db.update(mpKfSessions).set({ rating, ratingRemark: remark ?? null })
+    .where(and(eq(mpKfSessions.id, session.id), eq(mpKfSessions.status, 'closed'), isNull(mpKfSessions.rating)))
+    .returning({ id: mpKfSessions.id });
+  if (updated.length === 0) throw new HTTPException(400, { message: '该会话已评分，不可重复评分' });
   return (await loadMappedSession(id))!;
 }
 

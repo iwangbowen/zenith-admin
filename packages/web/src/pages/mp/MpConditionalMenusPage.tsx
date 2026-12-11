@@ -186,9 +186,9 @@ export default function MpConditionalMenusPage() {
   const createButton = (
     <CreateButton permission="mp:condmenu:create" onClick={openCreate} disabled={!currentId}>新增个性化菜单</CreateButton>
   );
-  const matchButton = (
+  const matchButton = can('mp:condmenu:update') ? (
     <Button icon={<FlaskConical size={14} />} disabled={!currentId} onClick={() => { setMatchResult(null); setMatchUserId(''); setMatchVisible(true); }}>匹配测试</Button>
-  );
+  ) : null;
 
   return (
     <div className="page-container">

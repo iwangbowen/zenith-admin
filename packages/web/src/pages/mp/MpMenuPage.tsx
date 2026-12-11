@@ -54,7 +54,9 @@ export default function MpMenuPage() {
   // 当前展示的菜单必须归属当前选中公众号：切账号在途/失败时数据仍是上一个账号，
   // 禁止用旧数据保存到新账号（跨账号污染）。缓存命中时 isFetching 可能为 false，必须比对 accountId。
   const menuReady = !!currentId && menuQuery.isSuccess && menuQuery.data?.accountId === currentId;
-  const editorDisabled = !menuReady || (!can('mp:menu:save') && !can('mp:menu:publish'));
+  // 编辑器内容（buttons）只有在 effect 把当前账号菜单同步进来后才可写，避免缓存命中首帧用上一账号的按钮提交
+  const editorReady = menuReady && menu?.accountId === currentId;
+  const editorDisabled = !editorReady || (!can('mp:menu:save') && !can('mp:menu:publish'));
 
   useEffect(() => {
     if (!currentId) {

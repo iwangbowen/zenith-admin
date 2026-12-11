@@ -75,7 +75,10 @@ const MATERIAL_SIZE_LIMITS: Record<string, number> = {
 /** 上传前文件嗅探：按内容识别真实类型并与声明类型比对（沙箱短路也在此之后拦截） */
 async function assertMaterialFile(file: Blob, type: MpMaterialType): Promise<void> {
   const limit = MATERIAL_SIZE_LIMITS[type] ?? MATERIAL_SIZE_LIMITS.image;
-  if (file.size > limit) throw new HTTPException(400, { message: `素材文件超过大小上限（${Math.round(limit / 1024 / 1024 * 10) / 10}MB）` });
+  if (file.size > limit) {
+    const readable = limit >= 1024 * 1024 ? `${Math.round(limit / 1024 / 1024 * 10) / 10}MB` : `${Math.round(limit / 1024)}KB`;
+    throw new HTTPException(400, { message: `素材文件超过大小上限（${readable}）` });
+  }
   if (file.size === 0) throw new HTTPException(400, { message: '素材文件不能为空' });
   const head = Buffer.from(await file.slice(0, 4100).arrayBuffer());
   const detected = await fileTypeFromBuffer(head);

@@ -85,6 +85,7 @@ export const getMpBroadcastBeforeAudit = mpBroadcastCrud.get;
 export async function updateMpBroadcast(id: number, data: Parameters<typeof mpBroadcastCrud.update>[1]) {
   const existing = await ensureMpBroadcastExists(id);
   if (existing.status === 'sent') throw new HTTPException(400, { message: '已发送的群发不可修改' });
+  if (existing.status === 'sending') throw new HTTPException(400, { message: '该群发正在发送中，暂不可修改' });
   const { scheduledAt, ...rest } = data;
   const patch: Partial<typeof mpBroadcasts.$inferInsert> = { ...rest };
   // 规范化关联字段
@@ -125,9 +126,10 @@ export async function sendMpBroadcast(id: number) {
     wechatTagId = tag.wechatTagId;
   }
 
-  // 占用态抢占（CAS）：并发双发/手动-定时抢发只有一个能进入发送
+  // 占用态抢占（CAS）：并发双发/手动-定时抢发只有一个能进入发送；
+  // 失败态允许人工重试（定时扫描仍只捞 draft，失败记录不会被反复重发）
   const claimed = await db.update(mpBroadcasts).set({ status: 'sending' })
-    .where(and(eq(mpBroadcasts.id, id), eq(mpBroadcasts.status, 'draft'))).returning({ id: mpBroadcasts.id });
+    .where(and(eq(mpBroadcasts.id, id), inArray(mpBroadcasts.status, ['draft', 'failed']))).returning({ id: mpBroadcasts.id });
   if (claimed.length === 0) throw new HTTPException(400, { message: '该群发已发送或正在发送中' });
 
   try {

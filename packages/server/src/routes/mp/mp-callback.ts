@@ -61,6 +61,26 @@ function extractContent(type: string, f: Record<string, string>): string | null 
   }
 }
 
+/** 回调重放窗口：微信在 5 秒未收到响应时会用同一报文重试，窗口内需要能把首次响应原样返回。 */
+const CALLBACK_REPLAY_TTL_SECONDS = 900;
+
+function callbackReplayKey(accountId: number, timestamp: string | undefined, nonce: string | undefined): string | null {
+  return timestamp && nonce ? `mp:callback:replay:${accountId}:${timestamp}:${nonce}` : null;
+}
+
+/**
+ * 记录本次响应体，供微信重试取回同一份被动回复。
+ * 只缓存成功处理后的结果：落库失败返回 500 时不写缓存，微信重试仍会走完整处理。
+ */
+async function rememberCallbackReply(key: string | null, body: string): Promise<void> {
+  if (!key) return;
+  try {
+    await redis.set(key, body, 'EX', CALLBACK_REPLAY_TTL_SECONDS);
+  } catch (err) {
+    logger.warn(`[mp-callback] 重放结果缓存失败: ${(err as Error).message}`);
+  }
+}
+
 /**
  * 计算入站消息去重键：
  * - 普通消息直接用微信 MsgId（数值串）
@@ -118,7 +138,7 @@ const receiveRoute = defineOpenAPIRoute({
     const contentLength = Number(c.req.header('content-length') ?? '');
     if (Number.isFinite(contentLength) && contentLength > MAX_CALLBACK_BODY) return c.text('', 403);
     const rawBody = await c.req.raw.clone().text();
-    if (rawBody.length > MAX_CALLBACK_BODY) return c.text('', 403);
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_CALLBACK_BODY) return c.text('', 403);
     // 按报文实际形态判定加密：兼容模式允许明文与密文双通道，安全模式恒为密文
     const encrypted = encryptType === 'aes' || /<Encrypt>/.test(rawBody);
 
@@ -152,12 +172,14 @@ const receiveRoute = defineOpenAPIRoute({
     if (!openid) return c.text('', 200);
     const msgType = normalizeType(f.MsgType ?? 'text');
 
-    // 重放防护：同一 (timestamp, nonce) 只处理一次（微信重试会更换 timestamp/nonce，不受影响）；
-    // 明文模式 signature 不覆盖报文体，被截获的合法签名对不能在窗口外反复伪造。Redis 故障时放行（fail-open）。
-    if (timestamp && nonce) {
+    // 重放防护：同一 (timestamp, nonce) 只完整处理一次，但必须把首次响应原样回给微信重试，
+    // 否则微信因超时重试时会拿到空 200，用户的被动回复就此丢失。
+    // 明文模式 signature 不覆盖报文体，被截获的签名对在窗口外不能反复伪造；Redis 故障时放行（fail-open）。
+    const replayKey = callbackReplayKey(accountId, timestamp, nonce);
+    if (replayKey) {
       try {
-        const fresh = await redis.set(`mp:callback:replay:${accountId}:${timestamp}:${nonce}`, '1', 'EX', 900, 'NX');
-        if (fresh === null) return c.text('', 200);
+        const cachedReply = await redis.get(replayKey);
+        if (cachedReply !== null) return c.text(cachedReply, 200);
       } catch (err) {
         logger.warn(`[mp-callback] 重放检查失败（放行）: ${(err as Error).message}`);
       }
@@ -268,13 +290,16 @@ const receiveRoute = defineOpenAPIRoute({
             TimeStamp: Number(ts),
             Nonce: nc,
           });
+          await rememberCallbackReply(replayKey, encXml);
           return c.text(encXml, 200);
         }
+        await rememberCallbackReply(replayKey, replyXml);
         return c.text(replyXml, 200);
       }
     } catch (err) {
       logger.warn(`[mp-callback] 自动回复处理失败（入站已落库）: ${(err as Error).message}`);
     }
+    await rememberCallbackReply(replayKey, '');
     return c.text('', 200);
   },
 });

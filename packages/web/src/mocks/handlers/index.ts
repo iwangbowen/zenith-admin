@@ -265,7 +265,6 @@ export const handlers = [
   ...mpSecurityHandlers,
   ...mpJsSdkHandlers,
   ...mpOAuthHandlers,
-  ...mpOAuthHandlers,
   ...smsTemplatesHandlers,
   ...smsSendLogsHandlers,
   ...inAppTemplatesHandlers,

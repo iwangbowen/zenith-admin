@@ -5,7 +5,7 @@ import { Button, Input, Space, Switch, Tag, Toast, Tabs, TabPane, Banner, Typogr
 import { RefreshCw, Briefcase } from 'lucide-react';
 import { enumValueOf } from '@zenith/shared/core';
 import type { SendMpTemplateInput } from '@zenith/shared/messaging';
-import { MP_TEMPLATE_SEND_STATUSES, type MpMessageTemplate } from '@zenith/shared/mp';
+import { MP_TEMPLATE_SEND_STATUSES, MP_TEMPLATE_SEND_STATUS_LABELS, MP_TEMPLATE_SEND_STATUS_OPTIONS, type MpTemplateSendStatus, type MpMessageTemplate } from '@zenith/shared/mp';
 import { usePermission } from '@/hooks/usePermission';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { AppModal } from '@/components/AppModal';
@@ -136,7 +136,10 @@ export default function MpTemplateMessagesPage() {
     { title: '接收 openid', dataIndex: 'openid', width: 180, render: renderEllipsis },
     {
       title: '状态', dataIndex: 'status', width: 90,
-      render: (v: string) => (v === 'success' ? <Tag color="green" type="light">成功</Tag> : <Tag color="red" type="light">失败</Tag>),
+      render: (v: MpTemplateSendStatus) => {
+        const color = v === 'success' ? 'green' : v === 'pending' ? 'orange' : 'red';
+        return <Tag color={color} type="light">{MP_TEMPLATE_SEND_STATUS_LABELS[v] ?? v}</Tag>;
+      },
     },
     { title: 'msgId', dataIndex: 'msgId', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     { title: '错误信息', dataIndex: 'errorMsg', width: 220, render: renderEllipsis },
@@ -160,7 +163,7 @@ export default function MpTemplateMessagesPage() {
   ) : null;
   const logStatusFilter = (
     <StatusSelect
-      items={[{ label: '成功', value: 'success' }, { label: '失败', value: 'failed' }]}
+      items={MP_TEMPLATE_SEND_STATUS_OPTIONS.map((item) => ({ label: item.label, value: item.value }))}
       {...logSearch.bind('status')}
     />
   );

@@ -80,7 +80,8 @@ export default function MpKfSessionsPage() {
     defaults: { keyword: '' },
     listKey: mpKfSessionKeys.lists,
     pageSize: 50,
-    resetKey: currentId,
+    // 切公众号或切换页签都回到第 1 页，避免旧页码落到另一作用域的空页
+    resetKey: [currentId, tab],
   });
   // 页面已用 ?tab= 承载页签态，选中会话不再入 URL（同页两个写 URL 的 hook 会竞写震荡，以 tab 为准）
   const [selectedId, setSelectedId] = useState<number | null>(null);

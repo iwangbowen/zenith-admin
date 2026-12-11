@@ -31,12 +31,6 @@ export default function MpOAuthPage() {
     setJsConfig(null);
   }, [currentId]);
 
-  // 切公众号必须清掉上一个账号生成的结果，避免旧链接/签名被误认为新账号的
-  useEffect(() => {
-    setGenUrl('');
-    setJsConfig(null);
-  }, [currentId]);
-
   const handleJsConfig = async () => {
     if (!currentId) { Toast.error('请先选择公众号'); return; }
     if (!jsUrl.trim()) { Toast.error('请填写页面 URL'); return; }

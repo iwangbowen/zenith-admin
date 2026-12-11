@@ -6,7 +6,8 @@ import { db } from '../../db';
 import { mpQrcodes, mpFans } from '../../db/schema';
 import type { MpQrcodeRow } from '../../db/schema';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
-import { tenantScope, currentCreateTenantId } from '../../lib/tenant';
+import { tenantScope } from '../../lib/tenant';
+import { formatDate } from '../../lib/datetime';
 import { ensureMpAccountExists } from './mp-account.service';
 import { createWechatQrcode } from '../../lib/wechat';
 import { mapWechatError } from '../../lib/wechat-error';
@@ -58,7 +59,7 @@ export async function createMpQrcode(data: CreateMpQrcodeInput) {
   } catch (err) {
     return mapWechatError(err);
   }
-  const tenantId = currentCreateTenantId();
+  const tenantId = account.tenantId;
   try {
     const [row] = await db.insert(mpQrcodes).values({
       accountId: data.accountId,
@@ -105,6 +106,6 @@ export async function rewardScanPoints(accountId: number, sceneStr: string, open
   if (!fan?.memberId) return;
   const { changePoints } = await import('../member/member-points.service');
   // 积分幂等键按「场景 + 自然日」：同一会员同场景每天最多奖励一次（防反复扫码刷分，又不终身封顶）
-  const dayKey = new Date().toISOString().slice(0, 10);
+  const dayKey = formatDate(new Date());
   await changePoints({ memberId: fan.memberId, type: 'earn', amount: qr.rewardPoints, bizType: 'mp_scan_reward', bizId: `${sceneStr}:${dayKey}`, remark: '公众号扫码关注奖励' });
 }
