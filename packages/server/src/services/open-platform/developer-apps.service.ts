@@ -138,8 +138,8 @@ export async function getMyOAuth2ClientQuotaUsage(id: number) {
     return {
       clientId: app.clientId,
       environment: app.environment,
-      planCode: plan?.code ?? null,
-      planName: plan?.name ?? null,
+      planCode: null,
+      planName: null,
       qps: usageItem(0, 0),
       daily: usageItem(0, 0),
       monthly: usageItem(0, 0),
