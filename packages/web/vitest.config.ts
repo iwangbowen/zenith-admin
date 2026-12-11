@@ -1,50 +1,13 @@
-import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import react from '@vitejs/plugin-react';
 
+/**
+ * web 包测试入口：app/mocks 双 project（③ Phase 1）。
+ * project 实体拆为独立配置文件（vitest.app.config.ts / vitest.mocks.config.ts），
+ * 以便根聚合配置（../../vitest.config.mts）可平铺引用——Vitest 不展开
+ * 「glob 引用的 config 内再嵌 projects」。本文件在包内运行时等价展开两 project。
+ */
 export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
   test: {
-    globals: true,
-    // jsdom 声明在 workspace 根 package.json：vitest 被提升到根 node_modules，
-    // 它是从自身目录发起 import('jsdom') 的，向上查找进不到 packages/web/node_modules。
-    // 若在本包重复声明，两处版本一旦不一致就无法去重，web 那份会被嵌套且永远加载不到。
-    environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
-    setupFiles: ['src/test-setup.ts'],
-    css: true,
-    // Hook、异步请求与查询缓存测试在并行构建时也需要完整的观察窗口。
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
-    // 与 server 同理压住 worker 数：不设上限时 16 核默认起满 jsdom fork，与 build
-    // （rolldown 全量转译）并行时会把 CPU 打满，导致 worker 启动超时。
-    // CI 的 4 核 runner 本就只起 3 个 worker，不受影响。
-    maxWorkers: 8,
-    // 显式写出默认值：vitest 5 会对未显式设置的 pool / isolate 打印「换 vmThreads /
-    // 关隔离可省下重复创建 jsdom 的时间」的性能提示。web 有 50+ 个测试文件依赖
-    // 顶层 vi.mock 与各自独立的 jsdom，两项都不接受；若要评估 vmThreads，单独立项实测。
-    pool: 'forks',
-    isolate: true,
-    // Semi 的 CJS 产物里直接 require CSS，node_modules 无法走原生加载，只能进
-    // vite 管线逐模块转译+执行；隔离模式下每个测试文件的 worker 都要重复执行
-    // 这几千个包装模块。esbuild 预打包本可把它们压成单一 chunk（缓存在
-    // node_modules/.vite/deps），22 核实测全量从 288.6s 降到 139.4s，但 Vitest 5
-    // 的 client 预打包有双平台回归：Windows 会生成 Node ESM 加载器拒绝的原始 C:\
-    // 路径，5.0.5 在 Linux 还会把 Semi CJS 内 require 的 CSS 外部化并报
-    // ERR_UNKNOWN_FILE_EXTENSION。升级 Vitest 后仍保持预打包关闭，Semi 走 Vite
-    // 逐模块转译；恢复前需在 Windows 与 Linux 同时验证。
-    deps: {
-      optimizer: {
-        client: {
-          enabled: false,
-          include: ['@douyinfe/semi-ui', '@douyinfe/semi-icons', '@douyinfe/semi-illustrations', 'lucide-react'],
-        },
-      },
-    },
+    projects: ['./vitest.app.config.ts', './vitest.mocks.config.ts'],
   },
 });
