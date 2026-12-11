@@ -54,19 +54,20 @@ export function currentProcessDbBudget(): DbConnectionBudget {
 }
 
 /**
- * 启动期预算校验：超过 PG_MAX_CONNECTIONS 在生产环境拒绝启动，其余环境只告警。
+ * 启动期预算校验：超过 PG_MAX_CONNECTIONS 在非开发环境拒绝启动，开发环境只告警。
  * 返回预算明细供调用方打日志；阈值（80% 预警 / 100% 拒绝）与部署文档保持一致。
+ * 通过注入 logger 输出（与 assertRuntimeSecrets / assertRuntimeRoles 同约定），避免 console 绕过结构化日志。
  */
-export function assertDbConnectionBudget(): DbConnectionBudget {
+export function assertDbConnectionBudget(log: { warn(msg: string): void }): DbConnectionBudget {
   const budget = currentProcessDbBudget();
   const detail = `business=${budget.business} pgboss=${budget.pgboss} mastra=${budget.mastraStorage}+${budget.mastraVector}+${budget.mastraObservability} listen=${budget.listen} total=${budget.total} pgMax=${budget.pgMaxConnections} (${(budget.ratio * 100).toFixed(0)}%)`;
   if (budget.level === 'error') {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(`[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS，拒绝启动：${detail}。请调小连接池上限、调大 PG max_connections 或降低副本数`);
+    if (!config.isDevelopment) {
+      throw new Error(`[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS，拒绝启动：${detail}。请调小连接池上限、检查 PG_MAX_CONNECTIONS 声明值或降低副本数`);
     }
-    console.warn(`[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS（非生产仅告警）：${detail}`);
+    log.warn(`[db-budget] 单进程连接预算超过 PG_MAX_CONNECTIONS（开发环境仅告警）：${detail}`);
   } else if (budget.level === 'warn') {
-    console.warn(`[db-budget] 单进程连接预算已超过 PG_MAX_CONNECTIONS 的 80%，多副本部署可能超限：${detail}`);
+    log.warn(`[db-budget] 单进程连接预算已超过 PG_MAX_CONNECTIONS 的 80%，多副本部署可能超限：${detail}`);
   }
   return budget;
 }

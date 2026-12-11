@@ -48,8 +48,8 @@ assertRuntimeSecrets(logger);
 assertRuntimeRoles(logger);
 // 日志类跨字段自检：LOG_SQL=true 而级别高于 debug 时不输出，属静默无效，启动即提醒
 assertRuntimeLogOptions(logger);
-// 单进程连接预算对照 PG_MAX_CONNECTIONS：生产超限拒绝启动（多副本还需乘副本数核对）
-assertDbConnectionBudget();
+// 单进程连接预算对照 PG_MAX_CONNECTIONS：非开发环境超限拒绝启动（多副本还需乘副本数核对）
+assertDbConnectionBudget(logger);
 
 // 运行时设置注册表自检：默认文档不可解析 / 字段命名越界 / 路径冲突都在监听前终止，而不是留到首个请求抛错
 {

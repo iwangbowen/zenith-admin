@@ -119,8 +119,16 @@ for (const [name, meta] of Object.entries(entriesManifest)) {
   const html = meta.input;
   if (!existsSync(join(dist, html))) continue;
   const roots = entryScripts(html);
+  if (roots.length === 0) {
+    failures.push(`${name}(${html}) 未解析到入口 module script（构建产物结构异常）`);
+    continue;
+  }
   const entryAssetsDir = chunks.get(roots[0])?.assetsDir;
-  if (html === 'index.html' && entryAssetsDir) {
+  if (!entryAssetsDir) {
+    failures.push(`${name}(${html}) 入口脚本未找到对应 chunk：${roots[0]}`);
+    continue;
+  }
+  if (html === 'index.html') {
     for (const re of [/^AdminLayout-/, /^DashboardPage-/]) {
       for (const [key, c] of chunks) if (re.test(c.file) && c.assetsDir === entryAssetsDir) roots.push(key);
     }

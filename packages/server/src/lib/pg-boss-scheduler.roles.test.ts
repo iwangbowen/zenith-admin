@@ -79,6 +79,7 @@ vi.mock('../db', () => {
 
 const baseConfig = {
   databaseUrl: 'postgres://test',
+  database: { pgbossWorkerMaxConnections: 6 },
   otel: { serviceVersion: 'test', enabled: false },
   redis: { keyPrefix: 'test:' },
   log: { level: 'info' },
@@ -165,8 +166,7 @@ describe('worker 角色（执行）', () => {
   it('pg-boss 开启 supervise 与 cron monitor，两条调度队列与系统队列都注册轮询 worker', async () => {
     const s = await loadScheduler('worker');
     await declareAll(s);
-    expect(fake.ctorOptions[0]).toMatchObject({ supervise: true, schedule: true });
-    expect(fake.ctorOptions[0]).not.toHaveProperty('max');
+    expect(fake.ctorOptions[0]).toMatchObject({ supervise: true, schedule: true, max: 6 });
     const worked = (fake.calls.work ?? []).map(([name]) => name);
     expect(worked).toEqual(expect.arrayContaining([s.CRON_JOBS_QUEUE, s.SYSTEM_RECURRING_QUEUE, 'demo-queue']));
     expect(s.schedulerExecutesJobs()).toBe(true);

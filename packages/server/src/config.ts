@@ -21,6 +21,8 @@ const envBool = (def: boolean) => z.preprocess((v) => (v === '' ? undefined : v)
  * 与内置开发密钥、验证码回传同一套判定：只有显式的 development 才算，未设置 NODE_ENV 一律按严格模式。
  */
 const DEV = isDevelopmentEnv(process.env.NODE_ENV);
+/** 测试进程（Vitest 默认 NODE_ENV=test）：文档端点按开发口径保持可用，契约测试依赖它 */
+const TEST = process.env.NODE_ENV === 'test' || (process.env.VITEST === 'true' && process.env.NODE_ENV !== 'production');
 
 /**
  * 日志类默认值按开发模式分档：本地开发要「看得见发生了什么」，生产要「安静且可采集」。
@@ -121,18 +123,17 @@ const envSchema = z.object({
   LICENSE_ISSUER_PUBLIC_KEY: z.string().default(''),
   SERVER_TIMING_ENABLED: envBool(false),
   /**
-   * 请求体上限 / 请求超时：显式配置优先（含 0 = 不挂载，仅建议开发期）；
-   * 未配置（0）时非开发环境自动取安全默认（body 10MiB、timeout 30s），开发环境不挂载。
-   * 需要无上限的部署须显式 REQUEST_LIMITS_DISABLED=true 并自担风险。
+   * 请求体上限 / 请求超时：显式非零配置优先；未配置（0）时非开发环境自动取安全默认
+   * （body 10MiB、timeout 30s），开发环境不挂载。需要完全放开须显式 REQUEST_LIMITS_DISABLED=true。
    */
   REQUEST_BODY_LIMIT: z.coerce.number().int().min(0).default(0),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().min(0).default(0),
   REQUEST_LIMITS_DISABLED: envBool(false),
   /** /metrics 的 Bearer Token：设置后 /metrics 要求 `Authorization: Bearer <token>`；为空仅在非生产放行，生产启动告警 */
   METRICS_TOKEN: z.string().default(''),
-  /** 生产环境是否公开 OpenAPI 文档（/api/openapi.json 与 /api/docs）：默认关闭，非生产与测试不受影响 */
+  /** 是否公开 OpenAPI 文档（/api/openapi.json 与 /api/docs）：开发/测试恒公开，其余环境默认关闭 */
   OPENAPI_PUBLIC: envBool(false),
-  /** /api/mastra/* 允许携带凭据的 Origin 白名单（逗号分隔）；为空时仅开发匿名模式反射 localhost */
+  /** /api/mastra/* 允许携带凭据的 Origin 白名单（逗号分隔）；开发模式额外反射 localhost */
   MASTRA_ALLOWED_ORIGINS: z.string().default(''),
   /**
    * 分片上传本地暂存根目录（local / kodo / sftp 存储走「本地暂存后合并」路径时使用），
@@ -442,8 +443,8 @@ export const config = {
   requestTimeoutMs: env.REQUEST_LIMITS_DISABLED ? 0 : env.REQUEST_TIMEOUT_MS > 0 ? env.REQUEST_TIMEOUT_MS : DEV ? 0 : 30_000,
   /** /metrics Bearer Token（为空见 app-core 的生产告警逻辑） */
   metricsToken: env.METRICS_TOKEN,
-  /** 是否公开 OpenAPI 文档端点（非生产恒公开；生产默认关闭） */
-  openApiPublic: process.env.NODE_ENV !== 'production' || env.OPENAPI_PUBLIC,
+  /** 是否公开 OpenAPI 文档端点（开发/测试恒公开；其余环境默认关闭，需 OPENAPI_PUBLIC=true 显式开启） */
+  openApiPublic: DEV || TEST || env.OPENAPI_PUBLIC,
   /** 分片上传本地暂存根目录（绝对路径） */
   uploadTempDir: env.UPLOAD_TEMP_DIR.trim() ? path.resolve(env.UPLOAD_TEMP_DIR.trim()) : path.resolve(process.cwd(), 'storage/tmp/uploads'),
   /** 本地磁盘型存储已挂载为各进程共享卷（见 STORAGE_SHARED） */

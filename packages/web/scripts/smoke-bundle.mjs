@@ -11,7 +11,7 @@
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
@@ -23,26 +23,55 @@ const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(opt('--dist', join(webRoot, 'dist')));
 const onlyEntry = opt('--entry', '');
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+  '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
+  '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm',
 };
+
+/** 把 URL path 解析到 dist 内：拒绝路径穿越 / 空字节，命中返回绝对路径，越界返回 null。 */
+function resolveWithinDist(rawPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+  const candidate = resolve(dist, decoded.replace(/^[/\\]+/, ''));
+  if (candidate !== dist && !candidate.startsWith(dist + sep)) return null;
+  return candidate;
+}
 
 function startServer() {
   return new Promise((resolveServer) => {
     const server = createServer((req, res) => {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-      let path = decodeURIComponent(url.pathname);
-      if (path === '/') path = '/index.html';
-      let file = join(dist, path);
-      if (!existsSync(file) || !statSync(file).isFile()) {
+      let pathname = url.pathname;
+      if (pathname === '/') pathname = '/index.html';
+      let file = resolveWithinDist(pathname);
+      if (file && (!existsSync(file) || !statSync(file).isFile())) file = null;
+      if (!file) {
+        // 静态资源缺失必须 404：回退 HTML 会伪装成 200 并掩盖真实的分包加载失败
+        if (extname(pathname)) {
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+          res.end('Not Found');
+          return;
+        }
         // SPA 回退：三入口按路径归属，未命中静态文件回落到对应 HTML
-        const html = path.startsWith('/member') ? 'member.html' : path.startsWith('/approval') ? 'approval.html' : 'index.html';
+        const html = pathname.startsWith('/member') ? 'member.html' : pathname.startsWith('/approval') ? 'approval.html' : 'index.html';
         file = join(dist, html);
       }
-      const type = MIME[extname(file)] ?? 'application/octet-stream';
-      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
-      res.end(readFileSync(file));
+      try {
+        const type = MIME[extname(file)] ?? 'application/octet-stream';
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+        res.end(readFileSync(file));
+      } catch {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+        res.end('Not Found');
+      }
     });
     server.listen(0, '127.0.0.1', () => resolveServer({ server, port: server.address().port }));
   });

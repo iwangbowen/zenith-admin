@@ -21,6 +21,7 @@ import { Registry } from '@prometheus-io/client';
 import { OPEN_SIGNATURE_HEADERS } from '@zenith/shared/open-platform';
 import { pinoHttp, type HttpLogger } from 'pino-http';
 import { STATUS_CODES, type IncomingMessage, type ServerResponse } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import type { Logger } from 'pino';
 import { config } from './config';
 import logger from './lib/logger';
@@ -54,6 +55,39 @@ declare module 'hono' {
     logger?: Logger;
   }
 }
+
+/**
+ * 上传 / 长流 / 长耗时运维路径：不套全局请求体上限，也不套全局请求超时。
+ *
+ * - 上传端点由各域自己的大小与配额约束（files 设置、report 解析上限、terminal 上传上限等）；
+ *   其中 multipart 请求在进入业务校验前必须先完整读入内存，套 10MiB 默认档会直接 413。
+ * - 同步文件/远程主机操作可能超过 30s 默认超时，同样按前缀排除。
+ *
+ * 新增 multipart 上传或同步长耗时端点时须同步维护此清单，否则会被安全默认档误杀。
+ */
+const LONG_REQUEST_EXCLUDE_PREFIXES = [
+  '/api/ws',
+  '/api/files',
+  '/api/drive',
+  '/api/open/v1/drive',
+  '/api/db-admin',
+  '/api/log-files',
+  '/api/log-viewer',
+  '/api/monitor/stream',
+  '/api/public/app-releases',
+  '/api/app-releases',
+  '/api/terminal-files',
+  '/api/ssh-sftp',
+  '/api/host-files',
+  '/api/workflows/attachments',
+  '/api/report/datasets/parse-file',
+  '/api/cms/resources',
+  '/api/cms/upload-image',
+  '/api/cms/subscriptions/upload-image',
+  '/api/frontend-errors/source-maps',
+  '/api/iot/firmwares',
+  '/api/mp/materials/upload',
+];
 
 export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCache: OpenApiDocCache = createOpenApiDocCache()) {
   const app = new OpenAPIHono();
@@ -107,15 +141,15 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   // allowHeaders 留空 = 反射预检请求头（hono 默认），兼容携带自定义头的客户端。
   // Mastra Studio 的请求带 credentials:'include'，通配符 '*' 对凭据模式无效。
   // 凭据反射仅限 MASTRA_ALLOWED_ORIGINS 白名单（该域鉴权走 Bearer + 权限，不依赖 Cookie）；
-  // 开发匿名模式（MASTRA_STUDIO_ALLOW_ANONYMOUS，仅 dev）额外放行 localhost 来源便于本地调试 Studio。
+  // 开发模式额外放行 localhost 来源便于本地调试 Studio（dev:studio 端口 5380，与鉴权开关无关）。
   // 未命中白名单时不反射请求 Origin（返回空），浏览器将拦截凭据模式跨域读取。
   const mastraAllowedOrigins = config.ai.mastraAllowedOrigins;
   app.use('/api/mastra/*', cors({
     origin: (origin) => {
       if (!origin) return mastraAllowedOrigins[0] ?? '';
       if (mastraAllowedOrigins.includes(origin)) return origin;
-      if (config.ai.mastraStudioAllowAnonymous && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
-      return mastraAllowedOrigins[0] ?? '';
+      if (config.isDevelopment && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+      return undefined;
     },
     credentials: true,
     exposeHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Zenith-Error'],
@@ -159,14 +193,13 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   });
   // 原文缓存和详细日志读取请求体之前先执行全局大小限制（在读取请求体之前拦截）。
   // config.requestBodyLimit 由 config.ts 解析：显式配置优先，非开发环境未配置时取 10MiB 安全默认。
-  // 上传域（files/drive/日志下载等 multipart 大文件路径）不套全局上限，由各自上传设置与分片上限约束
-  // （见 TIMEOUT_EXCLUDE_PREFIXES 同口径的排除清单）。
+  // 上传/长流路径（files/drive/报表解析/CMS 素材/终端与远程文件等 multipart 大文件路径）
+  // 不套全局上限，由各自上传设置与分片上限约束；与下方请求超时共用同一排除清单。
   if (config.requestBodyLimit > 0) {
-    const BODY_LIMIT_EXCLUDE_PREFIXES = ['/api/ws', '/api/files', '/api/drive', '/api/db-admin', '/api/log-files', '/api/log-viewer', '/api/monitor/stream', '/api/public/app-releases', '/api/app-releases'];
     app.use(
       '*',
       except(
-        (c) => BODY_LIMIT_EXCLUDE_PREFIXES.some((p) => c.req.path.startsWith(p)),
+        (c) => LONG_REQUEST_EXCLUDE_PREFIXES.some((p) => c.req.path.startsWith(p)),
         bodyLimit({
           maxSize: config.requestBodyLimit,
           onError: (c) => c.json(errBody('请求体超出大小限制', 413), 413),
@@ -190,8 +223,13 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   // config.requestTimeoutMs === 0 时不挂载
   if (config.requestTimeoutMs > 0) {
     const timeoutMs = config.requestTimeoutMs;
-    // 天生长耗时的路径前缀：WebSocket、文件上传/下载、数据库管理（含备份）、客户端制品分发
-    const TIMEOUT_EXCLUDE_PREFIXES = ['/api/ws', '/api/files', '/api/db-admin', '/api/log-files', '/api/log-viewer', '/api/monitor/stream', '/api/ai/conversations', '/api/ai/arena', '/api/ai/generations', '/api/public/app-releases', '/api/app-releases'];
+    // 上传/长流/长耗时运维路径不设超时（与请求体上限共用清单）；流式 AI 与导出接口另按原口径排除
+    const TIMEOUT_EXCLUDE_PREFIXES = [
+      ...LONG_REQUEST_EXCLUDE_PREFIXES,
+      '/api/ai/conversations',
+      '/api/ai/arena',
+      '/api/ai/generations',
+    ];
 
     const timeoutMiddleware = timeout(
       timeoutMs,
@@ -255,9 +293,15 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   if (process.env.NODE_ENV === 'production' && !config.metricsToken) {
     logger.warn('[metrics] 生产环境未设置 METRICS_TOKEN，/metrics 将无鉴权暴露；请设置 Token 或在反代层限制来源');
   }
+  const metricsToken = config.metricsToken;
   app.get('/metrics', (c, next) => {
-    if (config.metricsToken && c.req.header('authorization') !== `Bearer ${config.metricsToken}`) {
-      return c.json(errBody('Unauthorized', 401), 401);
+    if (metricsToken) {
+      // 定长比较（先比长度避免 timingSafeEqual 抛错），避免按字节提前返回泄漏 Token 前缀
+      const provided = Buffer.from(c.req.header('authorization') ?? '');
+      const expected = Buffer.from(`Bearer ${metricsToken}`);
+      if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+        return c.json(errBody('Unauthorized', 401), 401);
+      }
     }
     return next();
   }, printMetrics);

@@ -112,7 +112,8 @@ const APP_SOURCE = /[\\/]packages[\\/](?:web|shared|analytics-sdk)[\\/]src[\\/]/
 // Web 公共层与 Shared 契约保持单向依赖：把 schema、枚举和消费它们的 hooks 强行混组，
 // 会制造跨 chunk 初始化环。Shared 高复用模块单独成组；组件的重型依赖也不进入此组。
 // 例外 DateTimeText：它依赖 hooks/utils（本组）且被 utils/table-columns 反向引用，独立成 chunk 必与本组互引成环
-// （scripts/check-chunk-cycles.mjs 检出），故与 approval 入口的 approval-ui 组同理并入本组。
+// （scripts/check-chunk-cycles.mjs 检出），故并入本组。approval 入口的 approval-ui 组优先级更高，
+// 其 test 必须排除 DateTimeText，否则会把本应进入 app-shared 的模块截胡、重新制造环。
 const APP_SHARED_LOGIC = /[\\/]packages[\\/]analytics-sdk[\\/]src[\\/]|[\\/]packages[\\/]web[\\/]src[\\/](?:hooks|lib|utils|providers|config)[\\/.]|[\\/]packages[\\/]web[\\/]src[\\/]components[\\/]DateTimeText\.tsx$/;
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -226,8 +227,9 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     build: {
-      // sourcemap 默认关闭（不进交付产物）；ZENITH_ANALYZE=1 时输出 hidden map 供 CI 归因（bundle-analyze 的 attribute() 依赖它，
-      // 无 map 时体积退化无法定位到包/页面）。map 只进 CI artifact，不随 dist 发布。
+      // sourcemap 默认关闭（正常发布构建不生成 map）；ZENITH_ANALYZE=1 时输出 hidden map 供 CI 归因
+      // （bundle-analyze 的 attribute() 依赖它，无 map 时体积退化无法定位到包/页面）。
+      // 注意 hidden 只去掉 sourceMappingURL 注释，map 文件仍在 dist 内；发布构建不得设置该变量。
       sourcemap: process.env.ZENITH_ANALYZE === '1' ? 'hidden' : false,
       ...(buildTarget ? { target: buildTarget } : {}),
       chunkSizeWarningLimit: 900,
@@ -332,9 +334,10 @@ export default defineConfig(({ command, mode }) => {
                 test: (id: string) => id.includes('virtual:file-viewer-renderers') || /[\\/]components[\\/]FileViewerPreviewPanel\.tsx$/.test(id), priority: 13 }] : []),
               // Reused approval display/search helpers are small and use the same existing UI foundation.
               // Keep them together instead of emitting a separate request for every sub-kilobyte helper.
+              // DateTimeText 不在此组：它必须落入 app-shared 才能与 table-columns 断开跨 chunk 环。
               ...(entry === 'approval' ? [{
                 name: 'approval-ui',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/](?:components[\\/](?:DateTimeText|UserAvatar|workflow[\\/]WorkflowPriorityTag)\.tsx$|hooks[\\/]usePinyinReady\.ts$)/,
+                test: /[\\/]packages[\\/]web[\\/]src[\\/](?:components[\\/](?:UserAvatar|workflow[\\/]WorkflowPriorityTag)\.tsx$|hooks[\\/]usePinyinReady\.ts$)/,
                 priority: 12,
               }] : []),
               // Reference metadata and validation are shared by triggers and contracts, independently of UI.

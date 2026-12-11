@@ -56,7 +56,7 @@ jobs:
       - name: Build
         env:
           VITE_DEPLOYMENT_ID: ci-build
-          # hidden sourcemap 只进本次构建供 bundle 归因，不进交付 dist
+          # hidden sourcemap 供 bundle 归因；本次构建产物只用于 CI 门禁，不作为发布产物
           ZENITH_ANALYZE: '1'
         run: npm run build
 
@@ -65,16 +65,16 @@ jobs:
       - name: Bundle budget
         run: npm run check:bundle -w @zenith/web
 
-      # 基线棘轮：任何指标高于 bundle-budget.baseline.json（只降不升）即失败；基线须由生产构建 --write 生成并提交
+      # 基线棘轮：任何指标高于 bundle-budget.baseline.json（只降不升）即失败；基线须由生产构建 --write 生成并提交。
+      # 基线文件是仓库必检物：缺失时直接失败（--check 退出 2），不能跳过门禁。
       - name: Bundle baseline ratchet
-        if: hashFiles('packages/web/bundle-budget.baseline.json') != ''
         run: npm run bundle:baseline -w @zenith/web -- --check
 
       # 启动冒烟（TDZ 白屏）：体积门禁测不了运行时求值顺序，nightly 用真实浏览器守三入口启动
       - name: Smoke bundle (nightly)
         if: github.event_name == 'schedule'
         run: |
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           npm run smoke -w @zenith/web
 
   server-plan:
