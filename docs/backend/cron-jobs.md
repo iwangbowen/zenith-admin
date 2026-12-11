@@ -192,7 +192,7 @@
 
 | name | 标题 | 模块 | 载体 |
 | --- | --- | --- | --- |
-| `async-tasks` | 异步任务执行 Worker | 任务中心 | 普通队列 |
+| `async-tasks.interactive` / `.batch` / `.maintenance` | 异步任务执行 Worker（三车道） | 任务中心 | 普通队列，本地并发默认 4/2/1 |
 | `export-jobs` | 导出任务执行 Worker | 导出中心 | 普通队列 |
 | `workflow-ledger` | 工作流推进 Worker | 工作流 | 账本执行池，4 槽、2 秒轮询 |
 | `workflow-ledger-outbound` | 工作流事件与外呼 Worker | 工作流 | 账本执行池，4 槽、2 秒轮询 |

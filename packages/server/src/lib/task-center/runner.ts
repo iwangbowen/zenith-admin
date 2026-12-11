@@ -314,8 +314,8 @@ async function applyProgress(taskId: number, dispatchToken: string, deadline: Da
   return { cancelRequested: row.cancelRequested };
 }
 
-/** 批量 upsert 任务项明细（按 taskId+itemKey 幂等，重试覆盖旧状态） */
-async function applyItemReports(taskId: number, dispatchToken: string, attempt: number, items: TaskItemReport[]): Promise<void> {
+/** 批量 upsert 任务项明细（按 taskId+itemKey 幂等，重试覆盖旧状态）；deadline 后拒绝迟到写入（与 applyProgress 同 fencing 口径） */
+async function applyItemReports(taskId: number, dispatchToken: string, attempt: number, deadline: Date, items: TaskItemReport[]): Promise<void> {
   if (items.length === 0) return;
   const values = items.map((item) => ({
     taskId,
@@ -327,7 +327,7 @@ async function applyItemReports(taskId: number, dispatchToken: string, attempt: 
     attempt,
   }));
   await db.transaction(async (tx) => {
-    const [owner] = await tx.select({ id: asyncTasks.id }).from(asyncTasks).where(and(eq(asyncTasks.id, taskId), eq(asyncTasks.status, 'running'), eq(asyncTasks.dispatchToken, dispatchToken))).for('update').limit(1);
+    const [owner] = await tx.select({ id: asyncTasks.id }).from(asyncTasks).where(and(eq(asyncTasks.id, taskId), eq(asyncTasks.status, 'running'), eq(asyncTasks.dispatchToken, dispatchToken), sql`clock_timestamp() < ${deadline.toISOString()}::timestamptz`)).for('update').limit(1);
     if (!owner) return;
     await tx.insert(asyncTaskItems).values(values)
       .onConflictDoUpdate({
@@ -381,7 +381,8 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
     return `任务 #${taskId} 失败：任务类型 "${claimed.taskType}" 未注册`;
   }
 
-  const executionTimeoutMs = handler.executionTimeoutMs ?? 600_000;
+  // clamp 到 setTimeout 可表示上限（2^31-1ms ≈ 24.8 天），避免溢出成 1ms 误杀
+  const executionTimeoutMs = Math.min(handler.executionTimeoutMs ?? 600_000, 2_147_483_647);
   const execution = { taskId: claimed.id, dispatchToken: claimed.dispatchToken, deadline: new Date(Date.now() + executionTimeoutMs) };
   const timeoutError = () => new TaskTimeoutError(`任务执行超过时限（${executionTimeoutMs}ms）`);
   // 硬超时：到期 abort 信号并由竞速终态化（忽略 signal 的 handler 也不会无限占住执行槽）
@@ -400,7 +401,7 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
     checkpoint: claimed.checkpoint ?? null,
     attempt: claimed.attempts, // 领取时已 +1，returning 返回的是自增后的值
     progress: (update) => applyProgress(claimed.id, claimed.dispatchToken, execution.deadline, update),
-    reportItems: (items) => applyItemReports(claimed.id, claimed.dispatchToken, claimed.attempts, items),
+    reportItems: (items) => applyItemReports(claimed.id, claimed.dispatchToken, claimed.attempts, execution.deadline, items),
     isCancelRequested: async () => {
       const [row] = await db.select({ cancelRequested: asyncTasks.cancelRequested, status: asyncTasks.status })
         .from(asyncTasks).where(ownedRun).limit(1);

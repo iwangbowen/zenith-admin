@@ -9,6 +9,7 @@ export function registerReportDatasetTaskHandlers(): void {
     title: '刷新报表物化快照',
     module: '报表中心',
     description: '异步刷新报表数据集物化快照，支持进度、幂等与取消。',
+    lane: 'batch',
     allowConcurrent: false,
     async run(ctx) {
       const datasetId = Number(ctx.payload.datasetId);

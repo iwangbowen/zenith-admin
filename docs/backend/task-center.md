@@ -10,7 +10,7 @@
 | 数据粒度 | 每个执行器与每次运行日志 | 每次任务的状态、进度、断点、结果、行级明细 |
 | 主要使用者 | 管理员 / 运维 | 业务用户查看自己的任务，管理员监控全局任务 |
 
-任务中心队列 Worker 名为 `async-tasks`，注册到系统调度；任务实例在「系统设置 → 任务中心」页面查看。
+任务中心队列 Worker 按车道注册为 `async-tasks.interactive` / `async-tasks.batch` / `async-tasks.maintenance`（② Phase 1B，pg-boss 队列名不允许冒号），本地并发默认 4/2/1（`ASYNC_TASK_CONCURRENCY_*` 可调）；任务实例在「系统设置 → 任务中心」页面查看。
 
 ## 架构
 
@@ -18,10 +18,10 @@
 业务页面提交（api 进程）
    │  业务接口调用 submitAsyncTask()
    ▼
-async_tasks（pending，快照 maxAttempts / retryDelayMs / tenant / createdBy / nodeId）
+async_tasks（pending，快照 maxAttempts / retryDelayMs / tenant / createdBy / nodeId / queueLane）
    │
-   │  pg-boss 队列 async-tasks（affinity: 'any'，任意 worker 领取）
-   │  或 async-tasks/node/<hostname_pid>（affinity: 'node'，只有提交它的进程领取）
+   │  pg-boss 车道队列 async-tasks.<lane>（affinity: 'any'，按 handler.lane 分车道投递）
+   │  或 async-tasks/node/<hostname_pid>（affinity: 'node'，只有提交它的进程领取，不分车道）
    ▼
 registerAsyncTaskWorker() → runAsyncTask(taskId, dispatchToken) → handler.run(ctx)
    │                                     │

@@ -656,6 +656,7 @@ export function registerCmsPublishingTaskHandler(): void {
     title: 'CMS 统一发布',
     module: 'CMS内容管理',
     description: '统一处理内容、栏目、整站与主题影响重建，并记录逐路径产物。',
+    lane: 'batch',
     allowConcurrent: true,
     maxAttempts: 3,
     retryDelayMs: 5000,

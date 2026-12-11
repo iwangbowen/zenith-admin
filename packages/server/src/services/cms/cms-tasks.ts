@@ -37,6 +37,7 @@ export function registerCmsTaskHandlers(): void {
     taskType: 'cms-search-reindex',
     title: 'CMS 检索索引重建',
     module: 'CMS内容管理',
+    lane: 'batch',
     allowConcurrent: false,
     maxAttempts: 1,
     async run(ctx) {
