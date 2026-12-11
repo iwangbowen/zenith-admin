@@ -99,6 +99,16 @@ export async function ensureSegmentExists(id: number): Promise<AnalyticsUserSegm
   return requireFirstRow(db.select().from(analyticsUserSegments).where(where).limit(1), '分群不存在');
 }
 
+/**
+ * 提交重算前的可物化校验：冻结分群成员为不可变快照，路由层直接拒绝（409），
+ * 不再下发注定失败的异步任务（任务中心会出现悬挂的 pending/失败任务且错误信息被稀释）。
+ */
+export async function ensureSegmentMaterializable(id: number): Promise<AnalyticsUserSegmentRow> {
+  const row = await ensureSegmentExists(id);
+  if (row.frozenAt) throw new HTTPException(409, { message: '冻结分群使用快照成员，不支持重算' });
+  return row;
+}
+
 /** 供其他模块（漏斗 segmentId、事件分析 segmentId）复用的只读归属校验。 */
 export async function ensureSegmentAccessible(id: number): Promise<AnalyticsUserSegmentRow> {
   const row = await ensureSegmentExists(id);

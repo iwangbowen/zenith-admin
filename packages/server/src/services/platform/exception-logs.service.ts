@@ -130,17 +130,18 @@ export async function updateExceptionGroup(id: number, input: UpdateErrorGroupIn
 
 export async function batchUpdateExceptionGroupStatus(ids: number[], status: ErrorStatus): Promise<number> {
   if (ids.length === 0) return 0;
-  const res = await db
+  const rows = await db
     .update(errorGroups)
     .set({ status, resolvedAt: status === 'resolved' ? new Date() : null })
-    .where(and(inArray(errorGroups.id, ids), serverGroups()));
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+    .where(and(inArray(errorGroups.id, ids), serverGroups()))
+    .returning({ id: errorGroups.id });
+  return rows.length;
 }
 
 export async function deleteExceptionGroups(ids: number[]): Promise<number> {
   if (ids.length === 0) return 0;
-  const res = await db.delete(errorGroups).where(and(inArray(errorGroups.id, ids), serverGroups()));
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+  const rows = await db.delete(errorGroups).where(and(inArray(errorGroups.id, ids), serverGroups())).returning({ id: errorGroups.id });
+  return rows.length;
 }
 
 // ─── 事件 ────────────────────────────────────────────────────────────────────

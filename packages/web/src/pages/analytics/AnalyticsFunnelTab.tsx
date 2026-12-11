@@ -43,9 +43,10 @@ export default function AnalyticsFunnelTab() {
   const [conversionWindowHours, setConversionWindowHours] = useState(72);
   const [comparison, setComparison] = useState<AnalyticsComparison>({ type: 'none' });
   const drill = useDrillSheet();
+  // 默认步只给步骤名占位，不预填 pagePath：用户只填事件名时残留的路径条件会把结果静默过滤为 0
   const [steps, setSteps] = useState<FunnelStepDraft[]>([
-    { id: 'step-1', label: '进入首页', pagePath: '/' },
-    { id: 'step-2', label: '进入仪表盘', pagePath: '/dashboard' },
+    { id: 'step-1', label: '步骤 1', eventName: '' },
+    { id: 'step-2', label: '步骤 2', eventName: '' },
   ]);
   const analyzeMutation = useAnalyzeFunnel();
   const result = analyzeMutation.data ?? null;
@@ -70,7 +71,8 @@ export default function AnalyticsFunnelTab() {
           environment,
           conversionWindowHours,
           comparison,
-          steps: steps.map(({ label, pagePath, eventName, propKey, propOp, propValue }) => ({ label, pagePath, eventName, propKey, propOp, propValue })),
+          // 保存为契约口径 properties 数组（与查询/下钻一致），同时保留扁平字段兼容旧配置读取
+          steps: steps.map((step) => ({ label: step.label, pagePath: step.pagePath, eventName: step.eventName, properties: buildStepProperties(step), propKey: step.propKey, propOp: step.propOp, propValue: step.propValue })),
         },
       },
     });
@@ -87,22 +89,26 @@ export default function AnalyticsFunnelTab() {
       environment?: AnalyticsEnvironment;
       conversionWindowHours?: number;
       comparison?: AnalyticsComparison;
-      steps?: Array<{ label?: string; pagePath?: string; eventName?: string; propKey?: string; propOp?: AnalyticsSegmentPropertyFilter['op']; propValue?: string }>;
+      steps?: Array<{ label?: string; pagePath?: string; eventName?: string; propKey?: string; propOp?: AnalyticsSegmentPropertyFilter['op']; propValue?: string; properties?: Array<{ key: string; op: AnalyticsSegmentPropertyFilter['op']; value: unknown }> }>;
     };
     if (config.days) setDays(config.days);
     setScope({ siteId: config.siteId, appId: config.appId, environment: config.environment });
     setConversionWindowHours(config.conversionWindowHours ?? 72);
     setComparison(config.comparison ?? { type: 'none' });
     if (Array.isArray(config.steps) && config.steps.length >= 2) {
-      setSteps(config.steps.map((s, i) => ({
-        id: `step-${Date.now()}-${i}`,
-        label: s.label ?? `步骤 ${i + 1}`,
-        pagePath: s.pagePath,
-        eventName: s.eventName,
-        propKey: s.propKey,
-        propOp: s.propOp,
-        propValue: s.propValue,
-      })));
+      setSteps(config.steps.map((s, i) => {
+        // 兼容两种保存格式：契约口径 properties 数组（首条映射为单条件构建器）与历史扁平字段
+        const firstProp = s.properties?.[0];
+        return {
+          id: `step-${Date.now()}-${i}`,
+          label: s.label ?? `步骤 ${i + 1}`,
+          pagePath: s.pagePath,
+          eventName: s.eventName,
+          propKey: s.propKey ?? firstProp?.key,
+          propOp: s.propOp ?? firstProp?.op,
+          propValue: s.propValue ?? (firstProp ? (Array.isArray(firstProp.value) ? firstProp.value.join(',') : String(firstProp.value ?? '')) : undefined),
+        };
+      }));
     }
     Toast.info(`已加载「${report.name}」`);
   };

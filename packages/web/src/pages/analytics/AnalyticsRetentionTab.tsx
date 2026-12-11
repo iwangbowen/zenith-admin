@@ -174,7 +174,7 @@ export default function AnalyticsRetentionTab() {
                       </td>
                     ))}
                   </tr>
-                  {s.cohorts.map((cohort) => (
+                  {s.cohorts.filter((cohort) => cohort.cohortSize > 0).map((cohort) => (
                     <tr key={cohort.cohortDate}>
                       <td style={{ padding: '8px 12px 8px 10px', fontWeight: 600, whiteSpace: 'nowrap', width: '1%' }}>{cohort.cohortDate}</td>
                       <td style={{ padding: '8px 14px 8px 10px', textAlign: 'right', color: 'var(--semi-color-text-1)', whiteSpace: 'nowrap', width: '1%' }}>{numberText(cohort.cohortSize)}</td>

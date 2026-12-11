@@ -35,6 +35,8 @@ export interface ErrorAlertRuleColumnActions {
   readonly onTest: (rule: ErrorAlertRule) => Promise<void>;
   readonly onToggle: (rule: ErrorAlertRule, enabled: boolean) => Promise<void>;
   readonly onDelete: (rule: ErrorAlertRule) => Promise<unknown>;
+  /** 无管理权限（仅 list）时禁用启停开关并隐藏编辑/测试/删除，缺省可管理 */
+  readonly canManage?: boolean;
 }
 
 export function errorAlertRuleColumns(actions: ErrorAlertRuleColumnActions): ColumnProps<ErrorAlertRule>[] {
@@ -52,12 +54,12 @@ export function errorAlertRuleColumns(actions: ErrorAlertRuleColumnActions): Col
       dataIndex: 'enabled',
       width: 90,
       fixed: 'right',
-      render: (_value, record) => <Switch size="small" checked={record.enabled} onChange={(checked) => void actions.onToggle(record, checked)} />,
+      render: (_value, record) => <Switch size="small" disabled={actions.canManage === false} checked={record.enabled} onChange={(checked) => void actions.onToggle(record, checked)} />,
     },
     createOperationColumn<ErrorAlertRule>({
       width: 210,
       desktopInlineKeys: ['edit', 'test', 'delete'],
-      actions: (record) => [
+      actions: (record) => actions.canManage === false ? [] : [
         { key: 'edit', label: '编辑', onClick: () => actions.onEdit(record) },
         { key: 'test', label: '测试', onClick: () => { void actions.onTest(record); } },
         deleteAction({

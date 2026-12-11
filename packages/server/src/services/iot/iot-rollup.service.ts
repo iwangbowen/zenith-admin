@@ -42,7 +42,7 @@ export async function rollupIotTelemetryHourly(): Promise<string> {
       last_value = EXCLUDED.last_value,
       count = EXCLUDED.count
   `);
-  const rows = (result as unknown as { rowCount?: number }).rowCount ?? 0;
+  const rows = (result as unknown as { count?: number }).count ?? (Array.isArray(result) ? result.length : 0);
   return `聚合 ${rows} 个 (设备, 属性, 小时) 桶`;
 }
 

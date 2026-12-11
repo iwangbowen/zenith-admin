@@ -193,20 +193,22 @@ export async function exportRecordingAsciinema(id: number) {
 
 /** 删除录屏。管理员审计，可删除任意录屏。 */
 export async function deleteRecording(id: number) {
-  const result = await db
+  const rows = await db
     .delete(terminalRecordings)
-    .where(eq(terminalRecordings.id, id));
-  if ((result as { rowCount?: number }).rowCount === 0) {
+    .where(eq(terminalRecordings.id, id))
+    .returning({ id: terminalRecordings.id });
+  if (rows.length === 0) {
     throw new HTTPException(404, { message: '录屏不存在' });
   }
 }
 
 /** 手动清除指定天数之前的录屏记录。 */
 export async function cleanRecordings(days: number) {
-  const result = await db
+  const rows = await db
     .delete(terminalRecordings)
-    .where(lt(terminalRecordings.createdAt, new Date(Date.now() - days * 86_400_000)));
-  return (result as unknown as { rowCount?: number }).rowCount ?? 0;
+    .where(lt(terminalRecordings.createdAt, new Date(Date.now() - days * 86_400_000)))
+    .returning({ id: terminalRecordings.id });
+  return rows.length;
 }
 
 /** 全局录屏统计（管理员审计）。 */

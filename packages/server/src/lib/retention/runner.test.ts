@@ -60,23 +60,23 @@ describe('runPolicy', () => {
   it('删满一批后继续下一批，直到不足一批为止', async () => {
     mockConfig({ ...BASE_CONFIG, batchSize: 100 });
     execute
-      .mockResolvedValueOnce({ rowCount: 100 })
-      .mockResolvedValueOnce({ rowCount: 100 })
-      .mockResolvedValueOnce({ rowCount: 7 });
+      .mockResolvedValueOnce({ count: 100 })
+      .mockResolvedValueOnce({ count: 100 })
+      .mockResolvedValueOnce({ count: 7 });
     await expect(runPolicy('operation_logs')).resolves.toBe(207);
     expect(execute).toHaveBeenCalledTimes(3);
   });
 
   it('首批未满即停止，不做多余查询', async () => {
     mockConfig({ ...BASE_CONFIG, batchSize: 100 });
-    execute.mockResolvedValueOnce({ rowCount: 3 });
+    execute.mockResolvedValueOnce({ count: 3 });
     await expect(runPolicy('operation_logs')).resolves.toBe(3);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
   it('执行结果写回 lastRunAt 与 lastDeleted', async () => {
     mockConfig({ ...BASE_CONFIG, batchSize: 100 });
-    execute.mockResolvedValueOnce({ rowCount: 12 });
+    execute.mockResolvedValueOnce({ count: 12 });
     const set = vi.fn(() => ({ where: async () => undefined }));
     update.mockReturnValue({ set });
     await runPolicy('operation_logs');
@@ -85,7 +85,7 @@ describe('runPolicy', () => {
 
   it('显式传入天数时覆盖库中配置，且停用状态不阻断手动清理', async () => {
     mockConfig({ ...BASE_CONFIG, enabled: false, batchSize: 100 });
-    execute.mockResolvedValueOnce({ rowCount: 5 });
+    execute.mockResolvedValueOnce({ count: 5 });
     await expect(runPolicy('operation_logs', { days: 7 })).resolves.toBe(5);
     expect(execute).toHaveBeenCalledTimes(1);
   });
@@ -129,7 +129,7 @@ describe('API access log retention', () => {
     vi.setSystemTime(new Date('2026-11-03T08:00:00Z'));
     try {
       mockConfig({ ...BASE_CONFIG, policyKey: 'api_access_logs', retentionDays: 90, batchSize: 100 });
-      execute.mockResolvedValueOnce({ rowCount: 100 }).mockResolvedValueOnce({ rowCount: 9 });
+      execute.mockResolvedValueOnce({ count: 100 }).mockResolvedValueOnce({ count: 9 });
       await expect(runPolicy('api_access_logs')).resolves.toBe(109);
       expect(execute).toHaveBeenCalledTimes(2);
       const compiled = new PgDialect().sqlToQuery(execute.mock.calls[0][0]);

@@ -216,5 +216,5 @@ export async function purgeOrphanErrorGroups(): Promise<number> {
     DELETE FROM error_groups
     WHERE NOT EXISTS (SELECT 1 FROM error_events ee WHERE ee.group_id = error_groups.id)
   `);
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+  return (res as unknown as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
 }

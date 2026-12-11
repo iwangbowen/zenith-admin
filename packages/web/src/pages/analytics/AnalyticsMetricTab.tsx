@@ -160,16 +160,19 @@ export default function AnalyticsMetricTab() {
     queryMetric.reset();
   };
 
+  // 空值日保留 null 由图表断点呈现（画成 0 会把「无数据」误读为「指标为 0」）；坐标轴/tooltip 与数值卡共用格式化（ratio 显示 %）
   const chartData = useMemo(() => (result?.series ?? []).map((point) => ({
     date: point.date,
-    value: point.value ?? 0,
+    value: point.value,
   })), [result]);
   const chartSpec = useMemo(() => makeLineSpec({
     data: chartData,
     xField: 'date',
     series: [{ field: 'value', name: definitionForQuery.name || '指标值', color: palette.primary }],
+    axis: { yLabel: (v) => formatMetricValue(v, definitionForQuery.metricType) },
+    tooltip: { value: (v) => formatMetricValue(Number(v), definitionForQuery.metricType) },
     palette,
-  }), [chartData, definitionForQuery.name, palette]);
+  }), [chartData, definitionForQuery.name, definitionForQuery.metricType, palette]);
 
   const metricType = draft.definition.metricType;
 

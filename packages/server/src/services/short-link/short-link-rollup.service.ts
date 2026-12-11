@@ -19,5 +19,5 @@ export async function rollupShortLinkDailyStats(): Promise<number> {
     ON CONFLICT (link_id, stat_date)
     DO UPDATE SET pv = excluded.pv, uv = excluded.uv
   `);
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+  return (res as unknown as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
 }

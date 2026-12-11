@@ -427,6 +427,6 @@ export async function clearIotDeviceTelemetry(id: number): Promise<number> {
     // 分区表按 device_id 删除会命中每个分区的 (device_id, reported_at) 索引；不用 RETURNING 避免整段历史回传
     const res = await tx.execute(sql`DELETE FROM iot_telemetry WHERE device_id = ${id}`);
     await tx.update(iotDeviceState).set({ reported: {}, reportedAt: null }).where(eq(iotDeviceState.deviceId, id));
-    return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+    return (res as unknown as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
   });
 }

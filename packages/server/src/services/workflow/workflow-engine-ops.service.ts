@@ -80,7 +80,7 @@ export async function cleanupTerminalInstanceTokens(retentionDays = 90, batchLim
         LIMIT ${batchLimit}
       )
     `);
-    const deleted = (res as unknown as { rowCount?: number }).rowCount ?? 0;
+    const deleted = (res as unknown as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
     total += deleted;
     if (deleted < batchLimit) break;
   }

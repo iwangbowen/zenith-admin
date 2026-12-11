@@ -225,6 +225,12 @@ function ReplayJumpButton({ replayId }: Readonly<{ replayId: string | null }>) {
 export default function FrontendErrorsPage() {
   const palette = useChartPalette();
   const queryClient = useQueryClient();
+  const { hasPermission } = usePermission();
+  // 页面读权限为 monitor:error:list；写操作（处理/删除/Source Map/告警管理）须按各自管理权限门控，
+  // 仅 list 的只读账号不应看到可点击的写入口（点了必然 403）
+  const canManageError = hasPermission('monitor:error:manage');
+  const canListAlert = hasPermission('monitor:alert:list');
+  const canManageAlert = hasPermission('monitor:alert:manage');
 
   const [activeTab, setActiveTab] = useUrlTabState(ERROR_TABS, 'issues');
 
@@ -304,15 +310,15 @@ export default function FrontendErrorsPage() {
   }, activeTab === 'issues');
   const detailQuery = useFrontendErrorGroupDetail(detailGroupId, detailVisible);
   const detail = detailQuery.data ?? null;
-  const adminUsersQuery = useFrontendAdminUsers(detailVisible);
+  const adminUsersQuery = useFrontendAdminUsers(detailVisible && canManageError);
   const adminUsers = adminUsersQuery.data?.list ?? EMPTY_ADMIN_USERS;
   const eventFilterQuery = useFilterQuery({ correlationId: eventCorrelationId });
   const eventsQuery = useFrontendErrorEvents({ page: eventPage, pageSize: eventPageSize, ...eventFilterQuery }, activeTab === 'events');
   // 已提交筛选 → 契约查询参数：只映射一次
   const sourceMapFilterQuery = useFilterQuery({ release: submittedSourceRelease.trim() });
-  const sourceMapsQuery = useFrontendSourceMaps({ page: sourceMapPage, pageSize: sourceMapPageSize, ...sourceMapFilterQuery }, activeTab === 'sourcemaps');
-  const alertsQuery = useFrontendAlerts({ page: alertPage, pageSize: alertPageSize }, activeTab === 'alerts');
-  const alertLogsQuery = useFrontendAlertLogs({ page: alertLogPage, pageSize: alertLogPageSize }, activeTab === 'alertlogs');
+  const sourceMapsQuery = useFrontendSourceMaps({ page: sourceMapPage, pageSize: sourceMapPageSize, ...sourceMapFilterQuery }, activeTab === 'sourcemaps' && canManageError);
+  const alertsQuery = useFrontendAlerts({ page: alertPage, pageSize: alertPageSize }, activeTab === 'alerts' && canListAlert);
+  const alertLogsQuery = useFrontendAlertLogs({ page: alertLogPage, pageSize: alertLogPageSize }, activeTab === 'alertlogs' && canListAlert);
   const updateGroupMutation = useUpdateFrontendErrorGroup();
   const batchStatusMutation = useBatchUpdateFrontendErrorGroups();
   const batchDeleteMutation = useBatchDeleteFrontendErrorGroups();
@@ -549,15 +555,17 @@ export default function FrontendErrorsPage() {
         {
           key: 'resolve',
           label: '标记已解决',
-          hidden: record.status === 'resolved',
+          hidden: !canManageError || record.status === 'resolved',
           onClick: () => { void updateGroupStatus(record.id, 'resolved'); },
         },
         {
           key: 'ignore',
           label: '忽略',
+          hidden: !canManageError,
           onClick: () => { void updateGroupStatus(record.id, 'ignored'); },
         },
         deleteAction({
+          hidden: !canManageError,
           title: '确认删除该错误 Issue？',
           content: `即将删除「${record.message}」，删除后无法恢复。`,
           run: () => batchDeleteMutation.mutateAsync({ body: { ids: [record.id] } }),
@@ -571,7 +579,7 @@ export default function FrontendErrorsPage() {
         }),
       ],
     }),
-  ], [batchDeleteMutation, detailGroupId, openGroupDetail, setSelectedRowKeys, sortColumn, updateGroupStatus]);
+  ], [batchDeleteMutation, canManageError, detailGroupId, openGroupDetail, setSelectedRowKeys, sortColumn, updateGroupStatus]);
 
   const eventColumns = useMemo<ColumnProps<ErrorEvent>[]>(() => [
     { title: '类型', dataIndex: 'errorType', width: 140, render: (_value, record) => <TypeTag type={record.errorType} /> },
@@ -619,14 +627,16 @@ export default function FrontendErrorsPage() {
       desktopInlineKeys: ['delete'],
       actions: (record) => [
         deleteAction({
+          hidden: !canManageError,
           title: '确定删除该 Source Map？',
           run: () => deleteSourceMapMutation.mutateAsync({ params: { id: record.id } }),
         }),
       ],
     }),
-  ], [deleteSourceMapMutation]);
+  ], [canManageError, deleteSourceMapMutation]);
 
   const alertColumns = useMemo<ColumnProps<ErrorAlertRule>[]>(() => errorAlertRuleColumns({
+    canManage: canManageAlert,
     onEdit: (rule) => openAlertModal(rule),
     onTest: async (rule) => {
       await testAlertMutation.mutateAsync({ params: { id: rule.id } });
@@ -634,7 +644,7 @@ export default function FrontendErrorsPage() {
     },
     onToggle: toggleAlert,
     onDelete: (rule) => deleteAlertMutation.mutateAsync({ params: { id: rule.id } }),
-  }), [deleteAlertMutation, openAlertModal, testAlertMutation, toggleAlert]);
+  }), [canManageAlert, deleteAlertMutation, openAlertModal, testAlertMutation, toggleAlert]);
 
   const alertLogColumns = useMemo<ColumnProps<ErrorAlertLog>[]>(() => errorAlertLogColumns(), []);
   const overviewTypeData = (overview?.byType ?? []).map((item) => ({
@@ -730,7 +740,7 @@ export default function FrontendErrorsPage() {
             onSearch={handleIssueSearch}
             onReset={handleIssueReset}
             actions={(
-              selectedRowKeys.length > 0 ? (
+              canManageError && selectedRowKeys.length > 0 ? (
                 <>
                   <SplitButtonGroup>
                     <Button type="primary" icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('resolved')}>
@@ -753,7 +763,7 @@ export default function FrontendErrorsPage() {
                 </>
               ) : null
             )}
-            mobileActions={selectedRowKeys.length > 0 ? (
+            mobileActions={canManageError && selectedRowKeys.length > 0 ? (
               <>
                 <Button icon={<CheckCircle2 size={14} />} onClick={() => batchUpdateStatus('resolved')}>
                   标记已解决 ({selectedRowKeys.length})
@@ -775,7 +785,7 @@ export default function FrontendErrorsPage() {
             onChange={(change) => changeSort(change, issueSearch.resetPage)}
             {...listTableProps(groupsQuery, {
               pagination: buildGroupPagination,
-              rowSelection,
+              rowSelection: canManageError ? rowSelection : undefined,
               empty: '暂无错误 Issue',
             })}
           />
@@ -879,35 +889,46 @@ export default function FrontendErrorsPage() {
         </TabPane>
 
         <TabPane tab="Source Map" itemKey="sourcemaps">
-          <ListSearchToolbar
-            keyword={<KeywordInput placeholder="Release" {...sourceMapSearch.bindKeyword('release')} />}
-            onSearch={handleSourceMapSearch}
-            onReset={sourceMapSearch.handleReset}
-            create={<Button type="primary" icon={<FileCode size={14} />} onClick={openSourceMapUpload}>上传</Button>}
-          />
+          {/* Source Map 列表接口要求 monitor:error:manage；仅 list 账号显示权限提示而非误导性空表 */}
+          {canManageError ? (
+            <>
+              <ListSearchToolbar
+                keyword={<KeywordInput placeholder="Release" {...sourceMapSearch.bindKeyword('release')} />}
+                onSearch={handleSourceMapSearch}
+                onReset={sourceMapSearch.handleReset}
+                create={<Button type="primary" icon={<FileCode size={14} />} onClick={openSourceMapUpload}>上传</Button>}
+              />
 
-          <ConfigurableTable<SourceMapItem>
-            columns={sourceMapColumns}
-            {...listTableProps(sourceMapsQuery, { pagination: buildSourceMapPagination, empty: '暂无 Source Map' })}
-          />
+              <ConfigurableTable<SourceMapItem>
+                columns={sourceMapColumns}
+                {...listTableProps(sourceMapsQuery, { pagination: buildSourceMapPagination, empty: '暂无 Source Map' })}
+              />
+            </>
+          ) : <Empty description="需要错误管理权限查看 Source Map" />}
         </TabPane>
 
         <TabPane tab="告警规则" itemKey="alerts">
-          <SearchToolbar
-            primary={<Button type="primary" icon={<Bell size={14} />} onClick={() => openAlertModal()}>新增</Button>}
-          />
+          {canListAlert ? (
+            <>
+              <SearchToolbar
+                primary={canManageAlert ? <Button type="primary" icon={<Bell size={14} />} onClick={() => openAlertModal()}>新增</Button> : undefined}
+              />
 
-          <ConfigurableTable<ErrorAlertRule>
-            columns={alertColumns}
-            {...listTableProps(alertsQuery, { pagination: buildAlertPagination, empty: '暂无告警规则' })}
-          />
+              <ConfigurableTable<ErrorAlertRule>
+                columns={alertColumns}
+                {...listTableProps(alertsQuery, { pagination: buildAlertPagination, empty: '暂无告警规则' })}
+              />
+            </>
+          ) : <Empty description="需要告警查看权限查看告警规则" />}
         </TabPane>
 
         <TabPane tab="告警历史" itemKey="alertlogs">
-          <ConfigurableTable<ErrorAlertLog>
-            columns={alertLogColumns}
-            {...listTableProps(alertLogsQuery, { pagination: buildAlertLogPagination, empty: '暂无告警触发记录' })}
-          />
+          {canListAlert ? (
+            <ConfigurableTable<ErrorAlertLog>
+              columns={alertLogColumns}
+              {...listTableProps(alertLogsQuery, { pagination: buildAlertLogPagination, empty: '暂无告警触发记录' })}
+            />
+          ) : <Empty description="需要告警查看权限查看告警历史" />}
         </TabPane>
       </Tabs>
 
@@ -960,6 +981,7 @@ export default function FrontendErrorsPage() {
               <Form labelPosition="left" labelWidth={90}>
                 <Form.Slot label="状态">
                   <Select
+                    disabled={!canManageError}
                     value={groupForm.status}
                     optionList={statusOptions}
                     style={{ width: '100%' }}
@@ -968,6 +990,7 @@ export default function FrontendErrorsPage() {
                 </Form.Slot>
                 <Form.Slot label="级别">
                   <Select
+                    disabled={!canManageError}
                     value={groupForm.level}
                     optionList={levelOptions}
                     style={{ width: '100%' }}
@@ -976,6 +999,7 @@ export default function FrontendErrorsPage() {
                 </Form.Slot>
                 <Form.Slot label="指派">
                   <Select
+                    disabled={!canManageError}
                     showClear
                     filter
                     placeholder="未指派"
@@ -987,13 +1011,14 @@ export default function FrontendErrorsPage() {
                 </Form.Slot>
                 <Form.Slot label="备注">
                   <TextArea
+                    disabled={!canManageError}
                     autosize={{ minRows: 3, maxRows: 6 }}
                     maxLength={2000}
                     value={groupForm.note}
                     onChange={(value) => setGroupForm((prev) => ({ ...prev, note: value }))}
                   />
                 </Form.Slot>
-                <Button type="primary" loading={updateGroupMutation.isPending} onClick={() => void saveGroupHandle()}>保存</Button>
+                {canManageError && <Button type="primary" loading={updateGroupMutation.isPending} onClick={() => void saveGroupHandle()}>保存</Button>}
               </Form>
             </Card>
 

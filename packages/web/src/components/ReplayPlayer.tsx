@@ -220,6 +220,32 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
     [timeline, errorMarkers, perfMarkers],
   );
 
+  /**
+   * rrweb 播放器内部错误兜底：其快照重建（rebuildFullSnapshot）可能在构造后的异步帧里抛错
+   * （如录像结构异常、抽屉关闭后播放器已销毁仍在重建），绕过初始化 try/catch 并污染全局错误监控。
+   * 本组件存活期间以捕获阶段拦截 rrweb 相关未捕获错误，转为播放失败态而非任其冒泡到全局错误上报。
+   */
+  useEffect(() => {
+    const onWindowError = (ev: ErrorEvent) => {
+      const text = `${ev.error?.stack ?? ''} ${ev.message ?? ''}`;
+      if (!text.includes('rrweb') && !text.includes('Replayer')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      setError('回放播放失败：录像结构异常');
+    };
+    window.addEventListener('error', onWindowError, true);
+    return () => window.removeEventListener('error', onWindowError, true);
+  }, []);
+
+  /** 播放器命令安全调用：goto/addEvent 在销毁后或结构异常时可能抛错，统一转失败态 */
+  const safePlayerCall = (fn: (player: RrwebPlayerInstance) => void) => {
+    try {
+      if (playerRef.current) fn(playerRef.current);
+    } catch {
+      setError('回放播放失败');
+    }
+  };
+
   /** Console 面板行 = 关联错误（含 console_error/js_error 等全部类型）按偏移排序 */
   const consoleRows = useMemo(() => {
     if (!errors?.length || !toOffset) return [];
@@ -320,7 +346,14 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
       for (const seg of fresh.toSorted((a, b) => a.seq - b.seq)) {
         const events = await fetchReplaySegmentEvents(replayId, seg.seq);
         if (cancelled) return;
-        for (const e of events) playerRef.current?.addEvent?.(e);
+        for (const e of events) {
+          try {
+            playerRef.current?.addEvent?.(e);
+          } catch {
+            if (!cancelled) setError('回放播放失败');
+            return;
+          }
+        }
         loadedSeqRef.current = Math.max(loadedSeqRef.current, seg.seq);
       }
     })();
@@ -399,7 +432,7 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
                       <Tooltip key={`${m.kind}-${m.offsetMs}-${i}`} content={`[${formatOffset(m.offsetMs)}] ${MARKER_STYLE[m.kind].label} · ${m.label}`}>
                         <button
                           type="button"
-                          onClick={() => playerRef.current?.goto?.(m.offsetMs, false)}
+                          onClick={() => safePlayerCall((p) => p.goto?.(m.offsetMs, false))}
                           style={{
                             position: 'absolute',
                             left: `${Math.min(99, (m.offsetMs / timeline.durationMs) * 100).toFixed(2)}%`,
@@ -443,7 +476,7 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
                           <button
                             key={`${row.offsetMs}-${i}`}
                             type="button"
-                            onClick={() => playerRef.current?.goto?.(row.offsetMs, false)}
+                            onClick={() => safePlayerCall((p) => p.goto?.(row.offsetMs, false))}
                             className="zx-replay-devtools-row"
                             style={isCurrent ? { background: 'var(--semi-color-fill-0)' } : undefined}
                           >
@@ -467,7 +500,7 @@ export default function ReplayPlayer({ replayId, segments, errors, perfEvents, s
                           <button
                             key={row.id}
                             type="button"
-                            onClick={() => playerRef.current?.goto?.(row.offsetMs, false)}
+                            onClick={() => safePlayerCall((p) => p.goto?.(row.offsetMs, false))}
                             className="zx-replay-devtools-row"
                             style={row.offsetMs <= currentTime ? { background: 'var(--semi-color-fill-0)' } : undefined}
                           >

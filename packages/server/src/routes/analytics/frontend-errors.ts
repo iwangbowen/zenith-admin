@@ -72,8 +72,8 @@ const eventListRoute = defineContractRoute(frontendErrorContract.events, {
 
 const cleanRoute = defineContractRoute(frontendErrorContract.clean, {
   handler: async (c) => {
-    const n = await cleanErrors(c.req.valid('query').days);
-    return c.json(okBody(null, `共清除 ${n} 条记录`), 200);
+    const { events, groups } = await cleanErrors(c.req.valid('query').days);
+    return c.json(okBody(null, `共清除 ${events} 条事件、${groups} 个分组`), 200);
   },
 });
 

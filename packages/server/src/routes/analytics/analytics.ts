@@ -19,7 +19,7 @@ import { getAcquisitionReport } from '../../services/analytics/analytics-acquisi
 import { drillUsers } from '../../services/analytics/analytics-drill.service';
 import { queryEvents } from '../../services/analytics/analytics-event-query.service';
 import {
-  listSegments, getSegmentDetail, ensureSegmentExists, createSegment, updateSegment, deleteSegment, listSegmentMembers,
+  listSegments, getSegmentDetail, ensureSegmentMaterializable, createSegment, updateSegment, deleteSegment, listSegmentMembers,
 } from '../../services/analytics/analytics-segments.service';
 import { createFrozenSegment } from '../../services/analytics/analytics-frozen-segments.service';
 import { getPublicConfig } from '../../services/analytics/analytics-settings.service';
@@ -319,7 +319,7 @@ const segmentMembersRoute = defineContractRoute(analyticsContract.segmentMembers
 const segmentMaterializeRoute = defineContractRoute(analyticsContract.materializeSegment, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
-    const segment = await ensureSegmentExists(id); // 校验 tenant，并用规则版本打破旧任务幂等键
+    const segment = await ensureSegmentMaterializable(id); // 校验 tenant + 冻结分群拦截，并用规则版本打破旧任务幂等键
     const minuteBucket = Math.floor(Date.now() / 60_000);
     const idempotencyKey = `${ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE}:${id}:${segment.updatedAt.getTime()}:${minuteBucket}`;
     const row = await submitAsyncTask({

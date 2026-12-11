@@ -62,9 +62,9 @@ export default function AnalyticsOverviewTab() {
   }, [chartData, palette, trends?.series, trends?.compare]);
 
   const cards = overview ? [
-    { title: '浏览量 PV', value: numberText(overview.pv), icon: <Eye size={19} />, accent: palette.primary, sub: <DeltaText value={overview.pvDelta} /> },
-    { title: '访客 UV', value: numberText(overview.uv), icon: <Users size={19} />, accent: '#22c55e', sub: <DeltaText value={overview.uvDelta} /> },
-    { title: '会话', value: numberText(overview.sessions), icon: <Activity size={19} />, accent: '#8b5cf6', sub: <DeltaText value={overview.sessionsDelta} /> },
+    { title: '浏览量 PV', value: numberText(overview.pv), icon: <Eye size={19} />, accent: palette.primary, sub: <DeltaText value={overview.pvDelta} current={overview.pv} /> },
+    { title: '访客 UV', value: numberText(overview.uv), icon: <Users size={19} />, accent: '#22c55e', sub: <DeltaText value={overview.uvDelta} current={overview.uv} /> },
+    { title: '会话', value: numberText(overview.sessions), icon: <Activity size={19} />, accent: '#8b5cf6', sub: <DeltaText value={overview.sessionsDelta} current={overview.sessions} /> },
     { title: '事件', value: numberText(overview.events), icon: <Flame size={19} />, accent: '#f59e0b' },
     { title: '新增用户', value: numberText(overview.newUsers), icon: <TrendingUp size={19} />, accent: '#ef4444' },
     { title: '平均会话时长', value: msToReadable(overview.avgSessionMs), icon: <Clock size={19} />, accent: '#06b6d4' },

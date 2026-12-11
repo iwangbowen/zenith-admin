@@ -41,7 +41,7 @@ vi.mock('../../lib/tenant', async () => {
 });
 
 import {
-  createSegment, ensureSegmentExists, ensureSegmentAccessible, buildSegmentDistinctIdSql, materializeSegment,
+  createSegment, ensureSegmentExists, ensureSegmentAccessible, ensureSegmentMaterializable, buildSegmentDistinctIdSql, materializeSegment,
 } from './analytics-segments.service';
 
 function makeSelectChain(rows: unknown[]) {
@@ -124,6 +124,15 @@ describe('ensureSegmentExists / ensureSegmentAccessible — tenant 归属校验'
     await expect(ensureSegmentExists(5)).resolves.toEqual(row);
     select.mockReturnValue(makeSelectChain([row]));
     await expect(ensureSegmentAccessible(5)).resolves.toEqual(row);
+  });
+
+  it('rejects frozen segments at submit time (409) instead of enqueueing a doomed materialize task', async () => {
+    const frozen = { id: 9, tenantId: 7, name: 'frozen', status: 'enabled', ruleVersion: 1, snapshotRuleVersion: 1, frozenAt: new Date(), rules: { operator: 'AND', conditions: [] } };
+    select.mockReturnValue(makeSelectChain([frozen]));
+    await expect(ensureSegmentMaterializable(9)).rejects.toThrow(HTTPException);
+    const rule = { ...frozen, frozenAt: null };
+    select.mockReturnValue(makeSelectChain([rule]));
+    await expect(ensureSegmentMaterializable(9)).resolves.toEqual(rule);
   });
 });
 

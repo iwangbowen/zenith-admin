@@ -103,7 +103,8 @@ export default function AnalyticsQualityTab() {
       dataIndex: 'sample',
       render: (value: Record<string, unknown> | null) => (
         <Typography.Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 320, display: 'block' }}>
-          {value ? JSON.stringify(value) : EMPTY_PLACEHOLDER}
+          {/* actualType 为属性缺失标记（undefined）时展示为「缺失」，避免误读为程序打印错误 */}
+          {value ? JSON.stringify(value).replaceAll('"actualType":"undefined"', '"actualType":"缺失"') : EMPTY_PLACEHOLDER}
         </Typography.Text>
       ),
     },

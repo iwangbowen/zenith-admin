@@ -1,4 +1,6 @@
 import { and, asc, eq, gte, desc, inArray, ne, sql, countDistinct } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
+import { SourceMapConsumer, type RawSourceMap } from 'source-map';
 import { db } from '../../db';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult, listRows } from '../../lib/list-query';
@@ -394,18 +396,19 @@ export async function updateGroup(id: number, input: UpdateErrorGroupInput) {
   return mapGroup(row);
 }
 
+/** postgres-js 驱动的写结果不暴露 rowCount（其字段为 count）；批量条数以 RETURNING 长度为准，避免误报 0 条 */
 export async function batchUpdateGroupStatus(ids: number[], status: 'unresolved' | 'resolved' | 'ignored' | 'muted') {
   if (ids.length === 0) return 0;
   const where = buildWhere(inArray(errorGroups.id, ids), browserGroups(), tenantScope(errorGroups));
-  const res = await db.update(errorGroups).set({ status, resolvedAt: status === 'resolved' ? new Date() : null }).where(where);
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+  const rows = await db.update(errorGroups).set({ status, resolvedAt: status === 'resolved' ? new Date() : null }).where(where).returning({ id: errorGroups.id });
+  return rows.length;
 }
 
 export async function deleteGroups(ids: number[]) {
   if (ids.length === 0) return 0;
   const where = buildWhere(inArray(errorGroups.id, ids), browserGroups(), tenantScope(errorGroups));
-  const res = await db.delete(errorGroups).where(where);
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+  const rows = await db.delete(errorGroups).where(where).returning({ id: errorGroups.id });
+  return rows.length;
 }
 
 // ─── 概览 ─────────────────────────────────────────────────────────────────────
@@ -475,18 +478,42 @@ export async function listErrorEvents(q: QueryOutputOf<typeof frontendErrorContr
   });
 }
 
-export async function cleanErrors(days: number): Promise<number> {
+/** 清理结果分开统计事件数与分组数：两条路径口径一致，避免「清除 N 条」不知是事件还是分组 */
+export async function cleanErrors(days: number): Promise<{ events: number; groups: number }> {
+  const affected = (res: unknown) => (res as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
   if (days > 0) {
-    const res = await db.delete(errorEvents).where(buildWhere(sql`${errorEvents.createdAt} < NOW() - (${days} * INTERVAL '1 day')`, tenantScope(errorEvents)));
-    await db.delete(errorGroups).where(buildWhere(sql`${errorGroups.lastSeenAt} < NOW() - (${days} * INTERVAL '1 day') AND NOT EXISTS (SELECT 1 FROM error_events ee WHERE ee.group_id = ${errorGroups.id})`, tenantScope(errorGroups)));
-    return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+    const eventRes = await db.delete(errorEvents).where(buildWhere(sql`${errorEvents.createdAt} < NOW() - (${days} * INTERVAL '1 day')`, tenantScope(errorEvents)));
+    const groupRes = await db.delete(errorGroups).where(buildWhere(sql`${errorGroups.lastSeenAt} < NOW() - (${days} * INTERVAL '1 day') AND NOT EXISTS (SELECT 1 FROM error_events ee WHERE ee.group_id = ${errorGroups.id})`, tenantScope(errorGroups)));
+    return { events: affected(eventRes), groups: affected(groupRes) };
   }
-  const res = await db.delete(errorGroups).where(buildWhere(browserGroups(), tenantScope(errorGroups)));
-  return (res as unknown as { rowCount?: number }).rowCount ?? 0;
+  const events = await db.$count(errorEvents, buildWhere(browserEvents(), tenantScope(errorEvents)));
+  const groupRows = await db.delete(errorGroups).where(buildWhere(browserGroups(), tenantScope(errorGroups))).returning({ id: errorGroups.id });
+  return { events, groups: groupRows.length };
 }
 
 // ─── Source Map ──────────────────────────────────────────────────────────────
 export async function uploadSourceMap(input: SourceMapUploadInput) {
+  // 入口校验与运行时还原器同源：用 SourceMapConsumer 实际构造并触发一次定位解析，
+  // 保证存入的 map 可被还原（含 indexed sections 形式）；version 缺失/不支持、mappings 非法在此拒绝，
+  // 避免「上传成功但详情永远无法还原」的静默失效（还原失败时详情页会回落原始堆栈、误导排查）
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(input.content);
+  } catch {
+    throw new HTTPException(400, { message: 'Source Map 内容不是合法 JSON' });
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new HTTPException(400, { message: 'Source Map 内容必须是 JSON 对象' });
+  }
+  let consumer: SourceMapConsumer | undefined;
+  try {
+    consumer = await new SourceMapConsumer(parsed as RawSourceMap);
+    consumer.originalPositionFor({ line: 1, column: 0 });
+  } catch (err) {
+    throw new HTTPException(400, { message: `Source Map 无法被还原器解析：${err instanceof Error ? err.message : '未知错误'}` });
+  } finally {
+    (consumer as unknown as { destroy?: () => void } | undefined)?.destroy?.();
+  }
   const tenantId = (() => {
     const u = currentUserOrNull();
     return u ? getCreateTenantId(u) : null;

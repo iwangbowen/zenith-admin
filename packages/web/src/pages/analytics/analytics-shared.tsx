@@ -2,9 +2,14 @@
 import type { ReactNode } from 'react';
 import { Empty, Spin, Typography } from '@douyinfe/semi-ui';
 
-export function DeltaText({ value, suffix = '%' }: Readonly<{ value: number | null; suffix?: string }>) {
+export function DeltaText({ value, suffix = '%', current }: Readonly<{ value: number | null; suffix?: string; current?: number }>) {
   if (value === null) return <Typography.Text type="tertiary">无上期基线</Typography.Text>;
   if (value === 0) return <span style={{ color: 'var(--semi-color-text-2)' }}>持平</span>;
+  // 极小基线上期量（由当前值与涨跌幅反推 <10）时百分比无统计意义，避免 ▲4000% 这类误导数字；-100% 附近反推不稳定不适用
+  if (suffix === '%' && current != null && value > -99.95) {
+    const prev = (current * 100) / (100 + value);
+    if (prev > 0 && prev < 10) return <Typography.Text type="tertiary">基线不足</Typography.Text>;
+  }
   const positive = value > 0;
   return (
     <span style={{ color: positive ? 'var(--semi-color-success)' : 'var(--semi-color-danger)', fontWeight: 600 }}>

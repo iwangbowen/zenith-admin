@@ -130,7 +130,7 @@
 
 `analytics_sites` 站点模型标识匿名采集来源。站点使用服务端生成的 `siteKey`（格式 `zk_` + 32 位随机 hex）并绑定 `tenantId` 与 `appId`；平台级站点的 `tenantId` 为 `null`。
 
-- 端点（均 `analytics:manage`）：`GET` / `POST /api/analytics/sites`、`PUT` / `DELETE /sites/{id}`、`POST /sites/{id}/regenerate-key`（重新生成 `siteKey`，泄露时轮换）。
+- 端点：`GET /api/analytics/sites` 需要 `analytics:data:view`（列表中 Site Key 对非 `analytics:manage` 账号掩码展示）；`POST` / `PUT` / `DELETE /sites/{id}`、`POST /sites/{id}/regenerate-key`（重新生成 `siteKey`，泄露时轮换）需要 `analytics:manage`。
 - SDK 在请求头 `X-Analytics-Site-Key`（或 `?siteKey=` 参数）携带 site key。匿名请求解析成功后，公开配置按站点租户读取并返回 `siteId`/`appId`；事件上报归属到站点租户，并强制使用站点 `appId`。登录态请求始终身份优先，会忽略 site key。
 - 种子数据包含两个平台默认站点：管理后台（`appId=admin`，`zk_admin_default_0000000000000000`）和会员端（`appId=member`，`zk_member_default_000000000000000`）。
 

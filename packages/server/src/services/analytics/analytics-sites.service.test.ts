@@ -2,13 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
 
-const { select, insert, update, del, count, findMany } = vi.hoisted(() => ({
+const { select, insert, update, del, count, findMany, hasPermission } = vi.hoisted(() => ({
   select: vi.fn(),
   insert: vi.fn(),
   update: vi.fn(),
   del: vi.fn(),
   count: vi.fn(),
   findMany: vi.fn(),
+  hasPermission: vi.fn(async () => true),
 }));
 
 vi.mock('../../db', () => ({
@@ -19,6 +20,8 @@ vi.mock('../../lib/tenant', () => ({
   currentCreateTenantId: () => 11,
   tenantScope: () => undefined,
 }));
+
+vi.mock('../../lib/context', () => ({ hasPermission }));
 
 const row = {
   id: 1,
@@ -93,5 +96,17 @@ describe('analytics sites service', () => {
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(count).toHaveBeenCalledTimes(1);
     expect(select).toHaveBeenCalledTimes(3);
+  });
+
+  it('masks site keys in list output for viewers without analytics:manage', async () => {
+    hasPermission.mockResolvedValueOnce(false);
+    const longKey = 'zk_0123456789abcdef0123456789abcdef';
+    findMany.mockResolvedValue([{ ...row, siteKey: longKey, tenant: { name: '租户A' } }]);
+    count.mockResolvedValue(1);
+    const grouped = (rows: unknown[]) => ({ from: () => ({ where: () => ({ groupBy: async () => rows }) }) });
+    select.mockReturnValueOnce(grouped([])).mockReturnValueOnce(grouped([])).mockReturnValueOnce(grouped([]));
+    const result = await listSites({ page: 1, pageSize: 20 });
+    expect(result.list[0]?.siteKey).toBe('zk_0123****cdef');
+    expect(result.list[0]?.siteKey).not.toContain('456789abcdef0123');
   });
 });

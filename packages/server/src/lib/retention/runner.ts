@@ -97,6 +97,14 @@ async function loadConfig(key: string) {
   return row;
 }
 
+/**
+ * postgres-js 的 execute 结果是带 count 的 RowList（无 RETURNING 时数组长度恒 0，
+ * 受影响行数在 count 上）；读 node-postgres 的 rowCount 恒为 undefined，会让分批循环首轮误判结束、只删第一批
+ */
+function affectedCount(res: unknown): number {
+  return (res as { count?: number }).count ?? (Array.isArray(res) ? res.length : 0);
+}
+
 /** 按时间列分批删除；使用 ctid 定位，无需依赖主键类型，且是 PostgreSQL 下最快的批量删除方式。 */
 async function purgeByAge(policy: RetentionPolicyDefinition, days: number, batchSize: number): Promise<number> {
   if (days <= 0) return 0;
@@ -112,7 +120,7 @@ async function purgeByAge(policy: RetentionPolicyDefinition, days: number, batch
         LIMIT ${batchSize}
       )
     `);
-    const deleted = (res as unknown as { rowCount?: number }).rowCount ?? 0;
+    const deleted = affectedCount(res);
     total += deleted;
     if (deleted < batchSize) break;
   }
@@ -145,7 +153,7 @@ async function purgeByTenant(
           LIMIT ${batchSize}
         )
       `);
-      const deleted = (res as unknown as { rowCount?: number }).rowCount ?? 0;
+      const deleted = affectedCount(res);
       total += deleted;
       if (deleted < batchSize) break;
     }
@@ -168,7 +176,7 @@ async function purgeByTenant(
           LIMIT ${batchSize}
         )
       `);
-      const deleted = (res as unknown as { rowCount?: number }).rowCount ?? 0;
+      const deleted = affectedCount(res);
       total += deleted;
       if (deleted < batchSize) break;
     }
@@ -194,7 +202,7 @@ async function purgeByCap(policy: RetentionPolicyDefinition, batchSize: number):
         LIMIT ${batchSize}
       )
     `);
-    const deleted = (res as unknown as { rowCount?: number }).rowCount ?? 0;
+    const deleted = affectedCount(res);
     total += deleted;
     if (deleted < batchSize) break;
   }

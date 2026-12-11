@@ -13,6 +13,7 @@ import { formatTimestamps, startOfToday } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { pageOffset } from '../../lib/pagination';
 import { currentCreateTenantId, tenantScope } from '../../lib/tenant';
+import { hasPermission } from '../../lib/context';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 
 const SITE_CACHE_TTL_MS = 60_000;
@@ -81,8 +82,14 @@ function invalidateSiteCache(siteKey?: string): void {
   else loadingByKey.clear();
 }
 
+/** 列表对仅有 data:view 的只读账号掩码 Site Key（完整 key 可用于匿名上报，只能由 manage 账号查看/轮换） */
+function maskSiteKey(siteKey: string): string {
+  return siteKey.length > 12 ? `${siteKey.slice(0, 7)}****${siteKey.slice(-4)}` : '****';
+}
+
 export async function listSites(q: QueryOutputOf<typeof analyticsSiteContract.sites>) {
   const { page, pageSize } = q;
+  const canSeeFullKey = await hasPermission('analytics:manage');
   const where = buildWhere(
     keywordCondition(q.name, [analyticsSites.name], 'ilike'),
     q.appId ? eq(analyticsSites.appId, q.appId) : undefined,
@@ -119,7 +126,7 @@ export async function listSites(q: QueryOutputOf<typeof analyticsSiteContract.si
         const id = byDefaultScope.get(scopeKey(item.tenantId, item.appId));
         if (id !== undefined) byId.set(id, (byId.get(id) ?? 0) + Number(item.n));
       }
-      return list.map(site => ({ ...mapSite(site), todayUsage: byId.get(site.id) ?? 0 }));
+      return list.map(site => ({ ...mapSite(site), siteKey: canSeeFullKey ? site.siteKey : maskSiteKey(site.siteKey), todayUsage: byId.get(site.id) ?? 0 }));
     },
   });
 }
