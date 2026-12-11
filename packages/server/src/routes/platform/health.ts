@@ -4,7 +4,7 @@ import { config } from '../../config';
 import { defineContractRoute } from '../../lib/contract-route';
 import { checkInfraHealth, overallHealthStatus } from '../../lib/health-checks';
 import { buildHealthProbe } from '../../lib/health-probe';
-import { isApplicationStartupReady } from '../../lib/health-probe-state';
+import { backgroundJobsHealth, isApplicationStartupReady } from '../../lib/health-probe-state';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { countActiveWorkerNodes, getSchedulerIntrospection } from '../../lib/pg-boss-scheduler';
 import { wsFanoutState } from '../../lib/ws-fanout';
@@ -70,6 +70,8 @@ const healthRoute = defineContractRoute(healthContract.check, {
     const checks: Record<string, HealthCheckResult> = await checkInfraHealth();
     // 后台作业声明未就绪（application=error）时此处必须可见，不能只靠 readyz 为 503
     checks.application = isApplicationStartupReady() ? 'ok' : 'error';
+    // 按域声明的残余失败（非 critical 模块/订阅者）降级可见：critical 失败为 error、全好为 ok、未登记为 degraded
+    checks.backgroundJobs = backgroundJobsHealth();
     if (config.roles.api) {
       // 跨进程 WS 推送订阅未建立：其他进程（worker / 别的 api 副本）产生的推送到不了本进程的连接
       checks.wsFanout = wsFanoutState() === 'subscribed' ? 'ok' : 'degraded';

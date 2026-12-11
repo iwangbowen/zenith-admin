@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   bus: 'listening' as string,
   scheduler: true,
   startupReady: true,
+  backgroundJobs: 'ok' as 'ok' | 'degraded' | 'error',
 }));
 
 vi.mock('../../db', () => ({
@@ -23,7 +24,10 @@ vi.mock('../../lib/ws-fanout', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/ws-fanout')>(),
   wsFanoutState: () => mocks.fanout,
 }));
-vi.mock('../../lib/health-probe-state', () => ({ isApplicationStartupReady: () => mocks.startupReady }));
+vi.mock('../../lib/health-probe-state', () => ({
+  isApplicationStartupReady: () => mocks.startupReady,
+  backgroundJobsHealth: () => mocks.backgroundJobs,
+}));
 vi.mock('../../lib/pg-boss-scheduler', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/pg-boss-scheduler')>(),
   countActiveWorkerNodes: async () => mocks.workerNodes,
@@ -76,6 +80,7 @@ afterEach(() => {
   mocks.bus = 'listening';
   mocks.scheduler = true;
   mocks.startupReady = true;
+  mocks.backgroundJobs = 'ok';
 });
 
 describe('canonical probes', () => {
@@ -117,6 +122,14 @@ describe('GET /api/health 按角色输出', () => {
     expect(body.data.roles).toEqual(['api']);
     expect(body.data.checks).toMatchObject({ database: 'ok', redis: 'ok', invalidationBus: 'ok', wsFanout: 'ok', workers: 'ok' });
     expect(body.data.status).toBe('ok');
+  });
+
+  it('后台作业模块残余失败 → backgroundJobs 降级可见，整体同步降级', async () => {
+    mocks.backgroundJobs = 'degraded';
+    const { body } = await check(await loadHealth({ api: true, worker: false, list: ['api'] }));
+    expect(body.data.checks.backgroundJobs).toBe('degraded');
+    expect(body.data.checks.application).toBe('ok');
+    expect(body.data.status).toBe('degraded');
   });
 
   it('api 角色近期无 worker 心跳 → workers 降级（作业会排队但无人执行），整体同步降级', async () => {
