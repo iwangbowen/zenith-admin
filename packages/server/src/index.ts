@@ -27,7 +27,8 @@ import { withTimeout } from './bootstrap/shutdown';
 import { registerEventSubscribers } from './bootstrap/subscribers';
 import { declareBackgroundJobs } from './bootstrap/workers';
 import { declareApplicationCatalogs } from './bootstrap/catalogs';
-import { sealTaskHandlerRegistry } from './lib/task-center/registry';
+import { listTaskHandlers, sealTaskHandlerRegistry } from './lib/task-center/registry';
+import { computeRegistryDigest, setRegistryDigest } from './lib/registry-digest';
 import { assertRuntimeLogOptions, assertRuntimeRoles, assertRuntimeSecrets, config } from './config';
 import { assertDbConnectionBudget } from './lib/db-budget';
 import { closeDb } from './db';
@@ -40,7 +41,7 @@ import { closeRedis } from './lib/redis';
 import { initTelemetry, shutdownTelemetry } from './lib/telemetry';
 import { registerErrorAlertListener } from './services/analytics/error-alert.service';
 import { sealEventConsumerRegistry } from './lib/domain-events';
-import { markApplicationStartupReady } from './lib/health-probe-state';
+import { getBackgroundModuleHealth, markApplicationStartupReady } from './lib/health-probe-state';
 
 // 密钥不合规（非开发环境缺失 JWT_SECRET / FIELD_ENCRYPTION_KEY 或仍是默认值）时在开始监听前终止
 assertRuntimeSecrets(logger);
@@ -154,6 +155,16 @@ process.on('SIGTERM', () => { if (shuttingDown || isFatalShutdownInProgress()) p
 const declared = await declareBackgroundJobs();
 if (declared) {
   sealTaskHandlerRegistry();
+  // 注册表摘要在封印后计算并随后续心跳上报：对账围栏据此识别混版本/异注册表副本（见 reconcile-gate.ts）
+  const digestModules = getBackgroundModuleHealth();
+  setRegistryDigest(
+    computeRegistryDigest({
+      version: config.otel.serviceVersion,
+      modules: digestModules,
+      taskTypes: listTaskHandlers().map((h) => h.taskType),
+    }),
+    digestModules.map((m) => m.name),
+  );
   markApplicationStartupReady();
 }
 if (declared && config.roles.worker) {

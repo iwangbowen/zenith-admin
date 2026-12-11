@@ -216,6 +216,12 @@ export const systemSchedulerNodes = pgTable('system_scheduler_nodes', {
   registeredTaskCount: integer().notNull().default(0),
   runningJobCount: integer().notNull().default(0),
   active: boolean().notNull().default(true),
+  /** 本进程注册表摘要（② Phase 1B-2）：封印后写入；对账围栏据此识别混版本/异注册表副本 */
+  registryHash: varchar({ length: 64 }),
+  /** 注册表摘要覆盖的模块名清单（后台声明模块 + 事件订阅者），与 registryHash 配对 */
+  registryModules: jsonb().$type<string[]>(),
+  /** 进入排空（停机收尾开始）的时间；正常运行为空 */
+  drainingAt: timestamptz(),
   metadata: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   ...timestampColumns(),
 }, (t) => [

@@ -13,6 +13,7 @@ import {
   assertExecutesJobs, getBoss, getBossOrNull, schedulerExecutesJobs,
   systemQueueWorkers, systemRecurringJobs, type SystemSchedulerQueueMetrics,
 } from './state';
+import { shouldRunSchedulerReconcile } from './reconcile-gate';
 
 // ─── 调度队列：业务定时任务与系统周期任务各占一条 stately 队列 ──────────────────
 // pg-boss 的 work() 每调用一次就多一个轮询 worker，队列参数只在建队列时生效。
@@ -352,6 +353,8 @@ export async function gcDeadNodeQueues(): Promise<number> {
  */
 export async function reconcileSchedulerQueues(): Promise<void> {
   assertExecutesJobs('队列对账');
+  // 对账围栏：混版本/异注册表/非 leader 时跳过（删除未声明队列属破坏性操作，见 reconcile-gate.ts）
+  if (!await shouldRunSchedulerReconcile('队列对账')) return;
   const b = getBoss();
   const declared = declaredQueueNames();
   const queues = await b.getQueues();

@@ -22,6 +22,7 @@ import {
   ensuredScheduledQueues, localNodeQueueOptions, localNodeQueues, pruneSchedules, resetQueueDepthCache,
   scheduledQueueWorkerIds, scheduledSendOptions,
 } from './queues';
+import { shouldRunSchedulerReconcile } from './reconcile-gate';
 import {
   assertExecutesJobs, getBoss, getBossOrNull, getRecentSchedulerWarnings, getWipByQueue,
   ledgerWorkers, recordSchedulerWarning, refreshSchedulerHealth, schedulerExecutesJobs,
@@ -506,6 +507,8 @@ async function purgeOrphanCronJobs(): Promise<void> {
   const known = [...handlerRegistry.keys()];
   // 注册表为空说明 handler 模块尚未加载完成，此时对账会误删全部任务
   if (known.length === 0) return;
+  // 对账围栏：混版本/异注册表/非 leader 时跳过破坏性删除（见 reconcile-gate.ts）
+  if (!await shouldRunSchedulerReconcile('定时任务对账')) return;
   const orphans = await db.delete(cronJobs)
     .where(notInArray(cronJobs.handler, known))
     .returning({ id: cronJobs.id, name: cronJobs.name, handler: cronJobs.handler });

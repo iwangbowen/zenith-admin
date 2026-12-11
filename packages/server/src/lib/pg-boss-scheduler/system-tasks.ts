@@ -11,6 +11,7 @@ import { dispatchAlertChannels } from '../alert-dispatch';
 import { formatDateTime } from '../datetime';
 import { captureException } from '../error-tracking/reporter';
 import logger from '../logger';
+import { getRegistryDigest } from '../registry-digest';
 import { withAsyncSpan } from '../telemetry-context';
 import {
   getBossOrNull, getRecentSchedulerWarnings, getRunningJobCount, getWipByQueue, limitText,
@@ -52,6 +53,9 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
     registeredTaskCount: registeredSystemTaskCount(),
     runningJobCount: getRunningJobCount(),
     active,
+    // 注册表摘要随心跳上报（封印前为 null）：对账围栏据此识别异注册表副本
+    registryHash: getRegistryDigest().hash,
+    registryModules: getRegistryDigest().modules,
     metadata,
   }).onConflictDoUpdate({
     target: systemSchedulerNodes.nodeId,
@@ -65,6 +69,8 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
       registeredTaskCount: registeredSystemTaskCount(),
       runningJobCount: getRunningJobCount(),
       active,
+      registryHash: getRegistryDigest().hash,
+      registryModules: getRegistryDigest().modules,
       metadata,
       updatedAt: now,
     },

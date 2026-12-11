@@ -14,6 +14,7 @@ import {
   SYSTEM_RECURRING_QUEUE, cancelQueuedJobs, ensureScheduledQueue, ensureScheduledWorker,
   reconcileSchedulerQueues, scheduledSendOptions,
 } from './queues';
+import { shouldRunSchedulerReconcile } from './reconcile-gate';
 import {
   assertExecutesJobs, getBoss, ledgerWorkers, normalizeSystemTaskPolicy, schedulerExecutesJobs,
   schedulerNodeHostname, schedulerNodeId, schedulerNodePid, systemQueueWorkers,
@@ -263,6 +264,8 @@ export async function purgeOrphanSystemTasks(): Promise<void> {
   const known = [...systemRecurringJobs.keys(), ...systemQueueWorkers.keys()];
   // 一个任务都没注册说明注册流程异常中断，此时对账会误删全部配置
   if (known.length === 0) return;
+  // 对账围栏：混版本/异注册表/非 leader 时跳过破坏性删除（见 reconcile-gate.ts）
+  if (!await shouldRunSchedulerReconcile('系统任务对账')) return;
   const orphans = await db.delete(systemSchedulerTaskConfigs)
     .where(notInArray(systemSchedulerTaskConfigs.taskName, known))
     .returning({ taskName: systemSchedulerTaskConfigs.taskName });
