@@ -117,7 +117,7 @@ export async function submitMyOAuth2ClientForReview(id: number) {
     recipients: reviewers.map((reviewer) => ({ type: 'user', id: reviewer.userId })),
     vars: { appName: updated.name },
     tenantId: null,
-    link: '/open-platform/apps',
+    link: '/system/oauth2-apps',
   }).catch((err) => logger.error('[developer-apps] reviewer notification failed', { appId: id, err }));
   return getOAuth2Client(id);
 }
