@@ -87,10 +87,21 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('*'),
   /**
    * 业务连接池上限（postgres-js `max`）。HTTP、WebSocket、任务 worker、事件订阅、指标采样与 CMS SSR 同进程共用这一个池，
-   * 列表接口 count + rows 并行即占 2 连接，仪表盘 / 统计类接口扇出更多；pg-boss（≈10）与 Mastra（10 + 5）另有独立池，
-   * 单实例对 PG 的连接总量 ≈ 本值 + 25，多实例部署须与 PG `max_connections` 核对（见 docs/guide/deployment.md）
+   * 列表接口 count + rows 并行即占 2 连接，仪表盘 / 统计类接口扇出更多；pg-boss 与 Mastra 另有独立池（上限均显式配置），
+   * 单进程连接总量由 lib/db-budget.ts 按角色汇总并在启动时对照 PG_MAX_CONNECTIONS 校验，多实例部署须核对副本数 × 单进程总量
    */
   DATABASE_MAX_CONNECTIONS: z.coerce.number().int().positive().default(20),
+  /** PostgreSQL `max_connections` 的声明值（部署侧核对项）：连接预算校验以它为分母，缺省按 PG 默认 100 计 */
+  PG_MAX_CONNECTIONS: z.coerce.number().int().positive().default(100),
+  /** pg-boss 执行端（worker 角色）连接池上限：显式声明，禁止依赖 pg-boss 内置默认 */
+  PGBOSS_WORKER_MAX_CONNECTIONS: z.coerce.number().int().positive().default(6),
+  /** Mastra 主存储池上限（与 `lib/mastra/index.ts` 的 PostgresStoreVNext `max` 对齐，单一来源） */
+  MASTRA_STORAGE_MAX_CONNECTIONS: z.coerce.number().int().positive().default(10),
+  /** Mastra 向量池上限（与 `lib/mastra/index.ts` 的 PgVector `max` 对齐，单一来源） */
+  MASTRA_VECTOR_MAX_CONNECTIONS: z.coerce.number().int().positive().default(5),
+  /** Mastra observability 池预算配额：该池由 @mastra/pg 以 connectionString 内部建池、当前版本不可直接设 max，
+   *  这里只登记预算配额供连接总量校验（升级 @mastra/pg 后须复核其默认池大小） */
+  MASTRA_OBSERVABILITY_MAX_CONNECTIONS: z.coerce.number().int().positive().default(20),
   DATABASE_IDLE_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(20),
   DATABASE_CONNECT_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(10),
   DATABASE_SSL: envBool(false),
@@ -109,8 +120,20 @@ const envSchema = z.object({
   /** License 验签公钥（base64 SPKI DER，Ed25519）。留空时使用内置测试公钥（仅限非生产评估） */
   LICENSE_ISSUER_PUBLIC_KEY: z.string().default(''),
   SERVER_TIMING_ENABLED: envBool(false),
+  /**
+   * 请求体上限 / 请求超时：显式配置优先（含 0 = 不挂载，仅建议开发期）；
+   * 未配置（0）时非开发环境自动取安全默认（body 10MiB、timeout 30s），开发环境不挂载。
+   * 需要无上限的部署须显式 REQUEST_LIMITS_DISABLED=true 并自担风险。
+   */
   REQUEST_BODY_LIMIT: z.coerce.number().int().min(0).default(0),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().min(0).default(0),
+  REQUEST_LIMITS_DISABLED: envBool(false),
+  /** /metrics 的 Bearer Token：设置后 /metrics 要求 `Authorization: Bearer <token>`；为空仅在非生产放行，生产启动告警 */
+  METRICS_TOKEN: z.string().default(''),
+  /** 生产环境是否公开 OpenAPI 文档（/api/openapi.json 与 /api/docs）：默认关闭，非生产与测试不受影响 */
+  OPENAPI_PUBLIC: envBool(false),
+  /** /api/mastra/* 允许携带凭据的 Origin 白名单（逗号分隔）；为空时仅开发匿名模式反射 localhost */
+  MASTRA_ALLOWED_ORIGINS: z.string().default(''),
   /**
    * 分片上传本地暂存根目录（local / kodo / sftp 存储走「本地暂存后合并」路径时使用），
    * 留空为 `storage/tmp/uploads`。多实例部署时该目录必须是各实例共享的卷，否则同一会话的分片会落在不同节点
@@ -392,6 +415,12 @@ export const config = {
     idleTimeoutSeconds: env.DATABASE_IDLE_TIMEOUT_SECONDS,
     connectTimeoutSeconds: env.DATABASE_CONNECT_TIMEOUT_SECONDS,
     ssl: env.DATABASE_SSL,
+    /** PostgreSQL max_connections 声明值（连接预算分母） */
+    pgMaxConnections: env.PG_MAX_CONNECTIONS,
+    pgbossWorkerMaxConnections: env.PGBOSS_WORKER_MAX_CONNECTIONS,
+    mastraStorageMaxConnections: env.MASTRA_STORAGE_MAX_CONNECTIONS,
+    mastraVectorMaxConnections: env.MASTRA_VECTOR_MAX_CONNECTIONS,
+    mastraObservabilityMaxConnections: env.MASTRA_OBSERVABILITY_MAX_CONNECTIONS,
   },
   settings: {
     cacheTtlMs: env.SETTINGS_CACHE_TTL_MS,
@@ -404,8 +433,17 @@ export const config = {
   licenseMode: env.LICENSE_MODE,
   licenseIssuerPublicKey: env.LICENSE_ISSUER_PUBLIC_KEY,
   serverTimingEnabled: env.SERVER_TIMING_ENABLED,
-  requestBodyLimit: env.REQUEST_BODY_LIMIT,
-  requestTimeoutMs: env.REQUEST_TIMEOUT_MS,
+  /**
+   * 请求体上限（字节）：显式配置优先；为 0 时开发环境不挂载、非开发环境取 10MiB 安全默认；
+   * REQUEST_LIMITS_DISABLED=true 时强制不挂载（0）。上传域在 app-core 按前缀排除，另受上传设置约束。
+   */
+  requestBodyLimit: env.REQUEST_LIMITS_DISABLED ? 0 : env.REQUEST_BODY_LIMIT > 0 ? env.REQUEST_BODY_LIMIT : DEV ? 0 : 10 * 1024 * 1024,
+  /** 请求超时（毫秒）：显式配置优先；为 0 时开发环境不挂载、非开发环境取 30s 安全默认（长耗时路由在 app-core 排除） */
+  requestTimeoutMs: env.REQUEST_LIMITS_DISABLED ? 0 : env.REQUEST_TIMEOUT_MS > 0 ? env.REQUEST_TIMEOUT_MS : DEV ? 0 : 30_000,
+  /** /metrics Bearer Token（为空见 app-core 的生产告警逻辑） */
+  metricsToken: env.METRICS_TOKEN,
+  /** 是否公开 OpenAPI 文档端点（非生产恒公开；生产默认关闭） */
+  openApiPublic: process.env.NODE_ENV !== 'production' || env.OPENAPI_PUBLIC,
   /** 分片上传本地暂存根目录（绝对路径） */
   uploadTempDir: env.UPLOAD_TEMP_DIR.trim() ? path.resolve(env.UPLOAD_TEMP_DIR.trim()) : path.resolve(process.cwd(), 'storage/tmp/uploads'),
   /** 本地磁盘型存储已挂载为各进程共享卷（见 STORAGE_SHARED） */
@@ -419,6 +457,8 @@ export const config = {
     streamIdleTimeoutMs: env.AI_STREAM_IDLE_TIMEOUT_MS,
     /** 开发环境放开 /api/mastra 鉴权;生产(NODE_ENV=production)强制忽略 */
     mastraStudioAllowAnonymous: env.MASTRA_STUDIO_ALLOW_ANONYMOUS === 'true' && process.env.NODE_ENV !== 'production',
+    /** /api/mastra/* 允许携带凭据的 Origin 白名单 */
+    mastraAllowedOrigins: env.MASTRA_ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
   },
   report: {
     outboundPrivateAllowlist: env.REPORT_OUTBOUND_PRIVATE_ALLOWLIST.split(',').map(s => s.trim()).filter(Boolean),

@@ -105,9 +105,21 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   app.use('*', htmlSecurityHeadersMiddleware);
   // allowMethods 使用 hono 官方默认值（含 PATCH/QUERY），避免显式列表遗漏导致跨域预检失败；
   // allowHeaders 留空 = 反射预检请求头（hono 默认），兼容携带自定义头的客户端。
-  // Mastra Studio 的请求带 credentials:'include'，通配符 '*' 对凭据模式无效
-  // → /api/mastra 单独反射请求 Origin 并允许凭据（该域鉴权走 Bearer + 权限,不依赖 Cookie）
-  app.use('/api/mastra/*', cors({ origin: (origin) => origin, credentials: true, exposeHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Zenith-Error'] }));
+  // Mastra Studio 的请求带 credentials:'include'，通配符 '*' 对凭据模式无效。
+  // 凭据反射仅限 MASTRA_ALLOWED_ORIGINS 白名单（该域鉴权走 Bearer + 权限，不依赖 Cookie）；
+  // 开发匿名模式（MASTRA_STUDIO_ALLOW_ANONYMOUS，仅 dev）额外放行 localhost 来源便于本地调试 Studio。
+  // 未命中白名单时不反射请求 Origin（返回空），浏览器将拦截凭据模式跨域读取。
+  const mastraAllowedOrigins = config.ai.mastraAllowedOrigins;
+  app.use('/api/mastra/*', cors({
+    origin: (origin) => {
+      if (!origin) return mastraAllowedOrigins[0] ?? '';
+      if (mastraAllowedOrigins.includes(origin)) return origin;
+      if (config.ai.mastraStudioAllowAnonymous && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+      return mastraAllowedOrigins[0] ?? '';
+    },
+    credentials: true,
+    exposeHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Zenith-Error'],
+  }));
   app.use('*', except(
     (c) => c.req.path.startsWith('/api/mastra'),
     cors({ origin: config.corsOrigin, exposeHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'X-Zenith-Error'] }),
@@ -145,15 +157,21 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     }
     await next();
   });
-  // 原文缓存和详细日志读取请求体之前先执行全局大小限制。
-  // config.requestBodyLimit === 0 时不挂载，使用运行时默认
+  // 原文缓存和详细日志读取请求体之前先执行全局大小限制（在读取请求体之前拦截）。
+  // config.requestBodyLimit 由 config.ts 解析：显式配置优先，非开发环境未配置时取 10MiB 安全默认。
+  // 上传域（files/drive/日志下载等 multipart 大文件路径）不套全局上限，由各自上传设置与分片上限约束
+  // （见 TIMEOUT_EXCLUDE_PREFIXES 同口径的排除清单）。
   if (config.requestBodyLimit > 0) {
+    const BODY_LIMIT_EXCLUDE_PREFIXES = ['/api/ws', '/api/files', '/api/drive', '/api/db-admin', '/api/log-files', '/api/log-viewer', '/api/monitor/stream', '/api/public/app-releases', '/api/app-releases'];
     app.use(
       '*',
-      bodyLimit({
-        maxSize: config.requestBodyLimit,
-        onError: (c) => c.json(errBody('请求体超出大小限制', 413), 413),
-      }),
+      except(
+        (c) => BODY_LIMIT_EXCLUDE_PREFIXES.some((p) => c.req.path.startsWith(p)),
+        bodyLimit({
+          maxSize: config.requestBodyLimit,
+          onError: (c) => c.json(errBody('请求体超出大小限制', 413), 413),
+        }),
+      ),
     );
   }
   app.use('/api/public/workflow/*', captureRawBody);
@@ -232,7 +250,17 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     return mastraApiProxy(c.req.raw);
   });
 
-  app.get('/metrics', printMetrics);
+  // /metrics 含进程/DB/Redis/WS 内部指标：设置 METRICS_TOKEN 后要求 Bearer Token；
+  // 生产未设置 Token 时启动即告警（应经内网/反代限制来源，而不是靠裸奔）
+  if (process.env.NODE_ENV === 'production' && !config.metricsToken) {
+    logger.warn('[metrics] 生产环境未设置 METRICS_TOKEN，/metrics 将无鉴权暴露；请设置 Token 或在反代层限制来源');
+  }
+  app.get('/metrics', (c, next) => {
+    if (config.metricsToken && c.req.header('authorization') !== `Bearer ${config.metricsToken}`) {
+      return c.json(errBody('Unauthorized', 401), 401);
+    }
+    return next();
+  }, printMetrics);
 
   // API 文档（无需认证）
   app.openAPIRegistry.registerComponent('securitySchemes', 'BearerAuth', {
@@ -263,7 +291,10 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   // 生成一次后进程内缓存（含 gzip 预压缩字节）；预热由 bootstrap/openapi-warmup.ts
   // 在 worker 线程完成，预热完成前的首个请求走懒生成兜底。
   const buildOpenApiDocJson = () => JSON.stringify(app.getOpenAPI31Document(openApiDocConfig));
+  // 文档端点：非生产（开发/测试）恒开；生产默认关闭（OPENAPI_PUBLIC=true 显式开启），避免全量契约裸奔
+  const openApiExposed = config.openApiPublic;
   app.get('/api/openapi.json', (c) => {
+    if (!openApiExposed) return c.json(errBody('接口不存在', 404), 404);
     let doc = docCache.get();
     if (!doc) {
       docCache.set(buildOpenApiDocJson());
@@ -278,6 +309,7 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     }
     return c.body(doc.json, 200, { 'Content-Type': 'application/json; charset=utf-8' });
   });
+  app.use('/api/docs', (c, next) => (openApiExposed ? next() : c.json(errBody('接口不存在', 404), 404)));
   app.get('/api/docs', swaggerUI({ url: '/api/openapi.json' }));
 
   // ─── 兜底挂载：必须晚于全部 API 路由与文档路由 ───────────────────────────

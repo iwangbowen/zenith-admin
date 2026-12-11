@@ -68,6 +68,8 @@ const healthRoute = defineContractRoute(healthContract.check, {
   middleware: [],
   handler: async (c) => {
     const checks: Record<string, HealthCheckResult> = await checkInfraHealth();
+    // 后台作业声明未就绪（application=error）时此处必须可见，不能只靠 readyz 为 503
+    checks.application = isApplicationStartupReady() ? 'ok' : 'error';
     if (config.roles.api) {
       // 跨进程 WS 推送订阅未建立：其他进程（worker / 别的 api 副本）产生的推送到不了本进程的连接
       checks.wsFanout = wsFanoutState() === 'subscribed' ? 'ok' : 'degraded';

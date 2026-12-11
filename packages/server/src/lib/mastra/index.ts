@@ -42,7 +42,9 @@ export function getMastraStorage(): Promise<PostgresStore> {
       id: 'zenith-mastra-storage',
       connectionString: config.databaseUrl,
       schemaName: MASTRA_SCHEMA,
-      max: 10,
+      // 池上限单一来源为 config（纳入连接预算）；observability 池由 @mastra/pg 内部建池不可设 max，
+      // 其配额登记在 config.database.mastraObservabilityMaxConnections 供预算校验
+      max: config.database.mastraStorageMaxConnections,
       observability: { connectionString: config.databaseUrl },
     });
     await store.init();
@@ -62,7 +64,7 @@ export function getMastraVector(): Promise<PgVector> {
       id: 'zenith-mastra-vector',
       connectionString: config.databaseUrl,
       schemaName: MASTRA_SCHEMA,
-      max: 5,
+      max: config.database.mastraVectorMaxConnections,
     });
   })();
   return vectorPromise;

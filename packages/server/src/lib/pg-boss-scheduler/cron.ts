@@ -450,8 +450,9 @@ export async function initCronScheduler(): Promise<void> {
     supervise: executes,
     superviseIntervalSeconds: 30,
     schedule: executes,
-    // 只发不执行的实例只需要极少的连接：send / schedule 都是单条 SQL
-    ...(executes ? {} : { max: 2 }),
+    // 连接池上限显式声明（禁止依赖 pg-boss 默认）：只发不执行的实例 send/schedule 都是单条 SQL；
+    // 执行端取 PGBOSS_WORKER_MAX_CONNECTIONS，纳入 lib/db-budget.ts 的总量校验
+    max: executes ? config.database.pgbossWorkerMaxConnections : 2,
     // 运维警告落到 pgboss 自己的表里保留 7 天，多实例可回溯；实时信号仍走 warning 事件
     persistWarnings: true,
     warningRetentionDays: 7,
