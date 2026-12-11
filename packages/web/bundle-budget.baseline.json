@@ -39,7 +39,24 @@
       "maxTotalJsMB": 22
     }
   },
-  "exceptions": [],
+  "exceptions": [
+    {
+      "metric": "index.html.maxCriticalGzKB",
+      "value": 321,
+      "owner": "@frontend",
+      "reason": "Phase3 WS 可靠投递客户端逻辑(hello/ack/游标)使关键路径 +0.3KB gz，待后续拆分偿还",
+      "expires": "2027-01-12",
+      "tracking": "② Phase3 WS reliable client"
+    },
+    {
+      "metric": "index.html.authenticatedFirstScreen.maxGzKB",
+      "value": 996,
+      "owner": "@frontend",
+      "reason": "同上，与关键路径例外同源",
+      "expires": "2027-01-12",
+      "tracking": "② Phase3 WS reliable client"
+    }
+  ],
   "history": [
     {
       "at": "2026-12-11T15:05:19.339Z",
