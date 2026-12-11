@@ -70,6 +70,24 @@ function buildWebSocketTarget(): { url: string; protocols: string[] } | null {
   return { url: `${wsBase}/api/ws`, protocols: wsAuthProtocols(token) };
 }
 
+/**
+ * 可靠投递已处理游标（② Phase 3）：按 token 前缀分键存 localStorage，
+ * 重连 hello 时上报服务端补投未 ack 行；ack 后推进游标。token 刷新后前缀变化，
+ * 游标回落 0 → 已 ack 行服务端已删不会重投，未 ack 行正确补投。
+ */
+const WS_ACK_KEY_PREFIX = 'zenith:ws:lastAcked:';
+function ackStorageKey(): string {
+  return WS_ACK_KEY_PREFIX + (localStorage.getItem(TOKEN_KEY) ?? '').slice(0, 16);
+}
+function readLastAckedId(): number {
+  try { return Number(localStorage.getItem(ackStorageKey())) || 0; } catch { return 0; }
+}
+function rememberAckedId(id: number): void {
+  try {
+    if (id > readLastAckedId()) localStorage.setItem(ackStorageKey(), String(id));
+  } catch { /* 存储不可用时游标退化为每次全量补投，服务端删行后自然收敛 */ }
+}
+
 function notifyListeners(message: WsMessage) {
   if (message.type === 'maintenance:changed') globalThis.dispatchEvent(new Event('maintenance:enabled'));
   for (const listener of listeners) {
@@ -96,6 +114,8 @@ function connectSharedSocket() {
     if (sharedSocket !== ws) return;
     reconnectRetries = 0;
     notifyStatus(true);
+    // 可靠投递补投：上报已处理游标，服务端把未 ack 的 business 消息按序重放（at-least-once）
+    try { ws.send(JSON.stringify({ type: 'hello', lastAckedId: readLastAckedId() })); } catch { /* 发送失败由下一次重连补投 */ }
     // 启动心跳：定时发 ping，等待服务端 pong
     heartbeatTimer = setInterval(() => {
       if (sharedSocket?.readyState !== WebSocket.OPEN) return;
@@ -122,6 +142,17 @@ function connectSharedSocket() {
       if (raw?.type === 'pong') {
         clearTimeout(pongTimeoutTimer);
         pongTimeoutTimer = undefined;
+        return;
+      }
+      // 可靠投递帧：解包后按原帧分发，处理完回 ack（服务端删行）；重复投递由各业务处理器按业务键去重
+      if (raw?.type === '__reliable') {
+        const frame = raw as unknown as { id: number; message: WsMessage };
+        try {
+          notifyListeners(frame.message);
+        } finally {
+          rememberAckedId(frame.id);
+          try { ws.send(JSON.stringify({ type: '__ack', id: frame.id })); } catch { /* ack 失败靠重连补投兜底 */ }
+        }
         return;
       }
       const msg = raw as WsMessage;

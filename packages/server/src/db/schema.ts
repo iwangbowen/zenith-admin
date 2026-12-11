@@ -65,3 +65,4 @@ export * from './schema/cms-delivery';
 export * from './schema/cms-content-collections';
 export * from './schema/numbering';
 export * from './schema/event-outbox';
+export * from './schema/ws-outbox';

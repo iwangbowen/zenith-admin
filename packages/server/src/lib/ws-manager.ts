@@ -287,6 +287,14 @@ export function incWsRecv(ws: WSContext, data?: unknown, accepted = true, parseF
   );
 }
 
+/** 向单条连接发送任意帧对象（可靠投递重放等控制面帧用；业务帧走 sendToUser 系列） */
+export function sendRawToSocket(ws: WSContext, message: unknown): void {
+  const data = JSON.stringify(message);
+  const meta = connections.get(ws);
+  const type = (message as { type?: unknown } | null)?.type;
+  recordWsMessage(meta, 'outbound', typeof type === 'string' ? type : 'unknown', Buffer.byteLength(data, 'utf8'), trySend(ws, data));
+}
+
 export function sendWsControl(ws: WSContext, message: { type: string }): void {
   const data = JSON.stringify(message);
   const meta = connections.get(ws);

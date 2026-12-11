@@ -3,6 +3,7 @@ import { eq, and, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { chatMessages } from '../../db/schema';
 import { scheduleSendToUsers } from '../../lib/ws-manager';
+import { scheduleSendToUsersReliable } from '../../lib/ws-outbox';
 import { httpGet } from '../../lib/http-client';
 import { HTTPException } from 'hono/http-exception';
 import type { ChatLinkPreview, ChatMessage, ChatMessageExtra, ChatMessageType } from '@zenith/shared/chat';
@@ -240,7 +241,7 @@ export async function postBotMessage(
   ]);
 
   const msg = mapChatMessage(row, sender);
-  scheduleSendToUsers(members, { type: 'chat:message', payload: msg });
+  scheduleSendToUsersReliable(members, { type: 'chat:message', payload: msg });
   return msg;
 }
 

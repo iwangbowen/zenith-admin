@@ -10,7 +10,7 @@ import { db } from '../../../db';
 import { inAppMessages, members, users } from '../../../db/schema';
 import { createMemberNotification } from '../../../services/member/member-notifications.service';
 import { formatDateTime } from '../../datetime';
-import { scheduleSendToUsers } from '../../ws-manager';
+import { scheduleSendToUsersReliable } from '../../ws-outbox';
 import { exactTenantCondition } from '../../tenant';
 import type { DeliveryContext, DeliveryResult, NotificationChannelAdapter } from '../types';
 
@@ -87,7 +87,7 @@ export const inAppAdapter: NotificationChannelAdapter = {
     // 命中幂等键时不产生新消息，也就没有必要再推一次 WebSocket
     if (!inserted) return {};
 
-    scheduleSendToUsers([{ userId }], {
+    scheduleSendToUsersReliable([{ userId }], {
       type: 'in-app-message:new',
       payload: {
         id: inserted.id,

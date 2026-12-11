@@ -8,6 +8,8 @@ vi.mock('../../../db', () => ({ db: {
   transaction: mocks.transaction,
 } }));
 vi.mock('../../ws-manager', () => ({ scheduleSendToUsers: mocks.push }));
+// 可靠投递层隔离：委托到同一 push mock，断言面不变
+vi.mock('../../ws-outbox', () => ({ scheduleSendToUsersReliable: (members: unknown, message: unknown) => mocks.push(members, message) }));
 vi.mock('../../../services/member/member-notifications.service', () => ({ createMemberNotification: mocks.memberInbox }));
 import { inAppAdapter } from './inapp.adapter';
 

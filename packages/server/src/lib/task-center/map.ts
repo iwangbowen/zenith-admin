@@ -2,6 +2,8 @@ import { isAsyncTaskTerminal, type AsyncTask, type AsyncTaskItem } from '@zenith
 import type { AsyncTaskRow, asyncTaskItems } from '../../db/schema';
 import { formatNullableDateTime, formatTimestamps } from '../datetime';
 import { sendToUser } from '../ws-manager';
+import { sendToUserReliable } from '../ws-outbox';
+import logger from '../logger';
 import { getTaskTypeMeta } from './registry';
 
 type AsyncTaskRowWithCreator = AsyncTaskRow & {
@@ -70,5 +72,11 @@ export function pushTaskProgress(row: AsyncTaskRowWithCreator, opts?: { force?: 
   if (!force && now - (lastPushAt.get(row.id) ?? 0) < PUSH_THROTTLE_MS) return;
   if (terminal) lastPushAt.delete(row.id);
   else lastPushAt.set(row.id, now);
-  sendToUser(row.createdBy, { type: 'task:changed', payload: { stateChanged: force } });
+  if (terminal) {
+    // 终态是用户必须感知的一次性事件：落可靠发件箱，断线重连补投（进度 tick 仍走直推）
+    void sendToUserReliable(row.createdBy, { type: 'task:changed', payload: { stateChanged: true } })
+      .catch((err) => logger.warn('[task-center] 终态可靠投递失败，回退直推', err));
+  } else {
+    sendToUser(row.createdBy, { type: 'task:changed', payload: { stateChanged: force } });
+  }
 }

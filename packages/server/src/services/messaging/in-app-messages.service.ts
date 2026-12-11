@@ -14,6 +14,7 @@ import { buildListResult } from '../../lib/list-query';
 import { currentUser } from '../../lib/context';
 import { renderTemplate } from '../../lib/sms-sender';
 import { scheduleSendPerUser, scheduleSendToUsers } from '../../lib/ws-manager';
+import { scheduleSendPerUserReliable } from '../../lib/ws-outbox';
 import type { SendInAppInput, inAppMessageContract } from '@zenith/shared/messaging';
 import { notificationEventKeysInGroup } from '@zenith/shared/messaging';
 import type { QueryOutputOf } from '@zenith/shared/core';
@@ -348,7 +349,7 @@ async function writeInApp(input: SendInAppInput, { senderId, tenantId }: InAppSe
   });
 
   // 提交后才派发。载荷对应已持久化的消息，收件方可直接更新铃铛缓存。
-  scheduleSendPerUser(inserted.map((row) => ({
+  scheduleSendPerUserReliable(inserted.map((row) => ({
     userId: row.userId,
     message: {
       type: 'in-app-message:new',

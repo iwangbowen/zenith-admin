@@ -23,6 +23,14 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../../db', () => ({ db: { select: mocks.select, insert: mocks.insert, update: mocks.update, query: mocks.query } }));
 vi.mock('../../lib/ws-manager', () => ({ scheduleSendToUsers: mocks.scheduleSendToUsers, sendToUser: vi.fn() }));
+// 可靠投递层在本用例隔离：委托到既有 scheduleSendToUsers mock，断言面不变（落库/重放由 ws-outbox 自身测试覆盖）
+vi.mock('../../lib/ws-outbox', () => ({
+  scheduleSendToUsersReliable: (members: { userId: number }[], message: unknown) => mocks.scheduleSendToUsers(members, message),
+  scheduleSendPerUserReliable: (entries: Array<{ userId: number; message: unknown }>) => {
+    for (const e of entries) mocks.scheduleSendToUsers([{ userId: e.userId }], e.message);
+  },
+  sendToUserReliable: vi.fn(async () => 1),
+}));
 vi.mock('../../lib/context', () => ({ currentUser: () => ({ userId: 1, username: 'me', roles: [], tenantId: null }) }));
 
 import { forwardMessages } from './chat-messages.service';

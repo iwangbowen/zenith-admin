@@ -17,6 +17,7 @@ import { authenticateAdminWs } from '../../lib/ws-auth';
 import { maintenanceRealtimeAllowed } from '../../lib/maintenance-realtime';
 import { getClientIp } from '../../lib/request-helpers';
 import { registerConnection, removeConnection, sendToUser, sendWsControl, incWsRecv, isUserOnline } from '../../lib/ws-manager';
+import { ackWsDelivery, replayWsDeliveries } from '../../lib/ws-outbox';
 import { getCallConversation, joinRoom, leaveAllRooms, leaveRoom } from '../../lib/rtc-manager';
 import { getConversationMemberIds } from '../../lib/chat-member-cache';
 import type { RtcPeerInfo } from '@zenith/shared/chat';
@@ -37,6 +38,9 @@ const iceCandidate = z.object({
 
 const inboundFrameSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ping') }),
+  // 可靠投递（② Phase 3）：hello 触发按 lastAckedId 补投未 ack 行；__ack 确认已处理一条，服务端删行
+  z.object({ type: z.literal('hello'), lastAckedId: z.number().int().min(0).optional() }),
+  z.object({ type: z.literal('__ack'), id: positiveInt }),
   z.object({ type: z.literal('chat:typing'), payload: z.object({ conversationId: positiveInt }).passthrough() }),
   z.object({
     type: z.literal('rtc:invite'),
@@ -233,6 +237,14 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
           try {
             if (frame.type === 'ping') {
               sendWsControl(ws, { type: 'pong' });
+              return;
+            }
+            if (frame.type === 'hello') {
+              await replayWsDeliveries(ws, identity.payload.userId, frame.lastAckedId ?? 0);
+              return;
+            }
+            if (frame.type === '__ack') {
+              await ackWsDelivery(identity.payload.userId, frame.id);
               return;
             }
             if (!(await maintenanceRealtimeAllowed(identity.payload))) return;

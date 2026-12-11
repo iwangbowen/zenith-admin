@@ -4,6 +4,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
 import { chatConversations, chatConversationMembers, chatMessages, chatMessageFavorites, users } from '../../db/schema';
 import { scheduleSendToUsers } from '../../lib/ws-manager';
+import { scheduleSendToUsersReliable } from '../../lib/ws-outbox';
 import { currentUser } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
 import { requireRow } from '../../lib/db-assert';
@@ -132,7 +133,7 @@ export async function appendSystemMessage(
 
   const msg = mapChatMessage(row, null);
 
-  scheduleSendToUsers(members, { type: 'chat:message', payload: msg });
+  scheduleSendToUsersReliable(members, { type: 'chat:message', payload: msg });
 
   return msg;
 }
@@ -551,7 +552,7 @@ async function sendMessagesBulk(conversationId: number, inputs: InternalSendChat
 
   const messages = rows.map((row) => mapChatMessage(row, ctx.sender, [], null));
   const members = await listConversationMemberIds(conversationId);
-  for (const msg of messages) scheduleSendToUsers(members, { type: 'chat:message', payload: msg });
+  for (const msg of messages) scheduleSendToUsersReliable(members, { type: 'chat:message', payload: msg });
   return messages;
 }
 
@@ -573,7 +574,7 @@ export async function sendMessage(conversationId: number, input: InternalSendCha
   // 推送给会话内所有成员（含发送者——方便多端同步）
   const members = await listConversationMemberIds(conversationId);
 
-  scheduleSendToUsers(members, { type: 'chat:message', payload: msg });
+  scheduleSendToUsersReliable(members, { type: 'chat:message', payload: msg });
 
   return msg;
 }

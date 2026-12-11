@@ -358,6 +358,20 @@ export async function registerSystemTasks(): Promise<void> {
     },
   });
 
+  const { cleanupExpiredWsDeliveries } = await import('../lib/ws-outbox');
+  await registerSystemRecurringJob({
+    name: 'ws-outbox-cleanup',
+    title: 'WS 可靠投递过期清理',
+    module: '任务中心',
+    cronExpression: '*/10 * * * *',
+    description: '每 10 分钟删除超过保留期（3 天）仍未被客户端 ack 的 WS 可靠投递行，避免发件箱无限膨胀。',
+    allowManualRun: true,
+    run: async () => {
+      const cleaned = await cleanupExpiredWsDeliveries();
+      return cleaned > 0 ? `清理 ${cleaned} 条过期未 ack 投递` : '无过期投递';
+    },
+  });
+
   const { runTenantExpiryCheck } = await import('../services/identity/tenant-lifecycle.service');
   await registerSystemRecurringJob({
     name: 'tenant-expiry-check',
