@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   site: { id: 3, code: 'delivery', name: 'Delivery', staticMode: 'static', settings: {} },
   run: vi.fn(), blocked: vi.fn(), readStatic: vi.fn(), redisGet: vi.fn(), redisSet: vi.fn(), render: vi.fn(),
   audience: vi.fn(), viewer: undefined as MemberJwtPayload | undefined,
+  // 与真实 readCmsCacheEpoch 同构：代次:可见性:失效版本，测试可推进以模拟交付快照变化
+  cacheEpoch: '17:2:redis-epoch',
 }));
 vi.mock('../../db', () => ({ db: {} }));
 vi.mock('../../config', () => ({ config: { redis: { keyPrefix: 'test:' } } }));
@@ -34,7 +36,7 @@ vi.mock('../../services/cms/cms-static.service', () => ({
 vi.mock('../../services/cms/cms-telemetry-context', () => ({ withCmsTelemetryEnvironment: (_env: string, run: () => unknown) => run() }));
 vi.mock('../../services/cms/cms-pages.service', () => ({ resolveDynamicCmsPageForPath: state.audience }));
 vi.mock('../../services/cms/cms-site-publish-lock.service', () => ({ assertCmsPublishFence: vi.fn(), withCmsStaticWriteFence: vi.fn() }));
-vi.mock('../../services/cms/cms-cache.service', () => ({ readCmsCacheEpoch: async () => 'redis-epoch' }));
+vi.mock('../../services/cms/cms-cache.service', () => ({ readCmsCacheEpoch: async () => state.cacheEpoch }));
 vi.mock('../../lib/request-helpers', () => ({ getClientIp: () => '127.0.0.1' }));
 
 import { createCmsFrontendRoutes } from './frontend';
@@ -52,6 +54,7 @@ beforeEach(() => {
   state.blocked.mockResolvedValue(false);
   state.audience.mockResolvedValue(null);
   state.viewer = undefined;
+  state.cacheEpoch = '17:2:redis-epoch';
   state.readStatic.mockResolvedValue(null);
   state.redisGet.mockResolvedValue(null);
   state.redisSet.mockResolvedValue('OK');
@@ -123,6 +126,31 @@ describe('CMS public HTML delivery snapshot', () => {
     expect(await r1.text()).toContain('fresh content');
     expect(await r2.text()).toContain('fresh content');
     expect(state.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not coalesce renders across different delivery snapshots', async () => {
+    state.site.staticMode = 'dynamic';
+    let releaseFirst!: () => void;
+    state.render.mockImplementationOnce(() => new Promise((resolveRelease) => {
+      releaseFirst = () => resolveRelease({ status: 200, kind: 'home', html: stampCmsDeliveryMarkers(html, { ...captured }) });
+    }));
+    const app = createCmsFrontendRoutes();
+    const first = app.request('http://delivery.example/');
+    await vi.waitFor(() => expect(state.render).toHaveBeenCalledTimes(1));
+    // 同一代次内可见性 epoch 推进：第二请求的交付标记与缓存写回目标已不同，必须独立渲染
+    state.cacheEpoch = '17:3:redis-epoch';
+    state.run.mockImplementation((run: () => Promise<unknown>) => withCmsGenerationContext({ siteId: 3, ...captured, visibilityEpoch: 3 }, run));
+    const second = app.request('http://delivery.example/');
+    await vi.waitFor(() => expect(state.render).toHaveBeenCalledTimes(2));
+    releaseFirst();
+    const [r1, r2] = await Promise.all([first, second]);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(r1.headers.get('X-Cms-Visibility-Epoch')).toBe('2');
+    expect(r2.headers.get('X-Cms-Visibility-Epoch')).toBe('3');
+    expect(await readCmsDeliveryMarkers(await r1.text())).toEqual({ generationId: 17, releaseId: 8, visibilityEpoch: 2 });
+    expect(await readCmsDeliveryMarkers(await r2.text())).toEqual({ generationId: 17, releaseId: 8, visibilityEpoch: 3 });
+    expect(state.render).toHaveBeenCalledTimes(2);
   });
 
   it.each(['/', '/p/member-benefits/', '/benefits/index.html', '/__cms/delivery/benefits/'])('does not cache or revalidate a member audience at %s', async (path) => {

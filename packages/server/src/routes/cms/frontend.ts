@@ -41,8 +41,8 @@ const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8' } as const;
 
 /**
  * 进程内 single-flight（② Phase 2）：发布使 epoch 变化后同一路径的并发请求会同时回源渲染，
- * 合并为一次渲染可避免发布瞬间的 DB/CPU 踩踏。键含 generationId，不同代次不合并；
- * 会员/预览/动态页路径不进入合并（结果可能因人而异）。模块级在途表，终态自动清除。
+ * 合并为一次渲染可避免发布瞬间的 DB/CPU 踩踏。键含交付快照 epoch（代次+可见性+失效版本），
+ * 不同快照不合并；会员/预览/动态页路径不进入合并（结果可能因人而异）。模块级在途表，终态自动清除。
  */
 const inflightGenerations = new Map<string, Promise<unknown>>();
 function coalesceGeneration<T>(key: string | null, factory: () => Promise<T>): Promise<T> {
@@ -310,8 +310,9 @@ export function createCmsFrontendRoutes(): Hono {
    const renderStartedAt = new Date();
     const renderCacheEpoch = cacheEpoch;
     const templateOverride = isPreview ? (c.req.query('__template')?.trim() || null) : null;
+    // 复用 cacheEpoch（代次+可见性+失效版本）作为合并边界：快照不同则响应标记与缓存写回目标也不同，不能共享渲染结果。
     const renderFlightKey = !memberViewer && !dynamicPage && !isPreview
-      ? `render:${site.id}:${generation?.generationId ?? 'null'}:${sitePath}`
+      ? `render:${site.id}:${cacheEpoch}:${sitePath}`
       : null;
     const result = await coalesceGeneration(renderFlightKey, () => renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer }));
     if (dynamicPage || (result.status === 200 && result.dynamicAudience)) {
