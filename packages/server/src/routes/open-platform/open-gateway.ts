@@ -113,7 +113,7 @@ const userinfo = defineContractRoute(openGatewayContract.userinfo, {
 });
 
 // 规则中心统一求值（scope: rules:evaluate）
-// 只允许求值已发布的平台级资产；kind=list 需传 subjects（待检测主体值集合）
+// 按应用所属租户求值（租户级资产优先、平台级回退）；kind=list 需传 subjects（待检测主体值集合）
 const evaluateRule = defineContractRoute(openGatewayContract.evaluateRule, {
   middleware: [],
   handler: async (c) => {
@@ -128,7 +128,7 @@ const evaluateRule = defineContractRoute(openGatewayContract.evaluateRule, {
           caller: `open.${principal?.app.clientId ?? 'unknown'}`.slice(0, 64),
           mode: 'required',
           source: 'open',
-          tenantId: null,
+          tenantId: principal?.app.tenantId ?? null,
           subjects,
         },
       );
@@ -153,6 +153,7 @@ const createShortLink = defineContractRoute(openGatewayContract.createShortLink,
       const link = await createOpenShortLink(
         { targetUrl: body.targetUrl.trim(), code: body.code, title: body.title?.trim() || null, expiresAt: body.expiresAt?.trim() || null },
         principal?.app.name ?? principal?.app.clientId ?? 'unknown',
+        principal?.app.clientId,
       );
       return c.json(okBody({ code: link.code, shortUrl: link.shortUrl, targetUrl: link.targetUrl, expiresAt: link.expiresAt }), 200);
     } catch (err) {
@@ -169,12 +170,16 @@ const shortLinkStats = defineContractRoute(openGatewayContract.shortLinkStats, {
     if (!hasScope(c, CORE_ENDPOINT_SCOPES.shortLinkStats)) return c.json(scopeDenied(CORE_ENDPOINT_SCOPES.shortLinkStats), 403);
     const { code } = c.req.valid('param');
     const { days } = c.req.valid('query');
-    const { findShortLinkByCode } = await import('../../services/short-link/short-link.service');
-    const link = await findShortLinkByCode(code);
-    if (!link) return c.json(errBody('短链不存在', 404), 404);
+    const { buildShortUrl, getShortLinkRowByCode } = await import('../../services/short-link/short-link.service');
+    const link = await getShortLinkRowByCode(code);
+    // 归属隔离：开放应用创建的短链仅创建者可读统计，他应用按不存在处理（不泄露短链存在性）
+    const principal = c.get('openPrincipal');
+    if (!link || (link.creatorClientId && link.creatorClientId !== principal?.app.clientId)) {
+      return c.json(errBody('短链不存在', 404), 404);
+    }
     const { computeShortLinkStats } = await import('../../services/short-link/short-link-stats.service');
     const stats = await computeShortLinkStats(link.id, days);
-    return c.json(okBody({ code: link.code, shortUrl: link.shortUrl, totals: stats.totals, trend: stats.trend }), 200);
+    return c.json(okBody({ code: link.code, shortUrl: buildShortUrl(link.code), totals: stats.totals, trend: stats.trend }), 200);
   },
 });
 
@@ -196,7 +201,7 @@ export const OPEN_GATEWAY_ENDPOINTS: Array<{
     const operation = openGatewayContract[name];
     return { method: operation.method.toUpperCase(), path: operation.fullPath, summary: operation.summary, scope: CORE_ENDPOINT_SCOPES[name] };
   }),
-  ...OPEN_CMS_ENDPOINTS.map((item) => ({ ...item, scope: null })),
+  ...OPEN_CMS_ENDPOINTS,
   ...OPEN_IOT_ENDPOINTS,
   ...OPEN_PAYMENT_ENDPOINTS,
   ...OPEN_DRIVE_ENDPOINTS,

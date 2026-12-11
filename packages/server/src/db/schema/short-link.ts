@@ -35,6 +35,8 @@ export const shortLinks = pgTable('short_links', {
   bizType:      varchar({ length: 32 }).notNull().default('custom'),
   /** 来源业务标识（与 bizType 组合定位业务对象，幂等复用） */
   bizRef:       varchar({ length: 64 }),
+  /** 开放平台创建时的所属应用 client_id（统计读取的归属隔离依据；后台创建为 null） */
+  creatorClientId: varchar({ length: 64 }),
   remark:       remarkColumn(),
   /** 累计访问次数（不含爬虫，异步点击落库时递增，maxVisits 判定依据） */
   totalPv:      integer().notNull().default(0),
@@ -45,6 +47,7 @@ export const shortLinks = pgTable('short_links', {
 }, (t) => [
   index('idx_short_links_biz').on(t.bizType, t.bizRef),
   index('idx_short_links_tenant').on(t.tenantId),
+  index('idx_short_links_creator').on(t.creatorClientId),
 ]);
 
 export type ShortLinkRow = typeof shortLinks.$inferSelect;

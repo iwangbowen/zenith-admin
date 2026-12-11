@@ -11,7 +11,6 @@
  * 契约 DSL 不表达，保持 createRoute 声明。
  */
 import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-openapi';
-import { HTTPException } from 'hono/http-exception';
 import { oauth2AuthContract, oauth2IntrospectResponseSchema, oauth2TokenResponseSchema, oauth2UserInfoSchema } from '@zenith/shared/open-platform';
 import { OAuth2Error } from '../../lib/oauth2-error';
 import { defineContractRoute } from '../../lib/contract-route';
@@ -107,6 +106,7 @@ const token = defineOpenAPIRoute({
         refreshToken: body['refresh_token'] as string,
         clientId: body['client_id'] as string,
         clientSecret: body['client_secret'] as string | undefined,
+        scope: (body['scope'] as string | undefined) ?? undefined,
       });
       return c.json(result, 200);
     }
@@ -181,7 +181,7 @@ const userinfo = defineOpenAPIRoute({
   handler: async (c) => {
     const authHeader = c.req.header('Authorization') ?? '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!token) throw new HTTPException(401, { message: 'missing token' });
+    if (!token) throw new OAuth2Error('invalid_token');
     return c.json(await getUserInfoByToken(token), 200);
   },
 });

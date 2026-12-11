@@ -89,10 +89,13 @@ export async function executeOpenApiDebugRequest(
     if (value) responseHeaders[key] = value;
   }
 
+  // Authorization 是 5 分钟有效的调试令牌，回显给浏览器前脱敏（签名头与 nonce 已消费，无复用价值）
+  const displayHeaders = { ...headers };
+  if (displayHeaders.Authorization) displayHeaders.Authorization = 'Bearer ••••••••';
   return {
     requestUrl: url.toString(),
     method,
-    requestHeaders: headers,
+    requestHeaders: displayHeaders,
     stringToSign,
     statusCode: response.status,
     responseHeaders,

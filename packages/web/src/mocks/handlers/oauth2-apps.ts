@@ -11,6 +11,13 @@ import { mockResource } from '@/mocks/utils/resource';
 
 let nextId = 1;
 
+/** Demo 应用明文密钥台账：创建/轮换时登记，供签名验签 Mock 按真实算法代算（与 SDK 示例填写同一密钥可互验） */
+export const mockAppSecrets = new Map<string, string>([
+  ['a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'oas_demoapp1-secret'],
+  ['f0e1d2c3-b4a5-6789-0abc-de1234567891', 'oas_svcapp001-secret'],
+  ['sandbox-demo-developer-app', 'oas_demo-sandbox-secret'],
+]);
+
 export const mockOAuth2Clients: OAuth2Client[] = [
   {
     id: nextId++,
@@ -216,6 +223,7 @@ export const oauth2AppsHandlers = [
       updatedAt: now,
     };
     mockOAuth2Clients.push(newClient);
+    if (!body.isPublic) mockAppSecrets.set(clientId, clientSecret);
     const result: OAuth2ClientCreated = { ...newClient, clientSecret: body.isPublic ? '' : clientSecret };
     return ok(result, '创建成功');
   }),
@@ -241,6 +249,7 @@ export const oauth2AppsHandlers = [
   mock(oauth2ClientContract.regenerateSecret, ({ params, ok }) => {
     const found = requireItem(mockOAuth2Clients, params.id, '不存在', { status: 404 });
     const clientSecret = `oas_mock${randomHex(32)}`;
+    mockAppSecrets.set(found.clientId, clientSecret);
     found.clientSecretPrefix = `${clientSecret.slice(0, 10)}...`;
     found.previousSecretExpiresAt = '2026-07-16 10:00:00';
     return ok({ clientId: found.clientId, clientSecret, previousValidUntil: found.previousSecretExpiresAt }, 'secret 已重置');

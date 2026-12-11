@@ -14,7 +14,6 @@ import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { encryptField, decryptField } from '../../lib/encryption';
 import { httpPost, type HttpResponse } from '../../lib/http-client';
 import logger from '../../lib/logger';
-import { openEventBus, type OpenPlatformEvent } from '../../lib/open-event-bus';
 import { mapWithConcurrency, createConcurrencyLimiter } from '../../lib/concurrency';
 import { OPEN_WEBHOOK_SIGNATURE_HEADER, OPEN_WEBHOOK_RETRY_STAGES_MINUTES, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
 import type { CreateAppWebhookInput, UpdateAppWebhookInput } from '@zenith/shared/open-platform';
@@ -85,10 +84,14 @@ function isSensitiveWebhookEvent(eventType: string): boolean {
 }
 
 function assertCustomHeaders(headers: Record<string, string> | null | undefined): void {
-  for (const key of Object.keys(headers ?? {})) {
+  for (const [key, value] of Object.entries(headers ?? {})) {
     const normalized = key.trim().toLowerCase();
     if (normalized === 'content-type' || normalized.startsWith('x-zenith-')) {
       throw new HTTPException(400, { message: `自定义请求头不能覆盖保留头：${key}` });
+    }
+    // HTTP 头值仅允许可见 ASCII：非 ASCII 值会在投递时被底层客户端以 ByteString 错误拒绝并空耗重试阶梯
+    if (!/^[\t\x20-\x7e]*$/.test(value)) {
+      throw new HTTPException(400, { message: `自定义请求头值仅允许可见 ASCII 字符：${key}` });
     }
   }
 }
@@ -170,6 +173,25 @@ function sign(secret: string, timestamp: string, body: string): string {
 
 // ─── 映射 ─────────────────────────────────────────────────────────────────────
 
+const SECRET_MASK = '••••••••';
+const SENSITIVE_HEADER_PATTERN = /(authorization|api[_-]?key|secret|token|signature|password|passwd)/i;
+
+/** 自定义头中疑似凭据的值不回显明文；更新时以掩码原样回传表示「保持不变」（见 updateSubscription 合并） */
+function maskSensitiveHeaders(headers: Record<string, string> | null): Record<string, string> | null {
+  if (!headers) return null;
+  return Object.fromEntries(Object.entries(headers).map(([key, value]) => [key, SENSITIVE_HEADER_PATTERN.test(key) ? SECRET_MASK : value]));
+}
+
+function restoreMaskedHeaders(
+  incoming: Record<string, string>,
+  existing: Record<string, string> | null,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(incoming).map(([key, value]) => [
+    key,
+    value === SECRET_MASK && existing?.[key] !== undefined ? existing[key] : value,
+  ]));
+}
+
 export function mapSubscription(row: AppWebhookSubscriptionRow) {
   return {
     id: row.id,
@@ -179,7 +201,7 @@ export function mapSubscription(row: AppWebhookSubscriptionRow) {
     url: row.url,
     signMode: row.signMode as 'hmacSha256' | 'none',
     events: row.events ?? [],
-    headers: row.headers ?? null,
+    headers: maskSensitiveHeaders(row.headers ?? null),
     status: row.status,
     hasSecret: Boolean(row.secretEncrypted),
     secretMasked: row.secretEncrypted ? '••••••••' : null,
@@ -330,7 +352,8 @@ export async function updateSubscription(id: number, input: UpdateAppWebhookInpu
   const signMode = input.signMode ?? existing.signMode;
   const events = input.events ?? existing.events;
   assertDomainEvents(events, domain);
-  const headers = input.headers ?? existing.headers;
+  // 前端编辑会把掩码后的敏感头值原样回传：掩码表示保持库内原值，真实新值则替换；删掉的键即删除
+  const headers = input.headers ? restoreMaskedHeaders(input.headers, existing.headers ?? null) : existing.headers;
   const hasSecret = signMode === 'hmacSha256' && Boolean(existing.secretEncrypted);
   assertSubscriptionPolicy({ events, signMode, hasSecret, headers });
   const [row] = await db.update(appWebhookSubscriptions).set({
@@ -339,7 +362,7 @@ export async function updateSubscription(id: number, input: UpdateAppWebhookInpu
     signMode: input.signMode,
     ...(input.signMode === 'none' ? { secretEncrypted: null } : {}),
     events: input.events,
-    headers: input.headers,
+    headers,
     status: input.status,
     ...(input.status === 'enabled' ? { autoDisabledAt: null } : {}),
   }).where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(existing.tenantId ?? null, domain))).returning();
@@ -417,11 +440,25 @@ export async function testSubscription(id: number, domain: AppWebhookDomain = 'a
   return { deliveryId: delivery.id };
 }
 
-/** 手动重试一条投递 */
+/**
+ * 手动重试重置：阶梯计数归零并清除上轮响应残留、删除旧尝试记录，
+ * 否则已耗尽 5 档阶梯的投递再失败一次即被判终态，「重新投递」只给一次机会与按钮语义不符。
+ */
+const manualRetryReset = {
+  attempt: 0,
+  responseStatus: null,
+  responseBody: null,
+  durationMs: null,
+  errorMessage: null,
+  finishedAt: null,
+  nextRetryAt: null,
+};
+
+/** 手动重试一条投递（阶梯重置在认领事务内完成，认领失败不丢历史） */
 export async function retryDelivery(id: number, domain: AppWebhookDomain = 'all') {
   const row = await getExternalDeliveryRow(id, currentTenantId(), domain);
   if (row.status !== 'failed') throw new HTTPException(400, { message: '仅最终失败的投递可手动重试' });
-  const claimed = await dispatchDelivery(id, row.tenantId ?? null);
+  const claimed = await dispatchDelivery(id, row.tenantId ?? null, { resetAttempt: true });
   requireRow(claimed, '投递已被其他任务处理，请刷新后重试', 409);
   return { deliveryId: id };
 }
@@ -431,20 +468,26 @@ export async function scheduleBatchRetryDeliveries(ids: number[], domain: AppWeb
   requireRow(uniqueIds[0], '请选择投递记录', 400);
   if (uniqueIds.length > 100) throw new HTTPException(400, { message: '单次最多重试 100 条投递记录' });
   const tenantId = currentTenantId();
-  const rows = await db.update(appWebhookDeliveries)
-    .set({
-      status: 'retrying',
-      nextRetryAt: new Date(),
-      finishedAt: null,
-      errorMessage: null,
-    })
-    .where(and(
-      inArray(appWebhookDeliveries.id, uniqueIds),
-      eq(appWebhookDeliveries.status, 'failed'),
-      externalDeliveryScope(tenantId, domain),
-    ))
-    .returning({ id: appWebhookDeliveries.id });
-  return { scheduled: rows.length };
+  const scheduledIds = await db.transaction(async (tx) => {
+    const rows = await tx.update(appWebhookDeliveries)
+      .set({
+        ...manualRetryReset,
+        status: 'retrying',
+        nextRetryAt: new Date(),
+      })
+      .where(and(
+        inArray(appWebhookDeliveries.id, uniqueIds),
+        eq(appWebhookDeliveries.status, 'failed'),
+        externalDeliveryScope(tenantId, domain),
+      ))
+      .returning({ id: appWebhookDeliveries.id });
+    const scheduled = rows.map((row) => row.id);
+    if (scheduled.length > 0) {
+      await tx.delete(appWebhookAttempts).where(inArray(appWebhookAttempts.deliveryId, scheduled));
+    }
+    return scheduled;
+  });
+  return { scheduled: scheduledIds.length };
 }
 
 // ─── 内部：投递执行 ───────────────────────────────────────────────────────────
@@ -542,12 +585,15 @@ async function readResponseTextWithTimeout(response: HttpResponse): Promise<stri
   }
 }
 
-async function handleTerminalFailure(
+/**
+ * 按尝试计数连续失败：任一投递尝试失败（含将重试的中间次）都累加，成功清零；
+ * 达阈值即自动停用（不再等整条事件的重试阶梯耗尽）。测试事件不计数。
+ */
+async function noteSubscriptionAttemptFailure(
   sub: AppWebhookSubscriptionRow,
   delivery: AppWebhookDeliveryRow,
-  errorMessage: string,
-): Promise<void> {
-  if (delivery.eventType === 'app.test') return;
+): Promise<{ consecutiveFailures: number; autoDisabled: boolean } | null> {
+  if (delivery.eventType === 'app.test') return null;
 
   const [updated] = await db.update(appWebhookSubscriptions)
     .set({ consecutiveFailures: sql`${appWebhookSubscriptions.consecutiveFailures} + 1` })
@@ -559,7 +605,7 @@ async function handleTerminalFailure(
       consecutiveFailures: appWebhookSubscriptions.consecutiveFailures,
       status: appWebhookSubscriptions.status,
     });
-  if (!updated) return;
+  if (!updated) return null;
 
   const threshold = config.openPlatform.webhookAutoDisableFailures;
   const autoDisabled = updated.status === 'enabled' && updated.consecutiveFailures >= threshold;
@@ -571,8 +617,18 @@ async function handleTerminalFailure(
         exactTenantCondition(appWebhookSubscriptions.tenantId, delivery.tenantId ?? null),
       ));
   }
+  return { consecutiveFailures: updated.consecutiveFailures, autoDisabled };
+}
 
-  if (!sub.clientId) return;
+async function handleTerminalFailure(
+  sub: AppWebhookSubscriptionRow,
+  delivery: AppWebhookDeliveryRow,
+  errorMessage: string,
+  failureInfo: { consecutiveFailures: number; autoDisabled: boolean } | null,
+): Promise<void> {
+  if (delivery.eventType === 'app.test' || !sub.clientId) return;
+  const autoDisabled = failureInfo?.autoDisabled ?? false;
+  const consecutiveFailures = failureInfo?.consecutiveFailures ?? 0;
   const [owner] = await db.select({
     userId: oauth2Clients.ownerId,
     tenantId: users.tenantId,
@@ -587,7 +643,7 @@ async function handleTerminalFailure(
   if (!owner?.userId) return;
 
   const detail = autoDisabled
-    ? `连续 ${updated.consecutiveFailures} 次投递失败，已自动停用。最近错误：${errorMessage}`
+    ? `连续 ${consecutiveFailures} 次投递失败，已自动停用。最近错误：${errorMessage}`
     : `的事件 ${delivery.eventType} 投递最终失败。错误：${errorMessage}`;
   await notify('open-platform.webhook.delivery_failed', {
     recipients: [{ type: 'user', id: owner.userId }],
@@ -625,7 +681,8 @@ const PERMANENT_FAILURE_PATTERNS = [
   'ERR_TLS_CERT_ALTNAME_INVALID',
   'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
   'DEPTH_ZERO_SELF_SIGNED_CERT',
-  'ENOTFOUND',
+  // 历史订阅若残留非 ASCII 头值，配置修正前重试不会成功，按永久失败处理
+  'ByteString',
 ];
 
 export function isPermanentDeliveryFailure(message: string): boolean {
@@ -648,14 +705,25 @@ async function recordClaimedAttempts(tx: DbTransaction, rows: AppWebhookDelivery
     .where(and(inArray(appWebhookAttempts.deliveryId, rows.map((row) => row.id)), eq(appWebhookAttempts.status, 'running')));
   await tx.insert(appWebhookAttempts).values(rows.map((row) => ({ deliveryId: row.id, attempt: row.attempt, leaseToken: row.leaseToken! })));
 }
-async function claimDelivery(deliveryId: number, expectedTenantId: number | null): Promise<AppWebhookDeliveryRow | null> {
+async function claimDelivery(
+  deliveryId: number,
+  expectedTenantId: number | null,
+  options: { resetAttempt?: boolean } = {},
+): Promise<AppWebhookDeliveryRow | null> {
   return db.transaction(async (tx) => {
-    const rows = await tx.update(appWebhookDeliveries).set(deliveryClaimValues()).where(and(
+    // 手动重试的阶梯重置与认领同事务：先认领成功再清旧尝试，认领未命中时不触碰历史记录
+    const claimValues = options.resetAttempt
+      ? { ...deliveryClaimValues(), attempt: 1, responseStatus: null, responseBody: null, durationMs: null, errorMessage: null }
+      : deliveryClaimValues();
+    const rows = await tx.update(appWebhookDeliveries).set(claimValues).where(and(
       eq(appWebhookDeliveries.id, deliveryId), exactTenantCondition(appWebhookDeliveries.tenantId, expectedTenantId),
       or(isNull(appWebhookDeliveries.leaseUntil), lte(appWebhookDeliveries.leaseUntil, sql`clock_timestamp()`)),
       or(eq(appWebhookDeliveries.status, 'failed'), eq(appWebhookDeliveries.status, 'pending'),
         and(eq(appWebhookDeliveries.status, 'retrying'), lte(appWebhookDeliveries.nextRetryAt, sql`clock_timestamp()`))),
     )).returning();
+    if (rows.length > 0 && options.resetAttempt) {
+      await tx.delete(appWebhookAttempts).where(eq(appWebhookAttempts.deliveryId, deliveryId));
+    }
     await recordClaimedAttempts(tx, rows); return rows[0] ?? null;
   });
 }
@@ -672,9 +740,13 @@ export async function claimWebhookDeliveryBatch(limit: number): Promise<AppWebho
   });
 }
 
-export async function dispatchDelivery(deliveryId: number, expectedTenantId: number | null): Promise<boolean> {
+export async function dispatchDelivery(
+  deliveryId: number,
+  expectedTenantId: number | null,
+  options: { resetAttempt?: boolean } = {},
+): Promise<boolean> {
   return deliveryLimiter.run(async () => {
-    const delivery = await claimDelivery(deliveryId, expectedTenantId);
+    const delivery = await claimDelivery(deliveryId, expectedTenantId, options);
     return delivery ? dispatchClaimedDelivery(delivery) : false;
   });
 }
@@ -719,8 +791,9 @@ async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): Promise
     }
   }
 
+  let decryptedSecret: string | null;
   try {
-    const decryptedSecret = sub.secretEncrypted ? decryptField(sub.secretEncrypted) : null;
+    decryptedSecret = sub.secretEncrypted ? decryptField(sub.secretEncrypted) : null;
     assertSubscriptionPolicy({
       events: sub.events ?? [],
       signMode: sub.signMode,
@@ -741,7 +814,7 @@ async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): Promise
 
   const attempt = delivery.attempt;
   if (delivery.eventType !== 'app.test') {
-    const event = { ...(delivery.payload as OpenPlatformEvent), tenantId: delivery.tenantId ?? null };
+    const event = { ...(delivery.payload as DurableOpenPlatformEvent), tenantId: delivery.tenantId ?? null };
     const authorized = (await findMatchingSubscriptions(event)).some((candidate) => candidate.id === sub.id);
     if (!authorized) {
       await updateDeliveryAfterAttempt(deliveryId, { status: 'failed', errorMessage: '事件订阅或对象授权已撤销', finishedAt: new Date() }, attempt, tenantId, delivery.leaseToken);
@@ -759,8 +832,7 @@ async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): Promise
     'X-Zenith-Attempt': String(attempt),
   };
   if (sub.signMode === 'hmacSha256') {
-    const secret = sub.secretEncrypted ? decryptField(sub.secretEncrypted) : null;
-    if (secret) headers[OPEN_WEBHOOK_SIGNATURE_HEADER] = `t=${timestamp},v1=${sign(secret, timestamp, bodyStr)}`;
+    if (decryptedSecret) headers[OPEN_WEBHOOK_SIGNATURE_HEADER] = `t=${timestamp},v1=${sign(decryptedSecret, timestamp, bodyStr)}`;
   }
 
   if (!await updateDeliveryAfterAttempt(deliveryId, { requestUrl: sub.url }, attempt, tenantId, delivery.leaseToken)) return false;
@@ -808,7 +880,8 @@ async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): Promise
       eq(appWebhookSubscriptions.id, sub.id),
       exactTenantCondition(appWebhookSubscriptions.tenantId, tenantId),
     ));
-    if (!nextRetryAt) await handleTerminalFailure(sub, delivery, `HTTP ${resp.status}`);
+    const failureInfo = await noteSubscriptionAttemptFailure(sub, delivery);
+    if (!nextRetryAt) await handleTerminalFailure(sub, delivery, `HTTP ${resp.status}`, failureInfo);
   } catch (err) {
     const durationMs = Date.now() - t0;
     const msg = err instanceof Error ? err.message : String(err);
@@ -823,7 +896,8 @@ async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): Promise
       finishedAt: nextRetryAt ? null : new Date(),
     }, attempt, tenantId, delivery.leaseToken);
     if (!updated) return false;
-    if (!nextRetryAt) await handleTerminalFailure(sub, delivery, errorMessage.slice(0, 1024));
+    const failureInfo = await noteSubscriptionAttemptFailure(sub, delivery);
+    if (!nextRetryAt) await handleTerminalFailure(sub, delivery, errorMessage.slice(0, 1024), failureInfo);
   }
   return true;
 }
@@ -837,7 +911,7 @@ async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): Promise
  * 平台域事件（iot.* 等，无 clientId 无站点范围）仅投递给**显式**订阅了该事件
  * 类型、且未绑定 CMS 站点的订阅 —— 不含空列表通配，避免站点通配订阅被平台事件打扰。
  */
-async function findMatchingSubscriptions(event: OpenPlatformEvent, executor: DbExecutor = db): Promise<AppWebhookSubscriptionRow[]> {
+async function findMatchingSubscriptions(event: DurableOpenPlatformEvent, executor: DbExecutor = db): Promise<AppWebhookSubscriptionRow[]> {
   const siteId = event.scope?.siteId;
   if (event.clientId) {
     const [client] = await executor
@@ -857,8 +931,14 @@ async function findMatchingSubscriptions(event: OpenPlatformEvent, executor: DbE
     return rows.filter((s) => matchesEventType(s, event.type) && matchesSite(s, siteId));
   }
   if (siteId == null) {
+    // DB 预过滤（租户+站点+事件显式订阅）收敛扫描面，内存过滤仍为最终判定
     const rows = await executor.select().from(appWebhookSubscriptions)
-      .where(eq(appWebhookSubscriptions.status, 'enabled'));
+      .where(and(
+        eq(appWebhookSubscriptions.status, 'enabled'),
+        exactTenantCondition(appWebhookSubscriptions.tenantId, event.tenantId ?? null),
+        isNull(appWebhookSubscriptions.cmsSiteId),
+        arrayContained(appWebhookSubscriptions.events, [event.type]),
+      ));
     const validRows = await filterClientTenantScopes(rows, executor);
     // 无 clientId 的平台事件必须携带租户；缺失租户时只允许平台级订阅，
     // 绝不把设备/告警/支付数据广播给任意租户。
@@ -874,8 +954,13 @@ async function findMatchingSubscriptions(event: OpenPlatformEvent, executor: DbE
     return platformMatches.filter((s) => s.clientId != null && granted.has(s.clientId));
   }
 
+  // DB 预过滤：未绑站点或本站点、且事件显式订阅或空列表通配（敏感事件的显式性由内存 matchesEventType 复核）
   const rows = await executor.select().from(appWebhookSubscriptions)
-    .where(eq(appWebhookSubscriptions.status, 'enabled'));
+    .where(and(
+      eq(appWebhookSubscriptions.status, 'enabled'),
+      or(isNull(appWebhookSubscriptions.cmsSiteId), eq(appWebhookSubscriptions.cmsSiteId, siteId)),
+      or(eq(sql`cardinality(${appWebhookSubscriptions.events})`, 0), arrayContained(appWebhookSubscriptions.events, [event.type])),
+    ));
   const validRows = await filterClientTenantScopes(rows, executor);
   const candidates = validRows.filter((s) => matchesEventType(s, event.type) && matchesSite(s, siteId));
   if (candidates.length === 0) return [];
@@ -941,35 +1026,6 @@ export async function prepareAppWebhookDeliveriesWithin(tx: DbTransaction, event
     ids.push(...rows.map((row) => row.id));
   }
   return ids;
-}
-
-/** 注册开放平台事件总线订阅者：事件 → 匹配订阅 → 投递 */
-export function registerOpenWebhookSubscriber(): void {
-  openEventBus.onAny(async (event) => {
-    try {
-      const subs = await findMatchingSubscriptions(event);
-      // tenantId 仅用于服务端路由与持久化隔离，不作为内部租户标识暴露给第三方应用。
-      const { tenantId: _tenantId, ...publicEvent } = event;
-      for (const sub of subs) {
-        const delivery = await insertDelivery({
-          subscriptionId: sub.id,
-          clientId: sub.clientId,
-          tenantId: sub.tenantId ?? null,
-          eventType: event.type,
-          eventId: event.eventId,
-          payload: publicEvent,
-        });
-        if (!delivery) continue;
-        queueMicrotask(() => {
-          dispatchDelivery(delivery.id, sub.tenantId ?? null).catch((err) => logger.error('[app-webhook] dispatch failed', { deliveryId: delivery.id, err }));
-        });
-      }
-    } catch (err) {
-      logger.error('[app-webhook] subscriber error', { eventId: event.eventId, err });
-      throw err;
-    }
-  });
-  logger.info('[app-webhook] subscriber registered');
 }
 
 /** 由定时任务调用：扫描到期重试的投递并触发派发 */

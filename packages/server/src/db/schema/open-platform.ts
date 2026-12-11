@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, integer, jsonb, pgEnum, pgTable, text, unique, uuid, varchar, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, jsonb, pgEnum, pgTable, text, unique, uniqueIndex, uuid, varchar, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { timestampColumns, idColumn, statusColumn, timestamptz } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';
 import { cmsSites } from './cms';
@@ -53,7 +53,14 @@ export const oauth2Clients = pgTable('oauth2_clients', {
   tenantId: tenantIdColumn(),
   ...auditColumns(),
   ...timestampColumns(),
-}, (t) => [index('oauth2_clients_tenant_idx').on(t.tenantId)]);
+}, (t) => [
+  index('oauth2_clients_tenant_idx').on(t.tenantId),
+  // 密钥双轨（哈希供换令牌、密文供签名）必须成对存在或成对为空；公开客户端不得有密钥；上一版密钥三元组同进同退
+  check('oauth2_clients_secret_pair_check', sql`("client_secret_hash" IS NULL) = ("client_secret_encrypted" IS NULL)
+    AND ("previous_client_secret_hash" IS NULL) = ("previous_client_secret_encrypted" IS NULL)
+    AND ("previous_client_secret_hash" IS NULL) = ("previous_secret_expires_at" IS NULL)
+    AND (NOT "is_public" OR ("client_secret_hash" IS NULL AND "client_secret_encrypted" IS NULL))`),
+]);
 
 export type OAuth2ClientRow = typeof oauth2Clients.$inferSelect;
 
@@ -87,7 +94,7 @@ export type NewOAuth2AuthorizationCode = typeof oauth2AuthorizationCodes.$inferI
 /** OAuth2 令牌族：串行化 refresh rotation，并持久化重放/撤销状态 */
 export const oauth2TokenFamilies = pgTable('oauth2_token_families', {
   id: varchar({ length: 64 }).primaryKey(),
-  clientId: varchar({ length: 64 }).notNull(),
+  clientId: varchar({ length: 64 }).notNull().references(() => oauth2Clients.clientId, { onDelete: 'cascade' }),
   userId: integer().references(() => users.id, { onDelete: 'cascade' }),
   compromised: boolean().notNull().default(false),
   revoked: boolean().notNull().default(false),
@@ -112,11 +119,11 @@ export const oauth2Tokens = pgTable('oauth2_tokens', {
   tokenPrefix: varchar({ length: 20 }),
   /** 同一授权会话的 access/refresh token 族，用于检测 refresh token 重放 */
   familyId: varchar({ length: 64 }).references(() => oauth2TokenFamilies.id, { onDelete: 'cascade' }),
-  clientId: varchar({ length: 64 }).notNull(),
+  clientId: varchar({ length: 64 }).notNull().references(() => oauth2Clients.clientId, { onDelete: 'cascade' }),
   /** client_credentials 流程时为 null */
   userId: integer().references(() => users.id, { onDelete: 'cascade' }),
   scopes: text().array().notNull().default([]),
-  expiresAt: timestamptz(),
+  expiresAt: timestamptz().notNull(),
   revoked: boolean().notNull().default(false),
   createdAt: timestamptz().defaultNow().notNull(),
 }, (t) => [index('oauth2_tokens_user_idx').on(t.userId), 
@@ -136,7 +143,7 @@ export type NewOAuth2Token = typeof oauth2Tokens.$inferInsert;
 export const oauth2UserGrants = pgTable('oauth2_user_grants', {
   id: idColumn(),
   userId: integer().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  clientId: varchar({ length: 64 }).notNull(),
+  clientId: varchar({ length: 64 }).notNull().references(() => oauth2Clients.clientId, { onDelete: 'cascade' }),
   scopes: text().array().notNull().default([]),
   ...timestampColumns(),
 }, (t) => [
@@ -190,7 +197,10 @@ export const ratePlans = pgTable('rate_plans', {
   status: statusColumn(),
   ...auditColumns(),
   ...timestampColumns(),
-});
+}, (t) => [
+  // 全表至多一个默认套餐（DB 层兜底，服务层互斥只是前置体验）
+  uniqueIndex('rate_plans_single_default_unique').on(t.isDefault).where(sql`is_default = true`),
+]);
 
 export type RatePlanRow = typeof ratePlans.$inferSelect;
 

@@ -328,6 +328,8 @@ export interface ResourceContract {
   readonly remove?: RemoveOp;
   readonly removeBatch?: RemoveOp;
   readonly all?: AnyOperation;
+  /** 部分域的精简下拉源命名为 options（与 all 等价，写操作后同样需要失效） */
+  readonly options?: AnyOperation;
 }
 
 /** 契约组中某个可选操作的类型；未声明时为 never */
@@ -410,6 +412,7 @@ export function createResourceQueries<const C extends ResourceContract>(
   function invalidateCommon(qc: QueryClient) {
     void qc.invalidateQueries({ queryKey: keys.lists });
     if (contract.all) void qc.invalidateQueries({ queryKey: keys.lookup });
+    if (contract.options) void qc.invalidateQueries({ queryKey: contractKey(contract.options) });
   }
 
   function useList(params: ListParamsOf<C>, enabled = true) {

@@ -73,8 +73,14 @@ async function clearOtherDefaults(executor: DbExecutor, keepId?: number) {
 }
 
 export async function createRatePlan(input: CreateRatePlanInput) {
+  // 默认套餐必须是启用状态：禁用套餐设为默认会导致 getDefaultRatePlanRow 无命中、未绑定应用静默不限流
+  if (input.isDefault && (input.status ?? 'enabled') === 'disabled') {
+    throw new HTTPException(400, { message: '默认套餐必须处于启用状态' });
+  }
   try {
     return await db.transaction(async (tx) => {
+      // 先清其他默认再落新行：DB 部分唯一索引下顺序不可颠倒
+      if (input.isDefault) await clearOtherDefaults(tx);
       const [row] = await tx.insert(ratePlans).values({
         code: input.code.trim(),
         name: input.name.trim(),
@@ -85,7 +91,6 @@ export async function createRatePlan(input: CreateRatePlanInput) {
         isDefault: input.isDefault ?? false,
         status: input.status ?? 'enabled',
       }).returning();
-      if (row.isDefault) await clearOtherDefaults(tx, row.id);
       return mapRatePlan(row);
     });
   } catch (err) {
@@ -95,9 +100,26 @@ export async function createRatePlan(input: CreateRatePlanInput) {
 }
 
 export async function updateRatePlan(id: number, input: UpdateRatePlanInput) {
-  await getRatePlan(id);
   try {
     return await db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(ratePlans).where(eq(ratePlans.id, id)).for('update').limit(1);
+      if (!locked) throw new HTTPException(404, { message: '限流套餐不存在' });
+      // 平台必须保留一个启用的默认套餐：唯一默认不可取消默认、不可禁用（否则未绑定应用静默无限流）
+      if (locked.isDefault && locked.status === 'enabled') {
+        if (input.isDefault === false) {
+          throw new HTTPException(400, { message: '平台必须保留一个默认套餐，请先将其他套餐设为默认' });
+        }
+        if (input.status === 'disabled') {
+          throw new HTTPException(400, { message: '默认套餐不可禁用，请先将其他套餐设为默认' });
+        }
+      }
+      // 禁用套餐不得被提升为默认（会清掉现任启用默认、留下零启用默认）
+      const resultingStatus = input.status ?? locked.status;
+      const resultingIsDefault = input.isDefault ?? locked.isDefault;
+      if (resultingIsDefault && resultingStatus === 'disabled') {
+        throw new HTTPException(400, { message: '默认套餐必须处于启用状态' });
+      }
+      if (input.isDefault) await clearOtherDefaults(tx, id);
       const [row] = await tx.update(ratePlans).set({
         name: input.name?.trim(),
         description: input.description,
@@ -107,7 +129,7 @@ export async function updateRatePlan(id: number, input: UpdateRatePlanInput) {
         isDefault: input.isDefault,
         status: input.status,
       }).where(eq(ratePlans.id, id)).returning();
-      if (row.isDefault) await clearOtherDefaults(tx, row.id);
+      if (!row) throw new HTTPException(404, { message: '限流套餐不存在' });
       return mapRatePlan(row);
     });
   } catch (err) {

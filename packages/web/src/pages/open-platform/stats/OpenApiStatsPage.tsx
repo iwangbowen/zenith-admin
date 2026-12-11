@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Banner, Select, Typography, Tag, Tooltip, Space, Card } from '@douyinfe/semi-ui';
+import { Banner, Button, Select, Typography, Tag, Tooltip, Space, Card } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import dayjs from 'dayjs';
 import type { OpenApiCallLog } from '@zenith/shared/open-platform';
@@ -88,6 +88,14 @@ export default function OpenApiStatsPage() {
     || submittedParams.success !== undefined
     || submittedParams.statusCode !== undefined,
   );
+  // 统计查询失败时 KPI 会以 0 兜底呈现假数据，必须显式报错并可重试（silent 查询不走全局 Toast）
+  const statsError = overviewQuery.error ?? trendQuery.error ?? byAppQuery.error ?? byEndpointQuery.error;
+  const refetchStats = () => {
+    void overviewQuery.refetch();
+    void trendQuery.refetch();
+    void byAppQuery.refetch();
+    void byEndpointQuery.refetch();
+  };
   const overview = overviewQuery.data ?? null;
   const trend = useMemo(() => trendQuery.data ?? [], [trendQuery.data]);
   const byApp = useMemo(() => byAppQuery.data ?? [], [byAppQuery.data]);
@@ -165,7 +173,9 @@ export default function OpenApiStatsPage() {
       dataIndex: 'statusCode',
       width: 90,
       fixed: 'right' as const,
-      render: (v: number, r: OpenApiCallLog) => <Tag size="small" color={r.success ? 'green' : 'red'}>{v}</Tag>,
+      render: (v: number) => (
+        <Tag size="small" color={v >= 200 && v < 300 ? 'green' : v === 429 ? 'orange' : v >= 400 ? 'red' : 'blue'}>{v}</Tag>
+      ),
     },
   ];
 
@@ -225,6 +235,11 @@ export default function OpenApiStatsPage() {
         mobileFilters={(
           <>
             <DateRangeFilter type="dateRange" {...bindRange()} width="100%" />
+            <Select
+              {...bind('granularity', (v) => v as 'hour' | 'day')}
+              optionList={[{ value: 'day', label: '按天' }, { value: 'hour', label: '按小时' }]}
+              style={{ width: '100%' }}
+            />
             <FilterSelect
               placeholder="全部应用"
               items={appOptions.map((app) => ({ value: app.clientId, label: app.name }))}
@@ -238,6 +253,19 @@ export default function OpenApiStatsPage() {
               {...bind('environment')}
               width="100%"
             />
+            <FilterSelect
+              placeholder="全部请求方法"
+              items={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((value) => ({ value, label: value }))}
+              {...bind('method')}
+              width="100%"
+            />
+            <FilterSelect<'true' | 'false'>
+              placeholder="全部调用结果"
+              items={[{ value: 'true', label: '成功' }, { value: 'false', label: '失败' }]}
+              {...bind('success')}
+              width="100%"
+            />
+            <NumberFilter placeholder="状态码" min={100} max={599} width="100%" {...bind('statusCode')} />
           </>
         )}
         actionTitle="统计操作"
@@ -248,6 +276,20 @@ export default function OpenApiStatsPage() {
         关键字、方法、状态码等明细筛选。两者口径不同，这里显式说明，避免出现
         「筛选失败后日志剩 8 条、KPI 仍显示全部」这种自相矛盾的读数。
       */}
+      {statsError && (
+        <Banner
+          type="danger"
+          closeIcon={null}
+          description={(
+            <Space>
+              <span>统计数据加载失败（{statsError instanceof Error ? statsError.message : '未知错误'}），下方数值为兜底显示，请重试。</span>
+              <Button size="small" theme="solid" type="danger" onClick={refetchStats}>重试</Button>
+            </Space>
+          )}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
       {hasDetailFilters && (
         <Banner
           type="info"
@@ -258,21 +300,22 @@ export default function OpenApiStatsPage() {
       )}
 
       <StatGrid minItemWidth={150} style={{ marginBottom: 16 }}>
-        <StatCard title="调用总数" value={(overview?.totalCalls ?? 0).toLocaleString()} sub={`今日 ${overview?.todayCalls ?? 0}`} />
-        <StatCard title="成功率" value={`${overview?.successRate ?? 0}%`} accent="#16a34a" sub={`成功 ${overview?.successCalls ?? 0}`} />
-        <StatCard title="失败数" value={(overview?.failedCalls ?? 0).toLocaleString()} accent="#dc2626" />
-        <StatCard title="平均耗时" value={`${overview?.avgDurationMs ?? 0} ms`} />
+        {/* 从未成功加载时显示占位而非 0，避免把失败兜底当真实数据（已有缓存时保留上次真实值） */}
+        <StatCard title="调用总数" value={overview ? overview.totalCalls.toLocaleString() : '—'} sub={`今日 ${overview?.todayCalls ?? '—'}`} />
+        <StatCard title="成功率" value={overview ? `${overview.successRate}%` : '—'} accent="#16a34a" sub={`成功 ${overview?.successCalls ?? '—'}`} />
+        <StatCard title="失败数" value={overview ? overview.failedCalls.toLocaleString() : '—'} accent="#dc2626" />
+        <StatCard title="平均耗时" value={overview ? `${overview.avgDurationMs} ms` : '—'} />
         <StatCard
           title="P95 耗时"
-          value={`${overview?.p95DurationMs ?? 0} ms`}
+          value={overview ? `${overview.p95DurationMs} ms` : '—'}
           sub={overview?.percentilesPartial ? `仅基于近 ${overview.percentileRetentionDays} 天原始日志` : '95% 请求低于该值'}
         />
         <StatCard
           title="P99 耗时"
-          value={`${overview?.p99DurationMs ?? 0} ms`}
+          value={overview ? `${overview.p99DurationMs} ms` : '—'}
           sub={overview?.percentilesPartial ? `仅基于近 ${overview.percentileRetentionDays} 天原始日志` : '99% 请求低于该值'}
         />
-        <StatCard title="活跃应用" value={overview?.activeApps ?? 0} />
+        <StatCard title="活跃应用" value={overview?.activeApps ?? '—'} />
       </StatGrid>
 
       <Card style={{ marginBottom: 16 }} title={<Title heading={6} style={{ margin: 0 }}>调用趋势</Title>} loading={statLoading}>

@@ -14,6 +14,7 @@ API Scope 存储在 `api_scopes`，字段包括 `code`、`name`、`description`�
 - 只能包含小写字母、数字、冒号、点、下划线和短横线。
 - 最大长度 64。
 - 被应用引用的 Scope 会返回 `usedByAppCount`，引用数大于 0 时不能删除。
+- 应用创建/更新时 `allowedScopes` 必须全部已在注册表中登记，未注册的 Scope 会被拒绝。
 
 默认种子：
 
@@ -31,6 +32,12 @@ API Scope 存储在 `api_scopes`，字段包括 `code`、`name`、`description`�
 | `cms:write` | `data` | 创建 / 更新 CMS 内容并提交审核 |
 | `cms:publish` | `data` | 直接发布 CMS 内容 |
 | `rules:evaluate` | `data` | 调用规则中心统一求值 |
+| `iot:read` | `iot` | 读取 IoT 设备与遥测数据 |
+| `iot:write` | `iot` | 控制 IoT 设备 |
+| `payment:intent:create` | `payment` | 创建支付意图 |
+| `payment:intent:read` | `payment` | 读取支付意图 |
+| `payment:refund:create` | `payment` | 创建退款 |
+| `payment:refund:read` | `payment` | 读取退款 |
 | `drive:read` | `data` | 读取被授权网盘空间的目录与文件元数据、下载内容（还需空间授权） |
 | `drive:write` | `data` | 向被授权网盘空间上传文件（授权角色需为可编辑） |
 
@@ -77,7 +84,8 @@ API Scope 存储在 `api_scopes`，字段包括 `code`、`name`、`description`�
 - QPS 计数 key 按秒过期，超限返回 429 并附带 `Retry-After: 1`。
 - 日配额按 `APP_TIME_ZONE` 的 `YYYY-MM-DD` 计数，月配额按同一业务时区的 `YYYY-MM` 计数。
 - 日 / 月用量达到 80% 时触发 `app.quota.warning`。
-- QPS / 日 / 月超限时触发 `app.quota.exceeded`，同一应用与周期内带冷却节流。
+- QPS / 日 / 月超限时触发 `app.quota.exceeded`，同一应用与周期内带冷却节流（QPS 按分钟、每日配额按小时、每月配额按 6 小时）。
+- 平台必须保留一个启用的默认套餐：唯一默认套餐不可取消默认、不可禁用、不可删除（数据库部分唯一索引兜底至多一个默认）。
 - `OPEN_RATE_LIMIT_FAIL_CLOSED=true` 时，限流服务异常返回 503；否则放行请求。
 
 ### 与接口规则的组合

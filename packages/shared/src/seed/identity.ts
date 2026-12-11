@@ -52,7 +52,8 @@ export const SEED_ROLES: Role[] = [
     // 首页 / 个人中心 / 公告中心 / 站内信 + 会话中心
     // + 知识中心只读（写权限由管理员显式分配，空间角色仍是服务端兜底）
     // + 企业网盘个人使用（个人空间完整可用；外链 / 彻底删除 / 协作空间由管理员显式分配）
-    menuIds: [1, 11, 12, 13, 5000, ...WORKFLOW_SELF_MENU_IDS, ...WIKI_READONLY_MENU_IDS, ...DRIVE_PERSONAL_MENU_IDS],
+    // + 开放平台开发者自助（我的应用 / API 调试台：服务端按 owner 隔离，菜单本身即入口）
+    menuIds: [1, 11, 12, 13, 5000, 13020, 13090, ...WORKFLOW_SELF_MENU_IDS, ...WIKI_READONLY_MENU_IDS, ...DRIVE_PERSONAL_MENU_IDS],
     permissionCodes: [
       'chat:message:export',
       ...WORKFLOW_SELF_PERMISSIONS,

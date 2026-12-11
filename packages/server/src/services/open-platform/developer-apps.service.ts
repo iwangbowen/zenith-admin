@@ -133,7 +133,8 @@ function usageItem(used: number, limit: number) {
 export async function getMyOAuth2ClientQuotaUsage(id: number) {
   const app = await ensureOwnedApp(id);
   const plan = app.ratePlanId ? await getRatePlanRowById(app.ratePlanId) : await getDefaultRatePlanRow();
-  if (!plan || app.environment === 'sandbox') {
+  // 沙箱同样展示计数：非支付接口不限流时计数自然为 0，支付接口的沙箱计数在此可见
+  if (!plan) {
     return {
       clientId: app.clientId,
       environment: app.environment,

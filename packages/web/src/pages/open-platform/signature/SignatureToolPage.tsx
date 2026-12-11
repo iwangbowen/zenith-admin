@@ -42,9 +42,11 @@ export default function SignatureToolPage() {
   const result = verifyMutation.data ?? null;
 
   function fillTimestamp() {
+    verifyMutation.reset();
     formApi.current?.setValue('timestamp', String(Math.floor(Date.now() / 1000)));
   }
   function fillNonce() {
+    verifyMutation.reset();
     formApi.current?.setValue('nonce', randomNonce());
   }
 
@@ -55,7 +57,13 @@ export default function SignatureToolPage() {
     } catch {
       return;
     }
-    await verifyMutation.mutateAsync({ body: values });
+    try {
+      verifyMutation.reset();
+      await verifyMutation.mutateAsync({ body: values });
+    } catch {
+      // 失败已由请求层 Toast 呈现；清掉上次结果，避免旧签名/旧匹配结论与当前参数并列误导
+      verifyMutation.reset();
+    }
   }
 
   if (!canUse) {
@@ -85,6 +93,17 @@ export default function SignatureToolPage() {
                 {doc.steps.map((s, i) => <li key={i}><Text>{s}</Text></li>)}
               </ol>
             </div>
+          ) : docQuery.isError ? (
+            <Banner
+              type="danger"
+              closeIcon={null}
+              description={(
+                <span>
+                  {`算法说明加载失败（${docQuery.error instanceof Error ? docQuery.error.message : '未知错误'}）。 `}
+                  <Button size="small" theme="solid" type="danger" onClick={() => void docQuery.refetch()}>重试</Button>
+                </span>
+              )}
+            />
           ) : (
             <Text type="tertiary">加载中…</Text>
           )}
@@ -99,12 +118,13 @@ export default function SignatureToolPage() {
         />
         <Form
           getFormApi={(api) => { formApi.current = api; }}
+          onChange={() => { if (verifyMutation.isSuccess) verifyMutation.reset(); }}
           labelPosition="left"
           labelWidth={110}
           initValues={{ method: 'GET', path: PING_PATH }}
         >
           <Form.Input field="appKey" label="AppKey" placeholder="应用的 clientId" rules={[{ required: true, message: '请输入 AppKey' }]} />
-          <Form.Select field="method" label="请求方法" style={{ width: '100%' }} optionList={['GET', 'POST', 'PUT', 'DELETE'].map((m) => ({ value: m, label: m }))} />
+          <Form.Select field="method" label="请求方法" style={{ width: '100%' }} optionList={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m }))} />
           <Form.Input field="path" label="请求路径" placeholder={PING_PATH} rules={[{ required: true, message: '请输入请求路径' }]} />
           <Form.Input field="query" label="Query" placeholder="如 a=1&b=2（可空）" />
           <Form.TextArea field="body" label="Body" placeholder="请求体原文（GET 可空）" rows={2} />

@@ -107,7 +107,7 @@ export default function RatePlansPage() {
               placeholder="如 free / pro"
               disabled={modal.isEdit}
               extraText={modal.isEdit ? '编码不可修改' : '小写字母开头'}
-              rules={[{ required: true, message: '套餐编码不能为空' }]}
+              rules={[{ required: true, message: '套餐编码不能为空' }, { pattern: '^[a-z][a-z0-9_-]*$', message: '须以小写字母开头，仅含小写字母/数字/_-' }]}
             />
           </Col>
           <Col span={12}>
@@ -116,7 +116,7 @@ export default function RatePlansPage() {
         </Row>
         <Row gutter={16}>
           <Col span={12}>
-            <Form.InputNumber field="qpsLimit" label="QPS" min={0} style={{ width: '100%' }} extraText="0=不限" rules={[{ required: true, message: '必填' }]} />
+            <Form.InputNumber field="qpsLimit" label="QPS" min={0} max={1000000} style={{ width: '100%' }} extraText="0=不限，上限 1,000,000" rules={[{ required: true, message: '必填' }]} />
           </Col>
           <Col span={12}>
             <Form.InputNumber field="dailyQuota" label="每日配额" min={0} style={{ width: '100%' }} extraText="0=不限" rules={[{ required: true, message: '必填' }]} />

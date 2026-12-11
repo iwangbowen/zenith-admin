@@ -111,6 +111,10 @@ client_secret=<client_secret>    # 公开客户端不传
 
 系统按 token family 做 refresh rotation；检测到 refresh token 重放时撤销整个令牌族。
 
+可选携带 `scope` 请求缩窄授权（只能是原授予的子集，超限返回 `invalid_scope` 且不撤销令牌族）；缩窄后不再包含 `offline_access` 时不签发新 refresh token。
+
+重复同意授权时以最新一次同意的 scopes 为准（覆盖既有授权记录，而非并集）。
+
 ## 撤销、自省与 UserInfo
 
 | 方法 | 路径 | 格式 | 说明 |
@@ -144,4 +148,6 @@ OAuth2 协议端点使用标准错误体：
 | `invalid_token` | 401 |
 | `server_error` | 500 |
 | `temporarily_unavailable` | 503 |
+
+注：`invalid_client` 本实现统一返回 400（RFC 6749 允许 401），以避开前端凭证失效的 401 会话链；其余错误码与 RFC 状态码一致。协议端点不依赖浏览器来源校验：服务端到服务端直调（无 Origin 头）同样可用，客户端认证由端点自身的 `client_id`/`client_secret`/Bearer 校验完成。
 

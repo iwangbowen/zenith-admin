@@ -32,10 +32,10 @@ import logger from '../lib/logger';
 import { OPEN_SIGNATURE_HEADERS as H, OPEN_SIGNATURE_TIMESTAMP_WINDOW } from '@zenith/shared/open-platform';
 import { signRequest, timingSafeEqualHex } from '../lib/open-signature';
 import { getRawBody } from '../lib/raw-body-cache';
-import { getOpenApiApp, recordOpenApiCall, type OpenApiAppContext } from '../services/open-platform/open-gateway.service';
+import { HTTPException } from 'hono/http-exception';
+import { emitOpenAppEvent, getOpenApiApp, recordOpenApiCall, type OpenApiAppContext } from '../services/open-platform/open-gateway.service';
 import { resolveAccessToken } from '../services/open-platform/oauth2-auth.service';
 import { getRatePlanRowById, getDefaultRatePlanRow } from '../services/open-platform/rate-plans.service';
-import { openEventBus } from '../lib/open-event-bus';
 import { maybeSendQuotaWarning } from '../services/open-platform/open-quota-alerts.service';
 import { APP_TIME_ZONE } from '../lib/datetime';
 
@@ -109,10 +109,6 @@ async function verifySignature(
   if (app.signingSecrets.length === 0) {
     return { message: '该应用未配置签名密钥（请重置应用密钥）' };
   }
-  const nonceKey = `${NONCE_PREFIX}${app.clientId}:${nonce}`;
-  const fresh = await redis.set(nonceKey, '1', 'EX', OPEN_SIGNATURE_TIMESTAMP_WINDOW * 2, 'NX');
-  if (fresh === null) return { message: '重复请求（nonce 已使用）' };
-
   const rawBody = c.req.method === 'GET' || c.req.method === 'HEAD' ? '' : getRawBody(c.req.raw);
   if (rawBody === undefined) return { message: '无法读取待验签的请求原文' };
   const url = new URL(c.req.url);
@@ -127,12 +123,39 @@ async function verifySignature(
     });
     return timingSafeEqualHex(signature, expected);
   });
-  return matched ? null : { message: '签名校验失败' };
+  // 先验签、后占 nonce：坏签名请求不得烧毁合法客户端的 nonce（防拒绝服务式重放污染）
+  if (!matched) return { message: '签名校验失败' };
+  const nonceKey = `${NONCE_PREFIX}${app.clientId}:${nonce}`;
+  const fresh = await redis.set(nonceKey, '1', 'EX', OPEN_SIGNATURE_TIMESTAMP_WINDOW * 2, 'NX');
+  if (fresh === null) return { message: '重复请求（nonce 已使用）' };
+  return null;
 }
 
 export const openGatewayAuth: MiddlewareHandler = async (c, next) => {
+  const authStartedAt = Date.now();
+  // 鉴权失败补记计量：计量中间件位于鉴权之后，401/403 早退不会经过它，攻击流量须同样留痕
+  const recordAuthFailure = (clientId: string, channel: string | null, statusCode: number, message: string, environment: string = 'production') => {
+    void Promise.resolve().then(() => recordOpenApiCall({
+      clientId: clientId.slice(0, 64),
+      appName: null,
+      method: c.req.method,
+      path: new URL(c.req.url).pathname,
+      statusCode,
+      success: false,
+      durationMs: Date.now() - authStartedAt,
+      ip: getClientIp(c),
+      userAgent: (c.req.header('user-agent') ?? '').slice(0, 256) || null,
+      scope: null,
+      authChannel: channel,
+      userId: null,
+      errorMessage: message.slice(0, 512),
+      correlationId: null,
+      environment: environment as 'production' | 'sandbox',
+    })).catch(() => undefined);
+  };
   const authorization = c.req.header('Authorization');
-  const bearer = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : null;
+  // RFC 6750：认证方案不区分大小写
+  const bearer = authorization ? /^Bearer\s+(.+)$/i.exec(authorization)?.[1]?.trim() || null : null;
   const appKey = c.req.header(H.appKey);
 
   let principal: OpenPrincipal;
@@ -140,28 +163,49 @@ export const openGatewayAuth: MiddlewareHandler = async (c, next) => {
   if (bearer) {
     // ── 通道 A：OAuth2 Bearer ──
     const resolved = await resolveAccessToken(bearer);
-    if (!resolved) return c.json(errBody('invalid_token', 401), 401);
+    if (!resolved) {
+      recordAuthFailure('unknown', 'bearer', 401, 'invalid_token');
+      return c.json(errBody('invalid_token', 401), 401);
+    }
     const app = await getOpenApiApp(resolved.clientId);
-    if (!app) return c.json(errBody('invalid_token', 401), 401);
+    if (!app) {
+      recordAuthFailure(resolved.clientId, 'bearer', 401, 'invalid_token');
+      return c.json(errBody('invalid_token', 401), 401);
+    }
     const usable = checkAppUsable(c, app);
-    if (usable) return c.json(errBody(usable.message, usable.status), usable.status);
+    if (usable) {
+      recordAuthFailure(app.clientId, 'bearer', usable.status, usable.message, app.environment);
+      return c.json(errBody(usable.message, usable.status), usable.status);
+    }
     // 有效 scope = 令牌授予 ∩ 应用允许（应用被收窄权限后，存量令牌同步降权）
     const scopes = resolved.scopes.filter((s) => app.allowedScopes.includes(s));
     principal = { app, tenantId: app.tenantId, channel: 'bearer', userId: resolved.userId, scopes };
   } else if (appKey) {
     // ── 通道 B：AppKey + HMAC 签名（签名强制）──
     const app = await getOpenApiApp(appKey);
-    if (!app) return c.json(errBody('AppKey 无效', 401), 401);
+    if (!app) {
+      recordAuthFailure(appKey, 'signature', 401, 'AppKey 无效');
+      return c.json(errBody('AppKey 无效', 401), 401);
+    }
     const usable = checkAppUsable(c, app);
-    if (usable) return c.json(errBody(usable.message, usable.status), usable.status);
+    if (usable) {
+      recordAuthFailure(app.clientId, 'signature', usable.status, usable.message, app.environment);
+      return c.json(errBody(usable.message, usable.status), usable.status);
+    }
     if (!app.signEnabled) {
+      recordAuthFailure(app.clientId, 'signature', 401, '该应用未开启签名通道，请改用 OAuth2 Bearer 令牌调用', app.environment);
       return c.json(errBody('该应用未开启签名通道，请改用 OAuth2 Bearer 令牌调用', 401), 401);
     }
     const sigErr = await verifySignature(c, app);
-    if (sigErr) return c.json(errBody(sigErr.message, 401), 401);
+    if (sigErr) {
+      recordAuthFailure(app.clientId, 'signature', 401, sigErr.message, app.environment);
+      return c.json(errBody(sigErr.message, 401), 401);
+    }
     principal = { app, tenantId: app.tenantId, channel: 'signature', userId: null, scopes: [...app.allowedScopes] };
   } else {
-    return c.json(errBody(`缺少鉴权信息：请提供 Authorization: Bearer 令牌，或 ${H.appKey} 与签名请求头`, 401), 401);
+    const message = `缺少鉴权信息：请提供 Authorization: Bearer 令牌，或 ${H.appKey} 与签名请求头`;
+    recordAuthFailure('unknown', null, 401, message);
+    return c.json(errBody(message, 401), 401);
   }
 
   c.set('openPrincipal', principal);
@@ -193,12 +237,18 @@ export const requireOpenSignatureChannel: MiddlewareHandler = async (c, next) =>
 
 async function incrWithExpire(key: string, ttlSeconds: number): Promise<number> {
   const n = await redis.incr(key);
-  if (n === 1) await redis.expire(key, ttlSeconds);
+  if (n === 1) {
+    await redis.expire(key, ttlSeconds);
+  } else {
+    // INCR 与 EXPIRE 间进程失败会留下无 TTL 的键（计数单调增、永久限流），顺手自愈
+    const ttl = await redis.ttl(key);
+    if (ttl === -1) await redis.expire(key, ttlSeconds);
+  }
   return n;
 }
 
-function currentSecond(): string {
-  return String(Math.floor(Date.now() / 1000));
+function currentMinute(): string {
+  return String(Math.floor(Date.now() / 60_000));
 }
 
 /**
@@ -216,19 +266,19 @@ const QUOTA_EXCEEDED_GATE_TTL: Record<'qps' | 'daily' | 'monthly', number> = {
 };
 
 async function emitQuotaExceeded(
-  clientId: string,
+  app: OpenApiAppContext,
   limit: 'qps' | 'daily' | 'monthly',
   period: string,
   value: number,
   planCode: string,
 ): Promise<void> {
   try {
-    const gateKey = `${config.redis.keyPrefix}openquota-exceeded:${clientId}:${limit}:${period}`;
+    const gateKey = `${config.redis.keyPrefix}openquota-exceeded:${app.clientId}:${limit}:${period}`;
     const acquired = await redis.set(gateKey, '1', 'EX', QUOTA_EXCEEDED_GATE_TTL[limit], 'NX');
     if (acquired === null) return;
-    openEventBus.emit({ type: 'app.quota.exceeded', clientId, data: { limit, value, plan: planCode } });
+    emitOpenAppEvent(app, 'app.quota.exceeded', { limit, value, plan: planCode });
   } catch (err) {
-    logger.warn('[open-gateway] quota exceeded event gate failed', { clientId, limit, err });
+    logger.warn('[open-gateway] quota exceeded event gate failed', { clientId: app.clientId, limit, err });
   }
 }
 
@@ -239,13 +289,24 @@ export const openRateLimit: MiddlewareHandler = async (c, next) => {
   if (app.environment === 'sandbox' && !isPaymentRequest) return next();
 
   const plan = app.ratePlanId ? await getRatePlanRowById(app.ratePlanId) : await getDefaultRatePlanRow();
-  if (!plan || plan.status !== 'enabled') return next();
+  if (!plan || plan.status !== 'enabled') {
+    // 无可用套餐即不限流：服务守卫保证存在启用默认，此分支命中多为数据被直改，分钟级告警便于及时发现
+    try {
+      const gateKey = `${config.redis.keyPrefix}opengw-noplan:${currentMinute()}`;
+      if (await redis.set(gateKey, '1', 'EX', 60, 'NX')) {
+        logger.warn('[open-gateway] no usable rate plan, request allowed without quota', { clientId: app.clientId, planId: app.ratePlanId });
+      }
+    } catch {
+      // 告警闸门失败不影响请求放行
+    }
+    return next();
+  }
 
   try {
     if (plan.qpsLimit > 0) {
       const n = await incrWithExpire(`${PREFIX}qps:${app.clientId}`, 1);
       if (n > plan.qpsLimit) {
-        await emitQuotaExceeded(app.clientId, 'qps', currentSecond(), plan.qpsLimit, plan.code);
+        await emitQuotaExceeded(app, 'qps', currentMinute(), plan.qpsLimit, plan.code);
         return c.json(errBody(`超出套餐 QPS 限制（${plan.qpsLimit}/s）`, 429), 429, { 'Retry-After': '1' });
       }
     }
@@ -264,7 +325,7 @@ export const openRateLimit: MiddlewareHandler = async (c, next) => {
         }).catch((err) => logger.error('[open-gateway] daily quota warning failed', err));
       }
       if (n > plan.dailyQuota) {
-        await emitQuotaExceeded(app.clientId, 'daily', day, plan.dailyQuota, plan.code);
+        await emitQuotaExceeded(app, 'daily', day, plan.dailyQuota, plan.code);
         return c.json(errBody(`超出套餐每日调用配额（${plan.dailyQuota}/天）`, 429), 429);
       }
     }
@@ -283,7 +344,7 @@ export const openRateLimit: MiddlewareHandler = async (c, next) => {
         }).catch((err) => logger.error('[open-gateway] monthly quota warning failed', err));
       }
       if (n > plan.monthlyQuota) {
-        await emitQuotaExceeded(app.clientId, 'monthly', month, plan.monthlyQuota, plan.code);
+        await emitQuotaExceeded(app, 'monthly', month, plan.monthlyQuota, plan.code);
         return c.json(errBody(`超出套餐每月调用配额（${plan.monthlyQuota}/月）`, 429), 429);
       }
     }
@@ -298,14 +359,66 @@ export const openRateLimit: MiddlewareHandler = async (c, next) => {
 
 // ─── 3. 调用计量 ──────────────────────────────────────────────────────────────
 
+const ERROR_BODY_READ_LIMIT_BYTES = 8192;
+
+/** 限量读取错误响应体前段用于提取错误信息：大响应/流式响应不整包缓冲 */
+async function readResponsePrefix(response: Response, limit: number): Promise<string> {
+  const declaredLength = Number(response.headers.get('content-length') ?? NaN);
+  if (Number.isFinite(declaredLength) && declaredLength > limit) return '';
+  const reader = response.clone().body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      chunks.push(value.subarray(0, Math.max(0, limit - (total - value.byteLength))));
+      if (total >= limit) {
+        await reader.cancel();
+        break;
+      }
+    }
+  } catch {
+    // 读取失败按空处理，不影响计量主流程
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
+}
+
 export const openApiMetering: MiddlewareHandler = async (c, next) => {
   const start = Date.now();
-  await next();
+  let thrown: unknown;
+  try {
+    await next();
+  } catch (err) {
+    thrown = err;
+  }
   const durationMs = Date.now() - start;
   const principal = c.get('openPrincipal');
   const app = principal?.app;
   const url = new URL(c.req.url);
-  const statusCode = c.res.status;
+  const statusCode = thrown
+    ? (thrown instanceof HTTPException ? thrown.status : 500)
+    : c.res.status;
+  // 错误信息落库：异常取 message；正常响应取业务信封 message（仅 JSON 响应）
+  let errorMessage: string | null = null;
+  if (thrown) {
+    errorMessage = thrown instanceof Error ? thrown.message.slice(0, 512) : 'unknown error';
+  } else if (statusCode >= 400 && (c.res.headers.get('content-type') ?? '').includes('application/json')) {
+    try {
+      const text = await readResponsePrefix(c.res, ERROR_BODY_READ_LIMIT_BYTES);
+      if (text) {
+        const parsed = JSON.parse(text) as { message?: unknown; error_description?: unknown; error?: unknown };
+        const msg = typeof parsed.message === 'string' ? parsed.message
+          : typeof parsed.error_description === 'string' ? parsed.error_description
+            : typeof parsed.error === 'string' ? parsed.error : text;
+        errorMessage = msg.slice(0, 512) || null;
+      }
+    } catch {
+      errorMessage = null;
+    }
+  }
   recordOpenApiCall({
     clientId: app?.clientId ?? 'unknown',
     appName: app?.name ?? null,
@@ -319,16 +432,19 @@ export const openApiMetering: MiddlewareHandler = async (c, next) => {
     scope: c.get('openScope') ?? null,
     authChannel: principal?.channel ?? null,
     userId: principal?.userId ?? null,
-    correlationId: c.res.headers.get('x-request-id'),
+    errorMessage,
+    // thrown 时下游未产生响应，c.res 惰性构造会凭空生成默认响应，跳过取值
+    correlationId: thrown ? null : c.res.headers.get('x-request-id'),
     environment: app?.environment ?? 'production',
   }).catch(() => undefined);
 
-  // 触发开放平台事件，供 Webhook 订阅投递
+  // 触发开放平台事件（持久化），供 Webhook 订阅投递
   if (app) {
     if (statusCode === 403) {
-      openEventBus.emit({ type: 'app.scope.denied', clientId: app.clientId, data: { method: c.req.method, path: url.pathname, scope: c.get('openScope') ?? null } });
+      emitOpenAppEvent(app, 'app.scope.denied', { method: c.req.method, path: url.pathname, scope: c.get('openScope') ?? null });
     } else if (statusCode >= 400 && statusCode !== 429) {
-      openEventBus.emit({ type: 'app.call.failed', clientId: app.clientId, data: { method: c.req.method, path: url.pathname, statusCode } });
+      emitOpenAppEvent(app, 'app.call.failed', { method: c.req.method, path: url.pathname, statusCode });
     }
   }
+  if (thrown) throw thrown;
 };

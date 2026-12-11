@@ -8,6 +8,7 @@ import { requireItem } from '@/mocks/utils/crud';
 import { notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
 import { includesKeyword, matchesFilter } from '@/mocks/utils/filter';
+import { mockAppSecrets } from './oauth2-apps';
 
 let nextId = 102;
 let apps: OAuth2Client[] = [{
@@ -39,14 +40,19 @@ let apps: OAuth2Client[] = [{
 }];
 const secret = () => `oas_mock_${Math.random().toString(36).slice(2)}${Date.now()}`;
 
+/** 供签名验签 Mock 按 AppKey 查找开发者侧应用 */
+export function getDeveloperMockApps(): OAuth2Client[] {
+  return apps;
+}
+
 /** 端点目录：网关核心端点与演示用的两条 CMS 端点均取自契约 */
 const DEBUG_ENDPOINTS: OpenApiDebugEndpoint[] = [
   { method: 'GET', path: urlOf(openGatewayContract.ping), summary: openGatewayContract.ping.summary, scope: null },
   { method: 'GET', path: urlOf(openGatewayContract.echoQuery), summary: openGatewayContract.echoQuery.summary, scope: 'data:read' },
   { method: 'POST', path: urlOf(openGatewayContract.echoBody), summary: openGatewayContract.echoBody.summary, scope: 'data:write' },
   { method: 'GET', path: urlOf(openGatewayContract.userinfo), summary: openGatewayContract.userinfo.summary, scope: 'user:read' },
-  { method: 'GET', path: openCmsContract.channels.fullPath, summary: openCmsContract.channels.summary, scope: null },
-  { method: 'GET', path: openCmsContract.contents.fullPath, summary: openCmsContract.contents.summary, scope: null },
+  { method: 'GET', path: openCmsContract.channels.fullPath, summary: openCmsContract.channels.summary, scope: 'cms:read' },
+  { method: 'GET', path: openCmsContract.contents.fullPath, summary: openCmsContract.contents.summary, scope: 'cms:read' },
 ];
 
 export const developerAppsHandlers = [
@@ -89,6 +95,7 @@ export const developerAppsHandlers = [
       updatedAt: now,
     };
     apps = [app, ...apps];
+    if (!body.isPublic) mockAppSecrets.set(app.clientId, rawSecret);
     const result: OAuth2ClientCreated = { ...app, clientSecret: body.isPublic ? '' : rawSecret };
     return ok(result, '应用已保存为草稿');
   }),
@@ -102,6 +109,7 @@ export const developerAppsHandlers = [
   mock(developerAppContract.regenerateSecret, ({ params, ok }) => {
     const app = requireItem(apps, params.id, '应用不存在', { status: 404 });
     const rawSecret = secret();
+    mockAppSecrets.set(app.clientId, rawSecret);
     app.clientSecretPrefix = `${rawSecret.slice(0, 10)}...`;
     app.previousSecretExpiresAt = '2026-07-16 10:00:00';
     return ok({

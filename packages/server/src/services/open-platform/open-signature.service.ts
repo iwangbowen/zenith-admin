@@ -3,7 +3,7 @@ import { requireRow } from '../../lib/db-assert';
 import { eq } from 'drizzle-orm';
 import { OPEN_SIGNATURE_ALGORITHM_DOC } from '@zenith/shared/open-platform';
 import type { OpenSignatureVerifyInput } from '@zenith/shared/open-platform';
-import { getAppSigningSecret } from './oauth2-clients.service';
+import { getAppSigningSecrets } from './oauth2-clients.service';
 import { signRequest, timingSafeEqualHex } from '../../lib/open-signature';
 import { db } from '../../db';
 import { oauth2Clients } from '../../db/schema';
@@ -24,7 +24,8 @@ export function getSignatureAlgorithmDoc() {
  */
 export async function verifyAppSignature(input: OpenSignatureVerifyInput) {
   await ensureSignatureToolAccess(input.appKey);
-  const secret = await getAppSigningSecret(input.appKey);
+  const secrets = await getAppSigningSecrets(input.appKey);
+  const [secret] = secrets;
   if (!secret) {
     throw new HTTPException(400, { message: 'AppKey 无效，或该应用未配置签名密钥（公开客户端无密钥）' });
   }
@@ -36,7 +37,13 @@ export async function verifyAppSignature(input: OpenSignatureVerifyInput) {
     nonce: input.nonce,
     body: input.body,
   });
-  const matched = input.signature ? timingSafeEqualHex(input.signature, signature) : undefined;
+  // 与网关一致：宽限期内的上一版密钥签名也算匹配（返回的 signature 恒为当前密钥签名）
+  const matched = input.signature
+    ? secrets.some((candidate) => timingSafeEqualHex(input.signature!, signRequest(candidate, {
+      method: input.method ?? 'GET', path: input.path, query: input.query,
+      timestamp: input.timestamp, nonce: input.nonce, body: input.body,
+    }).signature))
+    : undefined;
   return { signature, stringToSign, matched };
 }
 

@@ -122,8 +122,10 @@ async function lockUsableClientForToken(tx: DbTransaction, clientId: string) {
 
 function isClientUsable(client: typeof oauth2Clients.$inferSelect): boolean {
   if (client.status !== 'enabled') return false;
+  // 与网关 checkAppUsable 对齐：仅生产环境要求审核通过，沙箱豁免
   if (
     config.openPlatform.gatewayRequireApproval
+    && client.environment === 'production'
     && client.reviewStatus !== 'approved'
   ) {
     return false;
@@ -304,7 +306,8 @@ export async function createAuthorizationCode(params: {
       expiresAt,
     });
     const stateParam = state ? `&state=${encodeURIComponent(state)}` : '';
-    return { redirectUrl: `${redirectUri}?code=${code}${stateParam}` };
+    const separator = redirectUri.includes('?') ? '&' : '?';
+    return { redirectUrl: `${redirectUri}${separator}code=${code}${stateParam}` };
   });
 }
 
@@ -402,11 +405,13 @@ export async function exchangeCodeForToken(params: {
   codeVerifier?: string;
 }) {
   const { code, redirectUri, clientId, clientSecret, codeVerifier } = params;
+  if (!code) throw new OAuth2Error('invalid_request', '缺少参数 code');
+  if (!clientId) throw new OAuth2Error('invalid_client');
   if (!isSafeOAuthRedirectUri(redirectUri)) {
-    throw new HTTPException(400, { message: 'redirect_uri 协议不安全' });
+    throw new OAuth2Error('invalid_request', 'redirect_uri 协议不安全');
   }
   if (!codeVerifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
-    throw new HTTPException(400, { message: 'code_verifier 格式无效（PKCE）' });
+    throw new OAuth2Error('invalid_request', 'code_verifier 格式无效（PKCE）');
   }
   return db.transaction(async (tx) => {
     const client = await lockUsableClientForToken(tx, clientId);
@@ -478,8 +483,12 @@ export async function refreshAccessToken(params: {
   refreshToken: string;
   clientId: string;
   clientSecret?: string;
+  /** RFC 6749 §6：允许请求窄于原授权的 scope 子集 */
+  scope?: string;
 }) {
   const { refreshToken, clientId, clientSecret } = params;
+  if (!refreshToken) throw new OAuth2Error('invalid_request', '缺少参数 refresh_token');
+  if (!clientId) throw new OAuth2Error('invalid_client');
   const tokenHash = sha256(refreshToken);
   const result = await db.transaction(async (tx) => {
     const client = await lockUsableClientForToken(tx, clientId);
@@ -521,6 +530,13 @@ export async function refreshAccessToken(params: {
       return { error: 'refresh_token 已过期' } as const;
     }
     const scopes: string[] = row.scopes ?? [];
+    // 可选缩窄：请求的 scope 必须是原授予的子集，超限以 invalid_scope 拒绝且不撤销令牌族
+    const requestedScopes = params.scope ? params.scope.split(' ').filter(Boolean) : [];
+    const outOfGrant = requestedScopes.filter((item) => !scopes.includes(item));
+    if (outOfGrant.length > 0) {
+      throw new OAuth2Error('invalid_scope', `不支持的 scope：${outOfGrant.join(', ')}`);
+    }
+    const effectiveScopes = requestedScopes.length > 0 ? requestedScopes : scopes;
     if (scopes.some((item) => !(client.allowedScopes ?? []).includes(item))) {
       await tx.update(oauth2TokenFamilies).set({ revoked: true })
         .where(eq(oauth2TokenFamilies.id, family.id));
@@ -540,14 +556,14 @@ export async function refreshAccessToken(params: {
     const tokens = await issueTokenPair(tx, {
       clientId,
       userId: row.userId,
-      scopes,
-      includeRefresh: true,
+      scopes: effectiveScopes,
+      includeRefresh: effectiveScopes.includes('offline_access') && client.grantTypes?.includes('refresh_token') === true,
       familyId: family.id,
     });
     return { tokens } as const;
   });
   if ('error' in result) {
-    throw new HTTPException(400, { message: result.error });
+    throw new OAuth2Error('invalid_grant', result.error);
   }
   return result.tokens;
 }
@@ -559,6 +575,7 @@ export async function revokeTokenByValue(
   clientId: string,
   clientSecret?: string,
 ) {
+  if (!token) throw new OAuth2Error('invalid_request', '缺少参数 token');
   if (!clientId) throw new OAuth2Error('invalid_client');
   const tokenHash = sha256(token);
   await db.transaction(async (tx) => {
@@ -591,6 +608,7 @@ export async function revokeTokenByValue(
 // ─── Token 自省 ──────────────────────────────────────────────────────────────
 
 export async function introspectToken(token: string, clientId: string, clientSecret: string) {
+  if (!token) throw new OAuth2Error('invalid_request', '缺少参数 token');
   if (!clientId || !clientSecret) throw new OAuth2Error('invalid_client');
   const client = await ensureClientForToken(clientId);
   if (client.isPublic || !clientSecretMatches(clientSecret, client)) {
@@ -622,7 +640,8 @@ export async function introspectToken(token: string, clientId: string, clientSec
     exp: row.expiresAt ? Math.floor(row.expiresAt.getTime() / 1000) : undefined,
     iat: Math.floor(row.createdAt.getTime() / 1000),
     sub: row.userId?.toString(),
-    token_type: row.tokenType,
+    // RFC 7662 token_type 为令牌类型标识：access 令牌恒为 Bearer，refresh 不报
+    token_type: row.tokenType === 'access' ? 'Bearer' : undefined,
   };
 }
 
@@ -674,9 +693,11 @@ export async function getUserInfoByToken(accessToken: string) {
   if (!user) throw new OAuth2Error('invalid_token', '用户或租户已停用');
 
   const scopes: string[] = row.scopes ?? [];
+  const displayName = user.nickname || user.username;
   return {
     sub: user.id.toString(),
-    ...(scopes.includes('profile') ? { name: user.nickname, nickname: user.username, picture: user.avatar ?? undefined } : {}),
-    ...(scopes.includes('email') && user.email ? { email: user.email, email_verified: true } : {}),
+    ...(scopes.includes('profile') ? { name: displayName, nickname: displayName, picture: user.avatar ?? undefined } : {}),
+    // 系统无邮箱验证流程，不声称 email_verified
+    ...(scopes.includes('email') && user.email ? { email: user.email } : {}),
   };
 }

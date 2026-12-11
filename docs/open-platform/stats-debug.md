@@ -18,7 +18,8 @@
 | `scope` | 业务端点声明的 Scope |
 | `authChannel` | `bearer` 或 `signature` |
 | `userId` | 用户授权令牌对应用户；客户端凭证与签名通道为空 |
-| `requestId` | 请求 ID |
+| `errorMessage` | 失败请求的错误信息（异常信息或业务信封 message） |
+| `correlationId` | 请求关联 ID |
 | `environment` | `production` / `sandbox` |
 | `createdAt` | 调用时间 |
 
@@ -78,9 +79,9 @@
 
 调试台行为：
 
-- 只允许调用服务端端点目录中存在的方法与路径。
+- 只允许调用服务端端点目录中存在的方法与路径（GET/POST/PUT/DELETE，不含 PATCH）。
 - 应用启用签名通道且存在密钥时，服务端代算 HMAC 签名并返回 `stringToSign`。
-- 应用未启用签名通道时，服务端签发 5 分钟短期调试 access token，并使用 Bearer 调用。
+- 应用未启用签名通道时，服务端签发 5 分钟短期调试 access token，并使用 Bearer 调用；回显的请求头中 Authorization 会脱敏。
 - 响应体最多保留 64 KiB。
-- 返回 `requestUrl`、`requestHeaders`、`statusCode`、`responseHeaders`、`responseBody` 与 `durationMs`。
+- 返回 `requestUrl`、`method`、`requestHeaders`、`stringToSign`（签名通道时）、`statusCode`、`responseHeaders`、`responseBody` 与 `durationMs`。
 

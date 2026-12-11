@@ -216,11 +216,27 @@ router.openapiRoutes([
 
 /**
  * CMS 开放端点目录：由契约派生，供 API 调试台列出可调端点。
+ * scope 与各路由 requireScope 声明一一对应（调试台据此提示所需授权）。
  */
+export const CMS_ENDPOINT_SCOPES: Record<string, string> = {
+  collection: 'cms:read',
+  channels: 'cms:read',
+  contents: 'cms:read',
+  contentsCursor: 'cms:read',
+  sync: 'cms:read',
+  contentDetail: 'cms:read',
+  createContent: 'cms:write',
+  updateContent: 'cms:write',
+  submitContent: 'cms:write',
+  recycleContent: 'cms:write',
+  publishContent: 'cms:publish',
+};
+
 export const OPEN_CMS_ENDPOINTS = contractOperations(openCmsContract).map((operation) => ({
   method: operation.method.toUpperCase(),
   path: operation.fullPath,
   summary: operation.summary,
+  scope: CMS_ENDPOINT_SCOPES[operation.name] ?? null,
 }));
 
 export default router;

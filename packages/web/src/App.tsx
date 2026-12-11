@@ -178,7 +178,16 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
   const userMenusQuery = useCurrentUserMenuTree();
 
   const menus = userMenusQuery.data ?? EMPTY_MENUS;
-  const dynamicRoutes = useMemo(() => flattenMenus(menus), [menus]);
+  const dynamicRoutes = useMemo(() => {
+    const routes = flattenMenus(menus);
+    // 「登录可见」页面（无页面权限码）：角色未分配菜单时仍注册路由，侧边栏可见性不变，仅直达链接可达
+    const knownPaths = new Set(routes.map((r) => r.path));
+    const loginVisibleRoutes: Menu[] = [
+      { id: -13020, parentId: 13000, title: '我的应用', name: 'OpenMyApps', path: '/open-platform/my-apps', component: 'open-platform/my-apps/MyAppsPage', type: 'menu' as const, sort: 2, status: 'enabled' as const, visible: true, createdAt: '', updatedAt: '' },
+      { id: -13090, parentId: 13000, title: 'API 调试台', name: 'OpenApiDebug', path: '/open-platform/debug', component: 'open-platform/debug/ApiDebugConsolePage', type: 'menu' as const, sort: 9, status: 'enabled' as const, visible: true, createdAt: '', updatedAt: '' },
+    ].filter((r) => !knownPaths.has(r.path));
+    return [...routes, ...loginVisibleRoutes];
+  }, [menus]);
   const contextRoutes = useMemo(() => {
     const assignedKeys = new Set(dynamicRoutes.map(menu => menu.name));
     return ADMIN_CONTEXT_ROUTES.filter(route => (!route.owner || assignedKeys.has(route.owner))

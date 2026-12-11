@@ -1,6 +1,6 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type BodyOf, type QueryOf } from '@zenith/shared/core';
-import { apiScopeContract, oauth2ClientContract, ratePlanContract } from '@zenith/shared/open-platform';
+import { apiScopeContract, developerAppContract, oauth2ClientContract, ratePlanContract } from '@zenith/shared/open-platform';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
 import { useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 
@@ -10,9 +10,13 @@ export type OAuth2AppListParams = QueryOf<typeof oauth2ClientContract.list>;
 export type SaveOAuth2AppValues = BodyOf<typeof oauth2ClientContract.update>;
 
 const OAUTH2_APP_KEY = resourceKeyOf(oauth2ClientContract.basePath);
+/** 开发者中心资源根：同一应用在管理端与开发者端双根缓存，任一侧写操作后双侧一并失效 */
+const DEVELOPER_APP_KEY = resourceKeyOf(developerAppContract.basePath);
 
 export const oauth2AppKeys = {
   all: [OAUTH2_APP_KEY] as const,
+  developerAll: [DEVELOPER_APP_KEY] as const,
+  options: contractKey(oauth2ClientContract.options),
   lists: contractKey(oauth2ClientContract.list),
   list: (params: OAuth2AppListParams) => contractKey(oauth2ClientContract.list, { query: params }),
   detail: (id: number) => contractKey(oauth2ClientContract.detail, { params: { id } }),
@@ -45,6 +49,8 @@ export function useOAuth2ApiScopes() {
 function invalidateApp(qc: QueryClient, id: number) {
   void qc.invalidateQueries({ queryKey: oauth2AppKeys.detail(id) });
   void qc.invalidateQueries({ queryKey: oauth2AppKeys.lists });
+  void qc.invalidateQueries({ queryKey: oauth2AppKeys.options });
+  void qc.invalidateQueries({ queryKey: oauth2AppKeys.developerAll });
 }
 
 /** 无 id 走创建（POST，返回含一次性 clientSecret），有 id 走更新（PUT） */
@@ -53,6 +59,8 @@ export function useSaveOAuth2App() {
     invalidate: (qc, _data, { id }) => {
       if (id !== undefined) void qc.invalidateQueries({ queryKey: oauth2AppKeys.detail(id) });
       void qc.invalidateQueries({ queryKey: oauth2AppKeys.lists });
+      void qc.invalidateQueries({ queryKey: oauth2AppKeys.options });
+      void qc.invalidateQueries({ queryKey: oauth2AppKeys.developerAll });
     },
   });
 }
@@ -64,6 +72,8 @@ export function useDeleteOAuth2App() {
       qc.removeQueries({ queryKey: oauth2AppKeys.detail(params.id) });
       qc.removeQueries({ queryKey: contractKey(oauth2ClientContract.grants, { params: { id: params.id }, query: {} }) });
       void qc.invalidateQueries({ queryKey: oauth2AppKeys.lists });
+      void qc.invalidateQueries({ queryKey: oauth2AppKeys.options });
+      void qc.invalidateQueries({ queryKey: oauth2AppKeys.developerAll });
       // 应用删除后其令牌一并失效
       void qc.invalidateQueries({ queryKey: oauth2AppKeys.tokensPrefix });
     },

@@ -5,20 +5,29 @@ import type { QueryOf } from '@zenith/shared/core';
 import { mock } from '@/mocks/utils/contract';
 import { mockOpenApiLogs } from '@/mocks/data/open-api-logs';
 import { includesKeyword, matchesFilter, withinDateRange } from '@/mocks/utils/filter';
+import { fail } from '@/mocks/utils/handlers';
+import { mockAppSecrets, mockOAuth2Clients } from './oauth2-apps';
+import { getDeveloperMockApps } from './developer-apps';
 
 type LogFilter = QueryOf<typeof openApiStatsContract.logs>;
 
-/** 概览 / 趋势 / 分组只按范围维度过滤；日志表额外支持关键字、方法、结果、状态码 */
-function filtered(query: LogFilter): OpenApiCallLog[] {
-  const keyword = query.keyword?.toLowerCase();
+/** 概览 / 趋势 / 分组只按范围维度（时间 / 应用 / 环境）过滤，与服务端 rangeWhere 一致 */
+function rangeFiltered(query: LogFilter): OpenApiCallLog[] {
   return mockOpenApiLogs.filter((log) =>
     withinDateRange(log.createdAt, query.startTime, query.endTime)
     && matchesFilter(log.clientId, query.clientId)
-    && includesKeyword(keyword, log.path, log.appName, { caseInsensitive: true })
+    && matchesFilter(log.environment, query.environment),
+  );
+}
+
+/** 日志表额外支持关键字、方法、结果、状态码 */
+function filtered(query: LogFilter): OpenApiCallLog[] {
+  const keyword = query.keyword?.toLowerCase();
+  return rangeFiltered(query).filter((log) =>
+    includesKeyword(keyword, log.path, log.appName, { caseInsensitive: true })
     && matchesFilter(log.method, query.method)
     && (matchesFilter(log.success, query.success))
-    && (matchesFilter(log.statusCode, query.statusCode))
-    && matchesFilter(log.environment, query.environment),
+    && (matchesFilter(log.statusCode, query.statusCode)),
   );
 }
 
@@ -28,29 +37,54 @@ function percentile(values: number[], ratio: number): number {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * ratio) - 1)];
 }
 
-/** 简单确定性伪签名（仅用于 Demo，无后端时计算签名） */
-function pseudoSign(input: string): string {
-  let h = 0x811c9dc5;
-  let out = '';
-  for (let round = 0; round < 8; round++) {
-    for (let i = 0; i < input.length; i++) {
-      h ^= input.charCodeAt(i);
-      h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    out += h.toString(16).padStart(8, '0');
-    h = (h ^ round) >>> 0;
-  }
-  return out;
+function toHex(buffer: ArrayBuffer): string {
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** 真实 SHA-256（WebCrypto），保证 Demo 签名与真实网关算法一致、可互验 */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return toHex(digest);
+}
+
+/** 真实 HMAC-SHA256（WebCrypto） */
+async function hmacSha256Hex(secret: string, text: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+  return toHex(signature);
+}
+
+/** 与服务端 canonicalizeQuery 同口径：剥离前导 ?，按 key 再按 value 排序 */
+function canonicalizeQuery(query?: string): string {
+  if (!query) return '';
+  const qs = query.startsWith('?') ? query.slice(1) : query;
+  if (!qs) return '';
+  return qs
+    .split('&')
+    .filter(Boolean)
+    .map((pair) => {
+      const idx = pair.indexOf('=');
+      return [idx >= 0 ? pair.slice(0, idx) : pair, idx >= 0 ? pair.slice(idx + 1) : ''] as const;
+    })
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('&');
 }
 
 export const openPlatformHandlers = [
   // ─── 调用统计 ──────────────────────────────────────────────────────────────
   mock(openApiStatsContract.overview, ({ query, ok }) => {
-    const logs = filtered(query);
+    const logs = rangeFiltered(query);
     const total = logs.length;
     const success = logs.filter((l) => l.success).length;
     const today = dayjs().format('YYYY-MM-DD');
     const avg = total ? Math.round(logs.reduce((s, l) => s + l.durationMs, 0) / total) : 0;
+    // 今日调用与所选区间无关（只受应用/环境范围约束），与服务端口径一致
+    const todayCalls = mockOpenApiLogs.filter((l) =>
+      l.createdAt.startsWith(today)
+      && matchesFilter(l.clientId, query.clientId)
+      && matchesFilter(l.environment, query.environment),
+    ).length;
     return ok({
       totalCalls: total,
       successCalls: success,
@@ -62,12 +96,12 @@ export const openPlatformHandlers = [
       percentilesPartial: false,
       percentileRetentionDays: 90,
       activeApps: new Set(logs.map((l) => l.clientId)).size,
-      todayCalls: logs.filter((l) => l.createdAt.startsWith(today)).length,
+      todayCalls,
     });
   }),
 
   mock(openApiStatsContract.trend, ({ query, ok }) => {
-    const logs = filtered(query);
+    const logs = rangeFiltered(query);
     const map = new Map<string, { total: number; success: number }>();
     for (const l of logs) {
       const key = query.granularity === 'hour' ? `${l.createdAt.slice(0, 13)}:00:00` : l.createdAt.slice(0, 10);
@@ -83,10 +117,10 @@ export const openPlatformHandlers = [
   }),
 
   mock(openApiStatsContract.byApp, ({ query, ok }) =>
-    ok(groupBy(filtered(query), (l) => l.clientId, (l) => l.appName ?? l.clientId, query.limit))),
+    ok(groupBy(rangeFiltered(query), (l) => l.clientId, (l) => l.appName ?? l.clientId, query.limit))),
 
   mock(openApiStatsContract.byEndpoint, ({ query, ok }) =>
-    ok(groupBy(filtered(query), (l) => l.path, (l) => l.path, query.limit))),
+    ok(groupBy(rangeFiltered(query), (l) => l.path, (l) => l.path, query.limit))),
 
   mock(openApiStatsContract.logs, ({ query, ok, paginate }) => ok(paginate(filtered(query)))),
 
@@ -110,22 +144,26 @@ export const openPlatformHandlers = [
     ],
   })),
 
-  mock(openSignatureContract.verify, ({ body, ok }) => {
-    const canonicalQuery = (body.query ?? '')
-      .split('&')
-      .filter(Boolean)
-      .sort()
-      .join('&');
+  mock(openSignatureContract.verify, async ({ body, ok }) => {
+    const app = [...mockOAuth2Clients, ...getDeveloperMockApps()].find((item) => item.clientId === body.appKey);
+    const secret = mockAppSecrets.get(body.appKey)
+      ?? (app && !app.isPublic ? `oas_mock_${app.clientId}` : undefined);
+    if (!app || app.isPublic || !secret) {
+      return fail(400, 'AppKey 无效，或该应用未配置签名密钥（公开客户端无密钥）');
+    }
     const stringToSign = [
       body.method.toUpperCase(),
       body.path,
-      canonicalQuery,
+      canonicalizeQuery(body.query),
       body.timestamp,
       body.nonce,
-      pseudoSign(body.body ?? ''),
+      await sha256Hex(body.body ?? ''),
     ].join('\n');
-    const signature = pseudoSign(`${body.appKey}:${stringToSign}`);
-    const matched = body.signature ? body.signature === signature : undefined;
+    const signature = await hmacSha256Hex(secret, stringToSign);
+    const matched = body.signature
+      ? body.signature.length === signature.length
+        && [...body.signature].every((ch, i) => ch === signature[i])
+      : undefined;
     return ok({ signature, stringToSign, matched });
   }),
 ];

@@ -134,7 +134,7 @@ export default function ApiScopesPage() {
           placeholder="如 user:read"
           disabled={modal.isEdit}
           extraText={modal.isEdit ? '编码创建后不可修改' : '小写字母开头，可含 : . _ -'}
-          rules={[{ required: true, message: 'Scope 编码不能为空' }]}
+          rules={[{ required: true, message: 'Scope 编码不能为空' }, { pattern: '^[a-z][a-z0-9_.:-]*$', message: '须以小写字母开头，仅含小写字母/数字/:._-' }]}
         />
         <Form.Input field="name" label="名称" placeholder="如 读取用户信息" rules={[{ required: true, message: '名称不能为空' }]} />
         <Row gutter={16}>

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Card, Descriptions, Empty, Skeleton, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Card, Descriptions, Empty, Skeleton, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ArrowLeft } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -54,8 +54,22 @@ function AppStatsTab({ clientId }: Readonly<{ clientId: string }>) {
     palette,
   }), [palette, trend]);
 
+  const statsError = overviewQuery.error ?? trendQuery.error ?? endpointsQuery.error;
   return (
     <div className="zx-flat-panels">
+      {statsError && (
+        <Banner
+          type="danger"
+          closeIcon={null}
+          description={(
+            <span>
+              {`统计数据加载失败（${statsError instanceof Error ? statsError.message : '未知错误'}），下方为兜底显示，请重试。 `}
+              <Button size="small" theme="solid" type="danger" onClick={() => { void overviewQuery.refetch(); void trendQuery.refetch(); void endpointsQuery.refetch(); }}>重试</Button>
+            </span>
+          )}
+          style={{ marginBottom: 16 }}
+        />
+      )}
       <Descriptions
         row
         data={[
@@ -211,12 +225,22 @@ export default function OAuth2AppDetailPage() {
   const canViewWebhooks = hasAnyPermission('open:webhook:view', 'open:webhook:manage');
   const id = Number(useParams<{ id: string }>().id);
   const detailQuery = useOAuth2AppDetail(Number.isFinite(id) ? id : undefined);
-  const ratePlans = useOAuth2RatePlans().data ?? [];
+  const ratePlansQuery = useOAuth2RatePlans();
+  const ratePlans = ratePlansQuery.data ?? [];
   const app = detailQuery.data;
 
   if (!Number.isFinite(id)) return <Empty description="应用 ID 无效" />;
   if (detailQuery.isLoading) {
     return <div className="page-container"><Skeleton placeholder={<Skeleton.Paragraph rows={8} />} loading active /></div>;
+  }
+  if (detailQuery.isError) {
+    return (
+      <div className="page-container">
+        <Empty description={`应用加载失败（${detailQuery.error instanceof Error ? detailQuery.error.message : '未知错误'}）`}>
+          <Button theme="solid" onClick={() => void detailQuery.refetch()}>重试</Button>
+        </Empty>
+      </div>
+    );
   }
   if (!app) return <div className="page-container"><Empty description="应用不存在" /></div>;
   const ratePlan = ratePlans.find((item) => item.id === app.ratePlanId);
@@ -240,7 +264,7 @@ export default function OAuth2AppDetailPage() {
             data={[
               { key: '应用名称', value: app.name },
               { key: '客户端类型', value: app.isPublic ? '公开客户端（PKCE）' : '机密客户端' },
-              { key: '限流套餐', value: ratePlan?.name ?? '默认套餐' },
+              { key: '限流套餐', value: app.ratePlanId == null ? '默认套餐' : ratePlansQuery.isError ? `套餐 #${app.ratePlanId}（套餐选项加载失败）` : ratePlansQuery.isLoading ? `套餐 #${app.ratePlanId}` : ratePlan ? ratePlan.name : `套餐 #${app.ratePlanId}（已停用或已删除）` },
               { key: '运行环境', value: OPEN_APP_ENVIRONMENT_LABELS[app.environment] },
               { key: '审核状态', value: OPEN_APP_REVIEW_STATUS_LABELS[app.reviewStatus] },
               { key: 'AppKey 签名通道', value: app.signEnabled ? '已开启（强制签名）' : '未开启（仅 Bearer）' },

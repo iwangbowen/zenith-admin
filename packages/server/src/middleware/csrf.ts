@@ -10,6 +10,8 @@ import { readRouteFact } from '../lib/route-facts';
 const PROTOCOL_EXEMPT_PATHS = new Set([
   '/api/auth/enterprise/saml/acs',
   '/api/oauth2/token',
+  '/api/oauth2/token/revoke',
+  '/api/oauth2/token/introspect',
   '/api/oauth2/authorize',
 ]);
 

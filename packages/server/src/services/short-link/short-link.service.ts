@@ -237,8 +237,8 @@ export interface CreateOpenShortLinkOptions {
   expiresAt?: string | null;
 }
 
-/** 开放平台创建短链：平台级归属（tenantId=null），remark 记录来源应用便于治理 */
-export async function createOpenShortLink(options: CreateOpenShortLinkOptions, appLabel: string) {
+/** 开放平台创建短链：平台级归属（tenantId=null），creatorClientId 记录所属应用供统计归属隔离 */
+export async function createOpenShortLink(options: CreateOpenShortLinkOptions, appLabel: string, creatorClientId?: string) {
   ensureSafeTargetUrl(options.targetUrl);
   const expiresAt = parseExpiresAt(options.expiresAt) ?? null;
   const baseValues = {
@@ -247,8 +247,15 @@ export async function createOpenShortLink(options: CreateOpenShortLinkOptions, a
     expiresAt,
     remark: `开放应用「${appLabel}」创建`,
     tenantId: null,
+    creatorClientId: creatorClientId ?? null,
   };
   return insertShortLinkRow(baseValues, options.code);
+}
+
+/** 原始行查询（归属判定用，含 DTO 不暴露的内部列） */
+export async function getShortLinkRowByCode(code: string): Promise<ShortLinkRow | null> {
+  const [row] = await db.select().from(shortLinks).where(eq(shortLinks.code, code)).limit(1);
+  return row ?? null;
 }
 
 /** 开放平台按短码取短链（平台级查询，不做租户过滤；调用方负责 scope 校验） */

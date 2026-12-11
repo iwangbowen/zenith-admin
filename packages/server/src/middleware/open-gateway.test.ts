@@ -23,20 +23,17 @@ vi.mock('../config', () => ({
 }));
 
 vi.mock('../lib/redis', () => ({
-  default: { set: vi.fn(), incr: vi.fn(), expire: vi.fn() },
+  default: { set: vi.fn(), incr: vi.fn(), expire: vi.fn(), ttl: vi.fn() },
 }));
 
 vi.mock('../lib/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('../lib/open-event-bus', () => ({
-  openEventBus: { emit: vi.fn(), on: vi.fn() },
-}));
-
 vi.mock('../services/open-platform/open-gateway.service', () => ({
   getOpenApiApp: vi.fn(),
-  recordOpenApiCall: vi.fn(),
+  recordOpenApiCall: vi.fn().mockResolvedValue(undefined),
+  emitOpenAppEvent: vi.fn(),
 }));
 
 vi.mock('../services/open-platform/rate-plans.service', () => ({
@@ -54,8 +51,7 @@ vi.mock('../services/open-platform/oauth2-auth.service', () => ({
 
 import redis from '../lib/redis';
 import { config } from '../config';
-import { openEventBus } from '../lib/open-event-bus';
-import { getOpenApiApp } from '../services/open-platform/open-gateway.service';
+import { emitOpenAppEvent, getOpenApiApp, recordOpenApiCall } from '../services/open-platform/open-gateway.service';
 import { getRatePlanRowById, getDefaultRatePlanRow } from '../services/open-platform/rate-plans.service';
 import { maybeSendQuotaWarning } from '../services/open-platform/open-quota-alerts.service';
 import { resolveAccessToken } from '../services/open-platform/oauth2-auth.service';
@@ -64,6 +60,8 @@ import { captureRawBody } from '../lib/raw-body-cache';
 import { openGatewayAuth, openRateLimit } from './open-gateway';
 
 const redisMock = vi.mocked(redis);
+const recordCallMock = vi.mocked(recordOpenApiCall);
+const emitAppEventMock = vi.mocked(emitOpenAppEvent);
 const getAppMock = vi.mocked(getOpenApiApp);
 const planByIdMock = vi.mocked(getRatePlanRowById);
 const defaultPlanMock = vi.mocked(getDefaultRatePlanRow);
@@ -127,12 +125,23 @@ beforeEach(() => {
   redisMock.set.mockResolvedValue('OK');
   redisMock.incr.mockResolvedValue(1);
   redisMock.expire.mockResolvedValue(1);
+  redisMock.ttl.mockResolvedValue(1);
   quotaWarningMock.mockResolvedValue(undefined);
   config.openPlatform.rateLimitFailClosed = true;
   config.openPlatform.gatewayRequireApproval = false;
 });
 
 describe('openGatewayAuth - AppKey 鉴权', () => {
+  it('鉴权失败同样计量落库（401 留痕）', async () => {
+    const res = await buildAuthApp().request('/open/api/v1/echo', { method: 'POST' });
+    expect(res.status).toBe(401);
+    // recordAuthFailure 经 Promise.resolve().then 异步调用，等一拍
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(recordCallMock).toHaveBeenCalledWith(expect.objectContaining({
+      clientId: 'unknown', statusCode: 401, success: false,
+    }));
+  });
+
   it('未提供任何鉴权信息 → 401', async () => {
     const res = await buildAuthApp().request('/open/api/v1/echo', { method: 'POST' });
     const body = await res.json();
@@ -306,6 +315,18 @@ describe('openGatewayAuth - HMAC 验签（signEnabled）', () => {
     });
     expect(res.status).toBe(401);
     expect((await res.json()).message).toBe('签名校验失败');
+    // 坏签名不得占用 nonce：同 nonce 的合法请求仍可通过，不被烧毁
+    expect(redisMock.set).not.toHaveBeenCalledWith('test:opennonce:ak_test_1:nonce-abc', '1', 'EX', 600, 'NX');
+  });
+
+  it('小写 bearer 方案可通过 Bearer 通道（RFC 6750 不区分大小写）', async () => {
+    resolveTokenMock.mockResolvedValue({ clientId: 'ak_test_1', userId: 9, scopes: [] });
+    getAppMock.mockResolvedValue(makeApp() as never);
+    const res = await buildAuthApp().request('/open/api/v1/echo', {
+      method: 'POST',
+      headers: { Authorization: 'bearer oat_test-token' },
+    });
+    expect(res.status).toBe(200);
   });
 
   it('日志解析 JSON 后，含空白和中文的原文仍可验签', async () => {
@@ -393,8 +414,8 @@ describe('openRateLimit - 套餐配额', () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('1');
-    expect(openEventBus.emit).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'app.quota.exceeded', data: expect.objectContaining({ limit: 'qps' }) }),
+    expect(emitAppEventMock).toHaveBeenCalledWith(
+      expect.anything(), 'app.quota.exceeded', expect.objectContaining({ limit: 'qps' }),
     );
   });
 

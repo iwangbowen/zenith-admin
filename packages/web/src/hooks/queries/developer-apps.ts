@@ -1,8 +1,11 @@
-import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
+/* eslint-disable-next-line no-restricted-imports -- useMyAppListAll 需组合分页请求拉满全量应用，useApiQuery 无法表达多页聚合；queryKey 仍由 contractKey 生成 */
+import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type BodyOf, type QueryOf } from '@zenith/shared/core';
 import { developerAppContract } from '@zenith/shared/open-platform';
+import type { OAuth2Client } from '@zenith/shared/open-platform';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
-import { useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import { api, useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import { oauth2AppKeys } from './oauth2-apps';
 
 export type MyAppListParams = QueryOf<typeof developerAppContract.list>;
 
@@ -30,6 +33,8 @@ function invalidateMyApps(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: developerAppKeys.lists });
   void qc.invalidateQueries({ queryKey: contractKey(developerAppContract.detail) });
   void qc.invalidateQueries({ queryKey: contractKey(developerAppContract.quotaUsage) });
+  // 同一应用在管理端双根缓存（列表/详情/下拉选项），开发者侧写操作后一并失效
+  void qc.invalidateQueries({ queryKey: oauth2AppKeys.all });
 }
 
 /** 可调试的开放 API 端点目录（由服务端按实际路由派生，属低频字典型数据） */
@@ -39,6 +44,24 @@ export function useDebugEndpoints() {
 
 export function useMyAppList(params: MyAppListParams) {
   return useApiQuery(developerAppContract.list, { query: params }, { placeholderData: keepPreviousData });
+}
+
+/** 调试台应用选择需要全量自有应用：按 total 拉满全部分页（安全兜底 200 页=2 万个），避免 pageSize 硬截断静默丢应用 */
+export function useMyAppListAll() {
+  return useQuery({
+    queryKey: [...developerAppKeys.lists, 'all-apps'] as const,
+    staleTime: LOOKUP_STALE_TIME,
+    queryFn: async () => {
+      const pageSize = 100;
+      const all: OAuth2Client[] = [];
+      for (let page = 1; page <= 200; page += 1) {
+        const result = await api(developerAppContract.list, { query: { page, pageSize } });
+        all.push(...result.list);
+        if (all.length >= result.total || result.list.length < pageSize) break;
+      }
+      return all;
+    },
+  });
 }
 
 export function useMyAppDetail(id: number | undefined, enabled = true) {

@@ -13,6 +13,8 @@
 | `POST` | `/api/open/v1/echo` | `data:write` | 请求体回显，用于验证 body 参与签名 |
 | `GET` | `/api/open/v1/userinfo` | `user:read` | 当前调用主体信息 |
 | `POST` | `/api/open/v1/rules/evaluate` | `rules:evaluate` | 规则中心统一求值 |
+| `POST` | `/api/open/v1/short-links` | `data:write` | 创建短链（归属创建应用，他应用不可读其统计） |
+| `GET` | `/api/open/v1/short-links/{code}/stats` | `data:read` | 短链访问统计（仅创建该短链的应用可读） |
 
 ### 规则求值
 
@@ -32,6 +34,7 @@
 - `facts` 为求值事实。
 - 名单类资产可传 `subjects`。
 - 调用方记录为 `open.<clientId>`，source 为 `open`。
+- 按应用所属租户解析资产：租户级已发布资产优先，其次回退平台级资产。
 
 ## 开放 CMS 端点
 
@@ -115,23 +118,23 @@
 | 菜单 | 路径 | 关键权限 |
 | --- | --- | --- |
 | 应用管理 | `/system/oauth2-apps` | `system:oauth2-apps:view`、`system:oauth2-apps:manage` |
-| 我的应用 | `/open-platform/my-apps` | 登录可见 |
+| 我的应用 | `/open-platform/my-apps` | 登录可见（角色需包含该菜单，`user` 默认包含） |
 | API Scope | `/open-platform/api-scopes` | `open:scope:view`、`open:scope:manage` |
 | 限流套餐 | `/open-platform/rate-plans` | `open:rate-plan:view`、`open:rate-plan:manage` |
 | 调用统计 | `/open-platform/stats` | `open:stats:view` |
 | 签名验签 | `/open-platform/signature` | `open:signature:use` |
 | Webhook 订阅 | `/open-platform/webhooks` | `open:webhook:view`、`open:webhook:manage` |
 | SDK 示例 | `/open-platform/sdk` | `open:sdk:view` |
-| API 调试台 | `/open-platform/debug` | 登录可见 |
+| API 调试台 | `/open-platform/debug` | 登录可见（角色需包含该菜单，`user` 默认包含） |
 
 ## 运行配置
 
 | 环境变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `OPEN_RATE_LIMIT_FAIL_CLOSED` | `true` | 限流服务异常时是否拒绝请求 |
-| `OPEN_WEBHOOK_AUTO_DISABLE_FAILURES` | `5` | Webhook 连续终态失败自动停用阈值 |
+| `OPEN_WEBHOOK_AUTO_DISABLE_FAILURES` | `5` | Webhook 连续失败尝试自动停用阈值 |
 | `OPEN_SECRET_ROTATION_GRACE_HOURS` | `24` | 应用密钥轮换旧密钥宽限小时数 |
-| `OPEN_GATEWAY_REQUIRE_APPROVAL` | `true` | 网关是否要求应用审核通过 |
+| `OPEN_GATEWAY_REQUIRE_APPROVAL` | `true` | 是否要求生产应用审核通过（网关与令牌端点同口径；沙箱豁免） |
 | `OPEN_WEBHOOK_ALLOWED_HOSTS` | 空 | Webhook SSRF 防护放行主机，逗号分隔 |
 | `OPEN_API_INTERNAL_BASE_URL` | `http://127.0.0.1:<PORT>` | 调试台内部请求基地址 |
 

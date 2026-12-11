@@ -6,7 +6,8 @@ import { ListSearchToolbar, listTableProps, useRowSelection, useCrudOperationCol
 import { Button, Tag, Modal, Form, Toast, Typography, Banner, SideSheet, Descriptions } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { USER_STATUSES, enumValueOf } from '@zenith/shared/core';
-import { OPEN_WEBHOOK_DELIVERY_STATUS_LABELS, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, OPEN_WEBHOOK_SIGN_MODE_OPTIONS, PAYMENT_WEBHOOK_EVENTS, OPEN_WEBHOOK_DELIVERY_STATUS_OPTIONS } from '@zenith/shared/open-platform';
+import { OPEN_WEBHOOK_DELIVERY_STATUS_LABELS, OPEN_WEBHOOK_EVENT_LABELS, OPEN_WEBHOOK_SIGN_MODE_OPTIONS, PAYMENT_WEBHOOK_EVENTS, OPEN_WEBHOOK_DELIVERY_STATUS_OPTIONS } from '@zenith/shared/open-platform';
+import { DRIVE_OPEN_EVENTS } from '@zenith/shared/drive';
 import type { AppWebhookSubscription, AppWebhookDelivery, OpenWebhookEvent, OpenWebhookSignMode } from '@zenith/shared/open-platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -40,7 +41,8 @@ import { EditFormModal } from '@/components/EditFormModal';
 
 const { Text, Paragraph } = Typography;
 
-const SENSITIVE_EVENTS = new Set<string>(PAYMENT_WEBHOOK_EVENTS);
+/** 敏感事件（支付/退款 + 网盘）必须显式订阅且 HMAC 签名，与服务端投递匹配口径一致 */
+const SENSITIVE_EVENTS = new Set<string>([...PAYMENT_WEBHOOK_EVENTS, ...DRIVE_OPEN_EVENTS]);
 
 const DELIVERY_STATUS_COLOR: Record<string, 'blue' | 'green' | 'red' | 'orange'> = { pending: 'blue', success: 'green', failed: 'red', retrying: 'orange' };
 
@@ -138,13 +140,15 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
       clientId: record.clientId ?? '',
       name: record.name,
       url: record.url,
-      events: record.events.flatMap((event) => enumValueOf(OPEN_WEBHOOK_EVENTS, event) ?? []),
+      // 目录外事件（如内部订阅的历史事件）原样保留，避免编辑保存时被静默退订
+      events: record.events as OpenWebhookEvent[],
       signMode: record.signMode,
       headersText: record.headers ? JSON.stringify(record.headers, null, 2) : '',
       status: record.status,
     }),
     beforeSave: (values, { isEdit, editing }) => {
-      let headers: Record<string, string> | undefined;
+      // 编辑时显式发送空对象表示清空自定义头（undefined 会被服务端当作不变更而保留旧头）
+      let headers: Record<string, string> | undefined = isEdit ? {} : undefined;
       if (values.headersText && values.headersText.trim()) {
         try {
           const parsed = JSON.parse(values.headersText) as unknown;
@@ -172,7 +176,7 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
       }
       const hasSensitiveEvent = values.events.some((event) => SENSITIVE_EVENTS.has(event));
       if (hasSensitiveEvent && values.signMode !== 'hmacSha256') {
-        Toast.error('支付与退款事件必须使用 HMAC-SHA256 签名');
+        Toast.error('支付、退款与网盘事件必须使用 HMAC-SHA256 签名');
         abortSubmit();
       }
       if (isEdit && values.signMode === 'hmacSha256' && !editing?.hasSecret) {
@@ -310,6 +314,14 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
 
   return (
     <div className="page-container">
+      {paymentScope && (
+        <Banner
+          type="info"
+          closeIcon={null}
+          description="本视图仅展示纯支付/退款事件订阅；同时订阅了其他事件的混合订阅请到「开放平台 → Webhook 订阅」管理。"
+          style={{ marginBottom: 16 }}
+        />
+      )}
       <ListSearchToolbar
         keyword={(<KeywordInput placeholder="搜索名称 / URL" {...bindKeyword('keyword')} width={200} />)}
         filters={(
@@ -344,9 +356,9 @@ export default function WebhooksPage({ scope = 'open' }: Readonly<WebhooksPagePr
       />
 
       <EditFormModal modal={modal} title={modal.isEdit ? '编辑 Webhook 订阅' : '新增 Webhook 订阅'} width={600}>
-        <Form.Select field="clientId" label="所属应用" disabled={modal.isEdit} style={{ width: '100%' }} filter optionList={appOptions.map((a) => ({ value: a.clientId, label: a.name }))} rules={[{ required: true, message: '请选择所属应用' }]} />
+        <Form.Select field="clientId" label="所属应用" disabled={modal.isEdit} style={{ width: '100%' }} filter optionList={appOptions.map((a) => ({ value: a.clientId, label: a.name }))} rules={modal.isEdit ? undefined : [{ required: true, message: '请选择所属应用' }]} />
         <Form.Input field="name" label="名称" placeholder="如 订单回调" rules={[{ required: true, message: '名称不能为空' }]} />
-        <Form.Input field="url" label="回调地址" placeholder="https://your-app.com/webhook" rules={[{ required: true, message: '请输入回调地址' }]} />
+        <Form.Input field="url" label="回调地址" placeholder="https://your-app.com/webhook" rules={[{ required: true, message: '请输入回调地址' }, { pattern: '^https?://', message: '回调地址必须以 http:// 或 https:// 开头' }]} />
         <Form.Select
           field="events"
           label="订阅事件"

@@ -99,11 +99,24 @@ export default function SdkExamplesPage() {
   );
 }
 
+/** 各目标语言字符串字面量转义：凭据含引号/反斜杠/换行时仍生成可运行代码 */
+function escDoubleQuotedShell(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+}
+function escSingleQuoted(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+}
+function escDoubleQuotedCStyle(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+}
 function buildSnippets(appKey: string, secret: string, base: string, pingPath: string) {
+  const shKey = escDoubleQuotedShell(appKey), shSecret = escDoubleQuotedShell(secret), shBase = escDoubleQuotedShell(base);
+  const sqKey = escSingleQuoted(appKey), sqSecret = escSingleQuoted(secret), sqBase = escSingleQuoted(base), sqPing = escSingleQuoted(pingPath);
+  const dqKey = escDoubleQuotedCStyle(appKey), dqSecret = escDoubleQuotedCStyle(secret), dqBase = escDoubleQuotedCStyle(base), dqPing = escDoubleQuotedCStyle(pingPath);
   const curl = `#!/usr/bin/env bash
-APP_KEY="${appKey}"
-APP_SECRET="${secret}"
-BASE="${base}"
+APP_KEY="${shKey}"
+APP_SECRET="${shSecret}"
+BASE="${shBase}"
 
 TS=$(date +%s)
 NONCE=$(openssl rand -hex 8)
@@ -127,21 +140,23 @@ EXPECT=$(printf '%s.%s' "$TS" "$RAW_BODY" | openssl dgst -sha256 -hmac "$WEBHOOK
 [ "$V1" = "$EXPECT" ] && echo "valid" || echo "invalid"`;
 
   const node = `const crypto = require('crypto');
-const APP_KEY = '${appKey}';
-const APP_SECRET = '${secret}';
-const BASE = '${base}';
+const APP_KEY = '${sqKey}';
+const APP_SECRET = '${sqSecret}';
+const BASE = '${sqBase}';
 
 function signHeaders(method, path, query = '', body = '') {
   const ts = Math.floor(Date.now() / 1000).toString();
   const nonce = crypto.randomBytes(8).toString('hex');
-  const cq = query ? query.split('&').filter(Boolean).sort().join('&') : '';
+  const cq = query ? query.split('&').filter(Boolean)
+    .sort((a, b) => { const [ka, va] = a.split('='); const [kb, vb] = b.split('='); return ka === kb ? String(va ?? '').localeCompare(String(vb ?? '')) : ka.localeCompare(kb); })
+    .join('&') : '';
   const bodyHash = crypto.createHash('sha256').update(body).digest('hex');
   const stringToSign = [method.toUpperCase(), path, cq, ts, nonce, bodyHash].join('\\n');
   const signature = crypto.createHmac('sha256', APP_SECRET).update(stringToSign).digest('hex');
   return { 'X-App-Key': APP_KEY, 'X-Timestamp': ts, 'X-Nonce': nonce, 'X-Signature': signature };
 }
 
-const headers = signHeaders('GET', '${pingPath}');
+const headers = signHeaders('GET', '${sqPing}');
 const res = await fetch(BASE + '/ping', { headers });
 console.log(await res.json());`;
 
@@ -157,20 +172,20 @@ function verifyWebhook(rawBody, sigHeader, secret) {
 
   const python = `import time, os, hmac, hashlib, requests
 
-APP_KEY = '${appKey}'
-APP_SECRET = '${secret}'
-BASE = '${base}'
+APP_KEY = '${sqKey}'
+APP_SECRET = '${sqSecret}'
+BASE = '${sqBase}'
 
 def sign_headers(method, path, query='', body=''):
     ts = str(int(time.time()))
     nonce = os.urandom(8).hex()
-    cq = '&'.join(sorted([p for p in query.split('&') if p])) if query else ''
+    cq = '&'.join(sorted([p for p in query.split('&') if p], key=lambda p: tuple((p.split('=', 1) + ['', ''])[:2]))) if query else ''
     body_hash = hashlib.sha256(body.encode()).hexdigest()
     string_to_sign = '\\n'.join([method.upper(), path, cq, ts, nonce, body_hash])
     sig = hmac.new(APP_SECRET.encode(), string_to_sign.encode(), hashlib.sha256).hexdigest()
     return {'X-App-Key': APP_KEY, 'X-Timestamp': ts, 'X-Nonce': nonce, 'X-Signature': sig}
 
-resp = requests.get(BASE + '/ping', headers=sign_headers('GET', '${pingPath}'))
+resp = requests.get(BASE + '/ping', headers=sign_headers('GET', '${sqPing}'))
 print(resp.json())`;
 
   const pythonVerify = `import hmac, hashlib, re
@@ -189,11 +204,11 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.security.MessageDigest;
 
-String appKey = "${appKey}", appSecret = "${secret}", base = "${base}";
+String appKey = "${dqKey}", appSecret = "${dqSecret}", base = "${dqBase}";
 String ts = String.valueOf(System.currentTimeMillis() / 1000);
 String nonce = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
 String bodyHash = hex(MessageDigest.getInstance("SHA-256").digest("".getBytes()));
-String stringToSign = String.join("\\n", "GET", "${pingPath}", "", ts, nonce, bodyHash);
+String stringToSign = String.join("\\n", "GET", "${dqPing}", "", ts, nonce, bodyHash);
 Mac mac = Mac.getInstance("HmacSHA256");
 mac.init(new SecretKeySpec(appSecret.getBytes(), "HmacSHA256"));
 String sig = hex(mac.doFinal(stringToSign.getBytes()));
@@ -222,7 +237,7 @@ import (
   "net/http"; "strconv"; "time"; "crypto/rand"
 )
 
-const appKey, appSecret, base = "${appKey}", "${secret}", "${base}"
+const appKey, appSecret, base = "${dqKey}", "${dqSecret}", "${dqBase}"
 
 func signHeaders(method, path, query, body string) map[string]string {
   ts := strconv.FormatInt(time.Now().Unix(), 10)
@@ -235,7 +250,7 @@ func signHeaders(method, path, query, body string) map[string]string {
 
 func main() {
   req, _ := http.NewRequest("GET", base+"/ping", nil)
-  for k, v := range signHeaders("GET", "${pingPath}", "", "") { req.Header.Set(k, v) }
+  for k, v := range signHeaders("GET", "${dqPing}", "", "") { req.Header.Set(k, v) }
   resp, _ := http.DefaultClient.Do(req); defer resp.Body.Close()
   fmt.Println(resp.Status)
 }`;

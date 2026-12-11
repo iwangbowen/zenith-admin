@@ -8,6 +8,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { oauth2ClientContract } from '@zenith/shared/open-platform';
 import { db } from '../../db';
 import {
+  apiScopes,
   appWebhookDeliveries,
   appWebhookSubscriptions,
   oauth2AuthorizationCodes,
@@ -18,13 +19,14 @@ import {
   openQuotaAlerts,
   users,
 } from '../../db/schema';
+import type { DbExecutor } from '../../db/types';
 import { currentUser } from '../../lib/context';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { HTTPException } from 'hono/http-exception';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../lib/datetime';
-import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { encryptField, decryptField } from '../../lib/encryption';
 import type { CreateOAuth2ClientInput, UpdateOAuth2ClientInput } from '@zenith/shared/open-platform';
+import { invalidateOpenApiAppCache } from './open-gateway.service';
 import { config } from '../../config';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 
@@ -143,6 +145,18 @@ function validateClientConfiguration(input: {
   validateIpAllowlist(input.ipAllowlist);
 }
 
+/** 应用允许的 Scope 必须先在平台 Scope 注册表中登记，杜绝拼写错误/未注册的孤儿字符串长期漂流 */
+async function assertScopesRegistered(allowedScopes: string[], executor: DbExecutor = db): Promise<void> {
+  const codes = [...new Set(allowedScopes)];
+  if (codes.length === 0) return;
+  const rows = await executor.select({ code: apiScopes.code }).from(apiScopes).where(inArray(apiScopes.code, codes));
+  const known = new Set(rows.map((row) => row.code));
+  const unknown = codes.filter((code) => !known.has(code));
+  if (unknown.length > 0) {
+    throw new HTTPException(400, { message: `以下 Scope 未在平台注册：${unknown.join(', ')}（请先在「API Scope」中创建）` });
+  }
+}
+
 export async function createOAuth2Client(
   input: CreateOAuth2ClientInput,
   options: { reviewStatus?: 'draft' | 'approved' } = {},
@@ -156,6 +170,7 @@ export async function createOAuth2Client(
     signEnabled: input.signEnabled ?? false,
     ipAllowlist: input.ipAllowlist,
   });
+  await assertScopesRegistered(input.allowedScopes);
 
   const clientId = randomUUID();
   let secretHash: string | null = null;
@@ -171,7 +186,7 @@ export async function createOAuth2Client(
     secretEncrypted = encryptField(sec.raw);
   }
 
-  try {
+  {
     const [row] = await db.insert(oauth2Clients).values({
       clientId,
       clientSecretHash: secretHash,
@@ -196,9 +211,6 @@ export async function createOAuth2Client(
     }).returning();
 
     return { ...mapClientRow(row), clientSecret: secretRaw ?? '' };
-  } catch (err) {
-    rethrowPgUniqueViolation(err, '应用名称已存在');
-    throw err;
   }
 }
 
@@ -258,8 +270,7 @@ export async function updateOAuth2Client(
     || input.environment !== undefined,
   );
 
-  try {
-    return await db.transaction(async (executor) => {
+  const updated = await db.transaction(async (executor) => {
       const [locked] = await executor.select().from(oauth2Clients)
         .where(and(eq(oauth2Clients.id, id), tenantCondition(oauth2Clients, user)))
         .for('update')
@@ -272,6 +283,7 @@ export async function updateOAuth2Client(
         signEnabled: input.signEnabled ?? locked.signEnabled,
         ipAllowlist: input.ipAllowlist ?? locked.ipAllowlist,
       });
+      await assertScopesRegistered(input.allowedScopes ?? locked.allowedScopes ?? [], executor);
       const updateWhere = buildWhere(
         eq(oauth2Clients.id, id),
         tenantCondition(oauth2Clients, user),
@@ -314,11 +326,9 @@ export async function updateOAuth2Client(
           .where(eq(oauth2Tokens.clientId, locked.clientId));
       }
       return mapClientRow(row);
-    });
-  } catch (err) {
-    rethrowPgUniqueViolation(err, '应用名称已存在');
-    throw err;
-  }
+  });
+  invalidateOpenApiAppCache(updated.clientId);
+  return updated;
 }
 
 /**
@@ -375,11 +385,12 @@ export async function deleteOAuth2Client(
 
     await tx.delete(openQuotaAlerts).where(eq(openQuotaAlerts.clientId, existing.clientId));
   });
+  invalidateOpenApiAppCache(existing.clientId);
 }
 
 export async function regenerateOAuth2ClientSecret(id: number) {
   const user = currentUser();
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(oauth2Clients)
       .where(and(eq(oauth2Clients.id, id), tenantCondition(oauth2Clients, user)))
       .for('update')
@@ -412,6 +423,8 @@ export async function regenerateOAuth2ClientSecret(id: number) {
       previousValidUntil: formatDateTime(previousValidUntil),
     };
   });
+  invalidateOpenApiAppCache(result.clientId);
+  return result;
 }
 
 /** 读取应用的明文签名密钥（= clientSecret），供开放 API 网关 HMAC 验签。公开客户端返回 null */
@@ -425,6 +438,27 @@ export async function getAppSigningSecret(clientId: string): Promise<string | nu
   return decryptField(row.enc);
 }
 
+/** 当前密钥 + 宽限期内的上一版本密钥（与网关 signingSecrets 同口径），供验签工具判断匹配 */
+export async function getAppSigningSecrets(clientId: string): Promise<string[]> {
+  const [row] = await db
+    .select({
+      enc: oauth2Clients.clientSecretEncrypted,
+      previousEnc: oauth2Clients.previousClientSecretEncrypted,
+      previousExpiresAt: oauth2Clients.previousSecretExpiresAt,
+    })
+    .from(oauth2Clients)
+    .where(eq(oauth2Clients.clientId, clientId))
+    .limit(1);
+  if (!row) return [];
+  const secrets = [
+    row.enc ? decryptField(row.enc) : null,
+    row.previousEnc && row.previousExpiresAt && row.previousExpiresAt > new Date()
+      ? decryptField(row.previousEnc)
+      : null,
+  ];
+  return secrets.filter((secret): secret is string => Boolean(secret));
+}
+
 export async function reviewOAuth2Client(
   id: number,
   input: { action: 'approve' | 'reject'; comment?: string },
@@ -435,7 +469,7 @@ export async function reviewOAuth2Client(
   if (input.action === 'reject' && !comment) {
     throw new HTTPException(400, { message: '驳回必须填写审核意见' });
   }
-  return db.transaction(async (tx) => {
+  const reviewed = await db.transaction(async (tx) => {
     const [row] = await tx.update(oauth2Clients).set({
       reviewStatus: input.action === 'approve' ? 'approved' : 'rejected',
       reviewComment: comment,
@@ -459,6 +493,8 @@ export async function reviewOAuth2Client(
     }
     return mapClientRow(row);
   });
+  invalidateOpenApiAppCache(reviewed.clientId);
+  return reviewed;
 }
 
 // ─── 令牌管理 ─────────────────────────────────────────────────────────────────
@@ -539,15 +575,22 @@ export async function getOAuth2TokenBeforeAudit(id: number) {
 }
 
 export async function revokeToken(id: number) {
-  const [token] = await db.select({ clientId: oauth2Tokens.clientId }).from(oauth2Tokens).where(eq(oauth2Tokens.id, id)).limit(1);
+  const [token] = await db.select({ clientId: oauth2Tokens.clientId, familyId: oauth2Tokens.familyId }).from(oauth2Tokens).where(eq(oauth2Tokens.id, id)).limit(1);
   requireRow(token, '令牌不存在');
   await ensureScopedClientByClientId(token.clientId);
-  const result = await db
-    .update(oauth2Tokens)
-    .set({ revoked: true })
-    .where(and(eq(oauth2Tokens.id, id), eq(oauth2Tokens.clientId, token.clientId)))
-    .returning();
-  requireRow(result[0], '令牌不存在');
+  // 管理侧「撤销令牌」撤销整个令牌族：只撤 access 会被同族 refresh 立即续签，管理员会误判已吊销。
+  // 无 familyId 的历史令牌本身不可用，按单行撤销兜底。
+  await db.transaction(async (tx) => {
+    const [locked] = await tx.select({ familyId: oauth2Tokens.familyId }).from(oauth2Tokens)
+      .where(eq(oauth2Tokens.id, id)).for('update').limit(1);
+    requireRow(locked, '令牌不存在');
+    if (locked.familyId) {
+      await tx.update(oauth2TokenFamilies).set({ revoked: true }).where(eq(oauth2TokenFamilies.id, locked.familyId));
+      await tx.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.familyId, locked.familyId));
+    } else {
+      await tx.update(oauth2Tokens).set({ revoked: true }).where(eq(oauth2Tokens.id, id));
+    }
+  });
 }
 
 // ─── 用户自助授权管理（我的已授权应用）─────────────────────────────────────────

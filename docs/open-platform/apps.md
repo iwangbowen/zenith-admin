@@ -44,7 +44,7 @@ stateDiagram-v2
 | 环境 | 网关审核要求 | 限流 |
 | --- | --- | --- |
 | `production` | 当 `OPEN_GATEWAY_REQUIRE_APPROVAL=true` 时必须 `approved` | 执行套餐 QPS / 日 / 月配额 |
-| `sandbox` | HMAC 网关不因环境要求审核通过；OAuth2 标准端点仍按应用可用性校验 | 跳过套餐限流 |
+| `sandbox` | 豁免审核要求：网关（HMAC/Bearer）与 OAuth2 令牌端点同口径，草稿/待审沙箱应用可直接联调 | 跳过套餐限流（支付接口除外） |
 
 ## 密钥与轮换
 

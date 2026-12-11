@@ -38,7 +38,6 @@ import { stopAllJobs } from './lib/pg-boss-scheduler';
 import { closeRedis } from './lib/redis';
 import { initTelemetry, shutdownTelemetry } from './lib/telemetry';
 import { registerErrorAlertListener } from './services/analytics/error-alert.service';
-import { registerOpenWebhookSubscriber } from './services/open-platform/app-webhooks.service';
 import { sealEventConsumerRegistry } from './lib/domain-events';
 import { markApplicationStartupReady } from './lib/health-probe-state';
 
@@ -68,9 +67,6 @@ metricsSampler.start();
 void import('./services/platform/monitor.service')
   .then((m) => m.registerMonitorExtCollector())
   .catch(() => {});
-
-// 开放平台 Webhook 订阅者：领域事件在哪个进程发出就在哪个进程投递
-registerOpenWebhookSubscriber();
 
 // PDF 导出字体自检（api 同步导出 / worker 异步导出都会用到）：记录选用的字体（全量 / 子集 / 自定义），缺失只告警，不阻断启动
 logPdfFontStatus(logger);

@@ -22,6 +22,20 @@
       "when": 1796851181771,
       "tag": "0002_cms_menu_perm_sort",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796984884130,
+      "tag": "0003_superb_hercules",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796988241333,
+      "tag": "0004_open_platform_menu_seed_drift",
+      "breakpoints": true
     }
   ]
 }

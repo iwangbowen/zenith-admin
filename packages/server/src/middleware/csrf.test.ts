@@ -181,6 +181,8 @@ describe('CSRF middleware', () => {
     const exemptPaths = [
       '/api/auth/enterprise/saml/acs',
       '/api/oauth2/token',
+      '/api/oauth2/token/revoke',
+      '/api/oauth2/token/introspect',
       '/api/oauth2/authorize',
       '/api/open/integrations/action',
     ];

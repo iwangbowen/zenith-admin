@@ -21,9 +21,8 @@ import { enumValueOf } from '@zenith/shared/core';
 import { OPEN_API_DEBUG_METHODS, openGatewayContract } from '@zenith/shared/open-platform';
 import type { OpenApiDebugResult } from '@zenith/shared/open-platform';
 import { urlOf } from '@/lib/contract-query';
-import { useDebugEndpoints, useDebugMyApp, useMyAppList } from '@/hooks/queries/developer-apps';
+import { useDebugEndpoints, useDebugMyApp, useMyAppListAll } from '@/hooks/queries/developer-apps';
 import { ResetButton } from '@/components/toolbar-controls';
-import { abortSubmit } from '@/lib/abort-submit';
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -43,10 +42,10 @@ export default function ApiDebugConsolePage() {
   // 注意 Number(null) === 0：无 appId 参数时必须落到 undefined，否则选择器显示「0」且自动选中首个应用的逻辑失效
   const initialAppIdRaw = searchParams.get('appId');
   const initialAppId = initialAppIdRaw === null ? Number.NaN : Number(initialAppIdRaw);
-  const appListQuery = useMyAppList({ page: 1, pageSize: 100 });
+  const appListQuery = useMyAppListAll();
   const endpointsQuery = useDebugEndpoints();
   const debugMutation = useDebugMyApp();
-  const apps = useMemo(() => appListQuery.data?.list ?? [], [appListQuery.data]);
+  const apps = useMemo(() => appListQuery.data ?? [], [appListQuery.data]);
   // 端点目录来自服务端（按实际注册的开放路由派生），新增开放端点后调试台自动可见
   const endpoints = useMemo(() => endpointsQuery.data ?? [], [endpointsQuery.data]);
   const [appId, setAppId] = useState<number | undefined>(
@@ -107,22 +106,38 @@ export default function ApiDebugConsolePage() {
     }
     let query: Record<string, string> | undefined;
     let body: unknown;
+    let parsedQuery: unknown;
     try {
-      const parsed = queryText.trim() ? JSON.parse(queryText) as unknown : undefined;
-      if (parsed && (typeof parsed !== 'object' || Array.isArray(parsed))) abortSubmit('query');
-      query = parsed
-        ? Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([key, value]) => [key, String(value)]))
-        : undefined;
+      parsedQuery = queryText.trim() ? JSON.parse(queryText) as unknown : undefined;
       body = supportsBody && bodyText.trim() ? JSON.parse(bodyText) : undefined;
     } catch {
       Toast.error('Query 与 Body 必须是合法 JSON');
       return;
     }
-    const response = await debugMutation.mutateAsync({
-      params: { id: appId },
-      body: { method: debugMethod, path: resolvedPath, query, body },
-    });
-    setResult(response);
+    if (parsedQuery !== undefined) {
+      if (typeof parsedQuery !== 'object' || parsedQuery === null || Array.isArray(parsedQuery)) {
+        Toast.error('Query JSON 必须是键值对象');
+        return;
+      }
+      const entries = Object.entries(parsedQuery as Record<string, unknown>);
+      // 嵌套对象/数组无法拍扁为查询参数，显式拦截而非发出 "[object Object]"
+      if (entries.some(([, value]) => value !== null && typeof value === 'object')) {
+        Toast.error('Query 值必须是字符串/数字/布尔，嵌套对象请拆为多个参数');
+        return;
+      }
+      query = Object.fromEntries(entries.map(([key, value]) => [key, String(value)]));
+    }
+    setResult(null);
+    try {
+      const response = await debugMutation.mutateAsync({
+        params: { id: appId },
+        body: { method: debugMethod, path: resolvedPath, query, body },
+      });
+      setResult(response);
+    } catch {
+      // 请求层已 Toast 报错；结果区同步清空，避免旧响应与当前参数并列误导
+      setResult(null);
+    }
   };
 
   return (
@@ -215,6 +230,12 @@ export default function ApiDebugConsolePage() {
                     <Paragraph copyable style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', padding: 8, background: 'var(--semi-color-fill-0)', maxHeight: 180, overflow: 'auto' }}>
                       {result.stringToSign}
                     </Paragraph>
+                  </>
+                )}
+                {Object.keys(result.responseHeaders).length > 0 && (
+                  <>
+                    <Text strong copyable={{ content: JSON.stringify(result.responseHeaders, null, 2) }}>响应头</Text>
+                    <JsonBlock value={result.responseHeaders} maxHeight={180} />
                   </>
                 )}
                 <Text strong copyable={{ content: prettyJson(result.responseBody) }}>响应体</Text>

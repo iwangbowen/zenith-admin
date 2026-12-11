@@ -12,7 +12,6 @@ vi.mock('../../config', async (importOriginal) => {
 vi.mock('../../db', async () => ({ db: (await import('drizzle-orm/postgres-js')).drizzle.mock({ casing: 'snake_case' }) }));
 vi.mock('../../lib/context', () => ({ currentUser: () => state.user, currentUserId: () => state.user.userId }));
 vi.mock('../../lib/redis', () => ({ default: {} }));
-vi.mock('../../lib/open-event-bus', () => ({ openEventBus: { emit: state.emitted } }));
 vi.mock('./iot-forward.service', () => ({ dispatchIotForward: state.forwarded }));
 vi.mock('./iot-rule-refs', () => ({ ensureIotRuleReferencesValid: vi.fn() }));
 vi.mock('./iot-maintenance.service', () => ({ isDeviceInMaintenance: vi.fn() }));
