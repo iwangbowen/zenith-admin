@@ -20,14 +20,19 @@ import { exactTenantCondition, getCreateTenantId } from '../tenant';
 import { buildWhere, nullableEq } from '../where-helpers';
 import type { JwtPayload } from '../../middleware/auth';
 import logger from '../logger';
+import { config } from '../../config';
 import {
+  ASYNC_TASK_LANES,
   ASYNC_TASK_QUEUE,
   ASYNC_TASK_RETENTION_DAYS,
+  asyncTaskQueueName,
   HEARTBEAT_STALE_MS,
   PENDING_REDISPATCH_MS,
+  resolveTaskLane,
   RETRY_BACKOFF_MAX_MS,
   TaskCancelledError,
   TaskNonRetryableError,
+  TaskTimeoutError,
   type TaskItemReport,
   type TaskProgressResult,
   type TaskProgressUpdate,
@@ -162,6 +167,8 @@ async function persistTaskForPrincipalWithResult(
     createdBy: userId,
     // 节点亲和任务只能由本进程执行（操作本机资源），投递到本进程独有的队列
     nodeId: handler.affinity === 'node' ? PROCESS_ID : null,
+    // 车道快照：此后按此车道投递/重投（handler 注册变更不影响在途任务）
+    queueLane: handler.lane ?? 'interactive',
   };
   let row: AsyncTaskRow | undefined;
   if (idempotencyKey) {
@@ -223,9 +230,9 @@ async function enqueueCommittedTask(row: AsyncTaskRow): Promise<void> {
   pushTaskProgress(row, { force: true });
 }
 
-/** 任务所属队列：节点亲和任务走目标进程独有的节点队列，其余走共享队列 */
-function queueForTask(task: Pick<AsyncTaskRow, 'nodeId'>): string {
-  return task.nodeId ? nodeQueueName(ASYNC_TASK_QUEUE, task.nodeId) : ASYNC_TASK_QUEUE;
+/** 任务所属队列：节点亲和任务走目标进程独有的节点队列，其余按提交快照车道走分车道共享队列 */
+function queueForTask(task: Pick<AsyncTaskRow, 'nodeId' | 'queueLane'>): string {
+  return task.nodeId ? nodeQueueName(ASYNC_TASK_QUEUE, task.nodeId) : asyncTaskQueueName(resolveTaskLane(task.queueLane));
 }
 
 async function enqueueTaskRow(task: Pick<AsyncTaskRow, 'id' | 'nodeId'>): Promise<void> {
@@ -375,8 +382,15 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
   }
 
   const execution = { taskId: claimed.id, dispatchToken: claimed.dispatchToken, deadline: new Date(Date.now() + (handler.executionTimeoutMs ?? 600_000)) };
+  // 硬超时：到期 abort 信号并由竞速终态化（忽略 signal 的 handler 也不会无限占住执行槽）
+  const timeoutController = new AbortController();
+  const timeoutTimer = setTimeout(() => {
+    timeoutController.abort(new TaskTimeoutError(`任务执行超过时限（${handler.executionTimeoutMs ?? 600_000}ms）`));
+  }, Math.max(0, execution.deadline.getTime() - Date.now()));
+  timeoutTimer.unref?.();
   const ctx: TaskRunContext = {
     transaction: fn => runWithTaskExecution(execution, () => taskTransaction(fn)),
+    signal: timeoutController.signal,
     tenantId: claimed.tenantId,
     taskId: claimed.id,
     dispatchToken: claimed.dispatchToken,
@@ -404,9 +418,18 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
         'zenith.async.task_type': claimed.taskType,
         'zenith.async.attempt': claimed.attempts,
       })));
-    const result = await runWithPersistedOtelContext(claimed, () => claimed.correlationId
+    const handlerPromise = runWithPersistedOtelContext(claimed, () => claimed.correlationId
       ? runWithCorrelationId(claimed.correlationId, runHandler)
       : runHandler());
+    // 超时竞速：handler 不理会 signal 时，到期仍以 TaskTimeoutError 终态化（迟到结果被丢弃，旁路 catch 防未处理拒绝）
+    handlerPromise.catch(() => {});
+    const result = await Promise.race([
+      handlerPromise,
+      new Promise<never>((_, reject) => {
+        if (timeoutController.signal.aborted) reject(timeoutController.signal.reason);
+        else timeoutController.signal.addEventListener('abort', () => reject(timeoutController.signal.reason), { once: true });
+      }),
+    ]);
 
     const [current] = await db.select().from(asyncTasks).where(eq(asyncTasks.id, taskId)).limit(1);
     if (!current || current.status !== 'running' || current.dispatchToken !== claimed.dispatchToken) {
@@ -488,6 +511,7 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
     if (failedRow) pushTaskProgress(failedRow, { force: true });
     throw err; // 让调度中心运行日志记为 failed（触发告警策略）
   } finally {
+    clearTimeout(timeoutTimer);
     stopHeartbeat();
   }
 }
@@ -695,14 +719,18 @@ export async function registerAsyncTaskWorker(): Promise<void> {
   for (const handler of handlers) {
     await ensureTaskTypeConfig(handler).catch((err) => logger.warn('[task-center] 类型策略初始化失败', { taskType: handler.taskType, err }));
   }
-  await registerSystemQueueWorker<{ taskId: number; dispatchToken?: string }>({
-    name: ASYNC_TASK_QUEUE,
-    title: '异步任务执行 Worker',
-    module: '任务中心',
-    description: '消费任务中心队列，执行业务模块注册的异步任务并维护进度、断点与心跳。',
-    handler: ({ taskId, dispatchToken }) => dispatchToken ? runAsyncTask(taskId, dispatchToken) : Promise.resolve('旧派发消息不领取；由业务 pending 恢复扫描补投当前轮次'),
-    queueOptions: { retentionSeconds: 60 * 60 * 24 * 7 },
-  });
+  // 分车道注册：interactive/batch/maintenance 各一条队列与本地并发，长任务不再队头阻塞用户任务
+  for (const lane of ASYNC_TASK_LANES) {
+    await registerSystemQueueWorker<{ taskId: number; dispatchToken?: string }>({
+      name: asyncTaskQueueName(lane),
+      title: `异步任务执行 Worker（${lane}）`,
+      module: '任务中心',
+      description: `消费 ${lane} 车道任务中心队列，执行业务模块注册的异步任务并维护进度、断点与心跳。`,
+      handler: ({ taskId, dispatchToken }) => dispatchToken ? runAsyncTask(taskId, dispatchToken) : Promise.resolve('旧派发消息不领取；由业务 pending 恢复扫描补投当前轮次'),
+      queueOptions: { retentionSeconds: 60 * 60 * 24 * 7 },
+      localConcurrency: config.taskCenter.laneConcurrency[lane],
+    });
+  }
   if (handlers.some((handler) => handler.affinity === 'node')) {
     await registerLocalNodeQueueWorker<{ taskId: number; dispatchToken?: string }>(
       ASYNC_TASK_QUEUE,

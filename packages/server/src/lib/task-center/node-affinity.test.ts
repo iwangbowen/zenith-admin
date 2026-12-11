@@ -74,14 +74,14 @@ describe('提交', () => {
 });
 
 describe('投递', () => {
-  it('按任务行的 nodeId 选择队列：节点亲和 → 该进程的节点队列，其余 → 共享队列', async () => {
+  it('按任务行的 nodeId 选择队列：节点亲和 → 该进程的节点队列，其余 → 车道共享队列（默认 interactive）', async () => {
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 1, nodeId: 'node-b:99', status: 'pending', dispatchToken: '00000000-0000-4000-8000-000000000001', nextRunAt: null }] }) }) }));
     await enqueueAsyncTask(1);
     expect(mocks.send).toHaveBeenCalledWith('async-tasks/node/node-b_99', expect.objectContaining({ taskId: 1, dispatchToken: expect.any(String) }), expect.objectContaining({ singletonKey: 'async-task-1' }));
 
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 2, nodeId: null, status: 'pending', dispatchToken: '00000000-0000-4000-8000-000000000002', nextRunAt: null }] }) }) }));
     await enqueueAsyncTask(2);
-    expect(mocks.send).toHaveBeenLastCalledWith('async-tasks', expect.objectContaining({ taskId: 2, dispatchToken: expect.any(String) }), expect.any(Object));
+    expect(mocks.send).toHaveBeenLastCalledWith('async-tasks:interactive', expect.objectContaining({ taskId: 2, dispatchToken: expect.any(String) }), expect.any(Object));
   });
 
   it('本进程节点队列被误删（pg-boss "does not exist"）时重建后重试一次；共享队列或其他错误直接抛出', async () => {
@@ -131,7 +131,7 @@ describe('兜底扫描', () => {
     const result = await drainAsyncTasks();
     expect(mocks.send.mock.calls.map(([queue, data]) => [queue, data])).toEqual([
       ['async-tasks/node/node-b_1', { taskId: 5, dispatchToken: '00000000-0000-4000-8000-000000000005' }],
-      ['async-tasks', { taskId: 7, dispatchToken: '00000000-0000-4000-8000-000000000007' }],
+      ['async-tasks:interactive', { taskId: 7, dispatchToken: '00000000-0000-4000-8000-000000000007' }],
     ]);
     expect(f.failed).toHaveLength(1);
     expect(mocks.push).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }), { force: true });
@@ -152,11 +152,14 @@ describe('兜底扫描', () => {
 });
 
 describe('注册 worker', () => {
-  it('存在节点亲和任务类型时额外消费本进程的节点队列，否则只声明共享队列', async () => {
+  it('存在节点亲和任务类型时额外消费本进程的节点队列，否则只声明三车道共享队列', async () => {
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [policy] }) }) }));
     mocks.handler.mockReturnValue({ taskType: 'terminal-file-compress', title: '压缩', module: '文件', affinity: 'node', run: vi.fn() });
     await registerAsyncTaskWorker();
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks' }));
+    expect(mocks.registerQueue).toHaveBeenCalledTimes(3);
+    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks:interactive' }));
+    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks:batch' }));
+    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks:maintenance' }));
     expect(mocks.registerLocal).toHaveBeenCalledWith('async-tasks', expect.any(Function), expect.any(Object));
 
     vi.clearAllMocks();

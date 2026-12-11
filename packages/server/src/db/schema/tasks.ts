@@ -126,6 +126,8 @@ export const asyncTasks = pgTable('async_tasks', {
   parentRef: varchar({ length: 32 }),
   /** 节点亲和任务（handler.affinity = 'node'）的目标进程（hostname:pid）；普通任务为 null，任何 worker 可领取 */
   nodeId: varchar({ length: 128 }),
+  /** 提交时快照的车道（handler.lane）：interactive/batch/maintenance，决定投递的 pg-boss 队列；节点亲和任务不分车道 */
+  queueLane: varchar({ length: 16 }).notNull().default('interactive'),
   tenantId: tenantIdColumn(),
   ...auditColumns(),
   startedAt: timestamptz(),
@@ -136,6 +138,7 @@ export const asyncTasks = pgTable('async_tasks', {
   index('async_tasks_status_idx').on(t.status),
   index('async_tasks_status_heartbeat_idx').on(t.status, t.heartbeatAt),
   index('async_tasks_status_next_run_idx').on(t.status, t.nextRunAt),
+  index('async_tasks_status_lane_run_idx').on(t.status, t.queueLane, t.nextRunAt),
   index('async_tasks_status_completed_idx').on(t.status, t.completedAt),
   index('async_tasks_created_by_idx').on(t.createdBy),
   index('async_tasks_created_at_idx').on(t.createdAt),

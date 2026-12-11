@@ -1,8 +1,39 @@
 import type { DbTransaction } from '../../db/types';
 import type { AsyncTaskRow } from '../../db/schema';
 
-/** 任务中心队列名（pg-boss） */
+/** 任务中心队列名（pg-boss，节点亲和队列的基础名） */
 export const ASYNC_TASK_QUEUE = 'async-tasks';
+
+/**
+ * 任务车道（② Phase 1B）：按交互性分队列，避免长任务队头阻塞用户可感知任务。
+ * interactive：用户触发、需尽快有反馈（默认）；batch：长耗时批量（静态化、报表生成等）；
+ * maintenance：清理 / 对账等低优先后台工作。节点亲和任务不分车道（走进程专属节点队列）。
+ */
+export type AsyncTaskLane = 'interactive' | 'batch' | 'maintenance';
+
+export const ASYNC_TASK_LANES = ['interactive', 'batch', 'maintenance'] as const;
+
+/** 车道对应的 pg-boss 队列名 */
+export function asyncTaskQueueName(lane: AsyncTaskLane): string {
+  return `${ASYNC_TASK_QUEUE}:${lane}`;
+}
+
+export function isAsyncTaskLane(value: unknown): value is AsyncTaskLane {
+  return value === 'interactive' || value === 'batch' || value === 'maintenance';
+}
+
+/** 从任务行快照解析车道（存量/异常值回落 interactive） */
+export function resolveTaskLane(value: unknown): AsyncTaskLane {
+  return isAsyncTaskLane(value) ? value : 'interactive';
+}
+
+/** 执行超时以 TimeoutError 终态化（可重试，按既有退避策略）；handler 可通过 ctx.signal 协作退出 */
+export class TaskTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TaskTimeoutError';
+  }
+}
 
 /** running 任务心跳超过该时长视为卡死（进程崩溃/重启），由兜底扫描回收 */
 export const HEARTBEAT_STALE_MS = 90_000;
@@ -73,6 +104,11 @@ export interface TaskRunContext {
   isCancelRequested(): Promise<boolean>;
   /** Short business commits check the execution token and live lease before and after writing. */
   transaction<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<T>;
+  /**
+   * 执行超时信号：到达 handler.executionTimeoutMs（默认 10 分钟）时 abort。
+   * handler 应监听它协作退出；runner 同时以竞速方式终态化超时任务（忽略 signal 的 handler 也会被判超时失败）。
+   */
+  signal: AbortSignal;
 }
 
 export interface TaskHandlerRegistration {
@@ -97,6 +133,8 @@ export interface TaskHandlerRegistration {
    * 提交进程在任何角色下都会消费自己的节点队列；进程下线后未完成的节点亲和任务由兜底扫描标记失败。
    */
   affinity?: 'any' | 'node';
+  /** 所属车道（默认 interactive）；长耗时批量任务应标 batch，清理/对账标 maintenance，避免队头阻塞 */
+  lane?: AsyncTaskLane;
   /** Hard execution budget; heartbeats never extend this deadline. Default 10 minutes. */
   executionTimeoutMs?: number;
   /** Must only perform bounded local work; task state and domain state commit together. */

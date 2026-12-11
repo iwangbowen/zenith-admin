@@ -134,6 +134,8 @@ export interface SystemQueueWorkerRegistration<T extends object> {
   alertWebhookUrl?: string | null;
   handler: (data: T) => Promise<unknown>;
   queueOptions?: Omit<Queue, 'name'>;
+  /** 本进程并发执行数（pg-boss localConcurrency）；未设置 = pg-boss 默认 1。仅执行角色生效 */
+  localConcurrency?: number;
   /**
    * 在任何角色都激活本地 worker（默认只有 worker 角色执行）。
    * 仅限绑定本进程资源的队列（节点亲和的任务中心队列）；普通业务队列不得设置，否则 api 又回到执行作业的老路。

@@ -1,0 +1,2 @@
+ALTER TABLE "async_tasks" ADD COLUMN "queue_lane" varchar(16) DEFAULT 'interactive' NOT NULL;--> statement-breakpoint
+CREATE INDEX "async_tasks_status_lane_run_idx" ON "async_tasks" USING btree ("status","queue_lane","next_run_at");

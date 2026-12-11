@@ -97,6 +97,10 @@ const envSchema = z.object({
   PG_MAX_CONNECTIONS: z.coerce.number().int().positive().default(100),
   /** pg-boss 执行端（worker 角色）连接池上限：显式声明，禁止依赖 pg-boss 内置默认 */
   PGBOSS_WORKER_MAX_CONNECTIONS: z.coerce.number().int().positive().default(6),
+  /** 任务中心各车道 pg-boss 本地并发（每 worker 进程）：interactive 4 / batch 2 / maintenance 1 */
+  ASYNC_TASK_CONCURRENCY_INTERACTIVE: z.coerce.number().int().positive().default(4),
+  ASYNC_TASK_CONCURRENCY_BATCH: z.coerce.number().int().positive().default(2),
+  ASYNC_TASK_CONCURRENCY_MAINTENANCE: z.coerce.number().int().positive().default(1),
   /** Mastra 主存储池上限（与 `lib/mastra/index.ts` 的 PostgresStoreVNext `max` 对齐，单一来源） */
   MASTRA_STORAGE_MAX_CONNECTIONS: z.coerce.number().int().positive().default(10),
   /** Mastra 向量池上限（与 `lib/mastra/index.ts` 的 PgVector `max` 对齐，单一来源） */
@@ -443,6 +447,14 @@ export const config = {
   requestTimeoutMs: env.REQUEST_LIMITS_DISABLED ? 0 : env.REQUEST_TIMEOUT_MS > 0 ? env.REQUEST_TIMEOUT_MS : DEV ? 0 : 30_000,
   /** /metrics Bearer Token（为空见 app-core 的生产告警逻辑） */
   metricsToken: env.METRICS_TOKEN,
+  /** 任务中心车道并发（每 worker 进程 pg-boss 本地并发上限） */
+  taskCenter: {
+    laneConcurrency: {
+      interactive: env.ASYNC_TASK_CONCURRENCY_INTERACTIVE,
+      batch: env.ASYNC_TASK_CONCURRENCY_BATCH,
+      maintenance: env.ASYNC_TASK_CONCURRENCY_MAINTENANCE,
+    } as const,
+  },
   /** 是否公开 OpenAPI 文档端点（开发/测试恒公开；其余环境默认关闭，需 OPENAPI_PUBLIC=true 显式开启） */
   openApiPublic: DEV || TEST || env.OPENAPI_PUBLIC,
   /** 分片上传本地暂存根目录（绝对路径） */

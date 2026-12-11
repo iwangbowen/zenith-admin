@@ -31,6 +31,6 @@ describe('automatic retry policy snapshots', () => {
     await runAsyncTask(42);
     expect(updates.at(-1)).toMatchObject({ status: 'pending', nextRunAt: new Date('2026-09-08T00:00:14.600Z') });
     expect(mocks.select).toHaveBeenCalledTimes(2);
-    expect(mocks.sendAfter).toHaveBeenCalledWith('async-tasks', expect.objectContaining({ taskId: 42, dispatchToken: expect.any(String) }), new Date('2026-09-08T00:00:14.600Z'), expect.any(Object));
+    expect(mocks.sendAfter).toHaveBeenCalledWith('async-tasks:interactive', expect.objectContaining({ taskId: 42, dispatchToken: expect.any(String) }), new Date('2026-09-08T00:00:14.600Z'), expect.any(Object));
   });
 });

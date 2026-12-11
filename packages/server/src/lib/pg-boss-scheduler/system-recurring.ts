@@ -219,11 +219,15 @@ export async function registerSystemQueueWorker<T extends object>(registration: 
   await b.createQueue(registration.name, registration.queueOptions);
   // 声明到此为止；轮询领取只在执行角色（或显式要求本地执行的节点亲和队列）激活
   if (schedulerExecutesJobs() || registration.forceLocal) {
-    await b.work<T>(registration.name, async (jobs) => {
-      for (const job of jobs) {
-        await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
-      }
-    });
+    await b.work<T>(
+      registration.name,
+      registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {},
+      async (jobs) => {
+        for (const job of jobs) {
+          await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
+        }
+      },
+    );
   }
   systemQueueWorkers.set(registration.name, info);
   logger.info(`pg-boss: system queue worker "${registration.name}" ${schedulerExecutesJobs() || registration.forceLocal ? 'registered' : 'declared (not executing in this role)'}`);
