@@ -341,17 +341,20 @@ export async function registerSystemTasks(): Promise<void> {
     },
   });
 
-  const { gcDeadNodeQueues } = await import('../lib/pg-boss-scheduler');
+  const { gcDeadNodeQueues, purgeOrphanCronJobs, purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
   await registerSystemRecurringJob({
     name: 'scheduler-node-queue-gc',
-    title: '下线节点队列回收',
+    title: '下线节点队列回收与孤儿对账',
     module: '任务中心',
     cronExpression: '*/10 * * * *',
-    description: '每 10 分钟回收已下线进程（超过 2 倍心跳过期时间无心跳）遗留的节点亲和队列；进程被强杀 / 崩溃时不会走优雅停机的队列删除。',
+    description: '每 10 分钟回收已下线进程遗留的节点亲和队列，并周期重试受对账围栏保护的孤儿清理（滚动发布窗口跳过删除，旧副本下线后由 leader 补清）；进程被强杀/崩溃时不会走优雅停机的队列删除。',
     allowManualRun: true,
     run: async () => {
       const purged = await gcDeadNodeQueues();
-      return purged > 0 ? `回收 ${purged} 条下线节点队列` : '无下线节点队列';
+      // 破坏性对账只在启动时执行一次时，滚动窗口跳过后无人重试；挂到周期任务上由围栏（版本/摘要/leader）门控后补清
+      await purgeOrphanCronJobs();
+      await purgeOrphanSystemTasks();
+      return purged > 0 ? `回收 ${purged} 条下线节点队列，孤儿对账已执行` : '无下线节点队列，孤儿对账已执行';
     },
   });
 

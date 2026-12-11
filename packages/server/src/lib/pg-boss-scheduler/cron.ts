@@ -502,7 +502,7 @@ export async function initCronScheduler(): Promise<void> {
  * 这类任务留在库里会按 cron 持续触发，每次都以 `Handler "xxx" not found` 失败并推送告警。
  * 启动时对账删除，保证「代码里的 handler 注册表」是任务存在与否的唯一依据。
  */
-async function purgeOrphanCronJobs(): Promise<void> {
+export async function purgeOrphanCronJobs(): Promise<void> {
   assertExecutesJobs('清理 handler 失效的定时任务');
   const known = [...handlerRegistry.keys()];
   // 注册表为空说明 handler 模块尚未加载完成，此时对账会误删全部任务

@@ -22,7 +22,7 @@ export { getRecentSchedulerWarnings, getRunningJobCount, getSchedulerBamSummary,
 export type { SchedulerHealthSnapshot, SchedulerWarningRecord, SystemQueueWorkerRegistration, SystemRecurringJobRegistration, SystemSchedulerQueueMetrics, SystemSchedulerTaskInfo, SystemSchedulerTaskPolicy } from './pg-boss-scheduler/state';
 
 // ─── 业务定时任务（cron）─────────────────────────────────────────────────────
-export { CRON_SCHEDULE_TZ, getRegisteredHandlers, getSchedulerIntrospection, initCronScheduler, inspectCronSchedules, runJobOnce, scheduleJob, stopAllJobs, stopJob, validateCronExpression } from './pg-boss-scheduler/cron';
+export { CRON_SCHEDULE_TZ, getRegisteredHandlers, getSchedulerIntrospection, initCronScheduler, inspectCronSchedules, purgeOrphanCronJobs, runJobOnce, scheduleJob, stopAllJobs, stopJob, validateCronExpression } from './pg-boss-scheduler/cron';
 export type { CronScheduleReconcileResult } from './pg-boss-scheduler/cron';
 
 // ─── 调度队列（queues）───────────────────────────────────────────────────────
