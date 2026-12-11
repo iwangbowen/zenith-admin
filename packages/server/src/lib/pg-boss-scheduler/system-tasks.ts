@@ -36,6 +36,8 @@ export async function ensureSystemSchedulerTaskConfig(name: string, policy: Syst
 
 export async function heartbeatSystemSchedulerNode(active = true): Promise<void> {
   const now = new Date();
+  // insert 与 onConflictDoUpdate 必须用同一份快照：分两次读取在理论上可能跨过封印写入点
+  const digest = getRegistryDigest();
   const metadata = {
     wip: getWipByQueue(),
     warnings: getRecentSchedulerWarnings(),
@@ -54,8 +56,8 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
     runningJobCount: getRunningJobCount(),
     active,
     // 注册表摘要随心跳上报（封印前为 null）：对账围栏据此识别异注册表副本
-    registryHash: getRegistryDigest().hash,
-    registryModules: getRegistryDigest().modules,
+    registryHash: digest.hash,
+    registryModules: digest.modules,
     metadata,
   }).onConflictDoUpdate({
     target: systemSchedulerNodes.nodeId,
@@ -69,8 +71,8 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
       registeredTaskCount: registeredSystemTaskCount(),
       runningJobCount: getRunningJobCount(),
       active,
-      registryHash: getRegistryDigest().hash,
-      registryModules: getRegistryDigest().modules,
+      registryHash: digest.hash,
+      registryModules: digest.modules,
       metadata,
       updatedAt: now,
     },

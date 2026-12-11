@@ -30,5 +30,6 @@ export function setRegistryDigest(hash: string, modules: string[]): void {
 
 /** 封印前（声明进行中）为 null：心跳写入 null，对账围栏对「未设置」不做 digest 比对（只看版本与 leader） */
 export function getRegistryDigest(): { hash: string | null; modules: string[] | null } {
-  return { hash: current?.hash ?? null, modules: current?.modules ?? null };
+  // 返回副本：modules 与 setRegistryDigest 入参对称，调用方改数组不会污染进程内状态
+  return { hash: current?.hash ?? null, modules: current ? [...current.modules] : null };
 }
