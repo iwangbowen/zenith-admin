@@ -21,7 +21,6 @@ import { Registry } from '@prometheus-io/client';
 import { OPEN_SIGNATURE_HEADERS } from '@zenith/shared/open-platform';
 import { pinoHttp, type HttpLogger } from 'pino-http';
 import { STATUS_CODES, type IncomingMessage, type ServerResponse } from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
 import type { Logger } from 'pino';
 import { config } from './config';
 import logger from './lib/logger';
@@ -32,6 +31,7 @@ import { CONTRACT_SECURITY_SCHEMES } from './lib/contract-route';
 import { OAuth2Error, oauth2ErrorBody } from './lib/oauth2-error';
 import { SessionRevokedException, sessionRevokedBody } from './lib/session-liveness';
 import { registerZenithMetrics } from './lib/prometheus-metrics';
+import { isMetricsRequestAuthorized } from './lib/metrics-auth';
 import { getRequestRoute } from './lib/request-helpers';
 import { createHttpInstrumentationMiddleware } from './lib/otel-http';
 import { httpMetricsMiddleware } from './middleware/http-metrics';
@@ -293,15 +293,9 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
   if (process.env.NODE_ENV === 'production' && !config.metricsToken) {
     logger.warn('[metrics] 生产环境未设置 METRICS_TOKEN，/metrics 将无鉴权暴露；请设置 Token 或在反代层限制来源');
   }
-  const metricsToken = config.metricsToken;
   app.get('/metrics', (c, next) => {
-    if (metricsToken) {
-      // 定长比较（先比长度避免 timingSafeEqual 抛错），避免按字节提前返回泄漏 Token 前缀
-      const provided = Buffer.from(c.req.header('authorization') ?? '');
-      const expected = Buffer.from(`Bearer ${metricsToken}`);
-      if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
-        return c.json(errBody('Unauthorized', 401), 401);
-      }
+    if (!isMetricsRequestAuthorized(c.req.header('authorization'), config.metricsToken)) {
+      return c.json(errBody('Unauthorized', 401), 401);
     }
     return next();
   }, printMetrics);

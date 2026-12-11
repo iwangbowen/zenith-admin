@@ -19,6 +19,7 @@ import { isApplicationStartupReady } from '../lib/health-probe-state';
 import logger from '../lib/logger';
 import { errBody, okBody } from '../lib/openapi-schemas';
 import { getSchedulerIntrospection } from '../lib/pg-boss-scheduler';
+import { isMetricsRequestAuthorized } from '../lib/metrics-auth';
 import { registerZenithMetrics } from '../lib/prometheus-metrics';
 import { assertWorkerStorageTopology } from '../lib/storage-topology';
 import { startWsFanoutSubscriber, stopWsFanoutSubscriber } from '../lib/ws-fanout';
@@ -100,7 +101,13 @@ export function createWorkerApp(): Hono {
     const probe = await readinessProbe();
     return c.json(okBody({ ready: probe.body.ready, roles: config.roles.list }), probe.httpStatus);
   });
-  app.get('/metrics', printMetrics);
+  // 与 api 主端口同一口径：设置 METRICS_TOKEN 后探针端口的 /metrics 同样要求 Bearer
+  app.get('/metrics', (c, next) => {
+    if (!isMetricsRequestAuthorized(c.req.header('authorization'), config.metricsToken)) {
+      return c.json(errBody('Unauthorized', 401), 401);
+    }
+    return next();
+  }, printMetrics);
   app.notFound((c) => c.json(errBody('接口不存在', 404), 404));
   return app;
 }

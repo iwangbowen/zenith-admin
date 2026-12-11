@@ -268,7 +268,7 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 
 ## Prometheus 指标
 
-`GET /metrics` 无需鉴权，返回 Prometheus 文本格式指标，不属于 OpenAPI 文档。指标来源包括：
+`GET /metrics` 返回 Prometheus 文本格式指标，不属于 OpenAPI 文档；设置 `METRICS_TOKEN` 后要求 `Authorization: Bearer <token>`（api 主端口与 worker 探针端口同口径），未设置时生产启动告警。指标来源包括：
 
 - `@hono/prometheus` HTTP RED 指标；
 - `@prometheus-io/client` 默认进程指标（根 `overrides` 同时把 `@hono/prometheus` 的 `prom-client` peer 依赖重定向到该包）；
@@ -313,7 +313,7 @@ Server-Timing: total;dur=45.2;desc="Total Response Time"
 | 请求关联 | `requestTraceMiddleware` | 将 Request ID 传入业务 `correlationId`，供任务、事件与通知关联。 [请求上下文](./request-context.md) |
 | 安全响应头 | `hono/secure-headers` | API 场景下放开 CORP / COOP / X-Frame-Options 的不适用限制 |
 | 压缩 | `hono/compress` | WebSocket、文件、日志流、监控流、AI 流式、公开制品等长连接 / 二进制端点排除 |
-| CORS | `hono/cors` | `/api/mastra/*` 反射 Origin 并允许 credentials，其余路径使用 `CORS_ORIGIN` |
+| CORS | `hono/cors` | `/api/mastra/*` 仅对 `MASTRA_ALLOWED_ORIGINS` 白名单（开发模式含 localhost）反射 Origin 并允许 credentials，其余路径使用 `CORS_ORIGIN` |
 | CSRF | `createCsrfMiddleware` + `hono/csrf` | 来源检查、Bearer 机器调用及协议例外见 [安全 · CSRF](./security.md#安全头、cors、csrf)；拒绝返回明确的 403 文案 |
 | Body Limit | `hono/body-limit` | `REQUEST_BODY_LIMIT > 0` 时启用，超限返回 413 |
 | Timeout | `hono/timeout` | `REQUEST_TIMEOUT_MS > 0` 时对 `/api/*` 启用，WebSocket / 文件 / DB 管理 / 日志 / 监控流 / AI 流 / 应用发布制品 / `*/export` 排除 |

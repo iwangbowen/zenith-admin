@@ -7,10 +7,13 @@
  * - worker 已 unref：优雅停机不会被预热拖住
  */
 import { Worker } from 'node:worker_threads';
+import { config } from '../config';
 import logger from '../lib/logger';
 import { setCachedOpenApiDoc, getCachedOpenApiDoc } from '../lib/openapi-doc-cache';
 
 export function warmupOpenApiDoc(): void {
+  // 文档端点未公开（生产默认关闭）时不预热：省去每进程约 10s CPU 的无用功
+  if (!config.openApiPublic) return;
   // dev（tsx）运行 .ts，编译产物运行 .js；worker 线程继承 execArgv（含 tsx loader）
   const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js';
   const workerUrl = new URL(`./openapi-warmup-worker${ext}`, import.meta.url);
