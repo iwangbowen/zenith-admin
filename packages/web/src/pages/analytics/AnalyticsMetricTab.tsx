@@ -86,6 +86,11 @@ export default function AnalyticsMetricTab() {
 
   const definitionForQuery = useMemo<AnalyticsMetricDefinition>(() => ({
     ...draft.definition,
+    // 未填的事件/属性字段必须省略而非发送空串：契约对 eventName 声明 min(1)，比率指标不填 eventName 时空串会直接 400
+    eventName: draft.definition.eventName?.trim() || undefined,
+    propertyKey: draft.definition.propertyKey?.trim() || undefined,
+    numeratorEventName: draft.definition.numeratorEventName?.trim() || undefined,
+    denominatorEventName: draft.definition.denominatorEventName?.trim() || undefined,
     filters: draft.filterKey.trim()
       ? [{
           key: draft.filterKey.trim(),
