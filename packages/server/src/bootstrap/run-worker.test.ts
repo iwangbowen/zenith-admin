@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ initialized: true, startupReady: true, dbDown: false, topologyError: null as Error | null, sampleListeners: new Set<() => void>() }));
+const mocks = vi.hoisted(() => ({ initialized: true, startupReady: true, dbDown: false, topologyError: null as Error | null, sampleListeners: new Set<() => void>(), backgroundJobs: 'ok' as 'ok' | 'degraded' | 'error' }));
 
 vi.mock('../db', () => ({ db: { execute: async () => { if (mocks.dbDown) throw new Error('db down'); return []; } } }));
 vi.mock('../lib/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
@@ -22,7 +22,10 @@ vi.mock('../lib/pg-boss-scheduler', () => ({
   }),
   countActiveWorkerNodes: async () => 1,
 }));
-vi.mock('../lib/health-probe-state', () => ({ isApplicationStartupReady: () => mocks.startupReady }));
+vi.mock('../lib/health-probe-state', () => ({
+  isApplicationStartupReady: () => mocks.startupReady,
+  backgroundJobsHealth: () => mocks.backgroundJobs,
+}));
 vi.mock('../lib/storage-topology', () => ({ assertWorkerStorageTopology: async () => { if (mocks.topologyError) throw mocks.topologyError; } }));
 vi.mock('../lib/metrics-sampler', () => ({ metricsSampler: {
   getLatest: () => null,

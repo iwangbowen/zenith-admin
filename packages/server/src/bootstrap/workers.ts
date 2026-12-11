@@ -32,7 +32,8 @@ const MODULE_TIMEOUT_MS = 60_000;
 /** 声明模块清单（严格保持既有执行顺序；动态 import 延迟到各模块 run 内，维持启动模块图加载时序） */
 function backgroundJobModules(): BackgroundJobModule[] {
   return [
-    { name: 'pg-boss-init', critical: true, run: async () => { await initCronScheduler(); } },
+    // pg-boss 首次建 schema / BAM 迁移在慢库上可能超过 60s，不设声明超时（失败本质仍是启动失败）
+    { name: 'pg-boss-init', critical: true, timeoutMs: 0, run: async () => { await initCronScheduler(); } },
     {
       name: 'domain-event-worker',
       critical: true,
@@ -206,6 +207,8 @@ function backgroundJobModules(): BackgroundJobModule[] {
       // 这是核心运行时而非单个业务域，失败必须中止声明。
       name: 'system-tasks',
       critical: true,
+      // 约 50 个周期任务 × 多次 DB 往返，慢库上可超过默认 60s，给 180s
+      timeoutMs: 180_000,
       run: async () => {
         const { registerSystemTasks } = await import('./system-tasks');
         await registerSystemTasks();

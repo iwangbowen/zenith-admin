@@ -15,7 +15,7 @@ import type { HealthCheckResult, HealthProbeCheckResult } from '@zenith/shared/p
 import { config } from '../config';
 import { checkInfraHealth, overallHealthStatus } from '../lib/health-checks';
 import { buildHealthProbe } from '../lib/health-probe';
-import { isApplicationStartupReady } from '../lib/health-probe-state';
+import { backgroundJobsHealth, isApplicationStartupReady } from '../lib/health-probe-state';
 import logger from '../lib/logger';
 import { errBody, okBody } from '../lib/openapi-schemas';
 import { getSchedulerIntrospection } from '../lib/pg-boss-scheduler';
@@ -76,6 +76,8 @@ export function createWorkerApp(): Hono {
   app.get('/health', async (c) => {
     const checks: Record<string, HealthCheckResult> = await checkInfraHealth();
     checks.scheduler = schedulerCheck();
+    // 执行面恰是本进程：声明残余失败必须在此可见（非 critical 降级 / critical 错误），与 api 健康检查同口径
+    checks.backgroundJobs = backgroundJobsHealth();
     return c.json(okBody({
       status: overallHealthStatus(checks),
       version: appVersion,
