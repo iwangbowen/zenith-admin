@@ -69,7 +69,12 @@ describe('提交', () => {
     mocks.handler.mockReturnValue({ taskType: 'export', title: '导出', module: '导出', run: vi.fn() });
     const b = tx();
     await persistAsyncTask(b.tx, { taskType: 'export' });
-    expect(b.inserted()).toMatchObject({ nodeId: null });
+    expect(b.inserted()).toMatchObject({ nodeId: null, queueLane: 'interactive' });
+
+    mocks.handler.mockReturnValue({ taskType: 'cms-release-build', title: '构建', module: 'CMS', lane: 'batch', run: vi.fn() });
+    const c = tx();
+    await persistAsyncTask(c.tx, { taskType: 'cms-release-build' });
+    expect(c.inserted()).toMatchObject({ nodeId: null, queueLane: 'batch' });
   });
 });
 
@@ -81,10 +86,14 @@ describe('投递', () => {
 
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 2, nodeId: null, status: 'pending', dispatchToken: '00000000-0000-4000-8000-000000000002', nextRunAt: null }] }) }) }));
     await enqueueAsyncTask(2);
-    expect(mocks.send).toHaveBeenLastCalledWith('async-tasks:interactive', expect.objectContaining({ taskId: 2, dispatchToken: expect.any(String) }), expect.any(Object));
+    expect(mocks.send).toHaveBeenLastCalledWith('async-tasks.interactive', expect.objectContaining({ taskId: 2, dispatchToken: expect.any(String) }), expect.any(Object));
+
+    mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 12, nodeId: null, queueLane: 'batch', status: 'pending', dispatchToken: '00000000-0000-4000-8000-000000000012', nextRunAt: null }] }) }) }));
+    await enqueueAsyncTask(12);
+    expect(mocks.send).toHaveBeenLastCalledWith('async-tasks.batch', expect.objectContaining({ taskId: 12, dispatchToken: expect.any(String) }), expect.any(Object));
   });
 
-  it('本进程节点队列被误删（pg-boss "does not exist"）时重建后重试一次；共享队列或其他错误直接抛出', async () => {
+  it('本进程节点队列被误删（pg-boss "does not exist"）时重建后重试一次；车道共享队列或其他错误直接抛出', async () => {
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 3, nodeId: 'node-a:11', status: 'pending', dispatchToken: '00000000-0000-4000-8000-000000000003', nextRunAt: null }] }) }) }));
     mocks.send.mockRejectedValueOnce(new Error('Queue async-tasks/node/node-a_11 does not exist')).mockResolvedValueOnce('job');
     mocks.ensureLocalQueue.mockResolvedValue(true);
@@ -97,7 +106,7 @@ describe('投递', () => {
     expect(mocks.send).toHaveBeenCalledTimes(1);
 
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 4, nodeId: null, status: 'pending', dispatchToken: '00000000-0000-4000-8000-000000000004', nextRunAt: null }] }) }) }));
-    mocks.send.mockReset().mockRejectedValue(new Error('Queue async-tasks does not exist'));
+    mocks.send.mockReset().mockRejectedValue(new Error('Queue async-tasks.interactive does not exist'));
     await expect(enqueueAsyncTask(4)).rejects.toThrow('does not exist');
     expect(mocks.send).toHaveBeenCalledTimes(1);
   });
@@ -131,7 +140,7 @@ describe('兜底扫描', () => {
     const result = await drainAsyncTasks();
     expect(mocks.send.mock.calls.map(([queue, data]) => [queue, data])).toEqual([
       ['async-tasks/node/node-b_1', { taskId: 5, dispatchToken: '00000000-0000-4000-8000-000000000005' }],
-      ['async-tasks:interactive', { taskId: 7, dispatchToken: '00000000-0000-4000-8000-000000000007' }],
+      ['async-tasks.interactive', { taskId: 7, dispatchToken: '00000000-0000-4000-8000-000000000007' }],
     ]);
     expect(f.failed).toHaveLength(1);
     expect(mocks.push).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }), { force: true });
@@ -157,9 +166,9 @@ describe('注册 worker', () => {
     mocks.handler.mockReturnValue({ taskType: 'terminal-file-compress', title: '压缩', module: '文件', affinity: 'node', run: vi.fn() });
     await registerAsyncTaskWorker();
     expect(mocks.registerQueue).toHaveBeenCalledTimes(3);
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks:interactive' }));
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks:batch' }));
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks:maintenance' }));
+    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks.interactive' }));
+    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks.batch' }));
+    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks.maintenance' }));
     expect(mocks.registerLocal).toHaveBeenCalledWith('async-tasks', expect.any(Function), expect.any(Object));
 
     vi.clearAllMocks();

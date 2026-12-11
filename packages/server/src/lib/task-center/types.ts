@@ -13,9 +13,13 @@ export type AsyncTaskLane = 'interactive' | 'batch' | 'maintenance';
 
 export const ASYNC_TASK_LANES = ['interactive', 'batch', 'maintenance'] as const;
 
-/** 车道对应的 pg-boss 队列名 */
+/**
+ * 车道对应的 pg-boss 队列名。
+ * pg-boss 只接受 `[\w.\-/]` 的队列名（见 assertObjectName），冒号会直接拒绝建队/投递，
+ * 因此用点号分隔；不要改成 `:`。节点亲和队列仍以 `ASYNC_TASK_QUEUE` 为基础名拼 `/node/`。
+ */
 export function asyncTaskQueueName(lane: AsyncTaskLane): string {
-  return `${ASYNC_TASK_QUEUE}:${lane}`;
+  return `${ASYNC_TASK_QUEUE}.${lane}`;
 }
 
 export function isAsyncTaskLane(value: unknown): value is AsyncTaskLane {
@@ -27,7 +31,7 @@ export function resolveTaskLane(value: unknown): AsyncTaskLane {
   return isAsyncTaskLane(value) ? value : 'interactive';
 }
 
-/** 执行超时以 TimeoutError 终态化（可重试，按既有退避策略）；handler 可通过 ctx.signal 协作退出 */
+/** 执行超时以 TaskTimeoutError 终态化（可重试，按既有退避策略）；handler 可通过 ctx.signal 协作退出 */
 export class TaskTimeoutError extends Error {
   constructor(message: string) {
     super(message);

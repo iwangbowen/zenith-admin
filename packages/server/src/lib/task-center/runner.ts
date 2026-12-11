@@ -381,11 +381,13 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
     return `任务 #${taskId} 失败：任务类型 "${claimed.taskType}" 未注册`;
   }
 
-  const execution = { taskId: claimed.id, dispatchToken: claimed.dispatchToken, deadline: new Date(Date.now() + (handler.executionTimeoutMs ?? 600_000)) };
+  const executionTimeoutMs = handler.executionTimeoutMs ?? 600_000;
+  const execution = { taskId: claimed.id, dispatchToken: claimed.dispatchToken, deadline: new Date(Date.now() + executionTimeoutMs) };
+  const timeoutError = () => new TaskTimeoutError(`任务执行超过时限（${executionTimeoutMs}ms）`);
   // 硬超时：到期 abort 信号并由竞速终态化（忽略 signal 的 handler 也不会无限占住执行槽）
   const timeoutController = new AbortController();
   const timeoutTimer = setTimeout(() => {
-    timeoutController.abort(new TaskTimeoutError(`任务执行超过时限（${handler.executionTimeoutMs ?? 600_000}ms）`));
+    timeoutController.abort(timeoutError());
   }, Math.max(0, execution.deadline.getTime() - Date.now()));
   timeoutTimer.unref?.();
   const ctx: TaskRunContext = {
@@ -421,15 +423,23 @@ export async function runAsyncTask(taskId: number, dispatchToken?: string): Prom
     const handlerPromise = runWithPersistedOtelContext(claimed, () => claimed.correlationId
       ? runWithCorrelationId(claimed.correlationId, runHandler)
       : runHandler());
-    // 超时竞速：handler 不理会 signal 时，到期仍以 TaskTimeoutError 终态化（迟到结果被丢弃，旁路 catch 防未处理拒绝）
-    handlerPromise.catch(() => {});
-    const result = await Promise.race([
-      handlerPromise,
+    // 超时竞速：handler 不理会 signal 时，到期仍以 TaskTimeoutError 终态化（迟到结果被丢弃）。
+    // 同时记录 handler 的结束时间：事件循环被同步任务阻塞时 setTimeout 可能晚于截止时间才执行，
+    // 此时竞速会先拿到 handler 结果，不能把它误判为成功。
+    const handlerOutcome = handlerPromise.then(
+      (value) => ({ ok: true as const, value, settledAt: Date.now() }),
+      (error) => ({ ok: false as const, error, settledAt: Date.now() }),
+    );
+    const outcome = await Promise.race([
+      handlerOutcome,
       new Promise<never>((_, reject) => {
         if (timeoutController.signal.aborted) reject(timeoutController.signal.reason);
         else timeoutController.signal.addEventListener('abort', () => reject(timeoutController.signal.reason), { once: true });
       }),
     ]);
+    if (outcome.settledAt >= execution.deadline.getTime()) throw timeoutError();
+    if (!outcome.ok) throw outcome.error;
+    const result = outcome.value;
 
     const [current] = await db.select().from(asyncTasks).where(eq(asyncTasks.id, taskId)).limit(1);
     if (!current || current.status !== 'running' || current.dispatchToken !== claimed.dispatchToken) {
