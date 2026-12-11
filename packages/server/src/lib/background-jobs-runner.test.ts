@@ -56,4 +56,19 @@ describe('runBackgroundJobModules', () => {
     await runBackgroundJobModules([mod('a', () => { throw new Error('x'); })], { onResult: (r) => seen.push(r.name) });
     expect(seen).toEqual(['a']);
   });
+
+  it('retries 控制额外轮次，attempts 跨轮累计', async () => {
+    const outcome = await runBackgroundJobModules([mod('bad', () => { throw new Error('nope'); })], { retries: 2 });
+    expect(outcome.results[0]).toMatchObject({ ok: false, attempts: 3 });
+  });
+
+  it('超时后模块迟到 reject 不产生未处理拒绝', async () => {
+    const lateReject = mod('late-reject', () => new Promise<void>((_, reject) => {
+      setTimeout(() => reject(new Error('late boom')), 30);
+    }));
+    const outcome = await runBackgroundJobModules([lateReject], { timeoutMs: 5, retries: 0 });
+    expect(outcome.results[0]).toMatchObject({ ok: false });
+    // 留出被放弃尝试的 reject 时间；未处理拒绝会被 Vitest 判为失败。
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
 });

@@ -77,6 +77,7 @@ export function registerEventSubscribers(): void {
   }
   if (degraded.length) {
     logger.warn(`事件订阅者部分注册失败（已降级，详见健康端点 backgroundJobs）：${degraded.join(', ')}`);
+  } else {
+    logger.info('Workflow event subscribers registered');
   }
-  logger.info('Workflow event subscribers registered');
 }

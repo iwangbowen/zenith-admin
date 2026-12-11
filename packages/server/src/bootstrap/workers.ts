@@ -7,8 +7,9 @@
  * 内部按 config.roles 门控，本文件与各业务模块的 register* 不感知角色。
  *
  * 按域隔离（② Phase 1A）：经 lib/background-jobs-runner.ts 逐模块执行——
- * critical 模块（pg-boss 初始化、领域事件 worker）失败立即中止并返回 false（调用方不再封印注册表/激活执行）；
- * 非 critical 模块失败只记录、继续其余模块并重试一轮，不再像旧整块 try/catch 那样让某个域的失败吞掉后续全部声明。
+ * critical 模块（pg-boss 初始化、领域事件 worker、任务中心/系统周期任务）失败立即中止并返回 false
+ * （调用方不再封印注册表/激活执行）；非 critical 模块失败只记录、继续其余模块并重试一轮，
+ * 不再像旧整块 try/catch 那样让某个域的失败吞掉后续全部声明。
  * 每模块结果登记到 health-probe-state 并进 /api/health 的 backgroundJobs 检查，残余失败可见可审计。
  * 与角色绑定的启动步骤不在此：终端会话持久化见 run-api.ts，孤儿对账 / 启动期补齐见 run-worker.ts。
  */
@@ -199,7 +200,12 @@ function backgroundJobModules(): BackgroundJobModule[] {
       },
     },
     {
+      // 任务中心 / 工作流作业 worker 与全部系统周期任务都在此注册：
+      // 若按非 critical 放行，进程会在没有任务中心 worker 的情况下被标记 ready，
+      // 且 worker 角色的 purgeOrphanSystemTasks 会把本次未注册的 schedule 当作「代码已移除」清掉。
+      // 这是核心运行时而非单个业务域，失败必须中止声明。
       name: 'system-tasks',
+      critical: true,
       run: async () => {
         const { registerSystemTasks } = await import('./system-tasks');
         await registerSystemTasks();
@@ -217,6 +223,9 @@ export async function declareBackgroundJobs(): Promise<boolean> {
       recordBackgroundModule(result);
       if (!result.ok) {
         logger.error(`后台作业声明模块失败：${result.name}（critical=${result.critical} attempts=${result.attempts}）`, result.error);
+      } else if (result.attempts > 1) {
+        // 首次失败、重试恢复：健康状态最终为 ok，但启动异常仍需留痕
+        logger.warn(`后台作业声明模块重试后成功：${result.name}（attempts=${result.attempts}）`);
       }
     },
   });

@@ -1,6 +1,6 @@
 let applicationStartupReady = false;
 
-/** True only after the complete background declaration phase has succeeded. */
+/** True only after background declarations completed without a critical failure. */
 export function isApplicationStartupReady(): boolean {
   return applicationStartupReady;
 }
