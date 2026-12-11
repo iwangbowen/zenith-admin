@@ -65,7 +65,8 @@ const lastPushAt = new Map<number, number>();
 
 /** 向创建者所有会话提示重新拉取，记录读取仍由各会话的当前权限决定。 */
 export function pushTaskProgress(row: AsyncTaskRowWithCreator, opts?: { force?: boolean }): void {
-  if (!row.createdBy) return;
+  const createdBy = row.createdBy;
+  if (!createdBy) return;
   const now = Date.now();
   const terminal = isAsyncTaskTerminal(row.status);
   const force = opts?.force === true || terminal;
@@ -74,9 +75,13 @@ export function pushTaskProgress(row: AsyncTaskRowWithCreator, opts?: { force?: 
   else lastPushAt.set(row.id, now);
   if (terminal) {
     // 终态是用户必须感知的一次性事件：落可靠发件箱，断线重连补投（进度 tick 仍走直推）
-    void sendToUserReliable(row.createdBy, { type: 'task:changed', payload: { stateChanged: true } })
-      .catch((err) => logger.warn('[task-center] 终态可靠投递失败，回退直推', err));
+    void sendToUserReliable(createdBy, { type: 'task:changed', payload: { stateChanged: true } })
+      .catch((err) => {
+        // 落库失败时回退直推：在线用户仍能收到终态提示，离线用户靠重新打开任务列表兜底
+        logger.warn('[task-center] 终态可靠投递失败，回退直推', err);
+        sendToUser(createdBy, { type: 'task:changed', payload: { stateChanged: true } });
+      });
   } else {
-    sendToUser(row.createdBy, { type: 'task:changed', payload: { stateChanged: force } });
+    sendToUser(createdBy, { type: 'task:changed', payload: { stateChanged: force } });
   }
 }

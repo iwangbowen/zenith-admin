@@ -4,13 +4,13 @@ import { idColumn, timestamptz, timestampColumns } from './common';
 /**
  * WS 可靠投递发件箱（② Phase 3）：business 级消息先落库再推送，客户端 ack 后删除，
  * 重连时按全局递增 id 游标补投未 ack 行。ephemeral 消息不入此表（仍走 pub/sub 直推）。
- * kind 预留 control（控制类消息待客户端协议明确后再接入；强制下线等会话级控制不持久化，
- * 避免重放误杀新会话）。
+ * kind 当前只有 business 有写入路径；control 为协议预留值，暂无生产者。
+ * 强制下线等会话级控制消息不落此表（重放会误杀新会话）。
  */
 export const wsDeliveryOutbox = pgTable('ws_delivery_outbox', {
   id: idColumn(),
   userId: integer().notNull(),
-  /** business | control */
+  /** business | control（当前仅 business 有写入路径） */
   kind: varchar({ length: 16 }).notNull().default('business'),
   /** 原始 WsMessage.type（重放时与 payload 一同还原原帧） */
   event: varchar({ length: 64 }).notNull(),

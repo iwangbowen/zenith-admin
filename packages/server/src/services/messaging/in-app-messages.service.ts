@@ -13,7 +13,7 @@ import { requireFirstRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { currentUser } from '../../lib/context';
 import { renderTemplate } from '../../lib/sms-sender';
-import { scheduleSendPerUser, scheduleSendToUsers } from '../../lib/ws-manager';
+import { scheduleSendToUsers } from '../../lib/ws-manager';
 import { scheduleSendPerUserReliable } from '../../lib/ws-outbox';
 import type { SendInAppInput, inAppMessageContract } from '@zenith/shared/messaging';
 import { notificationEventKeysInGroup } from '@zenith/shared/messaging';

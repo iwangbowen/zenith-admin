@@ -3,12 +3,16 @@ import type { WSContext } from 'hono/ws';
 
 const mocks = vi.hoisted(() => ({
   inserted: [] as Array<Record<string, unknown>>,
-  insertReturning: [] as Array<{ id: number; userId: number }>,
+  /** 覆盖 returning 结果：模拟 RETURNING 行序与输入序不一致 */
+  returningRows: null as Array<{ id: number; userId: number }> | null,
+  /** 模拟发件箱落库失败 */
+  insertError: null as Error | null,
   deletedWhere: [] as unknown[],
   selectRows: [] as Array<Record<string, unknown>>,
   sendToUser: vi.fn(),
   sendRaw: vi.fn(),
   scheduleSendPerUser: vi.fn(),
+  scheduleSendToUsers: vi.fn(),
 }));
 
 vi.mock('../db', () => ({
@@ -16,9 +20,10 @@ vi.mock('../db', () => ({
     insert: () => ({
       values: (rows: Record<string, unknown> | Array<Record<string, unknown>>) => ({
         returning: async () => {
+          if (mocks.insertError) throw mocks.insertError;
           const list = Array.isArray(rows) ? rows : [rows];
           mocks.inserted.push(...list);
-          return list.map((r, i) => ({ id: 100 + i, userId: r.userId as number }));
+          return mocks.returningRows ?? list.map((r, i) => ({ id: 100 + i, userId: r.userId as number }));
         },
       }),
     }),
@@ -43,17 +48,22 @@ vi.mock('./ws-manager', () => ({
   sendToUser: mocks.sendToUser,
   sendRawToSocket: mocks.sendRaw,
   scheduleSendPerUser: mocks.scheduleSendPerUser,
-  scheduleSendToUsers: vi.fn(),
+  scheduleSendToUsers: mocks.scheduleSendToUsers,
 }));
 vi.mock('./logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { ackWsDelivery, cleanupExpiredWsDeliveries, replayWsDeliveries, sendToUserReliable, wrapReliableMessage } from './ws-outbox';
+import {
+  ackWsDelivery, cleanupExpiredWsDeliveries, replayWsDeliveries,
+  scheduleSendPerUserReliable, scheduleSendToUsersReliable, sendToUserReliable, wrapReliableMessage,
+} from './ws-outbox';
 
 const msg = { type: 'in-app-message:new', payload: { id: 5 } } as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.inserted = [];
+  mocks.returningRows = null;
+  mocks.insertError = null;
   mocks.deletedWhere = [];
   mocks.selectRows = [];
 });
@@ -94,5 +104,36 @@ describe('ws-outbox reliable delivery', () => {
     const n = await cleanupExpiredWsDeliveries(new Date());
     expect(typeof n).toBe('number');
     expect(mocks.deletedWhere).toHaveLength(1);
+  });
+
+  it('scheduleSendPerUserReliable 按 userId 配对载荷，不依赖 RETURNING 行序', async () => {
+    mocks.returningRows = [
+      { id: 201, userId: 2 },
+      { id: 200, userId: 1 },
+    ];
+    const msgA = { type: 'in-app-message:new', payload: { id: 11 } } as never;
+    const msgB = { type: 'in-app-message:new', payload: { id: 12 } } as never;
+    scheduleSendPerUserReliable([{ userId: 1, message: msgA }, { userId: 2, message: msgB }]);
+    await vi.waitFor(() => expect(mocks.scheduleSendPerUser).toHaveBeenCalledTimes(1));
+    const pushed = mocks.scheduleSendPerUser.mock.calls[0]![0] as Array<{ userId: number; message: { id: number; message: unknown } }>;
+    expect(pushed.map((entry) => [entry.userId, entry.message.id, entry.message.message])).toEqual([
+      [2, 201, msgB],
+      [1, 200, msgA],
+    ]);
+  });
+
+  it('批量落库失败时回退直推，在线用户不丢消息', async () => {
+    mocks.insertError = new Error('db down');
+    const members = [{ userId: 1 }, { userId: 2 }];
+    scheduleSendToUsersReliable(members, msg);
+    await vi.waitFor(() => expect(mocks.scheduleSendToUsers).toHaveBeenCalledWith(members, msg));
+    expect(mocks.scheduleSendPerUser).not.toHaveBeenCalled();
+  });
+
+  it('按人落库失败时回退直推原载荷', async () => {
+    mocks.insertError = new Error('db down');
+    const entries = [{ userId: 1, message: msg }];
+    scheduleSendPerUserReliable(entries);
+    await vi.waitFor(() => expect(mocks.scheduleSendPerUser).toHaveBeenCalledWith(entries));
   });
 });

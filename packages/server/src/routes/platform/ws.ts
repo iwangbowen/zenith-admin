@@ -17,7 +17,7 @@ import { authenticateAdminWs } from '../../lib/ws-auth';
 import { maintenanceRealtimeAllowed } from '../../lib/maintenance-realtime';
 import { getClientIp } from '../../lib/request-helpers';
 import { registerConnection, removeConnection, sendToUser, sendWsControl, incWsRecv, isUserOnline } from '../../lib/ws-manager';
-import { ackWsDelivery, replayWsDeliveries } from '../../lib/ws-outbox';
+import { WS_REPLAY_LIMIT, ackWsDelivery, replayWsDeliveries } from '../../lib/ws-outbox';
 import { getCallConversation, joinRoom, leaveAllRooms, leaveRoom } from '../../lib/rtc-manager';
 import { getConversationMemberIds } from '../../lib/chat-member-cache';
 import type { RtcPeerInfo } from '@zenith/shared/chat';
@@ -26,6 +26,8 @@ import type { WsMessage } from '@zenith/shared/platform';
 // ─── 入站帧 schema ────────────────────────────────────────────────────────────
 
 const positiveInt = z.number().int().positive();
+/** 可靠投递游标 / ack id 与 ws_delivery_outbox.id（int4 identity）对齐，避免越界值触发数据库参数错误 */
+const outboxId = z.number().int().min(1).max(2_147_483_647);
 const callId = z.string().min(1).max(128);
 const sdp = z.string().min(1).max(64 * 1024);
 const peerInfo = z.object({ userId: z.number(), nickname: z.string().max(200), avatar: z.string().max(2048).nullable() }).passthrough();
@@ -39,8 +41,8 @@ const iceCandidate = z.object({
 const inboundFrameSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ping') }),
   // 可靠投递（② Phase 3）：hello 触发按 lastAckedId 补投未 ack 行；__ack 确认已处理一条，服务端删行
-  z.object({ type: z.literal('hello'), lastAckedId: z.number().int().min(0).optional() }),
-  z.object({ type: z.literal('__ack'), id: positiveInt }),
+  z.object({ type: z.literal('hello'), lastAckedId: z.number().int().min(0).max(2_147_483_647).optional() }),
+  z.object({ type: z.literal('__ack'), id: outboxId }),
   z.object({ type: z.literal('chat:typing'), payload: z.object({ conversationId: positiveInt }).passthrough() }),
   z.object({
     type: z.literal('rtc:invite'),
@@ -70,14 +72,26 @@ type InboundFrame = z.infer<typeof inboundFrameSchema>;
 /** 单连接令牌桶：ICE 候选在建连瞬间会成簇到达，上限放宽到 60 帧 / 秒（突发 120） */
 const RATE_CAPACITY = 120;
 const RATE_REFILL_PER_MS = 60 / 1000;
+/**
+ * 补投确认独立令牌桶：一次 hello 最多补投一页、客户端回同量 ack，容量覆盖连续十页；
+ * 与业务桶分离后 ack 不会耗尽业务桶饿死后续 hello / 心跳，也仍能拦住无限刷 ack。
+ */
+const ACK_RATE_CAPACITY = WS_REPLAY_LIMIT * 10;
+const ACK_RATE_REFILL_PER_MS = 120 / 1000;
 
 class TokenBucket {
-  private tokens = RATE_CAPACITY;
+  private tokens: number;
   private last = Date.now();
+  constructor(
+    private readonly capacity = RATE_CAPACITY,
+    private readonly refillPerMs = RATE_REFILL_PER_MS,
+  ) {
+    this.tokens = capacity;
+  }
 
   take(): boolean {
     const now = Date.now();
-    this.tokens = Math.min(RATE_CAPACITY, this.tokens + (now - this.last) * RATE_REFILL_PER_MS);
+    this.tokens = Math.min(this.capacity, this.tokens + (now - this.last) * this.refillPerMs);
     this.last = now;
     if (this.tokens < 1) return false;
     this.tokens -= 1;
@@ -87,6 +101,8 @@ class TokenBucket {
 
 /** 单帧最大字节数（与 WebSocketServer.maxPayload 对齐，这里再挡一次以兼容其它适配器） */
 const MAX_FRAME_BYTES = 64 * 1024;
+/** 小控制帧上限：ping / hello / `{"type":"__ack","id":n}` 都远小于此；只有小帧先解析再分流 */
+const CONTROL_FRAME_MAX_BYTES = 128;
 
 // ─── 转发 ─────────────────────────────────────────────────────────────────────
 
@@ -123,7 +139,9 @@ interface ConnectionIdentity {
   self: RtcPeerInfo;
 }
 
-async function handleRtc(identity: ConnectionIdentity, frame: Exclude<InboundFrame, { type: 'ping' | 'chat:typing' }>): Promise<void> {
+type RtcFrame = Exclude<InboundFrame, { type: 'ping' | 'chat:typing' | 'hello' | '__ack' }>;
+
+async function handleRtc(identity: ConnectionIdentity, frame: RtcFrame): Promise<void> {
   const senderId = identity.payload.userId;
   switch (frame.type) {
     case 'rtc:invite': {
@@ -214,6 +232,7 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
         ? { payload: auth.payload, self: { userId: auth.payload.userId, nickname: auth.nickname, avatar: null } }
         : null;
       const bucket = new TokenBucket();
+      const ackBucket = new TokenBucket(ACK_RATE_CAPACITY, ACK_RATE_REFILL_PER_MS);
 
       return {
         onOpen(_evt, ws) {
@@ -229,16 +248,28 @@ export function createWsRoute(upgradeWebSocket: UpgradeWebSocket) {
         },
         async onMessage(evt, ws) {
           if (!identity) return;
-          const rateAllowed = bucket.take();
-          const frame = rateAllowed ? parseFrame(evt.data) : null;
-          // success 只描述协议接收，不表示会话业务处理 / 转发已被确认；限速和解析失败仍计入全帧收包。
-          incWsRecv(ws, evt.data, Boolean(frame), rateAllowed && !frame);
-          if (!frame) return;
+          // 先解析小帧：__ack 走独立令牌桶，避免一页 200 个补投确认耗尽业务桶后把后续 hello / 心跳挤掉
+          const smallFrame = typeof evt.data === 'string' && evt.data.length <= CONTROL_FRAME_MAX_BYTES ? parseFrame(evt.data) : null;
+          let frame: InboundFrame | null;
+          if (smallFrame?.type === '__ack') {
+            const ackAllowed = ackBucket.take();
+            incWsRecv(ws, evt.data, ackAllowed, false);
+            if (!ackAllowed) return;
+            frame = smallFrame;
+          } else {
+            const rateAllowed = bucket.take();
+            frame = rateAllowed ? (smallFrame ?? parseFrame(evt.data)) : null;
+            // success 只描述协议接收，不表示会话业务处理 / 转发已被确认；限速和解析失败仍计入全帧收包。
+            incWsRecv(ws, evt.data, Boolean(frame), rateAllowed && !frame);
+            if (!frame) return;
+          }
           try {
             if (frame.type === 'ping') {
               sendWsControl(ws, { type: 'pong' });
               return;
             }
+            // hello / __ack 先于维护门禁处理：门禁限制的是客户端发起的业务动作（typing / RTC），
+            // 补投与确认只是读取 / 清理本用户已持久化的通知；若被门禁挡住，ack 会积压到 TTL。
             if (frame.type === 'hello') {
               await replayWsDeliveries(ws, identity.payload.userId, frame.lastAckedId ?? 0);
               return;

@@ -1,7 +1,7 @@
 import { eq, and } from 'drizzle-orm';
 import { db } from '../../db';
 import { chatConversationMembers, chatMessages } from '../../db/schema';
-import { scheduleSendToUsers, getUserPresence } from '../../lib/ws-manager';
+import { getUserPresence } from '../../lib/ws-manager';
 import { scheduleSendToUsersReliable } from '../../lib/ws-outbox';
 import { currentUser } from '../../lib/context';
 import { config } from '../../config';

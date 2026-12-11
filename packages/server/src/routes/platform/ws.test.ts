@@ -3,11 +3,14 @@ import type { Context } from 'hono';
 import { WSContext, type UpgradeWebSocket, type WSEvents } from 'hono/ws';
 
 const identity = vi.hoisted(() => ({ memberIds: [1, 2], passage: true, members: vi.fn() }));
+const outbox = vi.hoisted(() => ({ replay: vi.fn(async () => 0), ack: vi.fn(async () => {}) }));
 vi.mock('../../lib/maintenance-realtime', () => ({ maintenanceRealtimeAllowed: async () => identity.passage }));
 vi.mock('../../lib/ws-auth', () => ({ authenticateAdminWs: async () => ({ payload: { userId: 1, jti: 'ws-test' }, nickname: '测试用户' }) }));
 vi.mock('../../lib/request-helpers', () => ({ getClientIp: () => '127.0.0.1' }));
 vi.mock('../../lib/chat-member-cache', () => ({ getConversationMemberIds: identity.members }));
 vi.mock('../../lib/rtc-manager', () => ({ getCallConversation: () => null, joinRoom: () => null, leaveAllRooms: () => [], leaveRoom: vi.fn() }));
+// 可靠投递的 DB 读写由 ws-outbox 自身测试覆盖；路由测试只关心帧路由 / 身份绑定
+vi.mock('../../lib/ws-outbox', () => ({ WS_REPLAY_LIMIT: 200, replayWsDeliveries: outbox.replay, ackWsDelivery: outbox.ack }));
 
 let events: WSEvents;
 let manager: typeof import('../../lib/ws-manager');
@@ -21,6 +24,8 @@ beforeEach(async () => {
   identity.memberIds = [1, 2];
   identity.passage = true;
   identity.members.mockReset().mockImplementation(async () => identity.memberIds);
+  outbox.replay.mockClear();
+  outbox.ack.mockClear();
   manager = await import('../../lib/ws-manager');
   const { createWsRoute } = await import('./ws');
   const upgrade = ((createEvents: (c: Context) => WSEvents | Promise<WSEvents>) => async (c: Context) => {
@@ -73,6 +78,20 @@ describe('WS 入站协议采样', () => {
     expect(snap.exceptionMessages).toHaveLength(1);
     expect(snap.exceptionMessages[0]).toMatchObject({ type: 'ping', success: false });
     expect(snap.heartbeats[0]).toMatchObject({ pingCount: 121, pongCount: 120, failedCount: 1 });
+  });
+
+  it('hello / __ack 不受维护门禁阻挡，ack 身份取自连接而非帧内声明', async () => {
+    identity.passage = false;
+    await receive(JSON.stringify({ type: 'hello', lastAckedId: 12 }));
+    expect(outbox.replay).toHaveBeenCalledWith(socket, 1, 12);
+    await receive(JSON.stringify({ type: '__ack', id: 99, userId: 2 }));
+    expect(outbox.ack).toHaveBeenCalledWith(1, 99);
+  });
+
+  it('一页补投后的 ack 超出业务令牌桶容量仍被处理', async () => {
+    for (let i = 0; i < 130; i += 1) await receive(JSON.stringify({ type: 'ping' }));
+    await receive(JSON.stringify({ type: '__ack', id: 7 }));
+    expect(outbox.ack).toHaveBeenCalledWith(1, 7);
   });
 
   it('pong写出失败只算异常，不冒充成功发送；协议通过不等于业务成员校验通过', async () => {

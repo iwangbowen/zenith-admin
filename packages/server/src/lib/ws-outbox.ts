@@ -5,7 +5,8 @@
  * 分级：
  * - business：站内信、聊天消息、任务终态、工作流/支付事件等「丢了用户会感知」的消息，走本模块；
  * - ephemeral：进度 tick、presence、typing、RTC 信令等仍走 ws-manager 直推（不落库）；
- * - control：预留（强制下线类会话控制不持久化重放，避免误杀新会话，见 schema 注释）。
+ * - control：协议预留，当前没有生产者。强制下线等会话级控制必须实时生效、不能重放
+ *   （重放会误杀新会话），不落本表。
  *
  * 帧形态：{ type: '__reliable', id, kind, replay?, message: <原 WsMessage> }。
  * 客户端解包后按原帧分发并回 { type: '__ack', id }；hello 帧 { type: 'hello', lastAckedId } 触发补投。
@@ -16,7 +17,7 @@ import type { WsMessage } from '@zenith/shared/platform';
 import { db } from '../db';
 import { wsDeliveryOutbox } from '../db/schema';
 import logger from './logger';
-import { scheduleSendPerUser, sendRawToSocket, sendToUser } from './ws-manager';
+import { scheduleSendPerUser, scheduleSendToUsers, sendRawToSocket, sendToUser } from './ws-manager';
 
 /** 未 ack 行保留时长：超期由清理任务删除（重连补投窗口） */
 export const WS_OUTBOX_TTL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -37,17 +38,17 @@ export function wrapReliableMessage(id: number, kind: WsReliableKind, message: W
   return { type: '__reliable', id, kind, ...(replay ? { replay: true } : {}), message };
 }
 
-/** 落库 + 即时推送（单用户）。fan-out 断线期未达行靠 hello 补投。 */
-export async function sendToUserReliable(userId: number, message: WsMessage, kind: WsReliableKind = 'business'): Promise<number> {
+/** 落库 + 即时推送（单用户，business 级）。fan-out 断线期未达行靠 hello 补投。 */
+export async function sendToUserReliable(userId: number, message: WsMessage): Promise<number> {
   const [row] = await db.insert(wsDeliveryOutbox).values({
     userId,
-    kind,
+    kind: 'business',
     event: message.type,
     payload: message as unknown as Record<string, unknown>,
     expiresAt: new Date(Date.now() + WS_OUTBOX_TTL_MS),
   }).returning({ id: wsDeliveryOutbox.id });
   const id = row!.id;
-  sendToUser(userId, wrapReliableMessage(id, kind, message) as unknown as WsMessage);
+  sendToUser(userId, wrapReliableMessage(id, 'business', message) as unknown as WsMessage);
   return id;
 }
 
@@ -56,7 +57,9 @@ export function scheduleSendToUsersReliable(members: { userId: number }[], messa
   if (members.length === 0) return;
   setImmediate(() => {
     void scheduleSendToUsersReliableNow(members, message).catch((err) => {
-      logger.error('[ws-outbox] 批量可靠投递失败', err);
+      // 落库失败时回退旧的直推语义：在线用户至少能收到，离线用户靠重连后的 HTTP 刷新兜底
+      logger.error('[ws-outbox] 批量可靠投递落库失败，回退直推', err);
+      scheduleSendToUsers(members, message);
     });
   });
 }
@@ -90,12 +93,26 @@ export function scheduleSendPerUserReliable(entries: Array<{ userId: number; mes
         payload: e.message as unknown as Record<string, unknown>,
         expiresAt,
       }))).returning({ id: wsDeliveryOutbox.id, userId: wsDeliveryOutbox.userId });
-      // returning 行序与插入序一致（同一 INSERT VALUES），按序配对原载荷
-      scheduleSendPerUser(rows.map((row, idx) => ({
-        userId: row.userId,
-        message: wrapReliableMessage(row.id, 'business', entries[idx]!.message) as unknown as WsMessage,
-      })));
-    })().catch((err) => logger.error('[ws-outbox] 按人可靠投递失败', err));
+      // RETURNING 的行序不由 SQL 标准保证：按 userId 回查原载荷，避免把甲的消息 id 套到乙的载荷上。
+      // 调用方（站内信群发）已按 userId 去重；同用户多行时按 returning 序依次配对。
+      const pending = new Map<number, WsMessage[]>();
+      for (const entry of entries) {
+        const queue = pending.get(entry.userId);
+        if (queue) queue.push(entry.message);
+        else pending.set(entry.userId, [entry.message]);
+      }
+      const pushed: Array<{ userId: number; message: WsMessage }> = [];
+      for (const row of rows) {
+        const message = pending.get(row.userId)?.shift();
+        if (message) {
+          pushed.push({ userId: row.userId, message: wrapReliableMessage(row.id, 'business', message) as unknown as WsMessage });
+        }
+      }
+      scheduleSendPerUser(pushed);
+    })().catch((err) => {
+      logger.error('[ws-outbox] 按人可靠投递落库失败，回退直推', err);
+      scheduleSendPerUser(entries);
+    });
   });
 }
 

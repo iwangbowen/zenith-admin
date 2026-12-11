@@ -71,13 +71,32 @@ function buildWebSocketTarget(): { url: string; protocols: string[] } | null {
 }
 
 /**
- * 可靠投递已处理游标（② Phase 3）：按 token 前缀分键存 localStorage，
- * 重连 hello 时上报服务端补投未 ack 行；ack 后推进游标。token 刷新后前缀变化，
- * 游标回落 0 → 已 ack 行服务端已删不会重投，未 ack 行正确补投。
+ * 可靠投递已处理游标（② Phase 3）：按 access token 载荷里的 userId 分键存 localStorage，
+ * 重连 hello 时上报游标，服务端补投该用户未 ack 的行；ack 后推进游标。
+ * 不能用 token 前 N 位做键：HS256 JWT 头部固定，所有 token 前缀相同，换用户登录会复用旧游标，
+ * 把新用户 id 更小的未 ack 行永久跳过。同一用户刷新 token 后游标延续，已 ack 行服务端已删，
+ * 不会因游标延续而重复补投。
  */
 const WS_ACK_KEY_PREFIX = 'zenith:ws:lastAcked:';
+/** 服务端单次 hello 补投上限（与 ws-outbox 的 WS_REPLAY_LIMIT 对齐）：满一页自动续拉 */
+const REPLAY_PAGE_SIZE = 200;
+
+/** 从 JWT 载荷取 userId（不校验签名，仅用于 localStorage 分键） */
+function tokenUserId(): string | null {
+  try {
+    const payload = localStorage.getItem(TOKEN_KEY)?.split('.')[1];
+    if (!payload) return null;
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64.padEnd(b64.length + (4 - (b64.length % 4)) % 4, '=')), (ch) => ch.charCodeAt(0));
+    const userId = (JSON.parse(new TextDecoder().decode(bytes)) as { userId?: unknown }).userId;
+    return typeof userId === 'number' || typeof userId === 'string' ? String(userId) : null;
+  } catch {
+    return null;
+  }
+}
+
 function ackStorageKey(): string {
-  return WS_ACK_KEY_PREFIX + (localStorage.getItem(TOKEN_KEY) ?? '').slice(0, 16);
+  return WS_ACK_KEY_PREFIX + (tokenUserId() ?? 'anonymous');
 }
 function readLastAckedId(): number {
   try { return Number(localStorage.getItem(ackStorageKey())) || 0; } catch { return 0; }
@@ -110,12 +129,38 @@ function connectSharedSocket() {
   const ws = new WebSocket(target.url, target.protocols);
   sharedSocket = ws;
 
+  // 补投分页状态：本页起始游标 / 本页失败前已成功处理到的 id / 已收到的补投帧数。
+  // >REPLAY_PAGE_SIZE 条积压时每满一页自动再发 hello 续拉；游标没有前进（处理器持续失败）则停止，
+  // 避免同一条毒消息在「补投 → 失败 → 再补投」之间死循环。
+  let helloCursor = 0;
+  let replayCursor = 0;
+  let replayedFrames = 0;
+  let replayStalled = false;
+  /** 本连接出现过分发失败：冻结持久化游标，重连从页首重放，失败帧不会被之后更高的 ack 跳过 */
+  let cursorFrozen = false;
+  const sendHello = () => {
+    helloCursor = replayCursor;
+    replayedFrames = 0;
+    replayStalled = false;
+    try { ws.send(JSON.stringify({ type: 'hello', lastAckedId: helloCursor })); } catch { /* 发送失败由下一次重连补投 */ }
+  };
+  /** 统计补投帧并在一页收满时续拉；页面内有失败但游标有前进时也从失败处继续，全失败则停下等重连 */
+  const finishReplayFrame = (frame: { id: number; replay?: boolean }, delivered: boolean) => {
+    if (frame.replay !== true) return;
+    replayedFrames += 1;
+    if (delivered && !replayStalled) replayCursor = Math.max(replayCursor, frame.id);
+    if (replayedFrames < REPLAY_PAGE_SIZE) return;
+    if (replayCursor > helloCursor) sendHello();
+    else replayedFrames = 0;
+  };
+
   ws.onopen = () => {
     if (sharedSocket !== ws) return;
     reconnectRetries = 0;
     notifyStatus(true);
     // 可靠投递补投：上报已处理游标，服务端把未 ack 的 business 消息按序重放（at-least-once）
-    try { ws.send(JSON.stringify({ type: 'hello', lastAckedId: readLastAckedId() })); } catch { /* 发送失败由下一次重连补投 */ }
+    replayCursor = readLastAckedId();
+    sendHello();
     // 启动心跳：定时发 ping，等待服务端 pong
     heartbeatTimer = setInterval(() => {
       if (sharedSocket?.readyState !== WebSocket.OPEN) return;
@@ -144,15 +189,24 @@ function connectSharedSocket() {
         pongTimeoutTimer = undefined;
         return;
       }
-      // 可靠投递帧：解包后按原帧分发，处理完回 ack（服务端删行）；重复投递由各业务处理器按业务键去重
+      // 可靠投递帧：解包后按原帧分发，处理成功才推进游标并回 ack（服务端删行）。
+      // at-least-once：处理器抛错时不 ack，未 ack 行留待重连 hello 补投；各业务处理器按业务键去重。
       if (raw?.type === '__reliable') {
-        const frame = raw as unknown as { id: number; message: WsMessage };
+        const frame = raw as unknown as { id: number; message: WsMessage; replay?: boolean };
         try {
           notifyListeners(frame.message);
-        } finally {
-          rememberAckedId(frame.id);
-          try { ws.send(JSON.stringify({ type: '__ack', id: frame.id })); } catch { /* ack 失败靠重连补投兜底 */ }
+        } catch {
+          // 冻结持久化游标并回退到本页起点：已 ack 行服务端已删，重连补投只会取回未 ack 行，
+          // 失败帧不会因为之后更高的 ack 推进游标而被永久跳过（at-least-once）。
+          cursorFrozen = true;
+          if (frame.replay === true) replayStalled = true;
+          try { localStorage.setItem(ackStorageKey(), String(helloCursor)); } catch { /* 存储不可用时退化为全量补投 */ }
+          finishReplayFrame(frame, false);
+          return;
         }
+        if (!cursorFrozen) rememberAckedId(frame.id);
+        try { ws.send(JSON.stringify({ type: '__ack', id: frame.id })); } catch { /* ack 失败靠重连补投兜底 */ }
+        finishReplayFrame(frame, true);
         return;
       }
       const msg = raw as WsMessage;
@@ -198,7 +252,8 @@ export function sendWsMessage(msg: WsMessage) {
 
 /**
  * 订阅连接状态变化（`true` = 已连接），返回取消订阅函数。
- * 供断线重连后补拉推送驱动的缓存（未读数 / 铃铛列表）——断线期间的 WS 消息不会重放。
+ * 供断线重连后补拉推送驱动的缓存（未读数 / 铃铛列表）——可靠投递只覆盖 business 级消息，
+ * presence / 进度等 ephemeral 消息断线期间不会重放。
  * Demo 模式无 WebSocket，不会触发。
  */
 export function subscribeWsStatus(listener: StatusListener): () => void {
