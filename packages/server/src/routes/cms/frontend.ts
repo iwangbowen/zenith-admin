@@ -39,6 +39,25 @@ const PAGE_CACHE_TTL_DEFAULT_SECONDS = 60;
 
 const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8' } as const;
 
+/**
+ * 进程内 single-flight（② Phase 2）：发布使 epoch 变化后同一路径的并发请求会同时回源渲染，
+ * 合并为一次渲染可避免发布瞬间的 DB/CPU 踩踏。键含 generationId，不同代次不合并；
+ * 会员/预览/动态页路径不进入合并（结果可能因人而异）。模块级在途表，终态自动清除。
+ */
+const inflightGenerations = new Map<string, Promise<unknown>>();
+function coalesceGeneration<T>(key: string | null, factory: () => Promise<T>): Promise<T> {
+  if (!key) return factory();
+  const existing = inflightGenerations.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+  const pending = factory();
+  inflightGenerations.set(key, pending);
+  const clear = () => {
+    if (inflightGenerations.get(key) === pending) inflightGenerations.delete(key);
+  };
+  pending.then(clear, clear);
+  return pending;
+}
+
 /** 弱 ETag（FNV-1a 哈希，CDN/浏览器协商缓存用） */
 function weakEtag(html: string): string {
   let hash = 0x811c9dc5;
@@ -213,7 +232,7 @@ export function createCmsFrontendRoutes(): Hono {
       const cacheKey = `${SITEMAP_CACHE_PREFIX}${site.id}:${generation?.generationId ?? 0}:${sitemapPart?.[1] ?? 'index'}:${cacheEpoch}`;
       let xml = runtimeBlocked ? null : await redis.get(cacheKey).catch(() => null);
       if (!xml) {
-        xml = await generateSitemapXml(site, sitemapPart ? Number(sitemapPart[1]) : undefined);
+        xml = await coalesceGeneration(runtimeBlocked ? null : `sitemap:${cacheKey}`, () => generateSitemapXml(site, sitemapPart ? Number(sitemapPart[1]) : undefined));
         if (!runtimeBlocked && await readCmsCacheEpoch(site.id) === cacheEpoch) {
           redis.setex(cacheKey, SITEMAP_CACHE_TTL_SECONDS, xml).catch(() => undefined);
         }
@@ -230,7 +249,7 @@ export function createCmsFrontendRoutes(): Hono {
       const cacheKey = `${SITEMAP_CACHE_PREFIX}rss:${site.id}:${generation?.generationId ?? 0}:${channelPath ?? ''}:${cacheEpoch}`;
       let xml = runtimeBlocked ? null : await redis.get(cacheKey).catch(() => null);
       if (!xml) {
-        xml = await generateRssXml(site, channel);
+        xml = await coalesceGeneration(runtimeBlocked ? null : `rss:${cacheKey}`, () => generateRssXml(site, channel));
         if (!runtimeBlocked && await readCmsCacheEpoch(site.id) === cacheEpoch) {
           redis.setex(cacheKey, SITEMAP_CACHE_TTL_SECONDS, xml).catch(() => undefined);
         }
@@ -291,7 +310,10 @@ export function createCmsFrontendRoutes(): Hono {
    const renderStartedAt = new Date();
     const renderCacheEpoch = cacheEpoch;
     const templateOverride = isPreview ? (c.req.query('__template')?.trim() || null) : null;
-    const result = await renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer });
+    const renderFlightKey = !memberViewer && !dynamicPage && !isPreview
+      ? `render:${site.id}:${generation?.generationId ?? 'null'}:${sitePath}`
+      : null;
+    const result = await coalesceGeneration(renderFlightKey, () => renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer }));
     if (dynamicPage || (result.status === 200 && result.dynamicAudience)) {
       c.header('Cache-Control', 'private, no-store');
       c.header('Vary', 'Authorization, Cookie', { append: true });

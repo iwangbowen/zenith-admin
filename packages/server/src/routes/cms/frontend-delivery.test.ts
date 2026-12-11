@@ -103,6 +103,28 @@ describe('CMS public HTML delivery snapshot', () => {
     expect(await readCmsDeliveryMarkers(await response.text())).toEqual({ generationId: null, releaseId: null, visibilityEpoch: 5 });
   });
 
+  it('coalesces concurrent anonymous renders of the same path into one SSR pass', async () => {
+    state.site.staticMode = 'dynamic';
+    let releaseRender!: () => void;
+    state.render.mockImplementation(() => new Promise((resolveRelease) => {
+      releaseRender = () => resolveRelease({ status: 200, kind: 'home', html: stampCmsDeliveryMarkers(html, cmsDeliverySnapshot()) });
+    }));
+    const app = createCmsFrontendRoutes();
+    const first = app.request('http://delivery.example/');
+    const second = app.request('http://delivery.example/');
+    // 等两个请求都到达渲染点后释放：第二次应复用第一次的在途渲染，而非再调一次 SSR
+    await vi.waitFor(() => expect(state.render).toHaveBeenCalledTimes(1));
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 50));
+    expect(state.render).toHaveBeenCalledTimes(1);
+    releaseRender();
+    const [r1, r2] = await Promise.all([first, second]);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(await r1.text()).toContain('fresh content');
+    expect(await r2.text()).toContain('fresh content');
+    expect(state.render).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['/', '/p/member-benefits/', '/benefits/index.html', '/__cms/delivery/benefits/'])('does not cache or revalidate a member audience at %s', async (path) => {
     state.audience.mockResolvedValue({ requiresDynamic: true });
     state.viewer = { type: 'member', memberId: 42, tenantId: null, identifier: 'qa-member' };
