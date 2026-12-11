@@ -314,6 +314,9 @@ export function createCmsFrontendRoutes(): Hono {
     const renderFlightKey = !memberViewer && !dynamicPage && !isPreview
       ? `render:${site.id}:${cacheEpoch}:${sitePath}`
       : null;
+    // 等待者（合并命中在途渲染）不重复登记 hybrid 回写：其 renderStartedAt 晚于真实渲染起点，
+    // 用它做 fence 双检会放宽回写窗口；leader 的回写已覆盖同一 HTML。dynamic 缓存写回因 epoch 同键校验仍安全，保留。
+    const isFlightWaiter = renderFlightKey !== null && inflightGenerations.has(renderFlightKey);
     const result = await coalesceGeneration(renderFlightKey, () => renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer }));
     if (dynamicPage || (result.status === 200 && result.dynamicAudience)) {
       c.header('Cache-Control', 'private, no-store');
@@ -323,7 +326,7 @@ export function createCmsFrontendRoutes(): Hono {
     }
     if (result.status === 200) {
       const ttl = PAGE_CACHE_TTL_BY_KIND[result.kind] ?? PAGE_CACHE_TTL_DEFAULT_SECONDS;
-      if (!generation && !dynamicPage && !isPreview && site.staticMode === 'hybrid') {
+      if (!isFlightWaiter && !generation && !dynamicPage && !isPreview && site.staticMode === 'hybrid') {
         // 混合模式：miss 即渲染并回写，下次直接命中静态文件。
         // 回写（fence 双检 + 写文件）必须逃出本快照事务：事务内经 ALS 代理的 db 查 fence 会在提交后抛 UNSAFE_TRANSACTION，故只记录意图、事务结束后再执行。
         runHybridWriteback = () => withCmsStaticWriteFence(
