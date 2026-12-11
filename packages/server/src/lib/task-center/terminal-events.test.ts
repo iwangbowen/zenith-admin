@@ -5,7 +5,7 @@ import type { DbTransaction } from '../../db/types';
 
 const state = vi.hoisted(() => ({ transaction: vi.fn(), event: vi.fn() }));
 vi.mock('../../db', () => ({ db: { transaction: state.transaction } }));
-vi.mock('../../services/platform/relations/events.service', () => ({ recordDomainEvent: state.event }));
+vi.mock('../ports/domain-event-port', () => ({ recordDomainEventViaPort: state.event }));
 import { completeAsyncTasks } from './terminal-events';
 import { registerTaskHandler } from './registry';
 

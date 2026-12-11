@@ -1,7 +1,7 @@
 import { and, eq, type SQL } from 'drizzle-orm';
 import { asyncTasks, asyncTaskSubjects, type AsyncTaskRow } from '../../db/schema';
 import { exactTenantCondition } from '../tenant';
-import { recordDomainEvent } from '../../services/platform/relations/events.service';
+import { recordDomainEventViaPort as recordDomainEvent } from '../ports/domain-event-port';
 import { commitTaskStateTransaction, settleTaskState } from './settlement';
 
 const TERMINAL_EVENTS = {

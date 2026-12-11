@@ -10,7 +10,7 @@ import { currentCorrelationId } from './context';
 import { encryptField } from './encryption';
 import { formatDateTime, parseDateTimeInput } from './datetime';
 import { publishEventInTx } from './domain-events';
-import { recordDomainEvent } from '../services/platform/relations/events.service';
+import { recordDomainEventViaPort as recordDomainEvent } from './ports/domain-event-port';
 export type WorkflowEventInput = Omit<WorkflowEvent, 'eventId' | 'occurredAt'> & { eventId?: string; occurredAt?: string };
 
 function build(event: WorkflowEventInput): WorkflowEvent {

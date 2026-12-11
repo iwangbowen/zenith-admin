@@ -43,7 +43,7 @@ import { ensureTaskTypeConfig, getTaskTypePolicy } from './config';
 import { pushTaskProgress } from './map';
 import { normalizeAuditSubjects } from '../audit-subject';
 import { isCanonicalEntityType } from '@zenith/shared/platform';
-import { recordDomainEvent } from '../../services/platform/relations/events.service';
+import { recordDomainEventViaPort as recordDomainEvent } from '../ports/domain-event-port';
 import { completeAsyncTasks } from './terminal-events';
 import { taskTransaction, runWithTaskExecution, TaskExecutionLostError } from './execution';
 import { cleanupTaskState, resetTaskState, settleTaskState, transitionAsyncTasks } from './settlement';
