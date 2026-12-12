@@ -8,9 +8,15 @@ import DateTimeText from '@/components/DateTimeText';
 import { formatSecondsHuman } from '@/utils/format';
 import { TABLE_PAGE_SIZE_OPTIONS, usePagination } from '@/hooks/usePagination';
 import { useMonitorRefreshController } from './useMonitorRefreshController';
+import {
+  DbSlowQuery, formatBitrate, formatNumber, formatTimestamp, getMeterTone, getProgressClass,
+  HISTORY_RANGES, HttpStats, loadPrefs, MONITOR_PREFS_KEY, MONITOR_TABS, MonitorData,
+  MonitorPrefs, MonitorTab, RedisSlowEntry, SKELETON_ROW_KEYS, TimeseriesPoint,
+  HistoryPoint, TopProcesses, TopProcessItem, WsConnection, WsDisconnect,
+} from './monitor-helpers';
 import { useExceptionOverview } from '@/hooks/queries/exception-logs';
 import { usePermission } from '@/hooks/usePermission';
-import { MetricMeter, type MetricMeterTone } from '@/components/data-viz/MetricMeter';
+import { MetricMeter } from '@/components/data-viz/MetricMeter';
 import './MonitorPage.css';
 import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
 import { copyTextWithToast } from '@/utils/clipboard';
@@ -18,90 +24,9 @@ import ObservabilitySummaryPanel from './ObservabilitySummaryPanel';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
-import {
-  MONITOR_HISTORY_RANGES,
-  type MonitorDbInfo,
-  type MonitorHistoryPoint,
-  type MonitorHistoryRange,
-  type MonitorHttpStats,
-  type MonitorRedisInfo,
-  type MonitorSnapshot,
-  type MonitorTimeseriesPoint,
-  type MonitorTopProcessItem,
-  type MonitorTopProcesses,
-  type MonitorWsConnection,
-  type MonitorWsDisconnect,
-} from '@zenith/shared/platform';
+import { MONITOR_HISTORY_RANGES, type MonitorHistoryRange } from '@zenith/shared/platform';
 const { Text } = Typography;
 
-type MonitorData = MonitorSnapshot;
-type TimeseriesPoint = MonitorTimeseriesPoint;
-type HistoryPoint = MonitorHistoryPoint;
-type WsConnection = MonitorWsConnection;
-type WsDisconnect = MonitorWsDisconnect;
-type HttpStats = MonitorHttpStats;
-type TopProcesses = MonitorTopProcesses;
-type TopProcessItem = MonitorTopProcessItem;
-type DbSlowQuery = NonNullable<MonitorDbInfo['slowQueries']>[number];
-type RedisSlowEntry = MonitorRedisInfo['slowLog'][number];
-
-const HISTORY_RANGES: { label: string; value: MonitorHistoryRange }[] = [
-  { label: '近 1 小时', value: '1h' },
-  { label: '近 6 小时', value: '6h' },
-  { label: '近 24 小时', value: '24h' },
-  { label: '近 7 天', value: '7d' },
-  { label: '近 30 天', value: '30d' },
-];
-
-const numberFormatter = new Intl.NumberFormat('zh-CN');function formatNumber(value: number): string { return numberFormatter.format(value); }
-
-function getProgressClass(percent: number): string {
-  if (percent >= 90) return 'monitor-progress-danger';
-  if (percent >= 70) return 'monitor-progress-warning';
-  return '';
-}
-
-function getMeterTone(percent: number): MetricMeterTone {
-  if (percent >= 90) return 'danger';
-  if (percent >= 70) return 'warning';
-  return 'primary';
-}
-
-function formatTimestamp(ms: number): string {
-  return dayjs(ms).format('HH:mm:ss');
-}
-
-/** 监控页偏好（Tab / 刷新间隔 / 历史范围 / 统计口径）localStorage 持久化 */
-const MONITOR_PREFS_KEY = 'zenith_monitor_prefs';
-interface MonitorPrefs {
-  activeTab?: string;
-  refreshInterval?: number;
-  historyRefreshInterval?: number;
-  historyRange?: MonitorHistoryRange;
-  historyStat?: 'avg' | 'max';
-}
-function loadPrefs(): MonitorPrefs {
-  try {
-    const raw = localStorage.getItem(MONITOR_PREFS_KEY);
-    return raw ? (JSON.parse(raw) as MonitorPrefs) : {};
-  } catch {
-    return {};
-  }
-}
-
-const SKELETON_ROW_KEYS = ['r0','r1','r2','r3','r4','r5','r6','r7','r8','r9','r10','r11'] as const;
-
-function formatBitrate(bps: number): string {
-  if (!Number.isFinite(bps) || bps < 0) return '0 B/s';
-  if (bps < 1024) return `${bps} B/s`;
-  if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KB/s`;
-  if (bps < 1024 * 1024 * 1024) return `${(bps / 1024 / 1024).toFixed(2)} MB/s`;
-  return `${(bps / 1024 / 1024 / 1024).toFixed(2)} GB/s`;
-}
-
-/** 页面级 Tab 全集（URL ?tab= 定位与偏好记忆共用） */
-const MONITOR_TABS = ['overview', 'observability', 'history', 'cpu', 'mem', 'disk', 'net', 'node', 'http', 'db', 'redis', 'ws'] as const;
-type MonitorTab = typeof MONITOR_TABS[number];
 
 export default function MonitorPage() {
   const palette = useChartPalette();
