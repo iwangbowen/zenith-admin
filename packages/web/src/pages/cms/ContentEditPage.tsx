@@ -51,13 +51,12 @@ import { useAllUsers } from '@/hooks/queries/users';
 import { ApiError } from '@/lib/query';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { INSTANCE_STATUS_MAP } from '@/components/workflow/workflow-runtime';
-import './ContentEditPage.css';
 import {
   AUTO_SAVE_INTERVAL_MS, BODY_EDITOR_BOTTOM_GAP, BODY_EDITOR_MIN_HEIGHT, BusinessWorkflowPanel,
   EDIT_LOCK_HEARTBEAT_MS, editorLoadingFallback, flattenFormErrors, FormCmsAsset, FormContentReference,
   FormTaxonomyInput, ModelFieldControl, RichTextEditor,
 } from './content-edit-helpers';
-
+import './ContentEditPage.css';
 
 export default function ContentEditPage() {
   const { hasPermission } = usePermission();
