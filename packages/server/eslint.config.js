@@ -117,7 +117,7 @@ export default tseslint.config(
   },
   // Schema 层：通用列一律用 common.ts / core.ts 的列积木，表文件只写业务字段（constraints.md → Schema 层）
   {
-    files: ['src/db/schema/*.ts'],
+    files: ['src/db/schema/**/*.ts'],
     ignores: ['src/db/schema/common.ts', 'src/db/schema/core.ts'],
     rules: {
       'no-restricted-syntax': [
