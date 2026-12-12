@@ -5,21 +5,20 @@ import { JsonEditor } from '@/components/JsonEditor';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Checkbox, Input, InputNumber, Select, SideSheet, Space, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
-import { AlertTriangle, Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, Send, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
-import type { WorkflowFlowData, WorkflowFormField, WorkflowFormSettings, WorkflowSimulationCase, WorkflowSimulationDecision, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
+import { Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
+import type { WorkflowFlowData, WorkflowFormField, WorkflowFormSettings, WorkflowSimulationDecision, WorkflowSimulationResult } from '@zenith/shared/workflow';
 import { computeWorkflowDerivedValues, initializeWorkflowFormValues } from '@zenith/shared/workflow';
-import { formatDateForApi } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import AppModal from '@/components/AppModal';
 import WorkflowFormRenderer from './WorkflowFormRenderer';
 import FlowRenderer from './FlowRenderer';
 import type { FlowBranch, FlowNode, FlowProcess, NodeRuntimeInfo } from '../types';
 import { useDeleteWorkflowSimulationCase, useSaveWorkflowSimulationCase, useWorkflowDesignerSimulation, useWorkflowSimulationCases, workflowSimulationInput } from '@/hooks/queries/workflow-designer';
+import { BLOCK_META, EMPTY_SIMULATION_CASES, HEALTH_META, RESULT_META, SIMULATION_LEGEND, STATUS_META, formatSimDuration } from './simulation/meta';
+import { defaultFormDataFromFields, generateMockFormData, type UserOption } from './simulation/mock-data';
+import { buildLocalHealthIssues, pathText, uniquePath, uniqueKeys, nodeLabel, nodeTypeCanDecide, runtimeNodeKey, flowDataEntryKeys, branchGatewayKeys } from './simulation/health';
+import { cssAttrValue, edgeMatchesSelectedBranch, keepNodeVisibleInCanvas, type SelectedSimulationBranch } from './simulation/canvas';
 
-interface UserOption {
-  id: number;
-  nickname: string;
-}
 
 interface WorkflowSimulationDrawerProps {
   visible: boolean;
@@ -32,71 +31,7 @@ interface WorkflowSimulationDrawerProps {
   onClose: () => void;
 }
 
-interface SelectedSimulationBranch {
-  id: string;
-  name: string;
-  branchNodeKeys: string[];
-  branchNodeName: string;
-  childNodeKeys: string[];
-}
 
-const RESULT_META: Record<WorkflowSimulationResult['result'], { label: string; color: 'green' | 'red' | 'orange' | 'grey' | 'blue' }> = {
-  finished: { label: '已完成', color: 'green' },
-  rejected: { label: '已拒绝', color: 'red' },
-  returned: { label: '已退回发起人', color: 'orange' },
-  waiting: { label: '等待中', color: 'blue' },
-  blocked: { label: '已阻塞', color: 'orange' },
-  invalid: { label: '配置无效', color: 'red' },
-  stepLimit: { label: '超过步数', color: 'orange' },
-};
-
-const STATUS_META: Record<WorkflowSimulationResult['timeline'][number]['status'], { label: string; color: string; icon: typeof CheckCircle2 }> = {
-  entered: { label: '进入', color: 'var(--semi-color-primary)', icon: Send },
-  waiting: { label: '等待', color: 'var(--semi-color-warning)', icon: Clock },
-  approved: { label: '通过', color: 'var(--semi-color-success)', icon: CheckCircle2 },
-  rejected: { label: '拒绝', color: 'var(--semi-color-danger)', icon: XCircle },
-  autoApproved: { label: '自动通过', color: 'var(--semi-color-success)', icon: CheckCircle2 },
-  skipped: { label: '跳过', color: 'var(--semi-color-tertiary)', icon: CircleDashed },
-  blocked: { label: '阻塞', color: 'var(--semi-color-warning)', icon: AlertTriangle },
-};
-
-const HEALTH_META: Record<WorkflowSimulationHealthIssue['level'], { label: string; color: 'red' | 'orange' | 'blue' }> = {
-  error: { label: '错误', color: 'red' },
-  warning: { label: '风险', color: 'orange' },
-  info: { label: '提示', color: 'blue' },
-};
-
-const BLOCK_META: Record<'humanTask' | 'delay' | 'external' | 'subProcess' | 'blocked', { label: string; color: 'blue' | 'cyan' | 'orange' | 'violet' | 'red' }> = {
-  humanTask: { label: '人工', color: 'blue' },
-  delay: { label: '延时', color: 'cyan' },
-  external: { label: '外部', color: 'orange' },
-  subProcess: { label: '子流程', color: 'violet' },
-  blocked: { label: '阻塞', color: 'red' },
-};
-const EMPTY_SIMULATION_CASES: WorkflowSimulationCase[] = [];
-
-/** 分钟 → 人类可读时长 */
-function formatSimDuration(min: number): string {
-  if (!min || min <= 0) return '≈0';
-  if (min < 60) return `${min} 分钟`;
-  if (min < 1440) {
-    const h = Math.floor(min / 60);
-    const m = min % 60;
-    return m ? `${h} 小时 ${m} 分` : `${h} 小时`;
-  }
-  const d = Math.floor(min / 1440);
-  const h = Math.round((min % 1440) / 60);
-  return h ? `${d} 天 ${h} 小时` : `${d} 天`;
-}
-
-/** 画布图例：节点运行态 → 颜色，帮助用户解读流程图配色 */
-const SIMULATION_LEGEND: Array<{ label: string; color: string }> = [
-  { label: '当前', color: 'var(--semi-color-primary)' },
-  { label: '通过', color: 'var(--semi-color-success)' },
-  { label: '拒绝', color: 'var(--semi-color-danger)' },
-  { label: '等待', color: 'var(--semi-color-warning)' },
-  { label: '跳过', color: 'var(--semi-color-tertiary)' },
-];
 
 function parseJsonRecord(raw: string): Record<string, unknown> | null {
   const trimmed = raw.trim();
@@ -143,220 +78,8 @@ function pickValidationMessage(error: unknown): string {
   return readMessage(error) ?? '请先补全仿真表单必填项';
 }
 
-function visitFormFields(fields: WorkflowFormField[], visitor: (field: WorkflowFormField) => void): void {
-  for (const field of fields) {
-    visitor(field);
-    if (field.children && field.type !== 'detail') visitFormFields(field.children, visitor);
-    if (field.columns) field.columns.forEach((col) => visitFormFields(col.fields, visitor));
-    if (field.panes) field.panes.forEach((pane) => visitFormFields(pane.fields, visitor));
-  }
-}
 
-function defaultFormDataFromFields(fields: WorkflowFormField[]): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  visitFormFields(fields, (field) => {
-    if (field.defaultValue !== undefined) out[field.key] = field.defaultValue;
-  });
-  return initializeWorkflowFormValues(fields, out);
-}
 
-function firstOption(field: WorkflowFormField): string | undefined {
-  return field.optionItems?.find((item) => !item.disabled)?.value ?? field.options?.[0];
-}
-
-function mockValueForField(field: WorkflowFormField, users: UserOption[]): unknown {
-  if (field.type === 'formula' || field.formula?.trim() || field.daysFromKey) return undefined;
-  if (field.defaultValue !== undefined) return field.defaultValue;
-  const option = firstOption(field) ?? '选项A';
-  const firstUserId = users[0]?.id ?? 1;
-  switch (field.type) {
-    case 'text':
-    case 'textarea':
-    case 'autoComplete':
-    case 'richtext':
-      return `测试${field.label}`;
-    case 'phone':
-      return '13800138000';
-    case 'email':
-      return 'test@example.com';
-    case 'url':
-      return 'https://example.com';
-    case 'idCard':
-      return '110101199001011234';
-    case 'password':
-    case 'pinCode':
-      return '123456';
-    case 'number':
-    case 'amount':
-    case 'slider':
-    case 'rate':
-      return field.min ?? 100;
-    case 'date':
-      return formatDateForApi(new Date());
-    case 'dateRange':
-      return [formatDateForApi(new Date()), formatDateForApi(new Date())];
-    case 'time':
-      return '09:00';
-    case 'select':
-    case 'radio':
-    case 'dictSelect':
-      return option;
-    case 'multiSelect':
-    case 'checkbox':
-    case 'tags':
-      return [option];
-    case 'switch':
-      return true;
-    case 'colorPicker':
-      return '#1677ff';
-    case 'userSelect':
-      return field.multiple ? [firstUserId] : firstUserId;
-    case 'deptSelect':
-      return field.multiple ? [1] : 1;
-    case 'detail': {
-      const row: Record<string, unknown> = {};
-      for (const child of field.children ?? []) {
-        const value = mockValueForField(child, users);
-        if (value !== undefined) row[child.key] = value;
-      }
-      return Object.keys(row).length > 0 ? [row] : [];
-    }
-    case 'attachment':
-    case 'image':
-      return [{ name: '测试附件.pdf', url: 'https://example.com/mock.pdf', size: 1024 }];
-    case 'signature':
-      // 签名不能由仿真器代签；测试人须自行提供，不能制造可落库的签署凭证。
-      return undefined;
-    case 'relation':
-      return null;
-    case 'serialNumber':
-    case 'description':
-    case 'row':
-    case 'divider':
-    case 'group':
-    case 'tabs':
-    case 'steps':
-      return undefined;
-    default:
-      return undefined;
-  }
-}
-
-function generateMockFormData(fields: WorkflowFormField[], users: UserOption[]): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  visitFormFields(fields, (field) => {
-    const value = mockValueForField(field, users);
-    if (value !== undefined) out[field.key] = value;
-  });
-  return initializeWorkflowFormValues(fields, out);
-}
-
-function buildLocalHealthIssues(flowData: WorkflowFlowData): WorkflowSimulationHealthIssue[] {
-  const issues: WorkflowSimulationHealthIssue[] = [];
-  const nodeById = new Map(flowData.nodes.map((node) => [node.id, node.data]));
-  const inCount = new Map<string, number>();
-  const outCount = new Map<string, number>();
-
-  for (const edge of flowData.edges) {
-    if (!nodeById.has(edge.source) || !nodeById.has(edge.target)) {
-      issues.push({ level: 'error', scope: 'edge', edgeId: edge.id, message: '连线引用了不存在的节点', suggestion: '请删除异常连线后重新连接' });
-      continue;
-    }
-    outCount.set(edge.source, (outCount.get(edge.source) ?? 0) + 1);
-    inCount.set(edge.target, (inCount.get(edge.target) ?? 0) + 1);
-  }
-
-  if (!flowData.nodes.some((node) => node.data.type === 'start')) {
-    issues.push({ level: 'error', scope: 'flow', message: '流程缺少发起节点', suggestion: '请保留一个发起人节点作为入口' });
-  }
-  if (!flowData.nodes.some((node) => node.data.type === 'end')) {
-    issues.push({ level: 'warning', scope: 'flow', message: '流程缺少结束节点', suggestion: '建议补充结束节点，便于判断流程完成' });
-  }
-
-  for (const node of flowData.nodes) {
-    if (node.data.type !== 'start' && (inCount.get(node.id) ?? 0) === 0) {
-      issues.push({ level: node.data.type === 'end' ? 'warning' : 'error', scope: 'node', nodeKey: node.data.key, message: `${node.data.label || node.data.key} 没有上游连线`, suggestion: '请确认该节点是否应接入主流程' });
-    }
-    if (node.data.type !== 'end' && (outCount.get(node.id) ?? 0) === 0) {
-      issues.push({ level: node.data.type === 'start' ? 'error' : 'warning', scope: 'node', nodeKey: node.data.key, message: `${node.data.label || node.data.key} 没有下游连线`, suggestion: '请为该节点连接下一步' });
-    }
-  }
-  return issues;
-}
-
-function nodeLabel(flowData: WorkflowFlowData, key?: string): string {
-  if (!key) return '-';
-  return flowData.nodes.find((node) => node.data.key === key)?.data.label ?? key;
-}
-
-function nodeTypeCanDecide(item: WorkflowSimulationResult['timeline'][number] | null | undefined): boolean {
-  return !!item && ['approve', 'handler'].includes(String(item.nodeType));
-}
-
-function uniquePath(result: WorkflowSimulationResult | null): string[] {
-  return result?.pathSignature?.length ? result.pathSignature : (result?.timeline.map((item) => item.nodeKey) ?? []);
-}
-
-function pathText(result: WorkflowSimulationResult | null, flowData: WorkflowFlowData): string {
-  const keys = uniquePath(result);
-  return keys.length ? keys.map((key) => nodeLabel(flowData, key)).join(' -> ') : '暂无路径';
-}
-
-function uniqueKeys(...keys: Array<string | null | undefined>): string[] {
-  return [...new Set(keys.filter((key): key is string => !!key))];
-}
-
-function runtimeNodeKey(node: FlowNode): string {
-  if (node.type === 'initiator') return 'start';
-  return node.key ?? node.id;
-}
-
-function flowDataEntryKeys(node: FlowNode | undefined): string[] {
-  if (!node) return [];
-  if (node.type === 'initiator') return ['start'];
-  return uniqueKeys(node.key, node.id, node.branches?.length ? `fork-${node.id}` : undefined);
-}
-
-function branchGatewayKeys(node: FlowNode): string[] {
-  return uniqueKeys(node.key, node.id, `fork-${node.id}`);
-}
-
-function cssAttrValue(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-}
-
-function keepNodeVisibleInCanvas(canvas: HTMLElement, target: HTMLElement): void {
-  const canvasRect = canvas.getBoundingClientRect();
-  const targetRect = target.getBoundingClientRect();
-  const margin = 48;
-  let topDelta = 0;
-  let leftDelta = 0;
-
-  if (targetRect.top < canvasRect.top + margin) {
-    topDelta = targetRect.top - canvasRect.top - margin;
-  } else if (targetRect.bottom > canvasRect.bottom - margin) {
-    topDelta = targetRect.bottom - canvasRect.bottom + margin;
-  }
-
-  if (targetRect.left < canvasRect.left + margin) {
-    leftDelta = targetRect.left - canvasRect.left - margin;
-  } else if (targetRect.right > canvasRect.right - margin) {
-    leftDelta = targetRect.right - canvasRect.right + margin;
-  }
-
-  if (topDelta !== 0 || leftDelta !== 0) {
-    canvas.scrollBy({ top: topDelta, left: leftDelta, behavior: 'smooth' });
-  }
-}
-
-function edgeMatchesSelectedBranch(
-  edge: WorkflowSimulationResult['edgeResults'][number],
-  selectedBranch: SelectedSimulationBranch,
-): boolean {
-  if (!edge.sourceKey || !selectedBranch.branchNodeKeys.includes(edge.sourceKey)) return false;
-  if (edge.targetKey && selectedBranch.childNodeKeys.includes(edge.targetKey)) return true;
-  return edge.label === selectedBranch.name;
-}
 
 export default function WorkflowSimulationDrawer({
   visible,
