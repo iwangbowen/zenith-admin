@@ -34,7 +34,11 @@ export const HISTORY_RANGES: { label: string; value: MonitorHistoryRange }[] = [
   { label: '近 30 天', value: '30d' },
 ];
 
-const numberFormatter = new Intl.NumberFormat('zh-CN');export function formatNumber(value: number): string { return numberFormatter.format(value); }
+const numberFormatter = new Intl.NumberFormat('zh-CN');
+
+export function formatNumber(value: number): string {
+  return numberFormatter.format(value);
+}
 
 export function getProgressClass(percent: number): string {
   if (percent >= 90) return 'monitor-progress-danger';

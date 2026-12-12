@@ -9,10 +9,11 @@ import { formatSecondsHuman } from '@/utils/format';
 import { TABLE_PAGE_SIZE_OPTIONS, usePagination } from '@/hooks/usePagination';
 import { useMonitorRefreshController } from './useMonitorRefreshController';
 import {
-  DbSlowQuery, formatBitrate, formatNumber, formatTimestamp, getMeterTone, getProgressClass,
-  HISTORY_RANGES, HttpStats, loadPrefs, MONITOR_PREFS_KEY, MONITOR_TABS, MonitorData,
-  MonitorPrefs, MonitorTab, RedisSlowEntry, SKELETON_ROW_KEYS, TimeseriesPoint,
-  HistoryPoint, TopProcesses, TopProcessItem, WsConnection, WsDisconnect,
+  formatBitrate, formatNumber, formatTimestamp, getMeterTone, getProgressClass,
+  HISTORY_RANGES, loadPrefs, MONITOR_PREFS_KEY, MONITOR_TABS, SKELETON_ROW_KEYS,
+  type DbSlowQuery, type HistoryPoint, type HttpStats, type MonitorData, type MonitorPrefs,
+  type MonitorTab, type RedisSlowEntry, type TimeseriesPoint, type TopProcesses,
+  type TopProcessItem, type WsConnection, type WsDisconnect,
 } from './monitor-helpers';
 import { useExceptionOverview } from '@/hooks/queries/exception-logs';
 import { usePermission } from '@/hooks/usePermission';
@@ -26,7 +27,6 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
 import { MONITOR_HISTORY_RANGES, type MonitorHistoryRange } from '@zenith/shared/platform';
 const { Text } = Typography;
-
 
 export default function MonitorPage() {
   const palette = useChartPalette();
