@@ -1,13 +1,13 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { collectChangedFiles } from './test-changes.mjs';
-import { buildFileGraph, resolveAffectedDomains, workspaceRoot } from './test-graph.mjs';
+import { buildFileGraph, resolveAffectedDomains, serverRoot, workspaceRoot } from './test-graph.mjs';
 
 /**
  * Partition exact files once; group overlaps are deduplicated before sharding.
  * 分片按历史耗时加权（scripts/test-weights.json，gen-test-weights.mjs 生成）：LPT 贪心——
- * 文件按权重降序依次放入当前最轻分片；无权重时退化为等权轮询（行为与旧版一致）。
- * 上限由 3 提到 6：全量计划约 643 文件 → 6 片并行，尾片时长显著收窄。
+ * 文件按权重降序依次放入当前最轻分片；无权重时等价于原顺序等权轮询（片数上限除外）。
+ * 上限由 3 提到 6：全量计划约 650 文件 → 6 片并行，尾片时长显著收窄。
  */
 export function shardTestPlan(plan, limit = 6, weights = {}) {
   if (plan.mode === 'none') return [];
@@ -28,7 +28,7 @@ export function shardTestPlan(plan, limit = 6, weights = {}) {
 
 export function loadTestWeights() {
   try {
-    return JSON.parse(readFileSync(join(workspaceRoot, 'packages/server/scripts/test-weights.json'), 'utf8')).weights ?? {};
+    return JSON.parse(readFileSync(join(serverRoot, 'scripts/test-weights.json'), 'utf8')).weights ?? {};
   } catch {
     return {};
   }

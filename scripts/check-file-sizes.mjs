@@ -19,18 +19,25 @@ const LIMIT = 600;
 const ROOTS = ['packages/web/src', 'packages/server/src', 'packages/shared/src'];
 
 function* walk(dir) {
+  if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(full);
-    else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) yield full;
+    if (entry.isDirectory()) {
+      if (!['node_modules', 'dist'].includes(entry.name)) yield* walk(full);
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) yield full;
   }
+}
+
+/** 按逻辑行数统计：末尾换行不额外计一行，空文件为 0 行。 */
+function countLines(source) {
+  return source ? source.split('\n').length - (source.endsWith('\n') ? 1 : 0) : 0;
 }
 
 function collectOverLimit() {
   const over = new Map();
   for (const rel of ROOTS) {
     for (const file of walk(join(root, rel))) {
-      const lines = readFileSync(file, 'utf8').split('\n').length;
+      const lines = countLines(readFileSync(file, 'utf8'));
       if (lines > LIMIT) over.set(relative(root, file).replaceAll('\\', '/'), lines);
     }
   }
