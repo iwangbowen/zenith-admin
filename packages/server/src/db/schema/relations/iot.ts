@@ -1,7 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { tenants } from '../core';
 import { managedFiles } from '../files';
-import { members } from '../member';
 import { iotAlarmRules, iotAlarms, iotCommands, iotDeviceEvents, iotDeviceGroupMembers, iotDeviceGroups, iotDevices, iotDeviceState, iotProductEvents, iotProductProperties, iotProducts, iotProductServices, iotTelemetry, iotFirmwares, iotOtaTaskDevices, iotOtaTasks, iotTelemetryHourly, iotAutomationRuns, iotAutomations, iotForwardRules, iotForwardLogs, iotDeviceLogs, iotMaintenanceWindows, iotSchedules, iotScheduleRuns, iotDeviceWhitelist } from '../iot';
 
 export const iotProductsRelations = relations(iotProducts, ({ many, one }) => ({

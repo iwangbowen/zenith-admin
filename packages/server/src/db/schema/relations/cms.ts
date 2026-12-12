@@ -2,7 +2,6 @@ import { relations } from 'drizzle-orm';
 import { cmsAssetVersions } from '../cms-design';
 import { users } from '../core';
 import { asyncTasks } from '../tasks';
-import { channels } from '../channels';
 import { members } from '../member';
 import { cmsAdEvents, cmsAds, cmsAdSlots, cmsChannelUsers, cmsChannels, cmsComments, cmsContentChannels, cmsContentFavorites, cmsContentLikes, cmsContentOpLogs, cmsContentRelations, cmsContents, cmsContentTags, cmsContentVersions, cmsDistributionRules, cmsForms, cmsFormSubmissions, cmsFriendLinks, cmsHotwordGroups, cmsHotwords, cmsInteractionAnswers, cmsInteractionQuestions, cmsInteractionResponses, cmsInteractions, cmsLinkWords, cmsMemberSubscriptions, cmsMemberViewHistory, cmsModelFields, cmsModels, cmsPageBlockAcls, cmsPages, cmsPagePresets, cmsPagePresetVersions, cmsPublishArtifacts, cmsPushLogs, cmsRedirects, cmsResourceFolders, cmsResourceRefs, cmsResources, cmsSearchWords, cmsSiteInheritances, cmsSites, cmsSiteUsers, cmsOpenAppGrants, cmsContentTombstones, cmsWidgets, cmsWidgetRefs, cmsWidgetSourceRefs, cmsTags, cmsVocabularies } from '../cms';
 

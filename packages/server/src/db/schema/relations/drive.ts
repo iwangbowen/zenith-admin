@@ -1,7 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { departments, tenants, users } from '../core';
 import { managedFiles } from '../files';
-import { members } from '../member';
 import { driveActivities, driveFileVersions, driveNodeComments, driveNodePermissions, driveNodeProfiles, driveNodeRenditions, driveNodes, driveNodeStars, driveNodeSubscriptions, driveNodeTags, driveNodeTexts, driveRecentAccess, driveShareAccessLogs, driveShareLinks, driveSpaceMembers, driveSpaces, driveTags } from '../drive';
 
 export const driveSpacesRelations = relations(driveSpaces, ({ one, many }) => ({

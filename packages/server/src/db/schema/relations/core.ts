@@ -10,7 +10,6 @@ import { analyticsExperiments } from '../analytics';
 import { announcements } from '../announcements';
 import { workflowDefinitions, workflowInstances } from '../workflow';
 import { oauth2Clients, oauth2TokenFamilies } from '../open-platform';
-import { members } from '../member';
 
 export const tenantsRelations = relations(tenants, ({ one, many }) => ({
   package: one(tenantPackages, { fields: [tenants.packageId], references: [tenantPackages.id] }),

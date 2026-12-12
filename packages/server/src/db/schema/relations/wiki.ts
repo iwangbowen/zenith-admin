@@ -1,6 +1,5 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
-import { members } from '../member';
 import { wikiComments, wikiDocFavorites, wikiDocReadReceipts, wikiDocSubscriptions, wikiDocTags, wikiDocVersions, wikiDocViews, wikiDocs, wikiReviewRecords, wikiSpaceMembers, wikiSpaces, wikiTags } from '../wiki';
 
 export const wikiSpacesRelations = relations(wikiSpaces, ({ one, many }) => ({

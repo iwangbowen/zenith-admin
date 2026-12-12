@@ -1,7 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
 import { chatConversationMembers, chatConversations, chatMessageReactions, chatMessages, chatWebhooks, chatQuickReplies, chatScheduledMessages, chatCustomEmojis, chatGroupInvites, chatGroupJoinRequests } from '../chat';
-import { members } from '../member';
 
 export const chatConversationsRelations = relations(chatConversations, ({ one, many }) => ({
   createdByUser: one(users, { fields: [chatConversations.createdBy], references: [users.id] }),
