@@ -347,7 +347,10 @@ export function createAppWithDomains(routeDomains: readonly RouteDomain[], docCa
     }
     return c.body(doc.json, 200, { 'Content-Type': 'application/json; charset=utf-8' });
   });
-  app.use('/api/docs', (c, next) => (openApiExposed ? next() : c.json(errBody('接口不存在', 404), 404)));
+  app.use('/api/docs', async (c, next) => {
+    if (!openApiExposed) return c.json(errBody('接口不存在', 404), 404);
+    await next();
+  });
   app.get('/api/docs', swaggerUI({ url: '/api/openapi.json' }));
 
   // ─── 兜底挂载：必须晚于全部 API 路由与文档路由 ───────────────────────────
