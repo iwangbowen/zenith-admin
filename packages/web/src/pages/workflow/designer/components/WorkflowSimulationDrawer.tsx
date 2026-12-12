@@ -19,7 +19,6 @@ import { defaultFormDataFromFields, generateMockFormData, type UserOption } from
 import { buildLocalHealthIssues, pathText, uniquePath, uniqueKeys, nodeLabel, nodeTypeCanDecide, runtimeNodeKey, flowDataEntryKeys, branchGatewayKeys } from './simulation/health';
 import { cssAttrValue, edgeMatchesSelectedBranch, keepNodeVisibleInCanvas, type SelectedSimulationBranch } from './simulation/canvas';
 
-
 interface WorkflowSimulationDrawerProps {
   visible: boolean;
   definitionId?: number | null;
@@ -30,8 +29,6 @@ interface WorkflowSimulationDrawerProps {
   users: UserOption[];
   onClose: () => void;
 }
-
-
 
 function parseJsonRecord(raw: string): Record<string, unknown> | null {
   const trimmed = raw.trim();
@@ -77,9 +74,6 @@ function pickValidationMessage(error: unknown): string {
 
   return readMessage(error) ?? '请先补全仿真表单必填项';
 }
-
-
-
 
 export default function WorkflowSimulationDrawer({
   visible,

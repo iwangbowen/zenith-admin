@@ -1,5 +1,5 @@
 /** 仿真画布滚动与边匹配助手（原 WorkflowSimulationDrawer.tsx 内嵌）。 */
-import { WorkflowSimulationResult } from '@zenith/shared/workflow';
+import type { WorkflowSimulationResult } from '@zenith/shared/workflow';
 
 export interface SelectedSimulationBranch {
   id: string;

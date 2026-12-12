@@ -1,6 +1,6 @@
-/** 仿真结果/健康/阻塞元信息与图例（原 WorkflowSimulationDrawer.tsx 内嵌常量）。 */
-import { WorkflowSimulationCase, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
+/** 仿真结果/健康/阻塞元信息、图例与时长格式化（原 WorkflowSimulationDrawer.tsx 内嵌）。 */
 import { AlertTriangle, CheckCircle2, CircleDashed, Clock, Send, XCircle } from 'lucide-react';
+import type { WorkflowSimulationCase, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
 
 export const RESULT_META: Record<WorkflowSimulationResult['result'], { label: string; color: 'green' | 'red' | 'orange' | 'grey' | 'blue' }> = {
   finished: { label: '已完成', color: 'green' },

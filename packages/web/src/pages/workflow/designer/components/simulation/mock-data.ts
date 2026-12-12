@@ -1,3 +1,4 @@
+/** 仿真表单 mock 数据生成（原 WorkflowSimulationDrawer.tsx 内嵌）。 */
 import { formatDateForApi } from '@/utils/date';
 import { type WorkflowFormField, initializeWorkflowFormValues } from '@zenith/shared/workflow';
 
@@ -23,7 +24,7 @@ export function defaultFormDataFromFields(fields: WorkflowFormField[]): Record<s
   return initializeWorkflowFormValues(fields, out);
 }
 
-function firstOption(field: WorkflowFormField): string | undefined {
+export function firstOption(field: WorkflowFormField): string | undefined {
   return field.optionItems?.find((item) => !item.disabled)?.value ?? field.options?.[0];
 }
 

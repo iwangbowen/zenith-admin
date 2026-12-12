@@ -1,6 +1,6 @@
 /** 本地健康检查与路径/节点键解析（原 WorkflowSimulationDrawer.tsx 内嵌）。 */
-import { FlowNode } from '../../types';
-import { WorkflowFlowData, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
+import type { WorkflowFlowData, WorkflowSimulationHealthIssue, WorkflowSimulationResult } from '@zenith/shared/workflow';
+import type { FlowNode } from '../../types';
 
 export function buildLocalHealthIssues(flowData: WorkflowFlowData): WorkflowSimulationHealthIssue[] {
   const issues: WorkflowSimulationHealthIssue[] = [];
