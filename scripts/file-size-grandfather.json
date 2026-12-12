@@ -116,7 +116,7 @@
     "packages/web/src/pages/chat/components/MessageBubble.tsx": 708,
     "packages/web/src/pages/cms/ChannelsPage.tsx": 761,
     "packages/web/src/pages/cms/ContentEditPage.tsx": 1453,
-    "packages/web/src/pages/cms/ContentsPage.tsx": 1057,
+    "packages/web/src/pages/cms/ContentsPage.tsx": 960,
     "packages/web/src/pages/cms/PagesPage.tsx": 756,
     "packages/web/src/pages/cms/ResourcesPage.tsx": 932,
     "packages/web/src/pages/cms/sites/SiteEditSheet.tsx": 722,
