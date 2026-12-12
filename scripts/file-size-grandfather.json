@@ -154,7 +154,7 @@
     "packages/web/src/pages/system/terminal/TerminalPage.tsx": 934,
     "packages/web/src/pages/system/terminal/terminalSessionStore.ts": 963,
     "packages/web/src/pages/users/UsersPage.tsx": 1015,
-    "packages/web/src/pages/wiki/docs/WikiDocCenterPage.tsx": 1174,
+    "packages/web/src/pages/wiki/docs/WikiDocCenterPage.tsx": 1083,
     "packages/web/src/pages/workflow/automations/WorkflowAutomationsPage.tsx": 696,
     "packages/web/src/pages/workflow/definitions/WorkflowDefinitionsPage.tsx": 654,
     "packages/web/src/pages/workflow/designer/components/form-renderer/FieldRenderer.tsx": 662,
