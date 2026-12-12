@@ -3,6 +3,8 @@ import type { ChartPalette } from '../palette';
 import { compactCount, datumNumber, datumText, makeCommonCartesianSpec, makeCommonTooltip, seriesColors, wideToLong, type ChartDatum, type SeriesField } from '../helpers';
 import { type AxisFormatters, type TooltipConfig, bandAxis, linearAxis, firstDatum, legendSpec, cartesianTooltipSpec } from './shared';
 
+// ────────────────────────── 折线图 / 面积图 ──────────────────────────
+
 export interface LineAreaOptions {
   /** 宽表数据（每行含 xField 与各系列字段） */
   readonly data: readonly unknown[];
@@ -162,7 +164,7 @@ export function makeBarSpec(o: BarOptions): Partial<IBarChartSpec> {
   };
 }
 
-// ────────────────────────── 饼图 / 环形图 ──────────────────────────
+// ────────────────────────── 组合图：柱 + 线 + 双 Y 轴 ──────────────────────────
 
 interface MixedSeriesOptions {
   readonly id?: string;
@@ -437,7 +439,3 @@ export function makeScatterSpec(o: ScatterOptions): Partial<IScatterChartSpec> {
     },
   };
 }
-
-// ────────────────────────── 仪表盘（半环进度） ──────────────────────────
-
-/** 仪表盘内部字段名：数据由本模块合成，用固定字段避免与业务字段撞名 */

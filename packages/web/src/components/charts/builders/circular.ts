@@ -3,6 +3,8 @@ import type { ChartPalette } from '../palette';
 import { compactCount, datumNumber, datumText, makeCommonTooltip, type ChartDatum } from '../helpers';
 import { categoryTooltipSpec } from './shared';
 
+// ────────────────────────── 饼图 / 环形图 ──────────────────────────
+
 export interface PieOptions {
   readonly data: readonly unknown[];
   readonly categoryField: string;
@@ -93,10 +95,10 @@ export function makePieSpec(o: PieOptions): Partial<IPieChartSpec> {
   return spec as Partial<IPieChartSpec>;
 }
 
-// ────────────────────────── 矩形树图 ──────────────────────────
+// ────────────────────────── 仪表盘（半环进度） ──────────────────────────
 
+/** 仪表盘内部字段名：数据由本模块合成，用固定字段避免与业务字段撞名 */
 const GAUGE_CATEGORY_FIELD = '__gaugeCategory';
-
 const GAUGE_VALUE_FIELD = '__gaugeValue';
 
 export interface GaugeOptions {
@@ -128,7 +130,6 @@ export interface GaugeOptions {
  * 底层用 `circularProgress`：语义就是「单值占量程的比例」，比 `gauge` 少了指针与刻度轴，
  * 在报表小尺寸卡片里更清晰，也与既有看板的视觉保持一致。
  */
-
 export function makeGaugeSpec(o: GaugeOptions): Partial<ICircularProgressChartSpec> {
   const { palette } = o;
   const min = o.min ?? 0;
@@ -210,7 +211,6 @@ export interface FunnelOptions {
 }
 
 /** 漏斗图：层内显示数值，层外右侧显示阶段名，层间可显示转化率。 */
-
 export function makeFunnelSpec(o: FunnelOptions): Partial<IFunnelChartSpec> {
   const { palette, categoryField, valueField } = o;
   const colors = o.colors ? [...o.colors] : palette.dataColors;
@@ -280,7 +280,6 @@ export interface RadarOptions {
 }
 
 /** 雷达图：支持单系列与多系列（seriesField），网格与标签跟随主题。 */
-
 export function makeRadarSpec(o: RadarOptions): Partial<IRadarChartSpec> {
   const { palette, categoryField, valueField } = o;
   const colors = o.colors ? [...o.colors] : palette.dataColors;
@@ -327,5 +326,3 @@ export function makeRadarSpec(o: RadarOptions): Partial<IRadarChartSpec> {
 
   };
 }
-
-// ────────────────────────── 热力图（类目 × 类目矩阵） ──────────────────────────

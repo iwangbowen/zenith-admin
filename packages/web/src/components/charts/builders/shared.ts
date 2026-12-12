@@ -69,7 +69,6 @@ export interface CartesianTooltipOptions {
 }
 
 /** 饼图 / 漏斗 / 词云等「类目 → 单值」图共用的 tooltip spec：标题取类目字段，内容一行数值 */
-
 export function categoryTooltipSpec(o: {
   readonly palette: ChartPalette;
   readonly categoryField: string;
@@ -86,7 +85,6 @@ export function categoryTooltipSpec(o: {
   };
 }
 /** 折线/面积/柱状图共用的 tooltip spec（多系列 dimension + 单系列 mark） */
-
 export function cartesianTooltipSpec({ palette, multi, xField, singleName, singleField, valueFmt, titleFmt }: CartesianTooltipOptions) {
   return {
     ...makeCommonTooltip(palette),
@@ -122,5 +120,3 @@ export function cartesianTooltipSpec({ palette, multi, xField, singleName, singl
         }),
   };
 }
-
-// ────────────────────────── 折线图 / 面积图 ──────────────────────────

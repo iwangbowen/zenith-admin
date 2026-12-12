@@ -3,6 +3,8 @@ import type { ChartPalette } from '../palette';
 import { compactCount, datumNumber, datumText, makeCommonTooltip, type ChartDatum } from '../helpers';
 import { bandAxis } from './shared';
 
+// ────────────────────────── 热力图（类目 × 类目矩阵） ──────────────────────────
+
 export interface HeatmapOptions {
   /** 长表数据：每行一个 (x, y, value) 单元格 */
   readonly data: readonly unknown[];
@@ -27,7 +29,6 @@ export interface HeatmapOptions {
 }
 
 /** 热力图：适合星期 × 小时等类目矩阵的密度展示，密度色固定为蓝色系、不跟主题色。 */
-
 export function makeHeatmapSpec(o: HeatmapOptions): Partial<IHeatmapChartSpec> {
   const dataId = o.dataId ?? 'heatmap';
   const range = o.colorRange ? [...o.colorRange] : [o.palette.fill1, o.palette.dataColors[0] ?? o.palette.primary];

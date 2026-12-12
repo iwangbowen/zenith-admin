@@ -154,7 +154,6 @@ export interface SankeyOptions {
  * 传入的 links 必须是**无环**的（source/target 组成 DAG）——桑基布局无法表达回边，
  * 存在环时布局会失败或渲染错乱。互相跳转的场景需先把节点身份拆成「层级 × 实体」。
  */
-
 export function makeSankeySpec(o: SankeyOptions): Partial<ISankeyChartSpec> {
   const valueFmt = o.valueFormatter ?? ((value: number) => compactCount(value));
   const colors = o.colors ?? o.palette.dataColors;
@@ -253,5 +252,3 @@ function isSankeyLink(datum?: ChartDatum): boolean {
 function sankeyLinkFallbackTitle(datum?: ChartDatum): string {
   return `${datumText(datum, 'source')} → ${datumText(datum, 'target')}`;
 }
-
-// ────────────────────────── 组合图：柱 + 线 + 双 Y 轴 ──────────────────────────
