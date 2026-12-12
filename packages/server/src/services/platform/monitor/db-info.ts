@@ -1,10 +1,11 @@
 /** 数据库信息与慢查询（原 monitor.service.ts）。 */
+import { sql } from 'drizzle-orm';
 import { db } from '../../../db';
 import logger from '../../../lib/logger';
 import { cache, fresh } from './monitor-cache';
-import { DbConnectionStateBreakdown, DbSlowQuery, DbInfo } from './types';
-import { sql } from 'drizzle-orm';
+import type { DbConnectionStateBreakdown, DbSlowQuery, DbInfo } from './types';
 
+// ─── 数据库 ────────────────────────────────────────────────────────────
 export async function getDbInfo(): Promise<DbInfo | null> {
   const cached = fresh(cache.db);
   if (cached !== undefined) return cached;
@@ -94,7 +95,7 @@ export async function getDbInfo(): Promise<DbInfo | null> {
  * 慢查询 Top 5（依赖 pg_stat_statements 扩展）。
  * 未安装扩展时返回 null（前端展示「需启用 pg_stat_statements 扩展」）。
  */
-export async function getSlowQueries(): Promise<DbSlowQuery[] | null> {
+async function getSlowQueries(): Promise<DbSlowQuery[] | null> {
   try {
     const rows = (await db.execute(sql`
       SELECT query,
@@ -116,5 +117,3 @@ export async function getSlowQueries(): Promise<DbSlowQuery[] | null> {
     return null;
   }
 }
-
-// ─── Top 进程（按 CPU / 内存）─────────────────────────────────────────

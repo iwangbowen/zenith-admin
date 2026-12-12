@@ -2,8 +2,9 @@
 import logger from '../../../lib/logger';
 import redis from '../../../lib/redis';
 import { cache, fresh } from './monitor-cache';
-import { RedisSlowEntry, RedisCommandStat, RedisKeyspace, RedisInfo } from './types';
+import type { RedisSlowEntry, RedisCommandStat, RedisKeyspace, RedisInfo } from './types';
 
+// ─── Redis ──────────────────────────────────────────────────────────────
 export function parseRedisInfo(info: string): Record<string, string> {
   const result: Record<string, string> = {};
   for (const line of info.split(/\r?\n/)) {
@@ -17,7 +18,7 @@ export function parseRedisInfo(info: string): Record<string, string> {
   return result;
 }
 
-export function parseRedisFieldList(raw: string): Record<string, string> {
+function parseRedisFieldList(raw: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of raw.split(',')) {
     const idx = part.indexOf('=');
@@ -26,7 +27,7 @@ export function parseRedisFieldList(raw: string): Record<string, string> {
   return out;
 }
 
-export function toRedisNumber(value: string | undefined): number {
+function toRedisNumber(value: string | undefined): number {
   const num = Number(value ?? 0);
   return Number.isFinite(num) ? num : 0;
 }
@@ -137,5 +138,3 @@ export async function getRedisInfo(): Promise<RedisInfo | null> {
     return null;
   }
 }
-
-// ─── 数据库 ────────────────────────────────────────────────────────────

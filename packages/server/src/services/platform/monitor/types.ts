@@ -55,8 +55,8 @@ export interface DbConnectionStateBreakdown {
   idleInTransaction: number;
   other: number;
 }
-export interface DbCacheHit { blksHit: number; blksRead: number; ratio: number }
-export interface DbTxStats { commit: number; rollback: number; deadlocks: number; tempBytes: number }
+interface DbCacheHit { blksHit: number; blksRead: number; ratio: number }
+interface DbTxStats { commit: number; rollback: number; deadlocks: number; tempBytes: number }
 export interface DbSlowQuery { query: string; calls: number; meanMs: number; totalMs: number }
 export interface DbInfo {
   name: string;
@@ -125,5 +125,3 @@ export interface RedisInfo {
   keyspace: RedisKeyspace[];
   slowLog: RedisSlowEntry[];
 }
-
-// ─── 磁盘信息（多挂载点，异步、非阻塞） ──────────────────────────────

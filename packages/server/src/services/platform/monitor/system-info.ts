@@ -1,22 +1,23 @@
 /** 系统级监控：磁盘/内存/进程/温度（原 monitor.service.ts）。 */
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
+import { promisify } from 'node:util';
 import logger from '../../../lib/logger';
 import { listProcesses } from '../../ops/processes.service';
 import { cache, fresh } from './monitor-cache';
-import { DiskInfo, TopProcessItem, TopProcesses, TemperatureSensor, TemperatureInfo, LinuxMemInfo } from './types';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import type { DiskInfo, TopProcessItem, TopProcesses, TemperatureSensor, TemperatureInfo, LinuxMemInfo } from './types';
 
-export const execFileAsync = promisify(execFile);
+const execFileAsync = promisify(execFile);
 
-export const DISK_FS_BLACKLIST = new Set([
+// ─── 磁盘信息（多挂载点，异步、非阻塞） ──────────────────────────────
+const DISK_FS_BLACKLIST = new Set([
   'tmpfs', 'devtmpfs', 'devpts', 'sysfs', 'proc', 'cgroup', 'cgroup2',
   'pstore', 'bpf', 'mqueue', 'debugfs', 'tracefs', 'configfs',
   'fusectl', 'hugetlbfs', 'rpc_pipefs', 'autofs', 'binfmt_misc',
   'overlay', 'squashfs', 'fuse.snapfuse', 'fuse.lxcfs',
 ]);
 
-export function shouldSkipMount(mount: string, fsType: string): boolean {
+function shouldSkipMount(mount: string, fsType: string): boolean {
   if (DISK_FS_BLACKLIST.has(fsType)) return true;
   if (mount.startsWith('/snap/') || mount.startsWith('/var/lib/docker/')
     || mount.startsWith('/run/') || mount.startsWith('/sys/')
@@ -32,7 +33,7 @@ export function shouldSkipMount(mount: string, fsType: string): boolean {
  * 不用 `Get-PSDrive` 是因为启动 PowerShell 引擎常需 1-3 秒，采样并发时会撞上超时被杀，
  * 表现为「Command failed」但没有任何 stderr，磁盘指标长期为 0 且刷屏 warn。
  */
-export async function getWindowsDisks(): Promise<DiskInfo[]> {
+async function getWindowsDisks(): Promise<DiskInfo[]> {
   const toDisk = (name: string, total: number, free: number): DiskInfo | null => {
     if (!Number.isFinite(total) || total <= 0) return null;
     const used = total - free;
@@ -172,8 +173,7 @@ export async function getLinuxMemInfo(): Promise<LinuxMemInfo | null> {
   }
 }
 
-// ─── Redis ──────────────────────────────────────────────────────────────
-
+// ─── Top 进程（按 CPU / 内存）─────────────────────────────────────────
 export async function getTopProcesses(limit = 5): Promise<TopProcesses | null> {
   const cached = fresh(cache.topProcs);
   if (cached !== undefined) return cached;
@@ -232,5 +232,3 @@ export async function getCpuTemperature(): Promise<TemperatureInfo | null> {
     return null;
   }
 }
-
-// ─── 主入口 ────────────────────────────────────────────────────────────

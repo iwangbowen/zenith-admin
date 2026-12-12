@@ -1,5 +1,7 @@
 /** 监控状态采样、时序与 WS 指标（原 monitor.service.ts）。 */
 import os from 'node:os';
+import { sql, inArray } from 'drizzle-orm';
+import { isWsConnectionActive } from '@zenith/shared/platform';
 import { db } from '../../../db';
 import { tenants, users } from '../../../db/schema';
 import { currentUser } from '../../../lib/context';
@@ -12,9 +14,8 @@ import { getDbInfo } from './db-info';
 import { EMPTY_USER_IDS, cache } from './monitor-cache';
 import { parseRedisInfo, getRedisInfo } from './redis-info';
 import { getDisks, getLinuxMemInfo, getTopProcesses, getCpuTemperature } from './system-info';
-import { isWsConnectionActive } from '@zenith/shared/platform';
-import { sql, inArray } from 'drizzle-orm';
 
+// ─── 主入口 ────────────────────────────────────────────────────────────
 export function getMonitorSampleState(): { generatedAt: number | null; error: string | null } {
   const entries = [cache.db, cache.redis];
   const sampledAt = entries.map((entry) => entry?.at).filter((at): at is number => at !== undefined);
@@ -235,7 +236,7 @@ export async function getWsMetrics() {
  * 平台侧用户（`tenantId` 为空）归入同一组并以 `tenantId: null` 展示；
  * 租户名称只在确有跨租户连接需要区分时才查库，单租户部署下多一次查询没有收益。
  */
-export async function summarizeWsTenants(
+async function summarizeWsTenants(
   connections: ReadonlyArray<{ userId: number; tenantId: number | null; sent: number; recv: number; lastActivityAt: number }>,
   now: number,
 ) {
