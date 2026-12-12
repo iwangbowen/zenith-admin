@@ -1,7 +1,7 @@
 /**
  * Drizzle relations 单一入口（按域拆分至 ./relations/ 子目录）。
  * 拆分仅按表所在 schema 文件分组（relations/<stem>.ts），语义与拆分前一致；
- * 新增表关系时写入对应来源文件即可，本 barrel 无需改动。
+ * 新增表关系时写入对应来源文件；新增来源 schema 文件时在本 barrel 补一行导出。
  */
 export * from './relations/logs';
 export * from './relations/identity-access';
