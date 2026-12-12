@@ -2,7 +2,7 @@ import { EntityContextView } from '@/components/entity-relations/EntityRelationB
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Banner, Breadcrumb, Button, Checkbox, Divider, Dropdown, Empty, List, Popover, Select, Space, Spin, Tabs, Tag, TextArea, Toast, Tooltip, Tree, TreeSelect, Typography } from '@douyinfe/semi-ui';
-import type { OnDragProps, TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree';
+import type { OnDragProps } from '@douyinfe/semi-ui/lib/es/tree';
 import {
   Bell, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, FilePlus2, FileUp, FolderInput, History, MessageSquare, MoreHorizontal, Pencil, Pin, PinOff, Send, Star, TableOfContents, Trash2, Undo2,
 } from 'lucide-react';
@@ -32,104 +32,15 @@ import { useCreateWikiComment, useDeleteMyWikiComment, useResolveWikiComment, us
 import { useImportWikiDocs } from '@/hooks/queries/wiki-governance';
 import './WikiDocCenterPage.css';
 import { WIKI_DOC_STATUS_TAG_COLOR } from '../wiki-tag-colors';
+import { collectTreeDocIds, stripLeadingH1, toMoveTreeData, toTreeData } from './wiki-tree';
+import { CommentItem } from './WikiCommentItem';
 
 const { Text, Title } = Typography;
 
 /** 与 .md-preview-content 相同的阅读列（860px 居中 + 40px 水平内边距），附件与评论跟随正文对齐 */
 const READING_COLUMN_STYLE = { maxWidth: 860, margin: '0 auto', padding: '0 40px' } as const;
 
-/** 阅读视图剥离正文首个 H1：头部已渲染 doc.title，模板与种子正文多以 `# 标题` 开头 */
-function stripLeadingH1(content: string): string {
-  return content.replace(/^\s*#[^#\n].*(\r?\n|$)/, (match) => (match.endsWith('\n') ? '' : ''));
-}
 
-function toTreeData(nodes: WikiDocTreeNode[], renderNodeActions?: (node: WikiDocTreeNode) => React.ReactNode): TreeNodeData[] {
-  return nodes.map((n) => ({
-    key: String(n.id),
-    value: n.id,
-    // label 是 JSX，Semi 默认按 label 过滤永远匹配不到；搜索经 treeNodeFilterProp 走这里的纯文本
-    titleText: n.title,
-    label: (
-      <span className="wiki-tree-label">
-        <Space spacing={4} className="wiki-tree-label-main">
-          {n.isPinned ? <Pin size={12} style={{ color: 'var(--semi-color-warning)', flexShrink: 0 }} /> : null}
-          <span>{n.title}</span>
-          {n.status !== 'published' ? (
-            <Tag size="small" color={WIKI_DOC_STATUS_TAG_COLOR[n.status]}>{WIKI_DOC_STATUS_LABELS[n.status]}</Tag>
-          ) : null}
-        </Space>
-        {renderNodeActions ? (
-          // 阻止冒泡：点操作菜单不应选中/展开节点
-          <span
-            className="wiki-tree-node-actions"
-            role="presentation"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {renderNodeActions(n)}
-          </span>
-        ) : null}
-      </span>
-    ),
-    children: n.children?.length ? toTreeData(n.children, renderNodeActions) : undefined,
-  }));
-}
-
-function collectTreeDocIds(nodes: WikiDocTreeNode[]): number[] {
-  return nodes.flatMap((node) => [node.id, ...collectTreeDocIds(node.children ?? [])]);
-}
-
-/** 目录树转移动目标选择数据（纯文本 label，排除自身子树防环） */
-function toMoveTreeData(nodes: WikiDocTreeNode[], excludeId: number): TreeNodeData[] {
-  return nodes
-    .filter((n) => n.id !== excludeId)
-    .map((n) => ({
-      key: String(n.id),
-      value: n.id,
-      label: n.title,
-      children: n.children?.length ? toMoveTreeData(n.children, excludeId) : undefined,
-    }));
-}
-
-function CommentItem({ comment, canDelete, canResolve, onReply, onDelete, onResolve }: {
-  comment: WikiComment;
-  canDelete: (c: WikiComment) => boolean;
-  canResolve: (c: WikiComment) => boolean;
-  onReply: (c: WikiComment) => void;
-  onDelete: (c: WikiComment) => void;
-  onResolve: (c: WikiComment) => void;
-}) {
-  return (
-    <div style={{ padding: '8px 0' }}>
-      <Space spacing={8}>
-        <Text strong>{comment.authorName ?? '已注销用户'}</Text>
-        <Text type="tertiary" size="small">{comment.createdAt}</Text>
-        {comment.isQuestion ? (
-          comment.resolvedAt
-            ? <Tag size="small" color="green">已解决</Tag>
-            : <Tag size="small" color="orange">问题</Tag>
-        ) : null}
-      </Space>
-      <div style={{ margin: '4px 0' }}>{comment.content}</div>
-      <Space spacing={4}>
-        <Button size="small" theme="borderless" type="tertiary" onClick={() => onReply(comment)}>回复</Button>
-        {comment.isQuestion && !comment.resolvedAt && canResolve(comment) ? (
-          <Button size="small" theme="borderless" onClick={() => onResolve(comment)}>标记解决</Button>
-        ) : null}
-        {canDelete(comment) ? (
-          <Button size="small" theme="borderless" type="danger" onClick={() => onDelete(comment)}>删除</Button>
-        ) : null}
-      </Space>
-      {comment.replies?.length ? (
-        <div style={{ marginLeft: 24, borderLeft: '2px solid var(--semi-color-border)', paddingLeft: 12 }}>
-          {comment.replies.map((r) => (
-            <CommentItem key={r.id} comment={r} canDelete={canDelete} canResolve={canResolve}
-              onReply={onReply} onDelete={onDelete} onResolve={onResolve} />
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export default function WikiDocCenterPage() {
   const navigate = useNavigate();
