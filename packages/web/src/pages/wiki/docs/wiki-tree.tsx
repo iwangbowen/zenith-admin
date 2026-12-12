@@ -1,10 +1,10 @@
+/** Wiki 文档树数据转换（原 WikiDocCenterPage.tsx 内嵌）。 */
 import { Space, Tag } from '@douyinfe/semi-ui';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree';
 import { Pin } from 'lucide-react';
 import { WIKI_DOC_STATUS_LABELS, type WikiDocTreeNode } from '@zenith/shared/wiki';
 import { WIKI_DOC_STATUS_TAG_COLOR } from '../wiki-tag-colors';
 
-/** Wiki 文档树数据转换（原 WikiDocCenterPage.tsx 内嵌）。 */
 /** 阅读视图剥离正文首个 H1：头部已渲染 doc.title，模板与种子正文多以 `# 标题` 开头 */
 export function stripLeadingH1(content: string): string {
   return content.replace(/^\s*#[^#\n].*(\r?\n|$)/, (match) => (match.endsWith('\n') ? '' : ''));

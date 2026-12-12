@@ -40,8 +40,6 @@ const { Text, Title } = Typography;
 /** 与 .md-preview-content 相同的阅读列（860px 居中 + 40px 水平内边距），附件与评论跟随正文对齐 */
 const READING_COLUMN_STYLE = { maxWidth: 860, margin: '0 auto', padding: '0 40px' } as const;
 
-
-
 export default function WikiDocCenterPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
