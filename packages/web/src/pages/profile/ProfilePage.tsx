@@ -1,21 +1,19 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { Form, Button, Typography, Toast, Tag, Space, Spin, Avatar, Modal, Tabs, List as SemiList, Descriptions, Divider, PinCode, Banner, useFormState } from '@douyinfe/semi-ui';
+import { Form, Button, Typography, Toast, Tag, Space, Spin, Avatar, Modal, Tabs, List as SemiList, Descriptions, Divider, PinCode } from '@douyinfe/semi-ui';
 import { UserRound, Shield, Monitor, List, Key, LogOut, Plus, Copy, CheckCircle, Smartphone, ShieldCheck, BellRing, PenTool } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
-import { OAUTH_PROVIDERS, OAUTH_PROVIDER_LABELS, SESSION_CLIENT_KIND_LABELS } from '@zenith/shared/identity';
-import type { User as UserType, OAuthProviderType, UserSession, UserApiTokenCreated, MfaFactor, TotpSetupResult } from '@zenith/shared/identity';
+import { OAUTH_PROVIDERS, OAUTH_PROVIDER_LABELS } from '@zenith/shared/identity';
+import type { User as UserType, OAuthProviderType, UserApiTokenCreated, MfaFactor, TotpSetupResult } from '@zenith/shared/identity';
 import { AppModal } from '@/components/AppModal';
 import { AvatarSelectModal } from '@/components/AvatarSelectModal';
 import { uploadAvatarBlobToFileCenter } from '@/utils/avatar-upload';
 import { UserAvatar } from '@/components/UserAvatar';
 import { OAuthProviderIcon } from '@/components/OAuthProviderIcon';
-import { SessionClientIcon } from '@/components/SessionClientTag';
 import { formatDateForApi, formatDateTime, formatDateTimeForApi } from '@/utils/date';
 import DateTimeText from '@/components/DateTimeText';
-import type { PasswordRules as PasswordPolicy, SessionConcurrencyPolicy } from '@zenith/shared/settings';
-import { formatSessionPolicyHint } from '@zenith/shared/settings';
+import type { PasswordRules as PasswordPolicy } from '@zenith/shared/settings';
 import { useMySettings } from '@/hooks/queries/settings-projections';
 import { PasswordStrengthMeter } from '@/components/PasswordStrengthMeter';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -58,6 +56,8 @@ import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { UserLoginLogsPanel, UserOperationLogsPanel } from '@/components/logs/UserLogsPanels';
 import MySignatureTab from './MySignatureTab';
+import { computeTokenExpiresAt, FULL_WIDTH_STYLE, TOKEN_NAME_RULES, TokenExpiresFields, type TokenFormValues } from './profile-token';
+import { SessionList, SessionPolicyHint } from './ProfileSessionList';
 import NotificationSettingsTab from './NotificationSettingsTab';
 import { EditFormModal } from '@/components/EditFormModal';
 const { Title, Text } = Typography;
@@ -74,157 +74,12 @@ type SectionKey = 'profile' | 'signature' | 'security' | 'notifications' | 'devi
 /** 个人视角的记录面板 scope：模块级常量，避免每次渲染换引用 */
 const SELF_LOGS_SCOPE = { kind: 'self' } as const;
 
-type TokenExpiresPreset = '7d' | '30d' | '90d' | '180d' | '365d' | 'never' | 'custom';
-
-interface TokenFormValues {
-  name: string;
-  expiresPreset: TokenExpiresPreset;
-  expiresAt?: Date | string | null;
-}
-
-const TOKEN_EXPIRES_PRESET_DAYS: Partial<Record<TokenExpiresPreset, number>> = {
-  '7d': 7,
-  '30d': 30,
-  '90d': 90,
-  '180d': 180,
-  '365d': 365,
-};
-
-const TOKEN_EXPIRES_PRESET_OPTIONS: Array<{ value: TokenExpiresPreset; label: string }> = [
-  { value: '7d', label: '7 天' },
-  { value: '30d', label: '30 天' },
-  { value: '90d', label: '90 天' },
-  { value: '180d', label: '180 天' },
-  { value: '365d', label: '1 年' },
-  { value: 'never', label: '永不过期' },
-  { value: 'custom', label: '自定义' },
-];
-
-const FULL_WIDTH_STYLE = { width: '100%' } as const;
-const TOKEN_NAME_RULES = [{ required: true, message: '请填写 Token 名称' }];
-const TOKEN_EXPIRES_AT_RULES = [{ required: true, message: '请选择过期时间' }];
-
-function computeTokenExpiresAt(preset: TokenExpiresPreset, now = new Date()): Date | null {
-  const days = TOKEN_EXPIRES_PRESET_DAYS[preset];
-  if (!days) return null;
-  return new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-}
-
-function isBeforeToday(date?: Date): boolean {
-  if (!date) return false;
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  return date < startOfToday;
-}
-
-function TokenExpiresFields({ openedAt }: Readonly<{ openedAt: Date }>) {
-  const { values } = useFormState<TokenFormValues>();
-  const preset: TokenExpiresPreset = values?.expiresPreset ?? '30d';
-  const presetExpiresAt = computeTokenExpiresAt(preset, openedAt);
-  const presetHint = presetExpiresAt
-    ? `将于 ${formatDateTime(presetExpiresAt)} 过期`
-    : preset === 'never'
-      ? '永久有效，请妥善保管并定期轮换'
-      : undefined;
-
-  return (
-    <>
-      <Form.Select
-        field="expiresPreset"
-        label="有效期"
-        initValue="30d"
-        optionList={TOKEN_EXPIRES_PRESET_OPTIONS}
-        extraText={presetHint}
-        style={FULL_WIDTH_STYLE}
-      />
-      {preset === 'custom' && (
-        <Form.DatePicker
-          field="expiresAt"
-          label="过期时间"
-          type="dateTime"
-          position="right"
-          placeholder="请选择过期时间"
-          rules={TOKEN_EXPIRES_AT_RULES}
-          style={FULL_WIDTH_STYLE}
-          disabledDate={isBeforeToday}
-        />
-      )}
-    </>
-  );
-}
 
 interface ProfilePageProps {
   readonly user: Omit<UserType, 'password'>;
   readonly onLogout?: () => void;
 }
 
-/** 会话并发策略生效时向用户说明：为什么会被挤下线 / 为什么新设备登不上 */
-function SessionPolicyHint({ policy }: { readonly policy: SessionConcurrencyPolicy | undefined }) {
-  if (!policy || policy.maxSessions <= 0) return null;
-  return (
-    <Banner
-      type="info"
-      closeIcon={null}
-      fullMode={false}
-      style={{ marginBottom: 12 }}
-      description={`当前策略：${formatSessionPolicyHint(policy)}`}
-    />
-  );
-}
-
-function SessionList({
-  sessions,
-  loading,
-  onKick,
-}: {
-  readonly sessions: UserSession[];
-  readonly loading?: boolean;
-  readonly onKick: (tokenId: string) => void;
-}) {
-  return (
-    <SemiList
-      className="session-list"
-      dataSource={sessions}
-      emptyContent={<div className="session-list-empty">暂无在线设备信息</div>}
-      loading={loading}
-      renderItem={(session: UserSession) => (
-        <SemiList.Item
-          key={session.tokenId}
-          align="center"
-          className="session-list-item"
-          main={(
-            <div className="session-list-main">
-              <SessionClientIcon client={session.client} size={16} className="session-list-client" />
-              <Text strong>{session.browser}</Text>
-              <Text type="tertiary" size="small">{SESSION_CLIENT_KIND_LABELS[session.client] ?? session.client}</Text>
-              {session.isCurrent && <Tag color="blue" size="small">当前设备</Tag>}
-              <Text type="tertiary" size="small" className="session-list-meta">
-                {session.os} · {session.location ? `${session.location}（${session.ip}）` : `IP: ${session.ip}`}
-                {' · '}登录 <DateTimeText value={session.loginAt} />
-                {' · '}活跃 <DateTimeText value={session.lastActiveAt} />
-              </Text>
-            </div>
-          )}
-          extra={!session.isCurrent && (
-            <Button
-              theme="borderless"
-              type="danger"
-              size="small"
-              onClick={() => {
-                confirmDanger({
-                  title: '确定要退出该设备吗？',
-                  onOk: () => onKick(session.tokenId),
-                });
-              }}
-            >
-              退出
-            </Button>
-          )}
-        />
-      )}
-    />
-  );
-}
 
 export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const [activeSection, setActiveSection] = useUrlTabState(['profile', 'signature', 'security', 'notifications', 'devices', 'login', 'operation', 'api-tokens', 'authorized-apps'] as const, 'profile');
