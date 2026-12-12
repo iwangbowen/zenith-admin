@@ -39,7 +39,7 @@ import { copyText } from '@/utils/clipboard';
 import { GridStatusBar } from './GridStatusBar';
 import { useGridEditor } from './useGridEditor';
 import { CellEditorOverlay, type CommitMove } from './CellEditorOverlay';
-import { loadStored, saveStored } from './grid-column-state';
+import { clearStored, loadStored, saveStored } from './grid-column-state';
 import { GridRow, type RowCallbacks } from './GridRow';
 import './data-grid.css';
 
@@ -639,9 +639,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     setHiddenColumns(new Set());
     const est = estimateColumnWidths(columns, rows);
     setColWidths(est);
-    if (storageKey) {
-      try { localStorage.removeItem(`dg:${storageKey}`); } catch { /* ignore */ }
-    }
+    clearStored(storageKey);
   }, [columns, rows, storageKey]);
 
   // ── 快速输入草稿行（借鉴 dbx quickEntry：表尾常驻空行，点击即升级为正式新增行） ──

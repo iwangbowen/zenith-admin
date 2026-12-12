@@ -15,6 +15,15 @@ export function loadStored(storageKey?: string): StoredColState | null {
   }
 }
 
+export function clearStored(storageKey?: string): void {
+  if (!storageKey) return;
+  try {
+    localStorage.removeItem(`dg:${storageKey}`);
+  } catch {
+    // localStorage 不可用时静默忽略
+  }
+}
+
 export function saveStored(storageKey: string | undefined, state: StoredColState): void {
   if (!storageKey) return;
   try {
