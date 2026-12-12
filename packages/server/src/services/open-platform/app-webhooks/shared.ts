@@ -5,7 +5,6 @@ import { currentUser } from '../../../lib/context';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../../lib/datetime';
 import { requireFirstRow } from '../../../lib/db-assert';
 import { getCreateTenantId, exactTenantCondition } from '../../../lib/tenant';
-import { updateSubscription } from './subscriptions';
 import { DRIVE_OPEN_EVENTS } from '@zenith/shared/drive';
 import { PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
 import { eq, and, inArray, isNotNull, sql, arrayContained, type SQL } from 'drizzle-orm';
