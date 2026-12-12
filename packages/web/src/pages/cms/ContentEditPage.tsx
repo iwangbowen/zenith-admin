@@ -1,12 +1,11 @@
-import CmsTaxonomyInput from './CmsTaxonomyInput';
 import PageLoading from '@/components/PageLoading';
 import CmsWorkbenchPreview from './CmsWorkbenchPreview';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import CmsValueDiff from './CmsValueDiff';
 import CmsBodyDiff from './CmsBodyDiff';
 import CmsContentConflictView from './CmsContentConflictView';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Dropdown, Form, Spin, Toast, Tooltip, Row, Col, Banner, SideSheet, Space, Timeline, Modal, Upload, Typography, Tag, Input, Tabs, TabPane, withField, Pagination } from '@douyinfe/semi-ui';
+import { Button, Dropdown, Form, Spin, Toast, Tooltip, Row, Col, Banner, SideSheet, Space, Timeline, Modal, Upload, Typography, Tag, Input, Tabs, TabPane, Pagination } from '@douyinfe/semi-ui';
 import { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { supportsEntityRelations } from '@zenith/shared/platform/entity-catalog';
@@ -31,19 +30,15 @@ import {
   useCmsContentWorkflowPreview, useCmsContentWorkflowContext,
 } from '@/hooks/queries/cms';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
-import { CMS_CONTENT_TYPE_LABELS, CMS_CONTENT_TYPES, CMS_TITLE_STYLE_COLORS, CMS_RESOURCE_URI_PREFIX, createCmsFieldDefaultValue } from '@zenith/shared/cms';
-import type { CmsContent, CmsPreviewLink, CmsModelField, CmsEditLock, CmsTextCheckResult, CmsContentType, CmsAlbumImage, CmsContentAttachment, CmsResource, CmsDocumentAnchor } from '@zenith/shared/cms';
+import { CMS_CONTENT_TYPE_LABELS, CMS_CONTENT_TYPES, CMS_TITLE_STYLE_COLORS, CMS_RESOURCE_URI_PREFIX } from '@zenith/shared/cms';
+import type { CmsContent, CmsPreviewLink, CmsEditLock, CmsTextCheckResult, CmsContentType, CmsAlbumImage, CmsContentAttachment, CmsResource, CmsDocumentAnchor } from '@zenith/shared/cms';
 import { useCmsLinkPicker } from './CmsLinkInput';
 import { formatBytes } from '@zenith/shared/core';
 import { channelsToSelectTree } from './channel-tree';
-import { CmsModelFieldControl } from './model-field-renderer';
 import { ContentApprovalDetails } from './ContentApprovalView';
 import { ContentRevisionViewer } from './ContentRevisionViewer';
-import CmsContentReferenceInput from './CmsContentReferenceInput';
 import { useCmsEditorRecovery } from './useCmsEditorRecovery';
 import { useCmsEditorBaseline } from './useCmsEditorBaseline';
-import CmsModelMediaField from './CmsModelMediaField';
-import { CmsAssetField } from './components/CmsAssetField';
 import { CmsResourcePicker } from './components/CmsResourcePicker';
 import CmsContentMediaFields from './components/CmsContentMediaFields';
 import { adoptCmsSavedResourceValues, createCmsResourceSelections } from './cms-resource-selections';
@@ -57,72 +52,12 @@ import { ApiError } from '@/lib/query';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { INSTANCE_STATUS_MAP } from '@/components/workflow/workflow-runtime';
 import './ContentEditPage.css';
+import {
+  AUTO_SAVE_INTERVAL_MS, BODY_EDITOR_BOTTOM_GAP, BODY_EDITOR_MIN_HEIGHT, BusinessWorkflowPanel,
+  EDIT_LOCK_HEARTBEAT_MS, editorLoadingFallback, flattenFormErrors, FormCmsAsset, FormContentReference,
+  FormTaxonomyInput, ModelFieldControl, RichTextEditor,
+} from './content-edit-helpers';
 
-// 富文本引擎（wangeditor）压缩后约 266 KB。静态导入会阻塞整个编辑页 chunk 的加载，
-// 且「链接」类型内容不渲染正文编辑器；改为懒加载后表单先出，编辑器再补。
-const FormTaxonomyInput = withField(CmsTaxonomyInput);
-const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
-const FormContentReference = withField(CmsContentReferenceInput);
-const FormCmsAsset = withField(CmsAssetField);
-const BusinessWorkflowPanel = lazy(() => import('@/components/workflow/BusinessWorkflowPanel'));
-const editorLoadingFallback = (height: number) => (
-  <div
-    style={{
-      height,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      border: '1px solid var(--semi-color-border)',
-      borderRadius: 'var(--semi-border-radius-small)',
-    }}
-  >
-    <Spin />
-  </div>
-);
-
-/** 大屏正文编辑器的高度下限（文章）与底部留白（px） */
-const BODY_EDITOR_MIN_HEIGHT = 320;
-const BODY_EDITOR_BOTTOM_GAP = 12;
-
-const AUTO_SAVE_INTERVAL_MS = 5_000;
-const EDIT_LOCK_HEARTBEAT_MS = 30_000;
-
-/** 解析模型字段 defaultValue 为表单控件初值（与服务端 applyCmsModelFieldDefaults 同一口径） */
-const parseFieldDefault = createCmsFieldDefaultValue;
-
-/** 按模型字段元数据渲染动态表单控件（值写入 extend.{name}）；applyDefault 仅新建内容时生效 */
-function ModelFieldControl({ field, applyDefault, canUpload, siteId, onResourceChange }: Readonly<{ field: CmsModelField; applyDefault?: boolean; canUpload: boolean; siteId?: number; onResourceChange?: (resource: CmsResource | null) => void }>) {
-  const f = `extend.${field.name}`;
-  // 必填不挂表单 rules：草稿保存必须放行缺失的模型必填（写一半先存是常态），
-  // 提审/发布时由服务端按模型定义强校验并给出逐字段错误提示
-  const initValue = applyDefault ? parseFieldDefault(field) : undefined;
-  const common = {
-    field: f,
-    label: field.required ? `${field.label}（发布必填）` : field.label,
-    placeholder: field.placeholder ?? undefined,
-    ...(initValue !== undefined ? { initValue } : {}),
-  };
-  return (
-    <CmsModelFieldControl
-      field={field}
-      common={common}
-      siteId={siteId}
-      richtext={{ rows: 5, placeholder: field.placeholder ?? '支持 HTML' }}
-      media={<CmsModelMediaField field={field} canUpload={canUpload} siteId={siteId} onResourceChange={onResourceChange} />}
-    />
-  );
-}
-
-/** 展平 Semi 校验错误对象（含 extend.xxx 嵌套），提取字段路径与提示文案 */
-function flattenFormErrors(errors: unknown, prefix = ''): { field: string; message: string }[] {
-  if (!errors || typeof errors !== 'object') return [];
-  return Object.entries(errors as Record<string, unknown>).flatMap(([key, value]) => {
-    const field = prefix ? `${prefix}.${key}` : key;
-    if (typeof value === 'string') return value ? [{ field, message: value }] : [];
-    if (value && typeof value === 'object') return flattenFormErrors(value, field);
-    return [];
-  });
-}
 
 export default function ContentEditPage() {
   const { hasPermission } = usePermission();
