@@ -2,6 +2,7 @@
   "$comment": "超过 600 行的存量文件祖父名单（只能收窄）：check-file-sizes.mjs --write 在拆分消解后更新；新增超限或已登记文件增大均失败。",
   "limit": 600,
   "files": {
+    "packages/analytics-sdk/src/tracker.ts": 894,
     "packages/server/src/db/schema/analytics.ts": 936,
     "packages/server/src/db/schema/iot.ts": 754,
     "packages/server/src/db/schema/report-platform.ts": 622,
@@ -152,7 +153,7 @@
     "packages/web/src/pages/system/terminal/FileExplorer.tsx": 818,
     "packages/web/src/pages/system/terminal/TerminalPage.tsx": 934,
     "packages/web/src/pages/system/terminal/terminalSessionStore.ts": 963,
-    "packages/web/src/pages/users/UsersPage.tsx": 1171,
+    "packages/web/src/pages/users/UsersPage.tsx": 1015,
     "packages/web/src/pages/wiki/docs/WikiDocCenterPage.tsx": 1174,
     "packages/web/src/pages/workflow/automations/WorkflowAutomationsPage.tsx": 696,
     "packages/web/src/pages/workflow/definitions/WorkflowDefinitionsPage.tsx": 654,
@@ -167,7 +168,6 @@
     "packages/web/src/pages/workflow/monitor/WorkflowJobsView.tsx": 988,
     "packages/web/src/pages/workflow/monitor/WorkflowMonitorPage.tsx": 900,
     "packages/web/src/providers/AuthProvider.tsx": 603,
-    "packages/web/src/utils/fileIcons.ts": 617,
-    "packages/analytics-sdk/src/tracker.ts": 894
+    "packages/web/src/utils/fileIcons.ts": 617
   }
 }
