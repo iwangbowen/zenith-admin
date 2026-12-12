@@ -1,6 +1,7 @@
 /** Webhook 共享常量、订阅策略与作用域、签名与掩码（原 app-webhooks.service.ts）。 */
 import { db } from '../../../db';
-import { appWebhookSubscriptions, appWebhookDeliveries, oauth2Clients, AppWebhookSubscriptionRow, AppWebhookDeliveryRow } from '../../../db/schema';
+import { appWebhookSubscriptions, appWebhookDeliveries, oauth2Clients } from '../../../db/schema';
+import type { AppWebhookSubscriptionRow, AppWebhookDeliveryRow } from '../../../db/schema';
 import { currentUser } from '../../../lib/context';
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../../lib/datetime';
 import { requireFirstRow } from '../../../lib/db-assert';
@@ -18,6 +19,7 @@ export const RETRY_CONCURRENCY = 10;
 
 export const WEBHOOK_OVERDUE_GRACE_MS = 10 * 60_000;
 
+/** 必须 HMAC 签名的事件：支付 / 退款，以及携带内部文件元数据的网盘事件 */
 export const SENSITIVE_WEBHOOK_EVENTS = new Set<string>([...PAYMENT_WEBHOOK_EVENTS, ...DRIVE_OPEN_EVENTS]);
 
 export type AppWebhookDomain = 'all' | 'payment';
@@ -103,8 +105,6 @@ export function externalDeliveryScope(tenantId: number | null, domain: AppWebhoo
     inArray(appWebhookDeliveries.subscriptionId, subscriptionIds),
   )!;
 }
-
-/** 可订阅的事件类型元数据（供订阅界面选择） */
 
 export function generateWebhookSecret(): string {
   return `whsec_${randomBytes(24).toString('hex')}`;
@@ -218,6 +218,3 @@ export async function getExternalDeliveryRow(
     '投递记录不存在',
   );
 }
-
-// ─── 订阅 CRUD ────────────────────────────────────────────────────────────────
-

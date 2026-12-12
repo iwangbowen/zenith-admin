@@ -2,21 +2,23 @@
 import logger from '../../../lib/logger';
 import { config } from '../../../config';
 import { db } from '../../../db';
-import { appWebhookSubscriptions, appWebhookDeliveries, appWebhookAttempts, oauth2Clients, users, AppWebhookSubscriptionRow, AppWebhookDeliveryRow } from '../../../db/schema';
-import { DbTransaction, DbExecutor } from '../../../db/types';
+import { appWebhookSubscriptions, appWebhookDeliveries, appWebhookAttempts, oauth2Clients, users } from '../../../db/schema';
+import type { AppWebhookSubscriptionRow, AppWebhookDeliveryRow } from '../../../db/schema';
+import type { DbTransaction, DbExecutor } from '../../../db/types';
 import { createConcurrencyLimiter } from '../../../lib/concurrency';
 import { formatDateTime } from '../../../lib/datetime';
 import { requireRow } from '../../../lib/db-assert';
 import { decryptField } from '../../../lib/encryption';
 import { httpPost, type HttpResponse } from '../../../lib/http-client';
-import { JobSourceRawSummary } from '../../../lib/job-monitor/registry';
+import type { JobSourceRawSummary } from '../../../lib/job-monitor/registry';
 import { listRows } from '../../../lib/list-query';
 import { exactTenantCondition, optionalExactTenantCondition } from '../../../lib/tenant';
 import { buildWhere } from '../../../lib/where-helpers';
 import { notify } from '../../messaging/notification-outbox.service';
-import { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
+import type { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
 import { findMatchingSubscriptions } from './matching';
-import { TIMEOUT_MS, MAX_RESPONSE_BODY_BYTES, PENDING_RECOVERY_AFTER_MS, RETRY_CONCURRENCY, WEBHOOK_OVERDUE_GRACE_MS, AppWebhookDomain, currentTenantId, isSensitiveWebhookEvent, assertSubscriptionPolicy, clientTenantScope, externalDeliveryScope, sign, mapDelivery, getExternalSubscriptionRow, getExternalDeliveryRow } from './shared';
+import { TIMEOUT_MS, MAX_RESPONSE_BODY_BYTES, PENDING_RECOVERY_AFTER_MS, RETRY_CONCURRENCY, WEBHOOK_OVERDUE_GRACE_MS, currentTenantId, isSensitiveWebhookEvent, assertSubscriptionPolicy, clientTenantScope, externalDeliveryScope, sign, mapDelivery, getExternalSubscriptionRow, getExternalDeliveryRow } from './shared';
+import type { AppWebhookDomain } from './shared';
 import { OPEN_WEBHOOK_SIGNATURE_HEADER, OPEN_WEBHOOK_RETRY_STAGES_MINUTES } from '@zenith/shared/open-platform';
 import { eq, and, or, desc, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -24,6 +26,7 @@ import { randomUUID } from 'node:crypto';
 
 export const deliveryLimiter = createConcurrencyLimiter(RETRY_CONCURRENCY);
 
+/** 同时覆盖已到期重试和派发进程崩溃后应由补投器回收的 pending。 */
 export function stuckWebhookDeliveryCondition(asOf = new Date()) {
   const retryCutoff = new Date(asOf.getTime() - WEBHOOK_OVERDUE_GRACE_MS);
   const recoveryCutoff = new Date(retryCutoff.getTime() - PENDING_RECOVERY_AFTER_MS);
@@ -58,7 +61,8 @@ export async function getWebhookDeliveryHealth(): Promise<JobSourceRawSummary> {
     oldestPendingAgeSec: row?.oldestPendingAgeSec ?? null, failed1h: row?.failed1h ?? 0, issues: [],
   };
 }
-/** 必须 HMAC 签名的事件：支付 / 退款，以及携带内部文件元数据的网盘事件 */
+
+// ─── 投递日志 ─────────────────────────────────────────────────────────────────
 
 export async function listDeliveries(opts: {
   page: number;
@@ -571,13 +575,3 @@ export async function dispatchClaimedDelivery(delivery: AppWebhookDeliveryRow): 
   }
   return true;
 }
-
-/**
- * 事件 → 订阅匹配。
- *
- * 应用域事件（带 clientId）定向投递给该应用；站点域事件（cms.*，无 clientId）
- * 广播给「已被授权该站点」的应用 —— 授权表是唯一的可见性来源，未授权应用即便
- * 订阅了事件类型也收不到，避免通过 Webhook 侧信道泄露其他站点的内容变更。
- * 平台域事件（iot.* 等，无 clientId 无站点范围）仅投递给**显式**订阅了该事件
- * 类型、且未绑定 CMS 站点的订阅 —— 不含空列表通配，避免站点通配订阅被平台事件打扰。
- */

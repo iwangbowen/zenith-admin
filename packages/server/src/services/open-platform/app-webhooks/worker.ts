@@ -1,6 +1,6 @@
 /** Webhook 投递 Worker 注册与到期重试扫描（原 app-webhooks.service.ts）。 */
 import logger from '../../../lib/logger';
-import { AppWebhookDeliveryRow } from '../../../db/schema';
+import type { AppWebhookDeliveryRow } from '../../../db/schema';
 import { mapWithConcurrency } from '../../../lib/concurrency';
 import { registerSystemLedgerWorker } from '../../../lib/pg-boss-scheduler';
 import { claimWebhookDeliveryBatch, dispatchClaimedDelivery, deliveryLimiter } from './delivery';

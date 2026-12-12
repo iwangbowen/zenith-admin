@@ -1,12 +1,22 @@
 /** 事件与订阅匹配、批量落投递行（原 app-webhooks.service.ts）。 */
 import { db } from '../../../db';
-import { appWebhookSubscriptions, appWebhookDeliveries, cmsOpenAppGrants, oauth2Clients, AppWebhookSubscriptionRow } from '../../../db/schema';
-import { DbTransaction, DbExecutor } from '../../../db/types';
+import { appWebhookSubscriptions, appWebhookDeliveries, cmsOpenAppGrants, oauth2Clients } from '../../../db/schema';
+import type { AppWebhookSubscriptionRow } from '../../../db/schema';
+import type { DbTransaction, DbExecutor } from '../../../db/types';
 import { exactTenantCondition } from '../../../lib/tenant';
-import { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
+import type { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
 import { isSensitiveWebhookEvent } from './shared';
 import { eq, and, or, inArray, isNull, sql, arrayContained } from 'drizzle-orm';
 
+/**
+ * 事件 → 订阅匹配。
+ *
+ * 应用域事件（带 clientId）定向投递给该应用；站点域事件（cms.*，无 clientId）
+ * 广播给「已被授权该站点」的应用 —— 授权表是唯一的可见性来源，未授权应用即便
+ * 订阅了事件类型也收不到，避免通过 Webhook 侧信道泄露其他站点的内容变更。
+ * 平台域事件（iot.* 等，无 clientId 无站点范围）仅投递给**显式**订阅了该事件
+ * 类型、且未绑定 CMS 站点的订阅 —— 不含空列表通配，避免站点通配订阅被平台事件打扰。
+ */
 export async function findMatchingSubscriptions(event: DurableOpenPlatformEvent, executor: DbExecutor = db): Promise<AppWebhookSubscriptionRow[]> {
   const siteId = event.scope?.siteId;
   if (event.clientId) {

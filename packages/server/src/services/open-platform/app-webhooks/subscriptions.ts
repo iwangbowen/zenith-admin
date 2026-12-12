@@ -8,16 +8,20 @@ import { listOrderBy } from '../../../lib/list-order';
 import { listRows } from '../../../lib/list-query';
 import { assertSafeOutboundUrl } from '../../../lib/outbound-url';
 import { buildWhere, keywordCondition } from '../../../lib/where-helpers';
-import { AppWebhookDomain, currentTenantId, assertSubscriptionPolicy, assertDomainEvents, externalSubscriptionScope, generateWebhookSecret, restoreMaskedHeaders, mapSubscription, ensureAppExists, getExternalSubscriptionRow } from './shared';
-import { QueryOutputOf } from '@zenith/shared/core';
-import { appWebhookContract, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS, CreateAppWebhookInput, UpdateAppWebhookInput } from '@zenith/shared/open-platform';
+import { currentTenantId, assertSubscriptionPolicy, assertDomainEvents, externalSubscriptionScope, generateWebhookSecret, restoreMaskedHeaders, mapSubscription, ensureAppExists, getExternalSubscriptionRow } from './shared';
+import type { AppWebhookDomain } from './shared';
+import type { QueryOutputOf } from '@zenith/shared/core';
+import { appWebhookContract, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
+import type { CreateAppWebhookInput, UpdateAppWebhookInput } from '@zenith/shared/open-platform';
 import { eq, and, desc } from 'drizzle-orm';
 
+/** 可订阅的事件类型元数据（供订阅界面选择） */
 export function listWebhookEvents(domain: AppWebhookDomain = 'all') {
   const events = domain === 'payment' ? PAYMENT_WEBHOOK_EVENTS : OPEN_WEBHOOK_EVENTS;
   return events.map((code) => ({ code, label: OPEN_WEBHOOK_EVENT_LABELS[code] ?? code }));
 }
 
+// ─── 订阅 CRUD ────────────────────────────────────────────────────────────────
 
 export async function listSubscriptions(opts: QueryOutputOf<typeof appWebhookContract.list>, domain: AppWebhookDomain = 'all') {
   const { page, pageSize, clientId, status, keyword } = opts;
@@ -128,6 +132,3 @@ export async function deleteSubscription(id: number, domain: AppWebhookDomain = 
     .returning();
   requireRow(result[0], 'Webhook 订阅不存在');
 }
-
-// ─── 投递日志 ─────────────────────────────────────────────────────────────────
-
