@@ -130,7 +130,7 @@
     "packages/web/src/pages/profile/ProfilePage.tsx": 891,
     "packages/web/src/pages/report/ChatBiPage.tsx": 649,
     "packages/web/src/pages/report/DatasetsPage.tsx": 998,
-    "packages/web/src/pages/report/designer/PrintDesignerPage.tsx": 1453,
+    "packages/web/src/pages/report/designer/PrintDesignerPage.tsx": 1355,
     "packages/web/src/pages/rules/tables/RuleTablesPage.tsx": 1115,
     "packages/web/src/pages/system/announcements/AnnouncementsPage.tsx": 791,
     "packages/web/src/pages/system/cache/CacheManagePage.tsx": 753,
