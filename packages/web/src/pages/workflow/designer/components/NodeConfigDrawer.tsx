@@ -10,7 +10,7 @@ import { JsonEditor } from '@/components/JsonEditor';
  */
 import { useEffect, useState } from 'react';
 import { SideSheet, Tabs, TabPane, Input, TextArea, Typography, Form, Select, InputNumber, Switch, RadioGroup, Radio, Button, Collapse, Tag } from '@douyinfe/semi-ui';
-import { Plus, Trash2, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import ModalFooter from '@/components/ModalFooter';
 import type { FlowNode, FlowNodeType, AssigneeType, ApproveMethod, ApprovalType, RejectStrategy, EmptyAssigneeStrategy, OperationPermission, FieldPermission, TimeoutConfig, SameInitiatorStrategy, DeduplicateStrategy, ActionButtonsConfig, NodeHealthInfo, NodeHealthIssue } from '../types';
 import type { NodeListenerConfig } from '@zenith/shared/workflow';
@@ -32,6 +32,9 @@ import NodeListenersTab from './tabs/NodeListenersTab';
 import FailurePolicySection from './FailurePolicySection';
 import type { WorkflowNodeFailurePolicy } from '@zenith/shared/workflow';
 import { useWorkflowDesignerConnectorOptions, useWorkflowDesignerDecisionRefOptions, type WorkflowDecisionRefKind } from '@/hooks/queries/workflow-designer';
+import { formatFieldKeys, stringifyHeadersOrBody } from './node-config-helpers';
+import { MappingEditor, type MappingOption } from './MappingEditor';
+import { getDefaultProps } from './node-config-defaults';
 
 interface UserOption { id: number; nickname: string; }
 interface RoleOption { id: number; name: string; }
@@ -41,111 +44,9 @@ interface DepartmentOption { id: number; name: string; parentId?: number | null;
 interface FormField { key: string; label: string; type?: string }
 interface SubProcessOption { value: number; label: string; fields?: Array<{ key: string; label: string; type?: string }> }
 
-function stringifyHeadersOrBody(v: unknown): string {
-  if (typeof v === 'string') return v;
-  if (v == null) return '';
-  try { return JSON.stringify(v, null, 2); } catch { return ''; }
-}
-
-/** 将映射值（可能是对象或 JSON 字符串）规整为有序的键值对数组 */
-function asMappingPairs(v: unknown): Array<[string, string]> {
-  let obj: Record<string, unknown> | null = null;
-  if (typeof v === 'string' && v.trim()) {
-    try { obj = JSON.parse(v); } catch { obj = null; }
-  } else if (v && typeof v === 'object') {
-    obj = v as Record<string, unknown>;
-  }
-  if (!obj || typeof obj !== 'object') return [];
-  return Object.entries(obj).map(([k, val]) => [k, val == null ? '' : String(val)]);
-}
-
-interface MappingOption { key: string; label: string }
-
-/**
- * 子流程字段映射编辑器（结构化键值对）。
- * - leftOptions / rightOptions 为可选下拉项；allowCreate 允许自定义输入
- * - 通过 onChange 回传 Record<string,string>
- */
-function MappingEditor({
-  value,
-  onChange,
-  leftOptions,
-  rightOptions,
-  leftPlaceholder,
-  rightPlaceholder,
-  addText,
-}: Readonly<{
-  value: unknown;
-  onChange: (next: Record<string, string>) => void;
-  leftOptions: MappingOption[];
-  rightOptions: MappingOption[];
-  leftPlaceholder: string;
-  rightPlaceholder: string;
-  addText: string;
-}>) {
-  const pairs = asMappingPairs(value);
-  const emit = (next: Array<[string, string]>) => {
-    const obj: Record<string, string> = {};
-    for (const [k, val] of next) {
-      if (k && k.trim()) obj[k.trim()] = val;
-    }
-    onChange(obj);
-  };
-  const updateAt = (idx: number, side: 0 | 1, v: string) => {
-    const next = pairs.map((p) => [...p] as [string, string]);
-    if (!next[idx]) return;
-    next[idx][side] = v;
-    emit(next);
-  };
-  const removeAt = (idx: number) => emit(pairs.filter((_, i) => i !== idx));
-  const add = () => emit([...pairs, ['', '']]);
-  const toOptionList = (opts: MappingOption[]) => opts.map((o) => ({ value: o.key, label: o.label === o.key ? o.key : `${o.label} (${o.key})` }));
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {pairs.length === 0 && (
-        <Typography.Text type="tertiary" size="small">暂无映射，点击下方按钮添加</Typography.Text>
-      )}
-      {pairs.map(([k, val], idx) => (
-        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Select
-            value={k || undefined}
-            onChange={(v) => updateAt(idx, 0, (v as string) ?? '')}
-            placeholder={leftPlaceholder}
-            optionList={toOptionList(leftOptions)}
-            style={{ flex: 1 }}
-            filter
-            allowCreate
-            size="small"
-          />
-          <Typography.Text type="tertiary">←</Typography.Text>
-          <Select
-            value={val || undefined}
-            onChange={(v) => updateAt(idx, 1, (v as string) ?? '')}
-            placeholder={rightPlaceholder}
-            optionList={toOptionList(rightOptions)}
-            style={{ flex: 1 }}
-            filter
-            allowCreate
-            size="small"
-          />
-          <Button theme="borderless" type="danger" size="small" icon={<Trash2 size={14} />} onClick={() => removeAt(idx)} />
-        </div>
-      ))}
-      <Button theme="borderless" size="small" icon={<Plus size={14} />} onClick={add} style={{ alignSelf: 'flex-start' }}>{addText}</Button>
-    </div>
-  );
-}
 
 
-function formatFieldKeys(fieldKeys: unknown): string {
-  if (Array.isArray(fieldKeys)) {
-    return fieldKeys.join(',');
-  }
-  if (typeof fieldKeys === 'string') {
-    return fieldKeys;
-  }
-  return '';
-}
+
 
 interface NodeConfigDrawerProps {
   visible: boolean;
@@ -1036,75 +937,3 @@ export default function NodeConfigDrawer({
   );
 }
 
-// ─── 默认属性 ────────────────────────────────────────────────────────
-
-function getDefaultProps(type: FlowNodeType): Record<string, unknown> {
-  switch (type) {
-    case 'approver':
-      return {
-        approvalType: 'manual',
-        assigneeType: 'user',
-        assigneeIds: [],
-        assigneeNames: [],
-        approveMethod: 'or',
-        rejectStrategy: 'terminate',
-        operations: DEFAULT_APPROVER_OPERATIONS,
-        fieldPermissions: {},
-      };
-    case 'handler':
-      return {
-        assigneeType: 'user',
-        assigneeIds: [],
-        assigneeNames: [],
-        emptyStrategy: 'autoApprove',
-        fieldPermissions: {},
-      };
-    case 'cc':
-      return {
-        assigneeType: 'user',
-        assigneeIds: [],
-        assigneeNames: [],
-        onlyOnApprove: false,
-        fieldPermissions: {},
-      };
-    case 'initiator':
-      return {
-        initiatorDesc: '',
-        fieldPermissions: {},
-      };
-    case 'delay':
-      return {
-        delayType: 'fixed',
-        delayValue: 1,
-        delayUnit: 'hour',
-      };
-    case 'routeBranch':
-      return {
-        routeFieldKey: '',
-      };
-    case 'trigger':
-      return {
-        triggerType: 'webhook',
-        callbackSignMode: 'hmacSha256',
-        httpMethod: 'POST',
-        webhookUrl: '',
-        headers: '',
-        bodyTemplate: '',
-        onFailure: 'continue',
-        maxRetries: 3,
-        timeoutMs: 10000,
-      };
-    case 'subProcess':
-      return {
-        subProcessWaitChild: true,
-        isAsync: false,
-        subProcessMode: 'single',
-        subProcessMultiExecution: 'parallel',
-        subProcessOnChildReject: 'abort',
-        subProcessInitiator: 'parentInitiator',
-        subProcessIgnoreReject: false,
-      };
-    default:
-      return {};
-  }
-}
