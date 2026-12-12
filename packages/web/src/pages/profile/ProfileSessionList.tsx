@@ -1,3 +1,4 @@
+/** 会话并发策略说明与在线设备列表（原 ProfilePage.tsx 内嵌）。 */
 import { Banner, Button, List as SemiList, Tag, Typography } from '@douyinfe/semi-ui';
 import DateTimeText from '@/components/DateTimeText';
 import { SessionClientIcon } from '@/components/SessionClientTag';
@@ -7,7 +8,6 @@ import { formatSessionPolicyHint, type SessionConcurrencyPolicy } from '@zenith/
 
 const { Text } = Typography;
 
-/** 会话并发策略说明与在线设备列表（原 ProfilePage.tsx 内嵌）。 */
 /** 会话并发策略生效时向用户说明：为什么会被挤下线 / 为什么新设备登不上 */
 export function SessionPolicyHint({ policy }: { readonly policy: SessionConcurrencyPolicy | undefined }) {
   if (!policy || policy.maxSessions <= 0) return null;

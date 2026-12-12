@@ -74,12 +74,10 @@ type SectionKey = 'profile' | 'signature' | 'security' | 'notifications' | 'devi
 /** 个人视角的记录面板 scope：模块级常量，避免每次渲染换引用 */
 const SELF_LOGS_SCOPE = { kind: 'self' } as const;
 
-
 interface ProfilePageProps {
   readonly user: Omit<UserType, 'password'>;
   readonly onLogout?: () => void;
 }
-
 
 export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const [activeSection, setActiveSection] = useUrlTabState(['profile', 'signature', 'security', 'notifications', 'devices', 'login', 'operation', 'api-tokens', 'authorized-apps'] as const, 'profile');
