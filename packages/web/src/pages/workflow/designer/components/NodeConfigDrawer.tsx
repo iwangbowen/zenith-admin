@@ -44,10 +44,6 @@ interface DepartmentOption { id: number; name: string; parentId?: number | null;
 interface FormField { key: string; label: string; type?: string }
 interface SubProcessOption { value: number; label: string; fields?: Array<{ key: string; label: string; type?: string }> }
 
-
-
-
-
 interface NodeConfigDrawerProps {
   visible: boolean;
   node: FlowNode | null;
@@ -936,4 +932,3 @@ export default function NodeConfigDrawer({
     </SideSheet>
   );
 }
-
