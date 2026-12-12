@@ -113,12 +113,12 @@ describe('CMS 孤儿静态产物清扫', () => {
 
 describe('CMS 孤儿清扫的接线约束', () => {
   it('仅在未断点续跑时清扫（续跑集合不完整，误删将丢失有效产物）', async () => {
-    const text = await readFile(new URL('./cms-static.service.ts', import.meta.url), 'utf8');
+    const text = await readFile(new URL('./cms-static/refresh.ts', import.meta.url), 'utf8');
     expect(text).toMatch(/if \(resumeAfterKey == null\) \{[\s\S]{0,200}?pruneOrphanStaticFiles\(site\.code, written\)/);
   });
 
   it('取消构建的提前返回一律不清扫', async () => {
-    const text = await readFile(new URL('./cms-static.service.ts', import.meta.url), 'utf8');
+    const text = await readFile(new URL('./cms-static/refresh.ts', import.meta.url), 'utf8');
     // 所有 report(...) 触发的提前返回都必须是 pruned: 0
     const earlyReturns = text.match(/\)\) return \{ pages[^}]*\}/g) ?? [];
     expect(earlyReturns.length).toBeGreaterThan(0);

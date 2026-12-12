@@ -62,7 +62,7 @@ describe('CMS Stage4 page block ACL and display security', () => {
   it('bypasses static/shared caches and emits private no-store responses for audience pages', async () => {
     const [frontend, staticService, blockRenderer, pagesService, aclService] = await Promise.all([
       readFile(new URL('../../routes/cms/frontend.ts', import.meta.url), 'utf8'),
-      readFile(new URL('./cms-static.service.ts', import.meta.url), 'utf8'),
+      readFile(new URL('./cms-static/refresh.ts', import.meta.url), 'utf8'),
       readFile(new URL('../../cms/themes/blocks.tsx', import.meta.url), 'utf8'),
       readFile(new URL('./cms-pages.service.ts', import.meta.url), 'utf8'),
       readFile(new URL('./cms-page-acl.service.ts', import.meta.url), 'utf8'),
