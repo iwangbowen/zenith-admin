@@ -1,7 +1,7 @@
 /** 资金预留（冻结/捕获/释放）（原 payment-journal.service.ts）。 */
 import { db } from '../../../db';
 import { paymentFundReservations, paymentJournalLines, paymentLedgerAccounts, type PaymentFundReservationRow } from '../../../db/schema';
-import { DbExecutor } from '../../../db/types';
+import type { DbExecutor } from '../../../db/types';
 import { currentUser } from '../../../lib/context';
 import { formatNullableDateTime, formatTimestamps, parseDateTimeInput } from '../../../lib/datetime';
 import { requireRow } from '../../../lib/db-assert';
@@ -9,7 +9,7 @@ import { listRows } from '../../../lib/list-query';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../../lib/tenant';
 import { buildWhere, dateRangeConditions } from '../../../lib/where-helpers';
 import { assertScopeOwnership, type PaymentMoneyScope } from './accounts';
-import { QueryOutputOf } from '@zenith/shared/core';
+import type { QueryOutputOf } from '@zenith/shared/core';
 import { type CreatePaymentFundReservationInput, type PaymentActiveReservationAmount, type PaymentFundReservation, type TransitionPaymentFundReservationInput, paymentJournalContract } from '@zenith/shared/payment';
 import { and, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -228,4 +228,3 @@ export async function getActiveReservationAmount(accountId: number): Promise<Pay
     ));
   return { accountId, amount: row?.amount ?? '0' };
 }
-

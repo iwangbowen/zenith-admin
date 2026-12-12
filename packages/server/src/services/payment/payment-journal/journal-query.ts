@@ -7,9 +7,9 @@ import { requireRow } from '../../../lib/db-assert';
 import { buildListResult } from '../../../lib/list-query';
 import { tenantCondition } from '../../../lib/tenant';
 import { buildWhere, dateRangeConditions, withPagination } from '../../../lib/where-helpers';
-import { QueryOutputOf } from '@zenith/shared/core';
+import type { QueryOutputOf } from '@zenith/shared/core';
 import { type PaymentJournal, type PaymentJournalLine, paymentJournalContract } from '@zenith/shared/payment';
-import { and, desc, eq, inArray, sql, SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 export interface JournalLineWithAccount {
   journalId: number;
@@ -146,4 +146,3 @@ export async function listJournals(q: QueryOutputOf<typeof paymentJournalContrac
     },
   });
 }
-

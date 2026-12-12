@@ -1,14 +1,14 @@
 /** 资金日记账记账、冲正与系统记账（原 payment-journal.service.ts）。 */
 import { db } from '../../../db';
 import { paymentFundReservations, paymentJournalLines, paymentJournals, paymentLedgerAccounts } from '../../../db/schema';
-import { DbExecutor } from '../../../db/types';
+import type { DbExecutor } from '../../../db/types';
 import { runAsUser } from '../../../lib/audit-context';
 import { currentUser } from '../../../lib/context';
 import { requireRow } from '../../../lib/db-assert';
 import { isPgUniqueViolation } from '../../../lib/db-errors';
 import { requireTenantScopeId, tenantCondition, exactTenantCondition } from '../../../lib/tenant';
 import { buildWhere } from '../../../lib/where-helpers';
-import { JournalActor, assertScopeOwnership, accountScopeMatches, ensureStandardLedgerAccountsInternal, PostSystemPaymentJournalInput, type PaymentMoneyScope } from './accounts';
+import { assertScopeOwnership, accountScopeMatches, ensureStandardLedgerAccountsInternal, type JournalActor, type PaymentMoneyScope, type PostSystemPaymentJournalInput } from './accounts';
 import { loadJournalLines, loadReversalMap, mapJournal, getJournalRow, getJournal } from './journal-query';
 import { type PaymentJournal, type PostPaymentJournalInput } from '@zenith/shared/payment';
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -409,4 +409,3 @@ export async function reverseJournal(id: number, reason: string): Promise<Paymen
     operatorId: user.userId,
   });
 }
-

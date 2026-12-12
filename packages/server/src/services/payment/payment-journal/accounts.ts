@@ -1,7 +1,7 @@
 /** 资金台账账户：映射、作用域校验与标准账户确保（原 payment-journal.service.ts）。 */
 import { db, readSnapshot } from '../../../db';
 import { paymentApps, paymentChannelConfigs, paymentFundReservations, paymentJournalLines, paymentLedgerAccounts, type PaymentLedgerAccountRow } from '../../../db/schema';
-import { DbExecutor } from '../../../db/types';
+import type { DbExecutor } from '../../../db/types';
 import { currentUser } from '../../../lib/context';
 import { formatDateTime, formatTimestamps } from '../../../lib/datetime';
 import { requireRow } from '../../../lib/db-assert';
@@ -19,7 +19,7 @@ export interface PaymentMoneyScope {
   tenantId: number | null;
   appId: number;
   channelConfigId: number;
-  /** 内部归一后的稳定商户账户，不由客户端指定 */
+  /** 内部归一后的稳定商户账户，不由客户端指定。 */
   channelAccountId?: number;
   credentialVersion?: number;
   currency: string;
@@ -259,4 +259,3 @@ export interface PostSystemPaymentJournalInput extends SystemPaymentJournalInput
   tenantId: number | null;
   operatorId: number | null;
 }
-
