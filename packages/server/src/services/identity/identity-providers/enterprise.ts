@@ -3,25 +3,25 @@ import crypto from 'node:crypto';
 import { config } from '../../../config';
 import redis from '../../../lib/redis';
 import { db } from '../../../db';
-import { tenantIdentityProviders, userIdentityAccounts, users, UserRow } from '../../../db/schema';
+import { tenantIdentityProviders, userIdentityAccounts, users, type UserRow } from '../../../db/schema';
 import { httpGet, httpPost, HttpClientError } from '../../../lib/http-client';
 import { hashPassword } from '../../../lib/password';
 import { isSourceChallenged, clearLoginAttempts, recordLoginFailure } from '../../../lib/session-manager';
 import { getSettings } from '../../../lib/settings';
 import { exactTenantCondition } from '../../../lib/tenant';
 import { reserveTenantSeats } from '../../../lib/tenant-quota';
-import { completeLoginWithMfa, recordLoginLog, DeviceInfo } from '../auth.service';
+import { completeLoginWithMfa, recordLoginLog, type DeviceInfo } from '../auth.service';
 import { provisionUserRoles } from '../authority-write.service';
 import { resolveGrantableDefaultRoleIds, userHasPlatformSuperRole } from '../role-grant';
 import { syncUserDynamicMembershipsSafe } from '../user-group-rules.service';
 import { isDirectoryProviderType, ensureDirectoryProvider, prepareDirectoryClient, mapDirectoryProfile, searchDirectoryEntries } from './directory';
 import { getEnterpriseLoginProvider, getUsableProvider } from './discovery';
 import { normalizeMapping, readMappedString, OIDC_STATE_TTL, OIDC_STATE_PREFIX, SAML_STATE_TTL, SAML_STATE_PREFIX, SAML_REQUEST_PREFIX, SAML_LOGIN_TICKET_TTL, SAML_LOGIN_TICKET_PREFIX } from './shared';
-import { SAML, ValidateInResponseTo, CacheItem, CacheProvider, Profile } from '@node-saml/node-saml';
+import { SAML, ValidateInResponseTo, type CacheItem, type CacheProvider, type Profile } from '@node-saml/node-saml';
 import { trimTrailingSlash } from '@zenith/shared/core';
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { InvalidCredentialsError, Entry } from 'ldapts';
+import { InvalidCredentialsError, type Entry } from 'ldapts';
 
 /** 企业 SSO 的登录收口：复用 auth.service 的 MFA 决策 + 密码过期检查 + finalizeLogin */
 const completeEnterpriseLogin = completeLoginWithMfa;
@@ -215,7 +215,7 @@ async function loadOidcProfile(provider: typeof tenantIdentityProviders.$inferSe
   throw new HTTPException(400, { message: 'OIDC UserInfo Endpoint 未配置或无法获取用户信息' });
 }
 
-function normalizeExternalProfile(provider: typeof tenantIdentityProviders.$inferSelect, profile: Record<string, unknown>) {
+export function normalizeExternalProfile(provider: typeof tenantIdentityProviders.$inferSelect, profile: Record<string, unknown>) {
   const mapping = normalizeMapping(provider.attributeMapping, provider.type);
   const subject = readMappedString(profile, mapping.subject);
   const fallbackSubject = readMappedString(profile, 'dn');
@@ -444,7 +444,6 @@ export async function syncUserForProvider(provider: typeof tenantIdentityProvide
   return 'created';
 }
 
-
 export async function handleEnterpriseLdapLogin(input: {
   providerId: number;
   tenantCode?: string;
@@ -616,4 +615,3 @@ export async function exchangeEnterpriseSamlTicket(ticket: string) {
   await redis.del(ticketKey);
   return JSON.parse(raw) as SamlLoginTicketPayload;
 }
-

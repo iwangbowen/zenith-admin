@@ -10,9 +10,9 @@ import { pageOffset } from '../../../lib/pagination';
 import { exactTenantCondition, isTenantExpired, resolveManagedTenantId, tenantScope } from '../../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../../lib/where-helpers';
 import { assertDefaultRolesGrantable } from '../role-grant';
-import { ProviderRow, maskSecret, normalizeMapping, SECRET_MASK } from './shared';
-import { QueryOutputOf } from '@zenith/shared/core';
-import { CreateTenantIdentityProviderInput, IdentityProviderType, UpdateTenantIdentityProviderInput, identityProviderContract } from '@zenith/shared/identity';
+import { maskSecret, normalizeMapping, SECRET_MASK, type ProviderRow } from './shared';
+import type { QueryOutputOf } from '@zenith/shared/core';
+import type { CreateTenantIdentityProviderInput, IdentityProviderType, UpdateTenantIdentityProviderInput, identityProviderContract } from '@zenith/shared/identity';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
@@ -74,7 +74,7 @@ const PROVIDER_TENANT_SCOPE_MESSAGE = '无权为其他租户或平台配置身�
  * 管理侧读取：id + 调用者租户作用域，越界一律 404（不暴露存在性）。
  * 公开登录流程请用 `getUsableProvider`（不依赖请求用户）。
  */
-async function getManageableProvider(id: number): Promise<ProviderRow> {
+export async function getManageableProvider(id: number): Promise<ProviderRow> {
   const row = requireRow(await db.query.tenantIdentityProviders.findFirst({
     where: and(eq(tenantIdentityProviders.id, id), tenantScope(tenantIdentityProviders)),
     with: { tenant: { columns: { name: true, code: true, status: true, expireAt: true } } },
@@ -207,4 +207,3 @@ export async function getIdentityProviderBeforeAudit(id: number) {
   });
   return row ? mapIdentityProvider(row) : null;
 }
-

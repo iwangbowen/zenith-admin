@@ -2,5 +2,4 @@
 export { mapIdentityProvider, listIdentityProviders, getIdentityProvider, createIdentityProvider, updateIdentityProvider, deleteIdentityProvider, getIdentityProviderBeforeAudit } from './identity-providers/crud';
 export { discoverEnterpriseIdentityProviders, getUsableDirectoryProvider } from './identity-providers/discovery';
 export { mapDirectoryProfile, searchDirectoryEntries, testIdentityProviderConnection, searchIdentityProviderUsers, syncIdentityProviderUsers } from './identity-providers/directory';
-export { generateEnterpriseAuthUrl, findOrCreateUserForProvider, syncUserForProvider, handleEnterpriseLdapLogin, handleEnterpriseOidcCallback, handleEnterpriseSamlAcs } from './identity-providers/enterprise';
-export { exchangeEnterpriseSamlTicket } from './identity-providers/shared';
+export { generateEnterpriseAuthUrl, findOrCreateUserForProvider, syncUserForProvider, handleEnterpriseLdapLogin, handleEnterpriseOidcCallback, handleEnterpriseSamlAcs, exchangeEnterpriseSamlTicket } from './identity-providers/enterprise';

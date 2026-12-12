@@ -2,7 +2,7 @@
 import { config } from '../../../config';
 import { tenantIdentityProviders } from '../../../db/schema';
 import { SECRET_PLACEHOLDER } from '@zenith/shared/core';
-import { IdentityProviderAttributeMapping, IdentityProviderType } from '@zenith/shared/identity';
+import type { IdentityProviderAttributeMapping, IdentityProviderType } from '@zenith/shared/identity';
 
 /** 凭据字段的展示 / 「未修改」哨兵：`@zenith/shared/core` 的统一占位 */
 export const SECRET_MASK = SECRET_PLACEHOLDER;

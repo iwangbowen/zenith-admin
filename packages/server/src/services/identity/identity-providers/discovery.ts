@@ -5,7 +5,7 @@ import { requireRow } from '../../../lib/db-assert';
 import { exactTenantCondition, isTenantActive, isTenantExpired } from '../../../lib/tenant';
 import { getManageableProvider } from './crud';
 import { ensureDirectoryProvider } from './directory';
-import { ProviderRow } from './shared';
+import type { ProviderRow } from './shared';
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
@@ -70,4 +70,3 @@ export async function getUsableDirectoryProvider(id: number, tenantId: number | 
   ensureDirectoryProvider(provider);
   return provider;
 }
-

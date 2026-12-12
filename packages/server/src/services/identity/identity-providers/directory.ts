@@ -2,14 +2,14 @@
 import { db } from '../../../db';
 import { identityProviderSyncLogs, tenantIdentityProviders } from '../../../db/schema';
 import { getManageableUsableProvider } from './discovery';
-import { getErrorMessage, syncUserForProvider } from './enterprise';
+import { getErrorMessage, normalizeExternalProfile, syncUserForProvider } from './enterprise';
 import { normalizeMapping, readMappedString, DEFAULT_LDAP_USER_FILTER, DEFAULT_LDAP_USER_SEARCH_FILTER, DEFAULT_LDAP_SYNC_FILTER } from './shared';
-import { IdentityProviderConnectionTestResult, IdentityProviderSyncResult, IdentityProviderType, LdapDirectoryUser } from '@zenith/shared/identity';
+import type { IdentityProviderConnectionTestResult, IdentityProviderSyncResult, IdentityProviderType, LdapDirectoryUser } from '@zenith/shared/identity';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { Client, Entry } from 'ldapts';
+import { Client, type Entry } from 'ldapts';
 
-function isDirectoryProviderType(type: IdentityProviderType): type is 'ldap' | 'ad' {
+export function isDirectoryProviderType(type: IdentityProviderType): type is 'ldap' | 'ad' {
   return type === 'ldap' || type === 'ad';
 }
 
@@ -29,7 +29,7 @@ function createDirectoryClient(provider: typeof tenantIdentityProviders.$inferSe
   });
 }
 
-async function prepareDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Promise<Client> {
+export async function prepareDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Promise<Client> {
   const client = createDirectoryClient(provider);
   if (provider.ldapStartTls) {
     await client.startTLS({ rejectUnauthorized: !provider.ldapSkipTlsVerify });
@@ -161,7 +161,6 @@ export async function searchDirectoryEntries(
   });
 }
 
-
 export async function testIdentityProviderConnection(id: number): Promise<IdentityProviderConnectionTestResult> {
   const provider = await getManageableUsableProvider(id);
   ensureDirectoryProvider(provider);
@@ -262,5 +261,3 @@ export async function syncIdentityProviderUsers(
     return { logId: log.id, status: 'failed', ...stats, message };
   }
 }
-
-
