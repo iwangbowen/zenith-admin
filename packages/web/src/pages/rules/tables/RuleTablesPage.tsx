@@ -57,8 +57,6 @@ const { Text } = Typography;
 
 const sample = JSON.stringify;
 
-
-
 export default function RuleTablesPage() {
   const { hasPermission } = usePermission();
   const canEdit = hasPermission('rule:table:update');
