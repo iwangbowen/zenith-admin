@@ -1,6 +1,7 @@
 /** CMS 静态刷新与整站构建（原 cms-static.service.ts）。 */
 import { db } from '../../../db';
-import { cmsChannels, cmsContents, cmsContentTags, CmsSiteRow, CmsChannelRow } from '../../../db/schema';
+import { cmsChannels, cmsContents, cmsContentTags } from '../../../db/schema';
+import type { CmsSiteRow, CmsChannelRow } from '../../../db/schema';
 import logger from '../../../lib/logger';
 import { TaskCancelledError } from '../../../lib/task-center';
 import { runCmsBuildBatch } from '../cms-build-concurrency';
@@ -15,10 +16,11 @@ import { resolveCmsSiteOpsSettings } from '../cms-site-settings';
 import { cmsStaticTargetKey, isCmsStaticTargetCompleted } from '../cms-static-build-plan';
 import { generateSitemapXml, buildRobotsTxt } from './sitemap';
 import { writeStaticFile, deleteStaticFile, buildWriteCollector, targetWriteCollector, pruneOrphanStaticFiles } from './storage';
-import { CmsContentPublishSnapshot, CmsStaticMode } from '@zenith/shared/cms';
+import type { CmsContentPublishSnapshot, CmsStaticMode } from '@zenith/shared/cms';
 import { eq, and, gt, inArray, isNull, or, asc, sql } from 'drizzle-orm';
 
-export const MAX_LIST_PAGES = 50;
+// ─── 增量静态化 ───────────────────────────────────────────────────────────────
+const MAX_LIST_PAGES = 50;
 
 /**
  * 栏目实际生效的静态化模式：栏目 `inherit` 时跟随站点，否则覆盖站点设置。
@@ -40,7 +42,7 @@ export function isChannelDynamic(
 }
 
 /** 站点「发布内容时重建列表页数上限」（0 = 不限制） */
-export function listPageCap(site: Pick<CmsSiteRow, 'settings'>): number {
+function listPageCap(site: Pick<CmsSiteRow, 'settings'>): number {
   const cap = resolveCmsSiteOpsSettings(site.settings).maxPageOnContentPublish;
   return cap > 0 ? Math.min(cap, MAX_LIST_PAGES) : MAX_LIST_PAGES;
 }
@@ -73,7 +75,7 @@ export async function refreshHomeStatic(site: CmsSiteRow): Promise<boolean> {
  * 重新生成栏目的全部分页列表（超出的旧分页文件删除）。
  * `pageCap` 用于站点「发布内容时重建列表页数上限」，仅限制本次重建的页数，不影响历史分页清理。
  */
-export async function regenerateChannelPages(
+async function regenerateChannelPages(
   site: CmsSiteRow,
   channel: CmsChannelRow,
   pageCap = MAX_LIST_PAGES,
@@ -319,7 +321,7 @@ export async function buildSiteStatic(
   return buildWriteCollector.run(written, () => buildSiteStaticInner(siteId, written, onProgress, options));
 }
 
-export async function buildSiteStaticInner(
+async function buildSiteStaticInner(
   siteId: number,
   written: Set<string>,
   onProgress?: (p: FullBuildProgress) => Promise<boolean | void>,

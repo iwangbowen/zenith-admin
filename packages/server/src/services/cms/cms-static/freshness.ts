@@ -1,7 +1,8 @@
 /** CMS 静态产物时效判定与混合回写安全（原 cms-static.service.ts）。 */
 import fs from 'node:fs/promises';
 import { db } from '../../../db';
-import { cmsAds, cmsAdSlots, cmsChannels, cmsContents, cmsInteractions, cmsPages, cmsContentChannels, cmsContentTombstones, cmsWidgets, cmsTags, cmsSites, cmsPublishArtifacts, asyncTasks, CmsSiteRow } from '../../../db/schema';
+import { cmsAds, cmsAdSlots, cmsChannels, cmsContents, cmsInteractions, cmsPages, cmsContentChannels, cmsContentTombstones, cmsWidgets, cmsTags, cmsSites, cmsPublishArtifacts, asyncTasks } from '../../../db/schema';
+import type { CmsSiteRow } from '../../../db/schema';
 import { TaskCancelledError } from '../../../lib/task-center';
 import { getEffectivelyEnabledCmsChannelIds } from '../cms-channel-visibility.service';
 import { assertAllCmsSiteChannelsAccess } from '../cms-channels.service';
@@ -19,7 +20,11 @@ export async function ensureCmsStaticBuildAccess(siteId: number): Promise<CmsSit
   return resolveEffectiveCmsSiteRow(siteId);
 }
 
-
+/**
+ * Check the database owner of a static path before serving a stale artifact.
+ * A publish worker may be delayed or failed, so disk presence alone is not a
+ * public-visibility decision.
+ */
 export async function isCmsStaticArtifactCurrent(siteId: number, siteCode: string, relPath: string): Promise<boolean> {
   const pathKey = relPath.replace(/^\/+|\/+$/g, '').replace(/^index\.html$/i, '');
   const effectiveSite = await resolveEffectiveCmsSiteRow(siteId).catch(() => null);
@@ -260,5 +265,3 @@ export async function assertCmsHybridWriteSafe(siteId: number, startedAt: Date):
     });
   }
 }
-
-/** 原子写入：先写临时文件再 rename，避免读到半个页面 */

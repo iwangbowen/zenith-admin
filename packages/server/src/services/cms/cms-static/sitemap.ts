@@ -1,15 +1,18 @@
 /** CMS sitemap/robots 生成（原 cms-static.service.ts）。 */
 import { db } from '../../../db';
-import { cmsChannels, cmsContents, cmsContentTags, CmsSiteRow } from '../../../db/schema';
+import { cmsChannels, cmsContents, cmsContentTags } from '../../../db/schema';
+import type { CmsSiteRow } from '../../../db/schema';
 import { formatIso8601 } from '../../../lib/datetime';
 import { getEffectivelyEnabledCmsChannelIds } from '../cms-channel-visibility.service';
 import { cmsGenerationNow } from '../cms-generation-context';
 import { channelUrl, contentUrl, tagUrl, customPageUrl, siteOrigin, listSiteTags } from '../cms-render.service';
 import { buildCmsSitemapDocument } from '../cms-sitemap';
-import { CmsUrlChannel } from '../cms-urls';
+import type { CmsUrlChannel } from '../cms-urls';
 import { eq, and, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 
+// ─── sitemap / robots ─────────────────────────────────────────────────────────
+/** 生成站点 sitemap.xml 或分片（首页 + 栏目首屏 + 已发布内容）。 */
 export async function generateSitemapXml(site: CmsSiteRow, part?: number): Promise<string> {
   const origin = siteOrigin(site) ?? '';
   const entries: { loc: string; lastmod: string | null; priority: string }[] = [];
@@ -98,5 +101,3 @@ export function buildRobotsTxt(site: CmsSiteRow): string {
     '',
   ].join('\n');
 }
-
-// ─── 增量静态化 ───────────────────────────────────────────────────────────────
