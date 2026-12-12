@@ -134,7 +134,7 @@
     "packages/web/src/pages/report/widgets/WidgetRenderer.tsx": 1026,
     "packages/web/src/pages/rules/tables/RuleTablesPage.tsx": 1115,
     "packages/web/src/pages/system/announcements/AnnouncementsPage.tsx": 791,
-    "packages/web/src/pages/system/app-releases/AppReleasesPage.tsx": 999,
+    "packages/web/src/pages/system/app-releases/AppReleasesPage.tsx": 624,
     "packages/web/src/pages/system/cache/CacheManagePage.tsx": 753,
     "packages/web/src/pages/system/db-admin/DbAdminPage.tsx": 1567,
     "packages/web/src/pages/system/db-admin/SqlConsole.tsx": 734,
