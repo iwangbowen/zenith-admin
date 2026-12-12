@@ -7,6 +7,7 @@ import { type CreatePaymentResult } from '@zenith/shared/payment';
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
 
+// ─── 支付链接/收款码 ─────────────────────────────────────────────────────────
 export const paymentLinkStatusEnum = pgEnum('payment_link_status', ['active', 'disabled', 'expired']);
 
 export const paymentLinks = pgTable('payment_links', {
@@ -96,5 +97,3 @@ export const paymentCashierSessions = pgTable('payment_cashier_sessions', {
 export type PaymentCashierSessionRow = typeof paymentCashierSessions.$inferSelect;
 
 export type NewPaymentCashierSession = typeof paymentCashierSessions.$inferInsert;
-
-// ─── 风控限额规则 ─────────────────────────────────────────────────────────────

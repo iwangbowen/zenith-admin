@@ -6,6 +6,7 @@ import { paymentChannelEnum, paymentMethodEnum, paymentChannelAccounts, paymentC
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, text, index } from 'drizzle-orm/pg-core';
 
+// ─── 支付应用（开放平台客户端的一对一支付路由画像）────────────────────────────
 export const paymentApps = pgTable('payment_apps', {
   id: idColumn(),
   name: varchar({ length: 64 }).notNull(),
@@ -198,6 +199,3 @@ export const paymentDisputeReplies = pgTable('payment_dispute_replies', {
 export type PaymentDisputeReplyRow = typeof paymentDisputeReplies.$inferSelect;
 
 export type NewPaymentDisputeReply = typeof paymentDisputeReplies.$inferInsert;
-
-// ─── 最终资金内核：不可变双分录、资金预占与结算逐笔归属 ───────────────────────
-

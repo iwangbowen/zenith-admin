@@ -116,5 +116,3 @@ export const paymentChannelCredentialVersions = pgTable('payment_channel_credent
   tenantId: tenantIdColumn('restrict'),
   createdAt: timestamptz().defaultNow().notNull(),
 }, (t) => [unique('payment_channel_credential_versions_config_version_uq').on(t.channelConfigId, t.version)]);
-
-/** 一笔业务应收只允许有一个支付单。渠道流水、凭据和支付参数归属尝试。 */

@@ -8,6 +8,7 @@ import { PAYMENT_LEDGER_ACCOUNT_CODES } from '@zenith/shared/payment';
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, bigint, unique, uniqueIndex, index, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
+// ─── 最终资金内核：不可变双分录、资金预占与结算逐笔归属 ───────────────────────
 export const paymentLedgerAccountCodeEnum = pgEnum('payment_ledger_account_code', PAYMENT_LEDGER_ACCOUNT_CODES);
 
 export const paymentLedgerNormalBalanceEnum = pgEnum('payment_ledger_normal_balance', ['debit', 'credit']);
@@ -154,4 +155,3 @@ export type NewPaymentSettlementItem = typeof paymentSettlementItems.$inferInser
 
 // ─── 关系声明（Drizzle Relational Query API）──────────────────────────────────
 // 声明后可使用 db.query.xxx.findMany({ with: { ... } }) 进行关联查询
-

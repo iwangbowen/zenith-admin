@@ -4,6 +4,7 @@ import { auditColumns, tenantIdColumn } from '../core';
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, index } from 'drizzle-orm/pg-core';
 
+// ─── 分账接收方 + 分账单 ─────────────────────────────────────────────────────
 export const paymentSharingReceiverTypeEnum = pgEnum('payment_sharing_receiver_type', ['merchant', 'personal']);
 
 export const paymentSharingOrderStatusEnum = pgEnum('payment_sharing_order_status', ['pending', 'processing', 'success', 'failed', 'reversed']);
@@ -80,5 +81,3 @@ export const paymentSharingReversals = pgTable('payment_sharing_reversals', {
 export type PaymentSharingReversalRow = typeof paymentSharingReversals.$inferSelect;
 
 export type NewPaymentSharingReversal = typeof paymentSharingReversals.$inferInsert;
-
-// ─── 支付链接/收款码 ─────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { PAYMENT_EXCEPTION_STATUSES, type CreatePaymentResult, type PaymentDeduc
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, boolean, unique, uniqueIndex, text, index, jsonb, check, uuid } from 'drizzle-orm/pg-core';
 
+/** 一笔业务应收只允许有一个支付单。渠道流水、凭据和支付参数归属尝试。 */
 export const paymentIntents = pgTable('payment_intents', {
   id: idColumn(),
   paymentNo: uuid().defaultRandom().notNull().unique('payment_intents_payment_no_uq'),
@@ -242,5 +243,3 @@ export const paymentExceptionActions = pgTable('payment_exception_actions', {
   tenantId: tenantIdColumn('restrict'),
   createdAt: timestamptz().defaultNow().notNull(),
 }, (t) => [index('payment_exception_actions_parent_idx').on(t.exceptionId, t.id)]);
-
-// ─── 手续费/费率规则 ─────────────────────────────────────────────────────────

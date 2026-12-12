@@ -7,6 +7,7 @@ import { paymentFundReservations } from './ledger';
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, unique, uniqueIndex, index, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
+// ─── 预授权（资金冻结/解冻/转支付：押金类场景）───────────────────────────────
 export const paymentPreauthStatusEnum = pgEnum('payment_preauth_status', ['pending', 'unknown', 'frozen', 'captured', 'released', 'failed']);
 
 export const paymentPreauthOperationEnum = pgEnum('payment_preauth_operation', ['freeze', 'capture', 'release']);
@@ -109,5 +110,3 @@ export const paymentTransfers = pgTable('payment_transfers', {
 export type PaymentTransferRow = typeof paymentTransfers.$inferSelect;
 
 export type NewPaymentTransfer = typeof paymentTransfers.$inferInsert;
-
-// ─── 支付应用（开放平台客户端的一对一支付路由画像）────────────────────────────

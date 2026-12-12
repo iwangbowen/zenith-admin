@@ -6,6 +6,7 @@ import { paymentChannelEnum } from './channels';
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, uniqueIndex, index, jsonb } from 'drizzle-orm/pg-core';
 
+// ─── 风控限额规则 ─────────────────────────────────────────────────────────────
 export const paymentRiskScopeEnum = pgEnum('payment_risk_scope', ['global', 'channel', 'bizType']);
 
 /** 命中动作：block=直接拦截下单；review=落单挂起进入人工审核队列 */
@@ -106,5 +107,3 @@ export const paymentRiskReviews = pgTable('payment_risk_reviews', {
 export type PaymentRiskReviewRow = typeof paymentRiskReviews.$inferSelect;
 
 export type NewPaymentRiskReview = typeof paymentRiskReviews.$inferInsert;
-
-// ─── 预授权（资金冻结/解冻/转支付：押金类场景）───────────────────────────────

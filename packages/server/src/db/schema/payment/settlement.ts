@@ -7,6 +7,7 @@ import { PAYMENT_SETTLEMENT_STATUSES } from '@zenith/shared/payment';
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar, pgEnum, integer, index, check } from 'drizzle-orm/pg-core';
 
+// ─── 手续费/费率规则 ─────────────────────────────────────────────────────────
 export const paymentFeeRules = pgTable('payment_fee_rules', {
   id: idColumn(),
   name: varchar({ length: 64 }).notNull(),
@@ -71,5 +72,3 @@ export const paymentSettlementBatches = pgTable('payment_settlement_batches', {
 export type PaymentSettlementBatchRow = typeof paymentSettlementBatches.$inferSelect;
 
 export type NewPaymentSettlementBatch = typeof paymentSettlementBatches.$inferInsert;
-
-// ─── 分账接收方 + 分账单 ─────────────────────────────────────────────────────
