@@ -1,8 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- 类型/常量/助手与 Field 组件同文件（无缓存副作用） */
 import type { ReactNode } from 'react';
 import { InputNumber, Space, Typography } from '@douyinfe/semi-ui';
-import { createUniver } from '@univerjs/presets';
-import type { IWorkbookData } from '@univerjs/presets';
+import type { createUniver, IWorkbookData } from '@univerjs/presets';
 import { REPORT_FIELD_TYPE_OPTIONS, type ReportDataset, type ReportDatasetParam, type ReportPrintDatasetBinding, type ReportPrintPageConfig, type ReportPrintSheet } from '@zenith/shared/report';
 
 /** 打印设计器的类型、页面配置常量与参数归一化助手（原 PrintDesignerPage.tsx 内嵌）。 */

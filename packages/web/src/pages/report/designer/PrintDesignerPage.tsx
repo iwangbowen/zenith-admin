@@ -37,11 +37,11 @@ import type { ReportDatasetParam, ReportFieldType, ReportPrintContent, ReportPri
 import { useDictItems } from '@/hooks/useDictItems';
 import { apiQueryOptions } from '@/lib/contract-query';
 import {
-  AGGREGATIONS, CROSSTAB_AGGREGATE_OPTIONS, DEFAULT_MARGIN, DEFAULT_PAGE_CONFIG, EditableSheetSnapshot, EditableWorkbookSnapshot,
+  AGGREGATIONS, CROSSTAB_AGGREGATE_OPTIONS, DEFAULT_MARGIN, DEFAULT_PAGE_CONFIG,
   EMPTY_DATASETS, Field, normalizePageConfig, normalizeParams, PAPER_OPTIONS, PARAM_TYPE_OPTIONS,
-  PanelKey, RangeInputs, UniverBundle,
+  RangeInputs,
+  type EditableSheetSnapshot, type EditableWorkbookSnapshot, type PanelKey, type UniverBundle,
 } from './print-designer-helpers';
-
 
 export default function PrintDesignerPage() {
   const { options: statusOptions } = useDictItems('common_status');
