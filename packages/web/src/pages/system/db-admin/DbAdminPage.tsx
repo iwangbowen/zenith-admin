@@ -100,65 +100,26 @@ import {
   DB_ADMIN_FILTER_OPERATOR_LABELS,
   parseDbAdminColumnFilter,
   parseDbAdminFilterRange,
-  type DbAdminColumn as DbAdminColumnInfo,
-  type DbAdminForeignKey as DbAdminForeignKeyInfo,
-  type DbAdminIndex as DbAdminIndexInfo,
-  type DbAdminQueryHistoryItem,
   type DbAdminSqlExportMode,
-  type DbAdminTableItem,
-  type DbAdminTableStructure,
 } from '@zenith/shared/ops';
+import {
+  ColumnInfo, EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem, IndexInfo,
+  lazyPanelFallback, MonacoEditor, SYSTEM_SCHEMAS, SYSTEM_TABLES,
+  TableItem, TableStructure, tableSecondary, VALID_TABS,
+} from './db-admin-helpers';
 import './db-admin.css';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { request } from '@/utils/request';
 
-const ErDiagram = lazy(() => import('./ErDiagram').then((module) => ({
-  default: module.ErDiagram,
-})));
-const MonacoEditor = lazy(() => import('@/lib/monaco-editor'));
+// SqlConsole 为 forwardRef 组件，懒加载类型需保留在本地定义（helpers 导出会触发 TS4023 未命名 props 类型）
 const SqlConsole = lazy(() => import('./SqlConsole').then((module) => ({
   default: module.SqlConsole,
 })));
-const lazyPanelFallback = (
-  <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    <Spin />
-  </div>
-);
+
 
 const { Title, Text } = Typography;
 
 
-type TableItem = DbAdminTableItem;
-type ColumnInfo = DbAdminColumnInfo;
-type IndexInfo = DbAdminIndexInfo;
-type ForeignKeyInfo = DbAdminForeignKeyInfo;
-type TableStructure = DbAdminTableStructure;
-type HistoryItem = DbAdminQueryHistoryItem;
-
-const SYSTEM_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
-const SYSTEM_TABLES = new Set([
-  'public.db_admin_query_history',
-  'public.audit_logs',
-  'public.__drizzle_migrations',
-]);
-const EMPTY_TABLES: TableItem[] = [];
-
-const VALID_TABS = new Set(['overview', 'browse', 'objects', 'console', 'ops', 'backups', 'history', 'er']);
-
-/** 侧边栏表条目的行数文案：视图没有可用的统计值，不展示 */
-function tableRowText(t: TableItem): string | null {
-  if (t.kind === 'view') return null;
-  if (t.kind === 'matview' && t.rowEstimate <= 0) return null;
-  return `约 ${t.rowEstimate.toLocaleString()} 行`;
-}
-
-/** 侧边栏表条目的副标题：schema / 类型 / 行数估算 / 体积 */
-function tableSecondary(t: TableItem, includeSchema = false): string {
-  const kindLabel = t.kind === 'view' ? '视图' : t.kind === 'matview' ? '物化视图' : null;
-  return [includeSchema ? t.schema : null, kindLabel, tableRowText(t), t.sizeText]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
