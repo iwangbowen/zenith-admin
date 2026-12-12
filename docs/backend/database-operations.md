@@ -76,7 +76,7 @@ db.query.xxxs.findMany({
 
 ## 关联查询优先使用 RQB
 
-`db` 实例传入了完整 `schema`，关联统一声明在 `packages/server/src/db/schema/relations.ts`。有关联数据时优先使用 RQB：
+`db` 实例传入了完整 `schema`，关联统一声明在 `packages/server/src/db/schema/relations.ts`（单一 barrel，定义按来源文件拆在 `relations/` 子目录）。有关联数据时优先使用 RQB：
 
 ```ts
 const row = await db.query.workflowDefinitions.findFirst({
@@ -87,7 +87,7 @@ const row = await db.query.workflowDefinitions.findFirst({
 });
 ```
 
-若缺少关联，在 `relations.ts` 中补充 `xxxRelations`，不要因为缺关联而退回手写 JOIN。
+若缺少关联，在 `relations/` 下对应来源文件中补充 `xxxRelations`，不要因为缺关联而退回手写 JOIN。
 
 ## 大列表的列投影
 

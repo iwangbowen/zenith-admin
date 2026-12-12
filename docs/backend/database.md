@@ -166,9 +166,9 @@ import { users, roles } from '../db/schema';
 | `short-link.ts` / `marketing.ts` | 运营 | 短链、点击统计与营销活动 |
 | `event-outbox.ts` / `numbering.ts` | 公共服务 | 领域事件、消费者投递、编号规则及其版本 |
 | `common.ts` | 公共枚举 | 无表，提供 `statusEnum` 等跨域共享枚举 |
-| `relations.ts` | 关联关系 | 无表，统一声明全部 `xxxRelations` |
+| `relations.ts` / `relations/<域>.ts` | 关联关系 | 无表，统一声明全部 `xxxRelations`（`relations.ts` 为单一 barrel，定义按表来源文件拆在 `relations/` 子目录） |
 
-新增表时在对应域文件声明 `pgTable`，关联写进 `relations.ts`，新建域文件时同步 `src/db/schema.ts` re-export。
+新增表时在对应域文件声明 `pgTable`，关联写进 `relations/` 下对应来源文件，新建域文件时同步 `src/db/schema.ts` re-export。
 
 ### 通用审计字段（`created_by` / `updated_by`）
 
