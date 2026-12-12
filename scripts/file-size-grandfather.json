@@ -164,7 +164,7 @@
     "packages/web/src/pages/workflow/designer/WorkflowDesignerPage.tsx": 1192,
     "packages/web/src/pages/workflow/forms/WorkflowFormInlineEditor.tsx": 932,
     "packages/web/src/pages/workflow/instances/MyApplicationsPage.tsx": 869,
-    "packages/web/src/pages/workflow/monitor/WorkflowEngineDiagnosticsView.tsx": 1210,
+    "packages/web/src/pages/workflow/monitor/WorkflowEngineDiagnosticsView.tsx": 737,
     "packages/web/src/pages/workflow/monitor/WorkflowJobsView.tsx": 988,
     "packages/web/src/pages/workflow/monitor/WorkflowMonitorPage.tsx": 900,
     "packages/web/src/providers/AuthProvider.tsx": 603,
