@@ -19,4 +19,3 @@ export function protectedSuperRoleId(user: User | null) {
 export function isPlatformSuperUser(user: Pick<User, 'roles' | 'tenantId'>) {
   return (user.tenantId ?? null) === null && user.roles.some((r) => r.code === 'super_admin');
 }
-
