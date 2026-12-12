@@ -47,7 +47,6 @@ const DEFAULT_ROW_HEIGHT = 32;
 const LOAD_MORE_THRESHOLD = 40;
 const DEFAULT_COL_WIDTH = 140;
 
-
 // ─── 主组件 ───────────────────────────────────────────────────────────────────
 
 export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataGrid(props, ref) {
