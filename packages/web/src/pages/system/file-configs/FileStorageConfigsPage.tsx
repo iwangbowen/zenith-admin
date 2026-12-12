@@ -50,7 +50,6 @@ type UploadCorsEditorSession = {
   probeInput: NonNullable<ReturnType<typeof uploadCorsProbeInput>>;
 };
 
-
 export default function FileStorageConfigsPage() {
   const { hasPermission } = usePermission();
   const canCreateConfig = hasPermission('system:file:config:create');
