@@ -100,7 +100,6 @@ import { ErrorDetailDrawer, type GroupHandleForm } from './frontend-errors/Error
 
 const { Text, Title, Paragraph } = Typography;
 
-
 interface IssueFilters {
   status?: ErrorStatus;
   errorType?: FrontendErrorType;
@@ -108,7 +107,6 @@ interface IssueFilters {
   keyword: string;
   environment?: AnalyticsEnvironment;
 }
-
 
 interface SourceMapUploadForm {
   release: string;
@@ -128,7 +126,6 @@ const defaultSourceMapUpload: SourceMapUploadForm = {
   fileName: '',
   content: '',
 };
-
 
 export default function FrontendErrorsPage() {
   const palette = useChartPalette();
@@ -839,7 +836,6 @@ export default function FrontendErrorsPage() {
           ) : <Empty description="需要告警查看权限查看告警历史" />}
         </TabPane>
       </Tabs>
-
 
       <ErrorDetailDrawer visible={detailVisible} onClose={() => setDetailVisible(false)} detail={detail} loading={detailQuery.isFetching} showSymbolicated={showSymbolicated} onShowSymbolicatedChange={setShowSymbolicated} activeStack={activeStack} trendSpec={detailTrendSpec} canManage={canManageError} groupForm={groupForm} onGroupFormChange={setGroupForm} adminOptions={adminOptions} saving={updateGroupMutation.isPending} onSave={saveGroupHandle} />
 
