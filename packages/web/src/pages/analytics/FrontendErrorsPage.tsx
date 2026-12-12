@@ -2,7 +2,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -13,19 +13,14 @@ import {
   Tag,
   Button,
   Input,
-  TextArea,
   Select,
   Modal,
   Form,
   Toast,
-  SideSheet,
   Descriptions,
-  Switch,
   SplitButtonGroup,
   Dropdown,
   Upload,
-  Collapse,
-  Timeline,
   Empty,
   Space,
 } from '@douyinfe/semi-ui';
@@ -56,7 +51,7 @@ import {
   errorAlertRuleColumns,
   type ErrorAlertRuleValues,
 } from '@/components/error-tracking';
-import type { ErrorAlertLog, ErrorAlertRule, ErrorBreadcrumb, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, FrontendErrorType, SourceMapItem, AnalyticsEnvironment } from '@zenith/shared/analytics';
+import type { ErrorAlertLog, ErrorAlertRule, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, FrontendErrorType, SourceMapItem, AnalyticsEnvironment } from '@zenith/shared/analytics';
 import {
   ANALYTICS_ENVIRONMENT_OPTIONS,
   ERROR_LEVEL_LABELS,
@@ -100,10 +95,11 @@ import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort }
 import { toUserOptions } from '@/hooks/queries/users';
 import { formatBytes } from '@zenith/shared/core';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
+import { BreadcrumbTimeline, CHART_COLORS, ReplayJumpButton, TraceJumpButton } from './frontend-errors/shared';
+import { ErrorDetailDrawer, type GroupHandleForm } from './frontend-errors/ErrorDetailDrawer';
 
 const { Text, Title, Paragraph } = Typography;
 
-const CHART_COLORS = ['#f93920', '#ff8800', '#f5b70a', '#6a5af9', '#00b42a', '#14c9c9', '#8a38f5'];
 
 interface IssueFilters {
   status?: ErrorStatus;
@@ -113,12 +109,6 @@ interface IssueFilters {
   environment?: AnalyticsEnvironment;
 }
 
-interface GroupHandleForm {
-  status: ErrorStatus;
-  level: ErrorLevel;
-  assigneeId: number | null;
-  note: string;
-}
 
 interface SourceMapUploadForm {
   release: string;
@@ -139,88 +129,6 @@ const defaultSourceMapUpload: SourceMapUploadForm = {
   content: '',
 };
 
-function toNumberOrNull(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
-  const next = Number(value);
-  return Number.isFinite(next) ? next : null;
-}
-
-function SmallDistribution({ data }: { readonly data: { name: string; value: number }[] }) {
-  const palette = useChartPalette();
-  if (data.length === 0) return <Empty title="暂无分布数据" style={{ padding: 16 }} />;
-  const spec = makeBarSpec({
-    data,
-    xField: 'name',
-    series: [{ field: 'value', name: '次数', color: palette.primary }],
-    palette,
-    horizontal: true,
-    categoryAxisWidth: 90,
-    showLabel: true,
-    tooltip: { value: (v) => `${v} 次` },
-  });
-  return <BarChart {...spec} options={chartOptions} height={Math.max(140, data.length * 34)} />;
-}
-
-function BreadcrumbTimeline({ breadcrumbs }: { readonly breadcrumbs: ErrorBreadcrumb[] | null }) {
-  if (!breadcrumbs || breadcrumbs.length === 0) return <Empty title="暂无用户行为轨迹" style={{ padding: 16 }} />;
-  return (
-    <Timeline style={{ paddingLeft: 4 }}>
-      {breadcrumbs.map((item, index) => (
-        <Timeline.Item key={`${item.timestamp}-${index}`} time={formatDateTime(item.timestamp)} type={item.level === 'error' || item.level === 'fatal' ? 'error' : 'default'}>
-          <Space spacing={6} wrap>
-            <Tag color="blue" size="small">{item.type}</Tag>
-            <Text>{item.message}</Text>
-          </Space>
-          {item.data && <JsonBlock maxHeight={140} value={item.data} />}
-        </Timeline.Item>
-      ))}
-    </Timeline>
-  );
-}
-
-/** 从事件提取服务端业务关联 ID。 */
-function extractCorrelationId(event: Pick<ErrorEvent, 'correlationId'>): string | null {
-  return event.correlationId && event.correlationId.length >= 8 ? event.correlationId : null;
-}
-
-/** 「查看服务端链路 / 服务端异常」跳转按钮（事件携带业务关联 ID 时展示；两边各按权限门控） */
-function TraceJumpButton({ event }: Readonly<{ event: Pick<ErrorEvent, 'correlationId'> }>) {
-  const navigate = useNavigate();
-  const { hasPermission } = usePermission();
-  const correlationId = extractCorrelationId(event);
-  if (!correlationId) return null;
-  return (
-    <>
-      {hasPermission('system:trace:view') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => navigate(`/system/trace?correlationId=${encodeURIComponent(correlationId)}`)}>
-          查看服务端链路
-        </Button>
-      )}
-      {hasPermission('system:exception-log:list') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => navigate(`/system/exception-logs?tab=events&correlationId=${encodeURIComponent(correlationId)}`)}>
-          查看服务端异常
-        </Button>
-      )}
-    </>
-  );
-}
-
-/** 「查看会话回放」跳转按钮（事件携带 replayId 时展示） */
-function ReplayJumpButton({ replayId }: Readonly<{ replayId: string | null }>) {
-  const navigate = useNavigate();
-  const { hasPermission } = usePermission();
-  if (!replayId || !hasPermission('monitor:replay:list')) return null;
-  return (
-    <Button
-      size="small"
-      theme="borderless"
-      type="primary"
-      onClick={() => navigate(`/analytics/replays?replay=${encodeURIComponent(replayId)}`)}
-    >
-      查看会话回放
-    </Button>
-  );
-}
 
 export default function FrontendErrorsPage() {
   const palette = useChartPalette();
@@ -932,127 +840,8 @@ export default function FrontendErrorsPage() {
         </TabPane>
       </Tabs>
 
-      <SideSheet
-        title={detail ? `Issue #${detail.group.id}` : '错误详情'}
-        visible={detailVisible}
-        onCancel={() => setDetailVisible(false)}
-        width={720}
-        className="zx-flat-panels"
-      >
-        {detail && !detailQuery.isFetching ? (
-          <Space vertical align="start" style={{ width: '100%' }}>
-            <Space wrap>
-              <TypeTag type={detail.group.errorType} />
-              <LevelTag level={detail.group.level} />
-              <StatusTag status={detail.group.status} />
-              <Tag color="red">触发 {detail.group.count}</Tag>
-              <Tag color="blue">影响用户 {detail.group.affectedUsers}</Tag>
-            </Space>
 
-            <Card title="错误信息" style={{ width: '100%' }}>
-              <TextBlock maxHeight={160}>{detail.group.message}</TextBlock>
-            </Card>
-
-            <Card
-              title="堆栈"
-              style={{ width: '100%' }}
-              headerExtraContent={detail.symbolicatedStack ? (
-                <Space spacing={8}>
-                  <Text size="small" type="tertiary">{showSymbolicated ? '源码还原' : '原始堆栈'}</Text>
-                  <Switch size="small" checked={showSymbolicated} onChange={setShowSymbolicated} />
-                </Space>
-              ) : null}
-            >
-              <TextBlock>{activeStack}</TextBlock>
-            </Card>
-
-            <Card title="发生趋势" style={{ width: '100%' }}>
-              <div style={{ height: 180 }}>
-                <LineChart {...detailTrendSpec} options={chartOptions} height={180} />
-              </div>
-            </Card>
-
-            <div className="auto-grid" style={{ ['--auto-grid-min' as string]: '260px', ['--auto-grid-cols' as string]: 2, width: '100%' }}>
-              <Card title="浏览器分布"><SmallDistribution data={detail.browsers} /></Card>
-              <Card title="系统分布"><SmallDistribution data={detail.os} /></Card>
-            </div>
-
-            <Card title="处理" style={{ width: '100%' }}>
-              <Form labelPosition="left" labelWidth={90}>
-                <Form.Slot label="状态">
-                  <Select
-                    disabled={!canManageError}
-                    value={groupForm.status}
-                    optionList={statusOptions}
-                    style={{ width: '100%' }}
-                    onChange={(value) => setGroupForm((prev) => ({ ...prev, status: value as ErrorStatus }))}
-                  />
-                </Form.Slot>
-                <Form.Slot label="级别">
-                  <Select
-                    disabled={!canManageError}
-                    value={groupForm.level}
-                    optionList={levelOptions}
-                    style={{ width: '100%' }}
-                    onChange={(value) => setGroupForm((prev) => ({ ...prev, level: value as ErrorLevel }))}
-                  />
-                </Form.Slot>
-                <Form.Slot label="指派">
-                  <Select
-                    disabled={!canManageError}
-                    showClear
-                    filter
-                    placeholder="未指派"
-                    value={groupForm.assigneeId ?? undefined}
-                    optionList={adminOptions}
-                    style={{ width: '100%' }}
-                    onChange={(value) => setGroupForm((prev) => ({ ...prev, assigneeId: toNumberOrNull(value) }))}
-                  />
-                </Form.Slot>
-                <Form.Slot label="备注">
-                  <TextArea
-                    disabled={!canManageError}
-                    autosize={{ minRows: 3, maxRows: 6 }}
-                    maxLength={2000}
-                    value={groupForm.note}
-                    onChange={(value) => setGroupForm((prev) => ({ ...prev, note: value }))}
-                  />
-                </Form.Slot>
-                {canManageError && <Button type="primary" loading={updateGroupMutation.isPending} onClick={() => void saveGroupHandle()}>保存</Button>}
-              </Form>
-            </Card>
-
-            <Card title="最近事件" style={{ width: '100%' }}>
-              {detail.recentEvents.length > 0 ? (
-                <Collapse accordion>
-                  {detail.recentEvents.map((event) => (
-                    <Collapse.Panel
-                      key={event.id}
-                      itemKey={String(event.id)}
-                      header={`${formatDateTime(event.createdAt)} · ${event.browser || '未知浏览器'} · ${event.pageUrl || '未知页面'}`}
-                    >
-                      <Descriptions
-                        align="plain"
-                        data={[
-                          { key: '时间', value: formatDateTime(event.createdAt) },
-                          { key: '浏览器', value: `${event.browser || '未知'} ${event.browserVersion || ''}` },
-                          { key: '系统/设备', value: `${event.os || '未知'} / ${event.deviceType || 'unknown'}` },
-                          { key: '页面', value: event.pageUrl || EMPTY_PLACEHOLDER },
-                          { key: '会话', value: event.sessionId || EMPTY_PLACEHOLDER },
-                        ]}
-                      />
-                      <Title heading={6} style={{ margin: '12px 0 8px' }}>Context <TraceJumpButton event={event} /><ReplayJumpButton replayId={event.replayId} /></Title>
-                      <JsonBlock maxHeight={180} value={event.context} />
-                      <Title heading={6} style={{ margin: '12px 0 8px' }}>Breadcrumbs</Title>
-                      <BreadcrumbTimeline breadcrumbs={event.breadcrumbs} />
-                    </Collapse.Panel>
-                  ))}
-                </Collapse>
-              ) : <Empty title="暂无最近事件" />}
-            </Card>
-          </Space>
-        ) : <Empty title="正在加载错误详情..." />}
-      </SideSheet>
+      <ErrorDetailDrawer visible={detailVisible} onClose={() => setDetailVisible(false)} detail={detail} loading={detailQuery.isFetching} showSymbolicated={showSymbolicated} onShowSymbolicatedChange={setShowSymbolicated} activeStack={activeStack} trendSpec={detailTrendSpec} canManage={canManageError} groupForm={groupForm} onGroupFormChange={setGroupForm} adminOptions={adminOptions} saving={updateGroupMutation.isPending} onSave={saveGroupHandle} />
 
       <AppModal
         title={eventDetail ? `事件 #${eventDetail.id}` : '事件详情'}
