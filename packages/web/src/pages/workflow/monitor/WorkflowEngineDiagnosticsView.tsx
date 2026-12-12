@@ -21,12 +21,10 @@ import { usePermission } from '@/hooks/usePermission';
 import { AUTO_REFRESH_OPTIONS, exportDiagnostics, formatAge, HISTORY_RANGE_OPTIONS, hourLabel, hourTooltip, rawTag, renderJsonBlock, STATUS_RANK, THRESHOLD_OPTIONS, workflowJobTypeLabel, workflowNodeTypeLabel } from './diagnostics-helpers';
 import { ApdexBar, ComponentHealthItem, DeltaChip, FreshnessLabel, GoldenTile, HealthRadial, HistogramBars, IssuesPanel, MicroStat, QueueSaturation, ScoreBreakdown, SectionTitle } from './WorkflowDiagnosticsWidgets';
 
-
 interface Props {
   /** 深链：打开某个实例的运行时诊断抽屉（由 WorkflowMonitorPage 提供） */
   onOpenInstanceDiagnostics?: (instanceId: number) => void;
 }
-
 
 export default function WorkflowEngineDiagnosticsView({ onOpenInstanceDiagnostics }: Props) {
   const palette = useChartPalette();
