@@ -134,7 +134,7 @@
     "packages/web/src/pages/rules/tables/RuleTablesPage.tsx": 1115,
     "packages/web/src/pages/system/announcements/AnnouncementsPage.tsx": 791,
     "packages/web/src/pages/system/cache/CacheManagePage.tsx": 753,
-    "packages/web/src/pages/system/db-admin/DbAdminPage.tsx": 1567,
+    "packages/web/src/pages/system/db-admin/DbAdminPage.tsx": 1525,
     "packages/web/src/pages/system/db-admin/SqlConsole.tsx": 734,
     "packages/web/src/pages/system/dicts/DictsPage.tsx": 639,
     "packages/web/src/pages/system/docker/DockerPage.tsx": 901,
