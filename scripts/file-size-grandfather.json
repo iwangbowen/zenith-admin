@@ -127,7 +127,7 @@
     "packages/web/src/pages/mp/MpMenuPage.tsx": 647,
     "packages/web/src/pages/payment/PaymentLedgerPage.tsx": 862,
     "packages/web/src/pages/payment/PaymentOrdersPage.tsx": 653,
-    "packages/web/src/pages/profile/ProfilePage.tsx": 1038,
+    "packages/web/src/pages/profile/ProfilePage.tsx": 891,
     "packages/web/src/pages/report/ChatBiPage.tsx": 649,
     "packages/web/src/pages/report/DatasetsPage.tsx": 998,
     "packages/web/src/pages/report/designer/PrintDesignerPage.tsx": 1453,
