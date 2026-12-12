@@ -18,6 +18,8 @@ export const CMS_RENDER_RUNTIME_MODULES = new Set([
   'cms-site-inheritance.service', 'cms-site-settings', 'cms-public-settings', 'cms-generation-context', 'cms-generation-read',
   'cms-delivery-markers', 'cms-generation-delivery', 'cms-delivery-state',
   'cms-telemetry-render', 'cms-telemetry-context', 'cms-static.service', 'cms-static-path', 'cms-sitemap', 'cms-build-context',
+  // cms-static.service 已拆为子目录四文件（路径感知条目，见 isCmsRenderRuntimeFile）
+  'cms-static/storage', 'cms-static/freshness', 'cms-static/sitemap', 'cms-static/refresh',
   'cms-access', 'cms-cache.service', 'cms-captcha-adapter.service', 'cms-content-access.service',
   'cms-content-publish-snapshot.service', 'cms-content-revisions.service', 'cms-design-versions.service',
   'cms-form-pattern', 'cms-form-validation', 'cms-friend-link-groups.service', 'cms-generation-storage.service',
@@ -27,7 +29,10 @@ export const CMS_RENDER_RUNTIME_MODULES = new Set([
   'cms-content-collections.service',
 ]);
 export function isCmsRenderRuntimeFile(filename: string): boolean {
-  return /\.(?:ts|tsx|js|mjs)$/.test(filename) && CMS_RENDER_RUNTIME_MODULES.has(filename.replace(/\.(?:ts|tsx|js|mjs)$/, ''));
+  if (!/\.(?:ts|tsx|js|mjs)$/.test(filename)) return false;
+  const rel = filename.replace(/\\/g, '/').replace(/\.(?:ts|tsx|js|mjs)$/, '');
+  // 路径感知条目（cms-static/storage）优先，未命中再按纯文件名匹配（兼容平铺文件）
+  return CMS_RENDER_RUNTIME_MODULES.has(rel) || CMS_RENDER_RUNTIME_MODULES.has(path.posix.basename(rel));
 }
 
 /** Dependencies imported by mixed read/write service files, used only outside frozen rendering. */
@@ -48,13 +53,13 @@ const SHARED_RENDER_MODULES = new Set(['page-image', 'page-block-quality', 'conf
 export function isCmsSharedRenderFile(filename: string): boolean {
   return /\.(?:ts|tsx|js|mjs)$/.test(filename) && SHARED_RENDER_MODULES.has(filename.replace(/\.(?:ts|tsx|js|mjs)$/, ''));
 }
-async function hashTree(hash: ReturnType<typeof createHash>, directory: string, label: string, accept: (name: string) => boolean = () => true): Promise<void> {
+async function hashTree(hash: ReturnType<typeof createHash>, directory: string, label: string, accept: (name: string) => boolean = () => true, rootDirectory: string = directory): Promise<void> {
   const entries = await fs.readdir(directory, { withFileTypes: true });
   for (const item of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (item.isSymbolicLink() || item.name === 'node_modules' || item.name.startsWith('.')) continue;
     const filename = path.join(directory, item.name);
-    if (item.isDirectory()) await hashTree(hash, filename, `${label}/${item.name}`, accept);
-    else if (/\.(?:ts|tsx|js|mjs|css|json)$/.test(item.name) && !/\.(?:test|d)\./.test(item.name) && item.name !== 'renderer-fingerprint.json' && accept(item.name)) hash.update(`${label}/${item.name}`).update(await fs.readFile(filename));
+    if (item.isDirectory()) await hashTree(hash, filename, `${label}/${item.name}`, accept, rootDirectory);
+    else if (/\.(?:ts|tsx|js|mjs|css|json)$/.test(item.name) && !/\.(?:test|d)\./.test(item.name) && item.name !== 'renderer-fingerprint.json' && accept(path.relative(rootDirectory, filename).replace(/\\/g, '/'))) hash.update(`${label}/${item.name}`).update(await fs.readFile(filename));
   }
 }
 

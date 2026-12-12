@@ -10,6 +10,9 @@ afterEach(async () => { for (const root of roots.splice(0)) await fs.rm(root, { 
 describe('CMS render runtime fingerprint boundary', () => {
   it('includes theme render dependencies and excludes statistics, workflow and worker-only services', () => {
     for (const file of ['cms-render.service.ts', 'cms-contents-query.service.js', 'cms-frozen-media.ts', 'cms-telemetry-context.js']) expect(isCmsRenderRuntimeFile(file)).toBe(true);
+    // cms-static 子目录文件按相对路径登记（拆分后指纹覆盖）
+    for (const file of ['cms-static/storage.ts', 'cms-static/freshness.ts', 'cms-static/sitemap.ts', 'cms-static/refresh.ts']) expect(isCmsRenderRuntimeFile(file), file).toBe(true);
+    expect(isCmsRenderRuntimeFile('cms-static/other.ts')).toBe(false);
     for (const file of ['cms-stats-query.ts', 'cms-editorial-outcomes.service.js', 'cms-media-engine.ts', 'cms-release-build.service.ts', 'cms-render.service.test.ts']) expect(isCmsRenderRuntimeFile(file)).toBe(false);
   });
   it('requires direct runtime dependencies of the renderer to stay in its fingerprint boundary', async () => {
@@ -39,6 +42,12 @@ describe('CMS render runtime fingerprint boundary', () => {
     expect(await computeCmsRenderRuntimeHash(services, shared)).toBe(original);
     await fs.writeFile(path.join(services, 'cms-render.service.js'), 'renderer two');
     expect(await computeCmsRenderRuntimeHash(services, shared)).not.toBe(original);
+    // 子目录中的 renderer 文件变更同样使指纹失效
+    await fs.mkdir(path.join(services, 'cms-static'), { recursive: true });
+    await fs.writeFile(path.join(services, 'cms-static/storage.js'), 'static storage v1');
+    const withStorage = await computeCmsRenderRuntimeHash(services, shared);
+    await fs.writeFile(path.join(services, 'cms-static/storage.js'), 'static storage v2');
+    expect(await computeCmsRenderRuntimeHash(services, shared)).not.toBe(withStorage);
   });
   it('uses a packaged renderer digest across backend-only bundles and includes actual asset bytes', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cms-runtime-bundle-')); roots.push(root);
