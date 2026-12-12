@@ -3,6 +3,5 @@ export type { WsMonitorMessage, RecentDisconnect } from './ws/state';
 export { registerConnection, removeConnection, incWsRecv, sendRawToSocket, sendWsControl, onBroadcastMessage, sendToToken, sendToUser, broadcast, closeTokenConnection, closeUserConnections, scheduleSendToUsers, scheduleSendPerUser, scheduleBroadcast } from './ws/connection';
 export type { WsConnectionMeta } from './ws/connection';
 export { isUserOnline, getOnlineUserIds, getUserLastSeen, getUserPresence, startPresenceSync, stopPresenceSync } from './ws/presence';
-export type { WsConnectionSnapshot } from './ws/presence';
 export { getWsSnapshot, publishWsStatsSnapshot, getWsClusterSnapshot, filterWsClusterSnapshot } from './ws/stats';
-export type { WsFanoutNodeStats, WsNodeStats } from './ws/stats';
+export type { WsConnectionSnapshot, WsFanoutNodeStats, WsNodeStats } from './ws/stats';

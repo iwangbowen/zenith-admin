@@ -1,7 +1,7 @@
 /** WS 连接登记状态与监控采样缓冲（原 ws-manager.ts）。 */
 import { PROCESS_ID } from '../process-identity';
 import { isWsControlMessage, isWsMessageException, WS_BUSINESS_MESSAGE_SAMPLE_LIMIT, WS_CONTROL_MESSAGE_SAMPLE_LIMIT, WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT, type MonitorWsHeartbeat, type MonitorWsMessage } from '@zenith/shared/platform';
-import { WSContext } from 'hono/ws';
+import type { WSContext } from 'hono/ws';
 
 // ─── 连接登记 ──────────────────────────────────────────────────────────
 // 每个 socket 独立登记：同一 access token 在多个标签页各开一条连接、断网后新旧连接短暂并存时互不覆盖。

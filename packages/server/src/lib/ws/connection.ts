@@ -4,7 +4,7 @@ import { connections, tokenSockets, userSockets, userLastSeen, counters, nodeId,
 import { remoteWsNodes } from './stats';
 import { onWsFanout, publishWsFanout } from '../ws-fanout';
 import { type WsMessage } from '@zenith/shared/platform';
-import { WSContext } from 'hono/ws';
+import type { WSContext } from 'hono/ws';
 
 export interface WsConnectionMeta {
   ip?: string | null;

@@ -1,6 +1,6 @@
 /** WS 集群监控快照与聚合（原 ws-manager.ts）。 */
-import { REMOTE_PRESENCE_TTL_MS, WsConnectionSnapshot } from './presence';
-import { connections, userSockets, counters, nodeId, recentMessages, recentControlMessages, recentExceptionMessages, WsMonitorMessage, collectHeartbeatSummaries, RecentDisconnect, recentDisconnects, RECENT_DISCONNECT_MAX } from './state';
+import { REMOTE_PRESENCE_TTL_MS } from './presence';
+import { connections, userSockets, counters, nodeId, recentMessages, recentControlMessages, recentExceptionMessages, type WsMonitorMessage, collectHeartbeatSummaries, type RecentDisconnect, recentDisconnects, RECENT_DISCONNECT_MAX } from './state';
 import { getWsFanoutCounters, publishWsFanout, wsFanoutState, type WsFanoutState } from '../ws-fanout';
 import { isWsControlMessage, WS_BUSINESS_MESSAGE_SAMPLE_LIMIT, WS_CONTROL_MESSAGE_SAMPLE_LIMIT, WS_EXCEPTION_MESSAGE_SAMPLE_LIMIT, type MonitorWsHeartbeat } from '@zenith/shared/platform';
 
@@ -17,6 +17,23 @@ export const remoteWsNodes = new Map<string, RemoteWsNodeStats>();
 export function liveRemoteWsNodes(): RemoteWsNodeStats[] {
   const cutoff = Date.now() - REMOTE_PRESENCE_TTL_MS;
   return [...remoteWsNodes.values()].filter((node) => node.updatedAt >= cutoff);
+}
+
+// ─── 监控查询 ──────────────────────────────────────────────────────────
+export interface WsConnectionSnapshot {
+  connId: string;
+  nodeId: string;
+  tokenId: string;
+  userId: number;
+  ip: string | null;
+  userAgent: string | null;
+  lastMessageType: string | null;
+  lastMessageAt: number | null;
+  lastDirection: 'inbound' | 'outbound' | null;
+  connectedAt: number;
+  lastActivityAt: number;
+  sent: number;
+  recv: number;
 }
 
 export function getWsSnapshot() {
@@ -356,4 +373,3 @@ export function filterWsClusterSnapshot(
     recentDisconnects,
   };
 }
-

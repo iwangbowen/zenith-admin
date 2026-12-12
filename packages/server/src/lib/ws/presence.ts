@@ -4,7 +4,7 @@ import { formatDateTime } from '../datetime';
 import { userSockets, userLastSeen } from './state';
 import { remoteWsNodes, emptyWsNodeStats, publishWsStatsSnapshot } from './stats';
 import { onWsFanout, publishWsFanout } from '../ws-fanout';
-import { ChatPresence } from '@zenith/shared/chat';
+import type { ChatPresence } from '@zenith/shared/chat';
 
 // ─── 在线状态（presence）─────────────────────────────────────────────────
 // 在线 = 在**任一**进程上有活跃连接。本进程只知道自己的连接表，其他进程的持有情况经 fan-out 以
@@ -190,21 +190,3 @@ export function stopPresenceSync(): void {
   // 监控镜像同样主动清零，避免其他节点的集群视图残留本进程的连接
   publishWsFanout({ kind: 'wsStats', stats: emptyWsNodeStats() });
 }
-
-// ─── 监控查询 ──────────────────────────────────────────────────────────
-export interface WsConnectionSnapshot {
-  connId: string;
-  nodeId: string;
-  tokenId: string;
-  userId: number;
-  ip: string | null;
-  userAgent: string | null;
-  lastMessageType: string | null;
-  lastMessageAt: number | null;
-  lastDirection: 'inbound' | 'outbound' | null;
-  connectedAt: number;
-  lastActivityAt: number;
-  sent: number;
-  recv: number;
-}
-
