@@ -143,7 +143,7 @@
     "packages/web/src/pages/system/file-configs/FileStorageConfigsPage.tsx": 1072,
     "packages/web/src/pages/system/file-configs/StorageFileBrowser.tsx": 704,
     "packages/web/src/pages/system/files/FilesPage.tsx": 689,
-    "packages/web/src/pages/system/monitor/MonitorPage.tsx": 1335,
+    "packages/web/src/pages/system/monitor/MonitorPage.tsx": 1260,
     "packages/web/src/pages/system/monitor/WebSocketMonitorPage.tsx": 847,
     "packages/web/src/pages/system/processes/ProcessesPage.tsx": 625,
     "packages/web/src/pages/system/rate-limit/RateLimitPage.tsx": 775,
