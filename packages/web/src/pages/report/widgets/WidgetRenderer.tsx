@@ -20,7 +20,6 @@ import { withTableSortTips } from '@/utils/table-sorters';
 import { applyChartTooltipFormatter, cellStyle, EmptyHint, fmtNumber, resolveTemplate, sortAndLimit, toNumber } from './widget-helpers';
 import { DrillBreadcrumb, Flipper, MapChart, PivotView, ScrollList, Sparkline } from './WidgetSubViews';
 
-
 interface WidgetRendererProps {
   widget: ReportWidget;
   data: ReportDataResult | null;
@@ -588,6 +587,5 @@ export const WidgetRenderer = memo(function WidgetRenderer({
     </div>
   );
 });
-
 
 export default WidgetRenderer;
