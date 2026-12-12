@@ -1,17 +1,37 @@
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { collectChangedFiles } from './test-changes.mjs';
 import { buildFileGraph, resolveAffectedDomains, workspaceRoot } from './test-graph.mjs';
 
-/** Partition exact files once; group overlaps are deduplicated before sharding. */
-export function shardTestPlan(plan, limit = 3) {
+/**
+ * Partition exact files once; group overlaps are deduplicated before sharding.
+ * 分片按历史耗时加权（scripts/test-weights.json，gen-test-weights.mjs 生成）：LPT 贪心——
+ * 文件按权重降序依次放入当前最轻分片；无权重时退化为等权轮询（行为与旧版一致）。
+ * 上限由 3 提到 6：全量计划约 643 文件 → 6 片并行，尾片时长显著收窄。
+ */
+export function shardTestPlan(plan, limit = 6, weights = {}) {
   if (plan.mode === 'none') return [];
   const domains = plan.mode === 'domains' ? plan.affectedDomains : [];
   const count = Math.max(1, Math.min(limit, Math.ceil((plan.tests.length + domains.length * 15) / 100)));
   const shards = Array.from({ length: count }, () => ({ ...plan, tests: [], contractDomains: [] }));
-  plan.tests.forEach((file, index) => shards[index % count].tests.push(file));
+  const loads = Array.from({ length: count }, () => 0);
+  const sorted = [...plan.tests].sort((a, b) => (weights[b] ?? 1) - (weights[a] ?? 1));
+  for (const file of sorted) {
+    let lightest = 0;
+    for (let i = 1; i < count; i++) if (loads[i] < loads[lightest]) lightest = i;
+    shards[lightest].tests.push(file);
+    loads[lightest] += weights[file] ?? 1;
+  }
   domains.forEach((domain, index) => shards[index % count].contractDomains.push(domain));
   return shards;
+}
+
+export function loadTestWeights() {
+  try {
+    return JSON.parse(readFileSync(join(workspaceRoot, 'packages/server/scripts/test-weights.json'), 'utf8')).weights ?? {};
+  } catch {
+    return {};
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
@@ -30,7 +50,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   const directory = resolve(workspaceRoot, output);
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
-  const matrix = { include: shardTestPlan(plan).map((shard, index) => {
+  const matrix = { include: shardTestPlan(plan, 6, loadTestWeights()).map((shard, index) => {
     const file = `shard-${index + 1}.json`;
     writeFileSync(join(directory, file), `${JSON.stringify(shard, null, 2)}\n`);
     return { shard: index + 1, plan: file };

@@ -126,6 +126,16 @@ test('CI shards preserve every selected file and contract domain exactly once', 
   assert.deepEqual(shardTestPlan({ ...plan, mode: 'full' }).flatMap((shard) => shard.contractDomains), []);
 });
 
+test('weighted sharding balances shard loads by historical duration', () => {
+  const tests = Array.from({ length: 650 }, (_, i) => `t-${i}.test.ts`);
+  const weights = Object.fromEntries(tests.map((t, i) => [t, i < 6 ? 100 : 1]));
+  const shards = shardTestPlan({ mode: 'full', tests, affectedDomains: [] }, 6, weights);
+  assert.equal(shards.length, 6);
+  const loads = shards.map((s) => s.tests.reduce((sum, t) => sum + (weights[t] ?? 1), 0));
+  // 6 个重文件各独占一片、其余均匀分布：最大片与最小片负载差应在少数文件权重内
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= 15, `loads=${loads.join(',')}`);
+});
+
 test('production cross-domain dependencies must be explicitly declared', () => {
   assert.deepEqual(undeclaredDomainDependencies({ forward: { identity: ['workflow'] } }, { identity: { dependsOn: [] } }), ['identity -> workflow']);
   assert.deepEqual(undeclaredDomainDependencies({ forward: { identity: ['workflow'] } }, { identity: { dependsOn: ['workflow'] } }), []);
