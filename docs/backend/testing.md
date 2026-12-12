@@ -93,7 +93,7 @@ npm run test:server:domain -- --contract-only identity --update
 ## CI
 
 PR 使用目标分支的基准 SHA 生成受影响计划。`master` push、手动执行和每日 UTC 19:00 的工作流使用完整计划。
-计划阶段运行 `test:graph`，随后最多三个 Server 分片并行执行。每个普通测试文件和每个领域契约项目
+计划阶段运行 `test:graph`，随后最多六个 Server 分片并行执行（按历史耗时权重均衡，`scripts/test-weights.json`）。每个普通测试文件和每个领域契约项目
 只分配给一个分片。完整计划包含完整 App 门禁，避免重复装配全部领域契约。
 
 `Server tests (affected / full)` 汇总门禁要求计划与全部所需分片成功；无 Server 影响时允许跳过分片。

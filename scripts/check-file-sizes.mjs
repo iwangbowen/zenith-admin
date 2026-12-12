@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const policyFile = join(root, 'scripts/file-size-grandfather.json');
 const LIMIT = 600;
-const ROOTS = ['packages/web/src', 'packages/server/src', 'packages/shared/src'];
+const ROOTS = ['packages/web/src', 'packages/server/src', 'packages/shared/src', 'packages/analytics-sdk/src'];
 
 function* walk(dir) {
   if (!existsSync(dir)) return;

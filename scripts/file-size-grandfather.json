@@ -167,6 +167,7 @@
     "packages/web/src/pages/workflow/monitor/WorkflowJobsView.tsx": 988,
     "packages/web/src/pages/workflow/monitor/WorkflowMonitorPage.tsx": 900,
     "packages/web/src/providers/AuthProvider.tsx": 603,
-    "packages/web/src/utils/fileIcons.ts": 617
+    "packages/web/src/utils/fileIcons.ts": 617,
+    "packages/analytics-sdk/src/tracker.ts": 894
   }
 }
