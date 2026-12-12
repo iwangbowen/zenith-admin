@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- 表单字段组件与策略助手/常量同文件（无缓存副作用），与 table-columns 同例 */
 import { Button, Form, Select, Space, Typography, useFormState } from '@douyinfe/semi-ui';
 import {
   parseUploadCorsTarget, sameUploadCorsTarget,
