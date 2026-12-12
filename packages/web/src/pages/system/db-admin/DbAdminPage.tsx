@@ -116,10 +116,7 @@ const SqlConsole = lazy(() => import('./SqlConsole').then((module) => ({
   default: module.SqlConsole,
 })));
 
-
 const { Title, Text } = Typography;
-
-
 
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
