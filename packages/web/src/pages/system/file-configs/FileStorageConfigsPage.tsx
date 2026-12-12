@@ -1,16 +1,16 @@
 import { fileStorageConfigSortFields } from '@zenith/shared/platform';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Col, Form, Radio, Row, Select, Space, Switch, Tag, Toast, Tooltip, Typography, useFormState } from '@douyinfe/semi-ui';
+import { Button, Col, Form, Radio, Row, Select, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { PlugZap } from 'lucide-react';
 import type { BodyOf, OutputOf } from '@zenith/shared/core';
-import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileBucketAcl, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileBucketAccess, type UpdateFileStorageConfigInput } from '@zenith/shared/platform';
-import { FILE_ACCESS_STRATEGY_LABELS, FILE_ACCESS_STRATEGY_OPTIONS, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_LABELS, FILE_OBJECT_ACL_SUPPORT, FILE_STORAGE_PROVIDER_LABELS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_UPLOAD_MODE_OPTIONS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS } from '@zenith/shared/platform';
+import { configureUploadCorsSchema, fileStorageConfigContract, parseUploadCorsTarget, sameUploadCorsTarget, FILE_UPLOAD_CORS_REQUIREMENTS, type CreateFileStorageConfigInput, type FileAccessStrategy, type FileBucketAccessInfo, type FileObjectAcl, type FileStorageConfig, type FileStorageProvider, type UpdateFileBucketAccess } from '@zenith/shared/platform';
+import { FILE_ACCESS_STRATEGY_LABELS, FILE_BUCKET_ACCESS_SUPPORT, FILE_DIRECT_UPLOAD_SUPPORT, FILE_OBJECT_ACL_LABELS, FILE_OBJECT_ACL_SUPPORT, FILE_STORAGE_PROVIDER_LABELS, FILE_STORAGE_PROVIDER_OPTIONS, PRESIGNED_EXPIRY_DEFAULT_SECONDS, PRESIGNED_EXPIRY_MAX_SECONDS, PRESIGNED_EXPIRY_MIN_SECONDS } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
 import ExportButton from '@/components/ExportButton';
-import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
+import { useServerTableSort, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
 import { abortSubmit } from '@/lib/abort-submit';
@@ -36,12 +36,13 @@ import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { BucketAccessPanel, BucketAccessSummary } from './BucketAccessPanel';
 import { UploadCorsOriginsEditor } from './UploadCorsOriginsEditor';
+import { DownloadStrategyField, UploadModeField, uploadCorsProbeInput, OBJECT_ACL_PROVIDERS, accessStrategiesFor, publicDownloadStrategyFor, resolveEffectivePublic } from './StorageFields';
+import { buildPayload, getStorageSummary, type FileStorageConfigFormValues } from './storage-config-payload';
 
 import './FileStorageConfigsPage.css';
 
 const { Text } = Typography;
 
-type FileStorageConfigFormValues = UpdateFileStorageConfigInput;
 type UploadCorsEditorSession = {
   loadId: number;
   target: BodyOf<typeof fileStorageConfigContract.readUploadCorsRules>;
@@ -49,280 +50,6 @@ type UploadCorsEditorSession = {
   probeInput: NonNullable<ReturnType<typeof uploadCorsProbeInput>>;
 };
 
-function uploadCorsProbeInput(values: object, provider: FileStorageProvider) {
-  const storage = parseUploadCorsTarget({ ...values, provider });
-  return storage.success ? { storage: storage.data, origin: window.location.origin } : null;
-}
-
-function UploadModeField({ provider, corsProbe }: Readonly<{
-  provider: FileStorageProvider;
-  corsProbe: ReturnType<typeof useProbeUploadCors>;
-}>) {
-  const { values = {} } = useFormState<FileStorageConfigFormValues>();
-  const supportsDirect = Boolean(FILE_DIRECT_UPLOAD_SUPPORT[provider]);
-  const input = uploadCorsProbeInput(values, provider);
-  const checked = corsProbe.variables?.body;
-  const matches = input && checked && sameUploadCorsTarget(input.storage, checked.storage);
-  const result = matches ? corsProbe.data : undefined;
-  const runProbe = () => {
-    if (input) corsProbe.mutate({ body: input });
-  };
-  const showCors = supportsDirect && values.uploadMode === 'browser-direct';
-  return (
-    <Form.Select
-      field="uploadMode"
-      label="上传方式"
-      style={{ width: '100%' }}
-      disabled={!supportsDirect}
-      onChange={(value) => { if (supportsDirect && value === 'browser-direct') runProbe(); }}
-      extraText={showCors ? (
-        <>
-          <Space spacing={8} wrap>
-            <Button size="small" loading={corsProbe.isPending} disabled={!input} onClick={runProbe}>检测直传 CORS</Button>
-            {result && <Text type={result.status === 'allowed' ? 'success' : 'warning'}>{result.message}</Text>}
-            {matches && corsProbe.isError && <Text type="warning">CORS 探测失败，请重试。</Text>}
-          </Space>
-          {result?.status !== 'allowed' && (
-            <div>在「管理权限」中为当前网页配置 CORS，或切换为服务端中转。</div>
-          )}
-        </>
-      ) : supportsDirect ? '浏览器直传使用预签名地址将分片上传到云存储，由服务端完成校验。' : '当前存储类型仅支持服务端中转。'}
-    >
-      {FILE_UPLOAD_MODE_OPTIONS.map((opt) => (
-        <Select.Option key={opt.value} value={opt.value}>{opt.label}</Select.Option>
-      ))}
-    </Form.Select>
-  );
-}
-
-/** 支持对象级读写权限（canned ACL）的 provider */
-const OBJECT_ACL_PROVIDERS = Object.keys(FILE_OBJECT_ACL_SUPPORT) as FileStorageProvider[];
-
-const ACCESS_STRATEGY_HINTS: Record<FileAccessStrategy, string> = {
-  proxy: '所有下载都经过服务端，适合私有文件；上传始终经服务端或直传通道，本项只影响下载地址。',
-  presigned: '按需签发限时云直链，适合私有文件；本地磁盘 / SFTP 不支持。',
-  'public-object': '按对象的公共读或公共读写权限生成直链，要求云端允许公共访问。',
-  'public-bucket': '对象继承 Bucket 权限。保存时探测 Bucket 是否允许公开读取。',
-  'public-domain': '通过 CDN / 自定义域名提供永久直链，Bucket 可保持私有；需要在下方填写访问域名。',
-};
-
-function accessStrategiesFor(provider: FileStorageProvider): FileAccessStrategy[] {
-  return FILE_ACCESS_STRATEGY_OPTIONS
-    .map((option) => option.value)
-    .filter((strategy) => {
-      if (strategy === 'proxy' || strategy === 'public-domain') return true;
-      if (strategy === 'presigned') return provider !== 'local' && provider !== 'sftp';
-      if (strategy === 'public-object') return Boolean(FILE_OBJECT_ACL_SUPPORT[provider]);
-      return Boolean(FILE_BUCKET_ACCESS_SUPPORT[provider]?.probe);
-    });
-}
-
-function publicDownloadStrategyFor(acl: FileObjectAcl): 'public-bucket' | 'public-object' | undefined {
-  if (acl === 'default') return 'public-bucket';
-  if (acl === 'public-read' || acl === 'public-read-write') return 'public-object';
-}
-
-function DownloadStrategyField({ provider }: Readonly<{ provider: FileStorageProvider }>) {
-  const { values = {} } = useFormState<FileStorageConfigFormValues>();
-  const acl = values.objectAcl ?? 'default';
-  const strategy = values.accessStrategy ?? 'proxy';
-  const publicStrategy = publicDownloadStrategyFor(acl);
-  const hint = strategy === 'public-object' && publicStrategy === 'public-bucket'
-    ? `当前读写权限为「继承 Bucket」。请改选「${FILE_ACCESS_STRATEGY_LABELS['public-bucket']}」。`
-    : ACCESS_STRATEGY_HINTS[strategy];
-
-  return (
-    <Form.Select field="accessStrategy" label="下载方式" style={{ width: '100%' }} extraText={hint}>
-      {accessStrategiesFor(provider).map((option) => (
-        <Select.Option
-          key={option}
-          value={option}
-          disabled={(option === 'public-object' || option === 'public-bucket') && option !== publicStrategy}
-        >
-          {FILE_ACCESS_STRATEGY_LABELS[option]}
-        </Select.Option>
-      ))}
-    </Form.Select>
-  );
-}
-
-function resolveEffectivePublic(
-  provider: FileStorageProvider,
-  bucketAcl: FileBucketAcl | null | undefined,
-  blockPublicAccess: boolean | null | undefined,
-  policyPublic: boolean | null | undefined,
-  publicStatus: boolean | null | undefined,
-  accountBlockPublicAccess: boolean | null | undefined,
-): boolean {
-  if (accountBlockPublicAccess === true) return false;
-  if (publicStatus !== null && publicStatus !== undefined) return publicStatus;
-  const aclPublic = bucketAcl === 'public-read' || bucketAcl === 'public-read-write';
-  if (provider === 'oss' || provider === 's3' || provider === 'obs') {
-    return (aclPublic || policyPublic === true) && blockPublicAccess === false;
-  }
-  return aclPublic || policyPublic === true;
-}
-
-function normalizeOptional(value?: string): string {
-  return value?.trim() ?? '';
-}
-
-/** 各 provider 公共的基础字段（objectAcl 与专属凭据字段由各分支自行补充） */
-function baseStorageFields(values: FileStorageConfigFormValues, isDefault: boolean) {
-  return {
-    name: values.name?.trim() ?? '',
-    status: values.status ?? 'enabled',
-    isDefault,
-    basePath: normalizeOptional(values.basePath),
-    accessStrategy: values.accessStrategy ?? 'proxy',
-    uploadMode: values.uploadMode ?? 'server-proxy',
-    publicBaseUrl: normalizeOptional(values.publicBaseUrl),
-    presignedExpirySeconds: values.presignedExpirySeconds ?? PRESIGNED_EXPIRY_DEFAULT_SECONDS,
-  };
-}
-
-function buildPayload(provider: FileStorageProvider, isDefault: boolean, values: FileStorageConfigFormValues): CreateFileStorageConfigInput {
-  if (provider === 'local') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: 'default',
-      localRootPath: normalizeOptional(values.localRootPath),
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  if (provider === 'oss') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: values.objectAcl ?? 'default',
-      ossRegion: normalizeOptional(values.ossRegion),
-      ossEndpoint: normalizeOptional(values.ossEndpoint),
-      ossBucket: normalizeOptional(values.ossBucket),
-      ossAccessKeyId: normalizeOptional(values.ossAccessKeyId),
-      ossAccessKeySecret: normalizeOptional(values.ossAccessKeySecret),
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  if (provider === 's3') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: values.objectAcl ?? 'default',
-      s3Region: normalizeOptional(values.s3Region),
-      s3Endpoint: normalizeOptional(values.s3Endpoint),
-      s3Bucket: normalizeOptional(values.s3Bucket),
-      s3AccessKeyId: normalizeOptional(values.s3AccessKeyId),
-      s3SecretAccessKey: normalizeOptional(values.s3SecretAccessKey),
-      s3AccountId: normalizeOptional(values.s3AccountId),
-      s3ForcePathStyle: values.s3ForcePathStyle ?? false,
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  // cos
-  if (provider === 'cos') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: values.objectAcl ?? 'default',
-      cosRegion: normalizeOptional(values.cosRegion),
-      cosBucket: normalizeOptional(values.cosBucket),
-      cosSecretId: normalizeOptional(values.cosSecretId),
-      cosSecretKey: normalizeOptional(values.cosSecretKey),
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  if (provider === 'obs') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: values.objectAcl ?? 'default',
-      obsEndpoint: normalizeOptional(values.obsEndpoint),
-      obsBucket: normalizeOptional(values.obsBucket),
-      obsAccessKeyId: normalizeOptional(values.obsAccessKeyId),
-      obsSecretAccessKey: normalizeOptional(values.obsSecretAccessKey),
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  if (provider === 'kodo') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: 'default',
-      kodoAccessKey: normalizeOptional(values.kodoAccessKey),
-      kodoSecretKey: normalizeOptional(values.kodoSecretKey),
-      kodoBucket: normalizeOptional(values.kodoBucket),
-      kodoRegion: normalizeOptional(values.kodoRegion),
-      kodoEndpoint: normalizeOptional(values.kodoEndpoint),
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  if (provider === 'bos') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: values.objectAcl ?? 'default',
-      bosEndpoint: normalizeOptional(values.bosEndpoint),
-      bosBucket: normalizeOptional(values.bosBucket),
-      bosAccessKeyId: normalizeOptional(values.bosAccessKeyId),
-      bosSecretAccessKey: normalizeOptional(values.bosSecretAccessKey),
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  if (provider === 'azure') {
-    return {
-      ...baseStorageFields(values, isDefault),
-      provider,
-      objectAcl: 'default',
-      azureAccountName: normalizeOptional(values.azureAccountName),
-      azureAccountKey: normalizeOptional(values.azureAccountKey),
-      azureContainerName: normalizeOptional(values.azureContainerName),
-      azureEndpoint: normalizeOptional(values.azureEndpoint),
-      azureTenantId: normalizeOptional(values.azureTenantId),
-      azureClientId: normalizeOptional(values.azureClientId),
-      azureClientSecret: normalizeOptional(values.azureClientSecret),
-      azureSubscriptionId: normalizeOptional(values.azureSubscriptionId),
-      azureResourceGroup: normalizeOptional(values.azureResourceGroup),
-      azureCloud: values.azureCloud ?? 'public',
-      remark: normalizeOptional(values.remark),
-    };
-  }
-
-  // sftp
-  return {
-    ...baseStorageFields(values, isDefault),
-    provider,
-    objectAcl: 'default',
-    sftpHost: normalizeOptional(values.sftpHost),
-    sftpPort: values.sftpPort,
-    sftpUsername: normalizeOptional(values.sftpUsername),
-    sftpPassword: normalizeOptional(values.sftpPassword),
-    sftpPrivateKey: values.sftpPrivateKey,
-    sftpRootPath: normalizeOptional(values.sftpRootPath),
-    sftpBaseUrl: normalizeOptional(values.sftpBaseUrl),
-    remark: normalizeOptional(values.remark),
-  };
-}
-
-function getStorageSummary(config: FileStorageConfig) {
-  if (config.provider === 'local') return config.localRootPath || EMPTY_PLACEHOLDER;
-  if (config.provider === 'oss') return [config.ossBucket, config.ossRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 's3') return [config.s3Bucket, config.s3Region].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'cos') return [config.cosBucket, config.cosRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'obs') return [config.obsBucket, config.obsEndpoint].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'kodo') return [config.kodoBucket, config.kodoRegion].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'bos') return [config.bosBucket, config.bosEndpoint].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'azure') return [config.azureContainerName, config.azureAccountName].filter(Boolean).join(' / ') || EMPTY_PLACEHOLDER;
-  if (config.provider === 'sftp') return [config.sftpHost, config.sftpRootPath].filter(Boolean).join(':') || EMPTY_PLACEHOLDER;
-  return EMPTY_PLACEHOLDER;
-}
 
 export default function FileStorageConfigsPage() {
   const { hasPermission } = usePermission();
