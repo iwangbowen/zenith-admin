@@ -2,10 +2,10 @@ import { FormPasswordInput } from '@/components/PasswordInput';
 import { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
-import { Button, Select, Space, Form, Toast, Tag, Row, Col, Tree, Highlight } from '@douyinfe/semi-ui';
+import { Button, Select, Space, Form, Toast, Tag, Tree, Highlight } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ChevronsUpDown, ChevronsDownUp, Building2, KeyRound } from 'lucide-react';
-import type { CreateUserInput, User, Role, Department, Position, UserOnlineStatus } from '@zenith/shared/identity';
+import type { CreateUserInput, User, Role, Position, UserOnlineStatus } from '@zenith/shared/identity';
 import { USER_STATUSES, enumValueOf, type BodyOf } from '@zenith/shared/core';
 import { userContract, USER_ONLINE_STATUS_OPTIONS, userSortFields } from '@zenith/shared/identity';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -26,6 +26,8 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import './UsersPage.css';
 import { createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../utils/table-columns';
 import { UserMenuPermissionModal } from './UserMenuPermissionModal';
+import { UserFormFields } from './UserFormFields';
+import { EMPTY_DEPARTMENTS, EMPTY_POSITIONS, EMPTY_ROLES, EMPTY_USERS, isAdminUser, isPlatformSuperUser, protectedSuperRoleId } from './user-helpers';
 import { UserDataScopeModal } from './UserDataScopeModal';
 import { UserAvatarModal } from './UserAvatarModal';
 import { UserPreferencesModal } from './UserPreferencesModal';
@@ -61,7 +63,7 @@ import { getPreciseOs } from '@/utils/client-os';
 import { batchStatusHandler, confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useStatusToggle } from '@/components/list-page';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useSensitiveFormFields } from '@/hooks/useSensitiveFormFields';
-import { SensitiveFormInput, SensitiveText } from '@/components/sensitive';
+import { SensitiveText } from '@/components/sensitive';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -102,25 +104,6 @@ interface ResetPasswordFormValues {
 }
 
 const defaultSearchParams: SearchParams = { keyword: '', phone: '', email: '', status: undefined, timeRange: null, departmentId: undefined, positionId: undefined, roleId: undefined, onlineStatus: undefined };
-const EMPTY_USERS: User[] = [];
-const EMPTY_ROLES: Role[] = [];
-const EMPTY_DEPARTMENTS: Department[] = [];
-const EMPTY_POSITIONS: Position[] = [];
-function isAdminUser(user: Pick<User, 'username'>) {
-  return user.username.trim().toLowerCase() === 'admin';
-}
-
-function protectedSuperRoleId(user: User | null) {
-  return user && isAdminUser(user) && user.tenantId == null
-    ? user.roles.find(role => role.code === 'super_admin')?.id
-    : undefined;
-}
-
-/** 平台超管：角色含 super_admin 且归属平台（与服务端 isSuperAdmin 同口径），永不可被模拟 */
-function isPlatformSuperUser(user: Pick<User, 'roles' | 'tenantId'>) {
-  return (user.tenantId ?? null) === null && user.roles.some((r) => r.code === 'super_admin');
-}
-
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
@@ -832,146 +815,7 @@ export default function UsersPage() {
       )}
 
       <EditFormModal modal={modal} okButtonProps={{ disabled: modal.detailLoading }} width={660}>
-        {editingUser ? (
-          <>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Input field="username" label="用户名" disabled />
-              </Col>
-              <Col span={12}>
-                <Form.Input field="nickname" label="昵称" placeholder="请输入昵称" disabled={!canEditProfile} rules={[{ required: true, message: '请输入昵称' }]} />
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <SensitiveFormInput
-                  control={sensitiveFields}
-                  field="phone"
-                  label="手机号码"
-                  disabled={!canEditProfile}
-                  placeholder="请输入手机号码"
-                  rules={[{ pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码' }]}
-                />
-              </Col>
-            </Row>
-          </>
-        ) : (
-          <>
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Input field="username" label="用户名" placeholder="请输入用户名" rules={[{ required: true, message: '请输入用户名' }]} />
-              </Col>
-              <Col span={12}>
-                <Form.Input field="nickname" label="昵称" placeholder="请输入昵称" rules={[{ required: true, message: '请输入昵称' }]} />
-              </Col>
-            </Row>
-            <Row gutter={16}>
-              <Col span={12}>
-                <FormPasswordInput
-                  field="password"
-                  label="密码"
-                  placeholder="请输入密码"
-                  rules={[{ required: true, message: '请输入密码' }]}
-                  onChange={(v) => setCreatePwdVal(String(v ?? ''))}
-                  helpText={<PasswordStrengthMeter password={createPwdVal} policy={passwordPolicy} />}
-                />
-              </Col>
-              <Col span={12}>
-                <Form.Input
-                  field="phone"
-                  label="手机号码"
-                  placeholder="请输入手机号码"
-                  rules={[{ pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码' }]}
-                />
-              </Col>
-            </Row>
-          </>
-        )}
-        <Row gutter={16}>
-          <Col span={12}>
-            <SensitiveFormInput
-              control={sensitiveFields}
-              field="email"
-              label="邮箱"
-              disabled={Boolean(editingUser) && !canEditProfile}
-              placeholder="请输入邮箱"
-              rules={[{ type: 'email', message: '邮箱格式不正确' }]}
-            />
-          </Col>
-          {canEditOrganization && (
-            <Col span={12}>
-              <Form.TreeSelect
-                field="departmentId"
-                label="所属部门"
-                style={{ width: '100%' }}
-                treeData={departmentTreeData}
-                placeholder="请选择所属部门"
-                filterTreeNode
-                showClear
-              />
-            </Col>
-          )}
-        </Row>
-        {(canEditOrganization || canAssignRoles) && (
-          <Row gutter={16}>
-            {canEditOrganization && (
-              <Col span={12}>
-                <Form.Select
-                  field="positionIds"
-                  label="岗位"
-                  style={{ width: '100%' }}
-                  multiple
-                  filter
-                  showClear
-                  optionList={positionOptionList}
-                  placeholder="请选择岗位"
-                  maxTagCount={2}
-                  showRestTagsPopover
-                />
-              </Col>
-            )}
-            {canAssignRoles && (
-              <Col span={12}>
-                <Form.Select
-                  field="roleIds"
-                  label="角色"
-                  style={{ width: '100%' }}
-                  multiple
-                  filter
-                  showClear={protectedSuperRoleId(editingUser) === undefined}
-                  optionList={allRoles.map(role => ({ value: role.id, label: role.name, disabled: role.id === protectedSuperRoleId(editingUser) }))}
-                  placeholder="请选择角色"
-                  maxTagCount={2}
-                  showRestTagsPopover
-                />
-              </Col>
-            )}
-          </Row>
-        )}
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Select
-              field="gender"
-              label="性别"
-              disabled={Boolean(editingUser) && !canEditProfile}
-              style={{ width: '100%' }}
-              showClear
-              optionList={genderOptions}
-              placeholder="请选择性别"
-            />
-          </Col>
-          <Col span={12}>
-            <Form.DatePicker
-              field="birthDate"
-              label="出生日期"
-              disabled={Boolean(editingUser) && !canEditProfile}
-              type="date"
-              style={{ width: '100%' }}
-              placeholder="请选择出生日期"
-              showClear
-            />
-          </Col>
-        </Row>
+        <UserFormFields editingUser={editingUser} canEditProfile={canEditProfile} canEditOrganization={canEditOrganization} canAssignRoles={canAssignRoles} sensitiveFields={sensitiveFields} createPwdVal={createPwdVal} passwordPolicy={passwordPolicy} onCreatePwdChange={setCreatePwdVal} departmentTreeData={departmentTreeData} positionOptionList={positionOptionList} allRoles={allRoles} genderOptions={genderOptions} />
       </EditFormModal>
 
       <EditFormModal modal={passwordModal} title={passwordModal.editing ? `修改密码 - ${passwordModal.editing.nickname}` : '修改密码'} onCancel={() => { passwordModal.close(); setEditPwdVal(''); }} width={420}>
