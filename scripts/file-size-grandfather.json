@@ -109,7 +109,7 @@
     "packages/web/src/mocks/handlers/wiki.ts": 785,
     "packages/web/src/mocks/handlers/workflow-extra.ts": 1071,
     "packages/web/src/mocks/handlers/workflow.ts": 2832,
-    "packages/web/src/pages/analytics/AnalyticsDataPage.tsx": 1000,
+    "packages/web/src/pages/analytics/AnalyticsDataPage.tsx": 867,
     "packages/web/src/pages/analytics/AnalyticsSegmentsTab.tsx": 698,
     "packages/web/src/pages/analytics/FrontendErrorsPage.tsx": 930,
     "packages/web/src/pages/chat/ChatPage.tsx": 841,
