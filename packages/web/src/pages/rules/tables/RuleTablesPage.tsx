@@ -1,5 +1,4 @@
 import { decisionTableSortFields } from '@zenith/shared/rules';
-import { csvCell } from '@zenith/shared/core';
 import { useState, useMemo } from 'react';
 import { confirmAndDelete, ListSearchToolbar } from '@/components/list-page';
 import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, Tag, Modal, Form, TextArea, Toast, Typography, SideSheet, List, Empty } from '@douyinfe/semi-ui';
@@ -13,7 +12,6 @@ import DecisionTableEditor from './DecisionTableEditor';
 import { buildExpectedValues, buildTestScope, coerceRuleValue, diffCaseOutputs, explainDecisionRows, flattenInputValues, formatRuleValue, generateCaseFromRule, inspectDecisionDraft } from './ruleTableUtils';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { usePermission } from '@/hooks/usePermission';
-import { useDictItems } from '@/hooks/useDictItems';
 import { formatDateTimeForApi } from '@/utils/date';
 import { DataBar } from '@/components/data-viz/DataBar';
 import {
@@ -51,90 +49,15 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { TextBlock } from '@/components/TextBlock';
 import { abortSubmit } from '@/lib/abort-submit';
 import { useListPage } from '@/hooks/useListPage';
+import { COLLECT_AGGREGATES, HIT_POLICIES } from './rule-table-constants';
+import { csvEscape, downloadFile, pickJsonFile, type DecisionTableExport, type DecisionTableFormValues } from './rule-table-io';
+import { DictValueSelect } from './DictValueSelect';
 
 const { Text } = Typography;
 
-const HIT_POLICIES = [
-  { value: 'first', label: '首行命中' },
-  { value: 'unique', label: '唯一命中' },
-  { value: 'priority', label: '按优先级' },
-  { value: 'collect', label: '收集全部' },
-  { value: 'any', label: '任意命中' },
-];
-const COLLECT_AGGREGATES = [
-  { value: 'list', label: '列表（默认）' },
-  { value: 'sum', label: '求和' },
-  { value: 'min', label: '最小值' },
-  { value: 'max', label: '最大值' },
-  { value: 'count', label: '计数' },
-  { value: 'distinct', label: '去重列表' },
-];
 const sample = JSON.stringify;
 
-/** 导出的决策表定义文件结构（含可选用例） */
-interface DecisionTableExport {
-  key: string;
-  name: string;
-  description?: string | null;
-  hitPolicy: RuleHitPolicy;
-  settings?: RuleDecisionTableSettings;
-  inputs: RuleDecisionTable['inputs'];
-  outputs: RuleDecisionTable['outputs'];
-  rules: RuleDecisionTable['rules'];
-  cases?: Array<{ name: string; input: Record<string, unknown>; expected: Record<string, unknown> }>;
-}
 
-interface DecisionTableFormValues {
-  key?: string;
-  name?: string;
-  description?: string | null;
-  hitPolicy?: RuleHitPolicy;
-  collectAggregate?: RuleDecisionTableSettings['collectAggregate'];
-  fallbackToDefaults?: boolean;
-}
-
-function downloadFile(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function pickJsonFile(onLoad: (text: string) => void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.json,application/json';
-  input.onchange = () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => onLoad(String(reader.result ?? ''));
-    reader.readAsText(file);
-  };
-  input.click();
-}
-
-const csvEscape = csvCell;
-
-/** 字典绑定输入的测试/用例控件（组件封装保证 hooks 数量稳定） */
-function DictValueSelect({ dictCode, value, onChange, placeholder, size }: Readonly<{ dictCode: string; value: unknown; onChange: (v: string | undefined) => void; placeholder?: string; size?: 'small' | 'default' }>) {
-  const { options } = useDictItems(dictCode);
-  return (
-    <Select
-      size={size}
-      value={value == null || value === '' ? undefined : String(value)}
-      onChange={(v) => onChange(v == null ? undefined : String(v))}
-      optionList={options}
-      showClear
-      filter
-      placeholder={placeholder}
-      style={{ width: '100%' }}
-    />
-  );
-}
 
 export default function RuleTablesPage() {
   const { hasPermission } = usePermission();
