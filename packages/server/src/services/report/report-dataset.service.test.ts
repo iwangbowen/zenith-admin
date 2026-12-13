@@ -13,7 +13,7 @@ import type { ReportDatasetParam } from '@zenith/shared/report';
 import type { JwtPayload } from '../../middleware/auth';
 
 describe('resolveDatasetParams', () => {
-  it('未提供时套用默认值（默认值不强转）', () => {
+  it('未提供时套用默认值（按声明类型归一）', () => {
     const defs: ReportDatasetParam[] = [{ name: 's', label: '状态', type: 'string', defaultValue: 'on' }];
     expect(resolveDatasetParams(defs, {})).toEqual({ s: 'on' });
   });
@@ -24,7 +24,9 @@ describe('resolveDatasetParams', () => {
       { name: 's', label: 'S', type: 'string' },
     ];
     expect(resolveDatasetParams(defs, { n: '5', b: 'true', s: 123 })).toEqual({ n: 5, b: true, s: '123' });
-    expect(resolveDatasetParams(defs, { n: 'x', b: '0' })).toMatchObject({ n: null, b: false });
+    // 严格校验：不可解析的 number 与 0/1 形式的 boolean 不再静默归一，直接 400
+    expect(() => resolveDatasetParams(defs, { n: 'x' })).toThrow(/期望 number/);
+    expect(() => resolveDatasetParams(defs, { b: '0' })).toThrow(/期望 boolean/);
   });
   it('空串视为未提供，套默认值', () => {
     const defs: ReportDatasetParam[] = [{ name: 's', label: 'S', type: 'string', defaultValue: 'def' }];

@@ -150,9 +150,23 @@ function withFieldMetadata(
   declaredFields: ReportField[] | undefined,
   computedFields: ReportComputedField[] | undefined,
 ): ReportDataResult {
+  // 空结果时列名无从推断（静态/API/计算字段先追加可能只剩计算列），以数据集声明字段为主，再补齐结果元数据列；
+  // 已有结果元数据（如 SQL 空集的列信息）且能对上声明字段时，以元数据为准，避免凭空多出未查询的列。
+  const declaredColumns = [
+    ...(declaredFields ?? []).map((field) => field.name),
+    ...(computedFields ?? []).map((field) => field.name).filter((name) => !(declaredFields ?? []).some((field) => field.name === name)),
+  ];
+  const declaredNames = new Set((declaredFields ?? []).map((field) => field.name));
+  const hasDeclaredColumn = result.columns.some((column) => declaredNames.has(column));
+  const columns = result.columns.length === 0
+    ? declaredColumns
+    : result.rows.length === 0 && declaredNames.size > 0 && !hasDeclaredColumn
+      ? [...declaredColumns, ...result.columns.filter((column) => !declaredColumns.includes(column))]
+      : result.columns;
   return {
     ...result,
-    fields: buildResultFields(result.columns, declaredFields, computedFields, result.rows),
+    columns,
+    fields: buildResultFields(columns, declaredFields, computedFields, result.rows),
   };
 }
 
@@ -190,7 +204,7 @@ async function runReadonlySql(text: string, params: Record<string, unknown>, opt
     const rawRows = (result.dataRows as unknown as Record<string, unknown>[]) ?? [];
     const metadata = ((result.dataRows as unknown as { columns?: ReportSqlColumnMetadata[] }).columns ?? []);
     const arr = coercePostgresNumericRows(rawRows, metadata);
-    const columns = arr.length ? Object.keys(arr[0]) : [];
+    const columns = arr.length ? Object.keys(arr[0]) : metadata.map((column) => column.name);
     const total = result.countRows ? Number(result.countRows[0]?.total ?? 0) : null;
     return { columns, rows: arr, total };
   } catch (err) {
@@ -616,7 +630,16 @@ export async function getDatasetDataExecution(
     columns: { id: true, tenantId: true, datasourceId: true },
   });
   const source = requireRow(sourceOrUndefined, '数据集不存在');
-  if (currentUserOrNull()) await ensureReportResourceAccess('dataset', id, 'viewer');
+  if (currentUserOrNull()) {
+    try {
+      await ensureReportResourceAccess('dataset', id, 'viewer');
+    } catch (error) {
+      // 仪表盘作用域委托：用户对引用该数据集的仪表盘有 viewer 时名单内放行，执行层复验看板权限（不信任构造方）
+      const delegation = runtime?.dashboardAccess;
+      if (!(delegation?.datasetIds.has(id) && error instanceof HTTPException && error.status === 403)) throw error;
+      await ensureReportResourceAccess('dashboard', delegation.dashboardId, 'viewer');
+    }
+  }
   const identity = resolveReportQueryIdentity(source.tenantId, runtime);
   const requestId = runtime?.requestId ?? newReportQueryRequestId();
   const startedAt = Date.now();

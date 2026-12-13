@@ -49,7 +49,7 @@ import {
   validateReportResourcePlacement,
 } from './report-resource.service';
 import type { ReportDashboardRow } from '../../db/schema';
-import { computeWidgetParams, resolveReportWidgetQuery, reportDashboardContract, type CreateReportDashboardInput, type ReportCanvasItem, type ReportDashboard, type ReportDashboardConfig, type ReportDashboardSnapshot, type ReportDatasetQueryOptions, type ReportFilter, type ReportGridItem, type ReportLookupOption, type ReportMetricEvaluation, type ReportWidget, type ReportWidgetDataResult, type UpdateReportDashboardInput } from '@zenith/shared/report';
+import { computeWidgetParams, findIncompatibleWidgetParamBindings, resolveReportWidgetQuery, reportDashboardContract, type CreateReportDashboardInput, type ReportCanvasItem, type ReportDashboard, type ReportDashboardConfig, type ReportDashboardSnapshot, type ReportDatasetParam, type ReportDatasetQueryOptions, type ReportFilter, type ReportGridItem, type ReportLookupOption, type ReportMetricEvaluation, type ReportWidget, type ReportWidgetDataResult, type UpdateReportDashboardInput } from '@zenith/shared/report';
 
 type DashboardRowExt = ReportDashboardRow & {
   category?: { name: string } | null;
@@ -509,7 +509,7 @@ export async function ensureDashboardReferences(
   }
   const [datasets, metrics, targetDashboards] = await Promise.all([
     loadReferencedReportResources('dataset', datasetIds, '数据集不存在', (ids) =>
-      db.select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId }).from(reportDatasets)
+      db.select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params }).from(reportDatasets)
         .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, ids)))),
     loadReferencedReportResources('metric', metricIds, '指标不存在', (ids) =>
       db.select({ id: reportMetrics.id, tenantId: reportMetrics.tenantId }).from(reportMetrics)
@@ -523,6 +523,12 @@ export async function ensureDashboardReferences(
       .some((resource) => (resource.tenantId ?? null) !== tenantId);
     if (crossTenant) throw new HTTPException(400, { message: '仪表盘引用了其他租户的报表资源' });
   }
+  const bindingIssues = findIncompatibleWidgetParamBindings(
+    widgets,
+    filters,
+    new Map(datasets.map((dataset) => [dataset.id, (dataset.params ?? []) as ReportDatasetParam[]])),
+  );
+  if (bindingIssues.length) throw new HTTPException(400, { message: bindingIssues[0] });
   if (categoryId) {
     const [categoryOrUndefined] = await db.select({ id: reportDashboardCategories.id, tenantId: reportDashboardCategories.tenantId })
       .from(reportDashboardCategories)
@@ -640,6 +646,14 @@ export async function getDashboardData(
     if (entry) entry.widgetIds.push(widget.i);
     else entryMap.set(key, { datasetId: widget.datasetId, params, query, widgetIds: [widget.i] });
   }
+  // 仪表盘作用域委托：仅当调用方已按数值仪表盘 id 完成 viewer 校验时构造（authenticated dataRoute），
+  // 名单取本次 widgets 实际引用的数据集；执行层还会复验看板 viewer，直查数据集接口不携带该上下文。
+  const dashboardAccess = typeof sourceRefId === 'number' && currentUserOrNull()
+    ? {
+      dashboardId: sourceRefId,
+      datasetIds: new Set((widgets ?? []).map((widget) => widget.datasetId).filter((id): id is number => typeof id === 'number')),
+    }
+    : undefined;
   await mapWithConcurrency([...entryMap.values()], DASHBOARD_DATA_CONCURRENCY, async (entry) => {
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
@@ -647,6 +661,7 @@ export async function getDashboardData(
       const execution = await getDatasetDataExecution(entry.datasetId, entry.params, entry.query, {
         scene: 'dashboard',
         sourceRefId,
+        dashboardAccess,
       });
       result = {
         data: execution.data,
@@ -701,6 +716,12 @@ export async function getDashboardFilterOptionData(
         const execution = await getDatasetDataExecution(source.datasetId!, params ?? {}, { limit: 500 }, {
           scene: 'dashboard',
           sourceRefId,
+          dashboardAccess: typeof sourceRefId === 'number' && currentUserOrNull()
+            ? {
+              dashboardId: sourceRefId,
+              datasetIds: new Set(filters.flatMap((item) => item.optionSource?.kind === 'dataset' && item.optionSource.datasetId ? [item.optionSource.datasetId] : [])),
+            }
+            : undefined,
         });
         out[filter.id] = {
           data: execution.data,

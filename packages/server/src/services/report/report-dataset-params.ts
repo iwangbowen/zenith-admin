@@ -8,13 +8,48 @@ import { db } from '../../db';
 import { users } from '../../db/schema';
 import { currentUserOrNull } from '../../lib/context';
 import { getEffectiveTenantId } from '../../lib/tenant';
-import type { ReportDatasetParam, ReportFieldType, ReportRowRule } from '@zenith/shared/report';
+import type { ReportDatasetParam, ReportRowRule } from '@zenith/shared/report';
 
-function coerceParam(value: unknown, type: ReportFieldType): unknown {
-  if (value === null || value === undefined || value === '') return null;
-  if (type === 'number') { const n = Number(value); return Number.isFinite(n) ? n : null; }
-  if (type === 'boolean') return value === true || value === 'true' || value === 1 || value === '1';
-  return String(value);
+function describeReceivedValue(value: unknown): string {
+  if (Array.isArray(value)) return 'array';
+  if (value === null) return 'null';
+  return typeof value;
+}
+
+/**
+ * 严格参数校验：类型不符直接 400，而不是静默强转成 null / "12345" / "[object Object]"
+ * 让调用方把空表误判为「无数据」。
+ * 例外：string/date 参数接受有限 number 的无损字符串化（下拉选项值可为数字，与 SQL 文本比较等价）；
+ * number 参数接受可完整解析的十进制字符串（URL/筛选器输入场景）。
+ */
+function coerceParam(value: unknown, def: ReportDatasetParam): unknown {
+  const label = def.label || def.name;
+  const type = def.type ?? 'string';
+  const mismatch = () => new HTTPException(400, {
+    message: `参数「${label}」期望 ${type} 类型，收到 ${describeReceivedValue(value)}`,
+  });
+  if (type === 'number') {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string') {
+      const text = value.trim();
+      // 只接受十进制写法（含小数/科学计数法），拒绝 0x10 / 0b10 等 Number() 也会解析的其它进制
+      if (text !== '' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+        const n = Number(text);
+        if (Number.isFinite(n)) return n;
+      }
+    }
+    throw mismatch();
+  }
+  if (type === 'boolean') {
+    if (typeof value === 'boolean') return value;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    throw mismatch();
+  }
+  // string / date
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  throw mismatch();
 }
 
 /** 解析有效参数：数据集默认值 + 运行时传入，required 校验。`__` 前缀为系统变量保留命名空间，剥离客户端伪造值 */
@@ -32,7 +67,16 @@ export function resolveDatasetParams(defs: ReportDatasetParam[] | undefined, pro
   for (const d of defsList) {
     if (d.name.startsWith('__')) continue;
     const raw = safeProvided[d.name];
-    const val = (raw === undefined || raw === null || raw === '') ? (d.defaultValue ?? null) : coerceParam(raw, d.type);
+    const effective = (raw === undefined || raw === null || raw === '') ? (d.defaultValue ?? null) : raw;
+    // 数据集默认值为空串时，string/date 参数保留空串作为「未筛选」哨兵（如种子 SQL 的 `${mstatus} = ''`）；
+    // 其余情况下的空串归一为 null
+    const val = effective === null || effective === undefined
+      ? null
+      : effective === '' && (d.type === 'string' || d.type === 'date' || d.type === undefined)
+        ? ''
+        : effective === ''
+          ? null
+          : coerceParam(effective, d);
     out[d.name] = val;
     if (d.required && (val === null || val === undefined)) {
       throw new HTTPException(400, { message: `缺少必填参数：${d.label || d.name}` });

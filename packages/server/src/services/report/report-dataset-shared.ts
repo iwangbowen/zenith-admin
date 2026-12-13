@@ -28,6 +28,12 @@ export interface DatasetExecutionContext {
   requestId?: string;
   effectiveTenantId?: number | null;
   effectiveUserId?: number | null;
+  /**
+   * 仪表盘作用域委托授权：仅服务端看板取数链路构造（禁止由请求体传入），
+   * 表示当前用户已通过该仪表盘的 viewer 校验，且 datasetIds 是该看板实际引用的数据集集合。
+   * 取数层在数据集 ACL 不通过时复验看板 viewer 后才放行；直查数据集接口不携带此上下文，不产生穿透。
+   */
+  dashboardAccess?: { dashboardId: number; datasetIds: ReadonlySet<number> };
 }
 
 export interface DatasetExecutionResult {

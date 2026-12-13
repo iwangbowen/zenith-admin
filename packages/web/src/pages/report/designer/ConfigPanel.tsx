@@ -1,7 +1,7 @@
 import { Select, Input, InputNumber, Switch, Typography, Button, Space, TextArea } from '@douyinfe/semi-ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { BASIC_COMPARISON_OPERATOR_SYMBOLS } from '@zenith/shared/core';
-import { REPORT_AGGREGATE_OPTIONS } from '@zenith/shared/report';
+import { isParamBindingCompatible, REPORT_AGGREGATE_OPTIONS } from '@zenith/shared/report';
 import type { ReportWidget, ReportWidgetOptions, ReportFilter, ReportDatasetParam, ReportConditionalFormat, ReportMetricLookupOption } from '@zenith/shared/report';
 import { FilterSelect } from '@/components/search-filters';
 
@@ -282,7 +282,7 @@ export function ConfigPanel({ widget, datasets, metrics, dashboards, fieldOption
                 <span style={{ fontSize: 12, color: 'var(--semi-color-text-1)' }}>{p.label || p.name}</span>
                 <FilterSelect
                   placeholder="全部筛选器"
-                  items={filterOpts}
+                  items={filters.filter((f) => isParamBindingCompatible(f.type, p.type ?? 'string')).map((f) => ({ value: f.id, label: f.label || f.id }))}
                   value={(widget.paramBindings ?? []).find((b) => b.param === p.name)?.filterId}
                   onChange={(v) => setBinding(p.name, v as string | undefined)}
                   width={150}
