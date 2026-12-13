@@ -42,6 +42,8 @@ export type ReportResourceAcl = z.infer<typeof reportResourceAclSchema>;
 export const reportResourceAccessResultSchema = z.object({
   allowed: z.boolean(),
   requiredRole: z.enum(REPORT_ACL_ROLES),
+  /** 本次实际被检查的用户（省略入参 userId 时为当前登录用户） */
+  userId: z.int().nullable().optional(),
 }).meta({ id: 'ReportResourceAccessResult' });
 
 export type ReportResourceAccessResult = z.infer<typeof reportResourceAccessResultSchema>;

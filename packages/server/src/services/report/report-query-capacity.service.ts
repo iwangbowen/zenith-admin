@@ -425,7 +425,7 @@ async function readQuotaUsage(row: QuotaRow, scopeDate?: string): Promise<Report
     queries: Number(values.queries ?? 0),
     rows: Number(values.rows ?? 0),
     bytes: Number(values.bytes ?? 0),
-    costUnits: Number(values.cost ?? 0),
+    costUnits: roundCostUnits(Number(values.cost ?? 0)),
     maxConcurrent: row.maxConcurrent,
     dailyQueryLimit: row.dailyQueryLimit,
     dailyRowLimit: row.dailyRowLimit,
@@ -477,6 +477,11 @@ export async function listReportQueryCostLogs(query: QueryOutputOf<typeof report
   });
 }
 
+/** 成本输出边界舍入：聚合浮点和的尾差（如 3.6421999999999994）不外露，存储与配额累计口径不变 */
+export function roundCostUnits(value: number): number {
+  return Number(value.toFixed(4));
+}
+
 /** 成本统计 / 趋势共用的范围条件：时间窗 + 租户 + 数据集 / 数据源 */
 function costLogScopeWhere(query: { datasetId?: number; datasourceId?: number; start?: string; end?: string }) {
   const { startAt, endAt } = parseReportQueryCostRange(query.start, query.end);
@@ -507,7 +512,7 @@ export async function getReportQueryCostStats(query: {
     queries: Number(row?.queries ?? 0),
     rows: Number(row?.rows ?? 0),
     bytes: Number(row?.bytes ?? 0),
-    costUnits: Number(row?.costUnits ?? 0),
+    costUnits: roundCostUnits(Number(row?.costUnits ?? 0)),
     avgDurationMs: Number(row?.avgDurationMs ?? 0),
     failures: Number(row?.failures ?? 0),
     capacity: getReportQueryCapacitySnapshot(),
@@ -538,7 +543,7 @@ export async function getReportQueryCostTrend(query: {
     queries: Number(row.queries),
     rows: Number(row.rows),
     bytes: Number(row.bytes),
-    costUnits: Number(row.costUnits),
+    costUnits: roundCostUnits(Number(row.costUnits)),
     avgDurationMs: Number(row.avgDurationMs),
     queueMs: Number(row.queueMs),
   }));

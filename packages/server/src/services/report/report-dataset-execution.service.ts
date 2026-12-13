@@ -535,7 +535,7 @@ async function getDatasetDataExecutionCore(
         return projectMaterializedSnapshot(snapshot, true);
       }
       const live = await runReportData(row.type, config, rawContent, {}, MAX_LIMIT, declaredFields, computed);
-      const snapshot = { ...live, total: live.rows.length };
+      const snapshot = live;
       try {
         await redis.set(snapshotKey, JSON.stringify(snapshot), 'EX', MATVIEW_TTL_SECONDS);
       } catch (err) {

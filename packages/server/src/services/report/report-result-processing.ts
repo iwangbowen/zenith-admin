@@ -57,11 +57,13 @@ export function applyInMemoryQuery(
       return (typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))) * direction;
     });
   }
-  const total = totalOverride ?? source.length;
+  // total 语义与实时 SQL 路径统一：仅分页请求返回满足条件的总行数，非分页恒为 null
+  // （不与返回行数混同，截断上限也不得冒充总数）。
   if (options.page !== undefined && options.pageSize !== undefined) {
+    const total = totalOverride ?? source.length;
     const offset = pageOffset(options.page, options.pageSize);
     return { columns, rows: source.slice(offset, offset + options.pageSize), total };
   }
   const limit = Math.max(1, Math.min(options.limit ?? PREVIEW_LIMIT, MAX_LIMIT));
-  return { columns, rows: source.slice(0, limit), total };
+  return { columns, rows: source.slice(0, limit), total: null };
 }

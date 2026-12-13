@@ -79,7 +79,7 @@ async function ensureMetricAccess(id: number, role: 'viewer' | 'editor' | 'owner
   if (currentUserOrNull()) await ensureReportResourceAccess('metric', id, role);
 }
 
-export async function ensureReportMetricExists(id: number) {
+export async function ensureReportMetricExists(id: number, options?: { skipAccess?: boolean }) {
   const rowOrUndefined = await db.query.reportMetrics.findFirst({
     where: reportScopedWhere(reportMetrics, eq(reportMetrics.id, id)),
     with: {
@@ -89,7 +89,7 @@ export async function ensureReportMetricExists(id: number) {
     },
   });
   const row = requireRow(rowOrUndefined, '指标不存在');
-  await ensureMetricAccess(id);
+  if (!options?.skipAccess) await ensureMetricAccess(id);
   return row;
 }
 
@@ -342,16 +342,37 @@ function metricFormat(format: string | null, unit: string | null): ReportFieldFo
   return { kind: 'number', decimals: decimals ? Number(decimals) : 2, suffix: unit ?? undefined };
 }
 
+export interface MetricDashboardAccess {
+  dashboardId: number;
+  datasetIds: ReadonlySet<number>;
+  metricIds: ReadonlySet<number>;
+}
+
+async function ensureMetricAccessWithDelegation(
+  metricId: number,
+  dashboardAccess?: MetricDashboardAccess,
+): Promise<void> {
+  if (!currentUserOrNull()) return;
+  try {
+    await ensureReportResourceAccess('metric', metricId, 'viewer');
+  } catch (error) {
+    if (!(dashboardAccess?.metricIds.has(metricId) && error instanceof HTTPException && error.status === 403)) throw error;
+    await ensureReportResourceAccess('dashboard', dashboardAccess.dashboardId, 'viewer');
+  }
+}
+
 async function evaluateMetricRow(
   row: typeof reportMetrics.$inferSelect,
   params: Record<string, unknown> | undefined,
   stack: number[],
+  dashboardAccess?: MetricDashboardAccess,
 ): Promise<MetricEvaluationInternal> {
   assertReportMetricReferenceStack(row.id, stack);
   const startedAt = Date.now();
   const execution = await getDatasetDataExecution(row.datasetId, params, { limit: 5000 }, {
     scene: 'metric',
     sourceRefId: row.id,
+    dashboardAccess,
   });
   let value: number;
   let cacheHit = execution.cacheHit;
@@ -367,8 +388,17 @@ async function evaluateMetricRow(
       const [maybeReference] = await db.select().from(reportMetrics)
         .where(and(eq(reportMetrics.code, code), metricTenantCondition(row.tenantId ?? null))).limit(1);
       const reference = requireRow(maybeReference, `指标引用不存在：${code}`, 400);
-      if (currentUserOrNull()) await ensureReportResourceAccess('metric', reference.id, 'viewer');
-      const result = await evaluateMetricRow(reference, params, [...stack, row.id]);
+      // 公式依赖与组件同一委托范围：引用指标及其底层数据集都并入看板作用域，
+      // 否则跨数据集的复合指标在看板 viewer 缺少底层数据集 ACL 时会整块报错。
+      const referenceAccess = dashboardAccess
+        ? {
+          ...dashboardAccess,
+          metricIds: new Set([...dashboardAccess.metricIds, reference.id]),
+          datasetIds: new Set([...dashboardAccess.datasetIds, reference.datasetId]),
+        }
+        : undefined;
+      await ensureMetricAccessWithDelegation(reference.id, referenceAccess);
+      const result = await evaluateMetricRow(reference, params, [...stack, row.id], referenceAccess);
       cacheHit = cacheHit && result.cacheHit;
       return result.value;
     });
@@ -388,11 +418,12 @@ async function evaluateMetricRow(
 export async function evaluateReportMetric(
   id: number,
   params?: Record<string, unknown>,
+  dashboardAccess?: MetricDashboardAccess,
 ): Promise<ReportMetricEvaluation> {
-  await ensureMetricAccess(id);
-  const row = await ensureReportMetricExists(id);
+  await ensureMetricAccessWithDelegation(id, dashboardAccess);
+  const row = await ensureReportMetricExists(id, { skipAccess: !!dashboardAccess });
   if (row.lifecycleStatus === 'deprecated') throw new HTTPException(400, { message: '指标已废弃，不能继续求值' });
-  const { datasetId: _datasetId, ...result } = await evaluateMetricRow(row, params, []);
+  const { datasetId: _datasetId, ...result } = await evaluateMetricRow(row, params, [], dashboardAccess);
   return result;
 }
 

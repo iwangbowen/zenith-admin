@@ -20,10 +20,11 @@ import {
   users,
 } from '../../db/schema';
 import { getUserEnabledGroupIds } from '../../lib/user-group-access';
-import { currentUserOrNull } from '../../lib/context';
+import { currentUser, currentUserOrNull, isSuperAdmin } from '../../lib/context';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
 import { parseDateTimeInput } from '../../lib/datetime';
-import { isSuperAdmin } from '../../lib/context';
+import { config as appConfig } from '../../config';
+import { isPlatformAdmin } from '../../lib/tenant';
 import { reportScopedWhere, reportTenantScope } from './report-access';
 import { resolveReportResource } from './report-resource.service';
 import { pickEntity } from '../../lib/entity-map';
@@ -64,21 +65,33 @@ export function isReportAclActive(expiresAt: Date | null, now = new Date()): boo
   return expiresAt === null || expiresAt.getTime() > now.getTime();
 }
 
-async function loadCurrentSubjects(): Promise<SubjectSet> {
-  const user = currentUserOrNull();
-  if (!user) return { user: new Set(), role: new Set(), department: new Set(), user_group: new Set() };
+async function loadSubjectsForUser(userId: number): Promise<SubjectSet> {
   const [userRow, directRoles, groupIds] = await Promise.all([
-    db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, user.userId)).limit(1),
-    db.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, user.userId)),
+    db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, userId)).limit(1),
+    db.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, userId)),
     // 仅启用组参与授权匹配：禁用组的成员立即失去按组授予的资源（口径见 user-group-access）
-    getUserEnabledGroupIds(user.userId),
+    getUserEnabledGroupIds(userId),
   ]);
   return {
-    user: new Set([user.userId]),
+    user: new Set([userId]),
     role: new Set(directRoles.map((row) => row.roleId)),
     department: new Set(userRow[0]?.departmentId ? [userRow[0].departmentId] : []),
     user_group: new Set(groupIds),
   };
+}
+
+async function loadCurrentSubjects(): Promise<SubjectSet> {
+  const user = currentUserOrNull();
+  if (!user) return { user: new Set(), role: new Set(), department: new Set(), user_group: new Set() };
+  return loadSubjectsForUser(user.userId);
+}
+
+/** 目标用户是否为超级管理员（按启用中的 super_admin 角色判定） */
+async function isTargetSuperAdmin(userId: number): Promise<boolean> {
+  const [row] = await db.select({ id: roles.id }).from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(eq(userRoles.userId, userId), eq(roles.code, 'super_admin'), eq(roles.status, 'enabled'))).limit(1);
+  return !!row;
 }
 
 function subjectMatches(
@@ -133,18 +146,17 @@ export function resolveReportAclRoleFromEntries(
   return role;
 }
 
-async function resolveEffectiveRole(
+async function resolveEffectiveRoleForUser(
   resourceType: ReportResourceType,
   resource: AccessCandidate,
+  userId: number,
+  superAdmin: boolean,
 ): Promise<ReportAclRole | null> {
-  const user = currentUserOrNull();
-  if (!user) return null;
-  if (isSuperAdmin() || resource.ownerId === user.userId || (!resource.ownerId && resource.createdBy === user.userId) || legacyResourceAllows(resource)) {
+  if (superAdmin || resource.ownerId === userId || (!resource.ownerId && resource.createdBy === userId) || legacyResourceAllows(resource)) {
     return 'owner';
   }
-
   const [subjects, folderIds] = await Promise.all([
-    loadCurrentSubjects(),
+    loadSubjectsForUser(userId),
     loadFolderAncestors(resource.folderId),
   ]);
   const resourceIds = [resource.id, ...folderIds];
@@ -152,7 +164,16 @@ async function resolveEffectiveRole(
     reportResourceAcls,
     and(eq(reportResourceAcls.resourceType, resourceType), inArray(reportResourceAcls.resourceId, resourceIds))!,
   ));
-  return resolveReportAclRoleFromEntries(resourceType, resource, user.userId, false, subjects, folderIds, rows);
+  return resolveReportAclRoleFromEntries(resourceType, resource, userId, false, subjects, folderIds, rows);
+}
+
+async function resolveEffectiveRole(
+  resourceType: ReportResourceType,
+  resource: AccessCandidate,
+): Promise<ReportAclRole | null> {
+  const user = currentUserOrNull();
+  if (!user) return null;
+  return resolveEffectiveRoleForUser(resourceType, resource, user.userId, isSuperAdmin());
 }
 
 export async function ensureReportResourceAccess(
@@ -402,16 +423,45 @@ export async function revokeReportResourceAcl(id: number): Promise<void> {
   await db.delete(reportResourceAcls).where(eq(reportResourceAcls.id, id));
 }
 
+/**
+ * 有效权限检查：省略 userId 时检查当前登录用户（沿用 ensure 语义）；
+ * 指定 userId 时检查目标用户——调用方须持 report:resource:access（由契约门控），
+ * 且多租户模式下只能查同租户用户（平台管理员除外），不得借此枚举其他租户授权面。
+ */
 export async function checkReportResourceAccess(
   resourceType: ReportResourceType,
   resourceId: number,
   requiredRole: ReportAclRole,
+  targetUserId?: number,
 ) {
-  try {
-    await ensureReportResourceAccess(resourceType, resourceId, requiredRole);
-    return { allowed: true, requiredRole };
-  } catch (error) {
-    if (error instanceof HTTPException && error.status === 403) return { allowed: false, requiredRole };
-    throw error;
+  const resource = await resolveReportResource(resourceType, resourceId);
+  const caller = currentUser();
+  let checkedUserId = caller.userId;
+  let role: ReportAclRole | null;
+  if (targetUserId === undefined) {
+    role = await resolveEffectiveRole(resourceType, resource);
+  } else {
+    const [target] = await db.select({ id: users.id, tenantId: users.tenantId }).from(users)
+      .where(eq(users.id, targetUserId)).limit(1);
+    requireRow(target, '目标用户不存在', 404);
+    if (appConfig.multiTenantMode && !isPlatformAdmin(caller) && (target.tenantId ?? null) !== (caller.tenantId ?? null)) {
+      throw new HTTPException(403, { message: '只能检查本租户用户的资源权限' });
+    }
+    checkedUserId = targetUserId;
+    // 目标用户与资源不属于同一租户时 ACL/所有权都不生效（平台管理员可跨租户查询，但结论必须是 false）
+    if (appConfig.multiTenantMode && (target.tenantId ?? null) !== (resource.tenantId ?? null)) {
+      return { allowed: false, requiredRole, userId: checkedUserId };
+    }
+    role = await resolveEffectiveRoleForUser(
+      resourceType,
+      resource,
+      targetUserId,
+      await isTargetSuperAdmin(targetUserId),
+    );
   }
+  return {
+    allowed: !!role && reportAclRoleSatisfies(role, requiredRole),
+    requiredRole,
+    userId: checkedUserId,
+  };
 }

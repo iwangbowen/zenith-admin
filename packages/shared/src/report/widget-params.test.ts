@@ -43,6 +43,17 @@ describe('param binding compatibility matrix', () => {
     );
     expect(issues).toEqual([]);
   });
+  it('validates metric-widget bindings against the metric dataset params when provided', () => {
+    const issues = findIncompatibleWidgetParamBindings(
+      [widget({ datasetId: undefined, metricId: 3, type: 'kpi', paramBindings: [{ filterId: 'f1', param: 'ghost' }] })],
+      [filter('select')],
+      new Map(),
+      new Map([[3, paramsOf('number')]]),
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toContain('指标 #3 的数据集');
+    expect(issues[0]).toContain('未在');
+  });
   it('flags numberRange bound to a scalar number param with a readable message', () => {
     const issues = findIncompatibleWidgetParamBindings(
       [widget({ paramBindings: [{ filterId: 'f1', param: 'days' }] })],

@@ -19,6 +19,7 @@ import {
   useSaveReportFolder,
 } from '@/hooks/queries/report-folders';
 import {
+  useCheckReportResourceAccess,
   useGrantReportResourceAcl,
   useReportResourceAcls,
   useRevokeReportResourceAcl,
@@ -55,6 +56,23 @@ export default function GovernanceResourceTab() {
   const deleteFolderMutation = useDeleteReportFolder();
   const grantAclMutation = useGrantReportResourceAcl();
   const revokeAclMutation = useRevokeReportResourceAcl();
+  const checkAccessMutation = useCheckReportResourceAccess();
+  const [checkUserId, setCheckUserId] = useState<number | undefined>(undefined);
+  const [checkRole, setCheckRole] = useState<'viewer' | 'editor' | 'owner'>('viewer');
+  const [checkResult, setCheckResult] = useState<boolean | null>(null);
+  const runAccessCheck = async () => {
+    if (!resourceId) return;
+    try {
+      const res = await checkAccessMutation.mutateAsync({
+        body: { resourceType, resourceId, requiredRole: checkRole, userId: checkUserId },
+      });
+      setCheckResult(res.allowed);
+    } catch {
+      // 错误提示由请求层统一弹出；这里只清空上次结果，避免展示与当前资源无关的结论
+      setCheckResult(null);
+    }
+  };
+  const resetAccessCheck = () => { setCheckResult(null); };
 
   const folderModal = useEditModal<ReportFolderTreeNode, Record<string, unknown>>({
     entityName: '资源目录',
@@ -77,6 +95,7 @@ export default function GovernanceResourceTab() {
       Toast.warning('请先选择要管理权限的资源');
       return;
     }
+    resetAccessCheck();
     setAclVisible(true);
   };
   const aclModal = useEditModal<ReportResourceAcl, Record<string, unknown>, Parameters<typeof grantAclMutation.mutateAsync>[0]>({
@@ -144,7 +163,7 @@ export default function GovernanceResourceTab() {
   return (
     <>
       <SearchToolbar>
-        <Select value={resourceType} optionList={REPORT_RESOURCE_TYPE_OPTIONS} style={{ width: 150 }} onChange={(v) => { setResourceType(v as ReportResourceType); setResourceId(undefined); }} />
+        <Select value={resourceType} optionList={REPORT_RESOURCE_TYPE_OPTIONS} style={{ width: 150 }} onChange={(v) => { setResourceType(v as ReportResourceType); setResourceId(undefined); resetAccessCheck(); }} />
         <Select
           placeholder="选择资源管理 ACL"
           filter
@@ -152,7 +171,7 @@ export default function GovernanceResourceTab() {
           value={resourceId}
           optionList={(assetsQuery.data?.list ?? []).map((item) => ({ value: item.resourceId, label: item.name }))}
           style={{ width: 230 }}
-          onChange={(v) => setResourceId(v as number | undefined)}
+          onChange={(v) => { setResourceId(v as number | undefined); resetAccessCheck(); }}
         />
         {hasPermission('report:resource:acl') ? <Button icon={<Shield size={14} />} onClick={openAcl}>权限管理</Button> : null}
         <CreateButton permission="report:folder:create" onClick={() => openFolder()}>新增目录</CreateButton>
@@ -173,8 +192,17 @@ export default function GovernanceResourceTab() {
         <Form.Select field="status" label="状态" style={{ width: '100%' }} optionList={[{ value: 'enabled', label: '启用' }, { value: 'disabled', label: '停用' }]} />
       </EditFormModal>
 
-      <SideSheet title="资源权限管理" visible={aclVisible} width={760} onCancel={() => setAclVisible(false)}>
+      <SideSheet title="资源权限管理" visible={aclVisible} width={760} onCancel={() => { resetAccessCheck(); setAclVisible(false); }}>
         {hasPermission('report:resource:acl') ? <Button type="primary" icon={<Plus size={14} />} style={{ marginBottom: 12 }} onClick={openGrantAcl}>授予权限</Button> : null}
+        {hasPermission('report:resource:access') ? (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+            <span>有效权限检查：</span>
+            <Select placeholder="选择用户（留空查自己）" filter showClear value={checkUserId} optionList={toUserOptions(usersQuery.data ?? [])} style={{ width: 200 }} onChange={(v) => { setCheckUserId(v as number | undefined); setCheckResult(null); }} />
+            <Select value={checkRole} optionList={[{ value: 'viewer', label: '查看者' }, { value: 'editor', label: '编辑者' }, { value: 'owner', label: '所有者' }]} style={{ width: 120 }} onChange={(v) => { setCheckRole(v as 'viewer' | 'editor' | 'owner'); setCheckResult(null); }} />
+            <Button loading={checkAccessMutation.isPending} onClick={() => void runAccessCheck()}>检查</Button>
+            {checkResult !== null ? <Tag color={checkResult ? 'green' : 'red'}>{checkResult ? '允许' : '不允许'}</Tag> : null}
+          </div>
+        ) : null}
         {aclsQuery.isError && <Banner type="danger" description="资源权限加载失败" />}
         <ConfigurableTable columns={aclColumns} {...listTableProps(aclsQuery, { empty: <Empty title="暂无 ACL" /> })} />
       </SideSheet>

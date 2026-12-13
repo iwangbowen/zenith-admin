@@ -143,9 +143,10 @@ export const grantReportResourceAclSchema = reportResourceRefSchema.extend({
   expiresAt: dateTimeStringSchema.nullable().optional(),
 });
 
-/** 检查当前用户对某资源是否具备指定角色 */
+/** 检查（目标）用户对某资源是否具备指定角色；userId 省略时检查当前登录用户 */
 export const checkReportResourceAccessSchema = reportResourceRefSchema.extend({
   requiredRole: reportAclRoleSchema,
+  userId: z.number().int().positive().optional(),
 });
 
 export type CheckReportResourceAccessInput = z.input<typeof checkReportResourceAccessSchema>;

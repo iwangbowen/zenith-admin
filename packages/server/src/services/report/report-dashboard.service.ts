@@ -531,7 +531,7 @@ export async function ensureDashboardReferences(
       db.select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params }).from(reportDatasets)
         .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, ids)))),
     loadReferencedReportResources('metric', metricIds, '指标不存在', (ids) =>
-      db.select({ id: reportMetrics.id, tenantId: reportMetrics.tenantId }).from(reportMetrics)
+      db.select({ id: reportMetrics.id, tenantId: reportMetrics.tenantId, datasetId: reportMetrics.datasetId }).from(reportMetrics)
         .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, ids)))),
     loadReferencedReportResources('dashboard', targetDashboardIds, '仪表盘不存在', (ids) =>
       db.select({ id: reportDashboards.id, tenantId: reportDashboards.tenantId }).from(reportDashboards)
@@ -542,10 +542,23 @@ export async function ensureDashboardReferences(
       .some((resource) => (resource.tenantId ?? null) !== tenantId);
     if (crossTenant) throw new HTTPException(400, { message: '仪表盘引用了其他租户的报表资源' });
   }
+  const metricDatasetIds = [...new Set(metrics.map((metric) => metric.datasetId).filter((id): id is number => typeof id === 'number'))]
+    .filter((id) => !datasets.some((dataset) => dataset.id === id));
+  const metricDatasets = metricDatasetIds.length
+    ? await db.select({ id: reportDatasets.id, tenantId: reportDatasets.tenantId, params: reportDatasets.params }).from(reportDatasets)
+      .where(reportScopedWhere(reportDatasets, inArray(reportDatasets.id, metricDatasetIds)))
+    : [];
+  if (tenantId !== undefined && metricDatasets.some((dataset) => (dataset.tenantId ?? null) !== tenantId)) {
+    throw new HTTPException(400, { message: '仪表盘引用的指标绑定了其他租户的数据集' });
+  }
+  const allDatasetParams = new Map(
+    [...datasets, ...metricDatasets].map((dataset) => [dataset.id, (dataset.params ?? []) as ReportDatasetParam[]]),
+  );
   const bindingIssues = findIncompatibleWidgetParamBindings(
     widgets,
     filters,
-    new Map(datasets.map((dataset) => [dataset.id, (dataset.params ?? []) as ReportDatasetParam[]])),
+    allDatasetParams,
+    new Map(metrics.map((metric) => [metric.id, allDatasetParams.get(metric.datasetId) ?? []])),
   );
   if (bindingIssues.length) throw new HTTPException(400, { message: bindingIssues[0] });
   if (categoryId) {
@@ -673,6 +686,19 @@ export async function getDashboardData(
       datasetIds: new Set((widgets ?? []).map((widget) => widget.datasetId).filter((id): id is number => typeof id === 'number')),
     }
     : undefined;
+  // 指标组件委托：在同一看板作用域内放行引用指标及其底层数据集（执行层复验看板 viewer）
+  const metricDashboardAccess = dashboardAccess && metricEntryMap.size
+    ? await (async () => {
+      const metricIds = [...new Set([...metricEntryMap.values()].map((entry) => entry.metricId))];
+      const metricRows = await db.select({ id: reportMetrics.id, datasetId: reportMetrics.datasetId }).from(reportMetrics)
+        .where(reportScopedWhere(reportMetrics, inArray(reportMetrics.id, metricIds)));
+      return {
+        dashboardId: dashboardAccess.dashboardId,
+        datasetIds: new Set([...dashboardAccess.datasetIds, ...metricRows.map((row) => row.datasetId)]),
+        metricIds: new Set(metricRows.map((row) => row.id)),
+      };
+    })()
+    : undefined;
   await mapWithConcurrency([...entryMap.values()], DASHBOARD_DATA_CONCURRENCY, async (entry) => {
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
@@ -702,7 +728,7 @@ export async function getDashboardData(
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
     try {
-      const metric = await evaluateReportMetric(entry.metricId, entry.params);
+      const metric = await evaluateReportMetric(entry.metricId, entry.params, metricDashboardAccess);
       result = buildMetricWidgetDataResult(metric);
     } catch (err) {
       result = {

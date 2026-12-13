@@ -146,7 +146,12 @@ export async function assertDatasetEvaluableGlobally(datasetId: number): Promise
   }
 }
 
-export async function getDataset(id: number): Promise<ReportDataset> {
+/**
+ * 详情行加载（含关联名称）：详情读取与写操作响应共用。
+ * 不包含访问校验——写操作已在变更前完成 editor/owner 校验，
+ * 且负责人转移后原负责人可能立即失去 viewer，不能再用 getDataset 复检（否则成功写入却返回 403）。
+ */
+async function loadDatasetWithRelations(id: number) {
   const rowOrUndefined = await db.query.reportDatasets.findFirst({
     where: reportScopedWhere(reportDatasets, eq(reportDatasets.id, id)),
     with: {
@@ -155,7 +160,11 @@ export async function getDataset(id: number): Promise<ReportDataset> {
       owner: { columns: { nickname: true, username: true } },
     },
   });
-  const row = requireRow(rowOrUndefined, '数据集不存在');
+  return requireRow(rowOrUndefined, '数据集不存在');
+}
+
+export async function getDataset(id: number): Promise<ReportDataset> {
+  const row = await loadDatasetWithRelations(id);
   if (currentUserOrNull()) await ensureReportResourceAccess('dataset', id, 'viewer');
   return mapDataset(row);
 }
@@ -271,7 +280,7 @@ export async function cloneDataset(id: number, input?: { name?: string | null })
       status: current.status,
       remark: current.remark ?? null,
     }).returning();
-    return mapDataset(row);
+    return mapDataset(await loadDatasetWithRelations(row.id));
   } catch (err) {
     rethrowPgUniqueViolation(err, '复制后的数据集名称已存在，请修改后重试');
     throw err;
@@ -305,7 +314,7 @@ export async function createDataset(input: CreateReportDatasetInput): Promise<Re
       status: input.status ?? 'enabled',
       remark: input.remark,
     }).returning();
-    return mapDataset(row);
+    return mapDataset(await loadDatasetWithRelations(row.id));
   } catch (err) {
     rethrowPgUniqueViolation(err, '数据集名称已存在');
     throw err;
@@ -361,7 +370,7 @@ export async function updateDataset(id: number, input: UpdateReportDatasetInput)
     }).where(eq(reportDatasets.id, id)).returning();
     const row = requireRow(rowOrUndefined, '数据集不存在');
     await clearDatasetCache(id);
-    return mapDataset(row);
+    return mapDataset(await loadDatasetWithRelations(row.id));
   } catch (err) {
     rethrowPgUniqueViolation(err, '数据集名称已存在');
     throw err;

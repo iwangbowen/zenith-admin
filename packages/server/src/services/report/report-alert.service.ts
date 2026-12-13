@@ -181,7 +181,7 @@ export async function createAlert(input: CreateReportAlertInput): Promise<Report
       enabled: input.enabled ?? true,
       remark: input.remark,
     }).returning();
-    return mapAlert(row);
+    return getAlert(row.id);
   } catch (error) {
     rethrowPgUniqueViolation(error, '预警规则名称已存在');
     throw error;
@@ -229,7 +229,7 @@ export async function updateAlert(id: number, input: UpdateReportAlertInput): Pr
     remark: input.remark,
   }).where(eq(reportAlertRules.id, id)).returning();
   const row = requireRow(rowOrUndefined, '预警规则不存在');
-  return mapAlert(row);
+  return getAlert(row.id);
 }
 
 export async function deleteAlert(id: number): Promise<void> {

@@ -44,6 +44,7 @@ export function findIncompatibleWidgetParamBindings(
   widgets: readonly ReportWidget[],
   filters: readonly ReportFilter[],
   datasetParamsById: ReadonlyMap<number, readonly ReportDatasetParam[]>,
+  metricParamsByMetricId?: ReadonlyMap<number, readonly ReportDatasetParam[]>,
 ): string[] {
   const filterById = new Map(filters.map((filter) => [filter.id, filter]));
   const issues: string[] = [];
@@ -56,12 +57,16 @@ export function findIncompatibleWidgetParamBindings(
         issues.push(`组件「${title}」绑定的筛选器「${binding.filterId}」不存在`);
         continue;
       }
-      if (!widget.datasetId) continue;
-      const declared = datasetParamsById.get(widget.datasetId);
+      const declared = widget.datasetId
+        ? datasetParamsById.get(widget.datasetId)
+        : widget.metricId
+          ? metricParamsByMetricId?.get(widget.metricId)
+          : undefined;
+      if (!widget.datasetId && !widget.metricId) continue;
       if (!declared) continue;
       const param = declared.find((item) => item.name === binding.param);
       if (!param) {
-        issues.push(`组件「${title}」绑定的参数「${binding.param}」未在数据集 #${widget.datasetId} 中声明`);
+        issues.push(`组件「${title}」绑定的参数「${binding.param}」未在${widget.metricId ? `指标 #${widget.metricId} 的数据集` : `数据集 #${widget.datasetId}`}中声明`);
         continue;
       }
       if (!isParamBindingCompatible(filter.type, param.type ?? 'string')) {

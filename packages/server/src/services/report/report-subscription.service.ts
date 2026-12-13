@@ -169,7 +169,7 @@ export async function listSubscriptions(query: QueryOutputOf<typeof reportSubscr
 }
 
 export async function createSubscription(input: CreateReportSubscriptionInput): Promise<ReportDashboardSubscription> {
-  await ensureDashboardExists(input.dashboardId);
+  const dashboard = await ensureDashboardExists(input.dashboardId);
   await validateSubscriptionRuntimeConfig(input.dashboardId);
   ensureValidReportSchedule(input.cron, input.timezone ?? REPORT_DEFAULT_TIMEZONE);
   validateNotifyChannels(input.channels as ReportNotifyChannel[] | undefined ?? [], input.recipients, input.webhookUrl, currentUserOrNull()?.userId ?? null);
@@ -187,7 +187,7 @@ export async function createSubscription(input: CreateReportSubscriptionInput): 
     enabled: input.enabled ?? true,
     remark: input.remark,
   }).returning();
-  return mapSubscription(row);
+  return mapSubscription({ ...row, dashboard: { name: dashboard.name } });
 }
 
 export async function updateSubscription(id: number, input: UpdateReportSubscriptionInput): Promise<ReportDashboardSubscription> {
@@ -196,7 +196,7 @@ export async function updateSubscription(id: number, input: UpdateReportSubscrip
   const timezone = input.timezone ?? current.timezone ?? REPORT_DEFAULT_TIMEZONE;
   const cron = input.cron ?? current.cron;
   const enabled = input.enabled ?? current.enabled;
-  await ensureDashboardExists(dashboardId);
+  const dashboard = await ensureDashboardExists(dashboardId);
   // 存量订阅可能指向已下架/停用的仪表盘：允许关闭或修改备注，只有换绑/重新启用时才要求发布态
   if (input.dashboardId !== undefined && input.dashboardId !== current.dashboardId) {
     await validateSubscriptionRuntimeConfig(dashboardId);
@@ -224,7 +224,7 @@ export async function updateSubscription(id: number, input: UpdateReportSubscrip
     remark: input.remark,
   }).where(eq(reportDashboardSubscriptions.id, id)).returning();
   const row = requireRow(rowOrUndefined, '订阅不存在');
-  return mapSubscription(row);
+  return mapSubscription({ ...row, dashboard: { name: dashboard.name } });
 }
 
 export async function deleteSubscription(id: number): Promise<void> {

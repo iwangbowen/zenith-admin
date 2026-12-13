@@ -37,7 +37,14 @@ export const useDeleteReportSubscriptions = resource.useDelete;
 /** 订阅只消费发布快照：下拉只列已发布且启用的仪表盘（草稿/停用不可选，服务端创建/执行时同样拦截） */
 export function useReportSubscriptionDashboardOptions() {
   const query = useReportDashboardList({ lifecycleStatus: 'published', status: 'enabled', page: 1, pageSize: 50 });
-  return { ...query, data: (query.data?.list ?? []).map((dashboard) => ({ id: dashboard.id, name: dashboard.name })) };
+  return {
+    ...query,
+    data: (query.data?.list ?? []).map((dashboard) => ({
+      id: dashboard.id,
+      name: dashboard.name,
+      kpiCount: (dashboard.publishedSnapshot?.widgets ?? []).filter((widget) => widget.type === 'kpi').length,
+    })),
+  };
 }
 
 /**

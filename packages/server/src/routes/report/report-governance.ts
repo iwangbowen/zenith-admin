@@ -47,7 +47,7 @@ const revokeAclRoute = defineContractRoute(reportGovernanceContract.revokeAcl, {
 const checkAccessRoute = defineContractRoute(reportGovernanceContract.checkAccess, {
   handler: async (c) => {
     const input = c.req.valid('json');
-    return c.json(okBody(await checkReportResourceAccess(input.resourceType, input.resourceId, input.requiredRole)), 200);
+    return c.json(okBody(await checkReportResourceAccess(input.resourceType, input.resourceId, input.requiredRole, input.userId)), 200);
   },
 });
 

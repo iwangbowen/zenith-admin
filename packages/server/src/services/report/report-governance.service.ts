@@ -552,7 +552,10 @@ export async function createReportEnvironmentPromotion(
     requestedBy: currentUserId(),
     approvedBy: isSuperAdmin() ? currentUserId() : null,
   }).returning();
-  return mapReportEnvironmentPromotion(row, resource.name);
+  return mapReportEnvironmentPromotion(
+    { ...row, sourceEnvironment: { name: source.name }, targetEnvironment: { name: target.name } },
+    resource.name,
+  );
 }
 
 export async function listReportEnvironmentPromotions(query: QueryOutputOf<typeof reportEnvironmentContract.promotions>) {
@@ -639,5 +642,8 @@ export async function transitionReportEnvironmentPromotion(
       eq(reportEnvironmentPromotions.status, input.expectedStatus),
     )).returning();
   const row = requireRow(rowOrUndefined, '环境发布状态已变化', 409);
-  return mapReportEnvironmentPromotion(row, resource.name);
+  return mapReportEnvironmentPromotion(
+    { ...row, sourceEnvironment: promotion.sourceEnvironment, targetEnvironment: promotion.targetEnvironment },
+    resource.name,
+  );
 }

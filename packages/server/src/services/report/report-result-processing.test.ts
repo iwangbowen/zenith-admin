@@ -68,4 +68,11 @@ describe('report in-memory queries', () => {
     expect(applyInMemoryQuery(rows, ['value'], { page: 4, pageSize: 2 }).rows).toEqual([]);
     expect(() => applyInMemoryQuery(rows, ['value'], { sortField: 'missing' })).toThrow('排序字段不存在');
   });
+
+  it('returns total only for paginated requests, null otherwise (aligned with live SQL path)', () => {
+    const rows = [{ value: 1 }, { value: 2 }];
+    expect(applyInMemoryQuery(rows, ['value'], { limit: 10 }).total).toBeNull();
+    expect(applyInMemoryQuery(rows, ['value'], { limit: 10 }, 99).total).toBeNull();
+    expect(applyInMemoryQuery(rows, ['value'], { page: 1, pageSize: 1 }).total).toBe(2);
+  });
 });
