@@ -7,11 +7,12 @@ import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
 import { users, wikiComments, wikiDocs, type WikiCommentRow } from '../../db/schema';
 import { currentUser, currentUserId } from '../../lib/context';
-import { requireFirstRow } from '../../lib/db-assert';
+import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
 import { getSettings } from '../../lib/settings';
 import { tenantCondition } from '../../lib/tenant';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
+import { wikiDocStatusVisibilityCondition, wikiSpaceAccessCondition } from './access';
 import { getWikiDoc } from './docs.service';
 import { notifyWikiDocCommented, notifyWikiMentioned } from './notifications.service';
 import { getMySpaceRole, spaceRoleAtLeast } from './spaces.service';
@@ -122,9 +123,11 @@ export async function listWikiComments(q: QueryOutputOf<typeof wikiCommentContra
     q.status ? eq(wikiComments.status, q.status) : undefined,
     q.docId !== undefined ? eq(wikiComments.docId, q.docId) : undefined,
     ...dateRangeConditions(wikiComments.createdAt, q.startTime, q.endTime),
-    // 评论跟随文档的租户边界
+    // 评论跟随文档的租户边界与空间访问边界：非成员不可枚举私有空间评论（含标题）
     isNull(wikiDocs.deletedAt),
     tenantCondition(wikiDocs, currentUser()),
+    wikiSpaceAccessCondition(),
+    wikiDocStatusVisibilityCondition(),
   );
 
   const listQuery = db.select({
@@ -154,13 +157,30 @@ export async function ensureWikiCommentExists(id: number) {
   return requireFirstRow(db.select().from(wikiComments).where(eq(wikiComments.id, id)).limit(1), '评论不存在');
 }
 
+/**
+ * 评论管理写前门槛（空间级审核）：先按文档租户定位评论与所属空间，
+ * 当前用户须为空间管理员及以上（超管经 getMySpaceRole 为 owner），跨租户/跨空间一律拒绝。
+ */
+async function assertCanManageComment(id: number) {
+  const [found] = await db.select({ comment: wikiComments, spaceId: wikiDocs.spaceId }).from(wikiComments)
+    .innerJoin(wikiDocs, eq(wikiComments.docId, wikiDocs.id))
+    // 与管理列表同口径：已删文档的评论不可再按 id 审核/删除
+    .where(buildWhere(eq(wikiComments.id, id), tenantCondition(wikiDocs, currentUser()), isNull(wikiDocs.deletedAt)))
+    .limit(1);
+  const row = requireRow(found, '评论不存在');
+  if (!spaceRoleAtLeast(await getMySpaceRole(row.spaceId), 'admin')) {
+    throw new HTTPException(403, { message: '只有空间管理员可以审核评论' });
+  }
+  return row.comment;
+}
+
 export async function updateWikiCommentStatus(id: number, status: WikiCommentStatus) {
-  const row = await ensureWikiCommentExists(id);
+  const row = await assertCanManageComment(id);
   await db.update(wikiComments).set({ status }).where(eq(wikiComments.id, id));
   return mapWikiComment({ ...row, status });
 }
 
 export async function removeWikiComment(id: number) {
-  await ensureWikiCommentExists(id);
+  await assertCanManageComment(id);
   await db.delete(wikiComments).where(eq(wikiComments.id, id));
 }

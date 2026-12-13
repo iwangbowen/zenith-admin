@@ -1,6 +1,6 @@
 import { listOrderBy } from '../../lib/list-order';
 import { HTTPException } from 'hono/http-exception';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { wikiSpaceSchema, type CreateWikiSpaceInput, type SaveWikiSpaceMembersInput, type UpdateWikiSpaceInput, type WikiSpaceMemberRole } from '@zenith/shared/wiki';
 import { wikiSpaceContract } from '@zenith/shared/wiki';
@@ -14,6 +14,7 @@ import { listRows } from '../../lib/list-query';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { pickEntity } from '../../lib/entity-map';
+import { requireTenantUser } from '../../lib/user-nicknames';
 
 // ─── 角色等级 ─────────────────────────────────────────────────────────────────
 
@@ -43,7 +44,14 @@ function buildWikiSpaceWhere(q: WikiSpaceWhereInput) {
 
 export async function listWikiSpaces(q: QueryOutputOf<typeof wikiSpaceContract.list>) {
   const { page, pageSize } = q;
-  const where = buildWikiSpaceWhere(q);
+  // 管理列表同样只枚举可达空间：公开空间 ∪ 本人成员空间（超管除外），
+  // 防止仅持 space:list 的同租户用户枚举私有空间的名称与成员/文档计数
+  const memberSpaceIds = db.select({ id: wikiSpaceMembers.spaceId }).from(wikiSpaceMembers)
+    .where(eq(wikiSpaceMembers.userId, currentUser().userId));
+  const where = buildWhere(
+    buildWikiSpaceWhere(q),
+    isSuperAdmin() ? undefined : or(eq(wikiSpaces.visibility, 'public'), inArray(wikiSpaces.id, memberSpaceIds)),
+  );
 
   const { list: rows, total } = await listRows({
     page,
@@ -81,7 +89,9 @@ export async function ensureWikiSpaceExists(id: number) {
 
 export async function getWikiSpace(id: number) {
   const row = await ensureWikiSpaceExists(id);
-  return { ...mapWikiSpace(row), myRole: await getMySpaceRole(id) };
+  const myRole = await getMySpaceRole(id);
+  if (!myRole) throw new HTTPException(403, { message: '没有该知识空间的访问权限' });
+  return { ...mapWikiSpace(row), myRole };
 }
 
 export async function createWikiSpace(data: CreateWikiSpaceInput) {
@@ -112,7 +122,8 @@ export async function deleteWikiSpace(id: number) {
 
 // ─── 空间成员 ─────────────────────────────────────────────────────────────────
 
-export async function listWikiSpaceMembers(spaceId: number) {
+/** 成员名单裸查询（无权限门）：仅供已通过写权限校验的审计快照在写前/写后复用，避免「写已提交、后快照 403」 */
+async function queryWikiSpaceMembers(spaceId: number) {
   await ensureWikiSpaceExists(spaceId);
   const rows = await db.select({
     spaceId: wikiSpaceMembers.spaceId,
@@ -135,6 +146,12 @@ export async function listWikiSpaceMembers(spaceId: number) {
   }));
 }
 
+export async function listWikiSpaceMembers(spaceId: number) {
+  // 成员名单含用户名与角色，仅空间管理员及以上可见
+  await ensureSpaceRole(spaceId, 'admin');
+  return queryWikiSpaceMembers(spaceId);
+}
+
 /** 先删后插，原子性替换空间成员 */
 async function setWikiSpaceMembers(executor: DbExecutor, spaceId: number, members: SaveWikiSpaceMembersInput['members']) {
   await executor.delete(wikiSpaceMembers).where(eq(wikiSpaceMembers.spaceId, spaceId));
@@ -144,18 +161,48 @@ async function setWikiSpaceMembers(executor: DbExecutor, spaceId: number, member
 }
 
 export async function saveWikiSpaceMembers(spaceId: number, data: SaveWikiSpaceMembersInput) {
+  const space = await ensureWikiSpaceExists(spaceId);
   await ensureSpaceRole(spaceId, 'admin');
   if (!data.members.some((m) => m.role === 'owner')) {
     throw new HTTPException(400, { message: '空间至少需要一名负责人' });
   }
+  const memberIds = data.members.map((m) => m.userId);
+  if (new Set(memberIds).size !== memberIds.length) {
+    throw new HTTPException(400, { message: '成员列表存在重复用户' });
+  }
+  // 目标用户锚定空间租户校验：新增成员须启用，已有成员允许保留其停用态（避免全量替换误踢存量成员）
+  const existingMembers = await db.select({ userId: wikiSpaceMembers.userId })
+    .from(wikiSpaceMembers).where(eq(wikiSpaceMembers.spaceId, spaceId));
+  const existingIds = new Set(existingMembers.map((m) => m.userId));
+  await Promise.all(memberIds.map((userId) => requireTenantUser(userId, '指定的成员用户不存在', {
+    enabledOnly: !existingIds.has(userId),
+    tenantId: space.tenantId ?? null,
+  })));
+  const incomingOwners = new Set(data.members.filter((m) => m.role === 'owner').map((m) => m.userId));
   await db.transaction(async (tx) => {
+    // 锁空间行后在事务内复核操作者角色与负责人集合，判定与写入串行一致（防并发替换覆盖负责人）
+    await tx.select({ id: wikiSpaces.id }).from(wikiSpaces).where(eq(wikiSpaces.id, spaceId)).for('update');
+    const currentMembers = await tx.select({ userId: wikiSpaceMembers.userId, role: wikiSpaceMembers.role })
+      .from(wikiSpaceMembers).where(eq(wikiSpaceMembers.spaceId, spaceId));
+    const actorMe = currentUser().userId;
+    const actorRole = isSuperAdmin() ? 'owner' : currentMembers.find((m) => m.userId === actorMe)?.role;
+    if (!actorRole || ROLE_RANK[actorRole] < ROLE_RANK.admin) {
+      throw new HTTPException(403, { message: '没有该知识空间的操作权限' });
+    }
+    const currentOwners = new Set(currentMembers.filter((m) => m.role === 'owner').map((m) => m.userId));
+    const ownerChanged = currentOwners.size !== incomingOwners.size
+      || [...incomingOwners].some((userId) => !currentOwners.has(userId));
+    // 历史零负责人空间放行 admin+ 修复（payload 已保证至少一名 owner）；有主空间仅现任负责人可变更负责人集合
+    if (ownerChanged && currentOwners.size > 0 && actorRole !== 'owner' && !isSuperAdmin()) {
+      throw new HTTPException(403, { message: '只有空间负责人可以变更空间负责人' });
+    }
     await setWikiSpaceMembers(tx, spaceId, data.members);
   });
 }
 
-/** 成员分配的审计快照 */
+/** 成员分配的审计快照（写前/写后共用裸查询，避免操作者被本次变更移出后快照 403、审计丢失） */
 export async function getWikiSpaceMembersBeforeAudit(spaceId: number) {
-  const members = await listWikiSpaceMembers(spaceId);
+  const members = await queryWikiSpaceMembers(spaceId);
   return { spaceId, members: members.map((m) => ({ userId: m.userId, nickname: m.nickname, role: m.role })) };
 }
 

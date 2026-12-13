@@ -469,9 +469,23 @@ export async function withdrawWikiDoc(id: number) {
   return getWikiDoc(id);
 }
 
+/** 审核写前门槛：空间 editor+ 且非自审（作者/提交人/最后编辑人不可审自己，超管豁免但留痕） */
+async function assertCanReview(row: WikiDocRow) {
+  await ensureSpaceRole(row.spaceId, 'editor');
+  if (isSuperAdmin()) return;
+  const me = currentUserId();
+  const [lastSubmit] = await db.select({ actorId: wikiReviewRecords.actorId }).from(wikiReviewRecords)
+    .where(and(eq(wikiReviewRecords.docId, row.id), eq(wikiReviewRecords.action, 'submit')))
+    .orderBy(desc(wikiReviewRecords.id)).limit(1);
+  if (row.createdBy === me || row.updatedBy === me || lastSubmit?.actorId === me) {
+    throw new HTTPException(403, { message: '不能审核自己提交的文档' });
+  }
+}
+
 /** 审核：pending → published / rejected */
 export async function reviewWikiDoc(id: number, data: ReviewWikiDocInput) {
   const row = await ensureWikiDocExists(id);
+  await assertCanReview(row);
   if (row.status !== 'pending') throw new HTTPException(400, { message: '只有待审核的文档可以审核' });
   setAuditBefore(mapWikiDoc(row));
 
@@ -479,7 +493,10 @@ export async function reviewWikiDoc(id: number, data: ReviewWikiDocInput) {
     ? { status: 'published' as const, rejectReason: null, publishedAt: new Date() }
     : { status: 'rejected' as const, rejectReason: data.reason ?? null };
   await db.transaction(async (tx) => {
-    await tx.update(wikiDocs).set(next).where(eq(wikiDocs.id, id));
+    // 条件更新：状态在校验后被并发撤回/流转时不覆盖，0 行即冲突
+    const [updated] = await tx.update(wikiDocs).set(next)
+      .where(and(eq(wikiDocs.id, id), eq(wikiDocs.status, 'pending'))).returning({ id: wikiDocs.id });
+    if (!updated) throw new HTTPException(409, { message: '文档状态已变更，请刷新后重试' });
     await tx.insert(wikiReviewRecords).values({
       docId: id,
       version: row.currentVersion,
@@ -719,6 +736,11 @@ export async function deleteWikiDoc(id: number) {
 export async function restoreWikiDoc(id: number) {
   const row = await ensureWikiDocExists(id, { allowDeleted: true });
   if (row.deletedAt === null) throw new HTTPException(400, { message: '文档不在回收站中' });
+  // 还原门槛：文档作者或空间管理员（写前校验，避免已还原但响应 403）
+  const restoreRole = await getMySpaceRole(row.spaceId);
+  if (row.createdBy !== currentUserId() && !spaceRoleAtLeast(restoreRole, 'admin')) {
+    throw new HTTPException(403, { message: '只有文档作者或空间管理员可以还原' });
+  }
   // 父节点已被删除时还原到空间根级
   let parentId = row.parentId;
   if (parentId !== null) {
@@ -729,12 +751,16 @@ export async function restoreWikiDoc(id: number) {
   await db.update(wikiDocs).set({ deletedAt: null, parentId }).where(eq(wikiDocs.id, id));
   // 已发布文档还原后恢复 AI 知识库同步
   if (row.status === 'published') await syncPublishedWikiDocToAiKb(id);
-  return getWikiDoc(id);
+  // 作者可能已不是空间成员：拼装行数据返回（不走详情访问复查），避免「还原已落库、详情装配 403」
+  const [restored] = await attachDocExtras([{ ...row, deletedAt: null, parentId }], { spaceName: true });
+  return { ...restored, content: row.content };
 }
 
 export async function purgeWikiDoc(id: number) {
   const row = await ensureWikiDocExists(id, { allowDeleted: true });
   if (row.deletedAt === null) throw new HTTPException(400, { message: '只能彻底删除回收站中的文档' });
+  // 彻底删除不可逆：仅空间管理员及以上（写前校验，避免已删除但响应报错的假象）
+  await ensureSpaceRole(row.spaceId, 'admin');
   setAuditBefore(mapWikiDoc(row));
   await db.transaction(async (tx) => {
     // business_files 是多态关联，无 FK 级联，需随文档一并清理
