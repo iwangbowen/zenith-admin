@@ -1,10 +1,10 @@
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banner, Breadcrumb, Button, Checkbox, Divider, Dropdown, Empty, List, Pagination, Popover, Select, Space, Spin, Tabs, Tag, TextArea, Toast, Tooltip, Tree, TreeSelect, Typography } from '@douyinfe/semi-ui';
+import { Banner, Breadcrumb, Button, Divider, Dropdown, Empty, List, Pagination, Popover, Select, Space, Spin, Tabs, Tag, Toast, Tooltip, Tree, Typography } from '@douyinfe/semi-ui';
 import type { OnDragProps } from '@douyinfe/semi-ui/lib/es/tree';
 import {
-  Bell, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, FilePlus2, FileUp, FolderInput, History, MessageSquare, MoreHorizontal, Pencil, Pin, PinOff, Send, Star, TableOfContents, Trash2, Undo2,
+  Bell, ChevronsDownUp, ChevronsUpDown, Eye, FilePlus2, FileUp, FolderInput, History, MessageSquare, MoreHorizontal, Pencil, Pin, PinOff, Send, Star, TableOfContents, Trash2, Undo2,
 } from 'lucide-react';
 import type { WikiComment, WikiDocTreeNode } from '@zenith/shared/wiki';
 import { WIKI_DOC_STATUS_LABELS } from '@zenith/shared/wiki';
@@ -12,7 +12,6 @@ import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { confirmAndDelete } from '@/components/list-page';
 import MarkdownPreviewPanel from '@/components/MarkdownPreviewPanel';
 import FileAttachment from '@/components/FileAttachment';
-import AppModal from '@/components/AppModal';
 import { KeywordInput } from '@/components/search-filters';
 import { usePermission } from '@/hooks/usePermission';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
@@ -32,8 +31,9 @@ import { useCreateWikiComment, useDeleteMyWikiComment, useResolveWikiComment, us
 import { useImportWikiDocs } from '@/hooks/queries/wiki-governance';
 import './WikiDocCenterPage.css';
 import { WIKI_DOC_STATUS_TAG_COLOR } from '../wiki-tag-colors';
-import { collectTreeDocIds, stripLeadingH1, toMoveTreeData, toTreeData } from './wiki-tree';
+import { collectTreeDocIds, stripLeadingH1, toTreeData } from './wiki-tree';
 import { CommentItem } from './WikiCommentItem';
+import { CommentComposer, DocPager, MoveDocModal, ReadReceiptsModal } from './WikiDocCenterModals';
 
 const { Text, Title } = Typography;
 
@@ -742,33 +742,7 @@ export default function WikiDocCenterPage() {
 
         {prevDoc || nextDoc ? (
           <div className={READING_COL_CLASS} style={{ ...READING_COLUMN_STYLE, marginTop: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              {prevDoc ? (
-                <Button
-                  theme="borderless"
-                  icon={<ChevronLeft size={14} />}
-                  style={{ maxWidth: '48%' }}
-                  onClick={() => selectDoc(prevDoc.id)}
-                >
-                  <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 240, color: 'inherit' }}>
-                    上一篇：{prevDoc.title}
-                  </Text>
-                </Button>
-              ) : <span />}
-              {nextDoc ? (
-                <Button
-                  theme="borderless"
-                  icon={<ChevronRight size={14} />}
-                  iconPosition="right"
-                  style={{ maxWidth: '48%' }}
-                  onClick={() => selectDoc(nextDoc.id)}
-                >
-                  <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 240, color: 'inherit' }}>
-                    下一篇：{nextDoc.title}
-                  </Text>
-                </Button>
-              ) : <span />}
-            </div>
+            <DocPager prevDoc={prevDoc} nextDoc={nextDoc} onSelect={selectDoc} />
           </div>
         ) : null}
 
@@ -777,48 +751,19 @@ export default function WikiDocCenterPage() {
             <Divider align="left"><MessageSquare size={14} style={{ verticalAlign: -2, marginRight: 4 }} />评论（{doc.commentCount ?? 0}）</Divider>
             <div>
               {commentsEnabled ? (
-                <>
-                  {replyTo ? (
-                    <div style={{ marginBottom: 4 }}>
-                      <Tag closable onClose={() => setReplyTo(null)}>回复 {replyTo.authorName ?? '评论'}</Tag>
-                    </div>
-                  ) : null}
-                  <TextArea
-                    value={commentText}
-                    onChange={setCommentText}
-                    placeholder="写下你的评论..."
-                    rows={2}
-                    maxCount={1000}
-                  />
-                  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                    <Space spacing={8}>
-                      <Select
-                        multiple
-                        size="small"
-                        style={{ minWidth: 160 }}
-                        placeholder="@ 提及同事（选填）"
-                        value={mentionIds}
-                        maxTagCount={2}
-                        showRestTagsPopover
-                        showClear
-                        filter
-                        onChange={(v) => setMentionIds((v as number[]) ?? [])}
-                        optionList={(mentionableQuery.data ?? []).map((u) => ({ value: u.id, label: u.nickname }))}
-                      />
-                      <Checkbox checked={isQuestion} onChange={(e) => setIsQuestion(!!e.target.checked)}>
-                        标记为问题
-                      </Checkbox>
-                    </Space>
-                    <Button
-                      theme="solid"
-                      loading={createCommentMutation.isPending}
-                      disabled={!commentText.trim()}
-                      onClick={handleSubmitComment}
-                    >
-                      发表评论
-                    </Button>
-                  </div>
-                </>
+                <CommentComposer
+                  text={commentText}
+                  onTextChange={setCommentText}
+                  replyTo={replyTo}
+                  onClearReply={() => setReplyTo(null)}
+                  mentionIds={mentionIds}
+                  onMentionChange={setMentionIds}
+                  mentionOptions={(mentionableQuery.data ?? []).map((u) => ({ value: u.id, label: u.nickname }))}
+                  isQuestion={isQuestion}
+                  onQuestionChange={setIsQuestion}
+                  submitting={createCommentMutation.isPending}
+                  onSubmit={handleSubmitComment}
+                />
               ) : (
                 <Banner
                   type="info"
@@ -1084,12 +1029,12 @@ export default function WikiDocCenterPage() {
         )}
       />
 
-      {/* 移动文档弹窗 */}
-      <AppModal
-        title={`移动「${moveTarget?.title ?? ''}」`}
-        visible={!!moveTarget}
-        closeOnEsc
-        width={480}
+      <MoveDocModal
+        target={moveTarget}
+        parentId={moveParentId}
+        treeData={treeQuery.data ?? []}
+        loading={moveMutation.isPending}
+        onParentChange={setMoveParentId}
         onCancel={() => setMoveTarget(null)}
         onOk={() => {
           if (!moveTarget) return;
@@ -1098,7 +1043,6 @@ export default function WikiDocCenterPage() {
             {
               onSuccess: () => {
                 Toast.success('移动成功');
-                // 移入的目标层级保持展开，落点立即可见（并持久化）
                 if (moveParentId !== null && !expandedKeys.includes(String(moveParentId))) {
                   applyExpandedKeys([...expandedKeys, String(moveParentId)]);
                 }
@@ -1107,72 +1051,16 @@ export default function WikiDocCenterPage() {
             },
           );
         }}
-        okButtonProps={{ loading: moveMutation.isPending }}
-      >
-        <TreeSelect
-          style={{ width: '100%' }}
-          placeholder="选择目标父文档，留空则移动到根级"
-          treeData={toMoveTreeData(treeQuery.data ?? [], moveTarget?.id ?? -1)}
-          value={moveParentId ?? undefined}
-          onChange={(v) => setMoveParentId(v === undefined ? null : Number(v))}
-          showClear
-          filterTreeNode
-        />
-      </AppModal>
+      />
 
-      {/* 阅读确认名单弹窗 */}
-      <AppModal
-        title="阅读确认情况"
+      <ReadReceiptsModal
         visible={receiptsVisible}
-        closeOnEsc
-        width={520}
-        footer={null}
-        onCancel={() => setReceiptsVisible(false)}
-      >
-        <Spin spinning={receiptsQuery.isFetching}>
-          <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
-            <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
-              应确认范围为空间成员；空间成员之外的确认单独计入已确认，不计入未确认分母。
-            </Text>
-            {receiptsQuery.isError ? (
-              <div style={{ marginBottom: 8 }}>
-                <Text type="danger">名单加载失败，以下统计不可信。</Text>
-                <Button size="small" style={{ marginLeft: 8 }} onClick={() => void receiptsQuery.refetch()}>重试</Button>
-              </div>
-            ) : null}
-            <Text strong>已确认（{receiptsQuery.data?.confirmed.length ?? 0}）</Text>
-            <div style={{ margin: '8px 0 16px' }}>
-              {(receiptsQuery.data?.confirmed ?? []).map((r) => (
-                <div key={r.userId} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-                  <Text>{r.nickname}</Text>
-                  <Text type="tertiary" size="small">{r.confirmedAt}</Text>
-                </div>
-              ))}
-              {receiptsQuery.data?.confirmed.length === 0 ? <Text type="tertiary">还没有人确认</Text> : null}
-            </div>
-            {(receiptsQuery.data?.outsideConfirmed?.length ?? 0) > 0 ? (
-              <div style={{ margin: '0 0 16px' }}>
-                <Text strong>成员外确认（{receiptsQuery.data?.outsideConfirmed?.length ?? 0}）</Text>
-                <div style={{ marginTop: 8 }}>
-                  {(receiptsQuery.data?.outsideConfirmed ?? []).map((r) => (
-                    <div key={r.userId} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-                      <Text>{r.nickname}</Text>
-                      <Text type="tertiary" size="small">{r.confirmedAt}</Text>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            <Text strong>未确认（{receiptsQuery.data?.unconfirmed.length ?? 0}）</Text>
-            <div style={{ marginTop: 8 }}>
-              {(receiptsQuery.data?.unconfirmed ?? []).map((r) => (
-                <Tag key={r.userId} size="small" style={{ margin: '0 6px 6px 0' }}>{r.nickname}</Tag>
-              ))}
-              {!receiptsQuery.isError && receiptsQuery.data?.unconfirmed.length === 0 ? <Text type="tertiary">空间成员均已确认</Text> : null}
-            </div>
-          </div>
-        </Spin>
-      </AppModal>
+        onClose={() => setReceiptsVisible(false)}
+        spinning={receiptsQuery.isFetching}
+        isError={receiptsQuery.isError}
+        onRetry={() => void receiptsQuery.refetch()}
+        data={receiptsQuery.data}
+      />
     </div>
   );
 }

@@ -167,7 +167,6 @@ const spaceHandlers = [
     if (query.status) list = list.filter((s) => s.status === query.status);
     return ok(paginate(sortMockRows(list, query)));
   }),
-
   mock(wikiSpaceContract.listMembers, ({ params, ok }) =>
     ok(mockWikiSpaceMembers.filter((m) => m.spaceId === params.id))),
 
@@ -194,7 +193,6 @@ const spaceHandlers = [
     notFound: '知识空间不存在',
     exclude: ['list', 'create', 'remove'],
   }),
-
   mock(wikiSpaceContract.create, ({ body, ok }) => {
     const now = mockDateTime();
     const space: WikiSpace = {
@@ -216,7 +214,6 @@ const spaceHandlers = [
     mockWikiSpaceMembers.push({ spaceId: space.id, userId: 1, role: 'owner', username: 'admin', nickname: '管理员', createdAt: now });
     return ok(space, '创建成功');
   }),
-
   mock(wikiSpaceContract.remove, ({ params, ok }) => {
     const id = params.id;
     requireItem(mockWikiSpaces, id, '知识空间不存在', { status: 404 });
@@ -245,7 +242,6 @@ const docHandlers = [
     }));
     return ok(paginate(withSnippet));
   }),
-
   mock(wikiDocContract.reportSearchClick, ({ ok }) => ok(null)),
 
   mock(wikiDocContract.recent, ({ query, ok }) =>
@@ -258,7 +254,6 @@ const docHandlers = [
       .sort((a, b) => b.id - a.id);
     return ok(paginate(list));
   }),
-
   mock(wikiDocContract.tree, ({ query, ok }) => {
     const docs = mockWikiDocs
       .filter((d) => d.spaceId === query.spaceId && !d.deletedAt)
@@ -275,7 +270,6 @@ const docHandlers = [
     }
     return ok(roots);
   }),
-
   mock(wikiDocContract.favorites, ({ query, ok, paginate }) => {
     const { keyword } = query;
     let list = mockWikiDocs.filter((d) => mockWikiFavoriteDocIds.has(d.id) && !d.deletedAt);
