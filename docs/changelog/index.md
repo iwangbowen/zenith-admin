@@ -4,6 +4,46 @@
 
 ---
 
+## v3.79.0 - 2026-12-13
+
+### Added
+
+#### 任务运行时与可靠投递
+
+- **任务中心分车道队列**：异步任务按 `interactive` / `batch` / `maintenance` 三车道分队列并发（4/2/1），每任务硬超时（`ctx.signal` 中止 + 竞速收口），注册表摘要随心跳上报，破坏性对账由 worker leader + 版本/摘要围栏守卫并周期重试（迁移 `0007` 任务车道列、`0008` 注册表摘要列，部署升级需执行迁移）
+- **WebSocket 可靠投递**：新增 `ws_delivery_outbox`（迁移 `0009`），在应用内通知、聊天与任务终态等业务帧落盘后投递；客户端 hello 补投、逐帧 ack 删行、3 天 TTL 清理，断线重连不丢关键通知
+- **CMS 前台 single-flight**：SSR / sitemap / RSS 同路径并发渲染按完整 `cacheEpoch` 合并为一次，混合回写仅由 flight leader 执行，避免缓存击穿与重复渲染
+
+#### 工程门禁
+
+- **Bundle 治理闭环**：隐藏 sourcemap 按需分析、跨 chunk 环检测、产物预算与基线棘轮、夜间冒烟；修复真实跨 chunk 环（工具函数与日期文本组件归入共享 chunk）
+- **文件行数门禁**：600 行门禁接入根 lint，165 个存量大文件登记祖父名单只许收窄；CI Server 测试分片 3→6 并按历史耗时加权均衡
+- **分层门禁**：`DomainEventRecorder` 抽为端口接缝，`lib → services` 反向依赖以 AST 白名单棘轮锁定（71 条只缩不增）
+
+### Changed
+
+#### 生产安全默认与连接预算
+
+- 请求体/超时默认收紧、PostgreSQL 连接预算单进程封顶并在启动断言（Compose `max_connections=300`）、pg-boss/Mastra 独立连接池
+- 指标端点令牌恒定时间比较鉴权（API 与 worker 同口径）、OpenAPI 生产默认关闭且关闭时跳过预热、Mastra CORS 白名单、健康检查新增 `application` 与 `backgroundJobs` 项
+- 后台声明按域隔离启动：非关键模块失败立即重试、关键模块快速失败、每模块启动超时，纯 worker 角色健康检查可用
+
+#### 大文件拆分（行为不变）
+
+- 服务端：`relations.ts` 按域拆 39 文件（`db:generate` 零差异）、payment schema 九子文件、monitor 服务六子模块、ws-manager 四子模块、app-webhooks 五子模块、retention 策略十文件（顺序不变）、cms-static 四子模块、payment-journal 四子模块
+- 前端：DataGrid、charts builders、FileStorageConfigsPage、WorkflowSimulationDrawer、NodeConfigDrawer、UsersPage、FrontendErrorsPage、WikiDocCenterPage、RuleTablesPage、ProfilePage、MonitorPage、WorkflowEngineDiagnosticsView、AppReleasesPage（999→310 行）、AnalyticsDataPage、WidgetRenderer（1026→591 行）、ContentsPage、ContentEditPage、PrintDesignerPage、DbAdminPage 均按职责拆分，合计移出约 4000 行
+- Web 测试拆为 app/mocks 双 Vitest project；根聚合配置扁平化
+
+### Fixed
+
+#### 公众号模块
+
+- 公众号全域整改与复核跟进（回调重放、群发重试、评分并发等五项）
+
+#### 拆分期复核修复
+
+- 每轮拆分均经独立模型逐行比对复核，修复跨文件断裂引用、导入边界与残留空行等问题（IdP 拆分、retention 分层白名单、cms-static 指纹边界、payment-journal 类型导入等）
+
 ## v3.78.0 - 2026-12-11
 
 ### Fixed
