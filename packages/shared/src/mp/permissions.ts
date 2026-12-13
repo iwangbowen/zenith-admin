@@ -57,7 +57,7 @@ export const MP_PERMISSIONS = definePermissions({
   'mp:qrcode:list': { label: '查询', menu: 'MpQrcodes' },
   'mp:qrcode:create': { label: '生成二维码', menu: 'MpQrcodes' },
   'mp:qrcode:delete': { label: '删除二维码', menu: 'MpQrcodes' },
-  'mp:oauth:view': { label: '查询', menu: 'MpOAuth' },
+  'mp:oauth:view': { label: '查询', menu: 'MpOAuth', uiOnly: true },
   'mp:oauth:build': { label: '生成授权链接', menu: 'MpOAuth' },
   'mp:jssdk:config': { label: 'JS-SDK签名', menu: 'MpOAuth' },
   'mp:kf:list': { label: '查询', menu: 'MpKfAccounts' },

@@ -98,9 +98,9 @@ export type WsMessage =
   | { type: 'payment:refunded'; payload: { orderNo: string; refundNo: string; refundAmount: number } }
   | { type: 'payment:refund-failed'; payload: { orderNo: string; refundNo: string; refundAmount: number } }
   | { type: 'task:changed'; payload: { stateChanged: boolean } }
-  | { type: 'mp-kf:session-new'; payload: MpKfSession }
-  | { type: 'mp-kf:session-update'; payload: MpKfSession }
-  | { type: 'mp-kf:session-message'; payload: { sessionId: number; accountId: number; openid: string; direction: MpMessageDirection; msgType: MpMessageType; content: string | null; createdAt: string } }
+  | { type: 'mp-kf:session-new'; payload: { id: number; accountId: number; status: MpKfSession['status']; kfId: number | null } }
+  | { type: 'mp-kf:session-update'; payload: { id: number; accountId: number; status: MpKfSession['status']; kfId: number | null } }
+  | { type: 'mp-kf:session-message'; payload: { sessionId: number; accountId: number; direction: MpMessageDirection; msgType: MpMessageType; createdAt: string } }
   | { type: 'analytics:ingest'; payload: { count: number } }
   | { type: 'analytics:config-updated'; payload: { tenantId: number | null } }
   | { type: 'iot:telemetry'; payload: { deviceId: number; metrics: Record<string, number | string | boolean>; reportedAt: string } }
