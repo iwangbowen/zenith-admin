@@ -33,3 +33,15 @@
   align-items: center;
   justify-content: center;
 }
+
+/* 窄屏：编辑与预览纵向堆叠，各占半高（代替左右各半宽不可编辑） */
+@media (max-width: 768px) {
+  .wiki-editor-body {
+    flex-direction: column;
+  }
+  .wiki-editor-textarea,
+  .wiki-editor-preview {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+}

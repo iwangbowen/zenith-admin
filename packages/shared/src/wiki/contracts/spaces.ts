@@ -38,6 +38,14 @@ export const wikiSpaceMemberSchema = z.object({
 
 export type WikiSpaceMember = z.infer<typeof wikiSpaceMemberSchema>;
 
+/** 可 @ 提及用户：仅 id + 昵称，供评论区在无全量用户目录权限时选用 */
+export const wikiMentionableUserSchema = z.object({
+  id: z.int(),
+  nickname: z.string(),
+}).meta({ id: 'WikiMentionableUser' });
+
+export type WikiMentionableUser = z.infer<typeof wikiMentionableUserSchema>;
+
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const wikiSpaceSortFields = ['name', 'createdAt'] as const;
@@ -59,4 +67,5 @@ export const wikiSpaceContract = defineContract('/api/wiki/spaces', {
   remove: op.delete('/{id}', { access: { permission: 'wiki:space:delete' }, audit: '删除知识空间', params: idParam, summary: '删除空间' }),
   listMembers: op.get('/{id}/members', { access: { permission: 'wiki:space:list' }, params: idParam, response: z.array(wikiSpaceMemberSchema), summary: '空间成员列表' }),
   saveMembers: op.put('/{id}/members', { access: { permission: 'wiki:space:grant' }, audit: '分配空间成员', params: idParam, body: saveWikiSpaceMembersSchema, summary: '保存空间成员（全量替换）' }),
+  mentionableUsers: op.get('/{id}/mentionable-users', { access: { permission: 'wiki:doc:list' }, params: idParam, response: z.array(wikiMentionableUserSchema), summary: '空间内可 @ 提及的用户（私有空间仅成员，公开空间为同租户启用用户）' }),
 }, { auditModule: '知识中心', tags: ['知识中心-空间'] });

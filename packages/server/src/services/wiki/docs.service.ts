@@ -1050,8 +1050,8 @@ export async function reportWikiSearchClick(keyword: string, docId: number) {
   }
 }
 
-/** 最近访问：按当前用户浏览记录去重取最近 N 篇（经访问边界过滤） */
-export async function listRecentWikiDocs(limit = 20) {
+/** 最近访问：按当前用户浏览记录去重取最近 N 篇（经访问边界过滤；limit/offset 供「加载更多」分页） */
+export async function listRecentWikiDocs(limit = 20, offset = 0) {
   const recent = await db.select({
     docId: wikiDocViews.docId,
     lastViewedAt: sql<string>`max(${wikiDocViews.createdAt})`,
@@ -1059,7 +1059,8 @@ export async function listRecentWikiDocs(limit = 20) {
     .where(eq(wikiDocViews.userId, currentUserId()))
     .groupBy(wikiDocViews.docId)
     .orderBy(desc(sql`max(${wikiDocViews.createdAt})`))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   if (recent.length === 0) return [];
 
   const ids = recent.map((r) => r.docId);

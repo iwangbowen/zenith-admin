@@ -1,7 +1,7 @@
 import { wikiSpaceSortFields } from '@zenith/shared/wiki';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
-import { Col, Form, Row, Select, SideSheet, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Col, Form, Row, Select, SideSheet, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { wikiSpaceContract, type CreateWikiSpaceInput, type WikiSpace, type WikiSpaceMemberRole } from '@zenith/shared/wiki';
 import { WIKI_SPACE_MEMBER_ROLE_LABELS, WIKI_SPACE_MEMBER_ROLE_OPTIONS, WIKI_SPACE_VISIBILITY_LABELS, WIKI_SPACE_VISIBILITY_OPTIONS } from '@zenith/shared/wiki';
@@ -15,6 +15,7 @@ import { useDictItems } from '@/hooks/useDictItems';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useAllUsers } from '@/hooks/queries/users';
+import { useSettings } from '@/hooks/queries/settings';
 import {
   useDeleteWikiSpaces,
   useSaveWikiSpace,
@@ -41,11 +42,14 @@ export default function WikiSpacesPage() {
   });
   const { tableProps } = page;
 
+  // 新建空间默认可见性跟随全局设置（读不到设置/加载中回退 public，与服务默认一致）
+  const wikiSettingsQuery = useSettings('wiki');
+  const defaultVisibility = wikiSettingsQuery.data?.effective.defaultVisibility ?? 'public';
   const modal = useEditModal<WikiSpace, Partial<CreateWikiSpaceInput>>({
     entityName: '知识空间',
     save: useSaveWikiSpace(),
     useDetail: useWikiSpaceDetail,
-    defaults: { visibility: 'public', status: 'enabled', sort: 0, aiSyncEnabled: false },
+    defaults: { visibility: defaultVisibility, status: 'enabled', sort: 0, aiSyncEnabled: false },
     // 记录里的 null 在表单中归一为未填
     toValues: (r) => ({
       name: r.name,
@@ -75,7 +79,8 @@ export default function WikiSpacesPage() {
   const [memberDraft, setMemberDraft] = useState<Array<{ userId: number; role: WikiSpaceMemberRole }>>([]);
   const membersQuery = useWikiSpaceMembers(memberSpace?.id);
   const saveMembersMutation = useSaveWikiSpaceMembers();
-  const usersQuery = useAllUsers({ enabled: !!memberSpace });
+  const canListUsers = hasPermission('system:user:list');
+  const usersQuery = useAllUsers({ enabled: !!memberSpace && canListUsers });
   const allUsers = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
   const userMap = useMemo(() => new Map(allUsers.map((u) => [u.id, u])), [allUsers]);
 
@@ -94,6 +99,10 @@ export default function WikiSpacesPage() {
 
   function handleSaveMembers() {
     if (!memberSpace) return;
+    if (membersQuery.isError) {
+      Toast.error('成员名单加载失败，请关闭抽屉后重试');
+      return;
+    }
     saveMembersMutation.mutate(
       { params: { id: memberSpace.id }, body: { members: memberDraft } },
       { onSuccess: () => { Toast.success('成员保存成功'); setMemberSpace(null); } },
@@ -130,7 +139,8 @@ export default function WikiSpacesPage() {
       width: 180,
       desktopInlineKeys: ['members', 'edit'],
       actions: (record) => [
-        ...(hasPermission('wiki:space:grant') ? [{
+        // 成员名单/保存要求空间管理员及以上（后端同口径），viewer/editor 行不展示入口
+        ...(hasPermission('wiki:space:grant') && (record.myRole === 'admin' || record.myRole === 'owner') ? [{
           key: 'members', label: '成员', onClick: () => setMemberSpace(record),
         }] : []),
         ...(hasPermission('wiki:space:edit') ? [{
@@ -199,10 +209,21 @@ export default function WikiSpacesPage() {
         onCancel={() => setMemberSpace(null)}
         closeOnEsc
         width={720}
-        footer={<ModalFooter onCancel={() => setMemberSpace(null)} onOk={handleSaveMembers} okText="保存" loading={saveMembersMutation.isPending} />}
+        footer={<ModalFooter onCancel={() => setMemberSpace(null)} onOk={handleSaveMembers} okText="保存" loading={saveMembersMutation.isPending} disabled={membersQuery.isPending || membersQuery.isError} />}
       >
         {memberSpace ? (
         <div key={memberSpace.id}>
+        {membersQuery.isError ? (
+          <div style={{ marginBottom: 12 }}>
+            <Text type="danger">成员名单加载失败（可能无空间管理员权限），保存已禁用。</Text>
+            <Button size="small" style={{ marginLeft: 8 }} onClick={() => void membersQuery.refetch()}>重试</Button>
+          </div>
+        ) : null}
+        {!canListUsers ? (
+          <div style={{ marginBottom: 12 }}>
+            <Text type="tertiary">当前账号没有用户列表权限（system:user:list），无法新增成员；已有成员可调整角色。</Text>
+          </div>
+        ) : null}
         <Spin spinning={membersQuery.isFetching || usersQuery.isPending}>
           <UserTransferSelect
             dataSource={allUsers}

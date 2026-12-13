@@ -2,7 +2,7 @@ import { keepPreviousData, type QueryClient } from '@tanstack/react-query';
 import type { QueryOf } from '@zenith/shared/core';
 import { wikiDocContract, type WikiDoc } from '@zenith/shared/wiki';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
-import { wikiStatsKeys } from './wiki-query-keys';
+import { wikiGovernanceKeys, wikiStatsKeys } from './wiki-query-keys';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
 
 export type WikiDocListParams = NonNullable<QueryOf<typeof wikiDocContract.list>>;
@@ -47,6 +47,16 @@ export const wikiDocRecycleKeys = {
 /** 最近访问（浏览行为驱动，浏览上报后失效） */
 export const wikiDocRecentKey = contractKey(wikiDocContract.recent);
 
+/** 全文搜索结果前缀：文档标题/状态变更后搜索结果整组回源 */
+export const wikiDocSearchKey = contractKey(wikiDocContract.search);
+
+/** 文档集合类派生视图（最近/治理清单/搜索）随文档增删改/状态流转的统一失效面 */
+export function invalidateWikiDocCollections(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: wikiDocRecentKey });
+  void qc.invalidateQueries({ queryKey: wikiGovernanceKeys.lists });
+  void qc.invalidateQueries({ queryKey: wikiDocSearchKey });
+}
+
 /** 审核时间线与已读名单（详情页子资源，随对应动作精确失效） */
 export const wikiReviewRecordKeys = {
   of: (docId: number) => contractKey(wikiDocContract.reviewRecords, { params: { id: docId } }),
@@ -74,6 +84,7 @@ export const {
     void qc.invalidateQueries({ queryKey: wikiDocFavoriteKeys.all });
     void qc.invalidateQueries({ queryKey: wikiDocRecycleKeys.all });
     void qc.invalidateQueries({ queryKey: wikiStatsKeys.all });
+    invalidateWikiDocCollections(qc);
   },
 });
 
@@ -106,8 +117,8 @@ export function useReportWikiSearchClick() {
   return useApiMutation(wikiDocContract.reportSearchClick);
 }
 
-export function useRecentWikiDocs(enabled = true) {
-  return useApiQuery(wikiDocContract.recent, { enabled });
+export function useRecentWikiDocs(limit = 20, offset = 0, enabled = true) {
+  return useApiQuery(wikiDocContract.recent, { query: { limit, offset } }, { enabled, placeholderData: keepPreviousData });
 }
 
 export function useWikiDocVersions(docId: number | undefined, params: WikiDocPageParams, enabled = true) {
@@ -154,6 +165,7 @@ export function invalidateWikiDocAfterSave(qc: QueryClient, saved: WikiDoc) {
   invalidateWikiDocVersions(qc, saved.id);
   void qc.invalidateQueries({ queryKey: wikiDocFavoriteKeys.all });
   void qc.invalidateQueries({ queryKey: wikiStatsKeys.all });
+  invalidateWikiDocCollections(qc);
 }
 
 /** 创建与更新入参形状不同（更新另带 changeNote / revision / isPinned），分别按契约暴露而不走工厂的 useSave */
@@ -241,17 +253,19 @@ export function useRecordWikiDocView() {
   });
 }
 
-/** 回滚：状态流转（回到草稿）并产生新版本 */
+/** 回滚：状态流转（回到草稿）并产生新版本；标题随回滚变化，收藏/集合视图一并回源 */
 export function useRollbackWikiDoc() {
   return useApiMutation(wikiDocContract.rollback, {
     invalidate: (qc, saved) => {
       invalidateWikiDocAfterStatusChange(qc, saved);
       invalidateWikiDocVersions(qc, saved.id);
+      void qc.invalidateQueries({ queryKey: wikiDocFavoriteKeys.all });
+      invalidateWikiDocCollections(qc);
     },
   });
 }
 
-/** 还原：回收站移出，树与列表恢复展示；与删除相反，会重新进入所有文档派生统计 */
+/** 还原：回收站移出，树与列表恢复展示；与删除相反，会重新进入所有文档派生统计（含收藏/集合视图） */
 export function useRestoreWikiDoc() {
   return useApiMutation(wikiDocContract.restore, {
     invalidate: (qc, saved) => {
@@ -259,6 +273,8 @@ export function useRestoreWikiDoc() {
       void qc.invalidateQueries({ queryKey: wikiDocKeys.lists });
       void qc.invalidateQueries({ queryKey: wikiDocTreeKeys.of(saved.spaceId) });
       void qc.invalidateQueries({ queryKey: wikiStatsKeys.all });
+      void qc.invalidateQueries({ queryKey: wikiDocFavoriteKeys.all });
+      invalidateWikiDocCollections(qc);
     },
   });
 }

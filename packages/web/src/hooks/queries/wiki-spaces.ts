@@ -2,6 +2,7 @@ import type { QueryOf } from '@zenith/shared/core';
 import { wikiSpaceContract } from '@zenith/shared/wiki';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
+import { wikiDocDetailPrefix, wikiDocKeys, wikiDocSearchKey } from './wiki-docs';
 
 export type WikiSpaceListParams = NonNullable<QueryOf<typeof wikiSpaceContract.list>>;
 
@@ -15,8 +16,19 @@ export const {
   useSave: useSaveWikiSpace,
   useDelete: useDeleteWikiSpaces,
 } = createResourceQueries(wikiSpaceContract, {
-  onSaved: (qc) => void qc.invalidateQueries({ queryKey: myWikiSpacesKey }),
-  onDeleted: (qc) => void qc.invalidateQueries({ queryKey: myWikiSpacesKey }),
+  // 空间改名/删除影响文档的 spaceName 展示与可见范围，文档侧集合同步失效
+  onSaved: (qc) => {
+    void qc.invalidateQueries({ queryKey: myWikiSpacesKey });
+    void qc.invalidateQueries({ queryKey: wikiDocKeys.lists });
+    void qc.invalidateQueries({ queryKey: wikiDocDetailPrefix });
+    void qc.invalidateQueries({ queryKey: wikiDocSearchKey });
+  },
+  onDeleted: (qc) => {
+    void qc.invalidateQueries({ queryKey: myWikiSpacesKey });
+    void qc.invalidateQueries({ queryKey: wikiDocKeys.lists });
+    void qc.invalidateQueries({ queryKey: wikiDocDetailPrefix });
+    void qc.invalidateQueries({ queryKey: wikiDocSearchKey });
+  },
 });
 
 /** 文档中心侧栏空间下拉（低频，全局共享） */
@@ -29,6 +41,11 @@ export function useMyWikiSpaces() {
 export const wikiSpaceMemberKeys = {
   of: (spaceId: number) => contractKey(wikiSpaceContract.listMembers, { params: { id: spaceId } }),
 };
+
+/** 可 @ 提及用户（需 doc:list）：私有空间仅成员、公开空间同租户启用用户 */
+export function useWikiMentionableUsers(spaceId: number | undefined, enabled = true) {
+  return useApiQuery(wikiSpaceContract.mentionableUsers, { params: { id: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });
+}
 
 export function useWikiSpaceMembers(spaceId: number | undefined, enabled = true) {
   return useApiQuery(wikiSpaceContract.listMembers, { params: { id: spaceId ?? 0 } }, { enabled: enabled && spaceId !== undefined });

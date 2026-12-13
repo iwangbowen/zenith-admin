@@ -4,10 +4,12 @@ import type { WikiComment } from '@zenith/shared/wiki';
 const { Text } = Typography;
 
 /** Wiki 评论项（递归回复）（原 WikiDocCenterPage.tsx 内嵌）。 */
-export function CommentItem({ comment, canDelete, canResolve, onReply, onDelete, onResolve }: {
+export function CommentItem({ comment, canDelete, canResolve, canReply = true, onReply, onDelete, onResolve }: {
   comment: WikiComment;
   canDelete: (c: WikiComment) => boolean;
   canResolve: (c: WikiComment) => boolean;
+  /** 评论功能关闭时隐藏回复入口（点了也无输入区可落） */
+  canReply?: boolean;
   onReply: (c: WikiComment) => void;
   onDelete: (c: WikiComment) => void;
   onResolve: (c: WikiComment) => void;
@@ -25,7 +27,7 @@ export function CommentItem({ comment, canDelete, canResolve, onReply, onDelete,
       </Space>
       <div style={{ margin: '4px 0' }}>{comment.content}</div>
       <Space spacing={4}>
-        <Button size="small" theme="borderless" type="tertiary" onClick={() => onReply(comment)}>回复</Button>
+        {canReply ? <Button size="small" theme="borderless" type="tertiary" onClick={() => onReply(comment)}>回复</Button> : null}
         {comment.isQuestion && !comment.resolvedAt && canResolve(comment) ? (
           <Button size="small" theme="borderless" onClick={() => onResolve(comment)}>标记解决</Button>
         ) : null}
@@ -36,7 +38,7 @@ export function CommentItem({ comment, canDelete, canResolve, onReply, onDelete,
       {comment.replies?.length ? (
         <div style={{ marginLeft: 24, borderLeft: '2px solid var(--semi-color-border)', paddingLeft: 12 }}>
           {comment.replies.map((r) => (
-            <CommentItem key={r.id} comment={r} canDelete={canDelete} canResolve={canResolve}
+            <CommentItem key={r.id} comment={r} canDelete={canDelete} canResolve={canResolve} canReply={canReply}
               onReply={onReply} onDelete={onDelete} onResolve={onResolve} />
           ))}
         </div>

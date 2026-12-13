@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Checkbox, DatePicker, InputNumber, Select, Switch, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Checkbox, DatePicker, InputNumber, Modal, Select, Switch, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Archive, ArchiveRestore, BellRing, UserRoundCog } from 'lucide-react';
 import type { WikiDocStatus, WikiGovernanceDoc, WikiGovernanceKind, WikiNoResultKeyword } from '@zenith/shared/wiki';
@@ -31,6 +31,7 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const [ownerModalVisible, setOwnerModalVisible] = useState(false);
   const [ownerId, setOwnerId] = useState<number>();
+  const [clearOwner, setClearOwner] = useState(false);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [reviewEnabled, setReviewEnabled] = useState(true);
   const [reviewCycleDays, setReviewCycleDays] = useState<number>(90);
@@ -41,7 +42,8 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
   const archiveMutation = useArchiveGovernanceDocs();
   const ownerMutation = useSetGovernanceOwner();
   const reviewMutation = useSetGovernanceReview();
-  const usersQuery = useAllUsers({ enabled: ownerModalVisible });
+  const canListUsers = hasPermission('system:user:list');
+  const usersQuery = useAllUsers({ enabled: ownerModalVisible && canListUsers });
 
   function afterBatch(message: string) {
     Toast.success(message);
@@ -50,7 +52,17 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
 
   function openOwnerModal() {
     setOwnerId(undefined);
+    setClearOwner(false);
     setOwnerModalVisible(true);
+  }
+
+  function confirmArchive(archived: boolean) {
+    Modal.confirm({
+      title: archived ? `归档所选 ${selectedRowKeys.length} 篇文档？` : `取消归档所选 ${selectedRowKeys.length} 篇文档？`,
+      content: archived ? '归档后文档将从目录树、列表与搜索中隐藏，须取消归档后才能编辑或删除。' : '取消归档后文档恢复到目录树与列表中。',
+      okText: archived ? '归档' : '取消归档',
+      onOk: () => archiveMutation.mutateAsync({ ids: selectedRowKeys, archived }).then((msg) => afterBatch(msg)),
+    });
   }
 
   function openReviewModal() {
@@ -85,7 +97,7 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
               <Button
                 icon={<BellRing size={14} />}
                 loading={remindMutation.isPending}
-                onClick={() => remindMutation.mutate({ body: { ids: selectedRowKeys } }, { onSuccess: () => afterBatch('已发送提醒') })}
+                onClick={() => remindMutation.mutate({ ids: selectedRowKeys }, { onSuccess: (msg) => afterBatch(msg) })}
               >
                 提醒负责人 ({selectedRowKeys.length})
               </Button>
@@ -103,10 +115,7 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
                 <Button
                   icon={<ArchiveRestore size={14} />}
                   loading={archiveMutation.isPending}
-                  onClick={() => archiveMutation.mutate(
-                    { body: { ids: selectedRowKeys, archived: false } },
-                    { onSuccess: () => afterBatch('已取消归档') },
-                  )}
+                  onClick={() => confirmArchive(false)}
                 >
                   取消归档 ({selectedRowKeys.length})
                 </Button>
@@ -114,10 +123,7 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
                 <Button
                   icon={<Archive size={14} />}
                   loading={archiveMutation.isPending}
-                  onClick={() => archiveMutation.mutate(
-                    { body: { ids: selectedRowKeys, archived: true } },
-                    { onSuccess: () => afterBatch('已归档') },
-                  )}
+                  onClick={() => confirmArchive(true)}
                 >
                   归档 ({selectedRowKeys.length})
                 </Button>
@@ -145,25 +151,34 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
         width={480}
         onCancel={() => setOwnerModalVisible(false)}
         onOk={() => {
-          if (!ownerId) {
-            Toast.warning('请选择负责人');
+          if (!clearOwner && !ownerId) {
+            Toast.warning('请选择负责人，或勾选清空负责人');
             return;
           }
           ownerMutation.mutate(
-            { body: { ids: selectedRowKeys, ownerId } },
-            { onSuccess: () => { afterBatch('已指定负责人'); setOwnerModalVisible(false); } },
+            { ids: selectedRowKeys, ownerId: clearOwner ? null : ownerId! },
+            { onSuccess: (msg) => { afterBatch(msg); setOwnerModalVisible(false); } },
           );
         }}
         okButtonProps={{ loading: ownerMutation.isPending }}
       >
-        <Select
-          style={{ width: '100%' }}
-          placeholder="选择负责人"
-          filter
-          value={ownerId}
-          onChange={(v) => setOwnerId(v as number)}
-          optionList={toUserOptions(usersQuery.data ?? [])}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Select
+            style={{ width: '100%' }}
+            placeholder={canListUsers ? '选择负责人' : '缺少用户列表权限，无法选择'}
+            filter
+            disabled={!canListUsers || clearOwner}
+            value={ownerId}
+            onChange={(v) => setOwnerId(v as number)}
+            optionList={toUserOptions(usersQuery.data ?? [])}
+          />
+          {!canListUsers ? (
+            <Text type="tertiary" size="small">当前账号没有用户列表权限（system:user:list），无法指定负责人；如需清空可勾选下方选项。</Text>
+          ) : null}
+          <Checkbox checked={clearOwner} onChange={(e) => setClearOwner(!!e.target.checked)}>
+            清空所选文档的负责人（回到无负责人清单）
+          </Checkbox>
+        </div>
       </AppModal>
 
       {/* 设置复审 */}
@@ -176,13 +191,11 @@ function GovernancePane({ kind }: { kind: WikiGovernanceKind }) {
         onOk={() => {
           reviewMutation.mutate(
             {
-              body: {
-                ids: selectedRowKeys,
-                reviewCycleDays: reviewEnabled ? reviewCycleDays : null,
-                expireAt: clearExpireAt ? null : expireAt ? formatDateTimeForApi(expireAt) : undefined,
-              },
+              ids: selectedRowKeys,
+              reviewCycleDays: reviewEnabled ? reviewCycleDays : null,
+              expireAt: clearExpireAt ? null : expireAt ? formatDateTimeForApi(expireAt) : undefined,
             },
-            { onSuccess: () => { afterBatch('治理设置已更新'); setReviewModalVisible(false); } },
+            { onSuccess: (msg) => { afterBatch(msg); setReviewModalVisible(false); } },
           );
         }}
         okButtonProps={{ loading: reviewMutation.isPending }}

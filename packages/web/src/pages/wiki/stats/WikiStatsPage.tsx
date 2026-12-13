@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, Empty, List, Spin, Typography } from '@douyinfe/semi-ui';
+import { Banner, Card, Empty, List, Spin, Typography } from '@douyinfe/semi-ui';
 import { Archive, BookOpen, CalendarClock, FileCheck2, FileClock, FileText, Flame, MessageSquare, SearchX, TrendingUp, UserRound, UserX } from 'lucide-react';
 import {
   AreaChart, BarChart, EmptyChart, StatCard, StatGrid, chartOptions, isEmptyValues,
@@ -61,14 +61,23 @@ export default function WikiStatsPage() {
   }), [ops?.spaceDistribution, palette]);
 
   const searchRate = ops && ops.searchCount30d > 0
-    ? `${(((ops.searchCount30d - ops.noResultCount30d) / ops.searchCount30d) * 100).toFixed(1)}%`
+    ? `${Math.min(100, Math.max(0, ((ops.searchCount30d - ops.noResultCount30d) / ops.searchCount30d) * 100)).toFixed(1)}%`
     : EMPTY_PLACEHOLDER;
+  const loadFailed = overviewQuery.isError || opsQuery.isError;
 
   return (
     <div className="page-container zx-flat-panels">
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
         <RefreshButton onClick={handleRefresh} loading={refreshing} />
       </div>
+
+      {loadFailed ? (
+        <Banner
+          type="danger"
+          description="统计数据加载失败（可能缺少知识统计查看权限），下方 0 值不代表真实数据，请刷新重试"
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
 
       <Spin spinning={overviewQuery.isPending}>
         <StatGrid>
@@ -122,7 +131,7 @@ export default function WikiStatsPage() {
           <List
             loading={hotDocsQuery.isFetching}
             dataSource={hotDocsQuery.data ?? []}
-            emptyContent={<Empty description="暂无数据" />}
+            emptyContent={<Empty description={hotDocsQuery.isError ? '加载失败，请刷新重试' : '暂无数据'} />}
             renderItem={(item, idx) => (
               <List.Item
                 main={(
@@ -148,7 +157,7 @@ export default function WikiStatsPage() {
           <List
             loading={contributorsQuery.isFetching}
             dataSource={contributorsQuery.data ?? []}
-            emptyContent={<Empty description="暂无数据" />}
+            emptyContent={<Empty description={contributorsQuery.isError ? '加载失败，请刷新重试' : '暂无数据'} />}
             renderItem={(item, idx) => (
               <List.Item
                 main={(
@@ -166,12 +175,12 @@ export default function WikiStatsPage() {
           <List
             loading={staleDocsQuery.isFetching}
             dataSource={staleDocsQuery.data ?? []}
-            emptyContent={<Empty description="没有沉睡文档，保持得很好" />}
+            emptyContent={<Empty description={staleDocsQuery.isError ? '加载失败，请刷新重试' : '没有沉睡文档，保持得很好'} />}
             renderItem={(item) => (
               <List.Item
                 main={(
                   <div style={{ minWidth: 0 }}>
-                    <Text ellipsis={{ showTooltip: true }} style={{ width: '100%' }}>{item.title}</Text>
+                    <Text link ellipsis={{ showTooltip: true }} style={{ width: '100%' }} onClick={() => navigate(`/wiki/docs?docId=${item.id}`)}>{item.title}</Text>
                     <div><Text type="tertiary" size="small">{item.spaceName}</Text></div>
                   </div>
                 )}

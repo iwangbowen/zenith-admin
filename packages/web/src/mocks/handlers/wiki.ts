@@ -171,6 +171,10 @@ const spaceHandlers = [
   mock(wikiSpaceContract.listMembers, ({ params, ok }) =>
     ok(mockWikiSpaceMembers.filter((m) => m.spaceId === params.id))),
 
+  // 可 @ 用户：私有空间仅成员，公开空间回退成员名单近似（Demo 数据）
+  mock(wikiSpaceContract.mentionableUsers, ({ params, ok }) =>
+    ok(mockWikiSpaceMembers.filter((m) => m.spaceId === params.id).map((m) => ({ id: m.userId, nickname: m.nickname || m.username || `用户 ${m.userId}` })))),
+
   mock(wikiSpaceContract.saveMembers, ({ params, body, ok }) => {
     const spaceId = params.id;
     if (!mockWikiSpaces.some((s) => s.id === spaceId)) return notFound('知识空间不存在', { status: 404 });
@@ -244,8 +248,8 @@ const docHandlers = [
 
   mock(wikiDocContract.reportSearchClick, ({ ok }) => ok(null)),
 
-  mock(wikiDocContract.recent, ({ ok }) =>
-    ok(mockWikiDocs.filter((d) => !d.deletedAt && d.status === 'published').slice(0, 5).map(toListDoc))),
+  mock(wikiDocContract.recent, ({ query, ok }) =>
+    ok(mockWikiDocs.filter((d) => !d.deletedAt && d.status === 'published').slice(query.offset, query.offset + query.limit).map(toListDoc))),
 
   mock(wikiDocContract.processedReviews, ({ ok, paginate }) => {
     const list = mockReviewRecords

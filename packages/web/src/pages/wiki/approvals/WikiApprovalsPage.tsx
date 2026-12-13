@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Button, Modal, Space, Spin, Tabs, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Modal, Space, Spin, Tabs, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Check, X } from 'lucide-react';
 import type { WikiDoc, WikiReviewRecord } from '@zenith/shared/wiki';
@@ -11,6 +11,7 @@ import { KeywordInput } from '@/components/search-filters';
 import AppModal from '@/components/AppModal';
 import { EMPTY_PLACEHOLDER, renderEllipsis, updatedAtColumn, dateTimeColumn } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/hooks/useAuth';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePagination } from '@/hooks/usePagination';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
@@ -42,7 +43,10 @@ const ACTION_TAG_COLOR: Record<WikiReviewRecord['action'], 'blue' | 'green' | 'r
 /** 待审核 Tab */
 function PendingPane() {
   const { hasPermission } = usePermission();
+  const { user } = useAuth();
   const canReview = hasPermission('wiki:approval:review');
+  // 禁自审（与后端同口径）：作者或最后编辑人为本人时不展示审核动作
+  const isSelfReview = (record: WikiDoc) => record.createdBy === user?.id || record.updatedBy === user?.id || record.lastSubmitActorId === user?.id;
 
   const {
     page, pageSize, buildPagination,
@@ -105,7 +109,7 @@ function PendingPane() {
       desktopInlineKeys: ['preview', 'approve', 'reject'],
       actions: (record) => [
         { key: 'preview', label: '预览', onClick: () => setPreviewId(record.id) },
-        ...(canReview ? [{
+        ...(canReview && !isSelfReview(record) ? [{
           key: 'approve', label: '通过',
           onClick: () => handleApprove(record),
         }, {
@@ -141,7 +145,7 @@ function PendingPane() {
         closeOnEsc
         width={860}
         onCancel={() => setPreviewId(undefined)}
-        footer={canReview && previewQuery.data ? (
+        footer={canReview && previewQuery.data && !isSelfReview(previewQuery.data) ? (
           <Space spacing={8}>
             <Button
               icon={<X size={14} />}
@@ -161,6 +165,14 @@ function PendingPane() {
           </Space>
         ) : null}
       >
+        {canReview && previewQuery.data && isSelfReview(previewQuery.data) ? (
+          <Banner type="warning" description="这是你自己编辑/提交的文档，按职责分离不能自审，请等待其他审核人处理" style={{ marginBottom: 12 }} />
+        ) : null}
+        {previewQuery.isError ? (
+          <Banner type="danger" description="文档预览加载失败" style={{ marginBottom: 12 }}>
+            <Button size="small" style={{ marginTop: 8 }} onClick={() => void previewQuery.refetch()}>重试</Button>
+          </Banner>
+        ) : null}
         <div style={{ height: '60vh', overflow: 'hidden', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
           <Suspense
             fallback={(
@@ -200,6 +212,7 @@ function PendingPane() {
 
 /** 我提交的 Tab：完整提交历史，支持撤回待审文档与查看时间线 */
 function MySubmissionsPane() {
+  const { hasPermission } = usePermission();
   const { page, pageSize, buildPagination } = usePagination();
   const listQuery = useWikiDocList({ page, pageSize, submitted: true });
 
@@ -221,9 +234,17 @@ function MySubmissionsPane() {
       desktopInlineKeys: ['timeline', 'withdraw'],
       actions: (record) => [
         { key: 'timeline', label: '审核记录', onClick: () => setTimelineDocId(record.id) },
-        ...(record.status === 'pending' ? [{
+        ...(record.status === 'pending' && hasPermission('wiki:doc:publish') ? [{
           key: 'withdraw', label: '撤回',
-          onClick: () => withdrawMutation.mutate({ params: { id: record.id } }, { onSuccess: () => Toast.success('已撤回，可继续编辑') }),
+          onClick: () => Modal.confirm({
+            title: `撤回「${record.title}」的审核申请？`,
+            content: '撤回后文档回到草稿，可继续编辑后重新提交。',
+            okText: '撤回',
+            onOk: async () => {
+              await withdrawMutation.mutateAsync({ params: { id: record.id } });
+              Toast.success('已撤回，可继续编辑');
+            },
+          }),
         }] : []),
       ],
     }),
@@ -245,6 +266,13 @@ function MySubmissionsPane() {
         footer={null}
         onCancel={() => setTimelineDocId(undefined)}
       >
+        {timelineQuery.isPending ? <Spin /> : null}
+        {timelineQuery.isError ? (
+          <div>
+            <Text type="danger">审核记录加载失败。</Text>
+            <Button size="small" style={{ marginLeft: 8 }} onClick={() => void timelineQuery.refetch()}>重试</Button>
+          </div>
+        ) : null}
         <Timeline>
           {(timelineQuery.data ?? []).map((r) => (
             <Timeline.Item
@@ -294,8 +322,16 @@ function ProcessedPane() {
 
 export default function WikiApprovalsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['pending', 'mine', 'processed'] as const, 'pending');
+  const { hasPermission } = usePermission();
   return (
     <div className="page-container page-tabs-page">
+      {!hasPermission('wiki:doc:list') ? (
+        <Banner
+          type="warning"
+          description="待审核与我提交的列表需要「文档查询」权限（wiki:doc:list），当前账号仅有审核菜单权限时列表将无法加载，请联系管理员补配；「已处理」Tab 不受影响。"
+          style={{ marginBottom: 12 }}
+        />
+      ) : null}
       <Tabs type="line" collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
         <Tabs.TabPane tab="待审核" itemKey="pending">
           <PendingPane />

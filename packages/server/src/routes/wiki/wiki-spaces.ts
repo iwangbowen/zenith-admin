@@ -9,6 +9,7 @@ import {
   getWikiSpace,
   getWikiSpaceMembersBeforeAudit,
   listMyWikiSpaces,
+  listMentionableWikiUsers,
   listWikiSpaceMembers,
   listWikiSpaces,
   saveWikiSpaceMembers,
@@ -25,6 +26,13 @@ const listMembersRoute = defineContractRoute(wikiSpaceContract.listMembers, {
   handler: async (c) => {
     const { id } = c.req.valid('param');
     return c.json(okBody(await listWikiSpaceMembers(id)), 200);
+  },
+});
+
+const mentionableUsersRoute = defineContractRoute(wikiSpaceContract.mentionableUsers, {
+  handler: async (c) => {
+    const { id } = c.req.valid('param');
+    return c.json(okBody(await listMentionableWikiUsers(id)), 200);
   },
 });
 
@@ -47,7 +55,7 @@ mountCrud(spacesRouter, wikiSpaceContract,
     remove: deleteWikiSpace,
   },
   {},
-  [myRoute, listMembersRoute, saveMembersRoute],
+  [myRoute, listMembersRoute, saveMembersRoute, mentionableUsersRoute],
 );
 
 export default spacesRouter;

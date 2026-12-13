@@ -39,7 +39,8 @@ export default function WikiTagsPage() {
     defaults: {},
     // 记录里的 null 在表单中归一为未填
     toValues: (r) => ({ name: r.name }),
-    beforeSave: (values) => ({ ...values, color: colorValue || undefined }),
+    // 清空色板显式送 null（契约 nullable），否则后端按「不变更」保留旧颜色
+    beforeSave: (values) => ({ ...values, color: colorValue || null }),
     labelWidth: 72,
   });
 

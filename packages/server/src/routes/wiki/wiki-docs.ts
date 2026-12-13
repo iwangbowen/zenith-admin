@@ -50,7 +50,10 @@ const searchClickRoute = defineContractRoute(wikiDocContract.reportSearchClick, 
 });
 
 const recentRoute = defineContractRoute(wikiDocContract.recent, {
-  handler: async (c) => c.json(okBody(await listRecentWikiDocs()), 200),
+  handler: async (c) => {
+    const { limit, offset } = c.req.valid('query');
+    return c.json(okBody(await listRecentWikiDocs(limit, offset)), 200);
+  },
 });
 
 const processedReviewsRoute = defineContractRoute(wikiDocContract.processedReviews, {

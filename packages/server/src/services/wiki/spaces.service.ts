@@ -64,6 +64,11 @@ export async function listWikiSpaces(q: QueryOutputOf<typeof wikiSpaceContract.l
   });
 
   const ids = rows.map((r) => r.id);
+  const memberships = ids.length
+    ? await db.select({ spaceId: wikiSpaceMembers.spaceId, role: wikiSpaceMembers.role }).from(wikiSpaceMembers)
+      .where(buildWhere(inArray(wikiSpaceMembers.spaceId, ids), eq(wikiSpaceMembers.userId, currentUser().userId)))
+    : [];
+  const roleMap = new Map(memberships.map((m) => [m.spaceId, m.role]));
   const [memberCounts, docCounts] = await Promise.all([
     ids.length
       ? db.select({ spaceId: wikiSpaceMembers.spaceId, count: sql<number>`count(*)::int` })
@@ -78,7 +83,12 @@ export async function listWikiSpaces(q: QueryOutputOf<typeof wikiSpaceContract.l
   const docMap = new Map(docCounts.map((r) => [r.spaceId, r.count]));
 
   return {
-    list: rows.map((r) => ({ ...mapWikiSpace(r), memberCount: memberMap.get(r.id) ?? 0, docCount: docMap.get(r.id) ?? 0 })),
+    list: rows.map((r) => ({
+      ...mapWikiSpace(r),
+      memberCount: memberMap.get(r.id) ?? 0,
+      docCount: docMap.get(r.id) ?? 0,
+      myRole: isSuperAdmin() ? 'owner' as const : (roleMap.get(r.id) ?? (r.visibility === 'public' ? 'viewer' as const : null)),
+    })),
     total,
     page,
     pageSize,
@@ -221,6 +231,28 @@ export async function saveWikiSpaceMembers(spaceId: number, data: SaveWikiSpaceM
     }
     await setWikiSpaceMembers(tx, spaceId, data.members);
   });
+}
+
+/**
+ * 可 @ 提及用户：当前用户须可访问该空间；私有空间仅成员，公开（启用）空间为同租户启用用户；
+ * 只返回 id + 展示名（昵称回退用户名），不依赖全量用户目录权限。
+ */
+export async function listMentionableWikiUsers(spaceId: number) {
+  const role = await getMySpaceRole(spaceId);
+  if (!role) throw new HTTPException(403, { message: '没有该知识空间的访问权限' });
+  const space = await ensureWikiSpaceExists(spaceId);
+  const rows = space.visibility === 'public'
+    ? await db.select({ id: users.id, nickname: users.nickname, username: users.username }).from(users)
+      .where(buildWhere(eq(users.status, 'enabled'), tenantCondition(users, currentUser())))
+      .orderBy(asc(users.id))
+      // 公开空间候选集兜底上限：避免万级租户每次打开文档拉全量用户（前端远程过滤为后续优化）
+      .limit(500)
+    : await db.select({ id: users.id, nickname: users.nickname, username: users.username })
+      .from(wikiSpaceMembers)
+      .innerJoin(users, eq(wikiSpaceMembers.userId, users.id))
+      .where(buildWhere(eq(wikiSpaceMembers.spaceId, spaceId), eq(users.status, 'enabled'), tenantCondition(users, currentUser())))
+      .orderBy(asc(users.id));
+  return rows.map((r) => ({ id: r.id, nickname: r.nickname || r.username }));
 }
 
 /** 成员分配的审计快照（写前/写后共用裸查询，避免操作者被本次变更移出后快照 403、审计丢失） */

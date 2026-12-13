@@ -1,7 +1,7 @@
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banner, Breadcrumb, Button, Checkbox, Divider, Dropdown, Empty, List, Popover, Select, Space, Spin, Tabs, Tag, TextArea, Toast, Tooltip, Tree, TreeSelect, Typography } from '@douyinfe/semi-ui';
+import { Banner, Breadcrumb, Button, Checkbox, Divider, Dropdown, Empty, List, Pagination, Popover, Select, Space, Spin, Tabs, Tag, TextArea, Toast, Tooltip, Tree, TreeSelect, Typography } from '@douyinfe/semi-ui';
 import type { OnDragProps } from '@douyinfe/semi-ui/lib/es/tree';
 import {
   Bell, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, FilePlus2, FileUp, FolderInput, History, MessageSquare, MoreHorizontal, Pencil, Pin, PinOff, Send, Star, TableOfContents, Trash2, Undo2,
@@ -21,8 +21,8 @@ import { usePreferences } from '@/hooks/usePreferences';
 import { useAuth } from '@/hooks/useAuth';
 import { EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/utils/markdown-outline';
-import { toUserOptions, useAllUsers } from '@/hooks/queries/users';
-import { useMyWikiSpaces } from '@/hooks/queries/wiki-spaces';
+import { useMyWikiSpaces, useWikiMentionableUsers } from '@/hooks/queries/wiki-spaces';
+import { usePagination } from '@/hooks/usePagination';
 import {
   useConfirmWikiDocRead, useDeleteWikiDocs, useFavoriteWikiDoc, useMoveWikiDoc, useMyFavoriteWikiDocs,
   useRecentWikiDocs, useRecordWikiDocView, useReportWikiSearchClick, useSubmitWikiDoc, useSubscribeWikiDoc, useUpdateWikiDoc,
@@ -37,8 +37,9 @@ import { CommentItem } from './WikiCommentItem';
 
 const { Text, Title } = Typography;
 
-/** 与 .md-preview-content 相同的阅读列（860px 居中 + 40px 水平内边距），附件与评论跟随正文对齐 */
-const READING_COLUMN_STYLE = { maxWidth: 860, margin: '0 auto', padding: '0 40px' } as const;
+/** 与 .md-preview-content 相同的阅读列（860px 居中，水平内边距由 .wiki-reading-col 响应式控制） */
+const READING_COLUMN_STYLE = { maxWidth: 860, margin: '0 auto' } as const;
+const READING_COL_CLASS = 'wiki-reading-col';
 
 export default function WikiDocCenterPage() {
   const navigate = useNavigate();
@@ -72,11 +73,15 @@ export default function WikiDocCenterPage() {
   const myRole = currentSpace?.myRole ?? null;
   const canWrite = myRole === 'owner' || myRole === 'admin' || myRole === 'editor';
 
+  const favoritesPager = usePagination({ pageSize: 20 });
+  const myDocsPager = usePagination({ pageSize: 20 });
+  const searchPager = usePagination({ pageSize: 20 });
+  const [recentLimit, setRecentLimit] = useState(20);
   const treeQuery = useWikiDocTree(effectiveSpaceId);
-  const favoritesQuery = useMyFavoriteWikiDocs({ page: 1, pageSize: 50 }, masterTab === 'favorites');
-  const recentQuery = useRecentWikiDocs(masterTab === 'recent');
-  const myDocsQuery = useWikiDocList({ page: 1, pageSize: 50, mine: true }, masterTab === 'mine');
-  const searchQuery = useWikiDocSearch({ page: 1, pageSize: 30, keyword: searchKeyword }, masterTab === 'search');
+  const favoritesQuery = useMyFavoriteWikiDocs({ page: favoritesPager.page, pageSize: favoritesPager.pageSize }, masterTab === 'favorites');
+  const recentQuery = useRecentWikiDocs(recentLimit, 0, masterTab === 'recent');
+  const myDocsQuery = useWikiDocList({ page: myDocsPager.page, pageSize: myDocsPager.pageSize, mine: true }, masterTab === 'mine');
+  const searchQuery = useWikiDocSearch({ page: searchPager.page, pageSize: searchPager.pageSize, keyword: searchKeyword }, masterTab === 'search');
   const docQuery = useWikiDocDetail(selectedDocId);
   const doc = docQuery.data;
   const commentsQuery = useWikiDocComments(selectedDocId, !!doc && doc.status === 'published');
@@ -85,9 +90,8 @@ export default function WikiDocCenterPage() {
   const canWriteDoc = docSpaceRole === 'owner' || docSpaceRole === 'admin' || docSpaceRole === 'editor';
   const canManageDoc = docSpaceRole === 'owner' || docSpaceRole === 'admin';
   const commentsEnabled = doc?.commentsEnabled !== false;
-  // @选人下拉复用全量用户源（要求 system:user:list）：无权限时不发起请求，避免 403 toast；
-  // 普通用户仍可正常发表评论（评论创建仅要求 wiki:doc:list），只是选不到 @对象
-  const usersQuery = useAllUsers({ enabled: hasPermission('system:user:list') && !!doc && doc.status === 'published' && commentsEnabled });
+  // @选人下拉走空间级可提及用户接口（仅 doc:list 即可）：私有空间仅成员，公开空间为同租户启用用户，字段最小化
+  const mentionableQuery = useWikiMentionableUsers(doc?.spaceId, !!doc && doc.status === 'published' && commentsEnabled);
   const receiptsQuery = useWikiDocReadReceipts(selectedDocId, receiptsVisible);
 
   // ─── 变更 ─────────────────────────────────────────────────────────────────
@@ -109,14 +113,36 @@ export default function WikiDocCenterPage() {
 
   async function handleImportFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0 || effectiveSpaceId === undefined) return;
-    const files = await Promise.all(
-      [...fileList].slice(0, 20).map(async (f) => ({ name: f.name, content: await f.text() })),
-    );
+    const resetInput = () => { if (importInputRef.current) importInputRef.current.value = ''; };
+    // 前端预检：数量/扩展名/单文件与总量上限，问题定位到具体文件（与服务端校验同口径，此处先行拦截）
+    if (fileList.length > 20) {
+      Toast.error(`一次最多导入 20 个文件（已选 ${fileList.length} 个），请分批导入，本次未导入`);
+      resetInput();
+      return;
+    }
+    const unsupported = [...fileList].find((f) => !/\.(md|markdown|txt|html?)$/i.test(f.name));
+    if (unsupported) {
+      Toast.error(`不支持的文件类型：${unsupported.name}（仅支持 .md/.markdown/.txt/.html），本次未导入`);
+      resetInput();
+      return;
+    }
+    const files = await Promise.all([...fileList].map(async (f) => ({ name: f.name, content: await f.text() })));
+    const oversized = files.find((f) => f.content.length > 500_000);
+    if (oversized) {
+      Toast.error(`文件「${oversized.name}」超过 500000 字符上限，本次未导入`);
+      resetInput();
+      return;
+    }
+    if (files.reduce((sum, f) => sum + f.content.length, 0) > 2_000_000) {
+      Toast.error('导入内容总大小超过上限，请分批导入');
+      resetInput();
+      return;
+    }
     importMutation.mutate(
       { body: { spaceId: effectiveSpaceId, parentId: null, files } },
       { onSuccess: (r) => Toast.success(`已导入 ${r.importedCount} 篇草稿`) },
     );
-    if (importInputRef.current) importInputRef.current.value = '';
+    resetInput();
   }
 
   function selectDoc(id: number) {
@@ -162,9 +188,11 @@ export default function WikiDocCenterPage() {
     );
   }
 
-  const canEditDoc = canWriteDoc && hasPermission('wiki:doc:edit');
-  const canDeleteDoc = canWriteDoc && hasPermission('wiki:doc:delete');
-  const canSubmitDoc = canWriteDoc && hasPermission('wiki:doc:publish');
+  // 编辑/删除/提交与服务端 ensureDocEditable 同口径：空间管理员，或（editor+ 且作者）——非作者 editor 不展示误导按钮
+  const canManageThisDoc = canManageDoc || (canWriteDoc && isDocAuthor);
+  const canEditDoc = canManageThisDoc && hasPermission('wiki:doc:edit');
+  const canDeleteDoc = canManageThisDoc && hasPermission('wiki:doc:delete');
+  const canSubmitDoc = canManageThisDoc && hasPermission('wiki:doc:publish');
   const canMoveDoc = canWriteDoc && hasPermission('wiki:doc:move');
 
   // ─── 选中态 ↔ URL 同步 ────────────────────────────────────────────────────
@@ -427,6 +455,19 @@ export default function WikiDocCenterPage() {
       // move 接口的 index 语义是「移除自身后的插入位」：同层下移时前面少了自己，回退一位
       if (dragIndex !== -1 && dragIndex < index) index -= 1;
     }
+    // 前端预检：拖入自身子树直接拦截（服务端仍有环校验兜底）
+    if (parentId !== null) {
+      const subtree = new Set<number>();
+      const collect = (id: number) => {
+        subtree.add(id);
+        for (const childId of treeIndex.childrenOf.get(id) ?? []) collect(childId);
+      };
+      collect(dragId);
+      if (subtree.has(parentId)) {
+        Toast.warning('不能把文档移动到自己或其子文档下');
+        return;
+      }
+    }
     moveMutation.mutate({ params: { id: dragId }, body: { parentId, index } }, {
       onSuccess: () => {
         Toast.success('已移动');
@@ -454,7 +495,12 @@ export default function WikiDocCenterPage() {
   useEffect(() => {
     if (selectedDocId === undefined || selectedDocId === lastViewedDocIdRef.current) return;
     lastViewedDocIdRef.current = selectedDocId;
-    viewMutation.mutate({ params: { id: selectedDocId } });
+    viewMutation.mutate({ params: { id: selectedDocId } }, {
+      // 上报失败时清去重标记，下次选中该文档可重试（不整页反复重试）
+      onError: () => {
+        if (lastViewedDocIdRef.current === selectedDocId) lastViewedDocIdRef.current = undefined;
+      },
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在选中文档变化时上报
   }, [selectedDocId]);
 
@@ -462,6 +508,14 @@ export default function WikiDocCenterPage() {
   const detailScrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     detailScrollRef.current?.scrollTo({ top: 0 });
+  }, [selectedDocId]);
+
+  // 评论输入态按文档隔离：切换文档清空未发送的评论/回复/@/问题标记，防止串到下一篇误发
+  useEffect(() => {
+    setCommentText('');
+    setReplyTo(null);
+    setMentionIds([]);
+    setIsQuestion(false);
   }, [selectedDocId]);
 
   // 正文大纲（TOC）：标题少于 2 个不展示；与阅读区一致，剥离与头部重复的首个 H1
@@ -480,7 +534,13 @@ export default function WikiDocCenterPage() {
   ) : docQuery.isPending ? (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 80 }}><Spin size="large" /></div>
   ) : docQuery.isError || !doc ? (
-    <Empty title="文档不可用" description="文档不存在或没有访问权限" style={{ marginTop: 80 }} />
+    <div style={{ marginTop: 80, textAlign: 'center' }}>
+      <Empty title="文档不可用" description={docQuery.isError ? '文档加载失败或没有访问权限' : '文档不存在或没有访问权限'} />
+      <Space spacing={8} style={{ marginTop: 12 }}>
+        <Button onClick={() => void docQuery.refetch()}>重试</Button>
+        <Button theme="borderless" onClick={() => setSelectedDocId(undefined)}>返回目录</Button>
+      </Space>
+    </div>
   ) : (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       {/* 层级面包屑：嵌套文档展示所属路径，可点击回到上层 */}
@@ -588,7 +648,8 @@ export default function WikiDocCenterPage() {
               提交发布
             </Button>
           ) : null}
-          {doc.status === 'pending' && isDocAuthor ? (
+          {doc.status === 'pending' && hasPermission('wiki:doc:publish')
+            && ((doc.lastSubmitActorId != null ? doc.lastSubmitActorId === user?.id : isDocAuthor) || user?.roles?.some((r) => r.code === 'super_admin')) ? (
             <Button
               icon={<Undo2 size={14} />}
               loading={withdrawMutation.isPending}
@@ -617,7 +678,7 @@ export default function WikiDocCenterPage() {
                     {doc.isPinned ? '取消置顶' : '置顶'}
                   </Dropdown.Item>
                 ) : null}
-                {canMoveDoc ? (
+                {canMoveDoc && doc.status !== 'pending' ? (
                   <Dropdown.Item icon={<FolderInput size={14} />} onClick={() => { setMoveTarget({ id: doc.id, title: doc.title }); setMoveParentId(doc.parentId ?? null); }}>
                     移动
                   </Dropdown.Item>
@@ -672,15 +733,15 @@ export default function WikiDocCenterPage() {
         </div>
 
         {doc.attachments?.length ? (
-          <div style={{ ...READING_COLUMN_STYLE, marginTop: 16 }}>
+          <div className={READING_COL_CLASS} style={{ ...READING_COLUMN_STYLE, marginTop: 16 }}>
             <FileAttachment mode="view" value={doc.attachments} title="附件" />
           </div>
         ) : null}
 
-        <div style={{ ...READING_COLUMN_STYLE, marginTop: 16 }}><EntityContextView entityType="wiki.document" entityKey={String(doc.id)} /></div>
+        <div className={READING_COL_CLASS} style={{ ...READING_COLUMN_STYLE, marginTop: 16 }}><EntityContextView entityType="wiki.document" entityKey={String(doc.id)} /></div>
 
         {prevDoc || nextDoc ? (
-          <div style={{ ...READING_COLUMN_STYLE, marginTop: 24 }}>
+          <div className={READING_COL_CLASS} style={{ ...READING_COLUMN_STYLE, marginTop: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               {prevDoc ? (
                 <Button
@@ -712,7 +773,7 @@ export default function WikiDocCenterPage() {
         ) : null}
 
         {doc.status === 'published' ? (
-          <div style={{ ...READING_COLUMN_STYLE, marginTop: 24, paddingBottom: 32 }}>
+          <div className={READING_COL_CLASS} style={{ ...READING_COLUMN_STYLE, marginTop: 24, paddingBottom: 32 }}>
             <Divider align="left"><MessageSquare size={14} style={{ verticalAlign: -2, marginRight: 4 }} />评论（{doc.commentCount ?? 0}）</Divider>
             <div>
               {commentsEnabled ? (
@@ -742,7 +803,7 @@ export default function WikiDocCenterPage() {
                         showClear
                         filter
                         onChange={(v) => setMentionIds((v as number[]) ?? [])}
-                        optionList={toUserOptions(usersQuery.data ?? [])}
+                        optionList={(mentionableQuery.data ?? []).map((u) => ({ value: u.id, label: u.nickname }))}
                       />
                       <Checkbox checked={isQuestion} onChange={(e) => setIsQuestion(!!e.target.checked)}>
                         标记为问题
@@ -767,11 +828,18 @@ export default function WikiDocCenterPage() {
                 />
               )}
               <div>
+                {commentsQuery.isError ? (
+                  <div style={{ margin: '8px 0' }}>
+                    <Text type="danger">评论加载失败。</Text>
+                    <Button size="small" style={{ marginLeft: 8 }} onClick={() => void commentsQuery.refetch()}>重试</Button>
+                  </div>
+                ) : null}
                 {(commentsQuery.data ?? []).map((c) => (
                   <CommentItem
                     key={c.id}
                     comment={c}
-                    canDelete={(cm) => cm.authorId === user?.id}
+                    canReply={commentsEnabled}
+                    canDelete={(cm) => cm.authorId === user?.id || canManageDoc}
                     canResolve={(cm) => cm.authorId === user?.id || isDocAuthor || canManageDoc}
                     onReply={(cm) => setReplyTo(cm)}
                     onResolve={(cm) => resolveCommentMutation.mutate(
@@ -784,7 +852,7 @@ export default function WikiDocCenterPage() {
                     })}
                   />
                 ))}
-                {commentsQuery.data?.length === 0 ? <Text type="tertiary">暂无评论，来抢沙发</Text> : null}
+                {!commentsQuery.isError && commentsQuery.data?.length === 0 ? <Text type="tertiary">暂无评论，来抢沙发</Text> : null}
               </div>
             </div>
           </div>
@@ -835,7 +903,7 @@ export default function WikiDocCenterPage() {
                   <input
                     ref={importInputRef}
                     type="file"
-                    accept=".md,.markdown,.txt"
+                    accept=".md,.markdown,.txt,.htm,.html"
                     multiple
                     style={{ display: 'none' }}
                     onChange={(e) => void handleImportFiles(e.target.files)}
@@ -879,6 +947,11 @@ export default function WikiDocCenterPage() {
                 <Tabs.TabPane tab="目录" itemKey="tree">
                   {treeQuery.isPending && effectiveSpaceId !== undefined ? (
                     <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
+                  ) : treeQuery.isError ? (
+                    <div style={{ textAlign: 'center', marginTop: 32 }}>
+                      <Empty description="目录加载失败" />
+                      <Button size="small" style={{ marginTop: 12 }} onClick={() => void treeQuery.refetch()}>重试</Button>
+                    </div>
                   ) : treeData.length === 0 ? (
                     <Empty description="空间还没有文档" style={{ marginTop: 32 }}>
                       {canCreateInTree ? (
@@ -913,23 +986,31 @@ export default function WikiDocCenterPage() {
                   <List
                     loading={favoritesQuery.isFetching}
                     dataSource={favoritesQuery.data?.list ?? []}
-                    emptyContent={<Empty description="还没有收藏的文档" />}
+                    emptyContent={<Empty description={favoritesQuery.isError ? '收藏加载失败，请切换页签重试' : '还没有收藏的文档'} />}
                     renderItem={renderDocListItem}
                   />
+                  {(favoritesQuery.data?.total ?? 0) > favoritesPager.pageSize ? (
+                    <Pagination {...favoritesPager.buildPagination(favoritesQuery.data?.total ?? 0)} style={{ marginTop: 8 }} />
+                  ) : null}
                 </Tabs.TabPane>
                 <Tabs.TabPane tab="最近" itemKey="recent">
                   <List
                     loading={recentQuery.isFetching}
                     dataSource={recentQuery.data ?? []}
-                    emptyContent={<Empty description="还没有浏览记录" />}
+                    emptyContent={<Empty description={recentQuery.isError ? '浏览记录加载失败，请切换页签重试' : '还没有浏览记录'} />}
                     renderItem={renderDocListItem}
                   />
+                  {(recentQuery.data?.length ?? 0) >= recentLimit ? (
+                    <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                      <Button size="small" theme="borderless" loading={recentQuery.isFetching} disabled={recentLimit >= 100} onClick={() => setRecentLimit((v) => Math.min(100, v + 20))}>加载更多</Button>
+                    </div>
+                  ) : null}
                 </Tabs.TabPane>
                 <Tabs.TabPane tab="我的" itemKey="mine">
                   <List
                     loading={myDocsQuery.isFetching}
                     dataSource={myDocsQuery.data?.list ?? []}
-                    emptyContent={<Empty description="还没有创建过文档" />}
+                    emptyContent={<Empty description={myDocsQuery.isError ? '我的文档加载失败，请切换页签重试' : '还没有创建过文档'} />}
                     renderItem={(item) => (
                       <List.Item
                         style={{ cursor: 'pointer', padding: '8px 8px' }}
@@ -946,6 +1027,9 @@ export default function WikiDocCenterPage() {
                       />
                     )}
                   />
+                  {(myDocsQuery.data?.total ?? 0) > myDocsPager.pageSize ? (
+                    <Pagination {...myDocsPager.buildPagination(myDocsQuery.data?.total ?? 0)} style={{ marginTop: 8 }} />
+                  ) : null}
                 </Tabs.TabPane>
                 <Tabs.TabPane tab="搜索" itemKey="search">
                   <div style={{ padding: '4px 0 8px' }}>
@@ -954,16 +1038,17 @@ export default function WikiDocCenterPage() {
                       style={{ width: '100%' }}
                       value={searchDraft}
                       onChange={setSearchDraft}
-                      onSearch={() => setSearchKeyword(searchDraft.trim())}
+                      onSearch={() => { setSearchKeyword(searchDraft.trim()); searchPager.setPage(1); }}
                     />
                   </div>
                   {searchKeyword === '' ? (
                     <Empty description="输入关键词后回车检索全部可访问空间" style={{ marginTop: 32 }} />
                   ) : (
+                    <>
                     <List
                       loading={searchQuery.isFetching}
                       dataSource={searchQuery.data?.list ?? []}
-                      emptyContent={<Empty description={`没有找到与「${searchKeyword}」相关的文档`} />}
+                      emptyContent={<Empty description={searchQuery.isError ? '搜索失败，请重试' : `没有找到与「${searchKeyword}」相关的文档`} />}
                       renderItem={(item) => (
                         <List.Item
                           style={{ cursor: 'pointer', padding: '8px 8px' }}
@@ -982,6 +1067,10 @@ export default function WikiDocCenterPage() {
                         />
                       )}
                     />
+                    {(searchQuery.data?.total ?? 0) > searchPager.pageSize ? (
+                      <Pagination {...searchPager.buildPagination(searchQuery.data?.total ?? 0)} style={{ marginTop: 8 }} />
+                    ) : null}
+                    </>
                   )}
                 </Tabs.TabPane>
               </Tabs>
@@ -1045,6 +1134,12 @@ export default function WikiDocCenterPage() {
             <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 8 }}>
               应确认范围为空间成员；空间成员之外的确认单独计入已确认，不计入未确认分母。
             </Text>
+            {receiptsQuery.isError ? (
+              <div style={{ marginBottom: 8 }}>
+                <Text type="danger">名单加载失败，以下统计不可信。</Text>
+                <Button size="small" style={{ marginLeft: 8 }} onClick={() => void receiptsQuery.refetch()}>重试</Button>
+              </div>
+            ) : null}
             <Text strong>已确认（{receiptsQuery.data?.confirmed.length ?? 0}）</Text>
             <div style={{ margin: '8px 0 16px' }}>
               {(receiptsQuery.data?.confirmed ?? []).map((r) => (
@@ -1073,7 +1168,7 @@ export default function WikiDocCenterPage() {
               {(receiptsQuery.data?.unconfirmed ?? []).map((r) => (
                 <Tag key={r.userId} size="small" style={{ margin: '0 6px 6px 0' }}>{r.nickname}</Tag>
               ))}
-              {receiptsQuery.data?.unconfirmed.length === 0 ? <Text type="tertiary">空间成员均已确认</Text> : null}
+              {!receiptsQuery.isError && receiptsQuery.data?.unconfirmed.length === 0 ? <Text type="tertiary">空间成员均已确认</Text> : null}
             </div>
           </div>
         </Spin>

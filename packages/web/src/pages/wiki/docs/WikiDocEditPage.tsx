@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { UNSAFE_NavigationContext, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Banner, Button, Checkbox, Input, Modal, Select, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Eye, EyeOff, HardDrive, Save, Send } from 'lucide-react';
 import type { WikiDoc } from '@zenith/shared/wiki';
@@ -13,6 +13,10 @@ import './WikiDocEditPage.css';
 import { useAllWikiTags } from '@/hooks/queries/wiki-tags';
 import { useAllWikiTemplates } from '@/hooks/queries/wiki-templates';
 import { useCreateWikiDoc, useSubmitWikiDoc, useUpdateWikiDoc, useWikiDocDetail } from '@/hooks/queries/wiki-docs';
+import { useMyWikiSpaces } from '@/hooks/queries/wiki-spaces';
+import { usePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/hooks/useAuth';
+import { registerLaunchLeaveGuard } from '@/components/workflow/useLaunchLeaveGuard';
 
 const { Text } = Typography;
 
@@ -21,6 +25,9 @@ interface EditorDraft {
   summary: string;
   content: string;
   tagIds: number[];
+  requireReadReceipt?: boolean;
+  changeNote?: string;
+  attachments?: AttachmentItem[];
   savedAt: string;
 }
 
@@ -30,17 +37,26 @@ interface EditorDraft {
  */
 export default function WikiDocEditPage() {
   const navigate = useNavigate();
+  const { navigator: routerNavigator } = useContext(UNSAFE_NavigationContext);
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const id = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
-  const spaceIdParam = searchParams.get('spaceId') ? Number(searchParams.get('spaceId')) : undefined;
-  const parentIdParam = searchParams.get('parentId') ? Number(searchParams.get('parentId')) : undefined;
+  const { hasPermission } = usePermission();
+  const { user } = useAuth();
+  const idRaw = searchParams.get('id');
+  const spaceIdRaw = searchParams.get('spaceId');
+  const parentIdRaw = searchParams.get('parentId');
+  const id = idRaw ? Number(idRaw) : undefined;
+  const spaceIdParam = spaceIdRaw ? Number(spaceIdRaw) : undefined;
+  const parentIdParam = parentIdRaw ? Number(parentIdRaw) : undefined;
+  const invalidParam = [idRaw, spaceIdRaw, parentIdRaw].some((raw) => raw !== null && (!Number.isInteger(Number(raw)) || Number(raw) <= 0));
 
-  const detailQuery = useWikiDocDetail(id);
+  const detailQuery = useWikiDocDetail(invalidParam ? undefined : id);
   const createMutation = useCreateWikiDoc();
   const updateMutation = useUpdateWikiDoc();
   const submitMutation = useSubmitWikiDoc();
   const tagsQuery = useAllWikiTags();
   const templatesQuery = useAllWikiTemplates();
+  const mySpacesQuery = useMyWikiSpaces();
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const [title, setTitle] = useState('');
@@ -59,8 +75,24 @@ export default function WikiDocEditPage() {
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
   // 乐观锁：保存时回传加载详情时的 revision，冲突时服务端返回 409
   const revisionRef = useRef<number | undefined>(undefined);
+  // 保存请求进行中继续打字的检测（闭包快照与现值比对）
+  const titleRef = useRef('');
+  titleRef.current = title;
+  const contentRef = useRef('');
+  contentRef.current = content;
+  const summaryRef = useRef('');
+  summaryRef.current = summary;
+  const tagIdsRef = useRef<number[]>([]);
+  tagIdsRef.current = tagIds;
+  const attachmentsRef = useRef<AttachmentItem[]>([]);
+  attachmentsRef.current = attachments;
+  const receiptRef = useRef(false);
+  receiptRef.current = requireReadReceipt;
+  const changeNoteRef = useRef('');
+  changeNoteRef.current = changeNote;
 
-  const draftKey = `wiki-doc-draft:${id ?? `new-${spaceIdParam ?? 0}`}`;
+  // 草稿键含 parentId：同空间「新建子文档」与「新建根文档」草稿互不串扰
+  const draftKey = `wiki-doc-draft:${id ?? `new-${spaceIdParam ?? 0}-${parentIdParam ?? 'root'}`}`;
 
   const readDraft = useCallback((): EditorDraft | null => {
     try {
@@ -99,7 +131,7 @@ export default function WikiDocEditPage() {
   const draftDebouncer = useDebouncer(() => {
     try {
       const draft: EditorDraft = {
-        title, summary, content, tagIds,
+        title, summary, content, tagIds, requireReadReceipt, changeNote, attachments,
         savedAt: new Date().toLocaleString('sv-SE').replace('T', ' ').slice(0, 19),
       };
       localStorage.setItem(draftKey, JSON.stringify(draft));
@@ -109,7 +141,7 @@ export default function WikiDocEditPage() {
   useEffect(() => {
     if (!dirty) { draftDebouncer.cancel(); return; }
     draftDebouncer.maybeExecute();
-  }, [dirty, title, summary, content, tagIds, draftKey, draftDebouncer]);
+  }, [dirty, title, summary, content, tagIds, requireReadReceipt, changeNote, attachments, draftKey, draftDebouncer]);
 
   function restoreDraft() {
     if (!pendingDraft) return;
@@ -117,6 +149,9 @@ export default function WikiDocEditPage() {
     setSummary(pendingDraft.summary);
     setContent(pendingDraft.content);
     setTagIds(pendingDraft.tagIds);
+    setRequireReadReceipt(pendingDraft.requireReadReceipt ?? false);
+    setChangeNote(pendingDraft.changeNote ?? '');
+    setAttachments(pendingDraft.attachments ?? []);
     setDirty(true);
     setPendingDraft(null);
   }
@@ -126,7 +161,7 @@ export default function WikiDocEditPage() {
     setPendingDraft(null);
   }
 
-  // 离开未保存提醒
+  // 离开未保存提醒（关标签/刷新）+ 站内路由离开守卫（侧边栏/前进后退同样拦截，复用通用 leave guard）
   useEffect(() => {
     if (!dirty) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -134,8 +169,43 @@ export default function WikiDocEditPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
+  const pendingLeaveActionRef = useRef<(() => void) | null>(null);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => registerLaunchLeaveGuard(routerNavigator, {
+    pathname: location.pathname,
+    activePathname: () => location.pathname,
+    shouldWarnBeforeUnload: () => dirtyRef.current,
+    confirmLeave: (action) => {
+      // 未脏时守卫直接放行（go 代理对干净页面也会回调本函数，不判脏会误弹）
+      if (!dirtyRef.current) { action(); return; }
+      pendingLeaveActionRef.current = action;
+      setLeaveConfirmVisible(true);
+    },
+  }), [location.pathname, routerNavigator]);
+
   const loading = !!id && detailQuery.isPending;
   const doc = detailQuery.data;
+
+  // 页面级门控：与服务端 ensureDocEditable 同口径，不满足只读拦截而非画可写表单等保存才报错
+  const gateSpaceId = doc?.spaceId ?? spaceIdParam;
+  const gateRole = gateSpaceId !== undefined
+    ? (mySpacesQuery.data?.find((s) => s.id === gateSpaceId)?.myRole ?? null)
+    : null;
+  const isSpaceAdmin = gateRole === 'owner' || gateRole === 'admin';
+  const isEditorPlus = isSpaceAdmin || gateRole === 'editor';
+  const canEditExisting = !!doc && hasPermission('wiki:doc:edit')
+    && (isSpaceAdmin || (isEditorPlus && doc.createdBy === user?.id));
+  const canCreateHere = !id && gateSpaceId !== undefined && hasPermission('wiki:doc:create') && isEditorPlus;
+  const readOnlyReason = !id
+    ? (gateSpaceId !== undefined && mySpacesQuery.data && !canCreateHere ? '当前角色无权在该知识空间新建文档' : null)
+    : doc && doc.status === 'pending'
+      ? '文档正在审核中，撤回后才能继续编辑'
+      : doc && doc.isArchived
+        ? '文档已归档，请先在内容治理中取消归档'
+        : doc && !canEditExisting && !mySpacesQuery.isPending
+          ? '没有编辑该文档的权限（须为作者且空间 editor+，或空间管理员）'
+          : null;
 
   function markDirty() {
     if (!dirty) setDirty(true);
@@ -173,6 +243,9 @@ export default function WikiDocEditPage() {
       Toast.warning('请填写文档标题');
       return null;
     }
+    const snapshotTitle = title;
+    const snapshotContent = content;
+    const snapshotRest = JSON.stringify({ summary, tagIds, requireReadReceipt, changeNote, fileIds: attachments.map((a) => a.fileId) });
     const fileIds = attachments.map((a) => a.fileId);
     try {
       let saved: WikiDoc;
@@ -189,9 +262,21 @@ export default function WikiDocEditPage() {
         });
       }
       revisionRef.current = saved.revision;
-      setDirty(false);
-      setChangeNote('');
-      clearDraft();
+      // 保存期间继续打字：保留 dirty 与在途输入，且先标记已播种防止 navigate 后用服务端版本覆盖新输入
+      const editedDuringSave = titleRef.current !== snapshotTitle || contentRef.current !== snapshotContent
+        || JSON.stringify({
+          summary: summaryRef.current,
+          tagIds: tagIdsRef.current,
+          requireReadReceipt: receiptRef.current,
+          changeNote: changeNoteRef.current,
+          fileIds: attachmentsRef.current.map((a) => a.fileId),
+        }) !== snapshotRest;
+      seededDocId.current = saved.id;
+      setDirty(editedDuringSave);
+      if (!editedDuringSave) {
+        setChangeNote('');
+        clearDraft();
+      }
       if (!id) navigate(`/wiki/docs/edit?id=${saved.id}`, { replace: true });
       return saved.id;
     } catch (err) {
@@ -236,6 +321,7 @@ export default function WikiDocEditPage() {
       leave();
       return;
     }
+    pendingLeaveActionRef.current = null;
     // 未保存保护：显式确认后才放弃修改（并清除自动草稿），确认前 beforeunload 始终有效
     setLeaveConfirmVisible(true);
   }
@@ -243,14 +329,50 @@ export default function WikiDocEditPage() {
   function handleConfirmLeave() {
     setLeaveConfirmVisible(false);
     clearDraft();
+    // 同步清脏标记再执行导航：守卫的 go 代理会再查 dirtyRef，未同步清零会二次弹确认
+    dirtyRef.current = false;
     setDirty(false);
-    leave();
+    const action = pendingLeaveActionRef.current;
+    pendingLeaveActionRef.current = null;
+    if (action) action();
+    else leave();
+  }
+
+  if (invalidParam) {
+    return (
+      <div className="page-container">
+        <Banner type="danger" description="链接参数不合法（文档/空间 ID 必须为正整数），请从文档中心重新进入" />
+        <Button style={{ marginTop: 12 }} onClick={() => navigate('/wiki/docs')}>返回文档中心</Button>
+      </div>
+    );
   }
 
   if (!id && spaceIdParam === undefined) {
     return (
       <div className="page-container">
         <Banner type="warning" description="缺少空间参数，请从文档中心进入新建" />
+      </div>
+    );
+  }
+
+  if (id && detailQuery.isError) {
+    return (
+      <div className="page-container">
+        <Banner type="danger" description="文档加载失败或没有访问权限，无法进入编辑">
+          <Space spacing={8} style={{ marginTop: 8 }}>
+            <Button size="small" onClick={() => void detailQuery.refetch()}>重试</Button>
+            <Button size="small" onClick={() => navigate('/wiki/docs')}>返回文档中心</Button>
+          </Space>
+        </Banner>
+      </div>
+    );
+  }
+
+  if (!loading && readOnlyReason) {
+    return (
+      <div className="page-container">
+        <Banner type="warning" description={readOnlyReason} />
+        <Button style={{ marginTop: 12 }} onClick={leave}>返回</Button>
       </div>
     );
   }
@@ -273,7 +395,7 @@ export default function WikiDocEditPage() {
       <Modal
         title="放弃未保存的修改？"
         visible={leaveConfirmVisible}
-        onCancel={() => setLeaveConfirmVisible(false)}
+        onCancel={() => { pendingLeaveActionRef.current = null; setLeaveConfirmVisible(false); }}
         onOk={handleConfirmLeave}
         okText="放弃并离开"
         cancelText="继续编辑"
@@ -310,14 +432,16 @@ export default function WikiDocEditPage() {
           >
             保存草稿
           </Button>
-          <Button
-            theme="solid"
-            icon={<Send size={14} />}
-            loading={saving || submitMutation.isPending}
-            onClick={() => void handleSaveAndSubmit()}
-          >
-            保存并提交发布
-          </Button>
+          {doc?.status !== 'published' ? (
+            <Button
+              theme="solid"
+              icon={<Send size={14} />}
+              loading={saving || submitMutation.isPending}
+              onClick={() => void handleSaveAndSubmit()}
+            >
+              保存并提交发布
+            </Button>
+          ) : null}
         </Space>
       </div>
 
@@ -367,7 +491,7 @@ export default function WikiDocEditPage() {
               placeholder="记入版本历史"
               aria-label="本次变更说明"
               value={changeNote}
-              onChange={setChangeNote}
+              onChange={(v) => { setChangeNote(v); markDirty(); }}
               maxLength={300}
             />
           </div>

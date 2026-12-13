@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Banner, Button, Empty, List, Select, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { confirmDanger } from '@/utils/confirm';
 import { usePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/hooks/useAuth';
+import { useMyWikiSpaces } from '@/hooks/queries/wiki-spaces';
 import {
   useRollbackWikiDoc, useWikiDocDetail, useWikiDocVersionDetail, useWikiDocVersions,
 } from '@/hooks/queries/wiki-docs';
@@ -63,20 +65,45 @@ export default function WikiDocHistoryPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { hasPermission } = usePermission();
+  const { user } = useAuth();
   const docId = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
 
   const [selectedVersion, setSelectedVersion] = useState<number>();
   const [baseVersion, setBaseVersion] = useState<number>();
+  const [baseCleared, setBaseCleared] = useState(false);
   const [showDetailOnNarrow, setShowDetailOnNarrow] = useState(false);
+  const [versionsPage, setVersionsPage] = useState(1);
 
   const docQuery = useWikiDocDetail(docId);
-  const versionsQuery = useWikiDocVersions(docId, { page: 1, pageSize: 100 });
-  const versions = useMemo(() => versionsQuery.data?.list ?? [], [versionsQuery.data]);
+  const mySpacesQuery = useMyWikiSpaces();
+  const versionsQuery = useWikiDocVersions(docId, { page: versionsPage, pageSize: 100 });
+  const versionsTotal = versionsQuery.data?.total ?? 0;
+  // 分页累积：加载更多把后续页追加到列表，避免 >100 版本永远翻不到
+  const [accumulatedVersions, setAccumulatedVersions] = useState<NonNullable<typeof versionsQuery.data>['list']>([]);
+  // 切文档重置分页累积与选中/基准，避免旧文档版本残留
+  useEffect(() => {
+    setVersionsPage(1);
+    setAccumulatedVersions([]);
+    setSelectedVersion(undefined);
+    setBaseVersion(undefined);
+    setBaseCleared(false);
+  }, [docId]);
+  useEffect(() => {
+    const list = versionsQuery.data?.list;
+    if (!list) return;
+    setAccumulatedVersions((prev) => {
+      if (versionsPage === 1) return list;
+      const seen = new Set(list.map((v) => v.version));
+      return [...prev.filter((v) => !seen.has(v.version)), ...list];
+    });
+  }, [versionsQuery.data, versionsPage]);
+  const versions = accumulatedVersions;
 
   const effectiveVersion = selectedVersion ?? versions[0]?.version;
-  // 默认与上一个版本对比；已是首个版本时无对比基准
-  const isFirstVersion = effectiveVersion !== undefined && !versions.some((v) => v.version < effectiveVersion);
-  const effectiveBase = baseVersion ?? (isFirstVersion ? undefined : versions.find((v) => v.version < (effectiveVersion ?? 0))?.version);
+  // 默认与上一个版本对比；只有加载完全部版本且无更小版本时才判定为首个版本
+  const isFirstVersion = effectiveVersion !== undefined
+    && (effectiveVersion === 1 || (versions.length >= versionsTotal && !versions.some((v) => v.version < effectiveVersion)));
+  const effectiveBase = baseCleared ? undefined : (baseVersion ?? (isFirstVersion ? undefined : versions.find((v) => v.version < (effectiveVersion ?? 0))?.version));
 
   const targetQuery = useWikiDocVersionDetail(docId, effectiveVersion);
   const baseQuery = useWikiDocVersionDetail(docId, effectiveBase, effectiveBase !== undefined);
@@ -100,14 +127,31 @@ export default function WikiDocHistoryPage() {
     );
   }
 
-  const canRollback = hasPermission('wiki:doc:edit');
+  const docSpaceRole = docQuery.data ? (mySpacesQuery.data?.find((s) => s.id === docQuery.data!.spaceId)?.myRole ?? null) : null;
+  const canRollback = hasPermission('wiki:doc:edit') && !!docQuery.data && docQuery.data.status !== 'pending'
+    && (docSpaceRole === 'owner' || docSpaceRole === 'admin'
+      || ((docSpaceRole === 'editor') && docQuery.data.createdBy === user?.id));
+
+  /** 返回守卫：直达深链新标签页无站内历史时回文档中心（>2 才视为可回退站内页，与编辑页一致） */
+  function goBack() {
+    if (window.history.length > 2) {
+      navigate(-1);
+      return;
+    }
+    const spaceId = docQuery.data?.spaceId;
+    const params = new URLSearchParams();
+    if (spaceId !== undefined) params.set('spaceId', String(spaceId));
+    if (docId !== undefined) params.set('docId', String(docId));
+    const query = params.toString();
+    navigate(query ? `/wiki/docs?${query}` : '/wiki/docs');
+  }
   const addCount = diff.filter((l) => l.type === 'add').length;
   const delCount = diff.filter((l) => l.type === 'del').length;
 
   return (
     <div className="page-container page-container--stretch" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Space spacing={8}>
-        <Button icon={<ArrowLeft size={14} />} onClick={() => navigate(-1)}>返回</Button>
+        <Button icon={<ArrowLeft size={14} />} onClick={goBack}>返回</Button>
         <Title heading={5} style={{ margin: 0 }}>{docQuery.data?.title ?? '版本历史'}</Title>
         {docQuery.data ? <Text type="tertiary">当前 v{docQuery.data.currentVersion}</Text> : null}
       </Space>
@@ -122,10 +166,16 @@ export default function WikiDocHistoryPage() {
         onBack={() => setShowDetailOnNarrow(false)}
         master={(
           <MasterDetailLayout.Body padding={8}>
+            {versionsQuery.isError ? (
+              <div style={{ textAlign: 'center', padding: 24 }}>
+                <Empty description="版本列表加载失败" />
+                <Button size="small" style={{ marginTop: 8 }} onClick={() => void versionsQuery.refetch()}>重试</Button>
+              </div>
+            ) : null}
             <List
               loading={versionsQuery.isFetching}
               dataSource={versions}
-              emptyContent={<Empty description="暂无版本记录" />}
+              emptyContent={<Empty description={versionsQuery.isError ? '加载失败' : '暂无版本记录'} />}
               renderItem={(item) => (
                 <List.Item
                   style={{
@@ -134,7 +184,7 @@ export default function WikiDocHistoryPage() {
                     borderRadius: 'var(--semi-border-radius-medium)',
                     background: item.version === effectiveVersion ? 'var(--semi-color-primary-light-default)' : undefined,
                   }}
-                  onClick={() => { setSelectedVersion(item.version); setBaseVersion(undefined); setShowDetailOnNarrow(true); }}
+                  onClick={() => { setSelectedVersion(item.version); setBaseVersion(undefined); setBaseCleared(false); setShowDetailOnNarrow(true); }}
                   main={(
                     <div style={{ minWidth: 0 }}>
                       <Space spacing={6}>
@@ -158,6 +208,13 @@ export default function WikiDocHistoryPage() {
                 />
               )}
             />
+            {versions.length < versionsTotal ? (
+              <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                <Button size="small" theme="borderless" loading={versionsQuery.isFetching} onClick={() => setVersionsPage((p) => p + 1)}>
+                  加载更多（已加载 {versions.length}/{versionsTotal}）
+                </Button>
+              </div>
+            ) : null}
           </MasterDetailLayout.Body>
         )}
         detail={(
@@ -175,9 +232,12 @@ export default function WikiDocHistoryPage() {
                       showClear={!isFirstVersion}
                       disabled={isFirstVersion}
                       value={effectiveBase}
-                      onChange={(v) => setBaseVersion(v === undefined ? undefined : Number(v))}
+                      onChange={(v) => {
+                        if (v === undefined) { setBaseVersion(undefined); setBaseCleared(true); }
+                        else { setBaseVersion(Number(v)); setBaseCleared(false); }
+                      }}
                       optionList={versions
-                        .filter((v) => v.version !== effectiveVersion)
+                        .filter((v) => v.version < effectiveVersion)
                         .map((v) => ({ value: v.version, label: `v${v.version}` }))}
                     />
                     {isFirstVersion ? (
@@ -197,7 +257,7 @@ export default function WikiDocHistoryPage() {
                         content: '回滚会生成一个新版本并把文档打回草稿状态，需重新发布。',
                         onOk: () => rollbackMutation.mutate(
                           { params: { id: docId }, body: { version: effectiveVersion } },
-                          { onSuccess: () => { Toast.success('回滚成功'); navigate(-1); } },
+                          { onSuccess: () => { Toast.success('回滚成功'); goBack(); } },
                         ),
                       })}
                     >
@@ -207,7 +267,14 @@ export default function WikiDocHistoryPage() {
                 </div>
 
                 <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)' }}>
-                  {targetQuery.isPending || (effectiveBase !== undefined && baseQuery.isPending) ? (
+                  {targetQuery.isError ? (
+                    <div style={{ textAlign: 'center', padding: 40 }}>
+                      <Empty description="版本内容加载失败" />
+                      <Button size="small" style={{ marginTop: 8 }} onClick={() => void targetQuery.refetch()}>重试</Button>
+                    </div>
+                  ) : !isFirstVersion && effectiveBase === undefined ? (
+                    <Empty title="未选择对比基准" description="请选择一个更早的基准版本进行对比" style={{ marginTop: 60 }} />
+                  ) : targetQuery.isPending || (effectiveBase !== undefined && baseQuery.isPending) ? (
                     <div style={{ textAlign: 'center', padding: 40 }}><Spin size="large" /></div>
                   ) : (
                     <pre style={{

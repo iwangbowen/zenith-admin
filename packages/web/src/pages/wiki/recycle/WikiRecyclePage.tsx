@@ -7,11 +7,16 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
 import { useServerTableSort, dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
+import { useAuth } from '@/hooks/useAuth';
+import { useMyWikiSpaces } from '@/hooks/queries/wiki-spaces';
 import { usePurgeWikiDoc, useRestoreWikiDoc, useWikiDocRecycleList } from '@/hooks/queries/wiki-docs';
 import { useListPage } from '@/hooks/useListPage';
 
 export default function WikiRecyclePage() {
   const { hasPermission } = usePermission();
+  const { user } = useAuth();
+  const { data: mySpaces } = useMyWikiSpaces();
+  const roleBySpace = new Map((mySpaces ?? []).map((s) => [s.id, s.myRole]));
 
   const { sort, sortColumn, changeSort } = useServerTableSort(wikiDocSortFields);
   const page = useListPage({
@@ -32,21 +37,27 @@ export default function WikiRecyclePage() {
     createOperationColumn<WikiDoc>({
       width: 180,
       desktopInlineKeys: ['restore', 'purge'],
-      actions: (record) => [
-        ...(hasPermission('wiki:recycle:restore') ? [{
+      actions: (record) => {
+        const spaceRole = roleBySpace.get(record.spaceId);
+        const isSpaceAdmin = spaceRole === 'admin' || spaceRole === 'owner';
+        const isAuthor = record.createdBy === user?.id;
+        return [
+        ...(hasPermission('wiki:recycle:restore') && (isAuthor || isSpaceAdmin) ? [{
           key: 'restore', label: '还原',
           onClick: () => restoreMutation.mutate({ params: { id: record.id } }, { onSuccess: () => Toast.success('已还原') }),
         }] : []),
         deleteAction({
           key: 'purge',
           label: '彻底删除',
-          hidden: !hasPermission('wiki:recycle:purge'),
+          // 彻底删除限空间管理员（后端同口径），非管理员不展示入口
+          hidden: !hasPermission('wiki:recycle:purge') || !isSpaceAdmin,
           title: `彻底删除「${record.title}」？`,
           content: '彻底删除后文档及其版本、评论、收藏将全部清除，不可恢复！',
           run: () => purgeMutation.mutateAsync({ params: { id: record.id } }),
           successMessage: '已彻底删除',
         }),
-      ],
+        ];
+      },
     }),
   ];
 

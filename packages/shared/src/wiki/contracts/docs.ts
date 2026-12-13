@@ -37,6 +37,7 @@ export const wikiDocSchema = z.object({
   content: z.string().optional().meta({ description: 'Markdown 正文；详情与写操作响应返回，列表省略' }),
   status: z.enum(WIKI_DOC_STATUSES),
   rejectReason: z.string().nullable(),
+  lastSubmitActorId: z.number().nullable().optional().meta({ description: '最近一次提交审核的用户 ID（撤回/禁自审判定）' }),
   sort: z.int(),
   isPinned: z.boolean(),
   viewCount: z.int(),
@@ -163,6 +164,11 @@ export const wikiDocFavoriteListQuery = paginationQuery.extend({
   keyword: keywordQuery('标题 / 摘要'),
 });
 
+export const wikiDocRecentQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20).meta({ description: '返回条数' }),
+  offset: z.coerce.number().int().min(0).default(0).meta({ description: '偏移量（加载更多）' }),
+});
+
 export const wikiDocVersionParams = idParam.extend({
   version: z.coerce.number().int().positive().meta({ description: '版本号', example: 1 }),
 });
@@ -171,7 +177,7 @@ export const wikiDocContract = defineContract('/api/wiki/docs', {
   list: op.get('/', { access: { permission: 'wiki:doc:list' }, query: wikiDocListQuery, response: paginated(wikiDocSchema), summary: '文档列表（搜索 / 管理）' }),
   search: op.get('/search', { access: { permission: 'wiki:doc:list' }, query: wikiDocSearchQuery, response: paginated(wikiDocSchema), summary: '全文检索（标题>摘要>正文加权，返回命中片段）' }),
   reportSearchClick: op.post('/search/click', { access: { permission: 'wiki:doc:list' }, body: reportWikiSearchClickSchema, summary: '搜索点击回报（统计搜索成功率）' }),
-  recent: op.get('/recent', { access: { permission: 'wiki:doc:list' }, response: z.array(wikiDocSchema), summary: '最近访问的文档' }),
+  recent: op.get('/recent', { access: { permission: 'wiki:doc:list' }, query: wikiDocRecentQuery, response: z.array(wikiDocSchema), summary: '最近访问的文档' }),
   processedReviews: op.get('/reviews/processed', { access: { permission: 'wiki:approval:list' }, query: paginationQuery, response: paginated(wikiReviewRecordSchema), summary: '我处理过的审核记录' }),
   tree: op.get('/tree', { access: { permission: 'wiki:doc:list' }, query: wikiDocTreeQuery, response: z.array(wikiDocTreeNodeSchema), summary: '空间目录树' }),
   favorites: op.get('/favorites', { access: { permission: 'wiki:doc:list' }, query: wikiDocFavoriteListQuery, response: paginated(wikiDocSchema), summary: '我的收藏' }),

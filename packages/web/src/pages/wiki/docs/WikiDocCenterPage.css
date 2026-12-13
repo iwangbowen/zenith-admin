@@ -25,3 +25,22 @@
 .wiki-tree-node-actions:focus-within {
 	opacity: 1;
 }
+
+/* 触屏无 hover：节点操作常显 */
+@media (hover: none) {
+	.wiki-tree-node-actions {
+		opacity: 1;
+	}
+}
+
+/* 阅读列水平内边距：桌面 40px，窄屏收窄保正文可读宽 */
+.wiki-reading-col {
+	padding-left: 40px;
+	padding-right: 40px;
+}
+@media (max-width: 720px) {
+	.wiki-reading-col {
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+}

@@ -152,7 +152,7 @@ describe('知识中心治理缓存契约', () => {
     });
 
     api.resetCalls();
-    await result.current.review.mutateAsync({ body: { ids: [1], reviewCycleDays: null, expireAt: null } });
+    await result.current.review.mutateAsync({ ids: [1], reviewCycleDays: null, expireAt: null });
     await waitFor(() => expect(api.countOf('GET', GOVERNANCE_PATH)).toBe(1));
 
     expect(api.countOf('GET', '/api/wiki/stats/ops')).toBe(1);

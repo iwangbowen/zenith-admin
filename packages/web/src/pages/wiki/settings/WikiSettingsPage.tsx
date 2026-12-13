@@ -90,10 +90,23 @@ export default function WikiSettingsPage() {
               />
             </>
           ) : null}
-          {aiSyncEnabled && (kbQuery.data?.length ?? 0) === 0 && !kbQuery.isFetching ? (
+          {aiSyncEnabled && kbQuery.isError ? (
+            <Banner
+              type="danger"
+              description="AI 知识库列表加载失败，请刷新后重试（未校验前不建议保存同步设置）"
+            />
+          ) : null}
+          {aiSyncEnabled && !kbQuery.isFetching && !kbQuery.isError && (kbQuery.data?.length ?? 0) === 0 ? (
             <Banner
               type="info"
               description="还没有可用的 AI 知识库，请先到 智能助手 → 知识库 创建一个"
+            />
+          ) : null}
+          {aiSyncEnabled && aiSyncKbId !== null && !kbQuery.isFetching && !kbQuery.isError
+            && !(kbQuery.data ?? []).some((kb) => kb.id === aiSyncKbId) ? (
+            <Banner
+              type="warning"
+              description={`当前目标知识库（ID ${aiSyncKbId}）不在可用列表中，可能已被删除或无权访问，请重新选择目标知识库`}
             />
           ) : null}
           <SettingDivider />
