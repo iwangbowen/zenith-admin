@@ -189,7 +189,7 @@ export async function ensureAppExists(clientId: string, tenantId: number | null)
   );
 }
 
-export async function getExternalSubscriptionRow(
+export async function loadExternalSubscriptionRow(
   id: number,
   tenantId = currentTenantId(),
   domain: AppWebhookDomain = 'all',
@@ -204,7 +204,7 @@ export async function getExternalSubscriptionRow(
   );
 }
 
-export async function getExternalDeliveryRow(
+export async function loadExternalDeliveryRow(
   id: number,
   tenantId = currentTenantId(),
   domain: AppWebhookDomain = 'all',

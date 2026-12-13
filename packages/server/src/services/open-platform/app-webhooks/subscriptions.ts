@@ -8,7 +8,7 @@ import { listOrderBy } from '../../../lib/list-order';
 import { listRows } from '../../../lib/list-query';
 import { assertSafeOutboundUrl } from '../../../lib/outbound-url';
 import { buildWhere, keywordCondition } from '../../../lib/where-helpers';
-import { currentTenantId, assertSubscriptionPolicy, assertDomainEvents, externalSubscriptionScope, generateWebhookSecret, restoreMaskedHeaders, mapSubscription, ensureAppExists, getExternalSubscriptionRow } from './shared';
+import { currentTenantId, assertSubscriptionPolicy, assertDomainEvents, externalSubscriptionScope, generateWebhookSecret, restoreMaskedHeaders, mapSubscription, ensureAppExists, loadExternalSubscriptionRow } from './shared';
 import type { AppWebhookDomain } from './shared';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { appWebhookContract, OPEN_WEBHOOK_EVENTS, OPEN_WEBHOOK_EVENT_LABELS, PAYMENT_WEBHOOK_EVENTS } from '@zenith/shared/open-platform';
@@ -43,7 +43,7 @@ export async function listSubscriptions(opts: QueryOutputOf<typeof appWebhookCon
 }
 
 export async function getSubscription(id: number, domain: AppWebhookDomain = 'all') {
-  return mapSubscription(await getExternalSubscriptionRow(id, currentTenantId(), domain));
+  return mapSubscription(await loadExternalSubscriptionRow(id, currentTenantId(), domain));
 }
 
 /**
@@ -92,7 +92,7 @@ export async function createSubscription(input: CreateAppWebhookInput, domain: A
 }
 
 export async function updateSubscription(id: number, input: UpdateAppWebhookInput, domain: AppWebhookDomain = 'all') {
-  const existing = await getExternalSubscriptionRow(id, currentTenantId(), domain);
+  const existing = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
   if (input.url !== undefined) await assertWebhookUrlReachable(input.url.trim());
   const signMode = input.signMode ?? existing.signMode;
   const events = input.events ?? existing.events;
@@ -116,7 +116,7 @@ export async function updateSubscription(id: number, input: UpdateAppWebhookInpu
 }
 
 export async function regenerateSubscriptionSecret(id: number, domain: AppWebhookDomain = 'all') {
-  const row = await getExternalSubscriptionRow(id, currentTenantId(), domain);
+  const row = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
   const secretRaw = generateWebhookSecret();
   await db.update(appWebhookSubscriptions).set({
     secretEncrypted: encryptField(secretRaw),
@@ -126,7 +126,7 @@ export async function regenerateSubscriptionSecret(id: number, domain: AppWebhoo
 }
 
 export async function deleteSubscription(id: number, domain: AppWebhookDomain = 'all') {
-  const row = await getExternalSubscriptionRow(id, currentTenantId(), domain);
+  const row = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
   const result = await db.delete(appWebhookSubscriptions)
     .where(and(eq(appWebhookSubscriptions.id, id), externalSubscriptionScope(row.tenantId ?? null, domain)))
     .returning();

@@ -17,7 +17,7 @@ import { buildWhere } from '../../../lib/where-helpers';
 import { notify } from '../../messaging/notification-outbox.service';
 import type { OpenPlatformEvent as DurableOpenPlatformEvent } from '../open-events.service';
 import { findMatchingSubscriptions } from './matching';
-import { TIMEOUT_MS, MAX_RESPONSE_BODY_BYTES, PENDING_RECOVERY_AFTER_MS, RETRY_CONCURRENCY, WEBHOOK_OVERDUE_GRACE_MS, currentTenantId, isSensitiveWebhookEvent, assertSubscriptionPolicy, clientTenantScope, externalDeliveryScope, sign, mapDelivery, getExternalSubscriptionRow, getExternalDeliveryRow } from './shared';
+import { TIMEOUT_MS, MAX_RESPONSE_BODY_BYTES, PENDING_RECOVERY_AFTER_MS, RETRY_CONCURRENCY, WEBHOOK_OVERDUE_GRACE_MS, currentTenantId, isSensitiveWebhookEvent, assertSubscriptionPolicy, clientTenantScope, externalDeliveryScope, sign, mapDelivery, loadExternalSubscriptionRow, loadExternalDeliveryRow } from './shared';
 import type { AppWebhookDomain } from './shared';
 import { OPEN_WEBHOOK_SIGNATURE_HEADER, OPEN_WEBHOOK_RETRY_STAGES_MINUTES } from '@zenith/shared/open-platform';
 import { eq, and, or, desc, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
@@ -92,12 +92,12 @@ export async function listDeliveries(opts: {
 }
 
 export async function getDelivery(id: number, domain: AppWebhookDomain = 'all') {
-  return mapDelivery(await getExternalDeliveryRow(id, currentTenantId(), domain));
+  return mapDelivery(await loadExternalDeliveryRow(id, currentTenantId(), domain));
 }
 
 /** 手动触发测试投递 */
 export async function testSubscription(id: number, domain: AppWebhookDomain = 'all') {
-  const sub = await getExternalSubscriptionRow(id, currentTenantId(), domain);
+  const sub = await loadExternalSubscriptionRow(id, currentTenantId(), domain);
   if (!sub.clientId) throw new HTTPException(409, { message: 'Webhook 订阅缺少所属应用' });
   const eventId = randomUUID();
   const delivery = requireRow(await insertDelivery({
@@ -130,7 +130,7 @@ export const manualRetryReset = {
 
 /** 手动重试一条投递（阶梯重置在认领事务内完成，认领失败不丢历史） */
 export async function retryDelivery(id: number, domain: AppWebhookDomain = 'all') {
-  const row = await getExternalDeliveryRow(id, currentTenantId(), domain);
+  const row = await loadExternalDeliveryRow(id, currentTenantId(), domain);
   if (row.status !== 'failed') throw new HTTPException(400, { message: '仅最终失败的投递可手动重试' });
   const claimed = await dispatchDelivery(id, row.tenantId ?? null, { resetAttempt: true });
   requireRow(claimed, '投递已被其他任务处理，请刷新后重试', 409);
