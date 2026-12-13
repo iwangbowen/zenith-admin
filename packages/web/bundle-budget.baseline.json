@@ -66,11 +66,11 @@
     },
     {
       "metric": "index.html.routes.DashboardPage.maxGzKB",
-      "value": 616.9,
+      "value": 617.5,
       "owner": "@frontend",
-      "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz，待后续拆分偿还",
+      "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz；知识中心整改：共享 tree 环兜底与 wiki 校验变更使该路由再 +0.3KB gz（两次 CI 实测 617.2，留 0.3KB 抖动余量），待后续拆分偿还",
       "expires": "2027-01-12",
-      "tracking": "报表中心测试整改 v3.80.0"
+      "tracking": "知识中心测试整改 v3.81.0"
     }
   ],
   "history": [
