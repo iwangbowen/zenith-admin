@@ -1,8 +1,8 @@
-import { desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { WikiSettings } from '@zenith/shared/settings';
 import { db } from '../../db';
-import { users, wikiComments, wikiDocViews, wikiDocs, wikiSpaces } from '../../db/schema';
-import { currentUser } from '../../lib/context';
+import { users, wikiComments, wikiDocViews, wikiDocs, wikiSpaceMembers, wikiSpaces } from '../../db/schema';
+import { currentUser, currentUserId, isSuperAdmin } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
 import { getSettings } from '../../lib/settings';
 import { tenantCondition } from '../../lib/tenant';
@@ -17,7 +17,15 @@ export async function getWikiStatsOverview() {
   const spaceAccess = wikiSpaceAccessCondition();
   const statusVisible = wikiDocStatusVisibilityCondition();
   const notDeleted = isNull(wikiDocs.deletedAt);
-  const docScope = buildWhere(notDeleted, tenantDocs, spaceAccess, statusVisible);
+  // 概览口径与目录一致：归档文档不计入总量（治理页 archived 清单单独计数）
+  const docScope = buildWhere(notDeleted, eq(wikiDocs.isArchived, false), tenantDocs, spaceAccess, statusVisible);
+  // 空间数只计可达的启用空间（公开 ∪ 成员），非成员不可由统计推知私有空间总数；超管按租户全计
+  const memberSpaceIds = db.select({ id: wikiSpaceMembers.spaceId }).from(wikiSpaceMembers)
+    .where(eq(wikiSpaceMembers.userId, currentUserId()));
+  const spaceScope = buildWhere(
+    tenantCondition(wikiSpaces, currentUser()),
+    isSuperAdmin() ? undefined : buildWhere(eq(wikiSpaces.status, 'enabled'), or(eq(wikiSpaces.visibility, 'public'), inArray(wikiSpaces.id, memberSpaceIds))),
+  );
 
   // 评论与浏览量跟随文档的租户与访问边界（追加型日志表自身无 tenant_id）
   const countComments = async () => {
@@ -36,7 +44,7 @@ export async function getWikiStatsOverview() {
   };
 
   const [spaceCount, docCount, publishedCount, pendingCount, commentCount, weekNewDocs, weekViews] = await Promise.all([
-    db.$count(wikiSpaces, tenantCondition(wikiSpaces, currentUser())),
+    db.$count(wikiSpaces, spaceScope),
     db.$count(wikiDocs, docScope),
     db.$count(wikiDocs, buildWhere(eq(wikiDocs.status, 'published'), docScope)),
     db.$count(wikiDocs, buildWhere(eq(wikiDocs.status, 'pending'), docScope)),
@@ -59,6 +67,7 @@ export async function listWikiHotDocs(limit = 10) {
     .innerJoin(wikiSpaces, eq(wikiDocs.spaceId, wikiSpaces.id))
     .where(buildWhere(
       isNull(wikiDocs.deletedAt),
+      eq(wikiDocs.isArchived, false),
       eq(wikiDocs.status, 'published'),
       tenantCondition(wikiDocs, currentUser()),
       wikiSpaceAccessCondition(),
@@ -78,6 +87,7 @@ export async function listWikiContributors(limit = 10) {
     .innerJoin(users, eq(wikiDocs.createdBy, users.id))
     .where(buildWhere(
       isNull(wikiDocs.deletedAt),
+      eq(wikiDocs.isArchived, false),
       tenantCondition(wikiDocs, currentUser()),
       wikiSpaceAccessCondition(),
       wikiDocStatusVisibilityCondition(),
@@ -102,6 +112,7 @@ export async function listWikiStaleDocs(limit = 10, staleDays = 90) {
     .innerJoin(wikiSpaces, eq(wikiDocs.spaceId, wikiSpaces.id))
     .where(buildWhere(
       isNull(wikiDocs.deletedAt),
+      eq(wikiDocs.isArchived, false),
       eq(wikiDocs.status, 'published'),
       lt(wikiDocs.updatedAt, threshold),
       tenantCondition(wikiDocs, currentUser()),

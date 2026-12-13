@@ -11,26 +11,29 @@ import { currentUserId, isSuperAdmin } from '../../lib/context';
  * 目录树与详情已有 getMySpaceRole 逐条校验，两者语义保持一致。
  */
 
-/** 当前用户可访问的空间：启用的公开空间 ∪ 我是成员的空间；超管不限制 */
+/** 当前用户可访问的空间：启用的公开空间 ∪ 我是成员的启用空间；超管不限制 */
 export function wikiSpaceAccessCondition(): SQL | undefined {
   if (isSuperAdmin()) return undefined;
   const uid = currentUserId();
   const publicSpaceIds = db.select({ id: wikiSpaces.id }).from(wikiSpaces)
     .where(and(eq(wikiSpaces.visibility, 'public'), eq(wikiSpaces.status, 'enabled')));
   const memberSpaceIds = db.select({ id: wikiSpaceMembers.spaceId }).from(wikiSpaceMembers)
-    .where(eq(wikiSpaceMembers.userId, uid));
+    .innerJoin(wikiSpaces, eq(wikiSpaces.id, wikiSpaceMembers.spaceId))
+    .where(and(eq(wikiSpaceMembers.userId, uid), eq(wikiSpaces.status, 'enabled')));
   return or(
     inArray(wikiDocs.spaceId, publicSpaceIds),
     inArray(wikiDocs.spaceId, memberSpaceIds),
   );
 }
 
-/** 我担任 editor 及以上角色的空间 ID 子查询 */
+/** 我担任 editor 及以上角色的启用空间 ID 子查询 */
 function editorSpaceIdsSubquery(uid: number) {
   return db.select({ id: wikiSpaceMembers.spaceId }).from(wikiSpaceMembers)
+    .innerJoin(wikiSpaces, eq(wikiSpaces.id, wikiSpaceMembers.spaceId))
     .where(and(
       eq(wikiSpaceMembers.userId, uid),
       inArray(wikiSpaceMembers.role, ['owner', 'admin', 'editor']),
+      eq(wikiSpaces.status, 'enabled'),
     ));
 }
 

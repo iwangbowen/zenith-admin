@@ -89,8 +89,15 @@ export async function ensureWikiSpaceExists(id: number) {
 
 export async function getWikiSpace(id: number) {
   const row = await ensureWikiSpaceExists(id);
-  const myRole = await getMySpaceRole(id);
+  // 管理详情口径：停用空间仍可由其成员查看以便恢复启用（成员阅读口径另走默认拒绝停用）；
+  // 停用公开空间的非成员不给详情（allowDisabled 只对真实成员生效）
+  const myRole = await getMySpaceRole(id, { allowDisabled: true });
   if (!myRole) throw new HTTPException(403, { message: '没有该知识空间的访问权限' });
+  if (row.status !== 'enabled' && !isSuperAdmin() && myRole === 'viewer') {
+    const [membership] = await db.select({ userId: wikiSpaceMembers.userId }).from(wikiSpaceMembers)
+      .where(buildWhere(eq(wikiSpaceMembers.spaceId, id), eq(wikiSpaceMembers.userId, currentUser().userId))).limit(1);
+    if (!membership) throw new HTTPException(403, { message: '知识空间已停用' });
+  }
   return { ...mapWikiSpace(row), myRole };
 }
 
@@ -108,13 +115,13 @@ export async function createWikiSpace(data: CreateWikiSpaceInput) {
 }
 
 export async function updateWikiSpace(id: number, data: UpdateWikiSpaceInput) {
-  await ensureSpaceRole(id, 'admin');
+  await ensureSpaceRole(id, 'admin', { allowDisabled: true });
   const [row] = await db.update(wikiSpaces).set(data).where(buildWikiSpaceWhere({ id })).returning();
   return mapWikiSpace(requireRow(row, '知识空间不存在'));
 }
 
 export async function deleteWikiSpace(id: number) {
-  await ensureSpaceRole(id, 'owner');
+  await ensureSpaceRole(id, 'owner', { allowDisabled: true });
   const docCount = await db.$count(wikiDocs, eq(wikiDocs.spaceId, id));
   if (docCount > 0) throw new HTTPException(400, { message: `空间下仍有 ${docCount} 篇文档（含回收站），请先清空后再删除` });
   await db.delete(wikiSpaces).where(buildWikiSpaceWhere({ id }));
@@ -147,8 +154,8 @@ async function queryWikiSpaceMembers(spaceId: number) {
 }
 
 export async function listWikiSpaceMembers(spaceId: number) {
-  // 成员名单含用户名与角色，仅空间管理员及以上可见
-  await ensureSpaceRole(spaceId, 'admin');
+  // 成员名单含用户名与角色，仅空间管理员及以上可见（停用空间的管理口径同样放行）
+  await ensureSpaceRole(spaceId, 'admin', { allowDisabled: true });
   return queryWikiSpaceMembers(spaceId);
 }
 
@@ -162,7 +169,7 @@ async function setWikiSpaceMembers(executor: DbExecutor, spaceId: number, member
 
 export async function saveWikiSpaceMembers(spaceId: number, data: SaveWikiSpaceMembersInput) {
   const space = await ensureWikiSpaceExists(spaceId);
-  await ensureSpaceRole(spaceId, 'admin');
+  await ensureSpaceRole(spaceId, 'admin', { allowDisabled: true });
   if (!data.members.some((m) => m.role === 'owner')) {
     throw new HTTPException(400, { message: '空间至少需要一名负责人' });
   }
@@ -212,9 +219,11 @@ export async function getWikiSpaceMembersBeforeAudit(spaceId: number) {
  * 当前用户在空间中的有效角色：
  * 超管 → owner；成员 → 成员角色；公开空间非成员 → viewer；私有空间非成员 → null。
  */
-export async function getMySpaceRole(spaceId: number): Promise<WikiSpaceMemberRole | null> {
+export async function getMySpaceRole(spaceId: number, opts: { allowDisabled?: boolean } = {}): Promise<WikiSpaceMemberRole | null> {
   const space = await ensureWikiSpaceExists(spaceId);
   if (isSuperAdmin()) return 'owner';
+  // 停用空间冻结成员阅读/写入（管理口径显式 allowDisabled 才放行，见空间管理操作）
+  if (space.status !== 'enabled' && !opts.allowDisabled) return null;
   const [member] = await db.select({ role: wikiSpaceMembers.role }).from(wikiSpaceMembers)
     .where(buildWhere(eq(wikiSpaceMembers.spaceId, spaceId), eq(wikiSpaceMembers.userId, currentUser().userId)))
     .limit(1);
@@ -223,8 +232,8 @@ export async function getMySpaceRole(spaceId: number): Promise<WikiSpaceMemberRo
 }
 
 /** 校验当前用户在空间内至少具备 minRole 角色，返回实际角色 */
-export async function ensureSpaceRole(spaceId: number, minRole: WikiSpaceMemberRole): Promise<WikiSpaceMemberRole> {
-  const role = await getMySpaceRole(spaceId);
+export async function ensureSpaceRole(spaceId: number, minRole: WikiSpaceMemberRole, opts: { allowDisabled?: boolean } = {}): Promise<WikiSpaceMemberRole> {
+  const role = await getMySpaceRole(spaceId, opts);
   if (!role || ROLE_RANK[role] < ROLE_RANK[minRole]) {
     throw new HTTPException(403, { message: '没有该知识空间的操作权限' });
   }

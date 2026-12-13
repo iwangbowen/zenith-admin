@@ -16,6 +16,7 @@ import { getSettings } from '../../lib/settings';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildWhere, withPagination } from '../../lib/where-helpers';
 import { notify } from '../messaging/notification-outbox.service';
+import { filterRecipientsWithSpaceAccess } from './notifications.service';
 import { wikiSpaceAccessCondition } from './access';
 import { ensureSpaceRole } from './spaces.service';
 import { nextWikiDocSort } from './doc-order';
@@ -151,12 +152,19 @@ export async function remindGovernanceOwners(ids: number[]) {
     id: wikiDocs.id,
     title: wikiDocs.title,
     tenantId: wikiDocs.tenantId,
+    spaceId: wikiDocs.spaceId,
     targetId: sql<number | null>`coalesce(${wikiDocs.ownerId}, ${wikiDocs.createdBy})`,
   }).from(wikiDocs).where(inArray(wikiDocs.id, governed));
 
   let sent = 0;
   for (const row of rows) {
     if (row.targetId === null) continue;
+    // 收件人须当前可访问该空间（被移出/停用者不再投递）
+    const recipients = await filterRecipientsWithSpaceAccess(
+      { id: row.id, title: row.title, tenantId: row.tenantId, createdBy: row.targetId, spaceId: row.spaceId },
+      [row.targetId],
+    );
+    if (recipients.length === 0) continue;
     await notify('wiki.governance.maintenance_due', {
       recipients: [{ type: 'user', id: row.targetId }],
       vars: { docId: row.id, docTitle: row.title },
@@ -242,6 +250,8 @@ export async function importWikiDocs(data: ImportWikiDocsInput) {
 export async function getWikiOpsStats() {
   const since30d = new Date(Date.now() - 30 * DAY_MS);
   const scope = governanceScope();
+  // 趋势/分布/审核计数与目录一致排除归档；归档计数单独走含归档口径
+  const scopeNotArchived = buildWhere(scope, eq(wikiDocs.isArchived, false));
   const tenantLogs = tenantCondition(wikiSearchLogs, currentUser());
   const { pendingRemindHours } = await getSettings('wiki');
 
@@ -251,7 +261,7 @@ export async function getWikiOpsStats() {
       date: localDate(wikiDocs.createdAt),
       count: sql<number>`count(*)::int`,
     }).from(wikiDocs)
-      .where(buildWhere(gte(wikiDocs.createdAt, since30d), scope))
+      .where(buildWhere(gte(wikiDocs.createdAt, since30d), scopeNotArchived))
       .groupBy(localDate(wikiDocs.createdAt))
       .orderBy(localDate(wikiDocs.createdAt)),
     db.select({
@@ -259,8 +269,8 @@ export async function getWikiOpsStats() {
       count: sql<number>`count(*)::int`,
     }).from(wikiDocs)
       .innerJoin(wikiSpaces, eq(wikiDocs.spaceId, wikiSpaces.id))
-      .where(scope)
-      .groupBy(wikiSpaces.name)
+      .where(scopeNotArchived)
+      .groupBy(wikiDocs.spaceId, wikiSpaces.name)
       .orderBy(desc(sql`count(*)`)),
     db.$count(wikiSearchLogs, buildWhere(gte(wikiSearchLogs.createdAt, since30d), tenantLogs)),
     db.$count(wikiSearchLogs, buildWhere(gte(wikiSearchLogs.createdAt, since30d), eq(wikiSearchLogs.resultCount, 0), tenantLogs)),
@@ -269,7 +279,7 @@ export async function getWikiOpsStats() {
       rejected: sql<number>`count(*) filter (where ${wikiReviewRecords.action} = 'reject')::int`,
     }).from(wikiReviewRecords)
       .innerJoin(wikiDocs, eq(wikiReviewRecords.docId, wikiDocs.id))
-      .where(buildWhere(gte(wikiReviewRecords.createdAt, since30d), scope))
+      .where(buildWhere(gte(wikiReviewRecords.createdAt, since30d), scopeNotArchived))
       .then((rows) => rows[0] ?? { approved: 0, rejected: 0 }),
     db.$count(wikiDocs, buildWhere(scope, governanceKindCondition('review-backlog', pendingRemindHours))),
     db.$count(wikiDocs, buildWhere(scope, governanceKindCondition('expired'))),

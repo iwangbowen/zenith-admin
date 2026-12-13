@@ -29,6 +29,26 @@ describe('tree helpers', () => {
     expect(flattenTree([{ id: 9, parentId: null, name: 'x', children: null } as unknown as Node])).toHaveLength(1);
   });
 
+  it('buildTree 自环节点提升为根且不丢失', () => {
+    const tree = buildTree<Node>([{ id: 1, parentId: 1, name: 'self' }, { id: 2, parentId: null, name: 'root' }]);
+    const flat = flattenTree(tree);
+    expect(new Set(flat.map((n) => n.id))).toEqual(new Set([1, 2]));
+    expect(tree.map((n) => n.id)).toContain(1);
+  });
+
+  it('buildTree 双环摊平为根且环外子树保留', () => {
+    const cyclic: Node[] = [
+      { id: 1, parentId: 2, name: 'a' },
+      { id: 2, parentId: 1, name: 'b' },
+      { id: 3, parentId: 1, name: 'a-child' },
+      { id: 4, parentId: null, name: 'root' },
+    ];
+    const tree = buildTree(cyclic);
+    const flat = flattenTree(tree);
+    expect(new Set(flat.map((n) => n.id))).toEqual(new Set([1, 2, 3, 4]));
+    expect(flat).toHaveLength(4);
+  });
+
   it('mapTree 递归映射并保留层级', () => {
     const mapped = mapTree<Node, { key: string; children?: { key: string }[] }>(buildTree(list), (n) => ({ key: `k${n.id}` }));
     expect(mapped[0].key).toBe('k1');

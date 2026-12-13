@@ -138,7 +138,7 @@ export const createWikiCommentSchema = z.object({
   docId: z.number().int().positive(),
   parentId: z.number().int().positive().nullable().optional(),
   content: z.string().min(1, '评论内容不能为空').max(1000),
-  mentionedUserIds: z.array(z.number().int().positive()).default([]),
+  mentionedUserIds: z.array(z.number().int().positive()).max(20).default([]),
   isQuestion: z.boolean().default(false),
 });
 

@@ -1,11 +1,11 @@
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type { CreateWikiCommentInput, WikiCommentStatus } from '@zenith/shared/wiki';
 import { wikiCommentContract, wikiCommentFieldsSchema } from '@zenith/shared/wiki';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
-import { users, wikiComments, wikiDocs, type WikiCommentRow } from '../../db/schema';
+import { roles, userRoles, users, wikiComments, wikiDocs, wikiSpaceMembers, wikiSpaces, type WikiCommentRow } from '../../db/schema';
 import { currentUser, currentUserId } from '../../lib/context';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult } from '../../lib/list-query';
@@ -68,17 +68,46 @@ export async function createWikiComment(data: CreateWikiCommentInput) {
       throw new HTTPException(400, { message: '回复的评论不存在' });
     }
   }
+  // @提及校验：去重后逐人校验存在/启用/同租户/空间可达，无权者整单拒绝（防借通知外泄私有文档标题）
+  const mentionedUserIds = [...new Set(data.mentionedUserIds)];
+  if (mentionedUserIds.length > 0) {
+    const [docRow] = await db.select({ tenantId: wikiDocs.tenantId, spaceId: wikiDocs.spaceId }).from(wikiDocs)
+      .where(eq(wikiDocs.id, data.docId)).limit(1);
+    const [space] = await db.select({ visibility: wikiSpaces.visibility, status: wikiSpaces.status }).from(wikiSpaces)
+      .where(eq(wikiSpaces.id, docRow?.spaceId ?? -1)).limit(1);
+    const [userRows, memberRows] = await Promise.all([
+      db.select({ id: users.id, status: users.status, tenantId: users.tenantId }).from(users)
+        .where(inArray(users.id, mentionedUserIds)),
+      db.select({ userId: wikiSpaceMembers.userId }).from(wikiSpaceMembers)
+        .where(buildWhere(eq(wikiSpaceMembers.spaceId, docRow?.spaceId ?? -1), inArray(wikiSpaceMembers.userId, mentionedUserIds))),
+    ]);
+    const memberIds = new Set(memberRows.map((m) => m.userId));
+    const userMap = new Map(userRows.map((u) => [u.id, u]));
+    // 平台超管可被任意租户文档 @（其可见范围不受租户/空间限制）
+    const superRows = await db.select({ userId: userRoles.userId }).from(userRoles)
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .where(buildWhere(inArray(userRoles.userId, mentionedUserIds), eq(roles.code, 'super_admin')));
+    const superIds = new Set(superRows.map((r) => r.userId));
+    const spaceAccessible = space?.visibility === 'public' && space.status === 'enabled';
+    for (const uid of mentionedUserIds) {
+      if (superIds.has(uid)) continue;
+      const target = userMap.get(uid);
+      if (!target || target.status !== 'enabled' || (target.tenantId ?? null) !== (docRow?.tenantId ?? null) || (!spaceAccessible && !memberIds.has(uid))) {
+        throw new HTTPException(400, { message: '被 @ 的用户不存在、已停用或无权访问该空间' });
+      }
+    }
+  }
   const [row] = await db.insert(wikiComments).values({
     docId: data.docId,
     parentId: data.parentId ?? null,
     content: data.content,
-    mentionedUserIds: data.mentionedUserIds,
+    mentionedUserIds,
     isQuestion: data.isQuestion,
     authorId: currentUserId(),
   }).returning();
   // 通知：作者与订阅者收到新评论；被 @ 的人单独通知
   await notifyWikiDocCommented(data.docId, data.content);
-  await notifyWikiMentioned(data.docId, data.mentionedUserIds);
+  await notifyWikiMentioned(data.docId, mentionedUserIds);
   return mapWikiComment(row, { authorName: null });
 }
 
@@ -123,8 +152,9 @@ export async function listWikiComments(q: QueryOutputOf<typeof wikiCommentContra
     q.status ? eq(wikiComments.status, q.status) : undefined,
     q.docId !== undefined ? eq(wikiComments.docId, q.docId) : undefined,
     ...dateRangeConditions(wikiComments.createdAt, q.startTime, q.endTime),
-    // 评论跟随文档的租户边界与空间访问边界：非成员不可枚举私有空间评论（含标题）
+    // 评论跟随文档的租户边界与空间访问边界：非成员不可枚举私有空间评论（含标题）；归档文档评论不进管理列表
     isNull(wikiDocs.deletedAt),
+    eq(wikiDocs.isArchived, false),
     tenantCondition(wikiDocs, currentUser()),
     wikiSpaceAccessCondition(),
     wikiDocStatusVisibilityCondition(),

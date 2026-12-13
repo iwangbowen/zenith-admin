@@ -15,10 +15,22 @@ export function buildTree<T extends { children?: T[] }>(list: readonly T[], opti
   const getParentId = options.parentId ?? ((node: T) => (node as { parentId?: unknown }).parentId);
   const map = new Map<unknown, T>();
   for (const item of list) map.set(getId(item), { ...item, children: [] });
+  // 环兜底：沿父链发现循环时把环上重复到达的节点提升为根并断开其入边，
+  // 保证含循环引用的数据整棵不消失（正常树形数据无此分支）
+  const cycleBreakers = new Set<unknown>();
+  for (const node of map.values()) {
+    const seen = new Set<unknown>();
+    let cursor: unknown = getId(node);
+    while (cursor != null && map.has(cursor)) {
+      if (seen.has(cursor)) { cycleBreakers.add(cursor); break; }
+      seen.add(cursor);
+      cursor = getParentId(map.get(cursor)!);
+    }
+  }
   const roots: T[] = [];
   for (const node of map.values()) {
     const parentId = getParentId(node);
-    const parent = parentId == null ? undefined : map.get(parentId);
+    const parent = parentId == null || cycleBreakers.has(getId(node)) ? undefined : map.get(parentId);
     if (parent) parent.children!.push(node);
     else roots.push(node);
   }
