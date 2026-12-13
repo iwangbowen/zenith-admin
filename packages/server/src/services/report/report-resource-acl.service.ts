@@ -67,7 +67,7 @@ export function isReportAclActive(expiresAt: Date | null, now = new Date()): boo
 
 async function loadSubjectsForUser(userId: number): Promise<SubjectSet> {
   const [userRow, directRoles, groupIds] = await Promise.all([
-    db.select({ departmentId: users.departmentId }).from(users).where(eq(users.id, userId)).limit(1),
+    db.select({ departmentId: users.departmentId }).from(users).where(reportScopedWhere(users, eq(users.id, userId))).limit(1),
     db.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, userId)),
     // 仅启用组参与授权匹配：禁用组的成员立即失去按组授予的资源（口径见 user-group-access）
     getUserEnabledGroupIds(userId),

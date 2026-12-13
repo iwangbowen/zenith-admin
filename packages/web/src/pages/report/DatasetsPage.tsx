@@ -7,7 +7,8 @@ import { Play, Upload as UploadIcon, Sparkles, Blocks } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { useExportJobRunner } from '@/hooks/useExportJobRunner';
-import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { createdAtColumn, EMPTY_PLACEHOLDER, enabledStatusColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { datasetGovernanceWarningColumn } from './dataset-governance-warning-column';
 import { reportDatasetSortFields } from '@zenith/shared/report';
 import { usePermission } from '@/hooks/usePermission';
 import { useEditModal } from '@/hooks/useEditModal';
@@ -513,24 +514,7 @@ export default function DatasetsPage() {
     },
     { title: '字段数', dataIndex: 'fields', width: 80, render: (f: ReportField[]) => (f?.length ?? 0) },
     { ...createdAtColumn, ...sortColumn('createdAt') },
-    ...(canViewGovernance
-      ? [overflowTagColumn<ReportDataset>({
-          title: '治理提示',
-          dataIndex: '__warnings',
-          width: 170,
-          contentWidth: 138,
-          getItems: (_, record) => {
-            const warning = warningMap.get(record.id);
-            if (!warning) return [];
-            return [
-              ...(warning.anomalies > 0
-                ? [{ key: 'anomalies', label: `质量异常 ${warning.anomalies}`, color: 'orange' as const }] : []),
-              ...(warning.deprecated ? [{ key: 'deprecated', label: '已弃用', color: 'red' as const }] : []),
-            ];
-          },
-          tagSize: 'small',
-        })]
-      : []),
+    ...(canViewGovernance ? [datasetGovernanceWarningColumn(warningMap)] : []),
     enabledStatusColumn(),
     createOperationColumn<ReportDataset>({
       width: 120,

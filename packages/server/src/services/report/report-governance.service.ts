@@ -1,9 +1,9 @@
-import { reportEnvironmentContract, reportGovernanceContract, reportResourceTransferSchema, reportPublishApprovalSchema, reportEnvironmentSchema, reportEnvironmentPromotionSchema } from '@zenith/shared/report';
+import { reportEnvironmentContract, reportGovernanceContract, reportResourceTransferSchema, reportPublishApprovalSchema, reportEnvironmentSchema } from '@zenith/shared/report';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, or } from 'drizzle-orm';
-import type { CreateReportEnvironmentInput, CreateReportEnvironmentPromotionInput, CreateReportPublishApprovalInput, CreateReportResourceTransferInput, DecideReportPublishApprovalInput, DecideReportResourceTransferInput, ReportApprovalStatus, ReportDashboardSnapshot, ReportCanvasItem, ReportDashboardConfig, ReportFilter, ReportGridItem, ReportWidget, ReportEnvironment, ReportEnvironmentPromotion, ReportEnvironmentPromotionActionInput, ReportPromotionStatus, ReportPublishApproval, ReportResourceTransfer, ReportResourceType, ReportTransferStatus, UpdateReportEnvironmentInput } from '@zenith/shared/report';
+import type { CreateReportEnvironmentInput, CreateReportEnvironmentPromotionInput, CreateReportPublishApprovalInput, CreateReportResourceTransferInput, DecideReportPublishApprovalInput, DecideReportResourceTransferInput, ReportApprovalStatus, ReportDashboardSnapshot, ReportCanvasItem, ReportDashboardConfig, ReportFilter, ReportGridItem, ReportWidget, ReportEnvironment, ReportEnvironmentPromotion, ReportEnvironmentPromotionActionInput, ReportPublishApproval, ReportResourceTransfer, ReportResourceType, ReportTransferStatus, UpdateReportEnvironmentInput } from '@zenith/shared/report';
 import { db } from '../../db';
 import {
   reportDashboards,
@@ -29,6 +29,9 @@ import {
 } from './report-resource.service';
 import { buildWhere } from '../../lib/where-helpers';
 import { pickEntity } from '../../lib/entity-map';
+import { isPromotionTransitionAllowed, mapReportEnvironmentPromotion } from './report-environment-promotion-map';
+
+export { isPromotionTransitionAllowed, mapReportEnvironmentPromotion } from './report-environment-promotion-map';
 
 type TransferRow = typeof reportResourceTransfers.$inferSelect & {
   fromOwner?: { nickname: string | null; username: string } | null;
@@ -40,10 +43,6 @@ type ApprovalRow = typeof reportPublishApprovals.$inferSelect & {
   decidedByUser?: { nickname: string | null; username: string } | null;
 };
 
-type PromotionRow = typeof reportEnvironmentPromotions.$inferSelect & {
-  sourceEnvironment?: { name: string } | null;
-  targetEnvironment?: { name: string } | null;
-};
 
 export function assertGovernedResourceRevision(
   currentRevision: number | null,
@@ -471,27 +470,6 @@ export async function deleteReportEnvironment(id: number): Promise<void> {
   ));
   if (refs > 0) throw new HTTPException(400, { message: '环境已有发布历史，不能删除' });
   await db.delete(reportEnvironments).where(eq(reportEnvironments.id, id));
-}
-
-export function mapReportEnvironmentPromotion(
-  row: PromotionRow,
-  resourceName?: string | null,
-): ReportEnvironmentPromotion {
-  return pickEntity(reportEnvironmentPromotionSchema, row, {
-    resourceName: resourceName ?? null,
-    sourceEnvironmentName: row.sourceEnvironment?.name ?? null,
-    targetEnvironmentName: row.targetEnvironment?.name ?? null,
-  });
-}
-
-export function isPromotionTransitionAllowed(
-  from: ReportPromotionStatus,
-  action: ReportEnvironmentPromotionActionInput['action'],
-): boolean {
-  return (action === 'approve' && from === 'pending')
-    || (action === 'deploy' && from === 'approved')
-    || (action === 'cancel' && (from === 'pending' || from === 'approved'))
-    || (action === 'rollback' && from === 'succeeded');
 }
 
 async function ensureApprovedPromotionRequest(

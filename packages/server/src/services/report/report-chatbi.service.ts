@@ -3,7 +3,6 @@ import { requireRow } from '../../lib/db-assert';
 import { listRows } from '../../lib/list-query';
 import { randomUUID } from 'node:crypto';
 import dayjs from 'dayjs';
-import * as z from 'zod';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, gte, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -35,58 +34,29 @@ import {
   getDashboard,
   updateDashboardDraft,
 } from './report-dashboard.service';
-import { isChatbiPiiColumn, loadSchemaMeta } from '../../lib/report-schema-meta';
+import { loadSchemaMeta } from '../../lib/report-schema-meta';
 import { loadExternalSchemaMeta } from '../../lib/report-external-db';
 import {
   assertReportSqlTableAllowlist,
   extractReportSqlTableReferences,
-  maskSqlLiteralsAndComments,
 } from '../../lib/report-sql-safety';
+import {
+  assertChatbiSqlColumns,
+  maskChatbiResultValue,
+  narrowChatbiColumns,
+  parseChatbiStructuredOutput,
+  referencedColumnsOfSql,
+  SUPPORTED_CHART_TYPES,
+  type StructuredOutput,
+} from './report-chatbi-sql-guard';
+
+export { assertChatbiSqlColumns, maskChatbiResultValue, parseChatbiStructuredOutput } from './report-chatbi-sql-guard';
 import { reportChatbiContract, isExternalDbType, isSqlLikeType } from '@zenith/shared/report';
 import type { CreateReportChatbiMessageInput, CreateReportChatbiSessionInput, ReportChatbiChartSuggestion, ReportChatbiContextSnapshot, ReportChatbiMessage, ReportChatbiSession, ReportDataResult, ReportExternalDbConfig, ReportMetaColumn, ReportSqlDatasetContent, ReportWidgetType, SaveReportChatbiMessageAssetInput, UpdateReportChatbiSessionInput } from '@zenith/shared/report';
 
 const CHATBI_HISTORY_COUNT = 12;
 const CHATBI_HISTORY_TOKENS = 6000;
 const CHATBI_MAX_OUTPUT_TOKENS = 4000;
-const SUPPORTED_CHART_TYPES = ['table', 'bar', 'line', 'area', 'pie', 'scatter', 'kpi'] as const;
-/**
- * 命中选择列表中的 * / alias.*（含 DISTINCT ON 等写法），用于数据集列收窄与生成 SQL 守卫。
- * 排除 count(*) 这类函数参数，同时不误伤 a * b 乘法。
- */
-const SELECT_STAR_RE = /(?<!\()\*(?=\s*(?:,|\)|from\b))/i;
-const structuredOutputSchema = z.strictObject({
-  sql: z.string().trim().min(1).max(20_000),
-  chart: z.object({
-    type: z.enum(SUPPORTED_CHART_TYPES),
-    title: z.string().trim().min(1).max(128),
-    categoryField: z.string().trim().min(1).max(128).optional(),
-    valueFields: z.array(z.string().trim().min(1).max(128)).max(20).optional(),
-    options: z.record(z.string(), z.unknown()).optional(),
-  }).nullable(),
-  title: z.string().trim().min(1).max(128),
-  explanation: z.string().trim().min(1).max(4000),
-});
-
-type StructuredOutput = z.infer<typeof structuredOutputSchema>;
-
-export function parseChatbiStructuredOutput(content: string): StructuredOutput {
-  const trimmed = content.trim();
-  const jsonText = trimmed.startsWith('```')
-    ? trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-    : trimmed;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch {
-    throw new HTTPException(422, { message: 'AI 返回内容不符合 ChatBI 结构化输出协议' });
-  }
-  const result = structuredOutputSchema.safeParse(parsed);
-  if (!result.success) {
-    throw new HTTPException(422, { message: 'AI 返回内容缺少有效的 SQL、标题、图表建议或说明' });
-  }
-  return result.data;
-}
-
 export function mapChatbiSession(row: typeof reportChatbiSessions.$inferSelect): ReportChatbiSession {
   return {
     ...row,
@@ -181,11 +151,7 @@ async function resolveFrozenContext(input: CreateReportChatbiSessionInput): Prom
   if (allowedTables.length === 0 || allowedTables.length > 100) {
     throw new HTTPException(400, { message: 'ChatBI 表上下文必须包含 1 至 100 张表' });
   }
-  // 列级最小化：永远剔除 PII 列；数据集上下文再收窄到其 SQL 实际写到的列（SELECT * 时保留全部非 PII 列）
-  const maskedDatasetSql = datasetSqlText ? maskSqlLiteralsAndComments(datasetSqlText) : null;
-  const referencedColumns = maskedDatasetSql && !SELECT_STAR_RE.test(maskedDatasetSql)
-    ? new Set(maskedDatasetSql.toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? [])
-    : null;
+  const referencedColumns = referencedColumnsOfSql(datasetSqlText);
   const tables = allowedTables.map((name) => {
     const tableName = name.split('.').at(-1)!;
     if (permittedByDataset && !permittedByDataset.has(name) && !permittedByDataset.has(tableName)) {
@@ -193,11 +159,7 @@ async function resolveFrozenContext(input: CreateReportChatbiSessionInput): Prom
     }
     const rawColumns = metadata.get(tableName);
     if (!rawColumns) throw new HTTPException(403, { message: `数据表不存在、敏感或不可访问：${name}` });
-    let columns = rawColumns.filter((column) => !isChatbiPiiColumn(column.name));
-    if (referencedColumns) {
-      const narrowed = columns.filter((column) => referencedColumns.has(column.name.toLowerCase()));
-      if (narrowed.length) columns = narrowed;
-    }
+    const columns = narrowChatbiColumns(rawColumns, referencedColumns);
     return { name, columns: columns.map((column) => ({ name: column.name, type: column.type })) };
   });
   return {
@@ -292,44 +254,6 @@ async function loadChatHistory(sessionId: number) {
     })),
     { maxTokens: CHATBI_HISTORY_TOKENS, maxCount: CHATBI_HISTORY_COUNT },
   );
-}
-
-/**
- * ChatBI 生成 SQL 的列级守卫（表级白名单 assertReportSqlTableAllowlist 之外）：
- * 禁止 SELECT * 展开（会绕过列最小化带出 PII）、禁止出现 PII 列名、限定引用必须落在冻结上下文列内。
- * 提示词约束不是安全边界，本守卫才是。
- */
-/** 结果样本落库前递归遮蔽 PII 键（含 JSONB 嵌套对象），避免守卫遗漏时原文入库 */
-export function maskChatbiResultValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((item) => maskChatbiResultValue(item));
-  if (value && typeof value === 'object' && !(value instanceof Date) && !Buffer.isBuffer(value)) {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-      key,
-      isChatbiPiiColumn(key) ? '***' : maskChatbiResultValue(item),
-    ]));
-  }
-  return value;
-}
-
-export function assertChatbiSqlColumns(sqlText: string, snapshot: ReportChatbiContextSnapshot): void {
-  // 字符串字面量与注释不是列引用，先遮蔽，避免 WHERE type = 'email' 之类的误杀
-  const maskedSql = maskSqlLiteralsAndComments(sqlText);
-  if (SELECT_STAR_RE.test(maskedSql)) {
-    throw new HTTPException(400, { message: 'ChatBI 不允许 SELECT *，请显式列出所需字段' });
-  }
-  const identifiers = maskedSql.toLowerCase().match(/[a-z_][a-z0-9_]*/g) ?? [];
-  const piiHit = identifiers.find((word) => isChatbiPiiColumn(word));
-  if (piiHit) {
-    throw new HTTPException(400, { message: `ChatBI 生成的 SQL 包含敏感字段：${piiHit}` });
-  }
-  const allowedColumns = new Set(snapshot.tables.flatMap((table) => table.columns.map((column) => column.name.toLowerCase())));
-  const allowedNames = new Set(snapshot.tables.map((table) => table.name.split('.').at(-1)!.toLowerCase()));
-  for (const match of maskedSql.matchAll(/([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)/gi)) {
-    const column = match[2]!.toLowerCase();
-    if (!allowedColumns.has(column) && !allowedNames.has(column)) {
-      throw new HTTPException(400, { message: `ChatBI 生成的 SQL 引用了冻结上下文之外的字段：${match[2]}` });
-    }
-  }
 }
 
 function buildSystemPrompt(snapshot: ReportChatbiContextSnapshot, requestChart: boolean): string {
