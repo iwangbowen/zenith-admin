@@ -198,7 +198,8 @@ const spaceHandlers = [
       name: body.name,
       description: body.description ?? null,
       icon: body.icon ?? null,
-      visibility: body.visibility,
+      // Demo 模式无运行时设置兜底：缺省可见性与真实服务默认一致（settings 默认 public）
+      visibility: body.visibility ?? 'public',
       status: body.status,
       sort: body.sort,
       aiSyncEnabled: body.aiSyncEnabled,
@@ -736,10 +737,10 @@ const governanceHandlers = [
     for (const doc of mockWikiDocs) {
       if (body.ids.includes(doc.id)) {
         doc.ownerId = body.ownerId;
-        doc.ownerName = `用户 ${body.ownerId}`;
+        doc.ownerName = body.ownerId === null ? null : `用户 ${body.ownerId}`;
       }
     }
-    return ok(null, `已为 ${body.ids.length} 篇文档指定负责人`);
+    return ok(null, body.ownerId === null ? `已清空 ${body.ids.length} 篇文档负责人` : `已为 ${body.ids.length} 篇文档指定负责人`);
   }),
 
   mock(wikiGovernanceContract.setReviewCycle, ({ body, ok }) => {

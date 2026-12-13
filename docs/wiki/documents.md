@@ -134,6 +134,7 @@ flowchart TD
 | `GET` | `/api/wiki/docs/search` | `wiki:doc:list` | 全文检索；支持 `keyword`、`spaceId`、`status`、`tagId` |
 | `POST` | `/api/wiki/docs/search/click` | `wiki:doc:list` | 搜索点击回报 |
 | `GET` | `/api/wiki/docs/recent` | `wiki:doc:list` | 最近访问文档 |
+| `GET` | `/api/wiki/docs/reviews/processed` | `wiki:approval:list` | 我处理过的审核记录（通过/驳回） |
 | `GET` | `/api/wiki/docs/tree` | `wiki:doc:list` | 空间目录树，必传 `spaceId` |
 | `GET` | `/api/wiki/docs/favorites` | `wiki:doc:list` | 我的收藏 |
 | `GET` | `/api/wiki/docs/recycle` | `wiki:recycle:list` | 回收站列表 |
@@ -142,9 +143,16 @@ flowchart TD
 | `PUT` | `/api/wiki/docs/{id}` | `wiki:doc:edit` | 更新文档；正文或标题变更生成版本 |
 | `DELETE` | `/api/wiki/docs/{id}` | `wiki:doc:delete` | 移入回收站 |
 | `POST` | `/api/wiki/docs/{id}/move` | `wiki:doc:move` | 移动文档并重排目标层级 |
+| `POST` | `/api/wiki/docs/{id}/submit` | `wiki:doc:publish` | 提交发布（草稿/已驳回 → 待审；免审模式直达已发布） |
+| `POST` | `/api/wiki/docs/{id}/withdraw` | `wiki:doc:publish` | 撤回审核（仅最近一次提交人或超管） |
+| `POST` | `/api/wiki/docs/{id}/review` | `wiki:approval:review` | 审核通过/驳回（驳回须填理由；禁止自审） |
 | `POST` | `/api/wiki/docs/{id}/favorite` | `wiki:doc:list` | 收藏 / 取消收藏 |
+| `POST` | `/api/wiki/docs/{id}/subscribe` | `wiki:doc:list` | 订阅 / 取消订阅文档更新 |
+| `POST` | `/api/wiki/docs/{id}/read-receipt` | `wiki:doc:list` | 确认已读 |
+| `GET` | `/api/wiki/docs/{id}/read-receipts` | `wiki:doc:list` | 已读/未读名单（仅作者或空间管理员） |
+| `GET` | `/api/wiki/docs/{id}/review-records` | `wiki:doc:list` | 审核时间线（驳回原因仅作者与 editor+ 可见） |
 | `POST` | `/api/wiki/docs/{id}/view` | `wiki:doc:list` | 浏览上报 |
-| `GET` | `/api/wiki/docs/{id}/versions` | `wiki:doc:list` | 版本历史 |
+| `GET` | `/api/wiki/docs/{id}/versions` | `wiki:doc:list` | 版本历史（普通读者仅见已发布版本：审核通过记录的版本与当前已发布版本） |
 | `GET` | `/api/wiki/docs/{id}/versions/{version}` | `wiki:doc:list` | 版本详情 |
 | `POST` | `/api/wiki/docs/{id}/rollback` | `wiki:doc:edit` | 回滚到历史版本 |
 | `POST` | `/api/wiki/docs/{id}/restore` | `wiki:recycle:restore` | 从回收站还原 |

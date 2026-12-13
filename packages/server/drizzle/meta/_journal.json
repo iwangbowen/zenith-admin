@@ -71,6 +71,20 @@
       "when": 1797025592375,
       "tag": "0009_fixed_virginia_dare",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797160813096,
+      "tag": "0010_workable_bromley",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797162269562,
+      "tag": "0011_unique_hannibal_king",
+      "breakpoints": true
     }
   ]
 }

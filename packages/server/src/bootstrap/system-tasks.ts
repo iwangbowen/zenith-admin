@@ -207,7 +207,7 @@ export async function registerSystemTasks(): Promise<void> {
     title: '知识中心治理扫描',
     module: '知识中心',
     cronExpression: '30 8 * * *',
-    description: '每天提醒过期/待复审文档的负责人，并按保留天数清理回收站超期文档。',
+    description: '每天提醒过期/待复审文档的负责人，按保留天数清理回收站超期文档，并对账 AI 知识库同步副本。',
     allowManualRun: true,
     run: runWikiGovernanceTick,
   });

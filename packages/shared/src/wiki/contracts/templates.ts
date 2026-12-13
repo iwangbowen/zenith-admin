@@ -12,6 +12,7 @@ export const wikiTemplateSchema = z.object({
   content: z.string().meta({ description: 'Markdown 模板正文' }),
   status: entityStatusSchema,
   sort: z.int(),
+  tenantId: z.number().nullable().optional().meta({ description: '归属租户（null = 平台模板）' }),
   ...auditFieldsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),

@@ -4,7 +4,7 @@
 
 ## 治理清单
 
-治理页 `/wiki/governance` 以 Tab 展示 `WIKI_GOVERNANCE_KINDS`：
+治理页 `/wiki/governance` 以 Tab 展示 `WIKI_GOVERNANCE_KINDS`（8 个 kind 为接口枚举值）；页面另有一个“无结果搜索词”Tab，它**不是** kind 枚举值，数据走独立端点 `GET /api/wiki/governance/no-result-keywords`（下表最后一行按页面口径列出，调用 `GET /api/wiki/governance/docs?kind=no-result` 会返回 400）：
 
 | `kind` | 中文名 | 判定条件 |
 | --- | --- | --- |
@@ -18,26 +18,27 @@
 | `archived` | 已归档 | `isArchived = true` |
 | `no-result` | 无结果搜索词 | 近 30 天 `resultCount = 0` 的搜索关键词聚合 |
 
-治理清单只包含当前租户、未删除、当前用户可访问空间内的文档。
+治理清单只包含当前租户、未删除、当前用户可访问的**启用**空间内的文档（停用空间须先重新启用再治理）。
 
 ## 批量治理
 
 | 操作 | 接口 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| 提醒负责人 | `POST /api/wiki/governance/remind` | `wiki:governance:remind` | 对所选文档的 `ownerId` 发送维护提醒；无负责人时提醒创建人 |
-| 归档 / 取消归档 | `POST /api/wiki/governance/archive` | `wiki:governance:archive` | 设置 `isArchived`；归档文档默认从目录树 / 列表 / 搜索隐藏 |
-| 指定负责人 | `POST /api/wiki/governance/owner` | `wiki:governance:edit` | 批量写入 `ownerId` |
-| 设置复审 / 有效期 | `POST /api/wiki/governance/review-cycle` | `wiki:governance:edit` | 设置 `reviewCycleDays`、`nextReviewAt` 与可选 `expireAt` |
-| Markdown 导入 | `POST /api/wiki/governance/import` | `wiki:doc:create` | 最多 20 个文件，单文件 500KB，导入为草稿 |
+| 提醒负责人 | `POST /api/wiki/governance/remind` | `wiki:governance:remind` | 对所选文档的 `ownerId` 发送维护提醒；无负责人时提醒创建人；已归档文档跳过，同文档同收件人同日去重，响应计数为当次实际通知的唯一收件人数 |
+| 归档 / 取消归档 | `POST /api/wiki/governance/archive` | `wiki:governance:archive` | 设置 `isArchived`；归档文档默认从目录树 / 列表 / 搜索隐藏且详情直读拒绝，须先取消归档才能编辑/删除；归档同步下架 AI 副本 |
+| 指定负责人 | `POST /api/wiki/governance/owner` | `wiki:governance:edit` | 批量写入 `ownerId`；`ownerId = null` 表示清空负责人 |
+| 设置复审 / 有效期 | `POST /api/wiki/governance/review-cycle` | `wiki:governance:edit` | 设置 `reviewCycleDays`、`nextReviewAt` 与可选 `expireAt`（纯日期取当日终点，非法格式返回 400） |
+| Markdown 导入 | `POST /api/wiki/governance/import` | `wiki:doc:create` | 最多 20 个文件、单文件 50 万字符、总内容 200 万字符；仅 `.md/.markdown/.txt/.html`，导入为草稿 |
 
 Markdown 导入标题取文件内容中的首个 `# 标题`；没有一级标题时使用文件名（去除 `.md` / `.markdown` / `.txt` / `.html` 后缀）。导入文档追加到目标层级末尾，并创建 `wiki_doc_versions` 初始版本。
 
 ## 每日治理任务
 
-`runWikiGovernanceTick()` 由系统任务注册调用，执行两类维护动作：
+`runWikiGovernanceTick()` 由系统任务注册调用，执行三类维护动作：
 
 1. 扫描未删除、未归档且已过有效期或到达复审时间的文档，向 `ownerId` 或创建人发送 `wiki.governance.review_due`。
-2. 当 `wiki.recycleRetentionDays > 0` 时，物理删除超过保留天数的回收站文档，并同步清理 `business_files`。
+2. 当 `wiki.recycleRetentionDays > 0` 时，物理删除超过保留天数的回收站文档，并同步清理 `business_files` 与 AI 知识库副本。
+3. AI 同步对账：按文档→KB 映射下架不应同步的副本（开关关闭、归档、过期、空间停用/私有化等）、回填应同步未同步的已发布文档。
 
 复审到期通知使用 `dedupeKey = wiki-governance:{docId}:{YYYY-MM-DD}`，同一天重复执行不会重复投递。
 
@@ -55,7 +56,7 @@ Markdown 导入标题取文件内容中的首个 `# 标题`；没有一级标题
 | 贡献榜 | 按创建文档数统计用户贡献 | `GET /api/wiki/stats/contributors` |
 | 沉睡文档 | 已发布且超过 90 天未更新的文档 | `GET /api/wiki/stats/stale-docs` |
 
-统计查询跟随租户与空间访问边界；评论与浏览量通过关联文档继承文档访问边界。
+统计查询跟随租户与空间访问边界；概览文档计数、热门/贡献/沉睡榜单与运营趋势分布均排除已归档文档（已归档数由治理口径单独计数），空间数只计可达的启用空间；评论与浏览量通过关联文档继承文档访问边界。
 
 ## 系统设置
 
@@ -71,13 +72,13 @@ Markdown 导入标题取文件内容中的首个 `# 标题`；没有一级标题
 | `recycleRetentionDays` | number | `0` | 回收站保留天数 | `0` 表示永久保留；大于 0 时每日任务清理超期文档 |
 | `pendingRemindHours` | number | `48` | 审核积压提醒时限 | 影响治理清单 `review-backlog` |
 
-开启 AI 同步时，前端要求选择目标 AI 知识库。文档发布后只有在全局 `aiSyncEnabled = true`、`aiSyncKbId` 有效且文档所属空间 `aiSyncEnabled = true` 时才同步。
+开启 AI 同步时，前端要求选择目标 AI 知识库。文档发布后只有在全局 `aiSyncEnabled = true`、`aiSyncKbId` 有效且文档所属空间 `aiSyncEnabled = true` 时才同步。同步副本按文档→KB 映射追踪（`wiki_docs.ai_kb_id`）：改目标 KB、关闭开关、归档、过期、空间停用/转私有都会下架旧副本，取消归档/恢复启用会回填，每日治理任务另做对账兜底。设置写入须携带 `baseToken` 与 `overrides`（见[运行时设置](../backend/settings.md)通用契约），并发写后写者收 409。
 
 ## 治理与统计 API
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| `GET` | `/api/wiki/governance/docs` | `wiki:governance:list` | 治理清单，必传 `kind` |
+| `GET` | `/api/wiki/governance/docs` | `wiki:governance:list` | 治理清单，`kind` 缺省 `all` |
 | `GET` | `/api/wiki/governance/no-result-keywords` | `wiki:governance:list` | 近 30 天无结果搜索关键词 |
 | `POST` | `/api/wiki/governance/remind` | `wiki:governance:remind` | 批量提醒负责人 |
 | `POST` | `/api/wiki/governance/archive` | `wiki:governance:archive` | 批量归档 / 取消归档 |

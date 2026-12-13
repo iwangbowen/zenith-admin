@@ -9,6 +9,7 @@ export const wikiTagSchema = z.object({
   id: z.int(),
   name: z.string().meta({ example: '新人必读' }),
   color: z.string().nullable().meta({ example: '#3b82f6' }),
+  tenantId: z.number().nullable().optional().meta({ description: '归属租户（null = 平台标签）' }),
   docCount: z.int().optional().meta({ description: '关联文档数（列表返回）' }),
   ...auditFieldsSchema,
   createdAt: z.string(),

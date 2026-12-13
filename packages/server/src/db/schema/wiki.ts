@@ -1,4 +1,5 @@
-import { pgTable, varchar, pgEnum, integer, boolean, primaryKey, unique, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, varchar, pgEnum, integer, boolean, primaryKey, unique, uniqueIndex, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { timestampColumns, idColumn, statusColumn, sortColumn, timestamptz } from './common';
 import { auditColumns, users, tenantIdColumn } from './core';
 
@@ -83,6 +84,8 @@ export const wikiDocs = pgTable('wiki_docs', {
   publishedAt: timestamptz(),
   /** 软删除时间；非 null 表示在回收站 */
   deletedAt: timestamptz(),
+  /** AI 知识库同步映射：本文档当前副本所在的 AI 知识库 id（内部列，下架时按此定位旧库） */
+  aiKbId: integer(),
   tenantId: tenantIdColumn(),
   ...auditColumns(),
   ...timestampColumns(),
@@ -122,20 +125,31 @@ export const wikiTemplates = pgTable('wiki_templates', {
   content: text().notNull().default(''),
   status: statusColumn(),
   sort: sortColumn(),
+  /** 租户归属；null = 平台模板（全租户可见，仅平台管理员可改删） */
+  tenantId: tenantIdColumn(),
   ...auditColumns(),
   ...timestampColumns(),
-});
+}, (t) => [
+  index('wiki_templates_tenant_idx').on(t.tenantId),
+]);
 
 export type WikiTemplateRow = typeof wikiTemplates.$inferSelect;
 
 export const wikiTags = pgTable('wiki_tags', {
   id: idColumn(),
-  name: varchar({ length: 50 }).notNull().unique(),
+  name: varchar({ length: 50 }).notNull(),
   /** 展示色（hex），空则前端取默认色板 */
   color: varchar({ length: 20 }),
+  /** 租户归属；null = 平台标签（全租户可见，仅平台管理员可改删） */
+  tenantId: tenantIdColumn(),
   ...auditColumns(),
   ...timestampColumns(),
-});
+}, (t) => [
+  // 同租户内标签名唯一；平台行（tenantId 为 null）另有局部唯一索引兜底（NULL 互不相等需部分索引）
+  unique('wiki_tags_tenant_name_unique').on(t.tenantId, t.name),
+  uniqueIndex('wiki_tags_platform_name_unique').on(t.name).where(sql`${t.tenantId} is null`),
+  index('wiki_tags_tenant_idx').on(t.tenantId),
+]);
 
 export type WikiTagRow = typeof wikiTags.$inferSelect;
 
@@ -182,6 +196,7 @@ export const wikiDocViews = pgTable('wiki_doc_views', {
 }, (t) => [
   index('wiki_doc_views_doc_idx').on(t.docId),
   index('wiki_doc_views_created_idx').on(t.createdAt),
+  index('wiki_doc_views_doc_user_created_idx').on(t.docId, t.userId, t.createdAt),
 ]);
 
 export type WikiDocViewRow = typeof wikiDocViews.$inferSelect;

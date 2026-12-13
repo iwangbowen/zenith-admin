@@ -9,7 +9,7 @@ import type {
   UpdateWikiDocInput,
   WikiDocTreeNode,
 } from '@zenith/shared/wiki';
-import { wikiDocContract, wikiDocSchema } from '@zenith/shared/wiki';
+import { WIKI_DOC_CONTENT_MAX_CHARS, wikiDocContract, wikiDocSchema } from '@zenith/shared/wiki';
 import { pickEntity } from '../../lib/entity-map';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
@@ -39,7 +39,7 @@ import { getSettings } from '../../lib/settings';
 import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition, nullableEq, withPagination } from '../../lib/where-helpers';
 import { listBusinessFiles, saveBusinessFiles } from '../files/business-files.service';
-import { wikiDeletedDocVisibilityCondition, wikiDocStatusVisibilityCondition, wikiSpaceAccessCondition } from './access';
+import { wikiDeletedDocVisibilityCondition, wikiDocStatusVisibilityCondition, wikiInheritedTenantCondition, wikiSpaceAccessCondition } from './access';
 import { notifyWikiDocPublished, notifyWikiDocReviewed } from './notifications.service';
 import { removeWikiDocFromAiKb, syncPublishedWikiDocToAiKb } from './ai-sync.service';
 import { ensureSpaceRole, getMySpaceRole, spaceRoleAtLeast } from './spaces.service';
@@ -255,11 +255,19 @@ export async function getWikiDocTree(spaceId: number): Promise<WikiDocTreeNode[]
 
 // ─── 创建与更新 ───────────────────────────────────────────────────────────────
 
-/** 先删后插，原子性替换文档标签 */
+/** 先删后插，原子性替换文档标签（标签须在当前租户继承可见范围内，不存在整单 400 而非 FK 500） */
 async function setWikiDocTags(executor: DbExecutor, docId: number, tagIds: number[]) {
+  const uniqueIds = [...new Set(tagIds)];
+  if (uniqueIds.length > 0) {
+    const visible = await executor.select({ id: wikiTags.id }).from(wikiTags)
+      .where(buildWhere(inArray(wikiTags.id, uniqueIds), wikiInheritedTenantCondition(wikiTags.tenantId)));
+    if (visible.length !== uniqueIds.length) {
+      throw new HTTPException(400, { message: '标签不存在或无权使用' });
+    }
+  }
   await executor.delete(wikiDocTags).where(eq(wikiDocTags.docId, docId));
-  if (tagIds.length > 0) {
-    await executor.insert(wikiDocTags).values(tagIds.map((tagId) => ({ docId, tagId })));
+  if (uniqueIds.length > 0) {
+    await executor.insert(wikiDocTags).values(uniqueIds.map((tagId) => ({ docId, tagId })));
   }
 }
 
@@ -287,6 +295,9 @@ async function ensureParentValid(spaceId: number, parentId: number | null | unde
 }
 
 export async function createWikiDoc(data: CreateWikiDocInput) {
+  if (data.content.length > WIKI_DOC_CONTENT_MAX_CHARS) {
+    throw new HTTPException(400, { message: `正文不能超过 ${WIKI_DOC_CONTENT_MAX_CHARS} 字符` });
+  }
   await ensureSpaceRole(data.spaceId, 'editor');
   await ensureParentValid(data.spaceId, data.parentId);
 
@@ -336,6 +347,10 @@ export async function updateWikiDoc(id: number, data: UpdateWikiDocInput) {
   }
   if (before.isArchived) {
     throw new HTTPException(400, { message: '已归档文档不可编辑，请先取消归档' });
+  }
+  // 正文上限仅在内容变更时校验：存量超限文档标题/标签等其他编辑不被误拦
+  if (data.content !== undefined && data.content.length > WIKI_DOC_CONTENT_MAX_CHARS && data.content !== before.content) {
+    throw new HTTPException(400, { message: `正文不能超过 ${WIKI_DOC_CONTENT_MAX_CHARS} 字符` });
   }
   // 乐观锁：前端携带其加载时的 revision，不一致说明已被他人修改
   if (data.revision !== undefined && data.revision !== before.revision) {
@@ -878,12 +893,13 @@ export async function purgeWikiDoc(id: number) {
   // 彻底删除不可逆：仅空间管理员及以上（写前校验，避免已删除但响应报错的假象）
   await ensureSpaceRole(row.spaceId, 'admin');
   setAuditBefore(mapWikiDoc(row));
+  // 先按映射下架 AI 副本再删行（删后无从定位旧 KB 副本，与治理 tick 同口径）
+  await removeWikiDocFromAiKb(id);
   await db.transaction(async (tx) => {
     // business_files 是多态关联，无 FK 级联，需随文档一并清理
     await tx.delete(businessFiles).where(and(eq(businessFiles.businessType, 'wiki_doc'), eq(businessFiles.businessId, id)));
     await tx.delete(wikiDocs).where(eq(wikiDocs.id, id));
   });
-  await removeWikiDocFromAiKb(id);
 }
 
 // ─── 收藏与浏览 ───────────────────────────────────────────────────────────────

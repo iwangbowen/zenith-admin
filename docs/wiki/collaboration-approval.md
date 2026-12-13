@@ -55,7 +55,7 @@ stateDiagram-v2
 | 操作 | 接口 | 规则 |
 | --- | --- | --- |
 | 提交发布 | `POST /api/wiki/docs/{id}/submit` | 仅 `draft` / `rejected` 可提交；需要 `wiki:doc:publish`；审批关闭时直接发布 |
-| 撤回审核 | `POST /api/wiki/docs/{id}/withdraw` | 仅 `pending` 可撤回；仅提交人或超级管理员可撤回 |
+| 撤回审核 | `POST /api/wiki/docs/{id}/withdraw` | 仅 `pending` 可撤回；仅最近一次提交记录的提交人（非文档作者）或超级管理员可撤回 |
 | 审核 | `POST /api/wiki/docs/{id}/review` | 仅 `pending` 可审核；`reject` 必须填写 `reason` |
 | 审核时间线 | `GET /api/wiki/docs/{id}/review-records` | 记录 `submit` / `approve` / `reject` / `withdraw` |
 | 我处理过的审核 | `GET /api/wiki/docs/reviews/processed` | 当前用户处理过的 `approve` / `reject` 记录 |

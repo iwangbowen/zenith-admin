@@ -19,10 +19,10 @@
 | --- | --- | --- |
 | `wiki_spaces` | `name`、`visibility`、`status`、`sort`、`ai_sync_enabled`、`tenant_id` | 知识空间 |
 | `wiki_space_members` | `space_id`、`user_id`、`role` | 空间成员，复合主键 |
-| `wiki_docs` | `space_id`、`parent_id`、`title`、`summary`、`content`、`status`、`reject_reason`、`sort`、`is_pinned`、`view_count`、`current_version`、`revision`、`require_read_receipt`、`owner_id`、`expire_at`、`review_cycle_days`、`next_review_at`、`is_archived`、`published_at`、`deleted_at`、`tenant_id` | 文档主表 |
+| `wiki_docs` | `space_id`、`parent_id`、`title`、`summary`、`content`、`status`、`reject_reason`、`sort`、`is_pinned`、`view_count`、`current_version`、`revision`、`require_read_receipt`、`owner_id`、`expire_at`、`review_cycle_days`、`next_review_at`、`is_archived`、`published_at`、`deleted_at`、`ai_kb_id`（内部列：AI 副本所在知识库）、`tenant_id`（内部列） | 文档主表 |
 | `wiki_doc_versions` | `doc_id`、`version`、`title`、`content`、`change_note`、`author_id` | 文档版本快照，`doc_id + version` 唯一 |
-| `wiki_templates` | `name`、`description`、`content`、`status`、`sort` | 文档模板 |
-| `wiki_tags` | `name`、`color` | 标签，`name` 唯一 |
+| `wiki_templates` | `name`、`description`、`content`、`status`、`sort`、`tenant_id` | 文档模板；`tenant_id` 为空为平台模板（全租户可见；多租户开启时仅平台管理员可改删，单租户模式下创建人可维护） |
+| `wiki_tags` | `name`、`color`、`tenant_id` | 标签；同租户内 `name` 唯一（`(tenant_id, name)`） |
 | `wiki_doc_tags` | `doc_id`、`tag_id` | 文档标签关联，复合主键 |
 | `wiki_comments` | `doc_id`、`parent_id`、`content`、`status`、`mentioned_user_ids`、`is_question`、`resolved_at`、`author_id` | 评论与回复 |
 | `wiki_doc_favorites` | `doc_id`、`user_id` | 收藏，复合主键 |

@@ -1,7 +1,9 @@
-import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import { db } from '../../db';
 import { wikiDocs, wikiSpaceMembers, wikiSpaces } from '../../db/schema';
-import { currentUserId, isSuperAdmin } from '../../lib/context';
+import { currentUser, currentUserId, isSuperAdmin } from '../../lib/context';
+import { getEffectiveTenantId } from '../../lib/tenant';
 
 /**
  * 知识中心统一访问边界（P2-A）。
@@ -24,6 +26,17 @@ export function wikiSpaceAccessCondition(): SQL | undefined {
     inArray(wikiDocs.spaceId, publicSpaceIds),
     inArray(wikiDocs.spaceId, memberSpaceIds),
   );
+}
+
+/**
+ * 租户继承可见范围（模板/标签）：平台行（tenantId 为 null）全员可见，
+ * 租户行仅本租户可见；平台管理员全视角（无具体租户）不限制。单租户模式不限制。
+ */
+export function wikiInheritedTenantCondition(column: PgColumn): SQL | undefined {
+  const tenantId = getEffectiveTenantId(currentUser());
+  // 无具体租户视角：平台超管看全部，普通平台账号只看平台行（与 tenantCondition 约定一致）
+  if (tenantId == null) return isSuperAdmin() ? undefined : isNull(column);
+  return or(isNull(column), eq(column, tenantId));
 }
 
 /** 我担任 editor 及以上角色的启用空间 ID 子查询 */

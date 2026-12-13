@@ -15,6 +15,8 @@ import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
 import { pickEntity } from '../../lib/entity-map';
 import { requireTenantUser } from '../../lib/user-nicknames';
+import { getSettings } from '../../lib/settings';
+import { removeWikiSpaceAiCopies, syncWikiSpacePublishedDocs } from './ai-sync.service';
 
 // ─── 角色等级 ─────────────────────────────────────────────────────────────────
 
@@ -102,9 +104,12 @@ export async function getWikiSpace(id: number) {
 }
 
 export async function createWikiSpace(data: CreateWikiSpaceInput) {
+  // 可见性缺省时按全局设置 defaultVisibility 兜底（schema 不再硬编码 public）
+  const { defaultVisibility } = await getSettings('wiki');
   const row = await db.transaction(async (tx) => {
     const [created] = await tx.insert(wikiSpaces).values({
       ...data,
+      visibility: data.visibility ?? defaultVisibility,
       tenantId: getCreateTenantId(currentUser()),
     }).returning();
     // 创建人自动成为空间负责人
@@ -116,8 +121,19 @@ export async function createWikiSpace(data: CreateWikiSpaceInput) {
 
 export async function updateWikiSpace(id: number, data: UpdateWikiSpaceInput) {
   await ensureSpaceRole(id, 'admin', { allowDisabled: true });
+  const before = await ensureWikiSpaceExists(id);
   const [row] = await db.update(wikiSpaces).set(data).where(buildWikiSpaceWhere({ id })).returning();
-  return mapWikiSpace(requireRow(row, '知识空间不存在'));
+  const updated = mapWikiSpace(requireRow(row, '知识空间不存在'));
+  // AI 副本生命周期随空间开关变化即时收敛（每日对账兜底）
+  const deactivated = (before.aiSyncEnabled && data.aiSyncEnabled === false)
+    || (before.status === 'enabled' && data.status === 'disabled')
+    || (before.visibility === 'public' && data.visibility === 'private');
+  const activated = (before.status === 'disabled' && data.status === 'enabled')
+    || (!before.aiSyncEnabled && data.aiSyncEnabled === true)
+    || (before.visibility === 'private' && data.visibility === 'public');
+  if (deactivated) await removeWikiSpaceAiCopies(id);
+  else if (activated && updated.status === 'enabled') await syncWikiSpacePublishedDocs(id);
+  return updated;
 }
 
 export async function deleteWikiSpace(id: number) {

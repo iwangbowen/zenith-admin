@@ -149,7 +149,7 @@ export const wikiDocListQuery = paginationQuery.extend({
 });
 
 export const wikiDocSearchQuery = paginationQuery.extend({
-  keyword: z.string().min(1).meta({ description: '检索关键词', example: '入职' }),
+  keyword: z.string().trim().min(1).max(200).meta({ description: '检索关键词', example: '入职' }),
   spaceId: idQuery(),
   status: queryEnum(WIKI_DOC_STATUSES),
   tagId: idQuery(),

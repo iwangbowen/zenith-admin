@@ -21,7 +21,7 @@ const remindRoute = defineContractRoute(wikiGovernanceContract.remind, {
   handler: async (c) => {
     const { ids } = c.req.valid('json');
     const sent = await remindGovernanceOwners(ids);
-    return c.json(okBody(null, `已提醒 ${sent} 位负责人`), 200);
+    return c.json(okBody(null, `已提醒 ${sent} 人（负责人/作者）`), 200);
   },
 });
 
@@ -37,7 +37,7 @@ const ownerRoute = defineContractRoute(wikiGovernanceContract.setOwner, {
   handler: async (c) => {
     const { ids, ownerId } = c.req.valid('json');
     const count = await setGovernanceOwner(ids, ownerId);
-    return c.json(okBody(null, `已为 ${count} 篇文档指定负责人`), 200);
+    return c.json(okBody(null, ownerId === null ? `已清空 ${count} 篇文档负责人` : `已为 ${count} 篇文档指定负责人`), 200);
   },
 });
 

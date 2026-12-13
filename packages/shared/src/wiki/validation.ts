@@ -9,7 +9,8 @@ export const createWikiSpaceSchema = z.object({
   name: z.string().min(1, '空间名称不能为空').max(100),
   description: z.string().max(300).optional(),
   icon: z.string().max(50).optional(),
-  visibility: z.enum(WIKI_SPACE_VISIBILITIES).default('public'),
+  // 可见性缺省时由 service 按全局设置 defaultVisibility 兜底（不再在 schema 硬编码 public）
+  visibility: z.enum(WIKI_SPACE_VISIBILITIES).optional(),
   status: entityStatusSchema.default('enabled'),
   sort: z.number().int().default(0),
   aiSyncEnabled: z.boolean().default(false),
@@ -25,30 +26,36 @@ export const saveWikiSpaceMembersSchema = z.object({
   members: z.array(z.object({
     userId: z.number().int().positive(),
     role: z.enum(WIKI_SPACE_MEMBER_ROLES),
-  })),
+  })).max(1000),
 });
 
 export type SaveWikiSpaceMembersInput = z.infer<typeof saveWikiSpaceMembersSchema>;
 
 // ─── 文档 ─────────────────────────────────────────────────────────────────────
 
+/** 正文长度上限（字符）：schema 不设 max（存量超限文档仍可打开），由 service 在内容变更时校验 */
+export const WIKI_DOC_CONTENT_MAX_CHARS = 500_000;
+
+const wikiTagIdsSchema = z.array(z.number().int().positive()).max(20)
+  .refine((v) => new Set(v).size === v.length, { message: '标签不能重复' });
+
 export const createWikiDocSchema = z.object({
   spaceId: z.number().int().positive(),
   parentId: z.number().int().positive().nullable().optional(),
-  title: z.string().min(1, '标题不能为空').max(200),
+  title: z.string().trim().min(1, '标题不能为空').max(200),
   summary: z.string().max(500).optional(),
   content: z.string().default(''),
-  tagIds: z.array(z.number().int()).default([]),
-  fileIds: z.array(z.uuid()).default([]),
+  tagIds: wikiTagIdsSchema.default([]),
+  fileIds: z.array(z.uuid()).max(50).default([]),
   requireReadReceipt: z.boolean().default(false),
 });
 
 export const updateWikiDocSchema = z.object({
-  title: z.string().min(1, '标题不能为空').max(200).optional(),
+  title: z.string().trim().min(1, '标题不能为空').max(200).optional(),
   summary: z.string().max(500).nullable().optional(),
   content: z.string().optional(),
-  tagIds: z.array(z.number().int()).optional(),
-  fileIds: z.array(z.uuid()).optional(),
+  tagIds: wikiTagIdsSchema.optional(),
+  fileIds: z.array(z.uuid()).max(50).optional(),
   requireReadReceipt: z.boolean().optional(),
   sort: z.number().int().optional(),
   isPinned: z.boolean().optional(),
@@ -101,7 +108,7 @@ export type SubscribeWikiDocInput = z.infer<typeof subscribeWikiDocSchema>;
 
 /** 搜索点击回报：把当前用户最近一条同关键词搜索日志标记为已点击 */
 export const reportWikiSearchClickSchema = z.object({
-  keyword: z.string().min(1).max(200),
+  keyword: z.string().trim().min(1).max(200),
   docId: z.number().int().positive(),
 });
 
@@ -110,7 +117,7 @@ export type ReportWikiSearchClickInput = z.infer<typeof reportWikiSearchClickSch
 // ─── 模板与标签 ───────────────────────────────────────────────────────────────
 
 export const createWikiTemplateSchema = z.object({
-  name: z.string().min(1, '模板名称不能为空').max(100),
+  name: z.string().trim().min(1, '模板名称不能为空').max(100),
   description: z.string().max(300).optional(),
   content: z.string().default(''),
   status: entityStatusSchema.default('enabled'),
@@ -123,8 +130,9 @@ export type CreateWikiTemplateInput = z.infer<typeof createWikiTemplateSchema>;
 export type UpdateWikiTemplateInput = z.infer<typeof updateWikiTemplateSchema>;
 
 export const createWikiTagSchema = z.object({
-  name: z.string().min(1, '标签名称不能为空').max(50),
-  color: z.string().max(20).optional(),
+  name: z.string().trim().min(1, '标签名称不能为空').max(50),
+  // nullable 支持显式清空颜色（null = 无颜色）；undefined = 不变更
+  color: z.string().max(20).nullable().optional(),
 });
 
 export const updateWikiTagSchema = partialForUpdate(createWikiTagSchema);
@@ -137,7 +145,7 @@ export type UpdateWikiTagInput = z.infer<typeof updateWikiTagSchema>;
 export const createWikiCommentSchema = z.object({
   docId: z.number().int().positive(),
   parentId: z.number().int().positive().nullable().optional(),
-  content: z.string().min(1, '评论内容不能为空').max(1000),
+  content: z.string().trim().min(1, '评论内容不能为空').max(1000),
   mentionedUserIds: z.array(z.number().int().positive()).max(20).default([]),
   isQuestion: z.boolean().default(false),
 });
@@ -153,7 +161,7 @@ export type UpdateWikiCommentStatusInput = z.infer<typeof updateWikiCommentStatu
 // ─── 治理批量操作 ─────────────────────────────────────────────────────────────
 
 export const wikiGovernanceBatchSchema = z.object({
-  ids: z.array(z.number().int().positive()).min(1, '请选择要操作的文档'),
+  ids: z.array(z.number().int().positive()).min(1, '请选择要操作的文档').max(200),
 });
 
 export type WikiGovernanceBatchInput = z.infer<typeof wikiGovernanceBatchSchema>;
@@ -165,7 +173,8 @@ export const wikiGovernanceArchiveSchema = wikiGovernanceBatchSchema.extend({
 export type WikiGovernanceArchiveInput = z.infer<typeof wikiGovernanceArchiveSchema>;
 
 export const wikiGovernanceOwnerSchema = wikiGovernanceBatchSchema.extend({
-  ownerId: z.number().int().positive(),
+  // null = 清空负责人（回到无负责人清单）
+  ownerId: z.number().int().positive().nullable(),
 });
 
 export type WikiGovernanceOwnerInput = z.infer<typeof wikiGovernanceOwnerSchema>;
@@ -186,7 +195,7 @@ export const importWikiDocsSchema = z.object({
   parentId: z.number().int().positive().nullable().optional(),
   files: z.array(z.object({
     name: z.string().min(1).max(200),
-    content: z.string().max(500_000, '单个文件不能超过 500KB'),
+    content: z.string().max(500_000, '单个文件不能超过 500000 字符'),
   })).min(1, '请选择要导入的文件').max(20, '单次最多导入 20 个文件'),
 });
 
