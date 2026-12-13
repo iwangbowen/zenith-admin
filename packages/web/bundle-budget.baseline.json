@@ -55,6 +55,22 @@
       "reason": "同上，与关键路径例外同源",
       "expires": "2027-01-12",
       "tracking": "② Phase3 WS reliable client"
+    },
+    {
+      "metric": "index.html.routes.AdminLayout.maxGzKB",
+      "value": 667.3,
+      "owner": "@frontend",
+      "reason": "报表中心整改：治理页有效权限检查入口等前端新增使 AdminLayout 路由 +0.1KB gz，待后续拆分偿还",
+      "expires": "2027-01-12",
+      "tracking": "报表中心测试整改 v3.80.0"
+    },
+    {
+      "metric": "index.html.routes.DashboardPage.maxGzKB",
+      "value": 616.9,
+      "owner": "@frontend",
+      "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz，待后续拆分偿还",
+      "expires": "2027-01-12",
+      "tracking": "报表中心测试整改 v3.80.0"
     }
   ],
   "history": [

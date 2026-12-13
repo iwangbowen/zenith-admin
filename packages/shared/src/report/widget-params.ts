@@ -71,8 +71,8 @@ export function findIncompatibleWidgetParamBindings(
       }
       if (!isParamBindingCompatible(filter.type, param.type ?? 'string')) {
         const reason = filter.type === 'date'
-          ? '日期筛选器只能绑定文本或日期类型的参数'
-          : '区间/多选筛选器的值是数组，无法绑定单个标量参数';
+          ? '日期筛选器只能绑文本/日期参数'
+          : '区间/多选筛选器不能绑定单个参数';
         issues.push(
           `组件「${title}」的参数「${param.label || param.name}」不能绑定筛选器「${filter.label || filter.id}」：${reason}`,
         );

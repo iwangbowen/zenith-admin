@@ -197,7 +197,7 @@ export default function GovernanceResourceTab() {
         {hasPermission('report:resource:access') ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
             <span>有效权限检查：</span>
-            <Select placeholder="选择用户（留空查自己）" filter showClear value={checkUserId} optionList={toUserOptions(usersQuery.data ?? [])} style={{ width: 200 }} onChange={(v) => { setCheckUserId(v as number | undefined); setCheckResult(null); }} />
+            <Select placeholder="用户（空=自己）" filter showClear value={checkUserId} optionList={toUserOptions(usersQuery.data ?? [])} style={{ width: 200 }} onChange={(v) => { setCheckUserId(v as number | undefined); setCheckResult(null); }} />
             <Select value={checkRole} optionList={[{ value: 'viewer', label: '查看者' }, { value: 'editor', label: '编辑者' }, { value: 'owner', label: '所有者' }]} style={{ width: 120 }} onChange={(v) => { setCheckRole(v as 'viewer' | 'editor' | 'owner'); setCheckResult(null); }} />
             <Button loading={checkAccessMutation.isPending} onClick={() => void runAccessCheck()}>检查</Button>
             {checkResult !== null ? <Tag color={checkResult ? 'green' : 'red'}>{checkResult ? '允许' : '不允许'}</Tag> : null}
