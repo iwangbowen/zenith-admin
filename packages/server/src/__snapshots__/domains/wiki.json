@@ -27,6 +27,7 @@
   "GET /api/wiki/spaces",
   "GET /api/wiki/spaces/:id",
   "GET /api/wiki/spaces/:id/members",
+  "GET /api/wiki/spaces/:id/mentionable-users",
   "GET /api/wiki/spaces/my",
   "GET /api/wiki/stats/contributors",
   "GET /api/wiki/stats/hot-docs",

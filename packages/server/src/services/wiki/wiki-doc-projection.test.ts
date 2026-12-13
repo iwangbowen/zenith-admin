@@ -42,7 +42,8 @@ import { listMyFavoriteWikiDocs, listRecentWikiDocs, listWikiDocs, searchWikiDoc
 const user = { userId: 9, username: 'reader', roles: [], tenantId: 7 };
 const q = { page: 1, pageSize: 20 };
 const docStatement = () => state.statements.find((s) => s.sql.includes('from "wiki_docs"'))!;
-const projection = () => docStatement().sql.split(' from ')[0];
+// 投影段截到主表 from 之前（lastSubmitActorId 子查询内含 from，按主表界定避免误切）
+const projection = () => docStatement().sql.split(' from "wiki_docs"')[0];
 
 beforeEach(() => { state.statements.length = 0; });
 

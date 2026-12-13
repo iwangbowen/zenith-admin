@@ -1477,6 +1477,7 @@ exports[`路由表快照 > 完整路由表保持不变 1`] = `
   "GET /api/wiki/spaces",
   "GET /api/wiki/spaces/:id",
   "GET /api/wiki/spaces/:id/members",
+  "GET /api/wiki/spaces/:id/mentionable-users",
   "GET /api/wiki/spaces/my",
   "GET /api/wiki/stats/contributors",
   "GET /api/wiki/stats/hot-docs",
