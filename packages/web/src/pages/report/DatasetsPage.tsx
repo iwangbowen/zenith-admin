@@ -124,8 +124,11 @@ export default function DatasetsPage() {
   const [datasetTab, setDatasetTab] = useState('basic');
 
   const { userOptions, folderOptions } = useReportOwnerFolderOptions('dataset');
-  const anomalyQuery = useReportDqAnomalyList({ page: 1, pageSize: 200, status: 'open' });
-  const deprecationQuery = useReportDeprecationList({ page: 1, pageSize: 200, resourceType: 'dataset', published: true });
+  const canViewDq = hasPermission('report:dq:list');
+  const canViewDeprecation = hasPermission('report:deprecation:list');
+  const canViewGovernance = canViewDq || canViewDeprecation;
+  const anomalyQuery = useReportDqAnomalyList({ page: 1, pageSize: 200, status: 'open' }, canViewDq);
+  const deprecationQuery = useReportDeprecationList({ page: 1, pageSize: 200, resourceType: 'dataset', published: true }, canViewDeprecation);
   const warningMap = useMemo(() => {
     const map = new Map<number, { anomalies: number; deprecated: boolean }>();
     for (const anomaly of anomalyQuery.data?.list ?? []) {
@@ -510,22 +513,24 @@ export default function DatasetsPage() {
     },
     { title: '字段数', dataIndex: 'fields', width: 80, render: (f: ReportField[]) => (f?.length ?? 0) },
     { ...createdAtColumn, ...sortColumn('createdAt') },
-    overflowTagColumn<ReportDataset>({
-      title: '治理提示',
-      dataIndex: '__warnings',
-      width: 170,
-      contentWidth: 138,
-      getItems: (_, record) => {
-        const warning = warningMap.get(record.id);
-        if (!warning) return [];
-        return [
-          ...(warning.anomalies > 0
-            ? [{ key: 'anomalies', label: `质量异常 ${warning.anomalies}`, color: 'orange' as const }] : []),
-          ...(warning.deprecated ? [{ key: 'deprecated', label: '已弃用', color: 'red' as const }] : []),
-        ];
-      },
-      tagSize: 'small',
-    }),
+    ...(canViewGovernance
+      ? [overflowTagColumn<ReportDataset>({
+          title: '治理提示',
+          dataIndex: '__warnings',
+          width: 170,
+          contentWidth: 138,
+          getItems: (_, record) => {
+            const warning = warningMap.get(record.id);
+            if (!warning) return [];
+            return [
+              ...(warning.anomalies > 0
+                ? [{ key: 'anomalies', label: `质量异常 ${warning.anomalies}`, color: 'orange' as const }] : []),
+              ...(warning.deprecated ? [{ key: 'deprecated', label: '已弃用', color: 'red' as const }] : []),
+            ];
+          },
+          tagSize: 'small',
+        })]
+      : []),
     enabledStatusColumn(),
     createOperationColumn<ReportDataset>({
       width: 120,

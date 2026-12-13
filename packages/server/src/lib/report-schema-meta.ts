@@ -19,6 +19,28 @@ const SENSITIVE_TABLES = new Set([
 /** 敏感列：即便所在表暴露，也不返回这些列 */
 export const SENSITIVE_COLUMN_RE = /(password|secret|token|api_?key|client_secret|salt|private_key|access_key|refresh_token)/i;
 
+/**
+ * ChatBI 专用 PII 列：AI 问数上下文与生成 SQL 都不得接触（凭据类已由 SENSITIVE_COLUMN_RE 全局过滤）。
+ * 按完整列名匹配，避免误伤含子串的业务列名（如 email_verified 这类状态列不在名单内）。
+ */
+const CHATBI_PII_COLUMNS = new Set([
+  'email', 'e_mail', 'email_address', 'contact_email', 'personal_email',
+  'phone', 'phone_number', 'mobile', 'mobile_phone', 'telephone', 'tel', 'contact_phone',
+  'birthday', 'birth_date', 'date_of_birth', 'gender', 'avatar',
+  'id_card', 'id_card_no', 'idcard', 'id_number', 'national_id', 'national_id_no',
+  'passport', 'passport_no', 'passport_number', 'ssn', 'social_security_number',
+  'bank_card', 'bank_card_no', 'bank_account', 'bank_account_no', 'tax_id',
+  'full_name', 'real_name', 'wechat', 'wechat_openid', 'wechat_unionid', 'qq',
+  'ip_address', 'last_login_ip', 'login_ip',
+  'address', 'detailed_address', 'home_address', 'mailing_address',
+  'emergency_contact', 'emergency_phone',
+  'preferences', 'favorite_menus', 'user_data_scope',
+]);
+
+export function isChatbiPiiColumn(columnName: string): boolean {
+  return CHATBI_PII_COLUMNS.has(columnName.toLowerCase());
+}
+
 export function isSensitiveTable(table: string): boolean {
   return SENSITIVE_TABLES.has(table) || SENSITIVE_TABLE_RE.test(table);
 }

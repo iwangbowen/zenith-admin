@@ -116,14 +116,16 @@ export function stripDefaultsDeep<T extends z.ZodType>(
  */
 export function partialForUpdate<T extends z.ZodObject<z.ZodRawShape>>(
   schema: T,
+  options?: { strict?: boolean },
 ): z.ZodObject<{ [K in keyof T['shape']]: z.ZodOptional<StripDefault<T['shape'][K]>> }> {
   const shape = schema.shape as Record<string, z.ZodType>;
   const stripped: Record<string, z.ZodType> = {};
   for (const key of Object.keys(shape)) {
     stripped[key] = stripDefaults(shape[key]);
   }
+  const base = options?.strict ? z.strictObject(stripped) : z.object(stripped);
   // eslint-disable-next-line no-restricted-syntax -- 唯一合法的 .partial() 调用点：输入已剥离全部默认值
-  return z.object(stripped).partial() as unknown as z.ZodObject<{
+  return base.partial() as unknown as z.ZodObject<{
     [K in keyof T['shape']]: z.ZodOptional<StripDefault<T['shape'][K]>>
   }>;
 }

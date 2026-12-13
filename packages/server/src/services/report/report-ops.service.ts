@@ -19,7 +19,7 @@ import {
 } from '../../db/schema';
 import { formatDateTime, formatNullableDateTime, formatTimestamps, parseDateTimeInput } from '../../lib/datetime';
 import { rethrowPgUniqueViolation } from '../../lib/db-errors';
-import { currentUserId, getCtx } from '../../lib/context';
+import { currentUserId, getCtx, hasPermission } from '../../lib/context';
 import { getClientIp } from '../../lib/request-helpers';
 import logger from '../../lib/logger';
 import { encryptField } from '../../lib/encryption';
@@ -207,8 +207,17 @@ async function createVersionFromSnapshot(
   return mapVersion(row);
 }
 
-export async function listVersions(dashboardId: number): Promise<ReportDashboardVersion[]> {
+async function ensureDashboardVersionAccess(dashboardId: number): Promise<void> {
+  // 版本快照可能包含未发布草稿：历史面板仅面向编辑者，viewer 不能借版本接口绕过草稿预览限制
+  if (!(await hasPermission('report:dashboard:update'))) {
+    throw new HTTPException(403, { message: '仅有编辑权限的用户可查看版本历史' });
+  }
+  await ensureReportResourceAccess('dashboard', dashboardId, 'editor');
   await ensureDashboardExists(dashboardId);
+}
+
+export async function listVersions(dashboardId: number): Promise<ReportDashboardVersion[]> {
+  await ensureDashboardVersionAccess(dashboardId);
   const rows = await db.select().from(reportDashboardVersions)
     .where(eq(reportDashboardVersions.dashboardId, dashboardId))
     .orderBy(desc(reportDashboardVersions.version));
@@ -313,7 +322,8 @@ export async function diffVersion(
   leftVersionId: number,
   rightVersionId: number,
 ): Promise<ReportDashboardVersionDiff> {
-  await ensureDashboardExists(dashboardId);
+  // 同版本列表：0 号版本是当前草稿，viewer 不可读取
+  await ensureDashboardVersionAccess(dashboardId);
   const [left, right] = await Promise.all([
     getVersionSnapshotOrCurrentDraft(dashboardId, leftVersionId),
     getVersionSnapshotOrCurrentDraft(dashboardId, rightVersionId),
@@ -443,6 +453,9 @@ function parseShareExpireAt(expireAt: string | null | undefined): Date | null | 
 export async function createShare(dashboardId: number, input: CreateReportShareInput): Promise<ReportDashboardShare> {
   await ensureReportResourceAccess('dashboard', dashboardId, 'editor');
   const dashboard = await ensureDashboardExists(dashboardId);
+  if (dashboard.status !== 'enabled') {
+    throw new HTTPException(400, { message: '仪表盘已停用，无法创建公开分享' });
+  }
   if (dashboard.lifecycleStatus !== 'published' || !dashboard.publishedSnapshot) {
     throw new HTTPException(400, { message: '仅已发布仪表盘可创建公开分享' });
   }
@@ -522,6 +535,10 @@ async function ensureShareAccessAllowed(share: ReportDashboardShareRow, action: 
   if (!share.enabled) {
     logShareAccess(share, action, false);
     throw new HTTPException(404, { message: '链接不存在或已停用' });
+  }
+  if (dashboard.status !== 'enabled') {
+    logShareAccess(share, action, false);
+    throw new HTTPException(403, { message: '仪表盘已停用' });
   }
   if (dashboard.lifecycleStatus !== 'published' || !dashboard.publishedSnapshot) {
     logShareAccess(share, action, false);
@@ -815,6 +832,9 @@ export async function createEmbedToken(
 ): Promise<ReportDashboardEmbedToken> {
   await ensureReportResourceAccess('dashboard', dashboardId, 'editor');
   const dashboard = await ensureDashboardExists(dashboardId);
+  if (dashboard.status !== 'enabled') {
+    throw new HTTPException(400, { message: '仪表盘已停用，无法创建嵌入令牌' });
+  }
   if (dashboard.lifecycleStatus !== 'published' || !dashboard.publishedSnapshot) {
     throw new HTTPException(400, { message: '仅已发布仪表盘可创建嵌入令牌' });
   }
@@ -876,6 +896,9 @@ async function resolveEmbedToken(token: string): Promise<ReportDashboardEmbedTok
     throw new HTTPException(403, { message: '嵌入令牌已过期' });
   }
   const dashboard = await ensureDashboardExists(row.dashboardId);
+  if (dashboard.status !== 'enabled') {
+    throw new HTTPException(403, { message: '仪表盘已停用' });
+  }
   if (dashboard.lifecycleStatus !== 'published' || !dashboard.publishedSnapshot) {
     throw new HTTPException(403, { message: '仪表盘未发布或已下线' });
   }

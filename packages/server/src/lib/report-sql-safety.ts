@@ -131,7 +131,8 @@ const QUOTED_DANGEROUS_FUNCTION_RE = new RegExp(
 /** U&"..." Unicode 转义标识符可以把函数名拆成转义序列绕过词法匹配，用户 SQL 一律不允许 */
 const UNICODE_ESCAPED_IDENTIFIER_RE = /\bU&"/i;
 
-function maskSqlLiteralsAndComments(sql: string): string {
+/** 将字符串字面量与注释替换为空格，供结构扫描使用（保留引号标识符） */
+export function maskSqlLiteralsAndComments(sql: string): string {
   let out = '';
   let i = 0;
   while (i < sql.length) {

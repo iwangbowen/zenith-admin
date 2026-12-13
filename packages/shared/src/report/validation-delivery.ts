@@ -52,7 +52,7 @@ export const reportNotifyChannelSchema = z.enum(REPORT_NOTIFY_CHANNELS);
 
 export const reportScheduleMisfirePolicySchema = z.enum(REPORT_SCHEDULE_MISFIRE_POLICIES);
 
-export const createReportSubscriptionSchema = z.object({
+export const createReportSubscriptionSchema = z.strictObject({
   dashboardId: z.number().int().positive(),
   cron: z.string().min(1, '请填写 Cron 表达式').max(64),
   timezone: z.string().min(1, '请选择时区').max(64).default('Asia/Shanghai'),
@@ -64,7 +64,7 @@ export const createReportSubscriptionSchema = z.object({
   remark: z.string().max(256).optional(),
 });
 
-export const updateReportSubscriptionSchema = partialForUpdate(createReportSubscriptionSchema).extend({
+export const updateReportSubscriptionSchema = partialForUpdate(createReportSubscriptionSchema, { strict: true }).extend({
   webhookUrl: z.union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')]).nullable().optional(),
 });
 
@@ -73,7 +73,7 @@ export type CreateReportSubscriptionInput = z.input<typeof createReportSubscript
 export type UpdateReportSubscriptionInput = z.input<typeof updateReportSubscriptionSchema>;
 
 // ─── 数据预警 ────────────────────────────────────────────────────────────────
-const reportAlertSchemaBase = z.object({
+const reportAlertSchemaBase = z.strictObject({
   name: z.string().min(1, '名称不能为空').max(64),
   datasetId: z.number().int().positive('请选择数据集').nullable().optional(),
   metricId: z.number().int().positive('请选择指标').nullable().optional(),
@@ -114,7 +114,7 @@ function refineReportAlertSource(
 
 export const createReportAlertSchema = reportAlertSchemaBase.superRefine(refineReportAlertSource);
 
-export const updateReportAlertSchema = partialForUpdate(reportAlertSchemaBase).extend({
+export const updateReportAlertSchema = partialForUpdate(reportAlertSchemaBase, { strict: true }).extend({
   webhookUrl: z.union([httpUrl('Webhook 地址必须是合法的 http(s) URL').max(512), z.literal('******')]).nullable().optional(),
 }).superRefine((value, ctx) => {
   if (value.datasetId !== undefined || value.metricId !== undefined) refineReportAlertSource(value, ctx);

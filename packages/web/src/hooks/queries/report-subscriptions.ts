@@ -3,7 +3,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { reportDeliveryRunContract, reportSubscriptionContract } from '@zenith/shared/report';
 import { contractKey, createResourceQueries, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { asyncTaskKeys } from './async-tasks';
-import { useReportLookup } from './report-lookups';
+import { useReportDashboardList } from './report-dashboards';
 
 export type ReportSubscriptionListParams = NonNullable<QueryOf<typeof reportSubscriptionContract.list>>;
 export type ReportDeliveryRunListParams = NonNullable<QueryOf<typeof reportDeliveryRunContract.list>>;
@@ -34,8 +34,10 @@ export const useReportSubscriptionList = resource.useList;
 export const useSaveReportSubscription = resource.useSave;
 export const useDeleteReportSubscriptions = resource.useDelete;
 
+/** 订阅只消费发布快照：下拉只列已发布且启用的仪表盘（草稿/停用不可选，服务端创建/执行时同样拦截） */
 export function useReportSubscriptionDashboardOptions() {
-  return useReportLookup('dashboards', { status: 'enabled', limit: 50 });
+  const query = useReportDashboardList({ lifecycleStatus: 'published', status: 'enabled', page: 1, pageSize: 50 });
+  return { ...query, data: (query.data?.list ?? []).map((dashboard) => ({ id: dashboard.id, name: dashboard.name })) };
 }
 
 /**

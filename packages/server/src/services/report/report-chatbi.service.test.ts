@@ -1,10 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
 import {
+  assertChatbiSqlColumns,
   chatbiSavedResourceMarker,
   isChatbiSessionAccessible,
+  maskChatbiResultValue,
   parseChatbiStructuredOutput,
 } from './report-chatbi.service';
+import type { ReportChatbiContextSnapshot } from '@zenith/shared/report';
+
+const snapshot: ReportChatbiContextSnapshot = {
+  datasourceId: 1,
+  datasourceName: '内置主库',
+  datasourceType: 'sql',
+  datasetId: 6,
+  frozenAt: '2026-12-13 10:00:00',
+  tables: [
+    { name: 'departments', columns: [{ name: 'id', type: 'integer' }, { name: 'name', type: 'text' }] },
+    { name: 'users', columns: [{ name: 'id', type: 'integer' }, { name: 'department_id', type: 'integer' }, { name: 'nickname', type: 'text' }] },
+  ],
+};
+
+describe('ChatBI SQL column guard', () => {
+  it('rejects SELECT * expansion that would bypass column minimisation', () => {
+    expect(() => assertChatbiSqlColumns('SELECT * FROM users', snapshot)).toThrow(/SELECT \*/);
+    expect(() => assertChatbiSqlColumns('SELECT u.* FROM users u', snapshot)).toThrow(/SELECT \*/);
+    expect(() => assertChatbiSqlColumns('SELECT DISTINCT ON (u.id) u.* FROM users u', snapshot)).toThrow(/SELECT \*/);
+  });
+  it('rejects PII columns and columns outside the frozen context', () => {
+    expect(() => assertChatbiSqlColumns('SELECT email FROM users', snapshot)).toThrow(/敏感字段/);
+    expect(() => assertChatbiSqlColumns('SELECT u.mobile_phone FROM users u', snapshot)).toThrow(/敏感字段/);
+    expect(() => assertChatbiSqlColumns('SELECT u.password_hash FROM users u', snapshot)).toThrow(/冻结上下文之外/);
+    expect(() => assertChatbiSqlColumns('SELECT u.nickname, d.name FROM users u JOIN departments d ON d.id = u.department_id', snapshot)).not.toThrow();
+    expect(() => assertChatbiSqlColumns('SELECT public.users.id FROM public.users', snapshot)).not.toThrow();
+  });
+  it('does not treat string literals, comments or aggregate stars as column references', () => {
+    expect(() => assertChatbiSqlColumns("SELECT u.nickname FROM users u WHERE u.nickname = 'email'", snapshot)).not.toThrow();
+    expect(() => assertChatbiSqlColumns('SELECT /* SELECT * */ u.nickname FROM users u', snapshot)).not.toThrow();
+    expect(() => assertChatbiSqlColumns('SELECT count(*) FROM users', snapshot)).not.toThrow();
+    expect(() => assertChatbiSqlColumns('SELECT u.id * 2 FROM users u', snapshot)).not.toThrow();
+  });
+  it('masks PII keys recursively before storing a result sample', () => {
+    expect(maskChatbiResultValue({
+      nickname: 'qa',
+      email: 'qa@example.com',
+      profile: { phone: '13800000000', city: '上海' },
+    })).toEqual({
+      nickname: 'qa',
+      email: '***',
+      profile: { phone: '***', city: '上海' },
+    });
+  });
+});
 
 describe('ChatBI structured output', () => {
   it('accepts only the strict governed response contract', () => {

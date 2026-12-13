@@ -14,7 +14,7 @@ import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { currentUserOrNull } from '../../lib/context';
 import { escapeHtml } from '@zenith/shared/core';
 import { trimNullableText } from '../../lib/text-utils';
-import { assertDashboardEvaluableGlobally, ensureDashboardExists, getDashboardData } from './report-dashboard.service';
+import { assertDashboardSnapshotEvaluableGlobally, ensureDashboardExists, getDashboardData } from './report-dashboard.service';
 import { ensureDatasetExists } from './report-dataset.service';
 import {
   buildRunIdempotencyKey,
@@ -40,7 +40,7 @@ import {
   prepareReportSecret,
 } from './report-secrets';
 import type { ReportDashboardSubscriptionRow, ReportDeliveryRunRow } from '../../db/schema';
-import type { ReportDashboardSubscription, ReportWidget, ReportNotifyChannel, CreateReportSubscriptionInput, UpdateReportSubscriptionInput, ReportDeliveryStatus, ReportDataResult } from '@zenith/shared/report';
+import type { ReportDashboardSubscription, ReportDashboardSnapshot, ReportWidget, ReportNotifyChannel, CreateReportSubscriptionInput, UpdateReportSubscriptionInput, ReportDeliveryStatus, ReportDataResult } from '@zenith/shared/report';
 import {
   buildReportFieldMetadataMap,
   isNumericReportField,
@@ -74,17 +74,28 @@ function resolveMetricSummaryValue(widget: ReportWidget, data: ReportDataResult)
 
 const SCHEDULE_MAX_ATTEMPTS = 3;
 
-async function validateSubscriptionRuntimeConfig(dashboardId: number): Promise<void> {
+/**
+ * 订阅只消费发布快照（与公开分享/嵌入同一发布冻结语义）：
+ * 创建/更新时校验，执行时在 buildSummary 内再次校验，未发布或已停用时本次投递失败，不回退草稿。
+ */
+async function validateSubscriptionRuntimeConfig(dashboardId: number): Promise<ReportDashboardSnapshot> {
   const dashboard = await ensureDashboardExists(dashboardId);
-  await assertDashboardEvaluableGlobally(dashboardId);
+  if (dashboard.status !== 'enabled') {
+    throw new HTTPException(400, { message: '仪表盘已停用，无法订阅推送' });
+  }
+  const snapshot = (dashboard.publishedSnapshot ?? null) as ReportDashboardSnapshot | null;
+  if (dashboard.lifecycleStatus !== 'published' || !snapshot) {
+    throw new HTTPException(400, { message: '仅已发布仪表盘可订阅推送，请先发布仪表盘' });
+  }
+  await assertDashboardSnapshotEvaluableGlobally(snapshot, dashboard.tenantId ?? null);
   const datasetIds = Array.from(new Set(
-    ((dashboard.widgets ?? []) as ReportWidget[])
+    ((snapshot.widgets ?? []) as ReportWidget[])
       .map((widget) => widget.datasetId)
       .filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0),
   ));
   const datasets = await Promise.all(datasetIds.map((id) => ensureDatasetExists(id)));
   const datasetMap = new Map(datasets.map((dataset) => [dataset.id, dataset]));
-  for (const widget of (dashboard.widgets ?? []) as ReportWidget[]) {
+  for (const widget of (snapshot.widgets ?? []) as ReportWidget[]) {
     if (widget.type !== 'kpi' || !widget.datasetId) continue;
     const maybeDataset = datasetMap.get(widget.datasetId);
     const dataset = requireRow(maybeDataset, `订阅组件「${widget.title || widget.i}」绑定的数据集不存在`, 400);
@@ -105,6 +116,7 @@ async function validateSubscriptionRuntimeConfig(dashboardId: number): Promise<v
     validateField(widget.options?.valueField as string | undefined, '指标字段');
     validateField(widget.options?.compareField as string | undefined, '对比字段');
   }
+  return snapshot;
 }
 
 export function mapSubscription(row: SubRowExt): ReportDashboardSubscription {
@@ -185,7 +197,12 @@ export async function updateSubscription(id: number, input: UpdateReportSubscrip
   const cron = input.cron ?? current.cron;
   const enabled = input.enabled ?? current.enabled;
   await ensureDashboardExists(dashboardId);
-  await validateSubscriptionRuntimeConfig(dashboardId);
+  // 存量订阅可能指向已下架/停用的仪表盘：允许关闭或修改备注，只有换绑/重新启用时才要求发布态
+  if (input.dashboardId !== undefined && input.dashboardId !== current.dashboardId) {
+    await validateSubscriptionRuntimeConfig(dashboardId);
+  } else if (input.enabled === true && !current.enabled) {
+    await validateSubscriptionRuntimeConfig(dashboardId);
+  }
   ensureValidReportSchedule(cron, timezone);
   validateNotifyChannels(
     (input.channels ?? current.channels ?? []) as ReportNotifyChannel[],
@@ -231,9 +248,11 @@ export async function batchSetSubscriptionEnabled(ids: number[], enabled: boolea
   // 启用：每行 nextRunAt 由各自 cron/时区决定，单条 UPDATE ... FROM (VALUES ...) 原子写入，替代逐条 UPDATE。
   // 手写 SQL 不经过 drizzle 的 $onUpdate 与审计 Proxy，updated_at / updated_by 必须显式赋值
   const user = currentUserOrNull();
-  const values = sql.join(rows.map((row) => sql`(${row.id}::int, ${
-    resolveNextRunAt(row.cron, true, row.timezone ?? REPORT_DEFAULT_TIMEZONE)
-  }::timestamptz)`), sql`, `);
+  const values = sql.join(rows.map((row) => {
+    const nextRunAt = resolveNextRunAt(row.cron, true, row.timezone ?? REPORT_DEFAULT_TIMEZONE);
+    // postgres-js 原始 SQL 不接受 Date 对象，timestamptz 参数必须显式转 ISO 字符串
+    return sql`(${row.id}::int, ${nextRunAt ? nextRunAt.toISOString() : null}::timestamptz)`;
+  }), sql`, `);
   await db.execute(sql`
     update ${reportDashboardSubscriptions} as s
     set enabled = true, next_run_at = v.next_run_at, updated_at = now(), updated_by = ${user?.userId ?? null}
@@ -264,10 +283,11 @@ async function buildSummary(row: ReportDashboardSubscriptionRow): Promise<{
   snapshot: Record<string, number>;
   payloadSummary: Record<string, unknown>;
 }> {
-  await validateSubscriptionRuntimeConfig(row.dashboardId);
+  const publishedSnapshot = await validateSubscriptionRuntimeConfig(row.dashboardId);
   const dashboard = await ensureDashboardExists(row.dashboardId);
-  const widgets = (dashboard.widgets ?? []) as ReportWidget[];
-  const data = await getDashboardData(widgets, {}, undefined, undefined, row.id);
+  const dashboardName = publishedSnapshot.name ?? dashboard.name;
+  const widgets = (publishedSnapshot.widgets ?? []) as ReportWidget[];
+  const data = await getDashboardData(widgets, {}, undefined, undefined, dashboard.id);
   const failedWidget = Object.values(data).find((item) => item.error);
   if (failedWidget?.error) {
     throw new HTTPException(400, { message: `订阅取数失败：${failedWidget.error.message}` });
@@ -311,12 +331,12 @@ async function buildSummary(row: ReportDashboardSubscriptionRow): Promise<{
     if (compareValue !== undefined) snapshot[`${widget.i}:compare`] = compareValue;
   }
   const link = `${config.frontendBaseUrl}/report/dashboards/${dashboard.id}/view`;
-  const title = `报表推送 · ${dashboard.name}`;
+  const title = `报表推送 · ${dashboardName}`;
   const text = lines.length
     ? `${lines.map((line) => `· ${line.title}：${line.value}${line.unit}${trendText(line.deltaPct)}`).join('\n')}\n\n查看完整报表：${link}`
     : `（该报表暂无指标卡）\n\n查看完整报表：${link}`;
   const html = [
-    `<h3 style="margin:0 0 12px">${escapeHtml(dashboard.name)}</h3>`,
+    `<h3 style="margin:0 0 12px">${escapeHtml(dashboardName)}</h3>`,
     lines.length
       ? `<table style="border-collapse:collapse">${lines.map((line) =>
         `<tr><td style="padding:4px 16px 4px 0;color:#595959">${escapeHtml(line.title)}</td>` +
@@ -331,7 +351,7 @@ async function buildSummary(row: ReportDashboardSubscriptionRow): Promise<{
     snapshot,
     payloadSummary: {
       dashboardId: dashboard.id,
-      dashboardName: dashboard.name,
+      dashboardName,
       widgetCount: lines.length,
       channelCount: (row.channels ?? []).length,
       recipientCount: parseRecipientEmails(row.recipients, false).length,

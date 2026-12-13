@@ -6,7 +6,7 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  */
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { config } from '../../config';
 import {
@@ -123,11 +123,22 @@ async function canPreviewDraft(dashboardId: number): Promise<boolean> {
   }
 }
 
+/**
+ * 停用拦截：status=disabled 的仪表盘对普通 viewer 与公开通道不可见；
+ * 仅编辑者（dashboard:update 权限 + editor ACL，可预览草稿者）仍可打开管理/设计，以便修改后重新启用。
+ */
+export async function assertDashboardEnabledForRead(row: DashboardRowExt): Promise<void> {
+  if (row.status === 'enabled') return;
+  if (await canPreviewDraft(row.id)) return;
+  throw new HTTPException(403, { message: '仪表盘已停用' });
+}
+
 export async function resolveDashboardSnapshotForMode(
   row: DashboardRowExt,
   mode: 'auto' | 'draft' | 'published',
   options?: { allowOfflinePublished?: boolean },
 ): Promise<ReportDashboardSnapshot> {
+  await assertDashboardEnabledForRead(row);
   if (mode === 'draft') {
     if (!(await canPreviewDraft(row.id))) {
       throw new HTTPException(403, { message: '仅有编辑权限的用户可预览草稿' });
@@ -202,6 +213,13 @@ export async function listDashboards(query: QueryOutputOf<typeof reportDashboard
   const uid = currentUserOrNull()?.userId;
   const visible = await accessibleReportResourceCondition('dashboard', reportDashboards.id);
   if (visible === null) return emptyListResult(page, pageSize);
+  // 停用仪表盘对非编辑者不可见：列表同样回传草稿/发布快照，不能只依赖详情与取数接口拦截
+  const editableIds = await listAccessibleReportResourceIds('dashboard', 'editor');
+  const statusVisibility = editableIds === null
+    ? undefined
+    : editableIds.length === 0
+      ? eq(reportDashboards.status, 'enabled')
+      : or(eq(reportDashboards.status, 'enabled'), inArray(reportDashboards.id, editableIds));
   // 「我的收藏」：先取收藏的仪表盘 id 集合，为空直接返回空页
   let favoriteIds: number[] | undefined;
   if (favorited && uid) {
@@ -214,6 +232,7 @@ export async function listDashboards(query: QueryOutputOf<typeof reportDashboard
   const where = buildWhere(
     reportTenantScope(reportDashboards),
     visible,
+    statusVisibility,
     folderId ? eq(reportDashboards.folderId, folderId) : undefined,
     ownerId ? eq(reportDashboards.ownerId, ownerId) : undefined,
     keywordCondition(keyword, [reportDashboards.name, reportDashboards.remark], 'ilike'),
