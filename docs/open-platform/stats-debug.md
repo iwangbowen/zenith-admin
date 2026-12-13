@@ -31,8 +31,8 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/open-api-stats/overview` | 调用总数、成功数、失败数、成功率、平均耗时、P95/P99、活跃应用、今日调用 |
-| `GET` | `/api/open-api-stats/trend` | 按小时或按天聚合趋势 |
+| `GET` | `/api/open-api-stats/overview` | 调用总数、成功数、失败数、成功率、平均耗时、P95/P99、活跃应用、今日调用、环境分布与原始日志分布 |
+| `GET` | `/api/open-api-stats/trend` | 按小时或按天聚合调用次数、平均耗时与最长耗时 |
 | `GET` | `/api/open-api-stats/by-app` | 应用调用 Top N |
 | `GET` | `/api/open-api-stats/by-endpoint` | 端点调用 Top N |
 | `GET` | `/api/open-api-stats/logs` | 调用日志分页列表 |
@@ -48,6 +48,8 @@
 日志列表额外支持 `success`、`method`、`statusCode`、`keyword`、`page`、`pageSize`。
 
 统计页中 KPI 与图表按时间范围、应用和环境汇总；关键字、请求方法、调用结果、状态码只作用于日志表。
+
+环境分布和按天的耗时趋势使用历史日汇总与尚未汇总的日志。请求方法、HTTP 状态码和鉴权通道分布使用所选范围内仍保留的原始日志，图表标明样本数。HTTP 状态码图展示调用次数最多的 10 个状态码。
 
 ## 导出
 

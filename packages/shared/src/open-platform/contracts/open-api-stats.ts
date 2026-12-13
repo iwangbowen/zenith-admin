@@ -28,6 +28,8 @@ export const openApiCallLogSchema = z.object({
 
 export type OpenApiCallLog = z.infer<typeof openApiCallLogSchema>;
 
+const callCount = z.int().nonnegative();
+
 export const openApiStatsOverviewSchema = z.object({
   totalCalls: z.int(),
   successCalls: z.int(),
@@ -40,6 +42,13 @@ export const openApiStatsOverviewSchema = z.object({
   percentileRetentionDays: z.int(),
   activeApps: z.int(),
   todayCalls: z.int(),
+  byEnvironment: z.array(z.object({ environment: z.enum(OPEN_APP_ENVIRONMENTS), count: callCount })),
+  logBreakdown: z.object({
+    sampleCount: callCount.meta({ description: '所选范围内仍保留的原始调用日志数' }),
+    byMethod: z.array(z.object({ method: z.string(), count: callCount })),
+    byStatusCode: z.array(z.object({ statusCode: z.int(), count: callCount })),
+    byAuthChannel: z.array(z.object({ authChannel: z.enum(OPEN_AUTH_CHANNELS).nullable(), count: callCount })),
+  }),
 }).meta({ id: 'OpenApiStatsOverview' });
 
 export type OpenApiStatsOverview = z.infer<typeof openApiStatsOverviewSchema>;
@@ -50,6 +59,8 @@ export const openApiStatsTrendPointSchema = z.object({
   total: z.int(),
   success: z.int(),
   failed: z.int(),
+  avgDurationMs: z.number(),
+  maxDurationMs: z.number(),
 }).meta({ id: 'OpenApiStatsTrendPoint' });
 
 export type OpenApiStatsTrendPoint = z.infer<typeof openApiStatsTrendPointSchema>;

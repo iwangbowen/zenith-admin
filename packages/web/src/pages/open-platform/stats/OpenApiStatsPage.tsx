@@ -5,10 +5,11 @@ import dayjs from 'dayjs';
 import type { OpenApiCallLog } from '@zenith/shared/open-platform';
 import { OPEN_APP_ENVIRONMENT_OPTIONS } from '@zenith/shared/open-platform';
 import { openAppEnvironmentColumn } from '../open-app-columns';
+import { OpenApiStatsBreakdown } from './OpenApiStatsBreakdown';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ExportButton } from '@/components/ExportButton';
-import { AreaChart, BarChart, chartOptions, makeAreaSpec, makeBarSpec, useChartPalette, EmptyChart, StatCard, StatGrid } from '@/components/charts';
+import { AreaChart, BarChart, LineChart, chartOptions, makeAreaSpec, makeBarSpec, makeLineSpec, useChartPalette, ChartCard, EmptyChart, StatCard, StatGrid } from '@/components/charts';
 import {
   openApiStatsKeys,
   useOpenApiCallLogs,
@@ -25,6 +26,9 @@ import { formatDateRangeForApi } from '@/utils/date';
 import { useListPage } from '@/hooks/useListPage';
 
 const { Text, Title } = Typography;
+const TREND_HEIGHT = 280;
+
+const formatMilliseconds = (value: number) => `${value} ms`;
 
 export default function OpenApiStatsPage() {
   const palette = useChartPalette();
@@ -100,17 +104,31 @@ export default function OpenApiStatsPage() {
   const trend = useMemo(() => trendQuery.data ?? [], [trendQuery.data]);
   const byApp = useMemo(() => byAppQuery.data ?? [], [byAppQuery.data]);
   const byEndpoint = useMemo(() => byEndpointQuery.data ?? [], [byEndpointQuery.data]);
-  const statLoading = overviewQuery.isFetching || trendQuery.isFetching || byAppQuery.isFetching || byEndpointQuery.isFetching;
-
   const trendSpec = useMemo(() => makeAreaSpec({
     data: trend,
     xField: 'time',
     series: [
-      { field: 'success', name: '成功', color: '#16a34a' },
-      { field: 'failed', name: '失败', color: '#dc2626' },
+      { field: 'success', name: '成功', color: palette.success },
+      { field: 'failed', name: '失败', color: palette.danger },
     ],
+    point: trend.length === 1,
     palette,
   }), [trend, palette]);
+
+  const latencySpec = useMemo(() => makeLineSpec({
+    data: trend,
+    xField: 'time',
+    series: [
+      { field: 'avgDurationMs', name: '平均耗时', color: palette.primary },
+      { field: 'maxDurationMs', name: '最长耗时', color: palette.warning },
+    ],
+    point: trend.length === 1,
+    smooth: false,
+    axis: { yLabel: (value) => formatMilliseconds(Number(value)) },
+    tooltip: { value: formatMilliseconds },
+    palette,
+  }), [trend, palette]);
+  const trendEmpty = trendQuery.isError ? '趋势加载失败' : trend.length ? undefined : '暂无调用数据';
 
   const appSpec = useMemo(() => makeBarSpec({
     data: byApp,
@@ -318,18 +336,25 @@ export default function OpenApiStatsPage() {
         <StatCard title="活跃应用" value={overview?.activeApps ?? '—'} />
       </StatGrid>
 
-      <Card style={{ marginBottom: 16 }} title={<Title heading={6} style={{ margin: 0 }}>调用趋势</Title>} loading={statLoading}>
-        {trend.length ? <AreaChart {...trendSpec} options={chartOptions} height={280} /> : <EmptyChart height={280} />}
-      </Card>
+      <div className="chart-grid" style={{ marginBottom: 16 }}>
+        <ChartCard title="调用趋势" loading={trendQuery.isFetching} empty={trendEmpty} height={TREND_HEIGHT}>
+          <AreaChart {...trendSpec} options={chartOptions} height={TREND_HEIGHT} />
+        </ChartCard>
+        <ChartCard title="响应耗时趋势" loading={trendQuery.isFetching} empty={trendEmpty} height={TREND_HEIGHT}>
+          <LineChart {...latencySpec} options={chartOptions} height={TREND_HEIGHT} />
+        </ChartCard>
+      </div>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
-        <Card title={<Title heading={6} style={{ margin: 0 }}>应用调用 Top</Title>} loading={statLoading}>
+        <Card title={<Title heading={6} style={{ margin: 0 }}>应用调用 Top</Title>} loading={byAppQuery.isFetching}>
           {byApp.length ? <BarChart {...appSpec} options={chartOptions} height={300} /> : <EmptyChart height={300} />}
         </Card>
-        <Card title={<Title heading={6} style={{ margin: 0 }}>端点调用 Top</Title>} loading={statLoading}>
+        <Card title={<Title heading={6} style={{ margin: 0 }}>端点调用 Top</Title>} loading={byEndpointQuery.isFetching}>
           {byEndpoint.length ? <BarChart {...endpointSpec} options={chartOptions} height={300} /> : <EmptyChart height={300} />}
         </Card>
       </div>
+
+      <OpenApiStatsBreakdown overview={overviewQuery.data} loading={overviewQuery.isFetching} error={overviewQuery.isError} palette={palette} />
 
       <Card title={<Title heading={6} style={{ margin: 0 }}>调用日志</Title>}>
         <ConfigurableTable

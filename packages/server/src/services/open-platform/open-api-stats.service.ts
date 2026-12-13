@@ -1,8 +1,11 @@
 import { gte, lte, eq, desc, sql, count, type SQL } from 'drizzle-orm';
 import dayjs from 'dayjs';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { openApiStatsContract } from '@zenith/shared/open-platform';
-import { db } from '../../db';
+import { enumValueOf } from '@zenith/shared/core';
+import type { OpenApiStatsOverview, OpenAuthChannel } from '@zenith/shared/open-platform';
+import { OPEN_AUTH_CHANNELS, openApiStatsContract } from '@zenith/shared/open-platform';
+import { db, readSnapshot } from '../../db';
+import type { DbTransaction } from '../../db/types';
 import { openApiCallLogs, openApiCallStatsDaily } from '../../db/schema';
 import { buildListResult } from '../../lib/list-query';
 import { APP_TIME_ZONE, formatDate, formatDateTime, parseDateRangeStart, parseDateRangeEnd } from '../../lib/datetime';
@@ -42,8 +45,8 @@ function todayStart(): Date {
   return dayjs().tz(APP_TIME_ZONE).startOf('day').toDate();
 }
 
-async function aggregationWatermark(): Promise<string | null> {
-  const [row] = await db.select({
+async function aggregationWatermark(executor: Pick<DbTransaction, 'select'> = db): Promise<string | null> {
+  const [row] = await executor.select({
     value: sql<string | null>`max(${openApiCallStatsDaily.statDate})`,
   }).from(openApiCallStatsDaily);
   return row?.value ?? null;
@@ -71,70 +74,112 @@ function assertAggregateBoundaryCompatible(opts: OpenApiStatsRangeInput, waterma
 }
 
 const successFilter = sql<number>`count(*) filter (where ${openApiCallLogs.success} = true)`;
+const rawDurationSum = sql<number>`sum(${openApiCallLogs.durationMs})`.mapWith(Number);
+const dailyDurationSum = sql<number>`sum(${openApiCallStatsDaily.durationSumMs})`.mapWith(Number);
+const rawDurationMax = sql<number>`max(${openApiCallLogs.durationMs})`.mapWith(Number);
+const dailyDurationMax = sql<number>`max(${openApiCallStatsDaily.maxDurationMs})`.mapWith(Number);
 const p95Duration = sql<number>`coalesce(percentile_cont(0.95) within group (order by ${openApiCallLogs.durationMs}), 0)`;
 const p99Duration = sql<number>`coalesce(percentile_cont(0.99) within group (order by ${openApiCallLogs.durationMs}), 0)`;
 
-export async function getOpenApiStatsOverview(opts: OpenApiStatsRangeInput) {
-  const watermark = await aggregationWatermark();
-  assertAggregateBoundaryCompatible(opts, watermark);
-  const rawWhere = rawTailWhere(opts, watermark);
-  const dailyWhere = dailyRangeWhere(opts, watermark);
-  const percentileWhere = rangeWhere(opts);
-  const todayWhere = buildWhere(
-    gte(openApiCallLogs.createdAt, todayStart()),
-    opts.clientId ? eq(openApiCallLogs.clientId, opts.clientId) : undefined,
-    opts.environment ? eq(openApiCallLogs.environment, opts.environment) : undefined,
-  );
-  const [rawAgg, dailyAgg, percentileAgg, rawApps, dailyApps, todayCalls] = await Promise.all([
-    db
-      .select({
-        total: count(),
-        success: successFilter,
-        durationSum: sql<number>`coalesce(sum(${openApiCallLogs.durationMs}), 0)`,
-      })
-      .from(openApiCallLogs)
-      .where(rawWhere),
-    db.select({
-      total: sql<number>`coalesce(sum(${openApiCallStatsDaily.totalCalls}), 0)`,
-      success: sql<number>`coalesce(sum(${openApiCallStatsDaily.successCalls}), 0)`,
-      durationSum: sql<number>`coalesce(sum(${openApiCallStatsDaily.durationSumMs}), 0)`,
-    }).from(openApiCallStatsDaily).where(dailyWhere),
-    db.select({
-        p95: p95Duration,
-        p99: p99Duration,
-    }).from(openApiCallLogs).where(percentileWhere),
-    db.selectDistinct({ clientId: openApiCallLogs.clientId })
-      .from(openApiCallLogs)
-      .where(rawWhere),
-    db.selectDistinct({ clientId: openApiCallStatsDaily.clientId })
-      .from(openApiCallStatsDaily)
-      .where(dailyWhere),
-    db.$count(openApiCallLogs, todayWhere),
-  ]);
-
-  const total = Number(rawAgg[0]?.total ?? 0) + Number(dailyAgg[0]?.total ?? 0);
-  const success = Number(rawAgg[0]?.success ?? 0) + Number(dailyAgg[0]?.success ?? 0);
-  const durationSum = Number(rawAgg[0]?.durationSum ?? 0) + Number(dailyAgg[0]?.durationSum ?? 0);
-  const failed = total - success;
-  const logRetentionDays = await getPolicyRetentionDays('open_api_call_logs');
-  const percentileCutoff = dayjs().tz(APP_TIME_ZONE)
-    .subtract(logRetentionDays, 'day')
-    .startOf('day')
-    .toDate();
-  const requestedStart = parseDateRangeStart(opts.startTime);
-  return {
-    totalCalls: total,
-    successCalls: success,
-    failedCalls: failed,
-    successRate: total > 0 ? Math.round((success / total) * 10000) / 100 : 0,
-    avgDurationMs: total > 0 ? Math.round(durationSum / total) : 0,
-    p95DurationMs: Math.round(Number(percentileAgg[0]?.p95 ?? 0)),
-    p99DurationMs: Math.round(Number(percentileAgg[0]?.p99 ?? 0)),
-    percentilesPartial: !requestedStart || requestedStart < percentileCutoff,
-    percentileRetentionDays: logRetentionDays,
-    activeApps: new Set([...rawApps, ...dailyApps].map((row) => row.clientId)).size,
-    todayCalls: Number(todayCalls),
+async function getLogBreakdown(tx: DbTransaction, where: SQL | undefined, sampleCount: number) {
+  const breakdown: OpenApiStatsOverview['logBreakdown'] = {
+    sampleCount,
+    byMethod: [],
+    byStatusCode: [],
+    byAuthChannel: [],
   };
+  if (!sampleCount) return breakdown;
+
+  const { method, statusCode, authChannel } = openApiCallLogs;
+  const rows = await tx.select({
+    method: sql<string | null>`${method}`,
+    statusCode: sql<number | null>`${statusCode}`,
+    authChannel,
+    count: count(),
+  }).from(openApiCallLogs).where(where)
+    .groupBy(sql`grouping sets ((${method}), (${statusCode}), (${authChannel}))`);
+
+  const channelCounts = new Map<OpenAuthChannel | null, number>();
+  // 方法和状态码在日志中均非空，两个字段同时为空的行属于鉴权通道分组。
+  for (const row of rows) {
+    if (row.method !== null) breakdown.byMethod.push({ method: row.method, count: row.count });
+    else if (row.statusCode !== null) breakdown.byStatusCode.push({ statusCode: row.statusCode, count: row.count });
+    else {
+      const channel = enumValueOf(OPEN_AUTH_CHANNELS, row.authChannel) ?? null;
+      channelCounts.set(channel, (channelCounts.get(channel) ?? 0) + row.count);
+    }
+  }
+  breakdown.byAuthChannel = Array.from(channelCounts, ([authChannel, count]) => ({ authChannel, count }));
+  return breakdown;
+}
+
+export async function getOpenApiStatsOverview(opts: OpenApiStatsRangeInput): Promise<OpenApiStatsOverview> {
+  const logRetentionDays = await getPolicyRetentionDays('open_api_call_logs');
+  return readSnapshot(async (tx) => {
+    const watermark = await aggregationWatermark(tx);
+    assertAggregateBoundaryCompatible(opts, watermark);
+    const rawWhere = rawTailWhere(opts, watermark);
+    const dailyWhere = dailyRangeWhere(opts, watermark);
+    const percentileWhere = rangeWhere(opts);
+    const todayWhere = buildWhere(
+      gte(openApiCallLogs.createdAt, todayStart()),
+      opts.clientId ? eq(openApiCallLogs.clientId, opts.clientId) : undefined,
+      opts.environment ? eq(openApiCallLogs.environment, opts.environment) : undefined,
+    );
+    const rawAgg = await tx.select({
+      environment: openApiCallLogs.environment,
+      total: count(),
+      success: successFilter.mapWith(Number),
+      durationSum: rawDurationSum,
+    }).from(openApiCallLogs).where(rawWhere).groupBy(openApiCallLogs.environment);
+    const dailyAgg = await tx.select({
+      environment: openApiCallStatsDaily.environment,
+      total: sql<number>`sum(${openApiCallStatsDaily.totalCalls})`.mapWith(Number),
+      success: sql<number>`sum(${openApiCallStatsDaily.successCalls})`.mapWith(Number),
+      durationSum: dailyDurationSum,
+    }).from(openApiCallStatsDaily).where(dailyWhere).groupBy(openApiCallStatsDaily.environment);
+    const [percentiles] = await tx.select({
+      p95: p95Duration,
+      p99: p99Duration,
+      sampleCount: count(),
+    }).from(openApiCallLogs).where(percentileWhere);
+    const rawApps = await tx.selectDistinct({ clientId: openApiCallLogs.clientId }).from(openApiCallLogs).where(rawWhere);
+    const dailyApps = await tx.selectDistinct({ clientId: openApiCallStatsDaily.clientId }).from(openApiCallStatsDaily).where(dailyWhere);
+    const todayCalls = await tx.$count(openApiCallLogs, todayWhere);
+    const logBreakdown = await getLogBreakdown(tx, percentileWhere, percentiles.sampleCount);
+
+    const environments = new Map<OpenApiStatsOverview['byEnvironment'][number]['environment'], number>();
+    let total = 0;
+    let success = 0;
+    let durationSum = 0;
+    for (const row of [...rawAgg, ...dailyAgg]) {
+      total += row.total;
+      success += row.success;
+      durationSum += row.durationSum;
+      environments.set(row.environment, (environments.get(row.environment) ?? 0) + row.total);
+    }
+    const failed = total - success;
+    const percentileCutoff = dayjs().tz(APP_TIME_ZONE)
+      .subtract(logRetentionDays, 'day')
+      .startOf('day')
+      .toDate();
+    const requestedStart = parseDateRangeStart(opts.startTime);
+    return {
+      totalCalls: total,
+      successCalls: success,
+      failedCalls: failed,
+      successRate: total > 0 ? Math.round((success / total) * 10000) / 100 : 0,
+      avgDurationMs: total > 0 ? Math.round(durationSum / total) : 0,
+      p95DurationMs: Math.round(Number(percentiles.p95)),
+      p99DurationMs: Math.round(Number(percentiles.p99)),
+      percentilesPartial: !requestedStart || requestedStart < percentileCutoff,
+      percentileRetentionDays: logRetentionDays,
+      activeApps: new Set([...rawApps, ...dailyApps].map((row) => row.clientId)).size,
+      todayCalls: Number(todayCalls),
+      byEnvironment: [...environments].map(([environment, calls]) => ({ environment, count: calls })),
+      logBreakdown,
+    };
+  });
 }
 
 export async function getOpenApiStatsTrend(opts: QueryOutputOf<typeof openApiStatsContract.trend>) {
@@ -151,6 +196,8 @@ export async function getOpenApiStatsTrend(opts: QueryOutputOf<typeof openApiSta
         total: sql<number>`sum(${openApiCallStatsDaily.totalCalls})`,
         success: sql<number>`sum(${openApiCallStatsDaily.successCalls})`,
         failed: sql<number>`sum(${openApiCallStatsDaily.failedCalls})`,
+        durationSum: dailyDurationSum,
+        maxDurationMs: dailyDurationMax,
       }).from(openApiCallStatsDaily)
         .where(dailyWhere)
         .groupBy(openApiCallStatsDaily.statDate)
@@ -159,6 +206,8 @@ export async function getOpenApiStatsTrend(opts: QueryOutputOf<typeof openApiSta
         time: dayBucket,
         total: count(),
         success: successFilter,
+        durationSum: rawDurationSum,
+        maxDurationMs: rawDurationMax,
       }).from(openApiCallLogs)
         .where(rawWhere)
         .groupBy(dayBucket),
@@ -168,10 +217,12 @@ export async function getOpenApiStatsTrend(opts: QueryOutputOf<typeof openApiSta
       total: Number(row.total),
       success: Number(row.success),
       failed: Number(row.failed),
+      avgDurationMs: Number(row.total) > 0 ? Math.round(row.durationSum / Number(row.total)) : 0,
+      maxDurationMs: row.maxDurationMs,
     })), ...rawRows.map((row) => {
       const total = Number(row.total);
       const success = Number(row.success);
-      return { time: row.time, total, success, failed: total - success };
+      return { time: row.time, total, success, failed: total - success, avgDurationMs: Math.round(row.durationSum / total), maxDurationMs: row.maxDurationMs };
     })].sort((a, b) => a.time.localeCompare(b.time));
   }
   const requestedStart = parseDateRangeStart(opts.startTime);
@@ -188,7 +239,7 @@ export async function getOpenApiStatsTrend(opts: QueryOutputOf<typeof openApiSta
   const bucket = localFormat(openApiCallLogs.createdAt, 'YYYY-MM-DD HH24:00:00');
 
   const rows = await db
-    .select({ time: bucket, total: count(), success: successFilter })
+    .select({ time: bucket, total: count(), success: successFilter, durationSum: rawDurationSum, maxDurationMs: rawDurationMax })
     .from(openApiCallLogs)
     .where(where)
     .groupBy(bucket)
@@ -197,7 +248,7 @@ export async function getOpenApiStatsTrend(opts: QueryOutputOf<typeof openApiSta
   return rows.map((r) => {
     const total = Number(r.total);
     const success = Number(r.success);
-    return { time: r.time, total, success, failed: total - success };
+    return { time: r.time, total, success, failed: total - success, avgDurationMs: Math.round(r.durationSum / total), maxDurationMs: r.maxDurationMs };
   });
 }
 

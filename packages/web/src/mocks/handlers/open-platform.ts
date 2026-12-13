@@ -37,6 +37,15 @@ function percentile(values: number[], ratio: number): number {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * ratio) - 1)];
 }
 
+function countBy<K>(logs: OpenApiCallLog[], keyOf: (log: OpenApiCallLog) => K): Map<K, number> {
+  const counts = new Map<K, number>();
+  for (const log of logs) {
+    const key = keyOf(log);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 function toHex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -97,22 +106,34 @@ export const openPlatformHandlers = [
       percentileRetentionDays: 90,
       activeApps: new Set(logs.map((l) => l.clientId)).size,
       todayCalls,
+      byEnvironment: Array.from(countBy(logs, (l) => l.environment), ([environment, count]) => ({ environment, count })),
+      logBreakdown: {
+        sampleCount: total,
+        byMethod: Array.from(countBy(logs, (l) => l.method), ([method, count]) => ({ method, count })),
+        byStatusCode: Array.from(countBy(logs, (l) => l.statusCode), ([statusCode, count]) => ({ statusCode, count })),
+        byAuthChannel: Array.from(countBy(logs, (l) => l.authChannel), ([authChannel, count]) => ({ authChannel, count })),
+      },
     });
   }),
 
   mock(openApiStatsContract.trend, ({ query, ok }) => {
     const logs = rangeFiltered(query);
-    const map = new Map<string, { total: number; success: number }>();
+    const map = new Map<string, { total: number; success: number; durationSum: number; maxDurationMs: number }>();
     for (const l of logs) {
       const key = query.granularity === 'hour' ? `${l.createdAt.slice(0, 13)}:00:00` : l.createdAt.slice(0, 10);
-      const e = map.get(key) ?? { total: 0, success: 0 };
+      const e = map.get(key) ?? { total: 0, success: 0, durationSum: 0, maxDurationMs: 0 };
       e.total += 1;
       if (l.success) e.success += 1;
+      e.durationSum += l.durationMs;
+      e.maxDurationMs = Math.max(e.maxDurationMs, l.durationMs);
       map.set(key, e);
     }
     const data = [...map.entries()]
       .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-      .map(([time, v]) => ({ time, total: v.total, success: v.success, failed: v.total - v.success }));
+      .map(([time, v]) => ({
+        time, total: v.total, success: v.success, failed: v.total - v.success,
+        avgDurationMs: Math.round(v.durationSum / v.total), maxDurationMs: v.maxDurationMs,
+      }));
     return ok(data);
   }),
 
