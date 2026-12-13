@@ -48,13 +48,23 @@ const EXEMPT: Record<string, string> = {
   entity_watch_events: '可靠待派发队列，成功后删除并随 domain_events 级联回收；不能在完成派发前按日志保留时间清理',
 };
 
+/** 递归收集 schema 目录下全部 .ts 文件（payment/ 等子目录拆分后表定义位于子文件） */
+function listSchemaFiles(dir = SCHEMA_DIR): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listSchemaFiles(full));
+    else if (entry.name.endsWith('.ts')) out.push(full);
+  }
+  return out;
+}
+
 function collectTables(): Array<{ table: string; file: string }> {
   const found: Array<{ table: string; file: string }> = [];
-  for (const entry of readdirSync(SCHEMA_DIR, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
-    const content = readFileSync(join(SCHEMA_DIR, entry.name), 'utf8');
+  for (const file of listSchemaFiles()) {
+    const content = readFileSync(file, 'utf8');
     for (const match of content.matchAll(/pgTable\('([a-z0-9_]+)'/g)) {
-      found.push({ table: match[1], file: entry.name });
+      found.push({ table: match[1], file: file.slice(SCHEMA_DIR.length + 1) });
     }
   }
   return found;
@@ -105,9 +115,8 @@ describe('数据保留策略声明', () => {
       .map((policy) => policy.tableName);
     expect(missing, `以下策略引用了不存在的表：${missing.join(', ')}`).toEqual([]);
 
-    const schemaText = readdirSync(SCHEMA_DIR, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
-      .map((entry) => readFileSync(join(SCHEMA_DIR, entry.name), 'utf8'))
+    const schemaText = listSchemaFiles()
+      .map((file) => readFileSync(file, 'utf8'))
       .join('\n');
     // 列名由 casing: 'snake_case' 从驼峰 key 派生：schema 源码中既可能出现显式蛇形列名
     // （派生不一致的边界情形），也可能只出现驼峰属性 key，两者任一命中即视为存在
