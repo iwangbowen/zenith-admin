@@ -105,7 +105,6 @@ export const tenantIsolationBaseline: readonly TenantIsolationBaselineEntry[] = 
   { file: 'services/short-link/short-link-redirect.service.ts', fn: 'getLiveVisitCount', table: 'shortLinks', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
   { file: 'services/tasks/export-jobs.service.ts', fn: 'deleteExportJobFile', table: 'managedFiles', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
   { file: 'services/tasks/export-jobs.service.ts', fn: 'runExportJob', table: 'exportJobs', reason: '后台作业 / 系统或公开上下文，无请求租户；id 来自内部记录' },
-  { file: 'services/wiki/ai-sync.service.ts', fn: 'syncPublishedWikiDocToAiKb', table: 'wikiDocs', reason: '按所属空间校验（父节点 spaceId 比对 / ensureSpaceRole）' },
   { file: 'services/wiki/docs.service.ts', fn: 'ensureParentValid', table: 'wikiDocs', reason: '按所属空间校验（父节点 spaceId 比对 / ensureSpaceRole）' },
   { file: 'services/wiki/governance.service.ts', fn: 'importWikiDocs', table: 'wikiDocs', reason: '按所属空间校验（父节点 spaceId 比对 / ensureSpaceRole）' },
   { file: 'services/wiki/notifications.service.ts', fn: 'getDocBrief', table: 'wikiDocs', reason: '按所属空间校验（父节点 spaceId 比对 / ensureSpaceRole）' },

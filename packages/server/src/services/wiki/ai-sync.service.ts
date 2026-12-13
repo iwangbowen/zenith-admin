@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { wikiDocs, wikiSpaces } from '../../db/schema';
 import logger from '../../lib/logger';
+import { exactTenantCondition } from '../../lib/tenant';
 import { buildWhere } from '../../lib/where-helpers';
 import { ingestKbDocument, removeKbDocumentsBySource } from '../ai/ai-knowledge.service';
 import { getWikiSettings } from './stats.service';
@@ -28,13 +29,13 @@ function shouldSync(
     && space?.aiSyncEnabled === true && space.status === 'enabled' && space.visibility === 'public';
 }
 
-/** 写 aiKbId 映射时保留 updatedAt/updatedBy，避免副本同步刷新文档「最近更新」口径与沉睡判定 */
-async function setDocAiKbId(docId: number, aiKbId: number | null, keep: { updatedAt: Date; updatedBy: number | null }) {
+/** 写 aiKbId 映射时保留 updatedAt/updatedBy，避免副本同步刷新文档「最近更新」口径与沉睡判定（按文档租户精确命中，tick 无请求上下文亦安全） */
+async function setDocAiKbId(docId: number, aiKbId: number | null, keep: { updatedAt: Date; updatedBy: number | null }, tenantId: number | null) {
   await db.update(wikiDocs).set({
     aiKbId,
     updatedAt: keep.updatedAt,
     updatedBy: keep.updatedBy,
-  }).where(eq(wikiDocs.id, docId));
+  }).where(and(eq(wikiDocs.id, docId), exactTenantCondition(wikiDocs.tenantId, tenantId)));
 }
 
 /**
@@ -60,7 +61,7 @@ export async function syncPublishedWikiDocToAiKb(docId: number): Promise<void> {
     // 重新发布时先清理旧副本再入库，保证知识库内始终只有一份最新内容
     await removeKbDocumentsBySource(settings.aiSyncKbId, sourceUrl);
     await ingestKbDocument(settings.aiSyncKbId, { name: doc.title, content: doc.content }, sourceUrl);
-    await setDocAiKbId(docId, settings.aiSyncKbId, { updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
+    await setDocAiKbId(docId, settings.aiSyncKbId, { updatedAt: doc.updatedAt, updatedBy: doc.updatedBy }, doc.tenantId ?? null);
   } catch (err) {
     logger.warn('[wiki] 文档同步 AI 知识库失败', { docId, err });
   }
@@ -73,14 +74,14 @@ export async function syncPublishedWikiDocToAiKb(docId: number): Promise<void> {
 export async function removeWikiDocFromAiKb(docId: number): Promise<boolean> {
   try {
     const settings = await getWikiSettings();
-    const [doc] = await db.select({ aiKbId: wikiDocs.aiKbId, updatedAt: wikiDocs.updatedAt, updatedBy: wikiDocs.updatedBy }).from(wikiDocs)
+    const [doc] = await db.select({ aiKbId: wikiDocs.aiKbId, tenantId: wikiDocs.tenantId, updatedAt: wikiDocs.updatedAt, updatedBy: wikiDocs.updatedBy }).from(wikiDocs)
       .where(eq(wikiDocs.id, docId)).limit(1);
     const kbIds = [...new Set([doc?.aiKbId ?? null, settings.aiSyncKbId ?? null].filter((id): id is number => id !== null))];
     for (const kbId of kbIds) {
       await removeKbDocumentsBySource(kbId, wikiSourceUrl(docId));
     }
     if (doc && doc.aiKbId !== null) {
-      await setDocAiKbId(docId, null, { updatedAt: doc.updatedAt, updatedBy: doc.updatedBy });
+      await setDocAiKbId(docId, null, { updatedAt: doc.updatedAt, updatedBy: doc.updatedBy }, doc.tenantId ?? null);
     }
     return true;
   } catch (err) {
