@@ -7,4 +7,10 @@ UPDATE "menus" SET "sort" = 6 WHERE "id" = 13060;--> statement-breakpoint
 UPDATE "menus" SET "sort" = 7 WHERE "id" = 13070;--> statement-breakpoint
 UPDATE "menus" SET "sort" = 8 WHERE "id" = 13080;--> statement-breakpoint
 UPDATE "menus" SET "sort" = 9 WHERE "id" = 13090;--> statement-breakpoint
-INSERT INTO "role_menus" ("role_id", "menu_id") VALUES (2, 13020), (2, 13090) ON CONFLICT DO NOTHING;
+-- 空库在迁移后执行 seed，只为已有角色和菜单补关联。
+INSERT INTO "role_menus" ("role_id", "menu_id")
+SELECT 2, "id"
+FROM "menus"
+WHERE "id" IN (13020, 13090)
+  AND EXISTS (SELECT 1 FROM "roles" WHERE "id" = 2)
+ON CONFLICT DO NOTHING;
