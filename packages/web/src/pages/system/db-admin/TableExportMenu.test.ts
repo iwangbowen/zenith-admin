@@ -79,6 +79,30 @@ describe('TableExportMenu 客户端导出工具', () => {
     expect(buildLoadedRowsSnapshot(0, 3).cellCount).toBe(0);
   });
 
+  it('已加载行 / 选区支持可回导模式：保留 NULL、空串、文本 NULL 与精确负小数', () => {
+    const csv = buildLoadedRowsCsv([
+      { id: '1', name: '', payload: null },
+      { id: '2', name: 'NULL', payload: '-12.3400' },
+      { id: '3', name: '-cmd', payload: '=1+1' },
+    ].map((row) => ({ ...row })), [columns[0]!, columns[1]!, columns[2]!], 'reimport');
+    expect(csv).toBe([
+      'id,name,payload',
+      '1,"",',
+      '2,NULL,-12.3400',
+      '3,-cmd,=1+1',
+    ].join('\n'));
+
+    const selection: SelectionSnapshot = {
+      mode: 'cells',
+      rowIndexes: [0],
+      matrix: [[{ row: 0, col: 1 }]],
+      cellCount: 1,
+    };
+    expect(buildSelectionCsv(selection, [{ name: '' }], columns, 'reimport')).toBe('name\n""');
+    expect(buildLoadedRowsCsv([{ name: '-12.30', id: 1 }], [columns[0]!, columns[1]!], 'excel'))
+      .toBe('id,name\n1,\'-12.30');
+  });
+
   it('识别含长字段预览的行与选区，客户端导出据此拒绝不完整数据', () => {
     const previewRows: Array<Record<string, unknown>> = [
       { ...rows[0], [DATA_GRID_PREVIEW_COLUMNS]: ['payload'] },

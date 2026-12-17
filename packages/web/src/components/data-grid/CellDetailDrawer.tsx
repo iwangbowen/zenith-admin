@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Copy } from 'lucide-react';
 
 import { useThemeController } from '@/providers/theme-controller';
 import type { DataGridColumn } from './types';
-import { columnKind, copyValue, displayValue } from './grid-format';
+import { columnDisplayKind, columnKind, copyValue, displayValue } from './grid-format';
 import { copyText } from '@/utils/clipboard';
 import './data-grid.css';
 
@@ -313,7 +313,7 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
   );
 
   const handleCopy = async () => {
-    const kind = columnKind(column?.dataType);
+    const kind = columnDisplayKind(column ?? undefined);
     const text = detail.isJson ? displayText : copyValue(value, kind);
     const ok = await copyText(text);
     if (ok) Toast.success('已复制');
@@ -451,7 +451,7 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
           <div style={{ maxHeight: 'calc(100vh - 180px)', overflow: 'auto' }}>
             {row && columns.map((c) => {
               const v = row[c.name];
-              const kind = columnKind(c.dataType);
+              const kind = columnDisplayKind(c);
               const text = displayValue(v, kind);
               const isActive = c.name === activeColumn;
               return (

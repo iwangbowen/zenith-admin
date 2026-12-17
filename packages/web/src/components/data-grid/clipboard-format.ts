@@ -1,5 +1,5 @@
 import type { DataGridColumn, SelectionSnapshot } from './types';
-import { columnKind, copyValue } from './grid-format';
+import { columnDisplayKind, copyValue } from './grid-format';
 
 type Row = Record<string, unknown>;
 
@@ -12,7 +12,7 @@ export interface SnapshotSerializeContext {
 
 /** 快照 → 值矩阵（string 化，NULL → ''） */
 function toTextMatrix(ctx: SnapshotSerializeContext): string[][] {
-  const kinds = ctx.columns.map((c) => columnKind(c.dataType));
+  const kinds = ctx.columns.map(columnDisplayKind);
   return ctx.snapshot.matrix.map((line) =>
     line.map((pos) => copyValue(ctx.rows[pos.row]?.[ctx.columns[pos.col]?.name ?? ''], kinds[pos.col])));
 }

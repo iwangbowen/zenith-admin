@@ -61,6 +61,26 @@ describe('csv-parse CSV 解析与精度', () => {
   it('未闭合引号报错', () => {
     expect(() => parseCsv('a,b\n1,"broken')).toThrow(/未闭合/);
   });
+
+  it('显式可回导模式区分 NULL / 空串并保留文本 NULL 与精确负小数，普通模式仍不区分', () => {
+    const text = 'a,b,c\n1,"",\n2,,NULL\n3,-12.3400,=1+1\n';
+    const standard = parseCsv(text);
+    expect(standard.rows[0]).toEqual({ a: '1', b: '', c: '' });
+    expect(standard.rows[1]).toEqual({ a: '2', b: '', c: 'NULL' });
+    expect(standard.rows[2]).toEqual({ a: '3', b: '-12.3400', c: '=1+1' });
+
+    const roundtrip = parseCsv(text, 'reimport');
+    expect(roundtrip.rows[0]).toEqual({ a: '1', b: '', c: null });
+    expect(roundtrip.rows[1]).toEqual({ a: '2', b: null, c: 'NULL' });
+    expect(roundtrip.rows[2]).toEqual({ a: '3', b: '-12.3400', c: '=1+1' });
+
+    const payload = buildImportRows(roundtrip.rows, { a: 'id', b: 'amount', c: 'note' }, columns);
+    expect(payload).toEqual([
+      { id: '1', amount: '', note: null },
+      { id: '2', amount: null, note: 'NULL' },
+      { id: '3', amount: '-12.3400', note: '=1+1' },
+    ]);
+  });
 });
 
 describe('csv-parse JSON 无损解析', () => {

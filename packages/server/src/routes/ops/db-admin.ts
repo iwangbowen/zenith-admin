@@ -159,7 +159,7 @@ const exportBrowseCsvRoute = defineContractRoute(dbAdminContract.exportBrowseCsv
     const { schema, name } = c.req.valid('param');
     const body = c.req.valid('json');
     await requireWherePermission(c.get('user'), body.where);
-    const stream = await streamTableBrowseCsv(schema, name, body);
+    const stream = await streamTableBrowseCsv(schema, name, body, body.mode);
     return new Response(stream, { status: 200, headers: downloadHeaders('text/csv; charset=utf-8', `${schema}_${name}_filtered.csv`) });
   },
 });

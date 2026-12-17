@@ -4,7 +4,12 @@ import {
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ShieldCheck, Upload as UploadIcon } from 'lucide-react';
-import { dbAdminContract } from '@zenith/shared/ops';
+import {
+  DB_ADMIN_IMPORT_CSV_MODE_LABELS,
+  DB_ADMIN_IMPORT_CSV_MODES,
+  dbAdminContract,
+  type DbAdminImportCsvMode,
+} from '@zenith/shared/ops';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { getFileIcon } from '@/utils/fileIcons';
 import { AppModal } from '@/components/AppModal';
@@ -60,6 +65,8 @@ export function ImportModal(props: Readonly<Props>) {
   const [rawRows, setRawRows] = useState<Array<Record<string, unknown>>>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [parseError, setParseError] = useState<string | null>(null);
+  const [csvMode, setCsvMode] = useState<DbAdminImportCsvMode>('standard');
+  const loadedCsvRef = useRef<{ label: string; text: string } | null>(null);
   const [duplicateMode, setDuplicateMode] = useState<ImportDuplicateMode>('error');
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -83,6 +90,7 @@ export function ImportModal(props: Readonly<Props>) {
 
   const reset = () => {
     invalidatePreview();
+    loadedCsvRef.current = null;
     setFileName('');
     setHeaders([]);
     setRawRows([]);
@@ -133,6 +141,21 @@ export function ImportModal(props: Readonly<Props>) {
     setMapping(auto);
   };
 
+  const parseLoadedFile = (label: string, text: string, isJson: boolean, mode: DbAdminImportCsvMode) => {
+    try {
+      const parsed = isJson ? parseJsonRows(text) : parseCsv(text, mode);
+      if (parsed.rows.length === 0) {
+        reset();
+        setParseError('文件中没有可导入的数据行');
+        return;
+      }
+      acceptData(label, parsed.headers, parsed.rows);
+    } catch (e) {
+      reset();
+      setParseError(e instanceof Error ? e.message : '解析失败');
+    }
+  };
+
   const handleFile = (file: File) => {
     reset();
     const version = previewVersionRef.current;
@@ -140,24 +163,22 @@ export function ImportModal(props: Readonly<Props>) {
     reader.onload = () => {
       if (previewVersionRef.current !== version) return;
       const text = String(reader.result ?? '');
-      try {
-        const isJson = file.name.toLowerCase().endsWith('.json');
-        const parsed = isJson ? parseJsonRows(text) : parseCsv(text);
-        if (parsed.rows.length === 0) {
-          reset();
-          setParseError('文件中没有可导入的数据行');
-          return;
-        }
-        acceptData(file.name, parsed.headers, parsed.rows);
-      } catch (e) {
-        reset();
-        setParseError(e instanceof Error ? e.message : '解析失败');
-      }
+      const isJson = file.name.toLowerCase().endsWith('.json');
+      loadedCsvRef.current = isJson ? null : { label: file.name, text };
+      parseLoadedFile(file.name, text, isJson, csvMode);
     };
     reader.onerror = () => {
       if (previewVersionRef.current === version) setParseError('无法读取文件，请重新选择');
     };
     reader.readAsText(file);
+  };
+
+  const handleCsvModeChange = (nextMode: DbAdminImportCsvMode) => {
+    if (nextMode === csvMode) return;
+    setCsvMode(nextMode);
+    invalidatePreview();
+    const loaded = loadedCsvRef.current;
+    if (loaded) parseLoadedFile(loaded.label, loaded.text, false, nextMode);
   };
 
   const handlePreview = async () => {
@@ -379,6 +400,25 @@ export function ImportModal(props: Readonly<Props>) {
           style={{ width: '100%' }}
         >
           <TabPane tab="文件上传 (CSV / JSON)" itemKey="file">
+            <Space vertical align="start" spacing={4} style={{ width: '100%', marginTop: 8 }}>
+              <Text strong>CSV 导入模式</Text>
+              <RadioGroup
+                type="button"
+                buttonSize="small"
+                value={csvMode}
+                disabled={importing}
+                onChange={(event) => handleCsvModeChange(event.target.value as DbAdminImportCsvMode)}
+              >
+                {DB_ADMIN_IMPORT_CSV_MODES.map((mode) => (
+                  <Radio key={mode} value={mode}>{DB_ADMIN_IMPORT_CSV_MODE_LABELS[mode]}</Radio>
+                ))}
+              </RadioGroup>
+              <Text type="tertiary" size="small">
+                {csvMode === 'reimport'
+                  ? '可回导模式：未加引号的空字段为 NULL，带引号的空串 "" 为空字符串；保留原始字符串、精确负小数、文本 NULL，短行缺失列按省略处理。'
+                  : '普通模式：空字段按空字符串处理，不区分 NULL；用于 Excel 或其他工具导出的普通 CSV。本工具导出的可回导 CSV 请切换为「可回导 CSV」。'}
+              </Text>
+            </Space>
             <Upload
               accept=".csv,.json"
               limit={1}
@@ -395,7 +435,7 @@ export function ImportModal(props: Readonly<Props>) {
               <div style={{ padding: '20px 16px', textAlign: 'center', border: '1px dashed var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', width: '100%' }}>
                 <UploadIcon size={24} style={{ color: 'var(--semi-color-text-2)' }} />
                 <div style={{ marginTop: 6 }}><Text>点击或拖拽上传 CSV / JSON 文件</Text></div>
-                <Text type="tertiary" size="small">CSV 首行须为列名（空字段与短行省略分别处理并保留数字精度）；JSON 须为对象数组，数字与嵌套 JSON 无损解析</Text>
+                <Text type="tertiary" size="small">CSV 首行须为列名（模式语义见上方，短行缺失列省略，数字精度不经过 JS Number）；JSON 须为对象数组，数字与嵌套 JSON 无损解析</Text>
               </div>
             </Upload>
           </TabPane>

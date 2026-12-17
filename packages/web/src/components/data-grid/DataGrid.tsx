@@ -9,9 +9,7 @@ import {
   useState,
 } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Dropdown, Spin, Toast } from '@douyinfe/semi-ui';
-import { ArrowDown, ArrowUp, ArrowUpDown, Database, KeyRound, Link2, Plus, X } from 'lucide-react';
-import { getNextSortTip } from '@/utils/table-sorters';
+import { Spin, Toast } from '@douyinfe/semi-ui';
 
 import type {
   CellPos,
@@ -22,7 +20,7 @@ import type {
   SelectionState,
   SortState,
 } from './types';
-import { columnKind, shortTypeName } from './grid-format';
+import { columnDisplayKind, columnKind } from './grid-format';
 import { coerceCellInput } from './cell-coercion';
 import { previewColumnsOf } from './row-version';
 import { sortRowsLocally } from './local-sort';
@@ -42,21 +40,14 @@ import { useGridEditor, type StageCellsBatchItem } from './useGridEditor';
 import { CellEditorOverlay, type CommitMove } from './CellEditorOverlay';
 import { clearStored, loadStored, saveStored } from './grid-column-state';
 import { GridRow, type RowCallbacks } from './GridRow';
+import { DataGridHeader } from './DataGridHeader';
+import { DataGridQuickEntryRow } from './DataGridQuickEntryRow';
+import { isHardReadOnlyColumn, isNewRowColumnInputAllowed } from './row-edit-policy';
 import './data-grid.css';
 
 const DEFAULT_ROW_HEIGHT = 32;
 const LOAD_MORE_THRESHOLD = 40;
 const DEFAULT_COL_WIDTH = 140;
-
-/** 生成列 / identity always / 显式只读列：任何行（含新增草稿）都禁止输入 */
-function isHardReadOnlyColumn(col: DataGridColumn): boolean {
-  return Boolean(col.readOnly || col.generated || col.identity === 'always');
-}
-
-/** 新增行是否允许输入该列（主键在新增行可填，除非被标记为只读/生成/identity always） */
-function isNewRowColumnInputAllowed(col: DataGridColumn): boolean {
-  return !isHardReadOnlyColumn(col);
-}
 
 // ─── 主组件 ───────────────────────────────────────────────────────────────────
 
@@ -147,7 +138,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   }, [columns, hiddenColumns]);
 
   const kinds = useMemo(
-    () => visibleColumns.map((c) => columnKind(c.dataType)),
+    () => visibleColumns.map(columnDisplayKind),
     [visibleColumns],
   );
 
@@ -718,6 +709,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     copySelection: doCopySelection,
     getMutations: () => gridEditorRef.current.getMutations(),
     discardMutation: (target) => gridEditorRef.current.discardMutation(target),
+    resolveDraftCell: (pk, column, current, keepDraft) => gridEditorRef.current.resolveDraftCell(pk, column, current, keepDraft),
     discardPending: () => {
       gridEditorRef.current.discardAll();
       setEditing(null);
@@ -856,96 +848,23 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
       >
-        <div className="dg-header" style={{ width: totalWidth }}>
-          <div
-            className="dg-rownum"
-            style={{ width: ROW_NUMBER_WIDTH, height: 34, cursor: 'pointer' }}
-            title="全选"
-            onClick={() => dispatchSel({ type: 'selectAll', rowCount: totalRowCount })}
-          >
-            #
-          </div>
-          {visibleColumns.map((col, ci) => {
-            const serverSorted = sortState?.column === col.name ? sortState.dir : null;
-            const localSorted = localSort?.column === col.name ? localSort.dir : null;
-            const sorted = serverSorted ?? localSorted;
-            const pinned = pinnedLefts[ci] !== undefined;
-            const columnTitle = col.comment ? `${col.name} · ${col.comment}` : col.name;
-            const sortTip = showSortTip && onSortChange ? getNextSortTip(serverSorted) : undefined;
-            const sortMenu = (
-              <Dropdown.Menu>
-                <Dropdown.Item
-                  icon={<Database size={13} />}
-                  active={serverSorted === 'asc'}
-                  onClick={() => applySort('server', col.name, 'asc')}
-                >数据库升序排序</Dropdown.Item>
-                <Dropdown.Item
-                  icon={<Database size={13} />}
-                  active={serverSorted === 'desc'}
-                  onClick={() => applySort('server', col.name, 'desc')}
-                >数据库降序排序</Dropdown.Item>
-                <Dropdown.Divider />
-                <Dropdown.Item
-                  icon={<ArrowUp size={13} />}
-                  active={localSorted === 'asc'}
-                  onClick={() => applySort('local', col.name, 'asc')}
-                >当前页升序排序</Dropdown.Item>
-                <Dropdown.Item
-                  icon={<ArrowDown size={13} />}
-                  active={localSorted === 'desc'}
-                  onClick={() => applySort('local', col.name, 'desc')}
-                >当前页降序排序</Dropdown.Item>
-                <Dropdown.Divider />
-                <Dropdown.Item
-                  icon={<X size={13} />}
-                  disabled={!serverSorted && !localSorted}
-                  onClick={() => applySort('clear', col.name)}
-                >清除排序</Dropdown.Item>
-              </Dropdown.Menu>
-            );
-            return (
-              <div
-                key={col.name}
-                className={`dg-header-cell${pinned ? ' dg-header-cell--pinned' : ''}`}
-                style={{ width: widths[ci], left: pinnedLefts[ci] }}
-                title={sortTip ? `${columnTitle}\n${sortTip}` : columnTitle}
-                onClick={() => handleHeaderClick(col.name)}
-              >
-                {col.isPrimaryKey && <KeyRound size={11} className="dg-pk-icon" />}
-                {col.fk && <Link2 size={11} style={{ color: 'var(--semi-color-info)', flexShrink: 0 }} />}
-                <span className="dg-header-cell__name">{col.name}</span>
-                {col.dataType && (
-                  <span className="dg-header-cell__type">{shortTypeName(col.dataType)}</span>
-                )}
-                <span className="dg-header-cell__icons" onClick={(e) => e.stopPropagation()}>
-                  {localSorted && <span className="dg-sort-badge">页</span>}
-                  <Dropdown trigger="click" position="bottomRight" render={sortMenu} getPopupContainer={() => document.body}>
-                    <button
-                      type="button"
-                      className="dg-cell-action dg-header-sort-btn"
-                      aria-label={`排序 ${col.name}`}
-                      title={showSortTip ? '打开排序菜单' : undefined}
-                      style={sorted ? { color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)' } : undefined}
-                    >
-                      {(() => {
-                        if (sorted === 'asc') return <ArrowUp size={12} />;
-                        if (sorted === 'desc') return <ArrowDown size={12} />;
-                        return <ArrowUpDown size={12} />;
-                      })()}
-                    </button>
-                  </Dropdown>
-                  {headerFilterRender?.(col)}
-                </span>
-                <span
-                  className={`dg-resize-handle${resizingCol === col.name ? ' dg-resize-handle--active' : ''}`}
-                  onMouseDown={(e) => handleResizeStart(e, col.name)}
-                  onDoubleClick={(e) => { e.stopPropagation(); handleAutoFit(col.name); }}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-            );
-          })}
-        </div>
+        <DataGridHeader
+          visibleColumns={visibleColumns}
+          widths={widths}
+          pinnedLefts={pinnedLefts}
+          totalWidth={totalWidth}
+          sortState={sortState}
+          localSort={localSort}
+          showSortTip={showSortTip}
+          onSortChange={onSortChange}
+          applySort={applySort}
+          onHeaderClick={handleHeaderClick}
+          headerFilterRender={headerFilterRender}
+          resizingCol={resizingCol}
+          onResizeStart={handleResizeStart}
+          onAutoFit={handleAutoFit}
+          onSelectAll={() => dispatchSel({ type: 'selectAll', rowCount: totalRowCount })}
+        />
 
         {totalRowCount === 0 && !loadingMore ? (
           <div className="dg-empty">{emptyText}</div>
@@ -1014,32 +933,17 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
               );
             })()}
             {quickEntryEnabled && (
-              <div
-                className="dg-row dg-quick-entry"
-                style={{ transform: `translateY(${rowVirtualizer.getTotalSize()}px)`, height: rowHeight }}
-              >
-                <div className="dg-rownum dg-quick-entry__rownum" style={{ width: ROW_NUMBER_WIDTH, height: rowHeight }}>
-                  <Plus size={13} />
-                </div>
-                {visibleColumns.map((col, ci) => {
-                  const pinned = pinnedLefts[ci] !== undefined;
-                  return (
-                    <div
-                      key={col.name}
-                      className={`dg-cell dg-quick-entry__cell${pinned ? ' dg-cell--pinned' : ''}`}
-                      style={{ width: widths[ci], height: rowHeight, left: pinnedLefts[ci] }}
-                      onMouseDown={(e) => {
-                        if (e.button !== 0) return;
-                        e.preventDefault();
-                        scrollRef.current?.focus({ preventScroll: true });
-                        startNewRowEditAt(ci);
-                      }}
-                    >
-                      {ci === 0 && <span className="dg-quick-entry__placeholder">点击新增一行…</span>}
-                    </div>
-                  );
-                })}
-              </div>
+              <DataGridQuickEntryRow
+                visibleColumns={visibleColumns}
+                widths={widths}
+                pinnedLefts={pinnedLefts}
+                rowHeight={rowHeight}
+                top={rowVirtualizer.getTotalSize()}
+                onStartEdit={(ci) => {
+                  scrollRef.current?.focus({ preventScroll: true });
+                  startNewRowEditAt(ci);
+                }}
+              />
             )}
             {loadingMore && (
               <div className="dg-loadmore" style={{ top: rowVirtualizer.getTotalSize() }}>

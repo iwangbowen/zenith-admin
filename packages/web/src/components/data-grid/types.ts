@@ -5,6 +5,8 @@ export interface DataGridColumn {
   name: string;
   /** 数据库类型串（如 integer / character varying / jsonb），驱动类型化渲染与对齐 */
   dataType?: string;
+  /** 查询结果中保留数据库时间文本及其小数秒和时区。 */
+  preserveDateTimeText?: boolean;
   /** 是否主键（表头钥匙标记 + 固定列） */
   isPrimaryKey?: boolean;
   nullable?: boolean;
@@ -111,6 +113,7 @@ export interface DataGridHandle {
   /** 导出内联编辑暂存变更集（batch-mutate / SQL 预览用） */
   getMutations: () => DataGridMutations;
   discardMutation: (target: DataGridDiscardTarget) => void;
+  resolveDraftCell: (pk: Record<string, unknown>, column: string, current: unknown, keepDraft: boolean) => void;
   discardPending: () => void;
   /** 程序化暂存一个单元格值（右键「设为 NULL」等）；rowIndex 支持新增行区间 */
   stageCellValue: (rowIndex: number, columnName: string, value: unknown) => void;

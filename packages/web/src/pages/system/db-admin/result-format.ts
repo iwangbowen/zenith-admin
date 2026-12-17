@@ -55,16 +55,31 @@ function cellToString(v: unknown): string {
   return String(v);
 }
 
-/** 将结果行序列化为格式化 JSON 字符串 */
-export function rowsToJson(rows: Array<Record<string, unknown>>): string {
-  const clean = rows.map((r) => {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(r)) {
-      if (!k.startsWith('__')) out[k] = v;
+function queryValueJson(value: unknown, dataType?: string): string {
+  if (typeof value === 'string') {
+    if (dataType === 'json' || dataType === 'jsonb') {
+      try {
+        // Validate syntax while keeping the original numeric tokens instead of reserializing parsed numbers.
+        JSON.parse(value);
+        return value;
+      } catch { /* keep non-JSON mock values as strings */ }
     }
-    return out;
+    if (dataType && /^(?:bigint|int8|numeric|decimal)$/.test(dataType)
+      && /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)) return value;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** 用查询列类型保留 JSON 和精确数字的原始字面量。 */
+export function rowsToJson(rows: Array<Record<string, unknown>>, columns: DbAdminQueryResult['columns'] = []): string {
+  if (!rows.length) return '[]';
+  const dataTypes = new Map(columns.map(({ name, dataType }) => [name, dataType]));
+  const objects = rows.map((row) => {
+    const fields = Object.entries(row).filter(([name, value]) => !name.startsWith('__') && value !== undefined)
+      .map(([name, value]) => `    ${JSON.stringify(name)}: ${queryValueJson(value, dataTypes.get(name))}`);
+    return fields.length ? `  {\n${fields.join(',\n')}\n  }` : '  {}';
   });
-  return JSON.stringify(clean, null, 2);
+  return `[\n${objects.join(',\n')}\n]`;
 }
 
 /** 将结果集转为 Markdown 表格 */

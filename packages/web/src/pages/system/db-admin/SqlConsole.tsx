@@ -1,9 +1,9 @@
 import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 } from 'react';
-import { Banner, Button, Dropdown, Empty, Form, List, Pagination, Popconfirm, SideSheet, Space, Spin, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Dropdown, Empty, Form, Pagination, Space, Spin, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import {
-  Play, Eye, Download, Plus, X, Bookmark, BookmarkPlus, ArrowRight, Pencil, Trash2,
+  Play, Eye, Download, Plus, X, Bookmark, BookmarkPlus,
   Sparkles, Copy, Code, Ban, BarChart3, ChevronDown, SquareTerminal,
 } from 'lucide-react';
 import type { editor as MonacoEditor, KeyMod as KeyModT, KeyCode as KeyCodeT, Position } from 'monaco-editor';
@@ -21,6 +21,7 @@ import { terminalSessionStore } from '../terminal/terminalSessionStore';
 import { DbTerminalPane, type DbTerminalShell } from './DbTerminalPane';
 import { ExplainView } from './ExplainView';
 import { ResultChart } from './ResultChart';
+import { SqlFavoriteList } from './SqlFavoriteList';
 import { describeResultScope, rowsToJson, rowsToMarkdown } from './result-format';
 import { isReadOnlySql } from './sql-format';
 import { copyTextWithToast } from '@/utils/clipboard';
@@ -330,7 +331,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
   const copyResultAs = useCallback(async (fmt: 'json' | 'markdown') => {
     const r = activeTab.result;
     if (!r || r.rows.length === 0) { Toast.warning('无结果可复制'); return; }
-    const text = fmt === 'json' ? rowsToJson(r.rows) : rowsToMarkdown(r.columns, r.rows);
+    const text = fmt === 'json' ? rowsToJson(r.rows, r.columns) : rowsToMarkdown(r.columns, r.rows);
     await copyTextWithToast(text, { success: `已复制为 ${fmt === 'json' ? 'JSON' : 'Markdown'}`, error: '复制失败' });
   }, [activeTab.result]);
 
@@ -353,7 +354,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
 
   const resultGridColumns = useMemo<DataGridColumn[]>(() => {
     if (!activeTab.result) return [];
-    return activeTab.result.columns.map((c) => ({ name: c.name, dataType: c.dataType }));
+    return activeTab.result.columns.map((c) => ({ name: c.name, dataType: c.dataType, preserveDateTimeText: true }));
   }, [activeTab.result]);
 
   // 结果集单元格详情（Enter / 角标 / 双击）
@@ -688,57 +689,16 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
           : <ExplainView plan={explainData} analyzed={explainAnalyzed} durationMs={explainDuration} />}
       </AppModal>
 
-      {/* 收藏夹面板 */}
-      <SideSheet
-        title={
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: 8 }}>
-            <Space><Bookmark size={16} /><span>SQL 收藏夹</span></Space>
-            <Button type="primary" size="small" icon={<BookmarkPlus size={13} />} onClick={saveFavoriteModal.openCreate}>收藏当前 SQL</Button>
-          </div>
-        }
-        visible={favOpen}
-        onCancel={() => setFavOpen(false)}
-        width={500}
-      >
-        <Spin spinning={favLoading}>
-          {favorites.length === 0 && !favLoading && (
-            <Empty title="暂无收藏" description="在控制台执行 SQL 后可点击「收藏」保存常用语句" />
-          )}
-          <List
-            dataSource={favorites}
-            renderItem={(fav) => (
-              <List.Item
-                key={fav.id}
-                style={{ padding: '10px 4px', borderBottom: '1px solid var(--semi-color-border)' }}
-                main={
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fav.name}</span>
-                      {fav.tags.map((tag) => <Tag key={tag} size="small" color="blue">{tag}</Tag>)}
-                    </div>
-                    {fav.description && (
-                      <Typography.Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 4 }}>{fav.description}</Typography.Text>
-                    )}
-                    <Typography.Text
-                      ellipsis={{ rows: 2 }}
-                      style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--semi-color-text-2)', whiteSpace: 'pre' }}
-                    >{fav.sql}</Typography.Text>
-                  </div>
-                }
-                extra={
-                  <Space style={{ flexShrink: 0, marginLeft: 8 }}>
-                    <Button size="small" type="primary" theme="borderless" icon={<ArrowRight size={14} />} onClick={() => loadFavoriteToEditor(fav)}>加载</Button>
-                    <Button size="small" theme="borderless" icon={<Pencil size={14} />} onClick={() => saveFavoriteModal.openEdit(fav)} />
-                    <Popconfirm title="确定删除这条收藏？" onConfirm={() => void handleDeleteFavorite(fav.id)}>
-                      <Button size="small" theme="borderless" type="danger" icon={<Trash2 size={14} />} />
-                    </Popconfirm>
-                  </Space>
-                }
-              />
-            )}
-          />
-        </Spin>
-      </SideSheet>
+      <SqlFavoriteList
+        open={favOpen}
+        loading={favLoading}
+        favorites={favorites}
+        onClose={() => setFavOpen(false)}
+        onCreate={saveFavoriteModal.openCreate}
+        onLoad={loadFavoriteToEditor}
+        onEdit={saveFavoriteModal.openEdit}
+        onDelete={handleDeleteFavorite}
+      />
 
       {/* 保存 / 编辑收藏 */}
       <EditFormModal modal={saveFavoriteModal} title={saveFavoriteModal.isEdit ? '编辑收藏' : '收藏 SQL'} okText="保存" cancelText="取消" width={480}>

@@ -24,7 +24,8 @@ export const dbAdminTableExport = defineExport({
   moduleName: '数据库管理',
   filenamePrefix: '数据库表数据',
   sourcePath: '/system/db-admin',
-  formats: ['csv'],
+  // 后台导出仅提供 Excel 安全工作簿；可回导 CSV 由表工作台直接流式导出，避免导出中心共享 CSV writer 无法区分 NULL / 空串。
+  formats: ['xlsx'],
   permissions: { export: 'system:db-admin:export' },
   execution: { mode: 'async' },
   columns: [],

@@ -3,8 +3,10 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
 import { isPlainObject, type BodyOf, type QueryOutputOf } from '@zenith/shared/core';
 import {
-  dbAdminContract, dbAdminFilterNeedsValue, parseDbAdminColumnFilter, parseDbAdminFilterRange,
-  type DbAdminBrowseCriteria, type DbAdminBrowseRows, type DbAdminBrowseRule, type DbAdminTableRows, type dbAdminBrowsePageSchema,
+  dbAdminContract, dbAdminFilterNeedsValue, encodeDbAdminCsvHeader, encodeDbAdminCsvRow,
+  parseDbAdminColumnFilter, parseDbAdminFilterRange,
+  type DbAdminBrowseCriteria, type DbAdminBrowseRows, type DbAdminBrowseRule, type DbAdminCsvMode,
+  type DbAdminTableRows, type dbAdminBrowsePageSchema,
 } from '@zenith/shared/ops';
 import type { output } from 'zod';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
@@ -15,7 +17,7 @@ import { decryptField, encryptField } from '../../lib/encryption';
 import { pgClient } from '../../db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import { getTableRowMetadata, QUERY_TIMEOUT, type TableDataColumn } from './schema-browse';
-import { csvEscape, runReadOnly, serializeCell, serializeRow } from './history';
+import { runReadOnly, serializeRow } from './history';
 import { renderTableStatement, tableDataProjection, rowVersionExpression } from './table-write';
 
 // ─── 3. 表数据分页 ──────────────────────────────────────────────────────────────
@@ -289,10 +291,14 @@ export async function getTableCellValue(schema: string, name: string, input: Bod
   });
 }
 
-export async function streamTableBrowseCsv(schema: string, name: string, criteria: DbAdminBrowseCriteria) {
+export async function streamTableBrowseCsv(
+  schema: string,
+  name: string,
+  criteria: DbAdminBrowseCriteria,
+  mode: DbAdminCsvMode = 'excel',
+) {
   const plan = await compileTableBrowse(schema, name, criteria);
   const where = plan.where ? sql`WHERE ${plan.where}` : sql.empty();
-  const columns = plan.columns.map((column) => column.name);
   const projection = sql.join(tableDataProjection(plan.columns), sql`, `);
   const query = dialect.sqlToQuery(sql`SELECT ${projection} FROM ${plan.table} ${where} ${plan.order}`);
   const encoder = new TextEncoder();
@@ -300,9 +306,9 @@ export async function streamTableBrowseCsv(schema: string, name: string, criteri
   const writer = stream.writable.getWriter();
   void pgClient.begin(async (tx) => {
     await applyReadonlyTransactionGuards((statement) => tx.unsafe(statement), { timeout: QUERY_TIMEOUT, idleTimeout: true });
-    await writer.write(encoder.encode('\uFEFF' + columns.map(csvEscape).join(',') + '\n'));
+    await writer.write(encoder.encode('\uFEFF' + encodeDbAdminCsvHeader(plan.columns, mode) + '\n'));
     for await (const rows of tx.unsafe(query.sql, query.params as string[]).cursor(250)) {
-      const lines = rows.map((row) => columns.map((column) => csvEscape(serializeCell(row[column]))).join(','));
+      const lines = rows.map((row) => encodeDbAdminCsvRow(plan.columns, serializeRow(row), mode));
       await writer.write(encoder.encode(lines.join('\n') + '\n'));
     }
   }).then(() => writer.close(), (error: unknown) => writer.abort(error)).catch(() => undefined);

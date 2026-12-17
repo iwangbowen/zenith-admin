@@ -1,13 +1,20 @@
 /* eslint-disable react-refresh/only-export-components -- 导出纯函数供 GridContextMenu 与单测复用（无缓存副作用） */
 import { useState } from 'react';
-import { Button, Dropdown, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Dropdown, Radio, RadioGroup, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Download } from 'lucide-react';
-import type { DbAdminBrowseCriteria } from '@zenith/shared/ops';
-import { dbAdminContract } from '@zenith/shared/ops';
+import {
+  DB_ADMIN_CSV_MODE_DESCRIPTIONS,
+  DB_ADMIN_CSV_MODE_LABELS,
+  DB_ADMIN_CSV_MODES,
+  dbAdminContract,
+  encodeDbAdminCsv,
+  type DbAdminBrowseCriteria,
+  type DbAdminCsvColumn,
+  type DbAdminCsvMode,
+} from '@zenith/shared/ops';
 import { exportJobContract } from '@zenith/shared/tasks';
 import type { DataGridColumn, SelectionSnapshot } from '@/components/data-grid';
-import { previewColumnsOf, snapshotToCsv } from '@/components/data-grid';
-import { dbAdminTableExportCsvUrl } from '@/hooks/queries/db-admin';
+import { previewColumnsOf } from '@/components/data-grid';
 import { api, urlOf } from '@/lib/contract-query';
 import { downloadBlob } from '@/utils/download';
 import { request } from '@/utils/request';
@@ -27,7 +34,14 @@ export interface TableExportMenuProps {
   canExport: boolean;
 }
 
-type ServerExportKind = 'filtered' | 'table' | 'background';
+type ServerExportKind = 'filtered' | 'table' | 'background' | 'background-table';
+
+function csvColumnsOf(columns: ReadonlyArray<DataGridColumn>): DbAdminCsvColumn[] {
+  return columns.map((column) => ({
+    name: column.name,
+    dataType: column.dataType ?? 'text',
+  }));
+}
 
 /** 构造已加载全量行的合成选区快照（仅可见列） */
 export function buildLoadedRowsSnapshot(rowCount: number, columnCount: number): SelectionSnapshot {
@@ -66,14 +80,10 @@ export function sanitizeSelectionSnapshot(
 export function buildLoadedRowsCsv(
   rows: ReadonlyArray<Record<string, unknown>>,
   columns: ReadonlyArray<DataGridColumn>,
+  mode: DbAdminCsvMode = 'excel',
 ): string {
   if (rows.length === 0 || columns.length === 0) return '';
-  const snapshot = buildLoadedRowsSnapshot(rows.length, columns.length);
-  return snapshotToCsv({
-    snapshot,
-    rows: rows as Array<Record<string, unknown>>,
-    columns: columns as DataGridColumn[],
-  });
+  return encodeDbAdminCsv(csvColumnsOf(columns), rows, mode);
 }
 
 /** 选区 → CSV 文本；自动裁剪越界单元格（如未提交的新增草稿行）；无有效选区返回空串 */
@@ -81,14 +91,26 @@ export function buildSelectionCsv(
   snapshot: SelectionSnapshot,
   rows: ReadonlyArray<Record<string, unknown>>,
   columns: ReadonlyArray<DataGridColumn>,
+  mode: DbAdminCsvMode = 'excel',
 ): string {
   const safe = sanitizeSelectionSnapshot(snapshot, rows.length, columns.length);
   if (safe.cellCount === 0) return '';
-  return snapshotToCsv({
-    snapshot: safe,
-    rows: rows as Array<Record<string, unknown>>,
-    columns: columns as DataGridColumn[],
+  const selectionColumns = (safe.matrix[0] ?? []).map((pos) => {
+    const column = columns[pos.col]!;
+    return { name: column.name, dataType: column.dataType ?? 'text' };
   });
+  if (selectionColumns.length === 0) return '';
+  const selectedRows = safe.matrix.map((line) => {
+    const record: Record<string, unknown> = {};
+    line.forEach((pos, index) => {
+      const target = selectionColumns[index];
+      const sourceColumn = columns[pos.col];
+      if (!target || !sourceColumn) return;
+      record[target.name] = rows[pos.row]?.[sourceColumn.name];
+    });
+    return record;
+  });
+  return encodeDbAdminCsv(selectionColumns, selectedRows, mode);
 }
 
 /** 已加载行中是否存在被截断的长字段预览（客户端导出无法还原完整值） */
@@ -142,28 +164,44 @@ function MenuOption(props: Readonly<{ title: string; description: string }>) {
   );
 }
 
-/** 表数据导出面板：明确区分服务端全部筛选结果 / 整表 / 已加载行 / 选区，且不导出未提交草稿 */
+/** 表数据导出面板：明确区分服务端全部筛选结果 / 整表 / 已加载行 / 选区与两种 CSV 模式，且不导出未提交草稿 */
 export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
   const {
     schema, table, criteria, rows, visibleColumns, getSelection, getSelectionRows, hasMore, hasDrafts, canExport,
   } = props;
   const [busy, setBusy] = useState<ServerExportKind | null>(null);
+  const [csvMode, setCsvMode] = useState<DbAdminCsvMode>('excel');
+  const [open, setOpen] = useState(false);
   const demo = import.meta.env.VITE_DEMO_MODE === 'true';
   const hasLoadedRows = rows.length > 0 && visibleColumns.length > 0;
   const draftNote = ' · 不含未提交草稿';
   const baseName = `${schema}_${table}`;
+  const modeLabel = DB_ADMIN_CSV_MODE_LABELS[csvMode];
+  const modeDescription = DB_ADMIN_CSV_MODE_DESCRIPTIONS[csvMode];
 
-  const exportFiltered = async () => {
+  const downloadServerCsv = (blob: Blob, kind: 'filtered' | 'table', mode: DbAdminCsvMode) => {
+    downloadBlob(blob, `${baseName}_${kind}_${mode}_${Date.now()}.csv`);
+    const label = DB_ADMIN_CSV_MODE_LABELS[mode];
+    Toast.success(kind === 'filtered'
+      ? `已导出当前筛选条件下的全部结果（${label}）`
+      : `已导出整表（${label}）`);
+  };
+
+  const exportBrowseCsv = async (
+    kind: 'filtered' | 'table',
+    body: Record<string, unknown>,
+  ) => {
     if (!canExport || busy) return;
-    setBusy('filtered');
+    setOpen(false);
+    setBusy(kind);
+    const mode = csvMode;
     try {
       const url = urlOf(dbAdminContract.exportBrowseCsv, { params: { schema, name: table } });
       const blob = await request.getBlob(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(criteria),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       if (!blob) return;
-      downloadBlob(blob, `${baseName}_filtered_${Date.now()}.csv`);
-      Toast.success('已导出当前筛选条件下的全部结果 CSV');
+      downloadServerCsv(blob, kind, mode);
     } catch (reason) {
       Toast.error(`导出失败：${errorMessage(reason)}`);
     } finally {
@@ -171,32 +209,22 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
     }
   };
 
-  const exportWholeTable = async () => {
-    if (!canExport || busy) return;
-    setBusy('table');
-    try {
-      const blob = await request.getBlob(dbAdminTableExportCsvUrl(schema, table));
-      if (!blob) return;
-      downloadBlob(blob, `${baseName}_${Date.now()}.csv`);
-      Toast.success('已导出整表 CSV');
-    } catch (reason) {
-      Toast.error(`导出失败：${errorMessage(reason)}`);
-    } finally {
-      setBusy(null);
-    }
-  };
+  const exportFiltered = () => exportBrowseCsv('filtered', { ...criteria, mode: csvMode });
 
-  const exportInBackground = async () => {
+  const exportWholeTable = () => exportBrowseCsv('table', { mode: csvMode });
+
+  const exportInBackground = async (scope: 'filtered' | 'table') => {
     if (!canExport || busy) return;
-    setBusy('background');
+    setOpen(false);
+    setBusy(scope === 'table' ? 'background-table' : 'background');
     try {
       const result = await api(exportJobContract.create, {
         body: {
-          entity: 'ops.db-admin-table', format: 'csv', executionMode: 'async',
-          query: { schema, name: table, criteria },
+          entity: 'ops.db-admin-table', format: 'xlsx', executionMode: 'async',
+          query: { schema, name: table, criteria: scope === 'table' ? {} : criteria },
         },
       });
-      Toast.success(`导出任务 #${result.job.id} 已提交，请在导出中心查看`);
+      Toast.success(`后台导出任务 #${result.job.id} 已提交（Excel），请在导出中心查看`);
     } finally {
       setBusy(null);
     }
@@ -211,13 +239,14 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
       Toast.warning('已加载行含长字段预览，请使用「导出全部筛选结果」获取完整值');
       return;
     }
-    const csv = buildLoadedRowsCsv(rows, visibleColumns);
+    const csv = buildLoadedRowsCsv(rows, visibleColumns, csvMode);
     if (!csv) {
       Toast.warning('当前没有可导出的已加载行');
       return;
     }
-    downloadClientCsv(csv, `${baseName}_loaded_${Date.now()}.csv`);
-    Toast.success(`已导出已加载行 CSV（${rows.length} 行）`);
+    setOpen(false);
+    downloadClientCsv(csv, `${baseName}_loaded_${csvMode}_${Date.now()}.csv`);
+    Toast.success(`已导出已加载行（${modeLabel}，${rows.length} 行）`);
   };
 
   const exportSelection = () => {
@@ -231,13 +260,14 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
       Toast.warning('选区含长字段预览，请使用「导出全部筛选结果」获取完整值');
       return;
     }
-    const csv = buildSelectionCsv(snapshot, selectedRows, visibleColumns);
+    const csv = buildSelectionCsv(snapshot, selectedRows, visibleColumns, csvMode);
     if (!csv) {
       Toast.warning('请先选择要导出的单元格或行');
       return;
     }
-    downloadClientCsv(csv, `${baseName}_selection_${Date.now()}.csv`);
-    Toast.success('已导出选区 CSV');
+    setOpen(false);
+    downloadClientCsv(csv, `${baseName}_selection_${csvMode}_${Date.now()}.csv`);
+    Toast.success(`已导出选区（${modeLabel}）`);
   };
 
   if (!canExport) {
@@ -252,17 +282,40 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
   return (
     <Dropdown
       trigger="click"
-      clickToHide
       position="bottomRight"
+      visible={open}
+      onVisibleChange={setOpen}
       render={(
         <Dropdown.Menu>
+          <div
+            style={{ padding: '6px 12px 8px', maxWidth: 380, whiteSpace: 'normal' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Text strong size="small">CSV 导出模式</Text>
+            <RadioGroup
+              type="button"
+              buttonSize="small"
+              value={csvMode}
+              disabled={selectionBusy}
+              onChange={(event) => setCsvMode(event.target.value as DbAdminCsvMode)}
+              style={{ marginTop: 6 }}
+            >
+              {DB_ADMIN_CSV_MODES.map((mode) => (
+                <Radio key={mode} value={mode}>{DB_ADMIN_CSV_MODE_LABELS[mode]}</Radio>
+              ))}
+            </RadioGroup>
+            <div style={{ marginTop: 6 }}>
+              <Text size="small" type="tertiary">{modeDescription}</Text>
+            </div>
+          </div>
+          <Dropdown.Divider />
           <Dropdown.Item
             disabled={selectionBusy}
             onClick={() => { void exportFiltered(); }}
           >
             <MenuOption
-              title="导出全部筛选结果（CSV）"
-              description={`服务端导出 · 当前筛选 / 排序 / 搜索 / WHERE 全部匹配行 · 不受分页与已加载行数限制${draftNote}`}
+              title={`导出全部筛选结果（${modeLabel}）`}
+              description={`服务端流式导出 · 当前筛选 / 排序 / 搜索 / WHERE 全部匹配行 · 不受分页与已加载行数限制 · ${modeDescription}${draftNote}`}
             />
           </Dropdown.Item>
           <Dropdown.Item
@@ -270,21 +323,40 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
             onClick={() => { void exportWholeTable(); }}
           >
             <MenuOption
-              title="导出整表（CSV）"
-              description={`服务端导出 · 忽略当前筛选与分页 · 整张表全部数据${draftNote}`}
+              title={`导出整表（${modeLabel}）`}
+              description={`服务端流式导出 · 与全部筛选共用 POST 路由，无条件即整表 · 忽略当前筛选与分页 · ${modeDescription}${draftNote}`}
             />
           </Dropdown.Item>
           <Dropdown.Divider />
-          {!demo && <Dropdown.Item disabled={selectionBusy} onClick={() => { void exportInBackground().catch(() => undefined); }}>
-            <MenuOption title="后台导出全部筛选结果（CSV）" description="生成文件后在导出中心下载 · 适用于结果较多的查询" />
-          </Dropdown.Item>}
+          {!demo && (
+            <>
+              <Dropdown.Item
+                disabled={selectionBusy}
+                onClick={() => { void exportInBackground('filtered').catch(() => undefined); }}
+              >
+                <MenuOption
+                  title="后台导出全部筛选结果（Excel）"
+                  description="导出中心生成 XLSX · 办公防公式 · 后台仅支持 Excel，不提供可回导 CSV；需要可回导请使用上方直接流式导出"
+                />
+              </Dropdown.Item>
+              <Dropdown.Item
+                disabled={selectionBusy}
+                onClick={() => { void exportInBackground('table').catch(() => undefined); }}
+              >
+                <MenuOption
+                  title="后台导出整表（Excel）"
+                  description="导出中心生成 XLSX · 忽略当前筛选与分页 · 后台仅支持 Excel，不提供可回导 CSV；需要可回导请使用上方直接流式导出"
+                />
+              </Dropdown.Item>
+            </>
+          )}
           <Dropdown.Item
             disabled={selectionBusy || !hasLoadedRows}
             onClick={exportLoadedRows}
           >
             <MenuOption
-              title={`导出已加载行（CSV · ${rows.length} 行）`}
-              description={`浏览器端导出 · 仅当前已加载 ${rows.length} 行可见列${hasMore ? ' · 还有更多行未加载' : ''} · 含长字段预览时请用服务端导出${draftNote}`}
+              title={`导出已加载行（${modeLabel} · ${rows.length} 行）`}
+              description={`浏览器端导出 · 仅当前已加载 ${rows.length} 行可见列${hasMore ? ' · 还有更多行未加载' : ''} · ${modeDescription} · 含长字段预览时请用服务端导出${draftNote}`}
             />
           </Dropdown.Item>
           <Dropdown.Item
@@ -292,8 +364,8 @@ export function TableExportMenu(props: Readonly<TableExportMenuProps>) {
             onClick={exportSelection}
           >
             <MenuOption
-              title="导出选区（CSV）"
-              description={`浏览器端导出 · 仅当前选中的单元格 / 行（按可见列）${draftNote}`}
+              title={`导出选区（${modeLabel}）`}
+              description={`浏览器端导出 · 仅当前选中的单元格 / 行（按可见列） · ${modeDescription}${draftNote}`}
             />
           </Dropdown.Item>
           {hasDrafts && (

@@ -1,3 +1,4 @@
+import { parseDbAdminCsv, type DbAdminImportCsvMode } from '@zenith/shared/ops';
 import { columnValueKind, formatPgArrayLiteral } from './column-value';
 
 /** 映射到该值时表示不导入该源列 */
@@ -245,97 +246,19 @@ function parseJsonLossless(text: string): unknown {
   return parsed;
 }
 
-/** 轻量 CSV 解析：支持引号包裹、转义双引号、字段内逗号/换行。第一行作为表头。
+/** CSV 解析：支持引号包裹、转义双引号、字段内逗号/换行与 BOM。第一行作为表头。
  *
- * 显式空字段（如 `a,,c` 或 `a,"",c`）解析为 `''`；
- * 短行缺失的尾部字段不写入对象（视为省略输入，交给数据库默认值 / 后续校验），两者不折叠。
+ * 显式区分导入模式（默认 standard 保持外部普通 CSV 语义）：
+ * - standard：空字段（`a,,c` 或 `a,"",c`）均为 `''`；
+ * - reimport：可回导 CSV 中不带引号的空字段为 `null`（NULL），带引号 `""` 为 `''`，
+ *   文本 `NULL` 保持字符串；短行缺失的尾部字段均不写入对象（视为省略输入）。
  * 所有字段保持原始字符串，数字精度不经过 JS Number。
  */
-export function parseCsv(text: string): { headers: string[]; rows: Array<Record<string, string | undefined>> } {
-  const input = text.replace(/^\uFEFF/, '');
-  const records: string[][] = [];
-  let record: string[] = [];
-  let field = '';
-  let inQuotes = false;
-  let recordHasContent = false;
-  let i = 0;
-
-  const pushField = () => {
-    record.push(field);
-    field = '';
-  };
-  const finishRecord = () => {
-    if (recordHasContent || record.length > 0 || field.length > 0) {
-      pushField();
-      records.push(record);
-    }
-    record = [];
-    field = '';
-    inQuotes = false;
-    recordHasContent = false;
-  };
-
-  while (i < input.length) {
-    const ch = input[i]!;
-    if (inQuotes) {
-      if (ch === '"') {
-        if (input[i + 1] === '"') {
-          field += '"';
-          i += 2;
-          continue;
-        }
-        inQuotes = false;
-        i += 1;
-        continue;
-      }
-      field += ch;
-      i += 1;
-      continue;
-    }
-    if (ch === '"') {
-      inQuotes = true;
-      recordHasContent = true;
-      i += 1;
-      continue;
-    }
-    if (ch === ',') {
-      pushField();
-      recordHasContent = true;
-      i += 1;
-      continue;
-    }
-    if (ch === '\r') {
-      if (input[i + 1] === '\n') i += 1;
-      finishRecord();
-      i += 1;
-      continue;
-    }
-    if (ch === '\n') {
-      finishRecord();
-      i += 1;
-      continue;
-    }
-    field += ch;
-    recordHasContent = true;
-    i += 1;
-  }
-
-  if (inQuotes) throw new Error('CSV 解析失败：存在未闭合的引号');
-  if (recordHasContent || record.length > 0 || field.length > 0) {
-    pushField();
-    records.push(record);
-  }
-
-  if (records.length === 0) return { headers: [], rows: [] };
-  const headers = records[0]!.map((header) => header.trim());
-  const rows = records.slice(1).map((line) => {
-    const row: Record<string, string | undefined> = {};
-    headers.forEach((header, index) => {
-      if (index < line.length) row[header] = line[index];
-    });
-    return row;
-  });
-  return { headers, rows };
+export function parseCsv(
+  text: string,
+  mode: DbAdminImportCsvMode = 'standard',
+): { headers: string[]; rows: Array<Record<string, string | null | undefined>> } {
+  return parseDbAdminCsv(text, mode);
 }
 
 /** 解析 JSON：接受对象数组，或 { list: [...] } 包裹；数字与嵌套 JSON 无损保留 */

@@ -230,6 +230,27 @@ export function stateDiscardMutation(state: EditorState, target: DataGridDiscard
   return state;
 }
 
+export function stateResolveDraftCell(
+  state: EditorState, pkColumns: string[], pk: Row, column: string, current: unknown, keepDraft: boolean,
+): EditorState {
+  const key = pkKeyOf(pk, pkColumns);
+  const entry = state.pending.get(key);
+  if (!entry?.changes.has(column) || state.deletedRows.has(key)) return state;
+
+  const changes = new Map(entry.changes);
+  const originals = new Map(entry.originals);
+  if (keepDraft && !valuesEqual(changes.get(column), current)) {
+    originals.set(column, current);
+  } else {
+    changes.delete(column);
+    originals.delete(column);
+  }
+  const pending = new Map(state.pending);
+  if (changes.size) pending.set(key, { pk: entry.pk, changes, originals });
+  else pending.delete(key);
+  return { ...state, pending };
+}
+
 /** 纯函数：批量暂存多格（单次状态迁移，合并为一个 undo 快照） */
 export function stateStageCellsBatch(
   state: EditorState,
@@ -319,6 +340,10 @@ export function useGridEditor(options: UseGridEditorOptions) {
     commit(stateDiscardMutation(stateRef.current, target, pkColumnsRef.current));
   }, [commit]);
 
+  const resolveDraftCell = useCallback((pk: Row, column: string, current: unknown, keepDraft: boolean) => {
+    commit(stateResolveDraftCell(stateRef.current, pkColumnsRef.current, pk, column, current, keepDraft));
+  }, [commit]);
+
   const undo = useCallback((): boolean => {
     const prev = undoStackRef.current.pop();
     if (!prev) return false;
@@ -395,6 +420,7 @@ export function useGridEditor(options: UseGridEditorOptions) {
     updateNewRowCell,
     removeNewRows,
     discardMutation,
+    resolveDraftCell,
     undo,
     redo,
     discardAll,

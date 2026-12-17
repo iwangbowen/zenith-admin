@@ -14,12 +14,14 @@
  */
 import { sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
+import { encodeDbAdminCsvCell } from '@zenith/shared/ops';
 import { db, pgClient } from '../../db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import logger from '../../lib/logger';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
 import { QUERY_TIMEOUT, assertIdent, assertWritableTableName, getTableStructure, quoteIdent, type QueryResult, type TableStructure } from './schema-browse';
-import { buildQueryResult, csvEscape, recordHistory, runReadOnly, serializeCell, serializeRow } from './history';
+import { buildQueryResult, csvEscape, recordHistory, runReadOnly, serializeCell } from './history';
+import { consoleCsvColumnType, consoleQueryParsers, createConsoleJsonRowSerializer, readConsoleColumns } from './console-values';
 
 /** 运行中查询的 backend pid 注册表：queryId -> pid，用于取消 */
 const runningQueries = new Map<string, number>();
@@ -115,11 +117,11 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
   };
 
   try {
-    result = await db.transaction(async (tx) => {
-      await applyReadonlyTransactionGuards((s) => tx.execute(sql.raw(s)), { timeout: QUERY_TIMEOUT, idleTimeout: true });
+    result = await pgClient.begin(async (tx) => {
+      await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
       // 记录当前事务连接的 backend pid，用于取消
       if (queryId) {
-        const pidRows = await tx.execute(sql`SELECT pg_backend_pid() AS pid`);
+        const pidRows = await tx.unsafe('SELECT pg_backend_pid() AS pid');
         const pid = Number((pidRows as unknown as Array<{ pid: number }>)[0]?.pid);
         if (pid) runningQueries.set(queryId, pid);
       }
@@ -127,8 +129,8 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
       if (wantPagination) {
         const offset = (page! - 1) * pageSize!;
         const [listRows, countRows] = await Promise.all([
-          tx.execute(sql.raw(`SELECT * FROM (${trimmed}) AS _sub LIMIT ${pageSize} OFFSET ${offset}`)),
-          tx.execute(sql.raw(`SELECT count(*)::bigint AS c FROM (${trimmed}) AS _sub`)),
+          tx.unsafe(`SELECT * FROM (${trimmed}) AS _sub LIMIT ${pageSize} OFFSET ${offset}`).parsers(consoleQueryParsers),
+          tx.unsafe(`SELECT count(*)::bigint AS c FROM (${trimmed}) AS _sub`),
         ]);
         const total = Number((countRows as unknown as Array<{ c: string | number }>)[0]?.c ?? 0);
         const built = buildQueryResult(listRows);
@@ -143,7 +145,7 @@ export async function executeReadonlyQuery(sqlText: string, options: QueryOption
         };
       }
 
-      const rows = await tx.execute(sql.raw(trimmed));
+      const rows = await tx.unsafe(trimmed).parsers(consoleQueryParsers);
       return buildQueryResult(rows);
     });
     await resolveOidTypeNames(result.columns);
@@ -222,20 +224,22 @@ export async function exportQueryCsv(sqlText: string): Promise<ReadableStream<Ui
     async start(controller) {
       let headersWritten = false;
       let headerKeys: string[] = [];
+      const numericTypes = new Map<string, 'numeric' | undefined>();
       try {
         await pgClient.begin(async (tx) => {
           await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
-          const cursor = tx.unsafe(trimmed).cursor(BATCH_SIZE);
+          const cursor = tx.unsafe(trimmed).parsers(consoleQueryParsers).cursor(BATCH_SIZE);
           for await (const rows of cursor) {
             if (!Array.isArray(rows) || rows.length === 0) continue;
             if (!headersWritten) {
               headerKeys = Object.keys(rows[0] as Record<string, unknown>);
+              for (const { name, oid } of readConsoleColumns(rows)) numericTypes.set(name, consoleCsvColumnType(oid));
               controller.enqueue(encoder.encode('\uFEFF' + headerKeys.map(csvEscape).join(',') + '\n'));
               headersWritten = true;
             }
             const chunk: string[] = [];
             for (const row of rows as Array<Record<string, unknown>>) {
-              chunk.push(headerKeys.map((h) => csvEscape(serializeCell(row[h]))).join(','));
+              chunk.push(headerKeys.map((h) => encodeDbAdminCsvCell(serializeCell(row[h]), numericTypes.get(h), 'excel')).join(','));
             }
             controller.enqueue(encoder.encode(chunk.join('\n') + '\n'));
           }
@@ -265,16 +269,18 @@ export async function exportQueryJson(sqlText: string): Promise<ReadableStream<U
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       let first = true;
+      let serializeRowJson: ((row: Record<string, unknown>) => string) | null = null;
       try {
         controller.enqueue(encoder.encode('['));
         await pgClient.begin(async (tx) => {
           await applyReadonlyTransactionGuards((s) => tx.unsafe(s), { timeout: QUERY_TIMEOUT, idleTimeout: true });
-          const cursor = tx.unsafe(trimmed).cursor(BATCH_SIZE);
+          const cursor = tx.unsafe(trimmed).parsers(consoleQueryParsers).cursor(BATCH_SIZE);
           for await (const rows of cursor) {
             if (!Array.isArray(rows) || rows.length === 0) continue;
+            serializeRowJson ??= createConsoleJsonRowSerializer(readConsoleColumns(rows));
             const chunk: string[] = [];
             for (const row of rows as Array<Record<string, unknown>>) {
-              chunk.push(JSON.stringify(serializeRow(row)));
+              chunk.push(serializeRowJson(row));
             }
             controller.enqueue(encoder.encode((first ? '' : ',') + chunk.join(',')));
             first = false;

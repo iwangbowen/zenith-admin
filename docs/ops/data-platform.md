@@ -36,10 +36,11 @@
 - **时区**：SQL 控制台、数据浏览 / 编辑 / 导入与 psql 终端以 `APP_TIME_ZONE` 为会话时区，时间按业务时区显示，未带偏移的时间输入按业务时区解释。
 - **表浏览与行编辑**支持在「数据」页签切换无限滚动和分页查看。表工作台保留各打开表的条件和浏览位置，外键可按完整键值追踪关联记录。结构接口返回列 `identity` / `generated` 元数据以标记只读列。行编辑支持暂存后批量保存，`POST /batch-mutate` 在单个事务中校验原值（`originals`）与删除版本（`version`）后提交插入、更新和删除，`POST /batch-preview` 预览将执行的 SQL，`POST /truncate` 用于截断表；单行插入 / 更新 / 删除接口复用同一套校验与事务语义。
 - **筛选表数据**通过 `POST /tables/{schema}/{name}/browse` 按 PostgreSQL 列类型比较，支持同列多条件、AND / OR、IN、区间和多列排序。有主键时用其作为同值的排序依据。数据库侧搜索作用于整张表，「在已加载行中查找」用于定位当前网格中的值。SQL 查询权限允许应用高级 WHERE，并通过 `POST /tables/{schema}/{name}/browse-sql` 把当前条件打开到 SQL 控制台。应用失败时保留编辑内容和上一次结果。
-- **SQL 查询台**执行只读 SQL（分页返回），支持 `POST /query/cancel` 取消查询、`POST /explain` 查看执行计划，以及查询历史和收藏。导出使用最近成功执行的 SQL，界面显示当前结果与导出范围。
+- **SQL 查询台**执行只读 SQL（分页返回），支持 `POST /query/cancel` 取消查询、`POST /explain` 查看执行计划，以及查询历史和收藏。导出使用最近成功执行的 SQL，界面显示当前结果与导出范围。结果和导出保留 PostgreSQL 精确数字、JSON 数字字面量与微秒时间。JSON 文件中的 SQL NULL 与 JSON `null` 均按 JSON 规范输出 `null`。
 - **psql 终端**：SQL 控制台标签栏可新建「数据库终端」，经 Web 终端基建（`/api/ws/terminal?shell=db-psql`，读写为 `db-psql:rw`）在服务端启动 psql 会话；连接参数由服务端从 `DATABASE_URL` 构造、凭据经环境变量注入 PTY，不下发前端。只读模式以 `PGOPTIONS` 设置 `default_transaction_read_only=on` 并切换到 `zenith_readonly` 角色（防误操作默认值，非权限边界——会话内可 `RESET ROLE`），真正的权限边界是 `system:terminal:execute` + `system:db-admin:terminal`。会话以 `kind='db'` 落库，复用终端会话的录制审计、断线重连、配额与管理员旁观 / 接管。`GET /terminal-availability` 探测服务端 psql 客户端（可用 `PSQL_PATH` 环境变量指定路径）；Demo 模式不可用。
 - **大表浏览**每批探测下一页，精确计数由用户发起。具有主键且排序列支持游标时，无限滚动保留 PostgreSQL 排序精度，其他表或排序使用偏移量；分页查看支持指定页码和每页行数。主键表的长字段先返回最多 1024 字符，打开详情时根据主键和行版本补取完整值；检索和服务端导出使用数据库原值。
-- **导入导出**。表数据导出支持选区、已加载行、全部筛选结果及整表。服务端从浏览条件生成流式 CSV，长字段使用完整值，待保存草稿不参与导出。后台导出经导出中心生成文件，受导出中心行数及字节上限约束。CSV / JSON 导入支持字段映射和只读预检。小批量默认整批提交，较大批量交给任务中心，选择跳过重复键时按块提交并保留行级明细。预检展示源行号、字段和错误，外键、CHECK、触发器和并发导致的变化以正式写入结果为准。
+- **并发冲突处理**。写入返回冲突时整批回滚。审阅页按主键重新读取冲突字段，显示编辑时原值、当前库值和草稿，可逐字段采用库值或保留草稿后重新审阅。已删除的原记录需撤销草稿，删除遇到版本变化需重新确认最新记录。超长当前值以节选展示，需从详情重新编辑。
+- **导入导出**。表数据导出支持选区、已加载行、全部筛选结果及整表。可回导 CSV 保留原值，不带引号的空字段表示 SQL NULL，`""` 表示空串。导入此类文件时选择「可回导 CSV」，在办公软件打开文件时使用「Excel 安全 CSV」。服务端流式导出使用完整值并排除草稿。后台经导出中心生成 XLSX，受导出中心行数及字节上限约束。CSV / JSON 导入支持字段映射和只读预检。小批量默认整批提交，较大批量交给任务中心，选择跳过重复键时按块提交并保留行级明细。外键、CHECK、触发器和并发导致的变化以正式写入结果为准。
 - **ER 图**：`GET /er-diagram` 返回所有外键关系，`GET /er-schema` 返回表、列与外键完整模式。
 - **健康与维护**：`GET /index-health` 索引健康；`GET /maintenance/tables` 表维护统计；`POST .../maintenance` 执行 VACUUM / ANALYZE / REINDEX；`POST .../refresh` 刷新物化视图。
 - **活动连接**：`GET /activity` 查看 `pg_stat_activity` 活动连接，`POST /activity/{pid}/cancel` 取消查询，`POST /activity/{pid}/terminate` 终止连接。

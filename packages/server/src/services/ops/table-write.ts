@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
-import type { DbAdminBatchMutateInput, DbAdminRow } from '@zenith/shared/ops';
+import type { DbAdminBatchMutateInput, DbAdminMutationConflict, DbAdminRow } from '@zenith/shared/ops';
 import type { DbTransaction } from '../../db/types';
 import { withAppTimeZoneSession } from '../../lib/db-readonly-role';
 import { getPgErrorCode } from '../../lib/db-errors';
@@ -29,6 +29,7 @@ interface Change {
   pk: DbAdminRow | null;
   values: ColumnValue[];
   condition?: SQL;
+  rowCheck?: { target: SQL; originals: Array<{ column: string; matches: SQL }> };
 }
 
 class PreviewDialect extends PgDialect {
@@ -180,25 +181,28 @@ async function prepareChanges(schema: string, name: string, input: DbAdminBatchM
   for (const [index, update] of (input.updates ?? []).entries()) {
     const values = writableValues(update.changes, columns, 'update');
     if (!values.length) throw new HTTPException(400, { message: '更新至少需要一个字段' });
-    const conditions = locate(update.pk);
-    for (const { column } of values) {
+    const target = joinedConditions(locate(update.pk));
+    const originals = values.map(({ column }) => {
       if (!Object.hasOwn(update.originals, column.name)) {
         throw new HTTPException(400, { message: `缺少字段 ${column.name} 的原值，请刷新后编辑` });
       }
       const original = bindValue(columnValue(column, update.originals[column.name]));
-      conditions.push(sql`${sql.identifier(column.name)}::text IS NOT DISTINCT FROM (${original})::text`);
-    }
-    const condition = joinedConditions(conditions);
+      return { column: column.name, matches: sql`${sql.identifier(column.name)}::text IS NOT DISTINCT FROM (${original})::text` };
+    });
+    const condition = joinedConditions([target, ...originals.map(({ matches }) => matches)]);
     const sets = sql.join(values.map((value) => sql`${sql.identifier(value.column.name)} = ${bindValue(value)}`), sql`, `);
     changes.push({
       operation: 'update', label: `第 ${index + 1} 条修改`, pk: update.pk, values, condition,
+      rowCheck: { target, originals },
       statement: sql`UPDATE ${table} SET ${sets} WHERE ${condition}`,
     });
   }
   for (const [index, deletion] of (input.deletes ?? []).entries()) {
-    const condition = joinedConditions([...locate(deletion.pk), sql`(${rowVersionExpression}) = ${deletion.version}`]);
+    const target = joinedConditions(locate(deletion.pk));
+    const condition = joinedConditions([target, sql`(${rowVersionExpression}) = ${deletion.version}`]);
     changes.push({
       operation: 'delete', label: `第 ${index + 1} 条删除`, pk: deletion.pk, values: [], condition,
+      rowCheck: { target, originals: [] },
       statement: sql`DELETE FROM ${table} WHERE ${condition}`,
     });
   }
@@ -222,10 +226,54 @@ export async function setWriteLimits(tx: DbTransaction): Promise<void> {
   await tx.execute(sql`SET LOCAL statement_timeout = '15s'`);
 }
 
-export async function previewBatchTableRows(schema: string, name: string, input: DbAdminBatchMutateInput) {
-  const { changes } = await prepareChanges(schema, name, input);
+async function inspectConflicts(tx: DbTransaction, table: SQL, changes: Change[]) {
+  const conflicts: DbAdminMutationConflict[] = [];
+  const candidates = changes.filter((change) => change.rowCheck && change.condition && change.pk && change.operation !== 'insert');
+  let reportedFields = 0;
+  for (let offset = 0; offset < candidates.length; offset += 10) {
+    const batch = candidates.slice(offset, offset + 10);
+    const queries = batch.map((change, index) => {
+      const fields = change.rowCheck!.originals.map(({ column, matches }) => {
+        const value = sql`${sql.identifier(column)}::text`;
+        return sql`CASE WHEN NOT (${matches}) THEN jsonb_build_object(
+          'column', ${column}::text, 'current', left(${value}, 4096),
+          'truncated', coalesce(length(${value}) > 4096, false)
+        ) END`;
+      });
+      const diff = fields.length
+        ? sql`to_jsonb(array_remove(ARRAY[${sql.join(fields, sql`, `)}], NULL::jsonb))`
+        : sql`'[]'::jsonb`;
+      return sql`SELECT ${index}::int AS position, target.matched, target.fields
+        FROM (SELECT 1) AS item
+        LEFT JOIN LATERAL (
+          SELECT (${change.condition}) AS matched, ${diff} AS fields
+          FROM ${table} WHERE ${change.rowCheck!.target}
+        ) AS target ON true WHERE target.matched IS DISTINCT FROM true`;
+    });
+    const rows = await tx.execute<{ position: number; matched: boolean | null; fields: DbAdminMutationConflict['fields'] | null }>(
+      sql.join(queries, sql` UNION ALL `),
+    );
+    for (const row of rows) {
+      const change = batch[row.position]!;
+      const fields = row.fields ?? [];
+      conflicts.push({
+        operation: change.operation === 'delete' ? 'delete' : 'update',
+        pk: change.pk!,
+        reason: row.matched === null ? 'missing' : 'changed',
+        fields,
+      });
+      reportedFields += fields.length;
+      // Rechecking after resolution reveals the next page of conflicts without growing the response with the whole batch.
+      if (conflicts.length >= 50 || reportedFields >= 100) return conflicts;
+    }
+  }
+  return conflicts;
+}
+
+export async function previewBatchTableRows(schema: string, name: string, input: DbAdminBatchMutateInput & { inspectConflicts?: boolean }) {
+  const { table, changes } = await prepareChanges(schema, name, input);
   const warnings = new Set<string>();
-  await runReadOnly(async (tx) => {
+  const conflicts = await runReadOnly(async (tx) => {
     await tx.execute(sql`SET LOCAL statement_timeout = '10s'`);
     const values = changes.flatMap((change) => change.values);
     for (let offset = 0; offset < values.length; offset += 100) {
@@ -243,10 +291,12 @@ export async function previewBatchTableRows(schema: string, name: string, input:
         writeError(error, '字段类型预检');
       }
     }
+    return input.inspectConflicts ? inspectConflicts(tx, table, changes) : [];
   });
   return {
     sql: changes.map(({ statement }) => renderTableStatement(statement) + ';').join('\n'),
     warnings: [...warnings].slice(0, 50),
+    conflicts,
   };
 }
 

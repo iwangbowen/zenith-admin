@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { parseDbAdminCsv } from '@zenith/shared/ops';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function getIsolatedDatabaseUrl(): string | undefined {
@@ -115,6 +116,36 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
     expect(['left', 'right']).toContain((await browse()).list[0]?.description);
   });
 
+  it('inspects changed and missing draft targets without writing or returning unrelated fields', async () => {
+    await change({ inserts: [{ details: 'null' }, {}, {}] });
+    const initial = await browse();
+    await change({
+      updates: [
+        { pk: { id: '1' }, changes: { details: '{"id":9007199254740993}', note: null }, originals: { details: 'null', note: 'note' } },
+        { pk: { id: '3' }, changes: { note: 'new' }, originals: { note: 'note' } },
+      ],
+      deletes: [{ pk: { id: '2' }, version: initial.rowVersions[1]! }],
+    });
+    const draft = {
+      updates: [
+        { pk: { id: '1' }, changes: { details: '{}', note: 'draft', description: 'mine' }, originals: { details: 'null', note: 'note', description: 'initial' } },
+        { pk: { id: '2' }, changes: { note: 'draft' }, originals: { note: 'note' } },
+      ],
+      deletes: [{ pk: { id: '3' }, version: initial.rowVersions[2]! }],
+    };
+    expect((await write.previewBatchTableRows('public', table, draft)).conflicts).toEqual([]);
+    const preview = await write.previewBatchTableRows('public', table, { ...draft, inspectConflicts: true });
+    expect(preview.conflicts).toEqual(expect.arrayContaining([
+      { operation: 'update', pk: { id: '1' }, reason: 'changed', fields: [
+        { column: 'details', current: '{"id": 9007199254740993}', truncated: false },
+        { column: 'note', current: null, truncated: false },
+      ] },
+      { operation: 'update', pk: { id: '2' }, reason: 'missing', fields: [] },
+      { operation: 'delete', pk: { id: '3' }, reason: 'changed', fields: [] },
+    ]));
+    expect((await browse()).list).toMatchObject([{ id: '1', description: 'initial', note: null }, { id: '3', note: 'new' }]);
+  });
+
   it('rejects unknown, computed and protected columns before executing a change', async () => {
     for (const row of [{ typo: 'x' }, { derived: 'x' }, { id: '9' }, { short_text: 'abcd' }]) {
       await expect(change({ inserts: [row] })).rejects.toMatchObject({ status: 400 });
@@ -187,8 +218,32 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
     const csv = await new Response(file).text();
     expect(csv).toContain(long);
     expect(csv).not.toContain('filtered out');
+    const reimportFile = await read.streamTableBrowseCsv('public', table, criteria, 'reimport');
+    const reimportCsv = await new Response(reimportFile).text();
+    expect(reimportCsv).toContain('description');
+    expect(reimportCsv).toContain(long);
     await change({ updates: [{ pk: { id: '1' }, changes: { note: 'new' }, originals: { note: 'note' } }] });
     await expect(read.getTableCellValue('public', table, cell)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('streams reimportable CSV preserving NULL / empty / text NULL / negative decimals and keeps Excel-safe mode safe', async () => {
+    await change({
+      inserts: [
+        { description: '=1+1', short_text: '', note: null, amount: '-12.340000' },
+        { description: 'NULL', short_text: null, note: 'NULL', amount: '-0.500000' },
+      ],
+    });
+    const reimportCsv = await new Response(await read.streamTableBrowseCsv('public', table, {}, 'reimport')).text();
+    const parsed = parseDbAdminCsv(reimportCsv, 'reimport');
+    const formulaRow = parsed.rows.find((row) => row.description === '=1+1');
+    expect(formulaRow).toMatchObject({ short_text: '', note: null, amount: '-12.340000' });
+    const textNullRow = parsed.rows.find((row) => row.description === 'NULL');
+    expect(textNullRow).toMatchObject({ short_text: null, note: 'NULL', amount: '-0.500000' });
+
+    const excelCsv = await new Response(await read.streamTableBrowseCsv('public', table, {}, 'excel')).text();
+    expect(excelCsv).toContain("'=1+1");
+    expect(excelCsv).toContain('-12.340000');
+    expect(excelCsv).not.toContain("'-12.340000");
   });
 
   it('locates invalid import cells after a failed cast without writing any rows', async () => {

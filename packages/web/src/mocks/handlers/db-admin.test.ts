@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import { dbAdminContract } from '@zenith/shared/ops';
+import { dbAdminContract, parseDbAdminCsv } from '@zenith/shared/ops';
 import { dbAdminHandlers } from './db-admin';
 
 const server = setupServer(...dbAdminHandlers);
@@ -337,5 +337,54 @@ describe('Demo db-admin contract parity', () => {
     });
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({ id: expect.any(Number), name: '单行插入', parent_id: 1, sort: 2, status: 'enabled' });
+  });
+
+  it('exports reimportable and Excel-safe CSV through the same POST route with explicit modes', async () => {
+    const imported = await requestJson(tablePath('import', 'public', 'roles'), {
+      method: 'POST',
+      body: JSON.stringify({
+        rows: [
+          { name: '空串备注', code: 'csv_probe_empty', sort: 1, status: 'enabled', remark: '' },
+          { name: '空值备注', code: 'csv_probe_null', sort: 2, status: 'enabled', remark: null },
+          { name: '文本 NULL', code: 'csv_probe_text_null', sort: -7, status: 'enabled', remark: 'NULL' },
+          { name: '=1+1', code: 'csv_probe_formula', sort: 3, status: 'enabled', remark: '-cmd' },
+        ],
+      }),
+    });
+    expect(imported.status).toBe(200);
+    const exportUrl = url(tablePath('browse-export.csv', 'public', 'roles'));
+    const postCsv = async (body: Record<string, unknown>): Promise<string> => {
+      const response = await fetch(exportUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(200);
+      return response.text();
+    };
+
+    const reimportCsv = await postCsv({ mode: 'reimport' });
+    const reimportRows = parseDbAdminCsv(reimportCsv, 'reimport').rows;
+    const lineOf = (code: string) => reimportCsv.split('\n').find((line) => line.includes(code)) ?? '';
+    expect(lineOf('csv_probe_empty')).toContain(',"",');
+    expect(lineOf('csv_probe_null')).toContain(',,');
+    expect(reimportRows.find((row) => row.code === 'csv_probe_empty')?.remark).toBe('');
+    expect(reimportRows.find((row) => row.code === 'csv_probe_null')?.remark).toBeNull();
+    expect(reimportRows.find((row) => row.code === 'csv_probe_text_null')?.remark).toBe('NULL');
+    expect(reimportRows.find((row) => row.code === 'csv_probe_text_null')?.sort).toBe('-7');
+    expect(reimportRows.find((row) => row.code === 'csv_probe_formula')?.name).toBe('=1+1');
+    expect(reimportRows.find((row) => row.code === 'csv_probe_formula')?.remark).toBe('-cmd');
+
+    const excelCsv = await postCsv({ mode: 'excel' });
+    const excelRows = parseDbAdminCsv(excelCsv, 'standard').rows;
+    expect(excelRows.find((row) => row.code === 'csv_probe_formula')?.name).toBe("'=1+1");
+    expect(excelRows.find((row) => row.code === 'csv_probe_formula')?.remark).toBe("'-cmd");
+    expect(excelRows.find((row) => row.code === 'csv_probe_text_null')?.sort).toBe('-7');
+
+    const defaultCsv = await postCsv({ filters: [{ column: 'code', op: 'eq', values: ['csv_probe_formula'] }] });
+    expect(defaultCsv).toContain("'=1+1");
+    const wholeTableCsv = await postCsv({});
+    expect(wholeTableCsv).toContain('csv_probe_empty');
+    expect(wholeTableCsv).toContain('csv_probe_formula');
   });
 });

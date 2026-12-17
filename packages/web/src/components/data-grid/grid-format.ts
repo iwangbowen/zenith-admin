@@ -42,6 +42,11 @@ export function isNumericKind(kind: CellKind): boolean {
   return kind === 'int' || kind === 'number';
 }
 
+export function columnDisplayKind(column?: { dataType?: string; preserveDateTimeText?: boolean }): CellKind {
+  const kind = columnKind(column?.dataType);
+  return kind === 'datetime' && column?.preserveDateTimeText ? 'text' : kind;
+}
+
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
 
 const TYPE_SHORT_NAMES: Record<string, string> = {

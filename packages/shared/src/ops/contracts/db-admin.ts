@@ -29,6 +29,7 @@ import {
   dbAdminImportPreviewResultSchema, dbAdminImportPreviewSchema,
   dbAdminImportTaskResultSchema, dbAdminImportTaskSchema,
 } from '../db-admin-import';
+import { DB_ADMIN_CSV_MODES } from '../db-admin-csv';
 
 // ─── 实体：表 / 结构 ─────────────────────────────────────────────────────────
 
@@ -178,9 +179,23 @@ export const dbAdminBatchMutateResultSchema = z.object({
 
 export type DbAdminBatchMutateResult = z.infer<typeof dbAdminBatchMutateResultSchema>;
 
+const dbAdminMutationConflictSchema = z.object({
+  operation: z.enum(['update', 'delete']),
+  pk: dbAdminRowSchema,
+  reason: z.enum(['missing', 'changed']),
+  fields: z.array(z.object({
+    column: z.string(),
+    current: z.string().nullable(),
+    truncated: z.boolean(),
+  })),
+});
+
+export type DbAdminMutationConflict = z.infer<typeof dbAdminMutationConflictSchema>;
+
 export const dbAdminBatchPreviewSchema = z.object({
   sql: z.string(),
   warnings: z.array(z.string()),
+  conflicts: z.array(dbAdminMutationConflictSchema),
 }).meta({ id: 'DbAdminBatchPreview' });
 
 export const dbAdminExplainResultSchema = z.object({
@@ -467,6 +482,12 @@ export type DbAdminBrowseRule = z.infer<typeof dbAdminBrowseRuleSchema>;
 export type DbAdminBrowseSort = z.infer<typeof dbAdminBrowseSortSchema>;
 export type DbAdminBrowseCriteria = z.infer<typeof dbAdminBrowseCriteriaSchema>;
 
+const dbAdminExportCsvBodySchema = dbAdminBrowseCriteriaSchema.extend({
+  mode: z.enum(DB_ADMIN_CSV_MODES).default('excel').meta({
+    description: 'excel=Excel 安全 CSV（默认，办公防公式）；reimport=可回导 PostgreSQL CSV（区分 NULL / 空串并保留原始文本）',
+  }),
+});
+
 export const dbAdminBrowsePageSchema = dbAdminBrowseCriteriaSchema.extend({
   page: z.int().positive().default(1),
   pageSize: z.int().positive().max(200).default(20),
@@ -508,13 +529,13 @@ export const dbAdminContract = defineContract('/api/db-admin', {
   tableBrowse: op.post('/tables/{schema}/{name}/browse', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminBrowsePageSchema, response: dbAdminBrowseRowsSchema, summary: '按结构化条件浏览表数据' }),
   countTableBrowse: op.post('/tables/{schema}/{name}/browse-count', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, response: z.object({ total: z.number() }), summary: '精确统计当前表筛选结果' }),
   getTableCell: op.post('/tables/{schema}/{name}/cell', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminCellInputSchema, response: z.object({ value: z.unknown() }), summary: '读取完整单元格值' }),
-  exportBrowseCsv: op.post('/tables/{schema}/{name}/browse-export.csv', { access: { permission: 'system:db-admin:export' }, audit: { description: '导出表筛选结果', recordBody: false }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, kind: 'csv', summary: '导出全部筛选结果 CSV' }),
+  exportBrowseCsv: op.post('/tables/{schema}/{name}/browse-export.csv', { access: { permission: 'system:db-admin:export' }, audit: { description: '导出表筛选结果', recordBody: false }, params: dbAdminTableParam, body: dbAdminExportCsvBodySchema, kind: 'csv', summary: '导出全部筛选结果 CSV（Excel 安全 / 可回导）' }),
   tableBrowseSql: op.post('/tables/{schema}/{name}/browse-sql', { access: { permission: 'system:db-admin:query' }, audit: { description: '生成表数据查询语句', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, response: z.object({ sql: z.string() }), summary: '从表数据筛选生成查询语句' }),
   insertRow: op.post('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '插入表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminInsertRowSchema, response: dbAdminRowSchema, summary: '插入行' }),
   updateRow: op.patch('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '更新表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminUpdateRowSchema, response: dbAdminRowSchema, summary: '更新行' }),
   deleteRow: op.delete('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '删除表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminDeleteRowSchema, summary: '删除行' }),
   batchMutate: op.post('/tables/{schema}/{name}/batch-mutate', { access: { permission: 'system:db-admin:write' }, audit: { description: '批量变更表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchMutateResultSchema, summary: '批量变更行（事务：插入 / 更新 / 删除）' }),
-  previewBatchMutate: op.post('/tables/{schema}/{name}/batch-preview', { access: { permission: 'system:db-admin:write' }, audit: { description: '预览数据库变更', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchPreviewSchema, summary: '预览批量变更 SQL' }),
+  previewBatchMutate: op.post('/tables/{schema}/{name}/batch-preview', { access: { permission: 'system:db-admin:write' }, audit: { description: '预览数据库变更', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema.extend({ inspectConflicts: z.boolean().optional() }), response: dbAdminBatchPreviewSchema, summary: '预览批量变更 SQL' }),
   importRows: op.post('/tables/{schema}/{name}/import', { access: { permission: 'system:db-admin:write' }, audit: { description: '批量导入表数据', recordBody: false }, params: dbAdminTableParam, body: dbAdminImportRowsSchema, response: dbAdminImportResultSchema, summary: '批量导入数据（CSV / JSON）' }),
   previewImportRows: op.post('/tables/{schema}/{name}/import-preview', { access: { permission: 'system:db-admin:write' }, params: dbAdminTableParam, body: dbAdminImportPreviewSchema, response: dbAdminImportPreviewResultSchema, summary: '预检表数据导入' }),
   submitImportRows: op.post('/tables/{schema}/{name}/import-task', { access: { permission: 'system:db-admin:write' }, audit: { description: '提交表数据导入任务', recordBody: false }, params: dbAdminTableParam, body: dbAdminImportTaskSchema, response: dbAdminImportTaskResultSchema, summary: '提交表数据导入任务' }),

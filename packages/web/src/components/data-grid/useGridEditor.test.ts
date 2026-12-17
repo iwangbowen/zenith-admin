@@ -12,6 +12,7 @@ import {
   stateAddNewRow,
   stateDiscardMutation,
   stateRemoveNewRows,
+  stateResolveDraftCell,
   stateStageCell,
   stateStageCellsBatch,
   stateToggleDeleteRows,
@@ -27,6 +28,21 @@ const row2 = { id: 2, name: 'Bob', age: 25 };
 function fresh(): EditorState {
   return { pending: new Map(), newRows: [], deletedRows: new Map() };
 }
+
+it('resolves a conflicting cell by primary key without touching other draft fields', () => {
+  const draft = stateStageCellsBatch(fresh(), [
+    { kind: 'existing', row: row1, columnName: 'name', value: 'draft' },
+    { kind: 'existing', row: row1, columnName: 'age', value: 31 },
+  ], PK);
+  const rebased = stateResolveDraftCell(draft, PK, { id: 1 }, 'name', 'current', true);
+  expect(editorMutations(rebased, PK).updates).toEqual([
+    { pk: { id: 1 }, changes: { name: 'draft', age: 31 }, originals: { name: 'current', age: 30 } },
+  ]);
+  const dropped = stateResolveDraftCell(rebased, PK, { id: 1 }, 'name', null, false);
+  expect(editorMutations(dropped, PK).updates).toEqual([
+    { pk: { id: 1 }, changes: { age: 31 }, originals: { age: 30 } },
+  ]);
+});
 
 it('撤销审阅中的隐藏行草稿时按主键定位，并保留其它草稿', () => {
   const a = stateStageCell(fresh(), row1, PK, 'name', 'Alicia');
