@@ -19,7 +19,7 @@ async function authorize(query: Record<string, unknown>, user: JwtPayload) {
   return parsed;
 }
 
-export const dbAdminTableExport = defineExport({
+export const dbAdminTableExport = defineExport<Record<string, unknown>, Record<string, unknown>>({
   entity: 'ops.db-admin-table',
   moduleName: '数据库管理',
   filenamePrefix: '数据库表数据',

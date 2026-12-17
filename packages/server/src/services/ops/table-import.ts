@@ -30,6 +30,7 @@ import {
   type TaskRunContext,
 } from '../../lib/task-center';
 import { assertImportRows, pgErrorMessage } from './table-import-common';
+import { previewTableImport } from './table-import-preview';
 import {
   flushImportRows,
   getWritableTableMetadata,
@@ -41,7 +42,7 @@ import {
 } from './table-write';
 import type { TableDataColumn } from './schema-browse';
 
-export { previewTableImport } from './table-import-preview';
+export { previewTableImport };
 
 type TableMetadata = Awaited<ReturnType<typeof getWritableTableMetadata>>;
 
