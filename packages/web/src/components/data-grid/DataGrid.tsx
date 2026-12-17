@@ -24,6 +24,7 @@ import type {
 } from './types';
 import { columnKind, shortTypeName } from './grid-format';
 import { coerceCellInput } from './cell-coercion';
+import { previewColumnsOf } from './row-version';
 import { sortRowsLocally } from './local-sort';
 import { COL_MIN_WIDTH, ROW_NUMBER_WIDTH, estimateColumnWidths } from './column-width';
 import {
@@ -330,6 +331,12 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   const doCopySelection = useCallback(async (): Promise<boolean> => {
     const snap = buildSelectionSnapshot(selectionRef.current, visibleColumns.length);
     if (snap.cellCount === 0) return false;
+    if (snap.matrix.some((line) => line.some(({ row, col }) =>
+      previewColumnsOf(displayRowsRef.current[row]).includes(visibleColumns[col]?.name ?? ''),
+    ))) {
+      Toast.warning('选区含长字段预览，请在详情复制完整值或导出筛选结果');
+      return false;
+    }
     if (snap.cellCount > COPY_CONFIRM_THRESHOLD) {
       Toast.warning('选区过大，请缩小选择范围后复制');
       return false;
@@ -362,7 +369,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     } else {
       if (!canEditColumnRef.current(col)) return false;
       const row = rowsRef.current[pos.row];
-      if (!row) return false;
+      if (!row || previewColumnsOf(row).includes(col.name)) return false;
       // 已标记删除的行不可编辑
       if (gridEditorRef.current.isRowDeleted(row)) return false;
     }
@@ -398,7 +405,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         gridEditorRef.current.updateNewRowCell(cur.newRowClientId, col.name, value);
       } else if (col) {
         const row = rowsRef.current[cur.pos.row];
-        if (row) gridEditorRef.current.stageCell(row, col.name, value);
+        if (row && !previewColumnsOf(row).includes(col.name)) gridEditorRef.current.stageCell(row, col.name, value);
       }
     }
     finishEdit(move);
@@ -492,6 +499,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       if (draft ? !canEditNewRowColumnRef.current(col) : !canEditColumnRef.current(col)) { skipped++; continue; }
       const row = draft ? draft.values : rowsRef.current[pos.row];
       if (!row) { skipped++; continue; }
+      if (previewColumnsOf(row).includes(col.name)) { skipped++; continue; }
       if (!draft && editor.isRowDeleted(row)) { skipped++; continue; }
       const result = coerceCellInput(textValue, {
         kind: columnKind(col.dataType),
@@ -724,7 +732,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         return;
       }
       const row = rowsRef.current[rowIndex];
-      if (!row || isHardReadOnlyColumn(col) || gridEditorRef.current.isRowDeleted(row)) return;
+      if (!row || !canEditColumnRef.current(col) || previewColumnsOf(row).includes(columnName) || gridEditorRef.current.isRowDeleted(row)) return;
       gridEditorRef.current.stageCell(row, columnName, value);
     },
     stageRowValues: (rowIndex: number, values: Record<string, unknown>) => {
@@ -745,13 +753,14 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         for (const [columnName, value] of Object.entries(values)) {
           if (value === undefined) continue;
           const col = colMap.get(columnName);
-          if (!col || !canEditColumnRef.current(col)) continue;
+          if (!col || !canEditColumnRef.current(col) || previewColumnsOf(row).includes(columnName)) continue;
           items.push({ kind: 'existing', row, columnName, value });
         }
       }
       if (items.length > 0) gridEditorRef.current.stageCellsBatch(items);
     },
     getEffectiveRows: () => displayRowsRef.current,
+    getSourceRows: () => rowsRef.current,
     addNewRow: (initial?: Record<string, unknown>) => {
       const targetRow = dataRowCountRef.current + gridEditorRef.current.state.newRows.length;
       const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
@@ -806,7 +815,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       let cloned = 0;
       for (const idx of rowIndexes.slice().sort((a, b) => a - b)) {
         const src = displayRowsRef.current[idx];
-        if (!src) continue;
+        if (!src || previewColumnsOf(src).length) continue;
         const initial: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(src)) {
           if (pkSet.has(k) || v === undefined) continue;

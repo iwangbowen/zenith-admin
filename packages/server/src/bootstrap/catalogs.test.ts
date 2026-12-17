@@ -11,6 +11,7 @@ describe('role-independent application catalogs', () => {
     declareApplicationCatalogs();
     expect(getImportDefinition('identity.users').entity).toBe('identity.users');
     expect(getExportDefinition('system.users').entity).toBe('system.users');
+    expect(getExportDefinition('ops.db-admin-table').entity).toBe('ops.db-admin-table');
     expect(listExportDefinitions().length).toBeGreaterThan(50);
     expect(getTaskHandler('data-import')).toBeDefined();
     expect(getTaskHandler('identity-access-grant-apply')).toBeDefined();

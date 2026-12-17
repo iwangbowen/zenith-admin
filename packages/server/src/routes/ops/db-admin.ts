@@ -14,6 +14,9 @@ import {
   getTableRows,
   getTableBrowseRows,
   getTableBrowseSql,
+  countTableBrowseRows,
+  getTableCellValue,
+  streamTableBrowseCsv,
   batchMutateTableRows,
   previewBatchTableRows,
   importTableData,
@@ -22,7 +25,6 @@ import {
   explainQuery,
   exportQueryCsv,
   exportQueryJson,
-  exportTableDataCsv,
   exportTableSql,
   truncateTable,
   listQueryHistory,
@@ -50,6 +52,7 @@ import {
   getSchemaDrift,
 } from '../../services/ops/db-admin-ops.service';
 import { getDbTerminalAvailability } from '../../services/ops/db-admin-terminal.service';
+import { previewTableImport, submitTableImport } from '../../services/ops/table-import';
 import {
   createDbBackup,
   deleteDbBackup,
@@ -133,6 +136,34 @@ const tableBrowseSqlRoute = defineContractRoute(dbAdminContract.tableBrowseSql, 
   },
 });
 
+const countTableBrowseRoute = defineContractRoute(dbAdminContract.countTableBrowse, {
+  middleware: [omitBrowseBody] as const,
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const body = c.req.valid('json');
+    await requireWherePermission(c.get('user'), body.where);
+    return c.json(okBody(await countTableBrowseRows(schema, name, body)), 200);
+  },
+});
+
+const getTableCellRoute = defineContractRoute(dbAdminContract.getTableCell, {
+  middleware: [omitBrowseBody] as const,
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    return c.json(okBody(await getTableCellValue(schema, name, c.req.valid('json'))), 200);
+  },
+});
+
+const exportBrowseCsvRoute = defineContractRoute(dbAdminContract.exportBrowseCsv, {
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const body = c.req.valid('json');
+    await requireWherePermission(c.get('user'), body.where);
+    const stream = await streamTableBrowseCsv(schema, name, body);
+    return new Response(stream, { status: 200, headers: downloadHeaders('text/csv; charset=utf-8', `${schema}_${name}_filtered.csv`) });
+  },
+});
+
 const insertRowRoute = defineContractRoute(dbAdminContract.insertRow, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
@@ -197,6 +228,25 @@ const importRowsRoute = defineContractRoute(dbAdminContract.importRows, {
   },
 });
 
+const previewImportRowsRoute = defineContractRoute(dbAdminContract.previewImportRows, {
+  middleware: [omitBrowseBody] as const,
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const { rows } = c.req.valid('json');
+    return c.json(okBody(await previewTableImport(schema, name, rows)), 200);
+  },
+});
+
+const submitImportRowsRoute = defineContractRoute(dbAdminContract.submitImportRows, {
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const result = await submitTableImport(schema, name, body);
+    setAuditAfterData(c, { schema, name, rows: body.rows.length, ...result });
+    return c.json(okBody(result), 200);
+  },
+});
+
 const truncateTableRoute = defineContractRoute(dbAdminContract.truncateTable, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
@@ -221,7 +271,7 @@ const exportTableSqlRoute = defineContractRoute(dbAdminContract.exportTableSql, 
 const exportTableCsvRoute = defineContractRoute(dbAdminContract.exportTableCsv, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
-    const stream = await exportTableDataCsv(schema, name);
+    const stream = await streamTableBrowseCsv(schema, name, {});
     const filename = `${schema}_${name}_${Date.now()}.csv`;
     return new Response(stream, { status: 200, headers: downloadHeaders('text/csv; charset=utf-8', filename) });
   },
@@ -445,12 +495,17 @@ router.openapiRoutes([
   tableRowsRoute,
   tableBrowseRoute,
   tableBrowseSqlRoute,
+  countTableBrowseRoute,
+  getTableCellRoute,
+  exportBrowseCsvRoute,
   insertRowRoute,
   updateRowRoute,
   deleteRowRoute,
   batchMutateRoute,
   previewBatchMutateRoute,
   importRowsRoute,
+  previewImportRowsRoute,
+  submitImportRowsRoute,
   truncateTableRoute,
   exportTableSqlRoute,
   exportTableCsvRoute,

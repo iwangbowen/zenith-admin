@@ -25,6 +25,10 @@ import {
   dbAdminUpdateRowSchema,
   updateDbQueryFavoriteSchema,
 } from '../validation';
+import {
+  dbAdminImportPreviewResultSchema, dbAdminImportPreviewSchema,
+  dbAdminImportTaskResultSchema, dbAdminImportTaskSchema,
+} from '../db-admin-import';
 
 // ─── 实体：表 / 结构 ─────────────────────────────────────────────────────────
 
@@ -129,6 +133,15 @@ export const dbAdminTableRowsSchema = z.object({
 }).meta({ id: 'DbAdminTableRows' });
 
 export type DbAdminTableRows = z.infer<typeof dbAdminTableRowsSchema>;
+
+export const dbAdminBrowseRowsSchema = dbAdminTableRowsSchema.extend({
+  total: z.number().nullable(),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable(),
+  truncatedCells: z.array(z.object({ row: z.int().nonnegative(), column: z.string() })),
+}).meta({ id: 'DbAdminBrowseRows' });
+
+export type DbAdminBrowseRows = z.infer<typeof dbAdminBrowseRowsSchema>;
 
 // ─── 实体：SQL 控制台 ────────────────────────────────────────────────────────
 
@@ -457,6 +470,14 @@ export type DbAdminBrowseCriteria = z.infer<typeof dbAdminBrowseCriteriaSchema>;
 export const dbAdminBrowsePageSchema = dbAdminBrowseCriteriaSchema.extend({
   page: z.int().positive().default(1),
   pageSize: z.int().positive().max(200).default(20),
+  mode: z.enum(['page', 'scroll']).default('page'),
+  cursor: z.string().min(1).max(8192).optional(),
+});
+
+const dbAdminCellInputSchema = z.object({
+  pk: dbAdminRowSchema,
+  column: dbAdminBrowseColumnSchema,
+  version: z.string().min(1).max(128).optional(),
 });
 
 export const dbAdminExportSqlQuery = z.object({
@@ -484,7 +505,10 @@ export const dbAdminContract = defineContract('/api/db-admin', {
   overview: op.get('/overview', { access: { permission: 'system:db-admin:view' }, response: dbAdminOverviewSchema, summary: '数据库总览' }),
   tableStructure: op.get('/tables/{schema}/{name}/structure', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, response: dbAdminTableStructureSchema, summary: '表结构' }),
   tableRows: op.get('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, query: dbAdminTableRowsQuery, response: dbAdminTableRowsSchema, summary: '表数据' }),
-  tableBrowse: op.post('/tables/{schema}/{name}/browse', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminBrowsePageSchema, response: dbAdminTableRowsSchema, summary: '按结构化条件浏览表数据' }),
+  tableBrowse: op.post('/tables/{schema}/{name}/browse', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminBrowsePageSchema, response: dbAdminBrowseRowsSchema, summary: '按结构化条件浏览表数据' }),
+  countTableBrowse: op.post('/tables/{schema}/{name}/browse-count', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, response: z.object({ total: z.number() }), summary: '精确统计当前表筛选结果' }),
+  getTableCell: op.post('/tables/{schema}/{name}/cell', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminCellInputSchema, response: z.object({ value: z.unknown() }), summary: '读取完整单元格值' }),
+  exportBrowseCsv: op.post('/tables/{schema}/{name}/browse-export.csv', { access: { permission: 'system:db-admin:export' }, audit: { description: '导出表筛选结果', recordBody: false }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, kind: 'csv', summary: '导出全部筛选结果 CSV' }),
   tableBrowseSql: op.post('/tables/{schema}/{name}/browse-sql', { access: { permission: 'system:db-admin:query' }, audit: { description: '生成表数据查询语句', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, response: z.object({ sql: z.string() }), summary: '从表数据筛选生成查询语句' }),
   insertRow: op.post('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '插入表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminInsertRowSchema, response: dbAdminRowSchema, summary: '插入行' }),
   updateRow: op.patch('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '更新表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminUpdateRowSchema, response: dbAdminRowSchema, summary: '更新行' }),
@@ -492,6 +516,8 @@ export const dbAdminContract = defineContract('/api/db-admin', {
   batchMutate: op.post('/tables/{schema}/{name}/batch-mutate', { access: { permission: 'system:db-admin:write' }, audit: { description: '批量变更表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchMutateResultSchema, summary: '批量变更行（事务：插入 / 更新 / 删除）' }),
   previewBatchMutate: op.post('/tables/{schema}/{name}/batch-preview', { access: { permission: 'system:db-admin:write' }, audit: { description: '预览数据库变更', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchPreviewSchema, summary: '预览批量变更 SQL' }),
   importRows: op.post('/tables/{schema}/{name}/import', { access: { permission: 'system:db-admin:write' }, audit: { description: '批量导入表数据', recordBody: false }, params: dbAdminTableParam, body: dbAdminImportRowsSchema, response: dbAdminImportResultSchema, summary: '批量导入数据（CSV / JSON）' }),
+  previewImportRows: op.post('/tables/{schema}/{name}/import-preview', { access: { permission: 'system:db-admin:write' }, params: dbAdminTableParam, body: dbAdminImportPreviewSchema, response: dbAdminImportPreviewResultSchema, summary: '预检表数据导入' }),
+  submitImportRows: op.post('/tables/{schema}/{name}/import-task', { access: { permission: 'system:db-admin:write' }, audit: { description: '提交表数据导入任务', recordBody: false }, params: dbAdminTableParam, body: dbAdminImportTaskSchema, response: dbAdminImportTaskResultSchema, summary: '提交表数据导入任务' }),
   truncateTable: op.post('/tables/{schema}/{name}/truncate', { access: { permission: 'system:db-admin:write' }, audit: '截断表 TRUNCATE', params: dbAdminTableParam, summary: '截断表（TRUNCATE）' }),
   exportTableSql: op.get('/tables/{schema}/{name}/export.sql', { access: { permission: 'system:db-admin:export' }, audit: '导出表 SQL', params: dbAdminTableParam, query: dbAdminExportSqlQuery, kind: 'file', summary: '导出表 SQL（DDL / INSERT / 完整）' }),
   exportTableCsv: op.get('/tables/{schema}/{name}/export.csv', { access: { permission: 'system:db-admin:export' }, audit: '导出表数据 CSV', params: dbAdminTableParam, kind: 'csv', summary: '导出表数据 CSV' }),

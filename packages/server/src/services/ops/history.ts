@@ -2,7 +2,7 @@ import { csvCell } from '@zenith/shared/core';
 import { sql, desc, eq, and } from 'drizzle-orm';
 import { dbQueryFavoriteSchema } from '@zenith/shared/ops';
 import { db } from '../../db';
-import type { DbExecutor } from '../../db/types';
+import type { DbTransaction } from '../../db/types';
 import { dbAdminQueryHistory, dbQueryFavorites } from '../../db/schema';
 import { currentUserId } from '../../lib/context';
 import { formatDateTime } from '../../lib/datetime';
@@ -102,7 +102,7 @@ export async function deleteQueryHistory(id: number): Promise<void> {
 // ─── 内部工具 ──────────────────────────────────────────────────────────────────
 
 /** 在只读事务 + 只读角色中执行回调。任何写操作与服务器端危险函数都会被 PostgreSQL 直接拒绝。 */
-export async function runReadOnly<T>(callback: (tx: DbExecutor) => Promise<T>): Promise<T> {
+export async function runReadOnly<T>(callback: (tx: DbTransaction) => Promise<T>): Promise<T> {
   return await db.transaction(async (tx) => {
     await applyReadonlyTransactionGuards((s) => tx.execute(sql.raw(s)), { timeout: QUERY_TIMEOUT, idleTimeout: true });
     return await callback(tx);

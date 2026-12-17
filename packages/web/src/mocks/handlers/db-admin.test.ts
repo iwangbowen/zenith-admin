@@ -49,7 +49,12 @@ describe('Demo db-admin contract parity', () => {
       method: 'POST',
       body: JSON.stringify({ ...criteria, page: 2, pageSize: 1 }),
     });
-    expect(browse).toMatchObject({ status: 200, body: { data: { list: [{ id: 3 }], page: 2, total: 2 } } });
+    expect(browse).toMatchObject({ status: 200, body: { data: { list: [{ id: 3 }], page: 2, total: null, hasMore: false } } });
+    const counted = await requestJson(tablePath('browse-count', 'public', 'roles'), {
+      method: 'POST',
+      body: JSON.stringify(criteria),
+    });
+    expect(counted).toMatchObject({ status: 200, body: { data: { total: 2 } } });
     const handoff = await requestJson(tablePath('browse-sql', 'public', 'roles'), {
       method: 'POST',
       body: JSON.stringify(criteria),

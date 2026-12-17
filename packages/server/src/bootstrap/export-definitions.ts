@@ -14,6 +14,7 @@ import { regionsExportDefinition } from '../services/platform/exports/regions';
 import { fileStorageConfigsExportDefinition } from '../services/files/exports/file-storage-configs';
 import { cronJobsExportDefinition } from '../services/tasks/exports/cron-jobs';
 import { processesExportDefinition } from '../services/ops/exports/processes';
+import { dbAdminTableExport } from '../services/ops/exports/db-admin-tables';
 import { announcementsExportDefinition } from '../services/messaging/exports/announcements';
 import { loginLogsExportDefinition } from '../services/identity/exports/login-logs';
 import { operationLogsExportDefinition } from '../services/platform/exports/operation-logs';
@@ -76,6 +77,7 @@ const definitions = [
   fileStorageConfigsExportDefinition,
   cronJobsExportDefinition,
   processesExportDefinition,
+  dbAdminTableExport,
   announcementsExportDefinition,
   loginLogsExportDefinition,
   operationLogsExportDefinition,

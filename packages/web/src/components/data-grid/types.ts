@@ -121,6 +121,8 @@ export interface DataGridHandle {
   stageRowValues: (rowIndex: number, values: Record<string, unknown>) => void;
   /** 应用暂存后的有效行数据（含新增行拼接在尾部） */
   getEffectiveRows: () => Array<Record<string, unknown>>;
+  /** 按当前网格显示顺序返回已提交的行。 */
+  getSourceRows: () => Array<Record<string, unknown>>;
   /** 追加一个新增行草稿并进入编辑（返回其行下标） */
   addNewRow: (initial?: Record<string, unknown>) => number;
   /** 标记删除（已有行）或移除（新增行草稿）指定行 */

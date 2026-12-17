@@ -103,12 +103,33 @@ export function createCriteriaFromDraft(draft: TableFilterDraft, search: string)
   });
 }
 
+export type TableBrowseMode = 'page' | 'scroll';
+
+export interface TableBrowseBodyOptions {
+  mode?: TableBrowseMode;
+  cursor?: string;
+}
+
+export type TableBrowseBody = DbAdminBrowseCriteria & {
+  page: number;
+  pageSize: number;
+  mode?: TableBrowseMode;
+  cursor?: string;
+};
+
 export function buildTableBrowseBody(
   criteria: DbAdminBrowseCriteria,
   page: number,
   pageSize: number,
-): DbAdminBrowseCriteria & { page: number; pageSize: number } {
-  return { ...criteria, page, pageSize };
+  options?: TableBrowseBodyOptions,
+): TableBrowseBody {
+  return {
+    ...criteria,
+    page,
+    pageSize,
+    ...(options?.mode ? { mode: options.mode } : {}),
+    ...(options?.cursor ? { cursor: options.cursor } : {}),
+  };
 }
 
 /** 条件变化检测用的稳定 key（不随对象属性顺序变化） */

@@ -19,11 +19,12 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
   let storage: typeof import('../../db');
   let read: typeof import('./table-crud');
   let write: typeof import('./table-write');
+  let imports: typeof import('./table-import');
   const table = 'db_admin_qa_rows';
 
   beforeAll(async () => {
     vi.stubEnv('DATABASE_URL', databaseUrl!);
-    [storage, read, write] = await Promise.all([import('../../db'), import('./table-crud'), import('./table-write')]);
+    [storage, read, write, imports] = await Promise.all([import('../../db'), import('./table-crud'), import('./table-write'), import('./table-import')]);
     await storage.db.execute(sql`CREATE TABLE db_admin_qa_rows (
       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       description text NOT NULL DEFAULT 'initial',
@@ -32,6 +33,7 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
       amount numeric(24, 6) DEFAULT 0,
       details jsonb,
       items bigint[],
+      observed_at timestamptz,
       derived text GENERATED ALWAYS AS (upper(description)) STORED
     )`);
     await storage.db.execute(sql`DO $$
@@ -137,13 +139,66 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
       join: 'and' as const,
       sort: [{ column: 'amount', dir: 'desc' as const }, { column: 'note', dir: 'asc' as const }],
     };
-    const first = await read.getTableBrowseRows('public', table, { ...criteria, page: 1, pageSize: 2 });
-    const second = await read.getTableBrowseRows('public', table, { ...criteria, page: 2, pageSize: 2 });
-    expect(first.total).toBe(4);
+    const first = await read.getTableBrowseRows('public', table, { ...criteria, mode: 'page', page: 1, pageSize: 2 });
+    const second = await read.getTableBrowseRows('public', table, { ...criteria, mode: 'page', page: 2, pageSize: 2 });
+    expect(first.total).toBeNull();
+    await expect(read.countTableBrowseRows('public', table, criteria)).resolves.toEqual({ total: 4 });
     expect(first.list.map((row) => row.id)).toEqual(['1', '3']);
     expect(second.list.map((row) => row.id)).toEqual(['4', '2']);
     const preview = await read.getTableBrowseSql('public', table, criteria);
     const consoleRows = await storage.db.execute(sql.raw(preview.sql));
     expect(consoleRows.map((row) => row.id)).toEqual(['1', '3', '4', '2']);
+  });
+
+  it('seeks with exact microseconds, stable primary-key ties and nulls last', async () => {
+    await change({ inserts: [
+      { observed_at: '2026-12-17 04:00:00.123456+00' },
+      { observed_at: '2026-12-17 04:00:00.123456+00' },
+      { observed_at: '2026-12-17 04:00:00.123455+00' },
+      {},
+    ] });
+    const criteria = { mode: 'scroll' as const, pageSize: 1, sort: [{ column: 'observed_at', dir: 'desc' as const }] };
+    const observed: unknown[] = [];
+    let cursor: string | undefined;
+    for (let page = 1; page <= 4; page += 1) {
+      const result = await read.getTableBrowseRows('public', table, { ...criteria, page, cursor });
+      observed.push(result.list[0]?.id);
+      expect(result.hasMore).toBe(page < 4);
+      cursor = result.nextCursor ?? undefined;
+      if (page === 1) {
+        expect(cursor).toBeTruthy();
+        await expect(read.getTableBrowseRows('public', table, { ...criteria, search: 'different', page: 2, cursor }))
+          .rejects.toMatchObject({ status: 400 });
+      }
+    }
+    expect(observed).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('returns bounded previews, complete versioned values and complete filtered CSV', async () => {
+    const long = '汉🧪'.repeat(900);
+    await change({ inserts: [{ details: JSON.stringify({ data: long }) }, { description: 'filtered out' }] });
+    const criteria = { filters: [{ column: 'id', op: 'eq' as const, values: ['1'] }] };
+    const rows = await read.getTableBrowseRows('public', table, { ...criteria, mode: 'scroll', page: 1, pageSize: 20 });
+    expect(rows.truncatedCells).toEqual([{ row: 0, column: 'details' }]);
+    expect(Array.from(String(rows.list[0]?.details))).toHaveLength(1024);
+    const cell = { pk: { id: '1' }, column: 'details', version: rows.rowVersions[0]! };
+    expect((await read.getTableCellValue('public', table, cell)).value).toContain(long);
+    const file = await read.streamTableBrowseCsv('public', table, criteria);
+    const csv = await new Response(file).text();
+    expect(csv).toContain(long);
+    expect(csv).not.toContain('filtered out');
+    await change({ updates: [{ pk: { id: '1' }, changes: { note: 'new' }, originals: { note: 'note' } }] });
+    await expect(read.getTableCellValue('public', table, cell)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('locates invalid import cells after a failed cast without writing any rows', async () => {
+    const result = await imports.previewTableImport('public', table, [{ amount: '1.23' }, { amount: 'invalid' }]);
+    expect(result).toMatchObject({
+      total: 2,
+      valid: 1,
+      truncated: false,
+      errors: [{ row: 2, column: 'amount' }],
+    });
+    expect((await browse()).list).toHaveLength(0);
   });
 });

@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { HTTPException } from 'hono/http-exception';
 import type { DbAdminBatchMutateInput, DbAdminRow } from '@zenith/shared/ops';
-import type { DbTransaction } from '../../db';
+import type { DbTransaction } from '../../db/types';
 import { withAppTimeZoneSession } from '../../lib/db-readonly-role';
 import { getPgErrorCode } from '../../lib/db-errors';
 import { redactBody } from '../../lib/sanitize';
@@ -14,12 +14,13 @@ export const rowVersionExpression = sql`tableoid::text || ':' || ctid::text || '
 export function tableDataProjection(columns: TableDataColumn[]): SQL[] {
   return columns.map((column) => {
     const identifier = sql.identifier(column.name);
-    return column.asText ? sql`${identifier}::text AS ${identifier}` : identifier;
+    return column.asText ? sql`${identifier}::text AS ${identifier}` : sql`${identifier}`;
   });
 }
 
 type Operation = 'insert' | 'update' | 'delete';
-type ColumnValue = { column: TableDataColumn; text: string | null };
+export type ColumnValue = { column: TableDataColumn; text: string | null };
+export interface ImportRowIssue { column: string | null; message: string }
 
 interface Change {
   operation: Operation;
@@ -43,7 +44,7 @@ export function renderTableStatement(statement: SQL): string {
 }
 
 const joinedConditions = (conditions: SQL[]) => sql.join(conditions, sql` AND `);
-const tableIdentifier = (schema: string, name: string) => sql`${sql.identifier(schema)}.${sql.identifier(name)}`;
+export const tableIdentifier = (schema: string, name: string) => sql`${sql.identifier(schema)}.${sql.identifier(name)}`;
 
 function pgArrayLiteral(values: unknown[]): string {
   const elements = values.map((value): string => {
@@ -67,7 +68,7 @@ function columnValue(column: TableDataColumn, value: unknown): ColumnValue {
   return { column, text };
 }
 
-function bindValue({ column, text }: ColumnValue): SQL {
+export function bindValue({ column, text }: ColumnValue): SQL {
   // 先按 text 绑定；由 PostgreSQL 使用目录中获取的真实列类型解释输入。
   return text === null ? sql`NULL` : sql`${text}::text::${sql.raw(column.dataType)}`;
 }
@@ -90,21 +91,66 @@ function writableValues(values: DbAdminRow, columns: Map<string, TableDataColumn
   });
 }
 
-function insertStatement(table: SQL, values: ColumnValue[]): SQL {
+export function insertStatement(table: SQL, values: ColumnValue[]): SQL {
   if (!values.length) return sql`INSERT INTO ${table} DEFAULT VALUES`;
   const names = sql.join(values.map(({ column }) => sql.identifier(column.name)), sql`, `);
   return sql`INSERT INTO ${table} (${names}) VALUES (${sql.join(values.map(bindValue), sql`, `)})`;
 }
 
-async function writableMetadata(schema: string, name: string) {
+export async function getWritableTableMetadata(schema: string, name: string) {
   assertWritableTableName(schema, name);
   const metadata = await getTableRowMetadata(schema, name);
   if (metadata.kind !== 'table') throw new HTTPException(403, { message: '只有普通表或分区表支持行写入' });
   return metadata;
 }
 
+/** 单行预检 / 任务写入共用的本地规则：不查库，逐列返回错误，全部通过时给出排序后的写入值。 */
+export function validateImportRow(
+  row: DbAdminRow,
+  columns: Map<string, TableDataColumn>,
+  metadata: { columns: TableDataColumn[] },
+): { values: ColumnValue[]; issues: ImportRowIssue[] } {
+  const issues: ImportRowIssue[] = [];
+  const values: ColumnValue[] = [];
+  const provided = new Set<string>();
+  for (const [name, value] of Object.entries(row)) {
+    provided.add(name);
+    const column = columns.get(name);
+    if (!column) {
+      issues.push({ column: name, message: `字段不存在：${name}` });
+      continue;
+    }
+    if (column.generated || column.identity === 'always') {
+      issues.push({ column: name, message: `字段不可写：${name}` });
+      continue;
+    }
+    if (value === null && !column.isNullable) {
+      issues.push({ column: name, message: `字段 ${name} 不允许为 NULL` });
+      continue;
+    }
+    if (typeof value === 'string' && column.maxLength !== null
+      && value.length > column.maxLength && Array.from(value).length > column.maxLength) {
+      issues.push({ column: name, message: `字段 ${name} 最多允许 ${column.maxLength} 个字符` });
+      continue;
+    }
+    try {
+      values.push(columnValue(column, value));
+    } catch (error) {
+      issues.push({ column: name, message: error instanceof Error ? error.message : `字段 ${name} 的值无效` });
+    }
+  }
+  for (const column of metadata.columns) {
+    if (column.isNullable || column.generated || column.identity || column.defaultValue !== null) continue;
+    if (!provided.has(column.name)) {
+      issues.push({ column: column.name, message: `缺少必填字段：${column.name}` });
+    }
+  }
+  values.sort((a, b) => a.column.name.localeCompare(b.column.name));
+  return { values, issues };
+}
+
 async function prepareChanges(schema: string, name: string, input: DbAdminBatchMutateInput) {
-  const metadata = await writableMetadata(schema, name);
+  const metadata = await getWritableTableMetadata(schema, name);
   const columns = new Map(metadata.columns.map((column) => [column.name, column]));
   const table = tableIdentifier(schema, name);
   const seen = new Set<string>();
@@ -171,7 +217,7 @@ function writeError(error: unknown, label: string): never {
   throw new HTTPException(400, { message: `${label}失败：${message.slice(0, 600)}` });
 }
 
-async function setWriteLimits(tx: DbTransaction): Promise<void> {
+export async function setWriteLimits(tx: DbTransaction): Promise<void> {
   await tx.execute(sql`SET LOCAL lock_timeout = '3s'`);
   await tx.execute(sql`SET LOCAL statement_timeout = '15s'`);
 }
@@ -263,7 +309,7 @@ export async function batchMutateTableRows(schema: string, name: string, input: 
 }
 
 export async function importTableData(schema: string, name: string, rows: DbAdminRow[]): Promise<{ inserted: number }> {
-  const metadata = await writableMetadata(schema, name);
+  const metadata = await getWritableTableMetadata(schema, name);
   if (!rows.length) throw new HTTPException(400, { message: '没有可导入的数据' });
   const columns = new Map(metadata.columns.map((column) => [column.name, column]));
   const table = tableIdentifier(schema, name);
@@ -293,7 +339,7 @@ export async function importTableData(schema: string, name: string, rows: DbAdmi
   return { inserted: rows.length };
 }
 
-async function flushImportRows(tx: DbTransaction, table: SQL, rows: ColumnValue[][]) {
+export async function flushImportRows(tx: DbTransaction, table: SQL, rows: ColumnValue[][]) {
   const first = rows[0]!;
   if (!first.length) {
     for (const row of rows) await tx.execute(insertStatement(table, row));

@@ -1,7 +1,7 @@
 export { DataGrid } from './DataGrid';
 export { CellDetailDrawer } from './CellDetailDrawer';
 export { GridStatusBar } from './GridStatusBar';
-export { DATA_GRID_ROW_VERSION } from './row-version';
+export { DATA_GRID_PREVIEW_COLUMNS, DATA_GRID_ROW_VERSION, previewColumnsOf, rowVersionOf } from './row-version';
 export type {
   CellPos,
   DataGridColumn,

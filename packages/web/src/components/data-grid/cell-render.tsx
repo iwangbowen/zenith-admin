@@ -26,13 +26,14 @@ function releaseTooltip(owner: TooltipOwner) {
 interface CellContentProps {
   value: unknown;
   kind: CellKind;
+  preview?: boolean;
   hasFk: boolean;
   onDetail?: () => void;
   onFk?: () => void;
 }
 
 /** 单元格内容：类型化展示 + hover 角标（详情 / FK 跳转 / 图片预览） */
-export const CellContent = memo(function CellContent({ value, kind, hasFk, onDetail, onFk }: CellContentProps) {
+export const CellContent = memo(function CellContent({ value, kind, preview, hasFk, onDetail, onFk }: CellContentProps) {
   const [previewVisible, setPreviewVisible] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const textRef = useRef<HTMLSpanElement>(null);
@@ -87,7 +88,8 @@ export const CellContent = memo(function CellContent({ value, kind, hasFk, onDet
     activateTooltip(owner);
     const el = textRef.current;
     if (!el || !fullText) return;
-    if (el.scrollWidth > el.clientWidth + 1) setActiveTooltip(fullText);
+    if (preview) setActiveTooltip('长字段预览 · 打开详情查看完整值');
+    else if (el.scrollWidth > el.clientWidth + 1) setActiveTooltip(fullText);
   };
 
   const handleTextLeave = () => {

@@ -83,6 +83,14 @@ function backgroundJobModules(): BackgroundJobModule[] {
       },
     },
     {
+      // db-admin 表数据批量导入（预检 / 整批事务 / 跳过重复）
+      name: 'db-admin-import',
+      run: async () => {
+        const { registerDbAdminImportTaskHandler } = await import('../services/ops/table-import');
+        registerDbAdminImportTaskHandler();
+      },
+    },
+    {
       // 应用部署：制品推送到主机并切换版本（含回滚 / 重启）
       name: 'deploy',
       run: async () => {

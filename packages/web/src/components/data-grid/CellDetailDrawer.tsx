@@ -25,6 +25,8 @@ interface CellDetailDrawerProps {
   onNavigateRow?: (delta: -1 | 1) => void;
   canPreviousRow?: boolean;
   canNextRow?: boolean;
+  loadFullValue?: (column: string, signal: AbortSignal) => Promise<unknown>;
+  previewColumns?: readonly string[];
 }
 
 export interface DetailContent {
@@ -265,7 +267,7 @@ export function buildDetailContent(value: unknown, isJsonColumn: boolean): Detai
 export function CellDetailDrawer(props: CellDetailDrawerProps) {
   const {
     visible, onClose, columns, row, rowNumber, columnName,
-    defaults, onNavigateRow, canPreviousRow = false, canNextRow = false,
+    defaults, onNavigateRow, canPreviousRow = false, canNextRow = false, loadFullValue, previewColumns,
   } = props;
   const { isDark } = useThemeController();
   const [activeTab, setActiveTab] = useState<string>('cell');
@@ -282,7 +284,23 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
 
   const column = useMemo(() => findDetailColumn(columns, activeColumn), [columns, activeColumn]);
   const metaItems = useMemo(() => buildColumnMeta(column, defaults), [column, defaults]);
-  const value = row && activeColumn ? row[activeColumn] : undefined;
+  const isPreview = activeColumn !== null && (previewColumns?.includes(activeColumn) ?? false);
+  const [fullValue, setFullValue] = useState<{ row: typeof row; column: string; value: unknown } | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const full = fullValue?.row === row && fullValue?.column === activeColumn ? fullValue : null;
+  const value = full ? full.value : row && activeColumn ? row[activeColumn] : undefined;
+  useEffect(() => {
+    if (!visible || !activeColumn || !isPreview || !loadFullValue || full) return;
+    const controller = new AbortController();
+    setLoadError('');
+    void loadFullValue(activeColumn, controller.signal).then((value) => {
+      if (!controller.signal.aborted) setFullValue({ row, column: activeColumn, value });
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : '完整值加载失败');
+    });
+    return () => controller.abort();
+  }, [visible, activeColumn, isPreview, loadFullValue, full, retry, row]);
   const isJsonColumn = columnKind(column?.dataType) === 'json';
   const detail = useMemo(() => buildDetailContent(value, isJsonColumn), [value, isJsonColumn]);
   const displayText = detail.isJson && jsonView === 'formatted' ? detail.formattedText : detail.rawText;
@@ -373,6 +391,10 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
             </div>
           )}
           <div className="dg-detail-meta">
+            {isPreview && !full && <span>{loadError || '正在加载完整值…'}</span>}
+            {isPreview && !full && loadError && (
+              <Button size="small" onClick={() => setRetry((attempt) => attempt + 1)}>重新加载</Button>
+            )}
             {showJsonToggle && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <Button
@@ -400,6 +422,7 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
               theme="borderless"
               icon={<Copy size={13} />}
               title="复制当前显示内容"
+              disabled={isPreview && !full}
               onClick={() => void handleCopy()}
             >复制</Button>
           </div>

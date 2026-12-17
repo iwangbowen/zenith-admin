@@ -3,6 +3,12 @@
  * 使用 unique symbol 挂在普通 row 对象上，避免与数据库中的同名列冲突。
  */
 export const DATA_GRID_ROW_VERSION: unique symbol = Symbol('DATA_GRID_ROW_VERSION');
+export const DATA_GRID_PREVIEW_COLUMNS: unique symbol = Symbol('DATA_GRID_PREVIEW_COLUMNS');
+
+/** 部分读取的字段留在行元数据中，避免与真实列重名。 */
+export function previewColumnsOf(row: Record<string, unknown> | null | undefined): readonly string[] {
+  return (row as { [DATA_GRID_PREVIEW_COLUMNS]?: readonly string[] } | null | undefined)?.[DATA_GRID_PREVIEW_COLUMNS] ?? [];
+}
 
 interface VersionedRow {
   [DATA_GRID_ROW_VERSION]?: unknown;

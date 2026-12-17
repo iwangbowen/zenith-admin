@@ -3,6 +3,7 @@ import { Banner, Button, Input, Space, Switch, Tag, TextArea, Tooltip, Typograph
 import { Info } from 'lucide-react';
 import type { DbAdminColumn as ColumnInfo } from '@zenith/shared/ops';
 import AppModal from '@/components/AppModal';
+import { previewColumnsOf } from '@/components/data-grid';
 import {
   buildInsertValues,
   buildUpdateChanges,
@@ -49,7 +50,7 @@ function buildInitialDrafts(
 ): Record<string, FieldDraft> {
   const drafts: Record<string, FieldDraft> = {};
   for (const column of columns) {
-    if (isColumnReadOnly(column)) continue;
+    if (isColumnReadOnly(column) || previewColumnsOf(initial).includes(column.name)) continue;
     drafts[column.name] = initialFieldDraft(initial?.[column.name], column, { create: mode === 'create' });
   }
   return drafts;
@@ -284,7 +285,8 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
       <Space spacing={6} className="db-row-field__label-line">
         <Text strong>{column.name}</Text>
         {column.isPrimaryKey && <Tag size="small" color="orange">PK</Tag>}
-        <Tag size="small" color="grey">{column.generated ? 'GENERATED' : 'IDENTITY ALWAYS'}</Tag>
+        <Tag size="small" color="grey">{previewColumnsOf(initial).includes(column.name)
+          ? '长字段预览' : column.generated ? 'GENERATED' : 'IDENTITY ALWAYS'}</Tag>
         <span className="db-row-field__type">{column.dataType}</span>
       </Space>
     );
@@ -341,7 +343,7 @@ export function RowEditModal(props: Readonly<Props>): JSX.Element {
       )}
       <div className="auto-grid db-row-form-grid">
         {ordered.map((column) => (
-          isColumnReadOnly(column)
+          isColumnReadOnly(column) || previewColumnsOf(initial).includes(column.name)
             ? renderReadOnlyField(column)
             : renderEditableField(column)
         ))}

@@ -112,6 +112,29 @@ describe('table-workspace browse criteria', () => {
   it('exposes page size choices 20 / 50 / 100 / 200', () => {
     expect([...TABLE_BROWSE_PAGE_SIZES]).toEqual([20, 50, 100, 200]);
   });
+
+  it('adds optional browse mode and cursor for scroll batches without breaking default body', () => {
+    const criteria = { filters: [{ column: 'id', op: 'eq' as const, values: ['1'] }] };
+    expect(buildTableBrowseBody(criteria, 1, 200, { mode: 'scroll' })).toEqual({
+      filters: [{ column: 'id', op: 'eq', values: ['1'] }],
+      page: 1,
+      pageSize: 200,
+      mode: 'scroll',
+    });
+    expect(buildTableBrowseBody(criteria, 2, 200, { mode: 'scroll', cursor: 'next-1' })).toEqual({
+      filters: [{ column: 'id', op: 'eq', values: ['1'] }],
+      page: 2,
+      pageSize: 200,
+      mode: 'scroll',
+      cursor: 'next-1',
+    });
+    expect(buildTableBrowseBody(criteria, 3, 50, { mode: 'page', cursor: '' })).toEqual({
+      filters: [{ column: 'id', op: 'eq', values: ['1'] }],
+      page: 3,
+      pageSize: 50,
+      mode: 'page',
+    });
+  });
 });
 
 describe('table-workspace legacy column filters to rules', () => {

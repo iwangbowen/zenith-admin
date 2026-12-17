@@ -252,17 +252,6 @@ export async function exportQueryCsv(sqlText: string): Promise<ReadableStream<Ui
   });
 }
 
-// ─── 6b. 导出表数据 CSV ─────────────────────────────────────────────────────────
-/** 将整表数据以流式 CSV 导出，内部复用 exportQueryCsv */
-export async function exportTableDataCsv(
-  schema: string,
-  name: string,
-): Promise<ReadableStream<Uint8Array>> {
-  assertIdent(schema, 'schema');
-  assertIdent(name, 'table');
-  return exportQueryCsv(`SELECT * FROM ${quoteIdent(schema)}.${quoteIdent(name)}`);
-}
-
 // ─── 6a. 导出查询结果 JSON ───────────────────────────────────────────────────────
 /** 将查询结果以流式 JSON 数组导出，分批游标读取避免内存峰值 */
 export async function exportQueryJson(sqlText: string): Promise<ReadableStream<Uint8Array>> {

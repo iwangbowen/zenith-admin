@@ -6,6 +6,7 @@ import type { CellPos, DataGridColumn, SelectionSnapshot } from '@/components/da
 import {
   columnKind,
   copyValue,
+  previewColumnsOf,
   snapshotColumnNames,
   snapshotToCsv,
   snapshotToJson,
@@ -16,6 +17,7 @@ import { buildXlsx, downloadBlob } from '@/components/data-grid/xlsx-write';
 import { CursorContextDropdown } from '@/components/CursorContextDropdown';
 import { copyText } from '@/utils/clipboard';
 import { buildInsertSql, buildUpdateSql } from './sql-format';
+import { buildLoadedRowsSnapshot, sanitizeSelectionSnapshot, snapshotHasPreviewColumns } from './TableExportMenu';
 
 export interface GridMenuState {
   x: number;
@@ -42,6 +44,10 @@ interface GridContextMenuProps {
   onCloneRows?: (rowIndexes: number[]) => void;
   /** 暂存「设为 NULL」（内联编辑启用时提供） */
   onSetNull?: (rowIndex: number, columnName: string) => void;
+  sourceRows: Array<Record<string, unknown>>;
+  canExport: boolean;
+  /** 是否存在未提交草稿：仅用于明确导出范围文案 */
+  hasDrafts?: boolean;
 }
 
 async function copyAndToast(text: string, msg: string): Promise<void> {
@@ -55,6 +61,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
   const {
     menu, onClose, rows, schema, table, primaryKey,
     canEditRows, onFilterByValue, onOpenDetail, onEditRow, onDeleteRows, onCloneRows, onSetNull,
+    sourceRows, canExport, hasDrafts,
   } = props;
 
   const menuContent = useMemo(() => {
@@ -67,7 +74,12 @@ export function GridContextMenu(props: GridContextMenuProps) {
     const serializeCtx = { snapshot, rows, columns };
     const multi = snapshot.cellCount > 1;
     const selRowIndexes = snapshot.rowIndexes;
-    const canSql = Boolean(schema && table);
+    const isPreview = column ? previewColumnsOf(rows[pos.row]).includes(column.name) : false;
+    const incompleteSelection = snapshotHasPreviewColumns(snapshot, rows, columns);
+    const truncatedRowSelection = selRowIndexes.some((index) => previewColumnsOf(rows[index]).length > 0);
+    const canSql = Boolean(schema && table) && !truncatedRowSelection;
+    const exportRows = sourceRows;
+    const draftNote = hasDrafts ? '（不含未提交草稿）' : '';
 
     const cleanRow = (r: Record<string, unknown>): Record<string, unknown> => {
       const out: Record<string, unknown> = {};
@@ -104,19 +116,34 @@ export function GridContextMenu(props: GridContextMenuProps) {
     const filterValue = cellIsNull ? '' : copyValue(cellValue, kind);
 
     const exportBase = `${schema ?? 'query'}_${table ?? 'result'}`;
-    /** 导出目标：有选区导出选区，否则导出已加载全部行 */
+    /** 导出目标：有多格选区导出选区（排除草稿行），否则导出已加载已提交行 */
     const exportCtx = () => {
-      if (snapshot.cellCount > 1) return { ctx: serializeCtx, label: '选区' };
-      const rowIndexes = rows.map((_, i) => i);
-      const matrix = rowIndexes.map((row) => columns.map((_, col) => ({ row, col })));
+      if (snapshot.cellCount > 1) {
+        const safe = sanitizeSelectionSnapshot(snapshot, exportRows.length, columns.length);
+        if (safe.cellCount > 0) {
+          return { ctx: { snapshot: safe, rows: exportRows, columns }, label: `选区${draftNote}` };
+        }
+      }
+      const loaded = buildLoadedRowsSnapshot(exportRows.length, columns.length);
+      if (loaded.cellCount === 0) {
+        return { ctx: { snapshot: loaded, rows: exportRows, columns }, label: '无数据' };
+      }
       return {
-        ctx: { snapshot: { mode: 'cells' as const, rowIndexes, matrix, cellCount: rowIndexes.length * columns.length }, rows, columns },
-        label: '已加载行',
+        ctx: { snapshot: loaded, rows: exportRows, columns },
+        label: `已加载行${draftNote}`,
       };
+    };
+
+    const previewBlocked = (ctx: { snapshot: SelectionSnapshot; rows: Array<Record<string, unknown>>; columns: DataGridColumn[] }): boolean => {
+      if (!snapshotHasPreviewColumns(ctx.snapshot, ctx.rows, ctx.columns)) return false;
+      Toast.warning('导出范围含长字段预览，请使用工具栏的「导出全部筛选结果」获取完整值');
+      return true;
     };
 
     const exportXlsx = async () => {
       const { ctx, label } = exportCtx();
+      if (ctx.snapshot.cellCount === 0) { Toast.warning('当前没有可导出的已提交数据'); return; }
+      if (previewBlocked(ctx)) return;
       const headers = snapshotColumnNames(ctx);
       const kinds = headers.map((h) => columnKind(columns.find((c) => c.name === h)?.dataType));
       const dataRows = ctx.snapshot.matrix.map((line) => line.map((p, i) => {
@@ -132,6 +159,8 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     const exportMarkdown = () => {
       const { ctx, label } = exportCtx();
+      if (ctx.snapshot.cellCount === 0) { Toast.warning('当前没有可导出的已提交数据'); return; }
+      if (previewBlocked(ctx)) return;
       const blob = new Blob([snapshotToMarkdown(ctx)], { type: 'text/markdown;charset=utf-8' });
       downloadBlob(blob, `${exportBase}_${Date.now()}.md`);
       Toast.success(`已导出${label} Markdown`);
@@ -139,6 +168,8 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     const exportCsvFile = () => {
       const { ctx, label } = exportCtx();
+      if (ctx.snapshot.cellCount === 0) { Toast.warning('当前没有可导出的已提交数据'); return; }
+      if (previewBlocked(ctx)) return;
       const blob = new Blob(['\ufeff' + snapshotToCsv(ctx)], { type: 'text/csv;charset=utf-8' });
       downloadBlob(blob, `${exportBase}_${Date.now()}.csv`);
       Toast.success(`已导出${label} CSV`);
@@ -146,7 +177,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
 
     return (
       <Dropdown.Menu>
-        <Dropdown.Item onClick={() => { void copyAndToast(copyValue(cellValue, kind), '已复制值'); onClose(); }}>
+        <Dropdown.Item disabled={isPreview} onClick={() => { void copyAndToast(copyValue(cellValue, kind), '已复制值'); onClose(); }}>
           复制值
         </Dropdown.Item>
         <Dropdown.Item onClick={() => { if (column) void copyAndToast(column.name, '已复制列名'); onClose(); }}>
@@ -155,7 +186,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
         <Dropdown.Item onClick={() => { onOpenDetail(pos); onClose(); }}>
           查看详情
         </Dropdown.Item>
-        {multi && (
+        {multi && !incompleteSelection && (
           <>
             <Dropdown.Divider />
             <Dropdown.Item onClick={() => { void copyAndToast(snapshotToTsv(serializeCtx), `已复制 ${snapshot.cellCount} 格 (TSV)`); onClose(); }}>
@@ -172,16 +203,18 @@ export function GridContextMenu(props: GridContextMenuProps) {
             </Dropdown.Item>
           </>
         )}
+        {canExport && <>
         <Dropdown.Divider />
         <Dropdown.Item icon={<FileSpreadsheet size={13} />} onClick={() => { void exportXlsx(); onClose(); }}>
-          导出 XLSX{snapshot.cellCount > 1 ? '（选区）' : '（已加载行）'}
+          导出 XLSX（选区 / 已加载行{draftNote}）
         </Dropdown.Item>
         <Dropdown.Item icon={<FileDown size={13} />} onClick={() => { exportCsvFile(); onClose(); }}>
-          导出 CSV{snapshot.cellCount > 1 ? '（选区）' : '（已加载行）'}
+          导出 CSV（选区 / 已加载行{draftNote}）
         </Dropdown.Item>
         <Dropdown.Item icon={<FileText size={13} />} onClick={() => { exportMarkdown(); onClose(); }}>
-          导出 Markdown{snapshot.cellCount > 1 ? '（选区）' : '（已加载行）'}
+          导出 Markdown（选区 / 已加载行{draftNote}）
         </Dropdown.Item>
+        </>}
         {canSql && selRowIndexes.length > 0 && (
           <>
             <Dropdown.Divider />
@@ -198,7 +231,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
         {column && (
           <>
             <Dropdown.Divider />
-            {!cellIsNull && (
+            {!cellIsNull && !isPreview && (
               <>
                 <Dropdown.Item onClick={() => { onFilterByValue(column.name, `eq|${filterValue}`); onClose(); }}>
                   筛选：等于此值
@@ -226,7 +259,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
             <Dropdown.Divider />
             {onSetNull && column && !column.isPrimaryKey && column.nullable !== false && (
               <Dropdown.Item
-                disabled={cellIsNull}
+                disabled={cellIsNull || isPreview}
                 onClick={() => { onSetNull(pos.row, column.name); onClose(); }}
               >
                 设为 NULL（暂存）
@@ -235,7 +268,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
             <Dropdown.Item onClick={() => { onEditRow(pos.row, column?.name); onClose(); }}>
               编辑行
             </Dropdown.Item>
-            {onCloneRows && (
+            {onCloneRows && !truncatedRowSelection && (
               <Dropdown.Item
                 onClick={() => {
                   onCloneRows(selRowIndexes.length > 0 ? selRowIndexes : [pos.row]);
@@ -258,7 +291,7 @@ export function GridContextMenu(props: GridContextMenuProps) {
         )}
       </Dropdown.Menu>
     );
-  }, [menu, rows, schema, table, primaryKey, canEditRows, onFilterByValue, onOpenDetail, onEditRow, onDeleteRows, onCloneRows, onSetNull, onClose]);
+  }, [menu, rows, schema, table, primaryKey, canEditRows, onFilterByValue, onOpenDetail, onEditRow, onDeleteRows, onCloneRows, onSetNull, onClose, sourceRows, canExport, hasDrafts]);
 
   if (!menu || !menuContent) return null;
 

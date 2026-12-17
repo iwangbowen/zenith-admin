@@ -4,6 +4,7 @@ import { isNumericKind, type CellKind } from './grid-format';
 import { ROW_NUMBER_WIDTH } from './column-width';
 import { EMPTY_SELECTION, isCellSelected } from './useGridSelection';
 import { CellContent } from './cell-render';
+import { previewColumnsOf } from './row-version';
 
 // ─── 行组件 ───────────────────────────────────────────────────────────────────
 
@@ -45,6 +46,7 @@ export const GridRow = memo(function GridRow(props: GridRowProps) {
   } = props;
   const sel = selectionRef.current ?? EMPTY_SELECTION;
   const rowSelected = sel.rows.has(rowIndex);
+  const previewColumns = previewColumnsOf(row);
   const dirtyCols = useMemo(
     () => (dirtySig ? new Set(dirtySig.split('\u0001')) : null),
     [dirtySig],
@@ -101,6 +103,7 @@ export const GridRow = memo(function GridRow(props: GridRowProps) {
             <CellContent
               value={value}
               kind={kinds[ci]}
+              preview={previewColumns.includes(col.name)}
               hasFk={Boolean(col.fk) && hasFkHandler}
               onDetail={hasDetailHandler ? () => cb.openDetail({ row: rowIndex, col: ci }) : undefined}
               onFk={hasFkHandler && col.fk ? () => cb.fkClick(col.name, value, rowIndex) : undefined}

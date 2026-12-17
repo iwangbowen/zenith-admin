@@ -88,13 +88,17 @@ import { ImportModal } from './ImportModal';
 import {
   DataGrid,
   CellDetailDrawer,
+  previewColumnsOf,
+  rowVersionOf,
   type CellPos,
   type DataGridColumn,
   type DataGridHandle,
 } from '@/components/data-grid';
 import { useTableRows, type TableRowsView } from './useTableRows';
+import { fetchDbAdminCell } from './useDbAdminCell';
 import { ColumnFilterButton } from './ColumnFilterButton';
 import { TableFilterSheet } from './TableFilterSheet';
+import { TableExportMenu } from './TableExportMenu';
 import { GridContextMenu, type GridMenuState } from './GridContextMenu';
 import { QuickOpenDialog } from './QuickOpenDialog';
 import {
@@ -189,6 +193,7 @@ interface TableWorkspacePaneProps {
   active: boolean;
   canQuery: boolean;
   canWrite: boolean;
+  canExport: boolean;
   isMobile: boolean;
   monacoTheme: string;
   openSqlInConsole: (sql: string) => void;
@@ -211,6 +216,7 @@ function TableWorkspacePane({
   active,
   canQuery,
   canWrite,
+  canExport,
   isMobile,
   monacoTheme,
   openSqlInConsole,
@@ -265,6 +271,13 @@ function TableWorkspacePane({
   const gridRef = useRef<DataGridHandle | null>(null);
   const [gridMenu, setGridMenu] = useState<GridMenuState | null>(null);
   const [detailState, setDetailState] = useState<{ rowIndex: number; columnName: string | null } | null>(null);
+  const detailRow = detailState ? (gridRef.current?.getEffectiveRows() ?? rowsData.rows)[detailState.rowIndex] ?? null : null;
+  const fetchFullCell = useCallback(async (column: string, signal: AbortSignal) => {
+    const version = rowVersionOf(detailRow);
+    if (!detailRow || !version) throw new Error('该记录没有可用的行版本，请刷新');
+    const pk = Object.fromEntries(primaryKeyCols.map((name) => [name, detailRow[name]]));
+    return fetchDbAdminCell({ schema, table: name, pk, column, version, signal });
+  }, [detailRow, name, primaryKeyCols, schema]);
   // 内联编辑暂存
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingCounts, setPendingCounts] = useState({ modified: 0, added: 0, deleted: 0, total: 0 });
@@ -818,7 +831,7 @@ function TableWorkspacePane({
           <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
               <Text type="tertiary" size="small">
-                共 {rowsData.total.toLocaleString()} 行
+                {rowsData.total === null ? `已加载 ${rowsData.rows.length.toLocaleString()} 行` : `共 ${rowsData.total.toLocaleString()} 行`}
                 {browse.sort.length > 0 && (<> · 排序：<Text code>{browseSortSummary(browse.sort)}</Text></>)}
                 {browse.search && (<> · 搜索：<Text code>{browse.search}</Text></>)}
                 {readOnlyReason && (
@@ -865,6 +878,20 @@ function TableWorkspacePane({
                   disabled={!canQuery}
                   onClick={() => void handleOpenBrowseSql()}
                 >查看 SQL</Button>
+                {canExport && (
+                  <TableExportMenu
+                    schema={schema}
+                    table={name}
+                    criteria={criteria}
+                    rows={rowsData.rows}
+                    visibleColumns={gridRef.current?.getVisibleColumns() ?? gridColumns}
+                    getSelection={() => gridRef.current?.getSelectionSnapshot() ?? { mode: 'none', rowIndexes: [], matrix: [], cellCount: 0 }}
+                    getSelectionRows={() => gridRef.current?.getSourceRows() ?? rowsData.rows}
+                    hasMore={rowsData.hasMore || rowsData.limitReached}
+                    hasDrafts={pendingCount > 0}
+                    canExport={canExport}
+                  />
+                )}
                 {canInsertRows && (
                   <Button
                     size="small"
@@ -990,7 +1017,7 @@ function TableWorkspacePane({
                   ref={gridRef}
                   columns={gridColumns}
                   rows={rowsData.rows}
-                  totalRows={rowsPagination ? undefined : rowsData.total}
+                  totalRows={rowsPagination ? undefined : rowsData.total ?? undefined}
                   hasMore={rowsData.hasMore}
                   loadingMore={rowsData.loadingMore}
                   refreshing={rowsData.refreshing}
@@ -1025,7 +1052,32 @@ function TableWorkspacePane({
                 />
               )}
             </div>
-            {rowsPagination && (
+            {(rowsData.error || rowsData.countError) && (
+              <div className="db-admin-rows-pagination">
+                <Text type="danger">{rowsData.error ?? rowsData.countError}</Text>
+                <Button size="small" onClick={() => void rowsData.refresh()}>重新加载</Button>
+              </div>
+            )}
+            <div className="db-admin-rows-pagination">
+              {rowsData.total === null ? (
+                <Button size="small" loading={rowsData.countLoading} onClick={() => void rowsData.countExact()}>计算精确总数</Button>
+              ) : !rowsPagination ? <Text size="small">共 {rowsData.total.toLocaleString()} 行</Text> : null}
+              {rowsData.limitReached && (
+                <Text size="small">已到滚动加载上限。<Button size="small" theme="borderless" onClick={() => onPatchTab(key, { view: 'pagination' })}>切到分页</Button></Text>
+              )}
+              {rowsPagination && rowsData.total === null && (
+                <Space>
+                  <Button size="small" disabled={rowsData.page <= 1 || rowsData.loading} onClick={() => rowsData.setPage(rowsData.page - 1)}>上一页</Button>
+                  <Text size="small">第 {rowsData.page} 页</Text>
+                  <Button size="small" disabled={!rowsData.nextPage || rowsData.loading} onClick={rowsData.nextPage}>下一页</Button>
+                  <Select size="small" aria-label="每页行数" value={rowsData.pageSize} onChange={(value) => {
+                    rowsData.setPageSize(Number(value));
+                    rowsData.setPage(1);
+                  }} optionList={(rowsPagination.pageSizeOpts ?? [20]).map((value) => ({ value, label: `每页 ${value} 行` }))} />
+                </Space>
+              )}
+            </div>
+            {rowsPagination && rowsData.total !== null && (
               <div className="db-admin-rows-pagination">
                 <Pagination
                   currentPage={rowsPagination.currentPage}
@@ -1146,9 +1198,9 @@ function TableWorkspacePane({
         onClose={() => setDetailState(null)}
         columns={gridColumns}
         defaults={columnDefaults}
-        row={detailState !== null
-          ? ((gridRef.current?.getEffectiveRows() ?? rowsData.rows)[detailState.rowIndex] ?? null)
-          : null}
+        row={detailRow}
+        previewColumns={previewColumnsOf(detailRow)}
+        loadFullValue={fetchFullCell}
         rowNumber={detailState !== null ? detailState.rowIndex + 1 : null}
         columnName={detailState?.columnName ?? null}
         canPreviousRow={(detailState?.rowIndex ?? 0) > 0}
@@ -1168,6 +1220,9 @@ function TableWorkspacePane({
         table={name}
         primaryKey={structure?.primaryKey ?? []}
         canEditRows={canEditRows}
+        canExport={canExport}
+        sourceRows={gridRef.current?.getSourceRows() ?? rowsData.rows}
+        hasDrafts={pendingCount > 0}
         onFilterByValue={(column, encoded) => handleGridFilterChange(column, encoded)}
         onOpenDetail={handleGridOpenDetail}
         onEditRow={(rowIndex, focusField) => openEditRow(rowIndex, focusField)}
@@ -2044,6 +2099,7 @@ export default function DbAdminPage() {
                               active={paneActive}
                               canQuery={canQuery}
                               canWrite={canWrite}
+                              canExport={canExport}
                               isMobile={isMobile}
                               monacoTheme={monacoTheme}
                               openSqlInConsole={openSqlInConsole}

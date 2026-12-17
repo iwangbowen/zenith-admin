@@ -1,8 +1,10 @@
 import { HttpResponse } from 'msw';
+import { csvCell } from '@zenith/shared/core';
 import {
   dbAdminContract,
   DB_ADMIN_PROTECTED_SCHEMAS,
   DB_ADMIN_PROTECTED_TABLES,
+  DB_ADMIN_IMPORT_TASK_TYPE,
   parseDbAdminColumnFilter,
   parseDbAdminFilterRange,
   type DbAdminBatchMutateInput,
@@ -19,6 +21,7 @@ import {
 import { MockHttpError, mock } from '@/mocks/utils/contract';
 import { badRequest, conflict, forbidden, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
+import { createImmediateMockTask } from './async-tasks';
 
 // ─── 类型 ──────────────────────────────────────────────────────────────────────
 interface MockTableDef {
@@ -748,6 +751,28 @@ function browseSql(table: MockTableDef, criteria: DbAdminBrowseCriteria): string
   return `SELECT * FROM ${target}${where.length ? ' WHERE ' + where.join(' AND ') : ''}${order ? ' ORDER BY ' + order : ''} LIMIT 500;`;
 }
 
+async function previewImport(table: MockTableDef, input: DbAdminRow[]) {
+  const trial = [...table.rows];
+  const accepted: DbAdminRow[] = [];
+  const errors: Array<{ row: number; column: string | null; message: string; duplicate: boolean }> = [];
+  const keys = primaryKeyColumns(table);
+  for (const [index, values] of input.entries()) {
+    try {
+      const row = buildInsertRow(table, writableEntries(table, values, 'insert'), trial);
+      if (keys.length && trial.some((existing) => pkKeyOfRow(keys, existing) === pkKeyOfRow(keys, row))) {
+        errors.push({ row: index + 1, column: null, message: '主键重复', duplicate: true });
+        continue;
+      }
+      trial.push(row);
+      accepted.push(row);
+    } catch (error) {
+      const body = error instanceof MockHttpError ? await error.response.json().catch(() => null) as { message?: string } | null : null;
+      errors.push({ row: index + 1, column: null, message: body?.message ?? '导入数据无效', duplicate: false });
+    }
+  }
+  return { accepted, errors };
+}
+
 function applyRowsQuery(
   t: MockTableDef,
   params: { orderBy?: string; orderDir?: string; filtersStr?: string; search?: string },
@@ -924,7 +949,55 @@ export const dbAdminHandlers = [
     const start = (page - 1) * pageSize;
     const list = rows.slice(start, start + pageSize);
     const versioned = table.kind === 'table' && table.columns.some((column) => column.isPrimaryKey);
-    return ok({ list, rowVersions: list.map((row) => versioned ? ensureRowVersion(row) : null), total: rows.length, page, pageSize });
+    const truncatedCells: Array<{ row: number; column: string }> = [];
+    const preview = list.map((record, row) => {
+      if (!versioned) return record;
+      return Object.fromEntries(Object.entries(record).map(([column, value]) => {
+        if (typeof value !== 'string' || value.length <= 1024) return [column, value];
+        const characters = Array.from(value);
+        if (characters.length <= 1024) return [column, value];
+        truncatedCells.push({ row, column });
+        return [column, characters.slice(0, 1024).join('')];
+      }));
+    });
+    return ok({
+      list: preview,
+      rowVersions: list.map((row) => versioned ? ensureRowVersion(row) : null),
+      total: null,
+      page,
+      pageSize,
+      hasMore: start + list.length < rows.length,
+      nextCursor: null,
+      truncatedCells,
+    });
+  }),
+
+  mock(dbAdminContract.countTableBrowse, ({ params, body, ok }) => {
+    const table = findTable(params.schema, params.name);
+    if (!table) return notFound('表不存在', { status: 404 });
+    if (body.where?.trim()) return badRequest('演示模式仅支持条件筛选。', { status: 400 });
+    return ok({ total: browseRows(table, body).length });
+  }),
+
+  mock(dbAdminContract.getTableCell, ({ params, body, ok }) => {
+    const table = findTable(params.schema, params.name);
+    if (!table) return notFound('表不存在', { status: 404 });
+    if (!table.columns.some((column) => column.name === body.column)) return badRequest('字段不存在', { status: 400 });
+    const keys = table.columns.filter((column) => column.isPrimaryKey);
+    if (!keys.length || !body.version) return badRequest('读取完整值需要当前记录的主键和版本', { status: 400 });
+    const row = table.rows.find((record) => keys.every(({ name }) => String(record[name]) === String(body.pk[name])));
+    if (!row || ensureRowVersion(row) !== body.version) return conflict('记录已变更，请刷新表数据', { status: 409 });
+    return ok({ value: row[body.column] ?? null });
+  }),
+
+  mock(dbAdminContract.exportBrowseCsv, ({ params, body }) => {
+    const table = findTable(params.schema, params.name);
+    if (!table) return notFound('表不存在', { status: 404 });
+    if (body.where?.trim()) return badRequest('演示模式仅支持条件筛选。', { status: 400 });
+    const names = table.columns.map(({ name }) => name);
+    const csv = [names, ...browseRows(table, body).map((row) => names.map((name) => row[name]))]
+      .map((row) => row.map(csvCell).join(',')).join('\n');
+    return new HttpResponse('\uFEFF' + csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8' } });
   }),
 
   mock(dbAdminContract.tableBrowseSql, ({ params, body, ok }) => {
@@ -1028,6 +1101,40 @@ export const dbAdminHandlers = [
     }
     t.rows.splice(0, t.rows.length, ...rows);
     return ok({ inserted: body.rows.length }, 'success');
+  }),
+
+  mock(dbAdminContract.previewImportRows, async ({ params, body, ok }) => {
+    const table = writableTable(params.schema, params.name);
+    const preview = await previewImport(table, body.rows);
+    return ok({
+      total: body.rows.length,
+      valid: preview.accepted.length,
+      errors: preview.errors.slice(0, 200).map(({ duplicate: _duplicate, ...error }) => error),
+      truncated: preview.errors.length > 200,
+    });
+  }),
+
+  mock(dbAdminContract.submitImportRows, async ({ params, body, ok }) => {
+    const table = writableTable(params.schema, params.name);
+    const preview = await previewImport(table, body.rows);
+    if (body.duplicateMode === 'error' && preview.errors.length) {
+      return badRequest(preview.errors[0]!.message, { status: 400 });
+    }
+    for (const row of preview.accepted) bumpRowVersion(row);
+    table.rows.push(...preview.accepted);
+    const task = createImmediateMockTask({
+      taskType: DB_ADMIN_IMPORT_TASK_TYPE,
+      title: `导入 ${params.schema}.${params.name}`,
+      module: '数据库管理',
+    });
+    task.totalCount = body.rows.length;
+    task.processedCount = body.rows.length;
+    task.failedCount = preview.errors.filter((error) => !error.duplicate).length;
+    task.result = {
+      total: body.rows.length, inserted: preview.accepted.length,
+      skipped: preview.errors.filter((error) => error.duplicate).length, failed: task.failedCount,
+    };
+    return ok({ taskId: task.id });
   }),
 
   mock(dbAdminContract.explain, ({ body, ok }) => {

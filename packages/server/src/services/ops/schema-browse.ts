@@ -346,9 +346,11 @@ interface TableColumnCatalogRow {
   max_length: number | null;
   enum_values: string[] | null;
   as_text: boolean;
+  large_value: boolean;
+  cursor_sortable: boolean;
 }
 
-export type TableDataColumn = ColumnInfo & { asText: boolean };
+export type TableDataColumn = ColumnInfo & { asText: boolean; largeValue: boolean; cursorSortable: boolean };
 
 /** 表数据、写入计划和结构页共用同一份列目录。 */
 export async function getTableRowMetadata(schema: string, name: string) {
@@ -370,7 +372,10 @@ export async function getTableRowMetadata(schema: string, name: string) {
                SELECT e.enumlabel FROM pg_enum e WHERE e.enumtypid = t.oid ORDER BY e.enumsortorder
              ) END AS enum_values,
              COALESCE(NULLIF(t.typbasetype, 0), t.oid) IN (17, 20, 114, 1082, 1083, 1114, 1184, 1266, 1700, 3802)
-               OR a.attndims > 0 OR t.typcategory IN ('A', 'C') OR t.typtype = 'd' AS as_text
+               OR a.attndims > 0 OR t.typcategory IN ('A', 'C') OR t.typtype = 'd' AS as_text,
+             COALESCE(NULLIF(t.typbasetype, 0), t.oid) IN (17, 25, 114, 142, 1042, 1043, 3802)
+               OR t.typcategory IN ('A', 'C') AS large_value,
+             t.oid IN (16, 20, 21, 23, 26, 1082, 1083, 1114, 1184, 1266, 1700, 2950) OR t.typtype = 'e' AS cursor_sortable
       FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace
       LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
@@ -404,6 +409,8 @@ export async function getTableRowMetadata(schema: string, name: string) {
     maxLength: row.max_length,
     enumValues: row.enum_values,
     asText: row.as_text,
+    largeValue: row.large_value,
+    cursorSortable: row.cursor_sortable,
   }]);
   return { kind, primaryKey, columns };
 }
@@ -455,7 +462,7 @@ export async function getTableStructure(schema: string, name: string): Promise<T
     `),
   ]);
   const { primaryKey } = metadata;
-  const columns = metadata.columns.map(({ asText: _asText, ...column }) => column);
+  const columns = metadata.columns.map(({ asText: _asText, largeValue: _largeValue, cursorSortable: _cursorSortable, ...column }) => column);
 
   const indexes: IndexInfo[] = (indexesRows as unknown as Array<{
     name: string; is_unique: boolean; is_primary: boolean; definition: string; columns: string[];
