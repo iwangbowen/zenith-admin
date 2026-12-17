@@ -9,6 +9,7 @@ import { getFileIcon } from '@/utils/fileIcons';
 import { AppModal } from '@/components/AppModal';
 import { useDbAdminImportRows } from '@/hooks/queries/db-admin';
 import { parseCsv, parseJsonRows } from './csv-parse';
+import { coerceImportCell } from './column-value';
 
 // Univer 体积大，仅在切到「从 Excel 粘贴」页签时按需加载
 const SpreadsheetPasteTab = lazy(() =>
@@ -21,6 +22,8 @@ interface ColumnInfo {
   dataType: string;
   isNullable: boolean;
   isPrimaryKey: boolean;
+  identity?: 'always' | 'by_default' | null;
+  generated?: boolean;
 }
 
 interface Props {
@@ -33,28 +36,6 @@ interface Props {
 }
 
 const SKIP = '__skip__';
-
-/** 将字符串单元格按目标列类型做轻量转换 */
-function coerce(value: unknown, dataType: string): unknown {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'string') return value;
-  const s = value.trim();
-  if (s === '') return null;
-  const t = dataType.toLowerCase();
-  if (/int|numeric|decimal|real|double|serial/.test(t)) {
-    const n = Number(s);
-    return Number.isNaN(n) ? s : n;
-  }
-  if (t === 'boolean') {
-    if (/^(true|t|1|yes|y)$/i.test(s)) return true;
-    if (/^(false|f|0|no|n)$/i.test(s)) return false;
-    return s;
-  }
-  if (/jsonb?$/.test(t)) {
-    try { return JSON.parse(s); } catch { return s; }
-  }
-  return s;
-}
 
 export function ImportModal(props: Readonly<Props>) {
   const { open, schema, table, columns, onClose, onSuccess } = props;
@@ -72,13 +53,20 @@ export function ImportModal(props: Readonly<Props>) {
     resetRef.current?.();
   };
 
+  const mappedCount = useMemo(() => Object.values(mapping).filter((v) => v !== SKIP).length, [mapping]);
+
+  const importableColumns = useMemo(
+    () => columns.filter((c) => !c.generated && c.identity !== 'always'),
+    [columns],
+  );
+
   /** 数据就绪（文件解析 / 表格粘贴共用）：自动按同名映射列 */
   const acceptData = (label: string, hdrs: string[], rows: Array<Record<string, unknown>>) => {
     setHeaders(hdrs);
     setRawRows(rows);
     setFileName(label);
     setParseError(null);
-    const colNames = new Set(columns.map((c) => c.name));
+    const colNames = new Set(importableColumns.map((c) => c.name));
     const auto: Record<string, string> = {};
     for (const h of hdrs) auto[h] = colNames.has(h) ? h : SKIP;
     setMapping(auto);
@@ -100,8 +88,6 @@ export function ImportModal(props: Readonly<Props>) {
     reader.readAsText(file);
   };
 
-  const mappedCount = useMemo(() => Object.values(mapping).filter((v) => v !== SKIP).length, [mapping]);
-
   const previewColumns: ColumnProps<Record<string, unknown>>[] = headers.map((h) => ({
     title: (
       <Space vertical spacing={2} align="start">
@@ -113,7 +99,7 @@ export function ImportModal(props: Readonly<Props>) {
           style={{ width: 130 }}
           optionList={[
             { label: '— 不导入 —', value: SKIP },
-            ...columns.map((c) => ({ label: `${c.name}${c.isPrimaryKey ? ' (PK)' : ''}`, value: c.name })),
+            ...importableColumns.map((c) => ({ label: `${c.name}${c.isPrimaryKey ? ' (PK)' : ''}`, value: c.name })),
           ]}
         />
       </Space>
@@ -135,7 +121,7 @@ export function ImportModal(props: Readonly<Props>) {
     const payloadRows = rawRows.map((r) => {
       const out: Record<string, unknown> = {};
       for (const [src, target] of activeMap) {
-        out[target] = coerce(r[src], colTypeMap.get(target) ?? 'text');
+        out[target] = coerceImportCell(r[src], colTypeMap.get(target) ?? 'text');
       }
       return out;
     });

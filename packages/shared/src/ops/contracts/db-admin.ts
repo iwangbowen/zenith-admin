@@ -79,6 +79,8 @@ export const dbAdminColumnSchema = z.object({
   dataType: z.string(),
   isNullable: z.boolean(),
   defaultValue: z.string().nullable(),
+  identity: z.enum(['always', 'by_default']).nullable(),
+  generated: z.boolean(),
   isPrimaryKey: z.boolean(),
   comment: z.string().nullable(),
   maxLength: z.number().nullable(),
@@ -120,6 +122,7 @@ export type DbAdminTableStructure = z.infer<typeof dbAdminTableStructureSchema>;
 
 export const dbAdminTableRowsSchema = z.object({
   list: z.array(dbAdminRowSchema),
+  rowVersions: z.array(z.string().nullable()).meta({ description: '与 list 对齐的短期行版本，用于检测删除冲突' }),
   total: z.number(),
   page: z.number(),
   pageSize: z.number(),
@@ -161,6 +164,11 @@ export const dbAdminBatchMutateResultSchema = z.object({
 }).meta({ id: 'DbAdminBatchMutateResult' });
 
 export type DbAdminBatchMutateResult = z.infer<typeof dbAdminBatchMutateResultSchema>;
+
+export const dbAdminBatchPreviewSchema = z.object({
+  sql: z.string(),
+  warnings: z.array(z.string()),
+}).meta({ id: 'DbAdminBatchPreview' });
 
 export const dbAdminExplainResultSchema = z.object({
   plan: z.unknown().meta({ description: 'EXPLAIN (FORMAT JSON) 计划树' }),
@@ -438,10 +446,11 @@ export const dbAdminContract = defineContract('/api/db-admin', {
   overview: op.get('/overview', { access: { permission: 'system:db-admin:view' }, response: dbAdminOverviewSchema, summary: '数据库总览' }),
   tableStructure: op.get('/tables/{schema}/{name}/structure', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, response: dbAdminTableStructureSchema, summary: '表结构' }),
   tableRows: op.get('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, query: dbAdminTableRowsQuery, response: dbAdminTableRowsSchema, summary: '表数据' }),
-  insertRow: op.post('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: '插入表数据行', params: dbAdminTableParam, body: dbAdminInsertRowSchema, response: dbAdminRowSchema, summary: '插入行' }),
-  updateRow: op.patch('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: '更新表数据行', params: dbAdminTableParam, body: dbAdminUpdateRowSchema, response: dbAdminRowSchema, summary: '更新行' }),
-  deleteRow: op.delete('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: '删除表数据行', params: dbAdminTableParam, body: dbAdminDeleteRowSchema, summary: '删除行' }),
-  batchMutate: op.post('/tables/{schema}/{name}/batch-mutate', { access: { permission: 'system:db-admin:write' }, audit: '批量变更表数据行', params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchMutateResultSchema, summary: '批量变更行（事务：插入 / 更新 / 删除）' }),
+  insertRow: op.post('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '插入表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminInsertRowSchema, response: dbAdminRowSchema, summary: '插入行' }),
+  updateRow: op.patch('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '更新表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminUpdateRowSchema, response: dbAdminRowSchema, summary: '更新行' }),
+  deleteRow: op.delete('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '删除表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminDeleteRowSchema, summary: '删除行' }),
+  batchMutate: op.post('/tables/{schema}/{name}/batch-mutate', { access: { permission: 'system:db-admin:write' }, audit: { description: '批量变更表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchMutateResultSchema, summary: '批量变更行（事务：插入 / 更新 / 删除）' }),
+  previewBatchMutate: op.post('/tables/{schema}/{name}/batch-preview', { access: { permission: 'system:db-admin:write' }, audit: { description: '预览数据库变更', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBatchMutateSchema, response: dbAdminBatchPreviewSchema, summary: '预览批量变更 SQL' }),
   importRows: op.post('/tables/{schema}/{name}/import', { access: { permission: 'system:db-admin:write' }, audit: { description: '批量导入表数据', recordBody: false }, params: dbAdminTableParam, body: dbAdminImportRowsSchema, response: dbAdminImportResultSchema, summary: '批量导入数据（CSV / JSON）' }),
   truncateTable: op.post('/tables/{schema}/{name}/truncate', { access: { permission: 'system:db-admin:write' }, audit: '截断表 TRUNCATE', params: dbAdminTableParam, summary: '截断表（TRUNCATE）' }),
   exportTableSql: op.get('/tables/{schema}/{name}/export.sql', { access: { permission: 'system:db-admin:export' }, audit: '导出表 SQL', params: dbAdminTableParam, query: dbAdminExportSqlQuery, kind: 'file', summary: '导出表 SQL（DDL / INSERT / 完整）' }),

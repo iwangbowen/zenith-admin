@@ -61,7 +61,7 @@ export async function listPolicyRows(
   const policy = ensurePolicy(key);
   const orderBy = query.orderBy?.trim() || policy.timeColumn;
   const search = query.search?.trim();
-  const [structure, rows] = await Promise.all([
+  const [structure, { rowVersions: _rowVersions, ...rows }] = await Promise.all([
     getTableStructure(RETENTION_TABLE_SCHEMA, policy.tableName),
     getTableRows(RETENTION_TABLE_SCHEMA, policy.tableName, {
       page: query.page,

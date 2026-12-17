@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
+import type { DbAdminColumn } from '@zenith/shared/ops';
 import { db } from '../../db';
 import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 
@@ -22,17 +23,7 @@ export interface TableItem {
   comment: string | null;
 }
 
-export interface ColumnInfo {
-  name: string;
-  dataType: string;
-  isNullable: boolean;
-  defaultValue: string | null;
-  isPrimaryKey: boolean;
-  comment: string | null;
-  maxLength: number | null;
-  /** PG 枚举列的取值列表（非枚举列为 null），供前端渲染枚举下拉编辑器 */
-  enumValues: string[] | null;
-}
+export type ColumnInfo = DbAdminColumn;
 
 export interface IndexInfo {
   name: string;
@@ -91,6 +82,23 @@ export function quoteIdent(value: string): string {
 const RELKIND_TO_KIND: Record<string, TableItem['kind']> = {
   r: 'table', p: 'table', v: 'view', m: 'matview',
 };
+
+const PROTECTED_TABLES = new Set([
+  'public.db_admin_query_history',
+  'public.audit_logs',
+  'public.operation_logs',
+  'public.operation_log_subjects',
+  'public.__drizzle_migrations',
+]);
+
+export function assertWritableTableName(schema: string, name: string): void {
+  if (HIDDEN_SCHEMAS.has(schema) || schema === 'drizzle' || /^pg_(?:toast_)?temp_/.test(schema)) {
+    throw new HTTPException(403, { message: `禁止写入系统 schema：${schema}` });
+  }
+  if (PROTECTED_TABLES.has(`${schema}.${name}`)) {
+    throw new HTTPException(403, { message: `禁止写入系统表：${schema}.${name}` });
+  }
+}
 
 export async function listTables(): Promise<TableItem[]> {
   const hidden = Array.from(HIDDEN_SCHEMAS).map((s) => `'${s}'`).join(', ');
@@ -333,28 +341,84 @@ export async function listAllForeignKeys(): Promise<ErDiagramFk[]> {
   }));
 }
 
-export async function getTableStructure(schema: string, name: string): Promise<TableStructure> {
+interface TableColumnCatalogRow {
+  relkind: string;
+  primary_key: string[] | null;
+  name: string | null;
+  data_type: string;
+  is_nullable: boolean;
+  default_value: string | null;
+  identity: '' | 'a' | 'd';
+  generated: boolean;
+  comment: string | null;
+  max_length: number | null;
+  enum_values: string[] | null;
+  as_text: boolean;
+}
+
+export type TableDataColumn = ColumnInfo & { asText: boolean };
+
+/** 表数据、写入计划和结构页共用同一份列目录。 */
+export async function getTableRowMetadata(schema: string, name: string) {
   assertIdent(schema, 'schema');
   assertIdent(name, 'table');
-
-  const [columnsRows, indexesRows, fkRows, pkRows, enumRows] = await Promise.all([
-    db.execute(sql`
-      SELECT a.attname AS name,
+  const rows = await db.execute(sql`
+      SELECT c.relkind, pk.columns AS primary_key, a.attname AS name,
              format_type(a.atttypid, a.atttypmod) AS data_type,
              NOT a.attnotnull AS is_nullable,
              pg_get_expr(d.adbin, d.adrelid) AS default_value,
+             a.attidentity AS identity,
+             a.attgenerated <> '' AS generated,
              col_description(a.attrelid, a.attnum) AS comment,
-             CASE WHEN a.atttypmod > 0 AND format_type(a.atttypid, NULL) IN ('character varying', 'character', 'bit varying', 'bit')
+             CASE WHEN a.atttypmod >= 4 AND a.atttypid IN (1042, 1043)
                   THEN a.atttypmod - 4
+                  WHEN a.atttypmod > 0 AND a.atttypid IN (1560, 1562) THEN a.atttypmod
                   ELSE NULL END AS max_length,
-             a.attnum
-      FROM pg_attribute a
+             CASE WHEN t.typtype = 'e' THEN ARRAY(
+               SELECT e.enumlabel FROM pg_enum e WHERE e.enumtypid = t.oid ORDER BY e.enumsortorder
+             ) END AS enum_values,
+             COALESCE(NULLIF(t.typbasetype, 0), t.oid) IN (17, 20, 114, 1082, 1083, 1114, 1184, 1266, 1700, 3802)
+               OR a.attndims > 0 OR t.typcategory IN ('A', 'C') OR t.typtype = 'd' AS as_text
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+      LEFT JOIN pg_type t ON t.oid = a.atttypid
       LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-      WHERE a.attrelid = (${`${schema}.${name}`}::regclass)
-        AND a.attnum > 0
-        AND NOT a.attisdropped
+      LEFT JOIN LATERAL (
+        SELECT ARRAY(
+          SELECT pa.attname FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
+          JOIN pg_attribute pa ON pa.attrelid = c.oid AND pa.attnum = k.attnum
+          ORDER BY k.ord
+        ) AS columns
+        FROM pg_constraint con WHERE con.conrelid = c.oid AND con.contype = 'p'
+        LIMIT 1
+      ) pk ON true
+      WHERE n.nspname = ${schema} AND c.relname = ${name} AND c.relkind IN ('r', 'p', 'v', 'm')
       ORDER BY a.attnum
-    `),
+  `) as unknown as TableColumnCatalogRow[];
+  const kind = RELKIND_TO_KIND[rows[0]?.relkind ?? ''];
+  if (!kind) throw new HTTPException(404, { message: '表或视图不存在' });
+  const primaryKey = rows[0]?.primary_key ?? [];
+  const pkSet = new Set(primaryKey);
+  const columns: TableDataColumn[] = rows.flatMap((row) => row.name === null ? [] : [{
+    name: row.name,
+    dataType: row.data_type,
+    isNullable: row.is_nullable,
+    defaultValue: row.default_value,
+    identity: row.identity === 'a' ? 'always' : row.identity === 'd' ? 'by_default' : null,
+    generated: row.generated,
+    isPrimaryKey: pkSet.has(row.name),
+    comment: row.comment,
+    maxLength: row.max_length,
+    enumValues: row.enum_values,
+    asText: row.as_text,
+  }]);
+  return { kind, primaryKey, columns };
+}
+
+export async function getTableStructure(schema: string, name: string): Promise<TableStructure> {
+  const [metadata, indexesRows, fkRows] = await Promise.all([
+    getTableRowMetadata(schema, name),
     db.execute(sql`
       SELECT i.relname AS name,
              ix.indisunique AS is_unique,
@@ -397,56 +461,9 @@ export async function getTableStructure(schema: string, name: string): Promise<T
       WHERE con.contype = 'f' AND ns.nspname = ${schema} AND cls.relname = ${name}
       ORDER BY con.conname
     `),
-    db.execute(sql`
-      SELECT ARRAY(
-        SELECT a.attname FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
-        JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum
-        ORDER BY k.ord
-      ) AS columns
-      FROM pg_constraint con
-      JOIN pg_class cls ON cls.oid = con.conrelid
-      JOIN pg_namespace ns ON ns.oid = cls.relnamespace
-      WHERE con.contype = 'p' AND ns.nspname = ${schema} AND cls.relname = ${name}
-      LIMIT 1
-    `),
-    db.execute(sql`
-      SELECT a.attname AS name,
-             ARRAY(
-               SELECT e.enumlabel FROM pg_enum e
-               WHERE e.enumtypid = t.oid
-               ORDER BY e.enumsortorder
-             ) AS enum_values
-      FROM pg_attribute a
-      JOIN pg_type t ON t.oid = a.atttypid
-      WHERE a.attrelid = (${`${schema}.${name}`}::regclass)
-        AND a.attnum > 0
-        AND NOT a.attisdropped
-        AND t.typtype = 'e'
-    `),
   ]);
-
-  const pkArr = (pkRows as unknown as Array<{ columns: string[] }>)[0];
-  const primaryKey = pkArr?.columns ?? [];
-  const pkSet = new Set(primaryKey);
-  const enumByColumn = new Map(
-    (enumRows as unknown as Array<{ name: string; enum_values: string[] }>).map(
-      (r) => [r.name, r.enum_values ?? []],
-    ),
-  );
-
-  const columns: ColumnInfo[] = (columnsRows as unknown as Array<{
-    name: string; data_type: string; is_nullable: boolean;
-    default_value: string | null; comment: string | null; max_length: number | string | null;
-  }>).map((r) => ({
-    name: r.name,
-    dataType: r.data_type,
-    isNullable: r.is_nullable,
-    defaultValue: r.default_value,
-    isPrimaryKey: pkSet.has(r.name),
-    comment: r.comment,
-    maxLength: r.max_length == null ? null : Number(r.max_length),
-    enumValues: enumByColumn.get(r.name) ?? null,
-  }));
+  const { primaryKey } = metadata;
+  const columns = metadata.columns.map(({ asText: _asText, ...column }) => column);
 
   const indexes: IndexInfo[] = (indexesRows as unknown as Array<{
     name: string; is_unique: boolean; is_primary: boolean; definition: string; columns: string[];

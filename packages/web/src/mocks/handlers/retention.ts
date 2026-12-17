@@ -179,11 +179,12 @@ function findPolicy(key: string) {
 }
 
 function buildColumns(policy: RetentionPolicy): DbAdminColumn[] {
+  const stored = { identity: null, generated: false } as const;
   return [
-    { name: 'id', dataType: 'bigint', isNullable: false, defaultValue: null, isPrimaryKey: true, comment: null, maxLength: null, enumValues: null },
-    { name: policy.timeColumn, dataType: 'timestamp with time zone', isNullable: false, defaultValue: 'now()', isPrimaryKey: false, comment: '记录时间', maxLength: null, enumValues: null },
-    { name: 'level', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '级别', maxLength: null, enumValues: null },
-    { name: 'message', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '内容', maxLength: null, enumValues: null },
+    { ...stored, name: 'id', dataType: 'bigint', identity: 'always', isNullable: false, defaultValue: null, isPrimaryKey: true, comment: null, maxLength: null, enumValues: null },
+    { ...stored, name: policy.timeColumn, dataType: 'timestamp with time zone', isNullable: false, defaultValue: 'now()', isPrimaryKey: false, comment: '记录时间', maxLength: null, enumValues: null },
+    { ...stored, name: 'level', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '级别', maxLength: null, enumValues: null },
+    { ...stored, name: 'message', dataType: 'text', isNullable: false, defaultValue: null, isPrimaryKey: false, comment: '内容', maxLength: null, enumValues: null },
   ];
 }
 

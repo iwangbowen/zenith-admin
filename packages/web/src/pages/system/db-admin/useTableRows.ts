@@ -3,6 +3,7 @@ import { hashKey, partialMatchKey, useQueryClient } from '@tanstack/react-query'
 import { dbAdminContract, type DbAdminTableRows } from '@zenith/shared/ops';
 import { api, contractKey, useApiQuery } from '@/lib/contract-query';
 import { useInfiniteTableRows } from '@/components/table-data/useInfiniteTableRows';
+import { DATA_GRID_ROW_VERSION } from '@/components/data-grid';
 import { usePagination } from '@/hooks/usePagination';
 
 const SCROLL_BATCH_SIZE = 200;
@@ -30,6 +31,18 @@ function serializeFilters(filters: Record<string, string>) {
   return active.length ? JSON.stringify(Object.fromEntries(active)) : undefined;
 }
 
+/** 每页行按位置附着行版本 symbol（原始行仅用于 display / 编辑，不进入请求体） */
+export function attachRowVersions(data: DbAdminTableRows): DbAdminTableRows {
+  const versions = data.rowVersions ?? [];
+  return {
+    ...data,
+    list: data.list.map((row, index) => ({
+      ...row,
+      [DATA_GRID_ROW_VERSION]: versions[index] ?? null,
+    })),
+  };
+}
+
 export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, filters, search, whereRaw }: Params) {
   const queryClient = useQueryClient();
   const checkedPage = useRef<{ key: string; data: DbAdminTableRows } | null>(null);
@@ -54,7 +67,7 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
       checkedPage.current = null;
       if (checked.key === hashKey(contractKey(tableRows, input))) return Promise.resolve(checked.data);
     }
-    return api(tableRows, input);
+    return api(tableRows, input).then(attachRowVersions);
   }, [params, criteria]);
 
   const infinite = useInfiniteTableRows({
@@ -71,7 +84,8 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
     placeholderData: (data, previous) => previous && partialMatchKey(previous.queryKey, contractKey(tableRows, { params, query: criteria }))
       ? data : undefined,
   });
-  const { data, isPlaceholderData, refetch } = pageQuery;
+  const { data: pageResult, isPlaceholderData, refetch } = pageQuery;
+  const data = useMemo(() => (pageResult ? attachRowVersions(pageResult) : undefined), [pageResult]);
   useEffect(() => {
     if (enabled && paginated && page > 1 && data?.total === 0 && !isPlaceholderData) resetPage();
   }, [enabled, paginated, page, data?.total, isPlaceholderData, resetPage]);
@@ -101,7 +115,7 @@ export function useTableRows({ schema, table, enabled, view, orderBy, orderDir, 
     // 验证成功的第一页直接用于新条件，避免再发一次查询。
     const key = contractKey(tableRows, input);
     if (paginated) queryClient.setQueryData(key, data);
-    else checkedPage.current = { key: hashKey(key), data };
+    else checkedPage.current = { key: hashKey(key), data: attachRowVersions(data) };
   };
 
   const total = data?.total ?? 0;

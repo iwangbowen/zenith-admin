@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { valuesEqual } from './cell-coercion';
+import { rowVersionOf } from './row-version';
+import type { DataGridDiscardTarget } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -20,13 +22,23 @@ export interface NewRowDraft {
   values: Row;
 }
 
+/** 暂存删除草稿：登记删除时记录主键与原始行版本号（乐观锁） */
+export interface PendingDeleteItem {
+  pk: Record<string, unknown>;
+  version?: string;
+}
+
 /** 编辑器完整状态（undo/redo 快照单元） */
 export interface EditorState {
   pending: PendingMap;
   newRows: NewRowDraft[];
-  /** 暂存删除时保存主键，翻页后仍能生成完整的变更集。 */
-  deletedRows: Map<string, Row>;
+  /** 暂存删除时保存主键与行版本号，翻页后仍能生成完整的变更集。 */
+  deletedRows: Map<string, PendingDeleteItem>;
 }
+
+export type StageCellsBatchItem =
+  | { kind: 'existing'; row: Row; columnName: string; value: unknown }
+  | { kind: 'new'; clientId: number; columnName: string; value: unknown };
 
 export const EMPTY_EDITOR_STATE: EditorState = {
   pending: new Map(),
@@ -110,7 +122,7 @@ export function pendingToUpdates(pending: PendingMap): PendingUpdateItem[] {
 export interface EditorMutations {
   inserts: Row[];
   updates: PendingUpdateItem[];
-  deletes: Array<{ pk: Record<string, unknown> }>;
+  deletes: PendingDeleteItem[];
 }
 
 /** 纯函数：完整状态导出为事务变更集（已删除行的 update 暂存自动剔除） */
@@ -118,10 +130,13 @@ export function editorMutations(state: EditorState, pkColumns: string[]): Editor
   const updates = pendingToUpdates(state.pending).filter(
     (u) => !state.deletedRows.has(pkKeyOf(u.pk, pkColumns)),
   );
-  const deletes = Array.from(state.deletedRows.values(), (pk) => ({ pk }));
-  const inserts = state.newRows
-    .map((d) => Object.fromEntries(Object.entries(d.values).filter(([, v]) => v !== undefined)))
-    .filter((values) => Object.keys(values).length > 0);
+  const deletes = Array.from(state.deletedRows.values(), (draft) => (
+    draft.version !== undefined ? { pk: draft.pk, version: draft.version } : { pk: draft.pk }
+  ));
+  // 新增行即使全部走 DB 默认值（{}）也要进入 inserts；undefined 表示未设置（走默认），显式 null 保留
+  const inserts = state.newRows.map((d) =>
+    Object.fromEntries(Object.entries(d.values).filter(([, v]) => v !== undefined)),
+  );
   return { inserts, updates, deletes };
 }
 
@@ -152,15 +167,20 @@ export function stateToggleDeleteRows(
   for (const row of rows) {
     const pk = pkOfRow(row, pkColumns);
     const key = pkKeyOf(pk, pkColumns);
-    if (deleted && !next.has(key)) { next.set(key, pk); changed = true; }
-    else if (!deleted && next.has(key)) { next.delete(key); changed = true; }
+    if (deleted && !next.has(key)) {
+      // 删除时立即从实际原始行提取版本号，之后行对象变化不影响草稿
+      const version = rowVersionOf(row);
+      next.set(key, version !== undefined ? { pk, version } : { pk });
+      changed = true;
+    } else if (!deleted && next.has(key)) { next.delete(key); changed = true; }
   }
   if (!changed) return state;
   return { ...state, deletedRows: next };
 }
 
 export function stateAddNewRow(state: EditorState, clientId: number, initial: Row = {}): EditorState {
-  return { ...state, newRows: [...state.newRows, { clientId, values: { ...initial } }] };
+  const values = Object.fromEntries(Object.entries(initial).filter(([, v]) => v !== undefined));
+  return { ...state, newRows: [...state.newRows, { clientId, values }] };
 }
 
 export function stateUpdateNewRowCell(
@@ -169,9 +189,17 @@ export function stateUpdateNewRowCell(
   const idx = state.newRows.findIndex((d) => d.clientId === clientId);
   if (idx === -1) return state;
   const draft = state.newRows[idx];
-  if (valuesEqual(draft.values[columnName], value)) return state;
+  const prev = draft.values[columnName];
+  // 新增行中「未设置（undefined / 缺键，走 DB 默认）」与显式 SQL NULL（null）不等价
+  const equal = prev === undefined || value === undefined
+    ? prev === value
+    : valuesEqual(prev, value);
+  if (equal) return state;
+  const values = { ...draft.values };
+  if (value === undefined) delete values[columnName];
+  else values[columnName] = value;
   const newRows = [...state.newRows];
-  newRows[idx] = { ...draft, values: { ...draft.values, [columnName]: value } };
+  newRows[idx] = { ...draft, values };
   return { ...state, newRows };
 }
 
@@ -181,6 +209,40 @@ export function stateRemoveNewRows(state: EditorState, clientIds: number[]): Edi
   const newRows = state.newRows.filter((d) => !ids.has(d.clientId));
   if (newRows.length === state.newRows.length) return state;
   return { ...state, newRows };
+}
+
+export function stateDiscardMutation(state: EditorState, target: DataGridDiscardTarget, pkColumns: string[]): EditorState {
+  if (target.kind === 'insert') {
+    const row = state.newRows[target.index];
+    return row ? stateRemoveNewRows(state, [row.clientId]) : state;
+  }
+  const key = pkKeyOf(target.pk, pkColumns);
+  if (target.kind === 'update' && state.pending.has(key)) {
+    const pending = new Map(state.pending);
+    pending.delete(key);
+    return { ...state, pending };
+  }
+  if (target.kind === 'delete' && state.deletedRows.has(key)) {
+    const deletedRows = new Map(state.deletedRows);
+    deletedRows.delete(key);
+    return { ...state, deletedRows };
+  }
+  return state;
+}
+
+/** 纯函数：批量暂存多格（单次状态迁移，合并为一个 undo 快照） */
+export function stateStageCellsBatch(
+  state: EditorState,
+  items: StageCellsBatchItem[],
+  pkColumns: string[],
+): EditorState {
+  let next = state;
+  for (const item of items) {
+    next = item.kind === 'existing'
+      ? stateStageCell(next, item.row, pkColumns, item.columnName, item.value)
+      : stateUpdateNewRowCell(next, item.clientId, item.columnName, item.value);
+  }
+  return next;
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
@@ -226,18 +288,9 @@ export function useGridEditor(options: UseGridEditorOptions) {
     commit(stateStageCell(stateRef.current, row, pkColumnsRef.current, columnName, newValue));
   }, [commit]);
 
-  /** 批量暂存（粘贴等场景）：多格变更合并为一个 undo 快照 */
-  const stageCellsBatch = useCallback((items: Array<
-    { kind: 'existing'; row: Row; columnName: string; value: unknown }
-    | { kind: 'new'; clientId: number; columnName: string; value: unknown }
-  >) => {
-    let next = stateRef.current;
-    for (const item of items) {
-      next = item.kind === 'existing'
-        ? stateStageCell(next, item.row, pkColumnsRef.current, item.columnName, item.value)
-        : stateUpdateNewRowCell(next, item.clientId, item.columnName, item.value);
-    }
-    commit(next);
+  /** 批量暂存（粘贴 / 表单行暂存等场景）：多格变更合并为一个 undo 快照 */
+  const stageCellsBatch = useCallback((items: StageCellsBatchItem[]) => {
+    commit(stateStageCellsBatch(stateRef.current, items, pkColumnsRef.current));
   }, [commit]);
 
   const stageDeleteRows = useCallback((rows: Row[]) => {
@@ -260,6 +313,10 @@ export function useGridEditor(options: UseGridEditorOptions) {
 
   const removeNewRows = useCallback((clientIds: number[]) => {
     commit(stateRemoveNewRows(stateRef.current, clientIds));
+  }, [commit]);
+
+  const discardMutation = useCallback((target: DataGridDiscardTarget) => {
+    commit(stateDiscardMutation(stateRef.current, target, pkColumnsRef.current));
   }, [commit]);
 
   const undo = useCallback((): boolean => {
@@ -337,6 +394,7 @@ export function useGridEditor(options: UseGridEditorOptions) {
     addNewRow,
     updateNewRowCell,
     removeNewRows,
+    discardMutation,
     undo,
     redo,
     discardAll,

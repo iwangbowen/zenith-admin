@@ -18,7 +18,7 @@ import { db, pgClient } from '../../db';
 import { applyReadonlyTransactionGuards } from '../../lib/db-readonly-role';
 import logger from '../../lib/logger';
 import { assertNoDangerousSqlFunctions } from '../../lib/report-sql-safety';
-import { QUERY_TIMEOUT, assertIdent, getTableStructure, quoteIdent, type QueryResult, type TableStructure } from './schema-browse';
+import { QUERY_TIMEOUT, assertIdent, assertWritableTableName, getTableStructure, quoteIdent, type QueryResult, type TableStructure } from './schema-browse';
 import { buildQueryResult, csvEscape, recordHistory, runReadOnly, serializeCell, serializeRow } from './history';
 
 /** 运行中查询的 backend pid 注册表：queryId -> pid，用于取消 */
@@ -449,22 +449,10 @@ export async function exportTableSql(
 }
 
 // ─── 6d. 截断表 ──────────────────────────────────────────────────────────────────
-const FORBIDDEN_TRUNCATE_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
-const FORBIDDEN_TRUNCATE_TABLES = new Set([
-  'public.db_admin_query_history',
-  'public.audit_logs',
-  'public.__drizzle_migrations',
-]);
-
 /** TRUNCATE TABLE — 清空整张表数据，不可恢复 */
 export async function truncateTable(schema: string, name: string): Promise<void> {
   assertIdent(schema, 'schema');
   assertIdent(name, 'table');
-  if (FORBIDDEN_TRUNCATE_SCHEMAS.has(schema)) {
-    throw new HTTPException(403, { message: '禁止操作系统 schema' });
-  }
-  if (FORBIDDEN_TRUNCATE_TABLES.has(`${schema}.${name}`)) {
-    throw new HTTPException(403, { message: '禁止操作该系统表' });
-  }
+  assertWritableTableName(schema, name);
   await db.execute(sql.raw(`TRUNCATE TABLE ${quoteIdent(schema)}.${quoteIdent(name)}`));
 }

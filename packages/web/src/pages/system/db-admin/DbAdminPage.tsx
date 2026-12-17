@@ -9,7 +9,6 @@ import {
   Empty,
   Input,
   List,
-  Modal,
   Pagination,
   Popconfirm,
   Radio,
@@ -62,7 +61,17 @@ import { NavListPanel, NavListItem } from '@/components/NavListPanel';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { RowEditModal } from './RowEditModal';
-import { buildDeleteSql, buildInsertSql, buildUpdateSql, generateCreateTableDdl } from './sql-format';
+import { ReviewSavePanel } from './ReviewSavePanel';
+import { buildInsertSql, buildUpdateSql, generateCreateTableDdl } from './sql-format';
+import {
+  buildBatchMutateBody,
+  createReviewSnapshot,
+  snapshotCounts,
+  snapshotKey,
+  type ReviewDeleteItem,
+  type ReviewSnapshot,
+  type ReviewUpdateItem,
+} from './batch-mutate';
 import { OverviewPanel, KindTag } from './OverviewPanel';
 import type { SqlConsoleHandle } from './SqlConsole';
 import { OpsPanel } from './OpsPanel';
@@ -104,7 +113,7 @@ import {
 } from '@zenith/shared/ops';
 import {
   ColumnInfo, EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem, IndexInfo,
-  lazyPanelFallback, MonacoEditor, SYSTEM_SCHEMAS, SYSTEM_TABLES,
+  lazyPanelFallback, SYSTEM_SCHEMAS, SYSTEM_TABLES,
   TableItem, TableStructure, tableSecondary, VALID_TABS,
 } from './db-admin-helpers';
 import './db-admin.css';
@@ -117,6 +126,7 @@ const SqlConsole = lazy(() => import('./SqlConsole').then((module) => ({
 })));
 
 const { Title, Text } = Typography;
+const EMPTY_PRIMARY_KEY: string[] = [];
 
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
@@ -218,7 +228,9 @@ export default function DbAdminPage() {
   const [detailState, setDetailState] = useState<{ rowIndex: number; columnName: string | null } | null>(null);
   // 内联编辑暂存
   const [pendingCount, setPendingCount] = useState(0);
-  const [sqlPreview, setSqlPreview] = useState<string | null>(null);
+  const [pendingCounts, setPendingCounts] = useState({ modified: 0, added: 0, deleted: 0, total: 0 });
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewSnapshot, setReviewSnapshot] = useState<ReviewSnapshot | null>(null);
 
   // 历史
   const {
@@ -228,11 +240,13 @@ export default function DbAdminPage() {
     buildPagination: buildHistoryPagination,
   } = usePagination(20);
 
-  // 行编辑 Modal
+  // 行编辑 Modal（只暂存，不直发 API）
   const [rowModalOpen, setRowModalOpen] = useState(false);
   const [rowModalMode, setRowModalMode] = useState<'create' | 'edit'>('create');
   const [rowModalInitial, setRowModalInitial] = useState<Record<string, unknown> | undefined>(undefined);
   const [rowModalFocusField, setRowModalFocusField] = useState<string | undefined>(undefined);
+  const [rowModalRowIndex, setRowModalRowIndex] = useState<number | null>(null);
+  const [rowModalIsDraft, setRowModalIsDraft] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
   const tablesQuery = useDbAdminTables();
@@ -275,6 +289,7 @@ export default function DbAdminPage() {
   const structureQuery = useDbAdminTableStructure(selected?.schema, selected?.name, selected !== null);
   const structure = structureQuery.data ?? null;
   const structureLoading = structureQuery.isFetching;
+  const primaryKeyCols = useMemo(() => structure?.primaryKey ?? EMPTY_PRIMARY_KEY, [structure]);
   const historyQuery = useDbAdminHistory({ page: historyPage, pageSize: historyPageSize }, activeTab === 'history');
   const historyLoading = historyQuery.isFetching;
   const erQuery = useDbAdminErSchema(activeTab === 'er');
@@ -370,35 +385,112 @@ export default function DbAdminPage() {
     );
   }, [selected, structure]);
 
-  const handleSelectTable = (item: TableItem) => {
+  /** 离开当前表的暂存上下文：清空表格状态、草稿与版本映射 */
+  const resetTableTransientState = useCallback(() => {
+    setRowsOrderBy(undefined);
+    setRowsOrderDir(undefined);
+    setRowsFilters({});
+    setRowsSearch('');
+    setRowsSearchInput('');
+    setRowsWhere('');
+    setFilterSheetOpen(false);
+    setSelectedRowIndexes(new Set());
+    setPendingCount(0);
+    setPendingCounts({ modified: 0, added: 0, deleted: 0, total: 0 });
+    setReviewOpen(false);
+    setReviewSnapshot(null);
+    setRowModalOpen(false);
+    setRowModalRowIndex(null);
+    setRowModalIsDraft(false);
+    gridRef.current?.discardPending();
+    gridRef.current?.clearSelection();
+  }, []);
+
+  /** 切换表 / 外键跳转 / 移动端返回 / 切页签 / 保存前的统一保护 */
+  const guardPendingNavigation = useCallback((
+    action: () => void,
+    options?: { title?: string; content?: string; okText?: string },
+  ) => {
+    if (pendingSaving) {
+      Toast.warning('正在保存，请稍候再操作');
+      return;
+    }
+    if (reviewOpen) {
+      Toast.warning('请先关闭审阅并保存面板');
+      return;
+    }
+    if (pendingCount <= 0) {
+      action();
+      return;
+    }
+    confirmDanger({
+      title: options?.title ?? '有未保存的暂存修改',
+      content: options?.content ?? `当前表有 ${pendingCount} 处暂存修改，继续操作将放弃全部暂存，确定继续？`,
+      okText: options?.okText ?? '放弃并继续',
+      onOk: action,
+    });
+  }, [pendingSaving, reviewOpen, pendingCount]);
+
+  const handleSelectTable = (item: TableItem, afterSelect?: () => void) => {
     // 重复选中同一张表（如双击）直接忽略：setSelected 同引用不会重跑加载 effect，
     // 若继续执行清理会把已加载的结构清空且不再恢复
-    if (selected && selected.schema === item.schema && selected.name === item.name) return;
+    if (selected && selected.schema === item.schema && selected.name === item.name) {
+      if (!afterSelect) return;
+      if (pendingSaving) {
+        Toast.warning('正在保存，请稍候再操作');
+        return;
+      }
+      if (innerTab === 'data' && pendingCount > 0) {
+        guardPendingNavigation(afterSelect, {
+          title: '切换页签',
+          content: `当前表有 ${pendingCount} 处暂存修改，切换页签不会提交；确定切换？`,
+          okText: '切换',
+        });
+        return;
+      }
+      afterSelect();
+      return;
+    }
     const doSelect = () => {
+      resetTableTransientState();
       setSelected(item);
       recordRecentTable(item);
-      setRowsOrderBy(undefined);
-      setRowsOrderDir(undefined);
-      setRowsFilters({});
-      setRowsSearch('');
-      setRowsSearchInput('');
-      setRowsWhere('');
-      setFilterSheetOpen(false);
-      setSelectedRowIndexes(new Set());
-      setPendingCount(0);
-      gridRef.current?.discardPending();
-      gridRef.current?.clearSelection();
+      afterSelect?.();
     };
-    if (pendingCount > 0 && selected && (selected.schema !== item.schema || selected.name !== item.name)) {
-      confirmDanger({
-        title: '有未保存的修改',
-        content: `当前表有 ${pendingCount} 处暂存修改，切换表将全部放弃，确定继续？`,
-        onOk: doSelect,
+    guardPendingNavigation(doSelect, {
+      title: '切换表将放弃暂存修改',
+      content: `当前表有 ${pendingCount} 处暂存修改，切换表将全部放弃，确定继续？`,
+    });
+  };
+
+  /** 表详情内层页签切换：保存期间冻结；离开数据页签时统一确认（暂存保留） */
+  const handleInnerTabChange = useCallback((key: string) => {
+    if (key === innerTab) return;
+    if (pendingSaving) {
+      Toast.warning('正在保存，请稍候再操作');
+      return;
+    }
+    if (innerTab === 'data' && pendingCount > 0) {
+      guardPendingNavigation(() => setInnerTab(key), {
+        title: '切换页签',
+        content: `当前表有 ${pendingCount} 处暂存修改，切换页签不会提交；确定切换？`,
+        okText: '切换',
       });
       return;
     }
-    doSelect();
-  };
+    setInnerTab(key);
+  }, [innerTab, pendingSaving, pendingCount, guardPendingNavigation, setInnerTab]);
+
+  /** 移动端返回表列表：先清空当前表暂存上下文 */
+  const handleBackToList = useCallback(() => {
+    guardPendingNavigation(() => {
+      resetTableTransientState();
+      setSelected(null);
+    }, {
+      title: '返回列表将放弃暂存修改',
+      content: `当前表有 ${pendingCount} 处暂存修改，返回将全部放弃，确定继续？`,
+    });
+  }, [guardPendingNavigation, resetTableTransientState, pendingCount]);
 
   const handleRowsSort = (col: string, dir: 'asc' | 'desc' | undefined) => {
     // 服务端重排后行下标语义失效，清空选区（暂存按主键定位不受影响）
@@ -498,10 +590,10 @@ export default function DbAdminPage() {
     const isWritable = t.kind === 'table' && !SYSTEM_SCHEMAS.has(t.schema) && !SYSTEM_TABLES.has(`${t.schema}.${t.name}`);
     return (
       <Dropdown.Menu>
-        <Dropdown.Item onClick={() => { handleSelectTable(t); setInnerTab('structure'); }}>
+        <Dropdown.Item onClick={() => { handleSelectTable(t, () => setInnerTab('structure')); }}>
           查看结构
         </Dropdown.Item>
-        <Dropdown.Item onClick={() => { handleSelectTable(t); setInnerTab('data'); }}>
+        <Dropdown.Item onClick={() => { handleSelectTable(t, () => setInnerTab('data')); }}>
           查看数据
         </Dropdown.Item>
         <Dropdown.Item onClick={() => handleOpenInConsole(t)}>
@@ -668,16 +760,33 @@ export default function DbAdminPage() {
   }, [selected, structure, selectedRowsData]);
 
   const openCreateRow = () => {
+    if (pendingSaving) {
+      Toast.warning('正在保存，请稍候再操作');
+      return;
+    }
+    if (reviewOpen) return;
     setRowModalMode('create');
     setRowModalInitial(undefined);
     setRowModalFocusField(undefined);
+    setRowModalRowIndex(null);
+    setRowModalIsDraft(false);
     setRowModalOpen(true);
   };
 
-  const openEditRow = (row: Record<string, unknown>, focusField?: string) => {
+  const openEditRow = (rowIndex: number, focusField?: string) => {
+    if (pendingSaving) {
+      Toast.warning('正在保存，请稍候再操作');
+      return;
+    }
+    if (reviewOpen) return;
+    const effective = gridRef.current?.getEffectiveRows() ?? rowsData.rows;
+    const row = effective[rowIndex];
+    if (!row) return;
     setRowModalMode('edit');
     setRowModalInitial(row);
     setRowModalFocusField(focusField);
+    setRowModalRowIndex(rowIndex);
+    setRowModalIsDraft(rowIndex >= rowsData.rows.length);
     setRowModalOpen(true);
   };
 
@@ -699,26 +808,30 @@ export default function DbAdminPage() {
       Toast.warning(`未找到引用表 ${fk.referencedSchema}.${fk.referencedTable}`);
       return;
     }
-    setSelected(target);
-    setFilterSheetOpen(false);
-    setRowsWhere('');
-    setRowsOrderBy(undefined);
-    setRowsOrderDir(undefined);
-    if (value != null && fk.referencedColumns.length === 1) {
-      let strVal: string;
-      if (typeof value === 'string') strVal = value;
-      else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') strVal = value.toString();
-      else strVal = JSON.stringify(value);
-      setRowsFilters({ [fk.referencedColumns[0]]: `eq|${strVal}` });
-    } else {
-      setRowsFilters({});
-    }
-    setSelectedRowIndexes(new Set());
-    setInnerTab('data');
-  }, [tables, setInnerTab]);
+    const doJump = () => {
+      resetTableTransientState();
+      setSelected(target);
+      recordRecentTable(target);
+      if (value != null && fk.referencedColumns.length === 1) {
+        let strVal: string;
+        if (typeof value === 'string') strVal = value;
+        else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') strVal = value.toString();
+        else strVal = JSON.stringify(value);
+        setRowsFilters({ [fk.referencedColumns[0]]: `eq|${strVal}` });
+      }
+      setInnerTab('data');
+    };
+    guardPendingNavigation(doJump, {
+      title: '外键跳转将放弃暂存修改',
+      content: `当前表有 ${pendingCount} 处暂存修改，跳转到 ${fk.referencedSchema}.${fk.referencedTable} 将全部放弃，确定继续？`,
+    });
+  }, [tables, guardPendingNavigation, resetTableTransientState, recordRecentTable, setInnerTab, pendingCount]);
 
   // ─── 数据网格接线 ────────────────────────────────────────────────────────────
-  const canEditRows = canWrite && isWritableTable && hasPrimaryKey;
+  const canInsertRows = canWrite && isWritableTable;
+  const canEditRows = canInsertRows && hasPrimaryKey;
+  // 无主键表也可新增草稿：DataGrid 对已有行的编辑仍按主键列判定，仅新增行开放输入
+  const gridEditable = canInsertRows && !pendingSaving && !reviewOpen;
 
   /** 不可编辑的具体原因（结构加载完成后才判定，避免误报） */
   const readOnlyReason = useMemo<string | null>(() => {
@@ -751,6 +864,10 @@ export default function DbAdminPage() {
         nullable: info?.isNullable,
         comment: info?.comment ?? null,
         enumValues: info?.enumValues ?? null,
+        readOnly: info ? info.generated || info.identity === 'always' : false,
+        hasDefault: info ? info.defaultValue !== null || info.identity !== null || info.generated : false,
+        generated: info?.generated ?? false,
+        identity: info?.identity ?? null,
         fk: fk
           ? { schema: fk.referencedSchema, table: fk.referencedTable, columns: fk.referencedColumns }
           : null,
@@ -782,47 +899,113 @@ export default function DbAdminPage() {
     setDetailState({ rowIndex, columnName });
   }, []);
 
-  // ─── 内联编辑：保存 / 预览 / 放弃 ────────────────────────────────────────────
-  const [pendingCounts, setPendingCounts] = useState({ modified: 0, added: 0, deleted: 0, total: 0 });
-
+  // ─── 内联编辑：审阅 / 保存 / 放弃 / 局部撤销 ─────────────────────────────────
   const handleCountsChange = useCallback((counts: { modified: number; added: number; deleted: number; total: number }) => {
     setPendingCounts(counts);
     setPendingCount(counts.total);
   }, []);
 
-  const handleSavePending = useCallback(async () => {
-    if (!selected) return;
-    const m = gridRef.current?.getMutations();
-    if (!m || (m.inserts.length + m.updates.length + m.deletes.length === 0)) return;
-    try {
-      const d = await batchMutateRowsMutation.mutateAsync({
-        params: { schema: selected.schema, name: selected.name },
-        body: {
-          inserts: m.inserts.length > 0 ? m.inserts : undefined,
-          updates: m.updates.length > 0 ? m.updates.map(({ pk, changes }) => ({ pk, changes })) : undefined,
-          deletes: m.deletes.length > 0 ? m.deletes : undefined,
-        },
-      });
-      const parts = [
-        d.inserted ? `新增 ${d.inserted}` : '',
-        d.updated ? `更新 ${d.updated}` : '',
-        d.deleted ? `删除 ${d.deleted}` : '',
-      ].filter(Boolean);
-      Toast.success(`已保存：${parts.join('，') || '完成'}`);
-      gridRef.current?.discardPending();
-      setSqlPreview(null);
-      await rowsData.refresh();
-    } catch {
-      // request 层已提示错误，保留暂存修改供用户修正或重试
+  const captureReviewSnapshot = useCallback((): ReviewSnapshot | null => {
+    const mutations = gridRef.current?.getMutations();
+    if (!mutations) return null;
+    const snapshot = createReviewSnapshot(mutations);
+    return snapshotCounts(snapshot).total > 0 ? snapshot : null;
+  }, []);
+
+  const handleOpenReview = useCallback(() => {
+    if (pendingSaving) {
+      Toast.warning('正在保存，请稍候再操作');
+      return;
     }
-  }, [selected, batchMutateRowsMutation, rowsData]);
+    const snapshot = captureReviewSnapshot();
+    if (!snapshot) return;
+    setReviewSnapshot(snapshot);
+    setReviewOpen(true);
+  }, [pendingSaving, captureReviewSnapshot]);
+
+  const handleCloseReview = useCallback(() => {
+    if (pendingSaving) return;
+    setReviewOpen(false);
+    setReviewSnapshot(null);
+  }, [pendingSaving]);
+
+  const handleSaveReviewSnapshot = useCallback(async (snapshot: ReviewSnapshot) => {
+    if (!selected) throw new Error('未选择表');
+    const built = buildBatchMutateBody(snapshot, primaryKeyCols);
+    if (!built.ok) throw new Error(built.error);
+    const schema = selected.schema;
+    const table = selected.name;
+    const d = await batchMutateRowsMutation.mutateAsync({
+      params: { schema, name: table },
+      body: built.body,
+    });
+    const parts = [
+      d.inserted ? `新增 ${d.inserted}` : '',
+      d.updated ? `更新 ${d.updated}` : '',
+      d.deleted ? `删除 ${d.deleted}` : '',
+    ].filter(Boolean);
+    Toast.success(`已保存：${parts.join('，') || '完成'}`);
+    const current = captureReviewSnapshot();
+    if (current && snapshotKey(current) === snapshotKey(snapshot)) {
+      gridRef.current?.discardPending();
+      setPendingCount(0);
+      setPendingCounts({ modified: 0, added: 0, deleted: 0, total: 0 });
+      setReviewOpen(false);
+      setReviewSnapshot(null);
+    } else if (current) {
+      // 保存期间出现了新的暂存草稿：保留草稿并刷新审阅内容，避免误清空
+      setReviewSnapshot(current);
+      Toast.warning('保存成功，但之后产生的暂存修改已保留，请重新审阅');
+    } else {
+      setReviewOpen(false);
+      setReviewSnapshot(null);
+    }
+    await rowsData.refresh();
+  }, [selected, primaryKeyCols, batchMutateRowsMutation, captureReviewSnapshot, rowsData]);
+
+  const refreshReviewAfterUndo = useCallback(() => {
+    const next = captureReviewSnapshot();
+    if (!next) {
+      setReviewSnapshot(null);
+      setReviewOpen(false);
+      Toast.success('已撤销，暂存修改已清空');
+      return;
+    }
+    setReviewSnapshot(next);
+    Toast.success('已撤销');
+  }, [captureReviewSnapshot]);
+
+  const handleUndoReviewUpdate = useCallback((update: ReviewUpdateItem) => {
+    if (pendingSaving) return;
+    gridRef.current?.discardMutation({ kind: 'update', pk: update.pk });
+    refreshReviewAfterUndo();
+  }, [pendingSaving, refreshReviewAfterUndo]);
+
+  const handleUndoReviewDelete = useCallback((deletion: ReviewDeleteItem) => {
+    if (pendingSaving) return;
+    gridRef.current?.discardMutation({ kind: 'delete', pk: deletion.pk });
+    refreshReviewAfterUndo();
+  }, [pendingSaving, refreshReviewAfterUndo]);
+
+  const handleUndoReviewInsert = useCallback((insertIndex: number) => {
+    if (pendingSaving) return;
+    gridRef.current?.discardMutation({ kind: 'insert', index: insertIndex });
+    refreshReviewAfterUndo();
+  }, [pendingSaving, refreshReviewAfterUndo]);
 
   const handleDiscardPending = useCallback(() => {
+    if (pendingSaving) {
+      Toast.warning('正在保存，请稍候再操作');
+      return;
+    }
     const doDiscard = () => {
       gridRef.current?.discardPending();
-      setSqlPreview(null);
+      setPendingCount(0);
+      setPendingCounts({ modified: 0, added: 0, deleted: 0, total: 0 });
+      setReviewOpen(false);
+      setReviewSnapshot(null);
     };
-    // 单处修改直接放弃；多处修改需确认，避免紧邻「保存」的误点造成批量丢失
+    // 单处修改直接放弃；多处修改需确认，避免紧邻「审阅并保存」的误点造成批量丢失
     if (pendingCount <= 1) {
       doDiscard();
       return;
@@ -833,24 +1016,15 @@ export default function DbAdminPage() {
       okText: '放弃修改',
       onOk: doDiscard,
     });
-  }, [pendingCount]);
-
-  const handleOpenSqlPreview = useCallback(() => {
-    if (!selected) return;
-    const m = gridRef.current?.getMutations();
-    if (!m) return;
-    const sqls = [
-      ...m.inserts.map((values) => buildInsertSql(selected.schema, selected.name, values)),
-      ...m.updates.map((u) => buildUpdateSql(selected.schema, selected.name, u.pk, u.changes)),
-      ...m.deletes.map((d) => buildDeleteSql(selected.schema, selected.name, d.pk)),
-    ];
-    if (sqls.length === 0) return;
-    setSqlPreview(sqls.join('\n'));
-  }, [selected]);
+  }, [pendingCount, pendingSaving]);
 
   const handleStageNull = useCallback((rowIndex: number, columnName: string) => {
+    if (pendingSaving || reviewOpen) {
+      Toast.warning('正在保存或审阅，暂不可编辑');
+      return;
+    }
     gridRef.current?.stageCellValue(rowIndex, columnName, null);
-  }, []);
+  }, [pendingSaving, reviewOpen]);
 
   const pendingBarText = [
     pendingCounts.added > 0 ? `新增 ${pendingCounts.added} 行` : '',
@@ -861,17 +1035,36 @@ export default function DbAdminPage() {
   const pendingBar = pendingCount > 0 ? (
     <Space spacing={4}>
       <Text type="warning" size="small" strong>{pendingBarText}</Text>
-      <Button size="small" theme="borderless" onClick={handleOpenSqlPreview}>预览 SQL</Button>
-      <Button size="small" theme="solid" type="primary" loading={pendingSaving} onClick={() => void handleSavePending()}>保存</Button>
-      <Button size="small" theme="borderless" onClick={handleDiscardPending}>放弃</Button>
+      <Button
+        size="small"
+        theme="solid"
+        type="primary"
+        loading={pendingSaving}
+        disabled={pendingSaving || reviewOpen}
+        onClick={handleOpenReview}
+      >
+        审阅并保存
+      </Button>
+      <Button
+        size="small"
+        theme="borderless"
+        disabled={pendingSaving || reviewOpen}
+        onClick={handleDiscardPending}
+      >
+        放弃
+      </Button>
     </Space>
   ) : undefined;
 
   const handleGridDeleteRows = useCallback((rowIndexes: number[]) => {
     if (!canEditRows) return;
-    // 暂存删除标记（红色删除线），随「保存」统一事务提交，可撤销
+    if (pendingSaving || reviewOpen) {
+      Toast.warning('正在保存或审阅，暂不可编辑');
+      return;
+    }
+    // 暂存删除标记（红色删除线），随「审阅并保存」统一事务提交，可撤销
     gridRef.current?.stageDeleteRows(rowIndexes);
-  }, [canEditRows]);
+  }, [canEditRows, pendingSaving, reviewOpen]);
 
   /** 可见列顺序（pinned 优先，与 DataGrid 内部一致），供菜单/详情按 col 下标取列 */
   const orderedGridColumns = useMemo(() => {
@@ -929,7 +1122,7 @@ export default function DbAdminPage() {
           <OverviewPanel
             onSelectTable={(s, n) => {
               const t = tables.find((x) => x.schema === s && x.name === n);
-              if (t) { setActiveTab('browse'); handleSelectTable(t); setInnerTab('data'); }
+              if (t) { setActiveTab('browse'); handleSelectTable(t, () => setInnerTab('data')); }
             }}
           />
         </TabPane>
@@ -942,7 +1135,7 @@ export default function DbAdminPage() {
               maxSize={520}
               persistKey="db-admin-browse"
               showDetail={selected !== null}
-              onBack={() => setSelected(null)}
+              onBack={handleBackToList}
               master={(
                 <NavListPanel
                   title="数据库表"
@@ -1085,7 +1278,7 @@ export default function DbAdminPage() {
                       </Tooltip>
                     </Space>
                   </div>
-                  <Tabs collapsible="auto" activeKey={innerTab} onChange={setInnerTab} type="line" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }} contentStyle={{ flex: 1, overflow: 'auto', padding: 12, minHeight: 0, minWidth: 0 }}>
+                  <Tabs collapsible="auto" activeKey={innerTab} onChange={handleInnerTabChange} type="line" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }} contentStyle={{ flex: 1, overflow: 'auto', padding: 12, minHeight: 0, minWidth: 0 }}>
                     <TabPane tab={`结构（${structure?.columns.length ?? 0}）`} itemKey="structure">
                       {structureLoading ? <Spin /> : structure && (
                         <ConfigurableTable<ColumnInfo>
@@ -1139,18 +1332,22 @@ export default function DbAdminPage() {
                               style={{ width: 200 }}
                             />
                             <Button size="small" onClick={() => handleRunSearch(rowsSearchInput)}>搜索</Button>
-                            {canWrite && isWritableTable && (
+                            {canInsertRows && (
                               <Button
                                 size="small"
                                 theme="solid"
                                 type="primary"
                                 icon={<Plus size={14} />}
                                 onClick={() => {
-                                  // 有主键走内联新增（绿色草稿行）；无主键回退表单弹窗
-                                  if (canEditRows) gridRef.current?.addNewRow();
+                                  if (pendingSaving || reviewOpen) {
+                                    Toast.warning('正在保存或审阅，暂不可新增');
+                                    return;
+                                  }
+                                  // 统一由网格追加新增草稿（无主键表同样只开放新增行输入），审阅时一并走 batch
+                                  if (gridRef.current) gridRef.current.addNewRow();
                                   else openCreateRow();
                                 }}
-                                disabled={!structure}
+                                disabled={!structure || pendingSaving || reviewOpen}
                               >新增行</Button>
                             )}
                             {canWrite && isWritableTable && (
@@ -1241,7 +1438,7 @@ export default function DbAdminPage() {
                               )}
                               onFkClick={handleGridFkClick}
                               onSelectedRowsChange={setSelectedRowIndexes}
-                              editable={canEditRows}
+                              editable={gridEditable}
                               onPendingCountChange={handleCountsChange}
                               statusExtra={pendingBar}
                               storageKey={selected ? `db-admin:grid:${selected.schema}.${selected.name}` : undefined}
@@ -1373,7 +1570,7 @@ export default function DbAdminPage() {
                       const t = tables.find((x) => x.schema === s && x.name === n);
                       if (t) {
                         setActiveTab('browse');
-                        handleSelectTable(t);
+                        handleSelectTable(t, () => setInnerTab('data'));
                       }
                     }}
                   />
@@ -1394,11 +1591,22 @@ export default function DbAdminPage() {
           primaryKey={structure.primaryKey}
           initial={rowModalInitial}
           focusField={rowModalFocusField}
-          onClose={() => setRowModalOpen(false)}
-          onSuccess={() => {
-            setRowModalOpen(false);
-            Toast.success(rowModalMode === 'create' ? '已插入新行' : '已更新');
-            refreshRows();
+          isDraftRow={rowModalIsDraft}
+          disabled={pendingSaving || reviewOpen}
+          onClose={() => { setRowModalOpen(false); setRowModalRowIndex(null); }}
+          onStage={(values) => {
+            if (rowModalMode === 'create') {
+              const rowIndex = gridRef.current?.addNewRow(values);
+              if (rowIndex === undefined) {
+                Toast.error('网格尚未就绪，无法暂存新增行');
+                return;
+              }
+              Toast.success('已加入暂存新增行，保存时统一提交');
+              return;
+            }
+            if (rowModalRowIndex === null) return;
+            gridRef.current?.stageRowValues(rowModalRowIndex, values);
+            Toast.success('已暂存整行修改');
           }}
         />
       )}
@@ -1451,11 +1659,7 @@ export default function DbAdminPage() {
         canEditRows={canEditRows}
         onFilterByValue={(column, encoded) => handleGridFilterChange(column, encoded)}
         onOpenDetail={handleGridOpenDetail}
-        onEditRow={(rowIndex, focusField) => {
-          // 用网格显示顺序取行（本地排序后与 rowsData.rows 下标可能不同），并携带暂存值
-          const row = (gridRef.current?.getEffectiveRows() ?? rowsData.rows)[rowIndex];
-          if (row) openEditRow(row, focusField);
-        }}
+        onEditRow={(rowIndex, focusField) => openEditRow(rowIndex, focusField)}
         onDeleteRows={handleGridDeleteRows}
         onCloneRows={canEditRows ? (rowIndexes) => {
           const n = gridRef.current?.cloneRows(rowIndexes) ?? 0;
@@ -1464,48 +1668,22 @@ export default function DbAdminPage() {
         onSetNull={handleStageNull}
       />
 
-      <Modal
-        title={`SQL 预览（${pendingCount} 处修改）`}
-        visible={sqlPreview !== null}
-        closeOnEsc
-        onCancel={() => setSqlPreview(null)}
-        width={720}
-        footer={
-          <Space>
-            <Button
-              icon={<Copy size={14} />}
-              onClick={() => { if (sqlPreview) void copyToClipboard(sqlPreview, '已复制 SQL'); }}
-            >复制</Button>
-            <Button onClick={() => setSqlPreview(null)}>关闭</Button>
-            <Button theme="solid" type="primary" loading={pendingSaving} onClick={() => void handleSavePending()}>
-              确认保存
-            </Button>
-          </Space>
-        }
-      >
-        <div style={{ height: 360, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', overflow: 'hidden' }}>
-          {sqlPreview !== null && (
-            <Suspense fallback={lazyPanelFallback}>
-              <MonacoEditor
-                value={sqlPreview}
-                language="sql"
-                theme={monacoTheme}
-                options={{
-                  readOnly: true,
-                  minimap: { enabled: false },
-                  wordWrap: 'on',
-                  fontSize: 12,
-                  scrollBeyondLastLine: false,
-                  automaticLayout: true,
-                }}
-              />
-            </Suspense>
-          )}
-        </div>
-        <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 8 }}>
-          以上语句将在同一事务中执行，任意一条失败即整体回滚。
-        </Text>
-      </Modal>
+      <ReviewSavePanel
+        visible={reviewOpen}
+        schema={selected?.schema ?? ''}
+        table={selected?.name ?? ''}
+        columns={structure?.columns ?? []}
+        primaryKey={primaryKeyCols}
+        snapshot={reviewSnapshot}
+        visibleRows={rowsData.rows}
+        saving={pendingSaving}
+        monacoTheme={monacoTheme}
+        onClose={handleCloseReview}
+        onSave={handleSaveReviewSnapshot}
+        onUndoUpdate={handleUndoReviewUpdate}
+        onUndoDelete={handleUndoReviewDelete}
+        onUndoInsert={handleUndoReviewInsert}
+      />
 
       <QuickOpenDialog
         visible={quickOpenVisible}
@@ -1515,8 +1693,7 @@ export default function DbAdminPage() {
           const target = tables.find((x) => x.schema === t.schema && x.name === t.name);
           if (target) {
             setActiveTab('browse');
-            handleSelectTable(target);
-            setInnerTab('data');
+            handleSelectTable(target, () => setInnerTab('data'));
           }
         }}
       />

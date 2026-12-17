@@ -12,12 +12,22 @@ export type CellKind =
   | 'uuid'
   | 'text';
 
+/** 是否为 PostgreSQL 数组类型（integer[] / _int4 / ARRAY 等） */
+export function isArrayDataType(dataType?: string): boolean {
+  if (!dataType) return false;
+  const t = dataType.trim().toLowerCase();
+  if (!t) return false;
+  return t.endsWith('[]') || t === 'array' || /^_[a-z0-9_]+$/.test(t);
+}
+
 /** 从 PG 数据类型串推断单元格类型 */
 export function columnKind(dataType?: string): CellKind {
   if (!dataType) return 'text';
   const t = dataType.toLowerCase();
+  // 数组统一按 PG 文本处理，避免 integer[] / numeric[] 被整型/数字正则误判
+  if (isArrayDataType(dataType)) return 'text';
   if (t === 'boolean') return 'bool';
-  if (/^(small|big)?int|^integer$|^serial|^smallserial|^bigserial/.test(t)) return 'int';
+  if (/^(small|big)?int(?:eger)?\d*$|^serial\d*$|^smallserial$|^bigserial$/.test(t)) return 'int';
   if (/numeric|decimal|real|double|money/.test(t)) return 'number';
   if (/jsonb?$/.test(t)) return 'json';
   if (/^timestamp/.test(t)) return 'datetime';

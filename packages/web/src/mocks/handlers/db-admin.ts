@@ -3,6 +3,7 @@ import {
   dbAdminContract,
   parseDbAdminColumnFilter,
   parseDbAdminFilterRange,
+  type DbAdminBatchMutateInput,
   type DbAdminColumn,
   type DbAdminForeignKey,
   type DbAdminIndex,
@@ -11,8 +12,8 @@ import {
   type DbAdminRow,
   type DbAdminTableKind,
 } from '@zenith/shared/ops';
-import { mock } from '@/mocks/utils/contract';
-import { badRequest, notFound } from '@/mocks/utils/handlers';
+import { MockHttpError, mock } from '@/mocks/utils/contract';
+import { badRequest, conflict, forbidden, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
 
 // ─── 类型 ──────────────────────────────────────────────────────────────────────
@@ -37,11 +38,37 @@ function col(
     dataType,
     isNullable: opts.isNullable ?? false,
     defaultValue: opts.defaultValue ?? null,
+    identity: opts.identity ?? null,
+    generated: opts.generated ?? false,
     isPrimaryKey: opts.isPrimaryKey ?? false,
     comment: opts.comment ?? null,
     maxLength: opts.maxLength ?? null,
     enumValues: opts.enumValues ?? null,
   };
+}
+
+// ─── 行版本（Demo 用版本计数模拟 tableoid:ctid:xmin） ────────────────────────────
+const rowVersionByRow = new WeakMap<DbAdminRow, string>();
+let rowVersionSeq = 0;
+
+function nextRowVersion(): string {
+  rowVersionSeq += 1;
+  return `mock:${rowVersionSeq}`;
+}
+
+function ensureRowVersion(row: DbAdminRow): string {
+  let version = rowVersionByRow.get(row);
+  if (!version) {
+    version = nextRowVersion();
+    rowVersionByRow.set(row, version);
+  }
+  return version;
+}
+
+function bumpRowVersion(row: DbAdminRow): string {
+  const version = nextRowVersion();
+  rowVersionByRow.set(row, version);
+  return version;
 }
 
 // ─── 模拟数据 ───────────────────────────────────────────────────────────────────
@@ -98,7 +125,7 @@ const tables: MockTableDef[] = [
   {
     schema: 'public', name: 'users', kind: 'table', comment: '系统用户表',
     columns: [
-      col('id', 'integer', { isPrimaryKey: true, defaultValue: "nextval('users_id_seq'::regclass)", comment: '主键' }),
+      col('id', 'integer', { isPrimaryKey: true, identity: 'always', comment: '主键' }),
       col('username', 'character varying', { maxLength: 64, comment: '用户名' }),
       col('nickname', 'character varying', { maxLength: 64, isNullable: true, comment: '昵称' }),
       col('email', 'character varying', { maxLength: 128, isNullable: true, comment: '邮箱' }),
@@ -118,7 +145,7 @@ const tables: MockTableDef[] = [
   {
     schema: 'public', name: 'roles', kind: 'table', comment: '角色表',
     columns: [
-      col('id', 'integer', { isPrimaryKey: true, defaultValue: "nextval('roles_id_seq'::regclass)" }),
+      col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('name', 'character varying', { maxLength: 64, comment: '角色名称' }),
       col('code', 'character varying', { maxLength: 64, comment: '角色编码' }),
       col('sort', 'integer', { defaultValue: '0' }),
@@ -135,7 +162,7 @@ const tables: MockTableDef[] = [
   {
     schema: 'public', name: 'menus', kind: 'table', comment: '菜单/权限表',
     columns: [
-      col('id', 'integer', { isPrimaryKey: true }),
+      col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('parent_id', 'integer', { defaultValue: '0', comment: '父级ID' }),
       col('title', 'character varying', { maxLength: 64 }),
       col('name', 'character varying', { maxLength: 64, isNullable: true }),
@@ -155,7 +182,7 @@ const tables: MockTableDef[] = [
   {
     schema: 'public', name: 'departments', kind: 'table', comment: '部门表',
     columns: [
-      col('id', 'integer', { isPrimaryKey: true }),
+      col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('parent_id', 'integer', { defaultValue: '0' }),
       col('name', 'character varying', { maxLength: 64 }),
       col('sort', 'integer', { defaultValue: '0' }),
@@ -171,7 +198,7 @@ const tables: MockTableDef[] = [
   {
     schema: 'public', name: 'operation_logs', kind: 'table', comment: '操作日志表',
     columns: [
-      col('id', 'integer', { isPrimaryKey: true }),
+      col('id', 'integer', { isPrimaryKey: true, identity: 'always' }),
       col('username', 'character varying', { maxLength: 64, isNullable: true }),
       col('module', 'character varying', { maxLength: 64, isNullable: true }),
       col('description', 'text', { isNullable: true }),
@@ -199,6 +226,11 @@ const tables: MockTableDef[] = [
   },
 ];
 
+for (const table of tables) {
+  if (table.kind !== 'table') continue;
+  for (const row of table.rows) ensureRowVersion(row);
+}
+
 function findTable(schema: string, name: string): MockTableDef | undefined {
   return tables.find((t) => t.schema === schema && t.name === name);
 }
@@ -211,6 +243,403 @@ function prettySize(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} kB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// ─── 表写入：保护边界、列校验、精确原值与 SQL 预览 ──────────────────────────────
+const FORBIDDEN_WRITE_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
+const PROTECTED_WRITE_TABLES = new Set([
+  'public.db_admin_query_history',
+  'public.audit_logs',
+  'public.operation_logs',
+  'public.operation_log_subjects',
+  'public.__drizzle_migrations',
+]);
+
+function failWith(response: Response): never {
+  throw new MockHttpError(response);
+}
+
+function assertWritableTableName(schema: string, name: string): void {
+  if (FORBIDDEN_WRITE_SCHEMAS.has(schema) || /^pg_(?:toast_)?temp_/.test(schema)) {
+    failWith(forbidden(`禁止写入系统 schema：${schema}`, { status: 403 }));
+  }
+  if (PROTECTED_WRITE_TABLES.has(`${schema}.${name}`)) {
+    failWith(forbidden(`禁止写入系统表：${schema}.${name}`, { status: 403 }));
+  }
+}
+
+function writableTable(schema: string, name: string): MockTableDef {
+  assertWritableTableName(schema, name);
+  const table = findTable(schema, name);
+  if (!table) failWith(notFound('表不存在', { status: 404 }));
+  if (table.kind !== 'table') failWith(forbidden('只有普通表或分区表支持行写入', { status: 403 }));
+  return table;
+}
+
+function columnsByName(table: MockTableDef): Map<string, DbAdminColumn> {
+  return new Map(table.columns.map((column) => [column.name, column]));
+}
+
+function primaryKeyColumns(table: MockTableDef): DbAdminColumn[] {
+  return table.columns.filter((column) => column.isPrimaryKey);
+}
+
+/** 与服务端写入一致的 PG 数组字面量（保留元素精确文本） */
+function pgArrayLiteral(values: unknown[]): string {
+  const elements = values.map((value): string => {
+    if (Array.isArray(value)) return pgArrayLiteral(value);
+    if (value === null) return 'NULL';
+    const item = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    return '"' + item.replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"';
+  });
+  return '{' + elements.join(',') + '}';
+}
+
+/**
+ * 列值 → 精确文本（对应服务端 columnValue + bindValue）。
+ * decimal / JSON / 数组保留原始文本，SQL NULL 以 null 独立表示，不与 'NULL' / '' 混同。
+ */
+function columnValueText(column: DbAdminColumn, value: unknown): { text: string | null } | null {
+  if (value === null) return { text: null };
+  let text: string | undefined;
+  if (typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number') text = String(value);
+  else if (Array.isArray(value) && column.dataType.endsWith('[]')) text = pgArrayLiteral(value);
+  else if (value !== undefined && /^jsonb?$/.test(column.dataType)) text = JSON.stringify(value);
+  if (text === undefined || text.includes('\u0000')) return null;
+  return { text };
+}
+
+/** 写入后的行值形态：整数保留 number，其余文本化类型保留精确文本 */
+function storedValueForColumn(column: DbAdminColumn, text: string | null): unknown {
+  if (text === null) return null;
+  const type = column.dataType.trim().toLowerCase();
+  if (/^(smallint|integer|int2|int4)$/.test(type)) {
+    const parsed = Number(text);
+    return Number.isInteger(parsed) ? parsed : text;
+  }
+  if (/^(boolean|bool)$/.test(type)) {
+    if (/^(true|t|1|yes|y)$/i.test(text)) return true;
+    if (/^(false|f|0|no|n)$/i.test(text)) return false;
+  }
+  return text;
+}
+
+interface WritableEntry {
+  column: DbAdminColumn;
+  text: string | null;
+  value: unknown;
+}
+
+function writableEntries(table: MockTableDef, values: DbAdminRow, operation: 'insert' | 'update'): WritableEntry[] {
+  const columns = columnsByName(table);
+  const entries: WritableEntry[] = [];
+  for (const [name, value] of Object.entries(values)) {
+    const column = columns.get(name);
+    if (!column) failWith(badRequest(`字段不存在：${name}`, { status: 400 }));
+    if (column.generated || column.identity === 'always' || (operation === 'update' && column.isPrimaryKey)) {
+      failWith(badRequest(`字段不可写：${name}`, { status: 400 }));
+    }
+    if (value === null && !column.isNullable) {
+      failWith(badRequest(`字段 ${name} 不允许为 NULL`, { status: 400 }));
+    }
+    const converted = columnValueText(column, value);
+    if (!converted) failWith(badRequest(`字段 ${name} 的值无效`, { status: 400 }));
+    entries.push({ column, text: converted.text, value });
+  }
+  return entries;
+}
+
+function nextIdentityValue(rows: DbAdminRow[], columnName: string): number {
+  let max = 0;
+  for (const row of rows) {
+    const value = Number(row[columnName]);
+    if (Number.isFinite(value) && value > max) max = value;
+  }
+  return max + 1;
+}
+
+function parseDefaultLiteral(column: DbAdminColumn, literal: string): unknown {
+  const type = column.dataType.trim().toLowerCase();
+  const trimmed = literal.trim();
+  if (/^(smallint|integer|int2|int4|bigint|int8)$/.test(type) && /^[+-]?\d+$/.test(trimmed)) {
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) ? parsed : trimmed;
+  }
+  if (/^(boolean|bool)$/.test(type)) {
+    if (/^(true|t|1)$/i.test(trimmed)) return true;
+    if (/^(false|f|0)$/i.test(trimmed)) return false;
+  }
+  return literal;
+}
+
+function resolveDefaultValue(rows: DbAdminRow[], column: DbAdminColumn): unknown {
+  if (column.identity) return nextIdentityValue(rows, column.name);
+  const raw = column.defaultValue?.trim();
+  if (!raw) return null;
+  if (/^now\(\)$/i.test(raw)) return mockDateTime();
+  if (/^nextval\(/i.test(raw)) return nextIdentityValue(rows, column.name);
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(raw)) return parseDefaultLiteral(column, raw);
+  const quoted = /^'((?:[^']|'')*)'(?:::[A-Za-z0-9_ ."()[\]]+)?$/s.exec(raw);
+  if (quoted) return parseDefaultLiteral(column, quoted[1]!.replaceAll("''", "'"));
+  return null;
+}
+
+function buildInsertRow(table: MockTableDef, entries: WritableEntry[], rows: DbAdminRow[]): DbAdminRow {
+  const provided = new Map(entries.map((entry) => [entry.column.name, entry]));
+  const row: DbAdminRow = {};
+  for (const column of table.columns) {
+    const entry = provided.get(column.name);
+    if (entry) {
+      row[column.name] = storedValueForColumn(column, entry.text);
+      continue;
+    }
+    if (column.generated) {
+      row[column.name] = null;
+      continue;
+    }
+    const fallback = resolveDefaultValue(rows, column);
+    const converted = columnValueText(column, fallback);
+    row[column.name] = converted ? storedValueForColumn(column, converted.text) : null;
+  }
+  return row;
+}
+
+/** 精确值比较：SQL NULL 独立；decimal / JSON / 数组按原始文本比较（不经过浮点转换） */
+function matchesColumnText(column: DbAdminColumn, actual: unknown, expectedText: string | null): boolean {
+  const converted = columnValueText(column, actual === undefined ? null : actual);
+  if (!converted) return false;
+  if (converted.text === null || expectedText === null) return converted.text === expectedText;
+  return converted.text === expectedText;
+}
+
+interface PkCondition {
+  column: DbAdminColumn;
+  text: string | null;
+}
+
+function locatePkConditions(table: MockTableDef, pk: DbAdminRow, seen: Set<string>): PkCondition[] {
+  const pkColumns = primaryKeyColumns(table);
+  if (pkColumns.length === 0) failWith(badRequest('该表没有主键，无法定位待修改记录', { status: 400 }));
+  const columns = columnsByName(table);
+  const conditions: PkCondition[] = [];
+  for (const pkColumn of pkColumns) {
+    if (!Object.hasOwn(pk, pkColumn.name) || pk[pkColumn.name] == null) {
+      failWith(badRequest(`缺少主键值：${pkColumn.name}`, { status: 400 }));
+    }
+    const column = columns.get(pkColumn.name)!;
+    const converted = columnValueText(column, pk[pkColumn.name]);
+    if (!converted) failWith(badRequest(`字段 ${pkColumn.name} 的值无效`, { status: 400 }));
+    conditions.push({ column, text: converted.text });
+  }
+  const key = JSON.stringify(conditions.map(({ text }) => text));
+  if (seen.has(key)) failWith(badRequest('同一记录在本次提交中出现多次', { status: 400 }));
+  seen.add(key);
+  return conditions;
+}
+
+function rowMatchesPk(row: DbAdminRow, conditions: PkCondition[]): boolean {
+  return conditions.every(({ column, text }) => matchesColumnText(column, row[column.name], text));
+}
+
+interface OriginalCondition {
+  column: DbAdminColumn;
+  text: string | null;
+}
+
+type BatchChange =
+  | { operation: 'insert'; label: string; values: WritableEntry[] }
+  | {
+      operation: 'update';
+      label: string;
+      values: WritableEntry[];
+      pkConditions: PkCondition[];
+      originals: OriginalCondition[];
+    }
+  | { operation: 'delete'; label: string; pkConditions: PkCondition[]; version: string };
+
+/** 结构预校验（写入与预览共用）：未知 / 不可写列、主键定位、原值存在与字段类型 */
+function prepareBatchChanges(table: MockTableDef, input: DbAdminBatchMutateInput): BatchChange[] {
+  const seen = new Set<string>();
+  const changes: BatchChange[] = [];
+
+  for (const [index, insert] of (input.inserts ?? []).entries()) {
+    changes.push({
+      operation: 'insert',
+      label: `第 ${index + 1} 条新增`,
+      values: writableEntries(table, insert, 'insert'),
+    });
+  }
+
+  for (const [index, update] of (input.updates ?? []).entries()) {
+    const values = writableEntries(table, update.changes, 'update');
+    if (values.length === 0) failWith(badRequest('更新至少需要一个字段', { status: 400 }));
+    const pkConditions = locatePkConditions(table, update.pk, seen);
+    const originals: OriginalCondition[] = [];
+    for (const { column } of values) {
+      if (!Object.hasOwn(update.originals, column.name)) {
+        failWith(badRequest(`缺少字段 ${column.name} 的原值，请刷新后编辑`, { status: 400 }));
+      }
+      const converted = columnValueText(column, update.originals[column.name]);
+      if (!converted) failWith(badRequest(`字段 ${column.name} 的值无效`, { status: 400 }));
+      originals.push({ column, text: converted.text });
+    }
+    changes.push({
+      operation: 'update',
+      label: `第 ${index + 1} 条修改`,
+      values,
+      pkConditions,
+      originals,
+    });
+  }
+
+  for (const [index, deletion] of (input.deletes ?? []).entries()) {
+    changes.push({
+      operation: 'delete',
+      label: `第 ${index + 1} 条删除`,
+      pkConditions: locatePkConditions(table, deletion.pk, seen),
+      version: deletion.version,
+    });
+  }
+
+  if (changes.length === 0) failWith(badRequest('没有需要执行的变更', { status: 400 }));
+  return changes;
+}
+
+function pkKeyOfRow(columns: DbAdminColumn[], row: DbAdminRow): string {
+  return JSON.stringify(columns.map((column) => columnValueText(column, row[column.name] === undefined ? null : row[column.name])?.text ?? null));
+}
+
+/**
+ * 执行批量变更（单事务语义）：先完成全部结构校验，再在副本上按 INSERT → UPDATE → DELETE 模拟，
+ * 任一条未命中原值、删除版本或主键冲突都回滚整批，不修改任何行。
+ */
+function executeBatchChanges(
+  table: MockTableDef,
+  input: DbAdminBatchMutateInput,
+): { result: { inserted: number; updated: number; deleted: number }; row?: DbAdminRow } {
+  const changes = prepareBatchChanges(table, input);
+  const originalRows = new Set(table.rows);
+  let rows = [...table.rows];
+  const simVersions = new Map<DbAdminRow, string>();
+  for (const row of table.rows) simVersions.set(row, ensureRowVersion(row));
+  let pendingSeq = 0;
+  const pendingVersion = () => `mock-pending:${++pendingSeq}`;
+  const pkColumns = primaryKeyColumns(table);
+  let resultRow: DbAdminRow | undefined;
+
+  for (const change of changes) {
+    if (change.operation === 'insert') {
+      const row = buildInsertRow(table, change.values, rows);
+      if (pkColumns.length > 0) {
+        const key = pkKeyOfRow(pkColumns, row);
+        if (rows.some((existing) => pkKeyOfRow(pkColumns, existing) === key)) {
+          failWith(badRequest(`${change.label}失败：duplicate key value violates unique constraint`, { status: 400 }));
+        }
+      }
+      rows = [...rows, row];
+      simVersions.set(row, pendingVersion());
+      resultRow = row;
+      continue;
+    }
+
+    if (change.operation === 'update') {
+      const targetIndex = rows.findIndex((row) => rowMatchesPk(row, change.pkConditions));
+      const target = targetIndex >= 0 ? rows[targetIndex] : undefined;
+      if (
+        !target
+        || !change.originals.every(({ column, text }) => matchesColumnText(column, target[column.name], text))
+      ) {
+        failWith(conflict(`${change.label}的字段已变更或记录已删除，整批未保存`, { status: 409 }));
+      }
+      const nextRow: DbAdminRow = { ...target };
+      for (const entry of change.values) {
+        nextRow[entry.column.name] = storedValueForColumn(entry.column, entry.text);
+      }
+      rows = [...rows];
+      rows[targetIndex] = nextRow;
+      simVersions.set(nextRow, pendingVersion());
+      resultRow = nextRow;
+      continue;
+    }
+
+    const targetIndex = rows.findIndex((row) => rowMatchesPk(row, change.pkConditions));
+    const target = targetIndex >= 0 ? rows[targetIndex] : undefined;
+    const currentVersion = target ? (simVersions.get(target) ?? ensureRowVersion(target)) : undefined;
+    if (!target || currentVersion !== change.version) {
+      failWith(conflict(`${change.label}未命中唯一的原记录，整批未保存`, { status: 409 }));
+    }
+    rows = rows.filter((_, index) => index !== targetIndex);
+    simVersions.delete(target);
+  }
+
+  for (const row of rows) {
+    if (!originalRows.has(row)) bumpRowVersion(row);
+  }
+  table.rows.splice(0, table.rows.length, ...rows);
+  return {
+    result: {
+      inserted: (input.inserts ?? []).length,
+      updated: (input.updates ?? []).length,
+      deleted: (input.deletes ?? []).length,
+    },
+    row: resultRow,
+  };
+}
+
+function quoteSqlIdentifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
+}
+
+function sqlStringLiteral(text: string): string {
+  return `'${text.replaceAll("'", "''")}'`;
+}
+
+/** 对应服务端 bindValue：文本参数按列类型 cast，NULL 单独渲染 */
+function previewBindSql(column: DbAdminColumn, text: string | null): string {
+  return text === null ? 'NULL' : `${sqlStringLiteral(text)}::text::${column.dataType}`;
+}
+
+function buildPreviewSql(table: MockTableDef, changes: BatchChange[]): string {
+  const tableSql = `${quoteSqlIdentifier(table.schema)}.${quoteSqlIdentifier(table.name)}`;
+  return changes.map((change) => {
+    if (change.operation === 'insert') {
+      if (change.values.length === 0) return `INSERT INTO ${tableSql} DEFAULT VALUES;`;
+      const names = change.values.map(({ column }) => quoteSqlIdentifier(column.name)).join(', ');
+      const values = change.values.map(({ column, text }) => previewBindSql(column, text)).join(', ');
+      return `INSERT INTO ${tableSql} (${names}) VALUES (${values});`;
+    }
+    if (change.operation === 'update') {
+      const sets = change.values
+        .map(({ column, text }) => `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`)
+        .join(', ');
+      const conditions = [
+        ...change.pkConditions.map(({ column, text }) =>
+          `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`),
+        ...change.originals.map(({ column, text }) =>
+          `${quoteSqlIdentifier(column.name)}::text IS NOT DISTINCT FROM (${previewBindSql(column, text)})::text`),
+      ];
+      return `UPDATE ${tableSql} SET ${sets} WHERE ${conditions.join(' AND ')};`;
+    }
+    const conditions = [
+      ...change.pkConditions.map(({ column, text }) =>
+        `${quoteSqlIdentifier(column.name)} = ${previewBindSql(column, text)}`),
+      `(tableoid::text || ':' || ctid::text || ':' || xmin::text) = ${sqlStringLiteral(change.version)}`,
+    ];
+    return `DELETE FROM ${tableSql} WHERE ${conditions.join(' AND ')};`;
+  }).join('\n');
+}
+
+function previewWarnings(changes: BatchChange[]): string[] {
+  const warnings = new Set<string>();
+  for (const change of changes) {
+    if (change.operation === 'delete') continue;
+    for (const { column, text } of change.values) {
+      if (text === null || !/^(numeric|decimal)(?:\b|\()/i.test(column.dataType)) continue;
+      const trimmed = text.trim();
+      if (trimmed !== text) warnings.add(`${column.name} 按 ${column.dataType} 写入为 ${trimmed}`);
+    }
+  }
+  return [...warnings].slice(0, 50);
 }
 
 // ─── 查询历史（内存态） ──────────────────────────────────────────────────────────
@@ -229,6 +658,12 @@ function recordHistory(sqlText: string, durationMs: number, rowCount: number, su
 }
 
 // ─── 行筛选 / 搜索 / 排序 ────────────────────────────────────────────────────────
+function rawCellText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
 function applyRowsQuery(
   t: MockTableDef,
   params: { orderBy?: string; orderDir?: string; filtersStr?: string; search?: string },
@@ -244,19 +679,19 @@ function applyRowsQuery(
         const range = op === 'between' ? parseDbAdminFilterRange(val) : null;
         rows = rows.filter((r) => {
           const cell = r[colName];
-          const cellStr = cell == null ? '' : String(cell);
+          const cellText = rawCellText(cell);
           switch (op) {
-            case 'eq': return cellStr === val;
-            case 'neq': return cellStr !== val;
-            case 'gt': return Number(cell) > Number(val);
-            case 'gte': return Number(cell) >= Number(val);
-            case 'lt': return Number(cell) < Number(val);
-            case 'lte': return Number(cell) <= Number(val);
-            case 'like': return cellStr.includes(val);
-            case 'between': return cell != null && range !== null && cellStr >= range[0] && cellStr <= range[1];
+            case 'eq': return cellText !== null && cellText === val;
+            case 'neq': return cellText !== null && cellText !== val;
+            case 'gt': return cell != null && Number(cell) > Number(val);
+            case 'gte': return cell != null && Number(cell) >= Number(val);
+            case 'lt': return cell != null && Number(cell) < Number(val);
+            case 'lte': return cell != null && Number(cell) <= Number(val);
+            case 'like': return cellText !== null && cellText.includes(val);
+            case 'between': return cellText !== null && range !== null && cellText >= range[0] && cellText <= range[1];
             case 'isnull': return cell == null;
             case 'notnull': return cell != null;
-            default: return cellStr.toLowerCase().includes(val.toLowerCase());
+            default: return cellText !== null && cellText.toLowerCase().includes(val.toLowerCase());
           }
         });
       }
@@ -265,7 +700,7 @@ function applyRowsQuery(
 
   if (search && search.trim()) {
     const kw = search.trim().toLowerCase();
-    rows = rows.filter((r) => Object.values(r).some((v) => v != null && String(v).toLowerCase().includes(kw)));
+    rows = rows.filter((r) => Object.values(r).some((v) => rawCellText(v)?.toLowerCase().includes(kw) ?? false));
   }
 
   if (orderBy) {
@@ -380,7 +815,7 @@ export const dbAdminHandlers = [
   mock(dbAdminContract.tableRows, ({ params, query, ok }) => {
     const t = findTable(params.schema, params.name);
     if (!t) return notFound('表不存在', { status: 404 });
-    if (query.where?.trim()) return badRequest('演示模式仅支持条件筛选。');
+    if (query.where?.trim()) return badRequest('演示模式仅支持条件筛选。', { status: 400 });
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const filtered = applyRowsQuery(t, {
@@ -390,82 +825,48 @@ export const dbAdminHandlers = [
       search: query.search,
     });
     const start = (page - 1) * pageSize;
-    return ok({ list: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize }, 'success');
+    const list = filtered.slice(start, start + pageSize);
+    const hasRowVersions = t.kind === 'table' && t.columns.some((column) => column.isPrimaryKey);
+    const rowVersions = list.map((row) => (hasRowVersions ? ensureRowVersion(row) : null));
+    return ok({ list, rowVersions, total: filtered.length, page, pageSize }, 'success');
   }),
 
   mock(dbAdminContract.insertRow, ({ params, body, ok }) => {
-    const t = findTable(params.schema, params.name);
-    if (!t) return notFound('表不存在', { status: 404 });
-    const pk = t.columns.find((c) => c.isPrimaryKey)?.name ?? 'id';
-    const maxId = t.rows.reduce((m, r) => Math.max(m, Number(r[pk]) || 0), 0);
-    const row: DbAdminRow = { ...body.values };
-    if (row[pk] == null) row[pk] = maxId + 1;
-    t.rows.push(row);
-    return ok(row, 'success');
+    const t = writableTable(params.schema, params.name);
+    const { row } = executeBatchChanges(t, { inserts: [body.values] });
+    return ok(row ?? {}, 'success');
   }),
 
   mock(dbAdminContract.updateRow, ({ params, body, ok }) => {
-    const t = findTable(params.schema, params.name);
-    if (!t) return notFound('表不存在', { status: 404 });
-    const target = t.rows.find((r) => Object.entries(body.pk).every(([k, v]) => String(r[k]) === String(v)));
-    if (!target) return notFound('记录不存在', { status: 404 });
-    Object.assign(target, body.changes);
-    return ok(target, 'success');
+    const t = writableTable(params.schema, params.name);
+    const { row } = executeBatchChanges(t, { updates: [body] });
+    return ok(row ?? {}, 'success');
   }),
 
-  // 批量变更行（事务语义：mock 中先全量校验再统一应用，顺序 INSERT → UPDATE → DELETE）
+  // 批量变更行（事务语义：先全量校验，再按 INSERT → UPDATE → DELETE 应用；失败整批回滚）
   mock(dbAdminContract.batchMutate, ({ params, body, ok }) => {
-    const t = findTable(params.schema, params.name);
-    if (!t) return notFound('表不存在', { status: 404 });
-    const inserts = body.inserts ?? [];
-    const updates = body.updates ?? [];
-    const deletes = body.deletes ?? [];
-    const matchPk = (r: DbAdminRow, pk: DbAdminRow) =>
-      Object.entries(pk).every(([k, v]) => String(r[k]) === String(v));
+    const t = writableTable(params.schema, params.name);
+    const { result } = executeBatchChanges(t, body);
+    return ok(result, 'success');
+  }),
 
-    const updateTargets: Array<{ row: DbAdminRow; changes: DbAdminRow }> = [];
-    for (const [i, u] of updates.entries()) {
-      const row = t.rows.find((r) => matchPk(r, u.pk));
-      if (!row) {
-        return notFound(`第 ${i + 1} 条更新未命中记录（可能已被删除或主键变更），已回滚全部变更`, { status: 404 });
-      }
-      updateTargets.push({ row, changes: u.changes });
-    }
-    const deleteIdxs: number[] = [];
-    for (const [i, d] of deletes.entries()) {
-      const idx = t.rows.findIndex((r) => matchPk(r, d.pk));
-      if (idx === -1) {
-        return notFound(`第 ${i + 1} 条删除未命中记录（可能已被删除），已回滚全部变更`, { status: 404 });
-      }
-      deleteIdxs.push(idx);
-    }
-
-    const pkCol = t.columns.find((c) => c.isPrimaryKey)?.name;
-    for (const values of inserts) {
-      const row: DbAdminRow = { ...values };
-      if (pkCol && (row[pkCol] === undefined || row[pkCol] === null)) {
-        const maxId = t.rows.reduce((m, r) => Math.max(m, Number(r[pkCol]) || 0), 0);
-        row[pkCol] = maxId + 1;
-      }
-      t.rows.push(row);
-    }
-    for (const { row, changes } of updateTargets) Object.assign(row, changes);
-    for (const idx of deleteIdxs.sort((a, b) => b - a)) t.rows.splice(idx, 1);
-    return ok({ inserted: inserts.length, updated: updateTargets.length, deleted: deleteIdxs.length }, 'success');
+  mock(dbAdminContract.previewBatchMutate, ({ params, body, ok }) => {
+    const t = writableTable(params.schema, params.name);
+    const changes = prepareBatchChanges(t, body);
+    return ok({ sql: buildPreviewSql(t, changes), warnings: previewWarnings(changes) }, 'success');
   }),
 
   mock(dbAdminContract.deleteRow, ({ params, body, ok }) => {
-    const t = findTable(params.schema, params.name);
-    if (!t) return notFound('表不存在', { status: 404 });
-    const idx = t.rows.findIndex((r) => Object.entries(body.pk).every(([k, v]) => String(r[k]) === String(v)));
-    if (idx === -1) return notFound('记录不存在', { status: 404 });
-    t.rows.splice(idx, 1);
+    const t = writableTable(params.schema, params.name);
+    executeBatchChanges(t, { deletes: [body] });
     return ok(null, '已删除');
   }),
 
   mock(dbAdminContract.truncateTable, ({ params, ok }) => {
+    assertWritableTableName(params.schema, params.name);
     const t = findTable(params.schema, params.name);
-    if (!t) return notFound('表不存在', { status: 404 });
+    if (!t) failWith(notFound('表不存在', { status: 404 }));
+    if (t.kind !== 'table') failWith(badRequest('只有普通表支持截断', { status: 400 }));
     t.rows.length = 0;
     return ok(null, '已截断');
   }),
@@ -498,15 +899,31 @@ export const dbAdminHandlers = [
   mock(dbAdminContract.cancelQuery, ({ ok }) => ok({ ok: false }, 'success')),
 
   mock(dbAdminContract.importRows, ({ params, body, ok }) => {
-    const t = findTable(params.schema, params.name);
-    if (!t) return notFound('表不存在', { status: 404 });
-    const pk = t.columns.find((c) => c.isPrimaryKey)?.name ?? 'id';
-    let maxId = t.rows.reduce((m, r) => Math.max(m, Number(r[pk]) || 0), 0);
-    for (const row of body.rows) {
-      const next = { ...row };
-      if (next[pk] == null) next[pk] = ++maxId;
-      t.rows.push(next);
+    const t = writableTable(params.schema, params.name);
+    if (body.rows.length === 0) failWith(badRequest('没有可导入的数据', { status: 400 }));
+    const entriesList = body.rows.map((row) => writableEntries(t, row, 'insert'));
+    const pkColumns = primaryKeyColumns(t);
+    const originalRows = new Set(t.rows);
+    const rows = [...t.rows];
+    let rowNumber = 0;
+    for (const entries of entriesList) {
+      rowNumber += 1;
+      const row = buildInsertRow(t, entries, rows);
+      if (pkColumns.length > 0) {
+        const key = pkKeyOfRow(pkColumns, row);
+        if (rows.some((existing) => pkKeyOfRow(pkColumns, existing) === key)) {
+          failWith(badRequest(
+            `导入至第 ${rowNumber} 行（已撤销本次写入）失败：duplicate key value violates unique constraint`,
+            { status: 400 },
+          ));
+        }
+      }
+      rows.push(row);
     }
+    for (const row of rows) {
+      if (!originalRows.has(row)) bumpRowVersion(row);
+    }
+    t.rows.splice(0, t.rows.length, ...rows);
     return ok({ inserted: body.rows.length }, 'success');
   }),
 

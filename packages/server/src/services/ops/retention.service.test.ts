@@ -37,7 +37,7 @@ describe('listPolicyRows', () => {
   it('从策略键解析物理表，并默认按时间列倒序', async () => {
     vi.mocked(findPolicy).mockReturnValue(policy);
     vi.mocked(getTableStructure).mockResolvedValue({ columns: [], indexes: [], foreignKeys: [], primaryKey: [] });
-    vi.mocked(getTableRows).mockResolvedValue({ list: [], total: 0, page: 1, pageSize: 20 });
+    vi.mocked(getTableRows).mockResolvedValue({ list: [], rowVersions: [], total: 0, page: 1, pageSize: 20 });
 
     const result = await listPolicyRows('operation_logs', query);
 

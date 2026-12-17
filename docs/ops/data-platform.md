@@ -13,7 +13,7 @@
 | `system:db-admin:view` | 表结构 / 数据浏览、总览、ER 图、索引健康、对象、查询历史与收藏、备份列表 |
 | `system:db-admin:query` | 执行只读 SQL、取消查询、EXPLAIN |
 | `system:db-admin:export` | 表数据与查询结果导出 |
-| `system:db-admin:write` | 行级插入 / 更新 / 删除、批量变更、导入、TRUNCATE |
+| `system:db-admin:write` | 行级插入 / 更新 / 删除、批量变更与 SQL 预览、导入、TRUNCATE |
 | `system:db-admin:maintain` | 活动连接取消 / 终止、表维护、物化视图刷新、创建 / 删除数据库备份 |
 | `system:db-admin:terminal` | SQL 控制台内嵌 psql 终端；psql 的 `\!` / `\copy` 等价于服务器 shell，因此同时要求 `system:terminal:execute`（读写模式额外要求 `system:db-admin:write`） |
 
@@ -25,17 +25,20 @@
 - 每次查询设置 `statement_timeout`（60 秒），防止长查询拖垮数据库。
 - 单次查询最多返回 5000 行，超出自动截断。
 - 表数据浏览接口对 schema、表、列名做白名单校验，原生 WHERE 片段经语句拼接、注释绕过与危险函数拦截。
-- 写入接口拒绝系统 schema（`pg_catalog`、`information_schema` 等）与内置敏感表。
+- 写入接口拒绝系统 schema（`pg_catalog`、`information_schema`、`pg_toast`、`drizzle` 及 `pg_temp_*` / `pg_toast_temp_*`）与视图 / 物化视图，并保护 `public.operation_logs`、`public.operation_log_subjects`、`public.db_admin_query_history`、`public.audit_logs`、`public.__drizzle_migrations` 不可写入。
+- 行写入先校验列：拒绝未知列、生成列、`identity='always'` 列、更新主键、向非空列显式写入 NULL，以及新增时缺少必填字段；新增值可为空对象 `{}`（走 `DEFAULT VALUES`，仅当表无必填列时有效）。批量变更按 INSERT → UPDATE → DELETE 在单个事务内执行，任一失败（含主键冲突或记录未命中）整体回滚。
+- 更新需为每个改动字段提交暂存前原值 `originals`，删除需提交表数据接口返回的行版本 `version`（`tableoid:ctid:xmin`）；原值或版本不匹配返回 409 并回滚，避免覆盖并发修改。`rowVersions` 与列表逐行对齐，视图或无主键表为 `null`。
+- 表数据与写入原值按列类型精确处理：numeric / bigint / JSON / 数组 / 时间等以原始文本返回和比较，避免 JS 浮点精度损失；SQL NULL 与字符串 `'NULL'` 独立。批量预览接口 `POST /tables/{schema}/{name}/batch-preview` 与提交共用结构校验，返回将执行的内联 SQL 与类型转换提示，不写入任何数据。
 
 ### 能力
 
 - **总览与对象**：数据库版本、大小、连接数等总览（`GET /overview`）；序列、函数、触发器、枚举、扩展清单（`GET /objects`）。
 - **时区**：SQL 控制台、数据浏览 / 编辑 / 导入与 psql 终端以 `APP_TIME_ZONE` 为会话时区，时间按业务时区显示，未带偏移的时间输入按业务时区解释。
-- **表浏览与行编辑**支持在「数据」页签切换无限滚动和分页查看。分页每页 20 行，悬停页码可快速跳页。排序、筛选和搜索作用于整张表，行编辑支持暂存后批量保存。`POST /batch-mutate` 在单个事务中提交插入、更新和删除，`POST /truncate` 用于截断表。
+- **表浏览与行编辑**支持在「数据」页签切换无限滚动和分页查看。分页每页 20 行，悬停页码可快速跳页。排序、筛选和搜索作用于整张表；结构接口返回列 `identity` / `generated` 元数据以标记只读列。行编辑支持暂存后批量保存，`POST /batch-mutate` 在单个事务中校验原值（`originals`）与删除版本（`version`）后提交插入、更新和删除，`POST /batch-preview` 预览将执行的 SQL，`POST /truncate` 用于截断表；单行插入 / 更新 / 删除接口仍在，复用同一套校验与事务语义。
 - **筛选表数据**支持按字段选取运算符和值，每个字段可添加一条条件，多条条件同时生效。表头漏斗与筛选面板共享条件，表格上方可逐条移除。有 SQL 查询权限时可以在「高级 SQL」填写 WHERE 表达式，支持当前表字段补全。应用失败时保留编辑内容和上一次结果。
 - **SQL 查询台**：执行只读 SQL（分页返回）、`POST /query/cancel` 取消执行中的查询、`POST /explain` 查看执行计划；查询历史与 SQL 收藏夹 CRUD。
 - **psql 终端**：SQL 控制台标签栏可新建「数据库终端」，经 Web 终端基建（`/api/ws/terminal?shell=db-psql`，读写为 `db-psql:rw`）在服务端启动 psql 会话；连接参数由服务端从 `DATABASE_URL` 构造、凭据经环境变量注入 PTY，不下发前端。只读模式以 `PGOPTIONS` 设置 `default_transaction_read_only=on` 并切换到 `zenith_readonly` 角色（防误操作默认值，非权限边界——会话内可 `RESET ROLE`），真正的权限边界是 `system:terminal:execute` + `system:db-admin:terminal`。会话以 `kind='db'` 落库，复用终端会话的录制审计、断线重连、配额与管理员旁观 / 接管。`GET /terminal-availability` 探测服务端 psql 客户端（可用 `PSQL_PATH` 环境变量指定路径）；Demo 模式不可用。
-- **导入导出**：`POST /tables/{schema}/{name}/import` 批量导入 CSV / JSON；`GET .../export.csv`、`GET .../export.sql` 导出表数据；`POST /query/export.csv`、`POST /query/export.json` 导出查询结果。
+- **导入导出**：`POST /tables/{schema}/{name}/import` 批量导入 CSV / JSON，与行写入共享受保护表、列白名单与非空校验，空字段走列默认值，整批原子写入；`GET .../export.csv`、`GET .../export.sql` 导出表数据；`POST /query/export.csv`、`POST /query/export.json` 导出查询结果。
 - **ER 图**：`GET /er-diagram` 返回所有外键关系，`GET /er-schema` 返回表、列与外键完整模式。
 - **健康与维护**：`GET /index-health` 索引健康；`GET /maintenance/tables` 表维护统计；`POST .../maintenance` 执行 VACUUM / ANALYZE / REINDEX；`POST .../refresh` 刷新物化视图。
 - **活动连接**：`GET /activity` 查看 `pg_stat_activity` 活动连接，`POST /activity/{pid}/cancel` 取消查询，`POST /activity/{pid}/terminate` 终止连接。

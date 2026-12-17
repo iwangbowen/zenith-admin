@@ -25,20 +25,23 @@ interface DetailContent {
   text: string;
   language: 'json' | 'plaintext';
   isNull: boolean;
+  tree?: boolean;
 }
 
-function buildDetailContent(value: unknown): DetailContent {
+function buildDetailContent(value: unknown, isJsonColumn: boolean): DetailContent {
   if (value === null || value === undefined) {
     return { text: '', language: 'plaintext', isNull: true };
   }
   if (typeof value === 'object') {
-    return { text: JSON.stringify(value, null, 2), language: 'json', isNull: false };
+    return { text: JSON.stringify(value, null, 2), language: 'json', isNull: false, tree: true };
   }
   if (typeof value === 'string') {
+    if (isJsonColumn) return { text: value, language: 'json', isNull: false };
     const trimmed = value.trim();
     if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
       try {
-        return { text: JSON.stringify(JSON.parse(trimmed), null, 2), language: 'json', isNull: false };
+        JSON.parse(trimmed);
+        return { text: value, language: 'json', isNull: false };
       } catch {
         // 非合法 JSON，按纯文本处理
       }
@@ -67,7 +70,8 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
     [columns, activeColumn],
   );
   const value = row && activeColumn ? row[activeColumn] : undefined;
-  const detail = useMemo(() => buildDetailContent(value), [value]);
+  const isJsonColumn = columnKind(column?.dataType) === 'json';
+  const detail = useMemo(() => buildDetailContent(value, isJsonColumn), [value, isJsonColumn]);
 
   const charCount = detail.text.length;
   const byteCount = useMemo(
@@ -108,9 +112,9 @@ export function CellDetailDrawer(props: CellDetailDrawerProps) {
             <div className="dg-empty"><span className="dg-null">NULL</span></div>
           ) : (
             <div style={{ height: 'calc(100vh - 220px)', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', overflow: 'hidden' }}>
-              {detail.language === 'json' ? <JsonPreviewPanel content={detail.text} style={{ height: '100%', padding: 0 }} /> : <Editor
+              {detail.tree ? <JsonPreviewPanel content={detail.text} style={{ height: '100%', padding: 0 }} /> : <Editor
                 value={detail.text}
-                language="plaintext"
+                language={detail.language}
                 theme={isDark ? 'vs-dark' : 'light'}
                 options={{
                   readOnly: true,

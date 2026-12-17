@@ -178,6 +178,13 @@ export function useDbAdminBatchMutateRows() {
   });
 }
 
+/** 审阅并保存面板的服务端 SQL 预览：无缓存副作用，错误由面板内联展示避免重复 toast */
+export function useDbAdminPreviewBatchMutate() {
+  return useApiMutation(dbAdminContract.previewBatchMutate, {
+    requestOptions: { silent: true },
+  });
+}
+
 export function useDbAdminImportRows() {
   return useApiMutation(dbAdminContract.importRows, {
     requestOptions: { silent: true },

@@ -3,7 +3,7 @@ import { Button, DatePicker, Select, Space, TextArea, TimePicker, Typography } f
 
 import type { DataGridColumn } from './types';
 import type { CellKind } from './grid-format';
-import { coerceCellInput, editorTextForValue, normalizeSmartQuotes } from './cell-coercion';
+import { coerceCellInput, editorTextForValue } from './cell-coercion';
 import { formatDateTimeForApi, formatDateForApi } from '@/utils/date';
 
 const { Text } = Typography;
@@ -19,6 +19,8 @@ export interface CellEditorOverlayProps {
   rect: { left: number; top: number; width: number; height: number };
   /** 打字直接进入编辑时的初始字符（替换原文本） */
   initialText?: string;
+  /** 兼容开关：文本输入 NULL 仍按 SQL NULL 处理（默认按字面文本） */
+  nullKeywordAsNull?: boolean;
   onCommit: (value: unknown, move: CommitMove) => void;
   onCancel: () => void;
 }
@@ -34,7 +36,7 @@ function isLongText(value: unknown): boolean {
  * 字符串态编辑 + 提交时 coerce；校验失败保持编辑态并提示。
  */
 export function CellEditorOverlay(props: CellEditorOverlayProps) {
-  const { column, kind, value, rect, initialText, onCommit, onCancel } = props;
+  const { column, kind, value, rect, initialText, nullKeywordAsNull, onCommit, onCancel } = props;
   const nullable = column.nullable !== false;
   const committedRef = useRef(false);
 
@@ -156,6 +158,7 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
         style={{ ...baseStyle, width: Math.max(rect.width, 360) }}
         stop={stop}
         nullable={nullable}
+        nullKeywordAsNull={nullKeywordAsNull}
         onCommit={commitOnce}
         onCancel={cancelOnce}
       />
@@ -172,6 +175,7 @@ export function CellEditorOverlay(props: CellEditorOverlayProps) {
       style={inlineStyle}
       stop={stop}
       nullable={nullable}
+      nullKeywordAsNull={nullKeywordAsNull}
       onCommit={commitOnce}
       onCancel={cancelOnce}
     />
@@ -186,6 +190,7 @@ interface InnerEditorProps {
   style: React.CSSProperties;
   stop: Record<string, (e: React.MouseEvent) => void>;
   nullable: boolean;
+  nullKeywordAsNull?: boolean;
   onCommit: (value: unknown, move: CommitMove) => void;
   onCancel: () => void;
 }
@@ -198,8 +203,15 @@ function TemporalEditor(props: InnerEditorProps) {
     if (typeof value === 'string' && value) return value.replace('T', ' ');
     return undefined;
   });
+  const [changed, setChanged] = useState(false);
 
   const commitPicked = (v: Date | string | undefined) => {
+    // 未修改时直接保留初始值，避免 DatePicker/formatDateTime 截断毫秒以下精度
+    if (!changed) {
+      if (value === null || value === undefined) { onCancel(); return; }
+      onCommit(value, 'none');
+      return;
+    }
     if (v === undefined) { onCancel(); return; }
     onCommit(isDateTime ? formatDateTimeForApi(v) : formatDateForApi(v), 'none');
   };
@@ -219,10 +231,12 @@ function TemporalEditor(props: InnerEditorProps) {
         onChange={(d) => {
           if (d === null || d === undefined) {
             setPicked(undefined);
+            setChanged(true);
             return;
           }
           const dateVal = (Array.isArray(d) ? d[0] : d) as Date | string;
           setPicked(dateVal);
+          setChanged(true);
           if (!isDateTime) onCommit(formatDateForApi(dateVal), 'none');
         }}
         onClear={() => { if (nullable) onCommit(null, 'none'); }}
@@ -242,7 +256,7 @@ function TemporalEditor(props: InnerEditorProps) {
 
 /** 单行内联编辑器：原生 input 精确覆盖单元格（dbx 风格，无浮层感） */
 function SingleLineEditor(props: InnerEditorProps) {
-  const { kind, value, initialText, style, stop, nullable, onCommit, onCancel } = props;
+  const { kind, column, value, initialText, style, stop, nullable, nullKeywordAsNull, onCommit, onCancel } = props;
   const [text, setText] = useState(initialText ?? editorTextForValue(value, kind));
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -262,7 +276,13 @@ function SingleLineEditor(props: InnerEditorProps) {
   }, [initialText]);
 
   const tryCommit = (move: CommitMove) => {
-    const result = coerceCellInput(text, { kind, original: value, nullable });
+    const result = coerceCellInput(text, {
+      kind,
+      original: value,
+      nullable,
+      dataType: column.dataType,
+      nullKeywordAsNull,
+    });
     if (!result.ok) {
       setError(result.error);
       inputRef.current?.focus();
@@ -299,7 +319,7 @@ function SingleLineEditor(props: InnerEditorProps) {
 }
 
 function MultilineEditor(props: InnerEditorProps) {
-  const { kind, value, initialText, style, stop, nullable, onCommit, onCancel } = props;
+  const { kind, column, value, initialText, style, stop, nullable, nullKeywordAsNull, onCommit, onCancel } = props;
   const [text, setText] = useState(initialText ?? editorTextForValue(value, kind));
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -310,18 +330,18 @@ function MultilineEditor(props: InnerEditorProps) {
 
   const jsonError = useMemo<string | null>(() => {
     if (kind !== 'json') return null;
-    const s = text.trim();
-    if (s === '' || s.toUpperCase() === 'NULL') return null;
-    try {
-      JSON.parse(normalizeSmartQuotes(s));
-      return null;
-    } catch (e) {
-      return e instanceof Error ? e.message : 'JSON 解析失败';
-    }
-  }, [kind, text]);
+    const result = coerceCellInput(text, { kind, original: value, nullable, dataType: column.dataType, nullKeywordAsNull });
+    return result.ok ? null : result.error;
+  }, [column.dataType, kind, nullKeywordAsNull, nullable, text, value]);
 
   const tryCommit = () => {
-    const result = coerceCellInput(text, { kind, original: value, nullable });
+    const result = coerceCellInput(text, {
+      kind,
+      original: value,
+      nullable,
+      dataType: column.dataType,
+      nullKeywordAsNull,
+    });
     if (!result.ok) return;
     onCommit(result.value, 'none');
   };

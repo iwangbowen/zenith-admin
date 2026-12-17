@@ -37,7 +37,7 @@ import { useGridKeyboard } from './useGridKeyboard';
 import { COPY_CONFIRM_THRESHOLD, snapshotToTsv } from './clipboard-format';
 import { copyText } from '@/utils/clipboard';
 import { GridStatusBar } from './GridStatusBar';
-import { useGridEditor } from './useGridEditor';
+import { useGridEditor, type StageCellsBatchItem } from './useGridEditor';
 import { CellEditorOverlay, type CommitMove } from './CellEditorOverlay';
 import { clearStored, loadStored, saveStored } from './grid-column-state';
 import { GridRow, type RowCallbacks } from './GridRow';
@@ -47,6 +47,16 @@ const DEFAULT_ROW_HEIGHT = 32;
 const LOAD_MORE_THRESHOLD = 40;
 const DEFAULT_COL_WIDTH = 140;
 
+/** 生成列 / identity always / 显式只读列：任何行（含新增草稿）都禁止输入 */
+function isHardReadOnlyColumn(col: DataGridColumn): boolean {
+  return Boolean(col.readOnly || col.generated || col.identity === 'always');
+}
+
+/** 新增行是否允许输入该列（主键在新增行可填，除非被标记为只读/生成/identity always） */
+function isNewRowColumnInputAllowed(col: DataGridColumn): boolean {
+  return !isHardReadOnlyColumn(col);
+}
+
 // ─── 主组件 ───────────────────────────────────────────────────────────────────
 
 export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataGrid(props, ref) {
@@ -55,7 +65,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     sortState, onSortChange, showSortTip = true, refreshing,
     onOpenDetail, onRowDoubleClick, onCellContextMenu,
     headerFilterRender, onFkClick, onSelectedRowsChange,
-    editable, isColumnEditable, onPendingCountChange,
+    editable, isColumnEditable, nullKeywordAsNull, onPendingCountChange,
     rowHeight = DEFAULT_ROW_HEIGHT,
     storageKey, statusExtra, showStatusBar = true,
     className, emptyText = '暂无数据',
@@ -73,6 +83,10 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   gridEditorRef.current = gridEditor;
   const pkColumnsRef = useRef(pkColumns);
   pkColumnsRef.current = pkColumns;
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
+  const nullKeywordAsNullRef = useRef(nullKeywordAsNull);
+  nullKeywordAsNullRef.current = nullKeywordAsNull;
 
   // ── 当前页本地排序（与服务端排序互斥；纯内存重排，零请求零闪烁） ──
   const [localSort, setLocalSort] = useState<SortState | null>(null);
@@ -267,9 +281,14 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   const canEditColumn = useCallback((col: DataGridColumn | undefined): boolean => {
     if (!editable || !col || pkColumns.length === 0) return false;
+    if (isHardReadOnlyColumn(col)) return false;
     if (isColumnEditable) return isColumnEditable(col);
     return !col.isPrimaryKey;
   }, [editable, pkColumns, isColumnEditable]);
+  const canEditNewRowColumn = useCallback((col: DataGridColumn | undefined): boolean => {
+    if (!editable || !col) return false;
+    return isNewRowColumnInputAllowed(col);
+  }, [editable]);
 
   // ── 虚拟滚动 ──
   const rowVirtualizer = useVirtualizer({
@@ -325,6 +344,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   // ── 编辑生命周期 ──
   const canEditColumnRef = useRef(canEditColumn);
   canEditColumnRef.current = canEditColumn;
+  const canEditNewRowColumnRef = useRef(canEditNewRowColumn);
+  canEditNewRowColumnRef.current = canEditNewRowColumn;
 
   const startEdit = useCallback((pos: CellPos, initialText?: string): boolean => {
     if (!editable) return false;
@@ -333,7 +354,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     const isNewRow = pos.row >= dataRowCountRef.current;
     let newRowClientId: number | undefined;
     if (isNewRow) {
-      // 新增行草稿：所有列可编辑（含主键，留空由 DB 默认值生成）；记录 clientId 跟随
+      // 新增行草稿：主键可填（留空走 DB 默认值），但只读/生成列/identity always 禁止输入
+      if (!canEditNewRowColumnRef.current(col)) return false;
       const draft = newRowAtRef.current(pos.row);
       if (!draft) return false;
       newRowClientId = draft.clientId;
@@ -467,7 +489,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const textValue = matrix[srcR]?.[srcC];
       if (textValue === undefined) { skipped++; continue; }
       const draft = newRowAtRef.current(pos.row);
-      if (!draft && !canEditColumnRef.current(col)) { skipped++; continue; }
+      if (draft ? !canEditNewRowColumnRef.current(col) : !canEditColumnRef.current(col)) { skipped++; continue; }
       const row = draft ? draft.values : rowsRef.current[pos.row];
       if (!row) { skipped++; continue; }
       if (!draft && editor.isRowDeleted(row)) { skipped++; continue; }
@@ -475,6 +497,8 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
         kind: columnKind(col.dataType),
         original: row[col.name],
         nullable: col.nullable,
+        dataType: col.dataType,
+        nullKeywordAsNull: nullKeywordAsNullRef.current,
       });
       if (!result.ok) { skipped++; continue; }
       if (draft) batch.push({ kind: 'new', clientId: draft.clientId, columnName: col.name, value: result.value });
@@ -650,8 +674,17 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       const draftIdx = gridEditorRef.current.state.newRows.findIndex((d) => d.clientId === clientId);
       if (draftIdx === -1) return;
       const liveRow = dataRowCountRef.current + draftIdx;
-      const pos = { row: liveRow, col };
       rowVirtualizer.scrollToIndex(liveRow);
+      const cols = visibleColumnsRef.current;
+      const targetCol = cols[col] && canEditNewRowColumnRef.current(cols[col])
+        ? col
+        : cols.findIndex((c) => canEditNewRowColumnRef.current(c));
+      if (targetCol < 0) {
+        // 全部为只读/生成列时仍保留全默认新增草稿（{}），无需进入编辑
+        dispatchSel({ type: 'rowClick', row: liveRow, shift: false, ctrl: false });
+        return;
+      }
+      const pos = { row: liveRow, col: targetCol };
       dispatchSel({ type: 'moveTo', pos, shift: false });
       setEditing({ pos, initialText, newRowClientId: clientId });
     });
@@ -669,31 +702,73 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     scrollToTop: () => { scrollRef.current?.scrollTo({ top: 0 }); },
     copySelection: doCopySelection,
     getMutations: () => gridEditorRef.current.getMutations(),
+    discardMutation: (target) => gridEditorRef.current.discardMutation(target),
     discardPending: () => {
       gridEditorRef.current.discardAll();
       setEditing(null);
     },
     stageCellValue: (rowIndex: number, columnName: string, value: unknown) => {
+      const col = columnsRef.current.find((c) => c.name === columnName);
+      if (!col) return;
       const draft = newRowAtRef.current(rowIndex);
       if (draft) {
+        if (!isNewRowColumnInputAllowed(col)) return;
         gridEditorRef.current.updateNewRowCell(draft.clientId, columnName, value);
         return;
       }
       const row = rowsRef.current[rowIndex];
-      if (row) gridEditorRef.current.stageCell(row, columnName, value);
+      if (!row || isHardReadOnlyColumn(col) || gridEditorRef.current.isRowDeleted(row)) return;
+      gridEditorRef.current.stageCell(row, columnName, value);
+    },
+    stageRowValues: (rowIndex: number, values: Record<string, unknown>) => {
+      const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
+      const items: StageCellsBatchItem[] = [];
+      const draft = newRowAtRef.current(rowIndex);
+      if (draft) {
+        for (const [columnName, value] of Object.entries(values)) {
+          // undefined = 未提供（保持 DB 默认态），只有显式 null 才写入 SQL NULL
+          if (value === undefined) continue;
+          const col = colMap.get(columnName);
+          if (!col || !canEditNewRowColumnRef.current(col)) continue;
+          items.push({ kind: 'new', clientId: draft.clientId, columnName, value });
+        }
+      } else {
+        const row = rowsRef.current[rowIndex];
+        if (!row || gridEditorRef.current.isRowDeleted(row)) return;
+        for (const [columnName, value] of Object.entries(values)) {
+          if (value === undefined) continue;
+          const col = colMap.get(columnName);
+          if (!col || !canEditColumnRef.current(col)) continue;
+          items.push({ kind: 'existing', row, columnName, value });
+        }
+      }
+      if (items.length > 0) gridEditorRef.current.stageCellsBatch(items);
     },
     getEffectiveRows: () => displayRowsRef.current,
     addNewRow: (initial?: Record<string, unknown>) => {
       const targetRow = dataRowCountRef.current + gridEditorRef.current.state.newRows.length;
-      const clientId = gridEditorRef.current.addNewRow(initial ?? {});
+      const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
+      const sanitized: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(initial ?? {})) {
+        if (v === undefined) continue;
+        const col = colMap.get(k);
+        // 禁止 generated / identity always / readOnly 列进入新增输入
+        if (col && !isNewRowColumnInputAllowed(col)) continue;
+        sanitized[k] = v;
+      }
+      const clientId = gridEditorRef.current.addNewRow(sanitized);
       requestAnimationFrame(() => {
         // 用 clientId 实时解析行下标：期间若滚动加载追加了数据也不会漂移
         const draftIdx = gridEditorRef.current.state.newRows.findIndex((d) => d.clientId === clientId);
         if (draftIdx === -1) return;
         const liveRow = dataRowCountRef.current + draftIdx;
-        const firstEditable = visibleColumnsRef.current.findIndex((c) => !c.isPrimaryKey);
-        const pos = { row: liveRow, col: Math.max(0, firstEditable) };
+        const firstEditable = visibleColumnsRef.current.findIndex((c) => canEditNewRowColumnRef.current(c));
         rowVirtualizer.scrollToIndex(liveRow);
+        if (firstEditable < 0) {
+          dispatchSel({ type: 'rowClick', row: liveRow, shift: false, ctrl: false });
+          return;
+        }
+        const pos = { row: liveRow, col: firstEditable };
         dispatchSel({ type: 'moveTo', pos, shift: false });
         setEditing({ pos, newRowClientId: clientId });
       });
@@ -718,15 +793,19 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       if (existing.length > 0) gridEditorRef.current.unstageDeleteRows(existing);
     },
     cloneRows: (rowIndexes: number[]) => {
-      // 克隆自暂存后的有效值，清空主键列（由 DB 默认值生成）
+      // 克隆自暂存后的有效值，清空主键列（由 DB 默认值生成），跳过只读/生成列
       const pkSet = new Set(pkColumnsRef.current);
+      const colMap = new Map(columnsRef.current.map((c) => [c.name, c]));
       let cloned = 0;
       for (const idx of rowIndexes.slice().sort((a, b) => a - b)) {
         const src = displayRowsRef.current[idx];
         if (!src) continue;
         const initial: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(src)) {
-          if (!pkSet.has(k) && v !== undefined) initial[k] = v;
+          if (pkSet.has(k) || v === undefined) continue;
+          const col = colMap.get(k);
+          if (col && !isNewRowColumnInputAllowed(col)) continue;
+          initial[k] = v;
         }
         gridEditorRef.current.addNewRow(initial);
         cloned++;
@@ -912,6 +991,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
                     height: rowHeight,
                   }}
                   initialText={editing.initialText}
+                  nullKeywordAsNull={nullKeywordAsNull}
                   onCommit={handleEditorCommit}
                   onCancel={handleEditorCancel}
                 />

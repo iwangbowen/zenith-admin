@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DATA_GRID_ROW_VERSION } from './row-version';
 import {
   EMPTY_EDITOR_STATE,
   editorCounts,
@@ -9,8 +10,10 @@ import {
   pkOfRow,
   stagePendingCell,
   stateAddNewRow,
+  stateDiscardMutation,
   stateRemoveNewRows,
   stateStageCell,
+  stateStageCellsBatch,
   stateToggleDeleteRows,
   stateUpdateNewRowCell,
   type EditorState,
@@ -24,6 +27,17 @@ const row2 = { id: 2, name: 'Bob', age: 25 };
 function fresh(): EditorState {
   return { pending: new Map(), newRows: [], deletedRows: new Map() };
 }
+
+it('撤销审阅中的隐藏行草稿时按主键定位，并保留其它草稿', () => {
+  const a = stateStageCell(fresh(), row1, PK, 'name', 'Alicia');
+  const b = stateStageCell(a, row2, PK, 'name', 'Robert');
+  const c = stateToggleDeleteRows(b, [row1], PK, true);
+  const restored = stateDiscardMutation(c, { kind: 'delete', pk: { id: 1 } }, PK);
+  const remaining = stateDiscardMutation(restored, { kind: 'update', pk: { id: 2 } }, PK);
+  expect(editorMutations(remaining, PK)).toEqual({
+    inserts: [], deletes: [], updates: [{ pk: { id: 1 }, changes: { name: 'Alicia' }, originals: { name: 'Alice' } }],
+  });
+});
 
 describe('stagePendingCell', () => {
   it('暂存新值并记录原值', () => {
@@ -115,6 +129,23 @@ describe('删除标记（stateToggleDeleteRows）', () => {
     const s2 = stateToggleDeleteRows(s1, [row1], PK, true);
     expect(s2).toBe(s1);
   });
+
+  it('删除时从原始行 DATA_GRID_ROW_VERSION symbol 提取版本号并保存在草稿', () => {
+    const versioned = Object.assign({ id: 2, name: 'Bob' }, { [DATA_GRID_ROW_VERSION]: 'v-2' });
+    let s = stateToggleDeleteRows(fresh(), [versioned], PK, true);
+    // 之后原始行对象被改动，不应影响已保存的删除草稿
+    Object.assign(versioned, { [DATA_GRID_ROW_VERSION]: 'changed' });
+    expect(editorMutations(s, PK).deletes).toEqual([{ pk: { id: 2 }, version: 'v-2' }]);
+    s = stateToggleDeleteRows(s, [versioned], PK, false);
+    expect(editorMutations(s, PK).deletes).toEqual([]);
+  });
+
+  it('无版本 symbol 的删除仍导出 pk（不带 version 字段）', () => {
+    const s = stateToggleDeleteRows(fresh(), [row2], PK, true);
+    const deletes = editorMutations(s, PK).deletes;
+    expect(deletes).toEqual([{ pk: { id: 2 } }]);
+    expect('version' in deletes[0]).toBe(false);
+  });
 });
 
 describe('新增行草稿', () => {
@@ -131,6 +162,35 @@ describe('新增行草稿', () => {
     const s1 = stateAddNewRow(fresh(), 1, { name: 'x' });
     const s2 = stateUpdateNewRowCell(s1, 1, 'name', 'x');
     expect(s2).toBe(s1);
+  });
+
+  it('未设置默认态（undefined）与显式 SQL null 不等价', () => {
+    const s0 = stateAddNewRow(fresh(), 1, {});
+    const s1 = stateUpdateNewRowCell(s0, 1, 'name', null);
+    expect(s1).not.toBe(s0);
+    expect(s1.newRows[0].values).toEqual({ name: null });
+    // 再次写 null 才是等值
+    expect(stateUpdateNewRowCell(s1, 1, 'name', null)).toBe(s1);
+    // undefined 表示恢复默认态（移除键）
+    const s2 = stateUpdateNewRowCell(s1, 1, 'name', undefined);
+    expect(s2.newRows[0].values).toEqual({});
+  });
+});
+
+describe('stateStageCellsBatch', () => {
+  it('批量暂存已有行多列与新增草稿，不覆盖新增草稿未改字段', () => {
+    let s = stateAddNewRow(fresh(), 1, { name: 'init', age: 1 });
+    s = stateStageCellsBatch(s, [
+      { kind: 'existing', row: row1, columnName: 'name', value: 'X' },
+      { kind: 'existing', row: row1, columnName: 'age', value: 31 },
+      { kind: 'new', clientId: 1, columnName: 'name', value: 'New' },
+      { kind: 'new', clientId: 1, columnName: 'note', value: null },
+    ], PK);
+    const updates = pendingToUpdates(s.pending);
+    expect(updates).toEqual([
+      { pk: { id: 1 }, changes: { name: 'X', age: 31 }, originals: { name: 'Alice', age: 30 } },
+    ]);
+    expect(s.newRows[0].values).toEqual({ name: 'New', age: 1, note: null });
   });
 });
 
@@ -157,11 +217,28 @@ describe('editorMutations', () => {
     expect(m.deletes).toEqual([{ pk: { id: 1 } }]);
   });
 
-  it('空值新增行不导出（全 undefined 过滤）', () => {
+  it('{} 全默认新增行进入 inserts；undefined 字段过滤但行保留', () => {
     let s = fresh();
     s = stateAddNewRow(s, 1, {});
+    s = stateAddNewRow(s, 2, { name: undefined, age: 20 });
     const m = editorMutations(s, PK);
-    expect(m.inserts).toHaveLength(0);
+    expect(m.inserts).toEqual([{}, { age: 20 }]);
+  });
+
+  it('显式 SQL null 在 inserts 中保留为 null，与未设置区分', () => {
+    let s = fresh();
+    s = stateAddNewRow(s, 1, {});
+    s = stateUpdateNewRowCell(s, 1, 'name', null);
+    expect(editorMutations(s, PK).inserts).toEqual([{ name: null }]);
+  });
+
+  it('updates 保有 originals', () => {
+    let s = fresh();
+    s = stateStageCell(s, row1, PK, 'name', 'X');
+    const m = editorMutations(s, PK);
+    expect(m.updates).toEqual([
+      { pk: { id: 1 }, changes: { name: 'X' }, originals: { name: 'Alice' } },
+    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnKind, copyValue, displayValue } from './grid-format';
+import { columnKind, copyValue, displayValue, isArrayDataType } from './grid-format';
 
 describe('columnKind', () => {
   it('识别常见 PG 类型', () => {
@@ -14,6 +14,17 @@ describe('columnKind', () => {
     expect(columnKind('uuid')).toBe('uuid');
     expect(columnKind('character varying')).toBe('text');
     expect(columnKind(undefined)).toBe('text');
+  });
+
+  it('数组类型统一按 PG 文本处理，不误判为整型/数字', () => {
+    expect(isArrayDataType('integer[]')).toBe(true);
+    expect(isArrayDataType('_int4')).toBe(true);
+    expect(isArrayDataType('numeric[]')).toBe(true);
+    expect(isArrayDataType('integer')).toBe(false);
+    expect(columnKind('integer[]')).toBe('text');
+    expect(columnKind('numeric[]')).toBe('text');
+    expect(columnKind('character varying[]')).toBe('text');
+    expect(columnKind('_int4')).toBe('text');
   });
 });
 

@@ -10,10 +10,8 @@ import {
   getOverview,
   getTableStructure,
   getTableRows,
-  insertTableRow,
-  updateTableRow,
-  deleteTableRow,
   batchMutateTableRows,
+  previewBatchTableRows,
   importTableData,
   executeReadonlyQuery,
   cancelQuery,
@@ -28,7 +26,6 @@ import {
   getQueryHistoryClearBeforeAudit,
   clearQueryHistory,
   deleteQueryHistory,
-  getTableRowBeforeAudit,
   listAllForeignKeys,
   getErSchema,
   listQueryFavorites,
@@ -111,28 +108,28 @@ const insertRowRoute = defineContractRoute(dbAdminContract.insertRow, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
     const { values } = c.req.valid('json');
-    return c.json(okBody(await insertTableRow(schema, name, values)), 200);
+    const result = await batchMutateTableRows(schema, name, { inserts: [values] }, true);
+    setAuditAfterData(c, result.auditAfter);
+    return c.json(okBody(result.row ?? {}), 200);
   },
 });
 
 const updateRowRoute = defineContractRoute(dbAdminContract.updateRow, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
-    const { pk, changes } = c.req.valid('json');
-    const before = await getTableRowBeforeAudit(schema, name, pk);
-    if (before) setAuditBeforeData(c, before);
-    return c.json(okBody(await updateTableRow(schema, name, pk, changes)), 200);
+    const result = await batchMutateTableRows(schema, name, { updates: [c.req.valid('json')] }, true);
+    setAuditBeforeData(c, result.auditBefore);
+    setAuditAfterData(c, result.auditAfter);
+    return c.json(okBody(result.row ?? {}), 200);
   },
 });
 
 const deleteRowRoute = defineContractRoute(dbAdminContract.deleteRow, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
-    const { pk } = c.req.valid('json');
-    const before = await getTableRowBeforeAudit(schema, name, pk);
-    if (before) setAuditBeforeData(c, before);
-    await deleteTableRow(schema, name, pk);
-    setAuditAfterData(c, { schema, name, pk, deleted: true });
+    const result = await batchMutateTableRows(schema, name, { deletes: [c.req.valid('json')] });
+    setAuditBeforeData(c, result.auditBefore);
+    setAuditAfterData(c, result.auditAfter);
     return c.json(okBody(null, '已删除'), 200);
   },
 });
@@ -140,10 +137,26 @@ const deleteRowRoute = defineContractRoute(dbAdminContract.deleteRow, {
 const batchMutateRoute = defineContractRoute(dbAdminContract.batchMutate, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
-    const { inserts, updates, deletes } = c.req.valid('json');
-    const result = await batchMutateTableRows(schema, name, { inserts, updates, deletes });
-    setAuditAfterData(c, { schema, name, ...result });
-    return c.json(okBody(result), 200);
+    const result = await batchMutateTableRows(schema, name, c.req.valid('json'));
+    setAuditBeforeData(c, result.auditBefore);
+    setAuditAfterData(c, result.auditAfter);
+    return c.json(okBody(result.result), 200);
+  },
+});
+
+const previewBatchMutateRoute = defineContractRoute(dbAdminContract.previewBatchMutate, {
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const changes = c.req.valid('json');
+    const preview = await previewBatchTableRows(schema, name, changes);
+    setAuditAfterData(c, {
+      schema,
+      name,
+      inserts: changes.inserts?.length ?? 0,
+      updates: changes.updates?.length ?? 0,
+      deletes: changes.deletes?.length ?? 0,
+    });
+    return c.json(okBody(preview), 200);
   },
 });
 
@@ -405,6 +418,7 @@ router.openapiRoutes([
   updateRowRoute,
   deleteRowRoute,
   batchMutateRoute,
+  previewBatchMutateRoute,
   importRowsRoute,
   truncateTableRoute,
   exportTableSqlRoute,

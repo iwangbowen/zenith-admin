@@ -16,6 +16,14 @@ export interface DataGridColumn {
   comment?: string | null;
   /** 枚举列取值（渲染下拉编辑器） */
   enumValues?: string[] | null;
+  /** 只读列：已有行与新增行均不可编辑，粘贴 / 批量暂存同样跳过 */
+  readOnly?: boolean;
+  /** 列有数据库默认值（新增行未触碰该列时不发送该列，走 DB 默认值） */
+  hasDefault?: boolean;
+  /** 生成列（GENERATED ALWAYS）：禁止编辑与新增输入 */
+  generated?: boolean;
+  /** identity 列：always 禁止编辑与新增输入；by_default 允许显式输入 */
+  identity?: 'always' | 'by_default' | null;
 }
 
 /** 单元格坐标（均为可见坐标系：row = 行下标，col = 可见列下标） */
@@ -65,6 +73,28 @@ export interface SelectionSnapshot {
   cellCount: number;
 }
 
+export interface DataGridDeleteMutation {
+  pk: Record<string, unknown>;
+  /** 删除时从原始行 DATA_GRID_ROW_VERSION symbol 提取的版本号 */
+  version?: string;
+}
+
+export interface DataGridUpdateMutation {
+  pk: Record<string, unknown>;
+  changes: Record<string, unknown>;
+  originals: Record<string, unknown>;
+}
+
+export interface DataGridMutations {
+  inserts: Array<Record<string, unknown>>;
+  updates: DataGridUpdateMutation[];
+  deletes: DataGridDeleteMutation[];
+}
+
+export type DataGridDiscardTarget =
+  | { kind: 'insert'; index: number }
+  | { kind: 'update' | 'delete'; pk: Record<string, unknown> };
+
 export interface DataGridHandle {
   /** 导出当前选区快照 */
   getSelectionSnapshot: () => SelectionSnapshot;
@@ -76,14 +106,16 @@ export interface DataGridHandle {
   /** 复制当前选区为 TSV（返回是否成功） */
   copySelection: () => Promise<boolean>;
   /** 导出内联编辑暂存变更集（batch-mutate / SQL 预览用） */
-  getMutations: () => {
-    inserts: Array<Record<string, unknown>>;
-    updates: Array<{ pk: Record<string, unknown>; changes: Record<string, unknown>; originals: Record<string, unknown> }>;
-    deletes: Array<{ pk: Record<string, unknown> }>;
-  };
+  getMutations: () => DataGridMutations;
+  discardMutation: (target: DataGridDiscardTarget) => void;
   discardPending: () => void;
   /** 程序化暂存一个单元格值（右键「设为 NULL」等）；rowIndex 支持新增行区间 */
   stageCellValue: (rowIndex: number, columnName: string, value: unknown) => void;
+  /**
+   * 表单批量暂存一行值（单次 undo 快照）：逐列走现有 batch/undo 机制，
+   * 支持已有行与新增行草稿；只写入传入的列，不覆盖未改字段，undefined 视为未提供。
+   */
+  stageRowValues: (rowIndex: number, values: Record<string, unknown>) => void;
   /** 应用暂存后的有效行数据（含新增行拼接在尾部） */
   getEffectiveRows: () => Array<Record<string, unknown>>;
   /** 追加一个新增行草稿并进入编辑（返回其行下标） */
@@ -128,8 +160,13 @@ export interface DataGridProps {
   onSelectedRowsChange?: (rows: Set<number>) => void;
   /** 启用内联编辑（需存在主键列；PK 列默认只读） */
   editable?: boolean;
-  /** 覆盖默认的列可编辑判断（默认：非主键列可编辑） */
+  /** 覆盖默认的列可编辑判断（默认：非主键列可编辑；readOnly/generated/identity always 始终不可编辑） */
   isColumnEditable?: (col: DataGridColumn) => boolean;
+  /**
+   * 兼容开关：文本单元格输入 `NULL` 仍按 SQL NULL 处理（旧行为）。
+   * 默认关闭：文本列输入 `NULL` 保存为字面字符串，SQL NULL 通过显式菜单暂存 JS null。
+   */
+  nullKeywordAsNull?: boolean;
   /** 暂存变更计数变化（供保存操作条）：modified=修改格数 added=新增行数 deleted=删除行数 */
   onPendingCountChange?: (counts: { modified: number; added: number; deleted: number; total: number }) => void;
   /** 行高，默认 32 */

@@ -1,11 +1,16 @@
 export { DataGrid } from './DataGrid';
 export { CellDetailDrawer } from './CellDetailDrawer';
 export { GridStatusBar } from './GridStatusBar';
+export { DATA_GRID_ROW_VERSION } from './row-version';
 export type {
   CellPos,
   DataGridColumn,
+  DataGridDeleteMutation,
+  DataGridDiscardTarget,
   DataGridHandle,
+  DataGridMutations,
   DataGridProps,
+  DataGridUpdateMutation,
   SelectionSnapshot,
   SelectionState,
   SortDir,
@@ -28,7 +33,7 @@ export {
   normalizeSmartQuotes,
   valuesEqual,
 } from './cell-coercion';
-export type { CoercionResult } from './cell-coercion';
+export type { CoerceOptions, CoercionResult } from './cell-coercion';
 export {
   pendingCellCount,
   pendingToUpdates,

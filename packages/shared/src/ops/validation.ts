@@ -233,9 +233,13 @@ export const dbAdminInsertRowSchema = z.object({ values: dbAdminRowRecordSchema 
 export const dbAdminUpdateRowSchema = z.object({
   pk: dbAdminRowRecordSchema,
   changes: dbAdminRowRecordSchema,
+  originals: dbAdminRowRecordSchema,
 });
 
-export const dbAdminDeleteRowSchema = z.object({ pk: dbAdminRowRecordSchema });
+export const dbAdminDeleteRowSchema = z.object({
+  pk: dbAdminRowRecordSchema,
+  version: z.string().min(1).max(128),
+});
 
 export const dbAdminImportRowsSchema = z.object({ rows: z.array(dbAdminRowRecordSchema).max(100000) });
 
