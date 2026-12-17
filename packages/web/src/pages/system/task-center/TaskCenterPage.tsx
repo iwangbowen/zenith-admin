@@ -718,10 +718,7 @@ export default function TaskCenterPage() {
               </div>
               <ConfigurableTable<AsyncTaskItem>
                 columns={itemColumns}
-                {...listTableProps(itemsQuery, {
-                  pagination: (total) => ({ ...buildItemsPagination(total), ...COMPACT_PAGINATION_PROPS }),
-                  empty: '该任务未上报行级明细',
-                })}
+                {...listTableProps(itemsQuery, { pagination: (total) => ({ ...buildItemsPagination(total), ...COMPACT_PAGINATION_PROPS }), empty: '该任务未上报行级明细' })}
               />
             </div>
           </div>
