@@ -134,8 +134,11 @@ export function ImportModal(props: Readonly<Props>) {
   };
 
   const handleFile = (file: File) => {
+    reset();
+    const version = previewVersionRef.current;
     const reader = new FileReader();
     reader.onload = () => {
+      if (previewVersionRef.current !== version) return;
       const text = String(reader.result ?? '');
       try {
         const isJson = file.name.toLowerCase().endsWith('.json');
@@ -150,6 +153,9 @@ export function ImportModal(props: Readonly<Props>) {
         reset();
         setParseError(e instanceof Error ? e.message : '解析失败');
       }
+    };
+    reader.onerror = () => {
+      if (previewVersionRef.current === version) setParseError('无法读取文件，请重新选择');
     };
     reader.readAsText(file);
   };
@@ -379,9 +385,9 @@ export function ImportModal(props: Readonly<Props>) {
               draggable
               action=""
               uploadTrigger="custom"
-              beforeUpload={({ file }) => {
-                if (file.fileInstance) handleFile(file.fileInstance);
-                return false;
+              onChange={({ fileList }) => {
+                const selected = fileList.at(-1)?.fileInstance;
+                if (selected) handleFile(selected);
               }}
               onRemove={() => reset()}
               style={{ width: '100%', marginTop: 8 }}
