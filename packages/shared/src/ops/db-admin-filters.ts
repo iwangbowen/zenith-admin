@@ -1,6 +1,15 @@
 import { BASIC_COMPARISON_OPERATOR_LABELS } from '../core/constants';
 import { createLabelOptionsFromMap } from '../core/enum-options';
 
+export const DB_ADMIN_PROTECTED_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
+export const DB_ADMIN_PROTECTED_TABLES = new Set([
+  'public.db_admin_query_history',
+  'public.audit_logs',
+  'public.operation_logs',
+  'public.operation_log_subjects',
+  'public.__drizzle_migrations',
+]);
+
 export const DB_ADMIN_FILTER_OPERATOR_LABELS = {
   ilike: '包含',
   ...BASIC_COMPARISON_OPERATOR_LABELS,

@@ -121,4 +121,29 @@ describe.skipIf(!databaseUrl)('db-admin writes against PostgreSQL', () => {
       .rejects.toMatchObject({ status: 403 });
     expect((await browse()).list).toHaveLength(0);
   });
+
+  it('applies type-aware rules before paging and keeps equal sort values in primary-key order', async () => {
+    await change({ inserts: [
+      { description: 'one', amount: '90' },
+      { description: 'two', amount: '9' },
+      { description: 'three', amount: '90' },
+      { description: 'four', amount: '90', note: null },
+    ] });
+    const criteria = {
+      filters: [
+        { column: 'amount', op: 'between' as const, values: ['9.0', '100'] },
+        { column: 'amount', op: 'in' as const, values: ['090.000', '9.000'] },
+      ],
+      join: 'and' as const,
+      sort: [{ column: 'amount', dir: 'desc' as const }, { column: 'note', dir: 'asc' as const }],
+    };
+    const first = await read.getTableBrowseRows('public', table, { ...criteria, page: 1, pageSize: 2 });
+    const second = await read.getTableBrowseRows('public', table, { ...criteria, page: 2, pageSize: 2 });
+    expect(first.total).toBe(4);
+    expect(first.list.map((row) => row.id)).toEqual(['1', '3']);
+    expect(second.list.map((row) => row.id)).toEqual(['4', '2']);
+    const preview = await read.getTableBrowseSql('public', table, criteria);
+    const consoleRows = await storage.db.execute(sql.raw(preview.sql));
+    expect(consoleRows.map((row) => row.id)).toEqual(['1', '3', '4', '2']);
+  });
 });

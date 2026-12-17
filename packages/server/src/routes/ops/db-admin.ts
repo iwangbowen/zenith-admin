@@ -1,15 +1,19 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
+import type { MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { dbAdminContract } from '@zenith/shared/ops';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { isSuperAdmin, getUserPermissions } from '../../lib/permissions';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
+import type { JwtPayload } from '../../middleware/auth';
 import {
   listTables,
   getOverview,
   getTableStructure,
   getTableRows,
+  getTableBrowseRows,
+  getTableBrowseSql,
   batchMutateTableRows,
   previewBatchTableRows,
   importTableData,
@@ -86,21 +90,46 @@ const tableStructureRoute = defineContractRoute(dbAdminContract.tableStructure, 
   },
 });
 
+async function requireWherePermission(user: JwtPayload, where?: string): Promise<void> {
+  if (!where?.trim() || isSuperAdmin(user)) return;
+  const permissions = await getUserPermissions(user.userId);
+  if (!permissions.includes('system:db-admin:query')) {
+    throw new HTTPException(403, { message: '使用 WHERE 条件需要 SQL 查询权限（system:db-admin:query）' });
+  }
+}
+
+const omitBrowseBody: MiddlewareHandler = async (c, next) => {
+  const operation = c.get('apiAccessOperation');
+  if (operation) c.set('apiAccessOperation', { ...operation, recordBody: false });
+  await next();
+};
+
 const tableRowsRoute = defineContractRoute(dbAdminContract.tableRows, {
   handler: async (c) => {
     const { schema, name } = c.req.valid('param');
     const query = c.req.valid('query');
-    // 原生 WHERE 片段可含跨表子查询，要求与 SQL 控制台一致的 query 权限
-    if (query.where?.trim()) {
-      const user = c.get('user');
-      if (!isSuperAdmin(user)) {
-        const perms = await getUserPermissions(user.userId);
-        if (!perms.includes('system:db-admin:query')) {
-          throw new HTTPException(403, { message: '使用 WHERE 条件需要 SQL 查询权限（system:db-admin:query）' });
-        }
-      }
-    }
+    await requireWherePermission(c.get('user'), query.where);
     return c.json(okBody(await getTableRows(schema, name, query)), 200);
+  },
+});
+
+const tableBrowseRoute = defineContractRoute(dbAdminContract.tableBrowse, {
+  middleware: [omitBrowseBody] as const,
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const body = c.req.valid('json');
+    await requireWherePermission(c.get('user'), body.where);
+    return c.json(okBody(await getTableBrowseRows(schema, name, body)), 200);
+  },
+});
+
+const tableBrowseSqlRoute = defineContractRoute(dbAdminContract.tableBrowseSql, {
+  handler: async (c) => {
+    const { schema, name } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const preview = await getTableBrowseSql(schema, name, body);
+    setAuditAfterData(c, { schema, name, filters: body.filters?.length ?? 0 });
+    return c.json(okBody(preview), 200);
   },
 });
 
@@ -414,6 +443,8 @@ router.openapiRoutes([
   overviewRoute,
   tableStructureRoute,
   tableRowsRoute,
+  tableBrowseRoute,
+  tableBrowseSqlRoute,
   insertRowRoute,
   updateRowRoute,
   deleteRowRoute,

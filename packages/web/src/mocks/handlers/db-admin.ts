@@ -1,9 +1,13 @@
 import { HttpResponse } from 'msw';
 import {
   dbAdminContract,
+  DB_ADMIN_PROTECTED_SCHEMAS,
+  DB_ADMIN_PROTECTED_TABLES,
   parseDbAdminColumnFilter,
   parseDbAdminFilterRange,
   type DbAdminBatchMutateInput,
+  type DbAdminBrowseCriteria,
+  type DbAdminBrowseRule,
   type DbAdminColumn,
   type DbAdminForeignKey,
   type DbAdminIndex,
@@ -246,24 +250,15 @@ function prettySize(bytes: number): string {
 }
 
 // ─── 表写入：保护边界、列校验、精确原值与 SQL 预览 ──────────────────────────────
-const FORBIDDEN_WRITE_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
-const PROTECTED_WRITE_TABLES = new Set([
-  'public.db_admin_query_history',
-  'public.audit_logs',
-  'public.operation_logs',
-  'public.operation_log_subjects',
-  'public.__drizzle_migrations',
-]);
-
 function failWith(response: Response): never {
   throw new MockHttpError(response);
 }
 
 function assertWritableTableName(schema: string, name: string): void {
-  if (FORBIDDEN_WRITE_SCHEMAS.has(schema) || /^pg_(?:toast_)?temp_/.test(schema)) {
+  if (DB_ADMIN_PROTECTED_SCHEMAS.has(schema) || /^pg_(?:toast_)?temp_/.test(schema)) {
     failWith(forbidden(`禁止写入系统 schema：${schema}`, { status: 403 }));
   }
-  if (PROTECTED_WRITE_TABLES.has(`${schema}.${name}`)) {
+  if (DB_ADMIN_PROTECTED_TABLES.has(`${schema}.${name}`)) {
     failWith(forbidden(`禁止写入系统表：${schema}.${name}`, { status: 403 }));
   }
 }
@@ -664,6 +659,95 @@ function rawCellText(value: unknown): string | null {
   return String(value);
 }
 
+function compareBrowseCells(left: string, right: string, type: string): number {
+  if (/^(?:smallint|integer|bigint|int[248])$/.test(type) && /^[+-]?\d+$/.test(left) && /^[+-]?\d+$/.test(right)) {
+    const a = BigInt(left);
+    const b = BigInt(right);
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  if (/^(?:numeric|decimal|real|double precision)\b/.test(type) && Number.isFinite(Number(left)) && Number.isFinite(Number(right))) {
+    return Number(left) - Number(right);
+  }
+  return left.localeCompare(right);
+}
+
+function matchBrowseRule(row: DbAdminRow, rule: DbAdminBrowseRule, type: string): boolean {
+  const actual = rawCellText(row[rule.column]);
+  if (rule.op === 'isnull') return actual === null;
+  if (rule.op === 'notnull') return actual !== null;
+  if (actual === null) return false;
+  const first = rule.values[0] ?? '';
+  const compare = (value: string) => compareBrowseCells(actual, value, type);
+  switch (rule.op) {
+    case 'eq': return compare(first) === 0;
+    case 'neq': return compare(first) !== 0;
+    case 'gt': return compare(first) > 0;
+    case 'gte': return compare(first) >= 0;
+    case 'lt': return compare(first) < 0;
+    case 'lte': return compare(first) <= 0;
+    case 'between': return compare(first) >= 0 && compare(rule.values[1] ?? '') <= 0;
+    case 'in': return rule.values.some((value) => compare(value) === 0);
+    case 'like': return actual.includes(first);
+    case 'ilike': return actual.toLowerCase().includes(first.toLowerCase());
+  }
+}
+
+function browseRows(table: MockTableDef, criteria: DbAdminBrowseCriteria) {
+  const columns = new Map(table.columns.map((column) => [column.name, column]));
+  const filters = criteria.filters ?? [];
+  const sort = [...(criteria.sort ?? [])];
+  for (const column of table.columns) {
+    if (column.isPrimaryKey && !sort.some((rule) => rule.column === column.name)) sort.push({ column: column.name, dir: 'asc' });
+  }
+  const unknown = [...filters, ...sort].find((rule) => !columns.has(rule.column));
+  if (unknown) failWith(badRequest(`列不存在：${unknown.column}`, { status: 400 }));
+  const keyword = criteria.search?.trim().toLowerCase();
+  const matches = (row: DbAdminRow) => {
+    const passes = filters.map((rule) => matchBrowseRule(row, rule, columns.get(rule.column)!.dataType));
+    const matchFilter = !passes.length || (criteria.join === 'or' ? passes.some(Boolean) : passes.every(Boolean));
+    return matchFilter && (!keyword || Object.values(row).some((value) => rawCellText(value)?.toLowerCase().includes(keyword)));
+  };
+  const rows = table.rows.filter(matches);
+  rows.sort((left, right) => {
+    for (const { column, dir } of sort) {
+      const a = rawCellText(left[column]);
+      const b = rawCellText(right[column]);
+      if (a === null && b === null) continue;
+      if (a === null) return 1;
+      if (b === null) return -1;
+      const compared = compareBrowseCells(a, b, columns.get(column)!.dataType);
+      if (compared) return dir === 'desc' ? -compared : compared;
+    }
+    return 0;
+  });
+  return rows;
+}
+
+function browseSql(table: MockTableDef, criteria: DbAdminBrowseCriteria): string {
+  const target = `${quoteSqlIdentifier(table.schema)}.${quoteSqlIdentifier(table.name)}`;
+  const operators = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
+  const conditions = criteria.filters?.map((rule) => {
+    const field = quoteSqlIdentifier(rule.column);
+    const values = rule.values.map(sqlStringLiteral);
+    switch (rule.op) {
+      case 'isnull': return `${field} IS NULL`;
+      case 'notnull': return `${field} IS NOT NULL`;
+      case 'between': return `${field} BETWEEN ${values[0]} AND ${values[1]}`;
+      case 'in': return `${field} IN (${values.join(', ')})`;
+      case 'like':
+      case 'ilike': return `${field}::text ${rule.op.toUpperCase()} ${sqlStringLiteral('%' + (rule.values[0] ?? '') + '%')}`;
+      default: return `${field} ${operators[rule.op]} ${values[0]}`;
+    }
+  }) ?? [];
+  const where = conditions.length ? [`(${conditions.join(criteria.join === 'or' ? ' OR ' : ' AND ')})`] : [];
+  if (criteria.search?.trim()) {
+    const needle = sqlStringLiteral('%' + criteria.search.trim() + '%');
+    where.push(`(${table.columns.map((column) => `${quoteSqlIdentifier(column.name)}::text ILIKE ${needle}`).join(' OR ')})`);
+  }
+  const order = criteria.sort?.map((rule) => `${quoteSqlIdentifier(rule.column)} ${rule.dir.toUpperCase()} NULLS LAST`).join(', ');
+  return `SELECT * FROM ${target}${where.length ? ' WHERE ' + where.join(' AND ') : ''}${order ? ' ORDER BY ' + order : ''} LIMIT 500;`;
+}
+
 function applyRowsQuery(
   t: MockTableDef,
   params: { orderBy?: string; orderDir?: string; filtersStr?: string; search?: string },
@@ -829,6 +913,25 @@ export const dbAdminHandlers = [
     const hasRowVersions = t.kind === 'table' && t.columns.some((column) => column.isPrimaryKey);
     const rowVersions = list.map((row) => (hasRowVersions ? ensureRowVersion(row) : null));
     return ok({ list, rowVersions, total: filtered.length, page, pageSize }, 'success');
+  }),
+
+  mock(dbAdminContract.tableBrowse, ({ params, body, ok }) => {
+    const table = findTable(params.schema, params.name);
+    if (!table) return notFound('表不存在', { status: 404 });
+    if (body.where?.trim()) return badRequest('演示模式仅支持条件筛选。', { status: 400 });
+    const { page, pageSize } = body;
+    const rows = browseRows(table, body);
+    const start = (page - 1) * pageSize;
+    const list = rows.slice(start, start + pageSize);
+    const versioned = table.kind === 'table' && table.columns.some((column) => column.isPrimaryKey);
+    return ok({ list, rowVersions: list.map((row) => versioned ? ensureRowVersion(row) : null), total: rows.length, page, pageSize });
+  }),
+
+  mock(dbAdminContract.tableBrowseSql, ({ params, body, ok }) => {
+    const table = findTable(params.schema, params.name);
+    if (!table) return notFound('表不存在', { status: 404 });
+    if (body.where?.trim()) return badRequest('演示模式仅支持条件筛选。', { status: 400 });
+    return ok({ sql: browseSql(table, body) });
   }),
 
   mock(dbAdminContract.insertRow, ({ params, body, ok }) => {

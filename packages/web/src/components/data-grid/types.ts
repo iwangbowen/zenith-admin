@@ -103,6 +103,9 @@ export interface DataGridHandle {
   /** 清空选区（含行选择） */
   clearSelection: () => void;
   scrollToTop: () => void;
+  getScrollPosition: () => { top: number; left: number };
+  scrollToPosition: (position: { top: number; left: number }) => void;
+  focusCell: (position: CellPos) => void;
   /** 复制当前选区为 TSV（返回是否成功） */
   copySelection: () => Promise<boolean>;
   /** 导出内联编辑暂存变更集（batch-mutate / SQL 预览用） */

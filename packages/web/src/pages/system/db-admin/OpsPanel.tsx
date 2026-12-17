@@ -419,7 +419,7 @@ const STATUS_COLORS: Record<TableDrift['status'], 'red' | 'amber' | 'violet'> = 
   column_diff: 'violet',
 };
 
-function DriftPanel() {
+function DriftPanel({ onOpenTable }: Readonly<{ onOpenTable?: (schema: string, table: string) => void }>) {
   const schemaDriftQuery = useDbAdminSchemaDrift();
   const data = schemaDriftQuery.data ?? null;
   const loading = schemaDriftQuery.isFetching;
@@ -449,6 +449,9 @@ function DriftPanel() {
                 <Space spacing={8} style={{ marginBottom: d.columns.length > 0 ? 8 : 0 }}>
                   <Text strong>{d.schema === 'public' ? d.table : `${d.schema}.${d.table}`}</Text>
                   <Tag color={STATUS_COLORS[d.status]} size="small">{DB_ADMIN_TABLE_DRIFT_STATUS_LABELS[d.status]}</Tag>
+                  {onOpenTable && d.status !== 'missing_in_db' && (
+                    <Button size="small" theme="borderless" onClick={() => onOpenTable(d.schema, d.table)}>查看表结构</Button>
+                  )}
                 </Space>
                 {d.columns.length > 0 && (
                   <Table
@@ -474,7 +477,11 @@ function DriftPanel() {
 }
 
 // ─── 容器 ────────────────────────────────────────────────────────────────────────
-export function OpsPanel({ canMaintain, active }: Readonly<{ canMaintain: boolean; active: boolean }>) {
+export function OpsPanel({ canMaintain, active, onOpenTable }: Readonly<{
+  canMaintain: boolean;
+  active: boolean;
+  onOpenTable?: (schema: string, table: string) => void;
+}>) {
   const [sub, setSub] = useState('activity');
   const [activated, setActivated] = useState(false);
   useEffect(() => { if (active) setActivated(true); }, [active]);
@@ -494,7 +501,7 @@ export function OpsPanel({ canMaintain, active }: Readonly<{ canMaintain: boolea
           <IndexHealthPanel />
         </TabPane>
         <TabPane tab={<span><GitCompare size={13} style={{ verticalAlign: -2, marginRight: 4 }} />结构校验</span>} itemKey="drift">
-          <DriftPanel />
+          <DriftPanel onOpenTable={onOpenTable} />
         </TabPane>
       </Tabs>
     </div>

@@ -34,9 +34,9 @@
 
 - **总览与对象**：数据库版本、大小、连接数等总览（`GET /overview`）；序列、函数、触发器、枚举、扩展清单（`GET /objects`）。
 - **时区**：SQL 控制台、数据浏览 / 编辑 / 导入与 psql 终端以 `APP_TIME_ZONE` 为会话时区，时间按业务时区显示，未带偏移的时间输入按业务时区解释。
-- **表浏览与行编辑**支持在「数据」页签切换无限滚动和分页查看。分页每页 20 行，悬停页码可快速跳页。排序、筛选和搜索作用于整张表；结构接口返回列 `identity` / `generated` 元数据以标记只读列。行编辑支持暂存后批量保存，`POST /batch-mutate` 在单个事务中校验原值（`originals`）与删除版本（`version`）后提交插入、更新和删除，`POST /batch-preview` 预览将执行的 SQL，`POST /truncate` 用于截断表；单行插入 / 更新 / 删除接口仍在，复用同一套校验与事务语义。
-- **筛选表数据**支持按字段选取运算符和值，每个字段可添加一条条件，多条条件同时生效。表头漏斗与筛选面板共享条件，表格上方可逐条移除。有 SQL 查询权限时可以在「高级 SQL」填写 WHERE 表达式，支持当前表字段补全。应用失败时保留编辑内容和上一次结果。
-- **SQL 查询台**：执行只读 SQL（分页返回）、`POST /query/cancel` 取消执行中的查询、`POST /explain` 查看执行计划；查询历史与 SQL 收藏夹 CRUD。
+- **表浏览与行编辑**支持在「数据」页签切换无限滚动和分页查看。表工作台保留各打开表的条件和浏览位置，外键可按完整键值追踪关联记录。结构接口返回列 `identity` / `generated` 元数据以标记只读列。行编辑支持暂存后批量保存，`POST /batch-mutate` 在单个事务中校验原值（`originals`）与删除版本（`version`）后提交插入、更新和删除，`POST /batch-preview` 预览将执行的 SQL，`POST /truncate` 用于截断表；单行插入 / 更新 / 删除接口复用同一套校验与事务语义。
+- **筛选表数据**通过 `POST /tables/{schema}/{name}/browse` 按 PostgreSQL 列类型比较，支持同列多条件、AND / OR、IN、区间和多列排序。有主键时用其作为同值的排序依据。数据库侧搜索作用于整张表，「在已加载行中查找」用于定位当前网格中的值。SQL 查询权限允许应用高级 WHERE，并通过 `POST /tables/{schema}/{name}/browse-sql` 把当前条件打开到 SQL 控制台。应用失败时保留编辑内容和上一次结果。
+- **SQL 查询台**执行只读 SQL（分页返回），支持 `POST /query/cancel` 取消查询、`POST /explain` 查看执行计划，以及查询历史和收藏。导出使用最近成功执行的 SQL，界面显示当前结果与导出范围。
 - **psql 终端**：SQL 控制台标签栏可新建「数据库终端」，经 Web 终端基建（`/api/ws/terminal?shell=db-psql`，读写为 `db-psql:rw`）在服务端启动 psql 会话；连接参数由服务端从 `DATABASE_URL` 构造、凭据经环境变量注入 PTY，不下发前端。只读模式以 `PGOPTIONS` 设置 `default_transaction_read_only=on` 并切换到 `zenith_readonly` 角色（防误操作默认值，非权限边界——会话内可 `RESET ROLE`），真正的权限边界是 `system:terminal:execute` + `system:db-admin:terminal`。会话以 `kind='db'` 落库，复用终端会话的录制审计、断线重连、配额与管理员旁观 / 接管。`GET /terminal-availability` 探测服务端 psql 客户端（可用 `PSQL_PATH` 环境变量指定路径）；Demo 模式不可用。
 - **导入导出**：`POST /tables/{schema}/{name}/import` 批量导入 CSV / JSON，与行写入共享受保护表、列白名单与非空校验，空字段走列默认值，整批原子写入；`GET .../export.csv`、`GET .../export.sql` 导出表数据；`POST /query/export.csv`、`POST /query/export.json` 导出查询结果。
 - **ER 图**：`GET /er-diagram` 返回所有外键关系，`GET /er-schema` 返回表、列与外键完整模式。

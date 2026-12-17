@@ -21,12 +21,7 @@ export type ForeignKeyInfo = DbAdminForeignKeyInfo;
 export type TableStructure = DbAdminTableStructure;
 export type HistoryItem = DbAdminQueryHistoryItem;
 
-export const SYSTEM_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
-export const SYSTEM_TABLES = new Set([
-  'public.db_admin_query_history',
-  'public.audit_logs',
-  'public.__drizzle_migrations',
-]);
+export { DB_ADMIN_PROTECTED_SCHEMAS as SYSTEM_SCHEMAS, DB_ADMIN_PROTECTED_TABLES as SYSTEM_TABLES } from '@zenith/shared/ops';
 export const EMPTY_TABLES: TableItem[] = [];
 
 export const VALID_TABS = new Set(['overview', 'browse', 'objects', 'console', 'ops', 'backups', 'history', 'er']);

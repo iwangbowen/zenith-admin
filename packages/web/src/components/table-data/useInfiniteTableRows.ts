@@ -13,6 +13,8 @@ interface Params {
   fetchPage: (page: number) => Promise<InfiniteTablePage | null>;
   pageSize?: number;
   maxRows?: number;
+  /** 标签页暂时隐藏时保留已加载的批次。修改查询条件仍从第一页读。 */
+  keepLoadedOnHide?: boolean;
 }
 
 function errorMessage(error: unknown): string {
@@ -30,6 +32,7 @@ export function useInfiniteTableRows({
   fetchPage,
   pageSize = 200,
   maxRows = 5000,
+  keepLoadedOnHide = false,
 }: Params) {
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [total, setTotal] = useState(0);
@@ -42,26 +45,35 @@ export function useInfiniteTableRows({
   const fetchingMoreRef = useRef(false);
   const loadMoreFailedRef = useRef(false);
   const identityRef = useRef('');
+  const loadedFetcher = useRef<Params['fetchPage'] | null>(null);
 
   // 参数变化：重置并加载第一页（同源保留旧数据防闪烁；换源立即清空）
   useEffect(() => {
     const gen = ++generationRef.current;
-    pagesRef.current = 0;
     fetchingMoreRef.current = false;
     loadMoreFailedRef.current = false;
     setLoadingMore(false);
     const identityChanged = identity !== identityRef.current;
     identityRef.current = identity;
     if (identityChanged) {
+      pagesRef.current = 0;
+      loadedFetcher.current = null;
       setRows([]);
       setTotal(0);
       setError(null);
     }
     if (!enabled) {
+      if (!keepLoadedOnHide) {
+        pagesRef.current = 0;
+        loadedFetcher.current = null;
+      }
       setLoading(false);
       setRefreshing(false);
       return;
     }
+    if (keepLoadedOnHide && loadedFetcher.current === fetchPage && pagesRef.current > 0) return;
+    pagesRef.current = 0;
+    loadedFetcher.current = null;
     if (identityChanged) setLoading(true);
     else setRefreshing(true);
     void (async () => {
@@ -72,6 +84,7 @@ export function useInfiniteTableRows({
           setRows(data.list);
           setTotal(data.total);
           pagesRef.current = 1;
+          loadedFetcher.current = fetchPage;
           setError(null);
         }
       } catch (err) {
@@ -84,12 +97,12 @@ export function useInfiniteTableRows({
         }
       }
     })();
-  }, [enabled, identity, fetchPage]);
+  }, [enabled, identity, fetchPage, keepLoadedOnHide]);
 
   const hasMore = rows.length > 0 && rows.length < Math.min(total, maxRows);
 
   const loadMore = useCallback(() => {
-    if (fetchingMoreRef.current || loadMoreFailedRef.current || !hasMore || !enabled) return;
+    if (fetchingMoreRef.current || loadMoreFailedRef.current || !hasMore || !enabled || loadedFetcher.current !== fetchPage) return;
     fetchingMoreRef.current = true;
     setLoadingMore(true);
     const gen = generationRef.current;
@@ -139,6 +152,7 @@ export function useInfiniteTableRows({
         if (result.list.length < pageSize) break;
       }
       pagesRef.current = Math.max(1, loadedPages);
+      loadedFetcher.current = fetchPage;
       setRows(list);
       setTotal(newTotal);
       setError(null);

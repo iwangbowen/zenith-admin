@@ -37,6 +37,26 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Demo db-admin contract parity', () => {
+  it('filters and sorts the complete result before taking a page', async () => {
+    const criteria = {
+      filters: [
+        { column: 'id', op: 'in', values: ['1', '3', '4'] },
+        { column: 'id', op: 'gt', values: ['1'] },
+      ],
+      sort: [{ column: 'id', dir: 'desc' }],
+    };
+    const browse = await requestJson(tablePath('browse', 'public', 'roles'), {
+      method: 'POST',
+      body: JSON.stringify({ ...criteria, page: 2, pageSize: 1 }),
+    });
+    expect(browse).toMatchObject({ status: 200, body: { data: { list: [{ id: 3 }], page: 2, total: 2 } } });
+    const handoff = await requestJson(tablePath('browse-sql', 'public', 'roles'), {
+      method: 'POST',
+      body: JSON.stringify(criteria),
+    });
+    expect(handoff).toMatchObject({ status: 200, body: { data: { sql: expect.stringContaining('ORDER BY "id" DESC') } } });
+  });
+
   it('exposes identity/generated column metadata and aligned rowVersions', async () => {
     const structure = await requestJson(tablePath('structure', 'public', 'users'));
     expect(structure.status).toBe(200);

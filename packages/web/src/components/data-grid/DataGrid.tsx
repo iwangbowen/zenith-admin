@@ -700,6 +700,13 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     getVisibleColumns: () => visibleColumnsRef.current,
     clearSelection: () => dispatchSel({ type: 'clear' }),
     scrollToTop: () => { scrollRef.current?.scrollTo({ top: 0 }); },
+    getScrollPosition: () => ({ top: scrollRef.current?.scrollTop ?? 0, left: scrollRef.current?.scrollLeft ?? 0 }),
+    scrollToPosition: (position) => { scrollRef.current?.scrollTo(position); },
+    focusCell: (position) => {
+      if (!displayRowsRef.current[position.row] || !visibleColumnsRef.current[position.col]) return;
+      dispatchSel({ type: 'moveTo', pos: position, shift: false });
+      ensureCellVisible(position);
+    },
     copySelection: doCopySelection,
     getMutations: () => gridEditorRef.current.getMutations(),
     discardMutation: (target) => gridEditorRef.current.discardMutation(target),
@@ -819,7 +826,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     },
     undo: () => gridEditorRef.current.undo(),
     redo: () => gridEditorRef.current.redo(),
-  }), [doCopySelection, rowVirtualizer]);
+  }), [doCopySelection, ensureCellVisible, rowVirtualizer]);
 
   // ── 渲染 ──
   const totalWidth = pinnedTotalWidth + widths.reduce(

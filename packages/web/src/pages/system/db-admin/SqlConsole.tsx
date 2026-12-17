@@ -21,7 +21,7 @@ import { terminalSessionStore } from '../terminal/terminalSessionStore';
 import { DbTerminalPane, type DbTerminalShell } from './DbTerminalPane';
 import { ExplainView } from './ExplainView';
 import { ResultChart } from './ResultChart';
-import { rowsToJson, rowsToMarkdown } from './result-format';
+import { describeResultScope, rowsToJson, rowsToMarkdown } from './result-format';
 import { isReadOnlySql } from './sql-format';
 import { copyTextWithToast } from '@/utils/clipboard';
 import {
@@ -311,12 +311,12 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
   }, [activeTab.sql, patchActive]);
 
   const downloadStream = useCallback(async (kind: 'csv' | 'json', filename: string) => {
-    const text = editorRef.current?.getValue() ?? activeTab.sql;
-    if (!text.trim()) { Toast.warning('请输入 SQL'); return; }
+    const sqlText = activeTab.executedSql;
+    if (!sqlText) { Toast.warning('请先成功执行查询后再导出'); return; }
     const setLoading = kind === 'csv' ? setExportCsvLoading : setExportJsonLoading;
     setLoading(true);
     try {
-      const blob = await request.getBlob(dbAdminQueryExportUrl(kind), { method: 'POST', body: JSON.stringify({ sql: text }) });
+      const blob = await request.getBlob(dbAdminQueryExportUrl(kind), { method: 'POST', body: JSON.stringify({ sql: sqlText }) });
       if (!blob) return;
       downloadBlob(blob, filename);
     } catch (err) {
@@ -324,7 +324,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
     } finally {
       setLoading(false);
     }
-  }, [activeTab.sql]);
+  }, [activeTab.executedSql]);
 
   // ─── 结果集复制 ──────────────────────────────────────────────────────────────
   const copyResultAs = useCallback(async (fmt: 'json' | 'markdown') => {
@@ -365,6 +365,14 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
   }, []);
 
   const result = activeTab.result;
+  const resultScope = describeResultScope(result);
+  const exportSql = activeTab.executedSql;
+  const exportDisabled = !canExport || !exportSql;
+  const exportTooltip = !canExport
+    ? '无导出权限'
+    : !exportSql
+      ? '请先成功执行查询；导出使用上次成功执行的 SQL 的全部结果'
+      : '导出上次成功执行 SQL 的全部结果（重新执行，不受当前页限制）';
   const error = activeTab.error;
 
   return (
@@ -550,17 +558,37 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
         <Tooltip content="格式化 SQL（Ctrl+Shift+F）">
           <Button icon={<Sparkles size={14} />} onClick={formatCurrentSql}>格式化</Button>
         </Tooltip>
-        <Dropdown
-          trigger="click"
-          render={(
-            <Dropdown.Menu>
-              <Dropdown.Item icon={<Download size={14} />} onClick={() => void downloadStream('csv', `query_${Date.now()}.csv`)}>导出 CSV</Dropdown.Item>
-              <Dropdown.Item icon={<Download size={14} />} onClick={() => void downloadStream('json', `query_${Date.now()}.json`)}>导出 JSON</Dropdown.Item>
-            </Dropdown.Menu>
-          )}
-        >
-          <Button icon={<Download size={14} />} disabled={!canExport} loading={exportCsvLoading || exportJsonLoading}>导出 <ChevronDown size={12} style={{ verticalAlign: -1, marginLeft: 2 }} /></Button>
-        </Dropdown>
+        <Tooltip content={exportTooltip}>
+          <span style={{ display: 'inline-block' }}>
+            <Dropdown
+              trigger="click"
+              render={(
+                <Dropdown.Menu>
+                  <Dropdown.Title>
+                    <div style={{ fontSize: 12, lineHeight: 1.6, maxWidth: 320, whiteSpace: 'normal' }}>
+                      <div style={{ fontWeight: 600 }}>{resultScope?.exportScopeLabel ?? '导出范围：全部结果'}</div>
+                      {resultScope && (
+                        <>
+                          <div>{resultScope.currentPageLabel}</div>
+                          <div>{resultScope.allResultsLabel}</div>
+                          <div>{resultScope.truncatedLabel}</div>
+                        </>
+                      )}
+                      <div style={{ color: 'var(--semi-color-text-3)' }}>
+                        {resultScope?.exportScopeNote ?? '基于上次成功执行的 SQL 重新执行，导出全部结果'}
+                      </div>
+                    </div>
+                  </Dropdown.Title>
+                  <Dropdown.Divider />
+                  <Dropdown.Item icon={<Download size={14} />} onClick={() => void downloadStream('csv', `query_${Date.now()}.csv`)}>导出全部结果 CSV</Dropdown.Item>
+                  <Dropdown.Item icon={<Download size={14} />} onClick={() => void downloadStream('json', `query_${Date.now()}.json`)}>导出全部结果 JSON</Dropdown.Item>
+                </Dropdown.Menu>
+              )}
+            >
+              <Button icon={<Download size={14} />} disabled={exportDisabled} loading={exportCsvLoading || exportJsonLoading}>导出全部结果 <ChevronDown size={12} style={{ verticalAlign: -1, marginLeft: 2 }} /></Button>
+            </Dropdown>
+          </span>
+        </Tooltip>
         <Button icon={<BookmarkPlus size={14} />} onClick={saveFavoriteModal.openCreate} disabled={!canQuery}>收藏</Button>
         <Button icon={<Bookmark size={14} />} onClick={openFavorites}>收藏夹{favorites.length > 0 ? ` (${favorites.length})` : ''}</Button>
         <Text type="tertiary" size="small">Ctrl+Enter 执行 · Ctrl+Shift+F 格式化 · SELECT 自动服务端分页</Text>
@@ -575,18 +603,21 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
               type="warning"
               fullMode={false}
               closeIcon={null}
-              description={`结果已截断为前 ${result.rowCount} 行，请在 SQL 中加 LIMIT 或缩窄筛选条件以查看完整数据。`}
+              description={`结果已截断：当前仅显示前 ${result.rows.length.toLocaleString()} 行（共 ${result.rowCount.toLocaleString()} 行），请在 SQL 中加 LIMIT 或缩窄筛选条件以查看完整数据；导出全部结果会重新执行 SQL。`}
               style={{ marginBottom: 8 }}
             />
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
             <Space wrap>
-              {result.paginated
-                ? <Tag color="blue">共 {result.total?.toLocaleString()} 行</Tag>
-                : <Tag color="blue">{result.rowCount} 行</Tag>}
+              {resultScope && (
+                <>
+                  <Tag color="blue">{resultScope.currentPageLabel}</Tag>
+                  <Tag color="blue">{resultScope.allResultsLabel}</Tag>
+                </>
+              )}
               <Tag color="grey">{result.durationMs}ms</Tag>
               {result.paginated && <Tag color="green">服务端分页</Tag>}
-              {result.truncated && <Tag color="orange">已截断</Tag>}
+              {resultScope && <Tag color={result.truncated ? 'orange' : 'green'}>{resultScope.truncatedLabel}</Tag>}
             </Space>
             {result.rows.length > 0 && (
               <Space>

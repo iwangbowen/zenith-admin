@@ -38,6 +38,10 @@ class PreviewDialect extends PgDialect {
 
 const dialect = new PreviewDialect();
 
+export function renderTableStatement(statement: SQL): string {
+  return dialect.sqlToQuery(statement.inlineParams()).sql;
+}
+
 const joinedConditions = (conditions: SQL[]) => sql.join(conditions, sql` AND `);
 const tableIdentifier = (schema: string, name: string) => sql`${sql.identifier(schema)}.${sql.identifier(name)}`;
 
@@ -195,7 +199,7 @@ export async function previewBatchTableRows(schema: string, name: string, input:
     }
   });
   return {
-    sql: changes.map(({ statement }) => dialect.sqlToQuery(statement.inlineParams()).sql + ';').join('\n'),
+    sql: changes.map(({ statement }) => renderTableStatement(statement) + ';').join('\n'),
     warnings: [...warnings].slice(0, 50),
   };
 }

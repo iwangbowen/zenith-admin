@@ -421,6 +421,44 @@ export const dbAdminTableRowsQuery = paginationQuery.extend({
   where: z.string().max(2000).optional().meta({ description: '原生 WHERE 片段（需 system:db-admin:query 权限，可跨表子查询）' }),
 });
 
+const dbAdminBrowseColumnSchema = z.string().min(1).max(63);
+
+export const dbAdminBrowseRuleSchema = z.object({
+  column: dbAdminBrowseColumnSchema,
+  op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'between', 'isnull', 'notnull', 'in']),
+  values: z.array(z.string().max(2000)).max(50),
+}).refine(({ op, values }) => {
+  if (op === 'isnull' || op === 'notnull') return values.length === 0;
+  if (op === 'between') return values.length === 2;
+  if (op === 'in') return values.length > 0;
+  return values.length === 1;
+}, { message: '筛选值数量与运算符不匹配', path: ['values'] });
+
+export const dbAdminBrowseSortSchema = z.object({
+  column: dbAdminBrowseColumnSchema,
+  dir: z.enum(DB_ADMIN_ORDER_DIRECTIONS),
+});
+
+export const dbAdminBrowseCriteriaSchema = z.object({
+  filters: z.array(dbAdminBrowseRuleSchema).max(50).optional(),
+  join: z.enum(['and', 'or']).optional(),
+  sort: z.array(dbAdminBrowseSortSchema).max(10).refine(
+    (rules) => new Set(rules.map(({ column }) => column)).size === rules.length,
+    '同一列只能排序一次',
+  ).optional(),
+  search: z.string().max(500).optional(),
+  where: z.string().max(2000).optional(),
+});
+
+export type DbAdminBrowseRule = z.infer<typeof dbAdminBrowseRuleSchema>;
+export type DbAdminBrowseSort = z.infer<typeof dbAdminBrowseSortSchema>;
+export type DbAdminBrowseCriteria = z.infer<typeof dbAdminBrowseCriteriaSchema>;
+
+export const dbAdminBrowsePageSchema = dbAdminBrowseCriteriaSchema.extend({
+  page: z.int().positive().default(1),
+  pageSize: z.int().positive().max(200).default(20),
+});
+
 export const dbAdminExportSqlQuery = z.object({
   mode: z.enum(DB_ADMIN_SQL_EXPORT_MODES).default('full').meta({ description: 'ddl=仅结构 data=仅数据 full=结构 + 数据' }),
 });
@@ -446,6 +484,8 @@ export const dbAdminContract = defineContract('/api/db-admin', {
   overview: op.get('/overview', { access: { permission: 'system:db-admin:view' }, response: dbAdminOverviewSchema, summary: '数据库总览' }),
   tableStructure: op.get('/tables/{schema}/{name}/structure', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, response: dbAdminTableStructureSchema, summary: '表结构' }),
   tableRows: op.get('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, query: dbAdminTableRowsQuery, response: dbAdminTableRowsSchema, summary: '表数据' }),
+  tableBrowse: op.post('/tables/{schema}/{name}/browse', { access: { permission: 'system:db-admin:view' }, params: dbAdminTableParam, body: dbAdminBrowsePageSchema, response: dbAdminTableRowsSchema, summary: '按结构化条件浏览表数据' }),
+  tableBrowseSql: op.post('/tables/{schema}/{name}/browse-sql', { access: { permission: 'system:db-admin:query' }, audit: { description: '生成表数据查询语句', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminBrowseCriteriaSchema, response: z.object({ sql: z.string() }), summary: '从表数据筛选生成查询语句' }),
   insertRow: op.post('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '插入表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminInsertRowSchema, response: dbAdminRowSchema, summary: '插入行' }),
   updateRow: op.patch('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '更新表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminUpdateRowSchema, response: dbAdminRowSchema, summary: '更新行' }),
   deleteRow: op.delete('/tables/{schema}/{name}/rows', { access: { permission: 'system:db-admin:write' }, audit: { description: '删除表数据行', recordBody: false, recordResponseBody: false }, params: dbAdminTableParam, body: dbAdminDeleteRowSchema, summary: '删除行' }),
