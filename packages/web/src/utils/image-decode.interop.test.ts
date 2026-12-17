@@ -34,14 +34,21 @@ describe('image decoder interop', () => {
   });
 
   it('keeps heic2any resolving to a callable', async () => {
-    // heic2any 在模块加载期就创建 Web Worker；jsdom 没有 Worker，仅为验证 interop 形态打桩
+    // heic2any 在模块加载期就创建 Web Worker；jsdom 没有 Worker，
+    // 且 jsdom 31.3 + Vitest 5 的 URL.createObjectURL 跨 realm Blob 适配会报错，仅为验证 interop 形态打桩
     (globalThis as { Worker?: unknown }).Worker = class {
       postMessage() {}
       terminate() {}
       addEventListener() {}
     };
-    const mod = await import('heic2any');
-    const heic2any = (mod as { default?: unknown }).default ?? mod;
-    expect(typeof heic2any).toBe('function');
+    const originalCreateObjectURL = URL.createObjectURL;
+    URL.createObjectURL = () => 'blob:test-heic2any-worker';
+    try {
+      const mod = await import('heic2any');
+      const heic2any = (mod as { default?: unknown }).default ?? mod;
+      expect(typeof heic2any).toBe('function');
+    } finally {
+      URL.createObjectURL = originalCreateObjectURL;
+    }
   });
 });

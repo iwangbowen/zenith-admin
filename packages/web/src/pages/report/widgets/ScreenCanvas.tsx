@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import RGL, { WidthProvider, type Layout } from 'react-grid-layout/legacy';
+import GridLayout, { useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -9,8 +9,6 @@ import { WidgetRenderer } from './WidgetRenderer';
 import { useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEventCallback } from '@/hooks/useEventCallback';
 import type { ReportWidget, ReportGridItem, ReportCanvasItem, ReportDashboardConfig, ReportDataResult, ReportDatasetQueryOptions, ReportScreenConfig } from '@zenith/shared/report';
-
-const GridLayout = WidthProvider(RGL);
 
 const DEFAULT_SCREEN: ReportScreenConfig = { width: 1920, height: 1080, scaleMode: 'fit' };
 
@@ -108,14 +106,25 @@ function frameProps(w: ReportWidget, props: Pick<ScreenCanvasProps, 'filterValue
 
 /** 栅格模式（响应式 12 列只读）*/
 function GridStage({ widgets, layout, ...rest }: Readonly<Omit<ScreenCanvasProps, 'canvasLayout' | 'config'>>) {
+  const { width, containerRef } = useContainerWidth();
   return (
-    <GridLayout className="report-grid" layout={layout as Layout} cols={12} rowHeight={40} margin={[12, 12]} isDraggable={false} isResizable={false} compactType="vertical">
-      {widgets.map((w) => (
-        <div key={w.i}>
-          <WidgetFrame {...frameProps(w, rest)} />
-        </div>
-      ))}
-    </GridLayout>
+    <div ref={containerRef}>
+      <GridLayout
+        className="report-grid"
+        width={width}
+        layout={layout as Layout}
+        gridConfig={{ cols: 12, rowHeight: 40, margin: [12, 12] }}
+        dragConfig={{ enabled: false }}
+        resizeConfig={{ enabled: false }}
+        compactor={verticalCompactor}
+      >
+        {widgets.map((w) => (
+          <div key={w.i}>
+            <WidgetFrame {...frameProps(w, rest)} />
+          </div>
+        ))}
+      </GridLayout>
+    </div>
   );
 }
 

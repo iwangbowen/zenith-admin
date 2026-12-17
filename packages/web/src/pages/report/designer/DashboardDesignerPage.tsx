@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, memo, type ComponentProps } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Input, Select, Toast, Typography, Empty, Tooltip, Form, Space, Modal } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { Save, ArrowLeft, Eye, Trash2, Copy, Undo2, Redo2, SlidersHorizontal, LayoutGrid, Monitor, Settings2, Images } from 'lucide-react';
-import RGL, { WidthProvider, type Layout } from 'react-grid-layout/legacy';
+import GridLayout, { useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout';
 import { Rnd } from 'react-rnd';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -28,10 +28,15 @@ import {
 } from '@/hooks/queries/report-designer';
 import type { ReportWidget, ReportWidgetType, ReportGridItem, ReportCanvasItem, ReportWidgetOptions, ReportFilter, ReportDashboardConfig, ReportScreenConfig, ReportCarouselConfig, ReportDataResult } from '@zenith/shared/report';
 
-const GridLayout = WidthProvider(RGL);
 const COLS = 12;
 const ROW_HEIGHT = 40;
 const DEFAULT_SCREEN: ReportScreenConfig = { width: 1920, height: 1080, scaleMode: 'fit', background: '#0a1330' };
+
+/** 测量容器与 GridLayout 同步挂载，避免条件渲染 / 模式切换后 hook 拿不到 ref */
+function MeasuredGridLayout(props: Omit<ComponentProps<typeof GridLayout>, 'width'>) {
+  const { width, containerRef } = useContainerWidth();
+  return <div ref={containerRef}><GridLayout {...props} width={width} /></div>;
+}
 
 interface Doc { layout: Layout; canvasLayout: ReportCanvasItem[]; widgets: ReportWidget[]; filters: ReportFilter[]; config: ReportDashboardConfig }
 
@@ -496,9 +501,13 @@ export default function DashboardDesignerPage() {
             {pageWidgets.length === 0 ? (
               <Empty description={carouselOn ? '本页暂无组件，点击左侧组件添加到当前页' : '点击左侧组件添加到画布'} style={{ paddingTop: 60 }} />
             ) : (
-              <GridLayout
-                className="report-grid" layout={doc.layout} cols={COLS} rowHeight={ROW_HEIGHT} margin={[12, 12]}
-                draggableHandle=".report-widget-card__drag" isDraggable={canSave} isResizable={canSave} compactType="vertical"
+              <MeasuredGridLayout
+                className="report-grid"
+                layout={doc.layout}
+                gridConfig={{ cols: COLS, rowHeight: ROW_HEIGHT, margin: [12, 12] }}
+                dragConfig={{ enabled: canSave, handle: '.report-widget-card__drag' }}
+                resizeConfig={{ enabled: canSave }}
+                compactor={verticalCompactor}
                 onDragStart={snapshot} onResizeStart={snapshot}
                 onLayoutChange={(l) => mutate((d) => {
                   const visible = new Set(l.map((x) => x.i));
@@ -514,7 +523,7 @@ export default function DashboardDesignerPage() {
                     </div>
                   );
                 })}
-              </GridLayout>
+              </MeasuredGridLayout>
             )}
           </div>
         )}

@@ -583,12 +583,12 @@ export function findUncoveredChars(hasGlyph: (codePoint: number) => boolean, tex
   return [...missing];
 }
 
-// 字体文件运行期不变：按路径缓存 fontkit 解析结果（解析失败记 null，交给 pdfkit 自己报错）
+// 字体文件运行期不变：按路径缓存 fontkit 解析结果（解析失败记 null，交给 pdfkit 自己报错）；fontkit 3.1 Node 入口无类型，读缓冲交给 create（等价 openSync）
 const glyphFontCache = new Map<string, FontkitFont | null>();
 
 function parseGlyphFont(fontPath: string): FontkitFont | null {
   try {
-    const opened = loadFontkit().openSync(fontPath);
+    const opened = loadFontkit().create(require('node:fs').readFileSync(fontPath));
     // .ttc 字体集合取首个字体（与 pdfkit 未指定 family 时的取法一致）
     return 'fonts' in opened ? opened.fonts[0] ?? null : opened;
   } catch {
