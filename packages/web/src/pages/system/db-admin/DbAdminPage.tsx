@@ -33,6 +33,7 @@ import {
   Boxes,
   Server,
   Pin,
+  PinOff,
   X,
 } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -643,7 +644,7 @@ export default function DbAdminPage() {
         <Dropdown.Item onClick={() => { handleSelectTable(t, 'data'); }}>
           查看数据
         </Dropdown.Item>
-        <Dropdown.Item icon={<Pin size={14} />} onClick={() => togglePinnedTable(t)}>
+        <Dropdown.Item icon={isPinned ? <PinOff size={14} /> : <Pin size={14} />} onClick={() => togglePinnedTable(t)}>
           {isPinned ? '取消固定表' : '固定到常用表'}
         </Dropdown.Item>
         <Dropdown.Divider />
