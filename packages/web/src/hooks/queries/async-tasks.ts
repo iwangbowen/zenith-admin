@@ -1,9 +1,10 @@
-import { keepPreviousData } from '@tanstack/react-query';
+// eslint-disable-next-line no-restricted-imports -- useAllAsyncTaskItems 需组合分页请求拉满全部明细，useApiQuery 无法表达多页聚合；queryKey 仍由 contractKey 生成
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';
 import { asyncTaskContract } from '@zenith/shared/tasks';
-import type { AsyncTaskItemStatus } from '@zenith/shared/tasks';
-import { contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
+import type { AsyncTaskItem, AsyncTaskItemStatus } from '@zenith/shared/tasks';
+import { api, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
 import { invalidateEntityRelations } from '@/lib/entity-relation-cache';
 
 export type AsyncTaskListParams = NonNullable<QueryOf<typeof asyncTaskContract.list>>;
@@ -19,6 +20,7 @@ export const asyncTaskKeys = {
   items: contractKey(asyncTaskContract.items),
   details: contractKey(asyncTaskContract.detail),
   itemList: ({ taskId, ...query }: AsyncTaskItemsParams) => contractKey(asyncTaskContract.items, { params: { id: taskId }, query }),
+  allItems: (taskId: number) => [...contractKey(asyncTaskContract.items, { params: { id: taskId } }), 'all'] as const,
   detail: (id: number) => contractKey(asyncTaskContract.detail, { params: { id } }),
 };
 
@@ -52,6 +54,32 @@ export function useAsyncTaskItems({ taskId, ...query }: AsyncTaskItemsParams, en
     enabled,
     placeholderData: keepPreviousData,
     requestOptions: { silent: true },
+  });
+}
+
+/**
+ * 拉取任务的全部行级明细（按 total 拉满分页），供虚拟列表不分页展示。
+ * pageSize 固定为契约上限 200；按 id 去重并保持服务端倒序，轮询期间新增行不会造成重复 key。
+ */
+export function useAllAsyncTaskItems(taskId: number | null, enabled = true) {
+  const id = taskId ?? 0;
+  return useQuery({
+    queryKey: asyncTaskKeys.allItems(id),
+    enabled: enabled && taskId !== null,
+    queryFn: async ({ signal }) => {
+      const pageSize = 200;
+      const maxPages = 500;
+      const byId = new Map<number, AsyncTaskItem>();
+      for (let page = 1; page <= maxPages; page += 1) {
+        const result = await api(asyncTaskContract.items, {
+          params: { id },
+          query: { page, pageSize },
+        }, { silent: true, signal });
+        result.list.forEach((item) => byId.set(item.id, item));
+        if (byId.size >= result.total || result.list.length < pageSize) break;
+      }
+      return [...byId.values()].sort((a, b) => b.id - a.id);
+    },
   });
 }
 

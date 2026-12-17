@@ -12,7 +12,7 @@ import { validatePassword, type PasswordPolicy } from '@zenith/shared/settings';
 import { getSettings } from '../../../lib/settings/index';
 import { currentUser } from '../../../lib/context';
 import { syncUserDynamicMembershipsSafe } from '../user-group-rules.service';
-import { provisionBasicUser } from '../authority-write.service';
+import { assignBasicUserRole, resolveBasicUserRole } from '../authority-write.service';
 import { registerImport } from '../../../lib/import-center/registry';
 
 interface UserRow {
@@ -31,6 +31,8 @@ interface Prepared {
   baseCount: number;
   inserted: number;
   importedUserIds: number[];
+  basicRoleResolved: boolean;
+  basicRoleId: number | null;
 }
 
 export function registerUsersImport(): void {
@@ -48,6 +50,7 @@ export function registerUsersImport(): void {
     ],
     duplicateKey: (row) => `username:${row.username}`,
     duplicateKeys: (row) => [`username:${row.username}`, ...(row.email ? [`email:${row.email}`] : [])],
+    parseConcurrency: 8,
     async prepare() {
       const user = currentUser();
       const [existing, policy] = await Promise.all([
@@ -64,6 +67,8 @@ export function registerUsersImport(): void {
         baseCount: existing.length,
         inserted: 0,
         importedUserIds: [],
+        basicRoleResolved: false,
+        basicRoleId: null,
       };
     },
     async parseRow(cells, prepared) {
@@ -85,6 +90,11 @@ export function registerUsersImport(): void {
     async insertRow(row, prepared) {
       await db.transaction(async (tx) => {
         await reserveTenantSeats(tx, prepared.tenantId);
+        if (!prepared.basicRoleResolved) {
+          const basicRole = await resolveBasicUserRole(tx, prepared.tenantId);
+          prepared.basicRoleId = basicRole?.roleId ?? null;
+          prepared.basicRoleResolved = true;
+        }
         const [newUser] = await tx.insert(users).values({
           username: row.username,
           nickname: row.nickname,
@@ -94,7 +104,7 @@ export function registerUsersImport(): void {
           status: 'enabled',
           tenantId: prepared.tenantId,
         }).returning();
-        await provisionBasicUser(tx, newUser.id, prepared.tenantId);
+        if (prepared.basicRoleId != null) await assignBasicUserRole(tx, newUser.id, prepared.basicRoleId);
         prepared.importedUserIds.push(newUser.id);
       });
       prepared.usernames.add(row.username);

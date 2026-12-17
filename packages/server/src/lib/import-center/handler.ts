@@ -132,78 +132,94 @@ export function registerImportTaskHandler(): void {
         const failedRows: FailedRow[] = checkpointFailedRows(ctx.checkpoint?.failedRows);
         const seenKeys = new Set<string>(Array.isArray(ctx.checkpoint?.seenKeys) ? ctx.checkpoint.seenKeys.filter((key): key is string => typeof key === 'string') : []);
 
-        for (let i = processed; i < rows.length; i++) {
-          const { rowNum, cells } = rows[i];
-          const fallbackLabel = cells[firstKey] || `第 ${rowNum} 行`;
-          let writing = false;
-          let skipped = false;
-          try {
-            const row = await def.parseRow(cells, prepared, rowNum);
-            const legacyDuplicateKey = def.duplicateKey?.(row);
-            const duplicateKeys = def.duplicateKeys?.(row) ?? (legacyDuplicateKey ? [legacyDuplicateKey] : []);
-            if (duplicateKeys.length > 0) {
-              if (duplicateKeys.some(key => seenKeys.has(key))) {
-                if (duplicateMode === 'skip') skipped = true;
-                else throw new HTTPException(400, { message: '与文件内前序记录重复' });
+        const parseConcurrency = Math.min(Math.max(1, Math.trunc(def.parseConcurrency ?? 1)), 8);
+        let index = processed;
+        while (index < rows.length) {
+          const chunkEnd = Math.min(index + parseConcurrency, rows.length);
+          const parsedChunk = parseConcurrency > 1
+            ? await Promise.allSettled(rows.slice(index, chunkEnd).map(({ cells, rowNum }) => def.parseRow(cells, prepared, rowNum)))
+            : null;
+          for (let offset = 0; index < chunkEnd; index++, offset++) {
+            const { rowNum, cells } = rows[index];
+            const i = index;
+            const fallbackLabel = cells[firstKey] || `第 ${rowNum} 行`;
+            let writing = false;
+            let skipped = false;
+            try {
+              let row: Awaited<ReturnType<typeof def.parseRow>>;
+              if (parsedChunk) {
+                const parsed = parsedChunk[offset];
+                if (parsed.status === 'rejected') throw parsed.reason;
+                row = parsed.value;
+              } else {
+                row = await def.parseRow(cells, prepared, rowNum);
               }
-            }
-            if (!skipped) {
-              writing = true;
-              const nextProcessed = i + 1;
-              const nextSucceeded = succeeded + 1;
-              const nextKeys = new Set([...seenKeys, ...duplicateKeys]);
-              await ctx.transaction(tx => withDbExecutor(tx, async () => {
-                if (!dryRun) await def.insertRow(row, prepared);
+              const legacyDuplicateKey = def.duplicateKey?.(row);
+              const duplicateKeys = def.duplicateKeys?.(row) ?? (legacyDuplicateKey ? [legacyDuplicateKey] : []);
+              if (duplicateKeys.length > 0) {
+                if (duplicateKeys.some(key => seenKeys.has(key))) {
+                  if (duplicateMode === 'skip') skipped = true;
+                  else throw new HTTPException(400, { message: '与文件内前序记录重复' });
+                }
+              }
+              if (!skipped) {
+                writing = true;
+                const nextProcessed = i + 1;
+                const nextSucceeded = succeeded + 1;
+                const nextKeys = new Set([...seenKeys, ...duplicateKeys]);
+                await ctx.transaction(tx => withDbExecutor(tx, async () => {
+                  if (!dryRun) await def.insertRow(row, prepared);
+                  await ctx.reportItems([{
+                    key: `row-${rowNum}`,
+                    label: (def.rowLabel?.(row) ?? fallbackLabel).slice(0, 100),
+                    status: 'success',
+                    message: dryRun ? '校验通过' : null,
+                  }]);
+                  await tx.update(asyncTasks).set({
+                    processedCount: nextProcessed,
+                    failedCount: failed,
+                    totalCount: rows.length,
+                    checkpoint: { processed: nextProcessed, succeeded: nextSucceeded, failed, skipped: skippedCount, seenKeys: [...nextKeys], failedRows, managedErrorFileIds: Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [] },
+                    heartbeatAt: new Date(),
+                  }).where(and(eq(asyncTasks.id, ctx.taskId), eq(asyncTasks.dispatchToken, ctx.dispatchToken), eq(asyncTasks.status, 'running')));
+                }));
+                succeeded = nextSucceeded;
+                processed = nextProcessed;
+                duplicateKeys.forEach(key => seenKeys.add(key));
+              } else {
+                await ctx.reportItems([{ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: '与文件内前序记录重复，已跳过' }]);
+                skippedCount += 1;
+              }
+            } catch (err) {
+              const code = getPgErrorCode(err);
+              if (err instanceof HTTPException && err.status >= 500 || code && !code.startsWith('23')) throw err;
+              if (writing && !isRowWriteRejection(err)) throw err;
+              const message = (err instanceof Error ? err.message : `${modeNote}失败`).slice(0, 200);
+              if (duplicateMode === 'skip' && (isPgUniqueViolation(err) || /重复|已存在|已占用|已被占用/u.test(message))) {
+                await ctx.reportItems([{ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: `重复记录，已跳过：${message}` }]);
+                skippedCount += 1;
+              } else {
+                failed += 1;
+                failedRows.push({ rowNum, cells, error: message });
                 await ctx.reportItems([{
                   key: `row-${rowNum}`,
-                  label: (def.rowLabel?.(row) ?? fallbackLabel).slice(0, 100),
-                  status: 'success',
-                  message: dryRun ? '校验通过' : null,
+                  label: fallbackLabel.slice(0, 100),
+                  status: 'failed',
+                  message,
                 }]);
-                await tx.update(asyncTasks).set({
-                  processedCount: nextProcessed,
-                  failedCount: failed,
-                  totalCount: rows.length,
-                  checkpoint: { processed: nextProcessed, succeeded: nextSucceeded, failed, skipped: skippedCount, seenKeys: [...nextKeys], failedRows, managedErrorFileIds: Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [] },
-                  heartbeatAt: new Date(),
-                }).where(and(eq(asyncTasks.id, ctx.taskId), eq(asyncTasks.dispatchToken, ctx.dispatchToken), eq(asyncTasks.status, 'running')));
-              }));
-              succeeded = nextSucceeded;
-              processed = nextProcessed;
-              duplicateKeys.forEach(key => seenKeys.add(key));
-            } else {
-              await ctx.reportItems([{ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: '与文件内前序记录重复，已跳过' }]);
-              skippedCount += 1;
+              }
             }
-          } catch (err) {
-            const code = getPgErrorCode(err);
-            if (err instanceof HTTPException && err.status >= 500 || code && !code.startsWith('23')) throw err;
-            if (writing && !isRowWriteRejection(err)) throw err;
-            const message = (err instanceof Error ? err.message : `${modeNote}失败`).slice(0, 200);
-            if (duplicateMode === 'skip' && (isPgUniqueViolation(err) || /重复|已存在|已占用|已被占用/u.test(message))) {
-              await ctx.reportItems([{ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: `重复记录，已跳过：${message}` }]);
-              skippedCount += 1;
-            } else {
-              failed += 1;
-              failedRows.push({ rowNum, cells, error: message });
-              await ctx.reportItems([{
-                key: `row-${rowNum}`,
-                label: fallbackLabel.slice(0, 100),
-                status: 'failed',
-                message,
-              }]);
+            processed = i + 1;
+            if (processed % 10 === 0 || processed === rows.length) {
+              const { cancelRequested } = await ctx.progress({
+                processed,
+                failed,
+                total: rows.length,
+                note: `${modeNote}：成功 ${succeeded} / 失败 ${failed} / 跳过 ${skippedCount}（共 ${rows.length} 行）`,
+                checkpoint: { processed, succeeded, failed, skipped: skippedCount, seenKeys: [...seenKeys], failedRows, managedErrorFileIds: Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [] },
+              });
+              if (cancelRequested) return { processed, succeeded, failed, cancelled: true };
             }
-          }
-          processed = i + 1;
-          if (processed % 10 === 0 || processed === rows.length) {
-            const { cancelRequested } = await ctx.progress({
-              processed,
-              failed,
-              total: rows.length,
-              note: `${modeNote}：成功 ${succeeded} / 失败 ${failed} / 跳过 ${skippedCount}（共 ${rows.length} 行）`,
-              checkpoint: { processed, succeeded, failed, skipped: skippedCount, seenKeys: [...seenKeys], failedRows, managedErrorFileIds: Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [] },
-            });
-            if (cancelRequested) return { processed, succeeded, failed, cancelled: true };
           }
         }
 

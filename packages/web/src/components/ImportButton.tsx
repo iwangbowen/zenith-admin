@@ -14,7 +14,7 @@ import { ChevronDown, Upload } from 'lucide-react';
 import { isAsyncTaskTerminal, type AsyncTaskItem, type ImportDuplicateMode } from '@zenith/shared/tasks';
 import { ImportDuplicateModeField } from './ImportDuplicateModeField';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
-import { useAsyncTaskItems } from '@/hooks/queries/async-tasks';
+import { useAllAsyncTaskItems } from '@/hooks/queries/async-tasks';
 import { downloadImportErrorFile, downloadImportTemplate, useConfirmImportJob, useImportEntities, useInspectImportJob, useImportTaskPolling } from '@/hooks/queries/import-jobs';
 import { useImportUpload } from '@/hooks/useImportUpload';
 
@@ -39,7 +39,6 @@ interface ImportProgressModalProps {
 /** 导入任务进度弹窗：轮询任务 + 行级明细 + 错误行文件下载 */
 export function ImportProgressModal({ taskId, title, onClose, onFinished }: Readonly<ImportProgressModalProps>) {
   const [activeTaskId, setActiveTaskId] = useState<number | null>(taskId);
-  const [itemPage, setItemPage] = useState(1);
   const finishedNotified = useRef(false);
 
   const confirmMutation = useConfirmImportJob();
@@ -47,7 +46,8 @@ export function ImportProgressModal({ taskId, title, onClose, onFinished }: Read
   const taskQuery = useImportTaskPolling(activeTaskId);
   const task = taskQuery.data ?? null;
   const isTerminal = task ? isAsyncTaskTerminal(task.status) : false;
-  const itemsQuery = useAsyncTaskItems({ taskId: activeTaskId ?? 0, page: itemPage, pageSize: 8 }, activeTaskId !== null);
+  const itemsQuery = useAllAsyncTaskItems(activeTaskId, activeTaskId !== null);
+  const items = itemsQuery.data ?? [];
 
   // 行级明细跟随任务进度刷新（items 查询本身无轮询）
   const processedCount = task?.processedCount ?? 0;
@@ -56,9 +56,8 @@ export function ImportProgressModal({ taskId, title, onClose, onFinished }: Read
     if (activeTaskId !== null) void refetchItems();
   }, [activeTaskId, processedCount, refetchItems]);
 
-  // 换任务时重置分页与终态通知标记
+  // 换任务时重置终态通知标记
   useEffect(() => {
-    setItemPage(1);
     finishedNotified.current = false;
   }, [activeTaskId]);
 
@@ -77,18 +76,31 @@ export function ImportProgressModal({ taskId, title, onClose, onFinished }: Read
     await downloadImportErrorFile(activeTaskId!, String(result.errorFileName ?? '导入错误行.xlsx'));
   }
 
+  /**
+   * Semi Table 虚拟滚动下，表头 table 宽度取 scroll.x，而行内容表格宽度取各列宽之和；
+   * 两者必须相等才能对齐（弹窗 width=760，减去左右边框与 24px 内边距后内容区宽 710 = 110 + 250 + 90 + 260）。
+   */
   const itemColumns: ColumnProps<AsyncTaskItem>[] = [
-    { title: '行', dataIndex: 'itemKey', width: 80 },
-    { title: '内容', dataIndex: 'label', width: 160, ellipsis: true },
     {
-      title: '结果', dataIndex: 'status', width: 80,
+      title: 'Excel 行', dataIndex: 'itemKey', width: 110,
+      render: (v: string) => {
+        const match = /^row-(\d+)$/.exec(v);
+        return match ? `第 ${match[1]} 行` : v;
+      },
+    },
+    {
+      title: '内容', dataIndex: 'label', width: 250,
+      render: (v: string | null) => v ? <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }}>{v}</Text> : '—',
+    },
+    {
+      title: '结果', dataIndex: 'status', width: 90,
       render: (v: AsyncTaskItem['status']) => {
         const meta = ITEM_STATUS_META[v as keyof typeof ITEM_STATUS_META] ?? { label: v, color: 'grey' as const };
         return <Tag size="small" color={meta.color}>{meta.label}</Tag>;
       },
     },
     {
-      title: '说明', dataIndex: 'message', width: 220, ellipsis: { showTitle: false },
+      title: '说明', dataIndex: 'message', width: 260,
       render: (v: string | null) => v ? <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%' }} size="small">{v}</Text> : '—',
     },
   ];
@@ -99,7 +111,7 @@ export function ImportProgressModal({ taskId, title, onClose, onFinished }: Read
       visible={activeTaskId !== null}
       onCancel={onClose}
       footer={<Button type="primary" onClick={onClose}>{isTerminal ? '完成' : '后台运行'}</Button>}
-      width={640}
+      width={760}
       maskClosable={false}
     >
       {task && (() => {
@@ -118,18 +130,16 @@ export function ImportProgressModal({ taskId, title, onClose, onFinished }: Read
             )}
             {canConfirm && <Button type="primary" loading={confirmMutation.isPending} onClick={() => void confirmMutation.mutateAsync({ params: { id: task.id } }).then(next => setActiveTaskId(next.id))}>确认正式导入</Button>}
             <Table
+              bordered
               columns={itemColumns}
-              dataSource={itemsQuery.data?.list ?? []}
+              dataSource={items}
               loading={itemsQuery.isFetching && !itemsQuery.data}
               rowKey="id"
               size="small"
               empty="暂无行级明细"
-              pagination={{
-                currentPage: itemPage,
-                pageSize: 8,
-                total: itemsQuery.data?.total ?? 0,
-                onPageChange: setItemPage,
-              }}
+              pagination={false}
+              virtualized={{ itemSize: 37 }}
+              scroll={{ x: 710, y: 360 }}
             />
             <Text type="tertiary" size="small">
               可关闭本窗口后台运行，稍后在「任务中心」查看进度与全部明细。

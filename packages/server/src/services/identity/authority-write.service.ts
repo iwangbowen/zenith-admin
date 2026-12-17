@@ -207,9 +207,22 @@ export async function provisionUserRoles(tx: DbExecutor, userId: number, roleIds
   if (roleIds.length) await tx.insert(userRoles).values([...new Set(roleIds)].map(roleId => ({ userId, roleId }))).onConflictDoNothing();
 }
 
-export async function provisionBasicUser(tx: DbExecutor, userId: number, tenantId: number | null) {
+/** Resolve and validate the default basic role once for batch provisioning. */
+export async function resolveBasicUserRole(tx: DbExecutor, tenantId: number | null): Promise<{ roleId: number } | null> {
   const role = await tx.query.roles.findFirst({ where: and(eq(roles.code, 'user'), exactTenantCondition(roles.tenantId, tenantId), eq(roles.status, 'enabled')), columns: { id: true } });
-  if (role) await provisionUserRoles(tx, userId, [role.id], tenantId);
+  if (!role) return null;
+  await assertAutomaticRolesAllowed(tx, [role.id], tenantId);
+  return { roleId: role.id };
+}
+
+/** Assign an already validated basic role inside the caller's transaction. */
+export async function assignBasicUserRole(tx: DbExecutor, userId: number, roleId: number) {
+  await tx.insert(userRoles).values({ userId, roleId }).onConflictDoNothing();
+}
+
+export async function provisionBasicUser(tx: DbExecutor, userId: number, tenantId: number | null) {
+  const basicRole = await resolveBasicUserRole(tx, tenantId);
+  if (basicRole) await assignBasicUserRole(tx, userId, basicRole.roleId);
 }
 
 export async function assertAutomaticGroupMembership(tx: DbExecutor, groupId: number, tenantId: number | null) {

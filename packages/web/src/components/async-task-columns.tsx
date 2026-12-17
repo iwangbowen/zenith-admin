@@ -58,7 +58,13 @@ export function renderAsyncTaskItemStatus(value: AsyncTaskItemStatus) {
 /** 任务项明细表（标识 / 名称 / 状态 / 信息 / 执行轮次）：名称为弹性主列 */
 export function asyncTaskItemColumns(widths: { itemKey?: number; label?: number } = {}): ColumnProps<AsyncTaskItem>[] {
   return [
-    { title: '标识', dataIndex: 'itemKey', width: widths.itemKey ?? 180, render: renderCodeEllipsis },
+    {
+      title: '标识', dataIndex: 'itemKey', width: widths.itemKey ?? 180,
+      render: (value: string) => {
+        const match = /^row-(\d+)$/.exec(value);
+        return match ? <span style={{ fontVariantNumeric: 'tabular-nums' }}>第 {match[1]} 行</span> : renderCodeEllipsis(value);
+      },
+    },
     { title: '名称', dataIndex: 'label', minWidth: widths.label ?? 220, render: renderEllipsis },
     { title: '状态', dataIndex: 'status', width: 90, render: (value: AsyncTaskItemStatus) => renderAsyncTaskItemStatus(value) },
     { title: '信息', dataIndex: 'message', width: 220, render: renderEllipsis },

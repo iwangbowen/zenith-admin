@@ -14,7 +14,7 @@ import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 import AppModal from '@/components/AppModal';
 import { createOperationColumn, ResponsiveTableActions, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
-import { usePagination } from '@/hooks/usePagination';
+import { COMPACT_PAGINATION_PROPS, usePagination } from '@/hooks/usePagination';
 import { usePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsPlatformAdmin } from '@/hooks/useIsPlatformAdmin';
@@ -718,7 +718,10 @@ export default function TaskCenterPage() {
               </div>
               <ConfigurableTable<AsyncTaskItem>
                 columns={itemColumns}
-                {...listTableProps(itemsQuery, { pagination: buildItemsPagination, empty: '该任务未上报行级明细' })}
+                {...listTableProps(itemsQuery, {
+                  pagination: (total) => ({ ...buildItemsPagination(total), ...COMPACT_PAGINATION_PROPS }),
+                  empty: '该任务未上报行级明细',
+                })}
               />
             </div>
           </div>

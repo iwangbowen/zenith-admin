@@ -40,6 +40,11 @@ export interface ImportDefinition<TRow = unknown, TPrepared = unknown> {
    * 校验失败时抛 Error（message 记入该行的失败原因），不影响其他行。
    */
   parseRow(cells: Record<string, string>, prepared: TPrepared, rowNum: number): TRow | Promise<TRow>;
+  /**
+   * parseRow 的并发解析度（1-8，默认 1）。仅当 parseRow 无共享可变状态、
+   * 行间校验互不依赖且不产生副作用时可开启，适合逐行哈希等 CPU 密集校验。
+   */
+  parseConcurrency?: number;
   /** 落库单行（内部可用事务）；抛错记为该行失败 */
   insertRow(row: TRow, prepared: TPrepared): Promise<void>;
   /** Optional stable key for duplicate rows within the uploaded file. */
