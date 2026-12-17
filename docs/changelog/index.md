@@ -4,6 +4,24 @@
 
 ---
 
+## v3.83.0 - 2026-12-17
+
+### Changed
+
+#### 依赖升级
+
+- 前后端依赖全量升级到最新版本：`react-grid-layout` 2 → 3、`mermaid` 12 → 13、`fontkit` 3.0 → 3.1、`@file-viewer/*` 3.4.0 → 3.4.2、`@xyflow/react` 13.0.3 → 13.1.0、`lucide-react` 1.89 → 1.93、`maplibre-gl` 6.21 → 6.22、`vite` 8.4.2 → 8.4.4、`eslint` 10.16 → 10.17、`msw` 3.0.10 → 3.0.11、`playwright` 1.65.2 → 1.66、`@aws-sdk/*` 3.1188 → 3.1192、`@opentelemetry/*` 0.302 → 0.303 / undici instrumentation 0.36 → 0.37、`hono` 5.0.1 → 5.0.3、`ioredis` 6.1 → 6.2、`mssql` 12.8.4 → 12.8.6、`mysql2`、`docx`、`pg-boss`、`ws`、Electron 45.7 → 45.8 等
+- 同步更新 MSW Service Worker、Iconify 文件图标与 Lucide 单色图标生成产物
+- 适配 `react-grid-layout` 3 新 API 与 `fontkit` 3.1 字体加载方式
+
+### Fixed
+
+- 修复报表仪表盘设计器在组件异步加载或布局模式切换后栅格容器宽度未更新，导致组件溢出右侧配置面板的问题
+
+### 升级说明
+
+- 本版本无数据库迁移，直接替换产物即可。
+
 ## v3.82.0 - 2026-12-15
 
 ### Fixed
