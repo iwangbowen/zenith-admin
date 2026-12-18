@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
-import { Pin, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { TabKey } from '@/utils/tab-list';
 import './TabBar.css';
 
@@ -18,7 +18,7 @@ export interface TabBarItem<K extends TabKey = string> {
   /** 进行中（如保存中） */
   busy?: boolean;
   /** 固定标记 */
-  pinned?: boolean;
+  pin?: ReactNode;
   /** 是否显示关闭按钮（仍需传 onClose） */
   closable?: boolean;
 }
@@ -134,7 +134,9 @@ export function TabBar<K extends TabKey>({
               } : undefined}
             >
               {item.icon ? <span className="tab-bar-item__icon">{item.icon}</span> : null}
-              {item.pinned ? <Pin size={11} className="tab-bar-item__pin" aria-hidden="true" /> : null}
+              {item.pin ? (
+                <span className="tab-bar-item__pin" aria-hidden="true">{item.pin}</span>
+              ) : null}
               <span className="tab-bar-item__text">{item.label}</span>
               {item.dirty ? (
                 <span className="tab-bar-item__dirty" title={item.dirtyTitle} aria-hidden="true" />

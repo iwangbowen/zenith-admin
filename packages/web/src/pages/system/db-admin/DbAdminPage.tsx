@@ -915,7 +915,7 @@ export default function DbAdminPage() {
                         return {
                           key: tab.key,
                           label,
-                          pinned: pinnedKeySet.has(tab.key),
+                          pin: pinnedKeySet.has(tab.key) ? <Pin size={11} /> : undefined,
                           dirty: pendingCount > 0,
                           dirtyTitle: pendingCount > 0 ? `${pendingCount} 处暂存修改` : undefined,
                           busy: meta?.pendingSaving,
