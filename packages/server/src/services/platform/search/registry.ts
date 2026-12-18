@@ -61,9 +61,14 @@ function selectedAdapters(types: string | undefined, adapters: readonly GlobalSe
 }
 
 function withTimeout<T>(task: () => Promise<T>, timeoutMs: number): Promise<T> {
-  const promise = globalSearchQueryLimiter.run(task);
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('search adapter timeout')), timeoutMs);
+    const timedOut = new Error('search adapter timeout');
+    let expired = false;
+    const timer = setTimeout(() => { expired = true; reject(timedOut); }, timeoutMs);
+    const promise = globalSearchQueryLimiter.run(() => {
+      if (expired) throw timedOut;
+      return task();
+    });
     promise.then(
       (value) => { clearTimeout(timer); resolve(value); },
       (error: unknown) => { clearTimeout(timer); reject(error); },

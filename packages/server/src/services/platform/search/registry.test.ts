@@ -52,16 +52,37 @@ describe('global search adapter registry', () => {
   });
 
   it('times out a slow adapter without appending its late result', async () => {
-    const slow = adapter('file', () => new Promise((resolve) => {
-      setTimeout(() => resolve([item('file', 'late')]), 30);
-    }));
-    const result = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
-      adapter('user', async () => [item('user', '1')]),
-      slow,
-    ], 5);
+    const slow = Promise.withResolvers<ReturnType<typeof item>[]>();
+    try {
+      const result = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
+        adapter('user', async () => [item('user', '1')]),
+        adapter('file', () => slow.promise),
+      ], 5);
 
-    expect(result.results.map((row) => row.id)).toEqual(['1']);
-    expect(result.failedTypes).toEqual(['file']);
+      expect(result.results.map((row) => row.id)).toEqual(['1']);
+      expect(result.failedTypes).toEqual(['file']);
+    } finally {
+      slow.resolve([item('file', 'late')]);
+    }
+  });
+
+  it('does not start expired searches after all adapter slots were occupied', async () => {
+    const blockers: Array<() => void> = [];
+    const block = () => new Promise<never[]>((resolve) => blockers.push(() => resolve([])));
+    const search = vi.fn().mockResolvedValue([item('user', 'expired')]);
+    const result = await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [
+      ...Array.from({ length: 6 }, () => adapter('user', block)),
+      adapter('user', search),
+    ], 10);
+    try {
+      expect(blockers).toHaveLength(6);
+      expect(result.failedTypes).toHaveLength(7);
+    } finally {
+      for (const release of blockers) release();
+    }
+    // Await a new request so the former waiters have had their turn.
+    await runGlobalSearch({ q: 'QA', limit: 5 }, undefined, [adapter('user', async () => [])]);
+    expect(search).not.toHaveBeenCalled();
   });
 
   it('skips an adapter when its discovery permission is absent', async () => {
