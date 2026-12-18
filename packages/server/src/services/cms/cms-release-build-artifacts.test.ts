@@ -41,13 +41,24 @@ describe('CMS durable build artifacts', () => {
     expect(copied).toContain('name="cms-visibility-epoch" content="7"');
     expect(await fs.readFile(filename, 'utf8')).toBe(before);
     expect(artifacts![0].checksum).not.toBe(target.artifacts[0].checksum);
-    const blob = await cmsArtifactBlobFile('example', artifacts![0].checksum, root);
-    expect(await fs.readFile(blob, 'utf8')).toBe(copied);
+    await expect(fs.access(await cmsArtifactBlobFile('example', artifacts![0].checksum, root))).rejects.toThrow();
     await fs.writeFile(filename, 'corrupted base');
     expect(await fs.readFile(await cmsBuildArtifactFile('example', 2, 'news/1.html', root), 'utf8')).toBe(copied);
     expect(await reuseCmsBuildTarget({ root, siteCode: 'example', sourceGenerationId: 1, generationId: 3, releaseId: 5, target, assertCurrent: async () => {} })).toBeNull();
+  });
+  it('keeps byte-identical assets in reusable blobs and prunes unreferenced blobs', async () => {
+    const { root } = await fixture();
+    const filename = await cmsBuildArtifactFile('example', 1, 'news/style.css', root);
+    await fs.writeFile(filename, 'body{color:red}');
+    const artifacts = await inspectCmsBuildArtifacts('example', 1, ['news/style.css'], root);
+    const target = { key: 'css', fingerprint: 'frozen-input', artifacts };
+    const reused = await reuseCmsBuildTarget({ root, siteCode: 'example', sourceGenerationId: 1, generationId: 2, releaseId: 4, target, assertCurrent: async () => {} });
+    expect(reused).toEqual(artifacts);
+    const blob = await cmsArtifactBlobFile('example', artifacts[0].checksum, root);
+    expect(await fs.readFile(blob, 'utf8')).toBe('body{color:red}');
     expect(await pruneCmsArtifactBlobs('example', new Set(), root)).toBe(1);
     await expect(fs.access(blob)).rejects.toThrow();
+    expect(await fs.readFile(await cmsBuildArtifactFile('example', 2, 'news/style.css', root), 'utf8')).toBe('body{color:red}');
   });
   it('checks dispatch ownership before publishing each reused file', async () => {
     const { root, target } = await fixture();

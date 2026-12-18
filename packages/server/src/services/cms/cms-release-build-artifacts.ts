@@ -148,21 +148,33 @@ export async function validateCmsBuildTarget(siteCode: string, generationId: num
   } catch { return false; }
 }
 
-/** Reuse verified bytes through content-addressed blobs linked into the candidate generation. */
+/** Rebind verified HTML for the destination generation and link byte-identical assets. */
 export async function reuseCmsBuildTarget(input: { siteCode: string; sourceGenerationId: number; generationId: number; releaseId: number; visibilityEpoch?: number; target: CmsBuildTarget; assertCurrent: () => Promise<void>; root?: string }): Promise<CmsBuildArtifact[] | null> {
   const output: CmsBuildArtifact[] = [];
   for (const artifact of input.target.artifacts) {
     let bytes: Buffer;
     try { bytes = await fs.readFile(await cmsBuildArtifactFile(input.siteCode, input.sourceGenerationId, artifact.path, input.root)); } catch { return null; }
     if (bytes.length !== artifact.size || createHash('sha256').update(bytes).digest('hex') !== artifact.checksum) return null;
-    if (artifact.path.endsWith('.html')) bytes = Buffer.from(rebindCmsArtifactAttribution(bytes.toString('utf8'), input.releaseId, input.generationId, input.visibilityEpoch));
-    const checksum = createHash('sha256').update(bytes).digest('hex');
     const destination = await cmsBuildArtifactFile(input.siteCode, input.generationId, artifact.path, input.root);
     await ensureCmsBuildArtifactDirectory(destination);
-    await input.assertCurrent();
-    const blob = await ensureCmsArtifactBlob(input.siteCode, bytes, checksum, input.root);
-    await linkCmsArtifactBlob(blob, destination);
-    output.push({ path: artifact.path, checksum, size: bytes.length });
+    if (artifact.path.endsWith('.html')) {
+      bytes = Buffer.from(rebindCmsArtifactAttribution(bytes.toString('utf8'), input.releaseId, input.generationId, input.visibilityEpoch));
+      const temporary = `${destination}.${randomUUID()}.tmp`;
+      try {
+        await fs.writeFile(temporary, bytes);
+        await input.assertCurrent();
+        await fs.rename(temporary, destination);
+      } catch (error) {
+        await fs.rm(temporary, { force: true });
+        throw error;
+      }
+      output.push({ path: artifact.path, checksum: createHash('sha256').update(bytes).digest('hex'), size: bytes.length });
+    } else {
+      await input.assertCurrent();
+      const blob = await ensureCmsArtifactBlob(input.siteCode, bytes, artifact.checksum, input.root);
+      await linkCmsArtifactBlob(blob, destination);
+      output.push(artifact);
+    }
   }
   return output.sort((a, b) => a.path.localeCompare(b.path));
 }
