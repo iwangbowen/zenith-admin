@@ -52,6 +52,7 @@ export default function DashboardViewPage() {
   const [filterState, setFilterState] = useState<{ scope: string; values: Record<string, unknown> }>();
   const [debouncedFilters] = useDebouncedValue(filterState, { wait: 250 });
   const [widgetQueryState, setWidgetQueryState] = useState<{ scope: string; queries: Record<string, ReportDatasetQueryOptions> }>();
+  const [pageState, setPageState] = useState<{ scope: string; page: number }>();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const exportRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -72,6 +73,10 @@ export default function DashboardViewPage() {
   const debouncedFilterValues = debouncedFilters?.scope === filterScope ? debouncedFilters.values : initialFilters;
   const widgetQueries = widgetQueryState?.scope === filterScope ? widgetQueryState.queries : EMPTY_WIDGET_QUERIES;
   const widgets = useMemo(() => dashboard?.widgets ?? [], [dashboard]);
+  const carousel = dashboard?.config?.carousel;
+  const pageCount = Math.max(1, carousel?.enabled ? (carousel.pageCount ?? 1) : 1);
+  const activePage = Math.min(pageCount, pageState?.scope === filterScope ? pageState.page : 1);
+  const handlePageChange = useCallback((page: number) => setPageState({ scope: filterScope, page }), [filterScope]);
   const dashboardDeprecationsQuery = useReportDeprecationList({
     page: 1,
     pageSize: 200,
@@ -113,6 +118,8 @@ export default function DashboardViewPage() {
     refetchInterval: refreshInterval,
     widgetQueries,
     mode: viewMode,
+    visiblePage: pageCount > 1 ? activePage : undefined,
+    prioritizeSummary: true,
   });
   const commentsQuery = useReportDashboardComments(dashboardId, { page: commentPage, pageSize: COMMENT_PAGE_SIZE, widgetId: commentWidgetId }, commentsVisible);
   const comments = commentsQuery.data?.list ?? [];
@@ -318,6 +325,8 @@ export default function DashboardViewPage() {
               config={dashboard?.config ?? {}}
               filterValues={filterValues}
               getWidgetState={canvasState}
+              page={activePage}
+              onPageChange={handlePageChange}
               getWidgetQuery={(widget) => widgetQueries[widget.i]}
               onWidgetQueryChange={handleWidgetQueryChange}
               onCategoryClick={handleCategoryClick}
@@ -332,6 +341,8 @@ export default function DashboardViewPage() {
             config={dashboard?.config ?? {}}
             filterValues={filterValues}
             getWidgetState={canvasState}
+            page={activePage}
+            onPageChange={handlePageChange}
             getWidgetQuery={(widget) => widgetQueries[widget.i]}
             onWidgetQueryChange={handleWidgetQueryChange}
             onCategoryClick={handleCategoryClick}

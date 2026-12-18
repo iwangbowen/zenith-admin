@@ -71,7 +71,7 @@ describe('useReportDashboardWidgetData', () => {
       { wrapper: createWrapper(qc) },
     );
 
-    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.get(widget).data?.rows[0]).toMatchObject({ value: 36000.75, unit: '元' });
   });
 
@@ -86,12 +86,38 @@ describe('useReportDashboardWidgetData', () => {
       ({ page }) => useReportDashboardWidgetData(1, widgets, filters, page ? { widgetQueries: { table: { page, pageSize: 10 } } } : undefined),
       { wrapper: createWrapper(qc), initialProps: { page: 0 } },
     );
-    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     api.resetCalls();
     rerender({ page: 2 });
     await waitFor(() => expect(api.calls.filter(call => call.method === 'POST')).toHaveLength(1));
     expect(api.calls.find(call => call.method === 'POST')?.body).toMatchObject({ widgetIds: ['table'], widgetQueries: { table: { page: 2, pageSize: 10 } } });
     expect(result.current.get(widgets[1]).data?.rows[0]).toMatchObject({ value: 36000.75 });
+  });
+
+  it('loads visible carousel widgets in independent batches and skips hidden overrides', async () => {
+    const qc = createTestQueryClient();
+    const widgets = [
+      { i: 'metric', type: 'kpi', metricId: 2, page: 1 },
+      { i: 'trend', type: 'line', datasetId: 1, page: 1 },
+      { i: 'hidden-table', type: 'table', datasetId: 1, page: 2 },
+    ] as ReportWidget[];
+    const widgetQueries = { 'hidden-table': { page: 2, pageSize: 10 } };
+    const filters = {};
+    const { result, rerender } = renderHook(({ page }) => useReportDashboardWidgetData(1, widgets, filters, {
+      visiblePage: page, prioritizeSummary: true, widgetQueries,
+    }), { wrapper: createWrapper(qc), initialProps: { page: 1 } });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.calls.map(call => call.body)).toEqual([
+      expect.objectContaining({ widgetIds: ['metric'] }),
+      expect.objectContaining({ widgetIds: ['trend'] }),
+    ]);
+    api.resetCalls();
+    rerender({ page: 2 });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(api.calls.map(call => call.body)).toEqual([
+      expect.objectContaining({ widgetIds: ['hidden-table'], widgetQueries }),
+    ]);
   });
 });
 

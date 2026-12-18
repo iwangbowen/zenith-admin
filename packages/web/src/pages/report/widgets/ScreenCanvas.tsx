@@ -21,6 +21,8 @@ interface ScreenCanvasProps {
   config: ReportDashboardConfig;
   filterValues: Record<string, unknown>;
   getWidgetState: (w: ReportWidget) => WidgetState;
+  page?: number;
+  onPageChange?: (page: number) => void;
   getWidgetQuery?: (w: ReportWidget) => ReportDatasetQueryOptions | undefined;
   onWidgetQueryChange?: (widgetId: string, next: ReportDatasetQueryOptions) => void;
   onCategoryClick?: (w: ReportWidget, value: string) => void;
@@ -283,18 +285,20 @@ export function ScreenCanvas(props: Readonly<ScreenCanvasProps>) {
   const carousel = config.carousel;
   const pageCount = Math.max(1, carousel?.enabled ? (carousel.pageCount ?? 1) : 1);
   const carouselOn = pageCount > 1;
-  const [page, setPage] = useState(1);
+  const [internalPage, setInternalPage] = useState(1);
+  const page = Math.min(Math.max(1, props.page ?? internalPage), pageCount);
+  const setPage = props.onPageChange ?? setInternalPage;
 
   // 页数变化时夹紧当前页
-  useEffect(() => { setPage((p) => Math.min(Math.max(1, p), pageCount)); }, [pageCount]);
+  useEffect(() => { setInternalPage(current => Math.min(Math.max(1, current), pageCount)); }, [pageCount]);
 
   // 自动切换
   const intervalSec = carousel?.intervalSec ?? 0;
   useEffect(() => {
     if (!carouselOn || intervalSec <= 0 || reduceMotion) return;
-    const t = setInterval(() => setPage((p) => (p % pageCount) + 1), intervalSec * 1000);
-    return () => clearInterval(t);
-  }, [carouselOn, intervalSec, pageCount, reduceMotion]);
+    const t = setTimeout(() => setPage((page % pageCount) + 1), intervalSec * 1000);
+    return () => clearTimeout(t);
+  }, [carouselOn, intervalSec, page, pageCount, reduceMotion, setPage]);
 
   const widgets = carouselOn ? props.widgets.filter((w) => (w.page ?? 1) === page) : props.widgets;
   const visibleIds = new Set(widgets.map((w) => w.i));
@@ -327,8 +331,8 @@ export function ScreenCanvas(props: Readonly<ScreenCanvasProps>) {
           pageCount={pageCount}
           showDots={carousel?.showDots !== false}
           onJump={(p) => setPage(p)}
-          onPrev={() => setPage((p) => (p - 2 + pageCount) % pageCount + 1)}
-          onNext={() => setPage((p) => (p % pageCount) + 1)}
+          onPrev={() => setPage((page - 2 + pageCount) % pageCount + 1)}
+          onNext={() => setPage((page % pageCount) + 1)}
         />
       )}
     </div>

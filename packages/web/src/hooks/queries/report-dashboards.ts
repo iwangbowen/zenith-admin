@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 // eslint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { resourceKeyOf, type BodyOf, type InputOf, type QueryOf } from '@zenith/shared/core';
 import { reportCategoryContract, reportDashboardContract, reportDashboardOpsContract, reportExecutionContract, reportPublicContract, type ReportDatasetQueryOptions, type ReportWidget, type ReportWidgetDataResult } from '@zenith/shared/report';
 import { api, apiQueryOptions, useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
@@ -301,6 +301,49 @@ function buildStableJitter(base: number | false | undefined, key: string): numbe
   return base + (hash % (delta * 2 + 1)) - delta;
 }
 
+type DashboardQueryGroup = { ids: string[]; widgetIds?: string[]; override?: ReportDatasetQueryOptions };
+type DashboardResults = Record<string, ReportWidgetDataResult>;
+const SUMMARY_WIDGET_TYPES = new Set<ReportWidget['type']>(['kpi', 'flipper', 'gauge', 'liquid']);
+const MAX_WIDGETS_PER_REQUEST = 200;
+
+function dashboardWidgetGroups(
+  widgets: readonly ReportWidget[],
+  visiblePage: number | undefined,
+  prioritizeSummary: boolean,
+  widgetQueries: Record<string, ReportDatasetQueryOptions> | undefined,
+): DashboardQueryGroup[] {
+  const visible = widgets.filter(widget => (widget.datasetId || widget.metricId)
+    && (visiblePage === undefined || (widget.page ?? 1) === visiblePage));
+  const main: ReportWidget[] = [];
+  const rest: ReportWidget[] = [];
+  // Keep widgets that share data in the same request so the server can deduplicate their queries.
+  const sourceKey = (widget: ReportWidget) => widget.metricId ? `metric:${widget.metricId}` : `dataset:${widget.datasetId}`;
+  const summarySources = new Set(prioritizeSummary
+    ? visible.filter(widget => SUMMARY_WIDGET_TYPES.has(widget.type)).map(sourceKey)
+    : []);
+  for (const widget of visible) (summarySources.has(sourceKey(widget)) ? main : rest).push(widget);
+  const base = [main, rest].filter(group => group.length > 0);
+  const scoped = visiblePage !== undefined || base.length > 1;
+  const groups = base.flatMap(batch => {
+    if (batch.every(widget => widgetQueries && Object.hasOwn(widgetQueries, widget.i))) return [];
+    const ids = batch.map(widget => widget.i).sort();
+    if (!scoped) return [{ ids }];
+    const requests: DashboardQueryGroup[] = [];
+    for (let offset = 0; offset < ids.length; offset += MAX_WIDGETS_PER_REQUEST) {
+      const widgetIds = ids.slice(offset, offset + MAX_WIDGETS_PER_REQUEST);
+      requests.push({ ids: widgetIds, widgetIds });
+    }
+    return requests;
+  });
+  // Later entries take precedence over the saved dashboard request for this component only.
+  for (const widget of visible) {
+    if (!widgetQueries || !Object.hasOwn(widgetQueries, widget.i)) continue;
+    const override = widgetQueries[widget.i];
+    groups.push({ ids: [widget.i], widgetIds: [widget.i], override });
+  }
+  return groups;
+}
+
 export function useReportDashboardWidgetData(
   dashboardId: number | undefined,
   widgets: ReportWidget[],
@@ -310,57 +353,52 @@ export function useReportDashboardWidgetData(
     refetchInterval?: number | false;
     widgetQueries?: Record<string, ReportDatasetQueryOptions>;
     mode?: ReportDashboardViewMode;
+    visiblePage?: number;
+    prioritizeSummary?: boolean;
   },
 ) {
   const queryClient = useQueryClient();
   const limit = options?.limit ?? 500;
   const mode = options?.mode ?? 'auto';
-  const enabled = !!dashboardId && widgets.some(widget => widget.datasetId || widget.metricId);
   const refetchInterval = buildStableJitter(options?.refetchInterval, `dashboard:${dashboardId ?? 'none'}:${mode}`);
-  const queryOptions = (body: DashboardDataBody) => {
+  const { visiblePage, prioritizeSummary = false, widgetQueries } = options ?? {};
+  const groups = useMemo(() => dashboardWidgetGroups(widgets, visiblePage, prioritizeSummary, widgetQueries),
+    [widgets, visiblePage, prioritizeSummary, widgetQueries]);
+  const queries = groups.map(({ widgetIds, override, ids }) => {
+    const body: DashboardDataBody = { filters: filterValues, limit, widgetIds, widgetQueries: override ? { [ids[0]]: override } : undefined };
     const input = { params: { id: dashboardId ?? 0 }, query: { mode }, body };
     return {
-      ...apiQueryOptions(reportDashboardContract.data, input, { enabled, refetchInterval }),
+      ...apiQueryOptions(reportDashboardContract.data, input, { enabled: !!dashboardId, refetchInterval }),
       // 一屏扇出多个数据集，随筛选切换或卸载中止取数请求。
       queryFn: ({ signal }: { signal: AbortSignal }) => api(reportDashboardContract.data, input, { silent: true, signal }),
     };
-  };
-  const dataQuery = useQuery(queryOptions({ filters: filterValues, limit }));
-  const widgetQueries = options?.widgetQueries;
-  const overrides = useMemo(() => widgets.flatMap(widget => {
-    const query = widgetQueries?.[widget.i];
-    return query ? [{ id: widget.i, query }] : [];
-  }), [widgets, widgetQueries]);
-  const combineOverrides = useCallback((results: Array<Pick<typeof dataQuery, 'data' | 'error' | 'isFetching'>>) => {
-    return Object.fromEntries(results.map((result, index) => {
-      const id = overrides[index].id;
-      return [id, { item: result.data?.[id], error: result.error, loading: result.isFetching }];
-    }));
-  }, [overrides]);
-  const overrideResults = useQueries({ queries: overrides.map(({ id, query }) => queryOptions({
-    filters: filterValues, limit, widgetIds: [id], widgetQueries: { [id]: query },
-  })), combine: combineOverrides });
+  });
+  const combine = useCallback((results: UseQueryResult<DashboardResults>[]) => ({
+    states: Object.fromEntries(results.flatMap((result, index) => groups[index].ids.map(id => {
+      const item = result.data && Object.hasOwn(result.data, id) ? result.data[id] : undefined;
+      const state: DashboardWidgetDataState = {
+        data: item?.data ?? null,
+        loading: result.isFetching,
+        error: item?.error?.message ?? result.error?.message ?? null,
+      };
+      return [id, state] as const;
+    }))),
+    error: results.find(result => result.error)?.error ?? null,
+    isFetching: results.some(result => result.isFetching),
+    isSuccess: results.every(result => result.isSuccess),
+  }), [groups]);
+  const { states, ...status } = useQueries({ queries, combine });
 
-  const get = useCallback((widget: ReportWidget): DashboardWidgetDataState => {
-    if (!widget.datasetId && !widget.metricId) return EMPTY_WIDGET_STATE;
-    const override = overrideResults[widget.i];
-    const item = override ? override.item : dataQuery.data?.[widget.i];
-    const error = override ? override.error : dataQuery.error;
-    return {
-      data: item?.data ?? null,
-      loading: override ? override.loading : dataQuery.isFetching,
-      error: item?.error?.message ?? (error instanceof Error ? error.message : null),
-    };
-  }, [dataQuery.data, dataQuery.error, dataQuery.isFetching, overrideResults]);
+  const get = useCallback((widget: ReportWidget): DashboardWidgetDataState => (
+    Object.hasOwn(states, widget.i) ? states[widget.i] : EMPTY_WIDGET_STATE
+  ), [states]);
 
-  const refresh = useCallback(() => {
-    void queryClient.refetchQueries({
-      queryKey: reportDashboardKeys.dataOf(dashboardId),
-      type: 'active',
-    });
-  }, [dashboardId, queryClient]);
+  const refresh = useCallback(() => queryClient.refetchQueries({
+    queryKey: reportDashboardKeys.dataOf(dashboardId),
+    type: 'active',
+  }), [dashboardId, queryClient]);
 
-  return { get, refresh, query: dataQuery, isFetching: dataQuery.isFetching || Object.values(overrideResults).some(result => result.loading) };
+  return { get, refresh, ...status };
 }
 
 // ─── 公开分享 ───────────────────────────────────────────────────────────────

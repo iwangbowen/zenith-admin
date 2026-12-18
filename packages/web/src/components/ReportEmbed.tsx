@@ -118,7 +118,7 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
   effectiveValuesRef.current = effectiveValues;
   const [debouncedValues] = useDebouncedValue(effectiveValues, { wait: 250 });
 
-  const { get: getData, query: widgetDataQuery } = useReportDashboardWidgetData(
+  const { get: getData, refresh: refreshWidgetData, error: widgetDataError } = useReportDashboardWidgetData(
     embedToken ? undefined : dashboardId,
     widgets,
     debouncedValues,
@@ -176,8 +176,8 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
   const refresh = useCallback(async () => {
     await dashboardQuery.refetch();
     if (embedToken) await embedDataQuery.refetch();
-    else await widgetDataQuery.refetch();
-  }, [dashboardQuery, embedDataQuery, embedToken, widgetDataQuery]);
+    else await refreshWidgetData();
+  }, [dashboardQuery, embedDataQuery, embedToken, refreshWidgetData]);
 
   const exportPng = useCallback(() => exportDashboardPng(rootRef.current), []);
 
@@ -226,7 +226,7 @@ export const ReportEmbed = forwardRef<ReportEmbedHandle, Readonly<ReportEmbedPro
   }, [bridge, dashboard, dashboardId, embedToken, getState, onLoad]);
 
   const lastErrorRef = useRef<string | null>(null);
-  const queryError = dashboardQuery.error ?? embedDataQuery.error ?? widgetDataQuery.error;
+  const queryError = dashboardQuery.error ?? embedDataQuery.error ?? widgetDataError;
   useEffect(() => {
     if (!queryError) {
       lastErrorRef.current = null;
