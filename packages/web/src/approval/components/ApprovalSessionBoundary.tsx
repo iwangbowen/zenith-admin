@@ -4,7 +4,8 @@ import { Banner, Button, Spin } from '@douyinfe/semi-ui';
 import { approvalMeQueryOptions } from '../lib/approval-me';
 import { clearApprovalSession } from '../lib/session';
 
-const ApprovalChangePassword = lazy(() => import('./ApprovalChangePassword'));
+const ApprovalChangePassword = lazy(() => import('../pages/LoginPage')
+  .then(module => ({ default: module.ApprovalChangePassword })));
 const loading = <div className="ap-empty"><Spin /></div>;
 
 export default function ApprovalSessionBoundary({ children }: { children: ReactNode }) {

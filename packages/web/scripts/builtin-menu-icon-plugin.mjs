@@ -9,7 +9,12 @@ export function builtinMenuIconPlugin() {
   return {
     name: 'zenith-builtin-menu-icons',
     apply: 'build',
+    enforce: 'pre',
     async transform(code, id) {
+      // Only the lazy registry uses this view. It has always omitted the *Icon aliases.
+      if (/[\\/]lucide-react[\\/]dist[\\/]cjs[\\/]lucide-react\.js\?zenith-catalog$/.test(id)) {
+        return { code: code.replace(/^exports\.[A-Z]\w*Icon = \w+;\r?\n/gm, ''), map: null };
+      }
       if (!/[\\/]utils[\\/]builtin-menu-icons\.ts$/.test(id)) return;
       const exports = code.match(/export\s*\{([^}]+)\}\s*from\s*['"]lucide-react['"]/);
       if (!exports) throw new Error('Expected named Lucide exports in the built-in menu icon module');

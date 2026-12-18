@@ -11,6 +11,8 @@ import { getPreciseOs } from '@/utils/client-os';
 import { approvalRequest } from '../lib/approval-request';
 import { activateApprovalSession, approvalReturnTo } from '../lib/session';
 
+export { default as ApprovalChangePassword } from '../components/ApprovalChangePassword';
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();

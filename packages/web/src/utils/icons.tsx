@@ -50,7 +50,7 @@ export function ensureLucideIcons(): Promise<void> {
   // 会强制保留全量导出，使首屏静态图中的 lucide chunk 膨胀回 ~600KB。
   // CJS 路径是独立模块实例，全量表只存在于本懒加载 chunk 中。
   // @ts-expect-error CJS 深路径无类型声明，运行时形状与 ESM 入口一致
-  loadPromise ??= import('lucide-react/dist/cjs/lucide-react.js').then((mod) => {
+  loadPromise ??= import('lucide-react/dist/cjs/lucide-react.js?zenith-catalog').then((mod) => {
     const LucideIcons = ((mod as Record<string, unknown>).default ?? mod) as Record<string, unknown>;
     // lucide-react 图标使用 React.forwardRef 封装，typeof 为 'object' 而非 'function'
     // 过滤规则：大写字母开头、不以 Icon 结尾（避免 ActivityIcon / Activity 重复）
