@@ -4,6 +4,7 @@ import { db } from '../../db';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { cmsDeploymentStorage, cmsSiteGenerations } from '../../db/schema';
 import { isPgError } from '../../lib/db-errors';
+import { cmsGenerationSchemaName, readCmsGenerationChain } from './cms-generation-layers';
 
 export class CmsGenerationReadUnavailable extends HTTPException {
   constructor() { super(409, { message: '部署存储正在切换或已经回收，请刷新后重试' }); }
@@ -16,14 +17,20 @@ export async function pinCmsGenerationRead(tx: DbTransaction, generationId: numb
   // 可重复读快照可能在并发 DROP 后保留过期目录数据：先解析并锁住真实 relation 再设
   // search_path，缺失的 generation 不得静默回落到 public 工作表；加锁失败即中止本次快照，
   // 由调用方带新指针重试整个事务。
+  const chain = await readCmsGenerationChain(tx, generationId);
   try {
-    await tx.execute(sql`lock table ${sql.identifier(`cms_generation_${generationId}`)}.cms_site_projection in access share mode`);
+    await tx.execute(sql`lock table ${sql.identifier(cmsGenerationSchemaName(generationId))}.${sql.identifier(chain.contentOnly ? 'cms_content_projection' : 'cms_site_projection')} in access share mode`);
+    for (const ancestorId of chain.configGenerationIds) {
+      await tx.execute(sql`lock table ${sql.identifier(cmsGenerationSchemaName(ancestorId))}.cms_site_projection in access share mode`);
+    }
   } catch (error) {
     if (isPgError(error, '42P01') || isPgError(error, '3F000')) throw new CmsGenerationReadUnavailable();
     throw error;
   }
-  const [storage] = await tx.select({ state: cmsDeploymentStorage.storageState }).from(cmsDeploymentStorage).where(eq(cmsDeploymentStorage.deploymentId, generationId)).limit(1);
-  if (storage && storage.state !== 'available') throw new CmsGenerationReadUnavailable();
+  for (const candidateId of [generationId, ...chain.configGenerationIds]) {
+    const [storage] = await tx.select({ state: cmsDeploymentStorage.storageState }).from(cmsDeploymentStorage).where(eq(cmsDeploymentStorage.deploymentId, candidateId)).limit(1);
+    if (storage && storage.state !== 'available') throw new CmsGenerationReadUnavailable();
+  }
 }
 
 /** Retry the entire snapshot when a previously selected public generation has just been reclaimed. */

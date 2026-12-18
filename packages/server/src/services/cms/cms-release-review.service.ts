@@ -8,6 +8,7 @@ import { createCmsRelease, getCmsReleaseDetail, requireRelease } from './cms-rel
 import { loadCmsRevision } from './cms-content-revisions.service';
 import { cmsReleaseInputFingerprint } from './cms-release-fingerprint';
 import { cmsGenerationSchemaName, readCmsGenerationConfigurationRows, withCmsGenerationTransaction } from './cms-generation-storage.service';
+import { resolveCmsGenerationTableSchemas } from './cms-generation-layers';
 import { CMS_CONFIGURATION_TABLES, CMS_PUBLIC_SITE_SETTINGS } from './cms-public-settings';
 import { channelUrl, contentUrl, customPagePath } from './cms-urls';
 import { inspectCmsReleaseReadiness, suggestCmsReleaseDependencies } from './cms-release-readiness.service';
@@ -50,13 +51,15 @@ export async function getCmsReleaseReview(id: number): Promise<CmsReleaseReview>
     const releaseObject = { kind: 'release' as const, id, title: release.name, revisionId: null };
     if (comparisonGenerationId && !comparisonAvailable) report.checks.push(makeCmsReleaseCheck({ siteId: release.siteId, object: releaseObject, kind: 'release', severity: 'warning', code: 'comparison-storage', message: '比较代次存储已回收；内容修订差异仍可查看，配置差异和历史路径不再重算。', recommendedAction: 'recreate' }));
     for (const message of detail.blockingChecks) if (!historical || !message.includes('公开代次已变化')) report.checks.push(makeCmsReleaseCheck({ siteId: release.siteId, object: releaseObject, kind: 'release', severity: release.status === 'draft' && message.includes('尚未成功构建') ? 'warning' : 'error', code: 'release', message, recommendedAction: message.includes('公开代次') ? 'recreate' : 'rebuild' }));
-    const channels = comparisonAvailable
-      ? await tx.execute<{ id: number; path: string; detailPathRule: typeof cmsChannels.$inferSelect.detailPathRule }>(sql.raw(`SELECT id,path,detail_path_rule AS "detailPathRule" FROM "${cmsGenerationSchemaName(comparisonGenerationId)}".cms_channels`))
+    const comparisonChannelSchema = comparisonAvailable ? (await resolveCmsGenerationTableSchemas(tx, comparisonGenerationId!, ['cms_channels'])).get('cms_channels') : null;
+    const channels = comparisonAvailable && comparisonChannelSchema
+      ? await tx.execute<{ id: number; path: string; detailPathRule: typeof cmsChannels.$inferSelect.detailPathRule }>(sql.raw(`SELECT id,path,detail_path_rule AS "detailPathRule" FROM "${comparisonChannelSchema}".cms_channels`))
       : comparisonGenerationId ? [] : await tx.select({ id: cmsChannels.id, path: cmsChannels.path, detailPathRule: cmsChannels.detailPathRule }).from(cmsChannels).where(eq(cmsChannels.siteId, release.siteId));
     const beforeChannels = new Map(channels.map((channel) => [channel.id, channel]));
     const afterChannels = new Map(beforeChannels);
     if (!comparisonAvailable && candidateAvailable && release.deploymentId) {
-      const candidateChannels = await tx.execute<{ id: number; path: string; detailPathRule: typeof cmsChannels.$inferSelect.detailPathRule }>(sql`select id,path,detail_path_rule as "detailPathRule" from ${sql.identifier(cmsGenerationSchemaName(release.deploymentId))}.cms_channels`);
+      const candidateSchema = (await resolveCmsGenerationTableSchemas(tx, release.deploymentId, ['cms_channels'])).get('cms_channels');
+      const candidateChannels = candidateSchema ? await tx.execute<{ id: number; path: string; detailPathRule: typeof cmsChannels.$inferSelect.detailPathRule }>(sql`select id,path,detail_path_rule as "detailPathRule" from ${sql.identifier(candidateSchema)}.cms_channels`) : [];
       for (const channel of candidateChannels) afterChannels.set(channel.id, channel);
     }
     for (const row of release.configurationSnapshot.tables.cms_channels ?? []) afterChannels.set(Number(row.id), { id: Number(row.id), path: String(row.path), detailPathRule: row.detail_path_rule as typeof cmsChannels.$inferSelect.detailPathRule });

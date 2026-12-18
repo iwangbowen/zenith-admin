@@ -14,6 +14,7 @@ import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { cmsGenerationSchemaName } from './cms-generation-storage.service';
 import { inspectCmsDeploymentDirectory, removeCmsDeploymentDirectory } from './cms-deployment-files';
 import { pruneCmsArtifactBlobs } from './cms-release-build-artifacts';
+import { flattenCmsGenerationChildren } from './cms-generation-compaction';
 import { assertNoExternalCmsSchemaDependencies } from './cms-deployment-storage-state';
 import { assertCmsDeploymentCapacityAccess, CMS_DEPLOYMENT_CLEANUP_TASK, CMS_DEPLOYMENT_MEASURE_TASK, previewCmsDeploymentCleanup, readCmsDeploymentRetentionDecisions, readCmsDeploymentRetentionPolicy } from './cms-deployment-retention.service';
 
@@ -73,6 +74,7 @@ export async function purgeCmsDeploymentStorage(siteId: number, id: number, ctx:
         if (!lock.acquired) throw new Error('部署构建进程尚未退出，暂不回收');
         const names = [cmsGenerationSchemaName(id), `${cmsGenerationSchemaName(id)}_build`];
         await assertNoExternalCmsSchemaDependencies(tx, names);
+        await flattenCmsGenerationChildren(tx, id);
         await tx.execute(sql`drop schema if exists ${sql.identifier(names[1])} cascade`);
         await tx.execute(sql`drop schema if exists ${sql.identifier(names[0])} cascade`);
         await tx.update(cmsDeploymentStorage).set({ schemaPurgedAt: new Date(), schemaBytes: 0 }).where(eq(cmsDeploymentStorage.deploymentId, id));

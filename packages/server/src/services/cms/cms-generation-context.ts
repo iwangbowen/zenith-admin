@@ -8,6 +8,8 @@ export interface CmsGenerationContext {
   releaseId?: number;
   visibilityEpoch?: number;
   capturedVisibilityEpoch?: number;
+  contentOnly?: boolean;
+  configGenerationId?: number | null;
 }
 export interface CmsDeliverySnapshot {
   generationId: number | null;

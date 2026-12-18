@@ -11,18 +11,20 @@ import { buildWhere } from '../../lib/where-helpers';
 import { hasPermission } from '../../lib/context';
 import { formatNullableDateTime } from '../../lib/datetime';
 import { assertSiteAccess } from './cms-sites.service';
-import { cmsGenerationSchemaName } from './cms-generation-storage.service';
+import { resolveCmsGenerationTableSchemas } from './cms-generation-layers';
 import { cmsReleaseScope } from './cms-release-access.service';
 
 const TABLES = { site: 'cms_sites', page: 'cms_pages', widget: 'cms_widgets' } as const;
 const PERMISSIONS = { site: 'cms:site:list', page: 'cms:page:list', widget: 'cms:widget:list' } as const;
 async function rawConfiguration(tx: DbTransaction, siteId: number, kind: CmsConfigurationObjectKind, objectId: number, generationId: number | null) {
-  const schema = generationId ? cmsGenerationSchemaName(generationId) : 'public';
   const table = generationId && kind === 'site' ? 'cms_site_projection' : TABLES[kind];
+  const schema = generationId ? (await resolveCmsGenerationTableSchemas(tx, generationId, kind === 'site' ? ['cms_site_projection', 'cms_site_inheritances'] : [table])).get(table) ?? null : 'public';
+  if (!schema) return null;
   const [row] = await tx.execute<{ data: Record<string, unknown> }>(sql`select to_jsonb(t) as data from ${sql.identifier(schema)}.${sql.identifier(table)} t where t.id=${objectId} ${kind === 'site' ? sql`` : sql`and t.site_id=${siteId}`} limit 1`);
   if (!row) return null;
   if (kind !== 'site') return row.data;
-  const [inheritance] = await tx.execute<{ data: Record<string, unknown> }>(sql`select to_jsonb(t) as data from ${sql.identifier(schema)}.cms_site_inheritances t where t.site_id=${siteId} limit 1`);
+  const inheritanceSchema = generationId ? (await resolveCmsGenerationTableSchemas(tx, generationId, ['cms_site_inheritances'])).get('cms_site_inheritances') : null;
+  const [inheritance] = inheritanceSchema ? await tx.execute<{ data: Record<string, unknown> }>(sql`select to_jsonb(t) as data from ${sql.identifier(inheritanceSchema)}.cms_site_inheritances t where t.site_id=${siteId} limit 1`) : [];
   return { ...row.data, inheritance: inheritance?.data ?? {} };
 }
 

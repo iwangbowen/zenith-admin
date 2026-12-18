@@ -3,7 +3,7 @@ import { cmsStatisticsCoverage } from '@zenith/shared/cms';
 import type { DbExecutor, DbTransaction } from '../../db/types';
 import { cmsCollectionStates, cmsCollectionTransitions } from '../../db/schema';
 import { pinCmsGenerationRead } from './cms-generation-read';
-import { cmsGenerationSchemaName } from './cms-generation-storage.service';
+import { resolveCmsGenerationTableSchemas } from './cms-generation-layers';
 
 export async function readCmsCollectionState(executor: DbExecutor, siteId: number) {
   return executor.transaction(async tx => {
@@ -13,8 +13,8 @@ export async function readCmsCollectionState(executor: DbExecutor, siteId: numbe
   let published: Record<string, unknown> = {};
   if (current?.generationId) {
     await pinCmsGenerationRead(tx, current.generationId);
-    const schema = sql.identifier(cmsGenerationSchemaName(current.generationId));
-    const [row] = await tx.execute<{ settings: Record<string, unknown> }>(sql`select settings from ${schema}.cms_site_projection where id=${siteId}`);
+    const schema = (await resolveCmsGenerationTableSchemas(tx, current.generationId, ['cms_site_projection'])).get('cms_site_projection');
+    const [row] = schema ? await tx.execute<{ settings: Record<string, unknown> }>(sql`select settings from ${sql.identifier(schema)}.cms_site_projection where id=${siteId}`) : [];
     published = row?.settings ?? {};
   }
   const configured = current?.settings?.telemetry as { enabled?: boolean; schemaVersion?: number } | undefined;

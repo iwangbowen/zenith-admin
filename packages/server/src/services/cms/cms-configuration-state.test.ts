@@ -8,7 +8,13 @@ const state = vi.hoisted(() => ({ permission: vi.fn(), access: vi.fn(), scope: v
 vi.mock('../../lib/context', () => ({ hasPermission: state.permission }));
 vi.mock('./cms-sites.service', () => ({ assertSiteAccess: state.access }));
 vi.mock('./cms-release-access.service', () => ({ cmsReleaseScope: state.scope }));
-vi.mock('./cms-generation-storage.service', () => ({ cmsGenerationSchemaName: (id: number) => `cms_generation_${id}` }));
+vi.mock('./cms-generation-layers', () => ({
+  cmsGenerationSchemaName: (id: number) => `cms_generation_${id}`,
+  resolveCmsGenerationTableSchemas: async () => new Map([
+    ['cms_pages', 'cms_generation_8'], ['cms_widgets', 'cms_generation_8'],
+    ['cms_site_projection', 'cms_generation_8'], ['cms_site_inheritances', 'cms_generation_8'],
+  ]),
+}));
 vi.mock('./cms-generation-read', () => ({ readCmsGenerationSnapshot: state.snapshots }));
 vi.mock('../../db', () => ({ readSnapshot: state.snapshots, withDbExecutor: (_tx: unknown, fn: () => unknown) => fn() }));
 import { getCmsConfigurationState } from './cms-configuration-state.service';

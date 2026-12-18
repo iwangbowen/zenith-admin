@@ -13,6 +13,7 @@ import { applyCmsRevisionProjection, loadCmsPublishableRevision } from './cms-co
 import { cmsDeliverySnapshot, withCmsGenerationContext } from './cms-generation-context';
 import { readCmsVisibilityEpoch } from './cms-delivery-state';
 import { cmsGenerationManifest, cmsGenerationSchemaName, collectCmsGenerationArtifacts, createCmsGenerationStorage, hashCmsDeploymentManifest, sealCmsGenerationStorage, verifyCmsGenerationArtifacts } from './cms-generation-storage.service';
+import { cmsGenerationSearchPath } from './cms-generation-layers';
 import { assertCmsReleaseDependencies } from './cms-release-preflight.service';
 import { buildSiteStatic, writeStaticFile } from './cms-static.service';
 import { acquireCmsSitePublishLock, withCmsStaticWriteFence } from './cms-site-publish-lock.service';
@@ -144,7 +145,10 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext('cms-generation-build'), ${generationId})`);
         const visibilityEpoch = await readCmsVisibilityEpoch(tx, release.siteId);
         await tx.update(cmsDeployments).set({ visibilityEpoch }).where(eq(cmsDeployments.id, generationId));
-        await createCmsGenerationStorage(tx, release.siteId, generationId, release.baseGenerationId, release.configurationSnapshot);
+        await createCmsGenerationStorage(tx, release.siteId, generationId, release.baseGenerationId, release.configurationSnapshot, {
+          contentOnly: deployment.contentOnly,
+          overlayConfig: !deployment.contentOnly && Boolean(deployment.configGenerationId) && Boolean(release.baseGenerationId),
+        });
         const revisions: Awaited<ReturnType<typeof loadCmsPublishableRevision>>[] = [];
         for (const item of release.items) if (item.revisionId) revisions.push(await loadCmsPublishableRevision(tx, item.revisionId));
         const [base] = release.baseGenerationId ? await tx.select({ snapshot: cmsDeployments.snapshot }).from(cmsDeployments).where(eq(cmsDeployments.id, release.baseGenerationId)).limit(1) : [];
@@ -159,9 +163,11 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
           const names = columns.map(({ name }) => { if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error('Invalid projection column'); return `"${name}"`; }).join(',');
           await tx.execute(sql`INSERT INTO ${sql.raw(`"${schema}".cms_contents (${names})`)} OVERRIDING SYSTEM VALUE SELECT ${sql.raw(names)} FROM public.cms_contents WHERE id IN (${sql.join(revisions.map((revision) => sql`${revision.contentId}`), sql`,`)}) ON CONFLICT (id) DO NOTHING`);
         }
-        await tx.execute(sql`select set_config('search_path', ${`${schema},public`}, true)`);
+        const layer = deployment.contentOnly && deployment.configGenerationId ? { contentOnly: true, configGenerationId: deployment.configGenerationId } : undefined;
+        await tx.execute(sql`select set_config('search_path', ${cmsGenerationSearchPath(generationId, layer)}, true)`);
         await withDbExecutor(tx, () => withCmsGenerationContext({ siteId: release.siteId, generationId, candidate: true, buildAt,
-          releaseId: release.id, visibilityEpoch, capturedVisibilityEpoch: visibilityEpoch }, async () => {
+          releaseId: release.id, visibilityEpoch, capturedVisibilityEpoch: visibilityEpoch,
+          ...(deployment.contentOnly ? { contentOnly: true, configGenerationId: deployment.configGenerationId } : {}) }, async () => {
           for (const revision of revisions) {
             const [channel] = await tx.select({ id: cmsChannels.id }).from(cmsChannels).where(and(eq(cmsChannels.siteId, release.siteId), eq(cmsChannels.id, revision.payload.channelId), eq(cmsChannels.status, 'enabled'))).limit(1);
             if (!channel) throw new HTTPException(409, { message: '修订目标栏目未包含在候选公开配置中，请将栏目配置一并发布' });

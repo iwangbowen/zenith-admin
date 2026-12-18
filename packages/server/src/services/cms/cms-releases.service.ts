@@ -193,7 +193,11 @@ export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: 
     const readiness = await inspectCmsReleaseReadiness(tx, locked);
     const blocking = cmsReleaseBlockingMessage(readiness.checks);
     if (blocking) throw new HTTPException(409, { message: blocking });
-    const [deployment] = await tx.insert(cmsDeployments).values({ siteId: locked.siteId, releaseId: id, buildPlan: newCmsDeploymentBuildPlan() }).returning();
+    const [baseDeployment] = locked.baseGenerationId
+      ? await tx.select({ id: cmsDeployments.id, contentOnly: cmsDeployments.contentOnly, configGenerationId: cmsDeployments.configGenerationId }).from(cmsDeployments).where(eq(cmsDeployments.id, locked.baseGenerationId)).limit(1) : [];
+    const contentOnly = locked.source === 'content' && locked.configurationItems.length === 0 && Boolean(baseDeployment);
+    const configGenerationId = baseDeployment ? (baseDeployment.contentOnly ? baseDeployment.configGenerationId : baseDeployment.id) : null;
+    const [deployment] = await tx.insert(cmsDeployments).values({ siteId: locked.siteId, releaseId: id, contentOnly, configGenerationId, buildPlan: newCmsDeploymentBuildPlan() }).returning();
     const [updated] = await tx.update(cmsReleases).set({ status: 'building', deploymentId: deployment.id, error: null }).where(eq(cmsReleases.id, id)).returning();
     const taskInput = { taskType: RELEASE_BUILD_TASK, title: `CMS 发布单：${locked.name}`, tenantId: null, payload: { siteId: locked.siteId, releaseId: id, deploymentId: deployment.id }, idempotencyKey: `cms-release:${id}:deployment:${deployment.id}`, nextRunAt: options?.nextRunAt ?? null };
     const task = options?.skipAccessCheck
@@ -272,6 +276,7 @@ export async function activateCmsRelease(id: number, expectedGenerationId: numbe
   const [preparedDeployment] = release.deploymentId ? await db.select().from(cmsDeployments).where(eq(cmsDeployments.id, release.deploymentId)).limit(1) : [];
   if (!preparedDeployment?.snapshot) throw new HTTPException(409, { message: '候选部署尚未完成' });
   await assertCmsDeploymentStorageAvailable(db, preparedDeployment.id);
+  if (preparedDeployment.contentOnly && preparedDeployment.configGenerationId) await assertCmsDeploymentStorageAvailable(db, preparedDeployment.configGenerationId);
   if (rollback && !options?.skipAccessCheck) {
     const currentId = await activeGeneration(release.siteId);
     const [currentDeployment] = currentId ? await db.select().from(cmsDeployments).where(eq(cmsDeployments.id, currentId)).limit(1) : [];
@@ -283,6 +288,7 @@ export async function activateCmsRelease(id: number, expectedGenerationId: numbe
   const result = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, release.siteId);
     await assertCmsDeploymentStorageAvailable(tx, preparedDeployment.id);
+    if (preparedDeployment.contentOnly && preparedDeployment.configGenerationId) await assertCmsDeploymentStorageAvailable(tx, preparedDeployment.configGenerationId);
     if (execution) {
       const run = await lockCurrentReleaseExecution(tx, execution);
       if (!run || run.cancelRequested) throw new HTTPException(409, { message: '发布执行轮次已失效或已取消' });

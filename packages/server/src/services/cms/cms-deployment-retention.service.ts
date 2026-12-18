@@ -33,6 +33,11 @@ export async function cmsDeploymentReferences(siteId: number, executor: DbExecut
   const protect = (id: number | null, reason: string) => { if (id) references.set(id, [...references.get(id) ?? [], reason]); };
   protect(pointer?.activeGenerationId ?? null, '站点当前生效版本');
   for (const release of pending) protect(release.base, `发布单 #${release.id} 的构建基础`);
+  const layered = await executor.select({ id: cmsDeployments.id, configGenerationId: cmsDeployments.configGenerationId, status: cmsDeployments.status, storageState: cmsDeploymentStorage.storageState })
+    .from(cmsDeployments).leftJoin(cmsDeploymentStorage, eq(cmsDeploymentStorage.deploymentId, cmsDeployments.id))
+    .where(buildWhere(eq(cmsDeployments.siteId, siteId), sql`${cmsDeployments.configGenerationId} is not null`));
+  // Stable generations can be flattened before an ancestor is purged; active builds and ready candidates still need their exact parent.
+  for (const layer of layered) if (layer.storageState !== 'purged' && ['building', 'failed', 'ready'].includes(layer.status)) protect(layer.configGenerationId, `待完成代次 #${layer.id} 复用的配置基线`);
   for (const task of tasks) if (![CMS_DEPLOYMENT_CLEANUP_TASK, CMS_DEPLOYMENT_MEASURE_TASK].includes(task.taskType)) {
     const ids = cmsTaskDeploymentReferences(task.payload);
     for (const id of ids) protect(id, `执行中的任务 #${task.id} 引用`);

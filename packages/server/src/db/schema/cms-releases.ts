@@ -17,6 +17,9 @@ export interface CmsDeploymentSnapshot {
   createdAt: string;
   siteCode?: string;
   artifacts?: Array<{ path: string; checksum: string; size: number }>;
+  contentOnly?: boolean;
+  configGenerationId?: number | null;
+  configManifestHash?: string | null;
 }
 export const cmsReleases = pgTable('cms_releases', {
   id: idColumn(), siteId: integer().notNull().references(() => cmsSites.id, { onDelete: 'cascade' }),
@@ -36,6 +39,8 @@ export const cmsDeployments = pgTable('cms_deployments', {
   id: idColumn(), siteId: integer().notNull().references(() => cmsSites.id, { onDelete: 'cascade' }),
   releaseId: integer().notNull().references(() => cmsReleases.id, { onDelete: 'restrict' }),
   status: cmsDeploymentStatusEnum().notNull().default('building'),
+  contentOnly: boolean().notNull().default(false),
+  configGenerationId: integer(),
   visibilityEpoch: integer().notNull().default(0),
   snapshot: jsonb().$type<CmsDeploymentSnapshot>(), manifestHash: varchar({ length: 64 }),
   artifactCount: integer().notNull().default(0), error: text(), activatedAt: timestamptz(),

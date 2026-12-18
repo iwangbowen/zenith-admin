@@ -8,6 +8,7 @@ import { currentUserOrNull } from '../../lib/context';
 import { persistAsyncTask, persistSystemAsyncTask } from '../../lib/task-center';
 import { readCmsVisibilityEpoch } from './cms-delivery-state';
 import { contentUrl } from './cms-urls';
+import { cmsGenerationSchemaName, resolveCmsGenerationTableSchemas } from './cms-generation-layers';
 
 export const CMS_DELIVERY_TASK = 'cms-delivery-check';
 
@@ -34,10 +35,12 @@ export async function cmsDeliveryContentPaths(executor: DbExecutor, siteId: numb
   if (!ids.length) return [];
   const [pointer] = await executor.select({ id: cmsSiteGenerations.activeGenerationId }).from(cmsSiteGenerations).where(eq(cmsSiteGenerations.siteId, siteId)).limit(1);
   if (!pointer?.id || !Number.isSafeInteger(pointer.id) || pointer.id <= 0) return [];
-  const schema = `"cms_generation_${pointer.id}"`;
+  const contentSchema = `"${cmsGenerationSchemaName(pointer.id)}"`;
+  const channelSchema = (await resolveCmsGenerationTableSchemas(executor, pointer.id, ['cms_channels'])).get('cms_channels') ?? cmsGenerationSchemaName(pointer.id);
+  const configSchema = `"${channelSchema}"`;
   const rows = await executor.execute<{ id: number; slug: string | null; staticPath: string | null; publishedAt: string | null; createdAt: string | null; channelPath: string; detailPathRule: CmsChannelDetailPathRule }>(sql`
     select p.id,p.slug,p.static_path as "staticPath",p.published_at as "publishedAt",p.created_at as "createdAt",c.path as "channelPath",c.detail_path_rule as "detailPathRule"
-    from ${sql.raw(schema)}.cms_content_projection p join ${sql.raw(schema)}.cms_channels c on c.id=p.channel_id
+    from ${sql.raw(contentSchema)}.cms_content_projection p join ${sql.raw(configSchema)}.cms_channels c on c.id=p.channel_id
     where p.site_id=${siteId} and ${inArray(sql`p.id`, ids)}
   `);
   return rows.map(row => ({ path: contentUrl('', { path: row.channelPath, detailPathRule: row.detailPathRule }, { ...row, publishedAt: row.publishedAt ? new Date(row.publishedAt) : null, createdAt: row.createdAt ? new Date(row.createdAt) : null }), expectedStatus }));

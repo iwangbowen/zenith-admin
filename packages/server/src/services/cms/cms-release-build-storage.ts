@@ -4,6 +4,7 @@ import { db, withDbExecutor, withoutDbExecutor } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import logger from '../../lib/logger';
 import { cmsGenerationSchemaName, CMS_GENERATION_TABLES } from './cms-generation-storage.service';
+import { cmsGenerationReadSearchPath, readCmsDeploymentLayer, resolveCmsGenerationTableSchemas } from './cms-generation-layers';
 import { assertNoExternalCmsSchemaDependencies } from './cms-deployment-storage-state';
 import { withCmsGenerationContext } from './cms-generation-context';
 import { readCmsGenerationDelivery } from './cms-generation-delivery';
@@ -20,13 +21,16 @@ export function cmsBuildSchema(id: number): string { return `${cmsGenerationSche
 export async function createCmsBuildStorage(tx: DbTransaction, siteId: number, id: number): Promise<void> {
   const generation = cmsGenerationSchemaName(id);
   const schema = cmsBuildSchema(id);
+  const sources = await resolveCmsGenerationTableSchemas(tx, id, ['cms_sites', 'cms_resources']);
+  const siteSchema = sources.get('cms_sites') ?? generation;
+  const resourceSchema = sources.get('cms_resources') ?? generation;
   await tx.execute(sql.raw(`CREATE SCHEMA "${schema}"`));
-  await tx.execute(sql.raw(`CREATE TABLE "${schema}".cms_sites AS TABLE "${generation}".cms_sites`));
+  await tx.execute(sql.raw(`CREATE TABLE "${schema}".cms_sites AS TABLE "${siteSchema}".cms_sites`));
   await tx.execute(sql.raw(`CREATE UNIQUE INDEX cms_build_sites_id_idx ON "${schema}".cms_sites(id)`));
   // The view retains its dependency on the raw table when sealing renames that table.
   // Recovery and full/incremental parity checks therefore never read the live delivery overlay.
   await tx.execute(sql.raw(`CREATE VIEW "${schema}".cms_contents AS SELECT * FROM "${generation}".cms_contents`));
-  await tx.execute(sql.raw(`CREATE VIEW "${schema}".cms_resources AS SELECT * FROM "${generation}".cms_resources`));
+  await tx.execute(sql.raw(`CREATE VIEW "${schema}".cms_resources AS SELECT * FROM "${resourceSchema}".cms_resources`));
   for (const table of RENDER_RUNTIME_TABLES) {
     const scope = table === 'dicts' || table === 'dict_items' ? 'true'
       : table === 'cms_asset_rights' ? `resource_id IN (SELECT id FROM public.cms_resources WHERE site_id=${siteId})`
@@ -61,20 +65,24 @@ export async function withCmsBuildTransaction<T>(siteId: number, generationId: n
   return db.transaction(async (tx) => {
     const [ownership] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext('cms-generation-build'), ${generationId}) AS acquired`);
     if (!ownership?.acquired) throw new Error('同一候选部署的前一执行轮次尚未退出，请稍后恢复');
-    await tx.execute(sql`select set_config('search_path', ${`${cmsBuildSchema(generationId)},${cmsGenerationSchemaName(generationId)},public`}, true)`);
+    const layer = await readCmsDeploymentLayer(tx, generationId);
+    const readPath = await cmsGenerationReadSearchPath(tx, generationId);
+    await tx.execute(sql`select set_config('search_path', ${`${cmsBuildSchema(generationId)},${readPath}`}, true)`);
     await tx.execute(sql`select set_config('cms.preview','true',true)`);
     await tx.execute(sql`select set_config('statement_timeout','60000',true)`);
     const delivery = await readCmsGenerationDelivery(tx, siteId, generationId, true);
-    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: true, buildAt, ...delivery }, () => fn(tx)));
+    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: true, buildAt, ...delivery, ...(layer.contentOnly ? { contentOnly: true, configGenerationId: layer.configGenerationId } : {}) }, () => fn(tx)));
   }, { isolationLevel });
 }
 
 /** The coordinator owns the build lock; each parallel target gets a separate frozen read connection. */
 export async function withCmsBuildReadTransaction<T>(siteId: number, generationId: number, buildAt: Date, fn: () => Promise<T>): Promise<T> {
   return withoutDbExecutor(() => db.transaction(async tx => {
-    await tx.execute(sql`select set_config('search_path', ${`${cmsBuildSchema(generationId)},${cmsGenerationSchemaName(generationId)},public`}, true), set_config('cms.preview','true',true), set_config('statement_timeout','60000',true)`);
+    const layer = await readCmsDeploymentLayer(tx, generationId);
+    const readPath = await cmsGenerationReadSearchPath(tx, generationId);
+    await tx.execute(sql`select set_config('search_path', ${`${cmsBuildSchema(generationId)},${readPath}`}, true), set_config('cms.preview','true',true), set_config('statement_timeout','60000',true)`);
     const delivery = await readCmsGenerationDelivery(tx, siteId, generationId, true);
-    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: true, buildAt, ...delivery }, fn));
+    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: true, buildAt, ...delivery, ...(layer.contentOnly ? { contentOnly: true, configGenerationId: layer.configGenerationId } : {}) }, fn));
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' }));
 }
 
@@ -105,13 +113,18 @@ export async function cmsBuildRuntimeHash(): Promise<string> {
 export async function cmsBuildDependencyHashes(tx: DbTransaction, generationId: number, buildAt: Date, runtimeHash: string): Promise<{ global: string; pages: Map<number, string>; contents?: CmsBuildContentDependencies }> {
   const schema = cmsGenerationSchemaName(generationId);
   const runtime = cmsBuildSchema(generationId);
+  const tableSchemas = await resolveCmsGenerationTableSchemas(tx, generationId, [
+    ...CMS_GENERATION_TABLES.filter(table => !['cms_sites', 'cms_contents', 'cms_resources'].includes(table)),
+    'cms_pages', 'cms_model_versions', 'cms_model_fields', 'cms_ads', 'cms_interactions',
+  ]);
+  const sourceFor = (table: string) => tableSchemas.get(table) ?? schema;
   const tables: Array<[string, string]> = [];
   const [site] = await tx.execute<{ id: number; theme: string }>(sql`SELECT id,theme FROM ${sql.raw(`"${runtime}".cms_sites`)} WHERE id=(SELECT site_id FROM public.cms_deployments WHERE id=${generationId})`);
   const effectiveSite = await withDbExecutor(tx, () => resolveEffectiveCmsSiteRow(site.id));
   const preciseDefault = effectiveSite.theme === 'default';
   for (const table of CMS_GENERATION_TABLES) {
     if (preciseDefault && (table === 'cms_contents' || table === 'cms_asset_versions')) continue;
-    const source = ['cms_sites', 'cms_contents', 'cms_resources'].includes(table) ? `"${runtime}"."${table}"` : `"${schema}"."${table}"`;
+    const source = ['cms_sites', 'cms_contents', 'cms_resources'].includes(table) ? `"${runtime}"."${table}"` : `"${sourceFor(table)}"."${table}"`;
     // An independent page body cannot influence other pages; its public URL and visibility can.
     const value = table === 'cms_pages'
       ? `CASE WHEN t.is_home THEN to_jsonb(t) ELSE jsonb_build_object('id',t.id,'site_id',t.site_id,'name',t.name,'path',t.path,'slug',t.slug,'status',t.status,'is_home',t.is_home,'requires_dynamic',t.requires_dynamic) END`
@@ -127,11 +140,11 @@ export async function cmsBuildDependencyHashes(tx: DbTransaction, generationId: 
   const transitions = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(id::text || ':' || coalesce((expire_at<=${buildAt.toISOString()}::timestamptz)::text,'none') || ':' || coalesce((top_expire_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY id),'')) AS hash FROM ${sql.raw(`"${runtime}".cms_contents`)}`);
   const windows: string[] = [];
   for (const table of ['cms_ads', 'cms_interactions'] as const) {
-    const rows = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(id::text || ':' || coalesce((start_at<=${buildAt.toISOString()}::timestamptz)::text,'none') || ':' || coalesce((end_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY id),'')) AS hash FROM ${sql.raw(`"${schema}"."${table}"`)}`);
+    const rows = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(id::text || ':' || coalesce((start_at<=${buildAt.toISOString()}::timestamptz)::text,'none') || ':' || coalesce((end_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY id),'')) AS hash FROM ${sql.raw(`"${sourceFor(table)}"."${table}"`)}`);
     windows.push(rows[0].hash);
   }
   const rights = await tx.execute<{ hash: string }>(sql`SELECT md5(coalesce(string_agg(resource_id::text || ':' || coalesce((expires_at<=${buildAt.toISOString()}::timestamptz)::text,'none'),',' ORDER BY resource_id),'')) AS hash FROM ${sql.raw(`"${runtime}".cms_asset_rights`)}`);
-  const pages = await tx.execute<{ id: number; hash: string }>(sql.raw(`SELECT id,md5(to_jsonb(t)::text) AS hash FROM "${schema}".cms_pages t`));
+  const pages = await tx.execute<{ id: number; hash: string }>(sql.raw(`SELECT id,md5(to_jsonb(t)::text) AS hash FROM "${sourceFor('cms_pages')}".cms_pages t`));
   let contents: CmsBuildContentDependencies | undefined;
   if (preciseDefault) {
     // Default detail reads other content only as links (adjacent/manual-related/shared-tag results).
@@ -146,7 +159,7 @@ export async function cmsBuildDependencyHashes(tx: DbTransaction, generationId: 
     const slots = await withDbExecutor(tx, () => resolveCmsThemeSlotsForRender(site.id, 'default', ''));
     tables.push(['default-resolved-theme-slots', cmsBuildDigest(canonicalCmsJson(slots))]);
     const listColumns = ['id', 'site_id', 'channel_id', 'model_id', 'model_version_id', 'title', 'title_style', 'slug', 'static_path', 'external_link', 'content_type', 'cover_image', 'author', 'source', 'published_at', 'created_at', 'view_count', 'like_count', 'favorite_count', 'is_top', 'top_weight', 'is_recommend', 'is_hot', 'sort', 'status', 'deleted_at', 'archived_at', 'expire_at', 'top_expire_at', 'media_data'];
-    const listExtend = `CASE WHEN t.model_id IS NULL THEN '{}'::jsonb WHEN t.model_version_id IS NOT NULL THEN coalesce((SELECT jsonb_object_agg(field->>'name',t.extend->(field->>'name')) FROM "${schema}".cms_model_versions version CROSS JOIN LATERAL jsonb_array_elements(version.fields) field WHERE version.id=t.model_version_id AND field->>'showInList'='true'),'{}'::jsonb) ELSE coalesce((SELECT jsonb_object_agg(field.name,t.extend->field.name) FROM "${schema}".cms_model_fields field WHERE field.model_id=t.model_id AND field.show_in_list),'{}'::jsonb) END`;
+    const listExtend = `CASE WHEN t.model_id IS NULL THEN '{}'::jsonb WHEN t.model_version_id IS NOT NULL THEN coalesce((SELECT jsonb_object_agg(field->>'name',t.extend->(field->>'name')) FROM "${sourceFor('cms_model_versions')}".cms_model_versions version CROSS JOIN LATERAL jsonb_array_elements(version.fields) field WHERE version.id=t.model_version_id AND field->>'showInList'='true'),'{}'::jsonb) ELSE coalesce((SELECT jsonb_object_agg(field.name,t.extend->field.name) FROM "${sourceFor('cms_model_fields')}".cms_model_fields field WHERE field.model_id=t.model_id AND field.show_in_list),'{}'::jsonb) END`;
     const listMedia = `coalesce((SELECT jsonb_object_agg(media.key,media.value) FROM jsonb_each(t.media) media WHERE media.key=t.cover_image OR position(media.key in (${listExtend})::text)>0),'{}'::jsonb)`;
     const listValue = `jsonb_build_array(${listColumns.map((column) => `t.${column}`).join(',')}, CASE WHEN nullif(btrim(t.summary),'') IS NOT NULL THEN t.summary ELSE left(nullif(btrim(t.excerpt),''),120) END,${listExtend},${listMedia})`;
     const [collection] = await tx.execute<{ hash: string }>(sql.raw(`SELECT md5(coalesce(string_agg(md5((${listValue})::text),'' ORDER BY id),'')) AS hash FROM "${runtime}".cms_contents t`));
