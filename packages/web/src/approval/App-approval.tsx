@@ -7,6 +7,7 @@ import { TOKEN_KEY } from '@zenith/shared/core';
 import { approvalQueryClient } from './lib/query-client';
 import { ApprovalPreferencesBoundary } from './components/ApprovalPreferencesBoundary';
 import { approvalSessionScope, subscribeApprovalSession } from './lib/session';
+import { approvalMeQueryOptions } from './lib/approval-me';
 const loadSessionBoundary = () => import('./components/ApprovalSessionBoundary');
 const ApprovalSessionBoundary = lazy(loadSessionBoundary);
 
@@ -36,7 +37,9 @@ function ApprovalRoutePrefetch() {
   const { pathname } = useLocation();
   const scope = useSyncExternalStore(subscribeApprovalSession, approvalSessionScope);
   useEffect(() => {
-    if (pathname !== '/login' && localStorage.getItem(TOKEN_KEY)) warmApprovalRoute(pathname);
+    if (pathname === '/login' || !localStorage.getItem(TOKEN_KEY)) return;
+    void approvalQueryClient.prefetchQuery(approvalMeQueryOptions());
+    warmApprovalRoute(pathname);
   }, [pathname, scope]);
   return null;
 }
@@ -59,24 +62,26 @@ function RequireAuth() {
 export default function ApprovalApp() {
   return (
     <QueryClientProvider client={approvalQueryClient}>
-      <MaintenanceBoundary><HashRouter>
+      <HashRouter>
         <ApprovalRoutePrefetch />
-        <Suspense fallback={routeFallback}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route element={<RequireAuth />}>
-              <Route path="/" element={<TaskListPage />} />
-              <Route path="/detail/:instanceId" element={<TaskDetailPage />} />
-              <Route path="/detail/:instanceId/:taskId" element={<TaskDetailPage />} />
-              <Route path="/launch" element={<LaunchListPage />} />
-              <Route path="/launch/:definitionId" element={<LaunchFormPage />} />
-              <Route path="/draft/:instanceId" element={<LaunchFormPage />} />
-              <Route path="/statistics" element={<StatisticsPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </HashRouter></MaintenanceBoundary>
+        <MaintenanceBoundary>
+          <Suspense fallback={routeFallback}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<RequireAuth />}>
+                <Route path="/" element={<TaskListPage />} />
+                <Route path="/detail/:instanceId" element={<TaskDetailPage />} />
+                <Route path="/detail/:instanceId/:taskId" element={<TaskDetailPage />} />
+                <Route path="/launch" element={<LaunchListPage />} />
+                <Route path="/launch/:definitionId" element={<LaunchFormPage />} />
+                <Route path="/draft/:instanceId" element={<LaunchFormPage />} />
+                <Route path="/statistics" element={<StatisticsPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </MaintenanceBoundary>
+      </HashRouter>
     </QueryClientProvider>
   );
 }

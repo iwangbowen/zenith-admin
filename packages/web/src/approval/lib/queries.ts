@@ -6,7 +6,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BodyOf, OutputOf } from '@zenith/shared/core';
 import { workflowDefinitionContract, workflowDelegationContract, workflowInstanceContract, workflowQuickPhraseContract, workflowTaskContract, type WorkflowDelegation, type WorkflowInstanceListItem, type WorkflowHandledInstanceItem } from '@zenith/shared/workflow';
-import { authContract } from '@zenith/shared/identity';
+import { approvalMeKey, approvalMeQueryOptions } from './approval-me';
 import { inAppMessageContract } from '@zenith/shared/messaging';
 import { api, contractKey, urlOf } from '@/lib/contract-query';
 import { runWorkflowBatchApprove, runWorkflowTaskAction, type WorkflowTaskActionVariables } from '@/hooks/queries/workflow-tasks';
@@ -27,7 +27,7 @@ export const approvalKeys = {
   lists: ['approval', 'list'] as const,
   detail: (id: number | null) => ['approval', 'detail', id] as const,
   definitions: ['approval', 'definitions'] as const,
-  me: contractKey(authContract.me),
+  me: approvalMeKey,
   counts: ['approval', 'counts'] as const,
   phrases: ['approval', 'quick-phrases'] as const,
   chainPreview: (definitionId: number | null, reloadKey: number) => ['approval', 'chain-preview', definitionId, reloadKey] as const,
@@ -153,11 +153,7 @@ export function useResubmitApprovalInstance() {
 }
 
 export function useApprovalMe() {
-  return useQuery({
-    queryKey: approvalKeys.me,
-    queryFn: () => api(authContract.me, silentClient),
-    retry: false,
-  });
+  return useQuery(approvalMeQueryOptions());
 }
 
 /** 移动审批端暴露的任务动作：同意 / 驳回 / 转办，与后台面板共用同一映射 */
