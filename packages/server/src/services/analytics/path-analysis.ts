@@ -33,20 +33,20 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
     WITH seq AS (
       SELECT ${userEvents.tenantId} AS tenant_id, ${userEvents.sessionId} AS session_id,
              ${userEvents.pagePath} AS page_path,
-             ROW_NUMBER() OVER (PARTITION BY ${userEvents.tenantId}, ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS rn,
+             ${userEvents.createdAt} AS created_at, ${userEvents.id} AS event_id,
              LAG(${userEvents.pagePath}) OVER (PARTITION BY ${userEvents.tenantId}, ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS prev_page
       FROM ${userEvents}
       WHERE ${where}
     ),
     cleaned AS (
       -- 折叠连续重复页面（刷新、局部跳转），否则会产生自环
-      SELECT tenant_id, session_id, page_path, rn
+      SELECT tenant_id, session_id, page_path, created_at, event_id
       FROM seq
       WHERE prev_page IS NULL OR prev_page <> page_path
     ),
     pairs AS (
       SELECT page_path AS source,
-             LEAD(page_path) OVER (PARTITION BY tenant_id, session_id ORDER BY rn) AS next_page
+             LEAD(page_path) OVER (PARTITION BY tenant_id, session_id ORDER BY created_at, event_id) AS next_page
       FROM cleaned
     ), edges AS (
       -- 保留会话退出边。总数覆盖所有边，结果只传回可视化需要的上限。
