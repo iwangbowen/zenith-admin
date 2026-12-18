@@ -1,14 +1,36 @@
 import { count, and, gte, lt, eq, desc } from 'drizzle-orm';
+import type { DashboardCharts, DashboardStats } from '@zenith/shared/analytics';
 import { db } from '../../db';
 import { users, loginLogs, operationLogs } from '../../db/schema';
 import { isSuperAdmin } from '../../lib/permissions';
-import { getActiveAdminUserCount } from './analytics.service';
-import { tenantCondition } from '../../lib/tenant';
+import { getActiveAdminUserCount } from './reports';
+import { getTenantScopeId, tenantCondition } from '../../lib/tenant';
+import { TtlCache } from '../../lib/ttl-cache';
 import { HTTPException } from 'hono/http-exception';
 import type { JwtPayload } from '../../middleware/auth';
 import { currentUser } from '../../lib/context';
 import { formatDate, startOfDayAgo, startOfToday } from '../../lib/datetime';
-import { localDate } from "../../lib/datetime-sql";
+import { localDate } from '../../lib/datetime-sql';
+
+type DashboardScope = ReturnType<typeof getTenantScopeId>;
+
+function createDashboardCaches(dayStart: number) {
+  const options = { staleWhileRevalidate: false, jitter: 0 };
+  return {
+    dayStart,
+    stats: new TtlCache<DashboardScope, DashboardStats>(10_000, options),
+    charts: new TtlCache<DashboardScope, DashboardCharts>(30_000, options),
+  };
+}
+
+let dashboardCaches: ReturnType<typeof createDashboardCaches> | undefined;
+
+function cachesForDay(today: Date) {
+  const dayStart = today.getTime();
+  // The date window and the in-flight query both belong to this business day.
+  if (dashboardCaches?.dayStart !== dayStart) dashboardCaches = createDashboardCaches(dayStart);
+  return dashboardCaches;
+}
 
 function ensureSuperAdmin(user: JwtPayload) {
   if (!isSuperAdmin(user)) throw new HTTPException(403, { message: '无权限' });
@@ -18,6 +40,10 @@ export async function getDashboardStats() {
   const user = currentUser();
   ensureSuperAdmin(user);
   const todayStart = startOfToday();
+  return cachesForDay(todayStart).stats.get(getTenantScopeId(user), () => loadDashboardStats(user, todayStart));
+}
+
+async function loadDashboardStats(user: JwtPayload, todayStart: Date): Promise<DashboardStats> {
   const todayEnd = new Date(todayStart);
   todayEnd.setDate(todayEnd.getDate() + 1);
 
@@ -45,8 +71,13 @@ export async function getDashboardStats() {
 export async function getDashboardCharts() {
   const user = currentUser();
   ensureSuperAdmin(user);
+  const todayStart = startOfToday();
+  return cachesForDay(todayStart).charts.get(getTenantScopeId(user), () => loadDashboardCharts(user, todayStart));
+}
+
+async function loadDashboardCharts(user: JwtPayload, todayStart: Date): Promise<DashboardCharts> {
   const sevenDaysAgo = startOfDayAgo(6);
-  const tomorrowStart = startOfToday();
+  const tomorrowStart = new Date(todayStart);
   tomorrowStart.setDate(tomorrowStart.getDate() + 1);
 
   const ltc = tenantCondition(loginLogs, user);
