@@ -59,7 +59,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     headerFilterRender, onFkClick, onSelectedRowsChange,
     editable, isColumnEditable, nullKeywordAsNull, onPendingCountChange,
     rowHeight = DEFAULT_ROW_HEIGHT,
-    storageKey, statusExtra, showStatusBar = true,
+    storageKey, statusExtra, statusHint, showStatusBar = true,
     className, emptyText = '暂无数据',
   } = props;
 
@@ -954,7 +954,6 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           </div>
         )}
       </div>
-
       {showStatusBar && (
         <GridStatusBar
           loaded={rows.length}
@@ -972,6 +971,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           onRowStatusFilterChange={editable ? handleRowStatusFilterChange : undefined}
           pendingCounts={gridEditor.counts}
           extra={statusExtra}
+          hint={statusHint}
         />
       )}
     </div>

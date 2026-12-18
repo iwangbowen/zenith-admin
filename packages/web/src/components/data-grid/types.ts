@@ -183,6 +183,8 @@ export interface DataGridProps {
   storageKey?: string;
   /** 状态条左侧插槽（M2 放变更提示） */
   statusExtra?: React.ReactNode;
+  /** 追加在已加载行数后的提示 */
+  statusHint?: React.ReactNode;
   /** 是否显示状态条，默认 true */
   showStatusBar?: boolean;
   className?: string;

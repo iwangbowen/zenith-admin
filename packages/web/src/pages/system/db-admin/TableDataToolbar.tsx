@@ -24,7 +24,6 @@ import { TableStructure } from './db-admin-helpers';
 import {
   browseRuleLabel,
   browseSortLabel,
-  browseSortSummary,
   type TableBrowseState,
   type TableRowsView,
   type WorkspaceTableTab,
@@ -43,14 +42,11 @@ export interface TableDataToolbarProps {
   structure: TableStructure | null;
   rowsData: {
     rows: Array<Record<string, unknown>>;
-    total: number | null;
     hasMore: boolean;
     limitReached: boolean;
   };
   gridRef: { current: DataGridHandle | null };
   gridColumns: DataGridColumn[];
-  readOnlyReason: string | null;
-  canEditRows: boolean;
   canQuery: boolean;
   canWrite: boolean;
   canExport: boolean;
@@ -91,8 +87,6 @@ export function TableDataToolbar({
   rowsData,
   gridRef,
   gridColumns,
-  readOnlyReason,
-  canEditRows,
   canQuery,
   canWrite,
   canExport,
@@ -120,20 +114,14 @@ export function TableDataToolbar({
   setFindCursor,
   handleStepFind,
 }: TableDataToolbarProps) {
+  const clearSearch = () => {
+    onPatchTab(tabKey, { searchInput: '' });
+    onPatchBrowse(tabKey, { search: '' });
+  };
+
   return (
     <>
-      <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
-        <Text type="tertiary" size="small">
-          {rowsData.total === null ? `已加载 ${rowsData.rows.length.toLocaleString()} 行` : `共 ${rowsData.total.toLocaleString()} 行`}
-          {browse.sort.length > 0 && (<> · 排序：<Text code>{browseSortSummary(browse.sort)}</Text></>)}
-          {browse.search && (<> · 搜索：<Text code>{browse.search}</Text></>)}
-          {readOnlyReason && (
-            <> · <Text type="warning">{readOnlyReason}</Text></>
-          )}
-          {canEditRows && pendingCount === 0 && (
-            <> · <Text type="tertiary">双击单元格可编辑（主键列除外）</Text></>
-          )}
-        </Text>
+      <div style={{ marginBottom: 8, flexShrink: 0 }}>
         <Space wrap>
           <RadioGroup
             aria-label="表数据查看方式"
@@ -157,10 +145,7 @@ export function TableDataToolbar({
             onChange={(value) => onPatchTab(tabKey, { searchInput: value })}
             onEnterPress={() => handleRunSearch(tab.searchInput)}
             showClear
-            onClear={() => {
-              onPatchTab(tabKey, { searchInput: '' });
-              onPatchBrowse(tabKey, { search: '' });
-            }}
+            onClear={clearSearch}
             style={{ width: 200 }}
           />
           <Button size="small" onClick={() => handleRunSearch(tab.searchInput)}>搜索</Button>
@@ -216,8 +201,13 @@ export function TableDataToolbar({
           )}
         </Space>
       </div>
-      {(activeFilterCount > 0 || browse.sort.length > 0) && (
+      {(activeFilterCount > 0 || browse.sort.length > 0 || browse.search) && (
         <div className="db-admin-active-filters" aria-label="生效条件">
+          {browse.search && (
+            <Tag closable onClose={clearSearch}>
+              <span className="db-admin-filter-tag" title={browse.search}>搜索 · {browse.search}</span>
+            </Tag>
+          )}
           {browse.rules.length > 1 && (
             <Tag>{browse.join === 'and' ? '满足全部条件' : '满足任一条件'}</Tag>
           )}

@@ -201,10 +201,6 @@ export function browseSortLabel(sort: DbAdminBrowseSort): string {
   return `${sort.column} ${sort.dir === 'asc' ? '升序' : '降序'}`;
 }
 
-export function browseSortSummary(sort: readonly DbAdminBrowseSort[]): string {
-  return sort.map(browseSortLabel).join('，');
-}
-
 function searchableValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'string') return value;

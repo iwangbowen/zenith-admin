@@ -4,7 +4,7 @@ import {
   applyForeignKeyNavigation,
   browseCriteriaKey,
   browseRuleLabel,
-  browseSortSummary,
+  browseSortLabel,
   buildTableBrowseBody,
   closeWorkspaceTab,
   createBrowseCriteria,
@@ -181,7 +181,7 @@ describe('table-workspace legacy column filters to rules', () => {
     ], 'created_at')).toBe('between|["2026-01-01","2026-01-02"]');
     expect(rulesFromLegacyFilters({ id: 'eq|1', name: 'ilike|x' })).toHaveLength(2);
     expect(browseRuleLabel(rules[1])).toContain('(1, 2)');
-    expect(browseSortSummary([{ column: 'id', dir: 'desc' }, { column: 'name', dir: 'asc' }])).toBe('id 降序，name 升序');
+    expect(browseSortLabel({ column: 'id', dir: 'desc' })).toBe('id 降序');
   });
 });
 

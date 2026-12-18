@@ -25,6 +25,7 @@ interface GridStatusBarProps {
   onRowStatusFilterChange?: (v: RowStatusFilterValue) => void;
   pendingCounts?: { modified: number; added: number; deleted: number; total: number };
   extra?: React.ReactNode;
+  hint?: React.ReactNode;
 }
 
 /** 网格底部状态条：加载进度 · 选区统计 · 列设置 */
@@ -33,7 +34,7 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
     loaded, total, hasMore, loadingMore, refreshing,
     selectedRowCount, selectedCellCount,
     columns, hiddenColumns, onToggleColumn, onResetColumns,
-    rowStatusFilter, onRowStatusFilterChange, pendingCounts, extra,
+    rowStatusFilter, onRowStatusFilterChange, pendingCounts, extra, hint,
   } = props;
 
   const columnPanel = useMemo(() => (
@@ -85,7 +86,10 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
           <Radio value="deleted" disabled={(pendingCounts?.deleted ?? 0) === 0}>删除</Radio>
         </RadioGroup>
       )}
-      <span>{loadedText}</span>
+      <span>
+        {loadedText}
+        {hint && <><span aria-hidden="true"> · </span>{hint}</>}
+      </span>
       {(loadingMore || refreshing) && <Spin size="small" />}
       {!hasMore && total !== undefined && loaded < total && (rowStatusFilter ?? 'all') === 'all' && (
         <Text type="warning" size="small">已达查询上限</Text>

@@ -281,8 +281,6 @@ export function TableWorkspacePane({
               rowsData={rowsData}
               gridRef={gridRef}
               gridColumns={gridColumns}
-              readOnlyReason={readOnlyReason}
-              canEditRows={canEditRows}
               canQuery={canQuery}
               canWrite={canWrite}
               canExport={canExport}
@@ -369,6 +367,9 @@ export function TableWorkspacePane({
                   editable={gridEditable}
                   onPendingCountChange={handleCountsChange}
                   statusExtra={pendingBar}
+                  statusHint={readOnlyReason
+                    ? <Text size="small" type="warning">{readOnlyReason}</Text>
+                    : canEditRows && pendingCount === 0 ? '双击编辑（主键列只读）' : undefined}
                   storageKey={`db-admin:grid:${key}`}
                   emptyText={rowsData.loading ? '正在加载…' : '无数据'}
                 />
@@ -380,25 +381,27 @@ export function TableWorkspacePane({
                 <Button size="small" onClick={() => void rowsData.refresh()}>重新加载</Button>
               </div>
             )}
-            <div className="db-admin-rows-pagination">
-              {rowsData.total === null ? (
-                <Button size="small" loading={rowsData.countLoading} onClick={() => void rowsData.countExact()}>计算精确总数</Button>
-              ) : !rowsPagination ? <Text size="small">共 {rowsData.total.toLocaleString()} 行</Text> : null}
-              {rowsData.limitReached && (
-                <Text size="small">已到滚动加载上限。<Button size="small" theme="borderless" onClick={() => onPatchTab(key, { view: 'pagination' })}>切到分页</Button></Text>
-              )}
-              {rowsPagination && rowsData.total === null && (
-                <Space>
-                  <Button size="small" disabled={rowsData.page <= 1 || rowsData.loading} onClick={() => rowsData.setPage(rowsData.page - 1)}>上一页</Button>
-                  <Text size="small">第 {rowsData.page} 页</Text>
-                  <Button size="small" disabled={!rowsData.nextPage || rowsData.loading} onClick={rowsData.nextPage}>下一页</Button>
-                  <Select size="small" aria-label="每页行数" value={rowsData.pageSize} onChange={(value) => {
-                    rowsData.setPageSize(Number(value));
-                    rowsData.setPage(1);
-                  }} optionList={(rowsPagination.pageSizeOpts ?? [20]).map((value) => ({ value, label: `每页 ${value} 行` }))} />
-                </Space>
-              )}
-            </div>
+            {(rowsData.total === null || rowsData.limitReached) && (
+              <div className="db-admin-rows-pagination">
+                {rowsData.total === null && (
+                  <Button size="small" loading={rowsData.countLoading} onClick={() => void rowsData.countExact()}>计算精确总数</Button>
+                )}
+                {rowsData.limitReached && (
+                  <Text size="small">已到滚动加载上限。<Button size="small" theme="borderless" onClick={() => onPatchTab(key, { view: 'pagination' })}>切到分页</Button></Text>
+                )}
+                {rowsPagination && rowsData.total === null && (
+                  <Space>
+                    <Button size="small" disabled={rowsData.page <= 1 || rowsData.loading} onClick={() => rowsData.setPage(rowsData.page - 1)}>上一页</Button>
+                    <Text size="small">第 {rowsData.page} 页</Text>
+                    <Button size="small" disabled={!rowsData.nextPage || rowsData.loading} onClick={rowsData.nextPage}>下一页</Button>
+                    <Select size="small" aria-label="每页行数" value={rowsData.pageSize} onChange={(value) => {
+                      rowsData.setPageSize(Number(value));
+                      rowsData.setPage(1);
+                    }} optionList={(rowsPagination.pageSizeOpts ?? [20]).map((value) => ({ value, label: `每页 ${value} 行` }))} />
+                  </Space>
+                )}
+              </div>
+            )}
             {rowsPagination && rowsData.total !== null && (
               <div className="db-admin-rows-pagination">
                 <Pagination
