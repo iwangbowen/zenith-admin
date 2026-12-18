@@ -95,7 +95,7 @@ async function main() {
   const base = `http://127.0.0.1:${port}`;
   const manifest = JSON.parse(readFileSync(join(webRoot, 'entries.json'), 'utf8')).entries;
   const failures = [];
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: opt('--channel', undefined) });
   try {
     for (const [name, meta] of Object.entries(manifest)) {
       if (onlyEntry && meta.input !== onlyEntry) continue;

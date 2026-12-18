@@ -5,7 +5,8 @@
  *
  *   npm run preview -w @zenith/web            # 另一终端：托管 dist（/api 代理到 3300）
  *   node scripts/bench-runtime.mjs --url http://localhost:4173 --api http://localhost:3300 \
- *        --user admin --password 123456 --runs 3 --latency 50 --json out.json
+ *        --deployment-id local-build --runs 3 --latency 50 --json out.json
+ * 凭证通过 ZENITH_PERF_PASSWORD 提供。可用 --scenarios 登录、首页、用户列表和移动审批的场景名。
  *
  * 链路 A：匿名冷启动 `/login`，等到登录表单可交互
  * 链路 B：已登录冷启动 `/`（token 预置进 localStorage），等到侧栏与仪表盘内容出现
@@ -21,13 +22,18 @@ const apiUrl = (args.api ?? 'http://localhost:3300').replace(/\/$/, '');
 const runs = Number(args.runs ?? 3);
 const latencyMs = Number(args.latency ?? 0);
 const downloadMbps = Number(args.download ?? 0);
-const TOKEN_KEY = 'zenith_token';
-const REFRESH_TOKEN_KEY = 'zenith_refresh_token';
+if (!Number.isSafeInteger(runs) || runs < 1) throw new Error('runs must be a positive integer');
+const deploymentId = args['deployment-id'] ?? 'local';
+const TOKEN_KEY = `zenith:${deploymentId}:zenith_token`;
+const REFRESH_TOKEN_KEY = `zenith:${deploymentId}:zenith_refresh_token`;
+const requested = new Set((args.scenarios ?? 'login,dashboard').split(','));
+const password = process.env.ZENITH_PERF_PASSWORD ?? args.password;
+if (!password) throw new Error('Set ZENITH_PERF_PASSWORD for the benchmark account');
 
 const loginRes = await fetch(`${apiUrl}/api/auth/login`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ username: args.user ?? 'admin', password: args.password ?? '123456' }),
+  body: JSON.stringify({ username: args.user ?? 'admin', password }),
 });
 const loginJson = await loginRes.json();
 const token = loginJson?.data?.token;
@@ -38,10 +44,10 @@ if (!token?.accessToken) {
 
 const browser = await chromium.launch({ channel: args.channel ?? 'chrome', headless: true });
 
-async function runScenario(name, prepare, waitFor) {
+async function runScenario(path, viewport, prepare, waitFor) {
   const samples = [];
   for (let i = 0; i < runs; i++) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
@@ -76,7 +82,7 @@ async function runScenario(name, prepare, waitFor) {
       new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__lcp = Math.max(window.__lcp, e.startTime); }).observe({ type: 'largest-contentful-paint', buffered: true });
     });
     const t0 = Date.now();
-    await page.goto(`${baseUrl}${name === 'login' ? '/login' : '/'}`, { waitUntil: 'commit' });
+    await page.goto(`${baseUrl}${path}`, { waitUntil: 'commit' });
     await waitFor(page);
     const interactiveMs = Date.now() - t0;
     // 让尾部请求（埋点、图标表）落地后再取统计
@@ -101,41 +107,54 @@ function median(samples) {
   return out;
 }
 
-const login = await runScenario('login', async () => {}, async (page) => {
-  await page.waitForSelector('input[placeholder="请输入密码"]', { timeout: 60_000 });
-});
-
-const dashboard = await runScenario('dashboard', async (page) => {
+async function prepareSession(page) {
   await page.addInitScript(([k1, v1, k2, v2]) => {
     localStorage.setItem(k1, v1);
     localStorage.setItem(k2, v2);
   }, [TOKEN_KEY, token.accessToken, REFRESH_TOKEN_KEY, token.refreshToken]);
-}, async (page) => {
-  await page.waitForSelector('.admin-sidebar__nav', { timeout: 60_000 });
-  await page.waitForSelector('.dashboard-page', { timeout: 60_000 });
-});
+}
 
-await browser.close();
+const desktop = { width: 1440, height: 900 };
+const mobile = { width: 390, height: 844 };
+const scenarios = [
+  { name: 'login', label: '匿名 /login', path: '/login', viewport: desktop, prepare: async () => {}, selector: 'input[type="password"]' },
+  { name: 'dashboard', label: '已登录首页', path: '/', viewport: desktop, prepare: prepareSession, selector: '.dashboard-page' },
+  { name: 'users', label: '用户列表直达', path: '/system/users', viewport: desktop, prepare: prepareSession, selector: '.semi-table tbody tr' },
+  { name: 'approval', label: '移动审批待办', path: '/approval.html#/', viewport: mobile, prepare: prepareSession, selector: '.ap-tabbar, [aria-label="审批分类"]' },
+];
+const measurements = [];
+try {
+  for (const { name, label, path, viewport, prepare, selector } of scenarios) {
+    if (!requested.has(name)) continue;
+    const data = await runScenario(path, viewport, prepare, page => page.waitForSelector(selector, { timeout: 60_000 }));
+    measurements.push({ name, label, path, viewport, ...data });
+  }
+} finally {
+  await browser.close();
+  await fetch(`${apiUrl}/api/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token.accessToken}` }, signal: AbortSignal.timeout(5000) }).catch(() => {});
+}
 
 const result = {
   generatedAt: new Date().toISOString(),
   baseUrl,
   network: latencyMs || downloadMbps ? { latencyMs, downloadMbps } : 'unthrottled',
   runs,
-  login: login.median,
-  dashboard: dashboard.median,
-  samples: { login: login.samples, dashboard: dashboard.samples },
+  deploymentId,
+  ...Object.fromEntries(measurements.map(({ name, median: summary }) => [name, summary])),
+  samples: Object.fromEntries(measurements.map(({ name, samples }) => [name, samples])),
+  scenarios: measurements,
 };
 
 console.log(`\n网络：${typeof result.network === 'string' ? result.network : `RTT ${latencyMs} ms / ${downloadMbps || '∞'} Mbps`}，${runs} 次取中位数`);
 console.log('| 链路 | 请求数 | JS 请求 | CSS | API | 传输 KB | JS 传输 KB | 可交互 ms | LCP ms | load ms | 控制台错误 |');
 console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
-for (const [label, m] of [['匿名 /login', login.median], ['已登录 /（仪表盘）', dashboard.median]]) {
+for (const { label, median: m } of measurements) {
   console.log(`| ${label} | ${m.requests} | ${m.js} | ${m.css} | ${m.api} | ${m.encodedKB} | ${m.jsEncodedKB} | ${m.interactiveMs} | ${m.lcp} | ${m.load} | ${m.errors.length} |`);
 }
-if (login.median.errors.length || dashboard.median.errors.length) {
+const errors = [...new Set(measurements.flatMap(sample => sample.median.errors))];
+if (errors.length) {
   console.log('\n控制台错误：');
-  for (const e of [...login.median.errors, ...dashboard.median.errors]) console.log(`  - ${e}`);
+  for (const e of errors) console.log(`  - ${e}`);
 }
 if (args.json) {
   const p = resolve(args.json);
