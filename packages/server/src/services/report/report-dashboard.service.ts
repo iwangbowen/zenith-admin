@@ -603,7 +603,7 @@ export async function getDashboardData(
       };
     })()
     : undefined;
-  await mapWithConcurrency([...entryMap.values()], DASHBOARD_DATA_CONCURRENCY, async (entry) => {
+  const datasets = [...entryMap.values()].map(entry => async () => {
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
     try {
@@ -628,7 +628,7 @@ export async function getDashboardData(
     }
     for (const widgetId of entry.widgetIds) out[widgetId] = result;
   });
-  await mapWithConcurrency([...metricEntryMap.values()], DASHBOARD_DATA_CONCURRENCY, async (entry) => {
+  const metrics = [...metricEntryMap.values()].map(entry => async () => {
     let result: ReportWidgetDataResult;
     const startedAt = Date.now();
     try {
@@ -644,6 +644,7 @@ export async function getDashboardData(
     }
     for (const widgetId of entry.widgetIds) out[widgetId] = result;
   });
+  await mapWithConcurrency([...metrics, ...datasets], DASHBOARD_DATA_CONCURRENCY, execute => execute());
   return out;
 }
 

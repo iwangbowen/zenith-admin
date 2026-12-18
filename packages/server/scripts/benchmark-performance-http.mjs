@@ -6,6 +6,9 @@ const { values } = parseArgs({ options: {
   output: { type: 'string' },
   runs: { type: 'string', default: '30' },
   revision: { type: 'string' },
+  scenario: { type: 'string', multiple: true },
+  'report-id': { type: 'string' },
+  'report-widget': { type: 'string' },
 } });
 const base = new URL(values.url);
 const runs = Number(values.runs);
@@ -29,11 +32,20 @@ const scenarios = [
   ['approval-pending', '/api/workflows/instances/pending-mine?page=1&pageSize=10'],
   ['analytics-path', '/api/analytics/path?days=30&limit=50'],
 ];
+if (values['report-id']) {
+  if (!/^\d+$/.test(values['report-id']) || !values['report-widget']) throw new Error('Provide a dashboard id and widget id');
+  const path = `/api/report/dashboards/${values['report-id']}/data?mode=auto`;
+  scenarios.push(['report-all', path, { filters: {} }]);
+  scenarios.push(['report-widget', path, { filters: {}, widgetIds: [values['report-widget']] }]);
+}
+const chosen = values.scenario ? scenarios.filter(([name]) => values.scenario.includes(name)) : scenarios;
+if (!chosen.length) throw new Error('No scenarios selected');
 
-async function request(path) {
+async function request(path, input) {
   const started = performance.now();
   const response = await fetch(new URL(path, base), {
-    headers: { authorization: `Bearer ${token}` },
+    ...(input ? { method: 'POST', body: JSON.stringify(input) } : {}),
+    headers: { authorization: `Bearer ${token}`, ...(input ? { 'content-type': 'application/json' } : {}) },
     signal: AbortSignal.timeout(15_000),
   });
   const headerMs = performance.now() - started;
@@ -42,7 +54,9 @@ async function request(path) {
   if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}`);
   const result = JSON.parse(new TextDecoder().decode(body));
   if (result.code !== 0) throw new Error(`${path} returned application code ${result.code}`);
-  return { ms, headerMs, bytes: body.byteLength, rows: result.data?.list?.length, total: result.data?.total };
+  return { ms, headerMs, bytes: body.byteLength, rows: result.data?.list?.length, total: result.data?.total,
+    widgets: input ? Object.keys(result.data).length : undefined,
+    widgetErrors: input ? Object.values(result.data).filter(widget => widget.error).length : undefined };
 }
 
 function percentile(samples, field, ratio) {
@@ -51,10 +65,10 @@ function percentile(samples, field, ratio) {
 }
 
 const results = [];
-for (const [name, path] of scenarios) {
-  for (let index = 0; index < 3; index++) await request(path);
+for (const [name, path, input] of chosen) {
+  for (let index = 0; index < 3; index++) await request(path, input);
   const samples = [];
-  for (let index = 0; index < runs; index++) samples.push(await request(path));
+  for (let index = 0; index < runs; index++) samples.push(await request(path, input));
   results.push({ name, path, p50Ms: percentile(samples, 'ms', 0.5), p95Ms: percentile(samples, 'ms', 0.95),
     p95HeaderMs: percentile(samples, 'headerMs', 0.95), medianBytes: percentile(samples, 'bytes', 0.5), samples });
 }

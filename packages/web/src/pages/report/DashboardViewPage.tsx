@@ -30,6 +30,7 @@ import { useReportDqAnomalyList } from '@/hooks/queries/report-dq';
 
 /** 评论区每页条数 */
 const COMMENT_PAGE_SIZE = 20;
+const EMPTY_WIDGET_QUERIES: Record<string, ReportDatasetQueryOptions> = {};
 
 function defaultFilterValue(f: ReportFilter): unknown {
   if (f.defaultValue !== undefined) return f.defaultValue;
@@ -48,9 +49,9 @@ export default function DashboardViewPage() {
   const { hasPermission } = usePermission();
   const isMobile = useIsMobile();
 
-  const [filterValues, setFilterValues] = useState<Record<string, unknown>>({});
-  const [debouncedFilterValues] = useDebouncedValue(filterValues, { wait: 250 });
-  const [widgetQueries, setWidgetQueries] = useState<Record<string, ReportDatasetQueryOptions>>({});
+  const [filterState, setFilterState] = useState<{ scope: string; values: Record<string, unknown> }>();
+  const [debouncedFilters] = useDebouncedValue(filterState, { wait: 250 });
+  const [widgetQueryState, setWidgetQueryState] = useState<{ scope: string; queries: Record<string, ReportDatasetQueryOptions> }>();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const exportRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -64,6 +65,12 @@ export default function DashboardViewPage() {
 
   const dashboardQuery = useReportDashboardDetail(dashboardId, !!dashboardId, viewMode);
   const dashboard = dashboardQuery.data ?? null;
+  const filterScope = `${dashboardId}:${viewMode}`;
+  const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
+  const initialFilters = useMemo(() => filterValuesFromSearch(filters, searchParams, defaultFilterValue), [filters, searchParams]);
+  const filterValues = filterState?.scope === filterScope ? filterState.values : initialFilters;
+  const debouncedFilterValues = debouncedFilters?.scope === filterScope ? debouncedFilters.values : initialFilters;
+  const widgetQueries = widgetQueryState?.scope === filterScope ? widgetQueryState.queries : EMPTY_WIDGET_QUERIES;
   const widgets = useMemo(() => dashboard?.widgets ?? [], [dashboard]);
   const dashboardDeprecationsQuery = useReportDeprecationList({
     page: 1,
@@ -95,7 +102,6 @@ export default function DashboardViewPage() {
     if (anomalyCount > 0) warnings.push(`${anomalyCount} 个关联数据质量异常待处理`);
     return warnings;
   }, [anomalyQuery.data, dashboardDeprecationsQuery.data, datasetDeprecationsQuery.data, widgets]);
-  const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
   const filterDefaults = useMemo(() => defaultFilterValues(filters), [filters]);
   const isDark = dashboard?.config?.theme === 'dark';
   const isCanvas = dashboard?.config?.layoutMode === 'canvas';
@@ -103,7 +109,7 @@ export default function DashboardViewPage() {
   const aspect = isCanvas ? `${screen?.width || 1920} / ${screen?.height || 1080}` : undefined;
   const refreshInterval = dashboard?.config?.refreshInterval && dashboard.config.refreshInterval > 0 ? dashboard.config.refreshInterval * 1000 : false;
 
-  const { get: getData, refresh, query: dataQuery } = useReportDashboardWidgetData(dashboardId, widgets, debouncedFilterValues, {
+  const { get: getData, refresh, isFetching } = useReportDashboardWidgetData(dashboardId, widgets, debouncedFilterValues, {
     refetchInterval: refreshInterval,
     widgetQueries,
     mode: viewMode,
@@ -114,29 +120,16 @@ export default function DashboardViewPage() {
   const deleteCommentMutation = useDeleteReportDashboardComment();
   const resolveCommentMutation = useResolveReportDashboardComment();
 
-  // 初始化筛选值：URL 优先 > 筛选器默认值（仅在仪表盘加载/切换时执行，
-  // 后续 URL 回写不重置状态，避免写 URL → 触发本 effect 的循环）
-  const initializedDashboardRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!dashboard) return;
-    const key = `${dashboardId}:${viewMode}`;
-    if (initializedDashboardRef.current === key) return;
-    initializedDashboardRef.current = key;
-    setFilterValues(filterValuesFromSearch(dashboard.filters ?? [], searchParams, defaultFilterValue));
-    setWidgetQueries({});
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- searchParams 为初始化时的闭包快照
-  }, [dashboard, dashboardId, viewMode]);
-
   /** 更新筛选值并回写 URL（replace，不产生历史记录），分享/刷新可保留筛选状态 */
   function updateFilter(filterId: string, value: unknown) {
-    setFilterValues((p) => ({ ...p, [filterId]: value }));
-    setWidgetQueries({});
+    setFilterState(previous => ({ scope: filterScope, values: { ...(previous?.scope === filterScope ? previous.values : initialFilters), [filterId]: value } }));
+    setWidgetQueryState(undefined);
     setSearchParams((prev) => withFilterParam(prev, filterId, value), { replace: true });
   }
 
   function applyFilters(values: Record<string, unknown>) {
-    setFilterValues(values);
-    setWidgetQueries({});
+    setFilterState({ scope: filterScope, values });
+    setWidgetQueryState(undefined);
     setSearchParams((previous) => {
       let next = new URLSearchParams(previous);
       for (const filter of filters) next = withFilterParam(next, filter.id, values[filter.id]);
@@ -145,8 +138,8 @@ export default function DashboardViewPage() {
   }
 
   const handleWidgetQueryChange = useCallback((widgetId: string, next: ReportDatasetQueryOptions) => {
-    setWidgetQueries((prev) => ({ ...prev, [widgetId]: next }));
-  }, []);
+    setWidgetQueryState(previous => ({ scope: filterScope, queries: { ...(previous?.scope === filterScope ? previous.queries : {}), [widgetId]: next } }));
+  }, [filterScope]);
 
   useEffect(() => {
     const onFs = () => setIsFs(!!document.fullscreenElement);
@@ -288,7 +281,7 @@ export default function DashboardViewPage() {
           <Button icon={<ArrowLeft size={16} />} theme="borderless" onClick={() => navigate('/report/dashboards')}>返回</Button>
           <span className="report-screen-header__title" style={{ margin: 0, color: isDark ? '#eaf4ff' : 'var(--semi-color-text-0)', fontSize: isCanvas ? 20 : 18 }}>{dashboard?.name ?? '仪表盘'}</span>
           <div style={{ flex: 1 }} />
-          <Button icon={<RotateCcw size={16} />} loading={dataQuery.isFetching} onClick={() => refresh()}>刷新</Button>
+          <Button icon={<RotateCcw size={16} />} loading={isFetching} onClick={() => refresh()}>刷新</Button>
           <Button icon={<Image size={16} />} loading={exporting} onClick={handleExportPng}>图片</Button>
           <Button icon={<Maximize size={16} />} onClick={toggleFullscreen}>全屏</Button>
           {hasPermission('report:dashboard:list') && (

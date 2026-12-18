@@ -74,6 +74,25 @@ describe('useReportDashboardWidgetData', () => {
     await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
     expect(result.current.get(widget).data?.rows[0]).toMatchObject({ value: 36000.75, unit: '元' });
   });
+
+  it('fetches only the changed widget when its table query changes', async () => {
+    const qc = createTestQueryClient();
+    const widgets = [
+      { i: 'table', type: 'table', title: '明细', datasetId: 1, options: {} },
+      { i: 'metric', type: 'kpi', title: '销售净额', metricId: 2, options: {} },
+    ] as ReportWidget[];
+    const filters = {};
+    const { result, rerender } = renderHook(
+      ({ page }) => useReportDashboardWidgetData(1, widgets, filters, page ? { widgetQueries: { table: { page, pageSize: 10 } } } : undefined),
+      { wrapper: createWrapper(qc), initialProps: { page: 0 } },
+    );
+    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    api.resetCalls();
+    rerender({ page: 2 });
+    await waitFor(() => expect(api.calls.filter(call => call.method === 'POST')).toHaveLength(1));
+    expect(api.calls.find(call => call.method === 'POST')?.body).toMatchObject({ widgetIds: ['table'], widgetQueries: { table: { page: 2, pageSize: 10 } } });
+    expect(result.current.get(widgets[1]).data?.rows[0]).toMatchObject({ value: 36000.75 });
+  });
 });
 
 describe('useDeleteReportDashboardShare', () => {

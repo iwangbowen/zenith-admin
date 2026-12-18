@@ -449,7 +449,8 @@ export const reportHandlers = [
 
   mock(reportDashboardContract.data, ({ params, body, ok }) => {
     const dash = requireItem(mockReportDashboards, params.id, '仪表盘不存在');
-    return ok(buildDashboardDataFor(dash, body));
+    const wanted = body.widgetIds ? new Set(body.widgetIds) : undefined;
+    return ok(buildDashboardDataFor(wanted ? { ...dash, widgets: dash.widgets.filter(widget => wanted.has(widget.i)) } : dash, body));
   }),
 
   // ─── 仪表盘 CRUD ─────────────────────────────────────────

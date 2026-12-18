@@ -68,8 +68,10 @@ const dataRoute = defineContractRoute(reportDashboardContract.data, {
     const mode = c.req.valid('query').mode ?? 'auto';
     const dash = await ensureDashboardExists(id);
     const snapshot = await resolveDashboardSnapshotForMode(dash, mode, { allowOfflinePublished: true });
+    const wanted = body.widgetIds ? new Set(body.widgetIds) : undefined;
+    const widgets = (snapshot.widgets ?? []) as ReportWidget[];
     const data = await getDashboardData(
-      (snapshot.widgets ?? []) as ReportWidget[],
+      wanted ? widgets.filter(widget => wanted.has(widget.i)) : widgets,
       (body.filters ?? {}) as Record<string, unknown>,
       body.limit,
       body.widgetQueries,

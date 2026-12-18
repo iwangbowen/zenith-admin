@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 // eslint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type BodyOf, type InputOf, type QueryOf } from '@zenith/shared/core';
 import { reportCategoryContract, reportDashboardContract, reportDashboardOpsContract, reportExecutionContract, reportPublicContract, type ReportDatasetQueryOptions, type ReportWidget, type ReportWidgetDataResult } from '@zenith/shared/report';
 import { api, apiQueryOptions, useSaveMutation, contractKey, useApiMutation, useApiQuery } from '@/lib/contract-query';
@@ -315,36 +315,52 @@ export function useReportDashboardWidgetData(
   const queryClient = useQueryClient();
   const limit = options?.limit ?? 500;
   const mode = options?.mode ?? 'auto';
-  const body: DashboardDataBody = { filters: filterValues, limit, widgetQueries: options?.widgetQueries };
-  const input = { params: { id: dashboardId ?? 0 }, query: { mode }, body };
-  const dataQuery = useQuery({
-    ...apiQueryOptions(reportDashboardContract.data, input, {
-      enabled: !!dashboardId,
-      refetchInterval: buildStableJitter(options?.refetchInterval, `dashboard:${dashboardId ?? 'none'}:${mode}`),
-    }),
-    // H5 保留：一屏扇出数十个数据集的取数必须随筛选切换 / 卸载中止，需要按次透传 AbortSignal（requestOptions 是静态选项）
-    queryFn: ({ signal }) => api(reportDashboardContract.data, input, { silent: true, signal }),
-  });
+  const enabled = !!dashboardId && widgets.some(widget => widget.datasetId || widget.metricId);
+  const refetchInterval = buildStableJitter(options?.refetchInterval, `dashboard:${dashboardId ?? 'none'}:${mode}`);
+  const queryOptions = (body: DashboardDataBody) => {
+    const input = { params: { id: dashboardId ?? 0 }, query: { mode }, body };
+    return {
+      ...apiQueryOptions(reportDashboardContract.data, input, { enabled, refetchInterval }),
+      // 一屏扇出多个数据集，随筛选切换或卸载中止取数请求。
+      queryFn: ({ signal }: { signal: AbortSignal }) => api(reportDashboardContract.data, input, { silent: true, signal }),
+    };
+  };
+  const dataQuery = useQuery(queryOptions({ filters: filterValues, limit }));
+  const widgetQueries = options?.widgetQueries;
+  const overrides = useMemo(() => widgets.flatMap(widget => {
+    const query = widgetQueries?.[widget.i];
+    return query ? [{ id: widget.i, query }] : [];
+  }), [widgets, widgetQueries]);
+  const combineOverrides = useCallback((results: Array<Pick<typeof dataQuery, 'data' | 'error' | 'isFetching'>>) => {
+    return Object.fromEntries(results.map((result, index) => {
+      const id = overrides[index].id;
+      return [id, { item: result.data?.[id], error: result.error, loading: result.isFetching }];
+    }));
+  }, [overrides]);
+  const overrideResults = useQueries({ queries: overrides.map(({ id, query }) => queryOptions({
+    filters: filterValues, limit, widgetIds: [id], widgetQueries: { [id]: query },
+  })), combine: combineOverrides });
 
   const get = useCallback((widget: ReportWidget): DashboardWidgetDataState => {
     if (!widget.datasetId && !widget.metricId) return EMPTY_WIDGET_STATE;
-    const item = dataQuery.data?.[widget.i];
+    const override = overrideResults[widget.i];
+    const item = override ? override.item : dataQuery.data?.[widget.i];
+    const error = override ? override.error : dataQuery.error;
     return {
       data: item?.data ?? null,
-      loading: dataQuery.isFetching,
-      error: item?.error?.message ?? (dataQuery.error instanceof Error ? dataQuery.error.message : null),
+      loading: override ? override.loading : dataQuery.isFetching,
+      error: item?.error?.message ?? (error instanceof Error ? error.message : null),
     };
-  }, [dataQuery.data, dataQuery.error, dataQuery.isFetching]);
+  }, [dataQuery.data, dataQuery.error, dataQuery.isFetching, overrideResults]);
 
-  const widgetQueries = options?.widgetQueries;
   const refresh = useCallback(() => {
     void queryClient.refetchQueries({
-      queryKey: reportDashboardKeys.dashboardData(dashboardId, mode, { filters: filterValues, limit, widgetQueries }),
+      queryKey: reportDashboardKeys.dataOf(dashboardId),
       type: 'active',
     });
-  }, [dashboardId, filterValues, limit, mode, widgetQueries, queryClient]);
+  }, [dashboardId, queryClient]);
 
-  return { get, refresh, query: dataQuery };
+  return { get, refresh, query: dataQuery, isFetching: dataQuery.isFetching || Object.values(overrideResults).some(result => result.loading) };
 }
 
 // ─── 公开分享 ───────────────────────────────────────────────────────────────
