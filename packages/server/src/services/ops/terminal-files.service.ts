@@ -128,16 +128,13 @@ export async function openDownloadStream(
   filePath: string,
 ): Promise<{ stream: Readable; fileName: string }> {
   const resolved = path.resolve(filePath);
-  let stat;
-  try {
-    stat = await fs.stat(resolved);
-  } catch {
-    throw new HTTPException(404, { message: '文件不存在' });
-  }
+  const stat = await fs.stat(resolved).catch(rethrowFileReadError);
   if (stat.isDirectory()) {
     throw new HTTPException(400, { message: '不能下载目录' });
   }
-  return { stream: createReadStream(resolved), fileName: path.basename(resolved) };
+  // 先打开文件再返回响应，避免权限或占用错误在响应开始传输后才出现。
+  const file = await fs.open(resolved, 'r').catch(rethrowFileReadError);
+  return { stream: file.createReadStream(), fileName: path.basename(resolved) };
 }
 
 /**
@@ -214,6 +211,22 @@ async function pathExists(p: string): Promise<boolean> {
 function isErrno(err: unknown, ...codes: string[]): boolean {
   const code = (err as NodeJS.ErrnoException | undefined)?.code;
   return typeof code === 'string' && codes.includes(code);
+}
+
+function rethrowFileReadError(err: unknown): never {
+  if (isErrno(err, 'ENOENT', 'ENOTDIR')) {
+    throw new HTTPException(404, { message: '文件不存在或已移动' });
+  }
+  if (isErrno(err, 'EACCES', 'EPERM')) {
+    throw new HTTPException(403, { message: '服务器没有权限读取此文件，文件可能受系统保护。' });
+  }
+  if (isErrno(err, 'EBUSY')) {
+    throw new HTTPException(409, { message: '文件正在被系统或其他程序占用，请稍后重试。' });
+  }
+  if (isErrno(err, 'EISDIR')) {
+    throw new HTTPException(400, { message: '不能读取目录内容' });
+  }
+  throw err;
 }
 
 /**
@@ -325,15 +338,10 @@ export interface TerminalFileContent {
 export async function readTextFile(filePath: string): Promise<TerminalFileContent> {
   if (!filePath?.trim()) throw new HTTPException(400, { message: '缺少文件路径' });
   const resolved = path.resolve(filePath);
-  let stat;
-  try {
-    stat = await fs.stat(resolved);
-  } catch {
-    throw new HTTPException(404, { message: '文件不存在' });
-  }
+  const stat = await fs.stat(resolved).catch(rethrowFileReadError);
   if (stat.isDirectory()) throw new HTTPException(400, { message: '不能读取目录内容' });
   if (stat.size > MAX_EDIT_SIZE) throw new HTTPException(400, { message: '文件过大，无法在线编辑（上限 5MB）' });
-  const buffer = await fs.readFile(resolved);
+  const buffer = await fs.readFile(resolved).catch(rethrowFileReadError);
   if (isBinaryBuffer(buffer)) throw new HTTPException(400, { message: '二进制文件无法在线编辑' });
   return { path: resolved, content: buffer.toString('utf-8'), size: stat.size, etag: fileEtag(stat) };
 }

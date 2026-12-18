@@ -190,14 +190,8 @@
   inset: 0;
 }
 
-.terminal-editor-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.terminal-pane[data-kind='editor'] .terminal-editor-header {
   padding: 4px 84px 4px 8px;
-  border-bottom: 1px solid var(--semi-color-border);
-  flex-shrink: 0;
-  min-width: 0;
 }
 
 .terminal-pane[data-kind='editor'][data-closeable='true'] .terminal-editor-header {

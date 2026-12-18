@@ -33,6 +33,7 @@ import { attachmentDisposition } from '../../lib/content-disposition';
  * 权限：`system:terminal:execute`（与 Web 终端一致；终端本身即可访问整个文件系统）。
  */
 const terminalFilesRouter = new OpenAPIHono({ defaultHook: validationHook });
+const fileInUseResponse = { 409: { content: jsonContent(ErrorResponse), description: '文件正在使用中' } };
 
 const rootInfoRoute = defineContractRoute(terminalFileContract.rootInfo, {
   handler: async (c) => c.json(okBody(await getRootInfo()), 200),
@@ -43,7 +44,7 @@ const listRoute = defineContractRoute(terminalFileContract.list, {
 });
 
 const downloadRoute = defineContractRoute(terminalFileContract.download, {
-  responses: { 404: { content: jsonContent(ErrorResponse), description: '文件不存在' } },
+  responses: fileInUseResponse,
   handler: async (c) => {
     const { path: filePath } = c.req.valid('query');
     const { stream, fileName } = await openDownloadStream(filePath);
@@ -78,6 +79,7 @@ const shellsRoute = defineContractRoute(terminalFileContract.shells, {
 });
 
 const readContentRoute = defineContractRoute(terminalFileContract.content, {
+  responses: fileInUseResponse,
   handler: async (c) => c.json(okBody(await readTextFile(c.req.valid('query').path)), 200),
 });
 

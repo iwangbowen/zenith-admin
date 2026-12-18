@@ -1,0 +1,18 @@
+.terminal-editor-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--semi-color-border);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.terminal-editor-header__path {
+  flex: 1;
+  min-width: 0;
+}
+
+.terminal-editor-header > .semi-button {
+  flex-shrink: 0;
+}

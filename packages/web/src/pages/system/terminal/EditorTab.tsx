@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import Editor, { type OnMount } from '@/lib/monaco-editor';
-import { Button, Toast, Spin, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Toast, Spin, Typography } from '@douyinfe/semi-ui';
 import { Save } from 'lucide-react';
 import type { editor } from 'monaco-editor';
 import { request } from '@/utils/request';
@@ -9,6 +9,7 @@ import { useTerminalPreferences } from './useTerminalPreferences';
 import { resolveTheme, toMonacoTheme, monacoThemeName } from './themes';
 import { editableFileDownloadUrl, useFileContent, useSaveFileContent, type EditableFileRef } from '@/hooks/queries/terminal-files';
 import { monacoLanguageByExt } from '@/utils/monaco-language';
+import './editor-tab.css';
 
 interface EditorTabProps {
   readonly filePath: string;
@@ -220,7 +221,7 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div className="terminal-editor-header">
-        <Typography.Text size="small" type="tertiary" ellipsis={{ showTooltip: true }} style={{ flex: 1 }}>
+        <Typography.Text className="terminal-editor-header__path" size="small" type="tertiary" ellipsis={{ showTooltip: true }}>
           {fileRef.kind === 'sftp' ? `🌐 ${fileRef.displayPath}` : fileRef.displayPath}
           {dirty ? ' ●' : ''}
         </Typography.Text>
@@ -231,7 +232,7 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
             type="primary"
             icon={<Save size={13} />}
             loading={saveMutation.isPending}
-            disabled={!dirty}
+            disabled={!dirty || contentQuery.isLoadingError}
             onClick={() => void handleSave()}
           >
             保存
@@ -242,7 +243,11 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
         )}
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        {contentQuery.isFetching && content === null ? (
+        {contentQuery.isLoadingError ? (
+          <Empty title="无法读取文件" description={contentQuery.error.message} style={{ padding: 24 }}>
+            <Button size="small" onClick={() => void contentQuery.refetch()}>重试</Button>
+          </Empty>
+        ) : content === null ? (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Spin />
           </div>
@@ -251,7 +256,7 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
             height="100%"
             language={detectLanguage(fileRef.displayPath)}
             theme={themeName}
-            defaultValue={content ?? ''}
+            defaultValue={content}
             onChange={handleChange}
             onMount={handleMount}
             options={{

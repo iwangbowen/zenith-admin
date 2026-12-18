@@ -175,10 +175,12 @@ export interface EditableFileContent {
 }
 
 async function readEditableFile(ref: EditableFileRef): Promise<EditableFileContent> {
+  // 编辑器在面板内显示读取错误，避免弹出重复的全局提示。
+  const options = { silent: true };
   switch (ref.kind) {
-    case 'local': return api(terminalFileContract.content, { query: { path: ref.path } });
-    case 'sftp': return api(sshSftpContract.content, { params: { profileId: ref.profileId }, query: { path: ref.path } });
-    case 'docker': return api(dockerContract.containerFileContent, { params: { id: ref.containerId }, query: { path: ref.path } });
+    case 'local': return api(terminalFileContract.content, { query: { path: ref.path } }, options);
+    case 'sftp': return api(sshSftpContract.content, { params: { profileId: ref.profileId }, query: { path: ref.path } }, options);
+    case 'docker': return api(dockerContract.containerFileContent, { params: { id: ref.containerId }, query: { path: ref.path } }, options);
   }
 }
 

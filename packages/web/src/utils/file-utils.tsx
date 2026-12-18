@@ -363,6 +363,10 @@ export async function fetchProtectedFile(url: string): Promise<Blob> {
   } else {
     const authed = await request.fetchRaw(url, { silent: true });
     if (!authed) throw new Error('文件读取失败');
+    if (authed.status >= 400 && authed.status < 500 && authed.headers.get('content-type')?.includes('application/json')) {
+      const body = await authed.json().catch(() => null) as { message?: unknown } | null;
+      if (typeof body?.message === 'string' && body.message.trim()) throw new Error(body.message);
+    }
     response = authed;
   }
   if (!response.ok) {

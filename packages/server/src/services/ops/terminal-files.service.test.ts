@@ -5,6 +5,7 @@
  * 在真实临时目录上验证同名返回 400 且不覆盖已有内容。
  */
 import { promises as fs } from 'node:fs';
+import { text } from 'node:stream/consumers';
 import * as os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ import { HTTPException } from 'hono/http-exception';
 
 vi.mock('../../lib/settings', () => ({ getSettings: vi.fn(async () => ({ uploadMaxSizeMb: 10 })) }));
 
-import { copyEntry, createEntry, moveEntry, renameEntry } from './terminal-files.service';
+import { copyEntry, createEntry, moveEntry, openDownloadStream, readTextFile, renameEntry } from './terminal-files.service';
 
 let root = '';
 
@@ -21,6 +22,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -30,6 +32,34 @@ async function expect400(promise: Promise<unknown>, message: string) {
   expect((err as HTTPException).status).toBe(400);
   expect((err as HTTPException).message).toBe(message);
 }
+
+describe('读取本地文件', () => {
+  it.each([
+    ['EACCES', 403, '服务器没有权限读取此文件，文件可能受系统保护。'],
+    ['EPERM', 403, '服务器没有权限读取此文件，文件可能受系统保护。'],
+    ['EBUSY', 409, '文件正在被系统或其他程序占用，请稍后重试。'],
+    ['ENOENT', 404, '文件不存在或已移动'],
+  ] as const)('文件存在但读取返回 %s 时，编辑和预览均返回可解释的失败', async (code, status, message) => {
+    const file = path.join(root, 'note.txt');
+    await fs.writeFile(file, 'example');
+    const error = Object.assign(new Error('OS file read failure'), { code });
+    vi.spyOn(fs, 'readFile').mockRejectedValueOnce(error);
+    vi.spyOn(fs, 'open').mockRejectedValueOnce(error);
+
+    await expect(readTextFile(file)).rejects.toMatchObject({ status, message });
+    await expect(openDownloadStream(file)).rejects.toMatchObject({ status, message });
+  });
+
+  it('可读文件仍支持文本读取和流式预览', async () => {
+    const file = path.join(root, 'note.txt');
+    await fs.writeFile(file, 'example');
+
+    await expect(readTextFile(file)).resolves.toMatchObject({ content: 'example', size: 7 });
+    const { fileName, stream } = await openDownloadStream(file);
+    expect(fileName).toBe('note.txt');
+    await expect(text(stream)).resolves.toBe('example');
+  });
+});
 
 describe('createEntry', () => {
   it('新建文件 / 目录会补齐父目录；同名再建返回 400 且不覆盖内容', async () => {
