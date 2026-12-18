@@ -1,7 +1,7 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
+import { lazy, useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { Button, Select, Space, Form, Toast, Tag, Tree, Highlight } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ChevronsUpDown, ChevronsDownUp, Building2, KeyRound } from 'lucide-react';
@@ -25,14 +25,8 @@ import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import './UsersPage.css';
 import { createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../utils/table-columns';
-import { UserMenuPermissionModal } from './UserMenuPermissionModal';
 import { UserFormFields } from './UserFormFields';
 import { EMPTY_DEPARTMENTS, EMPTY_POSITIONS, EMPTY_ROLES, EMPTY_USERS, isAdminUser, isPlatformSuperUser, protectedSuperRoleId } from './user-helpers';
-import { UserDataScopeModal } from './UserDataScopeModal';
-import { UserAvatarModal } from './UserAvatarModal';
-import { UserPreferencesModal } from './UserPreferencesModal';
-import { UserLogsSheet } from './UserLogsSheet';
-import { UserDetailModal } from './UserDetailModal';
 import ExportButton from '@/components/ExportButton';
 import ImportButton from '@/components/ImportButton';
 import { useAllRoles } from '@/hooks/queries/roles';
@@ -68,8 +62,15 @@ import { abortSubmit } from '@/lib/abort-submit';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { EditFormModal } from '@/components/EditFormModal';
 import { useStartImpersonation } from '@/hooks/queries/impersonation';
-import { ImpersonateModal } from './ImpersonateModal';
 import { DEFAULT_IMPERSONATE_VALUES, type ImpersonateFormValues } from './impersonate-form';
+
+const UserMenuPermissionModal = lazy(() => import('./UserMenuPermissionModal').then(({ UserMenuPermissionModal }) => ({ default: UserMenuPermissionModal })));
+const UserDataScopeModal = lazy(() => import('./UserDataScopeModal').then(({ UserDataScopeModal }) => ({ default: UserDataScopeModal })));
+const UserAvatarModal = lazy(() => import('./UserAvatarModal').then(({ UserAvatarModal }) => ({ default: UserAvatarModal })));
+const UserPreferencesModal = lazy(() => import('./UserPreferencesModal').then(({ UserPreferencesModal }) => ({ default: UserPreferencesModal })));
+const UserLogsSheet = lazy(() => import('./UserLogsSheet'));
+const UserDetailModal = lazy(() => import('./UserDetailModal').then(({ UserDetailModal }) => ({ default: UserDetailModal })));
+const ImpersonateModal = lazy(() => import('./ImpersonateModal').then(({ ImpersonateModal }) => ({ default: ImpersonateModal })));
 
 interface SearchParams {
   keyword: string;
@@ -145,14 +146,14 @@ export default function UsersPage() {
   const { options: genderOptions } = useDictItems('user_gender');
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
   const [deptTreeExpandedKeys, setDeptTreeExpandedKeys] = useState<string[]>([]);
+  const [roleFilterOpened, setRoleFilterOpened] = useState(false);
+  const [positionFilterOpened, setPositionFilterOpened] = useState(false);
+  const openRoleFilter = useCallback((visible: boolean) => { if (visible) setRoleFilterOpened(true); }, []);
+  const openPositionFilter = useCallback((visible: boolean) => { if (visible) setPositionFilterOpened(true); }, []);
 
-  const allRolesQuery = useAllRoles({ enabled: canListRoles });
   const allDepartmentsQuery = useFlatDepartments({ enabled: canListDepartments });
-  const allPositionsQuery = useAllPositions({ enabled: canListPositions });
   const mySettingsQuery = useMySettings();
-  const allRoles = allRolesQuery.data ?? EMPTY_ROLES;
   const allDepartments = allDepartmentsQuery.data ?? EMPTY_DEPARTMENTS;
-  const allPositions = allPositionsQuery.data ?? EMPTY_POSITIONS;
   const passwordPolicy: PasswordPolicy | null = mySettingsQuery.data?.identitySecurity.password ?? null;
 
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
@@ -249,6 +250,10 @@ export default function UsersPage() {
     },
     labelWidth: 72,
   });
+  const allRolesQuery = useAllRoles({ enabled: canListRoles && (roleFilterOpened || draftParams.roleId !== undefined || roleAssignVisible || (modal.visible && canAssignRoles)) });
+  const allPositionsQuery = useAllPositions({ enabled: canListPositions && (positionFilterOpened || draftParams.positionId !== undefined || (modal.visible && canEditOrganization)) });
+  const allRoles = allRolesQuery.data ?? EMPTY_ROLES;
+  const allPositions = allPositionsQuery.data ?? EMPTY_POSITIONS;
   const editingUser = modal.editing;
   const sensitiveFields = useSensitiveFormFields<User>({ entity: 'User', fields: ['email', 'phone'], record: editingUser });
   sensitiveFieldsRef.current = sensitiveFields;
@@ -390,6 +395,7 @@ export default function UsersPage() {
     () => allPositions.map((item) => ({ value: item.id, label: item.name })),
     [allPositions]
   );
+  const roleOptionList = useMemo(() => allRoles.map((role) => ({ value: role.id, label: role.name })), [allRoles]);
 
   const openCreate = modal.openCreate;
   const openEdit = modal.openEdit;
@@ -736,10 +742,12 @@ export default function UsersPage() {
             <KeywordInput placeholder="搜索邮箱" {...bindKeyword('email')} width={180} />
             {canListPositions && <FilterSelect
               placeholder="全部岗位"
-              items={allPositions.map((position) => ({ value: position.id, label: position.name }))}
+              items={positionOptionList}
               {...bind('positionId')}
               width={140}
               filter
+              loading={allPositionsQuery.isFetching}
+              onDropdownVisibleChange={openPositionFilter}
             />}
             <StatusSelect
               items={statusItems}
@@ -747,11 +755,12 @@ export default function UsersPage() {
             />
             {canListRoles && <FilterSelect
               placeholder="全部角色"
-              items={allRoles.map((role) => ({ value: role.id, label: role.name }))}
+              items={roleOptionList}
               {...bind('roleId')}
               width={160}
               filter
               loading={allRolesQuery.isFetching}
+              onDropdownVisibleChange={openRoleFilter}
             />}
             <FilterSelect
               placeholder="在线状态"
@@ -811,7 +820,9 @@ export default function UsersPage() {
       />
 
       {detailUser && (
-        <UserDetailModal userId={detailUser.id} visible={detailVisible} onClose={() => setDetailVisible(false)} />
+        <Suspense fallback={null}>
+          <UserDetailModal userId={detailUser.id} visible={detailVisible} onClose={() => setDetailVisible(false)} />
+        </Suspense>
       )}
 
       <EditFormModal modal={modal} okButtonProps={{ disabled: modal.detailLoading }} width={660}>
@@ -838,7 +849,7 @@ export default function UsersPage() {
         />
       </EditFormModal>
 
-      <ImpersonateModal modal={impersonateModal} />
+      {impersonateModal.visible && <Suspense fallback={null}><ImpersonateModal modal={impersonateModal} /></Suspense>}
 
       {/* 批量修改密码 */}
       <AppModal
@@ -887,72 +898,61 @@ export default function UsersPage() {
         </Form>
       </AppModal>
 
-      {/* 管理头像 */}
-      {avatarUser && (
-        <UserAvatarModal
-          visible={avatarModalVisible}
-          user={avatarUser}
-          onClose={() => setAvatarModalVisible(false)}
-          onUpdated={(updated) => {
-            void listQuery.refetch();
-            setAvatarUser(updated);
-            updateUser(updated);
-          }}
-        />
-      )}
-
-      {/* 偏好设置 */}
-      {preferencesUser && (
-        <UserPreferencesModal
-          userId={preferencesUser.id}
-          userName={`${preferencesUser.nickname || preferencesUser.username}（${preferencesUser.username}）`}
-          visible={preferencesVisible}
-          onClose={() => setPreferencesVisible(false)}
-        />
-      )}
-
-      {/* 登录与操作记录 */}
-      {logsUser && (
-        <UserLogsSheet
-          visible={logsVisible}
-          userId={logsUser.id}
-          userName={`${logsUser.nickname || logsUser.username}（${logsUser.username}）`}
-          canViewLoginLogs={canViewLoginLogs}
-          canViewOperationLogs={canViewOperationLogs}
-          onClose={() => setLogsVisible(false)}
-        />
-      )}
-
-      {/* 关联信息（原列表列，移入更多菜单） */}
-      {relationUser && (
-        <Suspense fallback={null}>
+      <Suspense fallback={null}>
+        {avatarUser && (
+          <UserAvatarModal
+            visible={avatarModalVisible}
+            user={avatarUser}
+            onClose={() => setAvatarModalVisible(false)}
+            onUpdated={(updated) => {
+              void listQuery.refetch();
+              setAvatarUser(updated);
+              updateUser(updated);
+            }}
+          />
+        )}
+        {preferencesUser && (
+          <UserPreferencesModal
+            userId={preferencesUser.id}
+            userName={`${preferencesUser.nickname || preferencesUser.username}（${preferencesUser.username}）`}
+            visible={preferencesVisible}
+            onClose={() => setPreferencesVisible(false)}
+          />
+        )}
+        {logsUser && (
+          <UserLogsSheet
+            visible={logsVisible}
+            userId={logsUser.id}
+            userName={`${logsUser.nickname || logsUser.username}（${logsUser.username}）`}
+            canViewLoginLogs={canViewLoginLogs}
+            canViewOperationLogs={canViewOperationLogs}
+            onClose={() => setLogsVisible(false)}
+          />
+        )}
+        {relationUser && (
           <EntityContextSheet
             entityRef={{ type: 'identity.user', key: String(relationUser.id) }}
             onClose={() => setRelationUser(null)}
           />
-        </Suspense>
-      )}
-
-      {/* 用户菜单权限 */}
-      {menuPermUser && (
-        <UserMenuPermissionModal
-          userId={menuPermUser.id}
-          userName={menuPermUser.nickname || menuPermUser.username}
-          visible={menuPermVisible}
-          onClose={() => setMenuPermVisible(false)}
-        />
-      )}
-
-      {/* 用户数据权限 */}
-      {dataPermUser && (
-        <UserDataScopeModal
-          userId={dataPermUser.id}
-          userName={dataPermUser.nickname || dataPermUser.username}
-          visible={dataPermVisible}
-          deptTree={allDepartments}
-          onClose={() => setDataPermVisible(false)}
-        />
-      )}
+        )}
+        {menuPermUser && (
+          <UserMenuPermissionModal
+            userId={menuPermUser.id}
+            userName={menuPermUser.nickname || menuPermUser.username}
+            visible={menuPermVisible}
+            onClose={() => setMenuPermVisible(false)}
+          />
+        )}
+        {dataPermUser && (
+          <UserDataScopeModal
+            userId={dataPermUser.id}
+            userName={dataPermUser.nickname || dataPermUser.username}
+            visible={dataPermVisible}
+            deptTree={allDepartments}
+            onClose={() => setDataPermVisible(false)}
+          />
+        )}
+      </Suspense>
 
       {/* 分配角色 */}
       <AppModal

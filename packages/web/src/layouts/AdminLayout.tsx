@@ -24,7 +24,6 @@ import { useMarkAllInboxMessagesRead } from '@/hooks/queries/inbox';
 import { config } from '@/config';
 import NProgress from '@/components/NProgress';
 import Watermark from '@/components/Watermark';
-import { FeedbackWidget } from '@/components/FeedbackWidget';
 import { clearEntityRelationNavigation, useEntityRelationNavigationSession } from '@/lib/entity-relation-navigation';
 // 重依赖懒加载：快捷聊天（Semi Chat 组件树）、音视频通话、聊天通知、锁屏（lunar 农历 ~300KB）均不进首屏 chunk
 const QuickChatButton = lazy(() => import('@/components/QuickChatButton'));
@@ -35,6 +34,8 @@ const LockScreen = lazy(() => import('@/components/LockScreen').then((m) => ({ d
 const AnnouncementDetailModal = lazy(() => import('@/components/AnnouncementDetailModal'));
 // 偏好抽屉正文（ColorPicker / Radio / Select 等仅此处使用）首次打开时才下载
 const PreferencesSheetBody = lazy(() => import('./admin/PreferencesSheetBody'));
+const FeedbackWidget = lazy(() => import('@/components/FeedbackWidget').then(({ FeedbackWidget }) => ({ default: FeedbackWidget })));
+const ShortcutsModal = lazy(() => import('./admin/ShortcutsModal').then(({ ShortcutsModal }) => ({ default: ShortcutsModal })));
 import TaskTray from '@/components/TaskTray';
 import { KeywordInput } from '@/components/search-filters';
 import { TabSwitcher } from './TabSwitcher';
@@ -82,7 +83,6 @@ import { useLayoutOverlays } from './admin/useLayoutOverlays';
 import { useLockPasswordModal } from './admin/useLockPasswordModal';
 import { useTabInteractions } from './admin/useTabInteractions';
 const EntityRelationBackButton = lazy(() => import('@/components/entity-relations/EntityRelationBackButton'));
-import { ShortcutsModal } from './admin/ShortcutsModal';
 import { ImportPreferencesModal, LockPasswordModal, MessageDetailModal } from './admin/LayoutModals';
 import './admin-styles/01-shell.css';
 import './admin-styles/02-sidebar.css';
@@ -999,7 +999,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
           </AppSideSheet>
 
           {/* ─── 快捷键 Modal ─── */}
-          <ShortcutsModal shortcutsVisible={shortcutsVisible} setShortcutsVisible={setShortcutsVisible} />
+          {shortcutsVisible !== undefined && <Suspense fallback={null}><ShortcutsModal shortcutsVisible={shortcutsVisible} setShortcutsVisible={setShortcutsVisible} /></Suspense>}
 
           {/* ─── 导入偏好 Modal ─── */}
           <ImportPreferencesModal
@@ -1045,8 +1045,8 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       )}
 
       {/* ===== 意见反馈弹层 ===== */}
-      {feedbackEntryEnabled && (
-        <FeedbackWidget visible={feedbackVisible} onClose={() => setFeedbackVisible(false)} />
+      {feedbackEntryEnabled && feedbackVisible !== undefined && (
+        <Suspense fallback={null}><FeedbackWidget visible={feedbackVisible} onClose={() => setFeedbackVisible(false)} /></Suspense>
       )}
 
       {/* ===== 音视频通话全局宿主 ===== */}
