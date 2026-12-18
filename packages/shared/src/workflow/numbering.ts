@@ -96,13 +96,24 @@ export function resolveWorkflowNumberingParameters(mapping: Readonly<Record<stri
 
 /** Serial controls display instance metadata; client/default values never become submitted data. */
 export function stripWorkflowSerialNumberValues(fields: readonly WorkflowFormField[], values: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const clean = { ...values };
+  return { ...stripSerialValues(fields, values) };
+}
+
+function stripSerialValues(fields: readonly WorkflowFormField[], values: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  let clean: Record<string, unknown> | undefined;
   for (const field of flattenWorkflowValueFields(fields)) {
-    if (field.type === 'serialNumber') delete clean[field.key];
-    if (field.type === 'detail' && Array.isArray(clean[field.key])) {
-      clean[field.key] = (clean[field.key] as unknown[]).map(row => row && typeof row === 'object' && !Array.isArray(row)
-        ? stripWorkflowSerialNumberValues(field.children ?? [], row as Record<string, unknown>) : row);
+    if (field.type === 'serialNumber' && Object.hasOwn(values, field.key)) {
+      clean ??= { ...values };
+      delete clean[field.key];
+    }
+    const rows = values[field.key];
+    if (field.type !== 'detail' || !Array.isArray(rows)) continue;
+    const stripped = rows.map(row => row && typeof row === 'object' && !Array.isArray(row)
+      ? stripSerialValues(field.children ?? [], row as Record<string, unknown>) : row);
+    if (stripped.some((row, index) => row !== rows[index])) {
+      clean ??= { ...values };
+      clean[field.key] = stripped;
     }
   }
-  return clean;
+  return clean ?? values;
 }

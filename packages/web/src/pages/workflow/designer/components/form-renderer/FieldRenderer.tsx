@@ -3,13 +3,13 @@ import { FormPasswordInput } from '@/components/PasswordInput';
  * 单个字段的渲染分派：按字段类型映射到 Semi Form 字段或自定义控件，叠加条件必填 / 只读、
  * 字段级标签覆盖与帮助文案；布局容器（row / group / tabs / steps）交给 layout-fields 递归。
  */
-import { useContext } from 'react';
+import { memo, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import DOMPurify from 'dompurify';
 import { Divider, Form, Select, Typography } from '@douyinfe/semi-ui';
-import type { WorkflowFormField } from '@zenith/shared/workflow';
+import { collectWorkflowRuleConditions, type WorkflowFormField } from '@zenith/shared/workflow';
 import type { SignatureSnapshot } from '@zenith/shared/core';
 import { formFieldDisplayLabel, formLabelWidth, toDateFnsToken, dateFormatHasTime, dateFormatHasDay } from '../../form-types';
 import { rmbUpper } from '@/utils/rmb';
@@ -32,8 +32,30 @@ import { ReadOnlyFieldValue } from './ReadOnlyFieldValue';
 import { ReadOnlyDetailTable } from './ReadOnlyDetailTable';
 import { GroupLayout, RowLayout, StepsLayout, TabsLayout, type RenderField } from './layout-fields';
 
-export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFormField; readOnly?: boolean }>) {
+interface FieldRendererProps {
+  field: WorkflowFormField;
+  readOnly?: boolean;
+}
+
+export function FieldRenderer({ field, readOnly }: Readonly<FieldRendererProps>) {
   const values = useContext(ValuesContext);
+  const dependencies = useMemo(() => {
+    if (field.validationFormula?.trim()) return undefined;
+    const keys = new Set([field.key]);
+    if (field.optionsFrom) keys.add(field.optionsFrom.sourceKey);
+    for (const rule of field.compareRules ?? []) keys.add(rule.field);
+    for (const rules of [field.requiredRules, field.readOnlyRules]) {
+      for (const condition of collectWorkflowRuleConditions(rules)) keys.add(condition.field);
+    }
+    return [...keys];
+  }, [field]);
+  return <FieldControl field={field} readOnly={readOnly} values={values} dependencies={dependencies} />;
+}
+
+const FieldControl = memo(function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps & {
+  values: Record<string, unknown>;
+  dependencies: readonly string[] | undefined;
+}>) {
   const signatureMode = useContext(SignatureModeContext);
   const readOnlyAsText = useContext(ReadOnlyTextContext);
   const instanceSerialNo = useContext(InstanceSerialNoContext);
@@ -659,4 +681,5 @@ export function FieldRenderer({ field, readOnly }: Readonly<{ field: WorkflowFor
         />
       );
   }
-}
+}, (previous, next) => previous.field === next.field && previous.readOnly === next.readOnly
+  && (previous.values === next.values || next.dependencies?.every(key => Object.is(previous.values[key], next.values[key])) === true));

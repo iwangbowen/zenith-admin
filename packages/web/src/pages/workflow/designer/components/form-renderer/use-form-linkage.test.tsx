@@ -35,4 +35,43 @@ describe('form linkage initialization and submitted snapshots', () => {
     expect(snapshot).toEqual({ amount: 80, total: 123 });
     expect(setValue).not.toHaveBeenCalled();
   });
+
+  it('writes each changed formula once when the form synchronously echoes writes', () => {
+    const all: WorkflowFormField[] = [...fields, { key: 'third', type: 'formula', label: '三倍', formula: '{amount} * 3' }];
+    const onValueChange = vi.fn();
+    const setValue = vi.fn<(key: string, value: unknown) => void>();
+    const { result } = renderHook(() => useFormLinkage({ fields: all, all,
+      formApiRef: { current: { setValue } as unknown as FormApi }, onValueChange,
+    }));
+    let raw: Record<string, unknown> = { amount: 90, total: 200, third: 300 };
+    setValue.mockImplementation((key, value) => {
+      raw = { ...raw, [key]: value };
+      result.current.handleValueChange(raw);
+    });
+
+    act(() => result.current.handleValueChange(raw));
+
+    expect(setValue.mock.calls).toEqual([['total', 180], ['third', 270]]);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith({ amount: 90, total: 180, third: 270 });
+  });
+
+  it('preserves the identity of rows without serial values during linkage', () => {
+    const all: WorkflowFormField[] = [{ key: 'lines', type: 'detail', label: '明细', children: [
+      { key: 'serial', type: 'serialNumber', label: '编号' },
+      { key: 'amount', type: 'amount', label: '金额' },
+    ] }];
+    const setValue = vi.fn();
+    const { result } = renderHook(() => useFormLinkage({ fields: all, all,
+      formApiRef: { current: { setValue } as unknown as FormApi },
+    }));
+
+    const lines = [{ amount: 10 }];
+    act(() => result.current.handleValueChange({ lines }));
+    expect(setValue).not.toHaveBeenCalled();
+    expect(result.current.valuesState.lines).toBe(lines);
+    const linesWithSerial = [{ amount: 10, serial: 'SERIAL' }];
+    act(() => result.current.handleValueChange({ lines: linesWithSerial }));
+    expect(setValue).toHaveBeenCalledExactlyOnceWith('lines', lines);
+    expect(linesWithSerial[0].serial).toBe('SERIAL');
+  });
 });

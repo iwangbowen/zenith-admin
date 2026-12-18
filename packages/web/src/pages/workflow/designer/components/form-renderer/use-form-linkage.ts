@@ -47,6 +47,7 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
 
   const valuesRef = useRef<Values>(enrichedInitValues ?? {});
   const [valuesState, setValuesState] = useState<Values>(enrichedInitValues ?? {});
+  const applyingDerivedValues = useRef(false);
 
   const cascadeFields = useMemo(() => all.filter(f => f.optionsFrom), [all]);
   const autoFillFields = useMemo(() => all.filter(f => f.autoFill && f.autoFill.targets.length > 0), [all]);
@@ -109,17 +110,21 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
   };
 
   const handleValueChange = (raw: Values) => {
-    // Semi Form 每次回调传入同一个内部可变对象：必须浅拷贝快照，
-    // 否则第一次 setState 之后 state 与 next 恒等（Object.is），
-    // React 跳过重渲染，第二次值变更起显隐/条件必填联动全部失效。
+    // Semi Form synchronously calls onValueChange for each programmatic write.
+    if (applyingDerivedValues.current) return;
     const prev = valuesRef.current;
-    const next = stripWorkflowSerialNumberValues(fields, readOnly ? raw : computeDerivedValues({ ...raw }));
+    const next = stripWorkflowSerialNumberValues(fields, readOnly ? raw : computeDerivedValues(raw));
     valuesRef.current = next;
     setValuesState(next);
     const api = formApiRef.current;
     if (api && !readOnly) {
-      for (const [key, value] of Object.entries(next)) {
-        if (!Object.is(raw[key], value)) api.setValue(key, value);
+      applyingDerivedValues.current = true;
+      try {
+        for (const [key, value] of Object.entries(next)) {
+          if (!Object.is(raw[key], value)) api.setValue(key, value);
+        }
+      } finally {
+        applyingDerivedValues.current = false;
       }
       syncCascadeFields(api, cascadeFields, next);
       syncAutoFillFields(api, next, prev);
