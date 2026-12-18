@@ -2,19 +2,20 @@
  * 统一导入任务 handler（taskType 'data-import'）。
  *
  * 流程：文件中心取件 → 表头校验 → contextSchema/prepare → 逐行 parseRow[/insertRow] →
- * 行级 reportItems + 每 10 行进度/checkpoint（断点续跑）→ finalize →
+ * 行级明细与游标按批持久化；正式导入的行结果随业务写入提交 → finalize →
  * 存在失败行时生成「错误行文件」（原数据 + 错误原因列）存入文件中心供修正回导。
  *
  * dryRun 预检模式：仅逐行校验不落库，输出同款行级报告与错误文件。
  */
 import { registerTaskHandler, TaskNonRetryableError } from '../task-center';
+import type { TaskItemReport } from '../task-center/types';
 import { HTTPException } from 'hono/http-exception';
 import { getPgErrorCode, isPgUniqueViolation } from '../db-errors';
 import { readGeneratedManagedFile, saveGeneratedManagedFile } from '../../services/files/files.service';
 import { releaseManagedFiles, retainManagedFiles } from '../../services/files/file-gc.service';
-import { withDbExecutor } from '../../db';
+import { db, withDbExecutor } from '../../db';
 import { and, eq } from 'drizzle-orm';
-import { asyncTasks, type AsyncTaskRow } from '../../db/schema';
+import { asyncTaskItems, asyncTasks, type AsyncTaskRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
 import { currentUser } from '../context';
 import { getImportDefinition } from './registry';
@@ -29,6 +30,8 @@ interface FailedRow {
   error: string;
 }
 
+const IMPORT_REPORT_BATCH_SIZE = 128;
+
 function retainedErrorFileIds(task: Pick<AsyncTaskRow, 'checkpoint' | 'result'>): string[] {
   const checkpointIds = Array.isArray(task.checkpoint?.managedErrorFileIds)
     ? task.checkpoint.managedErrorFileIds.filter((id): id is string => typeof id === 'string')
@@ -41,14 +44,22 @@ async function releaseErrorFiles(tx: DbTransaction, task: Pick<AsyncTaskRow, 'ch
   await releaseManagedFiles(tx, retainedErrorFileIds(task));
 }
 
-function checkpointFailedRows(value: unknown): FailedRow[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap(item => {
-    if (!item || typeof item !== 'object') return [];
-    const row = item as Partial<FailedRow>;
-    if (typeof row.rowNum !== 'number' || typeof row.error !== 'string' || !row.cells || typeof row.cells !== 'object') return [];
-    return [{ rowNum: row.rowNum, cells: row.cells as Record<string, string>, error: row.error }];
-  });
+async function restoreImportRows(taskId: number, rows: ParsedImportRow[], processed: number) {
+  const seenKeys = new Set<string>();
+  const failedRows: FailedRow[] = [];
+  if (processed === 0) return { seenKeys, failedRows };
+
+  const saved = await db.select({ key: asyncTaskItems.itemKey, status: asyncTaskItems.status,
+    message: asyncTaskItems.message, data: asyncTaskItems.data }).from(asyncTaskItems).where(eq(asyncTaskItems.taskId, taskId));
+  const byKey = new Map(saved.map(item => [item.key, item]));
+  for (const row of rows.slice(0, processed)) {
+    const item = byKey.get(`row-${row.rowNum}`);
+    if (item?.status === 'failed') failedRows.push({ ...row, error: item.message ?? '行校验失败' });
+    if (item?.status === 'success' && Array.isArray(item.data?.importDuplicateKeys)) {
+      for (const key of item.data.importDuplicateKeys) if (typeof key === 'string') seenKeys.add(key);
+    }
+  }
+  return { seenKeys, failedRows };
 }
 
 function isRowWriteRejection(error: unknown): boolean {
@@ -94,6 +105,7 @@ export function registerImportTaskHandler(): void {
       taskType: preview ? IMPORT_PREVIEW_TASK_TYPE : IMPORT_TASK_TYPE,
       title: preview ? '导入预检' : '数据导入',
       module: '导入中心',
+      lane: 'batch',
       allowConcurrent: preview,
       maxAttempts: 1,
       async run(ctx) {
@@ -129,8 +141,19 @@ export function registerImportTaskHandler(): void {
         let succeeded = Number(ctx.checkpoint?.succeeded ?? 0);
         let failed = Number(ctx.checkpoint?.failed ?? 0);
         let skippedCount = Number(ctx.checkpoint?.skipped ?? 0);
-        const failedRows: FailedRow[] = checkpointFailedRows(ctx.checkpoint?.failedRows);
-        const seenKeys = new Set<string>(Array.isArray(ctx.checkpoint?.seenKeys) ? ctx.checkpoint.seenKeys.filter((key): key is string => typeof key === 'string') : []);
+        const { failedRows, seenKeys } = await restoreImportRows(ctx.taskId, rows, processed);
+        const managedErrorFileIds = Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [];
+        const pending: TaskItemReport[] = [];
+        const persistRows = async (tx: DbTransaction, items: TaskItemReport[], cursor: number, successCount: number) => {
+          await ctx.reportItems(items);
+          await tx.update(asyncTasks).set({
+            processedCount: cursor,
+            failedCount: failed,
+            totalCount: rows.length,
+            checkpoint: { processed: cursor, succeeded: successCount, failed, skipped: skippedCount, managedErrorFileIds },
+            heartbeatAt: new Date(),
+          }).where(and(eq(asyncTasks.id, ctx.taskId), eq(asyncTasks.dispatchToken, ctx.dispatchToken), eq(asyncTasks.status, 'running')));
+        };
 
         const parseConcurrency = Math.min(Math.max(1, Math.trunc(def.parseConcurrency ?? 1)), 8);
         let index = processed;
@@ -163,31 +186,25 @@ export function registerImportTaskHandler(): void {
                 }
               }
               if (!skipped) {
-                writing = true;
-                const nextProcessed = i + 1;
-                const nextSucceeded = succeeded + 1;
-                const nextKeys = new Set([...seenKeys, ...duplicateKeys]);
-                await ctx.transaction(tx => withDbExecutor(tx, async () => {
-                  if (!dryRun) await def.insertRow(row, prepared);
-                  await ctx.reportItems([{
-                    key: `row-${rowNum}`,
-                    label: (def.rowLabel?.(row) ?? fallbackLabel).slice(0, 100),
-                    status: 'success',
-                    message: dryRun ? '校验通过' : null,
-                  }]);
-                  await tx.update(asyncTasks).set({
-                    processedCount: nextProcessed,
-                    failedCount: failed,
-                    totalCount: rows.length,
-                    checkpoint: { processed: nextProcessed, succeeded: nextSucceeded, failed, skipped: skippedCount, seenKeys: [...nextKeys], failedRows, managedErrorFileIds: Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [] },
-                    heartbeatAt: new Date(),
-                  }).where(and(eq(asyncTasks.id, ctx.taskId), eq(asyncTasks.dispatchToken, ctx.dispatchToken), eq(asyncTasks.status, 'running')));
-                }));
-                succeeded = nextSucceeded;
-                processed = nextProcessed;
+                const report: TaskItemReport = {
+                  key: `row-${rowNum}`, label: (def.rowLabel?.(row) ?? fallbackLabel).slice(0, 100),
+                  status: 'success', message: dryRun ? '校验通过' : null,
+                  ...(duplicateKeys.length ? { data: { importDuplicateKeys: duplicateKeys } } : {}),
+                };
+                if (dryRun) {
+                  pending.push(report);
+                } else {
+                  writing = true;
+                  await ctx.transaction(tx => withDbExecutor(tx, async () => {
+                    await def.insertRow(row, prepared);
+                    await persistRows(tx, [...pending, report], i + 1, succeeded + 1);
+                  }));
+                  pending.length = 0;
+                }
+                succeeded += 1;
                 duplicateKeys.forEach(key => seenKeys.add(key));
               } else {
-                await ctx.reportItems([{ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: '与文件内前序记录重复，已跳过' }]);
+                pending.push({ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: '与文件内前序记录重复，已跳过' });
                 skippedCount += 1;
               }
             } catch (err) {
@@ -196,27 +213,30 @@ export function registerImportTaskHandler(): void {
               if (writing && !isRowWriteRejection(err)) throw err;
               const message = (err instanceof Error ? err.message : `${modeNote}失败`).slice(0, 200);
               if (duplicateMode === 'skip' && (isPgUniqueViolation(err) || /重复|已存在|已占用|已被占用/u.test(message))) {
-                await ctx.reportItems([{ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: `重复记录，已跳过：${message}` }]);
+                pending.push({ key: `row-${rowNum}`, label: fallbackLabel.slice(0, 100), status: 'skipped', message: `重复记录，已跳过：${message}` });
                 skippedCount += 1;
               } else {
                 failed += 1;
                 failedRows.push({ rowNum, cells, error: message });
-                await ctx.reportItems([{
+                pending.push({
                   key: `row-${rowNum}`,
                   label: fallbackLabel.slice(0, 100),
                   status: 'failed',
                   message,
-                }]);
+                });
               }
             }
             processed = i + 1;
-            if (processed % 10 === 0 || processed === rows.length) {
+            if (processed % IMPORT_REPORT_BATCH_SIZE === 0 || processed === rows.length) {
+              if (pending.length > 0) {
+                const batch = pending.splice(0);
+                await ctx.transaction(tx => withDbExecutor(tx, () => persistRows(tx, batch, processed, succeeded)));
+              }
               const { cancelRequested } = await ctx.progress({
                 processed,
                 failed,
                 total: rows.length,
                 note: `${modeNote}：成功 ${succeeded} / 失败 ${failed} / 跳过 ${skippedCount}（共 ${rows.length} 行）`,
-                checkpoint: { processed, succeeded, failed, skipped: skippedCount, seenKeys: [...seenKeys], failedRows, managedErrorFileIds: Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [] },
               });
               if (cancelRequested) return { processed, succeeded, failed, cancelled: true };
             }

@@ -7,6 +7,7 @@ import { and, desc, eq, exists, gte, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import dayjs from 'dayjs';
 import { ASYNC_TASK_TERMINAL_STATUSES, asyncTaskContract, type AsyncTaskStats } from '@zenith/shared/tasks';
+import { IMPORT_PREVIEW_TASK_TYPE, IMPORT_TASK_TYPE } from '../../lib/import-center/types';
 import { db } from '../../db';
 import { asyncTaskItems, asyncTasks, users } from '../../db/schema';
 import { buildWhere, keywordCondition } from '../../lib/where-helpers';
@@ -141,7 +142,7 @@ export async function updateAsyncTaskTypePolicy(taskType: string, input: UpdateT
 
 /** 任务项明细分页（创建者本人或管理员可见） */
 export async function listAsyncTaskItems(taskId: number, query: QueryOutputOf<typeof asyncTaskContract.items>) {
-  const { scope } = await ensureTaskAccessible(taskId, 'read');
+  const { task, scope } = await ensureTaskAccessible(taskId, 'read');
   const { page, pageSize } = query;
   const where = buildWhere(
     eq(asyncTaskItems.taskId, taskId),
@@ -155,7 +156,10 @@ export async function listAsyncTaskItems(taskId: number, query: QueryOutputOf<ty
     table: asyncTaskItems,
     where,
     orderBy: [desc(asyncTaskItems.id)],
-        map: mapAsyncTaskItem,
+    // Import rows persist the private duplicate-key journal in item data.
+    map: task.taskType === IMPORT_TASK_TYPE || task.taskType === IMPORT_PREVIEW_TASK_TYPE
+      ? row => mapAsyncTaskItem({ ...row, data: null })
+      : mapAsyncTaskItem,
   });
 }
 

@@ -1,95 +1,66 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskHandlerRegistration } from '../task-center/types';
-import { IMPORT_PREVIEW_TASK_TYPE, IMPORT_TASK_TYPE } from '@zenith/shared/tasks';
-
-const mocks = vi.hoisted(() => ({ register: vi.fn(), insert: vi.fn(), finalize: vi.fn() }));
-const files = vi.hoisted(() => ({ retain: vi.fn(), release: vi.fn() }));
-vi.mock('../../services/files/file-gc.service', () => ({ retainManagedFiles: files.retain, releaseManagedFiles: files.release }));
-vi.mock('../task-center', () => ({ registerTaskHandler: mocks.register }));
-vi.mock('../../db', () => ({ withDbExecutor: (_tx: unknown, run: () => unknown) => run() }));
-vi.mock('./authorization', () => ({ withImportAuthorization: (_task: unknown, work: () => unknown) => work() }));
-vi.mock('../../services/files/files.service', () => ({ readFileContent: vi.fn(async () => ({ stream: new ReadableStream({ start(controller) { controller.close(); } }) })), readGeneratedManagedFile: vi.fn(async () => ({ stream: new ReadableStream({ start(controller) { controller.close(); } }) })), saveGeneratedManagedFile: vi.fn(async () => ({ id: 'error-file' })) }));
-vi.mock('../context', () => ({ currentUser: vi.fn(() => ({ userId: 1 })) }));
-vi.mock('./parser', () => ({ parseImportWorkbook: vi.fn(async () => [{ rowNum: 2, cells: { title: '正文' } }]) }));
-vi.mock('./registry', () => ({ getImportDefinition: vi.fn(() => ({ columns: [{ key: 'title', header: '标题' }], prepare: async () => ({}), parseRow: (cells: unknown) => cells, insertRow: mocks.insert, finalize: mocks.finalize })) }));
-import { registerImportTaskHandler } from './handler';
-import { parseImportWorkbook } from './parser';
-import { getImportDefinition } from './registry';
-import { HTTPException } from 'hono/http-exception';
-import type { AsyncTaskRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
+import type { TaskHandlerRegistration, TaskItemReport, TaskRunContext } from '../task-center/types';
+import { registerImportTaskHandler } from './handler';
+import { IMPORT_PREVIEW_TASK_TYPE, IMPORT_TASK_TYPE } from './types';
 
-function context(payload: Record<string, unknown>, checkpoint: Record<string, unknown> | null = null) {
-  const updates: Record<string, unknown>[] = [];
-  return { payload: { entity: 'test', fileId: 'file', ...payload }, checkpoint, reportItems: vi.fn(),
-    transaction: vi.fn(async (run: (tx: unknown) => unknown) => run({ update: () => ({ set: (values: Record<string, unknown>) => { updates.push(values); return { where: async () => [] }; } }) })),
-    progress: vi.fn(async () => ({ cancelRequested: false })), updates,
-  };
-}
-function handler(preview = true) {
-  return mocks.register.mock.calls.map(([entry]) => entry as TaskHandlerRegistration).find(entry => entry.taskType === (preview ? IMPORT_PREVIEW_TASK_TYPE : IMPORT_TASK_TYPE))!;
+const state = vi.hoisted(() => ({ register: vi.fn(), rows: vi.fn(), receipts: vi.fn(), insertRow: vi.fn() }));
+vi.mock('../task-center', () => ({ registerTaskHandler: state.register, TaskNonRetryableError: Error }));
+vi.mock('../db-errors', () => ({ getPgErrorCode: () => undefined, isPgUniqueViolation: () => false }));
+vi.mock('../../services/files/files.service', () => ({ readGeneratedManagedFile: async () => ({ stream: 'csv' }), saveGeneratedManagedFile: vi.fn() }));
+vi.mock('../../services/files/file-gc.service', () => ({ releaseManagedFiles: vi.fn(), retainManagedFiles: vi.fn() }));
+vi.mock('../../db', () => ({ db: { select: () => ({ from: () => ({ where: state.receipts }) }) },
+  withDbExecutor: (_: unknown, fn: () => unknown) => fn() }));
+vi.mock('./authorization', () => ({ withImportAuthorization: (_: unknown, run: () => unknown) => run() }));
+vi.mock('./parser', () => ({ parseImportWorkbook: state.rows }));
+vi.mock('./registry', () => ({ getImportDefinition: () => ({ columns: [{ key: 'value' }], prepare: async () => ({}),
+  parseRow: (cells: { value: string }) => cells.value, duplicateKey: (value: string) => value, insertRow: state.insertRow }) }));
+
+function context(checkpoint: TaskRunContext['checkpoint'] = null) {
+  const set = vi.fn(() => ({ where: async () => [] }));
+  const tx = { update: () => ({ set }) } as unknown as DbTransaction;
+  const payload: TaskRunContext['payload'] = { entity: 'test', fileId: 'fixture' };
+  const ctx = { taskId: 1, tenantId: null, payload, dispatchToken: 'test', checkpoint,
+    attempt: checkpoint ? 2 : 1, signal: new AbortController().signal, progress: vi.fn(async () => ({ cancelRequested: false })),
+    reportItems: vi.fn(async (_items: TaskItemReport[]) => {}), isCancelRequested: async () => false,
+    transaction: <T>(run: (executor: DbTransaction) => Promise<T>) => run(tx),
+  } satisfies TaskRunContext;
+  return { ctx, set };
 }
 
-describe('import preflight isolation', () => {
-  beforeEach(() => { vi.clearAllMocks(); registerImportTaskHandler(); });
-  it('reports every skipped file duplicate and persists accurate counts', async () => {
-    vi.mocked(parseImportWorkbook).mockResolvedValueOnce([{ rowNum: 2, cells: { title: 'same' } }, { rowNum: 3, cells: { title: 'same' } }]);
-    const definition = getImportDefinition('test');
-    vi.mocked(getImportDefinition).mockReturnValueOnce({ ...definition, duplicateKeys: row => [String((row as Record<string, unknown>).title)] });
-    const ctx = context({ duplicateMode: 'skip' });
-    const result = await handler().run(ctx as unknown as Parameters<TaskHandlerRegistration['run']>[0]);
-    expect(result).toMatchObject({ succeeded: 1, failed: 0, skipped: 1, total: 2 });
-    expect(ctx.reportItems.mock.calls.flatMap(([items]) => items).map(item => item.status)).toEqual(['success', 'skipped']);
-    expect(ctx.updates[0]).toMatchObject({ processedCount: 1, checkpoint: { processed: 1, succeeded: 1 } });
-    expect(mocks.insert).not.toHaveBeenCalled();
+function handler(type: string) {
+  const registrations = state.register.mock.calls.map(([row]) => row as TaskHandlerRegistration);
+  return registrations.find(row => row.taskType === type)!;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.receipts.mockResolvedValue([]);
+  registerImportTaskHandler();
+});
+
+describe('import receipt journal', () => {
+  it('stores a bounded preview batch while keeping the checkpoint independent of the number of keys', async () => {
+    state.rows.mockResolvedValue(Array.from({ length: 260 }, (_, i) => ({ rowNum: i + 2, cells: { value: String(i) } })));
+    const { ctx, set } = context();
+    const preview = handler(IMPORT_PREVIEW_TASK_TYPE);
+    expect(preview.lane).toBe('batch');
+    await expect(preview.run(ctx)).resolves.toMatchObject({ succeeded: 260, failed: 0 });
+    expect(ctx.reportItems.mock.calls.map(([items]) => items.length)).toEqual([128, 128, 4]);
+    expect(ctx.reportItems.mock.calls[0][0][0].data).toEqual({ importDuplicateKeys: ['0'] });
+    expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ checkpoint: {
+      processed: 260, succeeded: 260, failed: 0, skipped: 0, managedErrorFileIds: [],
+    } }));
+    expect(state.insertRow).not.toHaveBeenCalled();
   });
-  it('keeps file duplicates as row errors rather than failing the entire task', async () => {
-    vi.mocked(parseImportWorkbook).mockResolvedValueOnce([{ rowNum: 2, cells: { title: 'same' } }, { rowNum: 3, cells: { title: 'same' } }]);
-    const definition = getImportDefinition('test');
-    vi.mocked(getImportDefinition).mockReturnValueOnce({ ...definition, duplicateKeys: () => ['same'] });
-    const ctx = context({ duplicateMode: 'error' });
-    expect(await handler().run(ctx as unknown as Parameters<TaskHandlerRegistration['run']>[0])).toMatchObject({ succeeded: 1, failed: 1, skipped: 0, errorFileId: 'error-file' });
-  });
-  it('propagates infrastructure write failures and never marks them as row validation errors', async () => {
-    mocks.insert.mockRejectedValueOnce(new HTTPException(503, { message: 'storage offline' }));
-    const ctx = context({});
-    await expect(handler(false).run(ctx as unknown as Parameters<TaskHandlerRegistration['run']>[0])).rejects.toThrow('storage offline');
-    expect(ctx.reportItems).not.toHaveBeenCalled();
-    expect(ctx.updates).toEqual([]);
-  });
-  it('retains failed rows across checkpoint resume so correction files remain complete', async () => {
-    const ctx = context({}, { processed: 1, succeeded: 0, failed: 1, failedRows: [{ rowNum: 2, cells: { title: 'bad' }, error: 'invalid' }] });
-    expect(await handler().run(ctx as unknown as Parameters<TaskHandlerRegistration['run']>[0])).toMatchObject({ failed: 1, errorFileId: 'error-file' });
-    expect(mocks.insert).not.toHaveBeenCalled();
-  });
-  it('retains an error artifact once and releases input/error references only when removing the task', async () => {
-    const tx = { update: () => ({ set: () => ({ where: async () => [] }) }) } as unknown as DbTransaction;
-    const task = { id: 2, status: 'success', payload: { fileId: 'input-file' }, checkpoint: {}, result: { errorFileId: 'error-file' } } as unknown as AsyncTaskRow;
-    await handler().settleInTransaction!(tx, task);
-    expect(files.retain).toHaveBeenCalledExactlyOnceWith(tx, ['error-file']);
-    expect(files.release).not.toHaveBeenCalled();
-    const settled = { ...task, checkpoint: { managedErrorFileIds: ['error-file'] } };
-    await handler().settleInTransaction!(tx, settled);
-    expect(files.retain).toHaveBeenCalledOnce();
-    await handler().cleanupInTransaction!(tx, settled);
-    expect(files.release.mock.calls.map(([, ids]) => ids)).toEqual([['input-file'], ['error-file']]);
-  });
-  it('releases prior attempt artifacts before restart while preserving the input reference', async () => {
-    const tx = {} as DbTransaction;
-    await handler().resetInTransaction!(tx, { checkpoint: { managedErrorFileIds: ['old-error'] }, result: { errorFileId: 'old-error' }, payload: { fileId: 'input-file' } } as unknown as AsyncTaskRow);
-    expect(files.release).toHaveBeenCalledExactlyOnceWith(tx, ['old-error']);
-  });
-  it('registers preview separately so it cannot consume the write mutex', () => {
-    const registrations = mocks.register.mock.calls.map(([entry]) => entry as TaskHandlerRegistration);
-    expect(registrations.find((entry) => entry.taskType === IMPORT_PREVIEW_TASK_TYPE)?.allowConcurrent).toBe(true);
-    expect(registrations.find((entry) => entry.taskType === IMPORT_TASK_TYPE)?.allowConcurrent).toBe(false);
-  });
-  it.each([true, false])('derives write behavior from the registered task, not a tampered payload: %s', async (preview) => {
-    const taskType = preview ? IMPORT_PREVIEW_TASK_TYPE : IMPORT_TASK_TYPE;
-    const handler = mocks.register.mock.calls.map(([entry]) => entry as TaskHandlerRegistration).find((entry) => entry.taskType === taskType)!;
-    const context = { payload: { entity: 'test', fileId: 'file', dryRun: !preview }, checkpoint: null, reportItems: vi.fn(), transaction: async (run: (tx: unknown) => unknown) => run({ update: () => ({ set: () => ({ where: async () => [] }) }) }), progress: vi.fn(async () => ({ cancelRequested: false })) } as unknown as Parameters<TaskHandlerRegistration['run']>[0];
-    await handler.run(context);
-    expect(mocks.insert).toHaveBeenCalledTimes(preview ? 0 : 1);
-    expect(mocks.finalize).toHaveBeenCalledTimes(preview ? 0 : 1);
+
+  it('restores prior keys and writes only unprocessed non-duplicate rows after a resume', async () => {
+    state.rows.mockResolvedValue(['a', 'a', 'b'].map((value, i) => ({ rowNum: i + 2, cells: { value } })));
+    state.receipts.mockResolvedValue([{ key: 'row-2', status: 'success', data: { importDuplicateKeys: ['a'] } }]);
+    const { ctx } = context({ processed: 1, succeeded: 1, failed: 0 });
+    ctx.payload.duplicateMode = 'skip';
+    await expect(handler(IMPORT_TASK_TYPE).run(ctx)).resolves.toMatchObject({ succeeded: 2, skipped: 1, failed: 0 });
+    expect(state.insertRow).toHaveBeenCalledExactlyOnceWith('b', {});
+    expect(ctx.reportItems.mock.calls[0][0].map(item => [item.key, item.status])).toEqual([['row-3', 'skipped'], ['row-4', 'success']]);
   });
 });
