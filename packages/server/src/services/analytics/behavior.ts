@@ -336,6 +336,7 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
   // sessionId 为空的事件无法还原会话内顺序，纳入会把不相关访问串成假路径
   const where = buildWhere(
     and(eq(userEvents.eventType, 'page_view'), gte(userEvents.createdAt, start), isNotNull(userEvents.sessionId)),
+    ...analyticsEventScopeFilters(input),
     analyticsEventScope(),
   )!;
 

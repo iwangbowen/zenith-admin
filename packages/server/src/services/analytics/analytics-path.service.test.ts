@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 
 const { execute, tenantScope } = vi.hoisted(() => ({
-  execute: vi.fn(async () => []),
+  execute: vi.fn(async (_query: SQL): Promise<unknown[]> => []),
   tenantScope: vi.fn(() => undefined as unknown),
 }));
 
@@ -33,5 +35,12 @@ describe('getPathAnalysis — 起点筛选统计口径', () => {
     const result = await getPathAnalysis({ days: 7, limit: 1 });
     expect(result.links).toHaveLength(1);
     expect(result.totalTransitions).toBe(17);
+  });
+
+  it('scopes the input events before ordering session paths', async () => {
+    await getPathAnalysis({ siteId: 17, appId: 'admin', environment: 'production' });
+    const query = new PgDialect({ casing: 'snake_case' }).sqlToQuery(execute.mock.calls[0][0]);
+    expect(query.params).toEqual(expect.arrayContaining([17, 'admin', 'production']));
+    expect(query.sql).toMatch(/WHERE[^\n]+site_id[^\n]+app_id[^\n]+environment/);
   });
 });
