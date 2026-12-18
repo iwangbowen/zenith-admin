@@ -34,7 +34,7 @@ describe('configuration state authorization and source of truth', () => {
       limit: async () => table === cmsSiteGenerations ? [{ id: 8 }] : [],
       orderBy: () => ({ limit: async () => { expect(table).toBe(cmsReleases); if (readReleases) return []; readReleases = true; return state.releases; } }),
     }) }) }) };
-    state.snapshots.mockImplementation(async (_siteId: number, fn: (executor: typeof tx, generationId: number) => unknown) => fn(tx, 8));
+    state.snapshots.mockImplementation(async (_siteId: number, fn: (executor: typeof tx, generation: { id: number }) => unknown) => fn(tx, { id: 8 }));
   });
   it('does not infer online from an absent or invisible personal draft', async () => {
     const query = cmsConfigurationStateQuery.parse({ siteId: 1, kind: 'page', objectId: 4 });

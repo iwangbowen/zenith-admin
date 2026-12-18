@@ -14,3 +14,16 @@
 | 30 天行为路径 | 177.61 | 356.40 | 6,610 |
 
 [原始 HTTP 样本](./http-before.json) · [采样入口](../../../packages/server/scripts/benchmark-performance-http.mjs)
+
+## CMS 发布代次读取
+
+在独立 PostgreSQL 库中构建 1 层和 5 层配置链，走 `withCmsPublicGeneration`，每次检查读到的代次标记。每组预热 5 次、连续采样 50 次。耗时涵盖数据库快照、代次锁、可用状态检查和标记查询。
+
+| 配置链 | P50 改造前 → 后（毫秒） | P95 改造前 → 后（毫秒） | P95 降幅 |
+| --- | ---: | ---: | ---: |
+| 1 层 | 46.28 → 33.30 | 63.24 → 38.50 | 39.1% |
+| 5 层 | 93.29 → 31.15 | 113.75 → 36.57 | 67.9% |
+
+配置链由一条递归查询取出，使用同一份链信息设置搜索路径和检查运行时交付表。关系锁和存储状态查询均按链合并。代次回收与快照重试、配置叠加、配置状态、可见性与前台交付共 21 项回归通过。
+
+[改造前](./cms-read-before.json) · [改造后](./cms-read-after.json) · [采样入口](../../../packages/server/scripts/benchmark-performance-cms-read.ts)

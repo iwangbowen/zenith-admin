@@ -17,6 +17,7 @@ process.env.LOG_LEVEL = 'warn';
 process.env.LOG_SQL = 'false';
 
 const { closeDb, db } = await import('../src/db');
+const { closeRedis } = await import('../src/lib/redis');
 const { cmsDeployments, cmsDeploymentStorage, cmsReleases, cmsSiteGenerations, cmsSites } = await import('../src/db/schema');
 const { withCmsPublicGeneration } = await import('../src/services/cms/cms-generation-storage.service');
 
@@ -64,5 +65,5 @@ try {
   if (values.output) await writeFile(values.output, `${JSON.stringify({ measuredAt: new Date().toISOString(),
     revision: values.revision, node: process.version, warmups: 5, runs: 50, results }, null, 2)}\n`, 'utf8');
 } finally {
-  await closeDb();
+  await Promise.all([closeDb(), closeRedis()]);
 }

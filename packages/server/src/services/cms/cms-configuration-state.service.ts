@@ -32,7 +32,8 @@ export async function getCmsConfigurationState(query: QueryOutputOf<typeof cmsWo
   const kind = query.kind ?? 'site'; const objectId = kind === 'site' ? query.siteId : query.objectId!;
   if (!await hasPermission(PERMISSIONS[kind])) throw new HTTPException(403, { message: '没有查看当前配置对象的权限' });
   await assertSiteAccess(query.siteId);
-  return readCmsGenerationSnapshot(query.siteId, (tx, generationId) => withDbExecutor(tx, async () => {
+  return readCmsGenerationSnapshot(query.siteId, (tx, generation) => withDbExecutor(tx, async () => {
+    const generationId = generation?.id ?? null;
     const current = requireRow(await rawConfiguration(tx, query.siteId, kind, objectId, null), '配置对象不存在或不属于本站');
     const published = generationId ? await rawConfiguration(tx, query.siteId, kind, objectId, generationId) : null;
     const result: CmsConfigurationState = { siteId: query.siteId, kind, objectId, state: cmsConfigurationMatches(kind, current, published) ? 'online' : 'saved', generationId, hasPublished: published !== null,

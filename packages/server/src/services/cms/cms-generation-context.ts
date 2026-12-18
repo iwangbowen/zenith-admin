@@ -10,6 +10,7 @@ export interface CmsGenerationContext {
   capturedVisibilityEpoch?: number;
   contentOnly?: boolean;
   configGenerationId?: number | null;
+  generationSchemas?: readonly string[];
 }
 export interface CmsDeliverySnapshot {
   generationId: number | null;

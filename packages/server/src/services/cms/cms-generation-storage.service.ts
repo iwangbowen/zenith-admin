@@ -18,7 +18,7 @@ import { CMS_PUBLIC_SITE_SETTINGS, CMS_CONFIGURATION_TABLES } from './cms-public
 import { cmsBuildArtifactFile } from './cms-release-build-artifacts';
 import { assertCmsDeploymentStorageAvailable } from './cms-deployment-storage-state';
 import { pinCmsGenerationRead, readCmsGenerationSnapshot } from './cms-generation-read';
-import { cmsGenerationReadSearchPath, cmsGenerationSchemaName, readCmsDeploymentLayer, resolveCmsGenerationTableSchemas } from './cms-generation-layers';
+import { cmsChainSearchPath, cmsGenerationSchemaName, readCmsDeploymentLayer, resolveCmsGenerationTableSchemas } from './cms-generation-layers';
 export { cmsGenerationSchemaName } from './cms-generation-layers';
 
 /** Only publication definitions are copied. Sessions, permissions, submissions and telemetry remain live.
@@ -309,29 +309,30 @@ export async function withCmsGenerationTransaction<T>(
   siteId: number, generationId: number, candidate: boolean, fn: (tx: DbTransaction) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    await pinCmsGenerationRead(tx, generationId);
+    const chain = await pinCmsGenerationRead(tx, generationId);
     await assertCmsDeploymentStorageAvailable(tx, generationId);
-    const layer = await readCmsDeploymentLayer(tx, generationId);
-    await tx.execute(sql`select set_config('search_path', ${await cmsGenerationReadSearchPath(tx, generationId)}, true)`);
+    await tx.execute(sql`select set_config('search_path', ${cmsChainSearchPath(chain)}, true)`);
     await tx.execute(sql`select set_config('cms.preview', ${candidate ? 'true' : 'false'}, true)`);
     await tx.execute(sql`select set_config('statement_timeout', '60000', true)`);
     const delivery = await readCmsGenerationDelivery(tx, siteId, generationId, candidate);
-    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate, ...delivery, ...(layer.contentOnly ? { contentOnly: true, configGenerationId: layer.configGenerationId } : {}) }, () => fn(tx)));
+    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate, ...delivery,
+      generationSchemas: chain.schemas, ...(chain.contentOnly ? { contentOnly: true, configGenerationId: chain.configGenerationId } : {}) }, () => fn(tx)));
   }, { isolationLevel: 'repeatable read', ...(candidate ? {} : { accessMode: 'read only' as const }) });
 }
 
 /** Capture the pointer and all public reads in one MVCC snapshot. No streaming response is held here. */
 export async function withCmsPublicGeneration<T>(siteId: number, fn: () => Promise<T>): Promise<T> {
   if (cmsGenerationContext()) return fn();
-  return readCmsGenerationSnapshot(siteId, async (tx, generationId) => {
-    if (!generationId) return withDbExecutor(tx, async () => withCmsDeliverySnapshot({
+  return readCmsGenerationSnapshot(siteId, async (tx, generation) => {
+    if (!generation) return withDbExecutor(tx, async () => withCmsDeliverySnapshot({
       generationId: null, releaseId: null, visibilityEpoch: await readCmsVisibilityEpoch(tx, siteId), capturedVisibilityEpoch: null,
     }, fn));
-    const layer = await readCmsDeploymentLayer(tx, generationId);
-    await tx.execute(sql`select set_config('search_path', ${await cmsGenerationReadSearchPath(tx, generationId)}, true)`);
+    const { id: generationId, chain } = generation;
+    await tx.execute(sql`select set_config('search_path', ${cmsChainSearchPath(chain)}, true)`);
     await tx.execute(sql`select set_config('statement_timeout', '15000', true)`);
     const delivery = await readCmsGenerationDelivery(tx, siteId, generationId, false);
-    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: false, ...delivery, ...(layer.contentOnly ? { contentOnly: true, configGenerationId: layer.configGenerationId } : {}) }, fn));
+    return withDbExecutor(tx, () => withCmsGenerationContext({ siteId, generationId, candidate: false, ...delivery,
+      generationSchemas: chain.schemas, ...(chain.contentOnly ? { contentOnly: true, configGenerationId: chain.configGenerationId } : {}) }, fn));
   });
 }
 
@@ -381,7 +382,7 @@ export async function cmsGenerationNeedsDynamicDelivery(siteId: number): Promise
   if (!context) return false;
   if (cmsDeliveryEpochRequiresDynamic(cmsDeliverySnapshot())) return true;
   const schema = identifier(cmsGenerationSchemaName(context.generationId));
-  const sources = await resolveCmsGenerationTableSchemas(db, context.generationId, ['cms_resource_projection', 'cms_forms', 'cms_interactions', 'cms_ads']);
+  const sources = await resolveCmsGenerationTableSchemas(db, context.generationId, ['cms_resource_projection', 'cms_forms', 'cms_interactions', 'cms_ads'], context.generationSchemas);
   const from = (relation: string) => identifier(sources.get(relation) ?? cmsGenerationSchemaName(context.generationId));
   const rows = await db.execute<{ blocked: boolean }>(sql`
     SELECT EXISTS (

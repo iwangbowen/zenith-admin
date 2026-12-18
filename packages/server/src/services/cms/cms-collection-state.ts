@@ -12,8 +12,8 @@ export async function readCmsCollectionState(executor: DbExecutor, siteId: numbe
     left join public.cms_site_generations g on g.site_id=s.id where s.id=${siteId}`);
   let published: Record<string, unknown> = {};
   if (current?.generationId) {
-    await pinCmsGenerationRead(tx, current.generationId);
-    const schema = (await resolveCmsGenerationTableSchemas(tx, current.generationId, ['cms_site_projection'])).get('cms_site_projection');
+    const chain = await pinCmsGenerationRead(tx, current.generationId);
+    const schema = (await resolveCmsGenerationTableSchemas(tx, current.generationId, ['cms_site_projection'], chain.schemas)).get('cms_site_projection');
     const [row] = schema ? await tx.execute<{ settings: Record<string, unknown> }>(sql`select settings from ${sql.identifier(schema)}.cms_site_projection where id=${siteId}`) : [];
     published = row?.settings ?? {};
   }

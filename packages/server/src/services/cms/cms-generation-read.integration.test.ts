@@ -55,8 +55,9 @@ describe.skipIf(!connection)('CMS retained generation read lifetime', () => {
         } })), ...options]);
         const value = Reflect.get(target, property, receiver); return typeof value === 'function' ? value.bind(target) : value;
       } });
-      const result = await readCmsGenerationSnapshot(siteId, async (tx, id) => {
-        const [row] = await tx.execute<{ marker: string }>(sql`select marker from ${sql.identifier(`cms_generation_${id}`)}.cms_site_projection`);
+      const result = await readCmsGenerationSnapshot(siteId, async (tx, generation) => {
+        expect(generation).not.toBeNull();
+        const [row] = await tx.execute<{ marker: string }>(sql`select marker from ${sql.identifier(generation!.chain.schemas[0])}.cms_site_projection`);
         return row.marker;
       }, executor);
       expect(switched).toBe(true); expect(result).toBe('new');
