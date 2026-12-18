@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { fileViewerRenderers } from '@file-viewer/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
 import entriesManifest from './entries.json' with { type: 'json' };
+import { builtinMenuIconPlugin } from './scripts/builtin-menu-icon-plugin.mjs';
 
 /**
  * 三个 SPA 入口的内容安全策略（构建期注入 <meta http-equiv="Content-Security-Policy">）。
@@ -150,6 +151,7 @@ export default defineConfig(({ command, mode }) => {
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
     },
     plugins: [
+      builtinMenuIconPlugin(),
       fileViewerRenderers({
         // Presentation 和 Archive 在 FileViewerPreviewPanel 里显式注册。
         // Presentation 的 worker 仍走 `?url` 产物；Archive 的 worker/wasm 改放
