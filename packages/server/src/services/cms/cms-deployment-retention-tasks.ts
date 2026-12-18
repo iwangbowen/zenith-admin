@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { and, desc, eq, exists, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { BodyOf } from '@zenith/shared/core';
-import { CMS_DEFAULT_DEPLOYMENT_RETENTION, CMS_RETAINED_VERSION_STATUSES, cmsDeploymentRetentionContract, cmsDeploymentRetentionReasons, isCmsPendingCandidate } from '@zenith/shared/cms';
+import { CMS_DEFAULT_DEPLOYMENT_RETENTION, cmsDeploymentRetentionContract } from '@zenith/shared/cms';
 import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { asyncTasks, cmsDeployments, cmsDeploymentRetentionPolicies, cmsDeploymentStorage, cmsReleases, cmsSites } from '../../db/schema';
@@ -14,7 +14,7 @@ import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { cmsGenerationSchemaName } from './cms-generation-storage.service';
 import { inspectCmsDeploymentDirectory, removeCmsDeploymentDirectory } from './cms-deployment-files';
 import { assertNoExternalCmsSchemaDependencies } from './cms-deployment-storage-state';
-import { assertCmsDeploymentCapacityAccess, CMS_DEPLOYMENT_CLEANUP_TASK, CMS_DEPLOYMENT_MEASURE_TASK, cmsDeploymentReferences, previewCmsDeploymentCleanup, readCmsDeploymentRetentionPolicy } from './cms-deployment-retention.service';
+import { assertCmsDeploymentCapacityAccess, CMS_DEPLOYMENT_CLEANUP_TASK, CMS_DEPLOYMENT_MEASURE_TASK, previewCmsDeploymentCleanup, readCmsDeploymentRetentionDecisions, readCmsDeploymentRetentionPolicy } from './cms-deployment-retention.service';
 
 async function ownTask(tx: DbTransaction, ctx: TaskRunContext) {
   const [row] = await tx.select({ id: asyncTasks.id }).from(asyncTasks).where(buildWhere(eq(asyncTasks.id, ctx.taskId), eq(asyncTasks.dispatchToken, ctx.dispatchToken), eq(asyncTasks.status, 'running'), eq(asyncTasks.cancelRequested, false))).for('share').limit(1);
@@ -35,15 +35,8 @@ async function readDeployment(siteId: number, id: number, tx = db as typeof db |
 }
 async function cleanupReasons(tx: DbTransaction, siteId: number, id: number, ctx: TaskRunContext) {
   const row = await readDeployment(siteId, id, tx);
-  const policy = await readCmsDeploymentRetentionPolicy(siteId, tx);
-  const { references, tasks, activeGenerationId } = await cmsDeploymentReferences(siteId, tx);
-  const recent = await tx.select({ id: cmsDeployments.id }).from(cmsDeployments).leftJoin(cmsDeploymentStorage, eq(cmsDeploymentStorage.deploymentId, cmsDeployments.id)).where(buildWhere(eq(cmsDeployments.siteId, siteId), inArray(cmsDeployments.status, [...CMS_RETAINED_VERSION_STATUSES]), sql`coalesce(${cmsDeploymentStorage.storageState},'available')='available'`)).orderBy(sql`coalesce(${cmsDeployments.activatedAt},${cmsDeployments.createdAt}) desc`, desc(cmsDeployments.id)).limit(policy.retainCount);
-  const reasons = cmsDeploymentRetentionReasons({ id, status: row.deployment.status, releaseStatus: row.release.status, storageState: row.storage?.storageState ?? 'available', pinned: row.storage?.pinned ?? false,
-    pendingCandidate: isCmsPendingCandidate(id, row.release, activeGenerationId),
-    ageFrom: (row.deployment.status === 'failed' ? row.deployment.updatedAt : row.deployment.activatedAt ?? row.deployment.createdAt).toISOString(),
-    protectedBy: [...references.get(id) ?? [], ...(row.storage?.cleanupTaskId && row.storage.cleanupTaskId !== ctx.taskId && tasks.some(task => task.id === row.storage!.cleanupTaskId) ? ['另一回收任务正在处理'] : [])],
-  }, policy, recent.some(item => item.id === id));
-  return { row, reasons };
+  const decisions = await readCmsDeploymentRetentionDecisions(siteId, tx, ctx.taskId);
+  return { row, reasons: decisions.get(id) ?? [] };
 }
 async function schemaBytes(tx: DbTransaction, id: number) {
   const names = [cmsGenerationSchemaName(id), `${cmsGenerationSchemaName(id)}_build`];

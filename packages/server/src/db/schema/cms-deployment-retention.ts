@@ -11,7 +11,9 @@ export const cmsDeploymentStorageStateEnum = pgEnum('cms_deployment_storage_stat
 export const cmsDeploymentRetentionPolicies = pgTable('cms_deployment_retention_policies', {
   siteId: integer().primaryKey().references(() => cmsSites.id, { onDelete: 'cascade' }), version: integer().notNull().default(1),
   retainCount: integer().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.retainCount), retainDays: integer().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.retainDays),
-  failedRetainDays: integer().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.failedRetainDays), automatic: boolean().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.automatic),
+  failedRetainDays: integer().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.failedRetainDays),
+  maxGenerations: integer().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.maxGenerations),
+  automatic: boolean().notNull().default(CMS_DEFAULT_DEPLOYMENT_RETENTION.automatic),
   ...auditColumns(), ...timestampColumns(),
 });
 /** Storage lifecycle is independent from deployment/activation audit history. */

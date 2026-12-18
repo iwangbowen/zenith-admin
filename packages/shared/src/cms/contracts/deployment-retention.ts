@@ -5,7 +5,7 @@ import { CMS_DEPLOYMENT_STORAGE_STATES } from '../constants';
 import { CMS_DEPLOYMENT_STATUSES, CMS_RELEASE_STATUSES } from '../release-validation';
 import { cleanupCmsDeploymentsSchema, pinCmsDeploymentSchema, saveCmsDeploymentRetentionSchema } from '../deployment-retention';
 
-export const cmsDeploymentRetentionPolicySchema = z.object({ siteId: z.int(), version: z.int(), retainCount: z.int(), retainDays: z.int(), failedRetainDays: z.int(), automatic: z.boolean() }).meta({ id: 'CmsDeploymentRetentionPolicy' });
+export const cmsDeploymentRetentionPolicySchema = z.object({ siteId: z.int(), version: z.int(), retainCount: z.int(), retainDays: z.int(), failedRetainDays: z.int(), maxGenerations: z.int(), automatic: z.boolean() }).meta({ id: 'CmsDeploymentRetentionPolicy' });
 export type CmsDeploymentRetentionPolicy = z.infer<typeof cmsDeploymentRetentionPolicySchema>;
 export const cmsDeploymentCapacityRowSchema = z.object({
   id: z.int(), siteId: z.int(), releaseId: z.int(), releaseName: z.string(), releaseStatus: z.enum(CMS_RELEASE_STATUSES), status: z.enum(CMS_DEPLOYMENT_STATUSES),
@@ -20,7 +20,7 @@ export const cmsDeploymentCleanupPreviewSchema = z.object({ fingerprint: z.strin
 export const cmsDeploymentRetentionContract = defineContract('/api/cms/deployment-retention', {
   list: op.get('/', { access: { permission: 'cms:publish:view' }, query: paginationQuery.extend({ siteId: requiredIdQuery() }), response: paginated(cmsDeploymentCapacityRowSchema), summary: '部署容量及保留保护原因' }),
   summary: op.get('/sites/{id}', { access: { permission: 'cms:publish:view' }, params: idParam, response: cmsDeploymentCapacitySummarySchema, summary: '站点部署容量与保留策略' }),
-  savePolicy: op.put('/sites/{id}', { access: { permission: 'cms:publish:manage' }, params: idParam, body: saveCmsDeploymentRetentionSchema, response: cmsDeploymentRetentionPolicySchema, audit: '设置部署存储保留策略', summary: '按版本配置份数、时间和失败部署保留期' }),
+  savePolicy: op.put('/sites/{id}', { access: { permission: 'cms:publish:manage' }, params: idParam, body: saveCmsDeploymentRetentionSchema, response: cmsDeploymentRetentionPolicySchema, audit: '设置部署存储保留策略', summary: '按版本配置份数、时间、总代次上限和失败部署保留期' }),
   pin: op.put('/deployments/{id}/pin', { access: { permission: 'cms:publish:manage' }, params: idParam, body: pinCmsDeploymentSchema, response: cmsDeploymentCapacityRowSchema, audit: '设置部署重要版本标记', summary: '保留重要版本或解除标记' }),
   measure: op.post('/sites/{id}/measure', { access: { permission: 'cms:publish:manage' }, params: idParam, response: asyncTaskSchema, audit: '刷新部署存储占用', summary: '后台测量数据库与静态文件占用' }),
   preview: op.get('/sites/{id}/preview', { access: { permission: 'cms:publish:manage' }, params: idParam, response: cmsDeploymentCleanupPreviewSchema, summary: '预览最多一千个符合策略的可回收部署' }),

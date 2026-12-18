@@ -2,12 +2,12 @@ import * as z from 'zod';
 import type { CMS_DEPLOYMENT_STATUSES, CMS_RELEASE_STATUSES } from './release-validation';
 import type { CMS_DEPLOYMENT_STORAGE_STATES } from './constants';
 
-export const saveCmsDeploymentRetentionSchema = z.object({ expectedVersion: z.int().min(0), retainCount: z.int().min(1).max(1000), retainDays: z.int().min(1).max(3650), failedRetainDays: z.int().min(0).max(3650), automatic: z.boolean() });
+export const saveCmsDeploymentRetentionSchema = z.object({ expectedVersion: z.int().min(0), retainCount: z.int().min(1).max(1000), retainDays: z.int().min(1).max(3650), failedRetainDays: z.int().min(0).max(3650), maxGenerations: z.int().min(1).max(10000), automatic: z.boolean() });
 export const pinCmsDeploymentSchema = z.object({ expectedVersion: z.int().min(0), pinned: z.boolean(), reason: z.string().trim().max(500).nullable().default(null) });
 export const cleanupCmsDeploymentsSchema = z.object({ fingerprint: z.string().length(64), deploymentIds: z.array(z.int().positive()).min(1).max(1000) });
 export type CmsDeploymentRetentionRules = Omit<z.output<typeof saveCmsDeploymentRetentionSchema>, 'expectedVersion'>;
-/** Sites without a saved policy use these rules, including the daily automatic cleanup. */
-export const CMS_DEFAULT_DEPLOYMENT_RETENTION: CmsDeploymentRetentionRules = { retainCount: 10, retainDays: 30, failedRetainDays: 7, automatic: true };
+/** Sites without a saved policy use these rules, including the hourly automatic cleanup. */
+export const CMS_DEFAULT_DEPLOYMENT_RETENTION: CmsDeploymentRetentionRules = { retainCount: 10, retainDays: 3, failedRetainDays: 1, maxGenerations: 20, automatic: true };
 export type CmsDeploymentRetentionFacts = {
   id: number; status: typeof CMS_DEPLOYMENT_STATUSES[number]; releaseStatus: typeof CMS_RELEASE_STATUSES[number]; pinned: boolean;
   storageState: typeof CMS_DEPLOYMENT_STORAGE_STATES[number]; ageFrom: string; protectedBy: string[];
@@ -25,11 +25,20 @@ export function isCmsPendingCandidate(deploymentId: number, release: { status: t
   if (release.status === 'building') return true;
   return (release.status === 'ready' || release.status === 'scheduled') && release.baseGenerationId === activeGenerationId;
 }
-/** Keep recent count OR recent age; active, pending and referenced generations always win over retention rules. */
+/** Keep recent count OR recent age, then cap all retained generations; active, pending and referenced generations always win over the cap. */
 export function cmsDeploymentRetentionDecisions(rows: CmsDeploymentRetentionFacts[], policy: CmsDeploymentRetentionRules, now = new Date()): Map<number, string[]> {
   const versions: readonly string[] = CMS_RETAINED_VERSION_STATUSES;
   const recent = new Set(rows.filter(row => versions.includes(row.status) && row.storageState === 'available').sort((a, b) => Date.parse(b.ageFrom) - Date.parse(a.ageFrom) || b.id - a.id).slice(0, policy.retainCount).map(row => row.id));
-  return new Map(rows.map(row => [row.id, cmsDeploymentRetentionReasons(row, policy, recent.has(row.id), now)]));
+  const decisions = new Map(rows.map(row => [row.id, cmsDeploymentRetentionReasons(row, policy, recent.has(row.id), now)]));
+  // Hard cap: mandatory protections (active/pinned/pending/referenced/purging) consume capacity first, then the newest optional rows.
+  const mandatory = (row: CmsDeploymentRetentionFacts) =>
+    row.protectedBy.length > 0 || row.pinned || row.status === 'active' || row.pendingCandidate;
+  const optional = rows.filter(row => row.storageState === 'available' && !mandatory(row) && decisions.get(row.id)!.length > 0)
+    .sort((a, b) => Date.parse(b.ageFrom) - Date.parse(a.ageFrom) || b.id - a.id);
+  const mandatoryCount = rows.filter(row => row.storageState !== 'purged' && mandatory(row)).length;
+  const slots = Math.max(0, policy.maxGenerations - mandatoryCount);
+  for (const row of optional.slice(slots)) decisions.set(row.id, []);
+  return decisions;
 }
 export function cmsDeploymentRetentionReasons(row: CmsDeploymentRetentionFacts, policy: CmsDeploymentRetentionRules, retainedByCount: boolean, now = new Date()): string[] {
     const reasons = [...row.protectedBy];

@@ -85,6 +85,13 @@
       "when": 1797162269562,
       "tag": "0011_unique_hannibal_king",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797585719363,
+      "tag": "0012_cooing_wind_dancer",
+      "breakpoints": true
     }
   ]
 }

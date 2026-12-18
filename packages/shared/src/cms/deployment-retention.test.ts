@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cmsDeploymentRetentionDecisions, cmsTaskDeploymentReferences, isCmsPendingCandidate, type CmsDeploymentRetentionFacts } from './deployment-retention';
 
 const now = new Date('2026-09-29T00:00:00Z');
-const policy = { retainCount: 10, retainDays: 7, failedRetainDays: 1, automatic: false };
+const policy = { retainCount: 10, retainDays: 7, failedRetainDays: 1, maxGenerations: 20, automatic: false };
 const row = (id: number, patch: Partial<CmsDeploymentRetentionFacts> = {}): CmsDeploymentRetentionFacts => ({ id, status: 'retired', releaseStatus: 'superseded', pinned: false, storageState: 'available', ageFrom: '2026-01-01T00:00:00Z', protectedBy: [], pendingCandidate: false, ...patch });
 describe('CMS deployment retention policy', () => {
   it('bounds one hundred older deployments by the retained count while always protecting active, pins and references', () => {
@@ -34,6 +34,16 @@ describe('CMS deployment retention policy', () => {
     expect(decisions.get(1)).toEqual(['保留最近 1 个上线版本']);
     expect(decisions.get(2)).toEqual([]); expect(decisions.get(3)).toEqual([]);
     expect(decisions.get(4)).toEqual(['待激活候选部署']); expect(decisions.get(5)).toEqual(['正在构建']);
+  });
+  it('caps a burst inside the retention window while mandatory protections keep priority', () => {
+    const rows = Array.from({ length: 30 }, (_, index) => row(index + 1, { ageFrom: '2026-09-28T12:00:00Z' }));
+    rows[0].pinned = true; rows[29].status = 'active';
+    const decisions = cmsDeploymentRetentionDecisions(rows, { ...policy, retainCount: 10, retainDays: 3, maxGenerations: 10 }, now);
+    expect(decisions.get(1)).toContain('已设为重要版本');
+    expect(decisions.get(30)).toContain('当前在线部署');
+    expect(decisions.get(2)).toEqual([]);
+    expect(decisions.get(22)).toContain('仍在 3 天保留期内');
+    expect([...decisions.values()].filter(reasons => reasons.length > 0)).toHaveLength(10);
   });
   it('treats a candidate as pending only while its release can still activate it as-is', () => {
     const release = { status: 'ready' as const, deploymentId: 7, baseGenerationId: 3 };

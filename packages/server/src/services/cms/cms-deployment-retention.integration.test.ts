@@ -36,7 +36,7 @@ describe.skipIf(!connection)('CMS deployment storage PostgreSQL recovery', () =>
         const [user] = await tx.insert(schema.users).values({ username: siteCode, nickname: 'Retention QA', password: 'unused', userDataScope: 'all' }).returning();
         await runWithCurrentUser({ userId: user.id, username: user.username, roles: ['super_admin'], tenantId: null }, async () => {
           const [site] = await tx.insert(schema.cmsSites).values({ name: 'QA retention', code: siteCode }).returning();
-          await tx.insert(schema.cmsDeploymentRetentionPolicies).values({ siteId: site.id, retainCount: 10, retainDays: 1, failedRetainDays: 0 });
+          await tx.insert(schema.cmsDeploymentRetentionPolicies).values({ siteId: site.id, retainCount: 10, retainDays: 1, failedRetainDays: 0, maxGenerations: 1000 });
           const generations: number[] = [];
           for (let index = 0; index < 100; index++) {
             const [release] = await tx.insert(schema.cmsReleases).values({ siteId: site.id, name: `QA retention ${index}`, status: index === 99 ? 'active' : 'superseded' }).returning();

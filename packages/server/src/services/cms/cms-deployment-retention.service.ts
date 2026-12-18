@@ -20,7 +20,8 @@ export async function assertCmsDeploymentCapacityAccess(siteId: number) { await 
 export async function readCmsDeploymentRetentionPolicy(siteId: number, executor: DbExecutor = db): Promise<CmsDeploymentRetentionPolicy> {
   const [policy] = await executor.select().from(cmsDeploymentRetentionPolicies).where(eq(cmsDeploymentRetentionPolicies.siteId, siteId)).limit(1);
   return { siteId, version: policy?.version ?? 0, retainCount: policy?.retainCount ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.retainCount,
-    retainDays: policy?.retainDays ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.retainDays, failedRetainDays: policy?.failedRetainDays ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.failedRetainDays, automatic: policy?.automatic ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.automatic };
+    retainDays: policy?.retainDays ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.retainDays, failedRetainDays: policy?.failedRetainDays ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.failedRetainDays,
+    maxGenerations: policy?.maxGenerations ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.maxGenerations, automatic: policy?.automatic ?? CMS_DEFAULT_DEPLOYMENT_RETENTION.automatic };
 }
 
 export async function cmsDeploymentReferences(siteId: number, executor: DbExecutor = db) {
@@ -61,6 +62,10 @@ async function capacityContext(siteId: number, executor: DbExecutor, ownCleanupT
   return { rows, policy, decisions: cmsDeploymentRetentionDecisions(facts, policy) };
 }
 type CapacityContext = Awaited<ReturnType<typeof capacityContext>>;
+/** Single decision source for previews, capacity rows and cleanup execution revalidation. */
+export async function readCmsDeploymentRetentionDecisions(siteId: number, executor: DbExecutor = db, ownCleanupTaskId?: number): Promise<Map<number, string[]>> {
+  return (await capacityContext(siteId, executor, ownCleanupTaskId)).decisions;
+}
 type CapacityPage = Pick<QueryOutputOf<typeof cmsDeploymentRetentionContract.list>, 'page' | 'pageSize'>;
 async function capacityRows(siteId: number, executor: DbExecutor, context: CapacityContext, filter: { ids?: number[]; pagination?: CapacityPage } = {}): Promise<CmsDeploymentCapacityRow[]> {
   if (filter.ids && !filter.ids.length) return [];

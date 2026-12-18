@@ -32,7 +32,7 @@ describe('CMS deployment capacity Demo lifecycle', () => {
       active = activated.data.deploymentId; published.push(activated.data);
     }
     vi.setSystemTime(new Date('2026-09-29T12:00:00Z'));
-    await call('PUT', urlOf(cmsDeploymentRetentionContract.savePolicy, { params: { id: siteId } }), { expectedVersion: 0, retainCount: 1, retainDays: 1, failedRetainDays: 0, automatic: false });
+    await call('PUT', urlOf(cmsDeploymentRetentionContract.savePolicy, { params: { id: siteId } }), { expectedVersion: 0, retainCount: 1, retainDays: 1, failedRetainDays: 0, maxGenerations: 20, automatic: false });
     const previewPath = urlOf(cmsDeploymentRetentionContract.preview, { params: { id: siteId } });
     const first = await call<OutputOf<typeof cmsDeploymentRetentionContract.preview>>('GET', previewPath);
     expect(first.data.candidates).toHaveLength(2); expect(first.data.candidates.some(row => row.id === active)).toBe(false);

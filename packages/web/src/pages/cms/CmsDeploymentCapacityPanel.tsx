@@ -51,7 +51,8 @@ export default function CmsDeploymentCapacityPanel() {
       <Button disabled={!siteId} onClick={() => { invalidateCmsDeploymentRetention(qc); void taskState.refresh(); }}>刷新列表</Button>
     </Space>
     {summary.data ? <><StatGrid><StatCard title="保留部署" value={summary.data.retained} /><StatCard title="受保护部署" value={summary.data.protected} /><StatCard title="可回收部署" value={summary.data.eligible} /><StatCard title="已测量占用" value={formatBytes(summary.data.schemaBytes + summary.data.fileBytes)} /></StatGrid>
-      <Typography.Paragraph type="tertiary">当前策略：保留最近 {summary.data.policy.retainCount} 个上线版本或 {summary.data.policy.retainDays} 天内的部署；失败部署保留 {summary.data.policy.failedRetainDays} 天。自动回收{summary.data.policy.automatic ? '已启用' : '未启用'}。</Typography.Paragraph>
+      <Typography.Paragraph type="tertiary">当前策略：保留最近 {summary.data.policy.retainCount} 个上线版本或 {summary.data.policy.retainDays} 天内的部署；失败部署保留 {summary.data.policy.failedRetainDays} 天；受保护版本优先占用上限，合计最多保留 {summary.data.policy.maxGenerations} 个代次。自动回收{summary.data.policy.automatic ? '已启用（每小时）' : '未启用'}。</Typography.Paragraph>
+      {summary.data.protected >= summary.data.policy.maxGenerations ? <Banner type="warning" closeIcon={null} description={`受保护部署已达到或超过总保留上限（${summary.data.policy.maxGenerations} 个）。受保护版本仍会保留，其余部署将按策略及时回收。`} /> : null}
       {summary.data.unmeasured ? <Banner type="info" closeIcon={null} description={`还有 ${summary.data.unmeasured} 个部署尚未测量，占用合计仅包含已测量数据。点击“刷新容量”在后台计算。`} /> : null}</> : null}
     {summary.isError || list.isError ? <Banner type="danger" description={summary.error?.message ?? list.error?.message} /> : null}
     {tasks.map(task => <Space key={task.id} wrap style={{ marginBlock: 8 }}><Typography.Text>{task.title} #{task.id}</Typography.Text><AsyncTaskProgress task={task} />
@@ -72,8 +73,9 @@ export default function CmsDeploymentCapacityPanel() {
         <Form.InputNumber field="retainCount" label="至少保留最近上线版本数" style={{ maxWidth: '100%' }} min={1} max={1000} rules={[{ required: true }]} />
         <Form.InputNumber field="retainDays" label="已完成部署保留天数" style={{ maxWidth: '100%' }} min={1} max={3650} rules={[{ required: true }]} />
         <Form.InputNumber field="failedRetainDays" label="失败部署保留天数" style={{ maxWidth: '100%' }} min={0} max={3650} rules={[{ required: true }]} />
-        <Form.Switch field="automatic" label="每日自动回收符合策略的部署" />
-        <Typography.Paragraph type="tertiary">在线、重要、构建中、待激活和被执行任务引用的部署始终受保护。已提交的回收任务可单独取消。</Typography.Paragraph>
+        <Form.InputNumber field="maxGenerations" label="部署代次总保留上限" style={{ maxWidth: '100%' }} min={1} max={10000} rules={[{ required: true }]} />
+        <Form.Switch field="automatic" label="每小时自动回收符合策略的部署" />
+        <Typography.Paragraph type="tertiary">在线、重要、构建中、待激活和被执行任务引用的部署始终受保护，并优先占用总上限；其余部署按新旧与保留期回收。已提交的回收任务可单独取消。</Typography.Paragraph>
       </Form> : null}
     </AppModal>
     <AppModal title="预览历史部署存储回收" visible={previewOpen} onCancel={() => setPreviewOpen(false)} width={860} footer={<ModalFooter onCancel={() => setPreviewOpen(false)} onOk={confirmCleanup} okText="确认回收本批部署" okType="danger" disabled={!preview.data?.candidates.length || preview.isFetching} loading={cleanup.isPending} />}>
