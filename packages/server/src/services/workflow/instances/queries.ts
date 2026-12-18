@@ -276,13 +276,14 @@ export async function countPendingMine(): Promise<number> {
   return Number(total);
 }
 
-/** 我发起的实例按状态计数（草稿 / 退回 / 审批中等，与 listMyInstances 的 status 筛选同源） */
-async function countMyInstancesByStatus(user: ReturnType<typeof currentUser>, status: (typeof WORKFLOW_INSTANCE_STATUSES)[number]): Promise<number> {
-  return db.$count(workflowInstances, buildWhere(
-    eq(workflowInstances.initiatorId, user.userId),
-    eq(workflowInstances.status, status),
-    tenantCondition(workflowInstances, user),
-  ));
+/** 我发起的实例按调用方已授权的状态分组，与 listMyInstances 同源。 */
+async function countMyInstancesByStatus(user: ReturnType<typeof currentUser>, statuses: (typeof WORKFLOW_INSTANCE_STATUSES)[number][]) {
+  return db.select({ status: workflowInstances.status, total: count() }).from(workflowInstances)
+    .where(buildWhere(
+      eq(workflowInstances.initiatorId, user.userId),
+      inArray(workflowInstances.status, statuses),
+      tenantCondition(workflowInstances, user),
+    )).groupBy(workflowInstances.status);
 }
 
 /** 待我协办：consultee = 我且尚未回复（与 listMyConsults?status=pending 同源） */
@@ -294,13 +295,12 @@ async function countMyPendingConsults(user: ReturnType<typeof currentUser>): Pro
   ));
 }
 
-/**
- * 待我审批中已超时的任务数：超时阈值在节点配置（定义快照）里，无法下推到 SQL，
- * 取我的待办任务 + 所属实例快照后按 computeTaskSla 逐条求值（个人待办规模小）。
- */
-async function countMyOverduePending(user: ReturnType<typeof currentUser>): Promise<number> {
-  const [row] = await db.select({ count: count() }).from(workflowTasks).innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id)).where(buildWhere(pendingMineWhere(user), sql`${workflowTasks.slaDeadline} <= now()`));
-  return row.count;
+async function countWorkbenchPending(user: ReturnType<typeof currentUser>) {
+  const [row] = await db.select({
+    total: count(),
+    overdue: sql`count(*) FILTER (WHERE ${workflowTasks.slaDeadline} <= now())`.mapWith(Number),
+  }).from(workflowTasks).innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id)).where(pendingMineWhere(user));
+  return row;
 }
 
 /**
@@ -315,16 +315,25 @@ export async function getWorkbenchSummary(): Promise<WorkflowWorkbenchSummary> {
     hasPermission('workflow:instance:create'),
   ]);
   const gated = <T>(allowed: boolean, load: () => Promise<T>): Promise<T | null> => (allowed ? load() : Promise.resolve(null));
-  const [pending, pendingOverdue, consultsPending, ccUnread, myReturned, myDrafts, myRunning] = await Promise.all([
-    gated(canHandle, countPendingMine),
-    gated(canHandle, () => countMyOverduePending(user)),
+  const statuses: (typeof WORKFLOW_INSTANCE_STATUSES)[number][] = [];
+  if (canCreate) statuses.push('returned', 'draft');
+  if (canList) statuses.push('running');
+  const [pending, consultsPending, ccUnread, instanceCounts] = await Promise.all([
+    gated(canHandle, () => countWorkbenchPending(user)),
     gated(canHandle, () => countMyPendingConsults(user)),
     gated(canList, countMyCcUnread),
-    gated(canCreate, () => countMyInstancesByStatus(user, 'returned')),
-    gated(canCreate, () => countMyInstancesByStatus(user, 'draft')),
-    gated(canList, () => countMyInstancesByStatus(user, 'running')),
+    statuses.length ? countMyInstancesByStatus(user, statuses) : [],
   ]);
-  return { pending, pendingOverdue, consultsPending, ccUnread, myReturned, myDrafts, myRunning };
+  const byStatus = new Map(instanceCounts.map(({ status, total }) => [status, total]));
+  return {
+    pending: pending?.total ?? null,
+    pendingOverdue: pending?.overdue ?? null,
+    consultsPending,
+    ccUnread,
+    myReturned: canCreate ? byStatus.get('returned') ?? 0 : null,
+    myDrafts: canCreate ? byStatus.get('draft') ?? 0 : null,
+    myRunning: canList ? byStatus.get('running') ?? 0 : null,
+  };
 }
 
 /** T2-2 关联审批单候选：当前用户可见（本人发起或参与）的非草稿实例，供 relation 字段检索 */

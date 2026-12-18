@@ -7,7 +7,8 @@ import { withPagination } from '../../../lib/where-helpers';
 const { definitionSnapshot, formData, formSnapshot, draftIntent: _draftIntent, ...pendingInstanceColumns } = getTableColumns(workflowInstances);
 const pendingFlow = sql<WorkflowFlowData | null>`(${definitionSnapshot}->'flowData')`;
 const pendingNeedsForm = sql`jsonb_path_exists(${pendingFlow}, '$.nodes[*].data ? (@.assigneeType == "approverSelect")')`;
-const pendingHasSummary = sql`jsonb_typeof(${pendingFlow}#>'{settings,summaryFields}') = 'array' AND ${pendingFlow}#>'{settings,summaryFields}' <> '[]'::jsonb`;
+const summaryKeys = sql`(${pendingFlow}#>'{settings,summaryFields}')`;
+const pendingHasSummary = sql`jsonb_typeof(${summaryKeys}) = 'array' AND ${summaryKeys} <> '[]'::jsonb`;
 
 const nameColumns = {
   definitionName: workflowDefinitions.name,
@@ -19,7 +20,11 @@ export function selectPendingTaskJoinedInstanceRows() {
   return db.select({
     inst: pendingInstanceColumns,
     flowData: pendingFlow,
-    formData: sql`CASE WHEN ${pendingNeedsForm} OR (${pendingHasSummary}) THEN ${formData} END`.mapWith(formData),
+    formData: sql`CASE WHEN ${pendingNeedsForm} THEN ${formData} WHEN (${pendingHasSummary}) THEN (
+      SELECT jsonb_object_agg(summary.key, ${formData}->summary.key)
+      FROM jsonb_array_elements_text(${summaryKeys}) AS summary(key)
+      WHERE ${formData} ? summary.key
+    ) END`.mapWith(formData),
     formSnapshot: sql`CASE WHEN (${pendingHasSummary}) THEN ${formSnapshot} END`.mapWith(formSnapshot),
     customAction: sql<boolean>`coalesce(${definitionSnapshot}#>>'{customForm,actionComponent}', '') <> ''`,
     ...nameColumns,
