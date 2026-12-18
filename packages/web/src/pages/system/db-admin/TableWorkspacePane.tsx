@@ -1,9 +1,10 @@
 import {
   Button,
   Pagination,
+  Radio,
+  RadioGroup,
   Select,
   Space,
-  Spin,
   Tabs,
   TabPane,
   Toast,
@@ -42,6 +43,7 @@ import {
   encodedFromRules,
   type TableBrowseState,
   type TableInnerTab,
+  type TableRowsView,
   type WorkspaceTableTab,
 } from './table-workspace';
 import './db-admin.css';
@@ -200,6 +202,20 @@ export function TableWorkspacePane({
     pendingCounts.deleted > 0 ? `删除 ${pendingCounts.deleted} 行` : '',
   ].filter(Boolean).join(' · ');
 
+  const viewSwitcher = (
+    <RadioGroup
+      aria-label="表数据查看方式"
+      type="button"
+      buttonSize="small"
+      value={tab.view}
+      disabled={pendingSaving}
+      onChange={(event) => onPatchTab(key, { view: event.target.value as TableRowsView })}
+    >
+      <Radio value="scroll">无限滚动</Radio>
+      <Radio value="pagination">分页查看</Radio>
+    </RadioGroup>
+  );
+
   const pendingBar = pendingCount > 0 ? (
     <Space spacing={4}>
       <Text type="warning" size="small" strong>{pendingBarText}</Text>
@@ -330,50 +346,47 @@ export function TableWorkspacePane({
               </div>
             )}
             <div style={{ flex: 1, minHeight: 0 }}>
-              {!rowsPagination && rowsData.loading && rowsData.rows.length === 0 && pendingCount === 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}><Spin /></div>
-              ) : (
-                <DataGrid
-                  ref={gridRef}
-                  columns={gridColumns}
-                  rows={rowsData.rows}
-                  totalRows={rowsPagination ? undefined : rowsData.total ?? undefined}
-                  hasMore={rowsData.hasMore}
-                  loadingMore={rowsData.loadingMore}
-                  refreshing={rowsData.refreshing}
-                  onLoadMore={rowsData.loadMore}
-                  sortState={browse.sort[0] ? { column: browse.sort[0].column, dir: browse.sort[0].dir } : null}
-                  onSortChange={handleGridSortChange}
-                  onOpenDetail={handleGridOpenDetail}
-                  onRowDoubleClick={handleGridDoubleClick}
-                  onCellContextMenu={(e, pos, snapshot) => {
-                    setGridMenu({
-                      x: e.clientX,
-                      y: e.clientY,
-                      pos,
-                      snapshot,
-                      columns: gridRef.current?.getVisibleColumns() ?? orderedGridColumns,
-                    });
-                  }}
-                  headerFilterRender={(col) => (
-                    <ColumnFilterButton
-                      column={col}
-                      value={encodedFromRules(browse.rules, col.name)}
-                      onChange={(encoded) => handleGridFilterColumn(col.name, encoded)}
-                    />
-                  )}
-                  onFkClick={handleFkClick}
-                  onSelectedRowsChange={setSelectedRowIndexes}
-                  editable={gridEditable}
-                  onPendingCountChange={handleCountsChange}
-                  statusExtra={pendingBar}
-                  statusHint={readOnlyReason
-                    ? <Text size="small" type="warning">{readOnlyReason}</Text>
-                    : canEditRows && pendingCount === 0 ? '双击编辑（主键列只读）' : undefined}
-                  storageKey={`db-admin:grid:${key}`}
-                  emptyText={rowsData.loading ? '正在加载…' : '无数据'}
-                />
-              )}
+              <DataGrid
+                ref={gridRef}
+                columns={gridColumns}
+                rows={rowsData.rows}
+                totalRows={rowsPagination ? undefined : rowsData.total ?? undefined}
+                hasMore={rowsData.hasMore}
+                loadingMore={rowsData.loadingMore}
+                refreshing={rowsData.refreshing || rowsData.loading}
+                onLoadMore={rowsData.loadMore}
+                sortState={browse.sort[0] ? { column: browse.sort[0].column, dir: browse.sort[0].dir } : null}
+                onSortChange={handleGridSortChange}
+                onOpenDetail={handleGridOpenDetail}
+                onRowDoubleClick={handleGridDoubleClick}
+                onCellContextMenu={(e, pos, snapshot) => {
+                  setGridMenu({
+                    x: e.clientX,
+                    y: e.clientY,
+                    pos,
+                    snapshot,
+                    columns: gridRef.current?.getVisibleColumns() ?? orderedGridColumns,
+                  });
+                }}
+                headerFilterRender={(col) => (
+                  <ColumnFilterButton
+                    column={col}
+                    value={encodedFromRules(browse.rules, col.name)}
+                    onChange={(encoded) => handleGridFilterColumn(col.name, encoded)}
+                  />
+                )}
+                onFkClick={handleFkClick}
+                onSelectedRowsChange={setSelectedRowIndexes}
+                editable={gridEditable}
+                onPendingCountChange={handleCountsChange}
+                statusExtra={pendingBar}
+                statusActions={viewSwitcher}
+                statusHint={readOnlyReason
+                  ? <Text size="small" type="warning">{readOnlyReason}</Text>
+                  : canEditRows && pendingCount === 0 ? '双击编辑（主键列只读）' : undefined}
+                storageKey={`db-admin:grid:${key}`}
+                emptyText={rowsData.loading ? '正在加载…' : '无数据'}
+              />
             </div>
             {(rowsData.error || rowsData.countError) && (
               <div className="db-admin-rows-pagination">

@@ -1,8 +1,6 @@
 import {
   Button,
   Input,
-  Radio,
-  RadioGroup,
   Space,
   Tag,
   Toast,
@@ -25,7 +23,6 @@ import {
   browseRuleLabel,
   browseSortLabel,
   type TableBrowseState,
-  type TableRowsView,
   type WorkspaceTableTab,
 } from './table-workspace';
 
@@ -186,17 +183,6 @@ export function TableDataToolbar({
             >重置</Button>
           )}
         </Space>
-        <RadioGroup
-          aria-label="表数据查看方式"
-          type="button"
-          buttonSize="small"
-          value={tab.view}
-          disabled={pendingSaving}
-          onChange={(event) => onPatchTab(tabKey, { view: event.target.value as TableRowsView })}
-        >
-          <Radio value="scroll">无限滚动</Radio>
-          <Radio value="pagination">分页查看</Radio>
-        </RadioGroup>
         <Space wrap spacing={6} className="db-admin-data-toolbar__actions">
           <Button
             size="small"

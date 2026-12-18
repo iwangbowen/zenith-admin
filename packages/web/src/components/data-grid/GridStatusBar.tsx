@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Button, Checkbox, Popover, RadioGroup, Radio, Spin, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Popover, RadioGroup, Radio, Space, Spin, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Columns3 } from 'lucide-react';
 import type { DataGridColumn } from './types';
 
@@ -26,6 +26,7 @@ interface GridStatusBarProps {
   pendingCounts?: { modified: number; added: number; deleted: number; total: number };
   extra?: React.ReactNode;
   hint?: React.ReactNode;
+  actions?: React.ReactNode;
 }
 
 /** 网格底部状态条：加载进度 · 选区统计 · 列设置 */
@@ -34,7 +35,7 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
     loaded, total, hasMore, loadingMore, refreshing,
     selectedRowCount, selectedCellCount,
     columns, hiddenColumns, onToggleColumn, onResetColumns,
-    rowStatusFilter, onRowStatusFilterChange, pendingCounts, extra, hint,
+    rowStatusFilter, onRowStatusFilterChange, pendingCounts, extra, hint, actions,
   } = props;
 
   const columnPanel = useMemo(() => (
@@ -100,17 +101,19 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
       {selectedRowCount === 0 && selectedCellCount > 1 && (
         <Text type="primary" size="small">已选 {selectedCellCount} 格</Text>
       )}
-      <span className="dg-statusbar__spacer" />
-      {hiddenColumns.size > 0 && (
-        <Text type="tertiary" size="small">已隐藏 {hiddenColumns.size} 列</Text>
-      )}
-      <Tooltip content="列设置" position="top">
-        <span tabIndex={-1} style={{ display: 'inline-flex' }}>
-          <Popover content={columnPanel} trigger="click" position="topRight">
-            <Button size="small" theme="borderless" icon={<Columns3 size={14} />} aria-label="列设置" />
-          </Popover>
-        </span>
-      </Tooltip>
+      <Space spacing={8} className="dg-statusbar__actions">
+        {hiddenColumns.size > 0 && (
+          <Text type="tertiary" size="small">已隐藏 {hiddenColumns.size} 列</Text>
+        )}
+        {actions}
+        <Tooltip content="列设置" position="top">
+          <span tabIndex={-1} style={{ display: 'inline-flex' }}>
+            <Popover content={columnPanel} trigger="click" position="topRight">
+              <Button size="small" theme="borderless" icon={<Columns3 size={14} />} aria-label="列设置" />
+            </Popover>
+          </span>
+        </Tooltip>
+      </Space>
     </div>
   );
 });

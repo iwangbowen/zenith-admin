@@ -185,6 +185,8 @@ export interface DataGridProps {
   statusExtra?: React.ReactNode;
   /** 追加在已加载行数后的提示 */
   statusHint?: React.ReactNode;
+  /** 状态栏右侧的操作，显示在列设置图标旁 */
+  statusActions?: React.ReactNode;
   /** 是否显示状态条，默认 true */
   showStatusBar?: boolean;
   className?: string;

@@ -59,7 +59,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     headerFilterRender, onFkClick, onSelectedRowsChange,
     editable, isColumnEditable, nullKeywordAsNull, onPendingCountChange,
     rowHeight = DEFAULT_ROW_HEIGHT,
-    storageKey, statusExtra, statusHint, showStatusBar = true,
+    storageKey, statusExtra, statusHint, statusActions, showStatusBar = true,
     className, emptyText = '暂无数据',
   } = props;
 
@@ -865,7 +865,6 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           onAutoFit={handleAutoFit}
           onSelectAll={() => dispatchSel({ type: 'selectAll', rowCount: totalRowCount })}
         />
-
         {totalRowCount === 0 && !loadingMore ? (
           <div className="dg-empty">{emptyText}</div>
         ) : (
@@ -972,6 +971,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
           pendingCounts={gridEditor.counts}
           extra={statusExtra}
           hint={statusHint}
+          actions={statusActions}
         />
       )}
     </div>

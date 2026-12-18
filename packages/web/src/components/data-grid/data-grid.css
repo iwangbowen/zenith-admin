@@ -481,8 +481,9 @@
   flex-shrink: 0;
 }
 
-.dg-statusbar__spacer {
-  flex: 1;
+.dg-statusbar__actions {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 /* ── 详情 Drawer ──────────────────────────────────── */
