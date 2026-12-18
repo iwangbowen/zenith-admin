@@ -33,6 +33,30 @@ function formulaRefKeys(formula: string): string[] {
   return [...formula.matchAll(/\{([^}]+)\}/g)].map((m) => m[1].trim().split('.', 1)[0].split('[', 1)[0]);
 }
 
+interface DerivedScope {
+  byKey: Map<string, WorkflowFormField>;
+  formulas: Map<string, string[]>;
+  details: Map<string, DerivedScope>;
+  targets: string[];
+}
+
+function compileScope(fields: WorkflowFormField[], detailRow: boolean): DerivedScope {
+  const scope: DerivedScope = { byKey: new Map(), formulas: new Map(), details: new Map(), targets: [] };
+  for (const field of fieldsInScope(fields)) scope.byKey.set(field.key, field);
+  for (const field of scope.byKey.values()) {
+    if (field.type === 'detail') scope.details.set(field.key, compileScope(field.children ?? [], true));
+    if ((field.type === 'formula' || detailRow) && field.formula?.trim()) scope.formulas.set(field.key, formulaRefKeys(field.formula));
+    if (scope.details.has(field.key) || scope.formulas.has(field.key) || field.daysFromKey) scope.targets.push(field.key);
+  }
+  return scope;
+}
+
+/** Compile structural dependencies once for forms that repeatedly evaluate the same definition. */
+export function createWorkflowDerivedValueComputer(fields: WorkflowFormField[]): (values: Values) => Values {
+  const scope = compileScope(fields, false);
+  return values => computeScope(scope, values);
+}
+
 const NUMERIC_FIELD_TYPES = new Set(['number', 'amount', 'formula']);
 
 /**
@@ -68,12 +92,11 @@ function withNumericBlanksAsZero(
  * 查看已提交快照时不得调用，避免改写历史展示值。
  */
 export function computeWorkflowDerivedValues(fields: WorkflowFormField[], values: Values): Values {
-  return computeScope(fields, values, false);
+  return computeScope(compileScope(fields, false), values);
 }
 
-function computeScope(fields: WorkflowFormField[], values: Values, detailRow: boolean): Values {
-  const scoped = fieldsInScope(fields);
-  const byKey = new Map(scoped.map((field) => [field.key, field]));
+function computeScope(scope: DerivedScope, values: Values): Values {
+  const { byKey, formulas, details, targets } = scope;
   let next = values;
   const write = (key: string, value: unknown) => {
     if (Object.is(next[key], value)) return;
@@ -92,19 +115,20 @@ function computeScope(fields: WorkflowFormField[], values: Values, detailRow: bo
       return;
     }
     visiting.add(key);
-    if (field.type === 'detail' && Array.isArray(next[key])) {
+    const detail = details.get(key);
+    const refKeys = formulas.get(key);
+    if (detail && Array.isArray(next[key])) {
       const rows = next[key] as unknown[];
       const computed = rows.map((row) => (
         row && typeof row === 'object' && !Array.isArray(row)
-          ? computeScope(field.children ?? [], row as Values, true)
+          ? computeScope(detail, row as Values)
           : row
       ));
       if (computed.some((row, index) => row !== rows[index])) write(key, computed);
     } else if (field.daysFromKey && (field.type === 'number' || field.type === 'amount')) {
       compute(field.daysFromKey);
       write(key, derivedDayValue(next[field.daysFromKey]));
-    } else if ((field.type === 'formula' || detailRow) && field.formula?.trim()) {
-      const refKeys = formulaRefKeys(field.formula);
+    } else if (field.formula && refKeys) {
       for (const refKey of refKeys) compute(refKey);
       let value = cyclic.has(key) ? null : evalFormula(field.formula, next, field.precision ?? 2);
       if (value === null && !cyclic.has(key)) {
@@ -117,7 +141,7 @@ function computeScope(fields: WorkflowFormField[], values: Values, detailRow: bo
     visiting.delete(key);
     visited.add(key);
   };
-  for (const field of scoped) compute(field.key);
+  for (const key of targets) compute(key);
   return next;
 }
 

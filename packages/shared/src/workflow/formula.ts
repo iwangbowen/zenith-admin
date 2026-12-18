@@ -219,6 +219,43 @@ const FORMULA_IMPL: Record<string, AnyFn> = {
 const STRING_LITERAL_RE = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 const IDENT_RE = /[A-Za-z_$][A-Za-z0-9_$]*/g;
 const SAFE_KEYWORDS = new Set(['R', 'NaN', 'true', 'false']);
+const ALLOWED_NAMES_RE = new RegExp(`\\b(?:${FUNC_NAMES.join('|')}|R|NaN|true|false)\\b`, 'g');
+const FORMULA_FUNCTIONS = FUNC_NAMES.map(name => FORMULA_IMPL[name]);
+const MAX_COMPILED_FORMULAS = 1024;
+
+interface CompiledFormula {
+  references: string[];
+  evaluate: (values: unknown[], ...functions: typeof FORMULA_FUNCTIONS) => unknown;
+}
+
+const compiledFormulas = new Map<string, CompiledFormula | null>();
+
+function parseFormula(formula: string): CompiledFormula | null {
+  const references: string[] = [];
+  const replaced = formula.replace(/\{([^}]+)\}/g, (_, reference: string) => `R[${references.push(reference) - 1}]`);
+  const noStrings = replaced.replace(STRING_LITERAL_RE, ' ');
+  const names = noStrings.match(IDENT_RE) ?? [];
+  if (names.some(name => !SAFE_KEYWORDS.has(name) && !FUNC_SET.has(name))) return null;
+
+  const operators = noStrings.replace(ALLOWED_NAMES_RE, '').replace(/\[\d+\]/g, '');
+  if (/[^0-9+\-*/%(),.<>=!&|?:\s[\]]/.test(operators)) return null;
+
+  try {
+    const evaluate = new Function('R', ...FUNC_NAMES, `"use strict"; return (${replaced});`) as CompiledFormula['evaluate'];
+    return { references, evaluate };
+  } catch {
+    return null;
+  }
+}
+
+function getCompiledFormula(formula: string): CompiledFormula | null {
+  const cached = compiledFormulas.get(formula);
+  if (cached !== undefined) return cached;
+  const compiled = parseFormula(formula);
+  if (compiledFormulas.size >= MAX_COMPILED_FORMULAS) compiledFormulas.delete(compiledFormulas.keys().next().value!);
+  compiledFormulas.set(formula, compiled);
+  return compiled;
+}
 
 /**
  * 计算公式，返回数字 / 文本 / null（不可计算）。
@@ -229,29 +266,11 @@ export function evalFormula(
   precision = 2,
 ): number | string | null {
   if (!formula?.trim()) return null;
-
-  // 1) 引用替换为受控数组项 R[i]
-  const refValues: unknown[] = [];
-  const replaced = formula.replace(/\{([^}]+)\}/g, (_, ref: string) => {
-    const idx = refValues.push(normalizeRef(resolveFormulaRef(values, ref))) - 1;
-    return `R[${idx}]`;
-  });
-
-  // 2) 去字符串字面量后，标识符必须是白名单函数名 / R / 布尔 / NaN
-  const noStrings = replaced.replace(STRING_LITERAL_RE, ' ');
-  const idents = noStrings.match(IDENT_RE) ?? [];
-  if (idents.some((id) => !SAFE_KEYWORDS.has(id) && !FUNC_SET.has(id))) return null;
-
-  // 3) 字符白名单（去掉函数名 / R / 关键字 / 下标后只剩数字与运算符）
-  const checkStr = noStrings
-    .replace(new RegExp(`\\b(?:${FUNC_NAMES.join('|')}|R|NaN|true|false)\\b`, 'g'), '')
-    .replace(/\[\d+\]/g, '');
-  if (/[^0-9+\-*/%(),.<>=!&|?:\s[\]]/.test(checkStr)) return null;
-
-  // 4) 以白名单函数求值
+  const compiled = getCompiledFormula(formula);
+  if (!compiled) return null;
   try {
-    const evaluator = new Function('R', ...FUNC_NAMES, `"use strict"; return (${replaced});`);
-    const result = evaluator(refValues, ...FUNC_NAMES.map((k) => FORMULA_IMPL[k])) as unknown;
+    const refValues = compiled.references.map(reference => normalizeRef(resolveFormulaRef(values, reference)));
+    const result = compiled.evaluate(refValues, ...FORMULA_FUNCTIONS);
     if (typeof result === 'string') return result;
     const num = typeof result === 'boolean' ? (result ? 1 : 0) : Number(result);
     if (!Number.isFinite(num)) return null;
