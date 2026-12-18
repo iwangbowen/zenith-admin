@@ -1,7 +1,10 @@
-import { load } from 'cheerio';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 
 /** The opaque iframe cannot submit forms, run site scripts or navigate out of its preview context. */
 export function prepareCmsWorkbenchHtml(html: string, baseUrl: string): string {
+  const { load } = require('cheerio') as typeof import('cheerio');
   const $ = load(html);
   $('script,iframe,object,embed,base,meta[http-equiv="refresh"]').remove();
   $('*').each((_index, element) => {

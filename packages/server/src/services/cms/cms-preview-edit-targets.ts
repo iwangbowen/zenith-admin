@@ -1,4 +1,5 @@
-import { load, type CheerioAPI } from 'cheerio';
+import { createRequire } from 'node:module';
+import type { CheerioAPI } from 'cheerio';
 import { eq, inArray } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { CmsPreviewEditTarget } from '@zenith/shared/cms';
@@ -12,6 +13,8 @@ import { assertChannelAccess } from './cms-channels.service';
 import { prepareCmsWorkbenchHtml } from './cms-workbench-preview-html';
 import type { RenderResult } from './cms-render.service';
 
+const require = createRequire(import.meta.url);
+
 async function allowed(check: () => Promise<unknown>): Promise<boolean> {
   try { await check(); return true; } catch (error) {
     if (error instanceof HTTPException && [403, 404].includes(error.status)) return false;
@@ -21,6 +24,7 @@ async function allowed(check: () => Promise<unknown>): Promise<boolean> {
 
 /** Targets are resolved and authorized by the server; a marker in reader-authored HTML is never an edit URL. */
 export async function decorateCmsPreviewEditTargets(siteId: number, baseUrl: string, result: Exclude<RenderResult, { status: 302 }>) {
+  const { load } = require('cheerio') as typeof import('cheerio');
   const $ = load(prepareCmsWorkbenchHtml(result.html, baseUrl));
   $('[data-cms-preview-edit]').removeAttr('data-cms-preview-edit');
   const editTargets: CmsPreviewEditTarget[] = [];

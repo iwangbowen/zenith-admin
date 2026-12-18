@@ -1,5 +1,7 @@
-import { load } from 'cheerio';
+import { createRequire } from 'node:module';
 import { isValidCmsAssetUrl, type CmsFrozenMedia } from '@zenith/shared/cms';
+
+const require = createRequire(import.meta.url);
 
 export function frozenCmsMediaForUrl(url: string | null | undefined, media: Record<string, CmsFrozenMedia> | undefined) {
   if (!url) return undefined;
@@ -14,6 +16,7 @@ export function frozenCmsImageAttributes(url: string | null | undefined, media: 
 }
 export function renderCmsFrozenBody(html: string, media: Record<string, CmsFrozenMedia> | undefined) {
   if (!media || !Object.keys(media).length) return html;
+  const { load } = require('cheerio') as typeof import('cheerio');
   const $ = load(html, null, false);
   $('img').each((_index, node) => {
     const attrs = frozenCmsImageAttributes($(node).attr('src'), media);
