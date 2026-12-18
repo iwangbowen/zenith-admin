@@ -9,13 +9,13 @@ import { selectExportRows } from './scope';
 /** Read-only preparation shares admission checks; samples are always masked. */
 export async function previewExport(input: CreateExportJobInput) {
   const user = currentUser();
-  const spec = await prepareExport(input, user);
+  const spec = await prepareExport(input, user, { includeFilteredTotal: true });
   return runWithOperationPermissions([spec.definition.permissions.export], async () => {
   const { definition, query, columns, selectedColumns, sensitive, total, rowIds } = spec;
   const chosen = selectedColumns ? selectedColumns.map(key => columns.find(c => c.key === key)!) : columns;
   const sample: Array<Record<string, string | number | boolean | null>> = [];
   if (spec.supportsPartition && total !== null && total <= 5000) {
-    const ctx: ExportRuntimeContext = { jobId: 0, entity: definition.entity, moduleName: definition.moduleName, format: spec.format, query, selectedColumns, raw: false, masked: true, sensitive, watermark: false, currentUser: user, createdByName: null, exportedAt: new Date(), maskRules: await getExportMaskRuleMap() };
+    const ctx: ExportRuntimeContext = { jobId: 0, entity: definition.entity, moduleName: definition.moduleName, format: spec.format, query, selectedColumns, rowIds, raw: false, masked: true, sensitive, watermark: false, currentUser: user, createdByName: null, exportedAt: new Date(), maskRules: await getExportMaskRuleMap() };
     const rows = await definition.streamRows(query, user, ctx);
     let scanned = 0;
     async function* bounded() { for await (const row of rows) { if (++scanned > 5000) return; yield row; } }

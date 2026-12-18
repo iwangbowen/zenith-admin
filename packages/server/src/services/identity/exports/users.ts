@@ -1,11 +1,14 @@
 import { enumValueOf, USER_STATUSES } from '@zenith/shared/core';
 import { USER_ONLINE_STATUSES } from '@zenith/shared/identity';
+import { inArray } from 'drizzle-orm';
 import { db } from '../../../db/index';
 import { users } from '../../../db/schema';
 import type { JwtPayload } from '../../../middleware/auth';
 import { buildUsersListWhere, findUsersWithRelations, mapUsers, type UsersListFilter } from '../users.service';
 import { asPositiveInt, asString } from '../../../lib/export-center/query-normalize';
 import { defineExport } from '../../../lib/export-center/registry';
+import type { ExportRuntimeContext } from '../../../lib/export-center/types';
+import { buildWhere } from '../../../lib/where-helpers';
 
 interface UserExportRow extends Record<string, unknown> {
   id: number;
@@ -37,8 +40,9 @@ function normalizeQuery(query: Record<string, unknown>): UsersListFilter {
   };
 }
 
-async function loadUserRows(query: Record<string, unknown>, user: JwtPayload): Promise<UserExportRow[]> {
-  const where = await buildUsersListWhere(normalizeQuery(query), user);
+async function loadUserRows(query: Record<string, unknown>, user: JwtPayload, ctx: ExportRuntimeContext): Promise<UserExportRow[]> {
+  const ids = ctx.rowIds?.map(asPositiveInt).filter((id): id is number => id !== undefined && id <= 2_147_483_647);
+  const where = buildWhere(await buildUsersListWhere(normalizeQuery(query), user), ids ? inArray(users.id, ids) : undefined);
   const rawList = await findUsersWithRelations({ where, orderBy: users.id });
   const list = mapUsers(rawList);
   return list.map((item) => ({

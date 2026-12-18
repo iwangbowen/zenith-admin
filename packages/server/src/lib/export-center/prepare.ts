@@ -28,11 +28,11 @@ export async function assertExportPermission(definition: AnyExportDefinition, ra
 }
 
 /** The same authorized specification drives preview, admission and saved presets. */
-export async function prepareExport(input: ExportRequest, user: JwtPayload) {
+export async function prepareExport(input: ExportRequest, user: JwtPayload, options?: { includeFilteredTotal?: boolean }) {
   const definition = getExportDefinition(input.entity);
-  return runWithOperationPermissions([definition.permissions.export], () => prepareExportWithin(input, user));
+  return runWithOperationPermissions([definition.permissions.export], () => prepareExportWithin(input, user, options?.includeFilteredTotal === true));
 }
-async function prepareExportWithin(input: ExportRequest, user: JwtPayload) {
+async function prepareExportWithin(input: ExportRequest, user: JwtPayload, includeFilteredTotal: boolean) {
   const definition = getExportDefinition(input.entity);
   const policy = await getSettings('exports');
   const format = input.format ?? 'xlsx';
@@ -60,7 +60,7 @@ async function prepareExportWithin(input: ExportRequest, user: JwtPayload) {
   const execution = { ...DEFAULT_EXPORT_EXECUTION, ...definition.execution };
   execution.maxRows = Math.min(execution.maxRows, policy.maxRows);
   execution.syncMaxRows = Math.min(execution.syncMaxRows, policy.syncMaxRows);
-  const total = definition.withSnapshot ? null : await definition.countRows(query, user);
+  const total = definition.withSnapshot || (rowIds && !includeFilteredTotal) ? null : await definition.countRows(query, user);
   const rowCount = rowIds ? rowIds.length : total;
   if (rowCount !== null && rowCount > execution.maxRows) throw new HTTPException(400, { message: '导出行数超过上限，请收窄筛选条件' });
   if (rowCount !== null && (input.splitRows ?? 0) > 0 && Math.ceil(rowCount / input.splitRows!) > 200) throw new HTTPException(400, { message: '分卷数量超过200，请增大每卷行数' });
