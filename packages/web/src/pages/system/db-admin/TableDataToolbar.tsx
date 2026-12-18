@@ -121,34 +121,83 @@ export function TableDataToolbar({
 
   return (
     <>
-      <div style={{ marginBottom: 8, flexShrink: 0 }}>
-        <Space wrap>
-          <RadioGroup
-            aria-label="表数据查看方式"
-            type="button"
-            buttonSize="small"
-            value={tab.view}
-            disabled={pendingSaving}
-            onChange={(event) => onPatchTab(tabKey, { view: event.target.value as TableRowsView })}
-          >
-            <Radio value="scroll">无限滚动</Radio>
-            <Radio value="pagination">分页查看</Radio>
-          </RadioGroup>
-          <Button size="small" icon={<SlidersHorizontal size={14} />} disabled={!structure} onClick={() => setFilterSheetOpen(true)}>
-            {activeFilterCount ? `筛选（${activeFilterCount}）` : '筛选'}
-          </Button>
+      <div className="db-admin-data-toolbar">
+        <Space spacing={4}>
           <Input
             size="small"
             prefix={<Search size={14} />}
+            aria-label="在已加载行中查找"
+            placeholder="在已加载行中查找…"
+            value={findQuery}
+            onChange={(value) => {
+              setFindQuery(value);
+              setFindCursor(0);
+            }}
+            onEnterPress={() => handleStepFind(1)}
+            showClear
+            onClear={() => {
+              setFindQuery('');
+              setFindCursor(0);
+            }}
+            className="db-admin-data-toolbar__find"
+          />
+          <Button
+            size="small"
+            icon={<ChevronUp size={14} />}
+            aria-label="上一处命中"
+            disabled={findMatches.length === 0}
+            onClick={() => handleStepFind(-1)}
+          />
+          <Button
+            size="small"
+            icon={<ChevronDown size={14} />}
+            aria-label="下一处命中"
+            disabled={findMatches.length === 0}
+            onClick={() => handleStepFind(1)}
+          />
+          <Text type="tertiary" size="small" aria-live="polite">
+            {findQuery.trim() ? (findMatches.length ? `${findIndex + 1} / ${findMatches.length}` : '0 条') : ''}
+          </Text>
+        </Space>
+        <Space wrap spacing={6}>
+          <Input
+            size="small"
+            prefix={<Search size={14} />}
+            aria-label="全列搜索"
             placeholder="全列搜索…"
             value={tab.searchInput}
             onChange={(value) => onPatchTab(tabKey, { searchInput: value })}
             onEnterPress={() => handleRunSearch(tab.searchInput)}
             showClear
             onClear={clearSearch}
-            style={{ width: 200 }}
+            className="db-admin-data-toolbar__search"
           />
           <Button size="small" onClick={() => handleRunSearch(tab.searchInput)}>搜索</Button>
+          <Button size="small" icon={<SlidersHorizontal size={14} />} disabled={!structure} onClick={() => setFilterSheetOpen(true)}>
+            {activeFilterCount ? `筛选（${activeFilterCount}）` : '筛选'}
+          </Button>
+          {(browse.sort.length > 0 || activeFilterCount > 0 || browse.search) && (
+            <Button
+              size="small"
+              theme="borderless"
+              aria-label="清除搜索、筛选和排序"
+              title="清除搜索、筛选和排序"
+              onClick={handleRowsResetAll}
+            >重置</Button>
+          )}
+        </Space>
+        <RadioGroup
+          aria-label="表数据查看方式"
+          type="button"
+          buttonSize="small"
+          value={tab.view}
+          disabled={pendingSaving}
+          onChange={(event) => onPatchTab(tabKey, { view: event.target.value as TableRowsView })}
+        >
+          <Radio value="scroll">无限滚动</Radio>
+          <Radio value="pagination">分页查看</Radio>
+        </RadioGroup>
+        <Space wrap spacing={6} className="db-admin-data-toolbar__actions">
           <Button
             size="small"
             icon={<Code size={14} />}
@@ -170,6 +219,14 @@ export function TableDataToolbar({
               canExport={canExport}
             />
           )}
+          {canWrite && isWritableTable && (
+            <Button
+              size="small"
+              icon={<Upload size={14} />}
+              onClick={() => setImportOpen(true)}
+              disabled={!structure}
+            >导入</Button>
+          )}
           {canInsertRows && (
             <Button
               size="small"
@@ -187,17 +244,6 @@ export function TableDataToolbar({
               }}
               disabled={!structure || pendingSaving || reviewOpen}
             >新增行</Button>
-          )}
-          {canWrite && isWritableTable && (
-            <Button
-              size="small"
-              icon={<Upload size={14} />}
-              onClick={() => setImportOpen(true)}
-              disabled={!structure}
-            >导入</Button>
-          )}
-          {(browse.sort.length > 0 || activeFilterCount > 0 || browse.search) && (
-            <Button size="small" theme="borderless" onClick={handleRowsResetAll}>重置排序 / 筛选</Button>
           )}
         </Space>
       </div>
@@ -234,43 +280,6 @@ export function TableDataToolbar({
           )}
         </div>
       )}
-      <div className="db-admin-find-bar" aria-label="在已加载行中查找">
-        <Input
-          size="small"
-          prefix={<Search size={14} />}
-          aria-label="在已加载行中查找"
-          placeholder="在已加载行中查找…"
-          value={findQuery}
-          onChange={(value) => {
-            setFindQuery(value);
-            setFindCursor(0);
-          }}
-          onEnterPress={() => handleStepFind(1)}
-          showClear
-          onClear={() => {
-            setFindQuery('');
-            setFindCursor(0);
-          }}
-          style={{ width: 220 }}
-        />
-        <Button
-          size="small"
-          icon={<ChevronUp size={14} />}
-          aria-label="上一处命中"
-          disabled={findMatches.length === 0}
-          onClick={() => handleStepFind(-1)}
-        />
-        <Button
-          size="small"
-          icon={<ChevronDown size={14} />}
-          aria-label="下一处命中"
-          disabled={findMatches.length === 0}
-          onClick={() => handleStepFind(1)}
-        />
-        <Text type="tertiary" size="small" aria-live="polite">
-          {findQuery.trim() ? (findMatches.length ? `${findIndex + 1} / ${findMatches.length}` : '0 条') : ''}
-        </Text>
-      </div>
     </>
   );
 }

@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Radio, RadioGroup, Select, SideSheet, Space, TabPane, Tabs, Typography } from '@douyinfe/semi-ui';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Banner, Button, Divider, Radio, RadioGroup, Select, SideSheet, Space, TabPane, Tabs, Typography } from '@douyinfe/semi-ui';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import type { DbAdminBrowseRule, DbAdminBrowseSort, DbAdminColumn } from '@zenith/shared/ops';
 import { ModalFooter } from '@/components/ModalFooter';
@@ -190,43 +190,46 @@ export function TableFilterSheet({
       {ruleRows.map((row, index) => {
         const column = columnMap.get(row.rule.column);
         return (
-          <div className="db-admin-filter-condition" key={row.id}>
-            <label className="db-admin-filter-field">
-              <span id={`${fieldLabelPrefix}-${row.id}`}>字段</span>
-              <Select
-                aria-labelledby={`${fieldLabelPrefix}-${row.id}`}
-                placeholder="选择字段"
-                filter
-                value={row.rule.column || undefined}
+          <Fragment key={row.id}>
+            {index > 0 && <Divider margin={0} aria-hidden="true" />}
+            <div className="db-admin-filter-condition">
+              <label className="db-admin-filter-field">
+                <span id={`${fieldLabelPrefix}-${row.id}`}>字段</span>
+                <Select
+                  aria-labelledby={`${fieldLabelPrefix}-${row.id}`}
+                  placeholder="选择字段"
+                  filter
+                  value={row.rule.column || undefined}
+                  disabled={applying}
+                  onChange={(value) => {
+                    const next = columns.find((item) => item.name === value);
+                    if (next) updateRule(row.id, defaultBrowseRule(next));
+                  }}
+                >
+                  {columns.map(({ name }) => (
+                    <Select.Option key={name} value={name}>{name}</Select.Option>
+                  ))}
+                </Select>
+              </label>
+              {column && (
+                <BrowseRuleFields
+                  column={column}
+                  rule={row.rule}
+                  disabled={applying}
+                  onChange={(rule) => updateRule(row.id, rule)}
+                  onEnter={() => { void apply(); }}
+                />
+              )}
+              <Button
+                className="db-admin-filter-remove"
+                theme="borderless"
+                icon={<X size={16} />}
+                aria-label={row.rule.column ? `移除 ${row.rule.column} 第 ${index + 1} 条条件` : `移除第 ${index + 1} 条空白条件`}
                 disabled={applying}
-                onChange={(value) => {
-                  const next = columns.find((item) => item.name === value);
-                  if (next) updateRule(row.id, defaultBrowseRule(next));
-                }}
-              >
-                {columns.map(({ name }) => (
-                  <Select.Option key={name} value={name}>{name}</Select.Option>
-                ))}
-              </Select>
-            </label>
-            {column && (
-              <BrowseRuleFields
-                column={column}
-                rule={row.rule}
-                disabled={applying}
-                onChange={(rule) => updateRule(row.id, rule)}
-                onEnter={() => { void apply(); }}
+                onClick={() => removeRule(row.id)}
               />
-            )}
-            <Button
-              className="db-admin-filter-remove"
-              theme="borderless"
-              icon={<X size={16} />}
-              aria-label={row.rule.column ? `移除 ${row.rule.column} 第 ${index + 1} 条条件` : `移除第 ${index + 1} 条空白条件`}
-              disabled={applying}
-              onClick={() => removeRule(row.id)}
-            />
-          </div>
+            </div>
+          </Fragment>
         );
       })}
       <div>
@@ -240,67 +243,70 @@ export function TableFilterSheet({
       <Typography.Text type="secondary">按优先级从上到下依次排序，可添加多列。</Typography.Text>
       {sortRows.length === 0 && <Typography.Text type="tertiary">尚未添加排序，点击下方「添加排序」。</Typography.Text>}
       {sortRows.map((row, index) => (
-        <div className="db-admin-filter-condition" key={row.id}>
-          <Typography.Text strong style={{ alignSelf: 'center', minWidth: 24 }}>#{index + 1}</Typography.Text>
-          <label className="db-admin-filter-field">
-            <span id={`${sortLabelPrefix}-${row.id}-column`}>排序字段</span>
-            <Select
-              aria-labelledby={`${sortLabelPrefix}-${row.id}-column`}
-              placeholder="选择字段"
-              filter
-              value={row.sort.column || undefined}
-              disabled={applying}
-              onChange={(value) => {
-                if (typeof value === 'string') updateSort(row.id, { column: value });
-              }}
-            >
-              {columns.map(({ name }) => (
-                <Select.Option
-                  key={name}
-                  value={name}
-                  disabled={sortRows.some((item) => item.id !== row.id && item.sort.column === name)}
-                >
-                  {name}
-                </Select.Option>
-              ))}
-            </Select>
-          </label>
-          <label className="db-admin-filter-field">
-            <span id={`${sortLabelPrefix}-${row.id}-dir`}>方向</span>
-            <Select
-              aria-labelledby={`${sortLabelPrefix}-${row.id}-dir`}
-              value={row.sort.dir}
-              optionList={BROWSE_SORT_DIRECTION_OPTIONS}
-              disabled={applying}
-              onChange={(next) => {
-                if (next === 'asc' || next === 'desc') updateSort(row.id, { dir: next });
-              }}
-            />
-          </label>
-          <Space spacing={4} style={{ marginLeft: 'auto' }}>
-            <Button
-              theme="borderless"
-              icon={<ArrowUp size={16} />}
-              aria-label={`上移排序 ${row.sort.column || index + 1}`}
-              disabled={applying || index === 0}
-              onClick={() => moveSort(row.id, -1)}
-            />
-            <Button
-              theme="borderless"
-              icon={<ArrowDown size={16} />}
-              aria-label={`下移排序 ${row.sort.column || index + 1}`}
-              disabled={applying || index === sortRows.length - 1}
-              onClick={() => moveSort(row.id, 1)}
-            />
-            <Button
-              theme="borderless"
-              icon={<X size={16} />}
-              aria-label={`移除排序 ${row.sort.column || index + 1}`}
-              disabled={applying}
-              onClick={() => removeSort(row.id)}
-            />
-          </Space>
-        </div>
+        <Fragment key={row.id}>
+          {index > 0 && <Divider margin={0} aria-hidden="true" />}
+          <div className="db-admin-filter-condition">
+            <Typography.Text strong style={{ alignSelf: 'center', minWidth: 24 }}>#{index + 1}</Typography.Text>
+            <label className="db-admin-filter-field">
+              <span id={`${sortLabelPrefix}-${row.id}-column`}>排序字段</span>
+              <Select
+                aria-labelledby={`${sortLabelPrefix}-${row.id}-column`}
+                placeholder="选择字段"
+                filter
+                value={row.sort.column || undefined}
+                disabled={applying}
+                onChange={(value) => {
+                  if (typeof value === 'string') updateSort(row.id, { column: value });
+                }}
+              >
+                {columns.map(({ name }) => (
+                  <Select.Option
+                    key={name}
+                    value={name}
+                    disabled={sortRows.some((item) => item.id !== row.id && item.sort.column === name)}
+                  >
+                    {name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </label>
+            <label className="db-admin-filter-field">
+              <span id={`${sortLabelPrefix}-${row.id}-dir`}>方向</span>
+              <Select
+                aria-labelledby={`${sortLabelPrefix}-${row.id}-dir`}
+                value={row.sort.dir}
+                optionList={BROWSE_SORT_DIRECTION_OPTIONS}
+                disabled={applying}
+                onChange={(next) => {
+                  if (next === 'asc' || next === 'desc') updateSort(row.id, { dir: next });
+                }}
+              />
+            </label>
+            <Space spacing={4} style={{ marginLeft: 'auto' }}>
+              <Button
+                theme="borderless"
+                icon={<ArrowUp size={16} />}
+                aria-label={`上移排序 ${row.sort.column || index + 1}`}
+                disabled={applying || index === 0}
+                onClick={() => moveSort(row.id, -1)}
+              />
+              <Button
+                theme="borderless"
+                icon={<ArrowDown size={16} />}
+                aria-label={`下移排序 ${row.sort.column || index + 1}`}
+                disabled={applying || index === sortRows.length - 1}
+                onClick={() => moveSort(row.id, 1)}
+              />
+              <Button
+                theme="borderless"
+                icon={<X size={16} />}
+                aria-label={`移除排序 ${row.sort.column || index + 1}`}
+                disabled={applying}
+                onClick={() => removeSort(row.id)}
+              />
+            </Space>
+          </div>
+        </Fragment>
       ))}
       <div>
         <Button
