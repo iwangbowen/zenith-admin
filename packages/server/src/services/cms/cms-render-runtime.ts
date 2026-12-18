@@ -15,7 +15,7 @@ export const CMS_RENDER_RUNTIME_MODULES = new Set([
   'cms-search.service', 'cms-link-words.service', 'cms-interactions.service', 'cms-captcha.service', 'cms-form-captcha.service',
   'cms-comments.service', 'cms-ads.service', 'cms-ad-render-proof', 'cms-forms.service', 'cms-widgets.service',
   'cms-pages.service', 'cms-page-blocks', 'cms-page-vip', 'cms-preview', 'cms-html-sanitizer', 'cms-frozen-media',
-  'cms-site-inheritance.service', 'cms-site-settings', 'cms-public-settings', 'cms-generation-context', 'cms-generation-read',
+  'cms-site-inheritance.service', 'cms-site-settings', 'cms-public-settings', 'cms-generation-context', 'cms-generation-read', 'cms-generation-layers',
   'cms-delivery-markers', 'cms-generation-delivery', 'cms-delivery-state',
   'cms-telemetry-render', 'cms-telemetry-context', 'cms-static.service', 'cms-static-path', 'cms-sitemap', 'cms-build-context',
   // cms-static.service 已拆为子目录四文件（路径感知条目，见 isCmsRenderRuntimeFile）
