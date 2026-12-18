@@ -9,7 +9,6 @@ import { usePreferences } from '@/hooks/usePreferences';
 interface CheatSheetItem {
   readonly keys: string;
   readonly desc: string;
-  readonly unavailable?: boolean;
   readonly hotkeyId?: Parameters<typeof HotkeyRecorderButton>[0]['hotkeyId'];
   readonly customized?: boolean;
   readonly static?: boolean;
@@ -40,7 +39,7 @@ export function ShortcutsModal({
       else map.set(group, [item]);
     };
 
-    for (const { appHotkey, registrations } of hotkeys) {
+    for (const { appHotkey } of hotkeys) {
       const binding = appHotkey.hotkey;
       const group = appHotkey.meta?.group ?? '其他';
       const desc = appHotkey.meta?.name ?? appHotkey.id;
@@ -50,7 +49,6 @@ export function ShortcutsModal({
         desc,
         hotkeyId: appHotkey.id as CheatSheetItem['hotkeyId'],
         customized: Object.prototype.hasOwnProperty.call(customHotkeys, appHotkey.id),
-        unavailable: registrations.length > 0 && registrations.every((item) => item.status !== 'active'),
       });
     }
 
@@ -118,8 +116,8 @@ export function ShortcutsModal({
           <div key={group}>
             <Divider align="left" style={{ margin: '0 0 8px', fontSize: 11, color: 'var(--semi-color-text-2)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{group}</Divider>
             <div style={{ marginBottom: index < arr.length - 1 ? 12 : 0 }}>
-              {items.map(({ keys, desc, unavailable, hotkeyId, customized, static: isStatic }) => (
-                <div key={`${group}:${desc}:${keys}:${hotkeyId ?? ''}`} title={unavailable ? '当前不可用（快捷键已关闭或作用域未激活）' : undefined} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '4px 0', opacity: unavailable ? 0.5 : 1 }}>
+              {items.map(({ keys, desc, hotkeyId, customized, static: isStatic }) => (
+                <div key={`${group}:${desc}:${keys}:${hotkeyId ?? ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '4px 0' }}>
                   <span style={{ color: 'var(--semi-color-text-1)', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                     <span>{desc}</span>
                     {customized ? <Tag size="small" color="blue">自定义</Tag> : null}
