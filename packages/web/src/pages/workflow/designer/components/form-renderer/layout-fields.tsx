@@ -3,12 +3,12 @@
  * 子字段经 `renderField` 回调渲染（由 FieldRenderer 注入），容器本身不反向依赖 FieldRenderer，避免循环引用。
  * 所有子字段都被显隐规则隐藏时不渲染空白容器。
  */
-import { useContext, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Col, Collapse, Row, Steps, Tabs } from '@douyinfe/semi-ui';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
 import { isWorkflowFieldVisible as isFieldVisible } from '@zenith/shared/workflow';
-import { ValuesContext } from './contexts';
+import { useFormValues } from './contexts';
 import { colSpanOf, getColumnKey } from './field-utils';
 
 export type RenderField = (field: WorkflowFormField) => ReactNode;
@@ -31,7 +31,7 @@ function renderPaneFields(pane: { fields: WorkflowFormField[] }, renderField: Re
 }
 
 export function RowLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
-  const values = useContext(ValuesContext);
+  const values = useFormValues();
   const columns = field.columns || [];
   const hasVisibleChild = columns.some((col) => (col.fields || []).some((cf) => isFieldVisible(cf, values)));
   if (!hasVisibleChild) return null;
@@ -49,7 +49,7 @@ export function RowLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
 }
 
 export function GroupLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
-  const values = useContext(ValuesContext);
+  const values = useFormValues();
   const visibleChildren = (field.children || []).filter((cf) => isFieldVisible(cf, values));
   if (visibleChildren.length === 0) return null;
   const groupBody = (
@@ -88,7 +88,7 @@ export function GroupLayout({ field, renderField }: Readonly<LayoutFieldProps>) 
 }
 
 export function TabsLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
-  const values = useContext(ValuesContext);
+  const values = useFormValues();
   const panes = field.panes ?? [];
   if (panes.length === 0) return null;
   return (
@@ -105,7 +105,7 @@ export function TabsLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
 }
 
 export function StepsLayout({ field, renderField }: Readonly<LayoutFieldProps>) {
-  const values = useContext(ValuesContext);
+  const values = useFormValues();
   const panes = field.panes ?? [];
   const [current, setCurrent] = useState(0);
   if (panes.length === 0) return null;

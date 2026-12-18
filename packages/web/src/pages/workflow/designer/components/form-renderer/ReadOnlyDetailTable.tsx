@@ -1,20 +1,16 @@
-import { useContext } from 'react';
 import { Button, Form } from '@douyinfe/semi-ui';
 import { Copy } from 'lucide-react';
 import { isPlainObject } from '@zenith/shared/core';
 import { isWorkflowFieldVisible, type WorkflowFormField } from '@zenith/shared/workflow';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
-import { ValuesContext } from './contexts';
 import { formatReadOnlyValue, readOnlyFieldLabel } from './read-only-text';
 import './read-only-detail.css';
 
-export function ReadOnlyDetailTable({ field }: Readonly<{ field: WorkflowFormField }>) {
-  const values = useContext(ValuesContext);
+export function ReadOnlyDetailTable({ field, value }: Readonly<{ field: WorkflowFormField; value: unknown }>) {
   const columns = field.children ?? [];
-  const rawRows = values[field.key];
-  const rows = Array.isArray(rawRows)
-    ? rawRows.filter((row): row is Record<string, unknown> => isPlainObject(row))
+  const rows = Array.isArray(value)
+    ? value.filter((row): row is Record<string, unknown> => isPlainObject(row))
     : [];
   const cellText = (column: WorkflowFormField, row: Record<string, unknown>) => isWorkflowFieldVisible(column, row)
     ? formatReadOnlyValue(column, row[column.key]) || EMPTY_PLACEHOLDER

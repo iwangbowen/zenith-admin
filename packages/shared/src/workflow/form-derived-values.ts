@@ -38,23 +38,50 @@ interface DerivedScope {
   formulas: Map<string, string[]>;
   details: Map<string, DerivedScope>;
   targets: string[];
+  dependents: Map<string, Set<string>>;
+  cyclic: boolean;
 }
 
-function compileScope(fields: WorkflowFormField[], detailRow: boolean): DerivedScope {
-  const scope: DerivedScope = { byKey: new Map(), formulas: new Map(), details: new Map(), targets: [] };
+function compileScope(fields: WorkflowFormField[], detailRow: boolean, trackChanges = false): DerivedScope {
+  const scope: DerivedScope = { byKey: new Map(), formulas: new Map(), details: new Map(), targets: [], dependents: new Map(), cyclic: false };
+  const dependencies = new Map<string, string[]>();
   for (const field of fieldsInScope(fields)) scope.byKey.set(field.key, field);
   for (const field of scope.byKey.values()) {
-    if (field.type === 'detail') scope.details.set(field.key, compileScope(field.children ?? [], true));
+    if (field.type === 'detail') scope.details.set(field.key, compileScope(field.children ?? [], true, trackChanges));
     if ((field.type === 'formula' || detailRow) && field.formula?.trim()) scope.formulas.set(field.key, formulaRefKeys(field.formula));
-    if (scope.details.has(field.key) || scope.formulas.has(field.key) || field.daysFromKey) scope.targets.push(field.key);
+    if (!scope.details.has(field.key) && !scope.formulas.has(field.key) && !field.daysFromKey) continue;
+    scope.targets.push(field.key);
+    if (!trackChanges) continue;
+    const refs = [...(scope.formulas.get(field.key) ?? [])];
+    if (field.daysFromKey) refs.push(field.daysFromKey);
+    dependencies.set(field.key, refs);
+    for (const key of [field.key, ...refs]) {
+      let targets = scope.dependents.get(key);
+      if (!targets) scope.dependents.set(key, targets = new Set());
+      targets.add(field.key);
+    }
   }
+  const active = new Set<string>();
+  const visited = new Set<string>();
+  const hasCycle = (key: string): boolean => {
+    if (active.has(key)) return true;
+    if (visited.has(key)) return false;
+    const refs = dependencies.get(key);
+    if (!refs) return false;
+    active.add(key);
+    const cyclic = refs.some(hasCycle);
+    active.delete(key);
+    visited.add(key);
+    return cyclic;
+  };
+  scope.cyclic = trackChanges && scope.targets.some(hasCycle);
   return scope;
 }
 
-/** Compile structural dependencies once for forms that repeatedly evaluate the same definition. */
-export function createWorkflowDerivedValueComputer(fields: WorkflowFormField[]): (values: Values) => Values {
-  const scope = compileScope(fields, false);
-  return values => computeScope(scope, values);
+/** Reuse the dependency graph and optionally evaluate changes against a previously normalized value snapshot. */
+export function createWorkflowDerivedValueComputer(fields: WorkflowFormField[]): (values: Values, previous?: Values) => Values {
+  const scope = compileScope(fields, false, true);
+  return (values, previous) => computeScope(scope, values, previous);
 }
 
 const NUMERIC_FIELD_TYPES = new Set(['number', 'amount', 'formula']);
@@ -95,8 +122,21 @@ export function computeWorkflowDerivedValues(fields: WorkflowFormField[], values
   return computeScope(compileScope(fields, false), values);
 }
 
-function computeScope(scope: DerivedScope, values: Values): Values {
+function changedTargets(scope: DerivedScope, values: Values, previous: Values): Set<string> {
+  const affected = new Set<string>();
+  for (const key of scope.dependents.keys()) {
+    if (!Object.is(values[key], previous[key])) affected.add(key);
+  }
+  for (const key of affected) {
+    for (const target of scope.dependents.get(key) ?? []) affected.add(target);
+  }
+  return affected;
+}
+
+function computeScope(scope: DerivedScope, values: Values, previous?: Values): Values {
   const { byKey, formulas, details, targets } = scope;
+  const affected = previous && !scope.cyclic ? changedTargets(scope, values, previous) : undefined;
+  if (affected?.size === 0) return values;
   let next = values;
   const write = (key: string, value: unknown) => {
     if (Object.is(next[key], value)) return;
@@ -107,6 +147,7 @@ function computeScope(scope: DerivedScope, values: Values): Values {
   const visited = new Set<string>();
   const cyclic = new Set<string>();
   const compute = (key: string): void => {
+    if (affected && !affected.has(key)) return;
     if (visited.has(key)) return;
     const field = byKey.get(key);
     if (!field) return;
@@ -119,11 +160,14 @@ function computeScope(scope: DerivedScope, values: Values): Values {
     const refKeys = formulas.get(key);
     if (detail && Array.isArray(next[key])) {
       const rows = next[key] as unknown[];
-      const computed = rows.map((row) => (
-        row && typeof row === 'object' && !Array.isArray(row)
-          ? computeScope(detail, row as Values)
-          : row
-      ));
+      const previousRows = previous?.[key];
+      const computed = rows.map((row, index) => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
+        const oldRow: unknown = Array.isArray(previousRows) ? previousRows[index] : undefined;
+        if (row === oldRow) return row;
+        const oldValues = oldRow && typeof oldRow === 'object' && !Array.isArray(oldRow) ? oldRow as Values : undefined;
+        return computeScope(detail, row as Values, oldValues);
+      });
       if (computed.some((row, index) => row !== rows[index])) write(key, computed);
     } else if (field.daysFromKey && (field.type === 'number' || field.type === 'amount')) {
       compute(field.daysFromKey);

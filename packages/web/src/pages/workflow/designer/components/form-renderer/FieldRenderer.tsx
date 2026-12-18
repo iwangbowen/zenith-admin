@@ -13,7 +13,7 @@ import { collectWorkflowRuleConditions, type WorkflowFormField } from '@zenith/s
 import type { SignatureSnapshot } from '@zenith/shared/core';
 import { formFieldDisplayLabel, formLabelWidth } from '../../form-types';
 import { rmbUpper } from '@/utils/rmb';
-import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, ValuesContext } from './contexts';
+import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, useFormValues } from './contexts';
 import {
   EMAIL_REGEX, ID_CARD_REGEX, PHONE_REGEX, URL_REGEX,
   fieldLabelNode, getDisplayOptions, optionLabelNode, toCascaderTreeData,
@@ -37,8 +37,7 @@ interface FieldRendererProps {
   readOnly?: boolean;
 }
 
-export function FieldRenderer({ field, readOnly }: Readonly<FieldRendererProps>) {
-  const values = useContext(ValuesContext);
+export const FieldRenderer = memo(function FieldRenderer({ field, readOnly }: Readonly<FieldRendererProps>) {
   const dependencies = useMemo(() => {
     if (field.validationFormula?.trim()) return undefined;
     const keys = new Set([field.key]);
@@ -49,12 +48,12 @@ export function FieldRenderer({ field, readOnly }: Readonly<FieldRendererProps>)
     }
     return [...keys];
   }, [field]);
-  return <FieldControl field={field} readOnly={readOnly} values={values} dependencies={dependencies} />;
-}
+  const values = useFormValues(dependencies);
+  return <FieldControl field={field} readOnly={readOnly} values={values} />;
+});
 
-const FieldControl = memo(function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps & {
+function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps & {
   values: Record<string, unknown>;
-  dependencies: readonly string[] | undefined;
 }>) {
   const signatureMode = useContext(SignatureModeContext);
   const readOnlyAsText = useContext(ReadOnlyTextContext);
@@ -63,8 +62,8 @@ const FieldControl = memo(function FieldControl({ field, readOnly, values }: Rea
   const valueOnly = !!(readOnly || field.readOnly || dynamicReadOnly || field.type === 'formula' || field.daysFromKey);
   // 审批查看模式中只有真正可编辑字段保留输入控件；设计器结构预览仍展示控件形态。
   if (valueOnly && readOnlyAsText) {
-    if (field.type === 'detail') return <ReadOnlyDetailTable field={field} />;
-    if (READONLY_TEXT_TYPES.has(field.type)) return <ReadOnlyFieldValue field={field} />;
+    if (field.type === 'detail') return <ReadOnlyDetailTable field={field} value={values[field.key]} />;
+    if (READONLY_TEXT_TYPES.has(field.type)) return <ReadOnlyFieldValue field={field} value={values[field.key]} />;
   }
   const helpText = field.helpText;
   // 字段级标签覆盖（labelPosition/labelAlign/labelWidth），随 extraProps 透传至每个 Form 字段
@@ -654,5 +653,4 @@ const FieldControl = memo(function FieldControl({ field, readOnly, values }: Rea
         />
       );
   }
-}, (previous, next) => previous.field === next.field && previous.readOnly === next.readOnly
-  && (previous.values === next.values || next.dependencies?.every(key => Object.is(previous.values[key], next.values[key])) === true));
+}

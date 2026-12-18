@@ -11,11 +11,12 @@ import { Form, Row, Col } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import {
   DEFAULT_WORKFLOW_FORM_LABEL_POSITION,
+  collectWorkflowRuleConditions,
   isWorkflowFieldVisible as isFieldVisible,
   type WorkflowFormField,
   type WorkflowFormSettings,
 } from '@zenith/shared/workflow';
-import { AttachmentInstanceContext, AttachmentModeContext, FileCaptureContext, FilePreviewPresentationContext, InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, ValuesContext } from './form-renderer/contexts';
+import { AttachmentInstanceContext, AttachmentModeContext, FileCaptureContext, FilePreviewPresentationContext, InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, useFormValues, ValuesContext } from './form-renderer/contexts';
 import { colSpanOf, flattenFields } from './form-renderer/field-utils';
 import { FieldRenderer } from './form-renderer/FieldRenderer';
 import { useFormLinkage } from './form-renderer/use-form-linkage';
@@ -44,6 +45,25 @@ interface RendererProps {
   settings?: WorkflowFormSettings | null;
 }
 
+function VisibleFields({ fields, readOnly }: Readonly<Pick<RendererProps, 'fields' | 'readOnly'>>) {
+  const keys = useMemo(() => {
+    const dependencies = new Set<string>();
+    for (const field of fields) {
+      if (field.visibilityCondition?.field) dependencies.add(field.visibilityCondition.field);
+      for (const condition of collectWorkflowRuleConditions(field.visibilityRules)) dependencies.add(condition.field);
+    }
+    return [...dependencies];
+  }, [fields]);
+  const values = useFormValues(keys);
+  return (
+    <Row gutter={16}>
+      {fields.map(field => isFieldVisible(field, values) ? (
+        <Col span={colSpanOf(field)} key={field.key}><FieldRenderer field={field} readOnly={readOnly} /></Col>
+      ) : null)}
+    </Row>
+  );
+}
+
 export default function WorkflowFormRenderer({
   fields, attachmentInstanceId, instanceSerialNo, attachmentMode = 'workflow', filePreviewPresentation = 'modal', fileCapture, initValues, getFormApi, onValueChange, readOnly, readOnlyAsText, signatureMode = 'workflow', style, settings,
 }: Readonly<RendererProps>) {
@@ -54,7 +74,7 @@ export default function WorkflowFormRenderer({
   const formStyle = labelWidth === undefined ? style : { ...style, '--wf-form-label-width': `${labelWidth}px` } as CSSProperties;
 
   const all = useMemo(() => flattenFields(fields), [fields]);
-  const { enrichedInitValues, valuesState, handleValueChange } = useFormLinkage({
+  const { enrichedInitValues, valuesStore, handleValueChange } = useFormLinkage({
     fields, all, initValues, readOnly, formApiRef, onValueChange,
   });
 
@@ -65,7 +85,7 @@ export default function WorkflowFormRenderer({
     <InstanceSerialNoContext.Provider value={instanceSerialNo}>
     <AttachmentInstanceContext.Provider value={attachmentInstanceId}>
     <SignatureModeContext.Provider value={signatureMode}>
-    <ValuesContext.Provider value={valuesState}>
+    <ValuesContext.Provider value={valuesStore}>
       <ReadOnlyTextContext.Provider value={!!readOnlyAsText}>
         <Form
           className="wf-form"
@@ -79,15 +99,7 @@ export default function WorkflowFormRenderer({
           onValueChange={handleValueChange}
         >
           {labelWidth === undefined && <WorkflowFormLabelMeasure fields={fields} labelPosition={labelPosition} />}
-          <Row gutter={16}>
-            {fields.map(field => (
-              isFieldVisible(field, valuesState) ? (
-                <Col span={colSpanOf(field)} key={field.key}>
-                  <FieldRenderer field={field} readOnly={readOnly} />
-                </Col>
-              ) : null
-            ))}
-          </Row>
+          <VisibleFields fields={fields} readOnly={readOnly} />
         </Form>
       </ReadOnlyTextContext.Provider>
     </ValuesContext.Provider>

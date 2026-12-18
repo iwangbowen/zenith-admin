@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeWorkflowDerivedValues, initializeWorkflowFormValues } from './form-derived-values';
+import { computeWorkflowDerivedValues, createWorkflowDerivedValueComputer, initializeWorkflowFormValues } from './form-derived-values';
 import type { WorkflowFormField } from './types';
 
 describe('workflow derived form values', () => {
@@ -30,6 +30,27 @@ describe('workflow derived form values', () => {
     expect(input.items[0].subtotal).toBe(999);
     expect(next).not.toHaveProperty('subtotal');
     expect(computeWorkflowDerivedValues(fields, next)).toBe(next);
+  });
+
+  it('reuses untouched detail rows and updates aggregates after editing or removing a row', () => {
+    const fields: WorkflowFormField[] = [
+      { key: 'total', type: 'formula', label: '合计', formula: 'SUM({items.amount})' },
+      { key: 'note', type: 'text', label: '备注' },
+      { key: 'items', type: 'detail', label: '明细', children: [
+        { key: 'price', type: 'number', label: '单价' },
+        { key: 'amount', type: 'amount', label: '金额', formula: '{price} * 2' },
+      ] },
+    ];
+    const compute = createWorkflowDerivedValueComputer(fields);
+    const previous = compute({ items: [{ price: 1 }, { price: 2 }] });
+    const noteEdit = { ...previous, note: '说明' };
+    expect(compute(noteEdit, previous)).toBe(noteEdit);
+    const [first, second] = previous.items as Record<string, unknown>[];
+    const cellEdit = { ...noteEdit, items: [first, { ...second, price: 5 }] };
+    const next = compute(cellEdit, noteEdit);
+    expect(next).toEqual(computeWorkflowDerivedValues(fields, cellEdit));
+    expect((next.items as unknown[])[0]).toBe(first);
+    expect(compute({ ...next, items: [first] }, next)).toMatchObject({ total: 2 });
   });
 
   it('clears stale values when dates become invalid and formula dependencies form a cycle', () => {

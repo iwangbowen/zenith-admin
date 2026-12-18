@@ -9,6 +9,7 @@ import type { WorkflowFormField } from '@zenith/shared/workflow';
 import { createWorkflowDerivedValueComputer, initializeWorkflowFormValues, stripWorkflowSerialNumberValues } from '@zenith/shared/workflow';
 import { fetchWorkflowDataSourceRecord } from '@/hooks/queries/workflow-designer';
 import { getCascadeAllowedOptions } from './field-utils';
+import { createFormValuesStore } from './contexts';
 
 type Values = Record<string, unknown>;
 
@@ -45,8 +46,7 @@ interface UseFormLinkageOptions {
 export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, onValueChange }: UseFormLinkageOptions) {
   const [enrichedInitValues] = useState<Values>(() => stripWorkflowSerialNumberValues(fields, readOnly ? initValues ?? {} : initializeWorkflowFormValues(fields, initValues)));
 
-  const valuesRef = useRef<Values>(enrichedInitValues ?? {});
-  const [valuesState, setValuesState] = useState<Values>(enrichedInitValues ?? {});
+  const [valuesStore] = useState(() => createFormValuesStore(enrichedInitValues));
   const applyingDerivedValues = useRef(false);
 
   const cascadeFields = useMemo(() => all.filter(f => f.optionsFrom), [all]);
@@ -61,7 +61,7 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
       const record = await fetchWorkflowDataSourceRecord(f.dataSourceId, value);
       const api = formApiRef.current;
       if (!api || !record) return;
-      if (String(valuesRef.current[f.key] ?? '') !== value) return;
+      if (String(valuesStore.getSnapshot()[f.key] ?? '') !== value) return;
       for (const targetKey of f.autoFill?.targets ?? []) {
         const sourceField = map[targetKey];
         if (!sourceField) continue;
@@ -112,17 +112,17 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
   const handleValueChange = (raw: Values) => {
     // Semi Form synchronously calls onValueChange for each programmatic write.
     if (applyingDerivedValues.current) return;
-    const prev = valuesRef.current;
-    const next = stripWorkflowSerialNumberValues(fields, readOnly ? raw : computeDerivedValues(raw));
-    valuesRef.current = next;
-    setValuesState(next);
+    const prev = valuesStore.getSnapshot();
+    const next = stripWorkflowSerialNumberValues(fields, readOnly ? raw : computeDerivedValues(raw, prev));
+    valuesStore.update(next);
     const api = formApiRef.current;
     if (api && !readOnly) {
       applyingDerivedValues.current = true;
       try {
-        for (const [key, value] of Object.entries(next)) {
-          if (!Object.is(raw[key], value)) api.setValue(key, value);
-        }
+        const changed = Object.entries(next).filter(([key, value]) => !Object.is(raw[key], value));
+        // Semi emits one update for setValues, but visits every mounted field. Use it for dense formula writes.
+        if (changed.length >= 8 && changed.length * 4 >= all.length) api.setValues(next, { isOverride: true });
+        else for (const [key, value] of changed) api.setValue(key, value);
       } finally {
         applyingDerivedValues.current = false;
       }
@@ -132,5 +132,5 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
     onValueChange?.(next);
   };
 
-  return { enrichedInitValues, valuesState, handleValueChange };
+  return { enrichedInitValues, valuesStore, handleValueChange };
 }
