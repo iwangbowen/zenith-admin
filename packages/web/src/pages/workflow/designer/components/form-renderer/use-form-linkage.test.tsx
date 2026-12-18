@@ -50,6 +50,16 @@ describe('form linkage initialization and submitted snapshots', () => {
     expect(setValue).not.toHaveBeenCalled();
   });
 
+  it('recalculates a changed formula definition after an unrelated edit', () => {
+    const setValue = vi.fn();
+    const { result, rerender } = renderHook(({ definition }: { definition: WorkflowFormField[] }) => useFormLinkage({
+      fields: definition, all: definition, formApiRef: { current: { setValue } as unknown as FormApi },
+    }), { initialProps: { definition: fields } });
+    rerender({ definition: [fields[0], { ...fields[1], formula: '{amount} * 3' }] });
+    act(() => result.current.handleValueChange({ amount: 100, total: 200, note: 'unrelated' }));
+    expect(setValue).toHaveBeenCalledExactlyOnceWith('total', 300);
+  });
+
   it('writes each changed formula once when the form synchronously echoes writes', () => {
     const all: WorkflowFormField[] = [...fields, { key: 'third', type: 'formula', label: '三倍', formula: '{amount} * 3' }];
     const onValueChange = vi.fn();

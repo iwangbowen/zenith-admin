@@ -52,6 +52,7 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
   const cascadeFields = useMemo(() => all.filter(f => f.optionsFrom), [all]);
   const autoFillFields = useMemo(() => all.filter(f => f.autoFill && f.autoFill.targets.length > 0), [all]);
   const computeDerivedValues = useMemo(() => createWorkflowDerivedValueComputer(fields), [fields]);
+  const previousComputer = useRef(readOnly ? undefined : computeDerivedValues);
 
   // 数据源记录回填：选中值期间变化则丢弃结果，失败静默
   const fillFromDataSourceRecord = async (f: WorkflowFormField, value: string) => {
@@ -113,7 +114,9 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
     // Semi Form synchronously calls onValueChange for each programmatic write.
     if (applyingDerivedValues.current) return;
     const prev = valuesStore.getSnapshot();
-    const next = stripWorkflowSerialNumberValues(fields, readOnly ? raw : computeDerivedValues(raw, prev));
+    const compute = readOnly ? undefined : computeDerivedValues;
+    const next = stripWorkflowSerialNumberValues(fields, compute ? compute(raw, compute === previousComputer.current ? prev : undefined) : raw);
+    previousComputer.current = compute;
     valuesStore.update(next);
     const api = formApiRef.current;
     if (api && !readOnly) {

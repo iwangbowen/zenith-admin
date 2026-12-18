@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { evalFormula } from './formula';
+import { evalFormula, workflowFormulaUsesClock } from './formula';
 import type { WorkflowFormField } from './types';
 
 type Values = Record<string, unknown>;
@@ -39,11 +39,12 @@ interface DerivedScope {
   details: Map<string, DerivedScope>;
   targets: string[];
   dependents: Map<string, Set<string>>;
+  clockTargets: Set<string>;
   cyclic: boolean;
 }
 
 function compileScope(fields: WorkflowFormField[], detailRow: boolean, trackChanges = false): DerivedScope {
-  const scope: DerivedScope = { byKey: new Map(), formulas: new Map(), details: new Map(), targets: [], dependents: new Map(), cyclic: false };
+  const scope: DerivedScope = { byKey: new Map(), formulas: new Map(), details: new Map(), targets: [], dependents: new Map(), clockTargets: new Set(), cyclic: false };
   const dependencies = new Map<string, string[]>();
   for (const field of fieldsInScope(fields)) scope.byKey.set(field.key, field);
   for (const field of scope.byKey.values()) {
@@ -52,6 +53,9 @@ function compileScope(fields: WorkflowFormField[], detailRow: boolean, trackChan
     if (!scope.details.has(field.key) && !scope.formulas.has(field.key) && !field.daysFromKey) continue;
     scope.targets.push(field.key);
     if (!trackChanges) continue;
+    if (scope.details.get(field.key)?.clockTargets.size || (field.formula && scope.formulas.has(field.key) && workflowFormulaUsesClock(field.formula))) {
+      scope.clockTargets.add(field.key);
+    }
     const refs = [...(scope.formulas.get(field.key) ?? [])];
     if (field.daysFromKey) refs.push(field.daysFromKey);
     dependencies.set(field.key, refs);
@@ -123,7 +127,7 @@ export function computeWorkflowDerivedValues(fields: WorkflowFormField[], values
 }
 
 function changedTargets(scope: DerivedScope, values: Values, previous: Values): Set<string> {
-  const affected = new Set<string>();
+  const affected = new Set(scope.clockTargets);
   for (const key of scope.dependents.keys()) {
     if (!Object.is(values[key], previous[key])) affected.add(key);
   }
@@ -164,7 +168,7 @@ function computeScope(scope: DerivedScope, values: Values, previous?: Values): V
       const computed = rows.map((row, index) => {
         if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
         const oldRow: unknown = Array.isArray(previousRows) ? previousRows[index] : undefined;
-        if (row === oldRow) return row;
+        if (row === oldRow && detail.clockTargets.size === 0) return row;
         const oldValues = oldRow && typeof oldRow === 'object' && !Array.isArray(oldRow) ? oldRow as Values : undefined;
         return computeScope(detail, row as Values, oldValues);
       });

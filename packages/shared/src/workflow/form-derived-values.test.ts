@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { computeWorkflowDerivedValues, createWorkflowDerivedValueComputer, initializeWorkflowFormValues } from './form-derived-values';
 import type { WorkflowFormField } from './types';
 
@@ -51,6 +51,31 @@ describe('workflow derived form values', () => {
     expect(next).toEqual(computeWorkflowDerivedValues(fields, cellEdit));
     expect((next.items as unknown[])[0]).toBe(first);
     expect(compute({ ...next, items: [first] }, next)).toMatchObject({ total: 2 });
+  });
+
+  it('refreshes clock formulas and their dependents in the form and unchanged detail rows', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const compute = createWorkflowDerivedValueComputer([
+        { key: 'result', type: 'formula', label: '日期和时间', formula: 'CONCAT({today}, " / ", {items.now})' },
+        { key: 'today', type: 'formula', label: '日期', formula: 'TODAY()' },
+        { key: 'items', type: 'detail', label: '明细', children: [
+          { key: 'now', type: 'text', label: '时间', formula: 'NOW()' },
+        ] },
+      ]);
+      vi.setSystemTime(new Date(2026, 9, 1, 12, 0));
+      const previous = compute({ items: [{}] });
+      expect(previous.result).toBe('2026-10-01 / 2026-10-01 12:00:00');
+
+      vi.setSystemTime(new Date(2026, 9, 2, 12, 0));
+      expect(compute({ ...previous, note: 'new' }, previous)).toMatchObject({
+        today: '2026-10-02',
+        items: [{ now: '2026-10-02 12:00:00' }],
+        result: '2026-10-02 / 2026-10-02 12:00:00',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('clears stale values when dates become invalid and formula dependencies form a cycle', () => {

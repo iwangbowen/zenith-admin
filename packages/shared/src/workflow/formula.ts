@@ -225,6 +225,7 @@ const MAX_COMPILED_FORMULAS = 1024;
 
 interface CompiledFormula {
   references: string[];
+  usesClock: boolean;
   evaluate: (values: unknown[], ...functions: typeof FORMULA_FUNCTIONS) => unknown;
 }
 
@@ -234,7 +235,7 @@ function parseFormula(formula: string): CompiledFormula | null {
   const references: string[] = [];
   const replaced = formula.replace(/\{([^}]+)\}/g, (_, reference: string) => `R[${references.push(reference) - 1}]`);
   const noStrings = replaced.replace(STRING_LITERAL_RE, ' ');
-  const names = noStrings.match(IDENT_RE) ?? [];
+  const names: readonly string[] = noStrings.match(IDENT_RE) ?? [];
   if (names.some(name => !SAFE_KEYWORDS.has(name) && !FUNC_SET.has(name))) return null;
 
   const operators = noStrings.replace(ALLOWED_NAMES_RE, '').replace(/\[\d+\]/g, '');
@@ -242,7 +243,7 @@ function parseFormula(formula: string): CompiledFormula | null {
 
   try {
     const evaluate = new Function('R', ...FUNC_NAMES, `"use strict"; return (${replaced});`) as CompiledFormula['evaluate'];
-    return { references, evaluate };
+    return { references, usesClock: names.some(name => name === 'TODAY' || name === 'NOW'), evaluate };
   } catch {
     return null;
   }
@@ -255,6 +256,10 @@ function getCompiledFormula(formula: string): CompiledFormula | null {
   if (compiledFormulas.size >= MAX_COMPILED_FORMULAS) compiledFormulas.delete(compiledFormulas.keys().next().value!);
   compiledFormulas.set(formula, compiled);
   return compiled;
+}
+
+export function workflowFormulaUsesClock(formula: string): boolean {
+  return getCompiledFormula(formula)?.usesClock ?? false;
 }
 
 /**
