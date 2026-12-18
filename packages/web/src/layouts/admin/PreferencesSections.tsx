@@ -5,6 +5,5 @@ export { PrefsNavToolbarSection } from './preferences/NavToolbarSection';
 export { PrefsSidebarSection } from './preferences/SidebarSection';
 export { PrefsGeneralSection } from './preferences/GeneralSection';
 export { PrefsTableSection } from './preferences/TableSection';
-export { PrefsHotkeysSection } from './preferences/HotkeysSection';
 export { PrefsTabsSection } from './preferences/TabsSection';
 export { PrefsActionsSection } from './preferences/ActionsSection';

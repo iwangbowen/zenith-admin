@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAppHotkeyList, useCustomHotkeys, useFormatForDisplay } from '@tanstack/react-hotkeys';
-import { Button, Divider, Input, Tag } from '@douyinfe/semi-ui';
+import { Button, Divider, Input, Switch, Tag } from '@douyinfe/semi-ui';
 import { Keyboard, RotateCcw, Search } from 'lucide-react';
 import { AppModal } from '@/components/AppModal';
 import { HotkeyRecorderButton, HotkeyResetButton } from '@/components/hotkeys/HotkeyBindingControls';
@@ -25,7 +25,7 @@ export function ShortcutsModal({
 }>) {
   const hotkeys = useAppHotkeyList();
   const formatForDisplay = useFormatForDisplay();
-  const { canEditHotkeys, customHotkeys } = usePreferences();
+  const { preferences, setPreferences, canEditPreference, canEditHotkeys, customHotkeys } = usePreferences();
   const { resetCustomHotkeys } = useCustomHotkeys();
   const [query, setQuery] = useState('');
 
@@ -97,6 +97,19 @@ export function ShortcutsModal({
           </Button>
         )}
       </div>
+      {canEditPreference('enableCharacterShortcuts') && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 0 10px', marginBottom: 8, borderBottom: '1px solid var(--semi-color-border)' }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ color: 'var(--semi-color-text-1)', fontSize: 12 }}>启用单键快捷键</span>
+            <span style={{ color: 'var(--semi-color-text-2)', fontSize: 11 }}>关闭后空格等单键快捷键暂停，不影响 Ctrl / Alt / ⌘ 组合键</span>
+          </span>
+          <Switch
+            size="small"
+            checked={preferences.enableCharacterShortcuts ?? true}
+            onChange={(value) => setPreferences({ enableCharacterShortcuts: value })}
+          />
+        </div>
+      )}
       <div style={{ maxHeight: '62vh', overflowY: 'auto' }}>
         {groups.length === 0 && (
           <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--semi-color-text-2)', fontSize: 12 }}>没有匹配的快捷键</div>
