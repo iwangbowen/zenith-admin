@@ -22,6 +22,10 @@ const opt = (name, def) => {
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(opt('--dist', join(webRoot, 'dist')));
 const onlyEntry = opt('--entry', '');
+const publicSettings = {
+  auth: { captchaEnabled: false, captchaComplexity: 'medium', allowRegistration: false, forgotPasswordEnabled: false },
+  identitySecurity: { password: { minLength: 6, requireUppercase: false, requireSpecialChar: false, expiryEnabled: false, expiryDays: 90 } },
+};
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
@@ -79,6 +83,7 @@ function startServer() {
 
 /** 按 URL 形状拼空夹具：列表类返回 []、分页返回分页信封、其余返回 {} */
 function fixtureFor(url) {
+  if (new URL(url).pathname.endsWith('/api/settings/public')) return { code: 0, message: 'success', data: publicSettings };
   const data = /\/list|\/all\b|menus|options|tree|children/.test(url)
     ? []
     : /page|records|rows|items/.test(url)
