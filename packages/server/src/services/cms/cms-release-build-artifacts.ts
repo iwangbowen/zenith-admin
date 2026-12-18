@@ -119,15 +119,15 @@ export async function cmsBuildArtifactFile(siteCode: string, generationId: numbe
   const generationRoot = path.resolve(root, siteCode, `generation-${generationId}`);
   const filename = path.resolve(generationRoot, pathToStaticFile(relative));
   if (!isStrictlyWithin(generationRoot, filename) || !isStrictlyWithin(root, generationRoot)) throw new Error('Invalid CMS artifact path');
-  let current = path.resolve(root);
-  for (const segment of path.relative(root, filename).split(path.sep)) {
-    current = path.join(current, segment);
+  const paths: string[] = [];
+  for (let current = filename; current !== path.resolve(root); current = path.dirname(current)) paths.push(current);
+  await Promise.all(paths.map(async (current) => {
     try {
       if ((await fs.lstat(current)).isSymbolicLink()) throw new Error('CMS artifact paths cannot contain symbolic links');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-  }
+  }));
   return filename;
 }
 
@@ -153,9 +153,13 @@ export async function reuseCmsBuildTarget(input: { siteCode: string; sourceGener
   const output: CmsBuildArtifact[] = [];
   for (const artifact of input.target.artifacts) {
     let bytes: Buffer;
-    try { bytes = await fs.readFile(await cmsBuildArtifactFile(input.siteCode, input.sourceGenerationId, artifact.path, input.root)); } catch { return null; }
+    const [source, destination] = await Promise.all([
+      cmsBuildArtifactFile(input.siteCode, input.sourceGenerationId, artifact.path, input.root).catch(() => null),
+      cmsBuildArtifactFile(input.siteCode, input.generationId, artifact.path, input.root),
+    ]);
+    if (source === null) return null;
+    try { bytes = await fs.readFile(source); } catch { return null; }
     if (bytes.length !== artifact.size || createHash('sha256').update(bytes).digest('hex') !== artifact.checksum) return null;
-    const destination = await cmsBuildArtifactFile(input.siteCode, input.generationId, artifact.path, input.root);
     await ensureCmsBuildArtifactDirectory(destination);
     if (artifact.path.endsWith('.html')) {
       bytes = Buffer.from(rebindCmsArtifactAttribution(bytes.toString('utf8'), input.releaseId, input.generationId, input.visibilityEpoch));

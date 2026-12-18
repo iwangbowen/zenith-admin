@@ -79,7 +79,7 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
   const startedAt = deployment.buildMetrics.startedAt ?? new Date().toISOString();
   const metrics: CmsDeploymentBuildMetrics = { ...deployment.buildMetrics, performance, startedAt, attempts: ctx.attempt, generatedArtifacts: 0, reusedArtifacts: 0, resumedArtifacts: 0 };
   const peak = () => { metrics.peakMemoryMb = Math.max(metrics.peakMemoryMb ?? 0, Math.ceil(process.memoryUsage().rss / 1024 / 1024)); };
-  const assertCurrent = async () => {
+  const checkCurrent = async () => {
     if (ctx.taskId > 0) {
       const [run] = await withoutDbExecutor(() => db.execute<{ current: boolean }>(sql`select exists (
         select 1 from public.cms_releases r join public.async_tasks t on t.id=${ctx.taskId}
@@ -93,6 +93,12 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
     if (await withoutDbExecutor(() => ctx.isCancelRequested())) throw new TaskCancelledError('发布执行轮次已失效或已取消');
     const [row] = await withoutDbExecutor(() => db.select({ status: cmsReleases.status, deploymentId: cmsReleases.deploymentId }).from(cmsReleases).where(eq(cmsReleases.id, release.id)).limit(1));
     if (row?.status !== 'building' || row.deploymentId !== generationId) throw new TaskCancelledError('发布单已取消或已由其他部署接管');
+  };
+  let ownershipCheck: Promise<void> | undefined;
+  const assertCurrent = () => {
+    // Concurrent file writers may share an in-flight check. Completed checks are never reused.
+    ownershipCheck ??= checkCurrent().finally(() => { ownershipCheck = undefined; });
+    return ownershipCheck;
   };
   const persist = async (tx: DbTransaction) => {
     peak();
@@ -219,12 +225,20 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
     await withCmsBuildTransaction(release.siteId, generationId, buildAt, async (tx) => {
       const site = await resolveEffectiveCmsSiteRow(release.siteId);
       const dependencies = await cmsBuildDependencyHashes(tx, generationId, buildAt, runtimeHash);
+      const targetFingerprint = (key: string) => cmsBuildTargetFingerprint(dependencies.global, key, dependencies.pages, plan.frozenAt, dependencies.contents);
+      const canReuseTarget = (key: string) => {
+        const previous = currentTargets.get(key);
+        const base = baseTargets.get(key);
+        if (!previous && !base) return false;
+        const fingerprint = targetFingerprint(key);
+        return previous?.fingerprint === fingerprint || base?.fingerprint === fingerprint;
+      };
       try { await withCmsStaticWriteFence(assertCurrent, () => buildSiteStatic(release.siteId, async (update) => {
         await progress('static', update.note, update.processed, update.total, update.checkpoint.lastKey);
-      }, { targetConcurrency: performance.concurrency, runTarget: (key, render) => withCmsBuildTargetMetrics(key, async targetMetrics => {
+      }, { targetConcurrency: performance.concurrency, canReuseTarget, runTarget: (key, render) => withCmsBuildTargetMetrics(key, async targetMetrics => {
         try {
           seenTargets.add(key);
-          const fingerprint = cmsBuildTargetFingerprint(dependencies.global, key, dependencies.pages, plan.frozenAt, dependencies.contents);
+          const fingerprint = targetFingerprint(key);
           const completed = currentTargets.get(key);
           if (completed?.fingerprint === fingerprint && await measureCmsBuildWork('fileMs', () => validateCmsBuildTarget(site.code, generationId, completed))) {
             await assertCurrent();

@@ -310,6 +310,8 @@ export interface CmsStaticBuildOptions {
   targetConcurrency?: number;
   /** A durable target owner must validate every returned path before skipping rendering. */
   runTarget?: (key: string, render: () => Promise<string[]>) => Promise<string[]>;
+  /** A matching target can try reuse without preloading the article body. */
+  canReuseTarget?: (key: string) => boolean;
 }
 
 export async function buildSiteStatic(
@@ -426,7 +428,8 @@ async function buildSiteStaticInner(
     const batch = contents.slice(offset, offset + BODY_PAGE_BATCH);
     // 只为需要生成详情页的内容取正文数分页；正文按批进入内存，处理完即释放
     const needBody = batch.filter((row) => {
-      if (isCmsStaticTargetCompleted(cmsStaticTargetKey('~site', 2, row.id), resumeAfterKey)) return false;
+      const key = cmsStaticTargetKey('~site', 2, row.id);
+      if (isCmsStaticTargetCompleted(key, resumeAfterKey) || options?.canReuseTarget?.(key)) return false;
       const channel = channelMap.get(row.channelId);
       return !!channel && !row.externalLink?.trim() && !isChannelDynamic(site, channel);
     });
@@ -442,7 +445,13 @@ async function buildSiteStaticInner(
       const channel = channelMap.get(row.channelId);
       await runTarget(key, async () => {
         if (channel && !row.externalLink?.trim() && !isChannelDynamic(site, channel)) {
-          const bodyPages = bodyPagesById.get(row.id) ?? 1;
+          let bodyPages = bodyPagesById.get(row.id);
+          if (bodyPages === undefined) {
+            // A matching checkpoint can still need regeneration if the file is missing or invalid.
+            const [bodyRow] = await db.select({ body: cmsContents.body }).from(cmsContents)
+              .where(and(eq(cmsContents.siteId, siteId), eq(cmsContents.id, row.id))).limit(1);
+            bodyPages = bodyRow ? splitBodyPages(bodyRow.body).length : 1;
+          }
           for (let p = 1; p <= bodyPages; p++) {
             const canonical = contentUrl('', channel, row, p);
             // The frozen target plan already resolved its identity and channel. Keep the canonical
