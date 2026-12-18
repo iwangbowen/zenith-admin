@@ -47,6 +47,8 @@ export interface ImportDefinition<TRow = unknown, TPrepared = unknown> {
   parseConcurrency?: number;
   /** 落库单行（内部可用事务）；抛错记为该行失败 */
   insertRow(row: TRow, prepared: TPrepared): Promise<void>;
+  /** 可选的原子批写。必须使用当前事务，且不得修改 prepare 返回的状态。约束冲突时由框架逐行重试。 */
+  insertRows?(rows: readonly TRow[], prepared: TPrepared): Promise<void>;
   /** Optional stable key for duplicate rows within the uploaded file. */
   duplicateKey?(row: TRow): string | null;
   duplicateKeys?(row: TRow): readonly string[];

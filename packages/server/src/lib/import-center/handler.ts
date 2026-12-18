@@ -144,6 +144,11 @@ export function registerImportTaskHandler(): void {
         const { failedRows, seenKeys } = await restoreImportRows(ctx.taskId, rows, processed);
         const managedErrorFileIds = Array.isArray(ctx.checkpoint?.managedErrorFileIds) ? ctx.checkpoint.managedErrorFileIds : [];
         const pending: TaskItemReport[] = [];
+        const insertRows = dryRun ? undefined : def.insertRows;
+        const batchRows: Awaited<ReturnType<typeof def.parseRow>>[] = [];
+        const batchKeys: string[] = [];
+        let committed = { processed, succeeded, failed, skippedCount, failedRowsLength: failedRows.length };
+        let retryRowsThrough = processed;
         const persistRows = async (tx: DbTransaction, items: TaskItemReport[], cursor: number, successCount: number) => {
           await ctx.reportItems(items);
           await tx.update(asyncTasks).set({
@@ -191,8 +196,12 @@ export function registerImportTaskHandler(): void {
                   status: 'success', message: dryRun ? '校验通过' : null,
                   ...(duplicateKeys.length ? { data: { importDuplicateKeys: duplicateKeys } } : {}),
                 };
-                if (dryRun) {
+                if (dryRun || (insertRows && i >= retryRowsThrough)) {
                   pending.push(report);
+                  if (!dryRun) {
+                    batchRows.push(row);
+                    batchKeys.push(...duplicateKeys);
+                  }
                 } else {
                   writing = true;
                   await ctx.transaction(tx => withDbExecutor(tx, async () => {
@@ -229,9 +238,31 @@ export function registerImportTaskHandler(): void {
             processed = i + 1;
             if (processed % IMPORT_REPORT_BATCH_SIZE === 0 || processed === rows.length) {
               if (pending.length > 0) {
-                const batch = pending.splice(0);
-                await ctx.transaction(tx => withDbExecutor(tx, () => persistRows(tx, batch, processed, succeeded)));
+                let writingBatch = false;
+                const reports = [...pending];
+                try {
+                  await ctx.transaction(tx => withDbExecutor(tx, async () => {
+                    if (insertRows && batchRows.length) {
+                      writingBatch = true;
+                      await insertRows([...batchRows], prepared);
+                      writingBatch = false;
+                    }
+                    await persistRows(tx, reports, processed, succeeded);
+                  }));
+                } catch (error) {
+                  if (!writingBatch || !isRowWriteRejection(error)) throw error;
+                  // The batch rolled back. Replay it with the single-row path to isolate the rejection.
+                  for (const key of batchKeys) seenKeys.delete(key);
+                  retryRowsThrough = processed;
+                  ({ processed, succeeded, failed, skippedCount } = committed);
+                  failedRows.length = committed.failedRowsLength;
+                  pending.length = batchRows.length = batchKeys.length = 0;
+                  index = processed;
+                  break;
+                }
+                pending.length = batchRows.length = batchKeys.length = 0;
               }
+              committed = { processed, succeeded, failed, skippedCount, failedRowsLength: failedRows.length };
               const { cancelRequested } = await ctx.progress({
                 processed,
                 failed,

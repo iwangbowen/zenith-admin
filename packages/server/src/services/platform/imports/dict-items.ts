@@ -81,16 +81,11 @@ export function registerDictItemsImport(): void {
         remark: cells.remark || null,
       };
     },
-    async insertRow(row, prepared) {
-      await db.insert(dictItems).values({
-        dictId: row.dictId,
-        label: row.label,
-        value: row.value,
-        sort: row.sort,
-        status: row.status,
-        remark: row.remark,
-      });
-      prepared.existing.add(`${row.dictId}:${row.value}`);
+    async insertRow({ dictCode: _dictCode, ...row }) {
+      await db.insert(dictItems).values(row);
+    },
+    async insertRows(rows) {
+      await db.insert(dictItems).values(rows.map(({ dictCode: _dictCode, ...row }) => row));
     },
     rowLabel: (row) => `${row.dictCode} / ${row.label}`,
   });

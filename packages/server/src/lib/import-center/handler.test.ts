@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { registerImportTaskHandler } from './handler';
 import { IMPORT_PREVIEW_TASK_TYPE, IMPORT_TASK_TYPE } from './types';
 
-const state = vi.hoisted(() => ({ register: vi.fn(), rows: vi.fn(), receipts: vi.fn(), insertRow: vi.fn(), finalize: vi.fn(), retain: vi.fn(), release: vi.fn() }));
+const state = vi.hoisted(() => ({ register: vi.fn(), rows: vi.fn(), receipts: vi.fn(), insertRow: vi.fn(), insertRows: vi.fn(), batched: false, finalize: vi.fn(), retain: vi.fn(), release: vi.fn() }));
 vi.mock('../task-center', () => ({ registerTaskHandler: state.register, TaskNonRetryableError: Error }));
 vi.mock('../db-errors', () => ({ getPgErrorCode: () => undefined, isPgUniqueViolation: () => false }));
 vi.mock('../../services/files/files.service', () => ({ readGeneratedManagedFile: async () => ({ stream: 'csv' }), saveGeneratedManagedFile: async () => ({ id: 'error-file' }) }));
@@ -17,7 +17,7 @@ vi.mock('../../db', () => ({ db: { select: () => ({ from: () => ({ where: state.
 vi.mock('./authorization', () => ({ withImportAuthorization: (_: unknown, run: () => unknown) => run() }));
 vi.mock('./parser', () => ({ parseImportWorkbook: state.rows }));
 vi.mock('./registry', () => ({ getImportDefinition: () => ({ columns: [{ key: 'value', header: 'Value' }], prepare: async () => ({}),
-  parseRow: (cells: { value: string }) => cells.value, duplicateKey: (value: string) => value, insertRow: state.insertRow, finalize: state.finalize }) }));
+  parseRow: (cells: { value: string }) => cells.value, duplicateKey: (value: string) => value, insertRow: state.insertRow, insertRows: state.batched ? state.insertRows : undefined, finalize: state.finalize }) }));
 
 function context(checkpoint: TaskRunContext['checkpoint'] = null) {
   const set = vi.fn(() => ({ where: async () => [] }));
@@ -38,6 +38,7 @@ function handler(type: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.batched = false;
   state.receipts.mockResolvedValue([]);
   registerImportTaskHandler();
 });
@@ -65,6 +66,33 @@ describe('import receipt journal', () => {
     await expect(handler(IMPORT_TASK_TYPE).run(ctx)).resolves.toMatchObject({ succeeded: 2, skipped: 1, failed: 0 });
     expect(state.insertRow).toHaveBeenCalledExactlyOnceWith('b', {});
     expect(ctx.reportItems.mock.calls[0][0].map(item => [item.key, item.status])).toEqual([['row-3', 'skipped'], ['row-4', 'success']]);
+  });
+
+  it('writes the successful rows, receipts and checkpoint in bounded batches', async () => {
+    state.batched = true;
+    state.rows.mockResolvedValue(Array.from({ length: 130 }, (_, i) => ({ rowNum: i + 2, cells: { value: String(i) } })));
+    const { ctx, set } = context();
+    await expect(handler(IMPORT_TASK_TYPE).run(ctx)).resolves.toMatchObject({ succeeded: 130, failed: 0 });
+
+    expect(state.insertRows.mock.calls.map(([rows]) => rows.length)).toEqual([128, 2]);
+    expect(ctx.reportItems.mock.calls.map(([items]) => items.length)).toEqual([128, 2]);
+    expect(set.mock.calls).toHaveLength(2);
+    expect(state.insertRow).not.toHaveBeenCalled();
+  });
+
+  it('replays a rejected batch once and journals each row result exactly once', async () => {
+    state.batched = true;
+    state.rows.mockResolvedValue(['a', 'b', 'a'].map((value, i) => ({ rowNum: i + 2, cells: { value } })));
+    state.insertRows.mockRejectedValueOnce(new HTTPException(409, { message: 'conflict' }));
+    state.insertRow.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new HTTPException(409, { message: '已存在' }));
+    const { ctx } = context();
+    ctx.payload.duplicateMode = 'skip';
+
+    await expect(handler(IMPORT_TASK_TYPE).run(ctx)).resolves.toMatchObject({ succeeded: 1, skipped: 2, failed: 0 });
+    expect(state.insertRows).toHaveBeenCalledExactlyOnceWith(['a', 'b'], {});
+    expect(state.insertRow.mock.calls.map(([row]) => row)).toEqual(['a', 'b']);
+    expect(ctx.reportItems.mock.calls.flatMap(([items]) => items.map(({ key, status }) => [key, status])))
+      .toEqual([['row-2', 'success'], ['row-3', 'skipped'], ['row-4', 'skipped']]);
   });
 
   it.each(['skip', 'error'])('reports file duplicates with the %s policy', async duplicateMode => {
