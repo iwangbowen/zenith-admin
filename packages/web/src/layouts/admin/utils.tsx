@@ -2,6 +2,7 @@ import { Badge } from '@douyinfe/semi-ui';
 import type { Menu } from '@zenith/shared/identity';
 import type { InAppMessage, Announcement } from '@zenith/shared/messaging';
 import { renderLucideIcon } from '@/utils/icons';
+import { computeClosableFlags } from '@/utils/tab-list';
 
 export function getMenuIcon(iconName?: string): React.ReactNode {
   const icon = renderLucideIcon(iconName ?? 'LayoutGrid') ?? renderLucideIcon('LayoutGrid');
@@ -34,40 +35,9 @@ export function prependUnique<T extends { id: number }>(prev: T[], item: T, limi
   return [item, ...prev].slice(0, limit);
 }
 
-export interface TabClosableFlags {
-  hasClosableLeft: boolean;
-  hasClosableRight: boolean;
-  hasClosableOthers: boolean;
-  hasAnyClosable: boolean;
-}
-
-/**
- * 计算每个页签的「关闭左侧 / 右侧 / 其他 / 全部」可用性。
- *
- * 一次 O(n) 前缀扫描得出全部结果，替代在渲染循环里对每个页签重复
- * `slice().some()` 的 O(n²) 写法。
- */
-export function computeTabClosableFlags<T extends { closable: boolean }>(
-  tabs: readonly T[],
-): TabClosableFlags[] {
-  // closableBefore[i] = 下标 i 之前可关闭页签的数量
-  const closableBefore: number[] = [];
-  let seen = 0;
-  for (const tab of tabs) {
-    closableBefore.push(seen);
-    if (tab.closable) seen += 1;
-  }
-  const total = seen;
-  return tabs.map((tab, i) => {
-    const left = closableBefore[i];
-    const self = tab.closable ? 1 : 0;
-    return {
-      hasClosableLeft: left > 0,
-      hasClosableRight: total - left - self > 0,
-      hasClosableOthers: total - self > 0,
-      hasAnyClosable: total > 0,
-    };
-  });
+/** 计算页面页签关闭左侧 / 右侧 / 其他 / 全部可用性（纯计算在 utils/tab-list） */
+export function computeTabClosableFlags<T extends { closable: boolean }>(tabs: readonly T[]) {
+  return computeClosableFlags(tabs, (tab) => tab.closable);
 }
 
 export type NavItem = {

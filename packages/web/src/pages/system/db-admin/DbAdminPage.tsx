@@ -34,7 +34,6 @@ import {
   Server,
   Pin,
   PinOff,
-  X,
 } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { downloadBlob } from '@/utils/download';
@@ -50,6 +49,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, listTableProps } from '@/components/list-page';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { NavListPanel, NavListItem } from '@/components/NavListPanel';
+import { TabBar } from '@/components/tabs/TabBar';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { generateCreateTableDdl } from './sql-format';
@@ -904,46 +904,26 @@ export default function DbAdminPage() {
               detail={(
                 tabs.length > 0 ? (
                   <div className="db-admin-workspace">
-                    <div className="db-admin-table-tabs" role="tablist" aria-label="已打开的表">
-                      {tabs.map((tab) => {
-                        const isActiveTab = tab.key === activeKey;
+                    <TabBar
+                      variant="card"
+                      ariaLabel="已打开的表"
+                      activeKey={activeKey}
+                      items={tabs.map((tab) => {
                         const meta = paneMeta[tab.key];
                         const label = `${tab.item.schema}.${tab.item.name}`;
-                        return (
-                          <div
-                            key={tab.key}
-                            className={`db-admin-table-tab${isActiveTab ? ' db-admin-table-tab--active' : ''}`}
-                          >
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-selected={isActiveTab}
-                              className="db-admin-table-tab__main"
-                              title={label}
-                              onClick={() => handleActivateTab(tab.key)}
-                            >
-                              {pinnedKeySet.has(tab.key) && <Pin size={11} className="db-admin-table-tab__pin" />}
-                              <span className="db-admin-table-tab__name">{label}</span>
-                              {meta && meta.pendingCount > 0 && (
-                                <span
-                                  className="db-admin-table-tab__dirty"
-                                  title={`${meta.pendingCount} 处暂存修改`}
-                                />
-                              )}
-                              {meta?.pendingSaving && <Spin size="small" />}
-                            </button>
-                            <button
-                              type="button"
-                              className="db-admin-table-tab__close"
-                              aria-label={`关闭 ${label}`}
-                              onClick={() => handleCloseTab(tab.key)}
-                            >
-                              <X size={12} />
-                            </button>
-                          </div>
-                        );
+                        const pendingCount = meta?.pendingCount ?? 0;
+                        return {
+                          key: tab.key,
+                          label,
+                          pinned: pinnedKeySet.has(tab.key),
+                          dirty: pendingCount > 0,
+                          dirtyTitle: pendingCount > 0 ? `${pendingCount} 处暂存修改` : undefined,
+                          busy: meta?.pendingSaving,
+                        };
                       })}
-                    </div>
+                      onActivate={handleActivateTab}
+                      onClose={handleCloseTab}
+                    />
                     <div className="db-admin-panes">
                       {tabs.map((tab) => {
                         const paneActive = tab.key === activeKey && detailOpen;

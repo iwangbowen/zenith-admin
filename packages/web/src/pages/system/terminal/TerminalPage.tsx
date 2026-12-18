@@ -26,6 +26,8 @@ import { api } from '@/lib/contract-query';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import { getShellIcon } from '@/utils/fileIcons';
 import { CursorContextDropdown } from '@/components/CursorContextDropdown';
+import { TabBar } from '@/components/tabs/TabBar';
+import { closeTabs, reorderTabList, type CloseTabsResult } from '@/utils/tab-list';
 import { terminalSessionStore } from './terminalSessionStore';
 import { useOpsHosts } from '@/hooks/queries/ops-hosts';
 import { usePermission } from '@/hooks/usePermission';
@@ -190,7 +192,6 @@ export default function TerminalPage() {
   const [serverDefaultShell, setServerDefaultShell] = useState('');
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
   const [ctxMenu, setCtxMenu] = useState<{ id: string; x: number; y: number } | null>(null);
-  const dragIdRef = useRef<string | null>(null);
 
   // 拉取当前平台可用 shell 列表
   useEffect(() => {
@@ -318,24 +319,35 @@ export default function TerminalPage() {
     });
   };
 
-  const removeSessionNow = (id: string) => {
-    const target = sessions.find((s) => s.id === id);
-    if (target) {
-      const leaves = collectLeaves(target.root);
-      // 标记所有终端 session 待销毁
-      leaves.forEach((l) => {
-        if (l.kind === 'terminal') terminalSessionStore.markForDestruction(l.stableSessionId);
+  const markSessionsForDestruction = (targetSessions: readonly Session[]) => {
+    targetSessions.forEach((target) => {
+      collectLeaves(target.root).forEach((leaf) => {
+        if (leaf.kind === 'terminal') terminalSessionStore.markForDestruction(leaf.stableSessionId);
       });
+    });
+  };
+
+  const applyCloseResult = (result: CloseTabsResult<Session, string>) => {
+    if (result.removed.length === 0) return;
+    const removedLeafIds = new Set(
+      result.removed.flatMap((target) => collectLeaves(target.root).map((leaf) => leaf.id)),
+    );
+    markSessionsForDestruction(result.removed);
+    if (removedLeafIds.size > 0) {
       setDirtyIds((prev) => {
-        const n = new Set(prev);
-        leaves.forEach((l) => n.delete(l.id));
-        return n;
+        const next = new Set(prev);
+        removedLeafIds.forEach((leafId) => next.delete(leafId));
+        return next;
       });
     }
-    const idx = sessions.findIndex((s) => s.id === id);
-    const next = sessions.filter((s) => s.id !== id);
-    setSessions(next);
-    if (activeId === id) setActiveId(next[Math.max(0, idx - 1)]?.id ?? next[0]?.id ?? '');
+    setSessions(result.tabs);
+    setActiveId(result.activeKey ?? '');
+  };
+
+  const removeSessionNow = (id: string) => {
+    applyCloseResult(closeTabs(sessions, activeId, { scope: 'one', key: id }, {
+      keyOf: (session) => session.id,
+    }));
   };
 
   const removeSession = (id: string) => {
@@ -480,43 +492,14 @@ export default function TerminalPage() {
     confirmClosingDirtyEditors(closedLeaf ? [closedLeaf] : [], () => handleClosePaneNow(tabId, paneId));
   });
 
-  const reorderSessions = (fromId: string, toId: string) => {
-    if (!fromId || fromId === toId) return;
-    setSessions((prev) => {
-      const arr = [...prev];
-      const fi = arr.findIndex((s) => s.id === fromId);
-      const ti = arr.findIndex((s) => s.id === toId);
-      if (fi < 0 || ti < 0) return prev;
-      const [moved] = arr.splice(fi, 1);
-      arr.splice(ti, 0, moved);
-      return arr;
-    });
-  };
+  const reorderSessions = useCallback((fromId: string, toId: string) => {
+    setSessions((prev) => reorderTabList(prev, fromId, toId, { keyOf: (session) => session.id }));
+  }, []);
 
   const closeOthersNow = (id: string) => {
-    const kept = sessions.find((s) => s.id === id);
-    const keptSessionIds = new Set(
-      kept ? collectLeaves(kept.root).filter((l) => l.kind === 'terminal').map((l) => l.stableSessionId) : [],
-    );
-    // 标记将被关闭的其他 tab 中的 session 待销毁
-    sessions
-      .filter((s) => s.id !== id)
-      .forEach((s) =>
-        collectLeaves(s.root).forEach((l) => {
-          if (l.kind === 'terminal' && !keptSessionIds.has(l.stableSessionId))
-            terminalSessionStore.markForDestruction(l.stableSessionId);
-        }),
-      );
-    const keptLeafIds = kept ? collectLeaves(kept.root).map((l) => l.id) : [];
-    setSessions((prev) => prev.filter((s) => s.id === id));
-    setActiveId(id);
-    setDirtyIds((prev) => {
-      const n = new Set<string>();
-      keptLeafIds.forEach((lid) => {
-        if (prev.has(lid)) n.add(lid);
-      });
-      return n;
-    });
+    applyCloseResult(closeTabs(sessions, activeId, { scope: 'others', key: id }, {
+      keyOf: (session) => session.id,
+    }));
   };
 
   const closeOthers = (id: string) => {
@@ -525,31 +508,9 @@ export default function TerminalPage() {
   };
 
   const closeRightNow = (id: string) => {
-    const idx = sessions.findIndex((s) => s.id === id);
-    if (idx < 0) return;
-    const kept = sessions.slice(0, idx + 1);
-    const keptSessionIds = new Set(
-      kept.flatMap((s) => collectLeaves(s.root).filter((l) => l.kind === 'terminal').map((l) => l.stableSessionId)),
-    );
-    // 标记将被关闭的 tab 的 session 待销毁
-    sessions
-      .slice(idx + 1)
-      .forEach((s) =>
-        collectLeaves(s.root).forEach((l) => {
-          if (l.kind === 'terminal' && !keptSessionIds.has(l.stableSessionId))
-            terminalSessionStore.markForDestruction(l.stableSessionId);
-        }),
-      );
-    const keptLeafIds = kept.flatMap((s) => collectLeaves(s.root).map((l) => l.id));
-    setSessions(kept);
-    if (!kept.some((s) => s.id === activeId)) setActiveId(id);
-    setDirtyIds((prev) => {
-      const n = new Set<string>();
-      keptLeafIds.forEach((lid) => {
-        if (prev.has(lid)) n.add(lid);
-      });
-      return n;
-    });
+    applyCloseResult(closeTabs(sessions, activeId, { scope: 'right', key: id }, {
+      keyOf: (session) => session.id,
+    }));
   };
 
   const closeRight = (id: string) => {
@@ -559,15 +520,9 @@ export default function TerminalPage() {
   };
 
   const closeAllNow = () => {
-    // 标记所有 session 待销毁
-    sessions.forEach((s) =>
-      collectLeaves(s.root).forEach((l) => {
-        if (l.kind === 'terminal') terminalSessionStore.markForDestruction(l.stableSessionId);
-      }),
-    );
-    setSessions([]);
-    setActiveId('');
-    setDirtyIds(new Set());
+    applyCloseResult(closeTabs(sessions, activeId, { scope: 'all' }, {
+      keyOf: (session) => session.id,
+    }));
   };
 
   const closeAll = () => {
@@ -630,78 +585,62 @@ export default function TerminalPage() {
 
   /** 横向标签栏（top / bottom） */
   const horizontalTabBar = (
-    <div
-      className="admin-tabs-bar"
-      data-tab-style="line"
+    <TabBar
+      variant="line"
+      ariaLabel="已打开的终端"
+      activeKey={activeId}
+      items={sessions.map((s) => {
+        const { leaf, tabDirty } = renderTabInfo(s);
+        return {
+          key: s.id,
+          label: leaf.title,
+          icon: <TerminalTabIcon leaf={leaf} size={13} />,
+          dirty: tabDirty,
+          dirtyTitle: '有未保存修改',
+        };
+      })}
+      onActivate={setActiveId}
+      onClose={removeSession}
+      onReorder={reorderSessions}
+      onItemContextMenu={(item, event) => setCtxMenu({ id: item.key, x: event.clientX, y: event.clientY })}
       style={{
         borderBottom: tabPosition === 'top' ? '1px solid var(--semi-color-border)' : undefined,
         borderTop: tabPosition === 'bottom' ? '1px solid var(--semi-color-border)' : undefined,
       }}
-    >
-      <TerminalPanelButton
-        panel="explorer"
-        activePanel={activePanel}
-        onToggle={togglePanel}
-        style={{ margin: '0 2px 0 4px', flexShrink: 0, alignSelf: 'center' }}
-      />
-      <TerminalPanelButton
-        panel="ssh"
-        activePanel={activePanel}
-        onToggle={togglePanel}
-        style={{ marginRight: 2, flexShrink: 0, alignSelf: 'center' }}
-      />
-      <TerminalPanelButton
-        panel="docker"
-        activePanel={activePanel}
-        onToggle={togglePanel}
-        style={{ marginRight: 4, flexShrink: 0, alignSelf: 'center' }}
-      />
-      <div className="admin-tabs-bar__scroll">
-        {sessions.map((s) => {
-          const isActive = s.id === activeId;
-          const { leaf, tabDirty } = renderTabInfo(s);
-          const title = `${tabDirty ? '● ' : ''}${leaf.title}`;
-          return (
-            <div
-              key={s.id}
-              className={`admin-tab-item ${isActive ? 'admin-tab-item--active' : ''}`}
-              role="tab"
-              tabIndex={0}
-              aria-selected={isActive}
-              draggable
-              onDragStart={() => { dragIdRef.current = s.id; }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => { reorderSessions(dragIdRef.current ?? '', s.id); dragIdRef.current = null; }}
-              onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ id: s.id, x: e.clientX, y: e.clientY }); }}
-              onClick={() => setActiveId(s.id)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveId(s.id); } }}
-            >
-              <span className="admin-tab-item__icon">
-                <TerminalTabIcon leaf={leaf} size={13} />
-              </span>
-              <span className="admin-tab-item__text">{title}</span>
-              <button
-                className="admin-tab-item__close"
-                aria-label="关闭标签"
-                onClick={(e) => { e.stopPropagation(); removeSession(s.id); }}
-              >
-                <X size={12} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      {/* 右侧操作按钮 */}
-      <Space spacing={2} style={{ padding: '0 8px', borderLeft: '1px solid var(--semi-color-border)', flexShrink: 0 }}>
-        <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} title="新建终端" />
-        <Dropdown trigger="click" position="bottomRight" render={shellMenu}>
-          <Button icon={<ChevronDown size={13} />} size="small" theme="borderless" type="tertiary" title="选择 Shell 类型" />
-        </Dropdown>
-        {canEditTerminalPreferences && <Tooltip content="终端设置">
-          <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
-        </Tooltip>}
-      </Space>
-    </div>
+      leading={(
+        <>
+          <TerminalPanelButton
+            panel="explorer"
+            activePanel={activePanel}
+            onToggle={togglePanel}
+            style={{ margin: '0 2px 0 4px', flexShrink: 0, alignSelf: 'center' }}
+          />
+          <TerminalPanelButton
+            panel="ssh"
+            activePanel={activePanel}
+            onToggle={togglePanel}
+            style={{ marginRight: 2, flexShrink: 0, alignSelf: 'center' }}
+          />
+          <TerminalPanelButton
+            panel="docker"
+            activePanel={activePanel}
+            onToggle={togglePanel}
+            style={{ marginRight: 4, flexShrink: 0, alignSelf: 'center' }}
+          />
+        </>
+      )}
+      trailing={(
+        <Space spacing={2} style={{ padding: '0 8px', borderLeft: '1px solid var(--semi-color-border)', flexShrink: 0 }}>
+          <Button icon={<Plus size={13} />} size="small" theme="borderless" type="tertiary" onClick={() => addTerminal()} title="新建终端" />
+          <Dropdown trigger="click" position="bottomRight" render={shellMenu}>
+            <Button icon={<ChevronDown size={13} />} size="small" theme="borderless" type="tertiary" title="选择 Shell 类型" />
+          </Dropdown>
+          {canEditTerminalPreferences && <Tooltip content="终端设置">
+            <Button icon={<Settings size={13} />} size="small" theme="borderless" type="tertiary" onClick={openSettings} />
+          </Tooltip>}
+        </Space>
+      )}
+    />
   );
 
   /** 右侧 / 左侧竖向标签栏 */

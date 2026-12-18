@@ -1,0 +1,248 @@
+/* 工作区多标签栏：共享结构 / 交互，视觉按 variant 保留各场景原有样式 */
+
+.tab-bar {
+  display: flex;
+  position: relative;
+  flex-shrink: 0;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.tab-bar__scroll {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--tab-bar-gap, 16px);
+  min-width: 0;
+  padding: var(--tab-bar-padding, 0 16px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tab-bar__scroll::-webkit-scrollbar {
+  height: 0;
+}
+
+.tab-bar-item {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: var(--tab-bar-item-padding-y, 10px) var(--tab-bar-item-padding-x, 0);
+  color: var(--color-text-secondary);
+  font-size: var(--tab-bar-font-size, 13px);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s;
+}
+
+.tab-bar-item:focus-visible {
+  outline: 2px solid var(--semi-color-focus-border);
+  outline-offset: -2px;
+}
+
+.tab-bar-item:hover {
+  color: var(--color-text);
+}
+
+.tab-bar-item.is-active {
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.tab-bar-item.is-dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.tab-bar-item.is-drag-over {
+  box-shadow: -2px 0 0 0 var(--color-primary);
+}
+
+.tab-bar-item__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.tab-bar-item__pin {
+  flex-shrink: 0;
+  color: var(--semi-color-warning);
+}
+
+.tab-bar-item__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-bar-item__dirty {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--semi-color-warning);
+}
+
+.tab-bar-item__busy {
+  flex-shrink: 0;
+}
+
+.tab-bar-item__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--semi-border-radius-small);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.tab-bar-item__close:hover {
+  opacity: 1;
+  background: var(--semi-color-fill-1);
+}
+
+.tab-bar-item.is-active .tab-bar-item__close,
+.tab-bar-item:hover .tab-bar-item__close {
+  opacity: 1;
+}
+
+/* ── line：平铺线性页签（Web 终端横向标签，与布局线条风格一致） ── */
+.tab-bar--line {
+  --tab-bar-gap: 16px;
+  --tab-bar-padding: 0 16px;
+
+  z-index: 1;
+  background: var(--color-header-bg);
+}
+
+.tab-bar--line .tab-bar-item.is-active::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--color-primary);
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+  content: '';
+}
+
+.tab-bar--line .tab-bar-item__icon {
+  opacity: 0.7;
+}
+
+.tab-bar--line .tab-bar-item__text {
+  max-width: 120px;
+}
+
+/* ── card：卡片式页签（数据库表标签） ── */
+.tab-bar--card {
+  --tab-bar-gap: 2px;
+  --tab-bar-padding: 0;
+
+  gap: 2px;
+  padding: 4px 8px 0;
+  overflow: hidden;
+  background: var(--semi-color-fill-0);
+  border-bottom: 1px solid var(--semi-color-border);
+}
+
+.tab-bar--card .tab-bar-item {
+  --tab-bar-item-padding-y: 5px;
+  --tab-bar-item-padding-x: 2px;
+
+  gap: 4px;
+  max-width: 240px;
+  padding-left: 10px;
+  color: var(--semi-color-text-1);
+  font-size: 12px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--semi-border-radius-small) var(--semi-border-radius-small) 0 0;
+}
+
+.tab-bar--card .tab-bar-item:hover {
+  background: var(--semi-color-fill-1);
+}
+
+.tab-bar--card .tab-bar-item.is-active {
+  color: var(--semi-color-primary);
+  background: var(--semi-color-bg-0);
+  border-color: var(--semi-color-border);
+}
+
+.tab-bar--card .tab-bar-item__close {
+  width: 20px;
+  height: 20px;
+  color: var(--semi-color-text-2);
+  opacity: 1;
+}
+
+.tab-bar--card .tab-bar-item__close:hover {
+  color: var(--semi-color-text-0);
+  background: var(--semi-color-fill-2);
+}
+
+/* ── outline：独立描边页签（SQL 控制台标签） ── */
+.tab-bar--outline {
+  --tab-bar-gap: 4px;
+  --tab-bar-padding: 0;
+
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tab-bar--outline .tab-bar__scroll {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.tab-bar--outline .tab-bar-item {
+  --tab-bar-item-padding-y: 4px;
+  --tab-bar-item-padding-x: 10px;
+
+  gap: 6px;
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  background: var(--surface-card);
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  transition: background 0.15s, color 0.15s;
+}
+
+.tab-bar--outline .tab-bar-item:hover:not(.is-active) {
+  border-color: var(--semi-color-text-3);
+}
+
+.tab-bar--outline .tab-bar-item.is-active {
+  color: var(--semi-color-primary);
+  background: var(--semi-color-primary-light-default);
+}
+
+.tab-bar--outline .tab-bar-item__text {
+  max-width: 120px;
+}
+
+.tab-bar--outline .tab-bar-item .tab-bar-item__close {
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+}
+
+.tab-bar--outline .tab-bar-item .tab-bar-item__close:hover {
+  opacity: 1;
+}

@@ -8,6 +8,7 @@ import {
   type DbAdminForeignKey,
   type DbAdminTableItem,
 } from '@zenith/shared/ops';
+import { closeTabs } from '@/utils/tab-list';
 
 export const TABLE_BROWSE_PAGE_SIZES = [20, 50, 100, 200] as const;
 export const SCROLL_BATCH_SIZE = 200;
@@ -336,15 +337,10 @@ export function closeWorkspaceTab(
   key: string,
   activeKey: string | null,
 ): { tabs: WorkspaceTableTab[]; activeKey: string | null } {
-  const index = tabs.findIndex((tab) => tab.key === key);
-  if (index < 0) return { tabs: [...tabs], activeKey };
-  const nextTabs = tabs
-    .filter((tab) => tab.key !== key)
-    .map((tab) => (tab.returnTo === key ? { ...tab, returnTo: undefined } : tab));
-  if (activeKey !== key) return { tabs: nextTabs, activeKey };
-  if (nextTabs.length === 0) return { tabs: nextTabs, activeKey: null };
-  const neighbor = nextTabs[Math.min(index, nextTabs.length - 1)];
-  return { tabs: nextTabs, activeKey: neighbor.key };
+  const result = closeTabs(tabs, activeKey, { scope: 'one', key }, { keyOf: (tab) => tab.key });
+  if (result.removed.length === 0) return { tabs: [...tabs], activeKey };
+  const nextTabs = result.tabs.map((tab) => (tab.returnTo === key ? { ...tab, returnTo: undefined } : tab));
+  return { tabs: nextTabs, activeKey: result.activeKey };
 }
 
 /** 外键跳转：打开带完整外键条件的视图，已有表工作台的内容留在原标签中。 */

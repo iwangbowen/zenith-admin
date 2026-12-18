@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { TABS_STORAGE_KEY } from '@zenith/shared/core';
+import { closeTabs, reorderTabList } from '@/utils/tab-list';
 
 export interface TabItem {
   key: string;
@@ -40,6 +41,9 @@ function sortTabs(tabs: TabItem[]): TabItem[] {
   const regular = tabs.filter((t) => !t.pinned && t.key !== '/');
   return [...home, ...pinned, ...regular];
 }
+
+const tabKeyOf = (tab: TabItem) => tab.key;
+const tabIsClosable = (tab: TabItem) => tab.closable;
 
 export function useTabsStore(
   maxCount: number = 20,
@@ -181,70 +185,73 @@ export function useTabsStore(
   }, []);
 
   const removeTab = useCallback((key: string) => {
-    setTabs((prev) => {
-      const idx = prev.findIndex((t) => t.key === key);
-      if (idx < 0 || !prev[idx].closable) return prev;
-      return prev.filter((t) => t.key !== key);
+    const { tabs: currentTabs, activeKey: currentActive } = stateRef.current;
+    const result = closeTabs(currentTabs, currentActive, { scope: 'one', key }, {
+      keyOf: tabKeyOf,
+      isClosable: tabIsClosable,
     });
-    setActiveKey((prevActive) => {
-      if (prevActive !== key) return prevActive;
-      const idx = tabs.findIndex((t) => t.key === key);
-      if (idx > 0) return tabs[idx - 1].key;
-      if (tabs.length > 1) return tabs[1].key;
-      return '/';
-    });
-  }, [tabs]);
+    if (result.removed.length === 0) return;
+    setTabs(result.tabs);
+    setActiveKey(result.activeKey ?? '/');
+  }, []);
 
   const closeOthers = useCallback((key: string) => {
-    const nextTabs = stateRef.current.tabs.filter((t) => !t.closable || t.key === key);
-    setTabs(nextTabs);
+    const { tabs: currentTabs, activeKey: currentActive } = stateRef.current;
+    if (!currentTabs.some((tab) => tab.key === key)) return currentActive;
+    const result = closeTabs(currentTabs, currentActive, { scope: 'others', key }, {
+      keyOf: tabKeyOf,
+      isClosable: tabIsClosable,
+    });
+    setTabs(result.tabs);
     setActiveKey(key);
     return key;
   }, []);
 
   const closeLeft = useCallback((key: string) => {
     const { tabs: currentTabs, activeKey: currentActive } = stateRef.current;
-    const idx = currentTabs.findIndex((t) => t.key === key);
-    if (idx < 0) return currentActive;
-    const nextTabs = currentTabs.filter((t, i) => !t.closable || i >= idx);
-    const nextActive = nextTabs.some((t) => t.key === currentActive) ? currentActive : key;
-    setTabs(nextTabs);
+    if (!currentTabs.some((t) => t.key === key)) return currentActive;
+    const result = closeTabs(currentTabs, currentActive, { scope: 'left', key }, {
+      keyOf: tabKeyOf,
+      isClosable: tabIsClosable,
+    });
+    const nextActive = result.tabs.some((t) => t.key === currentActive) ? currentActive : key;
+    setTabs(result.tabs);
     setActiveKey(nextActive);
     return nextActive;
   }, []);
 
   const closeRight = useCallback((key: string) => {
     const { tabs: currentTabs, activeKey: currentActive } = stateRef.current;
-    const idx = currentTabs.findIndex((t) => t.key === key);
-    if (idx < 0) return currentActive;
-    const nextTabs = currentTabs.filter((t, i) => !t.closable || i <= idx);
-    const nextActive = nextTabs.some((t) => t.key === currentActive) ? currentActive : key;
-    setTabs(nextTabs);
+    if (!currentTabs.some((t) => t.key === key)) return currentActive;
+    const result = closeTabs(currentTabs, currentActive, { scope: 'right', key }, {
+      keyOf: tabKeyOf,
+      isClosable: tabIsClosable,
+    });
+    const nextActive = result.tabs.some((t) => t.key === currentActive) ? currentActive : key;
+    setTabs(result.tabs);
     setActiveKey(nextActive);
     return nextActive;
   }, []);
 
   const closeAll = useCallback(() => {
-    setTabs([HOME_TAB]);
+    const { tabs: currentTabs, activeKey: currentActive } = stateRef.current;
+    // 首页与固定页签（closable=false）与关闭其他 / 左右侧一致，保留不关闭
+    const result = closeTabs(currentTabs, currentActive, { scope: 'all' }, {
+      keyOf: tabKeyOf,
+      isClosable: tabIsClosable,
+    });
+    setTabs(result.tabs);
     setActiveKey('/');
   }, []);
 
   const reorderTabs = useCallback((fromKey: string, toKey: string) => {
-    setTabs((prev) => {
-      const from = prev.findIndex((t) => t.key === fromKey);
-      const to = prev.findIndex((t) => t.key === toKey);
-      if (from < 0 || to < 0 || from === to) return prev;
-      // 禁止跨区段拖拽：pinned ↔ regular 不可混排
-      const fromTab = prev[from];
-      const toTab = prev[to];
-      if (!!fromTab.pinned !== !!toTab.pinned) return prev;
-      // home tab 不可移动
-      if (fromTab.key === '/' || toTab.key === '/') return prev;
-      const next = [...prev];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
-    });
+    setTabs((prev) => reorderTabList(prev, fromKey, toKey, {
+      keyOf: tabKeyOf,
+      // 禁止跨区段拖拽：pinned ↔ regular 不可混排；home tab 不可移动
+      canMove: (fromTab, toTab) => (
+        fromTab.key !== '/' && toTab.key !== '/' && !!fromTab.pinned === !!toTab.pinned
+      ),
+    }));
   }, []);
 
   const pinTab = useCallback((key: string) => {

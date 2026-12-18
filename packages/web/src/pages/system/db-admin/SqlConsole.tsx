@@ -3,7 +3,7 @@ import {
 } from 'react';
 import { Banner, Button, Dropdown, Empty, Form, Pagination, Space, Spin, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import {
-  Play, Eye, Download, Plus, X, Bookmark, BookmarkPlus,
+  Play, Eye, Download, Plus, Bookmark, BookmarkPlus,
   Sparkles, Copy, Code, Ban, BarChart3, ChevronDown, SquareTerminal,
 } from 'lucide-react';
 import type { editor as MonacoEditor, KeyMod as KeyModT, KeyCode as KeyCodeT, Position } from 'monaco-editor';
@@ -37,6 +37,8 @@ import {
 } from '@/hooks/queries/db-admin';
 import { request } from '@/utils/request';
 import { EditFormModal } from '@/components/EditFormModal';
+import { TabBar } from '@/components/tabs/TabBar';
+import { closeTabs } from '@/utils/tab-list';
 
 const PAGE_SIZE = 100;
 const SAVE_FAVORITE_LABEL_WIDTH = 72;
@@ -197,22 +199,18 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
   }, [addTerminalTab]);
 
   const closeTab = useCallback((id: number) => {
-    setTabs((prev) => {
-      if (prev.length === 1) return prev;
-      const closing = prev.find((t) => t.id === id);
-      // 终端标签关闭 = 结束 psql 会话（标记后由 TerminalTab 卸载时销毁）
-      if (closing?.type === 'terminal' && closing.paneId) {
-        terminalSessionStore.markForDestruction(closing.paneId);
-      }
-      const idx = prev.findIndex((t) => t.id === id);
-      const next = prev.filter((t) => t.id !== id);
-      if (id === activeId) {
-        const fallback = next[Math.max(0, idx - 1)];
-        setActiveId(fallback.id);
-      }
-      return next;
+    if (tabs.length <= 1) return;
+    const result = closeTabs(tabs, activeId, { scope: 'one', key: id }, {
+      keyOf: (tab) => tab.id,
     });
-  }, [activeId]);
+    if (result.removed.length === 0) return;
+    // 终端标签关闭 = 结束 psql 会话（标记后由 TerminalTab 卸载时销毁）
+    result.removed.forEach((tab) => {
+      if (tab.type === 'terminal' && tab.paneId) terminalSessionStore.markForDestruction(tab.paneId);
+    });
+    setTabs(result.tabs);
+    if (result.activeKey !== null && result.activeKey !== activeId) setActiveId(result.activeKey);
+  }, [tabs, activeId]);
 
   // 离开页面（组件卸载）时结束所有 psql 会话，避免孤儿连接挂在隐藏根上
   const terminalPaneIdsRef = useRef<string[]>([]);
@@ -379,37 +377,20 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'auto' }}>
       {/* 标签页条 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 8, flexWrap: 'wrap' }}>
-        {tabs.map((t) => {
-          const active = t.id === activeId;
-          return (
-            <div
-              key={t.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => setActiveId(t.id)}
-              onKeyDown={(e) => { if (e.key === 'Enter') setActiveId(t.id); }}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer',
-                padding: '4px 10px', borderRadius: 'var(--semi-border-radius-medium)', fontSize: 13,
-                border: '1px solid var(--semi-color-border)',
-                background: active ? 'var(--semi-color-primary-light-default)' : 'var(--surface-card)',
-                color: active ? 'var(--semi-color-primary)' : 'var(--semi-color-text-1)',
-              }}
-            >
-              {t.type === 'terminal' ? <SquareTerminal size={13} /> : <Code size={13} />}
-              <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</span>
-              {tabs.length > 1 && (
-                <X
-                  size={13}
-                  onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}
-                  style={{ opacity: 0.6 }}
-                />
-              )}
-            </div>
-          );
-        })}
-        {canTerminal ? (
+      <TabBar
+        variant="outline"
+        ariaLabel="SQL 控制台标签"
+        activeKey={activeId}
+        items={tabs.map((t) => ({
+          key: t.id,
+          label: t.title,
+          icon: t.type === 'terminal' ? <SquareTerminal size={13} /> : <Code size={13} />,
+          closable: tabs.length > 1,
+        }))}
+        onActivate={setActiveId}
+        onClose={closeTab}
+        style={{ marginBottom: 8 }}
+        trailing={canTerminal ? (
           <Dropdown
             trigger="click"
             render={(
@@ -446,7 +427,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
             <Button size="small" theme="borderless" icon={<Plus size={14} />} onClick={() => addTab()} />
           </Tooltip>
         )}
-      </div>
+      />
 
       {/* 终端标签内容：常驻挂载保持会话，仅切换可见性 */}
       {tabs.filter((t) => t.type === 'terminal' && t.paneId).map((t) => (
