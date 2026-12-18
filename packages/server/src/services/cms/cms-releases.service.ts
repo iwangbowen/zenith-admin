@@ -384,6 +384,9 @@ export async function activateCmsRelease(id: number, expectedGenerationId: numbe
   await Promise.all(result.effects.map((task) => enqueueAsyncTask(task.id).catch(() => undefined)));
   if (result.cdnTaskId) await enqueueAsyncTask(result.cdnTaskId).catch(() => undefined);
   for (const generationId of new Set([result.release.deploymentId, result.previousGenerationId])) if (generationId) await dropCmsBuildStorage(generationId);
+  // Activation can push a site over its generation cap; trigger retention immediately in addition to the hourly scan.
+  try { const { dispatchCmsDeploymentRetention } = await import('./cms-deployment-retention-tasks'); await dispatchCmsDeploymentRetention(release.siteId); }
+  catch { /* Best-effort trigger; hourly retention dispatch remains the backstop. */ }
   return mapRelease(result.release);
 }
 

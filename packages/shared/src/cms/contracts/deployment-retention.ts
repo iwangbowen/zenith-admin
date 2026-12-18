@@ -3,7 +3,7 @@ import { defineContract, op, idParam, paginationQuery, paginated, requiredIdQuer
 import { asyncTaskSchema } from '../../tasks/contracts/async-tasks';
 import { CMS_DEPLOYMENT_STORAGE_STATES } from '../constants';
 import { CMS_DEPLOYMENT_STATUSES, CMS_RELEASE_STATUSES } from '../release-validation';
-import { cleanupCmsDeploymentsSchema, pinCmsDeploymentSchema, saveCmsDeploymentRetentionSchema } from '../deployment-retention';
+import { cleanupCmsDeploymentsSchema, cleanupCmsOrphanSchemasSchema, pinCmsDeploymentSchema, saveCmsDeploymentRetentionSchema } from '../deployment-retention';
 
 export const cmsDeploymentRetentionPolicySchema = z.object({ siteId: z.int(), version: z.int(), retainCount: z.int(), retainDays: z.int(), failedRetainDays: z.int(), maxGenerations: z.int(), automatic: z.boolean() }).meta({ id: 'CmsDeploymentRetentionPolicy' });
 export type CmsDeploymentRetentionPolicy = z.infer<typeof cmsDeploymentRetentionPolicySchema>;
@@ -28,5 +28,6 @@ export const cmsDeploymentRetentionContract = defineContract('/api/cms/deploymen
   measure: op.post('/sites/{id}/measure', { access: { permission: 'cms:publish:manage' }, params: idParam, response: asyncTaskSchema, audit: '刷新部署存储占用', summary: '后台测量数据库与静态文件占用' }),
   preview: op.get('/sites/{id}/preview', { access: { permission: 'cms:publish:manage' }, params: idParam, response: cmsDeploymentCleanupPreviewSchema, summary: '预览最多一千个符合策略的可回收部署' }),
   orphans: op.get('/orphans', { access: { permission: 'cms:publish:manage' }, response: cmsOrphanReportSchema, summary: '只读巡检无部署记录、已回收残留或失效的构建暂存 schema' }),
+  cleanupOrphans: op.post('/orphans/cleanup', { access: { permission: 'cms:publish:manage' }, body: cleanupCmsOrphanSchemasSchema, response: cmsOrphanReportSchema, audit: '清理孤立 CMS 代次 schema', summary: '重新校验外部依赖与构建锁后回收指定的孤立 schema' }),
   cleanup: op.post('/sites/{id}/cleanup', { access: { permission: 'cms:publish:manage' }, params: idParam, body: cleanupCmsDeploymentsSchema, response: asyncTaskSchema, audit: '回收历史部署存储', summary: '固定预览对象并提交可恢复的存储回收任务' }),
 }, { auditModule: 'CMS内容管理', tags: ['CMS-部署容量'] });

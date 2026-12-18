@@ -12,6 +12,7 @@ import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { assertSiteAccess, ensureCmsSiteExists } from './cms-sites.service';
 import { assertAllCmsSiteChannelsAccess } from './cms-channels.service';
 import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
+import { assertNoExternalCmsSchemaDependencies } from './cms-deployment-storage-state';
 
 export const CMS_DEPLOYMENT_CLEANUP_TASK = 'cms-deployment-cleanup';
 export const CMS_DEPLOYMENT_MEASURE_TASK = 'cms-deployment-measure';
@@ -124,8 +125,8 @@ export async function pinCmsDeployment(deploymentId: number, input: BodyOf<typeo
   return readSnapshot(async tx => requireRow((await capacityRows(siteId, tx, await capacityContext(siteId, tx), { ids: [deploymentId] }))[0], '部署不存在'));
 }
 /** Read-only inventory of generation schemas that deployment retention cannot reach. */
-export async function listCmsOrphanDeployments(): Promise<OutputOf<typeof cmsDeploymentRetentionContract.orphans>> {
-  const rows = await db.execute<{ name: string; bytes: number }>(sql`
+export async function listCmsOrphanDeployments(executor: DbExecutor = db): Promise<OutputOf<typeof cmsDeploymentRetentionContract.orphans>> {
+  const rows = await executor.execute<{ name: string; bytes: number }>(sql`
     SELECT n.nspname AS name, coalesce(sum(pg_total_relation_size(c.oid)), 0)::double precision AS bytes
     FROM pg_namespace n
     LEFT JOIN pg_class c ON c.relnamespace = n.oid AND c.relkind IN ('r', 'm')
@@ -141,7 +142,7 @@ export async function listCmsOrphanDeployments(): Promise<OutputOf<typeof cmsDep
   const deployments = new Map<number, { siteId: number; status: string; releaseStatus: string; storageState: string }>();
   const ids = [...new Set(parsed.map(row => row.generationId))];
   for (let index = 0; index < ids.length; index += 500) {
-    const chunk = await db.select({
+    const chunk = await executor.select({
       id: cmsDeployments.id, siteId: cmsDeployments.siteId, status: cmsDeployments.status, releaseStatus: cmsReleases.status,
       storageState: sql<string>`coalesce(${cmsDeploymentStorage.storageState}, 'available')`,
     }).from(cmsDeployments).innerJoin(cmsReleases, eq(cmsReleases.id, cmsDeployments.releaseId))
@@ -167,6 +168,23 @@ export async function listCmsOrphanDeployments(): Promise<OutputOf<typeof cmsDep
   }
   items.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.name.localeCompare(b.name));
   return { items, total: items.length, totalBytes: items.reduce((sum, item) => sum + item.bytes, 0) };
+}
+export async function cleanupCmsOrphanDeployments(input: BodyOf<typeof cmsDeploymentRetentionContract.cleanupOrphans>): Promise<OutputOf<typeof cmsDeploymentRetentionContract.orphans>> {
+  const requested = [...new Set(input.names)];
+  return db.transaction(async tx => {
+    const report = await listCmsOrphanDeployments(tx);
+    const current = new Map(report.items.map(item => [item.name, item]));
+    for (const name of requested) {
+      const match = /^cms_generation_([1-9][0-9]*)(_build)?$/.exec(name);
+      if (!match || !current.has(name)) throw new HTTPException(409, { message: `schema ${name} 不存在或当前受保护` });
+      const generationId = Number(match[1]);
+      const [lock] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext('cms-generation-build'), ${generationId}) as acquired`);
+      if (!lock?.acquired) throw new HTTPException(409, { message: `schema ${name} 存在执行中的构建，暂不回收` });
+      await assertNoExternalCmsSchemaDependencies(tx, [name]);
+      await tx.execute(sql`drop schema ${sql.identifier(name)} cascade`);
+    }
+    return listCmsOrphanDeployments(tx);
+  });
 }
 export async function previewCmsDeploymentCleanup(siteId: number, options?: { executor?: DbExecutor; skipAccess?: boolean }) {
   if (!options?.skipAccess) await assertCmsDeploymentCapacityAccess(siteId);

@@ -10,6 +10,73 @@ export interface CmsBuildArtifact { path: string; checksum: string; size: number
 export interface CmsBuildTarget { key: string; fingerprint: string; artifacts: CmsBuildArtifact[] }
 export interface CmsBuildContentDependencies { collections: string; details: ReadonlyMap<number, string> }
 
+/** Content-addressed blob shared by generation directories through hard links. */
+export async function cmsArtifactBlobFile(siteCode: string, checksum: string, root = CMS_STATIC_ROOT): Promise<string> {
+  if (!/^[a-f0-9]{64}$/.test(checksum)) throw new Error('Invalid CMS artifact checksum');
+  if (!/^[a-z0-9][a-z0-9_-]{0,49}$/i.test(siteCode)) throw new Error('Invalid CMS artifact scope');
+  const blobRoot = path.resolve(root, siteCode, '_blobs', checksum.slice(0, 2));
+  const filename = path.resolve(blobRoot, checksum);
+  if (!isStrictlyWithin(path.resolve(root, siteCode, '_blobs'), filename) || !isStrictlyWithin(root, filename)) throw new Error('Invalid CMS artifact blob path');
+  let current = path.resolve(root);
+  for (const segment of path.relative(root, filename).split(path.sep)) {
+    current = path.join(current, segment);
+    try { if ((await fs.lstat(current)).isSymbolicLink()) throw new Error('CMS artifact blobs cannot contain symbolic links'); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
+  return filename;
+}
+
+async function ensureCmsArtifactBlob(siteCode: string, bytes: Buffer, checksum: string, root?: string): Promise<string> {
+  const filename = await cmsArtifactBlobFile(siteCode, checksum, root);
+  await ensureCmsBuildArtifactDirectory(filename);
+  try {
+    const existing = await fs.readFile(filename);
+    if (existing.length === bytes.length && createHash('sha256').update(existing).digest('hex') === checksum) return filename;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const temporary = `${filename}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporary, bytes);
+    await fs.rename(temporary, filename);
+  } finally { await fs.rm(temporary, { force: true }); }
+  return filename;
+}
+
+async function linkCmsArtifactBlob(blob: string, destination: string): Promise<void> {
+  await ensureCmsBuildArtifactDirectory(destination);
+  const temporary = `${destination}.${randomUUID()}.tmp`;
+  try {
+    try { await fs.link(blob, temporary); }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (!['EXDEV', 'EPERM', 'EACCES', 'ENOSYS', 'ENOTSUP'].includes(code ?? '')) throw error;
+      await fs.copyFile(blob, temporary);
+    }
+    await fs.rename(temporary, destination);
+  } finally { await fs.rm(temporary, { force: true }); }
+}
+
+/** Remove blob objects no longer referenced by any retained deployment manifest. */
+export async function pruneCmsArtifactBlobs(siteCode: string, referenced: ReadonlySet<string>, root = CMS_STATIC_ROOT): Promise<number> {
+  const blobRoot = path.resolve(root, siteCode, '_blobs');
+  if (!isStrictlyWithin(root, blobRoot)) return 0;
+  let removed = 0;
+  const walk = async (directory: string): Promise<void> => {
+    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const target = path.resolve(directory, entry.name);
+      if (entry.isSymbolicLink()) throw new Error('CMS artifact blobs cannot contain symbolic links');
+      if (entry.isDirectory()) await walk(target);
+      else if (entry.isFile() && !referenced.has(entry.name)) { await fs.rm(target, { force: true }); removed += 1; }
+    }
+    const rest = await fs.readdir(directory).catch(() => ['keep']);
+    if (rest.length === 0) await fs.rmdir(directory).catch(() => undefined);
+  };
+  await walk(blobRoot);
+  return removed;
+}
+
 /** Compare checkpoints with the freshly re-read manifest; no second read of every file is needed. */
 export function cmsBuildTargetMatchesManifest(target: CmsBuildTarget, manifest: ReadonlyMap<string, CmsBuildArtifact>): boolean {
   return target.artifacts.every(expected => {
@@ -81,7 +148,7 @@ export async function validateCmsBuildTarget(siteCode: string, generationId: num
   } catch { return false; }
 }
 
-/** Copy bytes only after verifying the immutable base; never hard-link a public generation. */
+/** Reuse verified bytes through content-addressed blobs linked into the candidate generation. */
 export async function reuseCmsBuildTarget(input: { siteCode: string; sourceGenerationId: number; generationId: number; releaseId: number; visibilityEpoch?: number; target: CmsBuildTarget; assertCurrent: () => Promise<void>; root?: string }): Promise<CmsBuildArtifact[] | null> {
   const output: CmsBuildArtifact[] = [];
   for (const artifact of input.target.artifacts) {
@@ -89,15 +156,13 @@ export async function reuseCmsBuildTarget(input: { siteCode: string; sourceGener
     try { bytes = await fs.readFile(await cmsBuildArtifactFile(input.siteCode, input.sourceGenerationId, artifact.path, input.root)); } catch { return null; }
     if (bytes.length !== artifact.size || createHash('sha256').update(bytes).digest('hex') !== artifact.checksum) return null;
     if (artifact.path.endsWith('.html')) bytes = Buffer.from(rebindCmsArtifactAttribution(bytes.toString('utf8'), input.releaseId, input.generationId, input.visibilityEpoch));
+    const checksum = createHash('sha256').update(bytes).digest('hex');
     const destination = await cmsBuildArtifactFile(input.siteCode, input.generationId, artifact.path, input.root);
     await ensureCmsBuildArtifactDirectory(destination);
-    const temporary = `${destination}.${randomUUID()}.tmp`;
-    try {
-      await fs.writeFile(temporary, bytes);
-      await input.assertCurrent();
-      await fs.rename(temporary, destination);
-    } finally { await fs.rm(temporary, { force: true }); }
-    output.push({ path: artifact.path, checksum: createHash('sha256').update(bytes).digest('hex'), size: bytes.length });
+    await input.assertCurrent();
+    const blob = await ensureCmsArtifactBlob(input.siteCode, bytes, checksum, input.root);
+    await linkCmsArtifactBlob(blob, destination);
+    output.push({ path: artifact.path, checksum, size: bytes.length });
   }
   return output.sort((a, b) => a.path.localeCompare(b.path));
 }

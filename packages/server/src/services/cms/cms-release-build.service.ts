@@ -191,10 +191,15 @@ async function buildCandidate(release: CmsReleaseRow, deployment: CmsDeploymentR
 
     const buildAt = new Date(plan.frozenAt!);
     if (plan.phases.find((row) => row.key === 'search')?.status !== 'completed') {
-      await progress('search', '重建候选搜索索引', 0, 0);
+      // Content-only releases can update just the published revisions; configuration releases still rebuild everything.
+      const incrementalIds = release.source === 'content' && !release.configurationItems.length
+        ? [...new Set(release.items.filter(item => item.action === 'publish' && item.revisionId).map(item => item.contentId))] : null;
+      await progress('search', incrementalIds ? '更新受影响内容搜索索引' : '重建候选搜索索引', 0, 0);
       await withCmsBuildTransaction(release.siteId, generationId, buildAt, async () => {
         await reloadCmsSearchDict(release.siteId);
-        const total = await rebuildSearchIndex({ siteId: release.siteId, onProgress: async (processed, count) => { await progress('search', `搜索索引 ${processed}/${count}`, processed, count); } });
+        const total = incrementalIds
+          ? await rebuildSearchIndex({ siteId: release.siteId, contentIds: incrementalIds, onProgress: async (processed, count) => { await progress('search', `搜索索引 ${processed}/${count}`, processed, count); } })
+          : await rebuildSearchIndex({ siteId: release.siteId, onProgress: async (processed, count) => { await progress('search', `搜索索引 ${processed}/${count}`, processed, count); } });
         phase('search', 'completed', total, total);
       });
       await db.transaction(persist);

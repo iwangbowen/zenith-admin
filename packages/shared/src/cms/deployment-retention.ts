@@ -5,6 +5,7 @@ import type { CMS_DEPLOYMENT_STORAGE_STATES } from './constants';
 export const saveCmsDeploymentRetentionSchema = z.object({ expectedVersion: z.int().min(0), retainCount: z.int().min(1).max(1000), retainDays: z.int().min(1).max(3650), failedRetainDays: z.int().min(0).max(3650), maxGenerations: z.int().min(1).max(10000), automatic: z.boolean() });
 export const pinCmsDeploymentSchema = z.object({ expectedVersion: z.int().min(0), pinned: z.boolean(), reason: z.string().trim().max(500).nullable().default(null) });
 export const cleanupCmsDeploymentsSchema = z.object({ fingerprint: z.string().length(64), deploymentIds: z.array(z.int().positive()).min(1).max(1000) });
+export const cleanupCmsOrphanSchemasSchema = z.object({ names: z.array(z.string().trim().min(1).max(100)).min(1).max(1000) });
 export type CmsDeploymentRetentionRules = Omit<z.output<typeof saveCmsDeploymentRetentionSchema>, 'expectedVersion'>;
 /** Sites without a saved policy use these rules, including the hourly automatic cleanup. */
 export const CMS_DEFAULT_DEPLOYMENT_RETENTION: CmsDeploymentRetentionRules = { retainCount: 10, retainDays: 3, failedRetainDays: 1, maxGenerations: 20, automatic: true };

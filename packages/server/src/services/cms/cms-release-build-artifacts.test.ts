@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cmsBuildArtifactFile, cmsBuildTargetFingerprint, cmsBuildTargetMatchesManifest, inspectCmsBuildArtifacts, rebindCmsArtifactAttribution, reuseCmsBuildTarget, validateCmsBuildTarget } from './cms-release-build-artifacts';
+import { cmsArtifactBlobFile, cmsBuildArtifactFile, cmsBuildTargetFingerprint, cmsBuildTargetMatchesManifest, inspectCmsBuildArtifacts, pruneCmsArtifactBlobs, rebindCmsArtifactAttribution, reuseCmsBuildTarget, validateCmsBuildTarget } from './cms-release-build-artifacts';
 
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true }); });
@@ -41,8 +41,13 @@ describe('CMS durable build artifacts', () => {
     expect(copied).toContain('name="cms-visibility-epoch" content="7"');
     expect(await fs.readFile(filename, 'utf8')).toBe(before);
     expect(artifacts![0].checksum).not.toBe(target.artifacts[0].checksum);
+    const blob = await cmsArtifactBlobFile('example', artifacts![0].checksum, root);
+    expect(await fs.readFile(blob, 'utf8')).toBe(copied);
     await fs.writeFile(filename, 'corrupted base');
+    expect(await fs.readFile(await cmsBuildArtifactFile('example', 2, 'news/1.html', root), 'utf8')).toBe(copied);
     expect(await reuseCmsBuildTarget({ root, siteCode: 'example', sourceGenerationId: 1, generationId: 3, releaseId: 5, target, assertCurrent: async () => {} })).toBeNull();
+    expect(await pruneCmsArtifactBlobs('example', new Set(), root)).toBe(1);
+    await expect(fs.access(blob)).rejects.toThrow();
   });
   it('checks dispatch ownership before publishing each reused file', async () => {
     const { root, target } = await fixture();

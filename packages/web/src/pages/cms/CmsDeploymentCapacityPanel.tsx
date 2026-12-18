@@ -10,7 +10,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { usePagination } from '@/hooks/usePagination';
 import { useMyAsyncTasks, useTaskProgressEvents } from '@/hooks/useAsyncTasks';
 import { useAsyncTaskAction } from '@/hooks/queries/async-tasks';
-import { useCleanupCmsDeployments, useCmsDeploymentCapacity, useCmsDeploymentCapacitySummary, useCmsDeploymentCleanupPreview, useCmsOrphanDeployments, useMeasureCmsDeployments, usePinCmsDeployment, useSaveCmsDeploymentRetentionPolicy, invalidateCmsDeploymentRetention } from '@/hooks/queries/cms-deployment-retention';
+import { useCleanupCmsDeployments, useCleanupCmsOrphanDeployments, useCmsDeploymentCapacity, useCmsDeploymentCapacitySummary, useCmsDeploymentCleanupPreview, useCmsOrphanDeployments, useMeasureCmsDeployments, usePinCmsDeployment, useSaveCmsDeploymentRetentionPolicy, invalidateCmsDeploymentRetention } from '@/hooks/queries/cms-deployment-retention';
 import AppModal from '@/components/AppModal';
 import { ModalFooter } from '@/components/ModalFooter';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -32,12 +32,17 @@ export default function CmsDeploymentCapacityPanel() {
   const pagination = usePagination({ resetKey: siteId }); const qc = useQueryClient();
   const list = useCmsDeploymentCapacity({ siteId: siteId ?? 0, page: pagination.page, pageSize: pagination.pageSize });
   const summary = useCmsDeploymentCapacitySummary(siteId); const preview = useCmsDeploymentCleanupPreview(siteId, previewOpen); const orphans = useCmsOrphanDeployments(orphansOpen);
-  const save = useSaveCmsDeploymentRetentionPolicy(); const pin = usePinCmsDeployment(); const measure = useMeasureCmsDeployments(); const cleanup = useCleanupCmsDeployments();
+  const save = useSaveCmsDeploymentRetentionPolicy(); const pin = usePinCmsDeployment(); const measure = useMeasureCmsDeployments(); const cleanup = useCleanupCmsDeployments(); const cleanupOrphans = useCleanupCmsOrphanDeployments();
   const taskState = useMyAsyncTasks({ taskTypes: TASK_TYPES }); const cancel = useAsyncTaskAction('cancel'); const resume = useAsyncTaskAction('resume');
   useTaskProgressEvents(useCallback(stateChanged => {
     if (stateChanged && siteId) invalidateCmsDeploymentRetention(qc);
   }, [qc, siteId]));
   const tasks = taskState.tasks.filter(task => Number(task.payload.siteId) === siteId).slice(0, 3);
+  const confirmOrphanCleanup = () => {
+    const items = orphans.data?.items ?? [];
+    if (!items.length || cleanupOrphans.isPending) return;
+    confirmDanger({ title: `回收这 ${items.length} 个孤立 schema？`, content: '执行前会重新校验外部依赖和构建锁；受保护的 schema 会被跳过或拒绝。该操作不可恢复。', onOk: async () => { await cleanupOrphans.mutateAsync({ body: { names: items.map(item => item.name) } }); } });
+  };
   const confirmCleanup = () => {
     const proposed = preview.data; const proposedSite = siteId;
     if (!proposed?.candidates.length || !proposedSite || preview.isFetching) return;
@@ -80,7 +85,7 @@ export default function CmsDeploymentCapacityPanel() {
         <Typography.Paragraph type="tertiary">在线、重要、构建中、待激活和被执行任务引用的部署始终受保护，并优先占用总上限；其余部署按新旧与保留期回收。已提交的回收任务可单独取消。</Typography.Paragraph>
       </Form> : null}
     </AppModal>
-    <AppModal title="孤立代次 schema 巡检" visible={orphansOpen} onCancel={() => setOrphansOpen(false)} width={860} footer={<ModalFooter onCancel={() => setOrphansOpen(false)} onOk={() => void orphans.refetch()} okText="重新巡检" cancelText="关闭" loading={orphans.isFetching} />}>
+    <AppModal title="孤立代次 schema 巡检" visible={orphansOpen} onCancel={() => setOrphansOpen(false)} width={860} footer={<ModalFooter onCancel={() => setOrphansOpen(false)} onOk={() => void orphans.refetch()} okText="重新巡检" cancelText="关闭" loading={orphans.isFetching} extra={<Button type="danger" loading={cleanupOrphans.isPending} disabled={!orphans.data?.total} onClick={confirmOrphanCleanup}>回收全部孤立 schema</Button>} />}>
       <Spin spinning={orphans.isFetching}>
         {orphans.isError ? <Banner type="danger" description={orphans.error.message} /> : null}
         {orphans.data ? <><Typography.Paragraph>共发现 {orphans.data.total} 个未被部署回收覆盖的 schema，占用 {formatBytes(orphans.data.totalBytes)}。本巡检为只读报告，不会自动删除。</Typography.Paragraph>

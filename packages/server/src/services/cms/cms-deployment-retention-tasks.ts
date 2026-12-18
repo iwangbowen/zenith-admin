@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq, exists, gt, sql } from 'drizzle-orm';
+import { eq, exists, gt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { BodyOf } from '@zenith/shared/core';
 import { CMS_DEFAULT_DEPLOYMENT_RETENTION, cmsDeploymentRetentionContract } from '@zenith/shared/cms';
@@ -13,6 +13,7 @@ import { enqueueAsyncTask, persistAsyncTask, persistSystemAsyncTask, registerTas
 import { acquireCmsSitePublishLock } from './cms-site-publish-lock.service';
 import { cmsGenerationSchemaName } from './cms-generation-storage.service';
 import { inspectCmsDeploymentDirectory, removeCmsDeploymentDirectory } from './cms-deployment-files';
+import { pruneCmsArtifactBlobs } from './cms-release-build-artifacts';
 import { assertNoExternalCmsSchemaDependencies } from './cms-deployment-storage-state';
 import { assertCmsDeploymentCapacityAccess, CMS_DEPLOYMENT_CLEANUP_TASK, CMS_DEPLOYMENT_MEASURE_TASK, previewCmsDeploymentCleanup, readCmsDeploymentRetentionDecisions, readCmsDeploymentRetentionPolicy } from './cms-deployment-retention.service';
 
@@ -86,6 +87,13 @@ export async function purgeCmsDeploymentStorage(siteId: number, id: number, ctx:
       const now = new Date();
       await tx.update(cmsDeploymentStorage).set({ filesPurgedAt: now, purgedAt: now, storageState: 'purged', error: null, schemaBytes: 0, fileBytes: 0, fileCount: 0 }).where(eq(cmsDeploymentStorage.deploymentId, id));
     });
+    try {
+      const retained = await db.select({ snapshot: cmsDeployments.snapshot }).from(cmsDeployments)
+        .leftJoin(cmsDeploymentStorage, eq(cmsDeploymentStorage.deploymentId, cmsDeployments.id))
+        .where(buildWhere(eq(cmsDeployments.siteId, siteId), sql`${cmsDeployments.id}<>${id}`, sql`coalesce(${cmsDeploymentStorage.storageState}, 'available')<>'purged'`));
+      const referenced = new Set(retained.flatMap(row => row.snapshot?.artifacts?.map(artifact => artifact.checksum) ?? []));
+      await pruneCmsArtifactBlobs(initial.siteCode, referenced);
+    } catch { /* Blob cleanup is best effort; unreferenced blobs are revisited on retention runs. */ }
     return '数据库投影和静态目录已回收，发布审计记录保留';
   } catch (error) {
     await db.update(cmsDeploymentStorage).set({ error: error instanceof Error ? error.message : '部署回收失败' }).where(buildWhere(eq(cmsDeploymentStorage.deploymentId, id), eq(cmsDeploymentStorage.cleanupTaskId, ctx.taskId), sql`exists(select 1 from ${asyncTasks} where ${asyncTasks.id}=${ctx.taskId} and ${asyncTasks.dispatchToken}=${ctx.dispatchToken} and ${asyncTasks.status}='running')`));
@@ -151,13 +159,14 @@ export function registerCmsDeploymentRetentionTasks() {
     },
   });
 }
-export async function dispatchCmsDeploymentRetention(): Promise<string> {
+export async function dispatchCmsDeploymentRetention(siteId?: number): Promise<string> {
   // Sites without a saved policy follow the default rules; only explicit opt-outs are skipped.
   const sites = await db.select({ siteId: cmsSites.id }).from(cmsSites)
     .leftJoin(cmsDeploymentRetentionPolicies, eq(cmsDeploymentRetentionPolicies.siteId, cmsSites.id))
-    .where(and(
+    .where(buildWhere(
       sql`coalesce(${cmsDeploymentRetentionPolicies.automatic}, ${CMS_DEFAULT_DEPLOYMENT_RETENTION.automatic})`,
       exists(db.select({ id: cmsDeployments.id }).from(cmsDeployments).where(eq(cmsDeployments.siteId, cmsSites.id))),
+      siteId ? eq(cmsSites.id, siteId) : undefined,
     )).orderBy(cmsSites.id);
   let submitted = 0;
   for (const { siteId } of sites) {

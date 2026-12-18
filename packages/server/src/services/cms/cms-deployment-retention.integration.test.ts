@@ -11,7 +11,7 @@ import { runWithCurrentUser } from '../../lib/context';
 import type { TaskRunContext } from '../../lib/task-center';
 import { cmsDeploymentDirectory } from './cms-deployment-files';
 import { CMS_STATIC_ROOT, isStrictlyWithin } from './cms-static-path';
-import { getCmsDeploymentCapacitySummary, listCmsOrphanDeployments, previewCmsDeploymentCleanup } from './cms-deployment-retention.service';
+import { cleanupCmsOrphanDeployments, getCmsDeploymentCapacitySummary, listCmsOrphanDeployments, previewCmsDeploymentCleanup } from './cms-deployment-retention.service';
 import { dispatchCmsDeploymentRetention, purgeCmsDeploymentStorage, registerCmsDeploymentRetentionTasks } from './cms-deployment-retention-tasks';
 import { assertCmsDeploymentStorageAvailable } from './cms-deployment-storage-state';
 
@@ -141,6 +141,10 @@ describe.skipIf(!connection)('CMS deployment storage PostgreSQL recovery', () =>
         expect(found.map(item => item.name)).not.toContain(`cms_generation_${building}_build`);
         const [still] = await tx.execute<{ present: string | null }>(sql`select to_regnamespace(${orphanSchema}) as present`);
         expect(still.present).toBe(orphanSchema);
+        const cleaned = await cleanupCmsOrphanDeployments({ names: [orphanSchema, `cms_generation_${purged}`] });
+        expect(cleaned.items.filter(item => names.has(item.name)).map(item => item.name)).toEqual([`cms_generation_${active}_build`]);
+        const remaining = await tx.execute<{ name: string }>(sql`select nspname as name from pg_namespace where nspname in (${sql.join([orphanSchema, `cms_generation_${purged}`].map(name => sql`${name}`), sql`, `)})`);
+        expect(remaining).toEqual([]);
         throw rollback;
       }));
     } catch (error) { if (error !== rollback) throw error; }

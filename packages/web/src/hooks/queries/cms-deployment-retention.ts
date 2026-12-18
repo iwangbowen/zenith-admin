@@ -16,3 +16,4 @@ export function useSaveCmsDeploymentRetentionPolicy() { return useApiMutation(cm
 export function usePinCmsDeployment() { return useApiMutation(cmsDeploymentRetentionContract.pin, { invalidate: invalidateCmsDeploymentRetention }); }
 export function useMeasureCmsDeployments() { return useApiMutation(cmsDeploymentRetentionContract.measure, { invalidate: invalidateCmsDeploymentRetention }); }
 export function useCleanupCmsDeployments() { return useApiMutation(cmsDeploymentRetentionContract.cleanup, { invalidate: invalidateCmsDeploymentRetention }); }
+export function useCleanupCmsOrphanDeployments() { return useApiMutation(cmsDeploymentRetentionContract.cleanupOrphans, { invalidate: invalidateCmsDeploymentRetention }); }

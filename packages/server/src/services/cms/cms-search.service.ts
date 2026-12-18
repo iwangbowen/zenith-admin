@@ -474,13 +474,17 @@ export async function searchCmsContents(q: CmsSearchQuery): Promise<{ list: CmsS
 /** 全量重建 search_vector（可按站点过滤），分批处理；onProgress 返回 true 表示请求取消 */
 export async function rebuildSearchIndex(options: {
   siteId?: number | null;
+  contentIds?: readonly number[];
   batchSize?: number;
   startAfterId?: number;
   onProgress?: (processed: number, total: number, lastId: number) => Promise<boolean | void>;
 }): Promise<number> {
   const { siteId, batchSize = 200, onProgress } = options;
+  const contentIds = options.contentIds ? [...new Set(options.contentIds.filter(id => Number.isSafeInteger(id) && id > 0))] : null;
+  if (contentIds && !contentIds.length) return 0;
   const scope = siteId ? eq(cmsContents.siteId, siteId) : undefined;
-  const total = await db.$count(cmsContents, scope);
+  const idScope = contentIds ? inArray(cmsContents.id, contentIds) : undefined;
+  const total = contentIds ? contentIds.length : await db.$count(cmsContents, scope);
   let processed = 0;
   let lastId = options.startAfterId ?? 0;
   for (;;) {
@@ -496,7 +500,7 @@ export async function rebuildSearchIndex(options: {
       modelVersionId: cmsContents.modelVersionId,
     })
       .from(cmsContents)
-      .where(buildWhere(scope, cursor, cmsGenerationContext()?.candidate ? undefined : isNull(cmsContents.lockedAt)))
+      .where(buildWhere(scope, idScope, cursor, cmsGenerationContext()?.candidate ? undefined : isNull(cmsContents.lockedAt)))
       .orderBy(cmsContents.id)
       .limit(batchSize);
     if (rows.length === 0) break;
