@@ -1,20 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbTransaction } from '../../db/types';
+import type { AsyncTaskRow } from '../../db/schema';
 import type { TaskHandlerRegistration, TaskItemReport, TaskRunContext } from '../task-center/types';
+import { HTTPException } from 'hono/http-exception';
 import { registerImportTaskHandler } from './handler';
 import { IMPORT_PREVIEW_TASK_TYPE, IMPORT_TASK_TYPE } from './types';
 
-const state = vi.hoisted(() => ({ register: vi.fn(), rows: vi.fn(), receipts: vi.fn(), insertRow: vi.fn() }));
+const state = vi.hoisted(() => ({ register: vi.fn(), rows: vi.fn(), receipts: vi.fn(), insertRow: vi.fn(), finalize: vi.fn(), retain: vi.fn(), release: vi.fn() }));
 vi.mock('../task-center', () => ({ registerTaskHandler: state.register, TaskNonRetryableError: Error }));
 vi.mock('../db-errors', () => ({ getPgErrorCode: () => undefined, isPgUniqueViolation: () => false }));
-vi.mock('../../services/files/files.service', () => ({ readGeneratedManagedFile: async () => ({ stream: 'csv' }), saveGeneratedManagedFile: vi.fn() }));
-vi.mock('../../services/files/file-gc.service', () => ({ releaseManagedFiles: vi.fn(), retainManagedFiles: vi.fn() }));
+vi.mock('../../services/files/files.service', () => ({ readGeneratedManagedFile: async () => ({ stream: 'csv' }), saveGeneratedManagedFile: async () => ({ id: 'error-file' }) }));
+vi.mock('../../services/files/file-gc.service', () => ({ releaseManagedFiles: state.release, retainManagedFiles: state.retain }));
+vi.mock('../context', () => ({ currentUser: () => ({ userId: 1 }) }));
 vi.mock('../../db', () => ({ db: { select: () => ({ from: () => ({ where: state.receipts }) }) },
   withDbExecutor: (_: unknown, fn: () => unknown) => fn() }));
 vi.mock('./authorization', () => ({ withImportAuthorization: (_: unknown, run: () => unknown) => run() }));
 vi.mock('./parser', () => ({ parseImportWorkbook: state.rows }));
-vi.mock('./registry', () => ({ getImportDefinition: () => ({ columns: [{ key: 'value' }], prepare: async () => ({}),
-  parseRow: (cells: { value: string }) => cells.value, duplicateKey: (value: string) => value, insertRow: state.insertRow }) }));
+vi.mock('./registry', () => ({ getImportDefinition: () => ({ columns: [{ key: 'value', header: 'Value' }], prepare: async () => ({}),
+  parseRow: (cells: { value: string }) => cells.value, duplicateKey: (value: string) => value, insertRow: state.insertRow, finalize: state.finalize }) }));
 
 function context(checkpoint: TaskRunContext['checkpoint'] = null) {
   const set = vi.fn(() => ({ where: async () => [] }));
@@ -62,5 +65,58 @@ describe('import receipt journal', () => {
     await expect(handler(IMPORT_TASK_TYPE).run(ctx)).resolves.toMatchObject({ succeeded: 2, skipped: 1, failed: 0 });
     expect(state.insertRow).toHaveBeenCalledExactlyOnceWith('b', {});
     expect(ctx.reportItems.mock.calls[0][0].map(item => [item.key, item.status])).toEqual([['row-3', 'skipped'], ['row-4', 'success']]);
+  });
+
+  it.each(['skip', 'error'])('reports file duplicates with the %s policy', async duplicateMode => {
+    state.rows.mockResolvedValue([2, 3].map(rowNum => ({ rowNum, cells: { value: 'same' } })));
+    const { ctx } = context();
+    ctx.payload.duplicateMode = duplicateMode;
+    const skip = duplicateMode === 'skip';
+    await expect(handler(IMPORT_PREVIEW_TASK_TYPE).run(ctx)).resolves.toMatchObject({ succeeded: 1, failed: skip ? 0 : 1, skipped: skip ? 1 : 0, errorFileId: skip ? null : 'error-file' });
+    expect(ctx.reportItems.mock.calls[0][0].map(row => row.status)).toEqual(['success', skip ? 'skipped' : 'failed']);
+  });
+
+  it('restores error workbook rows from the input and saved failures', async () => {
+    state.rows.mockResolvedValue([{ rowNum: 2, cells: { value: 'invalid' } }]);
+    state.receipts.mockResolvedValue([{ key: 'row-2', status: 'failed', message: 'invalid' }]);
+    const { ctx } = context({ processed: 1, succeeded: 0, failed: 1 });
+    await expect(handler(IMPORT_PREVIEW_TASK_TYPE).run(ctx)).resolves.toMatchObject({ failed: 1, errorFileId: 'error-file' });
+    expect(ctx.reportItems).not.toHaveBeenCalled();
+  });
+
+  it('propagates infrastructure write failures without recording a row error or advancing the cursor', async () => {
+    state.rows.mockResolvedValue([{ rowNum: 2, cells: { value: 'item' } }]);
+    state.insertRow.mockRejectedValueOnce(new HTTPException(503, { message: 'storage offline' }));
+    const { ctx, set } = context();
+    await expect(handler(IMPORT_TASK_TYPE).run(ctx)).rejects.toThrow('storage offline');
+    expect(ctx.reportItems).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it.each([IMPORT_PREVIEW_TASK_TYPE, IMPORT_TASK_TYPE])('derives write and concurrency rules from %s', async type => {
+    const preview = type === IMPORT_PREVIEW_TASK_TYPE;
+    state.rows.mockResolvedValue([{ rowNum: 2, cells: { value: 'test' } }]);
+    const { ctx } = context();
+    ctx.payload.dryRun = !preview;
+    const registration = handler(type);
+    expect(registration.allowConcurrent).toBe(preview);
+    await registration.run(ctx);
+    expect(state.insertRow).toHaveBeenCalledTimes(preview ? 0 : 1);
+    expect(state.finalize).toHaveBeenCalledTimes(preview ? 0 : 1);
+  });
+
+  it('retains error artifacts once and releases them with task lifecycle hooks', async () => {
+    const tx = { update: () => ({ set: () => ({ where: async () => [] }) }) } as unknown as DbTransaction;
+    const task = { id: 2, status: 'success', payload: { fileId: 'input-file' }, checkpoint: {}, result: { errorFileId: 'error-file' } } as unknown as AsyncTaskRow;
+    const preview = handler(IMPORT_PREVIEW_TASK_TYPE);
+    await preview.settleInTransaction!(tx, task);
+    const settled = { ...task, checkpoint: { managedErrorFileIds: ['error-file'] } };
+    await preview.settleInTransaction!(tx, settled);
+    expect(state.retain).toHaveBeenCalledExactlyOnceWith(tx, ['error-file']);
+    expect(state.release).not.toHaveBeenCalled();
+    await preview.resetInTransaction!(tx, settled);
+    expect(state.release).toHaveBeenLastCalledWith(tx, ['error-file']);
+    await preview.cleanupInTransaction!(tx, settled);
+    expect(state.release.mock.calls.slice(1).map(([, ids]) => ids)).toEqual([['input-file'], ['error-file']]);
   });
 });
