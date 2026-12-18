@@ -22,7 +22,7 @@ import {
   useDbAdminRunMaintenance,
   useDbAdminSchemaDrift,
 } from '@/hooks/queries/db-admin';
-import { DB_ADMIN_COLUMN_DIFF_ISSUE_LABELS, DB_ADMIN_TABLE_DRIFT_STATUS_LABELS } from '@zenith/shared/ops';
+import { DB_ADMIN_COLUMN_DIFF_ISSUE_LABELS, DB_ADMIN_TABLE_DRIFT_STATUS_LABELS, isDbAdminProtectedSchema } from '@zenith/shared/ops';
 import type {
   DbAdminActivityConnection,
   DbAdminColumnDiff,
@@ -254,6 +254,7 @@ function MaintenancePanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
       width: 220,
       desktopInlineKeys: ['vacuum'],
       actions: (record) => {
+        if (isDbAdminProtectedSchema(record.schema)) return [];
         const key = `${record.schema}.${record.name}`;
         return [
           {

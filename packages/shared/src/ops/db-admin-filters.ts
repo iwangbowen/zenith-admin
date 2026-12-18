@@ -10,6 +10,17 @@ export const DB_ADMIN_PROTECTED_TABLES = new Set([
   'public.__drizzle_migrations',
 ]);
 
+/** CMS 自动生成的发布代次与构建暂存 Schema。 */
+export function isCmsGenerationSchema(schema: string): boolean {
+  return /^cms_generation_[0-9]+(?:_build)?$/.test(schema);
+}
+
+export function isDbAdminProtectedSchema(schema: string): boolean {
+  return DB_ADMIN_PROTECTED_SCHEMAS.has(schema)
+    || /^pg_(?:toast_)?temp_/.test(schema)
+    || isCmsGenerationSchema(schema);
+}
+
 export const DB_ADMIN_FILTER_OPERATOR_LABELS = {
   ilike: '包含',
   ...BASIC_COMPARISON_OPERATOR_LABELS,

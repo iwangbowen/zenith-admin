@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { DB_ADMIN_PROTECTED_SCHEMAS, DB_ADMIN_PROTECTED_TABLES, type DbAdminColumn } from '@zenith/shared/ops';
+import { DB_ADMIN_PROTECTED_TABLES, isDbAdminProtectedSchema, type DbAdminColumn } from '@zenith/shared/ops';
 import { db } from '../../db';
 import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 
@@ -84,7 +84,7 @@ const RELKIND_TO_KIND: Record<string, TableItem['kind']> = {
 };
 
 export function assertWritableTableName(schema: string, name: string): void {
-  if (DB_ADMIN_PROTECTED_SCHEMAS.has(schema) || /^pg_(?:toast_)?temp_/.test(schema)) {
+  if (isDbAdminProtectedSchema(schema)) {
     throw new HTTPException(403, { message: `禁止写入系统 schema：${schema}` });
   }
   if (DB_ADMIN_PROTECTED_TABLES.has(`${schema}.${name}`)) {

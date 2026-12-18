@@ -1,4 +1,4 @@
-import { DB_ADMIN_PROTECTED_SCHEMAS, DB_ADMIN_PROTECTED_TABLES, type DbAdminBatchMutateInput, type DbAdminColumn, type DbAdminRow } from '@zenith/shared/ops';
+import { DB_ADMIN_PROTECTED_TABLES, isDbAdminProtectedSchema, type DbAdminBatchMutateInput, type DbAdminColumn, type DbAdminRow } from '@zenith/shared/ops';
 import { MockHttpError } from '@/mocks/utils/contract';
 import { badRequest, conflict, forbidden, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
@@ -9,7 +9,7 @@ export function failWith(response: Response): never {
 }
 
 export function assertWritableTableName(schema: string, name: string): void {
-  if (DB_ADMIN_PROTECTED_SCHEMAS.has(schema) || /^pg_(?:toast_)?temp_/.test(schema)) {
+  if (isDbAdminProtectedSchema(schema)) {
     failWith(forbidden(`禁止写入系统 schema：${schema}`, { status: 403 }));
   }
   if (DB_ADMIN_PROTECTED_TABLES.has(`${schema}.${name}`)) {

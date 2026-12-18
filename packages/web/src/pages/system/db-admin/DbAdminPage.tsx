@@ -68,10 +68,10 @@ import {
   useDbAdminTruncateTable,
   useDeleteDbQueryHistory,
 } from '@/hooks/queries/db-admin';
-import { type DbAdminSqlExportMode } from '@zenith/shared/ops';
+import { isCmsGenerationSchema, isDbAdminProtectedSchema, type DbAdminSqlExportMode } from '@zenith/shared/ops';
 import {
   EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem,
-  lazyPanelFallback, SYSTEM_SCHEMAS, SYSTEM_TABLES,
+  isWritableTable, lazyPanelFallback,
   TableItem, TableStructure, VALID_TABS,
 } from './db-admin-helpers';
 import { TableWorkspacePanes } from './TableWorkspacePanes';
@@ -180,6 +180,11 @@ export default function DbAdminPage() {
   const tablesQuery = useDbAdminTables();
   const tables = tablesQuery.data ?? EMPTY_TABLES;
   const tablesLoading = tablesQuery.isFetching;
+  const [showInternalSchemas, setShowInternalSchemas] = useState(false);
+  const discoverableTables = useMemo(
+    () => showInternalSchemas ? tables : tables.filter((table) => !isCmsGenerationSchema(table.schema)),
+    [showInternalSchemas, tables],
+  );
 
   // 列名缓存：用于 SQL 控制台自动补全；表结构加载后写入，透传给 SqlConsole
   const structureColumnsCacheRef = useRef<Map<string, string[]>>(new Map());
@@ -585,7 +590,6 @@ export default function DbAdminPage() {
   });
 
   const renderTableContextMenu = useCallback((t: TableItem) => {
-    const isWritable = t.kind === 'table' && !SYSTEM_SCHEMAS.has(t.schema) && !SYSTEM_TABLES.has(`${t.schema}.${t.name}`);
     const isPinned = pinnedKeySet.has(tableKey(t.schema, t.name));
     return (
       <Dropdown.Menu>
@@ -602,7 +606,7 @@ export default function DbAdminPage() {
         <Dropdown.Item onClick={() => handleOpenInConsole(t)}>
           在控制台查询
         </Dropdown.Item>
-        {t.kind === 'matview' && canMaintain && (
+        {t.kind === 'matview' && canMaintain && !isDbAdminProtectedSchema(t.schema) && (
           <Dropdown.Item icon={<RefreshCw size={14} />} onClick={() => void handleRefreshMatview(t)}>
             刷新物化视图
           </Dropdown.Item>
@@ -635,7 +639,7 @@ export default function DbAdminPage() {
         <Dropdown.Item onClick={() => void handleCopyDdl(t)}>
           复制 CREATE TABLE DDL
         </Dropdown.Item>
-        {canWrite && isWritable && (
+        {canWrite && isWritableTable(t) && (
           <>
             <Dropdown.Divider />
             <Dropdown.Item
@@ -738,8 +742,10 @@ export default function DbAdminPage() {
               onBack={handleBackToList}
               master={(
                 <TableDirectory
-                  tables={tables}
+                  tables={discoverableTables}
                   loading={tablesLoading}
+                  showInternalSchemas={showInternalSchemas}
+                  onShowInternalSchemasChange={setShowInternalSchemas}
                   activeKey={activeKey}
                   pinnedKeys={pinnedTableKeys}
                   recentKeys={recentTableKeys}
@@ -889,10 +895,10 @@ export default function DbAdminPage() {
 
       <QuickOpenDialog
         visible={quickOpenVisible}
-        tables={tables}
+        tables={discoverableTables}
         onClose={() => setQuickOpenVisible(false)}
         onSelect={(t) => {
-          const target = tables.find((x) => x.schema === t.schema && x.name === t.name);
+          const target = discoverableTables.find((x) => x.schema === t.schema && x.name === t.name);
           if (target) {
             setActiveTab('browse');
             handleSelectTable(target, 'data');

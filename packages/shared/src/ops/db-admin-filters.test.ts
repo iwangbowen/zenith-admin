@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { parseDbAdminColumnFilter, parseDbAdminFilterRange } from './db-admin-filters';
+import { isCmsGenerationSchema, isDbAdminProtectedSchema, parseDbAdminColumnFilter, parseDbAdminFilterRange } from './db-admin-filters';
+
+describe('CMS generation schemas', () => {
+  it.each(['cms_generation_1', 'cms_generation_123_build'])('recognizes and protects %s', (schema) => {
+    expect(isCmsGenerationSchema(schema)).toBe(true);
+    expect(isDbAdminProtectedSchema(schema)).toBe(true);
+  });
+
+  it.each(['public', 'cms_generation', 'cms_generation_reports', 'cms_generation_123_backup'])(
+    'keeps ordinary schema %s visible and outside the protection rule',
+    (schema) => {
+      expect(isCmsGenerationSchema(schema)).toBe(false);
+      expect(isDbAdminProtectedSchema(schema)).toBe(false);
+    },
+  );
+
+  it('still protects built-in and temporary schemas', () => {
+    expect(isDbAdminProtectedSchema('drizzle')).toBe(true);
+    expect(isDbAdminProtectedSchema('pg_toast_temp_3')).toBe(true);
+  });
+});
 
 describe('db-admin column filters', () => {
   it('preserves legacy keywords and values containing a pipe', () => {

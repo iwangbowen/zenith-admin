@@ -13,12 +13,11 @@ import { useTableRows } from './useTableRows';
 import { useTableWorkspaceEdits } from './useTableWorkspaceEdits';
 import { fetchDbAdminCell } from './useDbAdminCell';
 import { useDbAdminTableStructure } from '@/hooks/queries/db-admin';
-import { dbAdminContract } from '@zenith/shared/ops';
+import { dbAdminContract, isCmsGenerationSchema } from '@zenith/shared/ops';
 import { GridMenuState } from './GridContextMenu';
 import {
   ForeignKeyInfo,
-  SYSTEM_SCHEMAS,
-  SYSTEM_TABLES,
+  isWritableTable as isTableWritable,
   TableStructure,
 } from './db-admin-helpers';
 import {
@@ -129,12 +128,7 @@ export function useTableWorkspacePane({
   const [findCursor, setFindCursor] = useState(0);
   const [sqlLoading, setSqlLoading] = useState(false);
 
-  const isWritableTable = useMemo(() => {
-    if (selected.kind !== 'table') return false;
-    if (SYSTEM_SCHEMAS.has(selected.schema)) return false;
-    if (SYSTEM_TABLES.has(`${selected.schema}.${selected.name}`)) return false;
-    return true;
-  }, [selected]);
+  const isWritableTable = isTableWritable(selected);
   const hasPrimaryKey = (structure?.primaryKey.length ?? 0) > 0;
   const canInsertRows = canWrite && isWritableTable;
   const canEditRows = canInsertRows && hasPrimaryKey;
@@ -207,6 +201,7 @@ export function useTableWorkspacePane({
 
   /** 不可编辑的具体原因（结构加载完成后才判定，避免误报） */
   const readOnlyReason = useMemo<string | null>(() => {
+    if (isCmsGenerationSchema(selected.schema)) return 'CMS 发布代次只读';
     if (!canWrite) return '无编辑权限（system:db-admin:write）';
     if (selected.kind === 'view') return '视图只读';
     if (selected.kind === 'matview') return '物化视图只读';

@@ -1,6 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Dropdown, Empty, Select, Space, Tooltip } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Dropdown, Empty, Select, Space, Tooltip } from '@douyinfe/semi-ui';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronRight, History, MoreHorizontal, Pin, RefreshCw } from 'lucide-react';
 import { NavListPanel } from '@/components/NavListPanel';
@@ -25,6 +25,8 @@ const getPopupContainer = () => document.body;
 interface TableDirectoryProps {
   tables: TableItem[];
   loading: boolean;
+  showInternalSchemas: boolean;
+  onShowInternalSchemasChange: (show: boolean) => void;
   activeKey: string | null;
   pinnedKeys: readonly string[];
   recentKeys: readonly string[];
@@ -93,6 +95,8 @@ const DirectoryTableItem = memo(function DirectoryTableItem({
 export const TableDirectory = memo(function TableDirectory({
   tables,
   loading,
+  showInternalSchemas,
+  onShowInternalSchemasChange,
   activeKey,
   pinnedKeys,
   recentKeys,
@@ -175,7 +179,7 @@ export const TableDirectory = memo(function TableDirectory({
 
   useEffect(() => {
     virtualizer.scrollToOffset(0);
-  }, [keyword, kind, virtualizer]);
+  }, [keyword, kind, showInternalSchemas, virtualizer]);
 
   return (
     <NavListPanel
@@ -208,6 +212,11 @@ export const TableDirectory = memo(function TableDirectory({
         placeholder: '搜索表名 / schema（Ctrl+P 快速打开）',
       }}
       loading={loading && tables.length === 0}
+      footer={
+        <Checkbox checked={showInternalSchemas} onChange={(event) => onShowInternalSchemasChange(Boolean(event.target.checked))}>
+          显示内部 Schema
+        </Checkbox>
+      }
       bodyRef={scrollRef}
       bodyNoPadding
       rawBody
@@ -260,7 +269,7 @@ export const TableDirectory = memo(function TableDirectory({
           })}
         </ul>
       )}
-      {!loading && grouped.length === 0 && tables.length > 0 && (
+      {!loading && grouped.length === 0 && (
         <Empty title="无匹配的表" style={{ padding: 32 }} />
       )}
     </NavListPanel>

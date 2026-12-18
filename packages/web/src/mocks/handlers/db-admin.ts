@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw';
-import { dbAdminContract, DB_ADMIN_IMPORT_TASK_TYPE, encodeDbAdminCsv } from '@zenith/shared/ops';
+import { dbAdminContract, DB_ADMIN_IMPORT_TASK_TYPE, encodeDbAdminCsv, isDbAdminProtectedSchema } from '@zenith/shared/ops';
 import { mock } from '@/mocks/utils/contract';
-import { badRequest, conflict, notFound } from '@/mocks/utils/handlers';
+import { badRequest, conflict, forbidden, notFound } from '@/mocks/utils/handlers';
 import { mockDateTime } from '@/mocks/utils/date';
 import { createImmediateMockTask } from './async-tasks';
 import { bumpRowVersion, ensureRowVersion, findTable, prettySize, tableSize, tables } from './db-admin-demo-tables';
@@ -10,6 +10,12 @@ import {
   assertWritableTableName, buildInsertRow, buildPreviewSql, columnValueText, executeBatchChanges, failWith, matchesColumnText,
   pkKeyOfRow, prepareBatchChanges, previewImport, previewWarnings, primaryKeyColumns, rowMatchesPk, writableEntries, writableTable,
 } from './db-admin-demo-writes';
+
+function assertMaintenanceSchema(schema: string): void {
+  if (isDbAdminProtectedSchema(schema)) {
+    failWith(forbidden(`禁止对系统 schema 执行运维操作：${schema}`, { status: 403 }));
+  }
+}
 
 export const dbAdminHandlers = [
   // 数据库终端可用性（Demo 模式无真实服务端，统一不可用）
@@ -452,8 +458,14 @@ export const dbAdminHandlers = [
     }).sort((a, b) => b.deadTuples - a.deadTuples), 'success');
   }),
 
-  mock(dbAdminContract.runMaintenance, ({ ok }) => ok(null, '已执行')),
-  mock(dbAdminContract.refreshMatview, ({ ok }) => ok(null, '已刷新')),
+  mock(dbAdminContract.runMaintenance, ({ params, ok }) => {
+    assertMaintenanceSchema(params.schema);
+    return ok(null, '已执行');
+  }),
+  mock(dbAdminContract.refreshMatview, ({ params, ok }) => {
+    assertMaintenanceSchema(params.schema);
+    return ok(null, '已刷新');
+  }),
 
   // ─── 运维：索引健康 ──────────────────────────────────────────────────────────
   mock(dbAdminContract.indexHealth, ({ ok }) => {

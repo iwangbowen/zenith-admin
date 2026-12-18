@@ -1,11 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { execute } = vi.hoisted(() => ({ execute: vi.fn() }));
+const { execute, unsafe } = vi.hoisted(() => ({ execute: vi.fn(), unsafe: vi.fn() }));
 
-vi.mock('../../db', () => ({ db: { execute }, pgClient: {} }));
+vi.mock('../../db', () => ({ db: { execute }, pgClient: { unsafe } }));
 vi.mock('../../lib/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } }));
 
-import { getIndexHealth, indexShape } from './db-admin-ops.service';
+import { getIndexHealth, indexShape, refreshMatview, runTableMaintenance } from './db-admin-ops.service';
+import { truncateTable } from './db-admin.service';
+import { getWritableTableMetadata } from './table-write';
+
+describe('CMS generation write protection', () => {
+  it.each(['cms_generation_5', 'cms_generation_12_build'])('blocks db-admin writes to %s before any database calls', async (schema) => {
+    execute.mockClear();
+    unsafe.mockClear();
+    await expect(getWritableTableMetadata(schema, 'cms_contents')).rejects.toMatchObject({ status: 403 });
+    await expect(truncateTable(schema, 'cms_contents')).rejects.toMatchObject({ status: 403 });
+    await expect(runTableMaintenance(schema, 'cms_contents', 'vacuum')).rejects.toMatchObject({ status: 403 });
+    await expect(refreshMatview(schema, 'cms_contents')).rejects.toMatchObject({ status: 403 });
+    expect(execute).not.toHaveBeenCalled();
+    expect(unsafe).not.toHaveBeenCalled();
+  });
+});
 
 /** 模拟 getIndexHealth 查询返回的一行（分区已在 SQL 侧归并，这里直接给归并后的结果） */
 function row(over: {

@@ -2,6 +2,7 @@
 import { lazy } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 import type { DbAdminQueryHistoryItem, DbAdminTableItem, DbAdminTableStructure, DbAdminColumn as DbAdminColumnInfo, DbAdminForeignKey as DbAdminForeignKeyInfo, DbAdminIndex as DbAdminIndexInfo } from '@zenith/shared/ops';
+import { DB_ADMIN_PROTECTED_TABLES, isDbAdminProtectedSchema } from '@zenith/shared/ops';
 
 /** 数据库管理页的懒加载面板、类型别名与系统表常量（原 DbAdminPage.tsx 内嵌）。 */
 export const ErDiagram = lazy(() => import('./ErDiagram').then((module) => ({
@@ -21,7 +22,11 @@ export type ForeignKeyInfo = DbAdminForeignKeyInfo;
 export type TableStructure = DbAdminTableStructure;
 export type HistoryItem = DbAdminQueryHistoryItem;
 
-export { DB_ADMIN_PROTECTED_SCHEMAS as SYSTEM_SCHEMAS, DB_ADMIN_PROTECTED_TABLES as SYSTEM_TABLES } from '@zenith/shared/ops';
+export function isWritableTable(table: TableItem): boolean {
+  return table.kind === 'table' && !isDbAdminProtectedSchema(table.schema)
+    && !DB_ADMIN_PROTECTED_TABLES.has(`${table.schema}.${table.name}`);
+}
+
 export const EMPTY_TABLES: TableItem[] = [];
 
 export const VALID_TABS = new Set(['overview', 'browse', 'objects', 'console', 'ops', 'backups', 'history', 'er']);

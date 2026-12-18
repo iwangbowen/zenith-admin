@@ -11,16 +11,15 @@ import { sql } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { is } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
+import { isDbAdminProtectedSchema } from '@zenith/shared/ops';
 import { db, pgClient } from '../../db';
 import { dbColumnName } from '../../db/types';
 import * as schema from '../../db/schema';
 import { formatNullableDateTime } from '../../lib/datetime';
 import { assertIdent, quoteIdent } from './db-admin.service';
 
-const SYSTEM_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'drizzle']);
-
 function assertOpsAllowed(schemaName: string): void {
-  if (SYSTEM_SCHEMAS.has(schemaName)) {
+  if (isDbAdminProtectedSchema(schemaName)) {
     throw new HTTPException(403, { message: `禁止对系统 schema 执行运维操作：${schemaName}` });
   }
 }
