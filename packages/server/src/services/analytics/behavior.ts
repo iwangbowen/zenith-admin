@@ -339,6 +339,7 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
     analyticsEventScope(),
   )!;
 
+  const requiresFullGraph = Boolean(input.startPage);
   const rows = (await db.execute(sql`
     WITH seq AS (
       SELECT ${userEvents.tenantId} AS tenant_id, ${userEvents.sessionId} AS session_id,
@@ -358,18 +359,21 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
       SELECT page_path AS source,
              LEAD(page_path) OVER (PARTITION BY tenant_id, session_id ORDER BY rn) AS next_page
       FROM cleaned
+    ), edges AS (
+      -- 保留会话退出边。总数覆盖所有边，结果只传回可视化需要的上限。
+      SELECT source, COALESCE(next_page, ${ANALYTICS_PATH_EXIT_PAGE}) AS target, COUNT(*)::int AS value
+      FROM pairs GROUP BY 1, 2
     )
-    -- 会话在此结束（next_page 为空）归入退出节点：丢掉这部分流量会让桑基图凭空变细
-    SELECT source, COALESCE(next_page, ${ANALYTICS_PATH_EXIT_PAGE}) AS target, COUNT(*)::int AS value
-    FROM pairs
-    GROUP BY 1, 2
+    SELECT source, target, value, ${requiresFullGraph ? sql`0` : sql`sum(value) OVER ()`} AS total
+    FROM edges
     ORDER BY value DESC, source, target
-  `)) as unknown as Array<{ source: string; target: string; value: number }>;
+    ${requiresFullGraph ? sql`` : sql`LIMIT ${limit}`}
+  `)) as unknown as Array<{ source: string; target: string; value: number; total: string | number }>;
 
   const allLinks = rows.map((r) => ({ source: r.source, target: r.target, value: Number(r.value) }));
   const scoped = input.startPage ? reachableFrom(allLinks, input.startPage) : allLinks;
   // The page filter defines the visible subgraph; keep the summary card on the same scope.
-  const totalTransitions = scoped.reduce((sum, l) => sum + l.value, 0);
+  const totalTransitions = requiresFullGraph ? scoped.reduce((sum, l) => sum + l.value, 0) : Number(rows[0]?.total ?? 0);
   const kept = scoped.slice(0, limit);
   const cyclicSet = findFeedbackArcs(kept);
 
@@ -418,8 +422,8 @@ function reachableFrom(links: readonly RawPathLink[], startPage: string): RawPat
   const seen = new Set<string>([startPage]);
   const queue = [startPage];
   const picked: RawPathLink[] = [];
-  while (queue.length > 0) {
-    for (const l of outgoing.get(queue.shift()!) ?? []) {
+  for (let index = 0; index < queue.length; index++) {
+    for (const l of outgoing.get(queue[index]) ?? []) {
       picked.push(l);
       if (!seen.has(l.target)) {
         seen.add(l.target);

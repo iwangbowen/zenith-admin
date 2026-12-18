@@ -27,4 +27,11 @@ describe('getPathAnalysis — 起点筛选统计口径', () => {
     expect(result.totalTransitions).toBe(10);
     expect(result.links.every((link) => ['/a', '/b', '/c', '$exit'].includes(link.source))).toBe(true);
   });
+
+  it('preserves the full transition total when PostgreSQL returns only the displayed edges', async () => {
+    execute.mockResolvedValueOnce([{ source: '/a', target: '/b', value: 5, total: '17' }]);
+    const result = await getPathAnalysis({ days: 7, limit: 1 });
+    expect(result.links).toHaveLength(1);
+    expect(result.totalTransitions).toBe(17);
+  });
 });
