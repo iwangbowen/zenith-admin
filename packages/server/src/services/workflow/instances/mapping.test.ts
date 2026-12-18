@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapInstance } from './mapping';
+import { mapInstance, mapInstanceListItem } from './mapping';
 import type { workflowInstances } from '../../../db/schema';
 import type { WorkflowDefinitionSnapshot } from '@zenith/shared/workflow';
 
@@ -85,6 +85,14 @@ function makeRow(snapshot: WorkflowDefinitionSnapshot): InstanceRow {
 type SnapshotDto = { flowData: { nodes: Array<{ data: Record<string, unknown> }> } };
 
 describe('mapInstance definitionSnapshot 脱敏', () => {
+  it('maps a pending list item without returning form data, snapshots, or the flow definition', () => {
+    const snapshot = makeSnapshot();
+    const row = makeRow(snapshot);
+    const dto = mapInstanceListItem({ ...row, flowData: snapshot.flowData! });
+    expect(dto).toMatchObject({ currentNodeNames: ['外部审批'], currentNodeName: '外部审批', allowComment: true });
+    for (const key of ['formData', 'formSnapshot', 'definitionSnapshot', 'flowData', 'draftIntent']) expect(dto).not.toHaveProperty(key);
+  });
+
   it('剥离外部审批/触发器回调密钥与出站凭证请求头，保留非敏感配置', () => {
     const dto = mapInstance(makeRow(makeSnapshot()), { includeDefinitionSnapshot: true }) as ReturnType<typeof mapInstance> & { definitionSnapshot: SnapshotDto };
     const nodes = dto.definitionSnapshot.flowData.nodes;

@@ -3,7 +3,7 @@ import { pickEntity } from '../../../lib/entity-map';
 // ─── 实例/任务数据映射与定义快照辅助（拆分自 workflow-instances.service.ts）───
 import { formatDateTime, formatNullableDateTime, formatTimestamps } from '../../../lib/datetime';
 import { workflowInstances, workflowTasks, workflowDefinitions } from '../../../db/schema';
-import { normalizeWorkflowFormSnapshot, type WorkflowDefinitionSnapshot, type WorkflowFlowData, type WorkflowActionButtonKey, type WorkflowActionButtonConfig, type WorkflowFormField, type WorkflowFormSettings, type WorkflowCustomFormConfig, type WorkflowFormType, type WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
+import { normalizeWorkflowFormSnapshot, type WorkflowFlowData, type WorkflowActionButtonKey, type WorkflowActionButtonConfig, type WorkflowFormField, type WorkflowFormSettings, type WorkflowCustomFormConfig, type WorkflowFormType, type WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
 import { type TaskAction } from '../../../lib/workflow-engine';
 import { HTTPException } from 'hono/http-exception';
 
@@ -36,8 +36,13 @@ export function mapTask(
   });
 }
 
-export function mapInstance(
-  row: typeof workflowInstances.$inferSelect,
+type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
+type WorkflowInstanceListRow = Omit<WorkflowInstanceRow, 'definitionSnapshot' | 'formData' | 'formSnapshot' | 'draftIntent'> & {
+  flowData: WorkflowFlowData | null;
+};
+
+export function mapInstanceListItem(
+  row: WorkflowInstanceListRow,
   extras: {
     definitionName?: string | null;
     categoryId?: number | null;
@@ -57,10 +62,9 @@ export function mapInstance(
     ccTaskId?: number | null;
     ccReadAt?: Date | string | null;
     ccDeliveredAt?: Date | string | null;
-    includeDefinitionSnapshot?: boolean;
   } = {},
 ) {
-  const snapshotSettings = row.definitionSnapshot?.flowData?.settings;
+  const snapshotSettings = row.flowData?.settings;
   const activeNodeKeys = extras.currentNodeKeys
     ?? [...new Set((extras.tasks ?? [])
       .filter((task) => task.status === 'pending' || task.status === 'waiting')
@@ -68,9 +72,9 @@ export function mapInstance(
   const currentNodeKeys = activeNodeKeys.length > 0 ? activeNodeKeys : (row.currentNodeKey ? [row.currentNodeKey] : []);
   const currentNodeNames = extras.currentNodeNames
     ?? currentNodeKeys
-      .map((nodeKey) => resolveNodeNameFromSnapshot(row.definitionSnapshot, nodeKey))
+      .map((nodeKey) => resolveNodeNameFromFlow(row.flowData, nodeKey))
       .filter((name): name is string => typeof name === 'string' && name.length > 0);
-  const mapped = {
+  return {
     id: row.id,
     definitionId: row.definitionId,
     definitionName: extras.definitionName ?? null,
@@ -83,15 +87,12 @@ export function mapInstance(
     allowWithdraw: snapshotSettings?.allowWithdraw !== false,
     allowResubmit: snapshotSettings?.allowResubmit !== false,
     allowComment: snapshotSettings?.allowComment !== false,
-    formData: (row.formData ?? null) as Record<string, unknown> | null,
     draftRevision: row.draftRevision ?? 0,
     draftFormRevision: row.draftFormRevision ?? null,
-    draftIntent: row.draftIntent ?? null,
-    formSnapshot: normalizeWorkflowFormSnapshot(row.formSnapshot),
     status: row.status,
     currentNodeKey: row.currentNodeKey,
     currentNodeKeys,
-    currentNodeName: extras.currentNodeName ?? resolveNodeNameFromSnapshot(row.definitionSnapshot, row.currentNodeKey),
+    currentNodeName: extras.currentNodeName ?? resolveNodeNameFromFlow(row.flowData, row.currentNodeKey),
     currentNodeNames,
     initiatorId: row.initiatorId,
     initiatorName: extras.initiatorName ?? null,
@@ -106,10 +107,7 @@ export function mapInstance(
     suspendedAt: row.suspendedAt != null ? formatNullableDateTime(row.suspendedAt) : null,
     suspendReason: row.suspendReason ?? null,
     childInstances: extras.childInstances ?? null,
-    tasks: extras.tasks ?? null,
     approvalActivations: extras.approvalActivations,
-    comments: extras.comments,
-    consults: extras.consults,
     myTaskStatus: extras.myTaskStatus ?? null,
     myActionAt: extras.myActionAt != null ? formatNullableDateTime(extras.myActionAt as Date) : null,
     ccTaskId: extras.ccTaskId ?? null,
@@ -123,15 +121,29 @@ export function mapInstance(
     updatedBy: row.updatedBy ?? null,
     ...formatTimestamps(row),
   };
+}
+
+export function mapInstance(
+  row: WorkflowInstanceRow,
+  extras: NonNullable<Parameters<typeof mapInstanceListItem>[1]> & { includeDefinitionSnapshot?: boolean } = {},
+) {
+  const mapped = {
+    ...mapInstanceListItem({ ...row, flowData: row.definitionSnapshot?.flowData ?? null }, extras),
+    formData: (row.formData ?? null) as Record<string, unknown> | null,
+    draftIntent: row.draftIntent ?? null,
+    formSnapshot: normalizeWorkflowFormSnapshot(row.formSnapshot),
+    tasks: extras.tasks ?? null,
+    comments: extras.comments,
+    consults: extras.consults,
+  };
   return extras.includeDefinitionSnapshot
     ? { ...mapped, definitionSnapshot: mapDefinitionSnapshot(row.definitionSnapshot, row.formSnapshot) }
     : mapped;
 }
 
 /** 从流程定义快照中解析节点 key 对应的节点名称 */
-function resolveNodeNameFromSnapshot(snapshot: WorkflowDefinitionSnapshot | null | undefined, nodeKey: string | null): string | null {
+function resolveNodeNameFromFlow(flowData: WorkflowFlowData | null, nodeKey: string | null): string | null {
   if (!nodeKey) return null;
-  const flowData = snapshot?.flowData;
   return flowData?.nodes?.find((n) => n.data.key === nodeKey)?.data.label ?? null;
 }
 
