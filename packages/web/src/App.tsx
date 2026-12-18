@@ -6,7 +6,7 @@ import { PageErrorBoundary } from '@/components/PageErrorBoundary';
 import FullPageRetry from '@/components/FullPageRetry';
 import { useGlobalErrorHandler } from '@/hooks/useGlobalErrorHandler';
 import { scheduleTrackerInit, trackerIdentify, trackerPrepareLogout, trackerResetIdentity } from '@/lib/tracker-boot';
-import { prefetchAdminShell } from '@/lib/shell-prefetch';
+import { adminShellRoutes, prefetchAdminShell } from '@/lib/shell-prefetch';
 import ElectronTitleBar from '@/components/ElectronTitleBar';
 import { usePermission } from '@/hooks/usePermission';
 import { PreferencesProvider } from '@/hooks/PreferencesProvider';
@@ -25,9 +25,6 @@ import PageLoading from '@/components/PageLoading';
 // 布局内页面的 Suspense 边界：占位 → 内容的揭示与路由切换共用 ViewTransition（体积极小，不会拖入 AdminLayout）
 import RouteSuspense from '@/layouts/RouteSuspense';
 
-// AdminLayout 懒加载：后台布局静态依赖图很重（通知/文件预览/偏好面板/dnd-kit/DatePicker 等），
-// 登录页与公开页（支付链接、公开报表、OAuth 授权）不应预载它
-const AdminLayout = React.lazy(() => import('@/layouts/AdminLayout'));
 // TanStack Hotkeys Devtools 仅在开发环境且 URL 显式携带 ?tanstack-devtools 时按需加载；
 // 默认不挂载、不展示悬浮按钮，生产构建分支被静态消除，不产生 chunk
 const HotkeysDevtools = import.meta.env.DEV
@@ -47,7 +44,6 @@ function MaintenanceManagementOnly({ onLogout }: { readonly onLogout: () => void
 // `bundle-budget.json` 的 index.html 关键路径预算守住这一点。
 import LoginPage from '@/pages/login/LoginPage';
 const ResetPasswordPage = React.lazy(() => import('@/pages/reset-password/ResetPasswordPage'));
-const DashboardPage = React.lazy(() => import('@/pages/dashboard/DashboardPage'));
 import DashboardSkeleton from '@/pages/dashboard/DashboardSkeleton';
 const ProfilePage = React.lazy(() => import('@/pages/profile/ProfilePage'));
 const AnnouncementsPage = React.lazy(() => import('@/pages/announcements/AnnouncementsPage'));
@@ -90,7 +86,12 @@ function HomeEntry() {
   if (postLogin && safeTarget) {
     return <Navigate to={homePath} replace />;
   }
-  return <RouteSuspense fallback={<DashboardSkeleton />}><DashboardPage /></RouteSuspense>;
+  return <RouteSuspense fallback={<DashboardSkeleton />}><DashboardRoute /></RouteSuspense>;
+}
+
+function DashboardRoute() {
+  const [DashboardPage] = useState(adminShellRoutes.dashboard.resolve);
+  return <DashboardPage />;
 }
 
 /** 未登录时保存来源路径并跳转登录 */
@@ -182,6 +183,11 @@ interface AdminRouteLoaderProps {
 
 const EMPTY_MENUS: Menu[] = [];
 
+function AdminShell({ user, logout, menus }: Readonly<AdminRouteLoaderProps & { menus: Menu[] }>) {
+  const [AdminLayout] = useState(adminShellRoutes.layout.resolve);
+  return <AdminLayout user={user} onLogout={logout} menus={menus} />;
+}
+
 function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
   const { permissions } = usePermission();
   const { preferences, customHotkeys: storedCustomHotkeys, setCustomHotkeys } = usePreferences();
@@ -252,7 +258,7 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
         {/* 已登录用户访问认证页 → 重定向，避免落入 AdminLayout catch-all 404 并作为标签页出现 */}
         <Route path="/login" element={<RedirectFromLogin />} />
         <Route path="/reset-password" element={<Navigate to="/" replace />} />
-        <Route path="/" element={<Suspense fallback={<PageLoading />}><AdminLayout user={user} onLogout={logout} menus={menus} /></Suspense>}>
+        <Route path="/" element={<Suspense fallback={<PageLoading />}><AdminShell user={user} logout={logout} menus={menus} /></Suspense>}>
         {/* 固定路由 */}
         <Route index element={<HomeEntry />} />
         <Route path="profile" element={<RouteSuspense><ProfilePage user={user} onLogout={logout} /></RouteSuspense>} />

@@ -100,7 +100,7 @@ import './admin-styles/13-section-dark.css';
 import './admin-styles/14-responsive.css';
 import './admin-styles/15-lock-screen.css';
 import './admin-styles/16-layout-modes-route.css';
-interface AdminLayoutProps {
+export interface AdminLayoutProps {
   readonly user: Omit<User, 'password'>;
   readonly onLogout: () => void;
   /** 当前用户可见菜单树（由 App 的 TanStack Query 提供，本组件不再持有副本） */
