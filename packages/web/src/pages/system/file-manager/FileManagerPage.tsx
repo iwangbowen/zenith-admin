@@ -9,7 +9,7 @@
  * fs-utils.ts 放纯函数，types.ts 放类型，entry-actions.ts 定义动作；hooks/ 与 components/ 承载特性和视图。
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Button, ImagePreview, Spin, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { UploadQueuePanel } from '@/components/UploadQueuePanel';
@@ -220,19 +220,6 @@ function LocalFileManagerPage() {
     startPathEdit: nav.startPathEdit,
   };
 
-  // ── 内容区高度（用于 Table 虚拟滚动） ─────────────────────────────────────
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [contentHeight, setContentHeight] = useState(0);
-  useEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
-    const ob = new ResizeObserver((obEntries) => {
-      for (const entry of obEntries) setContentHeight(Math.floor(entry.contentRect.height));
-    });
-    ob.observe(el);
-    return () => ob.disconnect();
-  }, []);
-
   // ── 渲染内容区 ────────────────────────────────────────────────────────────
   const renderContent = () => {
     // 仅首载（无任何数据）时整区 Spin；目录切换保留旧列表 + 顶部细进度条，避免闪白
@@ -264,7 +251,6 @@ function LocalFileManagerPage() {
         entries={filteredEntries}
         isWindows={rootInfo?.isWindows ?? false}
         loading={loading}
-        contentHeight={contentHeight}
         sortState={sortState}
         onSortChange={setSortState}
         selectedPaths={selection.selectedPaths}
@@ -393,7 +379,6 @@ function LocalFileManagerPage() {
           <MasterDetailLayout.Body scroll="hidden" style={{ display: 'flex', flexDirection: 'column' }}>
             <div
               className="fm-content"
-              ref={contentRef}
               onDragEnter={upload.handleDragEnter}
               onDragOver={upload.handleDragOver}
               onDragLeave={upload.handleDragLeave}

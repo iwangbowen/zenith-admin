@@ -13,15 +13,12 @@ import type { ClipOp, FsEntry, SortField, SortState } from '../types';
 import { dateTimeColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { formatBytes } from '@zenith/shared/core';
 
-// Table 虚拟滚动：ConfigurableTable 有工具栏（约36px）+ 表头（约37px）= 73px
-const VIRTUAL_ITEM_HEIGHT = 40;
-const TABLE_OVERHEAD = 73;
+const VIRTUALIZED_ROWS = { itemSize: 40 };
 
 interface FmListViewProps {
   readonly entries: FsEntry[];
   readonly isWindows: boolean;
   readonly loading: boolean;
-  readonly contentHeight: number;
   readonly sortState: SortState | null;
   readonly onSortChange: (s: SortState | null) => void;
   readonly selectedPaths: Set<string>;
@@ -35,7 +32,7 @@ interface FmListViewProps {
 }
 
 export default function FmListView({
-  entries, isWindows, loading, contentHeight, sortState, onSortChange,
+  entries, isWindows, loading, sortState, onSortChange,
   selectedPaths, onSelectionChange, onToggleSelect, clipboard,
   onRefresh, onOpenEntry, onContextMenu, actions,
 }: Readonly<FmListViewProps>) {
@@ -147,10 +144,6 @@ export default function FmListView({
     }),
   ];
 
-  const tableScrollY = contentHeight > TABLE_OVERHEAD + VIRTUAL_ITEM_HEIGHT * 2
-    ? contentHeight - TABLE_OVERHEAD
-    : undefined;
-
   return (
     <ConfigurableTable
       bordered
@@ -162,8 +155,8 @@ export default function FmListView({
       size="small"
       onRefresh={onRefresh}
       refreshLoading={loading}
-      scroll={tableScrollY ? { y: tableScrollY } : undefined}
-      virtualized={tableScrollY ? { itemSize: VIRTUAL_ITEM_HEIGHT } : undefined}
+      fitVirtualizedHeight
+      virtualized={VIRTUALIZED_ROWS}
       rowSelection={{
         selectedRowKeys: [...selectedPaths],
         // eslint-disable-next-line no-restricted-syntax -- 选中集合由父组件以 Set<string> 持有并跨视图共享，不走 useRowSelection

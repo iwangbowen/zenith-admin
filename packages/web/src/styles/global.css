@@ -491,6 +491,32 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
   border-radius: 0;
 }
 
+.configurable-table--fit-height {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.configurable-table--fit-height:not(.configurable-table--fullscreen) {
+  height: 100%;
+}
+
+/* 工具栏和表头按实际内容占位，虚拟列表使用布局分给表体的高度。 */
+.configurable-table--fit-height :is(.semi-table-wrapper, .semi-spin-block, .semi-spin-children, .semi-table-virtualized, .semi-table-container) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.configurable-table--fit-height :is(.configurable-table-actions, .semi-table-header) {
+  flex-shrink: 0;
+}
+
+.configurable-table--fit-height .semi-table-body {
+  flex: 1;
+  min-height: 0;
+}
+
 .configurable-table-actions {
   display: flex;
   justify-content: flex-end;
