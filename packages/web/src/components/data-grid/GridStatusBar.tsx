@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Button, Checkbox, Popover, RadioGroup, Radio, Spin, Typography } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Popover, RadioGroup, Radio, Spin, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Columns3 } from 'lucide-react';
 import type { DataGridColumn } from './types';
 
@@ -104,9 +104,13 @@ export const GridStatusBar = memo(function GridStatusBar(props: GridStatusBarPro
       {hiddenColumns.size > 0 && (
         <Text type="tertiary" size="small">已隐藏 {hiddenColumns.size} 列</Text>
       )}
-      <Popover content={columnPanel} trigger="click" position="topRight">
-        <Button size="small" theme="borderless" icon={<Columns3 size={14} />} aria-label="列设置" />
-      </Popover>
+      <Tooltip content="列设置" position="top">
+        <span tabIndex={-1} style={{ display: 'inline-flex' }}>
+          <Popover content={columnPanel} trigger="click" position="topRight">
+            <Button size="small" theme="borderless" icon={<Columns3 size={14} />} aria-label="列设置" />
+          </Popover>
+        </span>
+      </Tooltip>
     </div>
   );
 });
