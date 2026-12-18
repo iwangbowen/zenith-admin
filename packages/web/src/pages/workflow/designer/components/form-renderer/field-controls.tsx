@@ -5,10 +5,10 @@ import { AttachmentInstanceContext, AttachmentModeContext, FileCaptureContext, F
  * 以及现成组件（地区 / 部门 / 字典 / 颜色 / 评分）的 withField 包装。
  */
 import { lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
-import { Rating, Select, Spin, TextArea, Typography, withField } from '@douyinfe/semi-ui';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import { Form, Rating, Select, Spin, TextArea, Typography, withField } from '@douyinfe/semi-ui';
 import type { TextAreaProps } from '@douyinfe/semi-ui/lib/es/input/textarea';
-import type { WorkflowRelationOption } from '@zenith/shared/workflow';
+import type { WorkflowFormField, WorkflowRelationOption } from '@zenith/shared/workflow';
 import { workflowAttachmentContract } from '@zenith/shared/workflow';
 import FileAttachment from '@/components/FileAttachment';
 import { workflowFileToAttachment, uploadedFileToAttachment, type WorkflowUploadedFile } from '@/components/FileAttachment/utils';
@@ -24,10 +24,38 @@ import { departmentsToTreeData } from '@/hooks/queries/departments';
 import { urlOf } from '@/lib/contract-query';
 import type { SignatureFieldProps } from '@/components/signature/SignatureField';
 import SignaturePad from '@/components/SignaturePad';
+import { dateFormatHasDay, dateFormatHasTime, toDateFnsToken } from '../../form-types';
+import { buildDisabledDate } from './field-utils';
 
 // 富文本编辑器懒加载：wangeditor（~780KB raw）只在可编辑富文本字段真正渲染时加载，
 // 移动审批、工作流发起/审批等承载本渲染器的入口不再静态背上编辑器
 const RichTextEditor = lazy(() => import('@/components/RichTextEditor'));
+
+type FormDateFieldProps = Pick<ComponentProps<typeof Form.DatePicker>,
+  'rules' | 'disabled' | 'extraText' | 'labelAlign' | 'labelPosition' | 'labelWidth'
+> & { field: WorkflowFormField };
+
+export function FormDateField({ field, ...props }: Readonly<FormDateFieldProps>) {
+  const withTime = dateFormatHasTime(field.dateFormat);
+  const type = field.type === 'dateRange'
+    ? (withTime ? 'dateTimeRange' : 'dateRange')
+    : (withTime ? 'dateTime' : dateFormatHasDay(field.dateFormat) ? 'date' : 'month');
+  const placeholder = field.type === 'dateRange' ? undefined : (field.placeholder ?? `请选择${field.label}`);
+  return (
+    <Form.DatePicker
+      field={field.key}
+      label={field.label}
+      type={type}
+      placeholder={placeholder}
+      insetInput={withTime}
+      style={{ width: '100%' }}
+      format={toDateFnsToken(field.dateFormat)}
+      onChangeWithDateFirst={false}
+      disabledDate={buildDisabledDate(field)}
+      {...props}
+    />
+  );
+}
 
 // ─── 关联审批单 ─────────────────────────────────────────────────────
 interface RelationSelectProps {

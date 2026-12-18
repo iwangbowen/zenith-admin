@@ -11,16 +11,16 @@ import DOMPurify from 'dompurify';
 import { Divider, Form, Select, Typography } from '@douyinfe/semi-ui';
 import { collectWorkflowRuleConditions, type WorkflowFormField } from '@zenith/shared/workflow';
 import type { SignatureSnapshot } from '@zenith/shared/core';
-import { formFieldDisplayLabel, formLabelWidth, toDateFnsToken, dateFormatHasTime, dateFormatHasDay } from '../../form-types';
+import { formFieldDisplayLabel, formLabelWidth } from '../../form-types';
 import { rmbUpper } from '@/utils/rmb';
 import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, ValuesContext } from './contexts';
 import {
   EMAIL_REGEX, ID_CARD_REGEX, PHONE_REGEX, URL_REGEX,
-  buildDisabledDate, fieldLabelNode, getDisplayOptions, optionLabelNode, toCascaderTreeData,
+  fieldLabelNode, getDisplayOptions, optionLabelNode, toCascaderTreeData,
 } from './field-utils';
 import { buildDetailRules, buildFieldRules, requiredRules } from './field-rules';
 import {
-  FormColorPicker, FormDataSourceSelect, FormDeptSelect, FormDictSelect, FormFileUpload, FormRating,
+  FormColorPicker, FormDataSourceSelect, FormDateField, FormDeptSelect, FormDictSelect, FormFileUpload, FormRating,
   FormRegion, FormRelationSelect, FormRichText, FormSignature, FormImageSignature, FormTextArea, FormUserSelect,
 } from './field-controls';
 import { FormDetailTable } from './DetailTableInput';
@@ -245,35 +245,8 @@ const FieldControl = memo(function FieldControl({ field, readOnly, values }: Rea
     }
 
     case 'date':
-      return (
-        <Form.DatePicker
-          field={field.key} label={field.label}
-          placeholder={field.placeholder ?? `请选择${field.label}`}
-          type={dateFormatHasTime(field.dateFormat) ? 'dateTime' : dateFormatHasDay(field.dateFormat) ? 'date' : 'month'}
-          insetInput={dateFormatHasTime(field.dateFormat)}
-          style={{ width: '100%' }}
-          format={toDateFnsToken(field.dateFormat)}
-          onChangeWithDateFirst={false}
-          disabledDate={buildDisabledDate(field)}
-          rules={rules} disabled={disabled}
-          {...extraProps}
-        />
-      );
-
     case 'dateRange':
-      return (
-        <Form.DatePicker
-          field={field.key} label={field.label}
-          type={dateFormatHasTime(field.dateFormat) ? 'dateTimeRange' : 'dateRange'}
-          insetInput={dateFormatHasTime(field.dateFormat)}
-          style={{ width: '100%' }}
-          format={toDateFnsToken(field.dateFormat)}
-          onChangeWithDateFirst={false}
-          disabledDate={buildDisabledDate(field)}
-          rules={rules} disabled={disabled}
-          {...extraProps}
-        />
-      );
+      return <FormDateField field={field} rules={rules} disabled={disabled} {...extraProps} />;
 
     case 'time':
       return (

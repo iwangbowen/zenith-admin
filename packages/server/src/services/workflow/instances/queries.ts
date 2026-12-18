@@ -6,7 +6,7 @@ import { workflowInstanceContract, workflowTaskContract, WORKFLOW_INSTANCE_STATU
 import type { QueryOutputOf } from '@zenith/shared/core';
 // ─── 实例/待办/已办/抄送列表查询与详情（拆分自 workflow-instances.service.ts）───
 import { formatDateTime, formatNullableDateTime } from '../../../lib/datetime';
-import { count, eq, and, asc, desc, getTableColumns, min, or, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { count, eq, and, asc, desc, min, or, inArray, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { keywordCondition, withPagination, dateRangeConditions, buildWhere } from '../../../lib/where-helpers';
 import { db } from '../../../db';
@@ -26,6 +26,7 @@ import { loadInstanceCommentsForDetail } from '../workflow-comments.service';
 import { loadInstanceConsultsForDetail } from '../workflow-consults.service';
 import { loadInstanceTransfersByTask } from './transfers';
 import { mapInstance, mapInstanceListItem, mapTask } from './mapping';
+import { queryTaskJoinedInstancePage, selectPendingTaskJoinedInstanceRows } from './task-list-queries';
 import { buildListResult } from '../../../lib/list-query';
 import { requireRow } from '../../../lib/db-assert';
 import { resolveUserNames } from '../../../lib/user-nicknames';
@@ -34,44 +35,10 @@ import { resolveUserNames } from '../../../lib/user-nicknames';
 const priorityRankOrder = sql`CASE ${workflowInstances.priority} WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END`;
 /** 优先级数值（low=1 … urgent=4）：表头排序时升序为低→高、降序为高→低，与数值字段语义一致 */
 const priorityValueOrder = sql`CASE ${workflowInstances.priority} WHEN 'urgent' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END`;
-const { definitionSnapshot, formData, formSnapshot, draftIntent: _draftIntent, ...pendingInstanceColumns } = getTableColumns(workflowInstances);
-const pendingFlow = sql<WorkflowFlowData | null>`(${definitionSnapshot}->'flowData')`;
-const pendingNeedsForm = sql`jsonb_path_exists(${pendingFlow}, '$.nodes[*].data ? (@.assigneeType == "approverSelect")')`;
-const pendingHasSummary = sql`jsonb_typeof(${pendingFlow}#>'{settings,summaryFields}') = 'array' AND ${pendingFlow}#>'{settings,summaryFields}' <> '[]'::jsonb`;
 
 /** 实例标题或流程名称模糊匹配条件（需联表 workflowDefinitions） */
 function titleOrDefinitionNameLike(keyword: string) {
   return keywordCondition(keyword, [workflowInstances.title, workflowInstances.serialNo, workflowDefinitions.name], 'ilike')!;
-}
-
-/** 任务联实例/定义/发起人的行选择（待办/抄送/已办列表共用） */
-function selectTaskJoinedInstanceRows() {
-  return db
-    .select({ inst: workflowInstances, definitionName: workflowDefinitions.name, initiatorName: users.nickname, initiatorAvatar: users.avatar, task: workflowTasks })
-    .from(workflowTasks)
-    .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
-    .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
-    .leftJoin(users, eq(workflowInstances.initiatorId, users.id));
-}
-
-/** 抄送/已办列表共用的 count + 分页双查询（并行执行） */
-async function queryTaskJoinedInstancePage(opts: { where: SQL | undefined; orderBy: SQL; page: number; pageSize: number }) {
-  const [[{ total }], rows] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(workflowTasks)
-      .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
-      .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
-      .where(opts.where),
-    withPagination(
-      selectTaskJoinedInstanceRows()
-        .where(opts.where)
-        .orderBy(opts.orderBy)
-        .$dynamic(),
-      opts.page, opts.pageSize,
-    ),
-  ]);
-  return { total: Number(total), rows };
 }
 
 async function loadActiveNodeKeysByInstance(instanceIds: number[]): Promise<Map<number, string[]>> {  if (instanceIds.length === 0) return new Map();
@@ -211,22 +178,7 @@ export async function listPendingMine(query: QueryOutputOf<typeof workflowInstan
       .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
       .where(where),
     withPagination(
-      db.select({
-        inst: pendingInstanceColumns,
-        flowData: pendingFlow,
-        formData: sql`CASE WHEN ${pendingNeedsForm} OR (${pendingHasSummary}) THEN ${formData} END`.mapWith(formData),
-        formSnapshot: sql`CASE WHEN (${pendingHasSummary}) THEN ${formSnapshot} END`.mapWith(formSnapshot),
-        customAction: sql<boolean>`coalesce(${definitionSnapshot}#>>'{customForm,actionComponent}', '') <> ''`,
-        definitionName: workflowDefinitions.name,
-        initiatorName: users.nickname,
-        initiatorAvatar: users.avatar,
-        task: { id: workflowTasks.id, nodeType: workflowTasks.nodeType, nodeKey: workflowTasks.nodeKey,
-          nodeName: workflowTasks.nodeName, taskKind: workflowTasks.taskKind, activationId: workflowTasks.activationId,
-          delegatedFromId: workflowTasks.delegatedFromId, delegationMode: workflowTasks.delegationMode, slaDeadline: workflowTasks.slaDeadline },
-      }).from(workflowTasks)
-        .innerJoin(workflowInstances, eq(workflowTasks.instanceId, workflowInstances.id))
-        .leftJoin(workflowDefinitions, eq(workflowInstances.definitionId, workflowDefinitions.id))
-        .leftJoin(users, eq(workflowInstances.initiatorId, users.id))
+      selectPendingTaskJoinedInstanceRows()
         .where(where)
         .orderBy(...(query.sortBy === 'priority'
           ? [query.sortOrder === 'asc' ? asc(priorityValueOrder) : desc(priorityValueOrder), desc(workflowTasks.createdAt), desc(workflowTasks.id)]

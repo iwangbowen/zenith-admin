@@ -50,6 +50,16 @@
       ]
     }
   },
+  "services/workflow/instances/task-list-queries.ts": {
+    "purpose": "Join the initiator nickname and avatar in workflow task lists.",
+    "tables": {
+      "users": [
+        "avatar",
+        "id",
+        "nickname"
+      ]
+    }
+  },
   "services/workflow/instances/subprocess.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {
