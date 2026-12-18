@@ -47,6 +47,7 @@ export const cmsDeploymentRetentionHandlers = [
     return ok(rows(source.siteId).find(row => row.id === source.id)!);
   }),
   mock(cmsDeploymentRetentionContract.preview, async ({ params, ok }) => ok(await preview(params.id))),
+  mock(cmsDeploymentRetentionContract.orphans, ({ ok }) => ok({ items: [], total: 0, totalBytes: 0 })),
   mock(cmsDeploymentRetentionContract.measure, ({ params, ok }) => {
     const all = rows(params.id);
     return ok(createProgressingMockTask({ taskType: 'cms-deployment-measure', title: 'CMS 部署容量测量', payload: { siteId: params.id }, totalItems: all.length, onSuccess: task => {

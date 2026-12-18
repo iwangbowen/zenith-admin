@@ -4,13 +4,13 @@ import { Banner, Button, Form, Space, Spin, Tag, Typography } from '@douyinfe/se
 import { useQueryClient } from '@tanstack/react-query';
 import type { BodyOf } from '@zenith/shared/core';
 import { formatBytes } from '@zenith/shared/core';
-import { CMS_DEPLOYMENT_STORAGE_LABELS, cmsDeploymentRetentionContract, type CmsDeploymentCapacityRow, type CmsDeploymentRetentionPolicy } from '@zenith/shared/cms';
+import { CMS_DEPLOYMENT_STORAGE_LABELS, cmsDeploymentRetentionContract, type CmsDeploymentCapacityRow, type CmsDeploymentRetentionPolicy, type CmsOrphanDeployment } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { usePermission } from '@/hooks/usePermission';
 import { usePagination } from '@/hooks/usePagination';
 import { useMyAsyncTasks, useTaskProgressEvents } from '@/hooks/useAsyncTasks';
 import { useAsyncTaskAction } from '@/hooks/queries/async-tasks';
-import { useCleanupCmsDeployments, useCmsDeploymentCapacity, useCmsDeploymentCapacitySummary, useCmsDeploymentCleanupPreview, useMeasureCmsDeployments, usePinCmsDeployment, useSaveCmsDeploymentRetentionPolicy, invalidateCmsDeploymentRetention } from '@/hooks/queries/cms-deployment-retention';
+import { useCleanupCmsDeployments, useCmsDeploymentCapacity, useCmsDeploymentCapacitySummary, useCmsDeploymentCleanupPreview, useCmsOrphanDeployments, useMeasureCmsDeployments, usePinCmsDeployment, useSaveCmsDeploymentRetentionPolicy, invalidateCmsDeploymentRetention } from '@/hooks/queries/cms-deployment-retention';
 import AppModal from '@/components/AppModal';
 import { ModalFooter } from '@/components/ModalFooter';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -23,14 +23,15 @@ import { listTableProps } from '@/components/list-page';
 import { confirmDanger } from '@/utils/confirm';
 
 const TASK_TYPES = ['cms-deployment-measure', 'cms-deployment-cleanup'];
+const ORPHAN_KIND_LABELS: Record<CmsOrphanDeployment['kind'], string> = { orphan: '孤立 schema', 'stale-build': '残留构建暂存', 'purged-residue': '已回收残留' };
 export default function CmsDeploymentCapacityPanel() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission(); const canManage = hasPermission('cms:publish:manage');
-  const [siteId, setSiteId] = useState<number>(); const [policyEditor, setPolicyEditor] = useState<CmsDeploymentRetentionPolicy | null>(null); const [previewOpen, setPreviewOpen] = useState(false);
+  const [siteId, setSiteId] = useState<number>(); const [policyEditor, setPolicyEditor] = useState<CmsDeploymentRetentionPolicy | null>(null); const [previewOpen, setPreviewOpen] = useState(false); const [orphansOpen, setOrphansOpen] = useState(false);
   const policyForm = useRef<FormApi | null>(null);
   const pagination = usePagination({ resetKey: siteId }); const qc = useQueryClient();
   const list = useCmsDeploymentCapacity({ siteId: siteId ?? 0, page: pagination.page, pageSize: pagination.pageSize });
-  const summary = useCmsDeploymentCapacitySummary(siteId); const preview = useCmsDeploymentCleanupPreview(siteId, previewOpen);
+  const summary = useCmsDeploymentCapacitySummary(siteId); const preview = useCmsDeploymentCleanupPreview(siteId, previewOpen); const orphans = useCmsOrphanDeployments(orphansOpen);
   const save = useSaveCmsDeploymentRetentionPolicy(); const pin = usePinCmsDeployment(); const measure = useMeasureCmsDeployments(); const cleanup = useCleanupCmsDeployments();
   const taskState = useMyAsyncTasks({ taskTypes: TASK_TYPES }); const cancel = useAsyncTaskAction('cancel'); const resume = useAsyncTaskAction('resume');
   useTaskProgressEvents(useCallback(stateChanged => {
@@ -48,6 +49,7 @@ export default function CmsDeploymentCapacityPanel() {
   return <div className="zx-flat-panels">
     <Space wrap style={{ marginBottom: 16 }}><CmsSiteSelect value={siteId} onChange={id => { setSiteId(id); setPreviewOpen(false); setPolicyEditor(null); }} width={240} />
       {canManage && siteId ? <><Button disabled={!summary.data} onClick={() => setPolicyEditor(summary.data!.policy)}>保留策略</Button><Button loading={measure.isPending} onClick={async () => { await measure.mutateAsync({ params: { id: siteId } }); await taskState.refresh(); }}>刷新容量</Button><Button type="warning" onClick={() => setPreviewOpen(true)}>预览存储回收</Button></> : null}
+      {canManage ? <Button onClick={() => setOrphansOpen(true)}>孤立代次巡检</Button> : null}
       <Button disabled={!siteId} onClick={() => { invalidateCmsDeploymentRetention(qc); void taskState.refresh(); }}>刷新列表</Button>
     </Space>
     {summary.data ? <><StatGrid><StatCard title="保留部署" value={summary.data.retained} /><StatCard title="受保护部署" value={summary.data.protected} /><StatCard title="可回收部署" value={summary.data.eligible} /><StatCard title="已测量占用" value={formatBytes(summary.data.schemaBytes + summary.data.fileBytes)} /></StatGrid>
@@ -77,6 +79,14 @@ export default function CmsDeploymentCapacityPanel() {
         <Form.Switch field="automatic" label="每小时自动回收符合策略的部署" />
         <Typography.Paragraph type="tertiary">在线、重要、构建中、待激活和被执行任务引用的部署始终受保护，并优先占用总上限；其余部署按新旧与保留期回收。已提交的回收任务可单独取消。</Typography.Paragraph>
       </Form> : null}
+    </AppModal>
+    <AppModal title="孤立代次 schema 巡检" visible={orphansOpen} onCancel={() => setOrphansOpen(false)} width={860} footer={<ModalFooter onCancel={() => setOrphansOpen(false)} onOk={() => void orphans.refetch()} okText="重新巡检" cancelText="关闭" loading={orphans.isFetching} />}>
+      <Spin spinning={orphans.isFetching}>
+        {orphans.isError ? <Banner type="danger" description={orphans.error.message} /> : null}
+        {orphans.data ? <><Typography.Paragraph>共发现 {orphans.data.total} 个未被部署回收覆盖的 schema，占用 {formatBytes(orphans.data.totalBytes)}。本巡检为只读报告，不会自动删除。</Typography.Paragraph>
+          <ConfigurableTable<CmsOrphanDeployment> columns={[{ title: 'schema', dataIndex: 'name', minWidth: 190 }, { title: '类型', dataIndex: 'kind', width: 130, render: (value: CmsOrphanDeployment['kind']) => ORPHAN_KIND_LABELS[value] }, { title: '站点', dataIndex: 'siteId', width: 90, render: (value: number | null) => value ?? '未知' }, { title: '占用', dataIndex: 'bytes', width: 110, render: (value: number) => formatBytes(value) }, { title: '原因', dataIndex: 'reason', width: 280, render: renderEllipsis }]} dataSource={orphans.data.items} rowKey="name" pagination={{ pageSize: 10 }} />
+        </> : null}
+      </Spin>
     </AppModal>
     <AppModal title="预览历史部署存储回收" visible={previewOpen} onCancel={() => setPreviewOpen(false)} width={860} footer={<ModalFooter onCancel={() => setPreviewOpen(false)} onOk={confirmCleanup} okText="确认回收本批部署" okType="danger" disabled={!preview.data?.candidates.length || preview.isFetching} loading={cleanup.isPending} />}>
       <Spin spinning={preview.isFetching}>

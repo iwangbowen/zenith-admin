@@ -11,7 +11,7 @@ import { runWithCurrentUser } from '../../lib/context';
 import type { TaskRunContext } from '../../lib/task-center';
 import { cmsDeploymentDirectory } from './cms-deployment-files';
 import { CMS_STATIC_ROOT, isStrictlyWithin } from './cms-static-path';
-import { getCmsDeploymentCapacitySummary, previewCmsDeploymentCleanup } from './cms-deployment-retention.service';
+import { getCmsDeploymentCapacitySummary, listCmsOrphanDeployments, previewCmsDeploymentCleanup } from './cms-deployment-retention.service';
 import { dispatchCmsDeploymentRetention, purgeCmsDeploymentStorage, registerCmsDeploymentRetentionTasks } from './cms-deployment-retention-tasks';
 import { assertCmsDeploymentStorageAvailable } from './cms-deployment-storage-state';
 
@@ -110,6 +110,41 @@ describe.skipIf(!connection)('CMS deployment storage PostgreSQL recovery', () =>
     } catch (error) { if (error !== rollback) throw error; }
     finally { await fs.rm(fixtureRoot, { recursive: true, force: true }); }
   }, 180_000);
+  it('reports orphan, purged-residue and stale-build schemas without touching resumable builds or schemas', async () => {
+    const target = new URL(connection!);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.pathname !== '/zenith_review') throw new Error('Requires disposable local zenith_review database');
+    const testDb = drizzle(client!, { schema, casing: 'snake_case' }); const rollback = new Error('rollback orphan fixture');
+    try {
+      await testDb.transaction(async tx => withDbExecutor(tx, async () => {
+        const [site] = await tx.insert(schema.cmsSites).values({ name: 'QA orphans', code: `qa-orphans-${randomUUID().slice(0, 8)}` }).returning();
+        const deploy = async (status: typeof schema.cmsDeployments.$inferInsert.status, releaseStatus: typeof schema.cmsReleases.$inferInsert.status) => {
+          const [release] = await tx.insert(schema.cmsReleases).values({ siteId: site.id, name: `QA ${status}`, status: releaseStatus }).returning();
+          const [deployment] = await tx.insert(schema.cmsDeployments).values({ siteId: site.id, releaseId: release.id, status }).returning();
+          await tx.update(schema.cmsReleases).set({ deploymentId: deployment.id }).where(eq(schema.cmsReleases.id, release.id));
+          return deployment.id;
+        };
+        const orphanId = 800_000_000 + Math.floor(Math.random() * 100_000_000);
+        const orphanSchema = `cms_generation_${orphanId}`;
+        await tx.execute(sql`create schema ${sql.identifier(orphanSchema)}`); await tx.execute(sql`create table ${sql.identifier(orphanSchema)}.documents(id integer)`);
+        const purged = await deploy('retired', 'superseded'); await tx.insert(schema.cmsDeploymentStorage).values({ deploymentId: purged, storageState: 'purged' });
+        await tx.execute(sql`create schema ${sql.identifier(`cms_generation_${purged}`)}`);
+        const active = await deploy('active', 'active'); await tx.execute(sql`create schema ${sql.identifier(`cms_generation_${active}_build`)}`);
+        const failed = await deploy('failed', 'failed'); await tx.execute(sql`create schema ${sql.identifier(`cms_generation_${failed}_build`)}`);
+        const building = await deploy('building', 'building'); await tx.execute(sql`create schema ${sql.identifier(`cms_generation_${building}_build`)}`);
+        const report = await listCmsOrphanDeployments();
+        const names = new Set([orphanSchema, `cms_generation_${purged}`, `cms_generation_${active}_build`, `cms_generation_${failed}_build`, `cms_generation_${building}_build`]);
+        const found = report.items.filter(item => names.has(item.name));
+        expect(found.find(item => item.name === orphanSchema)).toMatchObject({ kind: 'orphan', siteId: null });
+        expect(found.find(item => item.name === `cms_generation_${purged}`)).toMatchObject({ kind: 'purged-residue', siteId: site.id });
+        expect(found.find(item => item.name === `cms_generation_${active}_build`)).toMatchObject({ kind: 'stale-build', siteId: site.id });
+        expect(found.map(item => item.name)).not.toContain(`cms_generation_${failed}_build`);
+        expect(found.map(item => item.name)).not.toContain(`cms_generation_${building}_build`);
+        const [still] = await tx.execute<{ present: string | null }>(sql`select to_regnamespace(${orphanSchema}) as present`);
+        expect(still.present).toBe(orphanSchema);
+        throw rollback;
+      }));
+    } catch (error) { if (error !== rollback) throw error; }
+  }, 60_000);
   it('submits the daily cleanup for sites without a saved policy and skips explicit opt-outs', async () => {
     const target = new URL(connection!);
     if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.pathname !== '/zenith_review') throw new Error('Requires disposable local zenith_review database');

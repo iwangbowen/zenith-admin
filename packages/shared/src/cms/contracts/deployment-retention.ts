@@ -17,6 +17,9 @@ export const cmsDeploymentCapacityRowSchema = z.object({
 export type CmsDeploymentCapacityRow = z.infer<typeof cmsDeploymentCapacityRowSchema>;
 export const cmsDeploymentCapacitySummarySchema = z.object({ retained: z.int(), purged: z.int(), protected: z.int(), eligible: z.int(), schemaBytes: z.number(), fileBytes: z.number(), unmeasured: z.int(), policy: cmsDeploymentRetentionPolicySchema }).meta({ id: 'CmsDeploymentCapacitySummary' });
 export const cmsDeploymentCleanupPreviewSchema = z.object({ fingerprint: z.string(), candidates: z.array(cmsDeploymentCapacityRowSchema), totalCandidates: z.int(), bytes: z.number(), unmeasured: z.int(), protectedCount: z.int() }).meta({ id: 'CmsDeploymentCleanupPreview' });
+export const cmsOrphanDeploymentSchema = z.object({ name: z.string(), generationId: z.int(), kind: z.enum(['orphan', 'stale-build', 'purged-residue']), siteId: z.int().nullable(), bytes: z.number(), reason: z.string() }).meta({ id: 'CmsOrphanDeployment' });
+export type CmsOrphanDeployment = z.infer<typeof cmsOrphanDeploymentSchema>;
+export const cmsOrphanReportSchema = z.object({ items: z.array(cmsOrphanDeploymentSchema), total: z.int(), totalBytes: z.number() }).meta({ id: 'CmsOrphanReport' });
 export const cmsDeploymentRetentionContract = defineContract('/api/cms/deployment-retention', {
   list: op.get('/', { access: { permission: 'cms:publish:view' }, query: paginationQuery.extend({ siteId: requiredIdQuery() }), response: paginated(cmsDeploymentCapacityRowSchema), summary: '部署容量及保留保护原因' }),
   summary: op.get('/sites/{id}', { access: { permission: 'cms:publish:view' }, params: idParam, response: cmsDeploymentCapacitySummarySchema, summary: '站点部署容量与保留策略' }),
@@ -24,5 +27,6 @@ export const cmsDeploymentRetentionContract = defineContract('/api/cms/deploymen
   pin: op.put('/deployments/{id}/pin', { access: { permission: 'cms:publish:manage' }, params: idParam, body: pinCmsDeploymentSchema, response: cmsDeploymentCapacityRowSchema, audit: '设置部署重要版本标记', summary: '保留重要版本或解除标记' }),
   measure: op.post('/sites/{id}/measure', { access: { permission: 'cms:publish:manage' }, params: idParam, response: asyncTaskSchema, audit: '刷新部署存储占用', summary: '后台测量数据库与静态文件占用' }),
   preview: op.get('/sites/{id}/preview', { access: { permission: 'cms:publish:manage' }, params: idParam, response: cmsDeploymentCleanupPreviewSchema, summary: '预览最多一千个符合策略的可回收部署' }),
+  orphans: op.get('/orphans', { access: { permission: 'cms:publish:manage' }, response: cmsOrphanReportSchema, summary: '只读巡检无部署记录、已回收残留或失效的构建暂存 schema' }),
   cleanup: op.post('/sites/{id}/cleanup', { access: { permission: 'cms:publish:manage' }, params: idParam, body: cleanupCmsDeploymentsSchema, response: asyncTaskSchema, audit: '回收历史部署存储', summary: '固定预览对象并提交可恢复的存储回收任务' }),
 }, { auditModule: 'CMS内容管理', tags: ['CMS-部署容量'] });

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { desc, eq, inArray, like, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import type { BodyOf, QueryOutputOf } from '@zenith/shared/core';
+import type { BodyOf, OutputOf, QueryOutputOf } from '@zenith/shared/core';
 import { CMS_DEFAULT_DEPLOYMENT_RETENTION, cmsDeploymentRetentionContract, cmsDeploymentRetentionDecisions, cmsTaskDeploymentReferences, isCmsPendingCandidate, type CmsDeploymentCapacityRow, type CmsDeploymentRetentionPolicy } from '@zenith/shared/cms';
 import { db, readSnapshot } from '../../db';
 import type { DbExecutor } from '../../db/types';
@@ -122,6 +122,51 @@ export async function pinCmsDeployment(deploymentId: number, input: BodyOf<typeo
     await tx.insert(cmsDeploymentStorage).values({ deploymentId, version: input.expectedVersion + 1, pinned: input.pinned, pinReason: input.pinned ? input.reason : null }).onConflictDoUpdate({ target: cmsDeploymentStorage.deploymentId, set: { version: input.expectedVersion + 1, pinned: input.pinned, pinReason: input.pinned ? input.reason : null, updatedAt: new Date() } });
   });
   return readSnapshot(async tx => requireRow((await capacityRows(siteId, tx, await capacityContext(siteId, tx), { ids: [deploymentId] }))[0], '部署不存在'));
+}
+/** Read-only inventory of generation schemas that deployment retention cannot reach. */
+export async function listCmsOrphanDeployments(): Promise<OutputOf<typeof cmsDeploymentRetentionContract.orphans>> {
+  const rows = await db.execute<{ name: string; bytes: number }>(sql`
+    SELECT n.nspname AS name, coalesce(sum(pg_total_relation_size(c.oid)), 0)::double precision AS bytes
+    FROM pg_namespace n
+    LEFT JOIN pg_class c ON c.relnamespace = n.oid AND c.relkind IN ('r', 'm')
+    WHERE n.nspname ~ '^cms_generation_[0-9]+(_build)?$'
+    GROUP BY n.nspname ORDER BY n.nspname
+  `);
+  const parsed = rows.flatMap(row => {
+    const match = /^cms_generation_([1-9][0-9]*)(_build)?$/.exec(row.name);
+    if (!match) return [];
+    const generationId = Number(match[1]);
+    return Number.isSafeInteger(generationId) ? [{ name: row.name, generationId, build: Boolean(match[2]), bytes: Number(row.bytes) }] : [];
+  });
+  const deployments = new Map<number, { siteId: number; status: string; releaseStatus: string; storageState: string }>();
+  const ids = [...new Set(parsed.map(row => row.generationId))];
+  for (let index = 0; index < ids.length; index += 500) {
+    const chunk = await db.select({
+      id: cmsDeployments.id, siteId: cmsDeployments.siteId, status: cmsDeployments.status, releaseStatus: cmsReleases.status,
+      storageState: sql<string>`coalesce(${cmsDeploymentStorage.storageState}, 'available')`,
+    }).from(cmsDeployments).innerJoin(cmsReleases, eq(cmsReleases.id, cmsDeployments.releaseId))
+      .leftJoin(cmsDeploymentStorage, eq(cmsDeploymentStorage.deploymentId, cmsDeployments.id))
+      .where(inArray(cmsDeployments.id, ids.slice(index, index + 500)));
+    for (const row of chunk) deployments.set(row.id, row);
+  }
+  const kindOrder = { orphan: 0, 'purged-residue': 1, 'stale-build': 2 } as const;
+  type OrphanItem = OutputOf<typeof cmsDeploymentRetentionContract.orphans>['items'][number];
+  const items: OrphanItem[] = [];
+  for (const row of parsed) {
+    const deployment = deployments.get(row.generationId);
+    if (!deployment) {
+      items.push({ name: row.name, generationId: row.generationId, kind: 'orphan', siteId: null, bytes: row.bytes, reason: '不存在对应部署记录，可能由构建或预览异常中断产生' });
+      continue;
+    }
+    if (deployment.storageState === 'purged') {
+      items.push({ name: row.name, generationId: row.generationId, kind: 'purged-residue', siteId: deployment.siteId, bytes: row.bytes, reason: `部署 #${row.generationId} 已标记回收，但 schema 仍存在` });
+      continue;
+    }
+    const resumableBuild = deployment.status === 'building' || (deployment.status === 'failed' && deployment.releaseStatus !== 'cancelled');
+    if (row.build && !resumableBuild) items.push({ name: row.name, generationId: row.generationId, kind: 'stale-build', siteId: deployment.siteId, bytes: row.bytes, reason: `部署状态为 ${deployment.status}（发布单 ${deployment.releaseStatus}），构建暂存 schema 未清理` });
+  }
+  items.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.name.localeCompare(b.name));
+  return { items, total: items.length, totalBytes: items.reduce((sum, item) => sum + item.bytes, 0) };
 }
 export async function previewCmsDeploymentCleanup(siteId: number, options?: { executor?: DbExecutor; skipAccess?: boolean }) {
   if (!options?.skipAccess) await assertCmsDeploymentCapacityAccess(siteId);
