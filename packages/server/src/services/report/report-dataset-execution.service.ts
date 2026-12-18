@@ -8,7 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { createHash } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { reportDatasetExecutionLogs, reportDatasets } from '../../db/schema';
+import { reportDatasetExecutionLogs, reportDatasets, type reportDatasources } from '../../db/schema';
 import { config as appConfig } from '../../config';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
@@ -281,6 +281,7 @@ export async function executeGovernedReportSql(input: {
       {},
       { limit: Math.max(1, Math.min(input.maxRows, 1000)) },
     ));
+    capacityLease.release();
     const durationMs = Date.now() - startedAt;
     const rows = result.rows.length;
     const bytes = result.bytes ?? estimateRowsBytes(result.rows);
@@ -319,6 +320,7 @@ export async function executeGovernedReportSql(input: {
     ]);
     return { ...result, bytes, costUnits, queueDurationMs: capacityLease.queuedMs };
   } catch (error) {
+    capacityLease?.release();
     const durationMs = Date.now() - startedAt;
     const costUnits = calculateQueryCost({ durationMs, rows: 0, bytes: 0, cacheHit: false });
     if (quotaLease && !quotaLease.settled) {
@@ -360,8 +362,6 @@ export async function executeGovernedReportSql(input: {
       }),
     ]);
     throw error;
-  } finally {
-    capacityLease?.release();
   }
 }
 
@@ -392,18 +392,18 @@ export async function clearDatasetCache(id: number): Promise<void> {
 }
 
 /** 取已保存数据集的数据（供仪表盘组件运行时调用，支持参数 + 行级权限 + Redis 缓存）*/
+type DatasetExecutionRow = typeof reportDatasets.$inferSelect & {
+  datasource: Pick<typeof reportDatasources.$inferSelect, 'id' | 'name' | 'config' | 'status' | 'updatedAt'> | null;
+};
+
 async function getDatasetDataExecutionCore(
-  id: number,
+  row: DatasetExecutionRow,
   params?: Record<string, unknown>,
   query?: DatasetQueryArg,
   runtime?: DatasetExecutionContext,
 ): Promise<DatasetExecutionResult> {
   const startedAt = Date.now();
-  const rowOrUndefined = await db.query.reportDatasets.findFirst({
-    where: reportScopedWhere(reportDatasets, eq(reportDatasets.id, id)),
-    with: { datasource: { columns: { id: true, name: true, config: true, status: true, updatedAt: true } } },
-  });
-  const row = requireRow(rowOrUndefined, '数据集不存在');
+  const { id } = row;
   const config = (row.datasource?.config ?? {}) as ReportDatasourceConfig;
   const rawContent = (row.content ?? {}) as ReportDatasetContent;
   const isSqlLike = isSqlLikeType(row.type);
@@ -566,7 +566,7 @@ export async function getDatasetDataExecution(
 ): Promise<DatasetExecutionResult> {
   const sourceOrUndefined = await db.query.reportDatasets.findFirst({
     where: reportScopedWhere(reportDatasets, eq(reportDatasets.id, id)),
-    columns: { id: true, tenantId: true, datasourceId: true },
+    with: { datasource: { columns: { id: true, name: true, config: true, status: true, updatedAt: true } } },
   });
   const source = requireRow(sourceOrUndefined, '数据集不存在');
   if (currentUserOrNull()) {
@@ -587,7 +587,9 @@ export async function getDatasetDataExecution(
   try {
     quotaLease = await reserveReportQueryQuota(identity);
     capacityLease = await acquireReportQueryCapacity(source.datasourceId);
-    const result = await getDatasetDataExecutionCore(id, params, query, runtime);
+    const result = await getDatasetDataExecutionCore(source, params, query, runtime);
+    // Quota settlement and audit writes use the application database. Return the data-source slot first.
+    capacityLease.release();
     const rows = result.data.rows.length;
     const bytes = result.data.bytes ?? estimateRowsBytes(result.data.rows);
     const durationMs = Date.now() - startedAt;
@@ -637,6 +639,7 @@ export async function getDatasetDataExecution(
       data: { ...result.data, costUnits, queueDurationMs: capacityLease.queuedMs },
     };
   } catch (error) {
+    capacityLease?.release();
     const durationMs = Date.now() - startedAt;
     const costUnits = calculateQueryCost({ durationMs, rows: 0, bytes: 0, cacheHit: false });
     if (quotaLease) {
@@ -681,8 +684,6 @@ export async function getDatasetDataExecution(
       });
     }
     throw error;
-  } finally {
-    capacityLease?.release();
   }
 }
 
