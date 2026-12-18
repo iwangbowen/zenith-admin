@@ -11,7 +11,7 @@ import { useAppHotkeys, useFormatForAria, useFormatForDisplay, useHotkey } from 
 import { ChevronDown, Search, X } from 'lucide-react';
 import { textMatches } from '@/utils/pinyin';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
-import { renderLucideIcon, useLucideIconsReady } from '@/utils/icons';
+import { renderLucideIcon, useLucideIconVersion } from '@/utils/icons';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { formatRelativeTime } from '@/utils/date';
 import type { TabItem } from '@/hooks/useTabsStore';
@@ -55,7 +55,7 @@ function TabIconTile({ title, iconName }: Readonly<{ title: string; iconName?: s
 }
 
 export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon, recentlyClosed = [], onReopen, vertical = false }: TabSwitcherProps) {
-  useLucideIconsReady();
+  useLucideIconVersion();
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState('');
   const [focusedIdx, setFocusedIdx] = useState(0);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Typography, Tag, Skeleton, Empty, List } from '@douyinfe/semi-ui';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
@@ -33,6 +33,26 @@ import './DashboardPage.css';
 const { Text } = Typography;
 
 type AnnouncementWithRead = Announcement & { isRead: boolean };
+
+const chartPlaceholder = (
+  <div className="dashboard-charts-row">
+    {[{ title: '7 天登录趋势', meta: '近 7 天' }, { title: '操作分布', meta: '今日' }].map(({ title, meta }) => (
+      <section key={title} className="dashboard-chart-section">
+        <header className="dashboard-section-header">
+          <Text strong>{title}</Text>
+          <span className="dashboard-section-meta">{meta}</span>
+        </header>
+        <div className="dashboard-chart-placeholder">
+          <Skeleton active loading placeholder={
+            <div style={{ width: '100%', height: 200, padding: '12px 0' }}>
+              <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
+            </div>
+          } />
+        </div>
+      </section>
+    ))}
+  </div>
+);
 
 /** 欢迎区当前日期的星期文案（本地时区，`getDay()` 下标对应） */
 const WELCOME_WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'] as const;
@@ -95,7 +115,21 @@ export default function DashboardPage() {
   const [selectedNotice, setSelectedNotice] = useState<AnnouncementWithRead | null>(null);
   const noticesQuery = usePublishedAnnouncements();
   const statsQuery = useDashboardStats(isAdmin);
-  const chartsQuery = useDashboardCharts(isAdmin);
+  const [chartsVisible, setChartsVisible] = useState(false);
+  const chartSection = useRef<HTMLDivElement>(null);
+  const chartsQuery = useDashboardCharts(isAdmin && chartsVisible);
+  useEffect(() => {
+    const target = chartSection.current;
+    if (!isAdmin || !target || chartsVisible) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setChartsVisible(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [chartsVisible, isAdmin]);
   // 挂件场景：详情拉取失败时静默回退到列表数据，不打断工作台
   const detailQuery = useMyAnnouncementDetail(selectedNotice?.id, selectedNotice !== null, true);
   const markReadMutation = useMarkMyAnnouncementRead();
@@ -320,28 +354,13 @@ export default function DashboardPage() {
       )}
 
       {isAdmin && (
-        <Suspense          fallback={
-            <div className="dashboard-charts-row">
-              {[{ title: '7 天登录趋势', meta: '近 7 天' }, { title: '操作分布', meta: '今日' }].map(({ title, meta }) => (
-                <section key={title} className="dashboard-chart-section">
-                  <header className="dashboard-section-header">
-                    <Text strong>{title}</Text>
-                    <span className="dashboard-section-meta">{meta}</span>
-                  </header>
-                  <div className="dashboard-chart-placeholder">
-                    <Skeleton active loading placeholder={
-                      <div style={{ width: '100%', height: 200, padding: '12px 0' }}>
-                        <Skeleton.Paragraph rows={6} style={{ width: '100%' }} />
-                      </div>
-                    } />
-                  </div>
-                </section>
-              ))}
-            </div>
-          }
-        >
-          <DashboardChartsRow charts={charts} chartsLoading={chartsLoading} />
-        </Suspense>
+        <div ref={chartSection}>
+          {chartsVisible ? (
+            <Suspense fallback={chartPlaceholder}>
+              <DashboardChartsRow charts={charts} chartsLoading={chartsLoading} />
+            </Suspense>
+          ) : chartPlaceholder}
+        </div>
       )}
 
       {/* 区块只承载公告（列表与「查看全部」都指向 /announcements），标题不再叫「通知公告」避免被当成通知中心 */}

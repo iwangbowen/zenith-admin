@@ -344,7 +344,7 @@ export default function App() {
   const [maintenanceLogin, setMaintenanceLogin] = useState(false);
   const maintenanceAccess = useMaintenanceAccess(status === 'authenticated');
 
-  // 埋点 SDK 延后到空闲时初始化；有本地凭证时同时投机预取后台壳的 chunk 与图标表
+  // 埋点 SDK 延后到空闲时初始化；有本地凭证时并行准备后台入口。
   useEffect(() => {
     prefetchAdminShell(queryClient);
     scheduleTrackerInit();

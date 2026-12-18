@@ -5,20 +5,37 @@ import React, { useSyncExternalStore } from 'react';
  * 按名字渲染图标的平台能力（菜单 / 标签栏 / 面包屑 / 命令面板 / 工作流模板与自定义表单……）。
  *
  * 调用方只使用两个入口：`<DynamicIcon name />`（components/DynamicIcon.tsx，或函数形态 `renderLucideIcon`）与 `IconPicker`，
- * 图标从哪来是本模块内部的「投递策略」：当前为「单个懒加载全量表 + 就绪订阅」——
- * 全表是一个哈希文件、一年缓存；后台入口在检测到登录凭证时立即 `prewarmLucideIcons()`，
- * 与 `/api/auth/me` 并行下载，侧栏首帧通常已有图标；未就绪时组件渲染 null 并在就绪后自动补齐。
- * 将来若改为 sprite / 逐图标导入 / 服务端下发节点，只改本文件，调用点零改动。
+ * 后台启动并行获取内置菜单图标。自定义图标首次出现或打开图标选择器时加载全量表。
+ * 订阅方在任一图标集合就绪后更新。
  *
  * 页面里 `import { X } from 'lucide-react'` 的静态按需图标不受影响（摇树成小子集）。
  */
 
 type Registry = Record<string, LucideIcon>;
 
+let menuIcons: Registry | null = null;
+let menuPromise: Promise<void> | null = null;
 let registry: Registry | null = null;
 let allNames: string[] = [];
 let loadPromise: Promise<void> | null = null;
+let version = 0;
 const listeners = new Set<() => void>();
+
+function notifyIconUpdate(): void {
+  version += 1;
+  listeners.forEach(listener => listener());
+}
+
+function ensureMenuIcons(): Promise<void> {
+  menuPromise ??= import('./builtin-menu-icons').then(icons => {
+    menuIcons = icons;
+    notifyIconUpdate();
+  }).catch(error => {
+    menuPromise = null;
+    throw error;
+  });
+  return menuPromise;
+}
 
 function isReactComponent(val: unknown): boolean {
   if (typeof val === 'function') return true;
@@ -47,17 +64,16 @@ export function ensureLucideIcons(): Promise<void> {
       ),
     ) as Registry;
     allNames = Object.keys(registry).sort((a, b) => a.localeCompare(b));
-    listeners.forEach((l) => l());
+    notifyIconUpdate();
+  }).catch(error => {
+    loadPromise = null;
+    throw error;
   });
   return loadPromise;
 }
 
-/**
- * 预热：在拿到登录凭证、尚未等到用户 / 菜单数据时就开始下载全量表，
- * 让它与鉴权请求并行而不是排在侧栏首次渲染之后。失败静默（渲染路径会再次触发加载）。
- */
-export function prewarmLucideIcons(): void {
-  void ensureLucideIcons().catch(() => {});
+export function warmMenuIcons(): void {
+  void ensureMenuIcons().catch(() => {});
 }
 
 function subscribe(cb: () => void): () => void {
@@ -65,25 +81,26 @@ function subscribe(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 
-/** 注册表是否就绪；自动触发加载，加载完成后触发订阅组件重渲染 */
-export function useLucideIconsReady(): boolean {
-  void ensureLucideIcons();
-  return useSyncExternalStore(subscribe, () => registry !== null, () => false);
+/** 两个图标集合分别就绪时触发订阅组件更新。 */
+export function useLucideIconVersion(): number {
+  return useSyncExternalStore(subscribe, () => version, () => 0);
 }
 
 /** 全部图标名（IconPicker 用）；未就绪时为空数组，就绪后自动重渲染 */
 export function useAllIconNames(): string[] {
-  useLucideIconsReady();
+  useLucideIconVersion();
+  void ensureLucideIcons().catch(() => {});
   return allNames;
 }
 
 /** 渲染指定名称的 lucide 图标；注册表未就绪（自动触发加载）或找不到时返回 null */
 export function renderLucideIcon(name: string, size = 16): React.ReactElement | null {
-  if (!registry) {
-    void ensureLucideIcons();
+  const icons = registry ?? menuIcons;
+  const Icon = icons && Object.hasOwn(icons, name) ? icons[name] : undefined;
+  if (!Icon) {
+    if (!menuIcons && !registry) warmMenuIcons();
+    else if (!registry) void ensureLucideIcons().catch(() => {});
     return null;
   }
-  const Icon = registry[name];
-  if (!Icon) return null;
   return React.createElement(Icon as React.ComponentType<{ size: number; strokeWidth?: number }>, { size, strokeWidth: 1.5 });
 }

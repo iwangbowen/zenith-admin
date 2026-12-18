@@ -4,7 +4,7 @@ import { Star, X } from 'lucide-react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
-import { renderLucideIcon, useLucideIconsReady } from '@/utils/icons';
+import { renderLucideIcon, useLucideIconVersion } from '@/utils/icons';
 
 const HOVER_DELAYS = { enter: 200, leave: 300 } as const;
 
@@ -37,7 +37,7 @@ export function FavoritesPopover({
 }>) {
   const [visible, setVisible] = useState(false);
   // 图标注册表异步加载：就绪后重渲染，收藏项的页面图标才会出现
-  useLucideIconsReady();
+  useLucideIconVersion();
   const { popupKey, popupProps, triggerProps, tooltipEnabled } = useHeaderPopupTrigger({
     visible,
     setVisible,

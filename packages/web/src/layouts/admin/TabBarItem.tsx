@@ -4,7 +4,7 @@ import {
   ChevronLeft, ChevronRight, Copy, Expand, ExternalLink, Link2, Pin, PinOff,
   Route, Shrink, Star, Trash2, X, XCircle, RotateCcw,
 } from 'lucide-react';
-import { renderLucideIcon } from '@/utils/icons';
+import { DynamicIcon } from '@/components/DynamicIcon';
 import type { TabItem } from '@/hooks/useTabsStore';
 
 /**
@@ -143,7 +143,7 @@ function TabBarItemInner({
         onKeyDown={(e) => { if (e.key === 'Enter') actions.onSelect(tab.key); }}
       >
         {showIcon && iconName ? (
-          <span className="admin-tab-item__icon">{renderLucideIcon(iconName, 14)}</span>
+          <span className="admin-tab-item__icon"><DynamicIcon name={iconName} size={14} /></span>
         ) : iconOnly ? (
           <span className="admin-tab-item__icon admin-tab-item__icon--fallback" aria-hidden="true">{tab.title.slice(0, 1)}</span>
         ) : null}
