@@ -93,4 +93,11 @@ describe('user list filtering', () => {
     expect(countWhere.sql).toContain('"users"."id" not in');
     expect(countWhere.params).toEqual(['%example.com%', 6, 5, 2, 8, 7, 3]);
   });
+
+  it('adds selected IDs to the otherwise identical export scope', async () => {
+    await usersExportDefinition.streamRows({ email: 'example.com' }, actor, { rowIds: [101, 102] });
+    const rowsWhere = render(mocks.rows.mock.calls[0][0].where);
+    expect(rowsWhere.sql).toContain('"users"."id" in');
+    expect(rowsWhere.params).toEqual(expect.arrayContaining(['%example.com%', 101, 102]));
+  });
 });
