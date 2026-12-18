@@ -58,7 +58,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     onOpenDetail, onRowDoubleClick, onCellContextMenu,
     headerFilterRender, onFkClick, onSelectedRowsChange,
     editable, isColumnEditable, nullKeywordAsNull, onPendingCountChange,
-    rowHeight = DEFAULT_ROW_HEIGHT,
+    rowHeight = DEFAULT_ROW_HEIGHT, suspendRows = false,
     storageKey, statusExtra, statusHint, statusActions, showStatusBar = true,
     className, emptyText = '暂无数据',
   } = props;
@@ -148,7 +148,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   );
 
   /** 各列左偏移（含行号列）；pinned 列的 sticky left */
-  const { colOffsets, pinnedLefts, pinnedTotalWidth } = useMemo(() => {
+  const { colOffsets, pinnedLefts, pinnedTotalWidth, totalWidth } = useMemo(() => {
     const offsets: number[] = [];
     const lefts: Array<number | undefined> = [];
     let x = ROW_NUMBER_WIDTH;
@@ -163,7 +163,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
       }
       x += widths[i];
     }
-    return { colOffsets: offsets, pinnedLefts: lefts, pinnedTotalWidth: pinnedW };
+    return { colOffsets: offsets, pinnedLefts: lefts, pinnedTotalWidth: pinnedW, totalWidth: x };
   }, [visibleColumns, widths]);
 
   const visibleColCountRef = useRef(visibleColumns.length);
@@ -284,6 +284,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
 
   // ── 虚拟滚动 ──
   const rowVirtualizer = useVirtualizer({
+    enabled: !suspendRows,
     count: totalRowCount,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => rowHeight,
@@ -296,13 +297,13 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   onLoadMoreRef.current = onLoadMore;
   const lastVisibleIndex = virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1;
   useEffect(() => {
-    if (!hasMore || loadingMore || rows.length === 0) return;
+    if (suspendRows || !hasMore || loadingMore || rows.length === 0) return;
     if (editingRef.current?.newRowClientId !== undefined) return;
     if (rowStatusFilter !== 'all') return;
     if (lastVisibleIndex >= rows.length - LOAD_MORE_THRESHOLD) {
       onLoadMoreRef.current?.();
     }
-  }, [lastVisibleIndex, hasMore, loadingMore, rows.length, rowStatusFilter]);
+  }, [lastVisibleIndex, hasMore, loadingMore, rows.length, rowStatusFilter, suspendRows]);
 
   // ── 滚动定位 ──
   const ensureCellVisible = useCallback((pos: CellPos) => {
@@ -830,11 +831,9 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
   }), [doCopySelection, ensureCellVisible, rowVirtualizer]);
 
   // ── 渲染 ──
-  const totalWidth = pinnedTotalWidth + widths.reduce(
-    (sum, w, i) => (visibleColumns[i].pinned ? sum : sum + w),
-    0,
-  );
-  const bodyHeight = rowVirtualizer.getTotalSize() + (loadingMore ? 36 : 0) + (quickEntryEnabled ? rowHeight : 0);
+  // 暂停时保留固定行高撑起的空间，防止浏览器把 scrollTop 裁成 0。
+  const dataHeight = suspendRows ? totalRowCount * rowHeight : rowVirtualizer.getTotalSize();
+  const bodyHeight = dataHeight + (loadingMore ? 36 : 0) + (quickEntryEnabled ? rowHeight : 0);
 
   return (
     <div className={`dg-root${className ? ` ${className}` : ''}`}>
@@ -931,21 +930,21 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
                 />
               );
             })()}
-            {quickEntryEnabled && (
+            {!suspendRows && quickEntryEnabled && (
               <DataGridQuickEntryRow
                 visibleColumns={visibleColumns}
                 widths={widths}
                 pinnedLefts={pinnedLefts}
                 rowHeight={rowHeight}
-                top={rowVirtualizer.getTotalSize()}
+                top={dataHeight}
                 onStartEdit={(ci) => {
                   scrollRef.current?.focus({ preventScroll: true });
                   startNewRowEditAt(ci);
                 }}
               />
             )}
-            {loadingMore && (
-              <div className="dg-loadmore" style={{ top: rowVirtualizer.getTotalSize() }}>
+            {!suspendRows && loadingMore && (
+              <div className="dg-loadmore" style={{ top: dataHeight }}>
                 <Spin size="small" />
                 <span>加载中…</span>
               </div>

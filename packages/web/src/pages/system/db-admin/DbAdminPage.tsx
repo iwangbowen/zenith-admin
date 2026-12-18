@@ -5,12 +5,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
   Button,
-  Collapse,
   Dropdown,
   Empty,
-  List,
   Popconfirm,
-  Select,
   Space,
   Spin,
   Tabs,
@@ -29,7 +26,6 @@ import {
   History,
   Trash2,
   Network,
-  MoreHorizontal,
   Gauge,
   Boxes,
   Server,
@@ -40,8 +36,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { downloadBlob } from '@/utils/download';
 import { useThemeController } from '@/providers/theme-controller';
 import { usePermission } from '@/hooks/usePermission';
-import { usePinyinReady } from '@/hooks/usePinyinReady';
-import { textMatches } from '@/utils/pinyin';
+import { useEventCallback } from '@/hooks/useEventCallback';
 import { usePreferences } from '@/hooks/usePreferences';
 import { usePagination } from '@/hooks/usePagination';
 import { useIsMobile } from '@/hooks/useMediaQuery';
@@ -49,7 +44,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, listTableProps } from '@/components/list-page';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
-import { NavListPanel, NavListItem } from '@/components/NavListPanel';
+import { TableDirectory } from './TableDirectory';
 import { TabBar } from '@/components/tabs/TabBar';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
@@ -77,9 +72,10 @@ import { type DbAdminSqlExportMode } from '@zenith/shared/ops';
 import {
   EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem,
   lazyPanelFallback, SYSTEM_SCHEMAS, SYSTEM_TABLES,
-  TableItem, TableStructure, tableSecondary, VALID_TABS,
+  TableItem, TableStructure, VALID_TABS,
 } from './db-admin-helpers';
-import { TableWorkspacePane, type PaneMeta } from './TableWorkspacePane';
+import { TableWorkspacePanes } from './TableWorkspacePanes';
+import type { PaneMeta } from './TableWorkspacePane';
 import './db-admin.css';
 import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
 import { request } from '@/utils/request';
@@ -123,6 +119,9 @@ function DbAdminHotkeys({ onQuickOpen }: Readonly<{ onQuickOpen: () => void }>) 
   useHotkey(appHotkeys['dbAdmin.quickOpen'], onQuickOpen);
   return null;
 }
+
+const fullName = (t: TableItem) => (t.schema === 'public' ? t.name : `${t.schema}.${t.name}`);
+const copyToClipboard = (text: string, msg: string) => copyTextWithToast(text, { success: msg, error: '复制失败' });
 
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
@@ -181,8 +180,6 @@ export default function DbAdminPage() {
   const tablesQuery = useDbAdminTables();
   const tables = tablesQuery.data ?? EMPTY_TABLES;
   const tablesLoading = tablesQuery.isFetching;
-  const [tableFilter, setTableFilter] = useState('');
-  const [kindFilter, setKindFilter] = useState<'all' | 'table' | 'view'>('all');
 
   // 列名缓存：用于 SQL 控制台自动补全；表结构加载后写入，透传给 SqlConsole
   const structureColumnsCacheRef = useRef<Map<string, string[]>>(new Map());
@@ -271,7 +268,7 @@ export default function DbAdminPage() {
     structureColumnsCacheRef.current.set(key, columns);
   }, []);
 
-  const handleRequestInnerTab = useCallback((key: string, next: TableInnerTab) => {
+  const handleRequestInnerTab = useEventCallback((key: string, next: TableInnerTab) => {
     const tab = tabs.find((item) => item.key === key);
     if (!tab || tab.innerTab === next) return;
     const meta = paneMeta[key];
@@ -293,9 +290,9 @@ export default function DbAdminPage() {
       return;
     }
     apply();
-  }, [tabs, paneMeta, patchTab, rememberInnerTab]);
+  });
 
-  const handleSelectTable = (item: TableItem, innerTab?: TableInnerTab) => {
+  const handleSelectTable = useEventCallback((item: TableItem, innerTab?: TableInnerTab) => {
     const key = tableKey(item.schema, item.name);
     const existing = tabs.find((tab) => tab.key === key);
     if (existing && activeKey === key) {
@@ -339,7 +336,7 @@ export default function DbAdminPage() {
       }
     }
     commit();
-  };
+  });
 
   const handleActivateTab = (key: string) => {
     if (key === activeKey) {
@@ -410,7 +407,7 @@ export default function DbAdminPage() {
     setDetailOpen(false);
   }, [activeKey, paneMeta]);
 
-  const handleFkJump = useCallback((
+  const handleFkJump = useEventCallback((
     sourceKey: string,
     fk: ForeignKeyInfo,
     row: Record<string, unknown>,
@@ -438,9 +435,9 @@ export default function DbAdminPage() {
     setActiveKey(result.targetKey);
     setDetailOpen(true);
     recordRecentTable(target);
-  }, [tables, paneMeta, tabs, recordRecentTable]);
+  });
 
-  const handleReturnToSource = useCallback((targetKey: string) => {
+  const handleReturnToSource = useEventCallback((targetKey: string) => {
     const target = tabs.find((tab) => tab.key === targetKey);
     const sourceKey = target?.returnTo;
     if (!sourceKey || !tabs.some((tab) => tab.key === sourceKey)) return;
@@ -449,9 +446,9 @@ export default function DbAdminPage() {
     setDetailOpen(true);
     const source = tabs.find((tab) => tab.key === sourceKey);
     if (source) recordRecentTable(source.item);
-  }, [tabs, recordRecentTable]);
+  });
 
-  const togglePinnedTable = (item: TableItem) => {
+  const togglePinnedTable = useEventCallback((item: TableItem) => {
     const key = tableKey(item.schema, item.name);
     setPinnedTableKeys((prev) => {
       const next = togglePinnedTableKey(prev, key);
@@ -462,7 +459,7 @@ export default function DbAdminPage() {
       }
       return next;
     });
-  };
+  });
 
   // 深链恢复：?table=schema.name 在表清单加载完成后打开表标签
   useEffect(() => {
@@ -517,61 +514,17 @@ export default function DbAdminPage() {
   const truncateTableMutation = useDbAdminTruncateTable();
   const refreshMatviewMutation = useDbAdminRefreshMatview();
 
-  // 拼音词典就绪后重算表过滤，补上已输入关键字的拼音命中
-  const pinyinReady = usePinyinReady();
-  const filteredTables = useMemo(() => {
-    const kw = tableFilter.trim();
-    return tables.filter((t) => {
-      if (kindFilter === 'table' && t.kind !== 'table') return false;
-      if (kindFilter === 'view' && t.kind === 'table') return false;
-      if (!kw) return true;
-      // 表名 / schema.表名子串 + 中文注释拼音（首字母 / 全拼）
-      return textMatches(`${t.schema}.${t.name}`, kw)
-        || textMatches(t.comment ?? '', kw);
-    });
-  // 拼音词典就绪后重算过滤，补上已输入关键字的拼音命中；pinyinReady 仅作为重算信号
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tables, tableFilter, kindFilter, pinyinReady]);
+  const refreshTableDirectory = useEventCallback(() => { void tablesQuery.refetch(); });
 
-  // 最近打开的表（按 key 还原为最新的表信息，已删除的表自动消失）
-  const recentTables = useMemo(() => {
-    if (tables.length === 0) return [];
-    return recentTableKeys
-      .map((key) => tables.find((t) => tableKey(t.schema, t.name) === key))
-      .filter((t): t is TableItem => !!t && !pinnedKeySet.has(tableKey(t.schema, t.name)));
-  }, [recentTableKeys, tables, pinnedKeySet]);
-
-  const pinnedTables = useMemo(() => {
-    if (tables.length === 0) return [];
-    return pinnedTableKeys
-      .map((key) => tables.find((t) => tableKey(t.schema, t.name) === key))
-      .filter((t): t is TableItem => !!t);
-  }, [pinnedTableKeys, tables]);
-
-  const groupedTables = useMemo(() => {
-    const map = new Map<string, TableItem[]>();
-    for (const t of filteredTables) {
-      const arr = map.get(t.schema) ?? [];
-      arr.push(t);
-      map.set(t.schema, arr);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [filteredTables]);
-
-  // Ctrl+P / Cmd+P 快速打开（快捷键由 DbAdminHotkeys 在 db-admin 作用域内注册）
-
-  // ─── 表名右侧快捷操作 ─────────────────────────────────────────────────────
-  const fullName = (t: TableItem) => (t.schema === 'public' ? t.name : `${t.schema}.${t.name}`);
-  const copyToClipboard = (text: string, msg: string) => copyTextWithToast(text, { success: msg, error: '复制失败' });
-  const handleCopyName = (t: TableItem) => copyToClipboard(fullName(t), `已复制 ${fullName(t)}`);
-  const handleCopySelect = (t: TableItem) =>
-    copyToClipboard(`SELECT * FROM ${fullName(t)} LIMIT 50;`, '已复制 SELECT 语句');
-  const handleOpenInConsole = (t: TableItem) => {
+  const handleCopyName = useEventCallback((t: TableItem) => copyToClipboard(fullName(t), `已复制 ${fullName(t)}`));
+  const handleCopySelect = useEventCallback((t: TableItem) =>
+    copyToClipboard(`SELECT * FROM ${fullName(t)} LIMIT 50;`, '已复制 SELECT 语句'));
+  const handleOpenInConsole = useEventCallback((t: TableItem) => {
     openSqlInConsole(`SELECT * FROM ${fullName(t)} LIMIT 50;`);
-  };
+  });
 
   // ─── 表右键上下文菜单操作 ────────────────────────────────────────────────────
-  const handleExportTableCsv = async (t: TableItem) => {
+  const handleExportTableCsv = useEventCallback(async (t: TableItem) => {
     if (!canExport) return;
     try {
       const blob = await request.getBlob(dbAdminTableExportCsvUrl(t.schema, t.name));
@@ -581,9 +534,9 @@ export default function DbAdminPage() {
     } catch (err) {
       Toast.error('导出失败：' + (err instanceof Error ? err.message : String(err)));
     }
-  };
+  });
 
-  const handleExportTableSql = async (t: TableItem, mode: DbAdminSqlExportMode) => {
+  const handleExportTableSql = useEventCallback(async (t: TableItem, mode: DbAdminSqlExportMode) => {
     if (!canExport) return;
     try {
       const blob = await request.getBlob(dbAdminTableExportSqlUrl(t.schema, t.name, mode));
@@ -595,9 +548,9 @@ export default function DbAdminPage() {
     } catch (err) {
       Toast.error('导出失败：' + (err instanceof Error ? err.message : String(err)));
     }
-  };
+  });
 
-  const handleCopyDdl = async (t: TableItem) => {
+  const handleCopyDdl = useEventCallback(async (t: TableItem) => {
     let str: TableStructure;
     try {
       str = await queryClient.fetchQuery({
@@ -611,27 +564,27 @@ export default function DbAdminPage() {
     if (!str) return;
     const ddl = generateCreateTableDdl(t.schema, t.name, str.columns, str.primaryKey);
     await copyToClipboard(ddl, '已复制 CREATE TABLE DDL');
-  };
+  });
 
-  const handleTruncateTable = async (t: TableItem) => {
+  const handleTruncateTable = useEventCallback(async (t: TableItem) => {
     try {
       await truncateTableMutation.mutateAsync({ params: { schema: t.schema, name: t.name } });
       Toast.success(`已截断 ${fullName(t)}`);
       refreshMapRef.current.get(tableKey(t.schema, t.name))?.();
     }
     catch (err) { Toast.error(err instanceof Error ? err.message : '截断失败'); }
-  };
+  });
 
-  const handleRefreshMatview = async (t: TableItem) => {
+  const handleRefreshMatview = useEventCallback(async (t: TableItem) => {
     try {
       await refreshMatviewMutation.mutateAsync({ params: { schema: t.schema, name: t.name } });
       Toast.success(`已刷新 ${fullName(t)}`);
       refreshMapRef.current.get(tableKey(t.schema, t.name))?.();
     }
     catch (err) { Toast.error(err instanceof Error ? err.message : '刷新失败'); }
-  };
+  });
 
-  const renderTableContextMenu = (t: TableItem) => {
+  const renderTableContextMenu = useCallback((t: TableItem) => {
     const isWritable = t.kind === 'table' && !SYSTEM_SCHEMAS.has(t.schema) && !SYSTEM_TABLES.has(`${t.schema}.${t.name}`);
     const isPinned = pinnedKeySet.has(tableKey(t.schema, t.name));
     return (
@@ -701,7 +654,11 @@ export default function DbAdminPage() {
         )}
       </Dropdown.Menu>
     );
-  };
+  }, [
+    canExport, canMaintain, canWrite, pinnedKeySet, handleSelectTable, togglePinnedTable,
+    handleOpenInConsole, handleRefreshMatview, handleExportTableCsv, handleExportTableSql,
+    handleCopyName, handleCopySelect, handleCopyDdl, handleTruncateTable,
+  ]);
 
   // ─── 查询历史 ────────────────────────────────────────────────────────────────
   const applyHistorySql = (text: string) => {
@@ -746,41 +703,6 @@ export default function DbAdminPage() {
     }),
   ];
 
-  const renderTableNavItem = (t: TableItem) => {
-    const key = tableKey(t.schema, t.name);
-    const isActive = selected?.schema === t.schema && selected?.name === t.name;
-    const isPinned = pinnedKeySet.has(key);
-    return (
-      <NavListItem
-        key={key}
-        active={isActive}
-        onClick={() => handleSelectTable(t)}
-        primary={t.name}
-        icon={isPinned ? <Pin size={12} /> : undefined}
-        secondary={tableSecondary(t)}
-        tooltip={`${fullName(t)} · ${tableSecondary(t)}${isPinned ? ' · 已固定' : ''}`}
-        extra={
-          <Dropdown
-            trigger="click"
-            position="bottomLeft"
-            render={renderTableContextMenu(t)}
-            getPopupContainer={() => document.body}
-            clickToHide
-            stopPropagation
-          >
-            <Button
-              size="small"
-              theme="borderless"
-              icon={<MoreHorizontal size={14} />}
-              onClick={(e) => { e.stopPropagation(); }}
-              style={{ padding: '0 2px', minWidth: 24, height: 22 }}
-            />
-          </Dropdown>
-        }
-      />
-    );
-  };
-
   // ─── 主渲染 ──────────────────────────────────────────────────────────────────
   return (
     <HotkeysProvider scope="db-admin">
@@ -815,91 +737,16 @@ export default function DbAdminPage() {
               showDetail={detailOpen && selected !== null}
               onBack={handleBackToList}
               master={(
-                <NavListPanel
-                  title="数据库表"
-                  headerExtra={
-                    <Space spacing={4}>
-                      <Select
-                        size="small"
-                        value={kindFilter}
-                        onChange={(v) => setKindFilter(v as 'all' | 'table' | 'view')}
-                        style={{ width: 96 }}
-                        optionList={[
-                          { label: '全部', value: 'all' },
-                          { label: '表', value: 'table' },
-                          { label: '视图', value: 'view' },
-                        ]}
-                      />
-                      <Tooltip content="刷新">
-                        <Button icon={<RefreshCw size={14} />} onClick={() => void tablesQuery.refetch()} loading={tablesLoading} size="small" theme="borderless" />
-                      </Tooltip>
-                    </Space>
-                  }
-                  search={{
-                    value: tableFilter,
-                    onChange: setTableFilter,
-                    placeholder: '搜索表名 / schema（Ctrl+P 快速打开）',
-                  }}
-                  loading={tablesLoading && tables.length === 0}
-                  emptyText="无匹配的表"
-                  bodyNoPadding
-                  rawBody
-                >
-                  {pinnedTables.length > 0 && !tableFilter.trim() && (
-                    <div style={{ padding: '0 8px 4px' }}>
-                      <div style={{ padding: '8px 8px 2px' }}>
-                        <Space>
-                          <Pin size={13} style={{ color: 'var(--semi-color-text-2)', verticalAlign: -2 }} />
-                          <Text type="tertiary" size="small" strong>固定表</Text>
-                        </Space>
-                      </div>
-                      <List split={false} className="nav-list-panel__list">
-                        {pinnedTables.map((t) => renderTableNavItem(t))}
-                      </List>
-                    </div>
-                  )}
-                  {recentTables.length > 0 && !tableFilter.trim() && (
-                    <div style={{ padding: '0 8px 4px' }}>
-                      <div style={{ padding: '8px 8px 2px' }}>
-                        <Space>
-                          <History size={13} style={{ color: 'var(--semi-color-text-2)', verticalAlign: -2 }} />
-                          <Text type="tertiary" size="small" strong>常用表</Text>
-                        </Space>
-                      </div>
-                      <List split={false} className="nav-list-panel__list">
-                        {recentTables.map((t) => renderTableNavItem(t))}
-                      </List>
-                    </div>
-                  )}
-                  {filteredTables.length > 0 && (
-                    <Collapse
-                      className="db-admin-schema-collapse"
-                      expandIconPosition="left"
-                      defaultActiveKey={groupedTables.map(([s]) => s)}
-                      keepDOM={false}
-                    >
-                      {groupedTables.map(([schema, list]) => (
-                        <Collapse.Panel
-                          key={schema}
-                          itemKey={schema}
-                          header={
-                            <Space>
-                              <Text strong>{schema}</Text>
-                              <Text type="tertiary" size="small">{list.length} 张表</Text>
-                            </Space>
-                          }
-                        >
-                          <List split={false} className="nav-list-panel__list" style={{ padding: '0 8px 8px' }}>
-                            {list.map((t) => renderTableNavItem(t))}
-                          </List>
-                        </Collapse.Panel>
-                      ))}
-                    </Collapse>
-                  )}
-                  {!tablesLoading && filteredTables.length === 0 && tables.length > 0 && (
-                    <Empty title="无匹配的表" style={{ padding: 32 }} />
-                  )}
-                </NavListPanel>
+                <TableDirectory
+                  tables={tables}
+                  loading={tablesLoading}
+                  activeKey={activeKey}
+                  pinnedKeys={pinnedTableKeys}
+                  recentKeys={recentTableKeys}
+                  onRefresh={refreshTableDirectory}
+                  onSelect={handleSelectTable}
+                  renderMenu={renderTableContextMenu}
+                />
               )}
               detail={(
                 tabs.length > 0 ? (
@@ -924,44 +771,27 @@ export default function DbAdminPage() {
                       onActivate={handleActivateTab}
                       onClose={handleCloseTab}
                     />
-                    <div className="db-admin-panes">
-                      {tabs.map((tab) => {
-                        const paneActive = tab.key === activeKey && detailOpen;
-                        const sourceTab = tab.returnTo
-                          ? tabs.find((item) => item.key === tab.returnTo)
-                          : undefined;
-                        return (
-                          <div
-                            key={tab.key}
-                            className={`db-admin-pane${paneActive ? ' db-admin-pane--active' : ''}`}
-                            aria-hidden={!paneActive}
-                          >
-                            <TableWorkspacePane
-                              tab={tab}
-                              active={paneActive}
-                              canQuery={canQuery}
-                              canWrite={canWrite}
-                              canExport={canExport}
-                              isMobile={isMobile}
-                              monacoTheme={monacoTheme}
-                              openSqlInConsole={openSqlInConsole}
-                              onMetaChange={handleTableMetaChange}
-                              registerRefresh={registerRefresh}
-                              onRequestInnerTab={handleRequestInnerTab}
-                              onPatchTab={patchTab}
-                              onPatchBrowse={patchBrowse}
-                              onFkJump={handleFkJump}
-                              returnToLabel={sourceTab ? `${sourceTab.item.schema}.${sourceTab.item.name}` : undefined}
-                              onReturnToSource={() => handleReturnToSource(tab.key)}
-                              onCopyName={handleCopyName}
-                              onCopySelect={handleCopySelect}
-                              onOpenInConsole={handleOpenInConsole}
-                              onStructureLoaded={handleStructureLoaded}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <TableWorkspacePanes
+                      tabs={tabs}
+                      paneKey={detailOpen ? activeKey : null}
+                      canQuery={canQuery}
+                      canWrite={canWrite}
+                      canExport={canExport}
+                      isMobile={isMobile}
+                      monacoTheme={monacoTheme}
+                      openSqlInConsole={openSqlInConsole}
+                      onMetaChange={handleTableMetaChange}
+                      registerRefresh={registerRefresh}
+                      onRequestInnerTab={handleRequestInnerTab}
+                      onPatchTab={patchTab}
+                      onPatchBrowse={patchBrowse}
+                      onFkJump={handleFkJump}
+                      onReturnToSource={handleReturnToSource}
+                      onCopyName={handleCopyName}
+                      onCopySelect={handleCopySelect}
+                      onOpenInConsole={handleOpenInConsole}
+                      onStructureLoaded={handleStructureLoaded}
+                    />
                   </div>
                 ) : (
                   <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

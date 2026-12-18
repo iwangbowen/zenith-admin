@@ -179,6 +179,8 @@ export interface DataGridProps {
   onPendingCountChange?: (counts: { modified: number; added: number; deleted: number; total: number }) => void;
   /** 行高，默认 32 */
   rowHeight?: number;
+  /** 隐藏面板内暂停渲染行、监听滚动与加载更多，保留网格状态。 */
+  suspendRows?: boolean;
   /** 列宽 / 列隐藏持久化 key（localStorage） */
   storageKey?: string;
   /** 状态条左侧插槽（M2 放变更提示） */

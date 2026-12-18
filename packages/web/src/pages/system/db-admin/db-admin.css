@@ -1,6 +1,104 @@
-/* Schema 折叠面板内容区域清零默认 padding，紧凑布局 */
-.db-admin-schema-collapse .semi-collapse-content {
+.db-admin-directory {
+  position: relative;
+  margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+.db-admin-directory__row {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  box-sizing: border-box;
+  padding: 2px 8px;
+}
+
+.db-admin-directory__table {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding-inline-end: 4px;
+  border-radius: var(--semi-border-radius-medium);
+}
+
+.db-admin-directory__table:hover,
+.db-admin-directory__schema:hover {
+  background: var(--semi-color-fill-0);
+}
+
+.db-admin-directory__table--active,
+.db-admin-directory__table--active:hover {
+  background: var(--semi-color-primary-light-default);
+}
+
+.db-admin-directory__table-button,
+.db-admin-directory__schema {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  color: var(--semi-color-text-0);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.db-admin-directory__table-button {
+  align-self: stretch;
+}
+
+.db-admin-directory__table-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.db-admin-directory__table-name,
+.db-admin-directory__secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-admin-directory__table-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.db-admin-directory__secondary,
+.db-admin-directory__section {
+  color: var(--semi-color-text-2);
+  font-size: 12px;
+}
+
+.db-admin-directory__menu,
+.db-admin-directory__pin,
+.db-admin-directory__schema-icon {
+  flex: none;
+}
+
+.db-admin-directory__pin {
+  color: var(--semi-color-primary);
+}
+
+.db-admin-directory__schema[aria-expanded="true"] > .db-admin-directory__schema-icon {
+  transform: rotate(90deg);
+}
+
+.db-admin-directory__section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+  font-weight: 600;
 }
 
 .db-admin-rows-pagination {
@@ -25,6 +123,21 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+.db-admin-panes__viewport,
+.db-admin-panes__loading {
+  position: absolute;
+  inset: 0;
+}
+
+.db-admin-panes__viewport[inert] {
+  opacity: 0;
+}
+
+.db-admin-panes__loading {
+  display: grid;
+  place-items: center;
 }
 
 .db-admin-pane {

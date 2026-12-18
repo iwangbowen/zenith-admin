@@ -1,5 +1,5 @@
 import { Children, Fragment } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Button, Checkbox, Dropdown, Input, List, Spin, Tooltip } from '@douyinfe/semi-ui';
 import { MoreHorizontal, Search } from 'lucide-react';
 import './NavListPanel.css';
@@ -36,6 +36,8 @@ export interface NavListPanelProps<T = unknown> {
   style?: CSSProperties;
   /** 是否去掉 body 的 padding（用于 Collapse 分组等场景） */
   bodyNoPadding?: boolean;
+  /** rawBody 模式下的滚动容器，可接入虚拟列表。 */
+  bodyRef?: Ref<HTMLDivElement>;
   /**
    * 原样渲染 children，不套内置的 Semi `<List>` 容器（用于分组 Collapse 等自定义布局，
    * 由调用方自行组合 `<List>` 与空状态）。默认 false：会把扁平 children 包进 `<List>`。
@@ -55,6 +57,7 @@ export function NavListPanel<T = unknown>({
   children,
   style,
   bodyNoPadding,
+  bodyRef,
   rawBody,
 }: Readonly<NavListPanelProps<T>>) {
   const usingDataSource = dataSource !== undefined;
@@ -100,7 +103,7 @@ export function NavListPanel<T = unknown>({
           {searchInput !== null && (
             <div className="nav-list-panel__search">{searchInput}</div>
           )}
-          <div className={`nav-list-panel__body${bodyNoPadding ? ' nav-list-panel__body--no-padding' : ''}`}>
+          <div ref={bodyRef} className={`nav-list-panel__body${bodyNoPadding ? ' nav-list-panel__body--no-padding' : ''}`}>
             {loading && (
               <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
                 <Spin />

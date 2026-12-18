@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Button,
   Pagination,
@@ -66,14 +67,14 @@ export interface TableWorkspacePaneProps {
   onPatchBrowse: (key: string, patch: Partial<TableBrowseState>) => void;
   onFkJump: (sourceKey: string, fk: ForeignKeyInfo, row: Record<string, unknown>) => void;
   returnToLabel?: string;
-  onReturnToSource: () => void;
+  onReturnToSource: (key: string) => void;
   onCopyName: (t: TableItem) => void;
   onCopySelect: (t: TableItem) => void;
   onOpenInConsole: (t: TableItem) => void;
   onStructureLoaded: (key: string, columns: string[]) => void;
 }
 
-export function TableWorkspacePane({
+export const TableWorkspacePane = memo(function TableWorkspacePane({
   tab,
   active,
   canQuery,
@@ -257,7 +258,7 @@ export function TableWorkspacePane({
         </Title>
         <Space spacing={4} style={{ flexShrink: 0 }}>
           {returnToLabel && (
-            <Button size="small" theme="borderless" icon={<ArrowLeft size={14} />} onClick={onReturnToSource}>
+            <Button size="small" theme="borderless" icon={<ArrowLeft size={14} />} onClick={() => onReturnToSource(key)}>
               返回 {returnToLabel}
             </Button>
           )}
@@ -347,6 +348,7 @@ export function TableWorkspacePane({
             )}
             <div style={{ flex: 1, minHeight: 0 }}>
               <DataGrid
+                suspendRows={!active}
                 ref={gridRef}
                 columns={gridColumns}
                 rows={rowsData.rows}
@@ -569,4 +571,4 @@ export function TableWorkspacePane({
       />
     </div>
   );
-}
+});
