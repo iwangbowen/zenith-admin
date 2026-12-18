@@ -8,6 +8,7 @@ import { textMatches } from '@/utils/pinyin';
 import { Search, Clock, Hash, X, Command } from 'lucide-react';
 import { renderLucideIcon } from '@/utils/icons';
 import { useIsMobile } from '@/hooks/useMediaQuery';
+import { useHotkeyLabel } from '@/hooks/useHotkeyLabel';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { useGlobalSearch } from '@/hooks/queries/global-search';
 import type { GlobalSearchResult, GlobalSearchType } from '@zenith/shared/platform';
@@ -42,6 +43,7 @@ const SEARCH_FILTERS: Array<{ value: 'all' | GlobalSearchType; label: string }> 
   { value: 'all', label: '全部' },
   ...GLOBAL_SEARCH_TYPE_OPTIONS,
 ];
+const FOOTER_KEY_STYLE = { fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' } as const;
 function getMenuIcon(item: FlatMenuItem, isRecent: boolean) {
   if (item.icon) {
     const icon = renderLucideIcon(item.icon, 13);
@@ -68,6 +70,7 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
   const remoteSearch = useGlobalSearch(query, open, selectedType === 'all' ? undefined : [selectedType]);
   const appHotkeyList = useAppHotkeyList();
   const formatForDisplay = useFormatForDisplay();
+  const toggleKey = useHotkeyLabel('palette.toggle');
 
   const menuResults = useMemo(() => {
     if (!query.trim()) return [];
@@ -303,7 +306,14 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
           {!isShowingRecent && remoteSearch.data?.partial && displayItems.length > 0 && <div style={{ padding: '8px 16px', color: 'var(--semi-color-text-2)', fontSize: 11 }}>部分业务数据暂时不可用：{remoteSearch.data.failedTypes.map((type) => GLOBAL_SEARCH_TYPE_LABELS[type]).join('、')}</div>}
         </div>
 
-        {!isMobile && <div className="cmd-palette-footer" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 16px', borderTop: '1px solid var(--semi-color-border)', fontSize: 11, color: 'var(--semi-color-text-2)' }}><span><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>↑↓</kbd> 导航</span><span><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>↵</kbd> 跳转</span><span><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>ESC</kbd> 关闭</span><span style={{ marginLeft: 'auto' }}><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>Ctrl K</kbd> 快速打开</span></div>}
+        {!isMobile && (
+          <div className="cmd-palette-footer" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 16px', borderTop: '1px solid var(--semi-color-border)', fontSize: 11, color: 'var(--semi-color-text-2)' }}>
+            <span><kbd style={FOOTER_KEY_STYLE}>↑↓</kbd> 导航</span>
+            <span><kbd style={FOOTER_KEY_STYLE}>↵</kbd> 跳转</span>
+            <span><kbd style={FOOTER_KEY_STYLE}>ESC</kbd> 关闭</span>
+            {toggleKey && <span style={{ marginLeft: 'auto' }}><kbd style={FOOTER_KEY_STYLE}>{toggleKey}</kbd> 打开 / 关闭</span>}
+          </div>
+        )}
       </div>
     </Modal>
     </ExclusiveHotkeyScope>

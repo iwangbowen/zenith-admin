@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAppHotkeyList, useCustomHotkeys, useFormatForDisplay } from '@tanstack/react-hotkeys';
 import { Button, Divider, Input, Switch, Tag } from '@douyinfe/semi-ui';
 import { Keyboard, RotateCcw, Search } from 'lucide-react';
+import { preferenceDefinitionMap } from '@zenith/shared/preferences';
 import { AppModal } from '@/components/AppModal';
 import { HotkeyRecorderButton, HotkeyResetButton } from '@/components/hotkeys/HotkeyBindingControls';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -13,6 +14,8 @@ interface CheatSheetItem {
   readonly customized?: boolean;
   readonly static?: boolean;
 }
+
+const characterShortcuts = preferenceDefinitionMap.enableCharacterShortcuts;
 
 // 快捷键说明 Modal：键盘快捷键来自应用注册表，可搜索并直接录制 / 重置；静态条目只补充鼠标 / 输入框交互
 export function ShortcutsModal({
@@ -98,11 +101,12 @@ export function ShortcutsModal({
       {canEditPreference('enableCharacterShortcuts') && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '0 0 10px', marginBottom: 8, borderBottom: '1px solid var(--semi-color-border)' }}>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ color: 'var(--semi-color-text-1)', fontSize: 12 }}>启用单键快捷键</span>
-            <span style={{ color: 'var(--semi-color-text-2)', fontSize: 11 }}>关闭后空格等单键快捷键暂停，不影响 Ctrl / Alt / ⌘ 组合键</span>
+            <span style={{ color: 'var(--semi-color-text-1)', fontSize: 12 }}>{characterShortcuts.label}</span>
+            <span style={{ color: 'var(--semi-color-text-2)', fontSize: 11 }}>{characterShortcuts.description}</span>
           </span>
           <Switch
             size="small"
+            aria-label={characterShortcuts.label}
             checked={preferences.enableCharacterShortcuts ?? true}
             onChange={(value) => setPreferences({ enableCharacterShortcuts: value })}
           />
