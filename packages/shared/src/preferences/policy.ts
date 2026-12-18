@@ -1,5 +1,6 @@
 import { preferenceDefinitionMap, preferenceDefinitions, preferencePaths } from './definitions';
 import {
+  customHotkeyOverridesSchema,
   defaultPreferences,
   preferenceOverridesSchema,
   preferenceValuesSchema,
@@ -153,6 +154,9 @@ export function sanitizePreferenceOverrides(raw: unknown): PreferenceOverrides |
     const parsed = schema.safeParse(value);
     if (parsed.success) result = setPreferenceValue(result, path as PersonalPreferencePath, parsed.data);
   }
+  const rawOverrides = raw as Record<string, unknown>;
+  const parsedHotkeys = customHotkeyOverridesSchema.safeParse(rawOverrides.customHotkeys);
+  if (parsedHotkeys.success) result = { ...result, customHotkeys: parsedHotkeys.data };
   return Object.keys(result).length ? preferenceOverridesSchema.parse(result) : null;
 }
 

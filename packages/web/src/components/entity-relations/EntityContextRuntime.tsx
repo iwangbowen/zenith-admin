@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, SideSheet, Space, Tabs, TabPane } from '@douyinfe/semi-ui';
+import { Button, Space, Tabs, TabPane } from '@douyinfe/semi-ui';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import { ArrowLeft } from 'lucide-react';
 import { ENTITY_REGISTRY, type CanonicalEntityRef, type CanonicalEntityType } from '@zenith/shared/platform/entity-catalog';
 import { useEntityAccessKey } from '@/hooks/queries/entity-relations';
@@ -100,7 +101,7 @@ export function EntityContextSheet({ entityRef, onClose, sourceUrl }: {
   });
   const current = history[history.length - 1];
   const views = useRef(new Map<string, EntityRelationViewSnapshot>());
-  return <SideSheet title={<Space>
+  return <AppSideSheet title={<Space>
     {history.length > 1 && <Button size="small" theme="borderless" aria-label="返回上一个关联对象" icon={<ArrowLeft size={16} />} onClick={() => setHistory((refs) => refs.slice(0, -1))} />}
     {entityTypeLabel(current.type)} · 关联信息
   </Space>} visible onCancel={onClose} width={680} closeOnEsc>
@@ -112,5 +113,5 @@ export function EntityContextSheet({ entityRef, onClose, sourceUrl }: {
     } }}>
       <EntityContextView entityType={current.type} entityKey={current.key} showAnchor />
     </EntitySheetContext.Provider>
-  </SideSheet>;
+  </AppSideSheet>;
 }

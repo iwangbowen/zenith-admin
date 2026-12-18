@@ -1,4 +1,6 @@
 import { Modal } from '@douyinfe/semi-ui';
+import { createElement } from 'react';
+import { ExclusiveHotkeyScope } from '@/components/ExclusiveHotkeyScope';
 import type { ModalReactProps } from '@douyinfe/semi-ui/lib/es/modal';
 
 /**
@@ -18,6 +20,8 @@ import type { ModalReactProps } from '@douyinfe/semi-ui/lib/es/modal';
 export function confirmDanger(options: ModalReactProps) {
   return Modal.confirm({
     ...options,
+    // 确认框可见期间独占键盘作用域，避免背景 Mod+S / Mod+Z 等快捷键穿透
+    content: createElement(ExclusiveHotkeyScope, null, options.content ?? null),
     // 允许调用点覆盖（如需要 theme='light' 的弱化样式）
     okButtonProps: { type: 'danger', theme: 'solid', ...options.okButtonProps },
   });

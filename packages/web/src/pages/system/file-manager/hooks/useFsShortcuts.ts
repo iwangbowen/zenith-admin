@@ -10,7 +10,7 @@ import { Toast } from '@douyinfe/semi-ui';
 import { confirmDelete } from '@/utils/confirm';
 import type { ClipOp, FmDialogState, FsEntry } from '../types';
 
-interface ShortcutContext {
+export interface ShortcutContext {
   selectedPaths: Set<string>;
   filteredEntries: FsEntry[];
   clipboard: { paths: string[]; op: ClipOp } | null;
@@ -18,7 +18,7 @@ interface ShortcutContext {
   currentPath: string;
 }
 
-interface ShortcutHandlers {
+export interface ShortcutHandlers {
   setSelectedPaths: (paths: Set<string>) => void;
   setClipboard: (clip: { paths: string[]; op: ClipOp } | null) => void;
   setDialog: (dialog: FmDialogState) => void;

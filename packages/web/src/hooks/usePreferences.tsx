@@ -1,5 +1,5 @@
 import { useContext, createContext } from 'react';
-import type { PreferenceOverrides, PreferencePath, PreferencePolicy, UserPreferences } from '@zenith/shared/preferences';
+import type { CustomHotkeyOverrides, PreferenceOverrides, PreferencePath, PreferencePolicy, UserPreferences } from '@zenith/shared/preferences';
 export {
   defaultPreferences, LOADING_STYLES, LOADING_STYLE_OPTIONS, isLoadingStyle, TAB_STYLE_OPTIONS,
   UI_SCALES, UI_SCALE_OPTIONS, FONT_FAMILIES, FONT_FAMILY_OPTIONS, TIME_DISPLAYS, WEEK_STARTS,
@@ -24,6 +24,10 @@ export interface PreferencesContextValue {
   preferences: UserPreferences;
   overrides: PreferenceOverrides;
   policy: PreferencePolicy;
+  /** 用户自定义快捷键覆盖（appHotkeys id → 录制后的组合键或 null）。 */
+  customHotkeys: CustomHotkeyOverrides;
+  setCustomHotkeys: (next: CustomHotkeyOverrides) => void;
+  canEditHotkeys: boolean;
   setPreferences: (partial: PreferenceOverrides) => PreferenceChangeResult;
   resetPreferences: () => void;
   resetPreference: (path: PreferencePath | readonly PreferencePath[]) => void;

@@ -19,6 +19,7 @@ import { confirmDelete } from '@/utils/confirm';
 import { CursorContextDropdown } from '@/components/CursorContextDropdown';
 import { SignatureModeContext } from './form-renderer/contexts';
 import FormDesignerHotkeys from './FormDesignerHotkeys';
+import { useHotkeyAria, useHotkeyLabel } from '@/hooks/useHotkeyLabel';
 
 interface FormDesignerProps {
   fields: WorkflowFormField[];
@@ -265,6 +266,10 @@ const canToggleRequired = (t: WorkflowFormFieldType): boolean => !REQUIRED_EXCLU
 
 export default function FormDesigner({ fields, onChange, settings, onSettingsChange, showToolbar = true, onHistoryChange, onRenameKey, baselineKey, signatureMode = 'workflow' }: Readonly<FormDesignerProps>) {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const undoKey = useHotkeyLabel('formDesigner.undo');
+  const redoKey = useHotkeyLabel('formDesigner.redo');
+  const undoAria = useHotkeyAria('formDesigner.undo');
+  const redoAria = useHotkeyAria('formDesigner.redo');
   // 主选中（配置面板/键盘导航目标）：最后一次选中的字段
   const selectedKey = selectedKeys.length > 0 ? selectedKeys[selectedKeys.length - 1] : null;
   const selectOnly = useCallback((key: string | null) => setSelectedKeys(key ? [key] : []), []);
@@ -696,7 +701,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
       {/* 顶部工具栏：撤销 / 重做（由外部工具栏接管时隐藏） */}
       {showToolbar && (
         <div className="fd-form-designer__toolbar">
-          <Tooltip content="撤销 (Ctrl+Z)">
+          <Tooltip content={`撤销 (${undoKey})`}>
             <Button
               size="small"
               theme="borderless"
@@ -705,9 +710,10 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
               disabled={!canUndo}
               onClick={undo}
               aria-label="撤销"
+              aria-keyshortcuts={undoAria}
             />
           </Tooltip>
-          <Tooltip content="重做 (Ctrl+Shift+Z)">
+          <Tooltip content={`重做 (${redoKey})`}>
             <Button
               size="small"
               theme="borderless"
@@ -716,6 +722,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
               disabled={!canRedo}
               onClick={redo}
               aria-label="重做"
+              aria-keyshortcuts={redoAria}
             />
           </Tooltip>
           <Dropdown
@@ -738,7 +745,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
           >
             <Button size="small" theme="borderless" type="tertiary" icon={<History size={15} />} aria-label="历史记录" />
           </Dropdown>
-          <span className="fd-form-designer__toolbar-hint">点击或拖拽左侧控件添加字段 · Ctrl+Z 撤销 / Ctrl+Shift+Z 重做</span>
+          <span className="fd-form-designer__toolbar-hint">点击或拖拽左侧控件添加字段 · {undoKey} 撤销 / {redoKey} 重做</span>
         </div>
       )}
 

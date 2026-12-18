@@ -67,6 +67,7 @@ const metadata: Record<PreferencePath, Entry> = {
   refetchOnFocus: { label: '切回窗口自动刷新', group: 'general', description: '仅控制业务数据；系统策略更新始终同步。' },
   showProgressBar: { label: '页面加载进度条', group: 'general' },
   enableShortcuts: { label: '启用全局快捷键', group: 'general' },
+  enableCharacterShortcuts: { label: '启用单键快捷键', group: 'general', description: '允许不包含 Ctrl / Alt / ⌘ 的单键快捷键（如空格播放/暂停）；关闭后空格等单键快捷键暂停，组合键快捷键不受影响。' },
   syncPageStateToUrl: { label: '页面状态同步到地址栏', group: 'general' },
   confirmLogout: { label: '退出登录前确认', group: 'general' },
   modalClickMaskToClose: { label: '点击遮罩关闭弹窗', group: 'general' },

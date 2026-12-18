@@ -1,6 +1,6 @@
 {
   "$comment": "Bundle 基线（历史最优值，只降不升；由 scripts/bundle-baseline.mjs --write 逐项取较小值生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。",
-  "generatedAt": "2026-12-18T02:55:51.710Z",
+  "generatedAt": "2026-12-18T04:40:07.470Z",
   "dist": "packages/web/dist",
   "metrics": {
     "totals": {
@@ -50,35 +50,35 @@
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxGzKB",
-      "value": 1010,
+      "value": 1016,
       "owner": "@frontend",
-      "reason": "同上：Phase3 WS 可靠投递客户端与 v3.86.0 TanStack Hotkeys 引入使认证首屏实测 1004.6KB gz",
+      "reason": "Phase3 WS 可靠投递客户端与 v3.86.0 TanStack Hotkeys 统一快捷键层后，快捷提示、命令面板动作与修改偏好等界面代码使认证首屏实测 1013.2KB gz",
       "expires": "2027-12-31",
       "tracking": "② Phase3 WS reliable client / v3.86.0 TanStack Hotkeys 引入"
     },
     {
       "metric": "index.html.routes.AdminLayout.maxFiles",
-      "value": 38,
+      "value": 44,
       "owner": "@frontend",
-      "reason": "v3.86.0 引入 @tanstack/react-hotkeys 后 AdminLayout 路由静态闭包新增 1 个共享 chunk 文件（实测 38 个文件），放宽文件数基线",
+      "reason": "v3.86.0 TanStack Hotkeys 统一快捷键层与后续浮层独占 scope / 快捷提示 / 改键界面拆分 chunk 后 AdminLayout 路由静态闭包实测 44 个文件",
       "expires": "2027-12-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxFiles",
-      "value": 50,
+      "value": 56,
       "owner": "@frontend",
-      "reason": "同上：v3.86.0 引入 @tanstack/react-hotkeys 后认证首屏静态闭包新增 1 个共享 chunk 文件（实测 50 个文件）",
+      "reason": "同上：v3.86.0 快捷键体系增强（浮层独占 scope、快捷提示、改键）后认证首屏静态闭包实测 56 个文件",
       "expires": "2027-12-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     },
     {
       "metric": "index.html.routes.AdminLayout.maxGzKB",
-      "value": 667.6,
+      "value": 674,
       "owner": "@frontend",
-      "reason": "报表中心整改 +0.1KB 后叠加知识中心整改：前端门控收敛、分页与错误态、@提及等新增使 AdminLayout 路由再 +0.3KB gz，待后续拆分偿还",
-      "expires": "2027-01-12",
-      "tracking": "知识中心测试整改 v3.81.0"
+      "reason": "v3.86.0 快捷键体系增强（浮层独占 scope、快捷提示、修改快捷键界面）后 AdminLayout 路由实测 671KB gz，叠加原有历史整改余量，待后续拆分偿还",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     },
     {
       "metric": "index.html.routes.DashboardPage.maxGzKB",
@@ -87,6 +87,62 @@
       "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz；知识中心整改：共享 tree 环兜底与 wiki 校验变更使该路由再 +0.3KB gz（两次 CI 实测 617.2，留 0.3KB 抖动余量），待后续拆分偿还",
       "expires": "2027-01-12",
       "tracking": "知识中心测试整改 v3.81.0"
+    },
+    {
+      "metric": "index.html.routes.DashboardPage.maxFiles",
+      "value": 17,
+      "owner": "@frontend",
+      "reason": "v3.86.0 快捷键体系增强后 DashboardPage 路由静态闭包实测 17 个文件（+1 共享 chunk）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "index.html.maxTotalJsChunks",
+      "value": 888,
+      "owner": "@frontend",
+      "reason": "v3.86.0 快捷键体系增强后 index 入口静态闭包按需 chunk 总数实测 888（预算上限 915）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "totals.maxJsChunks",
+      "value": 1110,
+      "owner": "@frontend",
+      "reason": "v3.86.0 快捷键体系增强与共享偏好契约字段后全入口 JS chunk 总数实测 1110（预算上限 1160）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "member.html.maxCriticalGzKB",
+      "value": 267,
+      "owner": "@frontend",
+      "reason": "v3.86.0 偏好契约与共享层小幅增长使 member 关键路径实测 266.6KB gz（预算上限 280）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "member.html.maxTotalJsChunks",
+      "value": 61,
+      "owner": "@frontend",
+      "reason": "v3.86.0 共享代码拆分使 member 入口全部 JS chunk 数实测 61（预算上限 75）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "approval.html.maxCriticalGzKB",
+      "value": 218,
+      "owner": "@frontend",
+      "reason": "v3.86.0 共享层小幅增长使 approval 关键路径实测 217KB gz（预算上限 225）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "approval.html.maxTotalJsChunks",
+      "value": 161,
+      "owner": "@frontend",
+      "reason": "v3.86.0 共享代码拆分使 approval 入口全部 JS chunk 数实测 161（预算上限 190）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     }
   ],
   "history": [
@@ -96,6 +152,10 @@
     },
     {
       "at": "2026-12-18T02:55:51.710Z",
+      "note": "baseline --write"
+    },
+    {
+      "at": "2026-12-18T04:40:07.470Z",
       "note": "baseline --write"
     }
   ]

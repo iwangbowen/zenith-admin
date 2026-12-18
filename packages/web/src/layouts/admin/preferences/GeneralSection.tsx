@@ -2,6 +2,7 @@ import { Button, Radio, RadioGroup, Select, Switch, Tooltip } from '@douyinfe/se
 import { Info } from 'lucide-react';
 import type { TimeDisplay, UserPreferences, WeekStart } from '@/hooks/usePreferences';
 import { PreferenceControl, PreferenceSection } from '@/components/settings/SettingRow';
+import { useHotkeyLabel } from '@/hooks/useHotkeyLabel';
 import { preferenceDefinitionMap, type MultiSelectLayout } from '@zenith/shared/preferences';
 import type { PrefsSectionBaseProps } from './shared';
 
@@ -23,6 +24,10 @@ export function PrefsGeneralSection({
   clearLockPassword: () => void;
   openLockPasswordModal: (mode: 'set' | 'change') => void;
 }>) {
+  const lockScreenKey = useHotkeyLabel('layout.lockScreen');
+  const toggleSidebarKey = useHotkeyLabel('layout.toggleSidebar');
+  const contentFullscreenKey = useHotkeyLabel('layout.toggleContentFullscreen');
+  const paletteKey = useHotkeyLabel('palette.toggle');
   return (
     <PreferenceSection title={prefSection('通用')}>
 
@@ -127,7 +132,7 @@ export function PrefsGeneralSection({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           启用全局快捷键
-          <Tooltip content="Alt+L 锁屏、Alt+S 收起/展开侧边栏、Alt+C 内容全屏、Ctrl+K 搜索菜单；关闭后这些组合键不再生效" position="right">
+          <Tooltip content={`${lockScreenKey} 锁屏、${toggleSidebarKey} 收起/展开侧边栏、${contentFullscreenKey} 内容全屏、${paletteKey} 搜索菜单；关闭后这些组合键不再生效`} position="right">
             <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
           </Tooltip>
         </span>
@@ -228,7 +233,7 @@ export function PrefsGeneralSection({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           开启屏幕锁
-          <Tooltip content="开启后可通过 Alt+L 快捷键或用户菜单锁定屏幕，解锁需输入密码" position="right">
+          <Tooltip content={`开启后可通过 ${lockScreenKey} 快捷键或用户菜单锁定屏幕，解锁需输入密码`} position="right">
             <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
           </Tooltip>
         </span>

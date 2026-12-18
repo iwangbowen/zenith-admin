@@ -10,6 +10,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Button, ImagePreview, Spin, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { UploadQueuePanel } from '@/components/UploadQueuePanel';
 import { FolderOpen, Home, PanelLeft, UploadCloud } from 'lucide-react';
@@ -25,7 +26,8 @@ import { useFsSelection } from './hooks/useFsSelection';
 import { useFsUpload } from './hooks/useFsUpload';
 import { useFsPreview } from './hooks/useFsPreview';
 import { useFsDownload } from './hooks/useFsDownload';
-import { useFsShortcuts } from './hooks/useFsShortcuts';
+import type { ShortcutContext, ShortcutHandlers } from './hooks/useFsShortcuts';
+import FsShortcutsMount from './components/FsShortcutsMount';
 import { useBookmarks } from './hooks/useBookmarks';
 import { FmToolbarActions, FmToolbarNav } from './components/FmToolbar';
 import FmSidebar from './components/FmSidebar';
@@ -199,26 +201,24 @@ function LocalFileManagerPage() {
   const anyOverlayOpen = !!(dialog || folderPicker || propsEntry || preview.preview || preview.previewVisible
     || ctxEntry || searchTerm || editorEntry || selection.conflictAsk || nav.pathEditing);
 
-  useFsShortcuts(
-    {
-      selectedPaths: selection.selectedPaths,
-      filteredEntries,
-      clipboard: selection.clipboard,
-      anyOverlayOpen,
-      currentPath,
-    },
-    {
-      setSelectedPaths: selection.setSelectedPaths,
-      setClipboard: selection.setClipboard,
-      setDialog,
-      handlePaste,
-      handleDelete,
-      handlePreview: preview.handlePreview,
-      navigateTo: nav.navigateTo,
-      goUp: nav.goUp,
-      startPathEdit: nav.startPathEdit,
-    },
-  );
+  const fsShortcutContext: ShortcutContext = {
+    selectedPaths: selection.selectedPaths,
+    filteredEntries,
+    clipboard: selection.clipboard,
+    anyOverlayOpen,
+    currentPath,
+  };
+  const fsShortcutHandlers: ShortcutHandlers = {
+    setSelectedPaths: selection.setSelectedPaths,
+    setClipboard: selection.setClipboard,
+    setDialog,
+    handlePaste,
+    handleDelete,
+    handlePreview: preview.handlePreview,
+    navigateTo: nav.navigateTo,
+    goUp: nav.goUp,
+    startPathEdit: nav.startPathEdit,
+  };
 
   // ── 内容区高度（用于 Table 虚拟滚动） ─────────────────────────────────────
   const contentRef = useRef<HTMLDivElement>(null);
@@ -284,6 +284,8 @@ function LocalFileManagerPage() {
 
   // ── 渲染 ──────────────────────────────────────────────────────────────────
   return (
+    <HotkeysProvider scope="file-manager">
+      <FsShortcutsMount ctx={fsShortcutContext} handlers={fsShortcutHandlers} />
     <MasterDetailLayout
       defaultSize={220}
       minSize={160}
@@ -513,6 +515,7 @@ function LocalFileManagerPage() {
         </>
       }
     />
+    </HotkeysProvider>
   );
 }
 

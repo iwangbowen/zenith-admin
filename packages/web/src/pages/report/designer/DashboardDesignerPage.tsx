@@ -11,6 +11,8 @@ import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import '../report-grid.css';
 import '../report-screen.css';
+import { useHotkeyAria, useHotkeyLabel } from '@/hooks/useHotkeyLabel';
+import { HotkeyKbd } from '@/components/hotkeys/HotkeyKbd';
 import { usePermission } from '@/hooks/usePermission';
 import { WidgetRenderer } from '../widgets/WidgetRenderer';
 import { WIDGET_TYPES, type WidgetTypeMeta } from '../widgets/widget-meta';
@@ -28,7 +30,6 @@ import {
   useSaveReportDashboardDesign,
 } from '@/hooks/queries/report-designer';
 import type { ReportWidget, ReportWidgetType, ReportGridItem, ReportCanvasItem, ReportWidgetOptions, ReportFilter, ReportDashboardConfig, ReportScreenConfig, ReportCarouselConfig, ReportDataResult } from '@zenith/shared/report';
-
 const COLS = 12;
 const ROW_HEIGHT = 40;
 const DEFAULT_SCREEN: ReportScreenConfig = { width: 1920, height: 1080, scaleMode: 'fit', background: '#0a1330' };
@@ -107,6 +108,8 @@ export default function DashboardDesignerPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const canSave = hasPermission('report:dashboard:update');
+  const saveKey = useHotkeyLabel('dashboardDesigner.save');
+  const saveAria = useHotkeyAria('dashboardDesigner.save');
 
   const [name, setName] = useState('');
   const [status, setStatus] = useState<'enabled' | 'disabled'>('enabled');
@@ -440,7 +443,7 @@ export default function DashboardDesignerPage() {
           )}
         <div style={{ flex: 1 }} />
         <Button icon={<Eye size={16} />} onClick={() => confirmNavigate(`/report/dashboards/${dashboardId}/view?mode=draft`)}>预览</Button>
-        <Button type="primary" icon={<Save size={16} />} loading={saveMutation.isPending} disabled={!canSave} onClick={() => void handleSave()}>保存</Button>
+        <Button type="primary" icon={<Save size={16} />} loading={saveMutation.isPending} disabled={!canSave} onClick={() => void handleSave()} aria-keyshortcuts={saveAria} title={saveKey ? `保存 (${saveKey})` : '保存'}>保存<HotkeyKbd id="dashboardDesigner.save" mode="hint" /></Button>
       </div>
 
       <div className="report-designer__main">

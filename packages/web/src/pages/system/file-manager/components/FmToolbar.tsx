@@ -6,6 +6,7 @@ import {
   LayoutGrid, List as ListIcon, PencilLine, RotateCcw, Scissors, Search, Star, Trash2, Upload as UploadIcon,
 } from 'lucide-react';
 import type { ClipOp, ViewMode } from '../types';
+import { useHotkeyLabel } from '@/hooks/useHotkeyLabel';
 
 interface FmToolbarActionsProps {
   readonly keyword: string;
@@ -163,6 +164,7 @@ export function FmToolbarNav({
   canBack, canForward, onBack, onForward, pathEditing, pathDraft, onPathDraftChange,
   onPathEditingChange, onStartPathEdit, currentPath, breadcrumbs, onNavigate,
 }: Readonly<FmToolbarNavProps>) {
+  const pathEditKey = useHotkeyLabel('fileManager.pathEdit');
   return (
     <div className="fm-toolbar__nav">
       <Tooltip content="后退">
@@ -200,7 +202,7 @@ export function FmToolbarNav({
               </Breadcrumb.Item>
             ))}
           </Breadcrumb>
-          <Tooltip content="编辑路径（Ctrl+L）">
+          <Tooltip content={`编辑路径（${pathEditKey}）`}>
             <Button
               size="small"
               theme="borderless"

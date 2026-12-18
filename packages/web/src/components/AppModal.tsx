@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Modal } from '@douyinfe/semi-ui';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import type { ModalReactProps } from '@douyinfe/semi-ui/lib/es/modal';
 import { Maximize, Minimize, X } from 'lucide-react';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
@@ -44,6 +45,7 @@ export function AppModal({
   const [internalFullscreen, setInternalFullscreen] = useState(false);
   const previousVisibleRef = useRef(false);
   const viewportSnapshotRef = useRef<{ container: HTMLElement; scrollTop: number } | null>(null);
+  const scopeId = useId();
 
   useEffect(() => {
     if (restoreViewport && visible && !previousVisibleRef.current) {
@@ -109,19 +111,21 @@ export function AppModal({
   );
 
   return (
-    <Modal
-      closeOnEsc
-      header={header}
-      closable={false}
-      fullScreen={fullscreen}
-      maskClosable={maskClosable}
-      onCancel={onCancel}
-      afterClose={handleAfterClose}
-      visible={visible}
-      {...rest}
-    >
-      {children}
-    </Modal>
+    <HotkeysProvider scope={`app-modal:${scopeId}`} exclusive enabled={Boolean(visible)}>
+      <Modal
+        closeOnEsc
+        header={header}
+        closable={false}
+        fullScreen={fullscreen}
+        maskClosable={maskClosable}
+        onCancel={onCancel}
+        afterClose={handleAfterClose}
+        visible={visible}
+        {...rest}
+      >
+        {children}
+      </Modal>
+    </HotkeysProvider>
   );
 }
 

@@ -19,9 +19,12 @@ import {
 } from './index';
 
 describe('偏好策略与个人覆盖', () => {
-  it('保留全部现有默认值，106 项策略排除个人收藏', () => {
+  it('保留全部现有默认值，107 项策略排除个人收藏', () => {
     const policy = preferencePolicySchema.parse({});
-    expect(preferenceDefinitions).toHaveLength(106);
+    expect(preferenceDefinitions).toHaveLength(107);
+    expect(defaultPreferences.enableCharacterShortcuts).toBe(true);
+    expect(policy.defaults.enableCharacterShortcuts).toBe(true);
+    expect(policy.allowUserOverride.enableCharacterShortcuts).toBe(true);
     expect(policy.defaults.multiSelectLayout).toBe('single-line');
     expect(policy.allowUserOverride.multiSelectLayout).toBe(true);
     expect(defaultPreferences.userDisplayMode).toBe('avatar');
@@ -40,6 +43,15 @@ describe('偏好策略与个人覆盖', () => {
     expect(defaultPreferences.terminal.copyOnSelect).toBe(true);
     expect('favorites' in policy.defaults.terminal).toBe(false);
     expect(preferenceDefinitions.every(({ path }) => canOverridePreference(path, policy))).toBe(true);
+  });
+
+  it('自定义快捷键覆盖可通过校验并随偏好导入导出', () => {
+    const parsed = sanitizePreferenceOverrides({ keepTabs: false, customHotkeys: { 'layout.toggleSidebar': 'Mod+B', 'dashboardDesigner.save': null } });
+    expect(parsed).toMatchObject({
+      keepTabs: false,
+      customHotkeys: { 'layout.toggleSidebar': 'Mod+B', 'dashboardDesigner.save': null },
+    });
+    expect(sanitizePreferenceOverrides({ customHotkeys: { broken: '' } })).toBeNull();
   });
 
   it('个人覆盖始终稀疏，保留显式选择即使与当时默认值相同', () => {

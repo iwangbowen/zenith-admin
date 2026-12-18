@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { RouteErrorBoundary } from '@/components/PageErrorBoundary';
 import ExportConfigHost from '@/components/ExportConfigHost';
-import { BackTop, Divider, SideSheet, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { BackTop, Divider, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react';
 import { ensurePinyin } from '@/utils/pinyin';
 import { scopedStorageKey } from '@/utils/storage';
@@ -99,7 +100,6 @@ import './admin-styles/13-section-dark.css';
 import './admin-styles/14-responsive.css';
 import './admin-styles/15-lock-screen.css';
 import './admin-styles/16-layout-modes-route.css';
-
 interface AdminLayoutProps {
   readonly user: Omit<User, 'password'>;
   readonly onLogout: () => void;
@@ -960,7 +960,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
           {entityNavigation && <Suspense fallback={null}><EntityRelationBackButton /></Suspense>}
 
           {/* Preferences SideSheet */}
-          <SideSheet
+          <AppSideSheet
             className="preferences-sidesheet"
             title="偏好设置"
             visible={prefsVisible}
@@ -996,7 +996,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
                 />
               </Suspense>
             </div>
-          </SideSheet>
+          </AppSideSheet>
 
           {/* ─── 快捷键 Modal ─── */}
           <ShortcutsModal shortcutsVisible={shortcutsVisible} setShortcutsVisible={setShortcutsVisible} />

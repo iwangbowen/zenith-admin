@@ -2,6 +2,7 @@ import { Radio, RadioGroup, Select, Switch, Tooltip } from '@douyinfe/semi-ui';
 import { Info } from 'lucide-react';
 import type { HeaderDropdownTrigger, TopbarClockMode, UserDisplayMode } from '@/hooks/usePreferences';
 import { PreferenceControl, PreferenceSection } from '@/components/settings/SettingRow';
+import { useHotkeyLabel } from '@/hooks/useHotkeyLabel';
 import type { PrefsSectionBaseProps } from './shared';
 
 // ── 导航与工具栏 ──
@@ -13,6 +14,7 @@ export function PrefsNavToolbarSection({
   prefsSearch,
   quickChatEnabled,
 }: PrefsSectionBaseProps & Readonly<{ prefsSearch: string; quickChatEnabled: boolean }>) {
+  const paletteKey = useHotkeyLabel('palette.toggle');
   return (
     <PreferenceSection title={prefSection('导航与工具栏')}>
 
@@ -113,7 +115,7 @@ export function PrefsNavToolbarSection({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           显示全局搜索
-          <Tooltip content="顶栏的全局搜索入口（⌘/Ctrl+K），隐藏后快捷键一并失效" position="right">
+          <Tooltip content={`顶栏的全局搜索入口（${paletteKey}），隐藏后快捷键一并失效`} position="right">
             <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />
           </Tooltip>
         </span>

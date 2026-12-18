@@ -1,6 +1,7 @@
 /** 在线编辑抽屉（Monaco，Ctrl+S 保存）：关闭前有未保存修改时二次确认 */
 import { useRef } from 'react';
-import { SideSheet, Typography } from '@douyinfe/semi-ui';
+import { Typography } from '@douyinfe/semi-ui';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import { Pencil } from 'lucide-react';
 import { confirmDanger } from '@/utils/confirm';
 import EditorTab from '../../terminal/EditorTab';
@@ -28,7 +29,7 @@ export default function FmEditorSheet({ entry, onClose }: Readonly<FmEditorSheet
   };
 
   return (
-    <SideSheet
+    <AppSideSheet
       title={
         entry ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -55,6 +56,6 @@ export default function FmEditorSheet({ entry, onClose }: Readonly<FmEditorSheet
           />
         </div>
       )}
-    </SideSheet>
+    </AppSideSheet>
   );
 }

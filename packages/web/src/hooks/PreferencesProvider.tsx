@@ -4,7 +4,7 @@ import { useDebouncer } from '@tanstack/react-pacer';
 import {
   canOverridePreference, getPreferenceValue, isPreferenceApplicable, preferenceDefinitions,
   removePreferenceOverride, resolvePreferences, sanitizePreferenceOverrides, setPreferenceValue,
-  type PreferenceOverrides, type PreferencePath,
+  type CustomHotkeyOverrides, type PreferenceOverrides, type PreferencePath,
 } from '@zenith/shared/preferences';
 import { applyWeekStart } from '@/lib/week-start';
 import { readPreferenceCache, writePreferenceCache } from '@/lib/preference-cache';
@@ -89,6 +89,10 @@ export function PreferencesProvider({ children }: Readonly<{ children: ReactNode
       next = setPreferenceValue(next, path, value);
       applied++;
     }
+    if (valid.customHotkeys !== undefined) {
+      next = { ...next, customHotkeys: valid.customHotkeys };
+      applied++;
+    }
     // 明确开启某种显示模式时，关闭另一项可编辑模式；受系统锁定的旧覆盖仍保留。
     if (valid.grayscale === true && current.current.policy.allowUserOverride.grayscale && current.current.policy.allowUserOverride.colorBlind) {
       next = { ...next, colorBlind: false };
@@ -110,9 +114,17 @@ export function PreferencesProvider({ children }: Readonly<{ children: ReactNode
   }, [update]);
   const resetPreferences = useCallback(() => {
     if (!current.current.writable) return;
-    // 收藏目录是个人数据，不随“恢复系统默认”清空。
+    // 收藏目录是个人数据，不随“恢复系统默认”清空；其余偏好与自定义快捷键一并恢复默认。
     const favorites = current.current.overrides.terminal?.favorites;
     update(favorites === undefined ? {} : { terminal: { favorites } }, true);
+  }, [update]);
+  const customHotkeys = useMemo<CustomHotkeyOverrides>(() => overrides.customHotkeys ?? {}, [overrides.customHotkeys]);
+  const setCustomHotkeys = useCallback((next: CustomHotkeyOverrides) => {
+    if (!current.current.writable) return;
+    const nextOverrides: PreferenceOverrides = { ...current.current.overrides };
+    if (Object.keys(next).length) nextOverrides.customHotkeys = next;
+    else delete nextOverrides.customHotkeys;
+    update(nextOverrides);
   }, [update]);
 
   const canOverride = useCallback((path: PreferencePath) => writable && canOverridePreference(path, policy), [writable, policy]);
@@ -127,9 +139,10 @@ export function PreferencesProvider({ children }: Readonly<{ children: ReactNode
   const hasEditablePreferences = preferenceDefinitions.some(({ path, group }) => group !== 'terminal' && group !== 'notifications' && canEdit(path));
   const hasManagedPreferences = preferenceDefinitions.some(({ path }) => !canOverridePreference(path, policy));
   const value = useMemo(() => ({
-    preferences, overrides, policy, setPreferences, resetPreferences, resetPreference,
+    preferences, overrides, policy, customHotkeys, setCustomHotkeys, canEditHotkeys: writable,
+    setPreferences, resetPreferences, resetPreference,
     canEditPreference: canEdit, canOverridePreference: canOverride, isPreferenceOverridden: isOverridden,
     hasEditablePreferences, hasManagedPreferences, ready,
-  }), [preferences, overrides, policy, setPreferences, resetPreferences, resetPreference, canEdit, canOverride, isOverridden, hasEditablePreferences, hasManagedPreferences, ready]);
+  }), [preferences, overrides, policy, customHotkeys, setCustomHotkeys, writable, setPreferences, resetPreferences, resetPreference, canEdit, canOverride, isOverridden, hasEditablePreferences, hasManagedPreferences, ready]);
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }

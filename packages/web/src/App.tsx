@@ -16,6 +16,7 @@ import { ThemeProvider } from '@/providers/ThemeProvider';
 import { useQueryClient } from '@tanstack/react-query';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { appHotkeys } from '@/lib/app-hotkeys';
+import { customHotkeysToStored, storedToCustomHotkeys } from '@/lib/custom-hotkeys';
 import { maintenanceKeys, usePublicMaintenanceStatus, useMaintenanceAccess } from '@/hooks/queries/maintenance';
 import { lazyPageComponent } from '@/utils/page-registry';
 import { useCurrentUserMenuTree, useMenuPaths } from '@/hooks/queries/menus';
@@ -183,6 +184,11 @@ const EMPTY_MENUS: Menu[] = [];
 
 function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
   const { permissions } = usePermission();
+  const { preferences, customHotkeys: storedCustomHotkeys, setCustomHotkeys } = usePreferences();
+  const customHotkeys = useMemo(() => storedToCustomHotkeys(storedCustomHotkeys), [storedCustomHotkeys]);
+  const handleCustomHotkeysChange = useCallback((next: Parameters<typeof customHotkeysToStored>[0]) => {
+    setCustomHotkeys(customHotkeysToStored(next));
+  }, [setCustomHotkeys]);
   const userMenusQuery = useCurrentUserMenuTree();
 
   const menus = userMenusQuery.data ?? EMPTY_MENUS;
@@ -225,6 +231,9 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
   return (
     <HotkeysProvider
       appHotkeys={appHotkeys}
+      customHotkeys={customHotkeys}
+      onCustomHotkeysChange={handleCustomHotkeysChange}
+      suspendCharacterKeys={preferences.enableCharacterShortcuts === false}
       defaultOptions={{
         hotkey: { ignoreDefaultPrevented: true },
         formatForDisplay: { alternatesSeparator: ' / ' },

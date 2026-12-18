@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Input, Modal, Tag, Typography } from '@douyinfe/semi-ui';
+import { ExclusiveHotkeyScope } from '@/components/ExclusiveHotkeyScope';
 import { Search, Table as TableIcon, Eye } from 'lucide-react';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { quickOpenScore, type QuickOpenTable } from './quick-open-score';
@@ -73,6 +74,7 @@ export function QuickOpenDialog({ visible, tables, onClose, onSelect }: Readonly
   }, [activeIdx]);
 
   return (
+    <ExclusiveHotkeyScope enabled={visible}>
     <Modal
       visible={visible}
       onCancel={onClose}
@@ -133,6 +135,7 @@ export function QuickOpenDialog({ visible, tables, onClose, onSelect }: Readonly
         ))}
       </div>
     </Modal>
+    </ExclusiveHotkeyScope>
   );
 }
 

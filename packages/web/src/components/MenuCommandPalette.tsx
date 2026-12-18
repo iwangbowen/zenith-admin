@@ -1,8 +1,11 @@
 import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, Spin } from '@douyinfe/semi-ui';
+import { useAppHotkeyList, useFormatForDisplay } from '@tanstack/react-hotkeys';
+import CommandPaletteHotkeys from './CommandPaletteHotkeys';
+import { ExclusiveHotkeyScope } from './ExclusiveHotkeyScope';
 import { textMatches } from '@/utils/pinyin';
-import { Search, Clock, Hash, X } from 'lucide-react';
+import { Search, Clock, Hash, X, Command } from 'lucide-react';
 import { renderLucideIcon } from '@/utils/icons';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
@@ -23,7 +26,17 @@ interface Props {
   readonly onClose: () => void;
 }
 
-type PaletteItem = { kind: 'menu'; value: FlatMenuItem } | { kind: 'business'; value: GlobalSearchResult };
+type ShortcutPaletteItem = {
+  id: string;
+  name: string;
+  group: string;
+  keys: string;
+  trigger: () => void;
+};
+type PaletteItem =
+  | { kind: 'menu'; value: FlatMenuItem }
+  | { kind: 'business'; value: GlobalSearchResult }
+  | { kind: 'shortcut'; value: ShortcutPaletteItem };
 
 const SEARCH_FILTERS: Array<{ value: 'all' | GlobalSearchType; label: string }> = [
   { value: 'all', label: '全部' },
@@ -53,6 +66,8 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const remoteSearch = useGlobalSearch(query, open, selectedType === 'all' ? undefined : [selectedType]);
+  const appHotkeyList = useAppHotkeyList();
+  const formatForDisplay = useFormatForDisplay();
 
   const menuResults = useMemo(() => {
     if (!query.trim()) return [];
@@ -74,10 +89,37 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
     () => (query.trim().length >= 2 ? (remoteSearch.data?.results ?? []) : []),
     [query, remoteSearch.data?.results],
   );
+  const shortcutResults = useMemo<PaletteItem[]>(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    const keyword = trimmed.toLowerCase();
+    const showAll = keyword.includes('快捷键') || keyword.includes('shortcut');
+    return appHotkeyList.flatMap(({ appHotkey, registrations }) => {
+      if (appHotkey.id === 'palette.toggle' || !appHotkey.meta?.name) return [];
+      const registration = registrations.find((item) => item.status !== 'disabled');
+      if (!registration) return [];
+      const name = appHotkey.meta.name;
+      const group = appHotkey.meta.group ?? '快捷键';
+      const binding = appHotkey.hotkey;
+      const keys = binding ? formatForDisplay(binding) : '未绑定';
+      if (!showAll && !textMatches(name, trimmed) && !group.toLowerCase().includes(keyword) && !keys.toLowerCase().includes(keyword)) {
+        return [];
+      }
+      const value: ShortcutPaletteItem = {
+        id: appHotkey.id,
+        name,
+        group,
+        keys,
+        trigger: () => { registration.trigger(); },
+      };
+      return [{ kind: 'shortcut' as const, value }];
+    });
+  }, [appHotkeyList, formatForDisplay, query]);
   const paletteItems = useMemo<PaletteItem[]>(() => [
+    ...shortcutResults,
     ...menuResults.map((value) => ({ kind: 'menu' as const, value })),
     ...remoteResults.map((value) => ({ kind: 'business' as const, value })),
-  ], [menuResults, remoteResults]);
+  ], [menuResults, remoteResults, shortcutResults]);
   const isShowingRecent = !query.trim();
   const displayItems = isShowingRecent ? recentMenus.map((value) => ({ kind: 'menu' as const, value })) : paletteItems;
 
@@ -100,6 +142,11 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
   }, [selectedIndex]);
 
   const handleSelect = useCallback((item: PaletteItem) => {
+    if (item.kind === 'shortcut') {
+      onClose();
+      item.value.trigger();
+      return;
+    }
     const route = item.kind === 'menu' ? item.value.path : item.value.route;
     if (item.kind === 'business') {
       if (!isSafeInternalSearchRoute(item.value.route)) return;
@@ -147,14 +194,23 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
 
   const renderItem = (item: PaletteItem, index: number, isRecent: boolean) => {
     const isSelected = index === selectedIndex;
+    const isShortcut = item.kind === 'shortcut';
     const isMenu = item.kind === 'menu';
-    const subtitle = isMenu
-      ? item.value.breadcrumb.join(' › ')
-      : [GLOBAL_SEARCH_TYPE_LABELS[item.value.type], item.value.subtitle, item.value.description].filter(Boolean).join(' · ');
-    const highlight = !isMenu ? item.value.highlights[0]?.text : undefined;
+    const title = isShortcut ? item.value.name : item.value.title;
+    const subtitle = isShortcut
+      ? `${item.value.group} · ${item.value.keys}`
+      : isMenu
+        ? item.value.breadcrumb.join(' › ')
+        : [GLOBAL_SEARCH_TYPE_LABELS[item.value.type], item.value.subtitle, item.value.description].filter(Boolean).join(' · ');
+    const highlight = item.kind === 'business' ? item.value.highlights[0]?.text : undefined;
+    const rowKey = isShortcut
+      ? `shortcut-${item.value.id}`
+      : isMenu
+        ? `menu-${item.value.id}`
+        : `${item.value.type}-${item.value.id}`;
     const row = (
       <button
-        key={isMenu ? `menu-${item.value.id}` : `${item.value.type}-${item.value.id}`}
+        key={rowKey}
         type="button"
         id={`global-search-result-${index}`}
         role="option"
@@ -165,16 +221,18 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
         style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: isRecent ? '8px 44px 8px 16px' : '8px 16px', border: 'none', background: isSelected ? 'var(--semi-color-primary-light-default)' : 'transparent', cursor: 'pointer', textAlign: 'left', transition: 'background 0.1s' }}
       >
         <span style={{ width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: 'var(--semi-border-radius-medium)', background: isSelected ? 'var(--semi-color-primary)' : 'var(--semi-color-fill-1)', color: isSelected ? '#fff' : 'var(--semi-color-primary)' }}>
-          {isMenu ? getMenuIcon(item.value, isRecent) : getBusinessIcon(item.value)}
+          {isShortcut ? <Command size={13} /> : isMenu ? getMenuIcon(item.value, isRecent) : getBusinessIcon(item.value)}
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: isSelected ? 'var(--semi-color-primary)' : 'var(--semi-color-text-0)', lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.value.title}</div>
-          {subtitle && <div style={{ fontSize: 11, color: 'var(--semi-color-text-2)', lineHeight: 1.3, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</div>}
-          {highlight && highlight !== item.value.title && <div style={{ fontSize: 11, color: 'var(--semi-color-text-2)', lineHeight: 1.3, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>命中：{highlight}</div>}
+          <div style={{ fontSize: 13, fontWeight: 500, color: isSelected ? 'var(--semi-color-primary)' : 'var(--semi-color-text-0)', lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+          {subtitle && <div style={{ fontSize: 11, color: 'var(--semi-color-text-2)', lineHeight: 1.3, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{isShortcut ? item.value.group : subtitle}</div>}
+          {highlight && highlight !== title && <div style={{ fontSize: 11, color: 'var(--semi-color-text-2)', lineHeight: 1.3, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>命中：{highlight}</div>}
         </div>
-        {isSelected && <kbd style={{ fontSize: 10, color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)', border: '1px solid var(--semi-color-primary-light-hover)', borderRadius: 'var(--semi-border-radius-small)', padding: '1px 5px', fontFamily: 'monospace', flexShrink: 0 }}>↵</kbd>}
+        {isShortcut && <kbd style={{ fontSize: 10, color: 'var(--semi-color-text-2)', background: 'var(--semi-color-fill-0)', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)', padding: '1px 5px', fontFamily: 'inherit', flexShrink: 0 }}>{item.value.keys}</kbd>}
+        {isSelected && !isShortcut && <kbd style={{ fontSize: 10, color: 'var(--semi-color-primary)', background: 'var(--semi-color-primary-light-default)', border: '1px solid var(--semi-color-primary-light-hover)', borderRadius: 'var(--semi-border-radius-small)', padding: '1px 5px', fontFamily: 'monospace', flexShrink: 0 }}>↵</kbd>}
       </button>
     );
+    if (item.kind === 'shortcut') return row;
     if (item.kind === 'business') return <div key={`${item.value.type}-${item.value.id}`} style={{ display: 'flex', alignItems: 'center' }}>
       {row}
       {item.value.actions?.view !== false && <EntityRelationButton entityRef={{ type: SEARCH_TYPE_ENTITY_TYPES[item.value.type], key: String(item.value.id) }} onOpen={(ref) => { setRelationRef(ref); onClose(); }} />}
@@ -201,6 +259,8 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
 
   return (
     <>
+    <ExclusiveHotkeyScope enabled={open}>
+    <CommandPaletteHotkeys enabled={open} onToggle={onClose} />
     <Modal visible={open} header={null} footer={null} closable={false} onCancel={onClose} closeOnEsc={false} maskClosable width={600} className="cmd-palette-modal" style={{ margin: '12vh auto', overflow: 'hidden', borderRadius: 'var(--semi-border-radius-large)', padding: 0 }} bodyStyle={{ padding: 0, overflow: 'hidden' }} zIndex={9999} keepDOM={false}>
       <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '60vh' }} onKeyDown={(e) => {
         // 输入框由 handleKeyDown 处理 Esc；焦点落在弹窗内其它控件时仍可关闭
@@ -227,12 +287,18 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
 
         <div ref={listRef} id="global-search-results" role="listbox" aria-label="搜索结果" style={{ flex: 1, overflowY: 'auto', padding: '6px 0', minHeight: 0 }}>
           {isShowingRecent && recentMenus.length > 0 && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 16px 6px', marginBottom: 2 }}><span style={{ fontSize: 11, fontWeight: 600, color: 'var(--semi-color-text-2)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>最近访问</span><button type="button" onClick={onClearRecents} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--semi-color-text-2)', padding: '0 2px' }}>清除</button></div>}
-          {isShowingRecent && recentMenus.length === 0 && <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--semi-color-text-2)', fontSize: 13 }}><Hash size={28} style={{ margin: '0 auto 10px', opacity: 0.35, display: 'block' }} />输入关键词搜索菜单或业务数据</div>}
-          {!isShowingRecent && menuResults.length > 0 && <div style={{ padding: '4px 16px 3px', fontSize: 11, fontWeight: 600, color: 'var(--semi-color-text-2)' }}>菜单</div>}
-          {isShowingRecent ? recentMenus.map((item, index) => renderItem({ kind: 'menu', value: item }, index, true)) : menuResults.map((item, index) => renderItem({ kind: 'menu', value: item }, index, false))}
-          {!isShowingRecent && remoteResults.length > 0 && <div style={{ padding: '8px 16px 3px', fontSize: 11, fontWeight: 600, color: 'var(--semi-color-text-2)' }}>业务数据</div>}
-          {!isShowingRecent && remoteResults.map((item, index) => renderItem({ kind: 'business', value: item }, menuResults.length + index, false))}
-          {!isShowingRecent && displayItems.length === 0 && !remoteSearch.isFetching && <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--semi-color-text-2)', fontSize: 13 }}>未找到匹配的菜单或业务数据</div>}
+          {isShowingRecent && recentMenus.length === 0 && <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--semi-color-text-2)', fontSize: 13 }}><Hash size={28} style={{ margin: '0 auto 10px', opacity: 0.35, display: 'block' }} />输入关键词搜索菜单、业务数据或快捷键</div>}
+          {isShowingRecent ? recentMenus.map((item, index) => renderItem({ kind: 'menu', value: item }, index, true)) : (
+            <>
+              {shortcutResults.length > 0 && <div style={{ padding: '4px 16px 3px', fontSize: 11, fontWeight: 600, color: 'var(--semi-color-text-2)' }}>快捷键</div>}
+              {shortcutResults.map((item, index) => renderItem(item, index, false))}
+              {menuResults.length > 0 && <div style={{ padding: '8px 16px 3px', fontSize: 11, fontWeight: 600, color: 'var(--semi-color-text-2)' }}>菜单</div>}
+              {menuResults.map((item, index) => renderItem({ kind: 'menu', value: item }, shortcutResults.length + index, false))}
+              {remoteResults.length > 0 && <div style={{ padding: '8px 16px 3px', fontSize: 11, fontWeight: 600, color: 'var(--semi-color-text-2)' }}>业务数据</div>}
+              {remoteResults.map((item, index) => renderItem({ kind: 'business', value: item }, shortcutResults.length + menuResults.length + index, false))}
+            </>
+          )}
+          {!isShowingRecent && displayItems.length === 0 && !remoteSearch.isFetching && <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--semi-color-text-2)', fontSize: 13 }}>未找到匹配的菜单、业务数据或快捷键</div>}
           {!isShowingRecent && remoteSearch.error && <div style={{ padding: '12px 16px', color: 'var(--semi-color-danger)' }}>搜索暂时不可用，请稍后重试 <button type="button" onClick={() => { void remoteSearch.refetch(); }} style={{ border: 'none', background: 'transparent', color: 'var(--semi-color-primary)', cursor: 'pointer', padding: 0 }}>重试</button></div>}
           {!isShowingRecent && remoteSearch.data?.partial && displayItems.length > 0 && <div style={{ padding: '8px 16px', color: 'var(--semi-color-text-2)', fontSize: 11 }}>部分业务数据暂时不可用：{remoteSearch.data.failedTypes.map((type) => GLOBAL_SEARCH_TYPE_LABELS[type]).join('、')}</div>}
         </div>
@@ -240,6 +306,7 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
         {!isMobile && <div className="cmd-palette-footer" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 16px', borderTop: '1px solid var(--semi-color-border)', fontSize: 11, color: 'var(--semi-color-text-2)' }}><span><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>↑↓</kbd> 导航</span><span><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>↵</kbd> 跳转</span><span><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>ESC</kbd> 关闭</span><span style={{ marginLeft: 'auto' }}><kbd style={{ fontFamily: 'monospace', fontSize: 10, padding: '0 3px', border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-small)' }}>Ctrl K</kbd> 快速打开</span></div>}
       </div>
     </Modal>
+    </ExclusiveHotkeyScope>
     {relationRef && <Suspense fallback={null}><EntityContextSheet key={`${relationRef.type}:${relationRef.key}`} entityRef={relationRef} onClose={() => setRelationRef(null)} /></Suspense>}
     </>
   );

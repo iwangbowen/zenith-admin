@@ -4,7 +4,8 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
-import { Banner, Button, Checkbox, Input, InputNumber, Select, SideSheet, Space, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Checkbox, Input, InputNumber, Select, Space, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
 import type { WorkflowFlowData, WorkflowFormField, WorkflowFormSettings, WorkflowSimulationDecision, WorkflowSimulationResult } from '@zenith/shared/workflow';
@@ -720,7 +721,7 @@ export default function WorkflowSimulationDrawer({
         onTogglePlay={togglePlay}
       />
     <>
-    <SideSheet
+    <AppSideSheet
       title="流程仿真"
       visible={visible}
       placement="right"
@@ -966,7 +967,7 @@ export default function WorkflowSimulationDrawer({
           </div>
         </section>
       </div>
-    </SideSheet>
+    </AppSideSheet>
 
     <AppModal
       title="保存仿真用例"

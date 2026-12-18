@@ -100,6 +100,7 @@ export const preferenceValuesSchema = z.strictObject({
   showProgressBar: z.boolean().default(true),
   loadingStyle: z.enum(C.LOADING_STYLES).default('grid'),
   enableShortcuts: z.boolean().default(true),
+  enableCharacterShortcuts: z.boolean().default(true),
   syncPageStateToUrl: z.boolean().default(false),
   homePath: z.string().max(512).regex(/^\/(?!\/)[^\s\\]*$/, '请选择站内页面路径').default('/'),
   autoLockMinutes: z.union(C.AUTO_LOCK_MINUTES.map((value) => z.literal(value))).default(0),
@@ -123,9 +124,19 @@ export const preferenceValuesSchema = z.strictObject({
 export type UserPreferences = z.output<typeof preferenceValuesSchema>;
 export const defaultPreferences: UserPreferences = preferenceValuesSchema.parse({});
 
+/** 用户自定义快捷键覆盖：键为 appHotkeys 的 id，值为录制得到的单段组合键或 null（取消绑定）。 */
+export const customHotkeyOverridesSchema = z.record(
+  z.string().min(1).max(120),
+  z.string().min(1).max(120).nullable(),
+);
+export type CustomHotkeyOverrides = z.output<typeof customHotkeyOverridesSchema>;
+
 /** 未提交的字段始终缺省，不能被默认值补齐。 */
 export const preferenceOverridesSchema = partialForUpdate(preferenceValuesSchema.omit({ terminal: true }))
-  .extend({ terminal: partialForUpdate(terminalPreferencesSchema).strict().optional() })
+  .extend({
+    terminal: partialForUpdate(terminalPreferencesSchema).strict().optional(),
+    customHotkeys: customHotkeyOverridesSchema.optional(),
+  })
   .strict();
 export type PreferenceOverrides = z.output<typeof preferenceOverridesSchema>;
 

@@ -8,7 +8,7 @@
  * 两者皆为空时不渲染 footer。
  */
 import type { ReactNode } from 'react';
-import { SideSheet } from '@douyinfe/semi-ui';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import './WorkflowSideSheet.css';
 
 const DEFAULT_WIDTH = 760;
@@ -40,7 +40,7 @@ export default function WorkflowSideSheet({
   const isSplit = variant === 'split';
   const resolvedWidth = width ?? (isSplit ? SPLIT_WIDTH : DEFAULT_WIDTH);
   return (
-    <SideSheet
+    <AppSideSheet
       title={title}
       visible={visible}
       onCancel={onCancel}
@@ -58,6 +58,6 @@ export default function WorkflowSideSheet({
       {isSplit
         ? <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
         : children}
-    </SideSheet>
+    </AppSideSheet>
   );
 }

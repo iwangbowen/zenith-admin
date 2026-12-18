@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Form, SideSheet, Spin } from '@douyinfe/semi-ui';
+import { Form, Spin } from '@douyinfe/semi-ui';
 import type { BaseFormProps } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { SideSheetReactProps } from '@douyinfe/semi-ui/lib/es/sideSheet';
 import { AppModal, type AppModalProps } from '@/components/AppModal';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import { ModalFooter, type ModalFooterProps } from '@/components/ModalFooter';
 import type { UseEditModalReturn } from '@/hooks/useEditModal';
 
@@ -74,7 +75,7 @@ export interface EditFormSheetProps extends EditFormBodyProps, Omit<SideSheetRea
  */
 export function EditFormSheet({ modal, header, formProps, bodyClassName, children, title, okText = '保存', footerExtra, footer, ...sheetProps }: Readonly<EditFormSheetProps>) {
   return (
-    <SideSheet
+    <AppSideSheet
       title={title ?? modal.modalProps.title}
       visible={modal.visible}
       onCancel={modal.close}
@@ -83,6 +84,6 @@ export function EditFormSheet({ modal, header, formProps, bodyClassName, childre
       {...sheetProps}
     >
       <EditFormBody modal={modal} header={header} formProps={formProps} bodyClassName={bodyClassName}>{children}</EditFormBody>
-    </SideSheet>
+    </AppSideSheet>
   );
 }
