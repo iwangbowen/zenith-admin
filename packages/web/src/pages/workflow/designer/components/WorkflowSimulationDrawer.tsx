@@ -22,6 +22,9 @@ import { buildLocalHealthIssues, pathText, uniquePath, uniqueKeys, nodeLabel, no
 import { cssAttrValue, edgeMatchesSelectedBranch, keepNodeVisibleInCanvas, type SelectedSimulationBranch } from './simulation/canvas';
 import WorkflowSimulationHotkeys from './WorkflowSimulationHotkeys';
 
+/** 仿真抽屉内的快捷键注册在 workflow-simulation scope，抽屉独占时需保持该 scope 可用。 */
+const SIMULATION_HOTKEY_SCOPES = ['workflow-simulation'] as const;
+
 interface WorkflowSimulationDrawerProps {
   visible: boolean;
   definitionId?: number | null;
@@ -728,6 +731,7 @@ export default function WorkflowSimulationDrawer({
       width="96vw"
       onCancel={onClose}
       className="fd-simulation-drawer"
+      allowHotkeyScopes={SIMULATION_HOTKEY_SCOPES}
     >
       <div className="fd-simulation-drawer__body">
         <aside className="fd-simulation-panel">
