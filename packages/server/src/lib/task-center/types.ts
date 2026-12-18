@@ -1,3 +1,4 @@
+import type { SubjectRef } from '@zenith/shared/core';
 import type { DbTransaction } from '../../db/types';
 import type { AsyncTaskRow } from '../../db/schema';
 
@@ -62,6 +63,21 @@ export class TaskNonRetryableError extends Error {
     super(message, options);
     this.name = 'TaskNonRetryableError';
   }
+}
+
+export interface SubmitAsyncTaskInput {
+  taskType: string;
+  /** 任务标题；缺省用注册表中的默认标题 */
+  title?: string;
+  payload?: Record<string, unknown>;
+  /** 幂等键：相同 key 重复提交时直接返回已存在的任务（不新建） */
+  idempotencyKey?: string | null;
+  /** Structured business objects that caused this task. */
+  subjectRefs?: readonly SubjectRef[];
+  /** Internal ownership taken from an already authorized business row. */
+  tenantId?: number | null;
+  /** Earliest dispatch time for delayed starts; pending scanners honor it and claim clears it. */
+  nextRunAt?: Date | null;
 }
 
 export interface TaskProgressUpdate {

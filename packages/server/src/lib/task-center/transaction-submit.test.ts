@@ -81,6 +81,11 @@ describe('task-center transaction ownership and policy snapshots', () => {
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
+  it('persists a delayed first run so pending admission and later claim share the same nextRunAt', async () => {
+    const f = fixture(); const runAt = new Date('2026-09-08T00:00:05.000Z');
+    await expect(persistAsyncTask(f.tx, { taskType: 'cms-publish-build', nextRunAt: runAt })).resolves.toMatchObject({ nextRunAt: runAt });
+    expect(f.values).toHaveBeenCalledWith(expect.objectContaining({ nextRunAt: runAt }));
+  });
   it('distinguishes task creation from replay for transactional file reference ownership', async () => {
     const fresh = fixture();
     expect(await persistAsyncTaskWithResult(fresh.tx, { taskType: 'cms-publish-build', idempotencyKey: 'intent' })).toMatchObject({ created: true, row: { id: 42 } });

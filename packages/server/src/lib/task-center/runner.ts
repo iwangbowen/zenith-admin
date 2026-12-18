@@ -5,7 +5,6 @@ import {
   ASYNC_TASK_ACTIVE_STATUSES as UNFINISHED_STATUSES,
   ASYNC_TASK_TERMINAL_STATUSES as TERMINAL_STATUSES,
 } from '@zenith/shared/tasks';
-import type { SubjectRef } from '@zenith/shared/core';
 import { requireRow } from '../db-assert';
 import { db, withoutDbExecutor } from '../../db';
 import { asyncTaskItems, asyncTaskSubjects, asyncTasks, asyncTaskTypeConfigs, users } from '../../db/schema';
@@ -33,11 +32,13 @@ import {
   TaskCancelledError,
   TaskNonRetryableError,
   TaskTimeoutError,
+  type SubmitAsyncTaskInput,
   type TaskItemReport,
   type TaskProgressResult,
   type TaskProgressUpdate,
   type TaskRunContext,
 } from './types';
+export type { SubmitAsyncTaskInput } from './types';
 import { getTaskHandler } from './registry';
 import { ensureTaskTypeConfig, getTaskTypePolicy } from './config';
 import { pushTaskProgress } from './map';
@@ -72,19 +73,6 @@ function startAsyncTaskHeartbeat(taskId: number, dispatchToken: string, deadline
   }, TASK_HEARTBEAT_INTERVAL_MS);
   timer.unref?.();
   return () => clearInterval(timer);
-}
-
-export interface SubmitAsyncTaskInput {
-  taskType: string;
-  /** 任务标题；缺省用注册表中的默认标题 */
-  title?: string;
-  payload?: Record<string, unknown>;
-  /** 幂等键：相同 key 重复提交时直接返回已存在的任务（不新建） */
-  idempotencyKey?: string | null;
-  /** Structured business objects that caused this task. */
-  subjectRefs?: readonly SubjectRef[];
-  /** Internal ownership taken from an already authorized business row. */
-  tenantId?: number | null;
 }
 
 /** 完整提交：业务记录提交后才投递，投递失败由 pending 扫描补投。 */
@@ -158,6 +146,7 @@ async function persistTaskForPrincipalWithResult(
     retryDelayMs: policy.retryDelayMs,
     idempotencyKey,
     tenantId,
+    nextRunAt: input.nextRunAt ?? null,
     // 链路关联：任务与其提交请求同链，worker 执行时恢复该 trace 作用域
     correlationId: currentCorrelationId() ?? null,
     parentRef: currentParentRef() ?? null,

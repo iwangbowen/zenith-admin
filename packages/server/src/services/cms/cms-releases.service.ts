@@ -22,7 +22,7 @@ import { invalidateCmsSiteCaches } from './cms-cache.service';
 import { applyCmsRevisionProjection, clearCmsRevisionSchedule, loadCmsPublishableRevision, loadCmsRevision, markCmsRevisionPublished, requireCmsWorkingCopy } from './cms-content-revisions.service';
 import { buildCmsReleaseCandidate, newCmsDeploymentBuildPlan } from './cms-release-build.service';
 import { dropCmsBuildStorage } from './cms-release-build-storage';
-import { cmsGenerationSchemaName, hashCmsDeploymentManifest, readCmsGenerationConfigurationRows, verifyCmsGenerationArtifacts, withCmsGenerationTransaction } from './cms-generation-storage.service';
+import { cmsGenerationSchemaName, hashCmsDeploymentManifest, verifyCmsGenerationArtifacts, withCmsGenerationTransaction } from './cms-generation-storage.service';
 import { ensureSiteThemeCssAsset, renderSitePath } from './cms-render.service';
 import { stripCmsPreviewScripts } from './cms-preview';
 import { resolveEffectiveCmsSiteRow } from './cms-site-inheritance.service';
@@ -34,6 +34,8 @@ import { logContentOp } from './cms-content-op-logs.service';
 import { requireCmsContentAccess } from './cms-content-access.service';
 import { syncCmsResourceRefs } from './cms-resource-refs.service';
 import { captureCmsConfiguration, type CmsCapturedConfiguration } from './cms-configuration-snapshot.service';
+import { CMS_CONTENT_PUBLISH_COALESCE_MS, coalesceCmsContentReleaseInput } from './cms-content-publish-coalesce';
+import { withCmsRevisionTaxonomyRows } from './cms-release-taxonomy';
 import { cmsReleaseInputFingerprint } from './cms-release-fingerprint';
 import { stageCmsConfigurationDraft } from './cms-configuration-drafts.service';
 import { assertCmsReleaseSelectionAccess, cmsReleaseScope } from './cms-release-access.service';
@@ -115,7 +117,7 @@ export async function previewCmsRelease(id: number, path: string) {
   });
 }
 
-export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: CmsCapturedConfiguration, source: CmsRelease['source'] = 'manual', expectedGenerationId?: number | null, expectedSource?: { id: number; fingerprint: string }, options?: { skipAccessCheck?: boolean }): Promise<CmsRelease> {
+export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: CmsCapturedConfiguration, source: CmsRelease['source'] = 'manual', expectedGenerationId?: number | null, expectedSource?: { id: number; fingerprint: string }, options?: { skipAccessCheck?: boolean; mergePendingContent?: boolean }): Promise<CmsRelease> {
   const activateAt = resolveCmsReleaseActivationTime(input.activateAt, input.timeZone);
   if (!captured && !input.revisionIds.length && !input.withdrawContentIds.length && !input.pageIds.length && !input.widgetIds.length && !input.includeSiteConfiguration) throw new HTTPException(400, { message: '请至少选择一个内容修订、页面、部件或站点配置' });
   const configurationRequested = captured ? captured.items.length > 0 : Boolean(input.includeSiteConfiguration || input.pageIds.length || input.widgetIds.length);
@@ -129,6 +131,7 @@ export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: 
   }
   await ensureCmsSiteExists(input.siteId);
   const ids = [...new Set(input.revisionIds)];
+  let effectiveIds = ids;
   const withdrawals = [...new Set(input.withdrawContentIds)];
   const release = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, input.siteId);
@@ -137,11 +140,14 @@ export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: 
       const [original] = await tx.select().from(cmsReleases).where(eq(cmsReleases.id, expectedSource.id)).for('share').limit(1);
       if (!original || original.siteId !== input.siteId || cmsReleaseInputFingerprint(original) !== expectedSource.fingerprint) throw new HTTPException(409, { message: '发布草稿已有变化，请重新审阅后再准备' });
     }
-    const configuration = captured ?? await captureCmsConfiguration(tx, input.siteId, expectedSource ? { ...input, allowDeletedSelection: true } : input);
     const baseGenerationId = captured ? captured.baseGenerationId : await activeGeneration(input.siteId, tx);
+    if (options?.mergePendingContent && source === 'content' && input.autoActivate && !activateAt && !captured && !withdrawals.length) {
+      effectiveIds = await coalesceCmsContentReleaseInput(tx, { siteId: input.siteId, baseGenerationId, revisionIds: ids }) ?? ids;
+    }
+    const configuration = captured ?? await captureCmsConfiguration(tx, input.siteId, expectedSource ? { ...input, allowDeletedSelection: true } : input);
     const items: CmsRelease['items'] = [];
     const referencedTagIds = new Set<number>();
-    for (const id of ids) {
+    for (const id of effectiveIds) {
       const revision = await loadCmsPublishableRevision(tx, id);
       for (const tagId of revision.snapshot.tagIds ?? []) referencedTagIds.add(tagId);
       if (!await isCmsRevisionAssetVisible(revision.snapshot, tx)) throw new HTTPException(409, { message: '发布修订包含已撤权或授权过期的素材' });
@@ -168,7 +174,7 @@ export async function createCmsRelease(input: CreateCmsReleaseInput, captured?: 
   return mapRelease(release);
 }
 
-export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: boolean }): Promise<CmsRelease> {
+export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: boolean; nextRunAt?: Date | null }): Promise<CmsRelease> {
   const initial = await requireRelease(id, options);
   const result = await db.transaction(async (tx) => {
     await acquireCmsSitePublishLock(tx, initial.siteId);
@@ -189,7 +195,7 @@ export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: 
     if (blocking) throw new HTTPException(409, { message: blocking });
     const [deployment] = await tx.insert(cmsDeployments).values({ siteId: locked.siteId, releaseId: id, buildPlan: newCmsDeploymentBuildPlan() }).returning();
     const [updated] = await tx.update(cmsReleases).set({ status: 'building', deploymentId: deployment.id, error: null }).where(eq(cmsReleases.id, id)).returning();
-    const taskInput = { taskType: RELEASE_BUILD_TASK, title: `CMS 发布单：${locked.name}`, tenantId: null, payload: { siteId: locked.siteId, releaseId: id, deploymentId: deployment.id }, idempotencyKey: `cms-release:${id}:deployment:${deployment.id}` };
+    const taskInput = { taskType: RELEASE_BUILD_TASK, title: `CMS 发布单：${locked.name}`, tenantId: null, payload: { siteId: locked.siteId, releaseId: id, deploymentId: deployment.id }, idempotencyKey: `cms-release:${id}:deployment:${deployment.id}`, nextRunAt: options?.nextRunAt ?? null };
     const task = options?.skipAccessCheck
       ? await persistSystemAsyncTask(tx, { ...taskInput, payload: { ...taskInput.payload, system: true } }, null)
       : await persistAsyncTask(tx, taskInput);
@@ -200,48 +206,7 @@ export async function buildCmsRelease(id: number, options?: { skipAccessCheck?: 
   return mapRelease(result.release);
 }
 
-type TaxonomyTable = 'cms_tags' | 'cms_vocabularies';
-
-/** Capture only taxonomy definitions missing from the selected public baseline. */
-export async function withCmsRevisionTaxonomyRows(tx: DbTransaction, siteId: number, baseGenerationId: number | null, tagIds: readonly number[], snapshot: CmsReleaseRow['configurationSnapshot']): Promise<CmsReleaseRow['configurationSnapshot']> {
-  const next = structuredClone(snapshot);
-  const effectiveRows = async (table: TaxonomyTable, columns: string[]) => {
-    const base = baseGenerationId && !snapshot.replaceAll.includes(table)
-      ? await readCmsGenerationConfigurationRows(tx, baseGenerationId, table, columns) : [];
-    const rows = new Map(base.map(row => [Number(row.id), row]));
-    for (const row of snapshot.tables[table] ?? []) {
-      if (!snapshot.insertOnly?.includes(table) || !rows.has(Number(row.id))) rows.set(Number(row.id), row);
-    }
-    return rows;
-  };
-  const captureMissing = async (table: TaxonomyTable, ids: number[], effective: Map<number, Record<string, unknown>>) => {
-    const missing = ids.filter(id => !effective.has(id));
-    if (!missing.length || snapshot.replaceAll.includes(table)) return;
-    const rows = await tx.execute<{ row: Record<string, unknown> }>(sql`SELECT to_jsonb(t) AS row FROM public.${sql.identifier(table)} t WHERE t.site_id=${siteId} AND ${inArray(sql`t.id`, missing)}`);
-    if (!rows.length) return;
-    next.tables[table] = [...(next.tables[table] ?? []), ...rows.map(entry => entry.row)];
-    next.insertOnly = [...new Set([...(next.insertOnly ?? []), table])];
-    for (const { row } of rows) effective.set(Number(row.id), row);
-  };
-  const tags = await effectiveRows('cms_tags', ['id', 'parent_id', 'vocabulary_id']);
-  const seen = new Set<number>();
-  const vocabularyIds = new Set<number>();
-  let pending = [...new Set(tagIds)];
-  while (pending.length) {
-    await captureMissing('cms_tags', pending, tags);
-    const parents = new Set<number>();
-    for (const id of pending) {
-      seen.add(id);
-      const tag = tags.get(id);
-      if (tag?.vocabulary_id != null) vocabularyIds.add(Number(tag.vocabulary_id));
-      if (tag?.parent_id != null) parents.add(Number(tag.parent_id));
-    }
-    pending = [...parents].filter(id => !seen.has(id));
-  }
-  const vocabularies = await effectiveRows('cms_vocabularies', ['id']);
-  await captureMissing('cms_vocabularies', [...vocabularyIds], vocabularies);
-  return next;
-}
+export { withCmsRevisionTaxonomyRows } from './cms-release-taxonomy';
 
 /** The editor submits a revision. Public rows are untouched until the candidate succeeds. */
 export async function createCmsContentRelease(input: { contentId: number; revisionId: number; expectedVersion?: number; skipAccessCheck?: boolean }): Promise<CmsRelease> {
@@ -262,8 +227,9 @@ export async function createCmsContentRelease(input: { contentId: number; revisi
   }
   const created = await createCmsRelease({ siteId: revision.siteId, name: `发布：${revision.payload.title}`, revisionIds: [revision.id], withdrawContentIds: [], autoActivate: true,
     pageIds: [], widgetIds: [], includeSiteConfiguration: false,
-    activateAt: revision.payload.scheduledAt ? formatDateTime(revision.payload.scheduledAt) : null, timeZone: APP_TIME_ZONE }, undefined, 'content', undefined, undefined, { skipAccessCheck: input.skipAccessCheck });
-  return buildCmsRelease(created.id, { skipAccessCheck: input.skipAccessCheck });
+    activateAt: revision.payload.scheduledAt ? formatDateTime(revision.payload.scheduledAt) : null, timeZone: APP_TIME_ZONE }, undefined, 'content', undefined, undefined, { skipAccessCheck: input.skipAccessCheck, mergePendingContent: true });
+  if (created.status !== 'draft') return created;
+  return buildCmsRelease(created.id, { skipAccessCheck: input.skipAccessCheck, nextRunAt: new Date(Date.now() + CMS_CONTENT_PUBLISH_COALESCE_MS) });
 }
 
 export async function createCmsConfigurationRelease(siteId: number, sourceTaskId: number, reason: string | undefined, captured: CmsCapturedConfiguration): Promise<CmsRelease> {
