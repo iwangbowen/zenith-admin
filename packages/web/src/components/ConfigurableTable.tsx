@@ -254,7 +254,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
 
   // 虚拟化表格：Semi 把 scroll.x 写成 wrapper 宽度（非最小宽度），铺满容器必须量出容器宽度；
   // 各列之和要按 body 可视宽度（clientWidth）给——行宽等于各列之和，纵向滚动条又占在 body 内部。
-  // 记「容器宽 − body 可视宽」为 chrome（边框 + 滚动条），容器变化时用它一次渲染到位；
+  // 记「Semi wrapper 宽 − body 可视宽」为 chrome（边框 + 滚动条），容器变化时用它一次渲染到位；
   // body 观察器只在滚动条出现 / 消失时校正 chrome。
   const [virtualizedWrapperWidth, setVirtualizedWrapperWidth] = useState(0);
   const [virtualizedChrome, setVirtualizedChrome] = useState(0);
@@ -274,9 +274,11 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     // 每次都重新查 body：Semi 在 scroll / 数据变化时可能重建 body 元素，缓存引用会指向已卸载节点
     const measure = () => {
       const body = root.querySelector<HTMLElement>('.semi-table-body');
-      if (!body) return;
-      // 同值 setState 会被 React 忽略；只有滚动条出现 / 消失（或边框变化）时才触发第二次渲染
-      setVirtualizedChrome(Math.max(0, Math.floor(root.getBoundingClientRect().width) - body.clientWidth));
+      const wrapper = body?.closest<HTMLElement>('.semi-table-wrapper');
+      if (!body || !wrapper) return;
+      // 外层容器可能已因全屏或外部滚动条改变尺寸，Semi wrapper 仍是上一次渲染的宽度。
+      // 从同一张表读取两端的宽度，避免把这个差值或全屏容器的内边距算成滚动条占位。
+      setVirtualizedChrome(Math.max(0, wrapper.offsetWidth - body.clientWidth));
     };
     measure();
     // 纵向滚动条随虚拟列表内容高度出现 / 消失，body 自身盒子尺寸不变、ResizeObserver 不会触发，
@@ -522,7 +524,14 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   );
 
   return (
-    <div ref={rootRef} className={`configurable-table${isFullscreen ? ' configurable-table--fullscreen' : ''}`}>
+    <div
+      ref={rootRef}
+      className={joinClassNames(
+        'configurable-table',
+        Boolean(virtualized) && 'configurable-table--virtualized',
+        isFullscreen && 'configurable-table--fullscreen',
+      )}
+    >
       <div className="configurable-table-actions">
         {onRefresh && (
           <Button

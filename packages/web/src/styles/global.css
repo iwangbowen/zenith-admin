@@ -475,6 +475,12 @@ body[theme-mode='dark'] .semi-json-viewer-view-line {
   min-width: 0;
 }
 
+/* 全屏退出或容器收窄时，Semi 可能仍在使用上一次量到的 wrapper 宽度。
+   先约束到当前可用宽度，避免外层出现横向滚动条并反过来改变表格的可用高度。 */
+.configurable-table--virtualized > .semi-table-wrapper {
+  max-inline-size: 100%;
+}
+
 .configurable-table--fullscreen {
   position: fixed;
   inset: 0;
