@@ -40,7 +40,7 @@ import {
 } from './types';
 export type { SubmitAsyncTaskInput } from './types';
 import { getTaskHandler } from './registry';
-import { ensureTaskTypeConfig, getTaskTypePolicy } from './config';
+import { ensureTaskTypeConfigs, getTaskTypePolicy } from './config';
 import { pushTaskProgress } from './map';
 import { normalizeAuditSubjects } from '../audit-subject';
 import { isCanonicalEntityType } from '@zenith/shared/platform';
@@ -716,9 +716,7 @@ export async function registerAsyncTaskWorker(): Promise<void> {
   // 为所有已注册任务类型落库默认策略（已存在则保留用户修改）
   const { listTaskHandlers } = await import('./registry');
   const handlers = listTaskHandlers();
-  for (const handler of handlers) {
-    await ensureTaskTypeConfig(handler).catch((err) => logger.warn('[task-center] 类型策略初始化失败', { taskType: handler.taskType, err }));
-  }
+  await ensureTaskTypeConfigs(handlers).catch((err) => logger.warn('[task-center] 类型策略初始化失败', { err }));
   // 分车道注册：interactive/batch/maintenance 各一条队列与本地并发，长任务不再队头阻塞用户任务
   for (const lane of ASYNC_TASK_LANES) {
     await registerSystemQueueWorker<{ taskId: number; dispatchToken?: string }>({

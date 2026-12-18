@@ -30,7 +30,7 @@ export { CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE, countActiveWorkerNodes, ensure
 export type { QueueDepth, QueueDepthSnapshot } from './pg-boss-scheduler/queues';
 
 // ─── 系统周期任务与系统队列（system-recurring）────────────────────────────────
-export { deleteSystemJob, getSystemJobState, purgeOrphanSystemTasks, registerSystemLedgerWorker, registerSystemQueueWorker, registerSystemRecurringJob, runSystemRecurringJobNow, sendSystemJob, sendSystemJobAfter, updateSystemTaskRuntimePolicy } from './pg-boss-scheduler/system-recurring';
+export { deleteSystemJob, getSystemJobState, purgeOrphanSystemTasks, registerSystemLedgerWorker, registerSystemQueueWorker, registerSystemRecurringJob, registerSystemRecurringJobs, runSystemRecurringJobNow, sendSystemJob, sendSystemJobAfter, updateSystemTaskRuntimePolicy } from './pg-boss-scheduler/system-recurring';
 
 // ─── 共享类型再导出 ──────────────────────────────────────────────────────────
 export type { SystemSchedulerRunStatus, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';

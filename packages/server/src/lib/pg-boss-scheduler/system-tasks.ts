@@ -1,7 +1,7 @@
 /**
  * 系统调度任务：策略落库/运行时读取、节点心跳、告警构建与投递、统一执行 executeSystemTask。
  */
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
 import type { SystemSchedulerRunStatus, SystemSchedulerTaskType, SystemSchedulerTriggerType } from '@zenith/shared/platform';
 import { config } from '../../config';
@@ -32,6 +32,14 @@ export async function ensureSystemSchedulerTaskConfig(name: string, policy: Syst
       updatedAt: new Date(),
     },
   });
+}
+
+export async function loadSystemRecurringPolicies(registrations: readonly (SystemSchedulerTaskPolicy & { taskName: string })[]) {
+  await db.insert(systemSchedulerTaskConfigs).values([...registrations]).onConflictDoNothing({ target: systemSchedulerTaskConfigs.taskName });
+  const rows = await db.select().from(systemSchedulerTaskConfigs)
+    .where(inArray(systemSchedulerTaskConfigs.taskName, registrations.map(task => task.taskName)));
+  const defaults = new Map(registrations.map(task => [task.taskName, task]));
+  return new Map(rows.map(row => [row.taskName, normalizeRuntimePolicy(defaults.get(row.taskName) ?? {}, row)]));
 }
 
 export async function heartbeatSystemSchedulerNode(active = true): Promise<void> {
@@ -105,6 +113,10 @@ export function updateQueueWorkerInfoPolicy(name: string, policy: SystemSchedule
 
 export async function getRuntimeSystemTaskPolicy(task: Pick<SystemSchedulerTaskInfo, 'name'> & Partial<SystemSchedulerTaskPolicy>): Promise<SystemSchedulerTaskPolicy> {
   const [row] = await db.select().from(systemSchedulerTaskConfigs).where(eq(systemSchedulerTaskConfigs.taskName, task.name)).limit(1);
+  return normalizeRuntimePolicy(task, row);
+}
+
+function normalizeRuntimePolicy(task: Partial<SystemSchedulerTaskPolicy>, row?: typeof systemSchedulerTaskConfigs.$inferSelect): SystemSchedulerTaskPolicy {
   return normalizeSystemTaskPolicy({
     enabled: row?.enabled ?? task.enabled,
     logRetentionDays: row?.logRetentionDays ?? task.logRetentionDays,

@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => {
   const ctorOptions: Array<Record<string, unknown>> = [];
   /** 额外的队列（用例按需塞入下线节点的节点队列） */
   const extraQueues: Array<Record<string, unknown>> = [];
+  const schedules: Array<Record<string, unknown>> = [];
   let businessQueuesEmpty = false;
   class PgBoss {
     constructor(options: Record<string, unknown>) { ctorOptions.push(options); }
@@ -36,7 +37,7 @@ const fake = vi.hoisted(() => {
     offWork = async (...args: unknown[]) => { record('offWork')(...args); };
     schedule = async (...args: unknown[]) => { record('schedule')(...args); };
     unschedule = async (...args: unknown[]) => { record('unschedule')(...args); };
-    getSchedules = async () => [];
+    getSchedules = async () => schedules;
     deleteQueue = async (...args: unknown[]) => { record('deleteQueue')(...args); };
     findJobs = async () => [];
     cancel = async () => undefined;
@@ -48,12 +49,13 @@ const fake = vi.hoisted(() => {
     isMaintaining = () => false;
     getBamStatus = async () => [];
   }
-  const reset = () => { for (const key of Object.keys(calls)) delete calls[key]; ctorOptions.length = 0; extraQueues.length = 0; businessQueuesEmpty = false; };
+  const reset = () => { for (const key of Object.keys(calls)) delete calls[key]; ctorOptions.length = 0; extraQueues.length = 0; schedules.length = 0; businessQueuesEmpty = false; };
   return {
     PgBoss,
     calls,
     ctorOptions,
     extraQueues,
+    schedules,
     set businessQueuesEmpty(value: boolean) { businessQueuesEmpty = value; },
     reset,
   };
@@ -114,6 +116,19 @@ afterEach(() => vi.doUnmock('../config'));
 beforeAll(async () => { await loadScheduler('api'); }, 120_000);
 
 describe('api 角色（只发不执行）', () => {
+  it('keeps the existing schedule when a node declares the same job again, and writes changed schedules', async () => {
+    const scheduler = await loadScheduler('api');
+    await scheduler.initCronScheduler();
+    const job = { name: 'schedule-diff', title: '计划', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' };
+    await scheduler.registerSystemRecurringJobs([job]);
+    const [, cron, data, options] = fake.calls.schedule[0];
+    fake.schedules.push({ key: job.name, cron, data, options, timezone: (options as { tz: string }).tz });
+    await scheduler.registerSystemRecurringJobs([job]);
+    expect(fake.calls.schedule).toHaveLength(1);
+    await scheduler.registerSystemRecurringJobs([{ ...job, cronExpression: '*/7 * * * *' }]);
+    expect(fake.calls.schedule).toHaveLength(2);
+  });
+
   it('pg-boss 以 send-only 参数构造，不注册任何轮询 worker，但队列与 schedule 照常声明', async () => {
     const s = await loadScheduler('api');
     await declareAll(s);

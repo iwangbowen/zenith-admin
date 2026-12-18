@@ -19,16 +19,10 @@ function clampDelay(value: number): number {
 }
 
 /** 注册时写入类型默认策略（已存在则不覆盖用户修改） */
-export async function ensureTaskTypeConfig(handler: TaskHandlerRegistration): Promise<void> {
-  const defaults = defaultsOf(handler);
-  await db.insert(asyncTaskTypeConfigs).values({
-    taskType: handler.taskType,
-    enabled: defaults.enabled,
-    allowConcurrent: defaults.allowConcurrent,
-    maxAttempts: defaults.maxAttempts,
-    retryDelayMs: defaults.retryDelayMs,
-    retentionDays: defaults.retentionDays,
-  }).onConflictDoNothing({ target: asyncTaskTypeConfigs.taskType });
+export async function ensureTaskTypeConfigs(handlers: readonly TaskHandlerRegistration[]): Promise<void> {
+  if (handlers.length === 0) return;
+  await db.insert(asyncTaskTypeConfigs).values(handlers.map(handler => ({ taskType: handler.taskType, ...defaultsOf(handler) })))
+    .onConflictDoNothing({ target: asyncTaskTypeConfigs.taskType });
 }
 
 /** 仅缺少覆盖行时使用注册默认值；读取故障交由调用方事务回滚。 */

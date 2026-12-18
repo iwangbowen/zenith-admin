@@ -2,6 +2,7 @@
  * 系统级周期任务与系统队列/账本 worker 注册、sendSystemJob 系列投递入口。
  */
 import { and, eq, notInArray } from 'drizzle-orm';
+import { isDeepStrictEqual } from 'node:util';
 import type { JobWithMetadata, SendOptions } from 'pg-boss';
 import { toMinuteCron } from '@zenith/shared/platform';
 import { db } from '../../db';
@@ -24,7 +25,7 @@ import {
 } from './state';
 import {
   ensureSystemSchedulerTaskConfig, executeSystemTask, getRuntimeSystemTaskPolicy,
-  heartbeatSystemSchedulerNode, updateQueueWorkerInfoPolicy, updateRecurringJobInfoPolicy,
+  heartbeatSystemSchedulerNode, loadSystemRecurringPolicies, updateQueueWorkerInfoPolicy, updateRecurringJobInfoPolicy,
 } from './system-tasks';
 
 interface SystemRecurringJobPayload {
@@ -57,12 +58,19 @@ async function ensureSystemRecurringQueue(): Promise<string | null> {
   return ensureScheduledWorker<SystemRecurringJobPayload>(SYSTEM_RECURRING_QUEUE, runSystemRecurringJob);
 }
 
-async function scheduleSystemRecurringJob(taskName: string, cronExpression: string): Promise<void> {
-  await getBoss().schedule(SYSTEM_RECURRING_QUEUE, toMinuteCron(cronExpression), { taskName, trigger: 'schedule' } satisfies SystemRecurringJobPayload, {
+function recurringSchedule(taskName: string, cronExpression: string) {
+  const data: SystemRecurringJobPayload = { taskName, trigger: 'schedule' };
+  const options = {
     tz: CRON_SCHEDULE_TZ,
     key: taskName,
     ...systemRecurringSendOptions(taskName),
-  });
+  };
+  return { cron: toMinuteCron(cronExpression), data, options };
+}
+
+async function scheduleSystemRecurringJob(taskName: string, cronExpression: string): Promise<void> {
+  const { cron, data, options } = recurringSchedule(taskName, cronExpression);
+  await getBoss().schedule(SYSTEM_RECURRING_QUEUE, cron, data, options);
 }
 
 async function unscheduleSystemRecurringJob(taskName: string): Promise<void> {
@@ -76,10 +84,10 @@ async function unscheduleSystemRecurringJob(taskName: string): Promise<void> {
  * 并在系统调度页面统一展示。
  */
 export async function registerSystemRecurringJob(registration: SystemRecurringJobRegistration): Promise<void> {
-  const now = formatDateTime(new Date());
-  const policy = normalizeSystemTaskPolicy(registration);
-  await ensureSystemSchedulerTaskConfig(registration.name, policy);
-  const runtimePolicy = await getRuntimeSystemTaskPolicy({ name: registration.name, ...policy });
+  await registerSystemRecurringJobs([registration]);
+}
+
+function declareRecurringJob(registration: SystemRecurringJobRegistration, policy: SystemSchedulerTaskPolicy, now: string) {
   const info: SystemRecurringJobInfo = {
     name: registration.name,
     title: registration.title,
@@ -92,23 +100,41 @@ export async function registerSystemRecurringJob(registration: SystemRecurringJo
     registeredHostname: schedulerNodeHostname,
     registeredPid: schedulerNodePid,
     allowManualRun: registration.allowManualRun ?? false,
-    ...runtimePolicy,
+    ...policy,
     lastRunAt: null,
     lastRunStatus: null,
     lastRunMessage: null,
     lastDurationMs: null,
   };
 
-  await ensureSystemRecurringQueue();
   systemRecurringJobs.set(registration.name, info);
   systemRecurringJobHandlers.set(registration.name, registration.run);
-  if (runtimePolicy.enabled) {
-    await scheduleSystemRecurringJob(registration.name, registration.cronExpression);
-    logger.info(`pg-boss: system recurring job "${registration.name}" scheduled (${registration.cronExpression})`);
-  } else {
-    await unscheduleSystemRecurringJob(registration.name);
-    logger.info(`pg-boss: system recurring job "${registration.name}" registered but disabled`);
+  return info;
+}
+
+/** Complete the in-memory catalog before writing schedules and starting this queue's worker. */
+export async function registerSystemRecurringJobs(registrations: readonly SystemRecurringJobRegistration[]): Promise<void> {
+  if (registrations.length === 0) return;
+  const defaults = registrations.map(normalizeSystemTaskPolicy);
+  const saved = await loadSystemRecurringPolicies(registrations.map((job, index) => ({ taskName: job.name, ...defaults[index] })));
+  const now = formatDateTime(new Date());
+  const jobs = registrations.map((job, index) => declareRecurringJob(job, saved.get(job.name) ?? defaults[index], now));
+
+  await ensureScheduledQueue(SYSTEM_RECURRING_QUEUE);
+  const boss = getBoss();
+  const schedules = new Map((await boss.getSchedules(SYSTEM_RECURRING_QUEUE)).map(schedule => [schedule.key, schedule]));
+  for (const job of jobs) {
+    if (!job.enabled) {
+      await unscheduleSystemRecurringJob(job.name);
+      continue;
+    }
+    const existing = schedules.get(job.name);
+    const { cron, data, options } = recurringSchedule(job.name, job.cronExpression);
+    if (existing?.cron === cron && existing.timezone === options.tz
+      && isDeepStrictEqual(existing.data, data) && isDeepStrictEqual(existing.options, options)) continue;
+    await boss.schedule(SYSTEM_RECURRING_QUEUE, cron, data, options);
   }
+  await ensureScheduledWorker<SystemRecurringJobPayload>(SYSTEM_RECURRING_QUEUE, runSystemRecurringJob);
   await heartbeatSystemSchedulerNode(true).catch((err) => logger.warn('[system-scheduler] 节点心跳上报失败', err));
 }
 

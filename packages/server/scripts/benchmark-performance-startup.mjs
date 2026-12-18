@@ -78,11 +78,13 @@ async function sample(role) {
     stream.on('data', chunk => { tail = (tail + chunk).slice(-8000); });
   }
   let liveMs;
+  let applicationStarted = false;
   try {
     while (performance.now() - started < 300_000) {
       if (child.exitCode !== null) throw new Error(`Startup exited (${child.exitCode}) for ${role}`);
       if (liveMs === undefined && await probe(`${base}/livez`)) liveMs = Math.round(performance.now() - started);
-      if (liveMs !== undefined && await probe(`${base}/readyz`)) return { liveMs, readyMs: Math.round(performance.now() - started) };
+      if (liveMs !== undefined && !applicationStarted) applicationStarted = await probe(`${base}/startupz`);
+      if (applicationStarted && await probe(`${base}/readyz`)) return { liveMs, readyMs: Math.round(performance.now() - started) };
       await delay(40);
     }
     throw new Error(`Startup timed out for ${role} (liveMs=${liveMs ?? 'unavailable'})`);
