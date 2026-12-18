@@ -28,7 +28,10 @@ describe('CMS publication isolation', () => {
     const tx = { select: () => ({ from: (table: unknown) => ({ where: () => ({ limit: async () => table === cmsDeployments ? [{ releaseId: 8, visibilityEpoch: 2 }] : [] }) }) }), execute: vi.fn().mockResolvedValue([{ present: 'cms_generation_18.cms_site_projection' }]), update } as unknown as DbTransaction;
     mocks.transaction.mockImplementationOnce((fn: (tx: DbTransaction) => unknown) => fn(tx));
     await expect(withCmsGenerationTransaction(2, 18, true, async () => {
-      expect(cmsGenerationContext()).toEqual({ siteId: 2, generationId: 18, candidate: true, releaseId: 8, visibilityEpoch: 2, capturedVisibilityEpoch: 2 });
+      expect(cmsGenerationContext()).toEqual({
+        siteId: 2, generationId: 18, candidate: true, releaseId: 8, visibilityEpoch: 2, capturedVisibilityEpoch: 2,
+        generationSchemas: ['cms_generation_18'],
+      });
       throw new Error('candidate rendering failed');
     })).rejects.toThrow('candidate rendering failed');
     expect(update).not.toHaveBeenCalled();
