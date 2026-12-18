@@ -158,7 +158,7 @@ export function OperationLogsTable({
     { title: '操作描述', dataIndex: 'description', width: 220, ellipsis: true },
     { title: '请求方法', dataIndex: 'method', width: 90, render: (v: string) => <Tag color="blue">{v}</Tag> },
     { title: '请求路径', dataIndex: 'path', minWidth: 180, ellipsis: true },
-    { title: 'IP 地址', dataIndex: 'ip', width: 130, render: (v: string | null) => v ?? '-' },
+    { title: 'IP 地址', dataIndex: 'ip', width: 130, render: renderEllipsis },
     { title: '操作地点', dataIndex: 'location', width: 160, render: (v: string | null) => v ?? '-' },
     { title: '操作系统', dataIndex: 'os', width: 130, render: (v: string | null) => v ?? '-' },
     { title: '浏览器', dataIndex: 'browser', width: 150, render: (v: string | null) => renderEllipsis(v ?? '-') },

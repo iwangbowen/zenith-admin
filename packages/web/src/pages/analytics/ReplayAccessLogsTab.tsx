@@ -8,7 +8,7 @@ import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { sessionReplayContract, type ReplayAccessLog } from '@zenith/shared/analytics';
 import { useReplayAccessLogs } from '@/hooks/queries/session-replays';
 import { ListSearchToolbar } from '@/components/list-page';
-import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { useListPage } from '@/hooks/useListPage';
 
 const { Text } = Typography;
@@ -35,7 +35,7 @@ export default function ReplayAccessLogsTab({ onOpenReplay }: Readonly<{ onOpenR
         <Text link size="small" onClick={() => onOpenReplay(v)} style={{ fontFamily: 'monospace' }}>{v}</Text>
       ),
     },
-    { title: 'IP', dataIndex: 'ip', width: 140, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'ip', width: 140, render: renderEllipsis },
   ];
 
   return (

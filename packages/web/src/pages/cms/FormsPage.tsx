@@ -19,7 +19,7 @@ import { CMS_FORM_CAPTCHA_PROVIDERS, CMS_FORM_CAPTCHA_PROVIDER_LABELS, CMS_FORM_
 import type { CmsForm, CmsFormSubmission } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
 import { CreateButton } from '@/components/toolbar-controls';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
+import { dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn } from '@/utils/table-columns';
 import { abortSubmit } from '@/lib/abort-submit';
 import { deleteAction, listTableProps } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
@@ -43,7 +43,7 @@ function SubmissionsSheet({ form, onClose }: Readonly<{ form: CmsForm | null; on
 
   const columns: ColumnProps<CmsFormSubmission>[] = [
     ...fieldColumns,
-    { title: 'IP', dataIndex: 'ip', minWidth: 120, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'ip', minWidth: 120, render: renderEllipsis },
     dateTimeColumn('提交时间', 'createdAt'),
     createOperationColumn<CmsFormSubmission>({
       width: 100,

@@ -78,7 +78,7 @@ export default function EmailSendLogsPage() {
     { title: '模板', dataIndex: 'templateName', width: 140, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
     sendLogSourceColumn<EmailSendLog>(),
     sendLogOperatorColumn<EmailSendLog>(),
-    { title: 'IP', dataIndex: 'ip', width: 130, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'ip', width: 130, render: renderEllipsis },
     { ...dateTimeColumn('发送时间', 'sentAt'), ...sortColumn('sentAt') },
     sendLogErrorColumn<EmailSendLog>(),
     sendLogStatusColumn<EmailSendLog>(),

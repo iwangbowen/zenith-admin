@@ -57,7 +57,7 @@ export default function ImpersonationRecordsPage() {
       render: (readOnly: boolean) => <Tag size="small" color={readOnly ? 'blue' : 'red'}>{readOnly ? '只读' : '可操作'}</Tag>,
     },
     { title: '原因', dataIndex: 'reason', minWidth: 220, render: renderEllipsis },
-    { title: 'IP 地址', dataIndex: 'ip', width: 130, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+    { title: 'IP 地址', dataIndex: 'ip', width: 130, render: renderEllipsis },
     { title: '地点', dataIndex: 'location', width: 150, render: (v: string | null) => renderEllipsis(v ?? EMPTY_PLACEHOLDER) },
     { ...dateTimeColumn('开始时间', 'startedAt'), ...sortColumn('startedAt') },
     { ...dateTimeColumn('到期时间', 'expiresAt'), ...sortColumn('expiresAt') },

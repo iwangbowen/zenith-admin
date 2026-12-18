@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Table, Tag, Typography } from '@douyinfe/semi-ui';
 import { MemberPage } from '../../components/MemberPage';
 import { useMemberLoginLogs } from '../../hooks/queries';
-import { dateTimeColumn } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 
 const { Text } = Typography;
 
@@ -33,7 +33,7 @@ export default function LoginHistoryPage() {
       title: 'IP',
       dataIndex: 'ip',
       width: 140,
-      render: (v: string | null) => <Text type="tertiary">{v ?? '—'}</Text>,
+      render: renderEllipsis,
     },
     {
       title: '归属地',

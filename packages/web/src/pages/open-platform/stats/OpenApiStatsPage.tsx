@@ -21,7 +21,7 @@ import {
 } from '@/hooks/queries/open-platform';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { DateRangeFilter, FilterSelect, KeywordInput, NumberFilter } from '@/components/search-filters';
-import { dateTimeColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { formatDateRangeForApi } from '@/utils/date';
 import { useListPage } from '@/hooks/useListPage';
 
@@ -184,7 +184,7 @@ export default function OpenApiStatsPage() {
       ),
     },
     { title: '耗时', dataIndex: 'durationMs', width: 90, align: 'right', render: (v: number) => `${v} ms` },
-    { title: 'IP', dataIndex: 'ip', width: 130, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'ip', width: 130, render: renderEllipsis },
     openAppEnvironmentColumn(),
     {
       title: '状态',

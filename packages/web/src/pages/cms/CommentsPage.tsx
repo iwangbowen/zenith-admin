@@ -11,7 +11,7 @@ import { useCmsCommentList, useCmsCommentAction } from '@/hooks/queries/cms';
 import { CMS_COMMENT_STATUS_LABELS, cmsCommentSortFields } from '@zenith/shared/cms';
 import type { CmsComment, CmsCommentStatus } from '@zenith/shared/cms';
 import { CmsSiteSelect } from './CmsSiteSelect';
-import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { FilterSelect } from '@/components/search-filters';
@@ -85,7 +85,7 @@ export default function CommentsPage() {
     },
     { title: '所属内容', dataIndex: 'contentTitle', width: 200, render: renderEllipsis },
     { title: '点赞', dataIndex: 'likeCount', width: 104, align: 'right', ...sortColumn('likeCount') },
-    { title: 'IP', dataIndex: 'ip', width: 130, render: (v: string | null) => v || EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'ip', width: 130, render: renderEllipsis },
     { ...dateTimeColumn('提交时间', 'createdAt'), ...sortColumn('createdAt') },
     {
       title: '状态', dataIndex: 'status', width: 90, fixed: 'right',

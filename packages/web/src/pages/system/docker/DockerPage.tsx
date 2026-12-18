@@ -58,7 +58,7 @@ import type {
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
-import { dateTimeColumn, EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { dateTimeColumn, EMPTY_PLACEHOLDER, renderCodeEllipsis } from '@/utils/table-columns';
 import { groupContainersByCompose } from './docker-grouping';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
@@ -714,7 +714,7 @@ function NetworksTab() {
       title: 'IP 配置', width: 200,
       render: (_: unknown, r: DockerNetwork) => (
         r.ipam.subnet
-          ? <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{r.ipam.subnet}{r.ipam.gateway ? ` → ${r.ipam.gateway}` : ''}</span>
+          ? renderCodeEllipsis(r.ipam.gateway ? `${r.ipam.subnet} → ${r.ipam.gateway}` : r.ipam.subnet)
           : <Typography.Text type="tertiary" size="small">—</Typography.Text>
       ),
     },

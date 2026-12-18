@@ -32,7 +32,7 @@ function IpAccessLogsTab() {
   const { tableProps } = page;
 
   const columns: ColumnProps<IpAccessLog>[] = [
-    { title: 'IP 地址', dataIndex: 'ip', width: 210 },
+    { title: 'IP 地址', dataIndex: 'ip', width: 210, render: renderEllipsis },
     {
       title: '拦截类型', dataIndex: 'blockType', width: 120,
       render: (v: string) => (

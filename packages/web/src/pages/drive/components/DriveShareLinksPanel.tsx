@@ -89,7 +89,7 @@ function CollectSubmissionsModal({ link, onClose }: { readonly link: DriveShareL
     { title: '大小', dataIndex: 'size', width: 90, render: (v: number) => <span className="drive-nowrap">{formatBytes(v)}</span> },
     { title: '提交人', dataIndex: 'submitterName', width: 120, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
     { title: '备注', dataIndex: 'submitterNote', ellipsis: { showTitle: false }, render: renderEllipsis },
-    { title: 'IP', dataIndex: 'clientIp', width: 130, render: (v: string | null) => v ?? EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'clientIp', width: 130, render: renderEllipsis },
     dateTimeColumn<DriveCollectSubmission>('提交时间', 'createdAt'),
   ];
   return (

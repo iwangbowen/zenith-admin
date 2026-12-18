@@ -292,7 +292,7 @@ export default function ExportJobsPage() {
 
   const downloadLogColumns: ColumnProps<ExportJobDownload>[] = [
     { title: '下载人', dataIndex: 'downloadedByName', width: 140, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
-    { title: 'IP', dataIndex: 'ip', width: 140, render: (value: string | null) => value || EMPTY_PLACEHOLDER },
+    { title: 'IP', dataIndex: 'ip', width: 140, render: renderEllipsis },
     { title: 'User Agent', dataIndex: 'userAgent', width: 360, render: renderEllipsis },
     dateTimeColumn('下载时间', 'createdAt'),
   ];

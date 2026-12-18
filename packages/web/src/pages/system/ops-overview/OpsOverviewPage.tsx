@@ -11,7 +11,7 @@ import PageLoading from '@/components/PageLoading';
 import type { OpsOverview, OpsOverviewSection } from '@zenith/shared/ops';
 import { useOpsOverview } from '@/hooks/queries/ops-overview';
 import ConfigurableTable from '@/components/ConfigurableTable';
-import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { dateTimeSorter, numberSorter } from '@/utils/table-sorters';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatBytes } from '@zenith/shared/core';
@@ -305,7 +305,7 @@ export default function OpsOverviewPage() {
           dataSource={remoteHosts}
           columns={[
             { title: '主机', dataIndex: 'name', minWidth: 150, ellipsis: true },
-            { title: '连接地址', dataIndex: 'address', width: 220 },
+            { title: '连接地址', dataIndex: 'address', width: 220, render: renderEllipsis },
             {
               title: '状态',
               dataIndex: 'status',

@@ -5,7 +5,7 @@ import type { MemberPointTransaction, MemberWalletTransaction, MemberLoginLog } 
 import { MEMBER_STATUS_LABELS, POINT_TX_TYPE_LABELS, WALLET_TX_TYPE_LABELS } from '@zenith/shared/member';
 import { useMemberOverview } from '@/hooks/queries/member-admin';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
-import { dateTimeColumn } from '@/utils/table-columns';
+import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { MEMBER_STATUS_COLORS } from './member-tag-colors';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { entityDetailRoute } from '@/utils/entity-relations';
@@ -44,7 +44,7 @@ const walletTxCols: ColumnProps<MemberWalletTransaction>[] = [
 
 const loginLogCols: ColumnProps<MemberLoginLog>[] = [
   { title: '状态', dataIndex: 'status', width: 80, render: (v: string) => <Tag size="small" color={v === 'success' ? 'green' : 'red'}>{v === 'success' ? '成功' : '失败'}</Tag> },
-  { title: 'IP', dataIndex: 'ip', width: 130, render: (v: string | null) => v ?? '—' },
+  { title: 'IP', dataIndex: 'ip', width: 130, render: renderEllipsis },
   { title: '地点', dataIndex: 'location', width: 120, render: (v: string | null) => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 110 }}>{v ?? '—'}</Text> },
   { title: '浏览器', dataIndex: 'browser', render: (v: string | null) => <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 110 }}>{v ?? '—'}</Text> },
   dateTimeColumn('时间', 'createdAt'),

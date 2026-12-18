@@ -55,7 +55,7 @@ export default function MemberLoginLogsPage() {
 
   const columns: ColumnProps<MemberLoginLog>[] = [
     memberCellColumn<MemberLoginLog>({ width: 140, nameField: 'memberNickname', idField: 'memberId' }),
-    { title: 'IP', dataIndex: 'ip', width: 140, render: (v: string | null) => v ?? '—' },
+    { title: 'IP', dataIndex: 'ip', width: 140, render: renderEllipsis },
     { title: '地点', dataIndex: 'location', width: 140, render: (v: string | null) => renderEllipsis(v ?? '—') },
     { title: '浏览器', dataIndex: 'browser', width: 130, render: (v: string | null) => renderEllipsis(v ?? '—') },
     { title: '操作系统', dataIndex: 'os', width: 130, render: (v: string | null) => renderEllipsis(v ?? '—') },

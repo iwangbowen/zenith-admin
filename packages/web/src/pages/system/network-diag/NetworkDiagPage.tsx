@@ -14,7 +14,7 @@ import {
   usePortCheck,
   useReverseLookup,
 } from '@/hooks/queries/network-diag';
-import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 
 const TOOL_OPTIONS = [
   { value: 'ping', label: 'Ping', desc: '检测主机连通性和延迟' },
@@ -100,7 +100,7 @@ function TracerouteViz({ hops }: { hops: HopInfo[] }) {
               <td style={{ padding: '4px 8px', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {hop.timeout ? <span style={{ color: 'var(--semi-color-text-3)' }}>超时</span> : (hop.host !== hop.ip ? hop.host : EMPTY_PLACEHOLDER)}
               </td>
-              <td style={{ padding: '4px 8px', color: 'var(--semi-color-text-2)', whiteSpace: 'nowrap' }}>{hop.ip ?? hop.host}</td>
+              <td style={{ padding: '4px 8px', maxWidth: 200 }}>{renderEllipsis(hop.ip ?? hop.host)}</td>
               <td style={{ padding: '4px 8px', whiteSpace: 'nowrap' }}>
                 {hop.avgRtt !== null
                   ? <Tag size="small" color={hop.avgRtt < 20 ? 'green' : hop.avgRtt < 80 ? 'orange' : 'red'}>{hop.avgRtt.toFixed(1)} ms</Tag>
