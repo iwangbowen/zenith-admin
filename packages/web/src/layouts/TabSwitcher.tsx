@@ -7,6 +7,7 @@
  */
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Button, Input, List, Popover, Typography } from '@douyinfe/semi-ui';
+import { useAppHotkeys, useFormatForAria, useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { textMatches } from '@/utils/pinyin';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
@@ -62,6 +63,11 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const shortcutsEnabled = useOptionalPreferences()?.preferences.enableShortcuts ?? true;
+  const appHotkeys = useAppHotkeys();
+  const switcherHotkey = appHotkeys['tabs.switcher'];
+  const switcherBinding = switcherHotkey.hotkey;
+  const formatForDisplay = useFormatForDisplay();
+  const formatForAria = useFormatForAria();
   // 拼音词典就绪后重渲染，补上已输入关键字的拼音命中（与其他搜索同口径）
   usePinyinReady();
   // 相对时间（x 秒前）随展示流逝：面板打开期间每 15 秒重算一次
@@ -72,18 +78,11 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
     return () => clearInterval(timer);
   }, [visible]);
 
-  // 快捷键开合（Chrome 同款 Ctrl+Shift+A）：输入框内不劫持
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || (e.key !== 'a' && e.key !== 'A') || !shortcutsEnabled) return;
-      const target = e.target as HTMLElement | null;
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) return;
-      e.preventDefault();
-      setVisible((v) => !v);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shortcutsEnabled]);
+  // 快捷键开合（Chrome 同款 Mod+Shift+A）：输入框内不劫持
+  useHotkey(switcherHotkey, () => setVisible((v) => !v), {
+    enabled: shortcutsEnabled,
+    ignoreInputs: true,
+  });
 
   const filtered = tabs.filter((t) => textMatches(t.title, search));
   const closedFiltered = recentlyClosed.filter((t) => textMatches(t.title, search));
@@ -228,7 +227,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
           ref={inputRef}
           size="small"
           prefix={<Search size={13} />}
-          suffix={<kbd style={{ fontSize: 11, color: 'var(--semi-color-text-2)', fontFamily: 'inherit' }}>Ctrl+Shift+A</kbd>}
+          suffix={<kbd style={{ fontSize: 11, color: 'var(--semi-color-text-2)', fontFamily: 'inherit' }}>{switcherBinding ? formatForDisplay(switcherBinding) : ''}</kbd>}
           placeholder="搜索标签页"
           value={search}
           onChange={setSearch}
@@ -306,6 +305,9 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
         <button
           type="button"
           title="所有标签页"
+          aria-label="标签页切换"
+          aria-keyshortcuts={formatForAria(switcherHotkey.hotkey)}
+          aria-expanded={visible}
           onClick={() => setVisible((v) => !v)}
           style={{
             display: 'inline-flex',

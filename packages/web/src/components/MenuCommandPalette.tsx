@@ -202,7 +202,13 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
   return (
     <>
     <Modal visible={open} header={null} footer={null} closable={false} onCancel={onClose} closeOnEsc={false} maskClosable width={600} className="cmd-palette-modal" style={{ margin: '12vh auto', overflow: 'hidden', borderRadius: 'var(--semi-border-radius-large)', padding: 0 }} bodyStyle={{ padding: 0, overflow: 'hidden' }} zIndex={9999} keepDOM={false}>
-      <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '60vh' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '60vh' }} onKeyDown={(e) => {
+        // 输入框由 handleKeyDown 处理 Esc；焦点落在弹窗内其它控件时仍可关闭
+        if (e.key === 'Escape' && e.target !== inputRef.current) {
+          e.stopPropagation();
+          onClose();
+        }
+      }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--semi-color-border)' }}>
           <Search size={17} style={{ color: 'var(--semi-color-text-2)', flexShrink: 0 }} />
           <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={handleKeyDown} placeholder="全局搜索" aria-label="全局搜索" aria-controls="global-search-results" aria-activedescendant={displayItems[selectedIndex] ? `global-search-result-${selectedIndex}` : undefined} style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 15, color: 'var(--semi-color-text-0)', lineHeight: '22px' }} />

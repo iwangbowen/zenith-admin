@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { FloatButton, Spin } from '@douyinfe/semi-ui';
 import { MessageCircle, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -55,12 +56,10 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
     }
   }, [unreadConversations]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') closePanel(); };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [open, closePanel]);
+  useHotkey('Escape', closePanel, {
+    enabled: open,
+    conflictBehavior: 'allow',
+  });
 
   useEffect(() => {
     if (location.pathname.startsWith('/chat')) {

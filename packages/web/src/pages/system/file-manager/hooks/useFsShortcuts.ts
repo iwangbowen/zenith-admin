@@ -1,12 +1,11 @@
 /**
- * 全局键盘快捷键：Ctrl+A 全选 / Ctrl+C 复制 / Ctrl+X 剪切 / Ctrl+V 粘贴 /
- * Delete 删除 / F2 重命名 / Enter 打开 / Backspace 上级目录 / Ctrl+L 路径直达 /
- * Esc 清除选择。
+ * 文件管理快捷键：全选 / 复制 / 剪切 / 粘贴 / 删除 / 重命名 / 打开预览 /
+ * 返回上级 / 路径直达 / 清除选择。
  *
- * keydown 监听只绑定一次；上下文与处理函数经 ref 转发（每次渲染刷新），
- * 避免因依赖变化反复解绑/重绑。
+ * 统一由 TanStack Hotkeys 注册：输入态统一让行（`ignoreInputs: true`）、
+ * 浮层打开时整体停用，跨平台 `Mod` 与非拉丁键盘布局由库处理。
  */
-import { useEffect, useRef } from 'react';
+import { useAppHotkeys, useHotkeys } from '@tanstack/react-hotkeys';
 import { Toast } from '@douyinfe/semi-ui';
 import { confirmDelete } from '@/utils/confirm';
 import type { ClipOp, FmDialogState, FsEntry } from '../types';
@@ -32,65 +31,79 @@ interface ShortcutHandlers {
 }
 
 export function useFsShortcuts(ctx: ShortcutContext, handlers: ShortcutHandlers) {
-  const ctxRef = useRef(ctx);
-  ctxRef.current = ctx;
-  const handlersRef = useRef(handlers);
-  handlersRef.current = handlers;
+  const appHotkeys = useAppHotkeys();
+  const selEntries = ctx.filteredEntries.filter((en) => ctx.selectedPaths.has(en.path));
+  const active = !ctx.anyOverlayOpen;
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const c = ctxRef.current;
-      const fns = handlersRef.current;
-      if (c.anyOverlayOpen) return;
-      // 焦点在输入框 / 富文本时不拦截
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
-
-      const selEntries = c.filteredEntries.filter((en) => c.selectedPaths.has(en.path));
-      const mod = e.ctrlKey || e.metaKey;
-
-      if (mod && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        fns.setSelectedPaths(new Set(c.filteredEntries.map((en) => en.path)));
-      } else if (mod && e.key.toLowerCase() === 'c' && selEntries.length > 0) {
-        e.preventDefault();
-        fns.setClipboard({ paths: selEntries.map((en) => en.path), op: 'copy' });
-        Toast.info({ content: `已复制 ${selEntries.length} 项`, duration: 1 });
-      } else if (mod && e.key.toLowerCase() === 'x' && selEntries.length > 0) {
-        e.preventDefault();
-        fns.setClipboard({ paths: selEntries.map((en) => en.path), op: 'cut' });
-        Toast.info({ content: `已剪切 ${selEntries.length} 项`, duration: 1 });
-      } else if (mod && e.key.toLowerCase() === 'v' && c.clipboard) {
-        e.preventDefault();
-        void fns.handlePaste();
-      } else if (e.key === 'Delete' && selEntries.length > 0) {
-        e.preventDefault();
-        confirmDelete({
-          title: `确定删除选中的 ${selEntries.length} 项吗？`,
-          content: selEntries.slice(0, 5).map((en) => en.name).join('、') + (selEntries.length > 5 ? ` 等 ${selEntries.length} 项` : ''),
-          onOk: () => fns.handleDelete(selEntries.map((en) => en.path)),
-        });
-      } else if (e.key === 'F2' && selEntries.length === 1) {
-        e.preventDefault();
-        fns.setDialog({ mode: 'rename', entry: selEntries[0], value: selEntries[0].name });
-      } else if (e.key === 'Enter' && selEntries.length === 1) {
-        e.preventDefault();
-        const en = selEntries[0];
-        if (en.type === 'dir') void fns.navigateTo(en.path);
-        else void fns.handlePreview(en);
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        fns.goUp();
-      } else if (mod && e.key.toLowerCase() === 'l') {
-        // Ctrl+L：路径直达输入（拦截浏览器地址栏聚焦）
-        e.preventDefault();
-        fns.startPathEdit();
-      } else if (e.key === 'Escape') {
-        fns.setSelectedPaths(new Set());
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  useHotkeys(
+    [
+      {
+        hotkey: appHotkeys['fileManager.selectAll'],
+        callback: () => handlers.setSelectedPaths(new Set(ctx.filteredEntries.map((en) => en.path))),
+        options: { enabled: active },
+      },
+      {
+        hotkey: appHotkeys['fileManager.copy'],
+        callback: () => {
+          handlers.setClipboard({ paths: selEntries.map((en) => en.path), op: 'copy' });
+          Toast.info({ content: `已复制 ${selEntries.length} 项`, duration: 1 });
+        },
+        options: { enabled: active && selEntries.length > 0 },
+      },
+      {
+        hotkey: appHotkeys['fileManager.cut'],
+        callback: () => {
+          handlers.setClipboard({ paths: selEntries.map((en) => en.path), op: 'cut' });
+          Toast.info({ content: `已剪切 ${selEntries.length} 项`, duration: 1 });
+        },
+        options: { enabled: active && selEntries.length > 0 },
+      },
+      {
+        hotkey: appHotkeys['fileManager.paste'],
+        callback: () => { void handlers.handlePaste(); },
+        options: { enabled: active && ctx.clipboard != null },
+      },
+      {
+        hotkey: appHotkeys['fileManager.delete'],
+        callback: () => {
+          confirmDelete({
+            title: `确定删除选中的 ${selEntries.length} 项吗？`,
+            content: selEntries.slice(0, 5).map((en) => en.name).join('、') + (selEntries.length > 5 ? ` 等 ${selEntries.length} 项` : ''),
+            onOk: () => handlers.handleDelete(selEntries.map((en) => en.path)),
+          });
+        },
+        options: { enabled: active && selEntries.length > 0 },
+      },
+      {
+        hotkey: appHotkeys['fileManager.rename'],
+        callback: () => handlers.setDialog({ mode: 'rename', entry: selEntries[0], value: selEntries[0].name }),
+        options: { enabled: active && selEntries.length === 1 },
+      },
+      {
+        hotkey: appHotkeys['fileManager.open'],
+        callback: () => {
+          const en = selEntries[0];
+          if (en.type === 'dir') void handlers.navigateTo(en.path);
+          else void handlers.handlePreview(en);
+        },
+        options: { enabled: active && selEntries.length === 1 },
+      },
+      {
+        hotkey: appHotkeys['fileManager.goUp'],
+        callback: () => handlers.goUp(),
+        options: { enabled: active },
+      },
+      {
+        hotkey: appHotkeys['fileManager.pathEdit'],
+        callback: () => handlers.startPathEdit(),
+        options: { enabled: active },
+      },
+      {
+        hotkey: appHotkeys['fileManager.clearSelection'],
+        callback: () => handlers.setSelectedPaths(new Set()),
+        options: { enabled: active },
+      },
+    ],
+    { ignoreInputs: true },
+  );
 }

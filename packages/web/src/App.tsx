@@ -14,6 +14,8 @@ import { usePreferences } from '@/hooks/usePreferences';
 import { hasPostLoginHome, clearPostLoginHome } from '@/lib/post-login';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import { useQueryClient } from '@tanstack/react-query';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
+import { appHotkeys } from '@/lib/app-hotkeys';
 import { maintenanceKeys, usePublicMaintenanceStatus, useMaintenanceAccess } from '@/hooks/queries/maintenance';
 import { lazyPageComponent } from '@/utils/page-registry';
 import { useCurrentUserMenuTree, useMenuPaths } from '@/hooks/queries/menus';
@@ -25,6 +27,12 @@ import RouteSuspense from '@/layouts/RouteSuspense';
 // AdminLayout 懒加载：后台布局静态依赖图很重（通知/文件预览/偏好面板/dnd-kit/DatePicker 等），
 // 登录页与公开页（支付链接、公开报表、OAuth 授权）不应预载它
 const AdminLayout = React.lazy(() => import('@/layouts/AdminLayout'));
+// TanStack Hotkeys Devtools 仅在开发环境且 URL 显式携带 ?tanstack-devtools 时按需加载；
+// 默认不挂载、不展示悬浮按钮，生产构建分支被静态消除，不产生 chunk
+const HotkeysDevtools = import.meta.env.DEV
+  && new URLSearchParams(window.location.search).has('tanstack-devtools')
+  ? React.lazy(() => import('@/components/HotkeysDevtools'))
+  : null;
 // 维护遮罩只在维护生效后加载，避免其 Empty 等组件进入每次登录的关键路径。
 const MaintenanceOverlay = React.lazy(() => import('@/components/MaintenanceOverlay'));
 const MaintenanceManagementPage = React.lazy(() => import('@/pages/system/maintenance/MaintenancePage'));
@@ -215,6 +223,13 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
   }
 
   return (
+    <HotkeysProvider
+      appHotkeys={appHotkeys}
+      defaultOptions={{
+        hotkey: { ignoreDefaultPrevented: true },
+        formatForDisplay: { alternatesSeparator: ' / ' },
+      }}
+    >
     <Routes>
         <Route path="/public/payment/link/:token" element={<Suspense fallback={routeFallback}><PaymentLinkPublicPage /></Suspense>} />
         <Route path="/public/report/:token" element={<Suspense fallback={routeFallback}><PublicDashboardPage /></Suspense>} />
@@ -281,6 +296,12 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
       </Route>
       <Route path="*" element={<Suspense fallback={routeFallback}><NotFoundOrForbidden /></Suspense>} />
     </Routes>
+    {HotkeysDevtools && (
+      <Suspense fallback={null}>
+        <HotkeysDevtools />
+      </Suspense>
+    )}
+    </HotkeysProvider>
   );
 }
 

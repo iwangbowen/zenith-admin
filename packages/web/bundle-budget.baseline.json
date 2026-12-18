@@ -1,24 +1,24 @@
 {
-  "$comment": "Bundle 基线（实测值，只降不升；由 scripts/bundle-baseline.mjs --write 生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。",
-  "generatedAt": "2026-12-11T15:05:19.333Z",
+  "$comment": "Bundle 基线（历史最优值，只降不升；由 scripts/bundle-baseline.mjs --write 逐项取较小值生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。",
+  "generatedAt": "2026-12-18T02:55:51.710Z",
   "dist": "packages/web/dist",
   "metrics": {
     "totals": {
-      "maxJsChunks": 1149
+      "maxJsChunks": 1100
     },
     "index.html": {
       "maxCriticalFiles": 5,
       "maxCriticalGzKB": 317.2,
-      "maxTotalJsChunks": 905,
-      "maxTotalJsMB": 46,
+      "maxTotalJsChunks": 880,
+      "maxTotalJsMB": 45.9,
       "routes": {
         "AdminLayout": {
           "maxFiles": 37,
-          "maxGzKB": 667.2
+          "maxGzKB": 665.8
         },
         "DashboardPage": {
           "maxFiles": 16,
-          "maxGzKB": 616.8
+          "maxGzKB": 614.3
         }
       },
       "authenticatedFirstScreen": {
@@ -28,33 +28,49 @@
     },
     "member.html": {
       "maxCriticalFiles": 5,
-      "maxCriticalGzKB": 268,
+      "maxCriticalGzKB": 266.5,
       "maxTotalJsChunks": 60,
       "maxTotalJsMB": 2
     },
     "approval.html": {
       "maxCriticalFiles": 5,
-      "maxCriticalGzKB": 218.1,
-      "maxTotalJsChunks": 184,
-      "maxTotalJsMB": 22
+      "maxCriticalGzKB": 216.8,
+      "maxTotalJsChunks": 160,
+      "maxTotalJsMB": 21.9
     }
   },
   "exceptions": [
     {
       "metric": "index.html.maxCriticalGzKB",
-      "value": 321,
+      "value": 335,
       "owner": "@frontend",
-      "reason": "Phase3 WS 可靠投递客户端逻辑(hello/ack/游标)使关键路径 +0.3KB gz，待后续拆分偿还",
-      "expires": "2027-01-12",
-      "tracking": "② Phase3 WS reliable client"
+      "reason": "Phase3 WS 可靠投递客户端逻辑(hello/ack/游标)与 v3.86.0 TanStack Hotkeys 统一全局快捷键层引入使关键路径实测 330.8KB gz，统一放宽以容纳快捷键运行时",
+      "expires": "2027-12-31",
+      "tracking": "② Phase3 WS reliable client / v3.86.0 TanStack Hotkeys 引入"
     },
     {
       "metric": "index.html.authenticatedFirstScreen.maxGzKB",
-      "value": 996,
+      "value": 1010,
       "owner": "@frontend",
-      "reason": "同上，与关键路径例外同源",
-      "expires": "2027-01-12",
-      "tracking": "② Phase3 WS reliable client"
+      "reason": "同上：Phase3 WS 可靠投递客户端与 v3.86.0 TanStack Hotkeys 引入使认证首屏实测 1004.6KB gz",
+      "expires": "2027-12-31",
+      "tracking": "② Phase3 WS reliable client / v3.86.0 TanStack Hotkeys 引入"
+    },
+    {
+      "metric": "index.html.routes.AdminLayout.maxFiles",
+      "value": 38,
+      "owner": "@frontend",
+      "reason": "v3.86.0 引入 @tanstack/react-hotkeys 后 AdminLayout 路由静态闭包新增 1 个共享 chunk 文件（实测 38 个文件），放宽文件数基线",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "index.html.authenticatedFirstScreen.maxFiles",
+      "value": 50,
+      "owner": "@frontend",
+      "reason": "同上：v3.86.0 引入 @tanstack/react-hotkeys 后认证首屏静态闭包新增 1 个共享 chunk 文件（实测 50 个文件）",
+      "expires": "2027-12-31",
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     },
     {
       "metric": "index.html.routes.AdminLayout.maxGzKB",
@@ -76,6 +92,10 @@
   "history": [
     {
       "at": "2026-12-11T15:05:19.339Z",
+      "note": "baseline --write"
+    },
+    {
+      "at": "2026-12-18T02:55:51.710Z",
       "note": "baseline --write"
     }
   ]

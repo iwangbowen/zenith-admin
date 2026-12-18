@@ -5,6 +5,7 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
  * 工作流设计器页面 — 钉钉/飞书风格垂直流程设计器
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
@@ -92,6 +93,18 @@ interface WorkflowDesignerPageProps {
   presetDefinition?: WorkflowDefinition | WorkflowDefinitionSnapshot | null;
   /** 节点配置抽屉层级；嵌入到其它 SideSheet 内时需高于外层，避免被遮挡 */
   drawerZIndex?: number;
+}
+
+/** 工作流设计器撤销 / 重做快捷键（仅流程设计步骤与可编辑态生效） */
+function WorkflowDesignerUndoRedoHotkeys({
+  enabled,
+  undo,
+  redo,
+}: Readonly<{ enabled: boolean; undo: () => void; redo: () => void }>) {
+  const appHotkeys = useAppHotkeys();
+  useHotkey(appHotkeys['workflowDesigner.undo'], undo, { enabled, ignoreInputs: true });
+  useHotkey(appHotkeys['workflowDesigner.redo'], redo, { enabled, ignoreInputs: true });
+  return null;
 }
 
 export default function WorkflowDesignerPage({
@@ -697,27 +710,7 @@ export default function WorkflowDesignerPage({
   const handleZoomOut = () => setZoom(z => Math.max(z - 10, 50));
   const handleZoomReset = () => setZoom(100);
 
-  // ─── 快捷键：Undo / Redo ──────────────────────────────────────────
-
-  useEffect(() => {
-    if (currentStep !== 3 || flowReadOnly) return;
-    const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
-      const meta = e.ctrlKey || e.metaKey;
-      if (!meta) return;
-      if (e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        history.undo();
-      } else if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
-        e.preventDefault();
-        history.redo();
-      }
-    };
-    globalThis.addEventListener('keydown', handler);
-    return () => globalThis.removeEventListener('keydown', handler);
-  }, [currentStep, history, flowReadOnly]);
+  // 快捷键：Undo / Redo 由 WorkflowDesignerUndoRedoHotkeys 在 workflow-designer 作用域内注册
 
   // ─── 步骤导航标签 ──────────────────────────────────────────────────
 
@@ -822,6 +815,12 @@ export default function WorkflowDesignerPage({
   }
 
   return (
+    <HotkeysProvider scope="workflow-designer">
+      <WorkflowDesignerUndoRedoHotkeys
+        enabled={currentStep === 3 && !flowReadOnly}
+        undo={history.undo}
+        redo={history.redo}
+      />
     <div className="fd-designer-root" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* 顶部工具栏：grid 三段布局（左右等分列保证步骤导航严格居中，标题用满左列真实剩余空间） */}
       <div className="fd-toolbar">
@@ -1170,6 +1169,7 @@ export default function WorkflowDesignerPage({
         />
       )}
     </div>
+    </HotkeysProvider>
   );
 }
 

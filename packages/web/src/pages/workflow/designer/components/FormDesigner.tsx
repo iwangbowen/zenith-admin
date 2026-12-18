@@ -3,6 +3,7 @@
  * 三栏布局：左侧控件面板 | 中间画布预览 | 右侧属性配置
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Button, Tooltip, Modal, Toast, Typography, Tabs, TabPane, Input, Dropdown } from '@douyinfe/semi-ui';
 import { Undo2, Redo2, ArrowUp, ArrowDown, ClipboardPaste, CopyPlus, Asterisk, Trash2, Copy as CopyIcon, BookmarkPlus, Columns, History, X } from 'lucide-react';
 import type { WorkflowFormField, WorkflowFormFieldType, WorkflowFormSettings } from '@zenith/shared/workflow';
@@ -17,6 +18,7 @@ import './FormDesigner.css';
 import { confirmDelete } from '@/utils/confirm';
 import { CursorContextDropdown } from '@/components/CursorContextDropdown';
 import { SignatureModeContext } from './form-renderer/contexts';
+import FormDesignerHotkeys from './FormDesignerHotkeys';
 
 interface FormDesignerProps {
   fields: WorkflowFormField[];
@@ -350,21 +352,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     restore(h.stack[h.pointer]);
   }, [restore]);
 
-  // 键盘快捷键：Ctrl/Cmd+Z 撤销，Ctrl/Cmd+Shift+Z 或 Ctrl+Y 重做（编辑输入框时不拦截）
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const k = e.key.toLowerCase();
-      if (k !== 'z' && k !== 'y') return;
-      const ae = document.activeElement as HTMLElement | null;
-      const tag = ae?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || ae?.isContentEditable) return;
-      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
-      else if (k === 'z') { e.preventDefault(); undo(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
+  // 键盘快捷键由 FormDesignerHotkeys 在 form-designer 作用域内注册
 
   const hist = historyRef.current;
   const canUndo = hist.pointer > 0;
@@ -684,54 +672,26 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     commit(updateField(fields, key, updates), undefined, '调整布局');
   }, [fields, commit]);
 
-  // 键盘操作：Delete 删除（多选批量）、Ctrl/Cmd+C/V 复制粘贴、↑/↓ 切换选中、Esc 取消选中（输入框聚焦时不拦截）
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const ae = document.activeElement as HTMLElement | null;
-      const tag = ae?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || ae?.isContentEditable) return;
-      if (e.ctrlKey || e.metaKey) {
-        const k = e.key.toLowerCase();
-        if (k === 'c' && selectedKey) {
-          if (window.getSelection()?.toString()) return; // 正在复制文本选区，不拦截
-          e.preventDefault();
-          copyToClipboard(selectedKey);
-        } else if (k === 'v' && clipboardRef.current) {
-          e.preventDefault();
-          pasteFromClipboard(selectedKey);
-        }
-        return;
-      }
-      if (e.key === 'Escape') {
-        setMenu(null);
-        selectOnly(null);
-        return;
-      }
-      if (!selectedKey) return;
-      if (e.key === 'Delete') {
-        e.preventDefault();
-        if (selectedKeys.length > 1) batchRemove();
-        else handleRemove(selectedKey);
-        return;
-      }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        const keys = flatFields.map((f) => f.key);
-        const idx = keys.indexOf(selectedKey);
-        if (idx < 0) return;
-        const nextKey = keys[e.key === 'ArrowUp' ? Math.max(0, idx - 1) : Math.min(keys.length - 1, idx + 1)];
-        if (nextKey !== selectedKey) {
-          selectOnly(nextKey);
-          scrollToField(nextKey);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selectedKey, selectedKeys, flatFields, copyToClipboard, pasteFromClipboard, handleRemove, batchRemove, scrollToField, selectOnly]);
+  // 键盘操作由 FormDesignerHotkeys 在 form-designer 作用域内注册
 
   return (
+    <HotkeysProvider scope="form-designer">
     <SignatureModeContext.Provider value={signatureMode}>
+    <FormDesignerHotkeys
+      undo={undo}
+      redo={redo}
+      selectedKey={selectedKey}
+      selectedKeys={selectedKeys}
+      flatFields={flatFields}
+      hasClipboard={hasClipboard}
+      copyToClipboard={copyToClipboard}
+      pasteFromClipboard={pasteFromClipboard}
+      handleRemove={handleRemove}
+      batchRemove={batchRemove}
+      scrollToField={scrollToField}
+      selectOnly={selectOnly}
+      closeMenu={() => setMenu(null)}
+    />
     <div className="fd-form-designer-shell">
       {/* 顶部工具栏：撤销 / 重做（由外部工具栏接管时隐藏） */}
       {showToolbar && (
@@ -959,5 +919,6 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
       </Modal>
     </div>
     </SignatureModeContext.Provider>
+    </HotkeysProvider>
   );
 }

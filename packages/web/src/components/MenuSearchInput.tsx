@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Tooltip } from '@douyinfe/semi-ui';
+import { useAppHotkeys, useFormatForAria, useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import { Search } from 'lucide-react';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import './MenuSearchInput.css';
@@ -26,25 +27,23 @@ export default function MenuSearchInput({ menus, recentMenus, onClearRecents, on
   const [openedOnce, setOpenedOnce] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const shortcutsEnabled = useOptionalPreferences()?.preferences.enableShortcuts ?? true;
+  const appHotkeys = useAppHotkeys();
+  const paletteHotkey = appHotkeys['palette.toggle'];
+  const paletteBinding = paletteHotkey.hotkey;
+  const formatForDisplay = useFormatForDisplay();
+  const formatForAria = useFormatForAria();
 
-  // The trigger owns shortcuts so the search runtime can stay unloaded until first use.
+  // 触发入口拥有快捷键，命令面板运行时可保持延迟加载直到首次打开。
   useEffect(() => {
     const handler = () => { setOpenedOnce(true); setOpen(true); };
-    const keyboard = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === 'k' && shortcutsEnabled) {
-        event.preventDefault();
-        setOpenedOnce(true);
-        setOpen((current) => !current);
-      }
-      if (event.key === 'Escape') setOpen(false);
-    };
     globalThis.addEventListener('open-menu-palette', handler);
-    globalThis.addEventListener('keydown', keyboard);
-    return () => {
-      globalThis.removeEventListener('open-menu-palette', handler);
-      globalThis.removeEventListener('keydown', keyboard);
-    };
-  }, [shortcutsEnabled]);
+    return () => globalThis.removeEventListener('open-menu-palette', handler);
+  }, []);
+
+  useHotkey(paletteHotkey, () => {
+    setOpenedOnce(true);
+    setOpen((current) => !current);
+  }, { enabled: shortcutsEnabled });
 
   const handleClose = () => {
     setOpen(false);
@@ -69,20 +68,21 @@ export default function MenuSearchInput({ menus, recentMenus, onClearRecents, on
 
   return (
     <>
-      <Tooltip content="全局搜索 (Ctrl+K)" position="bottom" clickTriggerToHide condition={!open}>
+      <Tooltip content={paletteBinding ? `全局搜索 (${formatForDisplay(paletteBinding)})` : '全局搜索'} position="bottom" clickTriggerToHide condition={!open}>
         <button
           ref={buttonRef}
           type="button"
           className="menu-search-trigger"
           onClick={() => { setOpenedOnce(true); setOpen(true); }}
           aria-label="全局搜索"
+          aria-keyshortcuts={formatForAria(paletteHotkey.hotkey)}
           aria-expanded={open}
         >
           <span className="menu-search-trigger__icon">
             <Search size={16} strokeWidth={1.8} />
           </span>
           <span className="menu-search-trigger__label">全局搜索</span>
-          <kbd className="menu-search-trigger__kbd">Ctrl K</kbd>
+          <kbd className="menu-search-trigger__kbd">{paletteBinding ? formatForDisplay(paletteBinding) : ''}</kbd>
         </button>
       </Tooltip>
       {openedOnce && <Suspense fallback={null}><MenuCommandPalette menus={menus} recentMenus={recentMenus} onClearRecents={onClearRecents} onRemoveRecent={onRemoveRecent} open={open} onClose={handleClose} /></Suspense>}

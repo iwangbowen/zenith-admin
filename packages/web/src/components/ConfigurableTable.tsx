@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { COMPACT_PAGINATION_PROPS, DESKTOP_PAGINATION_PROPS } from '@/hooks/usePagination';
@@ -330,15 +331,11 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   const [tableSettings, setTableSettings] = useState<TableDisplaySettings>(() => readTableDisplaySettings(tableDisplayKey));
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Esc 键退出全屏
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-  }, [isFullscreen]);
+  // Esc 键退出全屏（仅全屏态生效；与其它按条件并存的 Esc 快捷键同时触发）
+  useHotkey('Escape', () => setIsFullscreen(false), {
+    enabled: isFullscreen,
+    conflictBehavior: 'allow',
+  });
 
   useEffect(() => {
     setHiddenKeys(readHiddenKeys(storageKey));

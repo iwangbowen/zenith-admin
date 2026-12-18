@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -114,6 +115,13 @@ function readInitialInnerTab(): TableInnerTab {
     /* ignore */
   }
   return 'structure';
+}
+
+/** 数据库管理快速打开表快捷键（在 db-admin 作用域内注册） */
+function DbAdminHotkeys({ onQuickOpen }: Readonly<{ onQuickOpen: () => void }>) {
+  const appHotkeys = useAppHotkeys();
+  useHotkey(appHotkeys['dbAdmin.quickOpen'], onQuickOpen);
+  return null;
 }
 
 export default function DbAdminPage() {
@@ -550,17 +558,7 @@ export default function DbAdminPage() {
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [filteredTables]);
 
-  // Ctrl+P / Cmd+P 快速打开（拦截浏览器打印）
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P') && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        setQuickOpenVisible(true);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // Ctrl+P / Cmd+P 快速打开（快捷键由 DbAdminHotkeys 在 db-admin 作用域内注册）
 
   // ─── 表名右侧快捷操作 ─────────────────────────────────────────────────────
   const fullName = (t: TableItem) => (t.schema === 'public' ? t.name : `${t.schema}.${t.name}`);
@@ -785,6 +783,8 @@ export default function DbAdminPage() {
 
   // ─── 主渲染 ──────────────────────────────────────────────────────────────────
   return (
+    <HotkeysProvider scope="db-admin">
+      <DbAdminHotkeys onQuickOpen={() => setQuickOpenVisible(true)} />
     <div className="page-container page-tabs-page page-container--stretch">
       <Tabs
         collapsible="auto"
@@ -1070,5 +1070,6 @@ export default function DbAdminPage() {
         }}
       />
     </div>
+    </HotkeysProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef, memo, type ComponentProps } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
+import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Input, Select, Toast, Typography, Empty, Tooltip, Form, Space, Modal } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
@@ -92,6 +93,13 @@ const DesignerWidgetCard = memo(function DesignerWidgetCard({ widget, data, load
     </div>
   );
 });
+
+/** 仪表盘设计器保存快捷键（在 dashboard-designer 作用域内注册） */
+function DashboardDesignerHotkeys({ onSave }: Readonly<{ onSave: () => void }>) {
+  const appHotkeys = useAppHotkeys();
+  useHotkey(appHotkeys['dashboardDesigner.save'], onSave);
+  return null;
+}
 
 export default function DashboardDesignerPage() {
   const { id } = useParams<{ id: string }>();
@@ -189,16 +197,7 @@ export default function DashboardDesignerPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        if (canSave) void handleSave();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  });
+  // Mod+S 保存快捷键由 DashboardDesignerHotkeys 在 dashboard-designer 作用域内注册
 
   // 画布缩放：等比适配可视区（宽高都装得下），保证进入时整屏居中可见
   useEffect(() => {
@@ -415,7 +414,9 @@ export default function DashboardDesignerPage() {
   ) : null;
 
   return (
-    <div className="report-designer">
+    <HotkeysProvider scope="dashboard-designer">
+      <DashboardDesignerHotkeys onSave={() => { if (canSave) void handleSave(); }} />
+      <div className="report-designer">
       <div className="report-designer__topbar">
         <Button icon={<ArrowLeft size={16} />} theme="borderless" onClick={() => confirmNavigate('/report/dashboards')}>返回</Button>
         <Input value={name} onChange={(value) => { setName(value); setDirty(true); }} style={{ width: 200 }} placeholder="仪表盘名称" />
@@ -591,5 +592,6 @@ export default function DashboardDesignerPage() {
         <Button theme="borderless" onClick={() => window.location.reload()}>刷新当前页面</Button>
       </AppModal>
     </div>
+    </HotkeysProvider>
   );
 }

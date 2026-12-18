@@ -96,8 +96,10 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 | 入口 | 关键路径 JS | 入口 CSS 文件数 | 入口全部 JS |
 | --- | --- | --- | --- |
-| `index.html` | ≤ 8 个，≤ 330 KB gz | ≤ 4 | ≤ 900 个，≤ 46 MB |
+| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 900 个，≤ 46 MB |
 | `member.html` | ≤ 8 个，≤ 280 KB gz | ≤ 4 | ≤ 75 个，≤ 2 MB |
 | `approval.html` | ≤ 8 个，≤ 225 KB gz | ≤ 4 | ≤ 190 个，≤ 22 MB |
 
 全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 680 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
+
+> v3.86.0：引入 `@tanstack/react-hotkeys` 统一全局快捷键与帮助面板后，`index.html` 关键路径实测 330.8 KB gz、认证首屏实测 1,004.6 KB gz、AdminLayout / 认证首屏静态闭包各增加 1 个共享文件，关键路径预算由 330 KB 上调至 340 KB，基线棘轮例外同步登记在 `bundle-budget.baseline.json`。

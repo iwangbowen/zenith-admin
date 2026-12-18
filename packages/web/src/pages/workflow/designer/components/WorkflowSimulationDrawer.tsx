@@ -3,6 +3,7 @@
  */
 import { JsonEditor } from '@/components/JsonEditor';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Banner, Button, Checkbox, Input, InputNumber, Select, SideSheet, Space, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import { Bookmark, Bug, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock, FastForward, GitCompare, Keyboard, ListChecks, Minus, PanelRightClose, Pause, Play, Plus, RotateCcw, RotateCw, Save, SlidersHorizontal, Trash2, Wand2, XCircle } from 'lucide-react';
@@ -18,6 +19,7 @@ import { BLOCK_META, EMPTY_SIMULATION_CASES, HEALTH_META, RESULT_META, SIMULATIO
 import { defaultFormDataFromFields, generateMockFormData, type UserOption } from './simulation/mock-data';
 import { buildLocalHealthIssues, pathText, uniquePath, uniqueKeys, nodeLabel, nodeTypeCanDecide, runtimeNodeKey, flowDataEntryKeys, branchGatewayKeys } from './simulation/health';
 import { cssAttrValue, edgeMatchesSelectedBranch, keepNodeVisibleInCanvas, type SelectedSimulationBranch } from './simulation/canvas';
+import WorkflowSimulationHotkeys from './WorkflowSimulationHotkeys';
 
 interface WorkflowSimulationDrawerProps {
   visible: boolean;
@@ -155,30 +157,8 @@ export default function WorkflowSimulationDrawer({
     if (target) keepNodeVisibleInCanvas(canvas, target);
   }, [currentItem, currentStep, visible]);
 
-  // 键盘快捷键：←/→ 上一步/下一步，空格 播放/暂停（输入态不拦截）
-  useEffect(() => {
-    if (!visible) return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable === true;
-      if (typing) return;
-      if (!result || totalSteps === 0) return;
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        moveStep(currentStep - 1);
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        moveStep(currentStep + 1);
-      } else if (event.key === ' ' && tag !== 'BUTTON') {
-        event.preventDefault();
-        togglePlay();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, result, totalSteps, currentStep, isPlaying]);
+  // 键盘快捷键（←/→ 上一步/下一步，空格 播放/暂停）由 WorkflowSimulationHotkeys 在
+  // workflow-simulation 作用域内注册，输入态与按钮自身的空格 / 方向键由 ignoreInputs: 'auto' 保护
 
   const currentEdges = useMemo(() => {
     if (!result) return [];
@@ -732,6 +712,13 @@ export default function WorkflowSimulationDrawer({
   };
 
   return (
+    <HotkeysProvider scope="workflow-simulation" enabled={visible}>
+      <WorkflowSimulationHotkeys
+        enabled={!!result && totalSteps > 0}
+        onPrev={() => moveStep(currentStep - 1)}
+        onNext={() => moveStep(currentStep + 1)}
+        onTogglePlay={togglePlay}
+      />
     <>
     <SideSheet
       title="流程仿真"
@@ -1004,5 +991,6 @@ export default function WorkflowSimulationDrawer({
       />
     </AppModal>
     </>
+    </HotkeysProvider>
   );
 }
