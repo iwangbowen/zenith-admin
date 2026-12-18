@@ -37,9 +37,9 @@ export function UserDropdown({
   announcementUnreadCount: number;
   feedbackEntryEnabled: boolean;
   preferencesEntryEnabled: boolean;
-  setFeedbackVisible: Dispatch<SetStateAction<boolean>>;
+  setFeedbackVisible: (visible: boolean) => void;
   setPrefsVisible: Dispatch<SetStateAction<boolean>>;
-  setShortcutsVisible: Dispatch<SetStateAction<boolean>>;
+  setShortcutsVisible: (visible: boolean) => void;
   enableLockScreen: boolean | undefined;
   confirmLogout: boolean | undefined;
   hasPassword: () => boolean;
