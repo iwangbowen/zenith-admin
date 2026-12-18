@@ -27,7 +27,7 @@ export const approvalKeys = {
   lists: ['approval', 'list'] as const,
   detail: (id: number | null) => ['approval', 'detail', id] as const,
   definitions: ['approval', 'definitions'] as const,
-  me: ['approval', 'me'] as const,
+  me: contractKey(authContract.me),
   counts: ['approval', 'counts'] as const,
   phrases: ['approval', 'quick-phrases'] as const,
   chainPreview: (definitionId: number | null, reloadKey: number) => ['approval', 'chain-preview', definitionId, reloadKey] as const,

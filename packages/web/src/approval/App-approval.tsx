@@ -1,5 +1,5 @@
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
-import { lazy, Suspense, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { HashRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Spin } from '@douyinfe/semi-ui';
@@ -7,16 +7,39 @@ import { TOKEN_KEY } from '@zenith/shared/core';
 import { approvalQueryClient } from './lib/query-client';
 import { ApprovalPreferencesBoundary } from './components/ApprovalPreferencesBoundary';
 import { approvalSessionScope, subscribeApprovalSession } from './lib/session';
-const ApprovalSessionBoundary = lazy(() => import('./components/ApprovalSessionBoundary'));
+const loadSessionBoundary = () => import('./components/ApprovalSessionBoundary');
+const ApprovalSessionBoundary = lazy(loadSessionBoundary);
 
 // 页面级懒加载：入口只带路由壳，TaskDetail/LaunchForm 携带的全能表单渲染器
 // （富文本、附件、地区选择等重依赖）不再进入首屏预载
 const LoginPage = lazy(() => import('./pages/LoginPage'));
-const TaskListPage = lazy(() => import('./pages/TaskListPage'));
-const TaskDetailPage = lazy(() => import('./pages/TaskDetailPage'));
-const LaunchListPage = lazy(() => import('./pages/LaunchListPage'));
-const LaunchFormPage = lazy(() => import('./pages/LaunchFormPage'));
-const StatisticsPage = lazy(() => import('./pages/StatisticsPage'));
+const loadTaskList = () => import('./pages/TaskListPage');
+const loadTaskDetail = () => import('./pages/TaskDetailPage');
+const loadLaunchList = () => import('./pages/LaunchListPage');
+const loadLaunchForm = () => import('./pages/LaunchFormPage');
+const loadStatistics = () => import('./pages/StatisticsPage');
+const TaskListPage = lazy(loadTaskList);
+const TaskDetailPage = lazy(loadTaskDetail);
+const LaunchListPage = lazy(loadLaunchList);
+const LaunchFormPage = lazy(loadLaunchForm);
+const StatisticsPage = lazy(loadStatistics);
+
+function warmApprovalRoute(path: string): void {
+  const load = path.startsWith('/detail/') ? loadTaskDetail
+    : path.startsWith('/draft/') || path.startsWith('/launch/') ? loadLaunchForm
+    : path === '/launch' ? loadLaunchList
+    : path === '/statistics' ? loadStatistics : loadTaskList;
+  void load().catch(() => {});
+}
+
+function ApprovalRoutePrefetch() {
+  const { pathname } = useLocation();
+  const scope = useSyncExternalStore(subscribeApprovalSession, approvalSessionScope);
+  useEffect(() => {
+    if (pathname !== '/login' && localStorage.getItem(TOKEN_KEY)) warmApprovalRoute(pathname);
+  }, [pathname, scope]);
+  return null;
+}
 
 const routeFallback = (
   <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 120 }}>
@@ -37,6 +60,7 @@ export default function ApprovalApp() {
   return (
     <QueryClientProvider client={approvalQueryClient}>
       <MaintenanceBoundary><HashRouter>
+        <ApprovalRoutePrefetch />
         <Suspense fallback={routeFallback}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
