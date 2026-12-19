@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { JsonViewer } from '@douyinfe/semi-ui';
+
+const LazyJsonViewer = lazy(() => import('@douyinfe/semi-ui/lib/es/jsonViewer'));
 
 /** JsonViewer 的行高，用于按内容行数估算容器高度 */
 const LINE_HEIGHT = 18;
@@ -83,13 +84,15 @@ export function JsonBlock({ value, minHeight = 80, maxHeight = 240, style }: Jso
   return (
     <div ref={wrapRef} style={{ minWidth: 0, ...style }}>
       {width !== null && (
-        <JsonViewer
-          key={width}
-          value={text}
-          width={width}
-          height={height}
-          options={{ readOnly: true, autoWrap: true }}
-        />
+        <Suspense fallback={<pre style={{ ...fallbackStyle, height, maxHeight, margin: 0 }}>{text}</pre>}>
+          <LazyJsonViewer
+            key={width}
+            value={text}
+            width={width}
+            height={height}
+            options={{ readOnly: true, autoWrap: true }}
+          />
+        </Suspense>
       )}
     </div>
   );

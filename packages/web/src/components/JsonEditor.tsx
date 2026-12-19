@@ -1,6 +1,9 @@
-import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
-import { JsonViewer, withField } from '@douyinfe/semi-ui';
+import { memo, lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
+import { Spin, withField } from '@douyinfe/semi-ui';
+import type JsonViewerInstance from '@douyinfe/semi-ui/lib/es/jsonViewer';
 import { useEventCallback } from '@/hooks/useEventCallback';
+
+const LazyJsonViewer = lazy(() => import('@douyinfe/semi-ui/lib/es/jsonViewer'));
 
 interface JsonEditorProps {
   value?: string | null;
@@ -30,9 +33,14 @@ export const JsonEditor = memo(function JsonEditor({
   'aria-invalid': invalid,
 }: Readonly<JsonEditorProps>) {
   const text = value ?? '';
-  const viewerRef = useRef<JsonViewer>(null);
+  const viewerRef = useRef<JsonViewerInstance>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState({ initialValue: text, revision: 0 });
+  const [viewerReady, setViewerReady] = useState(false);
+  const bindViewer = useCallback((node: JsonViewerInstance | null) => {
+    viewerRef.current = node;
+    if (node) setViewerReady(true);
+  }, []);
   const handleChange = useEventCallback((next: string) => onChange?.(next));
 
   useLayoutEffect(() => {
@@ -58,7 +66,7 @@ export const JsonEditor = memo(function JsonEditor({
       if (content) editable.setAttribute(name, content);
       else editable.removeAttribute(name);
     }
-  }, [editor, disabled, label, labelledBy, describedBy, required, invalid]);
+  }, [editor, disabled, label, labelledBy, describedBy, required, invalid, viewerReady]);
 
   return (
     <div
@@ -69,16 +77,18 @@ export const JsonEditor = memo(function JsonEditor({
         if (!event.currentTarget.contains(event.relatedTarget)) onBlur(event);
       })}
     >
-      <JsonViewer
-        key={editor.revision}
-        ref={viewerRef}
-        value={editor.initialValue}
-        onChange={handleChange}
-        height={height}
-        width="100%"
-        limitSearchButtonBounds
-        options={{ readOnly: disabled ?? false, autoWrap: true }}
-      />
+      <Suspense fallback={<div style={{ height, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Spin /></div>}>
+        <LazyJsonViewer
+          key={editor.revision}
+          ref={bindViewer}
+          value={editor.initialValue}
+          onChange={handleChange}
+          height={height}
+          width="100%"
+          limitSearchButtonBounds
+          options={{ readOnly: disabled ?? false, autoWrap: true }}
+        />
+      </Suspense>
     </div>
   );
 });
