@@ -1,7 +1,6 @@
 import { buildListResult, listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { asc, eq, and, desc, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
-import { CronExpressionParser } from 'cron-parser';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import type {
   CronJobAlert,
@@ -52,6 +51,8 @@ import { defineCrudService } from '../../lib/crud-service';
 import { entityMapper } from '../../lib/entity-map';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { localDate, localDayStart, localTime } from "../../lib/datetime-sql";
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 export const mapCronJob = entityMapper(cronJobSchema);
 
@@ -278,7 +279,7 @@ function toNullableInt(value: number | string | null | undefined): number | null
 /** 与 pg-boss 同一口径：去掉秒位后按调度时区求值，否则「下次执行」会与实际触发对不上 */
 function parseCron(expression: string, currentDate?: Date) {
   try {
-    return CronExpressionParser.parse(toMinuteCron(expression), { tz: CRON_SCHEDULE_TZ, ...(currentDate ? { currentDate } : {}) });
+    return parseCronExpression(toMinuteCron(expression), { tz: CRON_SCHEDULE_TZ, ...(currentDate ? { currentDate } : {}) });
   } catch {
     return null;
   }

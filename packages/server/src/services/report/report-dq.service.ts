@@ -3,7 +3,6 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult, listRows } from '../../lib/list-query';
 import { createHash } from 'node:crypto';
-import { CronExpressionParser } from 'cron-parser';
 import dayjs from 'dayjs';
 import { HTTPException } from 'hono/http-exception';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
@@ -31,6 +30,8 @@ import type { JobStuckItem } from '@zenith/shared/platform';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { orphanRunCondition } from '../../lib/job-monitor/orphan';
 import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 export function stuckReportDqRunCondition(asOf = new Date()) {
   return or(orphanRunCondition({ table: reportDqRuns, statusColumn: reportDqRuns.status, activeStatuses: ['pending', 'running'],
@@ -292,7 +293,7 @@ async function validateRuleInput(input: CreateReportDqRuleInput | UpdateReportDq
   if (type === 'custom_sql' && config.sql) validateCustomDqSql(config.sql);
   if (input.cron) {
     try {
-      CronExpressionParser.parse(input.cron, { tz: input.timezone ?? existing?.timezone ?? 'Asia/Shanghai' });
+      parseCronExpression(input.cron, { tz: input.timezone ?? existing?.timezone ?? 'Asia/Shanghai' });
     } catch {
       throw new HTTPException(400, { message: '质量规则 Cron 表达式无效' });
     }

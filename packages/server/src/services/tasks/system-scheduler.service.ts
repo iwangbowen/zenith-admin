@@ -5,7 +5,6 @@ import { buildListResult, listRows } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { CronExpressionParser } from 'cron-parser';
 import { db } from '../../db';
 import { systemSchedulerNodes, systemSchedulerRuns, systemSchedulerTaskConfigs, users } from '../../db/schema';
 import { currentUserOrNull } from '../../lib/context';
@@ -23,6 +22,8 @@ import {
 import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where-helpers';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { deleteLogRows } from '../platform/log-cleanup';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 /** 超时策略来自任务配置，未设阈值时按半小时识别未收尾运行。 */
 export function overdueSchedulerRunCondition(asOf = new Date()) {
@@ -110,7 +111,7 @@ type CleanupSystemSchedulerRunsInput = QueryOutputOf<typeof systemSchedulerContr
 
 function nextCronRun(cronExpression: string): string | null {
   try {
-    const interval = CronExpressionParser.parse(cronExpression.trim(), { currentDate: new Date(), tz: 'Asia/Shanghai' });
+    const interval = parseCronExpression(cronExpression.trim(), { currentDate: new Date(), tz: 'Asia/Shanghai' });
     return formatDateTime(interval.next().toDate());
   } catch {
     return null;

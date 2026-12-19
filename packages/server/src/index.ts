@@ -35,8 +35,8 @@ import { metricsSampler } from './lib/metrics-sampler';
 import { logPdfFontStatus } from './lib/pdf-font';
 import { closeRedis } from './lib/redis';
 import { initTelemetry, shutdownTelemetry } from './lib/telemetry';
-import { registerErrorAlertListener } from './services/analytics/error-alert.service';
 import { sealEventConsumerRegistry } from './lib/domain-events';
+import { registerErrorAlertListener } from './bootstrap/error-alert-listener';
 import { getBackgroundModuleHealth, markApplicationStartupReady } from './lib/health-probe-state';
 
 // 密钥不合规（非开发环境缺失 JWT_SECRET / FIELD_ENCRYPTION_KEY 或仍是默认值）时在开始监听前终止

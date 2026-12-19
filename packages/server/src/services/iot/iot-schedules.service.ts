@@ -10,7 +10,6 @@ import type { QueryOutputOf } from '@zenith/shared/core';
  * 逐台走 runtime-safe 的指令/期望属性下发，汇总留痕 iot_schedule_runs。
  */
 import { HTTPException } from 'hono/http-exception';
-import { CronExpressionParser } from 'cron-parser';
 import { and, count, desc, eq, gte, inArray, isNull, lte, type SQL } from 'drizzle-orm';
 import type { CreateIotScheduleInput, UpdateIotScheduleInput } from '@zenith/shared/iot';
 import { IOT_SCHEDULE_TARGET_MAX } from '@zenith/shared/iot';
@@ -28,6 +27,8 @@ import { tenantCondition, getCreateTenantId } from '../../lib/tenant';
 import logger from '../../lib/logger';
 import { pickEntity } from '../../lib/entity-map';
 import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 export function iotScheduleDueCondition(asOf: Date) {
   return and(eq(iotSchedules.status, 'enabled'), lte(iotSchedules.nextRunAt, asOf));
@@ -73,7 +74,7 @@ function computeNextRunAt(
   }
   if (!cronExpression) return null;
   try {
-    return CronExpressionParser.parse(cronExpression).next().toDate();
+    return parseCronExpression(cronExpression).next().toDate();
   } catch {
     throw new HTTPException(400, { message: 'cron 表达式不合法' });
   }

@@ -4,7 +4,6 @@
  */
 import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
-import { CronExpressionParser } from 'cron-parser';
 import { eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { reportDatasets, roles, userRoles, users } from '../../db/schema';
@@ -53,6 +52,8 @@ import {
 import { runReportData } from './report-dataset-execution.service';
 import { isSqlLikeType } from '@zenith/shared/report';
 import type { ReportDataResult, ReportField, ReportDatasetContent, ReportDatasetParam, ReportDatasourceConfig, ReportComputedField, ReportDatasetMaterialize, ReportRowRule, ReportSqlDatasetContent } from '@zenith/shared/report';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 // ─── 物化快照（定时刷新 + 手动刷新）────────────────────────────────────────────
 
@@ -298,7 +299,7 @@ export async function dispatchDueMaterializations(): Promise<{ checked: number; 
     if (r.status !== 'enabled' || !m.enabled || !m.cron) continue;
     checked++;
     try {
-      const prev = CronExpressionParser.parse(m.cron, { currentDate: now }).prev().toDate();
+      const prev = parseCronExpression(m.cron, { currentDate: now }).prev().toDate();
       const last = m.refreshedAtMs ?? 0;
       if (prev.getTime() > last) {
         const creatorId = r.ownerId ?? r.createdBy;

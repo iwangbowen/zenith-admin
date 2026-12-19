@@ -3,7 +3,6 @@ import { workflowMonitorScope } from './workflow-access';
 import { getWorkflowHealthSummary } from './workflow-health.service';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { CronExpressionParser } from 'cron-parser';
 import type { WorkflowEngineApdex, WorkflowEngineComponent, WorkflowEngineComponentStatus, WorkflowEngineDefinitionSnapshot, WorkflowEngineEventBucket, WorkflowEngineHistogramBucket, WorkflowEngineInstanceBucket, WorkflowEngineIntrospection, WorkflowEngineMetric, WorkflowEngineQueueKey, WorkflowEngineQueueSnapshot, WorkflowEngineRuntimeIssue, WorkflowEngineRuntimeTask, WorkflowEngineScoreFactor, WorkflowEngineTelemetry, WorkflowEngineThresholds, WorkflowEngineTriggerExecution, WorkflowEngineOutboxEvent, WorkflowFlowData, WorkflowInstancePriority } from '@zenith/shared/workflow';
 import { buildWorkflowEngineQueueSnapshot as queueSnapshot, worstWorkflowEngineStatus as worstStatus } from '@zenith/shared/workflow';
 import { db } from '../../db';
@@ -21,6 +20,8 @@ import { jobExecutionsWithJob } from './workflow-job-execution-helpers';
 import { buildWhere } from '../../lib/where-helpers';
 import { getWorkflowJobRuntimeStatus } from './workflow-jobs.service';
 import { WORKFLOW_JOB_QUEUE } from '../../lib/workflow-jobs/types';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 type ComponentKey = WorkflowEngineComponent['key'];
 
@@ -223,7 +224,7 @@ const SCHEDULER_TZ = 'Asia/Shanghai';
 
 function nextCronRun(cron: string, from: Date): string | null {
   try {
-    return formatDateTime(CronExpressionParser.parse(cron.trim(), { currentDate: from, tz: SCHEDULER_TZ }).next().toDate());
+    return formatDateTime(parseCronExpression(cron.trim(), { currentDate: from, tz: SCHEDULER_TZ }).next().toDate());
   } catch {
     return null;
   }

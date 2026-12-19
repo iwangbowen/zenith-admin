@@ -1,14 +1,15 @@
-import { CronExpressionParser } from 'cron-parser';
 import { HTTPException } from 'hono/http-exception';
 import type { UpdateWorkflowScheduleInput } from '@zenith/shared/workflow';
 import type { WorkflowScheduleRow, NewWorkflowSchedule } from '../../db/schema';
 import { APP_TIME_ZONE } from '../../lib/datetime';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 export const WORKFLOW_SCHEDULE_DEFAULT_TZ = APP_TIME_ZONE;
 
 export function computeWorkflowScheduleNextRun(cron: string, timezone?: string | null, from = new Date()): Date | null {
   try {
-    return CronExpressionParser.parse(cron.trim(), {
+    return parseCronExpression(cron.trim(), {
       currentDate: from, tz: timezone?.trim() || WORKFLOW_SCHEDULE_DEFAULT_TZ,
     }).next().toDate();
   } catch {

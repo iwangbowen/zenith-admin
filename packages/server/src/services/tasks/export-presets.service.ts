@@ -1,5 +1,4 @@
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
-import { CronExpressionParser } from 'cron-parser';
 import { HTTPException } from 'hono/http-exception';
 import { exportPresetInputSchema } from '@zenith/shared/tasks';
 import type * as z from 'zod';
@@ -14,9 +13,11 @@ import { getSettings } from '../../lib/settings';
 import type { JwtPayload } from '../../middleware/auth';
 import { listExportDefinitions } from '../../lib/export-center/registry';
 import { getUserPermissions, isSuperAdmin } from '../../lib/permissions';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 export function nextExportRun(cron: string, after = new Date()) {
   if (cron.trim().split(/\s+/u).length !== 5) throw new HTTPException(400, { message: '定时表达式需要5段，精度为分钟' });
-  try { return CronExpressionParser.parse(cron, { currentDate: after, tz: 'Asia/Shanghai' }).next().toDate(); }
+  try { return parseCronExpression(cron, { currentDate: after, tz: 'Asia/Shanghai' }).next().toDate(); }
   catch { throw new HTTPException(400, { message: '定时表达式无效' }); }
 }
 function map(row: typeof exportPresets.$inferSelect, canManage: boolean) {

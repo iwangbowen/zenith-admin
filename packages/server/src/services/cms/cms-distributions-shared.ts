@@ -1,5 +1,4 @@
 import { requireRow } from '../../lib/db-assert';
-import { CronExpressionParser } from 'cron-parser';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { CmsDistributionFilters } from '@zenith/shared/cms';
@@ -7,6 +6,8 @@ import { db } from '../../db';
 import { cmsDistributionRules } from '../../db/schema';
 import { assertChannelAccess } from './cms-channels.service';
 import { assertSiteAccess } from './cms-sites.service';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 export const SYSTEM_USER = { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null };
 export const DISTRIBUTION_TASK_TYPE = 'cms-distribution-sync';
@@ -25,7 +26,7 @@ export function normalizedFilters(value: Partial<CmsDistributionFilters> | undef
 export function nextSchedule(cron: string | null, from = new Date()): Date | null {
   if (!cron) return null;
   try {
-    return CronExpressionParser.parse(cron.trim(), {
+    return parseCronExpression(cron.trim(), {
       currentDate: from,
       tz: SCHEDULER_TIMEZONE,
     }).next().toDate();

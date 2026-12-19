@@ -4,7 +4,6 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { CronExpressionParser } from 'cron-parser';
 import * as z from 'zod';
 import { config } from '../../config';
 import { db } from '../../db';
@@ -26,6 +25,8 @@ import { buildWhere, dateRangeConditions, withPagination } from '../../lib/where
 import type { JobStuckItem } from '@zenith/shared/platform';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { orphanRunCondition } from '../../lib/job-monitor/orphan';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 /** 同步计划投递没有任务中心 taskId；异步手动来源保留标识，FK清理后仍能发现孤儿。 */
 export function taskManagedReportDeliveryCondition() {
@@ -108,7 +109,7 @@ export function computeReportNextRun(
   if (!cron?.trim()) return null;
   ensureValidReportTimezone(timezone);
   try {
-    return CronExpressionParser.parse(cron.trim(), { currentDate: from, tz: timezone }).next().toDate();
+    return parseCronExpression(cron.trim(), { currentDate: from, tz: timezone }).next().toDate();
   } catch {
     return null;
   }

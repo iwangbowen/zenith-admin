@@ -4,15 +4,12 @@
  */
 import { and, desc, eq, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { JobWithMetadata, SendOptions } from 'pg-boss';
-import { CronExpressionParser } from 'cron-parser';
 import { CRON_HEALTH_RULES, toMinuteCron } from '@zenith/shared/platform';
 import type { CronRunStatus, CronRunTrigger, ProcessRole } from '@zenith/shared/platform';
 import { config } from '../../config';
 import { db } from '../../db';
 import { cronJobLogs, cronJobs, dbBackups, systemSchedulerNodes, users } from '../../db/schema';
-import { notify } from '../../services/messaging/notification-outbox.service';
 import { runWithCorrelationId, runWithParentRef } from '../context';
-import { createDrizzleExportBackup, createPgDumpBackup } from '../db-backup';
 import { formatFileTimestamp } from '../datetime';
 import { captureException } from '../error-tracking/reporter';
 import logger from '../logger';
@@ -31,10 +28,13 @@ import {
   type SchedulerWarningRecord, type SystemQueueWorkerInfo, type SystemRecurringJobInfo,
 } from './state';
 import { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } from './system-tasks';
+import { parseCronExpression } from '../lazy-cron-parser';
+
 
 /** 定时任务失败 → 推送告警卡片给任务创建者（无则推给系统管理员） */
 async function pushCronFailureAlert(jobId: number, jobName: string, message: string): Promise<void> {
   try {
+    const { notify } = await import('../../services/messaging/notification-outbox.service');
     const [job] = await db.select({ createdBy: cronJobs.createdBy }).from(cronJobs).where(eq(cronJobs.id, jobId)).limit(1);
     let targetId = job?.createdBy ?? null;
     if (!targetId) {
@@ -72,6 +72,7 @@ handlerRegistry.set('databaseBackup', async (params) => {
   const type = params === 'drizzle_export' ? 'drizzle_export' : 'pg_dump';
   const timestamp = formatFileTimestamp();
   const [backup] = await db.insert(dbBackups).values({ name: `cron-${type}-${timestamp}`, type, status: 'pending' }).returning();
+  const { createDrizzleExportBackup, createPgDumpBackup } = await import('../db-backup');
   const run = type === 'pg_dump' ? createPgDumpBackup : createDrizzleExportBackup;
   await run(backup.id);
   return `数据库备份完成 (${type}), ID: ${backup.id}`;
@@ -656,7 +657,7 @@ export function getSchedulerIntrospection(): {
 /** 校验 cron 表达式（兼容 5 段标准格式和带秒的 6 段格式） */
 export function validateCronExpression(expression: string): boolean {
   try {
-    CronExpressionParser.parse(expression.trim());
+    parseCronExpression(expression.trim());
     return true;
   } catch {
     return false;

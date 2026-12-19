@@ -1,7 +1,8 @@
-import { CronExpressionParser } from 'cron-parser';
 import { eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { roles, userRoles, users } from '../../db/schema';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 /**
  * 报表定时规则（质量检查 / SLA 评估）共用的调度辅助：
@@ -26,7 +27,7 @@ export async function loadScheduleActor(userId: number) {
 export function dueCronFireTime(rule: { cron: string; timezone: string; lastRunAt: Date | null }, now: Date): Date | null {
   let previous: Date;
   try {
-    previous = CronExpressionParser.parse(rule.cron, { currentDate: now, tz: rule.timezone }).prev().toDate();
+    previous = parseCronExpression(rule.cron, { currentDate: now, tz: rule.timezone }).prev().toDate();
   } catch {
     return null;
   }

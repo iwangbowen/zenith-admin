@@ -3,7 +3,6 @@ import { requireRow } from '../../lib/db-assert';
 import { HTTPException } from 'hono/http-exception';
 import { and, desc, eq, getTableColumns, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { collectScheduledJobs, listOverdueScheduledJobs, type ScheduledMonitorQuery } from '../../lib/job-monitor/scheduled';
-import { CronExpressionParser } from 'cron-parser';
 import { hashPassword } from '../../lib/password';
 import crypto from 'node:crypto';
 import { db } from '../../db';
@@ -26,6 +25,8 @@ import { currentUserOrNull } from '../../lib/context';
 import { buildDirectoryConnector, type DirectoryExtDept, type DirectoryExtUser, type DirectorySnapshot } from './directory-sync-connectors';
 import { forceLogoutAllUserSessions } from './sessions.service';
 import { listPlatformSuperUserIds, resolveGrantableDefaultRoleIds } from './role-grant';
+import { parseCronExpression } from '../../lib/lazy-cron-parser';
+
 
 const SCHEDULE_TZ = 'Asia/Shanghai';
 
@@ -35,7 +36,7 @@ const CIRCUIT_BREAKER_MIN_LINKS = 10;
 export function computeNextRunAt(cronExpression: string | null | undefined, from = new Date()): Date | null {
   if (!cronExpression?.trim()) return null;
   try {
-    return CronExpressionParser.parse(cronExpression.trim(), { currentDate: from, tz: SCHEDULE_TZ }).next().toDate();
+    return parseCronExpression(cronExpression.trim(), { currentDate: from, tz: SCHEDULE_TZ }).next().toDate();
   } catch {
     return null;
   }
