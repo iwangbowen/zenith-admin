@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentReportContract } from '@zenith/shared/payment';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getReportSummary } from '../../services/payment/payment-report.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getReportSummary } = lazyService(() => import('../../services/payment/payment-report.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

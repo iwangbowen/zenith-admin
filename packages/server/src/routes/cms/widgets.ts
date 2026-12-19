@@ -3,24 +3,12 @@ import { cmsWidgetContract } from '@zenith/shared/cms';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createCmsWidget,
-  deleteCmsWidget,
-  getCmsWidget,
-  getCmsWidgetPreview,
-  listCmsWidgetRefs,
-  listCmsWidgetRenderersForSite,
-  listCmsWidgetSlots,
-  listCmsWidgetSourceReferences,
-  listCmsWidgets,
-  listPublishedCmsWidgets,
-  offlineCmsWidget,
-  publishCmsWidget,
-  saveCmsWidgetSlot,
-  updateCmsWidget,
-} from '../../services/cms/cms-widgets.service';
-import { submitCmsWidgetBatchTask } from '../../services/cms/cms-widget-tasks';
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createCmsWidget, deleteCmsWidget, getCmsWidget, getCmsWidgetPreview, listCmsWidgetRefs, listCmsWidgetRenderersForSite, listCmsWidgetSlots, listCmsWidgetSourceReferences, listCmsWidgets, listPublishedCmsWidgets, offlineCmsWidget, publishCmsWidget, saveCmsWidgetSlot, updateCmsWidget } = lazyService(() => import('../../services/cms/cms-widgets.service'));
+const { submitCmsWidgetBatchTask } = lazyService(() => import('../../services/cms/cms-widget-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,16 +3,10 @@ import { smsConfigContract } from '@zenith/shared/messaging';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listSmsConfigs,
-  getSmsConfig,
-  createSmsConfig,
-  updateSmsConfig,
-  deleteSmsConfig,
-  getSmsConfigBeforeAudit,
-  setSmsConfigDefault,
-} from '../../services/messaging/sms-configs.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listSmsConfigs, getSmsConfig, createSmsConfig, updateSmsConfig, deleteSmsConfig, getSmsConfigBeforeAudit, setSmsConfigDefault } = lazyService(() => import('../../services/messaging/sms-configs.service'));
 
 const smsConfigsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

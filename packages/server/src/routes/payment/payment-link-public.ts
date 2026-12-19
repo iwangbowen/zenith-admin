@@ -9,11 +9,14 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentLinkPublicContract } from '@zenith/shared/payment';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getPublicLink, payByLink } from '../../services/payment/payment-link.service';
-import { getPublicCashierSession } from '../../services/payment/payment-cashier-session.service';
+
+
 import { getClientIp } from '../../lib/request-helpers';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { idempotencyGuard } from '../../middleware/idempotency';
+import { lazyService } from '../../lib/lazy-service';
+const { getPublicLink, payByLink } = lazyService(() => import('../../services/payment/payment-link.service'));
+const { getPublicCashierSession } = lazyService(() => import('../../services/payment/payment-cashier-session.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

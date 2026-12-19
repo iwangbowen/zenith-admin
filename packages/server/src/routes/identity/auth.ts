@@ -5,26 +5,14 @@ import { generateCaptcha, resolveCaptchaComplexity } from '../../lib/captcha';
 import { getSettings } from '../../lib/settings';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  login, register, refreshAccessToken, logoutSession, logoutByRefreshToken,
-  getMyProfile, updateMyProfile, changeMyPassword, verifyMyPassword,
-  listMyLoginLogs, listMyOperationLogs, listMySessions, deleteMyOtherSessions, deleteMySession,
-  switchTenantView, listSwitchableTenants, forgotPassword, resetPassword,
-  getMyPreferences, saveMyPreferences, getMyFavoriteMenus, saveMyFavoriteMenus,
-  verifyMfaLogin, resolveSessionConflict,
-} from '../../services/identity/auth.service';
+
 import { getClientInfo } from '../../lib/request-helpers';
-import {
-  beginTotpSetup,
-  deleteMyMfaFactor,
-  disableMyMfaFactor,
-  listMyMfaFactors,
-  listMyTrustedDevices,
-  removeMyTrustedDevice,
-  verifyTotpSetup,
-} from '../../services/identity/identity-security.service';
 
 import { signatureRoutes } from './signatures';
+import { lazyService } from '../../lib/lazy-service';
+
+const { login, register, refreshAccessToken, logoutSession, logoutByRefreshToken, getMyProfile, updateMyProfile, changeMyPassword, verifyMyPassword, listMyLoginLogs, listMyOperationLogs, listMySessions, deleteMyOtherSessions, deleteMySession, switchTenantView, listSwitchableTenants, forgotPassword, resetPassword, getMyPreferences, saveMyPreferences, getMyFavoriteMenus, saveMyFavoriteMenus, verifyMfaLogin, resolveSessionConflict } = lazyService(() => import('../../services/identity/auth.service'));
+const { beginTotpSetup, deleteMyMfaFactor, disableMyMfaFactor, listMyMfaFactors, listMyTrustedDevices, removeMyTrustedDevice, verifyTotpSetup } = lazyService(() => import('../../services/identity/identity-security.service'));
 
 const auth = new OpenAPIHono({ defaultHook: validationHook });
 

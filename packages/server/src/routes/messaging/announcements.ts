@@ -3,22 +3,10 @@ import { announcementContract } from '@zenith/shared/messaging';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listPublishedForUser,
-  markAnnouncementRead,
-  markAllAnnouncementsRead,
-  getInbox,
-  listAnnouncements,
-  batchDeleteAnnouncements,
-  getAnnouncementReadStats,
-  getAnnouncementDetail,
-  createAnnouncement,
-  updateAnnouncement,
-  deleteAnnouncement,
-  getAnnouncementsBeforeAudit,
-  getUnreadAnnouncementCount,
-} from '../../services/messaging/announcements.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listPublishedForUser, markAnnouncementRead, markAllAnnouncementsRead, getInbox, listAnnouncements, batchDeleteAnnouncements, getAnnouncementReadStats, getAnnouncementDetail, createAnnouncement, updateAnnouncement, deleteAnnouncement, getAnnouncementsBeforeAudit, getUnreadAnnouncementCount } = lazyService(() => import('../../services/messaging/announcements.service'));
 
 const announcementsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -13,38 +13,12 @@ import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
-import {
-  listAllChannelConfigs,
-  listChannelConfigLookup,
-  listChannelConfigs,
-  getChannelConfig,
-  getChannelDiagnostics,
-  createChannelConfig,
-  updateChannelConfig,
-  deleteChannelConfig,
-  setChannelAsDefault,
-} from '../../services/payment/payment-channels.service';
-import {
-  listOrders,
-  getOrderDetail,
-  getOrderAttempts,
-  getOrderWebhookDeliveries,
-  getOrderDetailByNo,
-  createPayment,
-  refreshOrderById,
-  closeOrderById,
-  listOrderRefunds,
-  refund,
-  listRefunds,
-  getRefundDetail,
-  refreshRefundById,
-  approveRefund,
-  rejectRefund,
-  listNotifyLogs,
-  getNotifyLog,
-  testChannelConnectivity,
-} from '../../services/payment/payment.service';
-import { getPaymentStats, getPaymentTrend } from '../../services/payment/payment-stats.service';
+
+import { lazyService } from '../../lib/lazy-service';
+
+const { listOrders, getOrderDetail, getOrderAttempts, getOrderWebhookDeliveries, getOrderDetailByNo, createPayment, refreshOrderById, closeOrderById, listOrderRefunds, refund, listRefunds, getRefundDetail, refreshRefundById, approveRefund, rejectRefund, listNotifyLogs, getNotifyLog, testChannelConnectivity } = lazyService(() => import('../../services/payment/payment.service'));
+const { listAllChannelConfigs, listChannelConfigLookup, listChannelConfigs, getChannelConfig, getChannelDiagnostics, createChannelConfig, updateChannelConfig, deleteChannelConfig, setChannelAsDefault } = lazyService(() => import('../../services/payment/payment-channels.service'));
+const { getPaymentStats, getPaymentTrend } = lazyService(() => import('../../services/payment/payment-stats.service'));
 
 const paymentRouter = new OpenAPIHono({ defaultHook: validationHook });
 

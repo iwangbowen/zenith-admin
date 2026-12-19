@@ -3,13 +3,8 @@ import { HTTPException } from 'hono/http-exception';
 import { reportPublicContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createPublicAccessSession,
-  resolveEmbedDashboard,
-  resolveEmbedData,
-  resolvePublicDashboard,
-  resolvePublicData,
-} from '../../services/report/report-ops.service';
+import { lazyService } from '../../lib/lazy-service';
+const { createPublicAccessSession, resolveEmbedDashboard, resolveEmbedData, resolvePublicDashboard, resolvePublicData } = lazyService(() => import('../../services/report/report-ops.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

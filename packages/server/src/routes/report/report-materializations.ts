@@ -2,13 +2,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportMaterializationContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { submitDatasetMaterializeTask } from '../../services/report/report-dataset-tasks';
-import {
-  getCurrentMaterializationSnapshot,
-  listMaterializationSnapshots,
-  purgeDatasetMaterializationSnapshots,
-  purgeMaterializationSnapshot,
-} from '../../services/report/report-materialization.service';
+import { lazyService } from '../../lib/lazy-service';
+const { submitDatasetMaterializeTask } = lazyService(() => import('../../services/report/report-dataset-tasks'));
+const { getCurrentMaterializationSnapshot, listMaterializationSnapshots, purgeDatasetMaterializationSnapshots, purgeMaterializationSnapshot } = lazyService(() => import('../../services/report/report-materialization.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

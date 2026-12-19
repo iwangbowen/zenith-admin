@@ -3,7 +3,8 @@ import { cmsDeliveryContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mountCrud } from '../_crud';
-import { getCmsDeliveryConfig, getCmsDeliveryRun, listCmsDeliveryRuns, retryCmsDelivery, saveCmsDeliveryConfig, startCmsDelivery } from '../../services/cms/cms-delivery.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getCmsDeliveryConfig, getCmsDeliveryRun, listCmsDeliveryRuns, retryCmsDelivery, saveCmsDeliveryConfig, startCmsDelivery } = lazyService(() => import('../../services/cms/cms-delivery.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 mountCrud(router, cmsDeliveryContract, { list: listCmsDeliveryRuns, get: getCmsDeliveryRun }, {}, [

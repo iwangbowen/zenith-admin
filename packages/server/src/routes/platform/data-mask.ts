@@ -3,13 +3,8 @@ import { dataMaskContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  getEffectiveMaskForViewer,
-  listDataMaskFields,
-  resetDataMaskPolicy,
-  revealSensitiveValue,
-  saveDataMaskPolicy,
-} from '../../services/platform/data-mask.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getEffectiveMaskForViewer, listDataMaskFields, resetDataMaskPolicy, revealSensitiveValue, saveDataMaskPolicy } = lazyService(() => import('../../services/platform/data-mask.service'));
 
 const dataMaskRouter = new OpenAPIHono({ defaultHook: validationHook });
 

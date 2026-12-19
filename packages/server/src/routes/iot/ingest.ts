@@ -9,14 +9,15 @@ import { IOT_SIGN_HEADER, IOT_TIMESTAMP_HEADER, iotIngestContract } from '@zenit
 import { captureIotRawBody, iotDeviceHeaderAuth, iotDeviceQueryAuth } from '../../middleware/iot-device-auth';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { touchDevice } from '../../services/iot/iot-access.service';
-import { ingestTelemetry, pullPendingCommands, ackIotCommand } from '../../services/iot/iot-telemetry.service';
-import { ingestIotDeviceEvents } from '../../services/iot/iot-events.service';
-import { ingestIotDeviceLogs } from '../../services/iot/iot-device-logs.service';
-import { ingestGatewayBatch, ingestGatewayEvent } from '../../services/iot/iot-topology.service';
-import { getIotDesiredPayload } from '../../services/iot/iot-shadow.service';
-import { ensureOtaDownloadAllowed, getPendingOtaPayload, reportIotOtaProgress } from '../../services/iot/iot-ota.service';
-import { getFileAccessUrl } from '../../services/files/files.service';
+import { lazyService } from '../../lib/lazy-service';
+const { touchDevice } = lazyService(() => import('../../services/iot/iot-access.service'));
+const { ingestTelemetry, pullPendingCommands, ackIotCommand } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
+const { ingestIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
+const { ingestIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
+const { ingestGatewayBatch, ingestGatewayEvent } = lazyService(() => import('../../services/iot/iot-topology.service'));
+const { getIotDesiredPayload } = lazyService(() => import('../../services/iot/iot-shadow.service'));
+const { ensureOtaDownloadAllowed, getPendingOtaPayload, reportIotOtaProgress } = lazyService(() => import('../../services/iot/iot-ota.service'));
+const { getFileAccessUrl } = lazyService(() => import('../../services/files/files.service'));
 
 const ingestRouter = new OpenAPIHono({ defaultHook: validationHook });
 

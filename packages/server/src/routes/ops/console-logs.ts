@@ -4,7 +4,8 @@ import { consoleLogContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import logger from '../../lib/logger';
-import { getConsoleLogSources, readConsoleLogLines, tailConsoleLogLines } from '../../services/ops/console-logs.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getConsoleLogSources, readConsoleLogLines, tailConsoleLogLines } = lazyService(() => import('../../services/ops/console-logs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

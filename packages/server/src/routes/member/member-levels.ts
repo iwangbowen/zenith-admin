@@ -1,14 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberLevelContract } from '@zenith/shared/member';
 import { validationHook } from '../../lib/openapi-schemas';
-import {
-  listLevels,
-  getLevel,
-  createLevel,
-  updateLevel,
-  deleteLevel,
-} from '../../services/member/member-levels.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listLevels, getLevel, createLevel, updateLevel, deleteLevel } = lazyService(() => import('../../services/member/member-levels.service'));
 
 const levelsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

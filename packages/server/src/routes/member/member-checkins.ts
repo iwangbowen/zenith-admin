@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberCheckinContract } from '@zenith/shared/member';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getCheckinCalendar, listMemberCheckins } from '../../services/member/member-checkin.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { getCheckinCalendar, listMemberCheckins } = lazyService(() => import('../../services/member/member-checkin.service'));
 
 const memberCheckinsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,7 +3,8 @@ import { checkinSettingsContract } from '@zenith/shared/member';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getCheckinSettings, updateCheckinSettings, getCheckinSettingsBeforeAudit } from '../../services/member/checkin-settings.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getCheckinSettings, updateCheckinSettings, getCheckinSettingsBeforeAudit } = lazyService(() => import('../../services/member/checkin-settings.service'));
 
 const checkinSettingsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

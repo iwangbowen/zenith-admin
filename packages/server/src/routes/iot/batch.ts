@@ -9,7 +9,8 @@ import { iotBatchContract, IOT_BATCH_DEVICE_MAX } from '@zenith/shared/iot';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
-import { resolveIotBatchTargets } from '../../services/iot/iot-groups.service';
+import { lazyService } from '../../lib/lazy-service';
+const { resolveIotBatchTargets } = lazyService(() => import('../../services/iot/iot-groups.service'));
 
 const iotBatchRouter = new OpenAPIHono({ defaultHook: validationHook });
 

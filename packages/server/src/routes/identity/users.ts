@@ -3,37 +3,10 @@ import { userContract } from '@zenith/shared/identity';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  listAlertRecipientUsers,
-  listAllUsers,
-  listUsers,
-  createUser,
-  batchDeleteUsers,
-  batchUpdateUserStatus,
-  batchResetUsersPassword,
-  updateUser,
-  updateUserOrganization,
-  manageUser,
-  deleteUser,
-  updateUserPassword,
-  unlockUserById,
-  getUserBeforeAudit,
-  getUsersBeforeAudit,
-  getUser,
-  getUserMenuPermissions,
-  assignUserMenus,
-  getUserDataPermission,
-  updateUserDataPermission,
-  getUserEffectivePermissions,
-  getUserPreferences,
-  getUserPreferencesBeforeAudit,
-  updateUserPreferences,
-  assignRolesToUser,
-  getUserRoleAssignmentAudit,
-  getUserMenuPermissionsBeforeAudit,
-  getUserDataPermissionBeforeAudit,
-} from '../../services/identity/users.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listAlertRecipientUsers, listAllUsers, listUsers, createUser, batchDeleteUsers, batchUpdateUserStatus, batchResetUsersPassword, updateUser, updateUserOrganization, manageUser, deleteUser, updateUserPassword, unlockUserById, getUserBeforeAudit, getUsersBeforeAudit, getUser, getUserMenuPermissions, assignUserMenus, getUserDataPermission, updateUserDataPermission, getUserEffectivePermissions, getUserPreferences, getUserPreferencesBeforeAudit, updateUserPreferences, assignRolesToUser, getUserRoleAssignmentAudit, getUserMenuPermissionsBeforeAudit, getUserDataPermissionBeforeAudit } = lazyService(() => import('../../services/identity/users.service'));
 
 const usersRouter = new OpenAPIHono({ defaultHook: validationHook });
 

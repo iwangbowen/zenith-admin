@@ -7,15 +7,8 @@ import { paymentRiskOpsContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  approveRiskReview,
-  findRiskReviewById,
-  listRiskHits,
-  getRiskHit,
-  listRiskReviews,
-  getRiskReview,
-  rejectRiskReview,
-} from '../../services/payment/payment-risk.service';
+import { lazyService } from '../../lib/lazy-service';
+const { approveRiskReview, findRiskReviewById, listRiskHits, getRiskHit, listRiskReviews, getRiskReview, rejectRiskReview } = lazyService(() => import('../../services/payment/payment-risk.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

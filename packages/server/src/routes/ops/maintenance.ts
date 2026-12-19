@@ -4,7 +4,8 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { currentUser } from '../../lib/context';
 import { maintenanceAccess } from '../../lib/maintenance-access';
-import { getMaintenanceDetail, getPublicMaintenanceStatus, updateMaintenanceStatus, listMaintenanceLogs, getMaintenanceLog, planMaintenance, maintenanceAction, diagnoseMaintenance, listMaintenanceRecipients } from '../../services/ops/maintenance.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getMaintenanceDetail, getPublicMaintenanceStatus, updateMaintenanceStatus, listMaintenanceLogs, getMaintenanceLog, planMaintenance, maintenanceAction, diagnoseMaintenance, listMaintenanceRecipients } = lazyService(() => import('../../services/ops/maintenance.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([

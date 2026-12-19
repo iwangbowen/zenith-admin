@@ -4,21 +4,10 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { defineScopeMembersRoute } from './_scope-members';
-import {
-  listAllPositions,
-  listPositions,
-  createPosition,
-  updatePosition,
-  deletePosition,
-  batchDeletePositions,
-  getPositionsBeforeAudit,
-  getPositionBeforeAudit,
-  getPosition,
-  listPositionMembers,
-  setPositionMembers,
-  getPositionMembersBeforeAudit,
-} from '../../services/identity/positions.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listAllPositions, listPositions, createPosition, updatePosition, deletePosition, batchDeletePositions, getPositionsBeforeAudit, getPositionBeforeAudit, getPosition, listPositionMembers, setPositionMembers, getPositionMembersBeforeAudit } = lazyService(() => import('../../services/identity/positions.service'));
 
 const positionsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

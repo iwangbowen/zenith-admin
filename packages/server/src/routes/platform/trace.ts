@@ -5,7 +5,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { traceContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getTraceTimeline, listRecentTraces, listRecentTraceFailures } from '../../services/platform/trace.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getTraceTimeline, listRecentTraces, listRecentTraceFailures } = lazyService(() => import('../../services/platform/trace.service'));
 
 const traceRouter = new OpenAPIHono({ defaultHook: validationHook });
 

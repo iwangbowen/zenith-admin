@@ -3,10 +3,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowAttachmentContract, workflowAttachmentUploadBody } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getWorkflowAttachmentDetail, readWorkflowAttachment, readWorkflowAttachmentUpload, uploadWorkflowAttachment } from '../../services/workflow/workflow-attachments.service';
+
 import { readStoredFile } from '../../lib/file-storage';
 import { inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { getWorkflowAttachmentDetail, readWorkflowAttachment, readWorkflowAttachmentUpload, uploadWorkflowAttachment } = lazyService(() => import('../../services/workflow/workflow-attachments.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

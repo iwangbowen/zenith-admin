@@ -1,8 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentCapabilityContract } from '@zenith/shared/payment';
 import { validationHook } from '../../lib/openapi-schemas';
-import { listEffectivePaymentCapabilities } from '../../services/payment/payment-capability.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listEffectivePaymentCapabilities } = lazyService(() => import('../../services/payment/payment-capability.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

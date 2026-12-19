@@ -2,8 +2,10 @@
 import { workflowInstanceContract, workflowTaskContract } from '@zenith/shared/workflow';
 import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
-import { getWorkflowInstanceBeforeAudit, getWorkflowTaskBeforeAudit, batchApproveTasks, batchRejectTasks, batchWithdrawInstances, batchUrgeInstances } from '../../../services/workflow/workflow-instances.service';
+
 import { runBatchWithAudit } from './_batch-audit';
+import { lazyService } from '../../../lib/lazy-service';
+const { getWorkflowInstanceBeforeAudit, getWorkflowTaskBeforeAudit, batchApproveTasks, batchRejectTasks, batchWithdrawInstances, batchUrgeInstances } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export { compactAuditData } from './_batch-audit';
 

@@ -1,24 +1,16 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { previewExport } from '../../lib/export-center/preview';
 import { exportJobContract, exportPresetContract } from '@zenith/shared/tasks';
-import { listExportPresets, createExportPreset, deleteExportPreset } from '../../services/tasks/export-presets.service';
+
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  cancelExportJob,
-  createExportJob,
-  deleteExportJob,
-  getExportJob,
-  getExportJobDownload,
-  getExportJobStats,
-  listExportEntities,
-  listExportJobDownloads,
-  listExportJobs,
-  retryExportJob,
-} from '../../services/tasks/export-jobs.service';
+
 import { getClientIp } from '../../lib/request-helpers';
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listExportPresets, createExportPreset, deleteExportPreset } = lazyService(() => import('../../services/tasks/export-presets.service'));
+const { cancelExportJob, createExportJob, deleteExportJob, getExportJob, getExportJobDownload, getExportJobStats, listExportEntities, listExportJobDownloads, listExportJobs, retryExportJob } = lazyService(() => import('../../services/tasks/export-jobs.service'));
 
 const exportJobsRoute = new OpenAPIHono({ defaultHook: validationHook });
 exportJobsRoute.openapiRoutes([

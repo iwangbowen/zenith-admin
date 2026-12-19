@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowSimulationCaseContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listSimulationCases, saveSimulationCase, deleteSimulationCase } from '../../services/workflow/workflow-simulation-cases.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listSimulationCases, saveSimulationCase, deleteSimulationCase } = lazyService(() => import('../../services/workflow/workflow-simulation-cases.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

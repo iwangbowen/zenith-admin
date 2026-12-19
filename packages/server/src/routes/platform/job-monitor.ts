@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { jobMonitorContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getJobMonitorOverview, listJobMonitorStuck, getJobMonitorTrend } from '../../services/platform/job-monitor.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getJobMonitorOverview, listJobMonitorStuck, getJobMonitorTrend } = lazyService(() => import('../../services/platform/job-monitor.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([defineContractRoute(jobMonitorContract.overview, {

@@ -2,14 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { sshProfileContract } from '@zenith/shared/ops';
 import { currentUser } from '../../lib/context';
 import { validationHook } from '../../lib/openapi-schemas';
-import {
-  listSshProfiles,
-  getSshProfile,
-  createSshProfile,
-  updateSshProfile,
-  deleteSshProfile,
-} from '../../services/ops/ssh-profiles.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listSshProfiles, getSshProfile, createSshProfile, updateSshProfile, deleteSshProfile } = lazyService(() => import('../../services/ops/ssh-profiles.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

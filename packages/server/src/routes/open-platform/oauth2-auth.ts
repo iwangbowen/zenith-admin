@@ -19,16 +19,8 @@ import {
   okBody,
   commonErrorResponses,
 } from '../../lib/openapi-schemas';
-import {
-  getAuthorizeInfo,
-  createAuthorizationCode,
-  exchangeCodeForToken,
-  clientCredentialsToken,
-  refreshAccessToken,
-  revokeTokenByValue,
-  introspectToken,
-  getUserInfoByToken,
-} from '../../services/open-platform/oauth2-auth.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getAuthorizeInfo, createAuthorizationCode, exchangeCodeForToken, clientCredentialsToken, refreshAccessToken, revokeTokenByValue, introspectToken, getUserInfoByToken } = lazyService(() => import('../../services/open-platform/oauth2-auth.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

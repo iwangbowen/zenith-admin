@@ -3,29 +3,12 @@ import { fileStorageConfigContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  configureOssUploadCors,
-  configureStorageUploadCors,
-  readUploadCorsRules,
-  saveUploadCorsOrigins,
-  listFileStorageConfigs,
-  getDefaultFileStorageConfig,
-  createFileStorageConfig,
-  updateFileStorageConfig,
-  setDefaultFileStorageConfig,
-  deleteFileStorageConfig,
-  getFileStorageConfigBeforeAudit,
-  getFileStorageConfig,
-  probeFileStorageConfigBucketAccess,
-  probeDraftFileStorageConfigBucketAccess,
-  updateDraftFileStorageConfigBucketAccess,
-  updateFileStorageConfigBucketAccess,
-  testFileStorageConfig,
-  testExistingFileStorageConfig,
-} from '../../services/files/file-storage-configs.service';
+
 import { mountCrud } from '../_crud';
-import { probeOssUploadCors } from '../../services/files/oss-upload-cors';
-import { probeStorageUploadCors } from '../../services/files/storage-upload-cors';
+import { lazyService } from '../../lib/lazy-service';
+const { configureOssUploadCors, configureStorageUploadCors, readUploadCorsRules, saveUploadCorsOrigins, listFileStorageConfigs, getDefaultFileStorageConfig, createFileStorageConfig, updateFileStorageConfig, setDefaultFileStorageConfig, deleteFileStorageConfig, getFileStorageConfigBeforeAudit, getFileStorageConfig, probeFileStorageConfigBucketAccess, probeDraftFileStorageConfigBucketAccess, updateDraftFileStorageConfigBucketAccess, updateFileStorageConfigBucketAccess, testFileStorageConfig, testExistingFileStorageConfig } = lazyService(() => import('../../services/files/file-storage-configs.service'));
+const { probeOssUploadCors } = lazyService(() => import('../../services/files/oss-upload-cors'));
+const { probeStorageUploadCors } = lazyService(() => import('../../services/files/storage-upload-cors'));
 
 const fileStorageConfigsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

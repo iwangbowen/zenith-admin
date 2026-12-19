@@ -3,19 +3,10 @@ import { nginxSiteContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import {
-  getNginxInfo,
-  listNginxSites,
-  getNginxSiteDetail,
-  createNginxSite,
-  updateNginxSiteContent,
-  deleteNginxSite,
-  enableNginxSite,
-  disableNginxSite,
-  testNginxConfig,
-  reloadNginx,
-} from '../../services/ops/nginx-sites.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { getNginxInfo, listNginxSites, getNginxSiteDetail, createNginxSite, updateNginxSiteContent, deleteNginxSite, enableNginxSite, disableNginxSite, testNginxConfig, reloadNginx } = lazyService(() => import('../../services/ops/nginx-sites.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

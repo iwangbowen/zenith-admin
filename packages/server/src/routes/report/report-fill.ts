@@ -3,26 +3,9 @@ import { reportFillContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { namedRateLimit } from '../../middleware/rate-limit';
-import {
-  changeReportFillTemplateLifecycle,
-  cloneReportFillTemplate,
-  createReportFillTemplate,
-  deleteReportFillTemplate,
-  getReportFillTemplate,
-  listReportFillTemplateLookup,
-  listReportFillTemplates,
-  updateReportFillTemplate,
-} from '../../services/report/report-fill-template.service';
-import {
-  cancelReportFillRecord,
-  createReportFillRecord,
-  getReportFillRecord,
-  listAdminReportFillRecords,
-  listMyReportFillRecords,
-  reviewReportFillRecord,
-  submitReportFillRecord,
-  updateReportFillRecord,
-} from '../../services/report/report-fill-record.service';
+import { lazyService } from '../../lib/lazy-service';
+const { changeReportFillTemplateLifecycle, cloneReportFillTemplate, createReportFillTemplate, deleteReportFillTemplate, getReportFillTemplate, listReportFillTemplateLookup, listReportFillTemplates, updateReportFillTemplate } = lazyService(() => import('../../services/report/report-fill-template.service'));
+const { cancelReportFillRecord, createReportFillRecord, getReportFillRecord, listAdminReportFillRecords, listMyReportFillRecords, reviewReportFillRecord, submitReportFillRecord, updateReportFillRecord } = lazyService(() => import('../../services/report/report-fill-record.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const writeLimit = namedRateLimit('report_fill_write');

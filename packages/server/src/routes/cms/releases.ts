@@ -2,9 +2,11 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsReleaseContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { activateCmsRelease, buildCmsRelease, cancelCmsRelease, createCmsRelease, getCmsReleaseDetail, listCmsReleases, previewCmsRelease, suppressCmsContent } from '../../services/cms/cms-releases.service';
+
 import { mountCrud } from '../_crud';
-import { getCmsReleaseReview, recreateCmsRelease, resolveCmsReleaseDependencies } from '../../services/cms/cms-release-review.service';
+import { lazyService } from '../../lib/lazy-service';
+const { activateCmsRelease, buildCmsRelease, cancelCmsRelease, createCmsRelease, getCmsReleaseDetail, listCmsReleases, previewCmsRelease, suppressCmsContent } = lazyService(() => import('../../services/cms/cms-releases.service'));
+const { getCmsReleaseReview, recreateCmsRelease, resolveCmsReleaseDependencies } = lazyService(() => import('../../services/cms/cms-release-review.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const routes = [

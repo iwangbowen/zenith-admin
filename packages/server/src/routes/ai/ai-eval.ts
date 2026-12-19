@@ -2,19 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiEvalContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listEvalDatasets,
-  createEvalDataset,
-  updateEvalDataset,
-  deleteEvalDataset,
-  listEvalItems,
-  addEvalItems,
-  deleteEvalItem,
-  runEvalExperiment,
-  listEvalExperiments,
-  getEvalExperimentResults,
-} from '../../services/ai/ai-eval.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listEvalDatasets, createEvalDataset, updateEvalDataset, deleteEvalDataset, listEvalItems, addEvalItems, deleteEvalItem, runEvalExperiment, listEvalExperiments, getEvalExperimentResults } = lazyService(() => import('../../services/ai/ai-eval.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

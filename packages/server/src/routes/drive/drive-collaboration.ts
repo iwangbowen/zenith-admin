@@ -3,8 +3,9 @@ import { driveCollaborationContract } from '@zenith/shared/drive';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getDriveNodeProfile, getDriveSubscription, listDriveSpaceActivities, saveDriveNodeProfile, setDriveSubscription } from '../../services/drive/drive-collaboration.service';
-import { updateDriveNodeComment } from '../../services/drive/drive-extras.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getDriveNodeProfile, getDriveSubscription, listDriveSpaceActivities, saveDriveNodeProfile, setDriveSubscription } = lazyService(() => import('../../services/drive/drive-collaboration.service'));
+const { updateDriveNodeComment } = lazyService(() => import('../../services/drive/drive-extras.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

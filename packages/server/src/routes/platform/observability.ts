@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { observabilityContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getObservabilitySummary } from '../../services/platform/observability.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getObservabilitySummary } = lazyService(() => import('../../services/platform/observability.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

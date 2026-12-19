@@ -3,19 +3,10 @@ import { tenantPackageContract } from '@zenith/shared/identity';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  listTenantPackages,
-  listAllTenantPackages,
-  getTenantPackage,
-  createTenantPackage,
-  updateTenantPackage,
-  deleteTenantPackage,
-  batchDeleteTenantPackages,
-  assignTenantPackageFeatures,
-  getTenantPackageBeforeAudit,
-  getTenantPackagesBeforeAudit,
-} from '../../services/identity/tenant-packages.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listTenantPackages, listAllTenantPackages, getTenantPackage, createTenantPackage, updateTenantPackage, deleteTenantPackage, batchDeleteTenantPackages, assignTenantPackageFeatures, getTenantPackageBeforeAudit, getTenantPackagesBeforeAudit } = lazyService(() => import('../../services/identity/tenant-packages.service'));
 
 const tenantPackagesRoute = new OpenAPIHono({ defaultHook: validationHook });
 

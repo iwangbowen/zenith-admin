@@ -12,10 +12,10 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { requireOpenScope } from '../../middleware/open-gateway';
-import {
-  getOpenDriveNode, listOpenDriveNodes, listOpenDriveSpaces, openOpenDriveContent, prepareOpenDriveContent, uploadOpenDriveFile,
-} from '../../services/drive/drive-open.service';
+
 import { streamStoredContent, binaryResponses } from '../drive/drive-nodes';
+import { lazyService } from '../../lib/lazy-service';
+const { getOpenDriveNode, listOpenDriveNodes, listOpenDriveSpaces, openOpenDriveContent, prepareOpenDriveContent, uploadOpenDriveFile } = lazyService(() => import('../../services/drive/drive-open.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

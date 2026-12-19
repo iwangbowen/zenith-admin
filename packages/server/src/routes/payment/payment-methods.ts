@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { paymentMethodContract } from '@zenith/shared/payment';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listMethodConfigs, listEnabledMethodConfigs, getMethodConfig, updateMethodConfig } from '../../services/payment/payment-method.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMethodConfigs, listEnabledMethodConfigs, getMethodConfig, updateMethodConfig } = lazyService(() => import('../../services/payment/payment-method.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

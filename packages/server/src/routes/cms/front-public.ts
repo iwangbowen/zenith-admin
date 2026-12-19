@@ -3,15 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { publicCmsContract, publicCmsTelemetryContract, submitCmsCommentSchema } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { errBody, okBody, validationHook } from '../../lib/openapi-schemas';
-import { resolveSiteByCode } from '../../services/cms/cms-sites.service';
-import { getCmsCommentSite, submitCmsComment, likeCmsComment, throttleFrontSubmit } from '../../services/cms/cms-comments.service';
-import { getCmsFormByCode, submitCmsForm } from '../../services/cms/cms-forms.service';
-import { collectCmsTelemetry } from '../../services/cms/cms-telemetry.service';
-import {
-  recordCmsAdClick,
-  getCmsAdClickTarget,
-  recordCmsAdImpressions,
-} from '../../services/cms/cms-ad-events.service';
+
 import {
   consumeCmsAdEventToken,
   consumeCmsAdEventTokens,
@@ -22,15 +14,19 @@ import {
   type CmsAdEventTokenPayload,
 } from '../../services/cms/cms-ad-event-token.service';
 import { generateCmsCaptcha, verifyCmsCaptcha, isCaptchaEnabled } from '../../services/cms/cms-captcha.service';
-import {
-  getCmsInteractionPublicState,
-  getPublicCmsInteractionByCode,
-  submitCmsInteraction,
-} from '../../services/cms/cms-interactions.service';
+
 import { optionalMemberSessionMiddleware } from '../../middleware/optional-member-session';
 import { getClientIp } from '../../lib/request-helpers';
 import { escapeHtml } from '@zenith/shared/core';
 import { safeReturnUrl } from '../../lib/safe-return-url';
+import { lazyService } from '../../lib/lazy-service';
+
+const { getCmsInteractionPublicState, getPublicCmsInteractionByCode, submitCmsInteraction } = lazyService(() => import('../../services/cms/cms-interactions.service'));
+const { resolveSiteByCode } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { getCmsCommentSite, submitCmsComment, likeCmsComment, throttleFrontSubmit } = lazyService(() => import('../../services/cms/cms-comments.service'));
+const { getCmsFormByCode, submitCmsForm } = lazyService(() => import('../../services/cms/cms-forms.service'));
+const { collectCmsTelemetry } = lazyService(() => import('../../services/cms/cms-telemetry.service'));
+const { recordCmsAdClick, getCmsAdClickTarget, recordCmsAdImpressions } = lazyService(() => import('../../services/cms/cms-ad-events.service'));
 
 /**
  * CMS 前台公开接口（评论 / 自定义表单 / 互动问卷 / 广告事件 / 浏览计数）。
@@ -316,7 +312,6 @@ export function createCmsFrontPublicRoutes() {
     }
     return c.body(null, 204);
   });
-
 
   return app;
 }

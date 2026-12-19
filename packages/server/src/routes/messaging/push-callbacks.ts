@@ -11,7 +11,8 @@ import { pushCallbackContract } from '@zenith/shared/messaging';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import logger from '../../lib/logger';
-import { applyPushReceipt } from '../../services/messaging/push-send-logs.service';
+import { lazyService } from '../../lib/lazy-service';
+const { applyPushReceipt } = lazyService(() => import('../../services/messaging/push-send-logs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

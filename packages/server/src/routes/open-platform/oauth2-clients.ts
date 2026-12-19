@@ -3,26 +3,13 @@ import { oauth2ClientContract } from '@zenith/shared/open-platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  listOAuth2Clients,
-  createOAuth2Client,
-  getOAuth2Client,
-  updateOAuth2Client,
-  deleteOAuth2Client,
-  regenerateOAuth2ClientSecret,
-  listClientTokens,
-  revokeToken,
-  getOAuth2ClientBeforeAudit,
-  getOAuth2TokenBeforeAudit,
-  listAppOptions,
-  listClientGrants,
-  listMyGrants,
-  revokeMyGrant,
-  reviewOAuth2Client,
-} from '../../services/open-platform/oauth2-clients.service';
-import { notifyAppReviewResult } from '../../services/open-platform/developer-apps.service';
+
+
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listOAuth2Clients, createOAuth2Client, getOAuth2Client, updateOAuth2Client, deleteOAuth2Client, regenerateOAuth2ClientSecret, listClientTokens, revokeToken, getOAuth2ClientBeforeAudit, getOAuth2TokenBeforeAudit, listAppOptions, listClientGrants, listMyGrants, revokeMyGrant, reviewOAuth2Client } = lazyService(() => import('../../services/open-platform/oauth2-clients.service'));
+const { notifyAppReviewResult } = lazyService(() => import('../../services/open-platform/developer-apps.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

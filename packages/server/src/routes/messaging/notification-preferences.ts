@@ -6,12 +6,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { notificationPreferenceContract } from '@zenith/shared/messaging';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  getMyNotificationMatrix,
-  getMyNotificationSettings,
-  saveMyNotificationPreferences,
-  saveMyNotificationSettings,
-} from '../../services/messaging/notification-preferences.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getMyNotificationMatrix, getMyNotificationSettings, saveMyNotificationPreferences, saveMyNotificationSettings } = lazyService(() => import('../../services/messaging/notification-preferences.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

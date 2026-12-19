@@ -8,23 +8,8 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  adminCreateContract,
-  createDeductPlan,
-  deductContractById,
-  deleteDeductPlan,
-  ensureWritableContract,
-  ensureDeductPlan,
-  getContract,
-  allDeductPlans,
-  listContracts,
-  listDeductPlans,
-  pauseContract,
-  recoverContract,
-  resumeContract,
-  terminateContract,
-  updateDeductPlan,
-} from '../../services/payment/payment-contract.service';
+import { lazyService } from '../../lib/lazy-service';
+const { adminCreateContract, createDeductPlan, deductContractById, deleteDeductPlan, ensureWritableContract, ensureDeductPlan, getContract, allDeductPlans, listContracts, listDeductPlans, pauseContract, recoverContract, resumeContract, terminateContract, updateDeductPlan } = lazyService(() => import('../../services/payment/payment-contract.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

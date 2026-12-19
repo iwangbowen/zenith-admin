@@ -6,15 +6,7 @@ import { iotProductContract } from '@zenith/shared/iot';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listIotProducts,
-  listAllIotProducts,
-  getIotProduct,
-  createIotProduct,
-  updateIotProduct,
-  deleteIotProduct,
-  ensureIotProductExists,
-} from '../../services/iot/iot-devices.service';
+
 import {
   createIotEvent,
   createIotProperty,
@@ -35,6 +27,8 @@ import {
   updateIotService,
 } from '../../services/iot/iot-model.service';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listIotProducts, listAllIotProducts, getIotProduct, createIotProduct, updateIotProduct, deleteIotProduct, ensureIotProductExists } = lazyService(() => import('../../services/iot/iot-devices.service'));
 
 const iotProductsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

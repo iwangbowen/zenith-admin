@@ -9,29 +9,16 @@ import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { requireRow } from '../../lib/db-assert';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listContributableChannels, listMyContributions, getMyContribution,
-  createContribution, updateMyContribution, deleteMyContribution,
-} from '../../services/cms/cms-contribution.service';
-import {
-  likeContent, unlikeContent, favoriteContent, unfavoriteContent, getInteractionState,
-  recordMemberView, listMyFavorites, listMyViewHistory, clearMyViewHistory,
-  submitMemberComment, listMyComments, deleteMyComment,
-} from '../../services/cms/cms-member-interaction.service';
-import {
-  getPublicCmsInteractionById,
-  submitCmsInteraction,
-} from '../../services/cms/cms-interactions.service';
+
 import { triggerContentStaticRefresh } from '../../services/cms/cms-static.service';
 import { currentMemberId } from '../../lib/member-context';
 import { getClientIp } from '../../lib/request-helpers';
-import {
-  cancelMyCmsSubscription,
-  getMyCmsSubscriptionStatus,
-  listMyCmsSubscriptions,
-  subscribeCmsSubject,
-  updateMyCmsSubscription,
-} from '../../services/cms/cms-subscriptions.service';
+import { lazyService } from '../../lib/lazy-service';
+
+const { getPublicCmsInteractionById, submitCmsInteraction } = lazyService(() => import('../../services/cms/cms-interactions.service'));
+const { listContributableChannels, listMyContributions, getMyContribution, createContribution, updateMyContribution, deleteMyContribution } = lazyService(() => import('../../services/cms/cms-contribution.service'));
+const { likeContent, unlikeContent, favoriteContent, unfavoriteContent, getInteractionState, recordMemberView, listMyFavorites, listMyViewHistory, clearMyViewHistory, submitMemberComment, listMyComments, deleteMyComment } = lazyService(() => import('../../services/cms/cms-member-interaction.service'));
+const { cancelMyCmsSubscription, getMyCmsSubscriptionStatus, listMyCmsSubscriptions, subscribeCmsSubject, updateMyCmsSubscription } = lazyService(() => import('../../services/cms/cms-subscriptions.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

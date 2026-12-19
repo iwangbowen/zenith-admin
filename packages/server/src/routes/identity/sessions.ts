@@ -3,8 +3,10 @@ import { sessionContract } from '@zenith/shared/identity';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { listSessions, forceLogoutSession, forceLogoutVisibleUserSessions, getSessionBeforeAudit, getUserSessionsBeforeAudit } from '../../services/identity/sessions.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listSessions, forceLogoutSession, forceLogoutVisibleUserSessions, getSessionBeforeAudit, getUserSessionsBeforeAudit } = lazyService(() => import('../../services/identity/sessions.service'));
 
 // 权限 / 审计已在契约 access / audit 上声明
 const sessionsRoute = new OpenAPIHono({ defaultHook: validationHook });

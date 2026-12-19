@@ -3,7 +3,8 @@ import { HTTPException } from 'hono/http-exception';
 import { cmsUploadContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { processCmsImageUpload } from '../../services/cms/cms-image.service';
+import { lazyService } from '../../lib/lazy-service';
+const { processCmsImageUpload } = lazyService(() => import('../../services/cms/cms-image.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

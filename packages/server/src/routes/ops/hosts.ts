@@ -4,20 +4,11 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { platformHostOnly } from '../../lib/host-access';
-import {
-  createOpsHost,
-  deleteOpsHost,
-  getOpsHost,
-  importOpsHostFromSshProfile,
-  listOpsHosts,
-  probeAllOpsHosts,
-  probeOpsHost,
-  resetOpsHostKey,
-  testOpsHostConnection,
-  updateOpsHost,
-} from '../../services/ops/hosts.service';
+
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createOpsHost, deleteOpsHost, getOpsHost, importOpsHostFromSshProfile, listOpsHosts, probeAllOpsHosts, probeOpsHost, resetOpsHostKey, testOpsHostConnection, updateOpsHost } = lazyService(() => import('../../services/ops/hosts.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

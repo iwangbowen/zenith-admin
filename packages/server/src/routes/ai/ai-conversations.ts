@@ -2,26 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiConversationContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { csvStreamBody, fileBody, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listConversations,
-  createConversation,
-  getConversation,
-  deleteConversation,
-  listMessages,
-  submitMessageFeedback,
-  listFeedbackMessages,
-  getFeedbackContext,
-  exportFeedbackMessages,
-  deleteMessage,
-  deleteMessageCascade,
-  renameConversation,
-  togglePinConversation,
-  toggleArchiveConversation,
-  setConversationSystemPrompt,
-  updateFeedbackStatus,
-  exportConversation,
-} from '../../services/ai/ai-conversations.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listConversations, createConversation, getConversation, deleteConversation, listMessages, submitMessageFeedback, listFeedbackMessages, getFeedbackContext, exportFeedbackMessages, deleteMessage, deleteMessageCascade, renameConversation, togglePinConversation, toggleArchiveConversation, setConversationSystemPrompt, updateFeedbackStatus, exportConversation } = lazyService(() => import('../../services/ai/ai-conversations.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

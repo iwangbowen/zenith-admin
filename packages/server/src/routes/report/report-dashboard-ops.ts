@@ -2,27 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportDashboardOpsContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook, errBody } from '../../lib/openapi-schemas';
-import {
-  createVersion,
-  createShare,
-  createEmbedToken,
-  deleteShare,
-  diffVersion,
-  listEmbedTokens,
-  listShares,
-  listVersions,
-  revokeEmbedToken,
-  restoreVersion,
-  toggleFavorite,
-  updateShare,
-} from '../../services/report/report-ops.service';
-import {
-  createComment,
-  deleteComment,
-  listComments,
-  resolveComment,
-  updateComment,
-} from '../../services/report/report-comment.service';
+
+
 import { DashboardRevisionConflictError } from '../../services/report/report-dashboard.service';
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
@@ -162,3 +143,6 @@ router.openapiRoutes([
 
 export default router;
 import { dashboardConflictResponse } from './report-dashboards';
+import { lazyService } from '../../lib/lazy-service';
+const { createVersion, createShare, createEmbedToken, deleteShare, diffVersion, listEmbedTokens, listShares, listVersions, revokeEmbedToken, restoreVersion, toggleFavorite, updateShare } = lazyService(() => import('../../services/report/report-ops.service'));
+const { createComment, deleteComment, listComments, resolveComment, updateComment } = lazyService(() => import('../../services/report/report-comment.service'));

@@ -12,10 +12,10 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { requireRow } from '../../lib/db-assert';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { requireOpenScope } from '../../middleware/open-gateway';
-import {
-  findOpenIotDeviceBySn, getOpenIotDeviceDetail, listOpenIotDevices,
-} from '../../services/iot/iot-open.service';
+
 import type { IotDeviceRow } from '../../db/schema';
+import { lazyService } from '../../lib/lazy-service';
+const { findOpenIotDeviceBySn, getOpenIotDeviceDetail, listOpenIotDevices } = lazyService(() => import('../../services/iot/iot-open.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,19 +3,10 @@ import { bizLeaveContract } from '@zenith/shared/biz';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  listBizLeaves,
-  getBizLeave,
-  getBizLeaveDetail,
-  previewBizLeaveWorkflow,
-  getBizLeaveWorkflowContext,
-  createBizLeave,
-  updateBizLeave,
-  deleteBizLeave,
-  submitBizLeave,
-  reopenBizLeave,
-} from '../../services/biz-demo/biz-leave.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listBizLeaves, getBizLeave, getBizLeaveDetail, previewBizLeaveWorkflow, getBizLeaveWorkflowContext, createBizLeave, updateBizLeave, deleteBizLeave, submitBizLeave, reopenBizLeave } = lazyService(() => import('../../services/biz-demo/biz-leave.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

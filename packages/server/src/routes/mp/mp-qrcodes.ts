@@ -3,13 +3,10 @@ import { mpQrcodeContract } from '@zenith/shared/mp';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMpQrcodes,
-  createMpQrcode,
-  deleteMpQrcode,
-  getMpQrcodeBeforeAudit,
-} from '../../services/mp/mp-qrcode.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMpQrcodes, createMpQrcode, deleteMpQrcode, getMpQrcodeBeforeAudit } = lazyService(() => import('../../services/mp/mp-qrcode.service'));
 
 const mpQrcodesRouter = new OpenAPIHono({ defaultHook: validationHook });
 const createRouteDef = defineContractRoute(mpQrcodeContract.create, {

@@ -2,10 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { wikiGovernanceContract } from '@zenith/shared/wiki';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  archiveGovernanceDocs, importWikiDocs, listGovernanceDocs, listNoResultKeywords,
-  remindGovernanceOwners, setGovernanceOwner, setGovernanceReview,
-} from '../../services/wiki/governance.service';
+import { lazyService } from '../../lib/lazy-service';
+const { archiveGovernanceDocs, importWikiDocs, listGovernanceDocs, listNoResultKeywords, remindGovernanceOwners, setGovernanceOwner, setGovernanceReview } = lazyService(() => import('../../services/wiki/governance.service'));
 
 const governanceRouter = new OpenAPIHono({ defaultHook: validationHook });
 

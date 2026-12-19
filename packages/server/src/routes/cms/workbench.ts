@@ -2,8 +2,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsWorkbenchContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getCmsConfigurationDraftLink, renderCmsWorkbenchPreview } from '../../services/cms/cms-workbench-preview.service';
-import { getCmsConfigurationState } from '../../services/cms/cms-configuration-state.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getCmsConfigurationDraftLink, renderCmsWorkbenchPreview } = lazyService(() => import('../../services/cms/cms-workbench-preview.service'));
+const { getCmsConfigurationState } = lazyService(() => import('../../services/cms/cms-configuration-state.service'));
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([
   defineContractRoute(cmsWorkbenchContract.configurationState, { handler: async c => c.json(okBody(await getCmsConfigurationState(c.req.valid('query'))), 200) }),

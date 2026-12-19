@@ -3,8 +3,9 @@ import { cmsDeploymentRetentionContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mapAsyncTask } from '../../lib/task-center';
-import { cleanupCmsOrphanDeployments, getCmsDeploymentCapacitySummary, listCmsDeploymentCapacity, listCmsOrphanDeployments, pinCmsDeployment, previewCmsDeploymentCleanup, saveCmsDeploymentRetentionPolicy } from '../../services/cms/cms-deployment-retention.service';
-import { submitCmsDeploymentCleanup, submitCmsDeploymentMeasurement } from '../../services/cms/cms-deployment-retention-tasks';
+import { lazyService } from '../../lib/lazy-service';
+const { cleanupCmsOrphanDeployments, getCmsDeploymentCapacitySummary, listCmsDeploymentCapacity, listCmsOrphanDeployments, pinCmsDeployment, previewCmsDeploymentCleanup, saveCmsDeploymentRetentionPolicy } = lazyService(() => import('../../services/cms/cms-deployment-retention.service'));
+const { submitCmsDeploymentCleanup, submitCmsDeploymentMeasurement } = lazyService(() => import('../../services/cms/cms-deployment-retention-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([

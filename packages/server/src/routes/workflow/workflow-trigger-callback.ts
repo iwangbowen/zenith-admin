@@ -13,10 +13,13 @@ import { HTTPException } from 'hono/http-exception';
 import { workflowTriggerCallbackContract, type WorkflowTriggerNodeConfig } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { requireCallbackTaskContext } from '../../services/workflow/workflow-instances.service';
-import { resumeTriggerTask } from '../../services/workflow/workflow-resume.service';
+
 import { assertWorkflowCallbackSignature } from '../../lib/workflow-callback-security';
 import { getRawBody } from '../../lib/raw-body-cache';
+import { lazyService } from '../../lib/lazy-service';
+
+const { requireCallbackTaskContext } = lazyService(() => import('../../services/workflow/workflow-instances.service'));
+const { resumeTriggerTask } = lazyService(() => import('../../services/workflow/workflow-resume.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

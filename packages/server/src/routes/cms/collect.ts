@@ -2,17 +2,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsCollectContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listCollectRules,
-  createCollectRule,
-  updateCollectRule,
-  deleteCollectRule,
-  ensureCollectRuleRunnable,
-  listCollectItems,
-} from '../../services/cms/cms-collect.service';
+
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { currentUser } from '../../lib/context';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listCollectRules, createCollectRule, updateCollectRule, deleteCollectRule, ensureCollectRuleRunnable, listCollectItems } = lazyService(() => import('../../services/cms/cms-collect.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

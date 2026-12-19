@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { driveTagContract } from '@zenith/shared/drive';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { createDriveTag, deleteDriveTag, listDriveTags, mergeDriveTags, updateDriveTag } from '../../services/drive/drive-extras.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createDriveTag, deleteDriveTag, listDriveTags, mergeDriveTags, updateDriveTag } = lazyService(() => import('../../services/drive/drive-extras.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

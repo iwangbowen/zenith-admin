@@ -2,17 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { identityProviderContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  createIdentityProvider,
-  deleteIdentityProvider,
-  getIdentityProvider,
-  listIdentityProviders,
-  searchIdentityProviderUsers,
-  syncIdentityProviderUsers,
-  testIdentityProviderConnection,
-  updateIdentityProvider,
-} from '../../services/identity/identity-providers.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createIdentityProvider, deleteIdentityProvider, getIdentityProvider, listIdentityProviders, searchIdentityProviderUsers, syncIdentityProviderUsers, testIdentityProviderConnection, updateIdentityProvider } = lazyService(() => import('../../services/identity/identity-providers.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

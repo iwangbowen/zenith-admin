@@ -3,22 +3,12 @@ import { cmsInteractionContract } from '@zenith/shared/cms';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  copyCmsInteraction,
-  createCmsInteraction,
-  deleteCmsInteraction,
-  getCmsInteraction,
-  getCmsInteractionCrossStats,
-  getCmsInteractionStats,
-  getCmsInteractionTrend,
-  listCmsInteractionResponses,
-  listCmsInteractionTexts,
-  listCmsInteractions,
-  setCmsInteractionStatus,
-  updateCmsInteraction,
-} from '../../services/cms/cms-interactions.service';
-import { submitCmsInteractionBatchStatusTask } from '../../services/cms/cms-stage4-tasks';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+
+const { copyCmsInteraction, createCmsInteraction, deleteCmsInteraction, getCmsInteraction, getCmsInteractionCrossStats, getCmsInteractionStats, getCmsInteractionTrend, listCmsInteractionResponses, listCmsInteractionTexts, listCmsInteractions, setCmsInteractionStatus, updateCmsInteraction } = lazyService(() => import('../../services/cms/cms-interactions.service'));
+const { submitCmsInteractionBatchStatusTask } = lazyService(() => import('../../services/cms/cms-stage4-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

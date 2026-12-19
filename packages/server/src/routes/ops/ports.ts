@@ -3,9 +3,12 @@ import { portContract } from '@zenith/shared/ops';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getListeningPorts } from '../../services/ops/ports.service';
-import { getProcessDetail, killProcess } from '../../services/ops/processes.service';
+
+
 import { assertRemoteHostAccess } from '../../lib/host-access';
+import { lazyService } from '../../lib/lazy-service';
+const { getListeningPorts } = lazyService(() => import('../../services/ops/ports.service'));
+const { getProcessDetail, killProcess } = lazyService(() => import('../../services/ops/processes.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

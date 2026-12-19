@@ -4,17 +4,10 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createCmsDistributionRule,
-  deleteCmsDistributionRule,
-  getCmsDistributionRule,
-  getCmsDistributionRunDetail,
-  listCmsDistributionRules,
-  listCmsDistributionRuns,
-  submitCmsDistributionRun,
-  updateCmsDistributionRule,
-} from '../../services/cms/cms-distributions.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createCmsDistributionRule, deleteCmsDistributionRule, getCmsDistributionRule, getCmsDistributionRunDetail, listCmsDistributionRules, listCmsDistributionRuns, submitCmsDistributionRun, updateCmsDistributionRule } = lazyService(() => import('../../services/cms/cms-distributions.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

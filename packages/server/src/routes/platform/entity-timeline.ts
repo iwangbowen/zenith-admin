@@ -3,7 +3,8 @@ import { entityTimelineContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentUser } from '../../lib/context';
-import { listEntityTimeline } from '../../services/platform/relations/timeline';
+import { lazyService } from '../../lib/lazy-service';
+const { listEntityTimeline } = lazyService(() => import('../../services/platform/relations/timeline'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,13 +3,19 @@ import { workflowInstanceContract, workflowTaskContract } from '@zenith/shared/w
 import { defineContractRoute } from '../../../lib/contract-route';
 import { inlineOrAttachmentDisposition } from '../../../lib/content-disposition';
 import { okBody } from '../../../lib/openapi-schemas';
-import { listMyInstances, listPendingMine, listPendingDefinitionOptions, listAllInstances, listMyCc, listMyHandled, getInstanceDetail, countMyCcUnread, countPendingMine, getWorkbenchSummary, listRelationOptions, listAllTasks } from '../../../services/workflow/workflow-instances.service';
-import { renderWorkflowInstancePdf, loadPrintVerifyView } from '../../../services/workflow/workflow-print.service';
+
+
 import { renderPrintVerifyPage } from './print-verify-page';
-import { getWorkflowAnalytics, listOverdueTasks } from '../../../services/workflow/workflow-analytics.service';
-import { listWorkflowSelectableDepartments, listWorkflowSelectableUsers } from '../../../services/workflow/workflow-selectable-users.service';
-import { listMyWorkflowSignGroups } from '../../../services/workflow/workflow-sign-groups.service';
+
+
+
 import { workflowIdentity } from '../../../lib/workflow-identity';
+import { lazyService } from '../../../lib/lazy-service';
+const { listMyInstances, listPendingMine, listPendingDefinitionOptions, listAllInstances, listMyCc, listMyHandled, getInstanceDetail, countMyCcUnread, countPendingMine, getWorkbenchSummary, listRelationOptions, listAllTasks } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const { renderWorkflowInstancePdf, loadPrintVerifyView } = lazyService(() => import('../../../services/workflow/workflow-print.service'));
+const { getWorkflowAnalytics, listOverdueTasks } = lazyService(() => import('../../../services/workflow/workflow-analytics.service'));
+const { listWorkflowSelectableDepartments, listWorkflowSelectableUsers } = lazyService(() => import('../../../services/workflow/workflow-selectable-users.service'));
+const { listMyWorkflowSignGroups } = lazyService(() => import('../../../services/workflow/workflow-sign-groups.service'));
 
 export const searchSelectableUsersRoute = defineContractRoute(workflowInstanceContract.searchUsers, { handler: async c => c.json(okBody(await workflowIdentity().searchSelectableUsers(c.req.valid('query'))), 200) });
 

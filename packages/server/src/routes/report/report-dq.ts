@@ -2,20 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportDqContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createReportDqRule,
-  deleteReportDqRule,
-  getCurrentReportDqScore,
-  getReportDqRule,
-  listReportDqAnomalies,
-  listReportDqRules,
-  listReportDqRuns,
-  listReportDqScores,
-  submitReportDqRuleRun,
-  toggleReportDqRule,
-  updateReportDqAnomalyStatus,
-  updateReportDqRule,
-} from '../../services/report/report-dq.service';
+import { lazyService } from '../../lib/lazy-service';
+const { createReportDqRule, deleteReportDqRule, getCurrentReportDqScore, getReportDqRule, listReportDqAnomalies, listReportDqRules, listReportDqRuns, listReportDqScores, submitReportDqRuleRun, toggleReportDqRule, updateReportDqAnomalyStatus, updateReportDqRule } = lazyService(() => import('../../services/report/report-dq.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

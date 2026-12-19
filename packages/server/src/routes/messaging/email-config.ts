@@ -3,7 +3,8 @@ import { emailConfigContract } from '@zenith/shared/messaging';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getEmailConfig, updateEmailConfig, sendTestEmail, getEmailConfigBeforeAudit } from '../../services/messaging/email-config.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getEmailConfig, updateEmailConfig, sendTestEmail, getEmailConfigBeforeAudit } = lazyService(() => import('../../services/messaging/email-config.service'));
 
 const emailConfigRouter = new OpenAPIHono({ defaultHook: validationHook });
 

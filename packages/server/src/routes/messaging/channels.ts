@@ -3,68 +3,16 @@ import { channelContract, channelCsContract, channelDashboardContract, channelMe
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMyChannels,
-  listChannelMessages,
-  markChannelRead,
-  listChannelsAdmin,
-  createChannel,
-  updateChannel,
-  deleteChannel,
-  publishToChannel,
-  subscribeChannel,
-  unsubscribeChannel,
-  listDiscoverableChannels,
-  listChannelMessageRecords,
-  updateDeferredMessage,
-  deleteDeferredMessage,
-  publishDeferredMessageNow,
-  estimateAudience,
-  retractMessage,
-  testSend,
-  listChannelSubscribers,
-  addChannelSubscribers,
-  removeChannelSubscriber,
-  exportChannelSubscribers,
-  getChannelBeforeAudit,
-  getChannelMessageBeforeAudit,
-} from '../../services/messaging/channel.service';
-import { getChannelDashboard } from '../../services/messaging/channel-dashboard.service';
-import {
-  listChannelTemplates,
-  createChannelTemplate,
-  updateChannelTemplate,
-  deleteChannelTemplate,
-  getChannelTemplateBeforeAudit,
-} from '../../services/messaging/channel-template.service';
-import {
-  getChannelMenus,
-  saveChannelMenus,
-  listChannelAutoReplies,
-  createChannelAutoReply,
-  updateChannelAutoReply,
-  deleteChannelAutoReply,
-  getChannelAutoReplyBeforeAudit,
-  sendUserMessage,
-  replyAsAgent,
-  handleSubscribeAutoReply,
-  listCsChannels,
-  listChannelConversations,
-  listConversationMessages,
-  listChannelQuickReplies,
-  createChannelQuickReply,
-  updateChannelQuickReply,
-  deleteChannelQuickReply,
-  getChannelQuickReplyBeforeAudit,
-  assignConversation,
-  resolveConversation,
-  setConversationTags,
-  listCsAgents,
-  rateConversation,
-  getCsPerformance,
-  getConversationBeforeAudit,
-} from '../../services/messaging/channel-cs.service';
+
+
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMyChannels, listChannelMessages, markChannelRead, listChannelsAdmin, createChannel, updateChannel, deleteChannel, publishToChannel, subscribeChannel, unsubscribeChannel, listDiscoverableChannels, listChannelMessageRecords, updateDeferredMessage, deleteDeferredMessage, publishDeferredMessageNow, estimateAudience, retractMessage, testSend, listChannelSubscribers, addChannelSubscribers, removeChannelSubscriber, exportChannelSubscribers, getChannelBeforeAudit, getChannelMessageBeforeAudit } = lazyService(() => import('../../services/messaging/channel.service'));
+const { getChannelDashboard } = lazyService(() => import('../../services/messaging/channel-dashboard.service'));
+const { listChannelTemplates, createChannelTemplate, updateChannelTemplate, deleteChannelTemplate, getChannelTemplateBeforeAudit } = lazyService(() => import('../../services/messaging/channel-template.service'));
+const { getChannelMenus, saveChannelMenus, listChannelAutoReplies, createChannelAutoReply, updateChannelAutoReply, deleteChannelAutoReply, getChannelAutoReplyBeforeAudit, sendUserMessage, replyAsAgent, handleSubscribeAutoReply, listCsChannels, listChannelConversations, listConversationMessages, listChannelQuickReplies, createChannelQuickReply, updateChannelQuickReply, deleteChannelQuickReply, getChannelQuickReplyBeforeAudit, assignConversation, resolveConversation, setConversationTags, listCsAgents, rateConversation, getCsPerformance, getConversationBeforeAudit } = lazyService(() => import('../../services/messaging/channel-cs.service'));
 
 const channelsRoute = new OpenAPIHono({ defaultHook: validationHook });
 

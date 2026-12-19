@@ -2,19 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportMetricContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  collectReportMetricRefs,
-  createReportMetric,
-  deleteReportMetric,
-  deprecateReportMetric,
-  evaluateReportMetric,
-  getReportMetric,
-  listReportMetricLookup,
-  listReportMetrics,
-  publishReportMetric,
-  updateReportMetric,
-} from '../../services/report/report-metric.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { collectReportMetricRefs, createReportMetric, deleteReportMetric, deprecateReportMetric, evaluateReportMetric, getReportMetric, listReportMetricLookup, listReportMetrics, publishReportMetric, updateReportMetric } = lazyService(() => import('../../services/report/report-metric.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const conflict = { 409: { content: jsonContent(ErrorResponse), description: '版本冲突' } } as const;

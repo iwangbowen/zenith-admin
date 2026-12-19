@@ -3,23 +3,16 @@ import { deployReleaseContract, deployRunContract, deployTargetContract } from '
 import { defineContractRoute } from '../../lib/contract-route';
 import { platformHostOnly } from '../../lib/host-access';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  cancelDeployRun,
-  createDeployRun,
-  deleteDeployRelease,
-  retryDeployRun,
-  syncDeployTarget,
-} from '../../services/ops/deploy-engine.service';
-import { listDeployReleases } from '../../services/ops/deploy-releases.service';
-import { getDeployRun, listDeployRunLogs, listDeployRuns } from '../../services/ops/deploy-runs.service';
-import {
-  createDeployTarget,
-  deleteDeployTarget,
-  getDeployTarget,
-  listDeployTargets,
-  updateDeployTarget,
-} from '../../services/ops/deploy-targets.service';
+
+
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { cancelDeployRun, createDeployRun, deleteDeployRelease, retryDeployRun, syncDeployTarget } = lazyService(() => import('../../services/ops/deploy-engine.service'));
+const { listDeployReleases } = lazyService(() => import('../../services/ops/deploy-releases.service'));
+const { getDeployRun, listDeployRunLogs, listDeployRuns } = lazyService(() => import('../../services/ops/deploy-runs.service'));
+const { createDeployTarget, deleteDeployTarget, getDeployTarget, listDeployTargets, updateDeployTarget } = lazyService(() => import('../../services/ops/deploy-targets.service'));
 
 // ─── 部署目标 ─────────────────────────────────────────────────────────────────
 export const deployTargetsRouter = new OpenAPIHono({ defaultHook: validationHook });

@@ -3,18 +3,8 @@ import { reportChatbiContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { namedRateLimit } from '../../middleware/rate-limit';
-import {
-  archiveChatbiSession,
-  askChatbi,
-  createChatbiSession,
-  deleteChatbiSession,
-  getChatbiQuotaStats,
-  getChatbiSession,
-  listChatbiAudit,
-  listChatbiSessions,
-  saveChatbiMessageAsset,
-  updateChatbiSession,
-} from '../../services/report/report-chatbi.service';
+import { lazyService } from '../../lib/lazy-service';
+const { archiveChatbiSession, askChatbi, createChatbiSession, deleteChatbiSession, getChatbiQuotaStats, getChatbiSession, listChatbiAudit, listChatbiSessions, saveChatbiMessageAsset, updateChatbiSession } = lazyService(() => import('../../services/report/report-chatbi.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -5,30 +5,14 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { iotDashboardContract, iotFirmwareContract, iotOtaTaskContract } from '@zenith/shared/iot';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { getIotDashboard } from '../../services/iot/iot-dashboard.service';
-import {
-  abortIotFirmwareUpload,
-  completeIotFirmwareUpload,
-  createIotFirmware,
-  deleteIotFirmware,
-  getIotFirmware,
-  getIotFirmwareUploadStatus,
-  initIotFirmwareUpload,
-  listIotFirmwares,
-  updateIotFirmware,
-  uploadIotFirmwareChunk,
-} from '../../services/iot/iot-firmware.service';
-import {
-  cancelIotOtaTask,
-  createIotOtaTask,
-  getIotOtaTask,
-  getIotOtaTaskDevice,
-  listIotOtaTaskDevices,
-  listIotOtaTasks,
-  releaseNextIotOtaBatch,
-  resumeIotOtaTask,
-} from '../../services/iot/iot-ota.service';
+
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { getIotDashboard } = lazyService(() => import('../../services/iot/iot-dashboard.service'));
+const { abortIotFirmwareUpload, completeIotFirmwareUpload, createIotFirmware, deleteIotFirmware, getIotFirmware, getIotFirmwareUploadStatus, initIotFirmwareUpload, listIotFirmwares, updateIotFirmware, uploadIotFirmwareChunk } = lazyService(() => import('../../services/iot/iot-firmware.service'));
+const { cancelIotOtaTask, createIotOtaTask, getIotOtaTask, getIotOtaTaskDevice, listIotOtaTaskDevices, listIotOtaTasks, releaseNextIotOtaBatch, resumeIotOtaTask } = lazyService(() => import('../../services/iot/iot-ota.service'));
 
 const notFound = { 404: { content: jsonContent(ErrorResponse), description: '不存在' } } as const;
 

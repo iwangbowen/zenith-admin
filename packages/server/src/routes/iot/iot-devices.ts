@@ -17,13 +17,20 @@ import {
   ensureIotDeviceExists,
   mapIotDevice,
 } from '../../services/iot/iot-devices.service';
-import { listIotTelemetry, listIotCommands, sendIotCommand } from '../../services/iot/iot-telemetry.service';
-import { listIotTelemetryAgg } from '../../services/iot/iot-rollup.service';
-import { clearIotDesired, getIotDeviceShadow, setIotDesired } from '../../services/iot/iot-shadow.service';
-import { listIotDeviceEvents } from '../../services/iot/iot-events.service';
-import { listIotDeviceLogs } from '../../services/iot/iot-device-logs.service';
-import { getIotDeviceTopology } from '../../services/iot/iot-topology.service';
+
+
+
+
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listIotTelemetry, listIotCommands, sendIotCommand } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
+const { listIotTelemetryAgg } = lazyService(() => import('../../services/iot/iot-rollup.service'));
+const { clearIotDesired, getIotDeviceShadow, setIotDesired } = lazyService(() => import('../../services/iot/iot-shadow.service'));
+const { listIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
+const { listIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
+const { getIotDeviceTopology } = lazyService(() => import('../../services/iot/iot-topology.service'));
 
 const iotDevicesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

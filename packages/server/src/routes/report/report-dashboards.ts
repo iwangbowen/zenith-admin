@@ -17,10 +17,14 @@ import {
   resolveDashboardSnapshotForMode,
   updateDashboardDraft,
 } from '../../services/report/report-dashboard.service';
-import { offlineDashboard, publishDashboard } from '../../services/report/report-ops.service';
-import { recordReportAssetUsage } from '../../services/report/report-asset-usage.service';
-import { resolveReportResource } from '../../services/report/report-resource.service';
+
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { offlineDashboard, publishDashboard } = lazyService(() => import('../../services/report/report-ops.service'));
+const { recordReportAssetUsage } = lazyService(() => import('../../services/report/report-asset-usage.service'));
+const { resolveReportResource } = lazyService(() => import('../../services/report/report-resource.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

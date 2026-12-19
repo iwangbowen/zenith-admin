@@ -3,8 +3,10 @@ import { paymentLinkContract, type PaymentLink } from '@zenith/shared/payment';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listLinks, getLink, createLink, updateLink, deleteLink, rotateLinkToken } from '../../services/payment/payment-link.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listLinks, getLink, createLink, updateLink, deleteLink, rotateLinkToken } = lazyService(() => import('../../services/payment/payment-link.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

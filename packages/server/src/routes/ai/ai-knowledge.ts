@@ -2,18 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiKnowledgeBaseContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listKnowledgeBases,
-  createKnowledgeBase,
-  updateKnowledgeBase,
-  deleteKnowledgeBase,
-  listKbDocuments,
-  listKbChunks,
-  addKbDocument,
-  importKbUrl,
-  deleteKbDocument,
-} from '../../services/ai/ai-knowledge.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listKnowledgeBases, createKnowledgeBase, updateKnowledgeBase, deleteKnowledgeBase, listKbDocuments, listKbChunks, addKbDocument, importKbUrl, deleteKbDocument } = lazyService(() => import('../../services/ai/ai-knowledge.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

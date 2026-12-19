@@ -6,7 +6,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { chatWebhookPublicContract } from '@zenith/shared/chat';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { ingestChatWebhook } from '../../services/chat/chat-webhooks.service';
+import { lazyService } from '../../lib/lazy-service';
+const { ingestChatWebhook } = lazyService(() => import('../../services/chat/chat-webhooks.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

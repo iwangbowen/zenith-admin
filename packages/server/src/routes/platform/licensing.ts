@@ -2,12 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { licensingContract } from '@zenith/shared/licensing';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  getLicensingStatus,
-  activateLicense,
-  deactivateLicense,
-  listLicenseEvents,
-} from '../../services/platform/licensing.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getLicensingStatus, activateLicense, deactivateLicense, listLicenseEvents } = lazyService(() => import('../../services/platform/licensing.service'));
 
 const licensingRoute = new OpenAPIHono({ defaultHook: validationHook });
 

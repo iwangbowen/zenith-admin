@@ -3,8 +3,10 @@ import { apiAccessLogContract } from '@zenith/shared/platform';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { defineContractRoute } from '../../lib/contract-route';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import { cleanApiAccessLogs, getApiAccessLog, getCleanApiAccessLogsBeforeAudit, listApiAccessLogs } from '../../services/platform/api-access-logs.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { cleanApiAccessLogs, getApiAccessLog, getCleanApiAccessLogsBeforeAudit, listApiAccessLogs } = lazyService(() => import('../../services/platform/api-access-logs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

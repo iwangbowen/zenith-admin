@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { apiTokenContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { listApiTokens, createApiToken, deleteApiToken } from '../../services/identity/api-tokens.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listApiTokens, createApiToken, deleteApiToken } = lazyService(() => import('../../services/identity/api-tokens.service'));
 
 const apiTokensRoute = new OpenAPIHono({ defaultHook: validationHook });
 const deleteToken = defineContractRoute(apiTokenContract.remove, {

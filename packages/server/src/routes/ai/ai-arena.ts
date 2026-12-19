@@ -4,13 +4,16 @@ import { aiArenaContract } from '@zenith/shared/ai';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { streamAiChat } from '../../services/ai/ai-chat.service';
-import { recordArenaVote } from '../../services/ai/ai-arena.service';
+
+
 import { recordAiRequest, recordAiError } from '../../lib/ai/reliability';
 import { addDailyTokensUsed, getDailyTokensUsed } from '../../lib/ai/quota';
 import { checkSensitiveContent } from '../../lib/ai/content-filter';
 import { getSettings } from '../../lib/settings';
 import { currentUser } from '../../lib/context';
+import { lazyService } from '../../lib/lazy-service';
+const { streamAiChat } = lazyService(() => import('../../services/ai/ai-chat.service'));
+const { recordArenaVote } = lazyService(() => import('../../services/ai/ai-arena.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

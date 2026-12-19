@@ -14,14 +14,14 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import logger from '../../lib/logger';
-import {
-  getSourceByCallbackKey, handleDingTalkCallback, handleWeComCallback, handleWeComVerify,
-  handleFeishuCallback, type CallbackHandleResult,
-} from '../../services/identity/directory-sync-callbacks.service';
+
 import {
   authenticateScimSource, ScimError, scimErrorBody, serviceProviderConfig,
   listScimUsers, getScimUser, createScimUser, replaceScimUser, patchScimUser, deleteScimUser,
 } from '../../services/identity/directory-sync-scim.service';
+import { lazyService } from '../../lib/lazy-service';
+import type { CallbackHandleResult } from '../../services/identity/directory-sync-callbacks.service';
+const { getSourceByCallbackKey, handleDingTalkCallback, handleWeComCallback, handleWeComVerify, handleFeishuCallback } = lazyService(() => import('../../services/identity/directory-sync-callbacks.service'));
 
 const router = new Hono();
 

@@ -3,20 +3,10 @@ import { menuContract } from '@zenith/shared/identity';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, conflictResponse, okBody } from '../../lib/openapi-schemas';
-import {
-  listUserMenuTree,
-  listMenuPaths,
-  listMenuTree,
-  listMenusFlat,
-  getMenu,
-  createMenu,
-  updateMenu,
-  reorderMenus,
-  deleteMenu,
-  getMenuBeforeAudit,
-  getMenuCascadeBeforeAudit,
-} from '../../services/identity/menus.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listUserMenuTree, listMenuPaths, listMenuTree, listMenusFlat, getMenu, createMenu, updateMenu, reorderMenus, deleteMenu, getMenuBeforeAudit, getMenuCascadeBeforeAudit } = lazyService(() => import('../../services/identity/menus.service'));
 
 const menusRouter = new OpenAPIHono({ defaultHook: validationHook });
 

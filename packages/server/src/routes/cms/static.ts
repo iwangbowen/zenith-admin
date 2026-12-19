@@ -3,7 +3,8 @@ import { cmsStaticContract } from '@zenith/shared/cms';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { submitCmsPublishTask } from '../../services/cms/cms-publishing.service';
+import { lazyService } from '../../lib/lazy-service';
+const { submitCmsPublishTask } = lazyService(() => import('../../services/cms/cms-publishing.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -8,17 +8,10 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  ensureDispute,
-  getDisputeDetail,
-  getDisputeStats,
-  listDisputes,
-  refundDispute,
-  replyDispute,
-  resolveDispute,
-  simulateDispute,
-} from '../../services/payment/payment-dispute.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { ensureDispute, getDisputeDetail, getDisputeStats, listDisputes, refundDispute, replyDispute, resolveDispute, simulateDispute } = lazyService(() => import('../../services/payment/payment-dispute.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -2,23 +2,13 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportDatasetContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listDatasets,
-  getDataset,
-  createDataset,
-  updateDataset,
-  deleteDataset,
-  ensureDatasetExists,
-  previewDataset,
-  getDatasetData,
-  collectDatasetRefs,
-  batchSetDatasetStatus,
-  cloneDataset,
-  listDatasetLookup,
-} from '../../services/report/report-dataset.service';
-import { submitDatasetMaterializeTask } from '../../services/report/report-dataset-tasks';
+
 import { parseDataFile } from '../../lib/report-file-parse';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+
+const { listDatasets, getDataset, createDataset, updateDataset, deleteDataset, ensureDatasetExists, previewDataset, getDatasetData, collectDatasetRefs, batchSetDatasetStatus, cloneDataset, listDatasetLookup } = lazyService(() => import('../../services/report/report-dataset.service'));
+const { submitDatasetMaterializeTask } = lazyService(() => import('../../services/report/report-dataset-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,9 +3,10 @@ import { workflowInstanceContract, workflowTaskContract } from '@zenith/shared/w
 import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
-import { getWorkflowInstanceBeforeAudit, getWorkflowTaskBeforeAudit } from '../../../services/workflow/workflow-instances.service';
-import { listInstanceComments, addInstanceComment } from '../../../services/workflow/workflow-comments.service';
-import { createConsult, replyConsult, listMyConsults, getConsultInstanceIdForAudit } from '../../../services/workflow/workflow-consults.service';
+import { lazyService } from '../../../lib/lazy-service';
+const { getWorkflowInstanceBeforeAudit, getWorkflowTaskBeforeAudit } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
+const { listInstanceComments, addInstanceComment } = lazyService(() => import('../../../services/workflow/workflow-comments.service'));
+const { createConsult, replyConsult, listMyConsults, getConsultInstanceIdForAudit } = lazyService(() => import('../../../services/workflow/workflow-consults.service'));
 
 export const listCommentsRoute = defineContractRoute(workflowInstanceContract.comments, {
   handler: async (c) => c.json(okBody(await listInstanceComments(c.req.valid('param').id)), 200),

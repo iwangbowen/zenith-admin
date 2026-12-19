@@ -8,20 +8,21 @@ import { enqueueAsyncTask, mapAsyncTask, persistAsyncTask } from '../../lib/task
 import { db } from '../../db';
 import { cmsSites, cmsSiteGenerations } from '../../db/schema';
 import { eq } from 'drizzle-orm';
-import { captureCmsConfiguration, type CmsCapturedConfiguration } from '../../services/cms/cms-configuration-snapshot.service';
+
 import { searchCmsContents, segmentForQuery, reloadCmsSearchDict, clearHotKeywords } from '../../services/cms/cms-search.service';
 import {
   listCmsSearchWords, createCmsSearchWord, updateCmsSearchWord, deleteCmsSearchWord,
   ensureCmsSearchWordExists, mapCmsSearchWord, batchDeleteCmsSearchWords, batchUpdateCmsSearchWords,
 } from '../../services/cms/cms-search-words.service';
-import { assertSiteAccess, ensureCmsSiteExists } from '../../services/cms/cms-sites.service';
+
 import { isCmsPlatformAdmin } from '../../services/cms/cms-access';
-import { assertAllCmsSiteChannelsAccess } from '../../services/cms/cms-channels.service';
-import { withCmsPublicGeneration } from '../../services/cms/cms-generation-storage.service';
-import {
-  createCmsHotword, createCmsHotwordGroup, deleteCmsHotword, deleteCmsHotwordGroup,
-  listCmsHotwordGroups, listCmsHotwords, updateCmsHotword, updateCmsHotwordGroup,
-} from '../../services/cms/cms-hotwords.service';
+import { lazyService } from '../../lib/lazy-service';
+import type { CmsCapturedConfiguration } from '../../services/cms/cms-configuration-snapshot.service';
+const { captureCmsConfiguration } = lazyService(() => import('../../services/cms/cms-configuration-snapshot.service'));
+const { assertSiteAccess, ensureCmsSiteExists } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { assertAllCmsSiteChannelsAccess } = lazyService(() => import('../../services/cms/cms-channels.service'));
+const { withCmsPublicGeneration } = lazyService(() => import('../../services/cms/cms-generation-storage.service'));
+const { createCmsHotword, createCmsHotwordGroup, deleteCmsHotword, deleteCmsHotwordGroup, listCmsHotwordGroups, listCmsHotwords, updateCmsHotword, updateCmsHotwordGroup } = lazyService(() => import('../../services/cms/cms-hotwords.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

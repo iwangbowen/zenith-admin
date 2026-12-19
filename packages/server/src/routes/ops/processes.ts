@@ -5,9 +5,8 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { assertRemoteHostAccess } from '../../lib/host-access';
-import {
-  listProcesses, getProcessDetail, killProcess, setProcessPriority,
-} from '../../services/ops/processes.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listProcesses, getProcessDetail, killProcess, setProcessPriority } = lazyService(() => import('../../services/ops/processes.service'));
 
 const processesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

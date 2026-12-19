@@ -6,15 +6,16 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, apiResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { streamLogTail } from '../../lib/http-stream';
-import {
-  listLogFiles, readLogFileLines, deleteLogFile, resolveLogFile, getLogFileBeforeAudit,
-  batchDeleteLogFiles, getLogFilesBeforeAudit,
-} from '../../services/ops/log-files.service';
-import { locateCorrelationLogs } from '../../services/ops/log-locator.service';
-import { batchDownloadLogFiles } from '../../services/ops/log-files-download.service';
+
+
+
 import { TAIL_REPLAY_LINES, readTailLinesStream, watchTail } from '../../services/ops/log-reader';
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { orderRoutes } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listLogFiles, readLogFileLines, deleteLogFile, resolveLogFile, getLogFileBeforeAudit, batchDeleteLogFiles, getLogFilesBeforeAudit } = lazyService(() => import('../../services/ops/log-files.service'));
+const { locateCorrelationLogs } = lazyService(() => import('../../services/ops/log-locator.service'));
+const { batchDownloadLogFiles } = lazyService(() => import('../../services/ops/log-files-download.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -2,16 +2,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportAlertContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listAlerts,
-  getAlert,
-  createAlert,
-  updateAlert,
-  deleteAlert,
-  batchSetAlertEnabled,
-} from '../../services/report/report-alert.service';
-import { submitAlertEvaluateTask } from '../../services/report/report-delivery-tasks';
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listAlerts, getAlert, createAlert, updateAlert, deleteAlert, batchSetAlertEnabled } = lazyService(() => import('../../services/report/report-alert.service'));
+const { submitAlertEvaluateTask } = lazyService(() => import('../../services/report/report-delivery-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

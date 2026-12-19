@@ -21,17 +21,23 @@ import {
   iotGatewayBatchSchema, iotGatewayEventSchema, iotLogIngestSchema, iotOtaProgressSchema,
 } from '@zenith/shared/iot';
 import type { IotDeviceRow } from '../../db/schema';
-import { authenticateDevice, markDeviceOnline, markDeviceOffline, touchDevice } from '../../services/iot/iot-access.service';
-import {
-  ingestTelemetry, ackIotCommand, getPendingCommandPayloads, markCommandsDelivered,
-} from '../../services/iot/iot-telemetry.service';
-import { ingestIotDeviceEvents } from '../../services/iot/iot-events.service';
-import { ingestIotDeviceLogs } from '../../services/iot/iot-device-logs.service';
-import { ingestGatewayBatch, ingestGatewayEvent } from '../../services/iot/iot-topology.service';
-import { getIotDesiredPayload } from '../../services/iot/iot-shadow.service';
-import { getPendingOtaPayload, reportIotOtaProgress } from '../../services/iot/iot-ota.service';
+
+
+
+
+
+
+
 import { registerDeviceConnection, removeDeviceConnection } from '../../services/iot/iot-gateway.service';
 import logger from '../../lib/logger';
+import { lazyService } from '../../lib/lazy-service';
+const { authenticateDevice, markDeviceOnline, markDeviceOffline, touchDevice } = lazyService(() => import('../../services/iot/iot-access.service'));
+const { ingestTelemetry, ackIotCommand, getPendingCommandPayloads, markCommandsDelivered } = lazyService(() => import('../../services/iot/iot-telemetry.service'));
+const { ingestIotDeviceEvents } = lazyService(() => import('../../services/iot/iot-events.service'));
+const { ingestIotDeviceLogs } = lazyService(() => import('../../services/iot/iot-device-logs.service'));
+const { ingestGatewayBatch, ingestGatewayEvent } = lazyService(() => import('../../services/iot/iot-topology.service'));
+const { getIotDesiredPayload } = lazyService(() => import('../../services/iot/iot-shadow.service'));
+const { getPendingOtaPayload, reportIotOtaProgress } = lazyService(() => import('../../services/iot/iot-ota.service'));
 
 // 设备长连接的帧解析是持续热点（遥测/网关批量每秒到达），全部 AOT 预编译换事件循环余量
 // （在 server 使用点编译而非 shared 定义点，避免把 zod 编译器带进 web 包；strict 防未来改动静默退化）

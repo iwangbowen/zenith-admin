@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { analyticsCampaignContract } from '@zenith/shared/analytics';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listCampaigns, createCampaign, updateCampaign, deleteCampaign, executeCampaign, previewCampaign, listCampaignDeliveries } from '../../services/analytics/analytics-campaigns.service';
+
 import { mapAsyncTask } from '../../lib/task-center';
+import { lazyService } from '../../lib/lazy-service';
+const { listCampaigns, createCampaign, updateCampaign, deleteCampaign, executeCampaign, previewCampaign, listCampaignDeliveries } = lazyService(() => import('../../services/analytics/analytics-campaigns.service'));
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 

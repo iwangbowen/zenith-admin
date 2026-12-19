@@ -3,16 +3,10 @@ import { mpConditionalMenuContract } from '@zenith/shared/mp';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMpConditionalMenus,
-  createMpConditionalMenu,
-  updateMpConditionalMenu,
-  deleteMpConditionalMenu,
-  publishMpConditionalMenu,
-  tryMatchMpMenu,
-  getMpConditionalMenuBeforeAudit,
-} from '../../services/mp/mp-conditional-menu.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMpConditionalMenus, createMpConditionalMenu, updateMpConditionalMenu, deleteMpConditionalMenu, publishMpConditionalMenu, tryMatchMpMenu, getMpConditionalMenuBeforeAudit } = lazyService(() => import('../../services/mp/mp-conditional-menu.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

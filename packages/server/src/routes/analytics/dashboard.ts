@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { dashboardContract } from '@zenith/shared/analytics';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getDashboardStats, getDashboardCharts } from '../../services/analytics/dashboard.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getDashboardStats, getDashboardCharts } = lazyService(() => import('../../services/analytics/dashboard.service'));
 
 const dashboardRoute = new OpenAPIHono({ defaultHook: validationHook });
 

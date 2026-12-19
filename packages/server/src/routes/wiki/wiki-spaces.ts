@@ -3,19 +3,10 @@ import { wikiSpaceContract } from '@zenith/shared/wiki';
 import { setAuditBeforeData, setAuditAfterData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  createWikiSpace,
-  deleteWikiSpace,
-  getWikiSpace,
-  getWikiSpaceMembersBeforeAudit,
-  listMyWikiSpaces,
-  listMentionableWikiUsers,
-  listWikiSpaceMembers,
-  listWikiSpaces,
-  saveWikiSpaceMembers,
-  updateWikiSpace,
-} from '../../services/wiki/spaces.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createWikiSpace, deleteWikiSpace, getWikiSpace, getWikiSpaceMembersBeforeAudit, listMyWikiSpaces, listMentionableWikiUsers, listWikiSpaceMembers, listWikiSpaces, saveWikiSpaceMembers, updateWikiSpace } = lazyService(() => import('../../services/wiki/spaces.service'));
 
 const spacesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

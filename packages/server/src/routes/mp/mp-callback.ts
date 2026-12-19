@@ -9,17 +9,25 @@
 import { createHash } from 'node:crypto';
 import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-openapi';
 import { validationHook } from '../../lib/openapi-schemas';
-import { getMpAccountForCallback } from '../../services/mp/mp-account.service';
-import { storeInboundMessage, storeOutboundAutoReply } from '../../services/mp/mp-message.service';
-import { resolveAutoReply } from '../../services/mp/mp-auto-reply.service';
-import { incrementQrcodeScan, rewardScanPoints } from '../../services/mp/mp-qrcode.service';
-import { autoCreateMemberOnSubscribe, syncFanSubscribeState } from '../../services/mp/mp-member.service';
+
+
+
+
+
 import redis from '../../lib/redis';
-import { onFanInboundMessage } from '../../services/mp/mp-kf-session.service';
-import { handleTemplateSendReceipt } from '../../services/mp/mp-template.service';
+
+
 import { verifyWechatSignature, msgSignature, timingSafeCompare, decryptWechatMessage, encryptWechatMessage, parseWechatXml, buildWechatXml, buildPassiveReplyXml, summarizePassiveReply } from '../../lib/wechat';
 import logger from '../../lib/logger';
 import type { MpMessageType } from '@zenith/shared/mp';
+import { lazyService } from '../../lib/lazy-service';
+const { getMpAccountForCallback } = lazyService(() => import('../../services/mp/mp-account.service'));
+const { storeInboundMessage, storeOutboundAutoReply } = lazyService(() => import('../../services/mp/mp-message.service'));
+const { resolveAutoReply } = lazyService(() => import('../../services/mp/mp-auto-reply.service'));
+const { incrementQrcodeScan, rewardScanPoints } = lazyService(() => import('../../services/mp/mp-qrcode.service'));
+const { autoCreateMemberOnSubscribe, syncFanSubscribeState } = lazyService(() => import('../../services/mp/mp-member.service'));
+const { onFanInboundMessage } = lazyService(() => import('../../services/mp/mp-kf-session.service'));
+const { handleTemplateSendReceipt } = lazyService(() => import('../../services/mp/mp-template.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

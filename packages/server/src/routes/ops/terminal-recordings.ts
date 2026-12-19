@@ -4,16 +4,10 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { currentUser } from '../../lib/context';
 import { defineContractRoute } from '../../lib/contract-route';
 import { fileBody, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createRecording,
-  listRecordings,
-  getRecording,
-  getRecordingBeforeAudit,
-  exportRecordingAsciinema,
-  deleteRecording,
-  cleanRecordings,
-} from '../../services/ops/terminal-recordings.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createRecording, listRecordings, getRecording, getRecordingBeforeAudit, exportRecordingAsciinema, deleteRecording, cleanRecordings } = lazyService(() => import('../../services/ops/terminal-recordings.service'));
 
 const recordingsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

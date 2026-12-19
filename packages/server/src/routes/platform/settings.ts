@@ -19,7 +19,8 @@ import {
   saveSettings,
   restoreSettings,
 } from '../../lib/settings';
-import { listSettingsVersions, getSettingsVersion, compareSettingsVersions, previewSettingsRestore } from '../../services/platform/settings-history.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listSettingsVersions, getSettingsVersion, compareSettingsVersions, previewSettingsRestore } = lazyService(() => import('../../services/platform/settings-history.service'));
 
 const settingsRoutes = new OpenAPIHono({ defaultHook: validationHook });
 

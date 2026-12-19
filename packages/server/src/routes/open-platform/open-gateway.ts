@@ -14,11 +14,13 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, errBody, validationHook } from '../../lib/openapi-schemas';
 import { formatDateTime } from '../../lib/datetime';
 import { openGatewayAuth, openApiMetering, openRateLimit } from '../../middleware/open-gateway';
-import { decide } from '../../services/platform/rules-runtime.service';
+
 import openCmsRoutes, { OPEN_CMS_ENDPOINTS } from './open-cms';
 import openDriveRoutes, { OPEN_DRIVE_ENDPOINTS } from './open-drive';
 import openIotRoutes, { OPEN_IOT_ENDPOINTS } from './open-iot';
 import openPaymentRoutes, { OPEN_PAYMENT_ENDPOINTS } from './open-payment';
+import { lazyService } from '../../lib/lazy-service';
+const { decide } = lazyService(() => import('../../services/platform/rules-runtime.service'));
 
 /**
  * 必须是 OpenAPIHono 而非普通 Hono：`OpenAPIHono.route()` 只在**父子都是 OpenAPIHono**

@@ -3,9 +3,11 @@ import { workflowScheduleContract } from '@zenith/shared/workflow';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listSchedules, createSchedule, updateSchedule, deleteSchedule, runScheduleNow, getWorkflowSchedule } from '../../services/workflow/workflow-schedules.service';
+
 import { mountCrud } from '../_crud';
-import { listScheduleRuns, getScheduleRun, retryScheduleRun } from '../../services/workflow/workflow-schedule-runs.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listSchedules, createSchedule, updateSchedule, deleteSchedule, runScheduleNow, getWorkflowSchedule } = lazyService(() => import('../../services/workflow/workflow-schedules.service'));
+const { listScheduleRuns, getScheduleRun, retryScheduleRun } = lazyService(() => import('../../services/workflow/workflow-schedule-runs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

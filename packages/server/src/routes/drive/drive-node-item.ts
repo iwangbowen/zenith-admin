@@ -6,19 +6,31 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
-import { ensureNodeRole } from '../../services/drive/drive-access.service';
-import { getDriveNodeAccessUrl, openDriveNodeContent, prepareDriveNodeContent, readDriveNodeThumbnail } from '../../services/drive/drive-content.service';
-import { listNodeActivities } from '../../services/drive/drive-activity.service';
-import { ensureDriveNodeExists, getDriveNodeDetail, renameDriveNode } from '../../services/drive/drive-nodes.service';
-import { getDriveNodePermissions, getDriveNodePermissionsBeforeAudit, saveDriveNodePermissions, setDriveNodeInherit } from '../../services/drive/drive-permissions.service';
-import { deleteDriveNodeVersion, listDriveNodeVersions, restoreDriveNodeVersion, uploadDriveNodeVersion } from '../../services/drive/drive-upload.service';
-import { setDriveNodeStar } from '../../services/drive/drive-views.service';
-import { createDriveNodeComment, deleteDriveNodeComment, listDriveNodeComments, lockDriveNode, setDriveNodeTags, unlockDriveNode } from '../../services/drive/drive-extras.service';
-import { createDriveShareLink, listNodeShareLinks } from '../../services/drive/drive-share.service';
-import { heartbeatDriveNodePresence, leaveDriveNodePresence, listDriveNodePresence } from '../../services/drive/drive-presence.service';
-import { sendDriveNodeToChat } from '../../services/drive/drive-interop.service';
+
+
+
+
+
+
+
+
+
+
+
 import { binaryResponses, streamStoredContent } from './drive-nodes';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { ensureNodeRole } = lazyService(() => import('../../services/drive/drive-access.service'));
+const { getDriveNodeAccessUrl, openDriveNodeContent, prepareDriveNodeContent, readDriveNodeThumbnail } = lazyService(() => import('../../services/drive/drive-content.service'));
+const { listNodeActivities } = lazyService(() => import('../../services/drive/drive-activity.service'));
+const { ensureDriveNodeExists, getDriveNodeDetail, renameDriveNode } = lazyService(() => import('../../services/drive/drive-nodes.service'));
+const { getDriveNodePermissions, getDriveNodePermissionsBeforeAudit, saveDriveNodePermissions, setDriveNodeInherit } = lazyService(() => import('../../services/drive/drive-permissions.service'));
+const { deleteDriveNodeVersion, listDriveNodeVersions, restoreDriveNodeVersion, uploadDriveNodeVersion } = lazyService(() => import('../../services/drive/drive-upload.service'));
+const { setDriveNodeStar } = lazyService(() => import('../../services/drive/drive-views.service'));
+const { createDriveNodeComment, deleteDriveNodeComment, listDriveNodeComments, lockDriveNode, setDriveNodeTags, unlockDriveNode } = lazyService(() => import('../../services/drive/drive-extras.service'));
+const { createDriveShareLink, listNodeShareLinks } = lazyService(() => import('../../services/drive/drive-share.service'));
+const { heartbeatDriveNodePresence, leaveDriveNodePresence, listDriveNodePresence } = lazyService(() => import('../../services/drive/drive-presence.service'));
+const { sendDriveNodeToChat } = lazyService(() => import('../../services/drive/drive-interop.service'));
 
 /**
  * 网盘单节点路由。

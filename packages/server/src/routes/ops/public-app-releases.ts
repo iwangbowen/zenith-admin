@@ -13,17 +13,14 @@ import { HTTPException } from 'hono/http-exception';
 import { publicAppReleaseContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { getRestrictedFileForRead } from '../../services/files/files.service';
+
 import { readStoredFile } from '../../lib/file-storage';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange, rangeContentHeaders } from '../../lib/http-range';
-import {
-  checkAppUpdate,
-  getLatestPublicRelease,
-  registerArtifactDownload,
-  reportAppReleaseEvent,
-  resolvePublicArtifact,
-} from '../../services/ops/app-releases.service';
+
 import { attachmentDisposition } from '../../lib/content-disposition';
+import { lazyService } from '../../lib/lazy-service';
+const { getRestrictedFileForRead } = lazyService(() => import('../../services/files/files.service'));
+const { checkAppUpdate, getLatestPublicRelease, registerArtifactDownload, reportAppReleaseEvent, resolvePublicArtifact } = lazyService(() => import('../../services/ops/app-releases.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

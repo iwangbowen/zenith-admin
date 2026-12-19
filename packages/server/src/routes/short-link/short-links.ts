@@ -12,8 +12,10 @@ import {
   ensureShortLink,
   shortLinkService,
 } from '../../services/short-link/short-link.service';
-import { getShortLinkStats } from '../../services/short-link/short-link-stats.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { getShortLinkStats } = lazyService(() => import('../../services/short-link/short-link-stats.service'));
 
 const shortLinksRouter = new OpenAPIHono({ defaultHook: validationHook });
 

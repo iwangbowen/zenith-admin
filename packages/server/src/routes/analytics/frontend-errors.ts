@@ -3,14 +3,13 @@ import { ANALYTICS_SITE_KEY_HEADER, frontendErrorContract } from '@zenith/shared
 import { optionalAuthMiddleware } from '../../middleware/optional-auth';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
-import { runAnalyticsQuery } from '../../services/analytics/analytics-query-budget';
+
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
-import {
-  reportError, getErrorOverview, listGroups, getGroupDetail, updateGroup, batchUpdateGroupStatus,
-  deleteGroups, listErrorEvents, cleanErrors, uploadSourceMap, listSourceMaps, deleteSourceMap,
-} from '../../services/analytics/frontend-errors.service';
-import { listAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, listAlertLogs, testAlertRule } from '../../services/analytics/error-alert.service';
+import { lazyService } from '../../lib/lazy-service';
+const { runAnalyticsQuery } = lazyService(() => import('../../services/analytics/analytics-query-budget'));
+const { reportError, getErrorOverview, listGroups, getGroupDetail, updateGroup, batchUpdateGroupStatus, deleteGroups, listErrorEvents, cleanErrors, uploadSourceMap, listSourceMaps, deleteSourceMap } = lazyService(() => import('../../services/analytics/frontend-errors.service'));
+const { listAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, listAlertLogs, testAlertRule } = lazyService(() => import('../../services/analytics/error-alert.service'));
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 

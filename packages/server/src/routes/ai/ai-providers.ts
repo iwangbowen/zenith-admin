@@ -2,19 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiProviderContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listAiProviderConfigs,
-  getAiProviderConfig,
-  createAiProviderConfig,
-  updateAiProviderConfig,
-  deleteAiProviderConfig,
-  setDefaultAiProviderConfig,
-  testAiProviderConnection,
-  fetchProviderModels,
-  getProviderCatalog,
-  getCatalogProviderModels,
-} from '../../services/ai/ai-providers.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listAiProviderConfigs, getAiProviderConfig, createAiProviderConfig, updateAiProviderConfig, deleteAiProviderConfig, setDefaultAiProviderConfig, testAiProviderConnection, fetchProviderModels, getProviderCatalog, getCatalogProviderModels } = lazyService(() => import('../../services/ai/ai-providers.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

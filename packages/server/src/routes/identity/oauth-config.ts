@@ -3,7 +3,8 @@ import { oauthConfigContract, type OAuthProviderType } from '@zenith/shared/iden
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { listOauthConfigs, updateOauthConfig, getOauthConfigBeforeAudit } from '../../services/identity/oauth-config.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listOauthConfigs, updateOauthConfig, getOauthConfigBeforeAudit } = lazyService(() => import('../../services/identity/oauth-config.service'));
 
 const oauthConfigRouter = new OpenAPIHono({ defaultHook: validationHook });
 

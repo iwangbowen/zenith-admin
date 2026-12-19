@@ -2,9 +2,11 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiHttpToolContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listHttpTools, createHttpTool, updateHttpTool, deleteHttpTool } from '../../services/ai/ai-http-tools.service';
+
 import { listAvailableTools } from '../../lib/ai/tools';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listHttpTools, createHttpTool, updateHttpTool, deleteHttpTool } = lazyService(() => import('../../services/ai/ai-http-tools.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

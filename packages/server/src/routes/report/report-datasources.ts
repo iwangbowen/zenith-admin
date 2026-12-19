@@ -2,19 +2,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportDatasourceContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listDatasources,
-  getDatasource,
-  createDatasource,
-  updateDatasource,
-  deleteDatasource,
-  testDatasource,
-  batchSetDatasourceStatus,
-  cloneDatasource,
-  listDatasourceLookup,
-} from '../../services/report/report-datasource.service';
-import { submitDatasourceHealthCheckTask } from '../../services/report/report-datasource-tasks';
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listDatasources, getDatasource, createDatasource, updateDatasource, deleteDatasource, testDatasource, batchSetDatasourceStatus, cloneDatasource, listDatasourceLookup } = lazyService(() => import('../../services/report/report-datasource.service'));
+const { submitDatasourceHealthCheckTask } = lazyService(() => import('../../services/report/report-datasource-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,39 +3,34 @@ import { ANALYTICS_SITE_KEY_HEADER, analyticsContract } from '@zenith/shared/ana
 import { optionalAuthMiddleware } from '../../middleware/optional-auth';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
-import { runAnalyticsQuery } from '../../services/analytics/analytics-query-budget';
+
 import { requireRow } from '../../lib/db-assert';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 import { parseDateRangeStart, parseDateRangeEnd } from '../../lib/datetime';
-import {
-  batchInsertEvents, getOverview, getTrends, getPageStats, getFeatureStats, getHeatmapData,
-  getHeatmapPageList, getUserStats, listSessions, getPathAnalysis,
-  getUserTimeline, getPerfStats, getRealtime, listAnalyticsEvents,
-  getEventDetail, cleanAnalyticsEvents, getSessionTimeline, getScopeOptions,
-} from '../../services/analytics/analytics.service';
-import { getFunnel, getRetention } from '../../services/analytics/analytics-conversion.service';
-import { getAcquisitionReport } from '../../services/analytics/analytics-acquisition.service';
-import { drillUsers } from '../../services/analytics/analytics-drill.service';
-import { queryEvents } from '../../services/analytics/analytics-event-query.service';
-import {
-  listSegments, getSegmentDetail, ensureSegmentMaterializable, createSegment, updateSegment, deleteSegment, listSegmentMembers,
-} from '../../services/analytics/analytics-segments.service';
-import { createFrozenSegment } from '../../services/analytics/analytics-frozen-segments.service';
-import { getPublicConfig } from '../../services/analytics/analytics-settings.service';
-import { listEventMeta, createEventMeta, updateEventMeta, deleteEventMeta, getEventMetaReferences } from '../../services/analytics/analytics-event-meta.service';
-import { getRollupSummary } from '../../services/analytics/analytics-rollup.service';
-import { listSavedReports, createSavedReport, updateSavedReport, deleteSavedReport } from '../../services/analytics/analytics-reports.service';
-import { queryMetric } from '../../services/analytics/analytics-metrics.service';
-import {
-  listEventOverrides, createEventOverride, updateEventOverride, deleteEventOverride,
-} from '../../services/analytics/analytics-event-overrides.service';
-import { queryQuality, listDebugEvents } from '../../services/analytics/analytics-quality.service';
-import { getIngestDiagnostics, listIngestReceipts, getIngestEventLookup } from '../../services/analytics/analytics-ingest-diagnostics.service';
+
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
 import { getTenantScopeId } from '../../lib/tenant';
 import { currentUser } from '../../lib/context';
 import { ANALYTICS_ROLLUP_REBUILD_TASK_TYPE, ANALYTICS_SEGMENT_MATERIALIZE_TASK_TYPE } from '../../services/analytics/analytics-tasks';
+import { lazyService } from '../../lib/lazy-service';
+
+const { batchInsertEvents, getOverview, getTrends, getPageStats, getFeatureStats, getHeatmapData, getHeatmapPageList, getUserStats, listSessions, getPathAnalysis, getUserTimeline, getPerfStats, getRealtime, listAnalyticsEvents, getEventDetail, cleanAnalyticsEvents, getSessionTimeline, getScopeOptions } = lazyService(() => import('../../services/analytics/analytics.service'));
+const { runAnalyticsQuery } = lazyService(() => import('../../services/analytics/analytics-query-budget'));
+const { getFunnel, getRetention } = lazyService(() => import('../../services/analytics/analytics-conversion.service'));
+const { getAcquisitionReport } = lazyService(() => import('../../services/analytics/analytics-acquisition.service'));
+const { drillUsers } = lazyService(() => import('../../services/analytics/analytics-drill.service'));
+const { queryEvents } = lazyService(() => import('../../services/analytics/analytics-event-query.service'));
+const { listSegments, getSegmentDetail, ensureSegmentMaterializable, createSegment, updateSegment, deleteSegment, listSegmentMembers } = lazyService(() => import('../../services/analytics/analytics-segments.service'));
+const { createFrozenSegment } = lazyService(() => import('../../services/analytics/analytics-frozen-segments.service'));
+const { getPublicConfig } = lazyService(() => import('../../services/analytics/analytics-settings.service'));
+const { listEventMeta, createEventMeta, updateEventMeta, deleteEventMeta, getEventMetaReferences } = lazyService(() => import('../../services/analytics/analytics-event-meta.service'));
+const { getRollupSummary } = lazyService(() => import('../../services/analytics/analytics-rollup.service'));
+const { listSavedReports, createSavedReport, updateSavedReport, deleteSavedReport } = lazyService(() => import('../../services/analytics/analytics-reports.service'));
+const { queryMetric } = lazyService(() => import('../../services/analytics/analytics-metrics.service'));
+const { listEventOverrides, createEventOverride, updateEventOverride, deleteEventOverride } = lazyService(() => import('../../services/analytics/analytics-event-overrides.service'));
+const { queryQuality, listDebugEvents } = lazyService(() => import('../../services/analytics/analytics-quality.service'));
+const { getIngestDiagnostics, listIngestReceipts, getIngestEventLookup } = lazyService(() => import('../../services/analytics/analytics-ingest-diagnostics.service'));
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 

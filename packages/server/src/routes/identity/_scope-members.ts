@@ -10,7 +10,9 @@ import type { Bind } from '@zenith/shared/core';
 import type { memberPreviewOp } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody } from '../../lib/openapi-schemas';
-import { listScopeMembers, type UserScopeType } from '../../services/identity/user-scope.service';
+import { lazyService } from '../../lib/lazy-service';
+import type { UserScopeType } from '../../services/identity/user-scope.service';
+const { listScopeMembers } = lazyService(() => import('../../services/identity/user-scope.service'));
 
 type MemberPreviewOperation = Bind<ReturnType<typeof memberPreviewOp>>;
 

@@ -3,16 +3,10 @@ import { regionContract } from '@zenith/shared/platform';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listRegionTree,
-  listRegionsFlat,
-  createRegion,
-  updateRegion,
-  deleteRegion,
-  getRegionBeforeAudit,
-  getRegion,
-} from '../../services/platform/regions.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listRegionTree, listRegionsFlat, createRegion, updateRegion, deleteRegion, getRegionBeforeAudit, getRegion } = lazyService(() => import('../../services/platform/regions.service'));
 
 const regionsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

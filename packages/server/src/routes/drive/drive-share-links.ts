@@ -3,17 +3,10 @@ import { driveShareLinkContract } from '@zenith/shared/drive';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  deleteDriveShareLink,
-  ensureDriveShareShortLink,
-  getShareLinkBeforeAudit,
-  listCollectSubmissions,
-  listMyShareLinks,
-  listShareAccessLogs,
-  revokeDriveShareLink,
-  updateDriveShareLink,
-} from '../../services/drive/drive-share.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { deleteDriveShareLink, ensureDriveShareShortLink, getShareLinkBeforeAudit, listCollectSubmissions, listMyShareLinks, listShareAccessLogs, revokeDriveShareLink, updateDriveShareLink } = lazyService(() => import('../../services/drive/drive-share.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

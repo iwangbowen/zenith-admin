@@ -4,10 +4,12 @@ import { monitorContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getMonitorStatus, getMonitorTimeseries, getWsMetrics } from '../../services/platform/monitor.service';
-import { getMonitorHistory, getWsTrendHistory } from '../../services/platform/monitor-history.service';
+
 import { metricsSampler } from '../../lib/metrics-sampler';
 import { getWsTrend } from '../../lib/ws-trend';
 import { currentUser, runWithCurrentUser } from '../../lib/context';
+import { lazyService } from '../../lib/lazy-service';
+const { getMonitorHistory, getWsTrendHistory } = lazyService(() => import('../../services/platform/monitor-history.service'));
 
 const monitorRouter = new OpenAPIHono({ defaultHook: validationHook });
 

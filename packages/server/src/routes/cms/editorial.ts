@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsEditorialContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { addCmsEditorialNote, replyCmsEditorialNote, checkCmsWorkingQuality, createCmsTranslation, getCmsEditorialMetrics, listCmsEditorialNotes, listCmsTranslations, resolveCmsEditorialNote, getCmsDistributionConflict, resolveCmsDistributionConflict, previewCmsTypeConversion, convertCmsContentType } from '../../services/cms/cms-editorial.service';
+import { lazyService } from '../../lib/lazy-service';
+const { addCmsEditorialNote, replyCmsEditorialNote, checkCmsWorkingQuality, createCmsTranslation, getCmsEditorialMetrics, listCmsEditorialNotes, listCmsTranslations, resolveCmsEditorialNote, getCmsDistributionConflict, resolveCmsDistributionConflict, previewCmsTypeConversion, convertCmsContentType } = lazyService(() => import('../../services/cms/cms-editorial.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([

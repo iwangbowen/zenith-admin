@@ -1,14 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { checkinMilestoneContract } from '@zenith/shared/member';
 import { validationHook } from '../../lib/openapi-schemas';
-import {
-  listCheckinMilestones,
-  createCheckinMilestone,
-  updateCheckinMilestone,
-  deleteCheckinMilestone,
-  ensureMilestoneExists,
-} from '../../services/member/checkin-milestones.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listCheckinMilestones, createCheckinMilestone, updateCheckinMilestone, deleteCheckinMilestone, ensureMilestoneExists } = lazyService(() => import('../../services/member/checkin-milestones.service'));
 
 const checkinMilestonesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

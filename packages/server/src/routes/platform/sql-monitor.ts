@@ -2,15 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { sqlMonitorContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  actOnSqlMonitorSession,
-  getSqlMonitorHistory,
-  getSqlMonitorOverview,
-  listSqlMonitorLocks,
-  listSqlMonitorQueries,
-  listSqlMonitorSessions,
-  resetSqlMonitorStats,
-} from '../../services/platform/sql-monitor.service';
+import { lazyService } from '../../lib/lazy-service';
+const { actOnSqlMonitorSession, getSqlMonitorHistory, getSqlMonitorOverview, listSqlMonitorLocks, listSqlMonitorQueries, listSqlMonitorSessions, resetSqlMonitorStats } = lazyService(() => import('../../services/platform/sql-monitor.service'));
 
 const sqlMonitorRouter = new OpenAPIHono({ defaultHook: validationHook });
 

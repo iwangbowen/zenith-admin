@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportDeliveryRunContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { acknowledgeAlertDeliveryRun, listAccessibleDeliveryRuns } from '../../services/report/report-delivery.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { acknowledgeAlertDeliveryRun, listAccessibleDeliveryRuns } = lazyService(() => import('../../services/report/report-delivery.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const ackRoute = defineContractRoute(reportDeliveryRunContract.acknowledge, {

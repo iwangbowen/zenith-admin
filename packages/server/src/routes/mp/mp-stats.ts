@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpStatsContract } from '@zenith/shared/mp';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getMpStats, getMpDatacube } from '../../services/mp/mp-stats.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getMpStats, getMpDatacube } = lazyService(() => import('../../services/mp/mp-stats.service'));
 
 const mpStatsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

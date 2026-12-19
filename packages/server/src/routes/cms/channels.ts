@@ -3,19 +3,10 @@ import { cmsChannelContract } from '@zenith/shared/cms';
 import { setAuditBeforeData, setAuditAfterData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  listCmsChannelTree,
-  getCmsChannel,
-  createCmsChannel,
-  updateCmsChannel,
-  deleteCmsChannel,
-  mergeCmsChannels,
-  clearCmsChannel,
-  batchCreateCmsChannels,
-  getCmsChannelUsers,
-  setCmsChannelUsers,
-} from '../../services/cms/cms-channels.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listCmsChannelTree, getCmsChannel, createCmsChannel, updateCmsChannel, deleteCmsChannel, mergeCmsChannels, clearCmsChannel, batchCreateCmsChannels, getCmsChannelUsers, setCmsChannelUsers } = lazyService(() => import('../../services/cms/cms-channels.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

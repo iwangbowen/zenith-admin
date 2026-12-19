@@ -1,14 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { checkinRuleContract } from '@zenith/shared/member';
 import { validationHook } from '../../lib/openapi-schemas';
-import {
-  listCheckinRules,
-  createCheckinRule,
-  updateCheckinRule,
-  deleteCheckinRule,
-  ensureCheckinRuleExists,
-} from '../../services/member/checkin-rules.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listCheckinRules, createCheckinRule, updateCheckinRule, deleteCheckinRule, ensureCheckinRuleExists } = lazyService(() => import('../../services/member/checkin-rules.service'));
 
 const checkinRulesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

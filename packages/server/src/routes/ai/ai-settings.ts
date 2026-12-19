@@ -2,9 +2,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiSettingsContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getMyAiSettings, saveMyAiSettings } from '../../services/ai/ai-user-settings.service';
-import { getMemoryProfile, updateMemoryProfile, clearMemoryProfile } from '../../services/ai/ai-memory.service';
+
+
 import { currentUser } from '../../lib/context';
+import { lazyService } from '../../lib/lazy-service';
+const { getMyAiSettings, saveMyAiSettings } = lazyService(() => import('../../services/ai/ai-user-settings.service'));
+const { getMemoryProfile, updateMemoryProfile, clearMemoryProfile } = lazyService(() => import('../../services/ai/ai-memory.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -11,8 +11,10 @@ import {
   mapSubscription,
   batchSetSubscriptionEnabled,
 } from '../../services/report/report-subscription.service';
-import { submitSubscriptionDeliveryTask } from '../../services/report/report-delivery-tasks';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { submitSubscriptionDeliveryTask } = lazyService(() => import('../../services/report/report-delivery-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

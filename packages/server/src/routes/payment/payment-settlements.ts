@@ -3,8 +3,10 @@ import { paymentSettlementContract } from '@zenith/shared/payment';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listSettlements, getSettlement, listSettlementItems, generateSettlement, transitionSettlement, deleteSettlement, listPayoutEvidence, confirmSettlementPayout } from '../../services/payment/payment-settlement.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listSettlements, getSettlement, listSettlementItems, generateSettlement, transitionSettlement, deleteSettlement, listPayoutEvidence, confirmSettlementPayout } = lazyService(() => import('../../services/payment/payment-settlement.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const itemsRoute = defineContractRoute(paymentSettlementContract.items, {

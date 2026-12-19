@@ -3,23 +3,10 @@ import { monitorAlertContract } from '@zenith/shared/platform';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listRules,
-  createRule,
-  updateRule,
-  deleteRule,
-  deleteRules,
-  setRuleEnabled,
-  setRulesEnabled,
-  listEvents,
-  handleEvent,
-  handleEvents,
-  getAlertOverview,
-  testRule,
-  getMonitorAlertRuleBeforeAudit,
-  getMonitorAlertEventBeforeAudit,
-} from '../../services/platform/monitor-alert.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listRules, createRule, updateRule, deleteRule, deleteRules, setRuleEnabled, setRulesEnabled, listEvents, handleEvent, handleEvents, getAlertOverview, testRule, getMonitorAlertRuleBeforeAudit, getMonitorAlertEventBeforeAudit } = lazyService(() => import('../../services/platform/monitor-alert.service'));
 
 const monitorAlertsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -8,7 +8,8 @@ import { memberAuthMiddleware } from '../../middleware/member-auth';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentMemberId } from '../../lib/member-context';
-import { bindPushDevice, unbindPushDevice } from '../../services/ops/client-devices.service';
+import { lazyService } from '../../lib/lazy-service';
+const { bindPushDevice, unbindPushDevice } = lazyService(() => import('../../services/ops/client-devices.service'));
 
 const memberPush = new OpenAPIHono({ defaultHook: validationHook });
 

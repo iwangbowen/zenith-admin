@@ -2,13 +2,15 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsOperationsContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getCmsEditorialWorkspace } from '../../services/cms/cms-editorial-workspace.service';
-import { getCmsAttribution } from '../../services/cms/cms-attribution.service';
-import { getCmsFeedbackDetail, getCmsFormHandlingPolicy, handleCmsFeedback, listCmsFeedback, listCmsOperationsAssignees, listCmsHandlingWorkflows, saveCmsFormHandlingPolicy } from '../../services/cms/cms-feedback.service';
-import { getCmsFeedbackWorkflowContext, previewCmsFeedbackWorkflow, submitCmsFeedbackWorkflow } from '../../services/cms/cms-feedback-workflow.service';
-import { createCmsEditorialTask, getCmsEditorialTaskDetail, listCmsEditorialTasks, updateCmsEditorialTask } from '../../services/cms/cms-editorial-tasks.service';
 
-import { completeCmsEditorialTask, verifyCmsEditorialTask, reopenCmsEditorialTask, refreshCmsEditorialObservations } from '../../services/cms/cms-editorial-outcomes.service';
+import { lazyService } from '../../lib/lazy-service';
+
+const { getCmsAttribution } = lazyService(() => import('../../services/cms/cms-attribution.service'));
+const { getCmsEditorialWorkspace } = lazyService(() => import('../../services/cms/cms-editorial-workspace.service'));
+const { getCmsFeedbackDetail, getCmsFormHandlingPolicy, handleCmsFeedback, listCmsFeedback, listCmsOperationsAssignees, listCmsHandlingWorkflows, saveCmsFormHandlingPolicy } = lazyService(() => import('../../services/cms/cms-feedback.service'));
+const { getCmsFeedbackWorkflowContext, previewCmsFeedbackWorkflow, submitCmsFeedbackWorkflow } = lazyService(() => import('../../services/cms/cms-feedback-workflow.service'));
+const { createCmsEditorialTask, getCmsEditorialTaskDetail, listCmsEditorialTasks, updateCmsEditorialTask } = lazyService(() => import('../../services/cms/cms-editorial-tasks.service'));
+const { completeCmsEditorialTask, verifyCmsEditorialTask, reopenCmsEditorialTask, refreshCmsEditorialObservations } = lazyService(() => import('../../services/cms/cms-editorial-outcomes.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([

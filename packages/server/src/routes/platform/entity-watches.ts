@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { entityWatchContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { changeEntityWatch, getEntityWatchState } from '../../services/platform/entity-watches.service';
+import { lazyService } from '../../lib/lazy-service';
+const { changeEntityWatch, getEntityWatchState } = lazyService(() => import('../../services/platform/entity-watches.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([

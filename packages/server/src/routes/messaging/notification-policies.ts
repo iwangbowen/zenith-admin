@@ -7,15 +7,9 @@ import { currentUser } from '../../lib/context';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { withHttpLog } from '../../middleware/http-logger';
-import { getNotificationDispatchContent } from '../../services/messaging/notification-dispatch-content.service';
-import {
-  listNotificationDispatches,
-  getNotificationOutbox,
-  listNotificationPolicyEvents,
-  resetNotificationOverride,
-  saveNotificationOverride,
-  testFireNotificationEvent,
-} from '../../services/messaging/notification-policies.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getNotificationDispatchContent } = lazyService(() => import('../../services/messaging/notification-dispatch-content.service'));
+const { listNotificationDispatches, getNotificationOutbox, listNotificationPolicyEvents, resetNotificationOverride, saveNotificationOverride, testFireNotificationEvent } = lazyService(() => import('../../services/messaging/notification-policies.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

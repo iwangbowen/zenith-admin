@@ -3,7 +3,8 @@ import { aiPublicContract } from '@zenith/shared/ai';
 import { namedRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getSharedConversation } from '../../services/ai/ai-share.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getSharedConversation } = lazyService(() => import('../../services/ai/ai-share.service'));
 
 /** 公开访问（无需登录）：对话分享只读页数据 */
 const router = new OpenAPIHono({ defaultHook: validationHook });

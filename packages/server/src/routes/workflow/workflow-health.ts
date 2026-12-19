@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowHealthContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getWorkflowHealthSummary } from '../../services/workflow/workflow-health.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getWorkflowHealthSummary } = lazyService(() => import('../../services/workflow/workflow-health.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

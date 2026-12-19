@@ -2,25 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportAssetContract, reportResourceTypeSchema } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  applyReportAssetTemplate,
-  cloneReportAssetTemplate,
-  createReportAssetTemplate,
-  createReportDeprecationNotice,
-  deleteReportAssetTemplate,
-  deleteReportDeprecationNotice,
-  getReportAssetTemplate,
-  getReportAssetUsageSummary,
-  getReportAssetUsageTrend,
-  listInactiveReportAssets,
-  listReportAssetCatalog,
-  listReportAssetTemplates,
-  listReportDeprecationNotices,
-  listTopReportAssets,
-  publishReportDeprecationNotice,
-  updateReportAssetTemplate,
-  updateReportDeprecationNotice,
-} from '../../services/report/report-asset.service';
+import { lazyService } from '../../lib/lazy-service';
+const { applyReportAssetTemplate, cloneReportAssetTemplate, createReportAssetTemplate, createReportDeprecationNotice, deleteReportAssetTemplate, deleteReportDeprecationNotice, getReportAssetTemplate, getReportAssetUsageSummary, getReportAssetUsageTrend, listInactiveReportAssets, listReportAssetCatalog, listReportAssetTemplates, listReportDeprecationNotices, listTopReportAssets, publishReportDeprecationNotice, updateReportAssetTemplate, updateReportDeprecationNotice } = lazyService(() => import('../../services/report/report-asset.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

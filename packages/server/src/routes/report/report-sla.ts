@@ -2,16 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportSlaContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createReportSlaRule,
-  deleteReportSlaRule,
-  getReportSlaRule,
-  listReportSlaRules,
-  listReportSlaViolations,
-  submitReportSlaEvaluation,
-  updateReportSlaRule,
-  updateReportSlaViolation,
-} from '../../services/report/report-sla.service';
+import { lazyService } from '../../lib/lazy-service';
+const { createReportSlaRule, deleteReportSlaRule, getReportSlaRule, listReportSlaRules, listReportSlaViolations, submitReportSlaEvaluation, updateReportSlaRule, updateReportSlaViolation } = lazyService(() => import('../../services/report/report-sla.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

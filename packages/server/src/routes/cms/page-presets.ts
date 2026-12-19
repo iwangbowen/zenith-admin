@@ -4,7 +4,8 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { mountCrud } from '../_crud';
-import { copyCmsPagePreset, createCmsPagePreset, getCmsPagePreset, getCmsPagePresetVersion, instantiateCmsPagePreset, listCmsPagePresets, listCmsPagePresetUsages, listCmsPagePresetVersions, saveCmsPagePresetVersion } from '../../services/cms/cms-page-presets.service';
+import { lazyService } from '../../lib/lazy-service';
+const { copyCmsPagePreset, createCmsPagePreset, getCmsPagePreset, getCmsPagePresetVersion, instantiateCmsPagePreset, listCmsPagePresets, listCmsPagePresetUsages, listCmsPagePresetVersions, saveCmsPagePresetVersion } = lazyService(() => import('../../services/cms/cms-page-presets.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 mountCrud(router, cmsPagePresetContract, { list: listCmsPagePresets, get: getCmsPagePreset, create: createCmsPagePreset }, {}, [

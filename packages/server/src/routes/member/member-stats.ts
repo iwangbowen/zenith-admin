@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { memberStatsContract } from '@zenith/shared/member';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getMemberStats, getMemberCharts } from '../../services/member/member-stats.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getMemberStats, getMemberCharts } = lazyService(() => import('../../services/member/member-stats.service'));
 
 const memberStatsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

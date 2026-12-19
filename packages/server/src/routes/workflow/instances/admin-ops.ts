@@ -1,12 +1,14 @@
 import { redactWorkflowSignatureImages } from '../../../services/workflow/instances/signature-audit';
-import { previewBatchSkipStuckTokens } from '../../../services/workflow/instances/admin-ops';
+
 // ─── 管理员强制操作与令牌运维 ───
 import { workflowInstanceOpsContract, workflowTaskContract } from '@zenith/shared/workflow';
 import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard';
 import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
-import { skipStuckToken, replayFromToken, batchSkipStuckTokens, getInstanceForAdminAudit, getWorkflowTaskBeforeAudit, getWorkflowTaskForAdminAudit, jumpInstance, reassignTask, recallTask, suspendInstance, resumeInstance, previewHandover, handoverTasks } from '../../../services/workflow/workflow-instances.service';
+import { lazyService } from '../../../lib/lazy-service';
+const { previewBatchSkipStuckTokens } = lazyService(() => import('../../../services/workflow/instances/admin-ops'));
+const { skipStuckToken, replayFromToken, batchSkipStuckTokens, getInstanceForAdminAudit, getWorkflowTaskBeforeAudit, getWorkflowTaskForAdminAudit, jumpInstance, reassignTask, recallTask, suspendInstance, resumeInstance, previewHandover, handoverTasks } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const tokenSkipRoute = defineContractRoute(workflowInstanceOpsContract.skipToken, {
   handler: async (c) => {

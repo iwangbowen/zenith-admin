@@ -6,23 +6,28 @@ import redis from '../../lib/redis';
 import { config } from '../../config';
 import logger from '../../lib/logger';
 import type { CmsSiteRow } from '../../db/schema';
-import { resolveSiteByHost, resolveSiteByCode } from '../../services/cms/cms-sites.service';
-import { resolveRedirect } from '../../services/cms/cms-redirects.service';
-import {
-  renderSitePath, renderSearchPage, renderContentPreviewPage, type RenderResult,
-} from '../../services/cms/cms-render.service';
-import { resolveCmsPreviewRevision } from '../../services/cms/cms-preview.service';
-import { cmsGenerationNeedsDynamicDelivery, withCmsPublicGeneration } from '../../services/cms/cms-generation-storage.service';
+
+import type { RenderResult } from '../../services/cms/cms-render.service';
+
 import { cmsDeliverySnapshot, cmsGenerationContext } from '../../services/cms/cms-generation-context';
 import { cmsDeliveryEpochRequiresDynamic, cmsDeliveryHeaders, cmsHtmlMatchesDelivery } from '../../services/cms/cms-delivery-markers';
 import { readStaticFile, writeStaticFile, generateSitemapXml, buildRobotsTxt, isCmsStaticArtifactCurrent, assertCmsHybridWriteSafe } from '../../services/cms/cms-static.service';
-import { generateRssXml, findChannelByPath, ensureSiteThemeCssAsset, ensureSiteIslandsAsset } from '../../services/cms/cms-render.service';
+
 import { withCmsTelemetryEnvironment } from '../../services/cms/cms-telemetry-context';
 import { optionalMemberSessionMiddleware } from '../../middleware/optional-member-session';
-import { resolveDynamicCmsPageForPath } from '../../services/cms/cms-pages.service';
+
 import { getClientIp } from '../../lib/request-helpers';
 import { assertCmsPublishFence, withCmsStaticWriteFence } from '../../services/cms/cms-site-publish-lock.service';
-import { readCmsCacheEpoch } from '../../services/cms/cms-cache.service';
+import { lazyService } from '../../lib/lazy-service';
+
+const { renderSitePath, renderSearchPage, renderContentPreviewPage } = lazyService(() => import('../../services/cms/cms-render.service'));
+const { generateRssXml, findChannelByPath, ensureSiteThemeCssAsset, ensureSiteIslandsAsset } = lazyService(() => import('../../services/cms/cms-render.service'));
+const { resolveSiteByHost, resolveSiteByCode } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { resolveRedirect } = lazyService(() => import('../../services/cms/cms-redirects.service'));
+const { resolveCmsPreviewRevision } = lazyService(() => import('../../services/cms/cms-preview.service'));
+const { cmsGenerationNeedsDynamicDelivery, withCmsPublicGeneration } = lazyService(() => import('../../services/cms/cms-generation-storage.service'));
+const { resolveDynamicCmsPageForPath } = lazyService(() => import('../../services/cms/cms-pages.service'));
+const { readCmsCacheEpoch } = lazyService(() => import('../../services/cms/cms-cache.service'));
 
 const PAGE_CACHE_PREFIX = `${config.redis.keyPrefix}cms:page:`;
 const SITEMAP_CACHE_PREFIX = `${config.redis.keyPrefix}cms:sitemap:`;

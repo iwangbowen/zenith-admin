@@ -1,14 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowDelegationContract } from '@zenith/shared/workflow';
 import { validationHook } from '../../lib/openapi-schemas';
-import {
-  listWorkflowDelegations,
-  createWorkflowDelegation,
-  updateWorkflowDelegation,
-  deleteWorkflowDelegation,
-  getWorkflowDelegation,
-} from '../../services/workflow/workflow-delegations.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listWorkflowDelegations, createWorkflowDelegation, updateWorkflowDelegation, deleteWorkflowDelegation, getWorkflowDelegation } = lazyService(() => import('../../services/workflow/workflow-delegations.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

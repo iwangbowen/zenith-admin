@@ -4,9 +4,12 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
-import { getPaymentEvent, getPaymentHealth, listPaymentEventAttempts, listPaymentEvents, redispatchEvent, simulateOrderPaid } from '../../services/payment/payment-ops.service';
-import { listPaymentExceptionActions, listPaymentExceptions, resolvePaymentException } from '../../services/payment/payment-exception.service';
-import { getOrderDetail } from '../../services/payment/payment.service';
+
+import { lazyService } from '../../lib/lazy-service';
+
+const { getOrderDetail } = lazyService(() => import('../../services/payment/payment.service'));
+const { getPaymentEvent, getPaymentHealth, listPaymentEventAttempts, listPaymentEvents, redispatchEvent, simulateOrderPaid } = lazyService(() => import('../../services/payment/payment-ops.service'));
+const { listPaymentExceptionActions, listPaymentExceptions, resolvePaymentException } = lazyService(() => import('../../services/payment/payment-exception.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -5,13 +5,10 @@ import { sensitiveRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { getClientInfo } from '../../lib/request-helpers';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  endImpersonation,
-  forceEndImpersonation,
-  listImpersonationSessions,
-  startImpersonation,
-} from '../../services/identity/impersonation.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { endImpersonation, forceEndImpersonation, listImpersonationSessions, startImpersonation } = lazyService(() => import('../../services/identity/impersonation.service'));
 
 // 权限 / 审计已在契约 access / audit 上声明，门禁由 defineContractRoute 装配；路由只剩 handler
 const impersonationRouter = new OpenAPIHono({ defaultHook: validationHook });

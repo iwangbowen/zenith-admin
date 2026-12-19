@@ -4,22 +4,15 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listReceivers,
-  getReceiver,
-  createReceiver,
-  updateReceiver,
-  deleteReceiver,
-  listSharingOrders,
-  getSharingOrder,
-  dispatchSharing,
-} from '../../services/payment/payment-sharing.service';
+
 import {
   createSharingReversal,
   getSharingReversal,
   listSharingReversals,
   querySharingReversal,
 } from '../../services/payment/payment-sharing-reversal.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listReceivers, getReceiver, createReceiver, updateReceiver, deleteReceiver, listSharingOrders, getSharingOrder, dispatchSharing } = lazyService(() => import('../../services/payment/payment-sharing.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

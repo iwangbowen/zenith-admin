@@ -1,13 +1,15 @@
-import { requirePlatformWorkflowAccess } from '../../services/workflow/workflow-access';
+
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowEngineContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getWorkflowEngineIntrospection } from '../../services/workflow/workflow-engine-introspection.service';
-import { getWorkflowEngineHealthHistory, previewWorkflowEngineAction, runWorkflowEngineAction } from '../../services/workflow/workflow-engine-ops.service';
-import { listWorkflowJobs, getWorkflowJobDetail, getWorkflowJobChain, retryWorkflowJob, skipWorkflowJob, getWorkflowJobsSummary, batchRetryWorkflowJobs, batchSkipWorkflowJobs, replayDeadJobs, previewReplayJobs, getJobFailureClusters, getWorkflowJobRuntimeStatus } from '../../services/workflow/workflow-jobs.service';
-import { exportTraceDiagnosticBundle } from '../../services/workflow/workflow-diagnostics.service';
-import { confirmWorkflowExternalResult } from '../../services/workflow/workflow-jobs.service';
+import { lazyService } from '../../lib/lazy-service';
+const { requirePlatformWorkflowAccess } = lazyService(() => import('../../services/workflow/workflow-access'));
+const { getWorkflowEngineIntrospection } = lazyService(() => import('../../services/workflow/workflow-engine-introspection.service'));
+const { getWorkflowEngineHealthHistory, previewWorkflowEngineAction, runWorkflowEngineAction } = lazyService(() => import('../../services/workflow/workflow-engine-ops.service'));
+const { listWorkflowJobs, getWorkflowJobDetail, getWorkflowJobChain, retryWorkflowJob, skipWorkflowJob, getWorkflowJobsSummary, batchRetryWorkflowJobs, batchSkipWorkflowJobs, replayDeadJobs, previewReplayJobs, getJobFailureClusters, getWorkflowJobRuntimeStatus } = lazyService(() => import('../../services/workflow/workflow-jobs.service'));
+const { exportTraceDiagnosticBundle } = lazyService(() => import('../../services/workflow/workflow-diagnostics.service'));
+const { confirmWorkflowExternalResult } = lazyService(() => import('../../services/workflow/workflow-jobs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const confirmResultRoute = defineContractRoute(workflowEngineContract.confirmResult, { handler: async c => c.json(okBody(await confirmWorkflowExternalResult(c.req.valid('param').id, c.req.valid('json'))), 200) });

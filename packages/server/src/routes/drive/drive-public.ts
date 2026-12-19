@@ -4,16 +4,10 @@ import { drivePublicShareContract, drivePublicUploadFieldsSchema } from '@zenith
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
-import {
-  createDriveShareSession,
-  getDrivePublicShareMeta,
-  listDrivePublicChildren,
-  prepareDrivePublicContent,
-  openDrivePublicContent,
-  saveFromDriveShare,
-  uploadToDriveCollect,
-} from '../../services/drive/drive-share.service';
+
 import { binaryResponses, streamStoredContent } from './drive-nodes';
+import { lazyService } from '../../lib/lazy-service';
+const { createDriveShareSession, getDrivePublicShareMeta, listDrivePublicChildren, prepareDrivePublicContent, openDrivePublicContent, saveFromDriveShare, uploadToDriveCollect } = lazyService(() => import('../../services/drive/drive-share.service'));
 
 /**
  * 外链匿名访问：契约上为 public，不挂认证中间件；

@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpOAuthPublicContract } from '@zenith/shared/mp';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { handleMpOAuthCallback } from '../../services/mp/mp-oauth.service';
+import { lazyService } from '../../lib/lazy-service';
+const { handleMpOAuthCallback } = lazyService(() => import('../../services/mp/mp-oauth.service'));
 
 /**
  * 公众号网页授权回调（公开端点，无需登录）。

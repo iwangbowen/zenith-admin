@@ -8,15 +8,10 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  capturePreauth,
-  createPreauth,
-  ensurePreauth,
-  listPreauths,
-  recoverPreauth,
-  releasePreauth,
-} from '../../services/payment/payment-preauth.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { capturePreauth, createPreauth, ensurePreauth, listPreauths, recoverPreauth, releasePreauth } = lazyService(() => import('../../services/payment/payment-preauth.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const createPreauthRoute = defineContractRoute(paymentPreauthContract.create, {

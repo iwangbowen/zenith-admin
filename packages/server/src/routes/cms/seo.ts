@@ -9,10 +9,12 @@ import {
 import {
   listCmsLinkWords, createCmsLinkWord, updateCmsLinkWord, deleteCmsLinkWord, ensureCmsLinkWordExists, mapCmsLinkWord,
 } from '../../services/cms/cms-link-words.service';
-import { pushCmsUrls, listCmsPushLogs } from '../../services/cms/cms-push.service';
+
 import { mapAsyncTask, submitAsyncTask } from '../../lib/task-center';
-import { assertSiteAccess, ensureCmsSiteExists } from '../../services/cms/cms-sites.service';
-import { assertAllCmsSiteChannelsAccess } from '../../services/cms/cms-channels.service';
+import { lazyService } from '../../lib/lazy-service';
+const { pushCmsUrls, listCmsPushLogs } = lazyService(() => import('../../services/cms/cms-push.service'));
+const { assertSiteAccess, ensureCmsSiteExists } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { assertAllCmsSiteChannelsAccess } = lazyService(() => import('../../services/cms/cms-channels.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,19 +3,10 @@ import { mpTemplateContract } from '@zenith/shared/mp';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMpTemplates,
-  deleteMpTemplate,
-  syncMpTemplates,
-  sendMpTemplate,
-  listMpTemplateSendLogs,
-  setMpTemplateIndustry,
-  getMpTemplateIndustry,
-  batchSendMpTemplate,
-  getMpTemplateBeforeAudit,
-  getMpTemplateIndustryBeforeAudit,
-} from '../../services/mp/mp-template.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMpTemplates, deleteMpTemplate, syncMpTemplates, sendMpTemplate, listMpTemplateSendLogs, setMpTemplateIndustry, getMpTemplateIndustry, batchSendMpTemplate, getMpTemplateBeforeAudit, getMpTemplateIndustryBeforeAudit } = lazyService(() => import('../../services/mp/mp-template.service'));
 
 const mpTemplatesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

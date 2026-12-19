@@ -5,15 +5,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { broadcastContract } from '@zenith/shared/messaging';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createBroadcast,
-  deleteBroadcast,
-  getBroadcast,
-  listBroadcasts,
-  sendBroadcast,
-  updateBroadcast,
-} from '../../services/messaging/broadcasts.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createBroadcast, deleteBroadcast, getBroadcast, listBroadcasts, sendBroadcast, updateBroadcast } = lazyService(() => import('../../services/messaging/broadcasts.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

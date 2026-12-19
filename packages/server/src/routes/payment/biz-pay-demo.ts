@@ -4,15 +4,10 @@ import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
-import {
-  listBizPayDemos,
-  getBizPayDemo,
-  createBizPayDemo,
-  deleteBizPayDemo,
-  payBizPayDemo,
-  simulateBizPayDemoPaid,
-} from '../../services/payment/biz-pay-demo.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listBizPayDemos, getBizPayDemo, createBizPayDemo, deleteBizPayDemo, payBizPayDemo, simulateBizPayDemoPaid } = lazyService(() => import('../../services/payment/biz-pay-demo.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const payRoute = defineContractRoute(bizPayDemoContract.pay, {

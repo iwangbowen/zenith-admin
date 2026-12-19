@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { analyticsSiteContract } from '@zenith/shared/analytics';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { createSite, deleteSite, listSites, regenerateSiteKey, updateSite } from '../../services/analytics/analytics-sites.service';
+import { lazyService } from '../../lib/lazy-service';
+const { createSite, deleteSite, listSites, regenerateSiteKey, updateSite } = lazyService(() => import('../../services/analytics/analytics-sites.service'));
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 

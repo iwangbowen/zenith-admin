@@ -2,15 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { driveAccessRequestContract } from '@zenith/shared/drive';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  cancelDriveAccessRequest,
-  countPendingDriveAccessRequests,
-  createDriveAccessRequest,
-  decideDriveAccessRequest,
-  getDriveAccessTarget,
-  listDriveAccessRequests,
-} from '../../services/drive/drive-access-requests.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { cancelDriveAccessRequest, countPendingDriveAccessRequests, createDriveAccessRequest, decideDriveAccessRequest, getDriveAccessTarget, listDriveAccessRequests } = lazyService(() => import('../../services/drive/drive-access-requests.service'));
 
 /**
  * 访问申请：申请人只需网盘查询权限；审批由节点 ACL（manager）决定，授权动作复用 drive:node:grant 审计。

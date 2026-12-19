@@ -2,15 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { aiAgentContract } from '@zenith/shared/ai';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMyAgents,
-  listBuiltinAgents,
-  createAgent,
-  updateAgent,
-  deleteAgent,
-  getAgentDetail,
-} from '../../services/ai/ai-agents.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMyAgents, listBuiltinAgents, createAgent, updateAgent, deleteAgent, getAgentDetail } = lazyService(() => import('../../services/ai/ai-agents.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,42 +3,22 @@ import { cmsContentContract } from '@zenith/shared/cms';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listCmsContents,
-  getCmsContentCalendar,
-  getCmsContent,
-  createCmsContent,
-  updateCmsContent,
-  submitCmsContent,
-  publishCmsContent,
-  rejectCmsContent,
-  offlineCmsContent,
-  recycleCmsContents,
-  restoreCmsContents,
-  purgeCmsContents,
-  restoreCmsContentToVersion,
-  batchMoveCmsContents,
-  batchSetCmsContentFlags,
-  batchAddCmsContentTags,
-  batchTransitionCmsContents,
-  duplicateCmsContent,
-  distributeCmsContents,
-  archiveCmsContents,
-  unarchiveCmsContents,
-  checkCmsContentTitle,
-} from '../../services/cms/cms-contents.service';
-import { listContentVersions, diffContentVersion, getContentVersion } from '../../services/cms/cms-versions.service';
-import { listContentOpLogs } from '../../services/cms/cms-content-op-logs.service';
-import { checkCmsText } from '../../services/cms/cms-word-check.service';
-import { acquireContentEditLock, releaseContentEditLock } from '../../services/cms/cms-edit-lock.service';
-import { createContentPreviewLink, revokeCmsContentPreview } from '../../services/cms/cms-preview.service';
-import { lockCmsContent, unlockCmsContent } from '../../services/cms/cms-content-lock.service';
-import { describeCmsLink } from '../../services/cms/cms-link.service';
-import { ensureCmsSiteExists, assertSiteAccess } from '../../services/cms/cms-sites.service';
+
 import { mountCrud, orderRoutes } from '../_crud';
-import { previewCmsContentWorkflow, getCmsContentWorkflowContext } from '../../services/cms/cms-workflow.service';
-import { getCmsContentForApproval } from '../../services/cms/cms-contents-query.service';
-import { approveCmsContentForRelease } from '../../services/cms/cms-contents-write.service';
+import { lazyService } from '../../lib/lazy-service';
+
+const { listCmsContents, getCmsContentCalendar, getCmsContent, createCmsContent, updateCmsContent, submitCmsContent, publishCmsContent, rejectCmsContent, offlineCmsContent, recycleCmsContents, restoreCmsContents, purgeCmsContents, restoreCmsContentToVersion, batchMoveCmsContents, batchSetCmsContentFlags, batchAddCmsContentTags, batchTransitionCmsContents, duplicateCmsContent, distributeCmsContents, archiveCmsContents, unarchiveCmsContents, checkCmsContentTitle } = lazyService(() => import('../../services/cms/cms-contents.service'));
+const { listContentVersions, diffContentVersion, getContentVersion } = lazyService(() => import('../../services/cms/cms-versions.service'));
+const { listContentOpLogs } = lazyService(() => import('../../services/cms/cms-content-op-logs.service'));
+const { checkCmsText } = lazyService(() => import('../../services/cms/cms-word-check.service'));
+const { acquireContentEditLock, releaseContentEditLock } = lazyService(() => import('../../services/cms/cms-edit-lock.service'));
+const { createContentPreviewLink, revokeCmsContentPreview } = lazyService(() => import('../../services/cms/cms-preview.service'));
+const { lockCmsContent, unlockCmsContent } = lazyService(() => import('../../services/cms/cms-content-lock.service'));
+const { describeCmsLink } = lazyService(() => import('../../services/cms/cms-link.service'));
+const { ensureCmsSiteExists, assertSiteAccess } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { previewCmsContentWorkflow, getCmsContentWorkflowContext } = lazyService(() => import('../../services/cms/cms-workflow.service'));
+const { getCmsContentForApproval } = lazyService(() => import('../../services/cms/cms-contents-query.service'));
+const { approveCmsContentForRelease } = lazyService(() => import('../../services/cms/cms-contents-write.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

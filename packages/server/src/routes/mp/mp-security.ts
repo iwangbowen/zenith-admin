@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpSecurityContract } from '@zenith/shared/mp';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { checkMpContent } from '../../services/mp/mp-security.service';
+import { lazyService } from '../../lib/lazy-service';
+const { checkMpContent } = lazyService(() => import('../../services/mp/mp-security.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

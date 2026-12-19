@@ -11,9 +11,8 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentMember, currentMemberOrNull } from '../../lib/member-context';
 import { idempotencyGuard } from '../../middleware/idempotency';
-import {
-  drawMarketingLottery, getPublicMarketingCampaign, listMyParticipations, listPublicMarketingCampaigns,
-} from '../../services/marketing/marketing-campaigns.service';
+import { lazyService } from '../../lib/lazy-service';
+const { drawMarketingLottery, getPublicMarketingCampaign, listMyParticipations, listPublicMarketingCampaigns } = lazyService(() => import('../../services/marketing/marketing-campaigns.service'));
 
 const memberMarketing = new OpenAPIHono({ defaultHook: validationHook });
 

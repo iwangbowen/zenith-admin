@@ -40,29 +40,16 @@ import {
   updateQueryFavorite,
   deleteQueryFavorite,
 } from '../../services/ops/db-admin.service';
-import {
-  getActiveConnections,
-  cancelBackend,
-  terminateBackend,
-  getTableMaintenance,
-  runTableMaintenance,
-  refreshMatview,
-  getIndexHealth,
-  listDbObjects,
-  getSchemaDrift,
-} from '../../services/ops/db-admin-ops.service';
-import { getDbTerminalAvailability } from '../../services/ops/db-admin-terminal.service';
+
+
 import { previewTableImport, submitTableImport } from '../../services/ops/table-import';
-import {
-  createDbBackup,
-  deleteDbBackup,
-  getDbBackupBeforeAudit,
-  markDbBackupFailed,
-  getDbBackupFileForDownload,
-  listDbBackups,
-} from '../../services/ops/db-admin-backups.service';
+
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { readStoredFile } from '../../lib/file-storage';
+import { lazyService } from '../../lib/lazy-service';
+const { getActiveConnections, cancelBackend, terminateBackend, getTableMaintenance, runTableMaintenance, refreshMatview, getIndexHealth, listDbObjects, getSchemaDrift } = lazyService(() => import('../../services/ops/db-admin-ops.service'));
+const { getDbTerminalAvailability } = lazyService(() => import('../../services/ops/db-admin-terminal.service'));
+const { createDbBackup, deleteDbBackup, getDbBackupBeforeAudit, markDbBackupFailed, getDbBackupFileForDownload, listDbBackups } = lazyService(() => import('../../services/ops/db-admin-backups.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

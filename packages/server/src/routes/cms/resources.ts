@@ -3,27 +3,17 @@ import { HTTPException } from 'hono/http-exception';
 import { cmsResourceContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listCmsResources,
-  getCmsResourceSelection,
-  uploadCmsResource,
-  updateCmsResource,
-  deleteCmsResources,
-  listCmsResourceReferences,
-  cropCmsResource,
-  replaceCmsResource,
-} from '../../services/cms/cms-resources.service';
-import {
-  createCmsResourceFolder,
-  deleteCmsResourceFolder,
-  listCmsResourceFolderTree,
-  updateCmsResourceFolder,
-} from '../../services/cms/cms-resource-folders.service';
+
+
 import { mapAsyncTask } from '../../lib/task-center';
-import { submitCmsResourceTask, submitCmsResourceRefRebuildTask } from '../../services/cms/cms-resource-task-submit.service';
+
 import { mountCrud } from '../_crud';
-import { getCmsAssetRights, listCmsAssetVersions, updateCmsAssetRights } from '../../services/cms/cms-asset-rights.service';
-import { getCmsMedia, submitCmsMediaProcessing } from '../../services/cms/cms-media.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listCmsResources, getCmsResourceSelection, uploadCmsResource, updateCmsResource, deleteCmsResources, listCmsResourceReferences, cropCmsResource, replaceCmsResource } = lazyService(() => import('../../services/cms/cms-resources.service'));
+const { createCmsResourceFolder, deleteCmsResourceFolder, listCmsResourceFolderTree, updateCmsResourceFolder } = lazyService(() => import('../../services/cms/cms-resource-folders.service'));
+const { submitCmsResourceTask, submitCmsResourceRefRebuildTask } = lazyService(() => import('../../services/cms/cms-resource-task-submit.service'));
+const { getCmsAssetRights, listCmsAssetVersions, updateCmsAssetRights } = lazyService(() => import('../../services/cms/cms-asset-rights.service'));
+const { getCmsMedia, submitCmsMediaProcessing } = lazyService(() => import('../../services/cms/cms-media.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

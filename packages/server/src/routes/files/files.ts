@@ -3,28 +3,20 @@ import { fileContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  getStoredFileForRead,
-  listManagedFiles,
-  getManagedFile,
-  uploadManagedFileFromBody,
-  deleteManagedFile,
-  batchDeleteFiles,
-  getManagedFilesBeforeAudit,
-  batchDownloadFilesAsZip,
-  browseStorageFiles,
-  getFileStats,
-  getFileAccessUrl,
-  findReusableFileByHash,
-} from '../../services/files/files.service';
-import { initChunkUpload, uploadChunk, completeChunkUpload, getUploadStatus, abortChunkUpload } from '../../services/files/upload-sessions.service';
-import { abortDirectUpload, acknowledgeBusinessUploadPart, acknowledgeDirectUploadPart, abortBusinessUpload, completeDirectUpload, createDirectUpload, getBusinessUploadPartUrl, getBusinessUploadStatus, getDirectUploadPartUrl, getDirectUploadStatus } from '../../services/files/direct-uploads.service';
-import { browseStorageObjects, getStorageObjectAccessUrl, readStorageObject, registerStorageObject, registerStorageObjects, removeStorageObject, removeStorageObjects } from '../../services/files/storage-browse.service';
+
+
+
+
 import { extractBucketName, readStoredFile } from '../../lib/file-storage';
 import { parseRangeHeader, rangeNotSatisfiable, supportsRange, rangeContentHeaders } from '../../lib/http-range';
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
-import { recordCmsDownloadResponse } from '../../services/cms/cms-telemetry-download';
+import { lazyService } from '../../lib/lazy-service';
+const { getStoredFileForRead, listManagedFiles, getManagedFile, uploadManagedFileFromBody, deleteManagedFile, batchDeleteFiles, getManagedFilesBeforeAudit, batchDownloadFilesAsZip, browseStorageFiles, getFileStats, getFileAccessUrl, findReusableFileByHash } = lazyService(() => import('../../services/files/files.service'));
+const { initChunkUpload, uploadChunk, completeChunkUpload, getUploadStatus, abortChunkUpload } = lazyService(() => import('../../services/files/upload-sessions.service'));
+const { abortDirectUpload, acknowledgeBusinessUploadPart, acknowledgeDirectUploadPart, abortBusinessUpload, completeDirectUpload, createDirectUpload, getBusinessUploadPartUrl, getBusinessUploadStatus, getDirectUploadPartUrl, getDirectUploadStatus } = lazyService(() => import('../../services/files/direct-uploads.service'));
+const { browseStorageObjects, getStorageObjectAccessUrl, readStorageObject, registerStorageObject, registerStorageObjects, removeStorageObject, removeStorageObjects } = lazyService(() => import('../../services/files/storage-browse.service'));
+const { recordCmsDownloadResponse } = lazyService(() => import('../../services/cms/cms-telemetry-download'));
 
 const filesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,22 +3,10 @@ import { mpKfSessionContract } from '@zenith/shared/mp';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMpKfSessions,
-  getMpKfSessionDetail,
-  getMpKfSessionStats,
-  acceptMpKfSession,
-  transferMpKfSession,
-  closeMpKfSession,
-  replyMpKfSession,
-  getMpKfRoutingConfig,
-  updateMpKfRoutingConfig,
-  rateMpKfSession,
-  getMpKfSessionReport,
-  getMpKfRoutingConfigBeforeAudit,
-  getMpKfSessionBeforeAudit,
-} from '../../services/mp/mp-kf-session.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMpKfSessions, getMpKfSessionDetail, getMpKfSessionStats, acceptMpKfSession, transferMpKfSession, closeMpKfSession, replyMpKfSession, getMpKfRoutingConfig, updateMpKfRoutingConfig, rateMpKfSession, getMpKfSessionReport, getMpKfRoutingConfigBeforeAudit, getMpKfSessionBeforeAudit } = lazyService(() => import('../../services/mp/mp-kf-session.service'));
 
 const mpKfSessionRouter = new OpenAPIHono({ defaultHook: validationHook });
 

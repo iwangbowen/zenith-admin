@@ -2,16 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowTemplateContract } from '@zenith/shared/workflow';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listWorkflowTemplates,
-  createWorkflowTemplate,
-  updateWorkflowTemplate,
-  deleteWorkflowTemplate,
-  cloneTemplateToDefinition,
-  saveAsTemplate,
-  getWorkflowTemplate,
-} from '../../services/workflow/workflow-templates.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listWorkflowTemplates, createWorkflowTemplate, updateWorkflowTemplate, deleteWorkflowTemplate, cloneTemplateToDefinition, saveAsTemplate, getWorkflowTemplate } = lazyService(() => import('../../services/workflow/workflow-templates.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,21 +3,9 @@ import { asyncTaskContract } from '@zenith/shared/tasks';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  batchCancelTasks,
-  batchDeleteTasks,
-  cancelTask,
-  cleanupFinishedTasks,
-  deleteAsyncTask,
-  getAsyncTask,
-  getAsyncTaskStats,
-  listAsyncTaskItems,
-  listAsyncTaskTypes,
-  restartTask,
-  resumeTask,
-  updateAsyncTaskTypePolicy,
-} from '../../services/tasks/async-tasks.service';
-import { listAsyncTasks, listMyAsyncTasks } from '../../services/tasks/public/queries';
+import { lazyService } from '../../lib/lazy-service';
+const { batchCancelTasks, batchDeleteTasks, cancelTask, cleanupFinishedTasks, deleteAsyncTask, getAsyncTask, getAsyncTaskStats, listAsyncTaskItems, listAsyncTaskTypes, restartTask, resumeTask, updateAsyncTaskTypePolicy } = lazyService(() => import('../../services/tasks/async-tasks.service'));
+const { listAsyncTasks, listMyAsyncTasks } = lazyService(() => import('../../services/tasks/public/queries'));
 
 const asyncTasksRoute = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -15,19 +15,11 @@ import {
   getConversationReadStates, getPresenceForUsers, getRtcConfig, postCallRecord,
   setMemberRole, muteMember, setMuteAll, getChatOrgData, archiveConversation,
 } from '../../services/chat/chat.service';
-import {
-  listMyQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply,
-} from '../../services/chat/chat-quick-replies.service';
-import {
-  createScheduledMessage, listMyScheduledMessages, cancelScheduledMessage,
-} from '../../services/chat/chat-scheduled.service';
-import {
-  listMyCustomEmojis, addCustomEmoji, deleteCustomEmoji,
-} from '../../services/chat/chat-stickers.service';
-import {
-  getOrCreateInvite, resetInvite, getInviteInfo, joinByInvite,
-  listJoinRequests, handleJoinRequest, setJoinApproval,
-} from '../../services/chat/chat-invites.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listMyQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply } = lazyService(() => import('../../services/chat/chat-quick-replies.service'));
+const { createScheduledMessage, listMyScheduledMessages, cancelScheduledMessage } = lazyService(() => import('../../services/chat/chat-scheduled.service'));
+const { listMyCustomEmojis, addCustomEmoji, deleteCustomEmoji } = lazyService(() => import('../../services/chat/chat-stickers.service'));
+const { getOrCreateInvite, resetInvite, getInviteInfo, joinByInvite, listJoinRequests, handleJoinRequest, setJoinApproval } = lazyService(() => import('../../services/chat/chat-invites.service'));
 
 const chatRouter = new OpenAPIHono({ defaultHook: validationHook });
 

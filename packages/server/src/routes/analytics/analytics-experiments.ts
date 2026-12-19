@@ -6,7 +6,7 @@ import { currentMemberOrNull } from '../../lib/member-context';
 import { currentUserOrNull } from '../../lib/context';
 import { getCreateTenantId } from '../../lib/tenant';
 import { defineContractRoute } from '../../lib/contract-route';
-import { runAnalyticsQuery } from '../../services/analytics/analytics-query-budget';
+
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { isSiteOriginAllowed, resolveSiteByKey } from '../../services/analytics/analytics-sites.service';
 import {
@@ -21,6 +21,8 @@ import {
   startExperiment,
   updateExperiment,
 } from '../../services/analytics/analytics-experiments.service';
+import { lazyService } from '../../lib/lazy-service';
+const { runAnalyticsQuery } = lazyService(() => import('../../services/analytics/analytics-query-budget'));
 
 const r = new OpenAPIHono({ defaultHook: validationHook });
 

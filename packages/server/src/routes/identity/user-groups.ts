@@ -4,27 +4,10 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, conflictResponse, okBody } from '../../lib/openapi-schemas';
 import { defineScopeMembersRoute } from './_scope-members';
-import {
-  listAllUserGroups,
-  listUserGroups,
-  getUserGroup,
-  createUserGroup,
-  updateUserGroup,
-  deleteUserGroup,
-  batchDeleteUserGroups,
-  getUserGroupsBeforeAudit,
-  listGroupMembers,
-  setGroupMembers,
-  addGroupMembers,
-  removeGroupMembers,
-  getUserGroupMembersBeforeAudit,
-  listGroupRoles,
-  setGroupRoles,
-  getUserGroupRolesBeforeAudit,
-  previewUserGroupRule,
-  syncUserGroupNow,
-} from '../../services/identity/user-groups.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listAllUserGroups, listUserGroups, getUserGroup, createUserGroup, updateUserGroup, deleteUserGroup, batchDeleteUserGroups, getUserGroupsBeforeAudit, listGroupMembers, setGroupMembers, addGroupMembers, removeGroupMembers, getUserGroupMembersBeforeAudit, listGroupRoles, setGroupRoles, getUserGroupRolesBeforeAudit, previewUserGroupRule, syncUserGroupNow } = lazyService(() => import('../../services/identity/user-groups.service'));
 
 const memberPreviewRoute = defineScopeMembersRoute({
   op: userGroupContract.memberPreview,

@@ -5,33 +5,18 @@ import { setAuditBeforeData, setAuditAfterData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { getThemeSettingsSchema, isThemeRegistered, listThemes, listThemeTemplates } from '../../cms/themes/registry';
-import {
-  listCmsSites,
-  listAllCmsSites,
-  getCmsSite,
-  createCmsSite,
-  updateCmsSite,
-  deleteCmsSite,
-  getCmsSiteUsers,
-  setCmsSiteUsers,
-  enableSiteAnalytics,
-  assertSiteAccess,
-  getCmsEffectiveConfig,
-  getCmsSiteInheritanceChain,
-  listCmsSiteTree,
-  moveCmsSite,
-  updateCmsSiteInheritance,
-} from '../../services/cms/cms-sites.service';
-import { getSiteTemplateHealth } from '../../services/cms/cms-template-refs.service';
+
+
 import { exportCmsSite, importCmsSite, listCmsSiteBlueprints, createCmsSiteFromBlueprint } from '../../services/cms/cms-site-transfer.service';
-import {
-  deleteCmsOpenAppGrant,
-  listCmsOpenAppGrants,
-  saveCmsOpenAppGrant,
-} from '../../services/cms/cms-open-grants.service';
-import { assertAllCmsSiteChannelsAccess } from '../../services/cms/cms-channels.service';
+
+
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listCmsSites, listAllCmsSites, getCmsSite, createCmsSite, updateCmsSite, deleteCmsSite, getCmsSiteUsers, setCmsSiteUsers, enableSiteAnalytics, assertSiteAccess, getCmsEffectiveConfig, getCmsSiteInheritanceChain, listCmsSiteTree, moveCmsSite, updateCmsSiteInheritance } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { getSiteTemplateHealth } = lazyService(() => import('../../services/cms/cms-template-refs.service'));
+const { deleteCmsOpenAppGrant, listCmsOpenAppGrants, saveCmsOpenAppGrant } = lazyService(() => import('../../services/cms/cms-open-grants.service'));
+const { assertAllCmsSiteChannelsAccess } = lazyService(() => import('../../services/cms/cms-channels.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

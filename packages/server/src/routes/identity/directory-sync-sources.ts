@@ -2,16 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { directorySyncSourceContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import {
-  listDirectorySyncSources,
-  getDirectorySyncSource,
-  createDirectorySyncSource,
-  updateDirectorySyncSource,
-  deleteDirectorySyncSource,
-  testDirectorySyncSourceConnection,
-  submitDirectorySyncTask,
-} from '../../services/identity/directory-sync.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listDirectorySyncSources, getDirectorySyncSource, createDirectorySyncSource, updateDirectorySyncSource, deleteDirectorySyncSource, testDirectorySyncSourceConnection, submitDirectorySyncTask } = lazyService(() => import('../../services/identity/directory-sync.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

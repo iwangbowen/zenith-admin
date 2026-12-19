@@ -11,7 +11,7 @@ import { isTokenBlacklisted } from '../../lib/session-manager';
 import { isSuperAdmin, getUserPermissions } from '../../lib/permissions';
 import { getClientIp } from '../../lib/request-helpers';
 import { listShells } from '../../services/ops/terminal-files.service';
-import { getSshConnectParams } from '../../services/ops/ssh-profiles.service';
+
 import {
   type TerminalProcess,
   type TerminalSession,
@@ -39,6 +39,8 @@ import {
 } from '../../services/ops/terminal-sessions.service';
 import { parseDbTerminalShellType, resolveDbPsqlLaunch } from '../../services/ops/db-admin-terminal.service';
 import { getHostSshConnectionOptions, shellQuoteArg } from '../../lib/host-exec';
+import { lazyService } from '../../lib/lazy-service';
+const { getSshConnectParams } = lazyService(() => import('../../services/ops/ssh-profiles.service'));
 
 /** 终端会话监控权限码 */
 const MONITOR_PERMISSION = 'system:terminal:monitor';

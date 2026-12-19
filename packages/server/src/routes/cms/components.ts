@@ -3,11 +3,10 @@ import { cmsComponentContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { setAuditBeforeData } from '../../middleware/guard';
-import {
-  allCmsComponents, createCmsComponent, deleteCmsComponent, getCmsComponent, getCmsComponentImpact,
-  listCmsComponents, listCmsComponentVersions, publishCmsComponent, updateCmsComponent,
-} from '../../services/cms/cms-components.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { allCmsComponents, createCmsComponent, deleteCmsComponent, getCmsComponent, getCmsComponentImpact, listCmsComponents, listCmsComponentVersions, publishCmsComponent, updateCmsComponent } = lazyService(() => import('../../services/cms/cms-components.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 mountCrud(router, cmsComponentContract, {

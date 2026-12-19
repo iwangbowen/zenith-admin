@@ -2,18 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportQueryCapacityContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createReportQueryQuota,
-  deleteReportQueryQuota,
-  getReportQueryCostStats,
-  getReportQueryCostTrend,
-  getReportQueryQuota,
-  getReportQueryQuotaUsage,
-  listReportQueryCostLogs,
-  listReportQueryQuotas,
-  resetReportQueryQuotaUsage,
-  updateReportQueryQuota,
-} from '../../services/report/report-query-capacity.service';
+import { lazyService } from '../../lib/lazy-service';
+const { createReportQueryQuota, deleteReportQueryQuota, getReportQueryCostStats, getReportQueryCostTrend, getReportQueryQuota, getReportQueryQuotaUsage, listReportQueryCostLogs, listReportQueryQuotas, resetReportQueryQuotaUsage, updateReportQueryQuota } = lazyService(() => import('../../services/report/report-query-capacity.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

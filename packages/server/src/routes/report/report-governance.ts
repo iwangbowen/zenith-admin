@@ -2,23 +2,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportGovernanceContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  checkReportResourceAccess,
-  grantReportResourceAcl,
-  listReportResourceAcls,
-  revokeReportResourceAcl,
-  updateReportResourceAcl,
-} from '../../services/report/report-resource-acl.service';
-import {
-  cancelReportPublishApproval,
-  cancelReportResourceTransfer,
-  createReportPublishApproval,
-  createReportResourceTransfer,
-  decideReportPublishApproval,
-  decideReportResourceTransfer,
-  listReportPublishApprovals,
-  listReportResourceTransfers,
-} from '../../services/report/report-governance.service';
+import { lazyService } from '../../lib/lazy-service';
+const { checkReportResourceAccess, grantReportResourceAcl, listReportResourceAcls, revokeReportResourceAcl, updateReportResourceAcl } = lazyService(() => import('../../services/report/report-resource-acl.service'));
+const { cancelReportPublishApproval, cancelReportResourceTransfer, createReportPublishApproval, createReportResourceTransfer, decideReportPublishApproval, decideReportResourceTransfer, listReportPublishApprovals, listReportResourceTransfers } = lazyService(() => import('../../services/report/report-governance.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -2,8 +2,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsTelemetryAdminContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { configureCmsTelemetry } from '../../services/cms/cms-telemetry.service';
-import { listCmsTelemetryDeliveries, getCmsTelemetryDeliverySummary, replayCmsTelemetryDelivery } from '../../services/cms/cms-telemetry-deliveries.service';
+import { lazyService } from '../../lib/lazy-service';
+const { configureCmsTelemetry } = lazyService(() => import('../../services/cms/cms-telemetry.service'));
+const { listCmsTelemetryDeliveries, getCmsTelemetryDeliverySummary, replayCmsTelemetryDelivery } = lazyService(() => import('../../services/cms/cms-telemetry-deliveries.service'));
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([
   defineContractRoute(cmsTelemetryAdminContract.deliveries, { handler: async c => c.json(okBody(await listCmsTelemetryDeliveries(c.req.valid('param').id,c.req.valid('query'))),200) }),

@@ -3,14 +3,10 @@ import { retentionPolicyContract } from '@zenith/shared/ops';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listPolicies,
-  listPolicyRows,
-  previewPolicyPending,
-  runPolicyNow,
-  updatePolicy,
-} from '../../services/ops/retention.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listPolicies, listPolicyRows, previewPolicyPending, runPolicyNow, updatePolicy } = lazyService(() => import('../../services/ops/retention.service'));
 
 const retentionRouter = new OpenAPIHono({ defaultHook: validationHook });
 

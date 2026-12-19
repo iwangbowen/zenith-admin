@@ -3,13 +3,18 @@ import { businessFileContract } from '@zenith/shared/platform';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listBusinessFiles, removeBusinessFile, type BusinessFileType } from '../../services/files/business-files.service';
-import { requireVisibleManagedBusinessFile } from '../../services/files/business-file-access.service';
-import { getRestrictedFileForRead } from '../../services/files/files.service';
+
+
+
 import { readStoredFile } from '../../lib/file-storage';
 import { inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { parseRangeHeader, rangeContentHeaders, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
 import { formatDateTime } from '../../lib/datetime';
+import { lazyService } from '../../lib/lazy-service';
+import type { BusinessFileType } from '../../services/files/business-files.service';
+const { listBusinessFiles, removeBusinessFile } = lazyService(() => import('../../services/files/business-files.service'));
+const { requireVisibleManagedBusinessFile } = lazyService(() => import('../../services/files/business-file-access.service'));
+const { getRestrictedFileForRead } = lazyService(() => import('../../services/files/files.service'));
 
 const businessFilesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

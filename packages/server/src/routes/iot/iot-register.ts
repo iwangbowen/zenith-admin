@@ -7,15 +7,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { iotWhitelistContract } from '@zenith/shared/iot';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createIotWhitelistEntries,
-  deleteIotWhitelistEntry,
-  disableIotRegistration,
-  getIotWhitelistStats,
-  listIotWhitelist,
-  resetIotRegistrationSecret,
-} from '../../services/iot/iot-register.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createIotWhitelistEntries, deleteIotWhitelistEntry, disableIotRegistration, getIotWhitelistStats, listIotWhitelist, resetIotRegistrationSecret } = lazyService(() => import('../../services/iot/iot-register.service'));
 
 export const iotWhitelistRouter = new OpenAPIHono({ defaultHook: validationHook });
 

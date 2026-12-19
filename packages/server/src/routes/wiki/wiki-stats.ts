@@ -2,8 +2,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { wikiStatsContract } from '@zenith/shared/wiki';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { getWikiStatsOverview, listWikiContributors, listWikiHotDocs, listWikiStaleDocs } from '../../services/wiki/stats.service';
-import { getWikiOpsStats } from '../../services/wiki/governance.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getWikiStatsOverview, listWikiContributors, listWikiHotDocs, listWikiStaleDocs } = lazyService(() => import('../../services/wiki/stats.service'));
+const { getWikiOpsStats } = lazyService(() => import('../../services/wiki/governance.service'));
 
 const statsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

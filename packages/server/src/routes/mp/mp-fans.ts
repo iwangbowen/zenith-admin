@@ -3,19 +3,12 @@ import { mpFanContract } from '@zenith/shared/mp';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMpFans,
-  updateMpFan,
-  getMpFanBeforeAudit,
-  syncMpFans,
-  blacklistMpFans,
-  unblacklistMpFans,
-  syncMpBlacklist,
-  getMpFansBlacklistAudit,
-  getMpBlacklistStateAudit,
-} from '../../services/mp/mp-fan.service';
-import { createMemberForFan, bindFanToMember, unbindFanMember } from '../../services/mp/mp-member.service';
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMpFans, updateMpFan, getMpFanBeforeAudit, syncMpFans, blacklistMpFans, unblacklistMpFans, syncMpBlacklist, getMpFansBlacklistAudit, getMpBlacklistStateAudit } = lazyService(() => import('../../services/mp/mp-fan.service'));
+const { createMemberForFan, bindFanToMember, unbindFanMember } = lazyService(() => import('../../services/mp/mp-member.service'));
 
 const mpFansRouter = new OpenAPIHono({ defaultHook: validationHook });
 const syncRoute = defineContractRoute(mpFanContract.sync, {

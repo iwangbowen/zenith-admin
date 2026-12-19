@@ -2,8 +2,11 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { cmsStatContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { getCmsVisitStats, getCmsSearchAnalytics } from '../../services/cms/cms-stats.service';
-import { getCmsStatsOverview, getCmsStatsReport, getCmsStatsQuality, getCmsStatsOptions } from '../../services/cms/cms-stats-query';
+
+import { lazyService } from '../../lib/lazy-service';
+
+const { getCmsVisitStats, getCmsSearchAnalytics } = lazyService(() => import('../../services/cms/cms-stats.service'));
+const { getCmsStatsOverview, getCmsStatsReport, getCmsStatsQuality, getCmsStatsOptions } = lazyService(() => import('../../services/cms/cms-stats-query'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

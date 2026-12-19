@@ -8,11 +8,15 @@
  */
 import { OpenAPIHono, createRoute, defineOpenAPIRoute, z } from '@hono/zod-openapi';
 import { validationHook } from '../../lib/openapi-schemas';
-import { handleNotify } from '../../services/payment/payment.service';
+
 import { getClientIp } from '../../lib/request-helpers';
 import { getRawBody } from '../../lib/raw-body-cache';
-import { handleWechatComplaintNotification } from '../../services/payment/payment-dispute.service';
+
 import { HTTPException } from 'hono/http-exception';
+import { lazyService } from '../../lib/lazy-service';
+
+const { handleNotify } = lazyService(() => import('../../services/payment/payment.service'));
+const { handleWechatComplaintNotification } = lazyService(() => import('../../services/payment/payment-dispute.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

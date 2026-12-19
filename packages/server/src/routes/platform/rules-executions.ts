@@ -5,8 +5,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { ruleExecutionContract } from '@zenith/shared/rules';
 import { validationHook } from '../../lib/openapi-schemas';
-import { listRuleExecutions } from '../../services/platform/rules-executions.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listRuleExecutions } = lazyService(() => import('../../services/platform/rules-executions.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

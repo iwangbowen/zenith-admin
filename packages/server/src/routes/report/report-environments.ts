@@ -2,17 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportEnvironmentContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createReportEnvironment,
-  createReportEnvironmentPromotion,
-  deleteReportEnvironment,
-  listReportEnvironmentPromotions,
-  listReportEnvironments,
-  transitionReportEnvironmentPromotion,
-  updateReportEnvironment,
-  getReportEnvironment,
-} from '../../services/report/report-governance.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createReportEnvironment, createReportEnvironmentPromotion, deleteReportEnvironment, listReportEnvironmentPromotions, listReportEnvironments, transitionReportEnvironmentPromotion, updateReportEnvironment, getReportEnvironment } = lazyService(() => import('../../services/report/report-governance.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

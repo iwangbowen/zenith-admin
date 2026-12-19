@@ -7,7 +7,7 @@
 import { Hono } from 'hono';
 import { getNotificationEvent, isNotificationEventKey } from '@zenith/shared/messaging';
 import { verifyUnsubscribeToken } from '../../lib/notification/unsubscribe';
-import { applyUnsubscribe } from '../../services/messaging/notification-preferences.service';
+
 
 const router = new Hono();
 
@@ -65,3 +65,5 @@ function isUnsubscribableEvent(eventKey: string | undefined): boolean {
 
 export default router;
 import { escapeHtml } from '@zenith/shared/core';
+import { lazyService } from '../../lib/lazy-service';
+const { applyUnsubscribe } = lazyService(() => import('../../services/messaging/notification-preferences.service'));

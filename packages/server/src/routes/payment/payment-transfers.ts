@@ -7,16 +7,10 @@ import { paymentTransferContract } from '@zenith/shared/payment';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createTransfer,
-  approveTransfer,
-  getTransfer,
-  getTransferSummary,
-  listTransfers,
-  rejectTransfer,
-  syncTransferStatus,
-} from '../../services/payment/payment-transfer.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createTransfer, approveTransfer, getTransfer, getTransferSummary, listTransfers, rejectTransfer, syncTransferStatus } = lazyService(() => import('../../services/payment/payment-transfer.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const summaryRoute = defineContractRoute(paymentTransferContract.summary, {

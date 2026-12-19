@@ -10,14 +10,9 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentMemberId } from '../../lib/member-context';
 import { getClientIp } from '../../lib/request-helpers';
-import { getMyVipStatus, getVipPurchaseOffer, purchaseVip } from '../../services/member/member-vip-purchase.service';
-import {
-  deductMyRenewalNow,
-  getMyRenewal,
-  listRenewalPlans,
-  signRenewal,
-  terminateMyRenewal,
-} from '../../services/member/member-renewal.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getMyVipStatus, getVipPurchaseOffer, purchaseVip } = lazyService(() => import('../../services/member/member-vip-purchase.service'));
+const { deductMyRenewalNow, getMyRenewal, listRenewalPlans, signRenewal, terminateMyRenewal } = lazyService(() => import('../../services/member/member-renewal.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

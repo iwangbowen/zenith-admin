@@ -2,16 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { systemSchedulerContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  acknowledgeSystemSchedulerRunAlert,
-  cleanupSystemSchedulerRuns,
-  getSystemSchedulerRun,
-  listSystemSchedulerNodes,
-  listSystemSchedulerRuns,
-  listSystemSchedulerTasks,
-  runSystemSchedulerTask,
-  updateSystemSchedulerTaskConfig,
-} from '../../services/tasks/system-scheduler.service';
+import { lazyService } from '../../lib/lazy-service';
+const { acknowledgeSystemSchedulerRunAlert, cleanupSystemSchedulerRuns, getSystemSchedulerRun, listSystemSchedulerNodes, listSystemSchedulerRuns, listSystemSchedulerTasks, runSystemSchedulerTask, updateSystemSchedulerTaskConfig } = lazyService(() => import('../../services/tasks/system-scheduler.service'));
 
 const systemSchedulerRoutes = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { identitySecurityContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { listLoginRiskEvents } from '../../services/identity/identity-security.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listLoginRiskEvents } = lazyService(() => import('../../services/identity/identity-security.service'));
 
 // 身份安全策略的读写已迁至 /api/settings/identity-security（运行时设置模块），本路由只保留风险事件查询
 const identitySecurity = new OpenAPIHono({ defaultHook: validationHook });

@@ -3,15 +3,10 @@ import { departmentContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
 import { defineScopeMembersRoute } from './_scope-members';
-import {
-  listDepartmentTree,
-  listDepartmentsFlat,
-  createDepartment,
-  updateDepartment,
-  deleteDepartment,
-  getDepartment,
-} from '../../services/identity/departments.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listDepartmentTree, listDepartmentsFlat, createDepartment, updateDepartment, deleteDepartment, getDepartment } = lazyService(() => import('../../services/identity/departments.service'));
 
 const memberPreviewRoute = defineScopeMembersRoute({
   op: departmentContract.memberPreview,

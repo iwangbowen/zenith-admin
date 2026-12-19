@@ -4,20 +4,10 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { archiveDriveSpace, createQuotaRequest, listSpaceQuotaRequests, unarchiveDriveSpace } from '../../services/drive/drive-governance.service';
-import {
-  createTeamSpace,
-  deleteDriveSpace,
-  ensureDriveSpaceExists,
-  getDriveSpace,
-  getSpaceMembersBeforeAudit,
-  listDriveSpaces,
-  listMySpaces,
-  listSpaceMembers,
-  saveSpaceMembers,
-  transferDriveSpace,
-  updateDriveSpace,
-} from '../../services/drive/drive-spaces.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createTeamSpace, deleteDriveSpace, ensureDriveSpaceExists, getDriveSpace, getSpaceMembersBeforeAudit, listDriveSpaces, listMySpaces, listSpaceMembers, saveSpaceMembers, transferDriveSpace, updateDriveSpace } = lazyService(() => import('../../services/drive/drive-spaces.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

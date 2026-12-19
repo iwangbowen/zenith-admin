@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportAiContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { generateReportSql } from '../../services/report/report-ai.service';
+import { lazyService } from '../../lib/lazy-service';
+const { generateReportSql } = lazyService(() => import('../../services/report/report-ai.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

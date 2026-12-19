@@ -4,35 +4,10 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { sensitiveRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listDecisionTables,
-  getDecisionTable,
-  getDecisionTableBeforeAudit,
-  createDecisionTable,
-  updateDecisionTable,
-  deleteDecisionTable,
-  deleteDecisionTables,
-  publishDecisionTable,
-  listDecisionTableVersions,
-  evaluateDecisionTableByKey,
-  testEvaluateDecisionTable,
-  diffDecisionTableVersions,
-  rollbackDecisionTable,
-  toggleDecisionTable,
-  listDecisionTableUsages,
-  listTestCases,
-  createTestCase,
-  updateTestCase,
-  deleteTestCase,
-  runTestCases,
-  getDecisionTableStats,
-  shadowRunDecisionTable,
-  submitDecisionTableReview,
-  reviewDecisionTable,
-  grayActionDecisionTable,
-  simulateDecisionTable,
-} from '../../services/platform/rules.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listDecisionTables, getDecisionTable, getDecisionTableBeforeAudit, createDecisionTable, updateDecisionTable, deleteDecisionTable, deleteDecisionTables, publishDecisionTable, listDecisionTableVersions, evaluateDecisionTableByKey, testEvaluateDecisionTable, diffDecisionTableVersions, rollbackDecisionTable, toggleDecisionTable, listDecisionTableUsages, listTestCases, createTestCase, updateTestCase, deleteTestCase, runTestCases, getDecisionTableStats, shadowRunDecisionTable, submitDecisionTableReview, reviewDecisionTable, grayActionDecisionTable, simulateDecisionTable } = lazyService(() => import('../../services/platform/rules.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

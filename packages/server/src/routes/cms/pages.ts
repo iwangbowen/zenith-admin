@@ -3,16 +3,13 @@ import { cmsPageContract } from '@zenith/shared/cms';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listCmsPages,
-  getCmsPage,
-  createCmsPage,
-  updateCmsPage,
-  deleteCmsPage,
-} from '../../services/cms/cms-pages.service';
-import { listCmsPageBlockAcls, setCmsPageBlockAcls } from '../../services/cms/cms-page-acl.service';
+
+
 import { mountCrud } from '../_crud';
-import { getCmsPageQuality } from '../../services/cms/cms-page-quality.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listCmsPages, getCmsPage, createCmsPage, updateCmsPage, deleteCmsPage } = lazyService(() => import('../../services/cms/cms-pages.service'));
+const { listCmsPageBlockAcls, setCmsPageBlockAcls } = lazyService(() => import('../../services/cms/cms-page-acl.service'));
+const { getCmsPageQuality } = lazyService(() => import('../../services/cms/cms-page-quality.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

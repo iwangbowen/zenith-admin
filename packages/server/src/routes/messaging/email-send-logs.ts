@@ -2,14 +2,11 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { emailSendLogContract } from '@zenith/shared/messaging';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listEmailSendLogs,
-  getEmailSendLog,
-  deleteEmailSendLog,
-  sendEmail,
-} from '../../services/messaging/email-send-logs.service';
+
 import { getClientIp } from '../../lib/request-helpers';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listEmailSendLogs, getEmailSendLog, deleteEmailSendLog, sendEmail } = lazyService(() => import('../../services/messaging/email-send-logs.service'));
 
 const emailSendLogsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

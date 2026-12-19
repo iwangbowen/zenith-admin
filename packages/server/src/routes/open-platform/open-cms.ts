@@ -15,17 +15,20 @@ import { requireRow } from '../../lib/db-assert';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { decodeCmsOpenCursor, OpenQueryError, parseCmsOpenIncludes, parseCmsOpenQuery, parsePositiveInteger } from '../../lib/open-query';
 import { idempotencyGuard } from '../../middleware/idempotency';
-import { listCmsChannelTree } from '../../services/cms/cms-channels.service';
-import { resolveSiteByCode } from '../../services/cms/cms-sites.service';
-import { getOpenCmsContent, listOpenCmsContents, listOpenCmsContentsByCursor, syncOpenCmsContents } from '../../services/cms/cms-open.service';
-import {
-  createOpenCmsContent, publishOpenCmsContent, recycleOpenCmsContent,
-  submitOpenCmsContent, updateOpenCmsContent,
-} from '../../services/cms/cms-open-write.service';
+
+
+
+
 import type { CmsSiteRow } from '../../db/schema';
-import { withCmsPublicGeneration } from '../../services/cms/cms-generation-storage.service';
+
 import { cmsGenerationContext } from '../../services/cms/cms-generation-context';
-import { readPublicCmsCollection } from '../../services/cms/cms-content-collections.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listCmsChannelTree } = lazyService(() => import('../../services/cms/cms-channels.service'));
+const { resolveSiteByCode } = lazyService(() => import('../../services/cms/cms-sites.service'));
+const { getOpenCmsContent, listOpenCmsContents, listOpenCmsContentsByCursor, syncOpenCmsContents } = lazyService(() => import('../../services/cms/cms-open.service'));
+const { createOpenCmsContent, publishOpenCmsContent, recycleOpenCmsContent, submitOpenCmsContent, updateOpenCmsContent } = lazyService(() => import('../../services/cms/cms-open-write.service'));
+const { withCmsPublicGeneration } = lazyService(() => import('../../services/cms/cms-generation-storage.service'));
+const { readPublicCmsCollection } = lazyService(() => import('../../services/cms/cms-content-collections.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

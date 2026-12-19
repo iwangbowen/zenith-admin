@@ -4,14 +4,15 @@ import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mapAsyncTask } from '../../lib/task-center';
-import { listDriveActivitiesForAdmin } from '../../services/drive/drive-activity.service';
-import { getDriveAdminStats } from '../../services/drive/drive-admin.service';
-import { createLegalHold, decideQuotaRequest, listLegalHolds, listQuotaRequestsForAdmin, releaseLegalHold } from '../../services/drive/drive-governance.service';
-import { createOpenAppGrant, getOpenAppGrantBeforeAudit, listOpenAppGrants, removeOpenAppGrant } from '../../services/drive/drive-open.service';
-import { adminRevokeDriveShareLink, getShareLinkBeforeAudit, listShareAccessLogsForAdmin, listShareLinksForAdmin } from '../../services/drive/drive-share.service';
-import { adminUpdateDriveSpace, createDepartmentSpace, deleteDriveSpace, ensureDriveSpaceExists, listDriveSpacesForAdmin } from '../../services/drive/drive-spaces.service';
-import { submitRecalcUsageTask, submitReindexTask } from '../../services/drive/drive-tasks.service';
-import { handoffDriveSpace } from '../../services/drive/drive-handoff.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listDriveActivitiesForAdmin } = lazyService(() => import('../../services/drive/drive-activity.service'));
+const { getDriveAdminStats } = lazyService(() => import('../../services/drive/drive-admin.service'));
+const { createLegalHold, decideQuotaRequest, listLegalHolds, listQuotaRequestsForAdmin, releaseLegalHold } = lazyService(() => import('../../services/drive/drive-governance.service'));
+const { createOpenAppGrant, getOpenAppGrantBeforeAudit, listOpenAppGrants, removeOpenAppGrant } = lazyService(() => import('../../services/drive/drive-open.service'));
+const { adminRevokeDriveShareLink, getShareLinkBeforeAudit, listShareAccessLogsForAdmin, listShareLinksForAdmin } = lazyService(() => import('../../services/drive/drive-share.service'));
+const { adminUpdateDriveSpace, createDepartmentSpace, deleteDriveSpace, ensureDriveSpaceExists, listDriveSpacesForAdmin } = lazyService(() => import('../../services/drive/drive-spaces.service'));
+const { submitRecalcUsageTask, submitReindexTask } = lazyService(() => import('../../services/drive/drive-tasks.service'));
+const { handoffDriveSpace } = lazyService(() => import('../../services/drive/drive-handoff.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

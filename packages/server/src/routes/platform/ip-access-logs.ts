@@ -1,8 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { ipAccessLogContract } from '@zenith/shared/platform';
 import { validationHook } from '../../lib/openapi-schemas';
-import { listIpAccessLogs } from '../../services/platform/ip-access-logs.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listIpAccessLogs } = lazyService(() => import('../../services/platform/ip-access-logs.service'));
 
 const ipAccessLogsRoute = new OpenAPIHono({ defaultHook: validationHook });
 

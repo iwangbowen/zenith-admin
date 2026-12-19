@@ -4,19 +4,12 @@ import { memberAuthMiddleware } from '../../middleware/member-auth';
 import { authRateLimit, sensitiveRateLimit } from '../../middleware/rate-limit';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  registerMember,
-  loginMember,
-  refreshMemberToken,
-  logoutMember,
-  getMyMemberProfile,
-  updateMyMemberProfile,
-  changeMyMemberPassword,
-  resetMemberPassword,
-  deactivateMyAccount,
-} from '../../services/member/member-auth.service';
-import { sendMemberSmsCode } from '../../services/member/member-sms.service';
+
+
 import { getClientInfo } from '../../lib/request-helpers';
+import { lazyService } from '../../lib/lazy-service';
+const { registerMember, loginMember, refreshMemberToken, logoutMember, getMyMemberProfile, updateMyMemberProfile, changeMyMemberPassword, resetMemberPassword, deactivateMyAccount } = lazyService(() => import('../../services/member/member-auth.service'));
+const { sendMemberSmsCode } = lazyService(() => import('../../services/member/member-sms.service'));
 
 const memberAuth = new OpenAPIHono({ defaultHook: validationHook });
 

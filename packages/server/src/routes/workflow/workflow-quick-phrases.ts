@@ -1,14 +1,10 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { workflowQuickPhraseContract } from '@zenith/shared/workflow';
 import { validationHook } from '../../lib/openapi-schemas';
-import {
-  listMyQuickPhrases,
-  createMyQuickPhrase,
-  updateMyQuickPhrase,
-  deleteMyQuickPhrase,
-  getMyQuickPhrase,
-} from '../../services/workflow/workflow-quick-phrases.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMyQuickPhrases, createMyQuickPhrase, updateMyQuickPhrase, deleteMyQuickPhrase, getMyQuickPhrase } = lazyService(() => import('../../services/workflow/workflow-quick-phrases.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

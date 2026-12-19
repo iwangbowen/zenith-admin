@@ -2,7 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { globalSearchContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { searchGlobal } from '../../services/platform/search/global-search.service';
+import { lazyService } from '../../lib/lazy-service';
+const { searchGlobal } = lazyService(() => import('../../services/platform/search/global-search.service'));
 
 const globalSearchRouter = new OpenAPIHono({ defaultHook: validationHook });
 

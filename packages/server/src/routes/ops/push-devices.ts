@@ -10,7 +10,8 @@ import { pushDeviceContract } from '@zenith/shared/ops';
 import { currentUser } from '../../lib/context';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import { bindPushDevice, unbindPushDevice } from '../../services/ops/client-devices.service';
+import { lazyService } from '../../lib/lazy-service';
+const { bindPushDevice, unbindPushDevice } = lazyService(() => import('../../services/ops/client-devices.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

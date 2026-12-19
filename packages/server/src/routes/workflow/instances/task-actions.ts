@@ -5,7 +5,8 @@ import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard
 import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
-import { approveTask, rejectTask, getWorkflowTaskBeforeAudit, listTaskSelectableNextApprovers } from '../../../services/workflow/workflow-instances.service';
+import { lazyService } from '../../../lib/lazy-service';
+const { approveTask, rejectTask, getWorkflowTaskBeforeAudit, listTaskSelectableNextApprovers } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const approveRoute = defineContractRoute(workflowTaskContract.approve, {
   middleware: [idempotencyGuard({ ttlSeconds: 10 })],

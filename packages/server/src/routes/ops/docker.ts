@@ -3,31 +3,8 @@ import { HTTPException } from 'hono/http-exception';
 import { dockerContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listContainers,
-  startContainer,
-  stopContainer,
-  restartContainer,
-  getContainerLogs,
-  getContainerStats,
-  inspectContainer,
-  listImages,
-  removeImage,
-  pullImage,
-  listNetworks,
-  removeNetwork,
-  createNetwork,
-  listVolumes,
-  removeVolume,
-  createVolume,
-  listContainerFiles,
-  readContainerFile,
-  pruneContainers,
-  pruneImages,
-  pruneNetworks,
-  pruneVolumes,
-  pruneSystem,
-} from '../../services/ops/docker.service';
+import { lazyService } from '../../lib/lazy-service';
+const { listContainers, startContainer, stopContainer, restartContainer, getContainerLogs, getContainerStats, inspectContainer, listImages, removeImage, pullImage, listNetworks, removeNetwork, createNetwork, listVolumes, removeVolume, createVolume, listContainerFiles, readContainerFile, pruneContainers, pruneImages, pruneNetworks, pruneVolumes, pruneSystem } = lazyService(() => import('../../services/ops/docker.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

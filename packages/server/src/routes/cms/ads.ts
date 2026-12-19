@@ -17,9 +17,12 @@ import {
   ensureCmsAdExists,
   mapCmsAd,
 } from '../../services/cms/cms-ads.service';
-import { getCmsAdEventStats, listCmsAdEvents } from '../../services/cms/cms-ad-events.service';
-import { submitCmsAdEventCleanupTask } from '../../services/cms/cms-stage4-tasks';
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { getCmsAdEventStats, listCmsAdEvents } = lazyService(() => import('../../services/cms/cms-ad-events.service'));
+const { submitCmsAdEventCleanupTask } = lazyService(() => import('../../services/cms/cms-stage4-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

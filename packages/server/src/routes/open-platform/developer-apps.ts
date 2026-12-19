@@ -13,9 +13,11 @@ import {
   submitMyOAuth2ClientForReview,
   updateMyOAuth2Client,
 } from '../../services/open-platform/developer-apps.service';
-import { executeOpenApiDebugRequest } from '../../services/open-platform/open-api-debug.service';
+
 import { OPEN_GATEWAY_ENDPOINTS } from './open-gateway';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { executeOpenApiDebugRequest } = lazyService(() => import('../../services/open-platform/open-api-debug.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

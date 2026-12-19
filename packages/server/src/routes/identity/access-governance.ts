@@ -3,29 +3,12 @@ import { accessGovernanceContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { idempotencyGuard } from '../../middleware/idempotency';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getAccessWorkflowResult, getGovernanceRequestWorkflow } from '../../services/identity/access-workflow-query.service';
-import { getAssignmentScope } from '../../services/identity/access-scope.service';
-import {
-  getAccessWorkflowOptions,
-  evaluateAccessWorkflow,
-  getAccessReviewOptions,
-  retryAccessRequestProvision,
-  revokeAccessGrantItem,
-  retryAccessReviewCampaign,
-  assignAccessReviewCampaign,
-  createAccessReviewCampaign,
-  decideReviewItem,
-  getAccessGrant,
-  getAccessRequest,
-  getUserAccessOverview,
-  listAccessGrants,
-  listAccessRequests,
-  listPermissionPolicies,
-  listReviewCampaigns,
-  listReviewItems,
-  revokeAccessGrant,
-  updatePermissionPolicy,
-} from '../../services/identity/access-governance.service';
+
+import { lazyService } from '../../lib/lazy-service';
+
+const { getAccessWorkflowOptions, evaluateAccessWorkflow, getAccessReviewOptions, retryAccessRequestProvision, revokeAccessGrantItem, retryAccessReviewCampaign, assignAccessReviewCampaign, createAccessReviewCampaign, decideReviewItem, getAccessGrant, getAccessRequest, getUserAccessOverview, listAccessGrants, listAccessRequests, listPermissionPolicies, listReviewCampaigns, listReviewItems, revokeAccessGrant, updatePermissionPolicy } = lazyService(() => import('../../services/identity/access-governance.service'));
+const { getAccessWorkflowResult, getGovernanceRequestWorkflow } = lazyService(() => import('../../services/identity/access-workflow-query.service'));
+const { getAssignmentScope } = lazyService(() => import('../../services/identity/access-scope.service'));
 
 const accessGovernanceRouter = new OpenAPIHono({ defaultHook: validationHook });
 

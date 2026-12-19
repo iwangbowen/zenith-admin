@@ -4,19 +4,10 @@ import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, conflictResponse, okBody } from '../../lib/openapi-schemas';
 import { defineScopeMembersRoute } from './_scope-members';
-import {
-  listAllRoles,
-  listRoles,
-  getRole,
-  createRole,
-  updateRole,
-  deleteRole,
-  assignRoleMenus,
-  getRoleUsers,
-  assignRoleUsers,
-  getRoleBeforeAudit,
-} from '../../services/identity/roles.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listAllRoles, listRoles, getRole, createRole, updateRole, deleteRole, assignRoleMenus, getRoleUsers, assignRoleUsers, getRoleBeforeAudit } = lazyService(() => import('../../services/identity/roles.service'));
 
 const memberPreviewRoute = defineScopeMembersRoute({
   op: roleContract.memberPreview,

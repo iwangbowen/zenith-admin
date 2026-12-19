@@ -3,18 +3,10 @@ import { workflowAutomationContract } from '@zenith/shared/workflow';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listWorkflowAutomations,
-  listWorkflowAutomationRuns,
-  retryWorkflowAutomationRun,
-  getWorkflowAutomation,
-  createWorkflowAutomation,
-  updateWorkflowAutomation,
-  deleteWorkflowAutomation,
-  batchDeleteWorkflowAutomations,
-  getWorkflowAutomationsBeforeAudit,
-} from '../../services/workflow/workflow-automations.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listWorkflowAutomations, listWorkflowAutomationRuns, retryWorkflowAutomationRun, getWorkflowAutomation, createWorkflowAutomation, updateWorkflowAutomation, deleteWorkflowAutomation, batchDeleteWorkflowAutomations, getWorkflowAutomationsBeforeAudit } = lazyService(() => import('../../services/workflow/workflow-automations.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -5,7 +5,8 @@ import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard
 import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
-import { getWorkflowTaskBeforeAudit, transferTask, delegateTask, addSignTask, reduceSignTask, returnTask } from '../../../services/workflow/workflow-instances.service';
+import { lazyService } from '../../../lib/lazy-service';
+const { getWorkflowTaskBeforeAudit, transferTask, delegateTask, addSignTask, reduceSignTask, returnTask } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const transferRoute = defineContractRoute(workflowTaskContract.transfer, {
   middleware: [idempotencyGuard({ ttlSeconds: 10 })],

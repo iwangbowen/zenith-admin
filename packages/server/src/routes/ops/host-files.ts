@@ -5,20 +5,12 @@ import { hostFileContract } from '@zenith/shared/ops';
 import { assertRemoteHostAccess } from '../../lib/host-access';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  hostFileChmod,
-  hostFileCreate,
-  hostFileDelete,
-  hostFileDownload,
-  hostFileHome,
-  hostFileList,
-  hostFileReadText,
-  hostFileRename,
-  hostFileUpload,
-  hostFileWriteText,
-} from '../../services/ops/host-files.service';
-import { assertContentLengthWithinLimit } from '../../services/ops/terminal-files.service';
+
+
 import { attachmentDisposition } from '../../lib/content-disposition';
+import { lazyService } from '../../lib/lazy-service';
+const { hostFileChmod, hostFileCreate, hostFileDelete, hostFileDownload, hostFileHome, hostFileList, hostFileReadText, hostFileRename, hostFileUpload, hostFileWriteText } = lazyService(() => import('../../services/ops/host-files.service'));
+const { assertContentLengthWithinLimit } = lazyService(() => import('../../services/ops/terminal-files.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

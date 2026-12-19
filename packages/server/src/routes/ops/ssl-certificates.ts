@@ -2,15 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { sslCertificateContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { fileBody, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  deleteSslCertificate,
-  generateSelfSignedCert,
-  getSslCertificate,
-  getSslCertificateDownload,
-  listSslCertificates,
-  uploadCert,
-} from '../../services/ops/ssl-certificates.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { deleteSslCertificate, generateSelfSignedCert, getSslCertificate, getSslCertificateDownload, listSslCertificates, uploadCert } = lazyService(() => import('../../services/ops/ssl-certificates.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

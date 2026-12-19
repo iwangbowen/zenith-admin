@@ -4,14 +4,10 @@ import { firewallContract } from '@zenith/shared/ops';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
-import {
-  addFirewallRule,
-  deleteFirewallRule,
-  getFirewallStatus,
-  listFirewallRules,
-  setFirewallEnabled,
-} from '../../services/ops/firewall.service';
+
 import { assertRemoteHostAccess } from '../../lib/host-access';
+import { lazyService } from '../../lib/lazy-service';
+const { addFirewallRule, deleteFirewallRule, getFirewallStatus, listFirewallRules, setFirewallEnabled } = lazyService(() => import('../../services/ops/firewall.service'));
 
 const firewallRouter = new OpenAPIHono({ defaultHook: validationHook });
 

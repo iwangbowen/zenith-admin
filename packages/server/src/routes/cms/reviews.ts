@@ -3,8 +3,9 @@ import { cmsContentReviewContract } from '@zenith/shared/cms';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { mapAsyncTask } from '../../lib/task-center';
-import { completeCmsContentReview, getCmsContentReviewPolicy, listCmsContentReviewPolicies, listCmsContentReviewRecords, saveCmsContentReviewPolicy } from '../../services/cms/cms-content-reviews.service';
-import { submitCmsContentReviewScan } from '../../services/cms/cms-content-review-tasks';
+import { lazyService } from '../../lib/lazy-service';
+const { completeCmsContentReview, getCmsContentReviewPolicy, listCmsContentReviewPolicies, listCmsContentReviewRecords, saveCmsContentReviewPolicy } = lazyService(() => import('../../services/cms/cms-content-reviews.service'));
+const { submitCmsContentReviewScan } = lazyService(() => import('../../services/cms/cms-content-review-tasks'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 router.openapiRoutes([

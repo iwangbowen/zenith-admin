@@ -3,31 +3,19 @@ import { DRIVE_UPLOAD_CONFLICT_POLICIES, driveNodeContract } from '@zenith/share
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, apiResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
 import { supportsRange, rangeContentHeaders } from '../../lib/http-range';
-import {
-  copyDriveNodes,
-  createDriveFolder,
-  deleteDriveNodes,
-  emptyRecycle,
-  listDriveNodes,
-  listRecycleNodes,
-  moveDriveNodes,
-  purgeDriveNodes,
-  restoreDriveNodes,
-} from '../../services/drive/drive-nodes.service';
-import {
-  abortDriveUpload,
-  completeDriveUpload,
-  getDriveUploadStatus,
-  initDriveUpload,
-  precheckDriveUpload,
-  simpleDriveUpload,
-  uploadDriveChunk,
-} from '../../services/drive/drive-upload.service';
-import { listRecentNodes, listSharedWithMe, listStarredNodes, searchDriveNodes } from '../../services/drive/drive-views.service';
-import { batchDownloadDriveNodes } from '../../services/drive/drive-tasks.service';
-import { ensureDriveUploadDirectories } from '../../services/drive/drive-directories.service';
+
+
+
+
+
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { copyDriveNodes, createDriveFolder, deleteDriveNodes, emptyRecycle, listDriveNodes, listRecycleNodes, moveDriveNodes, purgeDriveNodes, restoreDriveNodes } = lazyService(() => import('../../services/drive/drive-nodes.service'));
+const { abortDriveUpload, completeDriveUpload, getDriveUploadStatus, initDriveUpload, precheckDriveUpload, simpleDriveUpload, uploadDriveChunk } = lazyService(() => import('../../services/drive/drive-upload.service'));
+const { listRecentNodes, listSharedWithMe, listStarredNodes, searchDriveNodes } = lazyService(() => import('../../services/drive/drive-views.service'));
+const { batchDownloadDriveNodes } = lazyService(() => import('../../services/drive/drive-tasks.service'));
+const { ensureDriveUploadDirectories } = lazyService(() => import('../../services/drive/drive-directories.service'));
 
 /**
  * 网盘节点静态路径路由（列表 / 个人视图 / 回收站 / 批量操作 / 上传）。

@@ -3,18 +3,10 @@ import { mpAccountContract } from '@zenith/shared/mp';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listMpAccounts,
-  getMpAccount,
-  createMpAccount,
-  updateMpAccount,
-  deleteMpAccount,
-  setMpAccountDefault,
-  testMpAccountConnection,
-  getMpAccountDefaultAudit,
-  getMpServerConfig,
-} from '../../services/mp/mp-account.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMpAccounts, getMpAccount, createMpAccount, updateMpAccount, deleteMpAccount, setMpAccountDefault, testMpAccountConnection, getMpAccountDefaultAudit, getMpServerConfig } = lazyService(() => import('../../services/mp/mp-account.service'));
 
 const mpAccountsRouter = new OpenAPIHono({ defaultHook: validationHook });
 

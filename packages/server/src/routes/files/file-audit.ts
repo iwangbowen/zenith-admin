@@ -8,14 +8,9 @@ import { getClientIp } from '../../lib/request-helpers';
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
 import { parseRangeHeader, rangeContentHeaders, rangeNotSatisfiable, supportsRange } from '../../lib/http-range';
 import { readStoredFile } from '../../lib/file-storage';
-import {
-  batchDownloadAuditFilesAsZip,
-  getAuditFileDetail,
-  getAuditFileForRead,
-  listAuditFiles,
-  logFileAuditAccess,
-  type FileAuditRequestMeta,
-} from '../../services/files/file-audit.service';
+import { lazyService } from '../../lib/lazy-service';
+import type { FileAuditRequestMeta } from '../../services/files/file-audit.service';
+const { batchDownloadAuditFilesAsZip, getAuditFileDetail, getAuditFileForRead, listAuditFiles, logFileAuditAccess } = lazyService(() => import('../../services/files/file-audit.service'));
 
 const fileAuditRouter = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -2,8 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { mpMessageContract } from '@zenith/shared/mp';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { listMessages, listConversations, sendCustomMessage } from '../../services/mp/mp-message.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listMessages, listConversations, sendCustomMessage } = lazyService(() => import('../../services/mp/mp-message.service'));
 
 const mpMessagesRouter = new OpenAPIHono({ defaultHook: validationHook });
 

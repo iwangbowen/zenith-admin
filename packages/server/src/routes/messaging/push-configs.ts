@@ -5,15 +5,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { pushConfigContract } from '@zenith/shared/messaging';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  createPushConfig,
-  deletePushConfig,
-  getPushConfig,
-  listPushConfigs,
-  testPushSend,
-  updatePushConfig,
-} from '../../services/messaging/push-configs.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { createPushConfig, deletePushConfig, getPushConfig, listPushConfigs, testPushSend, updatePushConfig } = lazyService(() => import('../../services/messaging/push-configs.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

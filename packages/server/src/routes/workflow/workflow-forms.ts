@@ -3,16 +3,10 @@ import { workflowFormContract } from '@zenith/shared/workflow';
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { conflictResponse, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listWorkflowForms,
-  listEnabledWorkflowForms,
-  getWorkflowForm,
-  createWorkflowForm,
-  duplicateWorkflowForm,
-  updateWorkflowForm,
-  deleteWorkflowForm,
-} from '../../services/workflow/workflow-forms.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listWorkflowForms, listEnabledWorkflowForms, getWorkflowForm, createWorkflowForm, duplicateWorkflowForm, updateWorkflowForm, deleteWorkflowForm } = lazyService(() => import('../../services/workflow/workflow-forms.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

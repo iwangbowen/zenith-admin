@@ -2,18 +2,10 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { reportPrintContract } from '@zenith/shared/report';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listPrintTemplates,
-  getPrintTemplate,
-  createPrintTemplate,
-  updatePrintTemplate,
-  deletePrintTemplate,
-  renderPrintTemplate,
-  batchSetPrintTemplateStatus,
-  clonePrintTemplate,
-  listPrintTemplateLookup,
-} from '../../services/report/report-print.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listPrintTemplates, getPrintTemplate, createPrintTemplate, updatePrintTemplate, deletePrintTemplate, renderPrintTemplate, batchSetPrintTemplateStatus, clonePrintTemplate, listPrintTemplateLookup } = lazyService(() => import('../../services/report/report-print.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -3,13 +3,19 @@ import { paymentReconContract } from '@zenith/shared/payment';
 import { defineContractRoute } from '../../lib/contract-route';
 import { attachmentDisposition } from '../../lib/content-disposition';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import { getReconCase, getReconSummary, getStatement, getStatementPeriod, handleReconCase, listReconAdjustments, listReconCases, listReconRuns, listStatementEntries, listStatementPeriods, listStatements } from '../../services/payment/payment-recon.service';
-import { retryStatementPeriod, submitCompensation, submitReconRun, submitStatementDownload, submitStatementImport } from '../../services/payment/payment-recon-tasks';
-import { downloadStatementFile } from '../../services/payment/payment-statement-storage.service';
-import { matchBankEntries } from '../../services/payment/payment-recon-funds.service';
-import { createReconAdjustment, executeReconAdjustment, getReconAdjustmentApprovalDetail, getReconAdjustmentWorkflowContext, previewReconAdjustmentWorkflow, reverseReconAdjustment, submitReconAdjustment } from '../../services/payment/payment-recon-adjustment.service';
+
+
+
+
+
 import { mountCrud } from '../_crud';
-import { getReconAdjustment } from '../../services/payment/payment-recon-adjustment.service';
+import { lazyService } from '../../lib/lazy-service';
+const { getReconCase, getReconSummary, getStatement, getStatementPeriod, handleReconCase, listReconAdjustments, listReconCases, listReconRuns, listStatementEntries, listStatementPeriods, listStatements } = lazyService(() => import('../../services/payment/payment-recon.service'));
+const { retryStatementPeriod, submitCompensation, submitReconRun, submitStatementDownload, submitStatementImport } = lazyService(() => import('../../services/payment/payment-recon-tasks'));
+const { downloadStatementFile } = lazyService(() => import('../../services/payment/payment-statement-storage.service'));
+const { matchBankEntries } = lazyService(() => import('../../services/payment/payment-recon-funds.service'));
+const { createReconAdjustment, executeReconAdjustment, getReconAdjustmentApprovalDetail, getReconAdjustmentWorkflowContext, previewReconAdjustmentWorkflow, reverseReconAdjustment, submitReconAdjustment } = lazyService(() => import('../../services/payment/payment-recon-adjustment.service'));
+const { getReconAdjustment } = lazyService(() => import('../../services/payment/payment-recon-adjustment.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 const routes = [

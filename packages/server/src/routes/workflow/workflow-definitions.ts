@@ -3,32 +3,14 @@ import { workflowDefinitionContract } from '@zenith/shared/workflow';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  listDefinitions,
-  listDefinitionOptions,
-  listPublishedDefinitions,
-  getDefinition,
-  createDefinition,
-  updateDefinition,
-  publishDefinition,
-  disableDefinition,
-  enableDefinition,
-  deleteDefinition,
-  getWorkflowDefinitionBeforeAudit,
-  getWorkflowDefinitionsBeforeAudit,
-  batchDisableDefinitions,
-  batchEnableDefinitions,
-  batchDeleteDefinitions,
-  listVersions,
-  restoreVersion,
-  duplicateDefinition,
-  exportDefinition,
-  importDefinition,
-  diffVersions,
-} from '../../services/workflow/workflow-definitions.service';
-import { previewFlow } from '../../services/workflow/workflow-preview.service';
-import { simulateWorkflow, checkDefinitionHealth } from '../../services/workflow/workflow-simulation.service';
+
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listDefinitions, listDefinitionOptions, listPublishedDefinitions, getDefinition, createDefinition, updateDefinition, publishDefinition, disableDefinition, enableDefinition, deleteDefinition, getWorkflowDefinitionBeforeAudit, getWorkflowDefinitionsBeforeAudit, batchDisableDefinitions, batchEnableDefinitions, batchDeleteDefinitions, listVersions, restoreVersion, duplicateDefinition, exportDefinition, importDefinition, diffVersions } = lazyService(() => import('../../services/workflow/workflow-definitions.service'));
+const { previewFlow } = lazyService(() => import('../../services/workflow/workflow-preview.service'));
+const { simulateWorkflow, checkDefinitionHealth } = lazyService(() => import('../../services/workflow/workflow-simulation.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

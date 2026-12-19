@@ -5,20 +5,12 @@ import { sshSftpContract } from '@zenith/shared/ops';
 import { currentUser } from '../../lib/context';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  sftpHome,
-  sftpList,
-  sftpReadText,
-  sftpWriteText,
-  sftpCreate,
-  sftpDelete,
-  sftpRename,
-  sftpChmod,
-  sftpDownload,
-  sftpUpload,
-} from '../../services/ops/ssh-sftp.service';
-import { assertContentLengthWithinLimit } from '../../services/ops/terminal-files.service';
+
+
 import { attachmentDisposition } from '../../lib/content-disposition';
+import { lazyService } from '../../lib/lazy-service';
+const { sftpHome, sftpList, sftpReadText, sftpWriteText, sftpCreate, sftpDelete, sftpRename, sftpChmod, sftpDownload, sftpUpload } = lazyService(() => import('../../services/ops/ssh-sftp.service'));
+const { assertContentLengthWithinLimit } = lazyService(() => import('../../services/ops/terminal-files.service'));
 
 /**
  * SSH 远程文件（SFTP）路由

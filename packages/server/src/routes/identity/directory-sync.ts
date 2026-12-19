@@ -3,13 +3,10 @@ import { directorySyncContract } from '@zenith/shared/identity';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody, errBody } from '../../lib/openapi-schemas';
-import {
-  listDirectorySyncRuns, getDirectorySyncRun, listDirectorySyncRunItems, retryDirectorySyncRun,
-  listDirectorySyncConflicts, resolveDirectorySyncConflict, ignoreDirectorySyncConflicts,
-  ensureDirectorySyncConflictExists,
-  markDirectorySyncRunFailed,
-} from '../../services/identity/directory-sync.service';
+
 import { currentUserId } from '../../lib/context';
+import { lazyService } from '../../lib/lazy-service';
+const { listDirectorySyncRuns, getDirectorySyncRun, listDirectorySyncRunItems, retryDirectorySyncRun, listDirectorySyncConflicts, resolveDirectorySyncConflict, ignoreDirectorySyncConflicts, ensureDirectorySyncConflictExists, markDirectorySyncRunFailed } = lazyService(() => import('../../services/identity/directory-sync.service'));
 
 const directorySyncRouter = new OpenAPIHono({ defaultHook: validationHook });
 

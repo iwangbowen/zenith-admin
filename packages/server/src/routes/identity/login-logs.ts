@@ -3,8 +3,10 @@ import { loginLogContract } from '@zenith/shared/identity';
 import { setAuditAfterData, setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { validationHook, okBody } from '../../lib/openapi-schemas';
-import { listLoginLogs, loginLogStats, cleanLoginLogs, getCleanLoginLogsBeforeAudit } from '../../services/identity/login-logs.service';
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { listLoginLogs, loginLogStats, cleanLoginLogs, getCleanLoginLogsBeforeAudit } = lazyService(() => import('../../services/identity/login-logs.service'));
 
 const loginLogsRoute = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -2,15 +2,10 @@ import { OpenAPIHono, createRoute, defineOpenAPIRoute } from '@hono/zod-openapi'
 import { enterpriseAuthContract } from '@zenith/shared/identity';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook, commonErrorResponses } from '../../lib/openapi-schemas';
-import {
-  discoverEnterpriseIdentityProviders,
-  exchangeEnterpriseSamlTicket,
-  generateEnterpriseAuthUrl,
-  handleEnterpriseLdapLogin,
-  handleEnterpriseOidcCallback,
-  handleEnterpriseSamlAcs,
-} from '../../services/identity/identity-providers.service';
+
 import { getClientInfo } from '../../lib/request-helpers';
+import { lazyService } from '../../lib/lazy-service';
+const { discoverEnterpriseIdentityProviders, exchangeEnterpriseSamlTicket, generateEnterpriseAuthUrl, handleEnterpriseLdapLogin, handleEnterpriseOidcCallback, handleEnterpriseSamlAcs } = lazyService(() => import('../../services/identity/identity-providers.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

@@ -19,40 +19,12 @@ import {
 import { setAuditBeforeData } from '../../middleware/guard';
 import { defineContractRoute } from '../../lib/contract-route';
 import { ErrorResponse, errBody, jsonContent, okBody, validationHook } from '../../lib/openapi-schemas';
-import {
-  abortArtifactUpload,
-  addExternalArtifact,
-  addFileArtifact,
-  completeArtifactUpload,
-  createAppRelease,
-  createClientApp,
-  deleteAppArtifact,
-  deleteAppRelease,
-  deleteClientApp,
-  getAppArtifactBeforeAudit,
-  getAppRelease,
-  getAppReleaseBeforeAudit,
-  getAppReleaseStats,
-  getArtifactUploadStatus,
-  getClientAppBeforeAudit,
-  initArtifactUpload,
-  listAllClientApps,
-  listAppReleases,
-  listClientApps,
-  publishAppRelease,
-  revokeAppRelease,
-  setAppReleaseRollout,
-  updateAppRelease,
-  updateClientApp,
-  uploadArtifactChunk,
-} from '../../services/ops/app-releases.service';
-import {
-  adminUnbindDevicePush,
-  deleteClientDevice,
-  getClientDeviceBeforeAudit,
-  listClientDevices,
-} from '../../services/ops/client-devices.service';
+
+
 import { mountCrud } from '../_crud';
+import { lazyService } from '../../lib/lazy-service';
+const { abortArtifactUpload, addExternalArtifact, addFileArtifact, completeArtifactUpload, createAppRelease, createClientApp, deleteAppArtifact, deleteAppRelease, deleteClientApp, getAppArtifactBeforeAudit, getAppRelease, getAppReleaseBeforeAudit, getAppReleaseStats, getArtifactUploadStatus, getClientAppBeforeAudit, initArtifactUpload, listAllClientApps, listAppReleases, listClientApps, publishAppRelease, revokeAppRelease, setAppReleaseRollout, updateAppRelease, updateClientApp, uploadArtifactChunk } = lazyService(() => import('../../services/ops/app-releases.service'));
+const { adminUnbindDevicePush, deleteClientDevice, getClientDeviceBeforeAudit, listClientDevices } = lazyService(() => import('../../services/ops/client-devices.service'));
 
 const notFoundResponse = { 404: { content: jsonContent(ErrorResponse), description: '不存在' } } as const;
 

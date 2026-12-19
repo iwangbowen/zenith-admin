@@ -3,8 +3,9 @@ import { entityRelationsContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentUser } from '../../lib/context';
-import { describeEntityRelations, listEntityRelation } from '../../services/platform/relations/registry';
-import { changeEntityLink } from '../../services/platform/relations/edges.service';
+import { lazyService } from '../../lib/lazy-service';
+const { describeEntityRelations, listEntityRelation } = lazyService(() => import('../../services/platform/relations/registry'));
+const { changeEntityLink } = lazyService(() => import('../../services/platform/relations/edges.service'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 
