@@ -1,0 +1,8 @@
+/* 文件预览分栏：左侧文件列表由页面渲染，右侧预览窗格由 FilePreviewSidebar 渲染 */
+.file-preview-split__content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

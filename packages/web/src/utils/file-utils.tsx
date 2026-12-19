@@ -239,6 +239,17 @@ export function isGalleryImageFile(
   return !!mime && mime.startsWith('image/') && !isDataAssetFile(mime);
 }
 
+/** 文件浏览页统一策略：侧边栏只接管原本走 FilePreviewModal 的非媒体文件；图片/音频/视频保持原预览 */
+export function isSidebarPreviewFile(
+  mimeType?: string | null,
+  fileName?: string | null,
+): boolean {
+  const resolvedMimeType = resolveFileMimeType(mimeType, fileName);
+  if (!resolvedMimeType || !canPreviewFile(mimeType, fileName)) return false;
+  if (isGalleryImageFile(mimeType, fileName)) return false;
+  return !resolvedMimeType.startsWith('audio/') && !resolvedMimeType.startsWith('video/');
+}
+
 const GEO_MIME_TYPES = new Set([
   'application/geo+json',
   'application/vnd.geo+json',

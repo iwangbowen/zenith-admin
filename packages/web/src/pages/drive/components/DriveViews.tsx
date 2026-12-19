@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Empty, Space, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { RotateCcw, Trash2 } from 'lucide-react';
@@ -10,6 +10,8 @@ import {
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { FileNameCell } from '@/components/FileNameCell';
 import { FilePreviewLayer } from '@/components/FilePreviewLayer';
+import { FilePreviewModeToggle, FilePreviewSplit } from '@/components/FilePreviewSplit';
+import { useFilePreviewWorkspace } from '@/hooks/useFilePreviewWorkspace';
 import { DateRangeFilter, KeywordInput, FilterSelect } from '@/components/search-filters';
 import UserSelect from '@/components/UserSelect';
 import { formatDateTimeRangeForApi } from '@/utils/date';
@@ -25,7 +27,7 @@ import {
   useDriveTags, useDrivePreviewWatermark,
 } from '@/hooks/queries/drive';
 import { confirmDanger } from '@/utils/confirm';
-import { canPreviewFile, fetchManagedFileBlob } from '@/utils/file-utils';
+import { canPreviewFile, fetchManagedFileBlob, isSidebarPreviewFile } from '@/utils/file-utils';
 import { downloadBlob } from '@/utils/download';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { driveShareLinkSortFields } from '@zenith/shared/drive';
@@ -101,11 +103,23 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
 
   const nodeRows = useMemo(() => (view === 'links' ? [] : (rows as AnyNode[])), [rows, view]);
   const preview = useFilePreview(() => nodeRows.filter((n) => n.type === 'file' && n.url).map(nodeToManagedFile));
+  const previewWorkspace = useFilePreviewWorkspace<AnyNode>({
+    openDefault: (node) => preview.handlePreview(nodeToManagedFile(node)),
+    toTarget: (node) => nodeToManagedFile(node),
+    shouldUseSidebar: (node, target) => node.type === 'file'
+      && !!node.url
+      && isSidebarPreviewFile(target.mimeType, target.originalName),
+    closeDefault: preview.closeFilePreview,
+  });
+  const { closeSidebarPreview } = previewWorkspace;
+  useEffect(() => {
+    closeSidebarPreview();
+  }, [view, closeSidebarPreview]);
 
   const openNode = (node: AnyNode) => {
     if (view === 'recycle') return;
     if (node.type === 'folder') { onOpenFolder(node.spaceId, node.id); return; }
-    if (canPreviewFile(node.mimeType, node.name) && node.url) void preview.handlePreview(nodeToManagedFile(node));
+    if (canPreviewFile(node.mimeType, node.name) && node.url) void previewWorkspace.openPreview(node);
     else onOpenDetail(node.id);
   };
 
@@ -196,15 +210,32 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
   );
 
   return (
+    <FilePreviewSplit
+      mode={previewWorkspace.mode}
+      preview={previewWorkspace.sidebarPreview}
+      onClosePreview={previewWorkspace.closeSidebarPreview}
+      watermark={watermark}
+      persistKey="drive-views-preview"
+      defaultSize={420}
+      minSize={320}
+      maxSize={900}
+      detailScroll="hidden"
+      detailStyle={{ display: 'flex', flexDirection: 'column' }}
+    >
     <div className="drive-views">
       <div className="drive-views__header">
         <Typography.Title heading={5} style={{ margin: 0 }}>{VIEW_TITLES[view]}</Typography.Title>
-        {view === 'recycle' && hasPermission('drive:recycle:purge') && total > 0 && (
-          <Button size="small" type="danger" theme="borderless" onClick={() => confirmDanger({
-            title: '清空回收站？', content: submittedParams.spaceId ? '将永久删除该空间回收站中的全部项目。' : '将永久删除你可管理的全部回收站项目。', okText: '清空',
-            onOk: () => emptyRecycle.mutateAsync({ query: { spaceId: submittedParams.spaceId } }).then(() => Toast.success('回收站已清空')),
-          })}>清空回收站</Button>
-        )}
+        <Space>
+          {view === 'recycle' && hasPermission('drive:recycle:purge') && total > 0 && (
+            <Button size="small" type="danger" theme="borderless" onClick={() => confirmDanger({
+              title: '清空回收站？', content: submittedParams.spaceId ? '将永久删除该空间回收站中的全部项目。' : '将永久删除你可管理的全部回收站项目。', okText: '清空',
+              onOk: () => emptyRecycle.mutateAsync({ query: { spaceId: submittedParams.spaceId } }).then(() => Toast.success('回收站已清空')),
+            })}>清空回收站</Button>
+          )}
+          {previewWorkspace.canEditMode && (
+            <FilePreviewModeToggle value={previewWorkspace.mode} onChange={previewWorkspace.changeMode} />
+          )}
+        </Space>
       </div>
       <ListSearchToolbar
         keyword={<KeywordInput {...bindKeyword('keyword')} width={200} placeholder={view === 'links' ? '搜索文件名 / 备注' : '搜索名称'} />}
@@ -241,6 +272,7 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
       )}
       <FilePreviewLayer preview={preview} watermark={watermark} />
     </div>
+    </FilePreviewSplit>
   );
 }
 
@@ -272,9 +304,21 @@ export function DriveSearchView({ keyword, fullText, onOpenFolder, onOpenDetail,
   const query = useDriveSearch({ keyword, fullText, page, pageSize, ...searchFilterQuery });
   const list = query.data?.list ?? [];
   const preview = useFilePreview(() => list.filter((n) => n.type === 'file' && n.url).map(nodeToManagedFile));
+  const previewWorkspace = useFilePreviewWorkspace<DriveSearchItem>({
+    openDefault: (node) => preview.handlePreview(nodeToManagedFile(node)),
+    toTarget: (node) => nodeToManagedFile(node),
+    shouldUseSidebar: (node, target) => node.type === 'file'
+      && !!node.url
+      && isSidebarPreviewFile(target.mimeType, target.originalName),
+    closeDefault: preview.closeFilePreview,
+  });
+  const { closeSidebarPreview } = previewWorkspace;
+  useEffect(() => {
+    closeSidebarPreview();
+  }, [keyword, fullText, closeSidebarPreview]);
   const openNode = (node: DriveSearchItem) => {
     if (node.type === 'folder') { onOpenFolder(node.spaceId, node.id); return; }
-    if (canPreviewFile(node.mimeType, node.name) && node.url) void preview.handlePreview(nodeToManagedFile(node));
+    if (canPreviewFile(node.mimeType, node.name) && node.url) void previewWorkspace.openPreview(node);
     else onOpenDetail(node.id);
   };
   const columns: ColumnProps<DriveSearchItem>[] = [
@@ -297,10 +341,27 @@ export function DriveSearchView({ keyword, fullText, onOpenFolder, onOpenDetail,
     ] }),
   ];
   return (
+    <FilePreviewSplit
+      mode={previewWorkspace.mode}
+      preview={previewWorkspace.sidebarPreview}
+      onClosePreview={previewWorkspace.closeSidebarPreview}
+      watermark={watermark}
+      persistKey="drive-views-preview"
+      defaultSize={420}
+      minSize={320}
+      maxSize={900}
+      detailScroll="hidden"
+      detailStyle={{ display: 'flex', flexDirection: 'column' }}
+    >
     <div className="drive-views">
       <div className="drive-views__header">
         <Typography.Title heading={5} style={{ margin: 0 }}>搜索「{keyword}」{fullText ? '（含正文）' : ''}</Typography.Title>
-        <Button size="small" theme="borderless" onClick={onClear}>返回</Button>
+        <Space>
+          {previewWorkspace.canEditMode && (
+            <FilePreviewModeToggle value={previewWorkspace.mode} onChange={previewWorkspace.changeMode} />
+          )}
+          <Button size="small" theme="borderless" onClick={onClear}>返回</Button>
+        </Space>
       </div>
       {/* 关键字来自页头搜索框（keyword prop），这里只有二级筛选 + 查询 / 重置 */}
       <ListSearchToolbar filters={<>
@@ -318,5 +379,6 @@ export function DriveSearchView({ keyword, fullText, onOpenFolder, onOpenDetail,
         {...listTableProps(query, { pagination: buildPagination, empty: <Empty description="没有找到匹配的文件" /> })} />
       <FilePreviewLayer preview={preview} watermark={watermark} />
     </div>
+    </FilePreviewSplit>
   );
 }

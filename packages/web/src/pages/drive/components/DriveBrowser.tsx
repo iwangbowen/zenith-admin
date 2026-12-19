@@ -14,6 +14,8 @@ import { FilePreviewLayer } from '@/components/FilePreviewLayer';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { createOperationColumn, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
 import { useFilePreview } from '@/hooks/useFilePreview';
+import { useFilePreviewWorkspace } from '@/hooks/useFilePreviewWorkspace';
+import { FilePreviewModeToggle, FilePreviewSplit } from '@/components/FilePreviewSplit';
 import { useAuth } from '@/hooks/useAuth';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useEventCallback } from '@/hooks/useEventCallback';
@@ -22,7 +24,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { batchDownloadDriveNodes, deleteDriveNodesVariables, driveKeys, useCopyDriveNodes, useCreateDriveFolder, useDeleteDriveNodes, useDriveDir, useDrivePreviewWatermark, useDriveTags, useLockDriveNode, useMoveDriveNodes, useRenameDriveNode, useStarDriveNode, useUnlockDriveNode, useUnstarDriveNode } from '@/hooks/queries/drive';
 import { confirmDangerAsync } from '@/utils/confirm';
 import { confirmAndDelete, listTableProps } from '@/components/list-page';
-import { canPreviewFile, fetchManagedFileBlob } from '@/utils/file-utils';
+import { canPreviewFile, fetchManagedFileBlob, isSidebarPreviewFile } from '@/utils/file-utils';
 import { downloadBlob } from '@/utils/download';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import OverflowTagList from '@/components/OverflowTagList';
@@ -118,13 +120,25 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
   });
 
   const preview = useFilePreview(() => list.filter((n) => n.type === 'file' && n.url).map(nodeToManagedFile));
+  const previewWorkspace = useFilePreviewWorkspace<DriveNode>({
+    openDefault: (node) => preview.handlePreview(nodeToManagedFile(node)),
+    toTarget: (node) => nodeToManagedFile(node),
+    shouldUseSidebar: (node, target) => node.type === 'file'
+      && !!node.url
+      && isSidebarPreviewFile(target.mimeType, target.originalName),
+    closeDefault: preview.closeFilePreview,
+  });
+  const { closeSidebarPreview } = previewWorkspace;
+  useEffect(() => {
+    closeSidebarPreview();
+  }, [spaceId, folderId, closeSidebarPreview]);
 
   // 仅在点击 / 双击 / 操作项里调用（不在渲染期），用 useEventCallback 拿稳定引用：
   // useFilePreview 每次渲染都返回新的 handlePreview，否则 openNode → nodeActions → columns 链式失效
   const openNode = useEventCallback((node: DriveNode) => {
     if (node.type === 'folder') { onNavigate(node.id); return; }
     if (canPreviewFile(node.mimeType, node.name) && node.url) {
-      void preview.handlePreview(nodeToManagedFile(node));
+      void previewWorkspace.openPreview(node);
     } else {
       onOpenDetail(node.id);
     }
@@ -250,6 +264,18 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
   const toggleView = (mode: ViewMode) => { setViewMode(mode); localStorage.setItem(VIEW_MODE_KEY, mode); };
 
   return (
+    <FilePreviewSplit
+      mode={previewWorkspace.mode}
+      preview={previewWorkspace.sidebarPreview}
+      onClosePreview={previewWorkspace.closeSidebarPreview}
+      watermark={watermark}
+      persistKey="drive-preview"
+      defaultSize={420}
+      minSize={320}
+      maxSize={900}
+      detailScroll="hidden"
+      detailStyle={{ display: 'flex', flexDirection: 'column' }}
+    >
     <div
       className={`drive-browser${dragging ? ' drive-browser--dragging' : ''}`}
       onDragOver={(e) => { e.preventDefault(); if (!dragging) setDragging(true); }}
@@ -326,6 +352,9 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
             <Button theme="borderless" type="tertiary" icon={viewMode === 'list' ? <LayoutGrid size={16} /> : <ListIcon size={16} />}
               aria-label={viewMode === 'list' ? '切换到网格视图' : '切换到列表视图'} onClick={() => toggleView(viewMode === 'list' ? 'grid' : 'list')} />
           </Tooltip>
+          {previewWorkspace.canEditMode && (
+            <FilePreviewModeToggle value={previewWorkspace.mode} onChange={previewWorkspace.changeMode} />
+          )}
         </div>
       </div>
 
@@ -387,5 +416,6 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
         defaultSpaceId={spaceId} disabledNodeIds={picker?.nodes.filter((n) => n.type === 'folder').map((n) => n.id) ?? []}
         loading={move.isPending || copy.isPending} onCancel={() => setPicker(null)} onOk={(target) => void handlePickerOk(target)} />
     </div>
+    </FilePreviewSplit>
   );
 }

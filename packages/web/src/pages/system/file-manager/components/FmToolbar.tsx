@@ -36,6 +36,7 @@ interface FmToolbarActionsProps {
   readonly onToggleHidden: () => void;
   readonly viewMode: ViewMode;
   readonly onViewModeChange: (m: ViewMode) => void;
+  readonly previewToggle?: React.ReactNode;
 }
 
 export function FmToolbarActions({
@@ -43,6 +44,7 @@ export function FmToolbarActions({
   onNewDir, onNewFile, onUploadFiles, onUploadDir, isBookmarked, onToggleBookmark,
   clipboard, pasteLoading, onPaste, selectedCount, onBatchDownload, onBatchCopy, onBatchCut,
   onBatchCompress, onBatchDelete, deleteLoading, showHidden, onToggleHidden, viewMode, onViewModeChange,
+  previewToggle,
 }: Readonly<FmToolbarActionsProps>) {
   return (
     <Space className="fm-toolbar__actions" spacing={6} style={{ flexShrink: 0 }}>
@@ -141,6 +143,7 @@ export function FmToolbarActions({
         style={{ borderRadius: '0 4px 4px 0' }}
         onClick={() => onViewModeChange('grid')}
       />
+      {previewToggle}
     </Space>
   );
 }

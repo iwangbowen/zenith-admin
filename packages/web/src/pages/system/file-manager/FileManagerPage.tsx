@@ -10,16 +10,17 @@
  */
 
 import PageLoading from '@/components/PageLoading';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { Button, ImagePreview, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { UploadQueuePanel } from '@/components/UploadQueuePanel';
 import { FolderOpen, Home, PanelLeft, UploadCloud } from 'lucide-react';
-import { useTerminalExtract, useTerminalFileOperation, useTerminalSearch } from '@/hooks/queries/terminal-files';
+import { terminalFileDownloadUrl, useTerminalExtract, useTerminalFileOperation, useTerminalSearch } from '@/hooks/queries/terminal-files';
 import FilePreviewModal from '@/components/FilePreviewModal';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
+import { FilePreviewModeToggle, FilePreviewSplit } from '@/components/FilePreviewSplit';
 import { confirmAndDelete } from '@/components/list-page';
-import { permStringToOctal } from './fs-utils';
+import { getFileMimeType, permStringToOctal } from './fs-utils';
 import type { EntryActions } from './entry-actions';
 import type { FmDialogState, FsEntry, SortState, ViewMode } from './types';
 import { useFsNavigation } from './hooks/useFsNavigation';
@@ -27,6 +28,8 @@ import { useFsSelection } from './hooks/useFsSelection';
 import { useFsUpload } from './hooks/useFsUpload';
 import { useFsPreview } from './hooks/useFsPreview';
 import { useFsDownload } from './hooks/useFsDownload';
+import { isSidebarPreviewFile } from '@/utils/file-utils';
+import { useFilePreviewWorkspace } from '@/hooks/useFilePreviewWorkspace';
 import type { ShortcutContext, ShortcutHandlers } from './hooks/useFsShortcuts';
 import FsShortcutsMount from './components/FsShortcutsMount';
 import { useBookmarks } from './hooks/useBookmarks';
@@ -48,7 +51,7 @@ import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
 import { RemoteHostFiles } from './RemoteHostFiles';
 
-function LocalFileManagerPage() {
+function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.ReactNode }>) {
   // ── 视图状态 ──────────────────────────────────────────────────────────────
   const [keyword, setKeyword] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -108,6 +111,21 @@ function LocalFileManagerPage() {
   const sidebarDirs = entries.filter((e) => e.type === 'dir');
 
   const preview = useFsPreview(filteredEntries);
+  const previewWorkspace = useFilePreviewWorkspace<FsEntry>({
+    openDefault: (entry) => preview.handlePreview(entry),
+    toTarget: (entry) => ({
+      id: entry.path,
+      url: terminalFileDownloadUrl(entry.path),
+      originalName: entry.name,
+      mimeType: getFileMimeType(entry.name),
+    }),
+    shouldUseSidebar: (entry, target) => entry.type !== 'dir' && isSidebarPreviewFile(target.mimeType, target.originalName),
+    closeDefault: () => preview.setPreview(null),
+  });
+  const { closeSidebarPreview } = previewWorkspace;
+  useEffect(() => {
+    closeSidebarPreview();
+  }, [currentPath, closeSidebarPreview]);
   const download = useFsDownload({
     currentPath,
     filteredEntries,
@@ -171,13 +189,13 @@ function LocalFileManagerPage() {
 
   const openEntry = (entry: FsEntry) => {
     if (entry.type === 'dir') void nav.navigateTo(entry.path);
-    else void preview.handlePreview(entry);
+    else void previewWorkspace.openPreview(entry);
   };
 
   // ── 条目动作（表格操作列与右键菜单共享） ──────────────────────────────────
   const entryActions: EntryActions = {
     navigateTo: nav.navigateTo,
-    onPreview: (entry) => void preview.handlePreview(entry),
+    onPreview: (entry) => void previewWorkspace.openPreview(entry),
     onEdit: (entry) => setEditorEntry(entry),
     onDownload: download.handleDownload,
     onRename: (entry) => setDialog({ mode: 'rename', entry, value: entry.name }),
@@ -215,7 +233,7 @@ function LocalFileManagerPage() {
     setDialog,
     handlePaste,
     handleDelete,
-    handlePreview: preview.handlePreview,
+    handlePreview: previewWorkspace.openPreview,
     navigateTo: nav.navigateTo,
     goUp: nav.goUp,
     startPathEdit: nav.startPathEdit,
@@ -300,7 +318,7 @@ function LocalFileManagerPage() {
               )
             }
           >
-            <Typography.Text strong style={{ fontSize: 13 }}>目录导航</Typography.Text>
+            <div style={{ flex: 1, minWidth: 0 }}>{hostSelector}</div>
           </MasterDetailLayout.Header>
           <FmSidebar
             rootInfo={rootInfo}
@@ -313,7 +331,17 @@ function LocalFileManagerPage() {
         </>
       }
       detail={
-        <>
+        <FilePreviewSplit
+          mode={previewWorkspace.mode}
+          preview={previewWorkspace.sidebarPreview}
+          onClosePreview={previewWorkspace.closeSidebarPreview}
+          persistKey="file-manager-preview"
+          defaultSize={380}
+          minSize={320}
+          maxSize={900}
+          detailScroll="hidden"
+          detailStyle={{ display: 'flex', flexDirection: 'column' }}
+        >
           <MasterDetailLayout.Header>
             <div className="fm-toolbar">
               {isLayoutNarrow && (
@@ -373,6 +401,12 @@ function LocalFileManagerPage() {
                 onToggleHidden={() => setShowHidden((v) => !v)}
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
+                previewToggle={previewWorkspace.canEditMode ? (
+                  <FilePreviewModeToggle
+                    value={previewWorkspace.mode}
+                    onChange={previewWorkspace.changeMode}
+                  />
+                ) : undefined}
               />
             </div>
           </MasterDetailLayout.Header>
@@ -498,20 +532,24 @@ function LocalFileManagerPage() {
             entry={editorEntry}
             onClose={() => setEditorEntry(null)}
           />
-        </>
+        </FilePreviewSplit>
       }
     />
     </HotkeysProvider>
   );
 }
 
+/** 本机分支将运维主机选择器内嵌到目录侧栏头部，避免顶部整行留白 */
 export default function FileManagerPage() {
   const [hostId, setHostId] = useOpsHostSelection();
+  const hostSelector = (
+    <HostSelector value={hostId} onChange={setHostId} size="small" style={{ width: '100%' }} />
+  );
   return (
-    <div className="page-container" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <HostSelector value={hostId} onChange={setHostId} />
+    <div className="page-container" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: hostId == null ? 0 : 10 }}>
+      {hostId != null && <HostSelector value={hostId} onChange={setHostId} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {hostId == null ? <LocalFileManagerPage /> : <RemoteHostFiles key={hostId} hostId={hostId} />}
+        {hostId == null ? <LocalFileManagerPage hostSelector={hostSelector} /> : <RemoteHostFiles key={hostId} hostId={hostId} />}
       </div>
     </div>
   );

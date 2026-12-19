@@ -6,28 +6,6 @@
   justify-content: space-between;
 }
 
-.files-preview-pane {
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--surface-card);
-}
-
-.files-list-pane {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  /* Semi List 网格行使用 -3px 负外边距，横向 overflow:auto 会把 3px 溢出渲染成横向滚动条 */
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding-bottom: 4px;
-}
-
 .files-resume-prompt {
   display: flex;
   align-items: center;
