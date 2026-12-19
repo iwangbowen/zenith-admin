@@ -160,47 +160,52 @@ export class HttpMetricsCollector {
   private totalErrors = 0;
   private total4xx = 0;
   private total5xx = 0;
-  private readonly latencies = new RingBuffer<number>(HTTP_LATENCY_CAPACITY);
-  /** 每秒桶：{ epochSec → count } */
-  private readonly perSec = new Map<number, { total: number; errors: number }>();
+  /** 固定容量延迟环形缓冲：写入 O(1)，避免高频请求下数组 shift。 */
+  private readonly latencySamples = new Float64Array(HTTP_LATENCY_CAPACITY);
+  private latencyCount = 0;
+  private latencyCursor = 0;
+  /** 每秒固定环形桶：epoch 秒取模定位，过期由时间戳判定，record 保持 O(1)。 */
+  private readonly secStamp = new Int32Array(HTTP_RETENTION_WINDOW_SEC).fill(-1);
+  private readonly secTotals = new Float64Array(HTTP_RETENTION_WINDOW_SEC);
+  private readonly secErrors = new Float64Array(HTTP_RETENTION_WINDOW_SEC);
 
   record(durationMs: number, status: number): void {
     this.totalRequests += 1;
-    this.latencies.push(durationMs);
+    this.latencySamples[this.latencyCursor] = durationMs;
+    this.latencyCursor = (this.latencyCursor + 1) % HTTP_LATENCY_CAPACITY;
+    if (this.latencyCount < HTTP_LATENCY_CAPACITY) this.latencyCount += 1;
     const isErr = status >= 400;
     if (isErr) this.totalErrors += 1;
     if (status >= 400 && status < 500) this.total4xx += 1;
     if (status >= 500) this.total5xx += 1;
     const sec = Math.floor(Date.now() / 1000);
-    const bucket = this.perSec.get(sec) ?? { total: 0, errors: 0 };
-    bucket.total += 1;
-    if (isErr) bucket.errors += 1;
-    this.perSec.set(sec, bucket);
-    this.gc(sec);
-  }
-
-  private gc(nowSec: number): void {
-    const cutoff = nowSec - HTTP_RETENTION_WINDOW_SEC;
-    for (const k of this.perSec.keys()) {
-      if (k < cutoff) this.perSec.delete(k);
+    const idx = sec % HTTP_RETENTION_WINDOW_SEC;
+    if (this.secStamp[idx] !== sec) {
+      this.secStamp[idx] = sec;
+      this.secTotals[idx] = 0;
+      this.secErrors[idx] = 0;
     }
+    this.secTotals[idx] += 1;
+    if (isErr) this.secErrors[idx] += 1;
   }
 
   /** 最近 N 秒的窗口统计；窗口边界和最近真实事件时间一并返回，便于判断 freshness。 */
   windowStats(windowSec = HTTP_DEFAULT_WINDOW_SEC): HttpWindowStats {
     const nowSec = Math.floor(Date.now() / 1000);
     const boundedWindow = Math.max(1, Math.min(windowSec, HTTP_RETENTION_WINDOW_SEC));
-    this.gc(nowSec);
     const start = nowSec - boundedWindow;
+    const windowStart = nowSec - HTTP_RETENTION_WINDOW_SEC + 1;
     let total = 0;
     let errors = 0;
     let latestAt: number | null = null;
-    for (const [k, v] of this.perSec) {
-      if (k > start && k <= nowSec) {
-        total += v.total;
-        errors += v.errors;
-        if (v.total > 0) latestAt = Math.max(latestAt ?? 0, k * 1000);
-      }
+    for (let k = Math.max(start + 1, windowStart); k <= nowSec; k += 1) {
+      const idx = k % HTTP_RETENTION_WINDOW_SEC;
+      if (this.secStamp[idx] !== k) continue;
+      const count = this.secTotals[idx];
+      if (count <= 0) continue;
+      total += count;
+      errors += this.secErrors[idx];
+      latestAt = k * 1000;
     }
     return {
       qps: Math.round((total / boundedWindow) * 100) / 100,
@@ -213,8 +218,9 @@ export class HttpMetricsCollector {
 
   /** 最近 1s 的瞬时 QPS */
   currentQps(): number {
-    const nowSec = Math.floor(Date.now() / 1000);
-    return this.perSec.get(nowSec - 1)?.total ?? 0;
+    const nowSec = Math.floor(Date.now() / 1000) - 1;
+    const idx = nowSec % HTTP_RETENTION_WINDOW_SEC;
+    return this.secStamp[idx] === nowSec ? this.secTotals[idx] : 0;
   }
 
   /** 错误率（基于默认 60 秒展示窗口） */
@@ -224,8 +230,8 @@ export class HttpMetricsCollector {
 
   /** 计算延迟分位数（基于最近 1000 条） */
   percentiles(): { p50: number; p95: number; p99: number; max: number } {
-    const arr = this.latencies.toArray().slice().sort((a, b) => a - b);
-    if (arr.length === 0) return { p50: 0, p95: 0, p99: 0, max: 0 };
+    if (this.latencyCount === 0) return { p50: 0, p95: 0, p99: 0, max: 0 };
+    const arr = Array.from(this.latencySamples.subarray(0, this.latencyCount)).sort((a, b) => a - b);
     const pick = (q: number) => arr[Math.min(arr.length - 1, Math.floor(arr.length * q))];
     return {
       p50: Math.round(pick(0.5) * 100) / 100,

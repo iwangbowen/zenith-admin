@@ -48,4 +48,27 @@ describe('HttpMetricsCollector windows', () => {
     vi.setSystemTime(BASE_TIME + 301_000);
     expect(collector.windowStats(99_999).total).toBe(1);
   });
+
+  it('reuses fixed ring slots without leaking stale totals after an hour', () => {
+    const collector = new HttpMetricsCollector();
+    collector.record(10, 500);
+    vi.setSystemTime(BASE_TIME + 3_600_000);
+    collector.record(5, 200);
+
+    expect(collector.windowStats(3600)).toEqual({
+      qps: 0,
+      total: 1,
+      errors: 0,
+      errorRate: 0,
+      latestAt: BASE_TIME + 3_600_000,
+    });
+    expect(collector.totals()).toMatchObject({ total: 2, total5xx: 1 });
+  });
+
+  it('keeps only the latest 1000 latency samples for percentiles', () => {
+    const collector = new HttpMetricsCollector();
+    for (let i = 0; i < 1005; i += 1) collector.record(i, 200);
+    // Recorded 0..1004; retention is 5..1004 (0..4 evicted).
+    expect(collector.percentiles()).toEqual({ p50: 505, p95: 955, p99: 995, max: 1004 });
+  });
 });
