@@ -53,7 +53,6 @@ import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { localDate, localDayStart, localTime } from "../../lib/datetime-sql";
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 export const mapCronJob = entityMapper(cronJobSchema);
 
 function mapLog(r: typeof cronJobLogs.$inferSelect) {

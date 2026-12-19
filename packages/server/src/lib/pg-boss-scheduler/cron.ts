@@ -1,7 +1,5 @@
-/**
- * 业务定时任务（cron_jobs）：handler 注册表、单次执行与超时竞速、schedule 对账、
- * 调度器初始化/停机与公开的 scheduleJob / stopJob / runJobOnce。
- */
+/** 业务定时任务（cron_jobs）：handler 注册表、单次执行与超时竞速、schedule 对账、
+ * 调度器初始化/停机与公开的 scheduleJob / stopJob / runJobOnce。 */
 import { and, desc, eq, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { JobWithMetadata, SendOptions } from 'pg-boss';
 import { CRON_HEALTH_RULES, toMinuteCron } from '@zenith/shared/platform';
@@ -29,7 +27,6 @@ import {
 } from './state';
 import { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } from './system-tasks';
 import { parseCronExpression } from '../lazy-cron-parser';
-
 
 /** 定时任务失败 → 推送告警卡片给任务创建者（无则推给系统管理员） */
 async function pushCronFailureAlert(jobId: number, jobName: string, message: string): Promise<void> {

@@ -22,7 +22,6 @@ import { getWorkflowJobRuntimeStatus } from './workflow-jobs.service';
 import { WORKFLOW_JOB_QUEUE } from '../../lib/workflow-jobs/types';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 type ComponentKey = WorkflowEngineComponent['key'];
 
 const COMPONENT_LABELS: Record<ComponentKey, { name: string; description: string }> = {

@@ -27,7 +27,6 @@ import { forceLogoutAllUserSessions } from './sessions.service';
 import { listPlatformSuperUserIds, resolveGrantableDefaultRoleIds } from './role-grant';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 const SCHEDULE_TZ = 'Asia/Shanghai';
 
 /** 熔断保护的最小基数：绑定人数低于该值时不触发熔断 */

@@ -27,7 +27,6 @@ import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { orphanRunCondition } from '../../lib/job-monitor/orphan';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 /** 同步计划投递没有任务中心 taskId；异步手动来源保留标识，FK清理后仍能发现孤儿。 */
 export function taskManagedReportDeliveryCondition() {
   return or(isNotNull(reportDeliveryRuns.taskId), eq(reportDeliveryRuns.triggerType, 'manual'), sql`coalesce(${reportDeliveryRuns.payloadSummary}->>'source', '') = 'manual'`);

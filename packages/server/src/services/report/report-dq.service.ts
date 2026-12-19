@@ -32,7 +32,6 @@ import { orphanRunCondition } from '../../lib/job-monitor/orphan';
 import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 
-
 export function stuckReportDqRunCondition(asOf = new Date()) {
   return or(orphanRunCondition({ table: reportDqRuns, statusColumn: reportDqRuns.status, activeStatuses: ['pending', 'running'],
     taskIdColumn: reportDqRuns.taskId, startedAtColumn: sql`coalesce(${reportDqRuns.startedAt}, ${reportDqRuns.createdAt})`, asOf }),

@@ -97,7 +97,6 @@ async function createSamlClient(
   const spEntityId = getSamlSpEntityId(provider);
   const idpIssuer = provider.issuer?.trim();
   if (!idpIssuer) throw new HTTPException(400, { message: 'SAML IdP Issuer 未配置' });
-  // 惰性加载：SAML SDK 模块图较大，仅首次发起 / 校验 SAML 登录时加载
   const { SAML: SamlCtor, ValidateInResponseTo } = await import('@node-saml/node-saml');
   return new SamlCtor({
     entryPoint: provider.samlSsoUrl,
@@ -139,9 +138,7 @@ export async function generateEnterpriseAuthUrl(providerId: number, client: { ip
       ua: client.ua,
     };
     const authUrl = await (await createSamlClient(provider, {
-      onRequestId: (id) => {
-        samlRequestId = id;
-      },
+      onRequestId: (id) => { samlRequestId = id; },
     })).getAuthorizeUrlAsync(state, undefined, {});
     if (!samlRequestId) throw new HTTPException(500, { message: 'SAML AuthnRequest 生成失败' });
     payload.samlRequestId = samlRequestId;
