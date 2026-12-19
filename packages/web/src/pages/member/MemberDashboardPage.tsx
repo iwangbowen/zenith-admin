@@ -1,8 +1,7 @@
-import PageLoading from '@/components/PageLoading';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Space, Typography, Empty, Tooltip } from '@douyinfe/semi-ui';
+import { Button, Card, Space, Typography, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import {
   AreaChart,
   BarChart,
@@ -178,7 +177,32 @@ export default function MemberDashboardPage() {
     palette,
   }), [charts?.couponStatusDistribution, palette]);
 
-  if (loading) return <PageLoading inline />;
+  if (loading) {
+    const skeletonPlaceholder = (
+      <div className="page-container zx-flat-panels">
+        {/* 统计卡片骨架 */}
+        <StatGrid minItemWidth={300} style={{ marginBottom: 16 }}>
+          {Array.from({ length: STAT_ITEMS.length + 2 }).map((_, i) => (
+            <div key={i}>
+              <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
+              <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
+            </div>
+          ))}
+        </StatGrid>
+        {/* 图表骨架：外层 .chart-grid 已提供分隔与内边距，骨架不画外壳，
+            否则加载前后观感会跳变 */}
+        <div className="chart-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i}>
+              <Skeleton.Title style={{ width: 140, marginBottom: 16 }} />
+              <Skeleton.Image style={{ width: '100%', height: 260, borderRadius: 'var(--semi-border-radius-medium)' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+    return <Skeleton loading active placeholder={skeletonPlaceholder}>{null}</Skeleton>;
+  }
 
   return (
     <div className="page-container zx-flat-panels">

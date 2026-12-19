@@ -1,4 +1,3 @@
-import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, Modal, Popover, Radio, RadioGroup, Spin, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
@@ -14,7 +13,7 @@ import {
   StatCard,
   StatGrid,
 } from '@/components/charts';
-import { WEEKDAY_LABELS, calcSuccessRateDelta, deltaOf } from '@/components/logs/LogStatsScaffold';
+import { LogStatsSkeleton, WEEKDAY_LABELS, calcSuccessRateDelta, deltaOf } from '@/components/logs/LogStatsScaffold';
 import { usePermission } from '@/hooks/usePermission';
 import { CRON_STATS_REFETCH_INTERVAL_MS, useCronJobStats, useRunCronJob, useUpdateCronJobStatus } from '@/hooks/queries/cron-jobs';
 import { formatDurationMs } from '@/utils/format';
@@ -401,7 +400,7 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
     logsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (statsQuery.isLoading) return <PageLoading inline />;
+  if (statsQuery.isLoading) return <LogStatsSkeleton />;
   if (!stats) {
     return (
       <Empty description={statsQuery.isError ? '定时任务统计加载失败' : '暂无定时任务统计'} style={{ padding: 40 }}>

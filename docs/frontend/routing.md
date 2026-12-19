@@ -198,7 +198,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 - 登录页位于入口静态依赖，`AdminLayout`、仪表盘与其他页面懒加载
 - 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行启动。认证后路由以当前用户菜单树查询结果注册动态页面
-- 管理后台固定页面与动态页面的路由懒加载回退使用 `PageLoading inline`，并跟随「偏好设置 → 外观 → 加载动画」。页面主体或业务页签首次等待数据时可使用同一组件。
+- 管理后台固定页面与动态页面的路由懒加载回退使用 `PageLoading inline`，并跟随「偏好设置 → 外观 → 加载动画」。页面主体或业务页签首次等待数据时可使用同一组件。已有布局占位的看板和详情页在数据首载期间使用骨架屏，已有数据时继续展示内容。
   后台布局内统一经 `layouts/RouteSuspense.tsx` 挂载：fallback 与页面内容各自包在 `RouteViewTransition` 中，
   chunk 就绪时「占位 → 页面」的揭示走交叉淡化而非硬切（揭示是原地替换，不跟随 slide 方向；动画关闭时同样关闭）
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭

@@ -1,6 +1,5 @@
-import PageLoading from '@/components/PageLoading';
 import { useCallback, useMemo, useState } from 'react';
-import { Button, Col, Dropdown, Empty, Form, Input, List, Modal, Popover, Row, Select, Space, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Col, Dropdown, Empty, Form, Input, List, Modal, Popover, Row, Select, Skeleton, Space, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, AlertTriangle, CheckCircle2, Download, GaugeCircle, Layers, LifeBuoy, RefreshCw, Stethoscope, Timer, TimerReset, TrendingUp, Wrench, Workflow, Zap } from 'lucide-react';
 import { WORKFLOW_ENGINE_ACTION_KEY_OPTIONS, WORKFLOW_ENGINE_QUEUE_KEY_LABELS, type WorkflowEngineActionKey, type WorkflowEngineActionPreview, type WorkflowEngineActionSampleJob, type WorkflowEngineDefinitionValidationItem, type WorkflowEngineIntrospection, type WorkflowEngineOutboxEvent, type WorkflowEngineQueueKey, type WorkflowEngineRuntimeTask, type WorkflowEngineTriggerExecution } from '@zenith/shared/workflow';
@@ -308,7 +307,20 @@ export default function WorkflowEngineDiagnosticsView({ onOpenInstanceDiagnostic
     { title: '运行中', dataIndex: 'count', width: 100, align: 'right' },
   ];
 
-  if (loading && !data) return <PageLoading inline />;
+  if (loading && !data) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <Skeleton loading placeholder={<Skeleton.Paragraph rows={2} style={{ width: '100%' }} />} active />
+        <div className="zx-panel">
+          <Skeleton loading placeholder={<Skeleton.Paragraph rows={4} style={{ width: '100%' }} />} active />
+        </div>
+        <div className="chart-grid">
+          <div className="zx-panel"><Skeleton loading placeholder={<Skeleton.Image style={{ width: '100%', height: 150 }} />} active /></div>
+          <div className="zx-panel"><Skeleton loading placeholder={<Skeleton.Image style={{ width: '100%', height: 150 }} />} active /></div>
+        </div>
+      </div>
+    );
+  }
 
   if (!data) {
     return <Empty description="暂无引擎内省数据" />;

@@ -74,6 +74,8 @@ export function loadPrefs(): MonitorPrefs {
   }
 }
 
+export const SKELETON_ROW_KEYS = ['r0','r1','r2','r3','r4','r5','r6','r7','r8','r9','r10','r11'] as const;
+
 export function formatBitrate(bps: number): string {
   if (!Number.isFinite(bps) || bps < 0) return '0 B/s';
   if (bps < 1024) return `${bps} B/s`;

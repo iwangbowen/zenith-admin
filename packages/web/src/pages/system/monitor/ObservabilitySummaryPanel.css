@@ -46,6 +46,11 @@
   line-height: 18px;
 }
 
+.observability-summary-skeleton {
+  height: 120px;
+  margin-bottom: 16px;
+}
+
 /* 顶部概览沿用 StatGrid，但比业务报表卡片再收一档，避免数字压过导航和标题。 */
 .observability-summary-overview {
   margin-top: 0;

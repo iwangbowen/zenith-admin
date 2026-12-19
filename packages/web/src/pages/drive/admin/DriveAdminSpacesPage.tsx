@@ -1,4 +1,3 @@
-import PageLoading from '@/components/PageLoading';
 import { driveSpaceSortFields } from '@zenith/shared/drive';
 import { lazy, Suspense, useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -216,7 +215,7 @@ export default function DriveAdminSpacesPage() {
           <StatCard title="今日上传 / 下载" value={`${stats.todayUploads} / ${stats.todayDownloads}`} icon={<Upload />} />
           <StatCard title="有效外链" value={stats.activeShareLinks} icon={<Link2 />} onClick={() => navigate('/drive/admin/share-links')} />
         </StatGrid>
-      ) : statsQuery.isLoading ? <PageLoading inline /> : null}
+      ) : statsQuery.isLoading ? <Skeleton active loading placeholder={<Skeleton.Paragraph rows={2} />} /> : null}
       {stats && (
         <Suspense fallback={<Skeleton active loading placeholder={<Skeleton.Paragraph rows={5} />} />}>
           <DriveAdminCharts stats={stats} />

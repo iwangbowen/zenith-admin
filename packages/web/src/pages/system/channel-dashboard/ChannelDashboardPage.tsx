@@ -1,6 +1,5 @@
-import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { Button, Card, Empty, Progress, Table, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Empty, Progress, Skeleton, Table, Typography } from '@douyinfe/semi-ui';
 import {
   AreaChart,
   BarChart,
@@ -218,8 +217,6 @@ export default function ChannelDashboardPage() {
     },
   ];
 
-  if (dashboardQuery.isLoading) return <PageLoading inline />;
-
   return (
     <div className="page-container channel-dashboard-page zx-flat-panels">
       {/* ===== 顶部标题 + 刷新 ===== */}
@@ -241,13 +238,24 @@ export default function ChannelDashboardPage() {
       {/* ===== 概览统计卡 ===== */}
       <StatGrid minItemWidth={170}>
         {statItems.map((item) => (
-          <StatCard
-            key={item.key}
-            title={item.label}
-            value={item.value}
-            icon={item.icon}
-            accent={item.color}
-          />
+          dashboardQuery.isLoading ? (
+            <div key={item.key}>
+              <Skeleton active loading placeholder={
+                <div>
+                  <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
+                  <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
+                </div>
+              } />
+            </div>
+          ) : (
+            <StatCard
+              key={item.key}
+              title={item.label}
+              value={item.value}
+              icon={item.icon}
+              accent={item.color}
+            />
+          )
         ))}
       </StatGrid>
 

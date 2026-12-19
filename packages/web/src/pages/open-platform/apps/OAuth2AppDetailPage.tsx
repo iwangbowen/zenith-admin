@@ -1,7 +1,6 @@
-import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Banner, Button, Card, Descriptions, Empty, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Card, Descriptions, Empty, Skeleton, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ArrowLeft } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -232,7 +231,7 @@ export default function OAuth2AppDetailPage() {
 
   if (!Number.isFinite(id)) return <Empty description="应用 ID 无效" />;
   if (detailQuery.isLoading) {
-    return <div className="page-container"><PageLoading inline /></div>;
+    return <div className="page-container"><Skeleton placeholder={<Skeleton.Paragraph rows={8} />} loading active /></div>;
   }
   if (detailQuery.isError) {
     return (
