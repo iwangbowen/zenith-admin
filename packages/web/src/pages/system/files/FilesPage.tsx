@@ -631,12 +631,6 @@ export default function FilesPage() {
         </Space>
       </div>
 
-      {canAuditFiles && (
-        <div className="files-audit-tip" role="note">
-          <Text type="warning">当前列表包含受控文件，预览、下载等操作将记录审计日志；受控文件不支持在此删除。</Text>
-        </div>
-      )}
-
       {resumeCandidates.length > 0 && (
         <div className="files-resume-prompt" role="status">
           <Text ellipsis={{ showTooltip: true }}>
