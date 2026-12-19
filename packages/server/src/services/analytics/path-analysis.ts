@@ -30,28 +30,15 @@ export async function getPathAnalysis(input: { days?: number; limit?: number; st
 
   const requiresFullGraph = Boolean(input.startPage);
   const rows = (await db.execute(sql`
-    WITH seq AS (
-      SELECT ${userEvents.tenantId} AS tenant_id, ${userEvents.sessionId} AS session_id,
-             ${userEvents.pagePath} AS page_path,
-             ${userEvents.createdAt} AS created_at, ${userEvents.id} AS event_id,
-             LAG(${userEvents.pagePath}) OVER (PARTITION BY ${userEvents.tenantId}, ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS prev_page
+    WITH pairs AS (
+      SELECT ${userEvents.pagePath} AS source,
+             LEAD(${userEvents.pagePath}) OVER (PARTITION BY ${userEvents.tenantId}, ${userEvents.sessionId} ORDER BY ${userEvents.createdAt}, ${userEvents.id}) AS next_page
       FROM ${userEvents}
       WHERE ${where}
-    ),
-    cleaned AS (
-      -- 折叠连续重复页面（刷新、局部跳转），否则会产生自环
-      SELECT tenant_id, session_id, page_path, created_at, event_id
-      FROM seq
-      WHERE prev_page IS NULL OR prev_page <> page_path
-    ),
-    pairs AS (
-      SELECT page_path AS source,
-             LEAD(page_path) OVER (PARTITION BY tenant_id, session_id ORDER BY created_at, event_id) AS next_page
-      FROM cleaned
     ), edges AS (
-      -- 保留会话退出边。总数覆盖所有边，结果只传回可视化需要的上限。
+      -- 每段连续同页访问只保留最后一行，下一页为 NULL 时归入退出边。
       SELECT source, COALESCE(next_page, ${ANALYTICS_PATH_EXIT_PAGE}) AS target, COUNT(*)::int AS value
-      FROM pairs GROUP BY 1, 2
+      FROM pairs WHERE next_page IS DISTINCT FROM source GROUP BY 1, 2
     )
     SELECT source, target, value, ${requiresFullGraph ? sql`0` : sql`sum(value) OVER ()`} AS total
     FROM edges
