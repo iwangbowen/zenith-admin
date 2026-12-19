@@ -228,76 +228,9 @@
   color: var(--semi-color-text-2);
 }
 
-/* ─── 网格视图 ───────────────────────────────────────────────────────────── */
+/* ─── 网格视图（布局与卡片外壳复用 components/file-views/file-views.css） ── */
 .drive-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 8px;
   padding: 4px 2px;
-}
-
-.drive-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 8px;
-  border: 1px solid transparent;
-  border-radius: var(--semi-border-radius-medium);
-  background: transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.drive-card:hover {
-  background: var(--semi-color-fill-0);
-  border-color: var(--semi-color-border);
-}
-
-.drive-card--selected {
-  background: var(--semi-color-primary-light-default);
-  border-color: var(--semi-color-primary);
-}
-
-.drive-card__hit {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  cursor: pointer;
-  z-index: 1;
-}
-
-.drive-card__hit:focus-visible {
-  outline: 2px solid var(--semi-color-primary);
-  outline-offset: -2px;
-}
-
-.drive-card__checkbox {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  z-index: 2;
-}
-
-.drive-card:hover .drive-card__checkbox,
-.drive-card--selected .drive-card__checkbox,
-.drive-card__checkbox:focus-within {
-  opacity: 1;
-}
-
-.drive-card__media {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 88px;
-  border-radius: var(--semi-border-radius-small);
-  overflow: hidden;
 }
 
 .drive-card__thumb {
@@ -315,14 +248,6 @@
   display: flex;
 }
 
-.drive-card__badges {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  display: flex;
-  gap: 4px;
-}
-
 .drive-card__badge {
   padding: 2px;
   border-radius: var(--semi-border-radius-small);
@@ -335,25 +260,6 @@
 }
 
 .drive-card__badge--lock {
-  color: var(--semi-color-text-2);
-}
-
-.drive-card__info {
-  padding-top: 6px;
-  text-align: center;
-}
-
-.drive-card__name {
-  font-size: 13px;
-  line-height: 18px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.drive-card__meta {
-  font-size: 12px;
-  line-height: 16px;
   color: var(--semi-color-text-2);
 }
 

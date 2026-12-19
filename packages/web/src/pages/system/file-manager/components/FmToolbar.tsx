@@ -3,9 +3,10 @@ import React from 'react';
 import { Breadcrumb, Button, Input, Popconfirm, Space, Tooltip } from '@douyinfe/semi-ui';
 import {
   Archive, ChevronLeft, ChevronRight, Copy, Download, Eye, EyeOff, FilePlus, FolderPlus, FolderUp,
-  LayoutGrid, List as ListIcon, PencilLine, RotateCcw, Scissors, Search, Star, Trash2, Upload as UploadIcon,
+  PencilLine, RotateCcw, Scissors, Search, Star, Trash2, Upload as UploadIcon,
 } from 'lucide-react';
 import type { ClipOp, ViewMode } from '../types';
+import { FileViewModeToggle } from '@/components/file-views';
 import { useHotkeyLabel } from '@/hooks/useHotkeyLabel';
 
 interface FmToolbarActionsProps {
@@ -127,22 +128,7 @@ export function FmToolbarActions({
           onClick={onToggleHidden}
         />
       </Tooltip>
-      <Button
-        size="small"
-        theme={viewMode === 'list' ? 'solid' : 'borderless'}
-        type={viewMode === 'list' ? 'primary' : 'tertiary'}
-        icon={<ListIcon size={13} />}
-        style={{ borderRadius: '4px 0 0 4px' }}
-        onClick={() => onViewModeChange('list')}
-      />
-      <Button
-        size="small"
-        theme={viewMode === 'grid' ? 'solid' : 'borderless'}
-        type={viewMode === 'grid' ? 'primary' : 'tertiary'}
-        icon={<LayoutGrid size={13} />}
-        style={{ borderRadius: '0 4px 4px 0' }}
-        onClick={() => onViewModeChange('grid')}
-      />
+      <FileViewModeToggle value={viewMode} onChange={onViewModeChange} />
       {previewToggle}
     </Space>
   );

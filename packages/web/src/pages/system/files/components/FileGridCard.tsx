@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Checkbox, Dropdown, Spin, Tooltip } from '@douyinfe/semi-ui';
+import { Dropdown, Spin } from '@douyinfe/semi-ui';
 import type { ManagedFile } from '@zenith/shared/platform';
 import { getFileTypeIcon, canPreviewFile } from '@/utils/file-utils';
 import { confirmAndDelete } from '@/components/list-page';
 import { CursorContextDropdown } from '@/components/CursorContextDropdown';
 import { formatBytes } from '@zenith/shared/core';
-import '../FilesPage.css';
+import { FileGridCardShell } from '@/components/file-views';
 
 export interface FileGridCardProps {
   file: ManagedFile;
@@ -31,56 +31,40 @@ export function FileGridCard({
   const ext = file.originalName.includes('.') ? file.originalName.split('.').pop()?.toUpperCase() : '';
   return (
     <>
-      <div
-        className={`files-grid-card${selected ? ' files-grid-card--selected' : ''}`}
+      <FileGridCardShell
+        selected={selected}
+        interactive={isPreviewable}
+        ariaLabel={isPreviewable ? `预览 ${file.originalName}` : file.originalName}
+        title={file.originalName}
+        meta={formatBytes(file.size)}
+        onActivate={(e) => {
+          if (canSelect && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+            onSelect(file.id, !selected);
+            return;
+          }
+          if (isPreviewable) onPreview(file);
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           setCtxPos({ x: e.clientX, y: e.clientY });
         }}
-      >
-        <button
-          type="button"
-          className="files-grid-card__preview-btn"
-          aria-label={isPreviewable ? `预览 ${file.originalName}` : file.originalName}
-          style={{ cursor: isPreviewable ? 'pointer' : 'default' }}
-          onClick={(e) => {
-            if (canSelect && (e.ctrlKey || e.metaKey || e.shiftKey)) {
-              onSelect(file.id, !selected);
-              return;
-            }
-            if (isPreviewable) onPreview(file);
-          }}
-        />
-        {canSelect && (
-          <div className="files-grid-card__checkbox">
-            <Checkbox
-              checked={selected}
-              onChange={() => onSelect(file.id, !selected)}
-            />
-          </div>
+        selection={canSelect ? {
+          checked: selected,
+          onChange: (checked) => onSelect(file.id, checked),
+          ariaLabel: `选择 ${file.originalName}`,
+        } : null}
+        media={(
+          <span className="file-grid-card__icon">
+            {getFileTypeIcon(file.mimeType, 34, file.originalName)}
+          </span>
         )}
-        <div className="files-grid-card__media-wrap">
-          <div className="files-grid-card__media">
-            <span className="files-grid-card__icon">
-              {getFileTypeIcon(file.mimeType, 34, file.originalName)}
-            </span>
-            {ext && <span className="files-grid-card__type-badge">{ext}</span>}
-            {previewLoading && (
-              <div className="files-grid-card__media-overlay">
-                <Spin />
-              </div>
-            )}
+        mediaBadge={ext || null}
+        mediaOverlay={previewLoading ? (
+          <div className="file-grid-card__media-overlay">
+            <Spin />
           </div>
-        </div>
-        <div className="files-grid-card__info">
-          <Tooltip content={file.originalName} position="top">
-            <div className="files-grid-card__name">{file.originalName}</div>
-          </Tooltip>
-          <div className="files-grid-card__meta">
-            <span>{formatBytes(file.size)}</span>
-          </div>
-        </div>
-      </div>
+        ) : null}
+      />
       {ctxPos && (
         <CursorContextDropdown
           point={ctxPos}
@@ -99,13 +83,15 @@ export function FileGridCard({
                     type="danger"
                     onClick={() => {
                       confirmAndDelete({
-                        title: '确认删除此文件？',
-                        content: '删除文件记录后，将同步尝试删除实际存储对象。',
+                        title: '确定删除该文件？',
+                        content: '删除文件记录后，将同步尝试删除实际存储对象',
                         run: () => Promise.resolve(onDelete(file)),
                         successMessage: null,
                       });
                     }}
-                  >删除</Dropdown.Item>
+                  >
+                    删除
+                  </Dropdown.Item>
                 </>
               )}
             </Dropdown.Menu>

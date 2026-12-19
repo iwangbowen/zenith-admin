@@ -15,7 +15,7 @@ import {
   Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
-import { Folder, ChevronLeft, ChevronRight, LayoutGrid, List as ListIcon, MoreHorizontal } from 'lucide-react';
+import { Folder, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import type { FileStorageConfig, FileVisibility, FolderEntry, ManagedFile, StorageBrowseFile, StorageBrowseMode } from '@zenith/shared/platform';
 import { FILE_VISIBILITY_OPTIONS, STORAGE_BROWSE_MODE_OPTIONS, fileContract } from '@zenith/shared/platform';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -44,6 +44,7 @@ import {
   useStorageBrowse,
 } from '@/hooks/queries/file-storage-configs';
 import { FileGridCard } from '../files/components/FileGridCard';
+import { FileViewModeToggle } from '@/components/file-views';
 import './StorageFileBrowser.css';
 
 const { Text } = Typography;
@@ -501,28 +502,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                 disabled={loading}
               />
             )}
-            <Space spacing={0}>
-              <Button
-                size="small"
-                theme={viewMode === 'list' ? 'solid' : 'light'}
-                type={viewMode === 'list' ? 'primary' : 'tertiary'}
-                icon={<ListIcon size={14} />}
-                aria-label="列表视图"
-                title="列表视图"
-                style={{ borderRadius: '4px 0 0 4px' }}
-                onClick={() => setViewMode('list')}
-              />
-              <Button
-                size="small"
-                theme={viewMode === 'grid' ? 'solid' : 'light'}
-                type={viewMode === 'grid' ? 'primary' : 'tertiary'}
-                icon={<LayoutGrid size={14} />}
-                aria-label="网格视图"
-                title="网格视图"
-                style={{ borderRadius: '0 4px 4px 0' }}
-                onClick={() => setViewMode('grid')}
-              />
-            </Space>
+            <FileViewModeToggle value={viewMode} onChange={setViewMode} />
           </div>
         </div>
 
@@ -589,7 +569,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                 {registeredFiles.length > 0 && (
                   <div className="storage-browser__grid-section">
                     <div className="storage-browser__grid-section-label">已收录文件</div>
-                    <div className="storage-browser__file-grid">
+                    <div className="file-grid storage-browser__file-grid">
                       {registeredFiles.map((file) => (
                         <FileGridCard
                           key={file.id}
@@ -613,7 +593,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                 {unregisteredFiles.length > 0 && (
                   <div className="storage-browser__grid-section">
                     <div className="storage-browser__grid-section-label">未收录文件</div>
-                    <div className="storage-browser__file-grid">
+                    <div className="file-grid storage-browser__file-grid">
                       {unregisteredFiles.map((entry) => (
                         <StorageObjectCard
                           key={entry.key}

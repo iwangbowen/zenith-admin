@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FileDetailModal } from '@/components/FileDetailModal';
 import { UploadQueuePanel, type UploadQueueItem } from '@/components/UploadQueuePanel';
 import { Button, Checkbox, Dropdown, List, Pagination, Space, SplitButtonGroup, Tabs, TabPane, Toast, Typography } from '@douyinfe/semi-ui';
-import { ChevronDown, Plus, FolderDown, LayoutGrid, List as ListIcon, RefreshCw, X } from 'lucide-react';
+import { ChevronDown, Plus, FolderDown, RefreshCw, X } from 'lucide-react';
 import type { FileUploadDuplicatePolicy, ManagedFile } from '@zenith/shared/platform';
 import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS, fileContract } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
@@ -16,6 +16,7 @@ import { buildManagedFileActions } from '@/utils/managed-file-actions';
 import { chunkedUpload, CHUNKED_UPLOAD_CANCELLED } from '@/utils/chunked-upload';
 import { FilePreviewLayer } from '@/components/FilePreviewLayer';
 import { FilePreviewModeToggle, FilePreviewSplit } from '@/components/FilePreviewSplit';
+import { FileViewModeToggle } from '@/components/file-views';
 import { useFilePreview, type PreviewableFile } from '@/hooks/useFilePreview';
 import { useFilePreviewWorkspace } from '@/hooks/useFilePreviewWorkspace';
 import FileStatsPanel from './FileStatsPanel';
@@ -573,24 +574,9 @@ export default function FilesPage() {
               onChange={previewWorkspace.changeMode}
             />
           )}
-          {canEditPreference('filesViewMode') && <Space spacing={0}>
-            <Button
-              size="small"
-              theme={viewMode === 'list' ? 'solid' : 'light'}
-              type={viewMode === 'list' ? 'primary' : 'tertiary'}
-              icon={<ListIcon size={14} />}
-              style={{ borderRadius: '4px 0 0 4px' }}
-              onClick={() => toggleViewMode('list')}
-            />
-            <Button
-              size="small"
-              theme={viewMode === 'grid' ? 'solid' : 'light'}
-              type={viewMode === 'grid' ? 'primary' : 'tertiary'}
-              icon={<LayoutGrid size={14} />}
-              style={{ borderRadius: '0 4px 4px 0' }}
-              onClick={() => toggleViewMode('grid')}
-            />
-          </Space>}
+          {canEditPreference('filesViewMode') && (
+            <FileViewModeToggle value={viewMode} onChange={toggleViewMode} />
+          )}
         </Space>
       </div>
 

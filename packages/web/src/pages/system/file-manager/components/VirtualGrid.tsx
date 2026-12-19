@@ -1,12 +1,12 @@
 /**
  * 网格视图：自实现的按行虚拟滚动（行高固定，ResizeObserver 自适应列数）。
- * 卡片高度 VG_CARD_H 必须与 CSS `.fm-grid-card` 的 height 保持一致。
+ * 卡片高度 VG_CARD_H 与公共 `.file-grid-card` 的 height 保持一致。
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Tooltip } from '@douyinfe/semi-ui';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { getFileIcon, getFolderIcon } from '@/utils/fileIcons';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { FileGridCardShell } from '@/components/file-views';
 import type { FsEntry } from '../types';
 import { formatBytes } from '@zenith/shared/core';
 
@@ -23,28 +23,27 @@ function FsGridCard({ entry, selected, cut, onSelect, onOpen, onContextMenu }: R
   const isDir = entry.type === 'dir';
   const iconId = isDir ? getFolderIcon(entry.name, false) : getFileIcon(entry.name);
   return (
-    <button
-      type="button"
-      className={`fm-grid-card${selected ? ' fm-grid-card--selected' : ''}${cut ? ' fm-row--cut' : ''}`}
-      onClick={onSelect}
+    <FileGridCardShell
+      selected={selected}
+      muted={cut}
+      ariaLabel={entry.name}
+      title={entry.name}
+      meta={isDir ? EMPTY_PLACEHOLDER : formatBytes(entry.size)}
+      onActivate={onSelect}
       onDoubleClick={onOpen}
-      onContextMenu={onContextMenu}
-      aria-pressed={selected}
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
-    >
-      <div className="fm-grid-card__icon">
-        <FileTypeIcon icon={iconId} size={36} />
-      </div>
-      <Tooltip content={entry.name} position="bottom">
-        <div className="fm-grid-card__name">{entry.name}</div>
-      </Tooltip>
-      <div className="fm-grid-card__meta">{isDir ? EMPTY_PLACEHOLDER : formatBytes(entry.size)}</div>
-    </button>
+      onContextMenu={onContextMenu}
+      media={(
+        <span className="file-grid-card__icon">
+          <FileTypeIcon icon={iconId} size={34} />
+        </span>
+      )}
+    />
   );
 }
 
 const VG_CARD_MIN_W = 104; // 每卡最小宽（px）
-const VG_CARD_H = 96;     // 每卡固定高度（必须与 CSS .fm-grid-card height 一致）
+const VG_CARD_H = 112;     // 每卡固定高度（必须与公共 .file-grid-card height 一致）
 const VG_GAP = 6;          // 横纵间距
 const VG_PAD = 8;          // 容器内边距
 const VG_OVERSCAN = 2;     // 上下额外渲染行数
@@ -106,7 +105,7 @@ export default function VirtualGrid({ entries, selectedPaths, cutPaths, onSelect
           return (
             <div
               key={rowIdx}
-              style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: VG_GAP, marginBottom: VG_GAP }}
+              style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: VG_GAP, marginBottom: VG_GAP, justifyItems: 'center' }}
             >
               {Array.from({ length: cols }, (_, ci) => {
                 const idx = rowIdx * cols + ci;

@@ -39,6 +39,8 @@
   align-items: stretch;
   width: 100%;
   max-width: 104px;
+  height: 112px;
+  box-sizing: border-box;
   padding: 4px;
   border: 1px solid transparent;
   border-radius: var(--semi-border-radius-medium);
@@ -110,14 +112,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 11px;
   font-weight: 500;
+  line-height: 18px;
   color: var(--semi-color-text-0);
 }
 
 .storage-browser__object-card-meta {
   font-size: 11px;
+  line-height: 16px;
   color: var(--semi-color-text-2);
 }
 
@@ -197,12 +201,8 @@
   flex-shrink: 0;
 }
 
-/* ── Grid view: file cards (CSS auto-fill, container-relative) ─ */
+/* ── Grid view: file cards（网格布局复用 components/file-views 的 .file-grid） ─ */
 .storage-browser__file-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 6px 8px;
-  justify-items: center;
   width: 100%;
 }
 

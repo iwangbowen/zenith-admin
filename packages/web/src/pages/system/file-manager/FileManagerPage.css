@@ -223,8 +223,7 @@
 }
 
 /* ── 剪切中的条目（半透明提示） ── */
-.fm-row--cut,
-.fm-grid-card.fm-row--cut {
+.fm-row--cut {
   opacity: 0.45;
 }
 
@@ -245,67 +244,6 @@
   pointer-events: none;
 }
 
-/* ── 网格视图 ── */
-.fm-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
-  padding: 12px;
-}
-
-.fm-grid-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  padding: 6px 4px;
-  border-radius: var(--semi-border-radius-medium);
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.15s;
-  position: relative;
-  border: 2px solid transparent;
-  /* 作为 <button> 渲染时重置浏览器默认样式（保持与原 div 外观一致） */
-  appearance: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  width: 100%;
-  /* 固定高度：与 VirtualGrid.tsx 中 VG_CARD_H 必须保持一致 */
-  height: 96px;
-  overflow: hidden;
-}
-
-.fm-grid-card:hover {
-  background: var(--semi-color-fill-0);
-}
-
-.fm-grid-card--selected {
-  border-color: var(--semi-color-primary);
-  background: var(--semi-color-primary-light-default);
-}
-
-.fm-grid-card__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.fm-grid-card__name {
-  font-size: 12px;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  width: 100%;
-  color: var(--semi-color-text-0);
-}
-
-.fm-grid-card__meta {
-  font-size: 11px;
-  color: var(--semi-color-text-2);
-}
+/* 网格视图布局与卡片样式由 VirtualGrid 使用公共 components/file-views 提供 */
 
 /* 上传进度由共享 UploadQueuePanel 承载（见 components/UploadQueuePanel.css） */

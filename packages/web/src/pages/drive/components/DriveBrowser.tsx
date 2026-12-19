@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Breadcrumb, Button, Dropdown, Empty, Form, Progress, Space, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { ChevronDown, Copy, Download, FolderPlus, LayoutGrid, List as ListIcon, Lock, MoveRight, Star, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, Copy, Download, FolderPlus, Lock, MoveRight, Star, Trash2, Upload } from 'lucide-react';
 import { formatBytes } from '@zenith/shared/core';
 import { DRIVE_NODE_SORT_FIELD_OPTIONS, DRIVE_ROLE_LABELS, type DriveNode, type DriveNodeListResult, type DriveNodeSortField } from '@zenith/shared/drive';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -16,6 +16,7 @@ import { createOperationColumn, type ResponsiveTableAction } from '@/components/
 import { useFilePreview } from '@/hooks/useFilePreview';
 import { useFilePreviewWorkspace } from '@/hooks/useFilePreviewWorkspace';
 import { FilePreviewModeToggle, FilePreviewSplit } from '@/components/FilePreviewSplit';
+import { FileViewModeToggle } from '@/components/file-views';
 import { useAuth } from '@/hooks/useAuth';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useEventCallback } from '@/hooks/useEventCallback';
@@ -353,10 +354,7 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
               {DRIVE_NODE_SORT_FIELD_OPTIONS.find((o) => o.value === submittedParams.sortBy)?.label}
             </Button>
           </Dropdown>
-          <Tooltip content={viewMode === 'list' ? '网格视图' : '列表视图'}>
-            <Button theme="borderless" type="tertiary" icon={viewMode === 'list' ? <LayoutGrid size={16} /> : <ListIcon size={16} />}
-              aria-label={viewMode === 'list' ? '切换到网格视图' : '切换到列表视图'} onClick={() => toggleView(viewMode === 'list' ? 'grid' : 'list')} />
-          </Tooltip>
+          <FileViewModeToggle value={viewMode} onChange={toggleView} />
           {previewWorkspace.canEditMode && (
             <FilePreviewModeToggle value={previewWorkspace.mode} onChange={previewWorkspace.changeMode} />
           )}
@@ -383,7 +381,7 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
             {list.length === 0 ? (
               <Empty description={submittedParams.keyword ? '没有匹配的项目' : (canUpload ? '空文件夹，拖拽文件到此处即可上传' : '空文件夹')} style={{ padding: 48 }} />
             ) : (
-              <div className="drive-grid">
+              <div className="file-grid drive-grid">
                 {list.map((node) => (
                   <DriveNodeCard key={node.id} node={node} selected={selectedIds.includes(node.id)}
                     onSelect={(id, checked) => setSelectedIds((prev) => (checked ? [...prev, id] : prev.filter((x) => x !== id)))}
