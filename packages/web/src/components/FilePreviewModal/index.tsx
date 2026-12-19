@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Modal, Spin, Toast, AudioPlayer, VideoPlayer, Typography } from '@douyinfe/semi-ui';
+import { Button, Modal, Spin, Toast, AudioPlayer, VideoPlayer, Typography } from '@douyinfe/semi-ui';
 import { X } from 'lucide-react';
 import { fileContract } from '@zenith/shared/platform';
 import { contractKey } from '@/lib/contract-query';
@@ -32,8 +32,8 @@ interface FilePreviewModalProps {
   onClose: () => void;
   /** 遇到不支持预览的格式时触发，不传则组件内部静默关闭 */
   onFallback?: (fileUrl: string, fileName: string, mimeType: string) => void;
-  /** 展示壳：PC 居中弹窗；移动端可使用全屏预览 */
-  presentation?: 'modal' | 'fullscreen';
+  /** 展示壳：PC 居中弹窗、移动端全屏预览，或与页面并列的侧边栏预览窗格 */
+  presentation?: 'modal' | 'fullscreen' | 'sidebar';
   style?: CSSProperties;
 }
 
@@ -92,6 +92,40 @@ function PreviewModalShell({ title, onCancel, fullscreen, onToggleFullscreen, pr
         {children}
       </Suspense>
     </AppModal>
+  );
+}
+
+/** 侧边栏预览外壳：标题栏与页面并列，不遮挡主内容（非 PDF 预览使用；PDF 自带标题栏） */
+function PreviewSidebarShell({ title, onClose, children }: Readonly<{
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}>) {
+  return (
+    <div className="file-preview-sidebar">
+      <div className="file-preview-sidebar__header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>{title}</div>
+        <Button
+          theme="borderless"
+          size="small"
+          icon={<X size={14} />}
+          style={{ flexShrink: 0, color: 'var(--semi-color-text-2)' }}
+          onClick={onClose}
+          aria-label="关闭预览"
+        />
+      </div>
+      <div className="file-preview-sidebar__body">
+        <Suspense
+          fallback={
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+              <Spin size="large" />
+            </div>
+          }
+        >
+          {children}
+        </Suspense>
+      </div>
+    </div>
   );
 }
 
@@ -202,11 +236,12 @@ export default function FilePreviewModal({
   const handleClose = () => {
     onClose();
   };
+  const isSidebar = presentation === 'sidebar';
 
   /**
-   * 预览弹窗标题：文件类型图标 + 文件名。
-   * 由 AppModal 的 title prop 承载，统一在弹窗顶部展示。
-   * PDF 除外（PDFPreviewPanel 有自己的完整标题栏，不使用 AppModal）。
+   * 预览标题：文件类型图标 + 文件名。
+   * 由 AppModal 的 title prop 或侧边栏标题栏承载，统一在顶部展示。
+   * PDF 除外（PDFPreviewPanel 有自己的完整标题栏，不使用外壳）。
    */
   const previewTitle: ReactNode = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -220,9 +255,39 @@ export default function FilePreviewModal({
     </div>
   );
 
+  const renderSidebarShell = (content: ReactNode) => (
+    <PreviewSidebarShell title={previewTitle} onClose={handleClose}>
+      {content}
+    </PreviewSidebarShell>
+  );
+
+  const renderPreviewShell = (content: ReactNode, width: string, viewportHeight: string) => {
+    if (isSidebar) return renderSidebarShell(content);
+    return (
+      <PreviewModalShell
+        title={previewTitle}
+        onCancel={handleClose}
+        fullscreen={fullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        presentation={presentation === 'fullscreen' ? 'fullscreen' : 'modal'}
+        width={width}
+        viewportHeight={viewportHeight}
+      >
+        {content}
+      </PreviewModalShell>
+    );
+  };
+
   if (!visible) return null;
 
   if (previewQuery.isLoading) {
+    if (isSidebar) {
+      return renderSidebarShell(
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+          <Spin size="large" tip="加载中..." />
+        </div>,
+      );
+    }
     return (
       <AppModal
         visible
@@ -241,6 +306,23 @@ export default function FilePreviewModal({
   }
 
   if (previewData?.kind === 'pdf') {
+    if (isSidebar) {
+      return (
+        <Suspense
+          fallback={
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+              <Spin size="large" />
+            </div>
+          }
+        >
+          <PDFPreviewPanel
+            file={previewData.file}
+            onClose={handleClose}
+            style={{ width: '100%', height: '100%', borderLeft: 'none' }}
+          />
+        </Suspense>
+      );
+    }
     return (
       <Modal
         visible
@@ -276,52 +358,58 @@ export default function FilePreviewModal({
   if (previewData?.kind === 'spreadsheet' || previewData?.kind === 'word' || previewData?.kind === 'presentation' || previewData?.kind === 'ofd' || previewData?.kind === 'email' || previewData?.kind === 'mindmap' || previewData?.kind === 'drawing' || previewData?.kind === 'dataAsset' || previewData?.kind === 'geo' || previewData?.kind === 'archive') {
     const isPresentation = previewData.kind === 'presentation';
     const isWide = previewData.kind === 'spreadsheet' || previewData.kind === 'archive' || previewData.kind === 'email' || previewData.kind === 'mindmap' || previewData.kind === 'drawing' || previewData.kind === 'dataAsset' || previewData.kind === 'geo' || isPresentation;
-    return (
-      <PreviewModalShell title={previewTitle} onCancel={handleClose} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} presentation={presentation}
-        width={isWide ? 'min(1200px, 94vw)' : 'min(960px, 92vw)'} viewportHeight="90vh">
-        <FileViewerPreviewPanel file={previewData.file} style={{ flex: 1 }} />
-      </PreviewModalShell>
+    return renderPreviewShell(
+      <FileViewerPreviewPanel file={previewData.file} style={{ flex: 1 }} />,
+      isWide ? 'min(1200px, 94vw)' : 'min(960px, 92vw)',
+      '90vh',
     );
   }
 
   if (previewData?.kind === 'markdown') {
     const isRawText = previewData.text.startsWith('\u0000PLAINTEXT\u0000');
     const displayContent = isRawText ? previewData.text.slice('\u0000PLAINTEXT\u0000'.length) : previewData.text;
-    return (
-      <PreviewModalShell title={previewTitle} onCancel={handleClose} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} presentation={presentation}
-        width="min(900px, 92vw)" viewportHeight="90vh">
-        <MarkdownPreviewPanel
-          content={displayContent}
-          rawText={isRawText}
-          style={{ flex: 1, minHeight: 0 }}
-        />
-      </PreviewModalShell>
+    return renderPreviewShell(
+      <MarkdownPreviewPanel
+        content={displayContent}
+        rawText={isRawText}
+        style={{ flex: 1, minHeight: 0 }}
+      />,
+      'min(900px, 92vw)',
+      '90vh',
     );
   }
 
   if (previewData?.kind === 'json') {
-    return (
-      <PreviewModalShell title={previewTitle} onCancel={handleClose} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} presentation={presentation}
-        width="min(900px, 92vw)" viewportHeight="88vh">
-        <JsonPreviewPanel content={previewData.text} style={{ flex: 1, minHeight: 0 }} />
-      </PreviewModalShell>
+    return renderPreviewShell(
+      <JsonPreviewPanel content={previewData.text} style={{ flex: 1, minHeight: 0 }} />,
+      'min(900px, 92vw)',
+      '88vh',
     );
   }
 
   if (previewData?.kind === 'code' || previewData?.kind === 'plainText') {
-    return (
-      <PreviewModalShell title={previewTitle} onCancel={handleClose} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} presentation={presentation}
-        width="min(1100px, 92vw)" viewportHeight="90vh">
-        <MonacoPreviewPanel
-          content={previewData.text}
-          fileName={fileName}
-          style={{ flex: 1, minHeight: 0 }}
-        />
-      </PreviewModalShell>
+    return renderPreviewShell(
+      <MonacoPreviewPanel
+        content={previewData.text}
+        fileName={fileName}
+        style={{ flex: 1, minHeight: 0 }}
+      />,
+      'min(1100px, 92vw)',
+      '90vh',
     );
   }
 
   if (previewData?.kind === 'svg') {
+    const svgContent = (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, flex: 1, minHeight: 0, overflow: 'auto' }}>
+        <img
+          src={previewData.url}
+          alt={fileName}
+          style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+        />
+      </div>
+    );
+    if (isSidebar) return renderSidebarShell(svgContent);
     return (
       <AppModal
         visible

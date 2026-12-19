@@ -227,6 +227,24 @@ export function PrefsGeneralSection({
       </PreferenceControl>
       )}
 
+      {/* ── 文件预览方式 ── */}
+      {matchesPref(['文件预览', '预览方式', '侧边栏', '弹窗', '文件'], 'filesPreviewMode') && (
+      <PreferenceControl path="filesPreviewMode">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>{preferenceDefinitionMap.filesPreviewMode.label}</span>
+        <RadioGroup
+          type="button"
+          value={preferences.filesPreviewMode ?? 'sidebar'}
+          onChange={(e) => setPreferences({ filesPreviewMode: e.target.value as UserPreferences['filesPreviewMode'] })}
+        >
+          {preferenceDefinitionMap.filesPreviewMode.options?.map((option) => (
+            <Radio key={option.value} value={option.value}>{option.label}</Radio>
+          ))}
+        </RadioGroup>
+      </div>
+      </PreferenceControl>
+      )}
+
       {/* ── 锁屏 ── */}
       {matchesPref(['锁屏', '屏幕锁', '密码', '锁定'], 'enableLockScreen') && (
       <PreferenceControl path="enableLockScreen">

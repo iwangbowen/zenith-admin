@@ -72,6 +72,7 @@ export const preferenceValuesSchema = z.strictObject({
   showFavorites: z.boolean().default(false),
   dynamicTitle: z.boolean().default(true),
   filesViewMode: z.enum(C.FILES_VIEW_MODES).default('list'),
+  filesPreviewMode: z.enum(C.FILES_PREVIEW_MODES).default('sidebar'),
   sidebarStickyScroll: z.boolean().default(true),
   showTableColumnSettings: z.boolean().default(true),
   tableBordered: z.boolean().default(true),

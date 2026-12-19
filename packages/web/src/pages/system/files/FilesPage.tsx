@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileDetailModal } from '@/components/FileDetailModal';
 import { UploadQueuePanel, type UploadQueueItem } from '@/components/UploadQueuePanel';
-import { Button, Checkbox, Dropdown, List, Pagination, Space, SplitButtonGroup, Tabs, TabPane, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Dropdown, List, Pagination, Radio, RadioGroup, Space, SplitButtonGroup, Tabs, TabPane, Toast, Typography } from '@douyinfe/semi-ui';
 import { ChevronDown, Plus, FolderDown, LayoutGrid, List as ListIcon, RefreshCw, X } from 'lucide-react';
 import type { FileUploadDuplicatePolicy, ManagedFile } from '@zenith/shared/platform';
 import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS, fileContract } from '@zenith/shared/platform';
@@ -11,11 +11,13 @@ import { enumValueOf } from '@zenith/shared/core';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatDateTimeRangeForApi } from '@/utils/date';
 import { downloadBlob } from '@/utils/download';
-import { fetchManagedFileBlob, getFileFullUrl, canPreviewFile } from '@/utils/file-utils';
+import { fetchManagedFileBlob, getFileFullUrl, canPreviewFile, resolveFileMimeType, isGalleryImageFile } from '@/utils/file-utils';
 import { buildManagedFileActions } from '@/utils/managed-file-actions';
 import { chunkedUpload, CHUNKED_UPLOAD_CANCELLED } from '@/utils/chunked-upload';
 import { FilePreviewLayer } from '@/components/FilePreviewLayer';
-import { useFilePreview } from '@/hooks/useFilePreview';
+import FilePreviewModal from '@/components/FilePreviewModal';
+import { MasterDetailLayout } from '@/components/MasterDetailLayout';
+import { useFilePreview, type PreviewableFile } from '@/hooks/useFilePreview';
 import FileStatsPanel from './FileStatsPanel';
 import { FileGridCard } from './components/FileGridCard';
 import { FileNameCell } from '@/components/FileNameCell';
@@ -179,8 +181,10 @@ export default function FilesPage() {
   const [batchDownloadLoading, setBatchDownloadLoading] = useState(false);
   const [detailFile, setDetailFile] = useState<ManagedFile | null>(null);
   const [imageResolution, setImageResolution] = useState<{ width: number; height: number } | null>(null);
+  const [sidebarPreviewFile, setSidebarPreviewFile] = useState<{ id: string; url: string; name: string; mimeType: string } | null>(null);
 
   const viewMode = preferences.filesViewMode ?? 'list';
+  const previewMode = preferences.filesPreviewMode ?? 'sidebar';
   const defaultConfigQuery = useDefaultFileStorageConfig();
   const defaultConfig = defaultConfigQuery.data ?? null;
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -242,6 +246,39 @@ export default function FilesPage() {
     setPageSize(newPageSize);
     void queryClient.invalidateQueries({ queryKey: fileKeys.lists });
   };
+
+  /** 侧边栏模式仅接管原本走 FilePreviewModal 的非媒体文件；图片/音频/视频与外部打开保持原逻辑 */
+  const handleFilePreview = async (file: PreviewableFile) => {
+    if (previewMode === 'sidebar') {
+      const resolvedMime = resolveFileMimeType(file.mimeType, file.originalName);
+      const sidebarPreviewable = !!resolvedMime
+        && canPreviewFile(file.mimeType, file.originalName)
+        && !isGalleryImageFile(file.mimeType, file.originalName)
+        && !resolvedMime.startsWith('audio/')
+        && !resolvedMime.startsWith('video/');
+      if (sidebarPreviewable) {
+        setSidebarPreviewFile({
+          id: file.id,
+          url: file.url,
+          name: file.originalName,
+          mimeType: resolvedMime,
+        });
+        return;
+      }
+    }
+    await preview.handlePreview(file);
+  };
+
+  const handlePreviewModeChange = (mode: 'sidebar' | 'modal') => {
+    if (!canEditPreference('filesPreviewMode')) return;
+    setPreferences({ filesPreviewMode: mode });
+    if (mode === 'modal') setSidebarPreviewFile(null);
+    else preview.closeFilePreview();
+  };
+
+  useEffect(() => {
+    if (previewMode !== 'sidebar') setSidebarPreviewFile(null);
+  }, [previewMode]);
 
   const handleGridSelect = (id: string, checked: boolean) => {
     setSelectedRowKeys((prev) =>
@@ -405,7 +442,7 @@ export default function FilesPage() {
         // 与操作列“预览”一致：仅可预览类型渲染为可点击
         const previewable = canPreviewFile(record.mimeType, name);
         return (
-          <FileNameCell name={name} mimeType={record.mimeType} onClick={previewable ? () => void preview.handlePreview(record) : undefined} />
+          <FileNameCell name={name} mimeType={record.mimeType} onClick={previewable ? () => void handleFilePreview(record) : undefined} />
         );
       },
     },
@@ -444,7 +481,7 @@ export default function FilesPage() {
       width: 180,
       desktopInlineKeys: ['preview', 'download'],
       actions: (record) => buildManagedFileActions(record, {
-        preview,
+        preview: { ...preview, handlePreview: handleFilePreview },
         onDetail: (file) => { void handleOpenDetail(file); },
         onCopyUrl: handleCopyUrl,
         onDelete: handleDelete,
@@ -453,10 +490,37 @@ export default function FilesPage() {
     }),
   ];
 
+  const sidebarPreviewVisible = previewMode === 'sidebar' && !!sidebarPreviewFile;
+  const sidebarPreviewPane = sidebarPreviewFile ? (
+    <div className="files-preview-pane">
+      <FilePreviewModal
+        key={sidebarPreviewFile.id}
+        fileUrl={sidebarPreviewFile.url}
+        fileName={sidebarPreviewFile.name}
+        mimeType={sidebarPreviewFile.mimeType}
+        visible
+        onClose={() => setSidebarPreviewFile(null)}
+        presentation="sidebar"
+      />
+    </div>
+  ) : null;
+
   return (
-    <div className="page-container page-tabs-page">
-      <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
-        <TabPane tab="文件列表" itemKey="list">
+    <div className="page-container page-tabs-page page-container--stretch">
+      <Tabs
+        collapsible="auto"
+        type="line"
+        activeKey={activeTab}
+        onChange={(k) => setActiveTab(k as typeof activeTab)}
+        className="tabs-fill-height"
+        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+        contentStyle={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
+      >
+        <TabPane tab="文件列表" itemKey="list" style={{ height: '100%' }}>
+      <MasterDetailLayout
+        master={sidebarPreviewPane}
+        detail={(
+          <div className="files-list-pane">
       <ListSearchToolbar
         keyword={(
           <KeywordInput
@@ -534,24 +598,38 @@ export default function FilesPage() {
             <Text type="danger">未配置默认文件服务，请先前往"文件配置"设置。</Text>
           )}
         </Space>
-        {canEditPreference('filesViewMode') && <Space spacing={0}>
-          <Button
-            size="small"
-            theme={viewMode === 'list' ? 'solid' : 'light'}
-            type={viewMode === 'list' ? 'primary' : 'tertiary'}
-            icon={<ListIcon size={14} />}
-            style={{ borderRadius: '4px 0 0 4px' }}
-            onClick={() => toggleViewMode('list')}
-          />
-          <Button
-            size="small"
-            theme={viewMode === 'grid' ? 'solid' : 'light'}
-            type={viewMode === 'grid' ? 'primary' : 'tertiary'}
-            icon={<LayoutGrid size={14} />}
-            style={{ borderRadius: '0 4px 4px 0' }}
-            onClick={() => toggleViewMode('grid')}
-          />
-        </Space>}
+        <Space wrap>
+          {canEditPreference('filesPreviewMode') && (
+            <RadioGroup
+              type="button"
+              buttonSize="small"
+              aria-label="文件预览方式"
+              value={previewMode}
+              onChange={(e) => handlePreviewModeChange(e.target.value as 'sidebar' | 'modal')}
+            >
+              <Radio value="sidebar">侧边栏预览</Radio>
+              <Radio value="modal">弹窗预览</Radio>
+            </RadioGroup>
+          )}
+          {canEditPreference('filesViewMode') && <Space spacing={0}>
+            <Button
+              size="small"
+              theme={viewMode === 'list' ? 'solid' : 'light'}
+              type={viewMode === 'list' ? 'primary' : 'tertiary'}
+              icon={<ListIcon size={14} />}
+              style={{ borderRadius: '4px 0 0 4px' }}
+              onClick={() => toggleViewMode('list')}
+            />
+            <Button
+              size="small"
+              theme={viewMode === 'grid' ? 'solid' : 'light'}
+              type={viewMode === 'grid' ? 'primary' : 'tertiary'}
+              icon={<LayoutGrid size={14} />}
+              style={{ borderRadius: '0 4px 4px 0' }}
+              onClick={() => toggleViewMode('grid')}
+            />
+          </Space>}
+        </Space>
       </div>
 
       {resumeCandidates.length > 0 && (
@@ -653,7 +731,7 @@ export default function FilesPage() {
                   selected={selectedRowKeys.includes(file.id)}
                   canSelect={hasPermission('system:file:delete')}
                   onSelect={handleGridSelect}
-                  onPreview={preview.handlePreview}
+                  onPreview={handleFilePreview}
                   onDownload={preview.handleDownload}
                   onDelete={handleDelete}
                   onDetail={handleOpenDetail}
@@ -680,8 +758,23 @@ export default function FilesPage() {
           )}
         </>
       )}
+          </div>
+        )}
+        side="right"
+        sideSwitchable={false}
+        collapsible={false}
+        collapsed={!sidebarPreviewVisible}
+        showDetail={!sidebarPreviewVisible}
+        onMasterBack={() => setSidebarPreviewFile(null)}
+        masterBackLabel="返回文件列表"
+        defaultSize={520}
+        minSize={420}
+        maxSize={960}
+        persistKey="files-preview"
+        style={{ height: '100%' }}
+      />
         </TabPane>
-        <TabPane tab="统计分析" itemKey="stats">
+        <TabPane tab="统计分析" itemKey="stats" style={{ height: '100%', overflow: 'auto', paddingBottom: 12 }}>
           <FileStatsPanel />
         </TabPane>
       </Tabs>

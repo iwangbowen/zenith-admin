@@ -152,6 +152,7 @@ export const NOTIFICATION_SOUND_STYLE_OPTIONS = NOTIFICATION_SOUND_STYLES.map((v
 export const DEFAULT_NOTIFICATION_SOUND_STYLE: NotificationSoundStyle = 'chime';
 export const DEFAULT_THEME_COLOR = 'blue';
 export const FILES_VIEW_MODES = ['list', 'grid'] as const;
+export const FILES_PREVIEW_MODES = ['sidebar', 'modal'] as const;
 export const CONTENT_WIDTHS = ['fluid', 'fixed'] as const;
 export const OPEN_TAB_BEHAVIORS = ['append', 'insert-next'] as const;
 export const TAB_DOUBLE_CLICK_ACTIONS = ['refresh', 'close', 'none'] as const;
