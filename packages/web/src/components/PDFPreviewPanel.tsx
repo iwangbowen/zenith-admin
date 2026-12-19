@@ -220,7 +220,11 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
             zoom: { defaultZoomLevel: ZoomMode.FitWidth },
             // 电子签章通常是 /FT /Sig 表单的外观流，必须由 PDFium 绘制；
             // 隐藏表单编辑工具不应同时丢掉原文档中的公章、签名和骑缝章。
-            render: { withForms: true },
+            // 瓦片默认 PNG 编码，改用 WebP 可减小 blob 体积与传输开销。
+            render: { withForms: true, defaultImageType: 'image/webp' },
+            // 默认 768px 瓦片且不预取；继续缩小到 256px 让首块清晰内容更早出现，
+            // 相应把预取圈数提到 2，维持约 512px 的视口外预取范围。
+            tiling: { tileSize: 256, overlapPx: 2.5, extraRings: 2 },
             i18n: { defaultLocale: 'zh-CN' },
             tabBar: 'never',
             disabledCategories: ['annotation', 'form', 'redaction', 'insert', 'signature'],
