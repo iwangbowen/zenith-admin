@@ -149,7 +149,8 @@ key 由契约派生后，树形结构就是「资源键 → 操作名 → 输入
   `useEffect(() => { if (visible) setCheckedIds(detailQuery.data?.menuIds ?? []); }, [visible, detailQuery.data]);`
 - **上传进度**：`request.postForm(url, formData, { onProgress })` 包进 mutationFn，
   参数形如 `{ formData, onProgress }`（参考 `hooks/queries/users.ts` 的 import mutation）
-- **enabled 门控查询的 loading 判断**：`enabled: false` 时 `isPending` 恒为 true，
-  整页 loading 判断必须写成 `(!!id && query.isPending)`，否则新建模式会卡死在 Spin
+- **受 `enabled` 门控的查询**：`isLoading` 表示无可用数据且正在发起首次请求（`isPending && isFetching`）。
+  禁用且没有缓存的查询也可能处于 `isPending`，编辑页先按 ID 和权限启用详情查询，再用 `query.isLoading` 驱动首载反馈。
+  用户主动刷新可用 `isFetching` 驱动刷新按钮等局部反馈。组件选型见 [前端约束 → 管理后台加载反馈](./constraints-frontend.md#管理后台加载反馈)。
 - **member C 端 SPA**（`src/member/`）：使用独立 `memberQueryClient`（`member/lib/member-query.ts`）
   + `memberRequest` 传输层，hooks 位于 `member/hooks/queries.ts`，其余约定与后台一致

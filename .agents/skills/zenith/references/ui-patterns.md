@@ -46,6 +46,7 @@ return (
   不要放在 TabBar 右侧
 - `page-tabs-page` 只用于页面最外层业务 Tabs；抽屉、弹窗、卡片内代码示例、左右分栏内部小 tabs 不使用
 - 非激活 tab 的查询用 `enabled: activeTab === 'xxx'` 门控，切换时懒加载并缓存
+- 业务页签的加载反馈见 [前端约束 → 管理后台加载反馈](./constraints-frontend.md#管理后台加载反馈)
 - `collapsible="auto"` 的溢出机理（要求见 [constraints-frontend.md → 布局与响应式](./constraints-frontend.md#布局与响应式)）：
   它把 TabBar 包进 `ResizeObserver`，按「是否折行 + `scrollWidth` 超出」判定溢出，
   仅在真放不下时折叠，空间恢复后自动退出，不占用固定空间
