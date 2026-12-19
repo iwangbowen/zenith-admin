@@ -1,6 +1,6 @@
 import { pgTable, varchar, pgEnum, integer, bigint, boolean, unique, text, smallint, uuid as pgUuid, index, jsonb } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { v7 as uuidv7 } from 'uuid';
+import { uuidV7 as uuidv7 } from '@zenith/shared/core';
 import { timestampColumns, idColumn, statusColumn, remarkColumn, timestamptz } from './common';
 import { auditColumns, tenantIdColumn } from './core';
 
