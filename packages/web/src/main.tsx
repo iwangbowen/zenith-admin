@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { queryClient } from './lib/query';
+import { prefetchAdminShell } from './lib/shell-prefetch';
 import { AuthProvider } from './providers/AuthProvider';
 import './styles/global.css';
 
@@ -19,6 +20,7 @@ async function bootstrap() {
     await enableMocking();
   }
 
+  prefetchAdminShell(queryClient);
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

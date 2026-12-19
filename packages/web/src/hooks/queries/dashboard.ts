@@ -1,5 +1,5 @@
 import { dashboardContract } from '@zenith/shared/analytics';
-import { contractKey, useApiQuery } from '@/lib/contract-query';
+import { apiQueryOptions, contractKey, useApiQuery } from '@/lib/contract-query';
 
 /**
  * 工作台自有数据。
@@ -12,8 +12,14 @@ export const dashboardKeys = {
   charts: contractKey(dashboardContract.charts),
 };
 
+const dashboardStatsOptions = { requestOptions: { silent: true } };
+
+export function dashboardStatsQueryOptions() {
+  return apiQueryOptions(dashboardContract.stats, dashboardStatsOptions);
+}
+
 export function useDashboardStats(enabled = true) {
-  return useApiQuery(dashboardContract.stats, { enabled, requestOptions: { silent: true } });
+  return useApiQuery(dashboardContract.stats, { ...dashboardStatsOptions, enabled });
 }
 
 export function useDashboardCharts(enabled = true) {

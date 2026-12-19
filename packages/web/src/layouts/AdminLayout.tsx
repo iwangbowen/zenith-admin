@@ -5,7 +5,6 @@ import ExportConfigHost from '@/components/ExportConfigHost';
 import { BackTop, Divider, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { AppSideSheet } from '@/components/AppSideSheet';
 import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react';
-import { ensurePinyin } from '@/utils/pinyin';
 import { scopedStorageKey } from '@/utils/storage';
 import MenuSearchInput, { type FlatMenuItem } from '@/components/MenuSearchInput';
 import { TopbarClock } from '@/components/TopbarClock';
@@ -290,12 +289,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     viewingTenantId,
     navigate,
   });
-
-  // 空闲时预热拼音词典（菜单/标签/命令面板搜索用），不占首屏关键路径
-  useEffect(() => {
-    if ('requestIdleCallback' in window) requestIdleCallback(() => { void ensurePinyin(); });
-    else setTimeout(() => { void ensurePinyin(); }, 2000);
-  }, []);
 
   const markMyMessageRead = useMarkMyInAppMessageRead();
   const markAsRead = (id: number) => {

@@ -7,9 +7,29 @@ import { settingsProjectionContract as settingsContract } from '@zenith/shared/s
 import { apiQueryOptions } from '@/lib/contract-query';
 import { LOOKUP_STALE_TIME } from '@/lib/query';
 import { userMenuTreeQueryOptions } from '@/hooks/queries/menus';
+import { authSessionQueryOptions } from '@/hooks/queries/auth';
+import { dashboardStatsQueryOptions } from '@/hooks/queries/dashboard';
 import { preferencesQueryOptions } from '@/hooks/queries/preferences';
 import { warmMenuIcons } from '@/utils/icons';
-import { resolvePageLoader } from '@/utils/page-registry';
+import { hasPostLoginHome } from '@/lib/post-login';
+
+let pageRegistry: typeof import('@/utils/page-registry') | undefined;
+let pageRegistryRequest: Promise<typeof import('@/utils/page-registry')> | undefined;
+
+export function readPageRegistry() {
+  return pageRegistry;
+}
+
+export function loadPageRegistry() {
+  pageRegistryRequest ??= import('@/utils/page-registry').then(registry => {
+    pageRegistry = registry;
+    return registry;
+  }, error => {
+    pageRegistryRequest = undefined;
+    throw error;
+  });
+  return pageRegistryRequest;
+}
 
 function createPreloadedRoute<Props extends object>(load: () => Promise<{ default: ComponentType<Props> }>) {
   let component: ComponentType<Props> | undefined;
@@ -60,13 +80,20 @@ export function prefetchAdminShell(queryClient: QueryClient): void {
     ? window.location.hash.slice(1).split('?', 1)[0] || '/'
     : window.location.pathname.slice(base.length) || '/';
   if (/^\/(public|oauth|oauth2|enterprise)(\/|$)/.test(path)) return;
+  const session = queryClient.fetchQuery(authSessionQueryOptions());
+  void session.catch(() => {});
   warmMenuIcons();
   void adminShellRoutes.layout.preload().catch(() => {});
   if (path === '/' || path === '/login') {
     void adminShellRoutes.dashboard.preload().catch(() => {});
     void queryClient.prefetchQuery(userMenuTreeQueryOptions());
+    if (path === '/' && !hasPostLoginHome()) {
+      void session.then(({ permissions }) => {
+        if (permissions.includes('*')) return queryClient.prefetchQuery(dashboardStatsQueryOptions());
+      }).catch(() => {});
+    }
   } else {
-    void queryClient.fetchQuery(userMenuTreeQueryOptions()).then(menus => {
+    void Promise.all([loadPageRegistry(), queryClient.fetchQuery(userMenuTreeQueryOptions())]).then(([{ resolvePageLoader }, menus]) => {
       const loader = resolvePageLoader(findMenuComponent(menus, path));
       return loader?.();
     }).catch(() => {});

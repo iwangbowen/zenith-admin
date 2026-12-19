@@ -6,7 +6,7 @@ import { PageErrorBoundary } from '@/components/PageErrorBoundary';
 import FullPageRetry from '@/components/FullPageRetry';
 import { useGlobalErrorHandler } from '@/hooks/useGlobalErrorHandler';
 import { scheduleTrackerInit, trackerIdentify, trackerPrepareLogout, trackerResetIdentity } from '@/lib/tracker-boot';
-import { adminShellRoutes, prefetchAdminShell } from '@/lib/shell-prefetch';
+import { adminShellRoutes, loadPageRegistry, readPageRegistry } from '@/lib/shell-prefetch';
 import ElectronTitleBar from '@/components/ElectronTitleBar';
 import { usePermission } from '@/hooks/usePermission';
 import { PreferencesProvider } from '@/hooks/PreferencesProvider';
@@ -18,7 +18,6 @@ import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { appHotkeys } from '@/lib/app-hotkeys';
 import { customHotkeysToStored, storedToCustomHotkeys } from '@/lib/custom-hotkeys';
 import { maintenanceKeys, usePublicMaintenanceStatus, useMaintenanceAccess } from '@/hooks/queries/maintenance';
-import { lazyPageComponent } from '@/utils/page-registry';
 import { useCurrentUserMenuTree, useMenuPaths } from '@/hooks/queries/menus';
 import { ADMIN_CONTEXT_ROUTES, ADMIN_SHELL_ROUTES, menuRoutePattern, type Menu, type User } from '@zenith/shared/identity';
 import PageLoading from '@/components/PageLoading';
@@ -189,6 +188,16 @@ function AdminShell({ user, logout, menus }: Readonly<AdminRouteLoaderProps & { 
 }
 
 function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
+  const onHome = useLocation().pathname === '/';
+  const [registry, setRegistry] = useState(readPageRegistry);
+  const [registryError, setRegistryError] = useState<Error>();
+  const startRegistry = useCallback(() => {
+    setRegistryError(undefined);
+    void loadPageRegistry().then(setRegistry, error => setRegistryError(error instanceof Error ? error : new Error(String(error))));
+  }, []);
+  useEffect(() => {
+    if (!onHome && !registry) startRegistry();
+  }, [onHome, registry, startRegistry]);
   const { permissions } = usePermission();
   const { preferences, customHotkeys: storedCustomHotkeys, setCustomHotkeys } = usePreferences();
   const customHotkeys = useMemo(() => storedToCustomHotkeys(storedCustomHotkeys), [storedCustomHotkeys]);
@@ -265,8 +274,8 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
         <Route path="announcements" element={<RouteSuspense><AnnouncementsPage /></RouteSuspense>} />
         <Route path="inbox" element={<RouteSuspense><InboxPage /></RouteSuspense>} />
         <Route path="search" element={<RouteSuspense><GlobalSearchPage /></RouteSuspense>} />
-        {contextRoutes.map(route => {
-          const Component = lazyPageComponent(route.component);
+        {!onHome && registry && contextRoutes.map(route => {
+          const Component = registry.lazyPageComponent(route.component);
           return Component ? <Route key={route.path} path={route.path.slice(1)}
             element={<RouteSuspense><Component /></RouteSuspense>} /> : null;
         })}
@@ -274,8 +283,8 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
         <Route path="forbidden" element={<RouteSuspense><ForbiddenPage /></RouteSuspense>} />
 
         {/* 动态路由 */}
-        {dynamicRoutes.map(m => {
-          const Component = lazyPageComponent(m.component);
+        {!onHome && registry && dynamicRoutes.map(m => {
+          const Component = registry.lazyPageComponent(m.component);
 
           if (!Component) {
             console.warn(`[Router] Component not found for path: ${m.path} -> ${m.component}`);
@@ -299,7 +308,7 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
         })}
 
         {/* 外链内嵌路由：iframe 打开外部页面 */}
-        {embedRoutes.map((m) => (
+        {!onHome && embedRoutes.map((m) => (
           <Route
             key={`embed-${m.id}`}
             path={`embed/${m.id}`}
@@ -307,7 +316,11 @@ function AdminRouteLoader({ user, logout }: Readonly<AdminRouteLoaderProps>) {
           />
         ))}
 
-        <Route path="*" element={<RouteSuspense><NotFoundOrForbidden /></RouteSuspense>} />
+        <Route path="*" element={
+          registry ? <RouteSuspense><NotFoundOrForbidden /></RouteSuspense>
+            : registryError ? <FullPageRetry title="页面组件加载失败" description="请重试加载页面组件。" error={registryError} onRetry={startRegistry} />
+              : <PageLoading inline />
+        } />
       </Route>
       <Route path="*" element={<Suspense fallback={routeFallback}><NotFoundOrForbidden /></Suspense>} />
     </Routes>
@@ -350,11 +363,10 @@ export default function App() {
   const [maintenanceLogin, setMaintenanceLogin] = useState(false);
   const maintenanceAccess = useMaintenanceAccess(status === 'authenticated');
 
-  // 埋点 SDK 延后到空闲时初始化；有本地凭证时并行准备后台入口。
+  // 埋点 SDK 延后到空闲时初始化。
   useEffect(() => {
-    prefetchAdminShell(queryClient);
     scheduleTrackerInit();
-  }, [queryClient]);
+  }, []);
   // 登录身份合并（匿名 → 登录），退出时重置
   useEffect(() => {
     if (user?.id) trackerIdentify(user.id, user.username);
