@@ -51,6 +51,25 @@
 }
 
 /* Grid view */
+/*
+ * 卡片网格按列表容器自身宽度自适应列数（而非视口断点），
+ * 拖拽预览侧边栏改变可用宽度时自动换行，避免卡片被压窄到名称只剩两个字、大小折行。
+ */
+.files-grid-list .semi-list-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px 6px;
+  align-items: start;
+}
+
+.files-grid-list .semi-list-item {
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
 .files-grid-select-bar {
   padding: 4px 2px 8px;
 }
@@ -261,6 +280,7 @@
   font-size: 11px;
   color: var(--semi-color-text-2);
   flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .files-grid-pagination {

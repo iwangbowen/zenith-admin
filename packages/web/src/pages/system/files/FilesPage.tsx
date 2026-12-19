@@ -711,15 +711,7 @@ export default function FilesPage() {
             );
           })()}
           <List
-            grid={{
-              gutter: [6, 8],
-              xs: 8,
-              sm: 6,
-              md: 4,
-              lg: 3,
-              xl: 2,
-              xxl: 2,
-            }}
+            className="files-grid-list"
             dataSource={data?.list ?? []}
             loading={listQuery.isFetching}
             split={false}
