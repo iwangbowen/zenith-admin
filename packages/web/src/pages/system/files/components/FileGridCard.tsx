@@ -61,7 +61,7 @@ export function FileGridCard({
           </span>
         )}
         mediaBadge={ext || null}
-        extraBadges={file.visibility === 'restricted' ? (
+        topBadges={file.visibility === 'restricted' ? (
           <span className="file-grid-card__restricted-badge" title="受控读取">
             <Lock size={10} />
           </span>

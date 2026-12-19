@@ -24,6 +24,8 @@ export interface FileGridCardShellProps {
   readonly mediaOverlay?: ReactNode;
   /** 媒体区角标（如收藏 / 锁定） */
   readonly extraBadges?: ReactNode;
+  /** 卡片右上角角标（如受控读取锁标） */
+  readonly topBadges?: ReactNode;
   /** 整卡点击热区（ctrl/meta/shift 多选由调用方自行判断） */
   readonly onActivate?: (event: MouseEvent<HTMLButtonElement>) => void;
   readonly onDoubleClick?: () => void;
@@ -50,6 +52,7 @@ export function FileGridCardShell({
   mediaBadge,
   mediaOverlay,
   extraBadges,
+  topBadges,
   onActivate,
   onDoubleClick,
   onKeyDown,
@@ -84,6 +87,7 @@ export function FileGridCardShell({
           />
         </div>
       )}
+      {topBadges ? <div className="file-grid-card__top-badges">{topBadges}</div> : null}
       <div className="file-grid-card__media-wrap">
         <div className="file-grid-card__media">
           {media}

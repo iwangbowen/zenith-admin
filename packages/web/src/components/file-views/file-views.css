@@ -140,6 +140,16 @@
   background: color-mix(in srgb, var(--semi-color-bg-0) 65%, transparent);
 }
 
+.file-grid-card__top-badges {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+
 .file-grid-card__restricted-badge {
   display: flex;
   align-items: center;
