@@ -251,7 +251,8 @@ export async function registerSystemQueueWorker<T extends object>(registration: 
       registration.localConcurrency ? { localConcurrency: registration.localConcurrency } : {},
       async (jobs) => {
         for (const job of jobs) {
-          await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
+          if (registration.lightweight) await registration.handler(job.data);
+          else await executeSystemTask(info, 'queue', () => registration.handler(job.data), { jobId: job.id });
         }
       },
     );
@@ -272,6 +273,8 @@ export async function registerSystemLedgerWorker<T>(
   }) : undefined;
   await registerSystemQueueWorker({
     ...registration,
+    // 唤醒提示只调用 worker.wake()；逐条写系统运行日志会让高频入队产生可观写放大，真正领取的任务仍走 executeSystemTask。
+    lightweight: true,
     handler: async () => { worker?.wake(); return '账本扫描已唤醒'; },
     queueOptions: { policy: 'short', retryLimit: 0, retentionSeconds: 60 },
   });

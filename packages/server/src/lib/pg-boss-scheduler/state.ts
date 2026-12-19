@@ -133,6 +133,8 @@ export interface SystemQueueWorkerRegistration<T extends object> {
   alertEmails?: string[];
   alertWebhookUrl?: string | null;
   handler: (data: T) => Promise<unknown>;
+  /** 仅唤醒提示的队列：直接执行 handler，不为每条提示写入系统调度运行日志。 */
+  lightweight?: boolean;
   queueOptions?: Omit<Queue, 'name'>;
   /** 本进程并发执行数（pg-boss localConcurrency）；未设置 = pg-boss 默认 1。仅执行角色生效 */
   localConcurrency?: number;
