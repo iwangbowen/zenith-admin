@@ -105,3 +105,5 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 > v3.86.0：引入 `@tanstack/react-hotkeys` 统一全局快捷键与帮助面板后，`index.html` 关键路径实测 330.8 KB gz、认证首屏实测 1,004.6 KB gz、AdminLayout / 认证首屏静态闭包各增加 1 个共享文件，关键路径预算由 330 KB 上调至 340 KB，基线棘轮例外同步登记在 `bundle-budget.baseline.json`。
 >
 > v3.86.0（快捷键体系增强）：新增浮层独占快捷键 scope、快捷提示与键帽文案、命令面板快捷键动作、单键快捷键开关、改键录制与个人偏好持久化后，AdminLayout 路由实测 671 KB gz / 44 个文件、认证首屏 1,013.2 KB gz / 56 个文件、DashboardPage 17 个文件；入口 chunk 总量 1,110、`index.html` 888，其余指标仍在 `bundle-budget.json` 现有预算内，基线例外已同步更新。
+>
+> v3.90.0：按需加载后台面板与弹窗、拆出页面注册表并优化首屏预取后，关键路径实测 310.6 KB gz、认证首屏 986.7 KB gz 均下降；按需 chunk 数增至 `index.html` 900、全入口 1,122，`index.html` 全部 JS 为 46 MB，仍在 `bundle-budget.json` 现有预算内（915 / 1,160 / 46 MB），基线棘轮例外已同步登记在 `bundle-budget.baseline.json`。

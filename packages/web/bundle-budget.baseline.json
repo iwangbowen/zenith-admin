@@ -82,11 +82,11 @@
     },
     {
       "metric": "index.html.routes.DashboardPage.maxGzKB",
-      "value": 617.5,
+      "value": 619,
       "owner": "@frontend",
-      "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz；知识中心整改：共享 tree 环兜底与 wiki 校验变更使该路由再 +0.3KB gz（两次 CI 实测 617.2，留 0.3KB 抖动余量），待后续拆分偿还",
+      "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz；知识中心整改：共享 tree 环兜底与 wiki 校验变更使该路由再 +0.3KB gz（两次 CI 实测 617.2，留 0.3KB 抖动余量）；v3.90.0 共享工作流公式时钟依赖与工作台统计预取等共享代码增量使该路由实测 618.3KB gz（预算上限 680KB），待后续拆分偿还",
       "expires": "2027-01-12",
-      "tracking": "知识中心测试整改 v3.81.0"
+      "tracking": "知识中心测试整改 v3.81.0 / v3.90.0 共享公式与统计预取"
     },
     {
       "metric": "index.html.routes.DashboardPage.maxFiles",
@@ -97,20 +97,28 @@
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     },
     {
-      "metric": "index.html.maxTotalJsChunks",
-      "value": 888,
+      "metric": "index.html.maxTotalJsMB",
+      "value": 46,
       "owner": "@frontend",
-      "reason": "v3.86.0 快捷键体系增强后 index 入口静态闭包按需 chunk 总数实测 888（预算上限 915）",
+      "reason": "v3.90.0 按需拆包与共享分包后 index 入口全部 JS 实测 46MB，已到当前预算上限 46MB；后续增长需继续优化分包或评估预算调整",
+      "expires": "2027-03-19",
+      "tracking": "v3.90.0 后台面板按需加载拆包"
+    },
+    {
+      "metric": "index.html.maxTotalJsChunks",
+      "value": 900,
+      "owner": "@frontend",
+      "reason": "v3.86.0 快捷键体系增强后 index 入口按需 chunk 总数实测 888；v3.90.0 按需加载后台面板、反馈/快捷键弹窗与页面注册表拆包后实测 900（预算上限 915）",
       "expires": "2027-12-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
     },
     {
       "metric": "totals.maxJsChunks",
-      "value": 1110,
+      "value": 1122,
       "owner": "@frontend",
-      "reason": "v3.86.0 快捷键体系增强与共享偏好契约字段后全入口 JS chunk 总数实测 1110（预算上限 1160）",
+      "reason": "v3.86.0 快捷键体系增强与共享偏好契约字段后全入口 JS chunk 总数实测 1110；v3.90.0 按需拆包后全入口 JS chunk 总数实测 1122（预算上限 1160）",
       "expires": "2027-12-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
     },
     {
       "metric": "member.html.maxCriticalGzKB",
