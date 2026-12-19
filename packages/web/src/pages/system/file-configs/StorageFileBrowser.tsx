@@ -183,6 +183,13 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
     () => (browseData?.files ?? []).map((entry) => entry.file).filter((file): file is ManagedFile => file !== null),
     [browseData],
   );
+  const registeredEntryByFileId = useMemo(() => {
+    const map = new Map<string, StorageBrowseFile>();
+    for (const entry of browseData?.files ?? []) {
+      if (entry.file) map.set(entry.file.id, entry);
+    }
+    return map;
+  }, [browseData]);
   const unregisteredFiles = useMemo(
     () => (browseData?.files ?? []).filter((entry) => !entry.registered),
     [browseData],
@@ -277,6 +284,19 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
   };
 
   const handleCopyUrl = async (file: ManagedFile) => {
+    // 受控文件不能经通用 /api/files/:id/content 读取，存储浏览器改签存储对象代理访问地址
+    const entry = registeredEntryByFileId.get(file.id);
+    if (config && entry?.file?.visibility === 'restricted') {
+      try {
+        const access = await api(fileContract.storageObjectAccessUrl, {
+          query: { storageConfigId: config.id, key: entry.key, purpose: 'preview', proxy: true },
+        }, { silent: true });
+        await copyTextWithToast(getFileFullUrl(access.url), { success: '链接已复制', error: '复制失败，请手动复制' });
+      } catch (error) {
+        Toast.error(error instanceof Error ? error.message : '获取文件访问地址失败');
+      }
+      return;
+    }
     await copyTextWithToast(getFileFullUrl(file.url), { success: '链接已复制', error: '复制失败，请手动复制' });
   };
 
@@ -292,7 +312,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
           id: `storage:${entry.key}`,
           url: access.url,
           originalName: entry.name,
-          mimeType: null,
+          mimeType: entry.file?.mimeType ?? null,
         });
         return;
       }
@@ -304,6 +324,22 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
       Toast.error(error instanceof Error ? error.message : '获取文件访问地址失败');
     }
   };
+
+  /**
+   * 已收录文件若为受控文件，通用内容接口会按「文件不存在」处理；
+   * 存储浏览器具备存储配置浏览权限，统一改走存储对象代理预览/下载。
+   */
+  const openEntryPreview = (entry: StorageBrowseFile) => (
+    entry.file && entry.file.visibility !== 'restricted'
+      ? preview.handlePreview(entry.file)
+      : openObject(entry)
+  );
+
+  const openEntryDownload = (entry: StorageBrowseFile) => (
+    entry.file && entry.file.visibility !== 'restricted'
+      ? preview.handleDownload(entry.file)
+      : openObject(entry, 'download')
+  );
 
   const openRegister = (targets: StorageBrowseFile[]) => {
     setRegisterVisibility('public');
@@ -369,9 +405,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
         const previewable = file
           ? canPreviewFile(file.mimeType, file.originalName)
           : canPreviewFile(null, entry.name);
-        const openPreview = file
-          ? () => void preview.handlePreview(file)
-          : () => void openObject(entry);
+        const openPreview = () => void openEntryPreview(entry);
         return (
           <FileNameCell
             name={entry.name}
@@ -428,6 +462,13 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
           });
           if (entry.canDelete && hasPermission('system:file:delete')) {
             actions.push({ key: 'remove-registered', label: '删除', danger: true, onClick: () => void confirmRemove(entry) });
+          }
+          if (entry.file.visibility === 'restricted') {
+            return actions.map((action) => {
+              if (action.key === 'preview') return { ...action, onClick: () => void openEntryPreview(entry) };
+              if (action.key === 'download') return { ...action, onClick: () => void openEntryDownload(entry) };
+              return action;
+            });
           }
           return actions;
         }
@@ -570,22 +611,26 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                   <div className="storage-browser__grid-section">
                     <div className="storage-browser__grid-section-label">已收录文件</div>
                     <div className="file-grid storage-browser__file-grid">
-                      {registeredFiles.map((file) => (
-                        <FileGridCard
-                          key={file.id}
-                          file={file}
-                          selected={false}
-                          canSelect={false}
-                          onSelect={() => {}}
-                          onPreview={preview.handlePreview}
-                          onDownload={preview.handleDownload}
-                          onDelete={handleDelete}
-                          onDetail={handleOpenDetail}
-                          onCopyUrl={handleCopyUrl}
-                          canDelete={hasPermission('system:file:delete')}
-                          previewLoading={preview.previewLoadingId === file.id}
-                        />
-                      ))}
+                      {registeredFiles.map((file) => {
+                        const entry = registeredEntryByFileId.get(file.id);
+                        return (
+                          <FileGridCard
+                            key={file.id}
+                            file={file}
+                            selected={false}
+                            canSelect={false}
+                            onSelect={() => {}}
+                            onPreview={() => { if (entry) void openEntryPreview(entry); else void preview.handlePreview(file); }}
+                            onDownload={() => { if (entry) void openEntryDownload(entry); else void preview.handleDownload(file); }}
+                            onDelete={handleDelete}
+                            onDetail={handleOpenDetail}
+                            onCopyUrl={handleCopyUrl}
+                            canDelete={hasPermission('system:file:delete')}
+                            previewLoading={preview.previewLoadingId === file.id
+                              || (!!entry && preview.previewLoadingId === `storage:${entry.key}`)}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 )}
