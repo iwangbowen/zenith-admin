@@ -6,7 +6,7 @@ import type { JwtPayload } from '../middleware/auth';
 import type { MemberJwtPayload } from '../middleware/member-auth';
 import type { OpenPrincipal } from '../middleware/open-gateway';
 import { clampAuditJson } from './audit-clamp';
-import { redactBody, truncateVarchar } from './sanitize';
+import { isSensitiveKey, truncateVarchar } from './sanitize';
 import { getClientIp, getPlatformVersion, getRequestRoute, resolveRequestClient } from './request-helpers';
 import { lookupIpLocation } from './ip-location';
 import { getEffectiveTenantId } from './tenant';
@@ -41,8 +41,7 @@ export function shouldCaptureApiAccessPath(path: string): boolean {
 
 function sensitiveKey(key: string): boolean {
   // Check original names before clipping: a long '...password' key must stay redacted.
-  const redacted = redactBody({ [key]: true }) as Record<string, unknown>;
-  return redacted[key] === '***' || EXTRA_SECRET_KEY.test(key);
+  return isSensitiveKey(key) || EXTRA_SECRET_KEY.test(key);
 }
 
 /** Bounded traversal before serialization; the handler's parsed JSON may be large. */

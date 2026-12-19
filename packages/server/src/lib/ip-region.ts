@@ -34,6 +34,10 @@ function isPrivateIp(ip: string): boolean {
   );
 }
 
+const REGION_CACHE_MAX = 4096;
+const REGION_CACHE_TTL_MS = 30 * 60_000;
+const regionCache = new Map<string, { value: IpRegion | null; expiresAt: number }>();
+
 export function lookupIpRegion(ip: string | null | undefined): IpRegion | null {
   if (!ip) return null;
   const cleaned = ip.split(',')[0].trim();
@@ -46,19 +50,35 @@ export function lookupIpRegion(ip: string | null | undefined): IpRegion | null {
       isp: '',
     };
   }
+  const now = Date.now();
+  const cached = regionCache.get(cleaned);
+  if (cached && cached.expiresAt > now) {
+    regionCache.delete(cleaned);
+    regionCache.set(cleaned, cached);
+    return cached.value;
+  }
+  if (cached) regionCache.delete(cleaned);
 
+  let value: IpRegion | null = null;
   try {
     const result = getSearcher().btreeSearchSync(cleaned);
-    if (!result?.region) return null;
-    const parts = result.region.split('|').map((part) => part === '0' ? '' : part);
-    return {
-      isPrivate: false,
-      country: parts[0] ?? '',
-      province: parts[2] ?? '',
-      city: parts[3] ?? '',
-      isp: parts[4] ?? '',
-    };
+    if (result?.region) {
+      const parts = result.region.split('|').map((part) => part === '0' ? '' : part);
+      value = {
+        isPrivate: false,
+        country: parts[0] ?? '',
+        province: parts[2] ?? '',
+        city: parts[3] ?? '',
+        isp: parts[4] ?? '',
+      };
+    }
   } catch {
-    return null;
+    value = null;
   }
+  if (regionCache.size >= REGION_CACHE_MAX) {
+    const oldest = regionCache.keys().next().value;
+    if (oldest !== undefined) regionCache.delete(oldest);
+  }
+  regionCache.set(cleaned, { value, expiresAt: now + REGION_CACHE_TTL_MS });
+  return value;
 }

@@ -165,6 +165,13 @@ describe('parseUserAgent', () => {
     );
     expect(os).not.toBe('Windows 11');
   });
+
+  it('cached parse results are independent per caller', () => {
+    const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+    const first = parseUserAgent(ua);
+    first.browser = 'mutated';
+    expect(parseUserAgent(ua).browser).not.toBe('mutated');
+  });
 });
 
 describe('resolveReportedClient', () => {

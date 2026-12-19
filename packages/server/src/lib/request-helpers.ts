@@ -7,20 +7,34 @@ import { REPORTED_CLIENT_LABEL_MAX_LENGTH } from '@zenith/shared/core';
 import { SESSION_CLIENT_HEADER, SESSION_CLIENT_KINDS, type SessionClientKind } from '@zenith/shared/identity';
 import { config } from '../config';
 
+// 请求级缓存：同一请求内多个中间件/指标标签重复读取 IP 或路由模板，不重复解析。
+const requestIpCache = new WeakMap<Context, string>();
+const requestRouteCache = new WeakMap<Context, string>();
+
 /** Hono 5 restores the middleware's route index after next(). Prefer the matched endpoint template over the CMS catch-all. */
 export function getRequestRoute(c: Context): string {
+  const cached = requestRouteCache.get(c);
+  if (cached !== undefined) return cached;
   const routes = matchedRoutes(c);
   const method = c.req.method === 'HEAD' ? 'GET' : c.req.method;
   const endpoint = routes.find((route) =>
     route.method === method && route.path !== '/*' && route.path !== '*',
   );
-  if (endpoint) return endpoint.path;
-  for (let index = routes.length - 1; index >= 0; index--) {
-    const { path } = routes[index];
-    if (path !== '/*' && path !== '*') return path;
+  let route: string;
+  if (endpoint) route = endpoint.path;
+  else {
+    route = '';
+    for (let index = routes.length - 1; index >= 0; index--) {
+      const { path } = routes[index];
+      if (path !== '/*' && path !== '*') { route = path; break; }
+    }
+    if (!route) {
+      const fallback = routes.at(-1)?.path;
+      route = fallback === '*' ? '/*' : fallback ?? '';
+    }
   }
-  const fallback = routes.at(-1)?.path;
-  return fallback === '*' ? '/*' : fallback ?? '';
+  requestRouteCache.set(c, route);
+  return route;
 }
 
 /**
@@ -29,6 +43,8 @@ export function getRequestRoute(c: Context): string {
  * 无反代时（本地直连）通过 getConnInfo 取 TCP 层真实连接 IP，不可被客户端伪造。
  */
 export function getClientIp(c: Context): string {
+  const cached = requestIpCache.get(c);
+  if (cached !== undefined) return cached;
   let remoteAddress = '127.0.0.1';
   try {
     remoteAddress = getConnInfo(c).remote.address ?? remoteAddress;
@@ -38,17 +54,20 @@ export function getClientIp(c: Context): string {
   const isTrustedProxy = (address: string) => config.trustedProxyCidrs.some((range) => {
     try { return ipRangeCheck(address, range); } catch { return false; }
   });
-  if (!isTrustedProxy(remoteAddress)) return remoteAddress;
-  const forwarded = c.req.header('x-forwarded-for')
-    ?.split(',')
-    .map((value) => value.trim())
-    .filter(Boolean) ?? [];
-  let clientIp = remoteAddress;
-  for (let index = forwarded.length - 1; index >= 0 && isTrustedProxy(clientIp); index--) {
-    clientIp = forwarded[index];
+  let result = remoteAddress;
+  if (isTrustedProxy(remoteAddress)) {
+    const forwarded = c.req.header('x-forwarded-for')
+      ?.split(',')
+      .map((value) => value.trim())
+      .filter(Boolean) ?? [];
+    let clientIp = remoteAddress;
+    for (let index = forwarded.length - 1; index >= 0 && isTrustedProxy(clientIp); index--) {
+      clientIp = forwarded[index];
+    }
+    result = clientIp !== remoteAddress ? clientIp : (c.req.header('x-real-ip')?.trim() ?? remoteAddress);
   }
-  if (clientIp !== remoteAddress) return clientIp;
-  return c.req.header('x-real-ip')?.trim() ?? remoteAddress;
+  requestIpCache.set(c, result);
+  return result;
 }
 
 /**
@@ -59,14 +78,31 @@ export function getClientIp(c: Context): string {
  * `Sec-CH-UA-Platform-Version`（Win11 起 major ≥ 13），此时可精确到 Windows 11。
  * 自报值（登录请求体 `os`）与审计口径（操作日志）分别见调用方注释。
  */
+const UA_CACHE_MAX = 1024;
+const uaCache = new Map<string, { browser: string; os: string }>();
+
 export function parseUserAgent(ua: string, platformVersion?: string | null): { browser: string; os: string } {
+  const cacheKey = `${platformVersion ?? ''}\u0000${ua}`;
+  const cached = uaCache.get(cacheKey);
+  if (cached) {
+    // 简单 LRU：命中后移到队尾，容量满时淘汰最旧解析结果。
+    uaCache.delete(cacheKey);
+    uaCache.set(cacheKey, cached);
+    return { ...cached };
+  }
   const parser = new UAParser(ua);
   const b = parser.getBrowser();
   const o = parser.getOS();
   const browser = b.name ? `${b.name} ${b.version ?? ''}`.trim() : 'Unknown';
   let os = o.name ? `${o.name} ${o.version ?? ''}`.trim() : 'Unknown';
   if (isFrozenWindows10(o.name, o.version) && isWindows11ByHints(platformVersion)) os = 'Windows 11';
-  return { browser, os };
+  const parsed = { browser, os };
+  if (uaCache.size >= UA_CACHE_MAX) {
+    const oldest = uaCache.keys().next().value;
+    if (oldest !== undefined) uaCache.delete(oldest);
+  }
+  uaCache.set(cacheKey, parsed);
+  return { ...parsed };
 }
 
 /** ua-parser-js 把 NT 10.0 映射为 Windows/10：Win10 与 Win11 在 UA 里长这样 */

@@ -2,7 +2,13 @@ const SENSITIVE_KEYS = [
   'password', 'secret', 'token', 'authorization', 'cookie', 'webhook',
   'accessKey', 'access_key', 'privateKey', 'private_key', 'apiKey', 'api_key',
   'clientSecret', 'refreshToken', 'indexNowKey', 'x-api-key', 'apiv3', 'credential', 'aeskey',
-];
+].map((key) => key.toLowerCase());
+
+/** 字段名是否包含敏感片段（与 redactBody 同一口径，供避免 structuredClone 的调用方复用）。 */
+export function isSensitiveKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return SENSITIVE_KEYS.some((sensitive) => lower.includes(sensitive));
+}
 
 /**
  * 深度脱敏，返回原始对象的克隆副本（敏感字段被替换为 '***'）。
@@ -33,7 +39,7 @@ export function sanitizeBody(body: unknown): string {
 function redact(obj: unknown): void {
   if (!obj || typeof obj !== 'object') return;
   for (const key of Object.keys(obj)) {
-    if (SENSITIVE_KEYS.some((k) => key.toLowerCase().includes(k.toLowerCase()))) {
+    if (isSensitiveKey(key)) {
       (obj as Record<string, unknown>)[key] = '***';
     } else {
       redact((obj as Record<string, unknown>)[key]);
