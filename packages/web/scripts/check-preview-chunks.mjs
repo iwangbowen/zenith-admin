@@ -15,7 +15,9 @@ for (const directory of readdirSync(dist, { withFileTypes: true }).filter((entry
       if (seen.has(filename)) return;
       seen.add(filename);
       for (const imported of parse(readFileSync(filename, 'utf8'))[0]) {
-        if (imported.d === -1 && imported.n?.startsWith('.')) visit(resolve(dirname(filename), imported.n));
+        if (imported.type !== 'dynamic' && imported.specifier?.startsWith('.')) {
+          visit(resolve(dirname(filename), imported.specifier));
+        }
       }
     };
     visit(join(dist, directory.name, file));
