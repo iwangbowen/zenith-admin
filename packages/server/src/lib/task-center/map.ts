@@ -64,7 +64,10 @@ const PUSH_THROTTLE_MS = 300;
 const lastPushAt = new Map<number, number>();
 
 /** 向创建者所有会话提示重新拉取，记录读取仍由各会话的当前权限决定。 */
-export function pushTaskProgress(row: AsyncTaskRowWithCreator, opts?: { force?: boolean }): void {
+export function pushTaskProgress(
+  row: Pick<AsyncTaskRowWithCreator, 'id' | 'status' | 'createdBy'>,
+  opts?: { force?: boolean },
+): void {
   const createdBy = row.createdBy;
   if (!createdBy) return;
   const now = Date.now();

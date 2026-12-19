@@ -294,9 +294,10 @@ async function applyProgress(taskId: number, dispatchToken: string, deadline: Da
   if (update.total !== undefined) set.totalCount = update.total === null ? null : Math.max(0, Math.trunc(update.total));
   if (update.note !== undefined) set.progressNote = update.note?.slice(0, 256) ?? null;
   if (update.checkpoint !== undefined) set.checkpoint = update.checkpoint;
+  // 进度上报只需回传事件/取消判断所需的小列，避免频繁 RETURNING 整行大 JSONB（payload/checkpoint/result）。
   const [row] = await db.update(asyncTasks).set(set)
     .where(and(eq(asyncTasks.id, taskId), eq(asyncTasks.status, 'running'), eq(asyncTasks.dispatchToken, dispatchToken), eq(asyncTasks.cancelRequested, false), gt(asyncTasks.heartbeatAt, sql`clock_timestamp() - ${HEARTBEAT_STALE_MS} * interval '1 millisecond'`), sql`clock_timestamp() < ${deadline.toISOString()}::timestamptz`))
-    .returning();
+    .returning({ id: asyncTasks.id, createdBy: asyncTasks.createdBy, status: asyncTasks.status, cancelRequested: asyncTasks.cancelRequested });
   // 行已不是 running（被取消/被兜底回收）→ 通知 handler 尽快退出
   if (!row) return { cancelRequested: true };
   pushTaskProgress(row);
