@@ -26,6 +26,7 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { usePermission } from '@/hooks/usePermission';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
+import DiagnosticsJsonBlock from './DiagnosticsJsonBlock';
 import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
 import { INSTANCE_STATUS_MAP, nodeStatusDisplay } from '@/components/workflow/workflow-runtime';
 import { resolveWorkflowFlowData, resolveWorkflowFormFields } from '@/utils/workflow-snapshot';
@@ -69,11 +70,11 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 /** 只读流程设计器（懒加载）：用于在诊断 SideSheet 内查看发起时的流程定义快照 */
 const WorkflowDesignerPage = lazy(() => import('@/pages/workflow/designer/WorkflowDesignerPage'));
-const JsonViewer = lazy(() => import('@douyinfe/semi-ui/lib/es/jsonViewer'));
 const WorkflowAnalyticsView = lazy(() => import('./WorkflowAnalyticsView'));
 const WorkflowEngineDiagnosticsView = lazy(() => import('./WorkflowEngineDiagnosticsView'));
 const WorkflowJobsView = lazy(() => import('./WorkflowJobsView'));
 const WorkflowCompensationsView = lazy(() => import('./WorkflowCompensationsView'));
+const tabFallback = <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>;
 
 export default function WorkflowMonitorPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'tasks', 'analytics', 'engine', 'jobs', 'compensations'] as const, 'list');
@@ -312,25 +313,6 @@ export default function WorkflowMonitorPage() {
     } catch { /* validation */ }
   };
 
-  const renderJsonBlock = (value: unknown) => {
-    if (value == null) {
-      return (
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--semi-color-text-2)' }}>暂无数据</div>
-      );
-    }
-    return (
-      <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}>
-        <JsonViewer
-          value={JSON.stringify(value, null, 2)}
-          width="100%"
-          height={400}
-          showSearch
-          options={{ readOnly: true, autoWrap: true, formatOptions: { tabSize: 2 } }}
-        />
-      </Suspense>
-    );
-  };
-
   const renderDiagnostics = () => {
     if (!diagnostics) return null;
     const taskColumns: ColumnProps<WorkflowTask>[] = [
@@ -536,10 +518,10 @@ export default function WorkflowMonitorPage() {
             <WorkflowGraphView flowData={flowData} tasks={diagnostics.tasks} instanceStatus={inst.status} formFields={resolveWorkflowFormFields(inst, null)} />
           </TabPane>
           <TabPane tab="表单数据" itemKey="formData">
-            {renderJsonBlock(diagnostics.snapshot.formData)}
+            <DiagnosticsJsonBlock value={diagnostics.snapshot.formData} />
           </TabPane>
           <TabPane tab="定义快照" itemKey="definitionSnapshot">
-            {renderJsonBlock(diagnostics.snapshot.definitionSnapshot)}
+            <DiagnosticsJsonBlock value={diagnostics.snapshot.definitionSnapshot} />
           </TabPane>
         </Tabs>
       </div>
@@ -775,16 +757,16 @@ export default function WorkflowMonitorPage() {
           {activeTab === 'tasks' && <WorkflowTasksMonitorView onOpenInstance={(id) => { setDetailVisible(true); loadDetail(id); }} />}
         </TabPane>
         <TabPane tab="数据分析" itemKey="analytics">
-          {activeTab === 'analytics' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowAnalyticsView definitions={definitions} /></Suspense>}
+          {activeTab === 'analytics' && <Suspense fallback={tabFallback}><WorkflowAnalyticsView definitions={definitions} /></Suspense>}
         </TabPane>
         <TabPane tab="引擎诊断" itemKey="engine">
-          {activeTab === 'engine' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowEngineDiagnosticsView onOpenInstanceDiagnostics={openDiagnosticsById} /></Suspense>}
+          {activeTab === 'engine' && <Suspense fallback={tabFallback}><WorkflowEngineDiagnosticsView onOpenInstanceDiagnostics={openDiagnosticsById} /></Suspense>}
         </TabPane>
         <TabPane tab="作业账本" itemKey="jobs">
-          {activeTab === 'jobs' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowJobsView initialStatus={initialJobStatus} /></Suspense>}
+          {activeTab === 'jobs' && <Suspense fallback={tabFallback}><WorkflowJobsView initialStatus={initialJobStatus} /></Suspense>}
         </TabPane>
         <TabPane tab="补偿工单" itemKey="compensations">
-          {activeTab === 'compensations' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowCompensationsView /></Suspense>}
+          {activeTab === 'compensations' && <Suspense fallback={tabFallback}><WorkflowCompensationsView /></Suspense>}
         </TabPane>
       </Tabs></Suspense>
 

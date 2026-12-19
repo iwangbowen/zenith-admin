@@ -10,7 +10,7 @@ import {
   TABS_STORAGE_KEY,
   TOKEN_KEY,
 } from '@zenith/shared/core';
-import { authContract, impersonationContract, type LoginResponse, type LoginResult } from '@zenith/shared/identity';
+import { authContract, impersonationContract, type LoginResponse } from '@zenith/shared/identity';
 import { apiRaw } from '@/lib/contract-query';
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/hooks/useAuth';
 import { PermissionContext } from '@/hooks/usePermission';
@@ -40,6 +40,7 @@ import {
 } from '@/lib/impersonation-store';
 import { ADMIN_AUTH_INVALIDATED_EVENT } from '@/utils/request';
 import { getPreciseOs } from '@/utils/client-os';
+import { collectDeviceInfo, getDeviceId, isLoginResponse } from '@/lib/auth-device';
 import { AUTH_INVALIDATED_REASON_KEY } from '@/utils/http-client';
 import { scopedStorageKey } from '@/utils/storage';
 import { LOCK_SCREEN_STORAGE_KEYS } from '@/hooks/useLockScreen';
@@ -48,20 +49,7 @@ import { invalidateCurrentUserAccess } from '@/hooks/queries/menus';
 import { prefetchLoggedInShell } from '@/lib/shell-prefetch';
 import { parseDateTimeParam } from '@/utils/date';
 
-const DEVICE_ID_KEY = 'zenith_device_id';
 const AUTH_PUBLIC_QUERY_ROOT = 'auth-public';
-
-function getDeviceId(): string {
-  const existing = localStorage.getItem(DEVICE_ID_KEY);
-  if (existing) return existing;
-  const value = crypto.randomUUID();
-  localStorage.setItem(DEVICE_ID_KEY, value);
-  return value;
-}
-
-function isLoginResponse(data: LoginResult): data is LoginResponse {
-  return 'token' in data;
-}
 
 /** 清除跟随账号的本地状态（偏好缓存、多标签页、锁屏凭证），账号切换与退出共用 */
 function clearAccountScopedData(): void {
@@ -75,35 +63,6 @@ function clearStoredUserData(): void {
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   clearImpersonationMarker();
   clearAccountScopedData();
-}
-
-function collectDeviceInfo(): Record<string, unknown> | undefined {
-  try {
-    const screen = window.screen;
-    const nav = navigator as Navigator & { deviceMemory?: number };
-    let gpu: string | undefined;
-    try {
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl');
-      if (gl) {
-        const ext = (gl as WebGLRenderingContext).getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          gpu = (gl as WebGLRenderingContext).getParameter(ext.UNMASKED_RENDERER_WEBGL) as string || undefined;
-        }
-      }
-    } catch { /* Best-effort device metadata. */ }
-    return {
-      screenWidth: screen.width,
-      screenHeight: screen.height,
-      // 保留 2 位小数：浏览器缩放会产生 1.1000000238418579 之类的长小数，后端列为 varchar(8)
-      devicePixelRatio: String(Math.round((window.devicePixelRatio ?? 1) * 100) / 100),
-      ...(gpu ? { gpu } : {}),
-      ...(nav.hardwareConcurrency ? { cpuCores: nav.hardwareConcurrency } : {}),
-      ...(nav.deviceMemory ? { memoryGb: String(nav.deviceMemory) } : {}),
-    };
-  } catch {
-    return undefined;
-  }
 }
 
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
