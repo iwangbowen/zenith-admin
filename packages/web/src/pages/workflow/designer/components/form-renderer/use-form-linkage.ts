@@ -110,7 +110,7 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
     }
   };
 
-  const handleValueChange = (raw: Values) => {
+  const syncFormValues = (raw: Values, reset = false) => {
     // Semi Form synchronously calls onValueChange for each programmatic write.
     if (applyingDerivedValues.current) return;
     const prev = valuesStore.getSnapshot();
@@ -129,11 +129,22 @@ export function useFormLinkage({ fields, all, initValues, readOnly, formApiRef, 
       } finally {
         applyingDerivedValues.current = false;
       }
-      syncCascadeFields(api, cascadeFields, next);
-      syncAutoFillFields(api, next, prev);
+      if (!reset) {
+        syncCascadeFields(api, cascadeFields, next);
+        syncAutoFillFields(api, next, prev);
+      }
     }
     onValueChange?.(next);
   };
 
-  return { enrichedInitValues, valuesStore, handleValueChange };
+  return {
+    enrichedInitValues,
+    valuesStore,
+    handleValueChange: (raw: Values) => syncFormValues(raw),
+    handleReset: () => {
+      // Semi resets its registered fields before this callback. Refresh their derived results as well.
+      const api = formApiRef.current;
+      if (api) syncFormValues(api.getValues(), true);
+    },
+  };
 }

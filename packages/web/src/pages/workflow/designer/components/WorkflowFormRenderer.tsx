@@ -74,7 +74,7 @@ export default function WorkflowFormRenderer({
   const formStyle = labelWidth === undefined ? style : { ...style, '--wf-form-label-width': `${labelWidth}px` } as CSSProperties;
 
   const all = useMemo(() => flattenFields(fields), [fields]);
-  const { enrichedInitValues, valuesStore, handleValueChange } = useFormLinkage({
+  const { enrichedInitValues, valuesStore, handleValueChange, handleReset } = useFormLinkage({
     fields, all, initValues, readOnly, formApiRef, onValueChange,
   });
 
@@ -97,6 +97,7 @@ export default function WorkflowFormRenderer({
           initValues={enrichedInitValues}
           getFormApi={(api) => { formApiRef.current = api; getFormApi?.(api); }}
           onValueChange={handleValueChange}
+          onReset={handleReset}
         >
           {labelWidth === undefined && <WorkflowFormLabelMeasure fields={fields} labelPosition={labelPosition} />}
           <VisibleFields fields={fields} readOnly={readOnly} />

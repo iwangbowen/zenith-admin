@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 
 type FormValues = Record<string, unknown>;
 
@@ -20,6 +20,12 @@ export function createFormValuesStore(initial: FormValues) {
 }
 
 export const ValuesContext = createContext(createFormValuesStore({}));
+
+export function useFormValue(key: string): unknown {
+  const store = useContext(ValuesContext);
+  const select = useCallback(() => store.getSnapshot()[key], [store, key]);
+  return useSyncExternalStore(store.subscribe, select, select);
+}
 
 /** Preserve the previous snapshot when every field read by the caller is unchanged. */
 export function useFormValues(keys?: readonly string[]): FormValues {

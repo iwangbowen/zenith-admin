@@ -8,12 +8,12 @@ import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import DOMPurify from 'dompurify';
-import { Divider, Form, Select, Typography } from '@douyinfe/semi-ui';
+import { Divider, Form, Select, Typography, useFormApi } from '@douyinfe/semi-ui';
 import { collectWorkflowRuleConditions, type WorkflowFormField } from '@zenith/shared/workflow';
 import type { SignatureSnapshot } from '@zenith/shared/core';
 import { formFieldDisplayLabel, formLabelWidth } from '../../form-types';
 import { rmbUpper } from '@/utils/rmb';
-import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, useFormValues } from './contexts';
+import { InstanceSerialNoContext, ReadOnlyTextContext, SignatureModeContext, useFormValue, useFormValues } from './contexts';
 import {
   EMAIL_REGEX, ID_CARD_REGEX, PHONE_REGEX, URL_REGEX,
   fieldLabelNode, getDisplayOptions, optionLabelNode, toCascaderTreeData,
@@ -38,6 +38,51 @@ interface FieldRendererProps {
 }
 
 export const FieldRenderer = memo(function FieldRenderer({ field, readOnly }: Readonly<FieldRendererProps>) {
+  return field.type === 'formula'
+    ? <FormulaField field={field} />
+    : <LinkedField field={field} readOnly={readOnly} />;
+});
+
+function FormulaField({ field }: Readonly<Pick<FieldRendererProps, 'field'>>) {
+  const readOnlyAsText = useContext(ReadOnlyTextContext);
+  const { labelPosition: formLabelPosition } = useFormApi().getFormProps(['labelPosition']);
+  if (readOnlyAsText) return <FormulaValue field={field} readOnlyAsText />;
+
+  const { key, labelAlign, labelPosition, labelWidth, helpText } = field;
+  const inset = (labelPosition ?? formLabelPosition) === 'inset';
+  const text = formFieldDisplayLabel(field);
+  const labelId = `${key}-label`;
+  const helpId = `${key}-extraText`;
+  let width: string | undefined;
+  if (labelPosition === 'top') width = 'auto';
+  else if (labelWidth !== undefined || labelPosition === 'left') width = formLabelWidth(labelWidth);
+  // 公式结果已同步到 Form 的值表，无须注册独立的可编辑字段。
+  return (
+    <Form.Slot
+      noLabel={inset}
+      labelPosition={labelPosition === 'inset' ? undefined : labelPosition}
+      label={{ id: labelId, name: key, text, ...(labelAlign && { align: labelAlign }), ...(width && { width }) }}
+    >
+      <div className={`semi-input-wrapper semi-input-wrapper-default semi-input-wrapper-disabled${inset ? ' semi-input-wrapper__with-prefix' : ''}`}>
+        {inset && <label id={labelId} htmlFor={key} className="semi-input-prefix semi-input-inset-label semi-input-prefix-text">{text}</label>}
+        <FormulaValue field={field} />
+      </div>
+      {helpText && <div id={helpId} className="semi-form-field-extra semi-form-field-extra-string semi-form-field-extra-bottom">{helpText}</div>}
+    </Form.Slot>
+  );
+}
+
+function FormulaValue({ field, readOnlyAsText }: Readonly<{ field: WorkflowFormField; readOnlyAsText?: boolean }>) {
+  const value = useFormValue(field.key);
+  if (readOnlyAsText) return <ReadOnlyFieldValue field={field} value={value} />;
+  return (
+    <input id={field.key} className="semi-input semi-input-default semi-input-disabled" disabled
+      aria-labelledby={`${field.key}-label`} aria-describedby={field.helpText ? `${field.key}-extraText` : undefined}
+      value={value == null ? '' : String(value)} placeholder="请填写依赖字段后自动计算" />
+  );
+}
+
+function LinkedField({ field, readOnly }: Readonly<FieldRendererProps>) {
   const dependencies = useMemo(() => {
     if (field.validationFormula?.trim()) return undefined;
     const keys = new Set([field.key]);
@@ -50,7 +95,7 @@ export const FieldRenderer = memo(function FieldRenderer({ field, readOnly }: Re
   }, [field]);
   const values = useFormValues(dependencies);
   return <FieldControl field={field} readOnly={readOnly} values={values} />;
-});
+}
 
 function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps & {
   values: Record<string, unknown>;
@@ -59,7 +104,7 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
   const readOnlyAsText = useContext(ReadOnlyTextContext);
   const instanceSerialNo = useContext(InstanceSerialNoContext);
   const { dynamicRequired, dynamicReadOnly, rules, numberRules } = buildFieldRules(field, values);
-  const valueOnly = !!(readOnly || field.readOnly || dynamicReadOnly || field.type === 'formula' || field.daysFromKey);
+  const valueOnly = !!(readOnly || field.readOnly || dynamicReadOnly || field.daysFromKey);
   // 审批查看模式中只有真正可编辑字段保留输入控件；设计器结构预览仍展示控件形态。
   if (valueOnly && readOnlyAsText) {
     if (field.type === 'detail') return <ReadOnlyDetailTable field={field} value={values[field.key]} />;
@@ -194,15 +239,6 @@ function FieldControl({ field, readOnly, values }: Readonly<FieldRendererProps &
           count={field.rateMax ?? 5}
           disabled={disabled}
           rules={dynamicRequired ? [{ validator: (_r: unknown, v: unknown) => typeof v === 'number' && v > 0, message: `请为${field.label}评分` }] : undefined}
-          {...extraProps}
-        />
-      );
-
-    case 'formula':
-      return (
-        <Form.Input
-          field={field.key} label={formFieldDisplayLabel(field)} disabled
-          placeholder="请填写依赖字段后自动计算"
           {...extraProps}
         />
       );

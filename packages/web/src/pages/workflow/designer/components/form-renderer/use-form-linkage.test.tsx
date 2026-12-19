@@ -37,6 +37,21 @@ describe('form linkage initialization and submitted snapshots', () => {
     expect(onValueChange).toHaveBeenLastCalledWith({ amount: 90, total: 180 });
   });
 
+  it('recalculates the submitted formula value after the editable fields reset', () => {
+    const setValue = vi.fn();
+    const getValues = () => ({ amount: 100, total: 180 });
+    const { result } = renderHook(() => useFormLinkage({ fields, all: fields,
+      formApiRef: { current: { getValues, setValue } as unknown as FormApi },
+    }));
+    act(() => result.current.handleValueChange({ amount: 90, total: 200 }));
+    setValue.mockClear();
+
+    act(() => result.current.handleReset());
+
+    expect(setValue).toHaveBeenCalledExactlyOnceWith('total', 200);
+    expect(result.current.valuesStore.getSnapshot()).toEqual({ amount: 100, total: 200 });
+  });
+
   it('does not recalculate or overwrite stored formula values in read-only views', () => {
     const setValue = vi.fn();
     const snapshot = { amount: 80, total: 123 };
