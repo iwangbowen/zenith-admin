@@ -22,11 +22,9 @@ import '@hono/zod-openapi';
 import logger from './lib/logger';
 import { validateSettingsRegistry } from '@zenith/shared/settings';
 import type { ApiRoleHandle } from './bootstrap/run-api';
-import { activateWorkerJobs, startWorkerRole, type WorkerRoleHandle } from './bootstrap/run-worker';
+import type { WorkerRoleHandle } from './bootstrap/run-worker';
 import { withTimeout } from './bootstrap/shutdown';
-import { registerEventSubscribers } from './bootstrap/subscribers';
 import { declareBackgroundJobs } from './bootstrap/workers';
-import { declareApplicationCatalogs } from './bootstrap/catalogs';
 import { listTaskHandlers, sealTaskHandlerRegistry } from './lib/task-center/registry';
 import { computeRegistryDigest, setRegistryDigest } from './lib/registry-digest';
 import { assertRuntimeLogOptions, assertRuntimeRoles, assertRuntimeSecrets, config } from './config';
@@ -84,6 +82,13 @@ void startInvalidationBus();
 startErrorReporter();
 registerErrorAlertListener();
 
+// 并行加载公共注册模块和本进程需要的角色模块；角色启动仍等到消费者注册表封印之后。
+const [{ declareApplicationCatalogs }, { registerEventSubscribers }, apiRuntime, workerRuntime] = await Promise.all([
+  import('./bootstrap/catalogs'),
+  import('./bootstrap/subscribers'),
+  config.roles.api ? import('./bootstrap/run-api') : null,
+  config.roles.worker ? import('./bootstrap/run-worker') : null,
+]);
 // Consumer receipts are materialized at publication time. Register and freeze the complete
 // catalog before either HTTP ingress or a ledger worker can observe business facts.
 declareApplicationCatalogs();
@@ -94,11 +99,12 @@ sealEventConsumerRegistry();
 let apiRole: ApiRoleHandle | null = null;
 let workerRole: WorkerRoleHandle | null = null;
 
-if (config.roles.api) {
-  const { startApiRole } = await import('./bootstrap/run-api');
+if (apiRuntime) {
+  const { startApiRole } = apiRuntime;
   apiRole = await startApiRole();
 }
-if (config.roles.worker) {
+if (workerRuntime) {
+  const { startWorkerRole } = workerRuntime;
   try {
     workerRole = await startWorkerRole();
   } catch (err) {
@@ -167,9 +173,10 @@ if (declared) {
   );
   markApplicationStartupReady();
 }
-if (declared && config.roles.worker) {
-  await activateWorkerJobs().catch((err) => logger.error('Failed to activate worker jobs', err));
+if (declared && workerRuntime) {
+  await workerRuntime.activateWorkerJobs().catch((err) => logger.error('Failed to activate worker jobs', err));
 }
+if (declared && !shuttingDown) apiRole?.warmupOpenApiDoc();
 
 // 崩溃哨兵补投：上一次进程异常退出（uncaughtException / unhandledRejection）的告警
 // 由本次健康进程读取哨兵后经通知中心补发；失败保留哨兵下次重试，绝不阻断启动

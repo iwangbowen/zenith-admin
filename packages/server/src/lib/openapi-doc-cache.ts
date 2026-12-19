@@ -7,7 +7,7 @@
  * （按 OpenAPI 规范相对文档 URL 解析），文档完全静态化。
  *
  * 缓存同时保存 gzip 预压缩字节（4.5MB → ~260kB）：命中请求直接吐字节，
- * 跳过每请求的大体积压缩。预热由 bootstrap/openapi-warmup.ts 在监听启动后
+ * 跳过每请求的大体积压缩。预热由 bootstrap/openapi-warmup.ts 在应用就绪后
  * 经 worker 线程完成（主线程零阻塞）；预热完成前的请求走懒生成兜底。
  */
 import { gzipSync } from 'node:zlib';

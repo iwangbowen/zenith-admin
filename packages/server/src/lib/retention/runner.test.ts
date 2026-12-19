@@ -13,8 +13,9 @@ vi.mock('../../db', () => ({
   db: { execute, select, update, insert, delete: deleteFrom },
 }));
 
-import { previewPolicy, runPolicy } from './runner';
-import { findPolicy } from './policies';
+import { retentionPolicies } from '../../db/schema';
+import { previewPolicy, registerRetentionPolicies, runPolicy } from './runner';
+import { findPolicy, RETENTION_POLICIES } from './policies';
 
 /** 构造 `db.select().from().where().limit()` 链，返回给定配置行 */
 function mockConfig(row: Record<string, unknown> | undefined) {
@@ -37,6 +38,32 @@ const BASE_CONFIG = {
 beforeEach(() => {
   vi.clearAllMocks();
   update.mockReturnValue({ set: () => ({ where: async () => undefined }) });
+});
+
+describe('registerRetentionPolicies', () => {
+  it('批量登记默认值，仅刷新已存在策略的更新时间，再移除过时的策略', async () => {
+    const onConflictDoUpdate = vi.fn(async () => undefined);
+    const values = vi.fn(() => ({ onConflictDoUpdate }));
+    const where = vi.fn(async () => undefined);
+    insert.mockReturnValue({ values });
+    deleteFrom.mockReturnValue({ where });
+
+    await registerRetentionPolicies();
+
+    expect(insert).toHaveBeenCalledExactlyOnceWith(retentionPolicies);
+    expect(values).toHaveBeenCalledExactlyOnceWith(RETENTION_POLICIES.map((policy) => ({
+      policyKey: policy.key,
+      enabled: true,
+      retentionDays: policy.defaultDays,
+      batchSize: policy.batchSize ?? 5000,
+    })));
+    expect(onConflictDoUpdate).toHaveBeenCalledExactlyOnceWith({
+      target: retentionPolicies.policyKey,
+      set: { updatedAt: expect.any(Date) },
+    });
+    expect(deleteFrom).toHaveBeenCalledExactlyOnceWith(retentionPolicies);
+    expect(onConflictDoUpdate).toHaveBeenCalledBefore(deleteFrom);
+  });
 });
 
 describe('runPolicy', () => {

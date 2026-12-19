@@ -75,21 +75,19 @@ function cutoffLiteral(days: number) {
 
 /** 启动时把代码声明的策略登记进库；已存在的行保留管理员调整值，不回写默认值。 */
 export async function registerRetentionPolicies(): Promise<void> {
-  for (const policy of RETENTION_POLICIES) {
-    await db.insert(retentionPolicies).values({
-      policyKey: policy.key,
-      enabled: true,
-      retentionDays: policy.defaultDays,
-      batchSize: policy.batchSize ?? DEFAULT_BATCH_SIZE,
-    }).onConflictDoUpdate({
-      target: retentionPolicies.policyKey,
-      set: { updatedAt: new Date() },
-    });
-  }
+  if (RETENTION_POLICIES.length === 0) return;
+  const rows = RETENTION_POLICIES.map((policy) => ({
+    policyKey: policy.key,
+    enabled: true,
+    retentionDays: policy.defaultDays,
+    batchSize: policy.batchSize ?? DEFAULT_BATCH_SIZE,
+  }));
+  await db.insert(retentionPolicies).values(rows).onConflictDoUpdate({
+    target: retentionPolicies.policyKey,
+    set: { updatedAt: new Date() },
+  });
   // 代码中已删除的策略，其残留配置行一并清除
-  const known = RETENTION_POLICIES.map((policy) => policy.key);
-  if (known.length === 0) return;
-  await db.delete(retentionPolicies).where(notInArray(retentionPolicies.policyKey, known));
+  await db.delete(retentionPolicies).where(notInArray(retentionPolicies.policyKey, rows.map((row) => row.policyKey)));
 }
 
 async function loadConfig(key: string) {

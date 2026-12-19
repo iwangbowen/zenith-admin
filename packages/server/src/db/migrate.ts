@@ -13,13 +13,13 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { config } from '../config';
 import logger from '../lib/logger';
-import * as schema from './schema';
 import { createPgClient } from './client';
 
 const MIGRATIONS_FOLDER = './drizzle';
 
 const client = createPgClient(config.databaseUrl, { max: 1 });
-const db = drizzle(client, { schema, casing: 'snake_case' });
+// 迁移直接执行 SQL 文件，无需加载应用的 Drizzle 表与关系。
+const db = drizzle(client);
 
 try {
   logger.info('Running migrations...');

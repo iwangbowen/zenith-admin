@@ -22,6 +22,8 @@ import { warmupOpenApiDoc } from './openapi-warmup';
 import { withTimeout } from './shutdown';
 
 export interface ApiRoleHandle {
+  /** 在应用就绪后启动 OpenAPI 文档预热。 */
+  warmupOpenApiDoc(): void;
   /** 停止接入：关闭监听（不再接受新连接 / 请求）、退订 fan-out */
   stopIngress(): Promise<void>;
   /** 排空只属于接入面的运行时：IoT 微批缓冲、按设备串行的派生动作、终端会话、远程主机连接 */
@@ -60,9 +62,6 @@ export async function startApiRole(): Promise<ApiRoleHandle> {
 
   logger.info(`Server running at http://localhost:${config.port}`);
 
-  // OpenAPI 文档预热：worker 线程生成（~10s CPU），主线程零阻塞
-  warmupOpenApiDoc();
-
   // 其他进程（worker / 别的 api 副本）产生的推送经此到达本进程持有的连接；失败进入降级不阻断启动
   await startWsFanoutSubscriber();
   // 在线状态跨进程同步：立即广播本进程持有情况，并周期快照 / 淘汰失联节点镜像
@@ -92,6 +91,7 @@ export async function startApiRole(): Promise<ApiRoleHandle> {
   }
 
   return {
+    warmupOpenApiDoc,
     async stopIngress() {
       stopWorkerWatchdog();
       // 先宣告本进程用户离线（其他进程立刻更新镜像；此时 socket 仍在登记表里，宣告的集合完整），

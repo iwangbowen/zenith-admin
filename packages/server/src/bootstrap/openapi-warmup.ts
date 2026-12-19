@@ -1,7 +1,7 @@
 /**
- * OpenAPI 文档预热编排：监听启动后 spawn worker 线程生成文档并回填进程内缓存。
+ * OpenAPI 文档预热编排：应用就绪后启动 worker 线程生成文档并回填进程内缓存。
  *
- * - 主线程零阻塞、启动时间零影响（spawn 本身微秒级）
+ * - worker 加载应用并生成文档，避免与启动阶段争用 CPU
  * - worker 失败（如运行时不支持 TS worker）只降级为「首个文档请求走懒生成」，
  *   不影响服务可用性
  * - worker 已 unref：优雅停机不会被预热拖住
@@ -12,8 +12,8 @@ import logger from '../lib/logger';
 import { setCachedOpenApiDoc, getCachedOpenApiDoc } from '../lib/openapi-doc-cache';
 
 export function warmupOpenApiDoc(): void {
-  // 文档端点未公开（生产默认关闭）时不预热：省去每进程约 10s CPU 的无用功
-  if (!config.openApiPublic) return;
+  // 文档端点公开且尚未生成时才启动线程。
+  if (!config.openApiPublic || getCachedOpenApiDoc()) return;
   // dev（tsx）运行 .ts，编译产物运行 .js；worker 线程继承 execArgv（含 tsx loader）
   const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js';
   const workerUrl = new URL(`./openapi-warmup-worker${ext}`, import.meta.url);
