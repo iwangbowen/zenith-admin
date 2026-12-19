@@ -5,7 +5,7 @@
  * 端点统一输出（text exposition 格式），可直接接入 Prometheus / Grafana。
  * 所有指标通过 @prometheus-io/client 的 collect() 钩子在抓取时惰性求值，零常驻开销。
  */
-import { Counter, Gauge, type Registry } from '@prometheus-io/client';
+import { Counter, Gauge, type Registry } from 'prom-client';
 import { config } from '../config';
 import { metricsSampler } from './metrics-sampler';
 import { countActiveWorkerNodes, getQueueDepthSnapshot } from './pg-boss-scheduler';

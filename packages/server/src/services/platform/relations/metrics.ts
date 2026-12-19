@@ -1,4 +1,4 @@
-import { Counter, Histogram, register } from '@prometheus-io/client';
+import { Counter, Histogram, register } from 'prom-client';
 
 type OperationLabels = 'operation' | 'status';
 type SummaryStateLabels = 'source_type' | 'relation_key' | 'state';

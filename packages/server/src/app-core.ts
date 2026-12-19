@@ -17,7 +17,7 @@ import { except } from 'hono/combine';
 import { HTTPException } from 'hono/http-exception';
 import { contextStorage } from 'hono/context-storage';
 import { swaggerUI } from '@hono/swagger-ui';
-import { Registry } from '@prometheus-io/client';
+import { Registry } from 'prom-client';
 import { OPEN_SIGNATURE_HEADERS } from '@zenith/shared/open-platform';
 import { pinoHttp, type HttpLogger } from 'pino-http';
 import { STATUS_CODES, type IncomingMessage, type ServerResponse } from 'node:http';
