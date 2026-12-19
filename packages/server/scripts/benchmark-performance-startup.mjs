@@ -57,9 +57,10 @@ const adminUrl = new URL('/postgres', databaseUrl);
 databaseUrl.pathname = `/${databaseName}`;
 const artifactRoot = join(tmpdir(), databaseName);
 await mkdir(artifactRoot, { recursive: true });
+// 单机同目录运行 API / Worker 角色：显式声明共享存储，避免 Worker 启动自检拒绝本地存储
 const env = { ...process.env, DATABASE_URL: databaseUrl.toString(), NODE_ENV: 'development',
   CMS_STATIC_ROOT: join(artifactRoot, 'cms'), REDIS_KEY_PREFIX: `${databaseName}:`, LOG_DIR: join(artifactRoot, 'logs'),
-  PORT: String(apiPort), WORKER_HEALTH_PORT: String(workerPort) };
+  PORT: String(apiPort), WORKER_HEALTH_PORT: String(workerPort), STORAGE_SHARED: 'true' };
 delete env.NODE_OPTIONS;
 delete env.VSCODE_INSPECTOR_OPTIONS;
 
