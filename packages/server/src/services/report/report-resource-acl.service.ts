@@ -65,6 +65,38 @@ export function isReportAclActive(expiresAt: Date | null, now = new Date()): boo
   return expiresAt === null || expiresAt.getTime() > now.getTime();
 }
 
+type CurrentRequestUser = NonNullable<ReturnType<typeof currentUserOrNull>>;
+type ReportResourceRecord = Awaited<ReturnType<typeof resolveReportResource>>;
+
+interface RequestAclMemo {
+  subjects?: Promise<SubjectSet>;
+  folderParents?: Promise<Map<number, number | null>>;
+  candidates?: Map<ReportResourceType, Promise<AccessCandidate[]>>;
+  aclRows?: Map<ReportResourceType, Promise<AclEvaluationEntry[]>>;
+  accessible?: Map<string, Promise<number[] | null>>;
+  roles?: Map<string, Promise<ReportAclRole | null>>;
+  accessChecks?: Map<string, Promise<ReportResourceRecord>>;
+}
+
+// 仅在单次请求的用户对象生命周期内复用 ACL 查询结果：列表/仪表盘一次请求会多次校验同一资源，
+// 不跨请求共享，避免 ACL 变更后的陈旧权限。
+const requestAclMemos = new WeakMap<object, RequestAclMemo>();
+
+function currentAclMemo(): { user: CurrentRequestUser; memo: RequestAclMemo } | null {
+  const user = currentUserOrNull();
+  if (!user) return null;
+  let memo = requestAclMemos.get(user);
+  if (!memo) {
+    memo = {};
+    requestAclMemos.set(user, memo);
+  }
+  return { user, memo };
+}
+
+function emptySubjects(): SubjectSet {
+  return { user: new Set(), role: new Set(), department: new Set(), user_group: new Set() };
+}
+
 async function loadSubjectsForUser(userId: number): Promise<SubjectSet> {
   const [userRow, directRoles, groupIds] = await Promise.all([
     db.select({ departmentId: users.departmentId }).from(users).where(reportScopedWhere(users, eq(users.id, userId))).limit(1),
@@ -81,9 +113,10 @@ async function loadSubjectsForUser(userId: number): Promise<SubjectSet> {
 }
 
 async function loadCurrentSubjects(): Promise<SubjectSet> {
-  const user = currentUserOrNull();
-  if (!user) return { user: new Set(), role: new Set(), department: new Set(), user_group: new Set() };
-  return loadSubjectsForUser(user.userId);
+  const current = currentAclMemo();
+  if (!current) return emptySubjects();
+  current.memo.subjects ??= loadSubjectsForUser(current.user.userId);
+  return current.memo.subjects;
 }
 
 /** 目标用户是否为超级管理员（按启用中的 super_admin 角色判定） */
@@ -101,11 +134,16 @@ function subjectMatches(
   return subjects[acl.subjectType].has(acl.subjectId);
 }
 
-async function loadFolderAncestors(folderId: number | null): Promise<number[]> {
+async function loadFolderParentMap(memo?: RequestAclMemo): Promise<Map<number, number | null>> {
+  const load = async () => new Map((await db.select({ id: reportFolders.id, parentId: reportFolders.parentId })
+    .from(reportFolders).where(reportTenantScope(reportFolders))).map((row) => [row.id, row.parentId]));
+  if (!memo) return load();
+  memo.folderParents ??= load();
+  return memo.folderParents;
+}
+
+function ancestorsOfFolder(folderId: number | null, parents: Map<number, number | null>): number[] {
   if (!folderId) return [];
-  const rows = await db.select({ id: reportFolders.id, parentId: reportFolders.parentId })
-    .from(reportFolders).where(reportTenantScope(reportFolders));
-  const parents = new Map(rows.map((row) => [row.id, row.parentId]));
   const out: number[] = [];
   const seen = new Set<number>();
   let cursor: number | null | undefined = folderId;
@@ -115,6 +153,11 @@ async function loadFolderAncestors(folderId: number | null): Promise<number[]> {
     cursor = parents.get(cursor);
   }
   return out;
+}
+
+async function loadFolderAncestors(folderId: number | null, memo?: RequestAclMemo): Promise<number[]> {
+  if (!folderId) return [];
+  return ancestorsOfFolder(folderId, await loadFolderParentMap(memo));
 }
 
 function legacyResourceAllows(resource: AccessCandidate): boolean {
@@ -151,13 +194,14 @@ async function resolveEffectiveRoleForUser(
   resource: AccessCandidate,
   userId: number,
   superAdmin: boolean,
+  memo?: RequestAclMemo,
 ): Promise<ReportAclRole | null> {
   if (superAdmin || resource.ownerId === userId || (!resource.ownerId && resource.createdBy === userId) || legacyResourceAllows(resource)) {
     return 'owner';
   }
   const [subjects, folderIds] = await Promise.all([
-    loadSubjectsForUser(userId),
-    loadFolderAncestors(resource.folderId),
+    memo ? loadCurrentSubjects() : loadSubjectsForUser(userId),
+    loadFolderAncestors(resource.folderId, memo),
   ]);
   const resourceIds = [resource.id, ...folderIds];
   const rows = await db.select().from(reportResourceAcls).where(reportScopedWhere(
@@ -171,9 +215,19 @@ async function resolveEffectiveRole(
   resourceType: ReportResourceType,
   resource: AccessCandidate,
 ): Promise<ReportAclRole | null> {
-  const user = currentUserOrNull();
-  if (!user) return null;
-  return resolveEffectiveRoleForUser(resourceType, resource, user.userId, isSuperAdmin());
+  const current = currentAclMemo();
+  if (!current) return null;
+  const key = `${resourceType}:${resource.id}`;
+  current.memo.roles ??= new Map();
+  const cached = current.memo.roles.get(key);
+  if (cached) return cached;
+  const pending = resolveEffectiveRoleForUser(resourceType, resource, current.user.userId, isSuperAdmin(), current.memo)
+    .catch((error) => {
+      current.memo.roles?.delete(key);
+      throw error;
+    });
+  current.memo.roles.set(key, pending);
+  return pending;
 }
 
 export async function ensureReportResourceAccess(
@@ -182,10 +236,27 @@ export async function ensureReportResourceAccess(
   requiredRole: ReportAclRole,
   options?: { allowAnonymous?: boolean },
 ) {
-  const resource = await resolveReportResource(resourceType, id);
-  if (!currentUserOrNull() && options?.allowAnonymous) return resource;
-  await assertLoadedReportResourceAccess(resourceType, resource, requiredRole);
-  return resource;
+  const current = currentAclMemo();
+  if (!current) {
+    const resource = await resolveReportResource(resourceType, id);
+    if (options?.allowAnonymous) return resource;
+    await assertLoadedReportResourceAccess(resourceType, resource, requiredRole);
+    return resource;
+  }
+  const key = `${resourceType}:${id}:${requiredRole}`;
+  current.memo.accessChecks ??= new Map();
+  const cached = current.memo.accessChecks.get(key);
+  if (cached) return cached;
+  const pending = (async () => {
+    const resource = await resolveReportResource(resourceType, id);
+    await assertLoadedReportResourceAccess(resourceType, resource, requiredRole);
+    return resource;
+  })().catch((error) => {
+    current.memo.accessChecks?.delete(key);
+    throw error;
+  });
+  current.memo.accessChecks.set(key, pending);
+  return pending;
 }
 
 /** Reuse the ACL fields of a resource already read under reportScopedWhere. */
@@ -249,43 +320,55 @@ export async function listAccessibleReportResourceIds(
   requiredRole: ReportAclRole = 'viewer',
 ): Promise<number[] | null> {
   if (isSuperAdmin()) return null;
-  const candidates = await listCandidates(resourceType);
-  const user = currentUserOrNull();
-  if (!user || candidates.length === 0) return [];
-  const [subjects, folders, aclRows] = await Promise.all([
-    loadCurrentSubjects(),
-    db.select({ id: reportFolders.id, parentId: reportFolders.parentId })
-      .from(reportFolders).where(reportTenantScope(reportFolders)),
-    db.select().from(reportResourceAcls).where(reportScopedWhere(
-      reportResourceAcls,
-      eq(reportResourceAcls.resourceType, resourceType),
-    )),
-  ]);
-  const parents = new Map(folders.map((folder) => [folder.id, folder.parentId]));
-  const ancestors = (folderId: number | null): number[] => {
-    const result: number[] = [];
-    const seen = new Set<number>();
-    let cursor: number | null | undefined = folderId;
-    while (cursor && !seen.has(cursor)) {
-      result.push(cursor);
-      seen.add(cursor);
-      cursor = parents.get(cursor);
+  const current = currentAclMemo();
+  if (!current) return [];
+  const key = `${resourceType}:${requiredRole}`;
+  current.memo.accessible ??= new Map();
+  const cached = current.memo.accessible.get(key);
+  if (cached) return cached;
+  const pending = (async () => {
+    const { memo, user } = current;
+    memo.candidates ??= new Map();
+    memo.aclRows ??= new Map();
+    let candidatesPromise = memo.candidates.get(resourceType);
+    if (!candidatesPromise) {
+      candidatesPromise = listCandidates(resourceType);
+      memo.candidates.set(resourceType, candidatesPromise);
     }
-    return result;
-  };
-  const checks = candidates.map((resource) => {
-    const role = resolveReportAclRoleFromEntries(
-      resourceType,
-      resource,
-      user.userId,
-      false,
-      subjects,
-      ancestors(resource.folderId),
-      aclRows,
-    );
-    return role && reportAclRoleSatisfies(role, requiredRole) ? resource.id : null;
+    let aclRowsPromise = memo.aclRows.get(resourceType);
+    if (!aclRowsPromise) {
+      aclRowsPromise = db.select().from(reportResourceAcls).where(reportScopedWhere(
+        reportResourceAcls,
+        eq(reportResourceAcls.resourceType, resourceType),
+      )) as Promise<AclEvaluationEntry[]>;
+      memo.aclRows.set(resourceType, aclRowsPromise);
+    }
+    const [candidates, subjects, parents, aclRows] = await Promise.all([
+      candidatesPromise,
+      loadCurrentSubjects(),
+      loadFolderParentMap(memo),
+      aclRowsPromise,
+    ]);
+    if (candidates.length === 0) return [];
+    const checks = candidates.map((resource) => {
+      const role = resolveReportAclRoleFromEntries(
+        resourceType,
+        resource,
+        user.userId,
+        false,
+        subjects,
+        ancestorsOfFolder(resource.folderId, parents),
+        aclRows,
+      );
+      return role && reportAclRoleSatisfies(role, requiredRole) ? resource.id : null;
+    });
+    return checks.filter((id): id is number => id !== null);
+  })().catch((error) => {
+    current.memo.accessible?.delete(key);
+    throw error;
   });
-  return checks.filter((id): id is number => id !== null);
+  current.memo.accessible.set(key, pending);
+  return pending;
 }
 
 export async function filterReportResourceRowsByAccess<T extends { id: number }>(
