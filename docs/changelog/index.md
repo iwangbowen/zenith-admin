@@ -4,6 +4,34 @@
 
 ---
 
+## v3.94.0 - 2026-12-20
+
+### Changed
+
+#### 服务端启动性能
+
+- 启动编排并行加载公共注册模块与所需角色模块；worker 启动期服务与定时解析改为按需加载；OpenAPI 文档预热延后到应用就绪后启动，已有文档缓存时跳过。
+- 路由层异步服务函数统一经 `lazyService` 按需加载服务模块，覆盖全部业务域；同步映射、常量与类型保持静态导入。
+- 重型依赖（`sanitize-html`、`cron-parser`、`ssh2`、`node-pty`、`@hono/otel`、`@node-rs/bcrypt`、`pino-roll`、`undici` 等）改为首次使用时惰性加载，并新增 ESLint 规则禁止顶层静态值导入。
+- 保留策略启动登记由逐条 upsert 改为单次批量写入；迁移入口不再加载 Drizzle 表与关系定义。
+- `prom-client` 统一为唯一指标客户端（npm 别名 `@prometheus-io/client`），`@hono/prometheus` 与业务指标共用同一注册表；Shared 内置 UUIDv7 实现并移除 `uuid` 运行时依赖。
+- 新增启动性能守卫与启动基准脚本，补充开发、数据库、测试与架构规范文档。
+
+#### 开发与初始化体验
+
+- 开发态 `npm run dev:server` 改用 esbuild 预打包本地源码并监听重建（输出到 `packages/server/.dev/`），替代 `tsx watch`。
+- 种子初始化按 `packages/server/src` 与 `packages/shared/src` 非测试 `.ts` 文件的内容指纹判断，指纹未变化时跳过完整 seed；`npm run db:seed` 始终强制重跑并更新记录。
+
+### Fixed
+
+- 修复启动性能基准在单机同目录运行 API / Worker 时未声明共享存储、导致 Worker 启动自检失败的问题。
+
+### 升级说明
+
+- 本版本无新增数据库迁移。
+- 种子源码指纹记录在 `system_runtime_state` 的 `seed:fingerprint` 键；需要强制重跑种子数据时执行 `npm run db:seed`。
+- `npm run dev:server` 的预打包产物位于 `packages/server/.dev/`（已加入 `.gitignore`）。
+
 ## v3.93.0 - 2026-12-19
 
 ### Added
