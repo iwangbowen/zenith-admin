@@ -106,9 +106,9 @@
     },
     {
       "metric": "index.html.maxTotalJsChunks",
-      "value": 905,
+      "value": 915,
       "owner": "@frontend",
-      "reason": "新增惰性 AdminApp 与共享公共页入口 chunk，index 入口总 chunk 由 900 增至 902",
+      "reason": "打印设计器、渠道抽屉与通知弹层按需拆分新增入口内 chunk，index 入口总 chunk 实测 908，仍在预算上限 915 内",
       "expires": "2027-03-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
     },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { channelContract, type ChannelAdmin } from '@zenith/shared/messaging';
@@ -9,11 +9,6 @@ import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-pag
 import { UserAvatar } from '@/components/UserAvatar';
 import { useDictItems } from '@/hooks/useDictItems';
 import { useEditModal } from '@/hooks/useEditModal';
-import { ChannelMenuDrawer } from './ChannelMenuDrawer';
-import { ChannelAutoReplyDrawer } from './ChannelAutoReplyDrawer';
-import { ChannelPublishModal } from './ChannelPublishModal';
-import { ChannelMessagesDrawer } from './ChannelMessagesDrawer';
-import { ChannelSubscribersDrawer } from './ChannelSubscribersDrawer';
 import {
   useChannelList,
   useDeleteChannel,
@@ -28,6 +23,13 @@ const TYPE_META: Record<string, { text: string; color: 'green' | 'blue' }> = {
   system: { text: '系统号', color: 'green' },
   business: { text: '运营号', color: 'blue' },
 };
+
+// 频道各抽屉 / 弹层只在用户首次打开时加载；发布与自动回复共用完整富文本编辑器（wangEditor）。
+const ChannelPublishModal = lazy(() => import('./ChannelPublishModal').then((m) => ({ default: m.ChannelPublishModal })));
+const ChannelAutoReplyDrawer = lazy(() => import('./ChannelAutoReplyDrawer').then((m) => ({ default: m.ChannelAutoReplyDrawer })));
+const ChannelMenuDrawer = lazy(() => import('./ChannelMenuDrawer').then((m) => ({ default: m.ChannelMenuDrawer })));
+const ChannelMessagesDrawer = lazy(() => import('./ChannelMessagesDrawer').then((m) => ({ default: m.ChannelMessagesDrawer })));
+const ChannelSubscribersDrawer = lazy(() => import('./ChannelSubscribersDrawer').then((m) => ({ default: m.ChannelSubscribersDrawer })));
 
 export default function ChannelsPage() {
   const { hasPermission } = usePermission();
@@ -176,42 +178,54 @@ export default function ChannelsPage() {
         )}
       </EditFormModal>
 
-      <ChannelPublishModal
-        channel={publishTarget}
-        visible={publishVisible}
-        onClose={() => setPublishVisible(false)}
-        onSuccess={() => void listQuery.refetch()}
-      />
+      {publishTarget && (
+        <Suspense fallback={null}>
+          <ChannelPublishModal
+            channel={publishTarget}
+            visible={publishVisible}
+            onClose={() => setPublishVisible(false)}
+            onSuccess={() => void listQuery.refetch()}
+          />
+        </Suspense>
+      )}
 
       {menuDrawer && (
-        <ChannelMenuDrawer
-          channelId={menuDrawer.id}
-          channelName={menuDrawer.name}
-          visible={!!menuDrawer}
-          onClose={() => setMenuDrawer(null)}
-        />
+        <Suspense fallback={null}>
+          <ChannelMenuDrawer
+            channelId={menuDrawer.id}
+            channelName={menuDrawer.name}
+            visible={!!menuDrawer}
+            onClose={() => setMenuDrawer(null)}
+          />
+        </Suspense>
       )}
       {replyDrawer && (
-        <ChannelAutoReplyDrawer
-          channelId={replyDrawer.id}
-          channelName={replyDrawer.name}
-          visible={!!replyDrawer}
-          onClose={() => setReplyDrawer(null)}
-        />
+        <Suspense fallback={null}>
+          <ChannelAutoReplyDrawer
+            channelId={replyDrawer.id}
+            channelName={replyDrawer.name}
+            visible={!!replyDrawer}
+            onClose={() => setReplyDrawer(null)}
+          />
+        </Suspense>
       )}
       {messagesDrawer && (
-        <ChannelMessagesDrawer
-          channel={messagesDrawer}
-          visible={!!messagesDrawer}
-          onClose={() => setMessagesDrawer(null)}
-        />
+        <Suspense fallback={null}>
+          <ChannelMessagesDrawer
+            channel={messagesDrawer}
+            visible={!!messagesDrawer}
+            onClose={() => setMessagesDrawer(null)}
+          />
+        </Suspense>
       )}
       {subscribersDrawer && (
-        <ChannelSubscribersDrawer
-          channel={subscribersDrawer}
-          visible={!!subscribersDrawer}
-          onClose={() => setSubscribersDrawer(null)}
-        />
+        <Suspense fallback={null}>
+          <ChannelSubscribersDrawer
+            channel={subscribersDrawer}
+            visible={!!subscribersDrawer}
+            onClose={() => setSubscribersDrawer(null)}
+          />
+        </Suspense>
       )}
     </div>
   );
