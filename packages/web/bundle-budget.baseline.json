@@ -113,14 +113,6 @@
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
     },
     {
-      "metric": "totals.maxJsChunks",
-      "value": 1130,
-      "owner": "@frontend",
-      "reason": "新增惰性 AdminApp 与共享公共页入口 chunk，全入口 chunk 由 1122 增至 1124",
-      "expires": "2027-03-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
-    },
-    {
       "metric": "member.html.maxCriticalGzKB",
       "value": 267,
       "owner": "@frontend",
@@ -151,6 +143,14 @@
       "reason": "v3.86.0 共享代码拆分使 approval 入口全部 JS chunk 数实测 161（预算上限 190）",
       "expires": "2027-12-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+    },
+    {
+      "metric": "totals.maxJsChunks",
+      "value": 1136,
+      "owner": "@frontend",
+      "reason": "行为分析 Tab、工作流监控重型 Tab/JsonViewer、JsonEditor/JsonBlock 拆为按需 chunk 后，主入口增加 6 个懒加载 chunk（路由首屏与认证首屏 gzip 均下降）；待后续合并小 chunk 后再收回基线。",
+      "expires": "2027-03-31",
+      "tracking": "perf(web) 按需加载拆分 / Bundle 基线棘轮"
     }
   ],
   "history": [
