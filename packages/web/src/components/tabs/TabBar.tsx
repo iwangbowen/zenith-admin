@@ -1,7 +1,8 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 import { X } from 'lucide-react';
-import type { TabKey } from '@/utils/tab-list';
+import type { TabCloseAction, TabKey } from '@/utils/tab-list';
+import { TabContextMenu, type TabContextMenuState } from './TabContextMenu';
 import './TabBar.css';
 
 export type TabBarVariant = 'line' | 'card' | 'outline';
@@ -32,6 +33,8 @@ export interface TabBarProps<K extends TabKey> {
   /** 传入后启用 HTML5 拖拽排序 */
   onReorder?: (fromKey: K, toKey: K) => void;
   onItemContextMenu?: (item: TabBarItem<K>, event: MouseEvent<HTMLDivElement>) => void;
+  /** 内置页签右键菜单快捷关闭动作（关闭当前 / 其他 / 左侧 / 右侧 / 全部） */
+  onContextMenuAction?: (action: TabCloseAction, key: K) => void;
   /** 标签栏左侧 / 右侧固定工具插槽 */
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -55,6 +58,7 @@ export function TabBar<K extends TabKey>({
   onClose,
   onReorder,
   onItemContextMenu,
+  onContextMenuAction,
   leading,
   trailing,
   variant = 'line',
@@ -65,6 +69,7 @@ export function TabBar<K extends TabKey>({
 }: TabBarProps<K>) {
   const dragRef = useRef<K | null>(null);
   const [dragOverKey, setDragOverKey] = useState<K | null>(null);
+  const [contextMenu, setContextMenu] = useState<TabContextMenuState<K> | null>(null);
   const canReorder = !!onReorder;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, key: K) => {
@@ -128,9 +133,12 @@ export function TabBar<K extends TabKey>({
               } : undefined}
               onClick={() => onActivate(item.key)}
               onKeyDown={(event) => handleKeyDown(event, item.key)}
-              onContextMenu={onItemContextMenu ? (event) => {
+              onContextMenu={onItemContextMenu || onContextMenuAction ? (event) => {
                 event.preventDefault();
-                onItemContextMenu(item, event);
+                onItemContextMenu?.(item, event);
+                if (onContextMenuAction) {
+                  setContextMenu({ key: item.key, x: event.clientX, y: event.clientY });
+                }
               } : undefined}
             >
               {item.icon ? <span className="tab-bar-item__icon">{item.icon}</span> : null}
@@ -160,6 +168,16 @@ export function TabBar<K extends TabKey>({
         })}
       </div>
       {trailing}
+      {onContextMenuAction && (
+        <TabContextMenu
+          menu={contextMenu}
+          tabs={items}
+          keyOf={(item) => item.key}
+          isClosable={(item) => item.closable !== false}
+          onAction={onContextMenuAction}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
     </div>
   );
 }

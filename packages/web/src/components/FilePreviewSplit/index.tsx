@@ -3,6 +3,7 @@ import { Radio, RadioGroup } from '@douyinfe/semi-ui';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { FilePreviewSidebar } from '@/components/FilePreviewModal/FilePreviewSidebar';
 import type { PreviewableFile } from '@/hooks/useFilePreview';
+import type { TabCloseAction } from '@/utils/tab-list';
 import './FilePreviewSplit.css';
 
 export type FilePreviewMode = 'sidebar' | 'modal';
@@ -10,9 +11,15 @@ export type FilePreviewMode = 'sidebar' | 'modal';
 interface FilePreviewSplitProps {
   /** 预览方式：侧边栏或弹窗（弹窗由页面原有 FilePreviewLayer / FilePreviewModal 负责） */
   readonly mode: FilePreviewMode;
-  /** 当前侧边栏预览目标；为空或非 sidebar 模式时主区占满 */
-  readonly preview: PreviewableFile | null;
-  readonly onClosePreview: () => void;
+  /** 侧边栏已打开的预览文件页签；为空或非 sidebar 模式时主区占满 */
+  readonly previewTabs: readonly PreviewableFile[];
+  /** 当前激活的预览页签 key（PreviewableFile.id） */
+  readonly activePreviewKey: string | null;
+  readonly onActivatePreview: (key: string) => void;
+  readonly onClosePreviewTab: (key: string) => void;
+  readonly onPreviewTabAction: (action: TabCloseAction, key: string) => void;
+  readonly onCloseAllPreviews: () => void;
+  readonly onReorderPreviews?: (fromKey: string, toKey: string) => void;
   readonly watermark?: string | string[] | null;
   /** 宽度持久化 key（MasterDetailLayout 会写入 mdLayout.${persistKey}） */
   readonly persistKey: string;
@@ -35,8 +42,13 @@ interface FilePreviewSplitProps {
  */
 export function FilePreviewSplit({
   mode,
-  preview,
-  onClosePreview,
+  previewTabs,
+  activePreviewKey,
+  onActivatePreview,
+  onClosePreviewTab,
+  onPreviewTabAction,
+  onCloseAllPreviews,
+  onReorderPreviews,
   watermark,
   persistKey,
   defaultSize = 480,
@@ -48,13 +60,18 @@ export function FilePreviewSplit({
   detailStyle,
   children,
 }: FilePreviewSplitProps) {
-  const sidebarVisible = mode === 'sidebar' && !!preview;
+  const sidebarVisible = mode === 'sidebar' && previewTabs.length > 0;
   return (
     <MasterDetailLayout
       master={(
         <FilePreviewSidebar
-          target={sidebarVisible ? preview : null}
-          onClose={onClosePreview}
+          targets={sidebarVisible ? previewTabs : []}
+          activeKey={activePreviewKey}
+          onActivate={onActivatePreview}
+          onCloseTab={onClosePreviewTab}
+          onTabAction={onPreviewTabAction}
+          onCloseAll={onCloseAllPreviews}
+          onReorder={onReorderPreviews}
           watermark={watermark}
         />
       )}
@@ -81,7 +98,7 @@ export function FilePreviewSplit({
       collapsible={false}
       collapsed={!sidebarVisible}
       showDetail={!sidebarVisible}
-      onMasterBack={onClosePreview}
+      onMasterBack={onCloseAllPreviews}
       masterBackLabel="返回文件列表"
       defaultSize={defaultSize}
       minSize={minSize}

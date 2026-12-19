@@ -8,7 +8,7 @@ import {
   type DbAdminForeignKey,
   type DbAdminTableItem,
 } from '@zenith/shared/ops';
-import { closeTabs } from '@/utils/tab-list';
+import { closeTabs, type CloseTabsResult, type TabCloseTarget } from '@/utils/tab-list';
 
 export const TABLE_BROWSE_PAGE_SIZES = [20, 50, 100, 200] as const;
 export const SCROLL_BATCH_SIZE = 200;
@@ -332,15 +332,32 @@ export function patchWorkspaceBrowse(
   ));
 }
 
+export function closeWorkspaceTabs(
+  tabs: readonly WorkspaceTableTab[],
+  activeKey: string | null,
+  target: TabCloseTarget<string>,
+  isClosable?: (tab: WorkspaceTableTab) => boolean,
+): CloseTabsResult<WorkspaceTableTab, string> {
+  const result = closeTabs(tabs, activeKey, target, {
+    keyOf: (tab) => tab.key,
+    isClosable,
+  });
+  if (result.removed.length === 0) return result;
+  const removedKeys = new Set(result.removed.map((tab) => tab.key));
+  const nextTabs = result.tabs.map((tab) => (
+    tab.returnTo && removedKeys.has(tab.returnTo) ? { ...tab, returnTo: undefined } : tab
+  ));
+  return { tabs: nextTabs, activeKey: result.activeKey, removed: result.removed };
+}
+
 export function closeWorkspaceTab(
   tabs: readonly WorkspaceTableTab[],
   key: string,
   activeKey: string | null,
 ): { tabs: WorkspaceTableTab[]; activeKey: string | null } {
-  const result = closeTabs(tabs, activeKey, { scope: 'one', key }, { keyOf: (tab) => tab.key });
+  const result = closeWorkspaceTabs(tabs, activeKey, { scope: 'one', key });
   if (result.removed.length === 0) return { tabs: [...tabs], activeKey };
-  const nextTabs = result.tabs.map((tab) => (tab.returnTo === key ? { ...tab, returnTo: undefined } : tab));
-  return { tabs: nextTabs, activeKey: result.activeKey };
+  return { tabs: result.tabs, activeKey: result.activeKey };
 }
 
 /** 外键跳转：打开带完整外键条件的视图，已有表工作台的内容留在原标签中。 */

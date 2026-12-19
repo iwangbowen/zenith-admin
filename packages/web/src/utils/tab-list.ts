@@ -9,9 +9,23 @@ export type TabKey = string | number;
 
 export type TabCloseScope = 'one' | 'others' | 'left' | 'right' | 'all';
 
+/** 页签右键菜单动作（语义化名称，映射到 closeTabs 的 scope） */
+export type TabCloseAction = 'close' | 'closeOthers' | 'closeLeft' | 'closeRight' | 'closeAll';
+
 export type TabCloseTarget<K extends TabKey = TabKey> =
   | { scope: Exclude<TabCloseScope, 'all'>; key: K }
   | { scope: 'all' };
+
+/** 右键菜单动作 → closeTabs 关闭目标 */
+export function tabCloseTarget<K extends TabKey>(action: TabCloseAction, key: K): TabCloseTarget<K> {
+  switch (action) {
+    case 'close': return { scope: 'one', key };
+    case 'closeOthers': return { scope: 'others', key };
+    case 'closeLeft': return { scope: 'left', key };
+    case 'closeRight': return { scope: 'right', key };
+    case 'closeAll': return { scope: 'all' };
+  }
+}
 
 export interface CloseTabsOptions<T, K extends TabKey> {
   keyOf: (tab: T) => K;

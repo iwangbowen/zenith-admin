@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeTabs, computeClosableFlags, reorderTabList } from './tab-list';
+import { closeTabs, computeClosableFlags, reorderTabList, tabCloseTarget } from './tab-list';
 
 interface Item {
   key: string;
@@ -106,6 +106,16 @@ describe('tab-list computeClosableFlags', () => {
     expect(computeClosableFlags([{ key: 'home' }], () => false)).toEqual([
       { hasClosableLeft: false, hasClosableRight: false, hasClosableOthers: false, hasAnyClosable: false },
     ]);
+  });
+});
+
+describe('tabCloseTarget', () => {
+  it('maps semantic context-menu actions to closeTabs scopes', () => {
+    expect(tabCloseTarget('close', 'b')).toEqual({ scope: 'one', key: 'b' });
+    expect(tabCloseTarget('closeOthers', 'b')).toEqual({ scope: 'others', key: 'b' });
+    expect(tabCloseTarget('closeLeft', 'b')).toEqual({ scope: 'left', key: 'b' });
+    expect(tabCloseTarget('closeRight', 'b')).toEqual({ scope: 'right', key: 'b' });
+    expect(tabCloseTarget('closeAll', 'b')).toEqual({ scope: 'all' });
   });
 });
 

@@ -34,6 +34,8 @@ interface FilePreviewModalProps {
   onFallback?: (fileUrl: string, fileName: string, mimeType: string) => void;
   /** 展示壳：PC 居中弹窗、移动端全屏预览，或与页面并列的侧边栏预览窗格 */
   presentation?: 'modal' | 'fullscreen' | 'sidebar';
+  /** 侧边栏多页签模式：标题栏由外部 TabBar 承担，隐藏预览面板自带标题栏 */
+  hideSidebarHeader?: boolean;
   style?: CSSProperties;
 }
 
@@ -96,24 +98,27 @@ function PreviewModalShell({ title, onCancel, fullscreen, onToggleFullscreen, pr
 }
 
 /** 侧边栏预览外壳：标题栏与页面并列，不遮挡主内容（非 PDF 预览使用；PDF 自带标题栏） */
-function PreviewSidebarShell({ title, onClose, children }: Readonly<{
+function PreviewSidebarShell({ title, onClose, hideHeader = false, children }: Readonly<{
   title: ReactNode;
   onClose: () => void;
+  hideHeader?: boolean;
   children: ReactNode;
 }>) {
   return (
     <div className="file-preview-sidebar">
-      <div className="file-preview-sidebar__header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>{title}</div>
-        <Button
-          theme="borderless"
-          size="small"
-          icon={<X size={14} />}
-          style={{ flexShrink: 0, color: 'var(--semi-color-text-2)' }}
-          onClick={onClose}
-          aria-label="关闭预览"
-        />
-      </div>
+      {!hideHeader && (
+        <div className="file-preview-sidebar__header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>{title}</div>
+          <Button
+            theme="borderless"
+            size="small"
+            icon={<X size={14} />}
+            style={{ flexShrink: 0, color: 'var(--semi-color-text-2)' }}
+            onClick={onClose}
+            aria-label="关闭预览"
+          />
+        </div>
+      )}
       <div className="file-preview-sidebar__body">
         <Suspense
           fallback={
@@ -137,6 +142,7 @@ export default function FilePreviewModal({
   onClose,
   onFallback,
   presentation = 'modal',
+  hideSidebarHeader = false,
 }: Readonly<FilePreviewModalProps>) {
   const [fullscreen, setFullscreen] = useState(false);
   const toggleFullscreen = useCallback(() => {
@@ -256,7 +262,7 @@ export default function FilePreviewModal({
   );
 
   const renderSidebarShell = (content: ReactNode) => (
-    <PreviewSidebarShell title={previewTitle} onClose={handleClose}>
+    <PreviewSidebarShell title={previewTitle} onClose={handleClose} hideHeader={hideSidebarHeader}>
       {content}
     </PreviewSidebarShell>
   );
@@ -318,6 +324,7 @@ export default function FilePreviewModal({
           <PDFPreviewPanel
             file={previewData.file}
             onClose={handleClose}
+            showHeader={!hideSidebarHeader}
             style={{ width: '100%', height: '100%', borderLeft: 'none' }}
           />
         </Suspense>

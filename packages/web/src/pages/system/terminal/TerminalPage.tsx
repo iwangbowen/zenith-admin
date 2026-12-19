@@ -26,9 +26,9 @@ import { terminalFileContract, type TerminalShellInfo } from '@zenith/shared/ops
 import { api } from '@/lib/contract-query';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import { getShellIcon } from '@/utils/fileIcons';
-import { CursorContextDropdown } from '@/components/CursorContextDropdown';
 import { TabBar } from '@/components/tabs/TabBar';
-import { closeTabs, reorderTabList, type CloseTabsResult } from '@/utils/tab-list';
+import { TabContextMenu, type TabContextMenuState } from '@/components/tabs/TabContextMenu';
+import { closeTabs, reorderTabList, type CloseTabsResult, type TabCloseAction } from '@/utils/tab-list';
 import { terminalSessionStore } from './terminalSessionStore';
 import { useOpsHosts } from '@/hooks/queries/ops-hosts';
 import { usePermission } from '@/hooks/usePermission';
@@ -192,7 +192,7 @@ export default function TerminalPage() {
   const [shells, setShells] = useState<TerminalShellInfo[]>([]);
   const [serverDefaultShell, setServerDefaultShell] = useState('');
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(() => new Set());
-  const [ctxMenu, setCtxMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<TabContextMenuState<string> | null>(null);
 
   // 拉取当前平台可用 shell 列表
   useEffect(() => {
@@ -520,6 +520,18 @@ export default function TerminalPage() {
     confirmClosingDirtyEditors(closingLeaves, () => closeRightNow(id));
   };
 
+  const closeLeftNow = (id: string) => {
+    applyCloseResult(closeTabs(sessions, activeId, { scope: 'left', key: id }, {
+      keyOf: (session) => session.id,
+    }));
+  };
+
+  const closeLeft = (id: string) => {
+    const idx = sessions.findIndex((s) => s.id === id);
+    const closingLeaves = idx >= 0 ? sessions.slice(0, idx).flatMap((s) => collectLeaves(s.root)) : [];
+    confirmClosingDirtyEditors(closingLeaves, () => closeLeftNow(id));
+  };
+
   const closeAllNow = () => {
     applyCloseResult(closeTabs(sessions, activeId, { scope: 'all' }, {
       keyOf: (session) => session.id,
@@ -529,6 +541,16 @@ export default function TerminalPage() {
   const closeAll = () => {
     const closingLeaves = sessions.flatMap((s) => collectLeaves(s.root));
     confirmClosingDirtyEditors(closingLeaves, closeAllNow);
+  };
+
+  const handleTabCloseAction = (action: TabCloseAction, id: string) => {
+    switch (action) {
+      case 'close': removeSession(id); break;
+      case 'closeOthers': closeOthers(id); break;
+      case 'closeLeft': closeLeft(id); break;
+      case 'closeRight': closeRight(id); break;
+      case 'closeAll': closeAll(); break;
+    }
   };
 
   if (IS_DEMO) return <DemoNotice />;
@@ -603,7 +625,7 @@ export default function TerminalPage() {
       onActivate={setActiveId}
       onClose={removeSession}
       onReorder={reorderSessions}
-      onItemContextMenu={(item, event) => setCtxMenu({ id: item.key, x: event.clientX, y: event.clientY })}
+      onContextMenuAction={handleTabCloseAction}
       style={{
         borderBottom: tabPosition === 'top' ? '1px solid var(--semi-color-border)' : undefined,
         borderTop: tabPosition === 'bottom' ? '1px solid var(--semi-color-border)' : undefined,
@@ -705,7 +727,7 @@ export default function TerminalPage() {
                 tabIndex={0}
                 aria-selected={isActive}
                 onClick={() => setActiveId(s.id)}
-                onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ id: s.id, x: e.clientX, y: e.clientY }); }}
+                onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ key: s.id, x: e.clientX, y: e.clientY }); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveId(s.id); } }}
               >
                 <span className="terminal-sidebar__item__icon">
@@ -854,21 +876,13 @@ export default function TerminalPage() {
         </Suspense>
       )}
 
-      {ctxMenu && (
-        <CursorContextDropdown
-          point={ctxMenu}
-          contextKey={ctxMenu.id}
-          onClose={() => setCtxMenu(null)}
-          render={(
-            <Dropdown.Menu>
-              <Dropdown.Item onClick={() => { removeSession(ctxMenu.id); setCtxMenu(null); }}>关闭</Dropdown.Item>
-              <Dropdown.Item onClick={() => { closeOthers(ctxMenu.id); setCtxMenu(null); }}>关闭其他</Dropdown.Item>
-              <Dropdown.Item onClick={() => { closeRight(ctxMenu.id); setCtxMenu(null); }}>关闭右侧</Dropdown.Item>
-              <Dropdown.Item onClick={() => { closeAll(); setCtxMenu(null); }}>全部关闭</Dropdown.Item>
-            </Dropdown.Menu>
-          )}
-        />
-      )}
+      <TabContextMenu
+        menu={ctxMenu}
+        tabs={sessions}
+        keyOf={(session) => session.id}
+        onAction={handleTabCloseAction}
+        onClose={() => setCtxMenu(null)}
+      />
     </div>
   );
 }

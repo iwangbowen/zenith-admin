@@ -111,10 +111,10 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
       && isSidebarPreviewFile(target.mimeType, target.originalName),
     closeDefault: preview.closeFilePreview,
   });
-  const { closeSidebarPreview } = previewWorkspace;
+  const { closeAllPreviews: closeAllViewPreviews } = previewWorkspace;
   useEffect(() => {
-    closeSidebarPreview();
-  }, [view, closeSidebarPreview]);
+    closeAllViewPreviews();
+  }, [view, closeAllViewPreviews]);
 
   const openNode = (node: AnyNode) => {
     if (view === 'recycle') return;
@@ -212,8 +212,13 @@ export function DriveViews({ view, onOpenFolder, onOpenDetail }: DriveViewsProps
   return (
     <FilePreviewSplit
       mode={previewWorkspace.mode}
-      preview={previewWorkspace.sidebarPreview}
-      onClosePreview={previewWorkspace.closeSidebarPreview}
+      previewTabs={previewWorkspace.previewTabs}
+      activePreviewKey={previewWorkspace.activePreviewKey}
+      onActivatePreview={previewWorkspace.activatePreview}
+      onClosePreviewTab={previewWorkspace.closePreviewTab}
+      onPreviewTabAction={previewWorkspace.closePreviewTabAction}
+      onCloseAllPreviews={previewWorkspace.closeAllPreviews}
+      onReorderPreviews={previewWorkspace.reorderPreviews}
       watermark={watermark}
       persistKey="drive-views-preview"
       defaultSize={420}
@@ -312,10 +317,10 @@ export function DriveSearchView({ keyword, fullText, onOpenFolder, onOpenDetail,
       && isSidebarPreviewFile(target.mimeType, target.originalName),
     closeDefault: preview.closeFilePreview,
   });
-  const { closeSidebarPreview } = previewWorkspace;
+  const { closeAllPreviews: closeAllSearchPreviews } = previewWorkspace;
   useEffect(() => {
-    closeSidebarPreview();
-  }, [keyword, fullText, closeSidebarPreview]);
+    closeAllSearchPreviews();
+  }, [keyword, fullText, closeAllSearchPreviews]);
   const openNode = (node: DriveSearchItem) => {
     if (node.type === 'folder') { onOpenFolder(node.spaceId, node.id); return; }
     if (canPreviewFile(node.mimeType, node.name) && node.url) void previewWorkspace.openPreview(node);
@@ -343,8 +348,13 @@ export function DriveSearchView({ keyword, fullText, onOpenFolder, onOpenDetail,
   return (
     <FilePreviewSplit
       mode={previewWorkspace.mode}
-      preview={previewWorkspace.sidebarPreview}
-      onClosePreview={previewWorkspace.closeSidebarPreview}
+      previewTabs={previewWorkspace.previewTabs}
+      activePreviewKey={previewWorkspace.activePreviewKey}
+      onActivatePreview={previewWorkspace.activatePreview}
+      onClosePreviewTab={previewWorkspace.closePreviewTab}
+      onPreviewTabAction={previewWorkspace.closePreviewTabAction}
+      onCloseAllPreviews={previewWorkspace.closeAllPreviews}
+      onReorderPreviews={previewWorkspace.reorderPreviews}
       watermark={watermark}
       persistKey="drive-views-preview"
       defaultSize={420}

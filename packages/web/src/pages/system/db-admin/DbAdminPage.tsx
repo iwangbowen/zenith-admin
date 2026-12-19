@@ -48,6 +48,7 @@ import { TableDirectory } from './TableDirectory';
 import { TabBar } from '@/components/tabs/TabBar';
 import { confirmDanger } from '@/utils/confirm';
 import { copyTextWithToast } from '@/utils/clipboard';
+import { tabCloseTarget, type TabCloseAction } from '@/utils/tab-list';
 import { generateCreateTableDdl } from './sql-format';
 import { OverviewPanel } from './OverviewPanel';
 import type { SqlConsoleHandle } from './SqlConsole';
@@ -77,7 +78,7 @@ import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
 import { request } from '@/utils/request';
 import {
   applyForeignKeyNavigation,
-  closeWorkspaceTab,
+  closeWorkspaceTabs,
   foreignKeyTarget,
   openWorkspaceTab,
   parseStoredTableKeys,
@@ -359,39 +360,54 @@ export default function DbAdminPage() {
     if (tab) recordRecentTable(tab.item);
   };
 
-  const handleCloseTab = (key: string) => {
-    const meta = paneMeta[key];
-    if (meta?.pendingSaving) {
-      Toast.warning('正在保存，请稍候再操作');
-      return;
+  const handleCloseTabAction = (action: TabCloseAction, key: string) => {
+    if (action === 'close') {
+      const meta = paneMeta[key];
+      if (meta?.pendingSaving) {
+        Toast.warning('正在保存，请稍候再操作');
+        return;
+      }
+      if (meta?.reviewOpen) {
+        Toast.warning('请先关闭审阅并保存面板');
+        return;
+      }
     }
-    if (meta?.reviewOpen) {
-      Toast.warning('请先关闭审阅并保存面板');
-      return;
-    }
+    const isClosable = (tab: WorkspaceTableTab) => {
+      const meta = paneMeta[tab.key];
+      return !meta?.pendingSaving && !meta?.reviewOpen;
+    };
+    const result = closeWorkspaceTabs(tabs, activeKey, tabCloseTarget(action, key), isClosable);
+    if (result.removed.length === 0) return;
+    const removedKeys = result.removed.map((tab) => tab.key);
+    const dirtyCount = result.removed.reduce((sum, tab) => sum + (paneMeta[tab.key]?.pendingCount ?? 0), 0);
     const doClose = () => {
-      const result = closeWorkspaceTab(tabs, key, activeKey);
       setTabs(result.tabs);
       setActiveKey(result.activeKey);
       if (result.activeKey === null) setDetailOpen(false);
       setPaneMeta((prev) => {
-        if (!(key in prev)) return prev;
+        if (!removedKeys.some((removedKey) => removedKey in prev)) return prev;
         const next = { ...prev };
-        delete next[key];
+        for (const removedKey of removedKeys) delete next[removedKey];
         return next;
       });
-      refreshMapRef.current.delete(key);
+      for (const removedKey of removedKeys) refreshMapRef.current.delete(removedKey);
     };
-    if ((meta?.pendingCount ?? 0) > 0) {
+    if (dirtyCount > 0) {
       confirmDanger({
         title: '关闭表标签将放弃暂存修改',
-        content: `当前表有 ${meta?.pendingCount ?? 0} 处暂存修改，关闭标签将全部放弃，确定继续？`,
+        content: result.removed.length > 1
+          ? `所选 ${result.removed.length} 个标签中有 ${dirtyCount} 处暂存修改，关闭标签将全部放弃，确定继续？`
+          : `当前表有 ${dirtyCount} 处暂存修改，关闭标签将全部放弃，确定继续？`,
         okText: '放弃并关闭',
         onOk: doClose,
       });
       return;
     }
     doClose();
+  };
+
+  const handleCloseTab = (key: string) => {
+    handleCloseTabAction('close', key);
   };
 
   const handleBackToList = useCallback(() => {
@@ -772,6 +788,7 @@ export default function DbAdminPage() {
                       })}
                       onActivate={handleActivateTab}
                       onClose={handleCloseTab}
+                      onContextMenuAction={handleCloseTabAction}
                     />
                     <TableWorkspacePanes
                       tabs={tabs}

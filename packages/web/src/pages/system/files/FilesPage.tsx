@@ -475,8 +475,13 @@ export default function FilesPage() {
         <TabPane tab="文件列表" itemKey="list" style={{ height: '100%' }}>
       <FilePreviewSplit
         mode={previewWorkspace.mode}
-        preview={previewWorkspace.sidebarPreview}
-        onClosePreview={previewWorkspace.closeSidebarPreview}
+        previewTabs={previewWorkspace.previewTabs}
+        activePreviewKey={previewWorkspace.activePreviewKey}
+        onActivatePreview={previewWorkspace.activatePreview}
+        onClosePreviewTab={previewWorkspace.closePreviewTab}
+        onPreviewTabAction={previewWorkspace.closePreviewTabAction}
+        onCloseAllPreviews={previewWorkspace.closeAllPreviews}
+        onReorderPreviews={previewWorkspace.reorderPreviews}
         persistKey="files-preview"
         defaultSize={520}
         minSize={420}

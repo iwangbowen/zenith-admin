@@ -38,7 +38,7 @@ import {
 import { request } from '@/utils/request';
 import { EditFormModal } from '@/components/EditFormModal';
 import { TabBar } from '@/components/tabs/TabBar';
-import { closeTabs } from '@/utils/tab-list';
+import { closeTabs, tabCloseTarget, type TabCloseAction } from '@/utils/tab-list';
 
 const PAGE_SIZE = 100;
 const SAVE_FAVORITE_LABEL_WIDTH = 72;
@@ -198,10 +198,11 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
     });
   }, [addTerminalTab]);
 
-  const closeTab = useCallback((id: number) => {
-    if (tabs.length <= 1) return;
-    const result = closeTabs(tabs, activeId, { scope: 'one', key: id }, {
+  const applyCloseAction = useCallback((action: TabCloseAction, key: number) => {
+    const closable = tabs.length > 1;
+    const result = closeTabs(tabs, activeId, tabCloseTarget(action, key), {
       keyOf: (tab) => tab.id,
+      isClosable: () => closable,
     });
     if (result.removed.length === 0) return;
     // 终端标签关闭 = 结束 psql 会话（标记后由 TerminalTab 卸载时销毁）
@@ -211,6 +212,10 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
     setTabs(result.tabs);
     if (result.activeKey !== null && result.activeKey !== activeId) setActiveId(result.activeKey);
   }, [tabs, activeId]);
+
+  const closeTab = useCallback((id: number) => {
+    applyCloseAction('close', id);
+  }, [applyCloseAction]);
 
   // 离开页面（组件卸载）时结束所有 psql 会话，避免孤儿连接挂在隐藏根上
   const terminalPaneIdsRef = useRef<string[]>([]);
@@ -389,6 +394,7 @@ export const SqlConsole = forwardRef<SqlConsoleHandle, SqlConsoleProps>(function
         }))}
         onActivate={setActiveId}
         onClose={closeTab}
+        onContextMenuAction={applyCloseAction}
         style={{ marginBottom: 8 }}
         trailing={canTerminal ? (
           <Dropdown

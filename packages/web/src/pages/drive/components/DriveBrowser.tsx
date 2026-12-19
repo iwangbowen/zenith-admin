@@ -128,10 +128,10 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
       && isSidebarPreviewFile(target.mimeType, target.originalName),
     closeDefault: preview.closeFilePreview,
   });
-  const { closeSidebarPreview } = previewWorkspace;
+  const { closeAllPreviews } = previewWorkspace;
   useEffect(() => {
-    closeSidebarPreview();
-  }, [spaceId, folderId, closeSidebarPreview]);
+    closeAllPreviews();
+  }, [spaceId, folderId, closeAllPreviews]);
 
   // 仅在点击 / 双击 / 操作项里调用（不在渲染期），用 useEventCallback 拿稳定引用：
   // useFilePreview 每次渲染都返回新的 handlePreview，否则 openNode → nodeActions → columns 链式失效
@@ -266,8 +266,13 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
   return (
     <FilePreviewSplit
       mode={previewWorkspace.mode}
-      preview={previewWorkspace.sidebarPreview}
-      onClosePreview={previewWorkspace.closeSidebarPreview}
+      previewTabs={previewWorkspace.previewTabs}
+      activePreviewKey={previewWorkspace.activePreviewKey}
+      onActivatePreview={previewWorkspace.activatePreview}
+      onClosePreviewTab={previewWorkspace.closePreviewTab}
+      onPreviewTabAction={previewWorkspace.closePreviewTabAction}
+      onCloseAllPreviews={previewWorkspace.closeAllPreviews}
+      onReorderPreviews={previewWorkspace.reorderPreviews}
       watermark={watermark}
       persistKey="drive-preview"
       defaultSize={420}

@@ -42,9 +42,11 @@ interface PDFPreviewPanelProps {
   readonly style?: CSSProperties;
   /** 顶栏额外动作（打印 / 下载等），渲染在缩放选择器之前 */
   readonly actions?: ReactNode;
+  /** 是否显示自带顶栏（多页签侧边预览由 TabBar 承担标题栏，传 false） */
+  readonly showHeader?: boolean;
 }
 
-export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen, style, actions }: PDFPreviewPanelProps) {
+export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen, style, actions, showHeader = true }: PDFPreviewPanelProps) {
   const viewerRef = useRef<PDFViewerRef>(null);
   const registryRef = useRef<PluginRegistry | null>(null);
   const { isDark } = useThemeController();
@@ -161,7 +163,8 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
         ...style,
       }}
     >
-      {/* 顶栏：文件名 + 关闭 */}
+      {/* 顶栏：文件名 + 关闭（多页签侧边预览时由 TabBar 承担） */}
+      {showHeader && (
       <div
         style={{
           display: 'flex',
@@ -206,6 +209,7 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
           onClick={onClose}
         />
       </div>
+      )}
 
       {/* PDF 预览区 */}
       <div style={{ flex: 1, overflow: 'hidden' }}>

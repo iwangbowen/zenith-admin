@@ -122,10 +122,10 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
     shouldUseSidebar: (entry, target) => entry.type !== 'dir' && isSidebarPreviewFile(target.mimeType, target.originalName),
     closeDefault: () => preview.setPreview(null),
   });
-  const { closeSidebarPreview } = previewWorkspace;
+  const { closeAllPreviews } = previewWorkspace;
   useEffect(() => {
-    closeSidebarPreview();
-  }, [currentPath, closeSidebarPreview]);
+    closeAllPreviews();
+  }, [currentPath, closeAllPreviews]);
   const download = useFsDownload({
     currentPath,
     filteredEntries,
@@ -333,8 +333,13 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
       detail={
         <FilePreviewSplit
           mode={previewWorkspace.mode}
-          preview={previewWorkspace.sidebarPreview}
-          onClosePreview={previewWorkspace.closeSidebarPreview}
+          previewTabs={previewWorkspace.previewTabs}
+          activePreviewKey={previewWorkspace.activePreviewKey}
+          onActivatePreview={previewWorkspace.activatePreview}
+          onClosePreviewTab={previewWorkspace.closePreviewTab}
+          onPreviewTabAction={previewWorkspace.closePreviewTabAction}
+          onCloseAllPreviews={previewWorkspace.closeAllPreviews}
+          onReorderPreviews={previewWorkspace.reorderPreviews}
           persistKey="file-manager-preview"
           defaultSize={380}
           minSize={320}
