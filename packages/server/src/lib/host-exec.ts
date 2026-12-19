@@ -16,8 +16,8 @@ import { createHash } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import { requireRow } from './db-assert';
 import { and, eq, isNull } from 'drizzle-orm';
-import { Client as SshClient } from 'ssh2';
-import type { ConnectConfig, SFTPWrapper } from 'ssh2';
+import type { Client as SshClient, ConnectConfig, SFTPWrapper } from 'ssh2';
+import { loadSshClient } from './ssh-loader';
 import { db } from '../db';
 import { opsHosts } from '../db/schema';
 import { decryptSecret } from './secret-crypto';
@@ -305,6 +305,7 @@ export async function getHostSshConnectionOptions(hostId: number): Promise<HostS
 
 async function createConnection(hostId: number): Promise<PooledConnection> {
   const target = await getHostSshConnectionOptions(hostId);
+  const SshClient = await loadSshClient();
   const client = new SshClient();
 
   const ready = new Promise<void>((resolve, reject) => {

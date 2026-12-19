@@ -1,5 +1,6 @@
-import sanitizeHtml from 'sanitize-html';
+import type sanitizeHtml from 'sanitize-html';
 import { CMS_RESOURCE_URI_PREFIX } from '@zenith/shared/cms';
+import { loadSanitizeHtml } from '../../lib/lazy-html-sanitizer';
 
 /**
  * 素材句柄 scheme（`cms-res://{id}`）。
@@ -139,7 +140,7 @@ const MEDIA_SCHEMES = ['http', 'https', RESOURCE_URI_SCHEME];
 /** Sanitize untrusted rich text once at the server-side persistence boundary. */
 export function sanitizeCmsHtml(html: string | null | undefined): string {
   if (!html) return '';
-  return sanitizeHtml(html, {
+  return loadSanitizeHtml()(html, {
     allowedTags: [...ALLOWED_TAGS],
     allowedAttributes: ALLOWED_ATTRIBUTES,
     allowedStyles: ALLOWED_STYLES,

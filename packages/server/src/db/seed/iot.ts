@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import logger from '../../lib/logger';
 import { SEED_IOT_PRODUCTS, SEED_IOT_DEVICES, SEED_IOT_PRODUCT_PROPERTIES, SEED_IOT_PRODUCT_SERVICES, SEED_IOT_PRODUCT_EVENTS, SEED_IOT_DEVICE_GROUPS, SEED_IOT_ALARM_RULES, SEED_IOT_ALARMS, SEED_IOT_DEVICE_EVENTS, SEED_IOT_AUTOMATIONS, SEED_IOT_FORWARD_RULES, SEED_IOT_DEVICE_LOGS, SEED_IOT_SCHEDULES, SEED_IOT_SCHEDULE_RUNS, SEED_IOT_MAINTENANCE_WINDOWS, SEED_IOT_WHITELIST } from '@zenith/shared/seed';
 import { iotProducts, iotDevices, iotTelemetry, iotProductProperties, iotProductServices, iotProductEvents, iotDeviceGroups, iotDeviceGroupMembers, iotAlarmRules, iotAlarms, iotAutomations, iotDeviceEvents, iotDeviceState, iotForwardRules, iotDeviceLogs, iotSchedules, iotScheduleRuns, iotMaintenanceWindows, iotDeviceWhitelist } from '../schema';
-import { ensureIotTelemetryPartitionsFor } from '../../services/iot/iot-partitions.service';
 import type { SeedContext } from './context';
 
 export async function seedIot(ctx: SeedContext): Promise<void> {
@@ -114,6 +113,7 @@ export async function seedIot(ctx: SeedContext): Promise<void> {
       };
     });
     // 遥测明细是日分区表：迁移只预建迁移当日前后的分区，seed 与迁移间隔较久时需先补齐
+    const { ensureIotTelemetryPartitionsFor } = await import('../../services/iot/iot-partitions.service');
     await ensureIotTelemetryPartitionsFor(points.map((p) => p.reportedAt));
     await db.insert(iotTelemetry).values(points);
   }

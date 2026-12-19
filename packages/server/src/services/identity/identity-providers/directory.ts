@@ -7,7 +7,7 @@ import { normalizeMapping, readMappedString, DEFAULT_LDAP_USER_FILTER, DEFAULT_L
 import type { IdentityProviderConnectionTestResult, IdentityProviderSyncResult, IdentityProviderType, LdapDirectoryUser } from '@zenith/shared/identity';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { Client, type Entry } from 'ldapts';
+import type { Client, Entry } from 'ldapts';
 
 export function isDirectoryProviderType(type: IdentityProviderType): type is 'ldap' | 'ad' {
   return type === 'ldap' || type === 'ad';
@@ -19,8 +19,10 @@ export function ensureDirectoryProvider(provider: typeof tenantIdentityProviders
   if (!provider.ldapBaseDn?.trim()) throw new HTTPException(400, { message: 'LDAP Base DN 未配置' });
 }
 
-function createDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Client {
+async function createDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Promise<Client> {
   ensureDirectoryProvider(provider);
+  // 惰性加载：ldapts 模块图较大，仅目录认证 / 同步时加载
+  const { Client } = await import('ldapts');
   return new Client({
     url: provider.ldapUrl!.trim(),
     timeout: provider.ldapTimeoutMs,
@@ -30,7 +32,7 @@ function createDirectoryClient(provider: typeof tenantIdentityProviders.$inferSe
 }
 
 export async function prepareDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Promise<Client> {
-  const client = createDirectoryClient(provider);
+  const client = await createDirectoryClient(provider);
   if (provider.ldapStartTls) {
     await client.startTLS({ rejectUnauthorized: !provider.ldapSkipTlsVerify });
   }

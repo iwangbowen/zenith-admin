@@ -7,7 +7,17 @@
  * 由服务层显式清空。source-map@0.8 的 consumer 持有 WASM 内存、不受 GC 管理，
  * 淘汰必须 destroy——用引用计数避免「一个请求正在用、另一请求触发淘汰」的悬空销毁。
  */
-import { SourceMapConsumer } from 'source-map';
+import { createRequire } from 'node:module';
+import type { SourceMapConsumer } from 'source-map';
+
+// 惰性加载：source-map 含 WASM consumer 模块图，仅在首次还原堆栈 / 上传校验时加载
+type SourceMapModule = typeof import('source-map');
+const require = createRequire(import.meta.url);
+let sourceMapModule: SourceMapModule | null = null;
+function loadSourceMapModule(): SourceMapModule {
+  sourceMapModule ??= require('source-map') as SourceMapModule;
+  return sourceMapModule;
+}
 
 function basename(url: string): string {
   const noQuery = url.split('?')[0].split('#')[0];
@@ -91,7 +101,8 @@ async function acquireConsumer(entry: SourceMapEntry): Promise<{ consumer: Sourc
   }
   let consumer: SourceMapConsumer;
   try {
-    consumer = await new SourceMapConsumer(JSON.parse(entry.content));
+    const { SourceMapConsumer: Consumer } = loadSourceMapModule();
+    consumer = await new Consumer(JSON.parse(entry.content));
   } catch {
     return null; // 解析失败不缓存，避免坏数据反复占位
   }

@@ -1,6 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { fileTypeFromBuffer } from 'file-type';
 import { mpMaterialContract, mpMaterialSchema, type MpMaterialType } from '@zenith/shared/mp';
 import { db } from '../../db';
 import { mpMaterials } from '../../db/schema';
@@ -81,6 +80,8 @@ async function assertMaterialFile(file: Blob, type: MpMaterialType): Promise<voi
   }
   if (file.size === 0) throw new HTTPException(400, { message: '素材文件不能为空' });
   const head = Buffer.from(await file.slice(0, 4100).arrayBuffer());
+  // 惰性加载：file-type 模块图（含 strtok3 等解码器）仅上传素材时用到
+  const { fileTypeFromBuffer } = await import('file-type');
   const detected = await fileTypeFromBuffer(head);
   const expectedMimePrefix = type === 'image' || type === 'thumb' ? 'image/' : type === 'voice' ? 'audio/' : 'video/';
   if (detected && !detected.mime.startsWith(expectedMimePrefix)) {

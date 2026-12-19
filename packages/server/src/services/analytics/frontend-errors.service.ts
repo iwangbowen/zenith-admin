@@ -1,6 +1,16 @@
 import { and, asc, eq, gte, desc, inArray, ne, sql, countDistinct } from 'drizzle-orm';
+import { createRequire } from 'node:module';
 import { HTTPException } from 'hono/http-exception';
-import { SourceMapConsumer, type RawSourceMap } from 'source-map';
+import type { RawSourceMap, SourceMapConsumer } from 'source-map';
+
+// 惰性加载：source-map 模块图只在首次上传 / 还原 sourcemap 时加载
+type SourceMapModule = typeof import('source-map');
+const require = createRequire(import.meta.url);
+let sourceMapModule: SourceMapModule | null = null;
+function loadSourceMapModule(): SourceMapModule {
+  sourceMapModule ??= require('source-map') as SourceMapModule;
+  return sourceMapModule;
+}
 import { db } from '../../db';
 import { requireFirstRow, requireRow } from '../../lib/db-assert';
 import { buildListResult, listRows } from '../../lib/list-query';
@@ -507,7 +517,8 @@ export async function uploadSourceMap(input: SourceMapUploadInput) {
   }
   let consumer: SourceMapConsumer | undefined;
   try {
-    consumer = await new SourceMapConsumer(parsed as RawSourceMap);
+    const { SourceMapConsumer: Consumer } = loadSourceMapModule();
+    consumer = await new Consumer(parsed as RawSourceMap);
     consumer.originalPositionFor({ line: 1, column: 0 });
   } catch (err) {
     throw new HTTPException(400, { message: `Source Map 无法被还原器解析：${err instanceof Error ? err.message : '未知错误'}` });

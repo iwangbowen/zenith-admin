@@ -1,9 +1,8 @@
-import { pinWorkflowNumbering } from '../../services/workflow/workflow-numbering.service';
+import { and, eq, isNull, inArray, like, sql } from 'drizzle-orm';
 import type { WorkflowFlowData } from '@zenith/shared/workflow';
 import { SEED_ACCESS_REQUEST_PRINT_TEMPLATE } from '@zenith/shared/seed';
 import { workflowDefinitionVersions } from '../schema/workflow';
 import { workflowDefinitions, reportDatasources, reportDatasets, reportDashboards, reportPrintTemplates, reportFolders, reportEnvironments, reportMetrics, reportDqRules, reportQueryQuotas, reportSlaRules, reportAssetTemplates, reportFillTemplates } from '../schema';
-import { and, eq, isNull, inArray, like, sql } from 'drizzle-orm';
 import logger from '../../lib/logger';
 import { SEED_WORKFLOW_DEFINITIONS, SEED_REPORT_DATASOURCES, SEED_REPORT_DATASETS, SEED_REPORT_DASHBOARDS, SEED_REPORT_PRINT_TEMPLATES, SEED_REPORT_FOLDERS, SEED_REPORT_ENVIRONMENTS, SEED_REPORT_METRICS, SEED_REPORT_DQ_RULES, SEED_REPORT_QUERY_QUOTAS, SEED_REPORT_SLA_RULES, SEED_REPORT_ASSET_TEMPLATES, SEED_REPORT_FILL_TEMPLATES } from '@zenith/shared/seed';
 import type { SeedContext } from './context';
@@ -69,8 +68,16 @@ export async function seedReport(ctx: SeedContext): Promise<void> {
 
   // 先初始化示例报表的固定 ID，再用正常序列创建流程的实体打印模板。
   await db.transaction(async tx => {
+    const seedIds = SEED_WORKFLOW_DEFINITIONS.map((seed) => seed.id);
+    const existingIds = new Set(
+      (await tx.select({ id: workflowDefinitions.id }).from(workflowDefinitions).where(inArray(workflowDefinitions.id, seedIds)))
+        .map((row) => row.id),
+    );
+    let pinWorkflowNumbering: (typeof import('../../services/workflow/workflow-numbering.service'))['pinWorkflowNumbering'] | null = null;
     for (const seed of SEED_WORKFLOW_DEFINITIONS) {
+      if (existingIds.has(seed.id)) continue;
       const { id, name, description, initiatorScopeType, formType, customForm, status, version, tenantId } = seed;
+      pinWorkflowNumbering ??= (await import('../../services/workflow/workflow-numbering.service')).pinWorkflowNumbering;
       const flowData = await pinWorkflowNumbering(tx, { id, tenantId, formId: null, formType, customForm, flowData: seed.flowData as unknown as WorkflowFlowData });
       const [created] = await tx.insert(workflowDefinitions).overridingSystemValue().values({
         id, name, description, initiatorScopeType, flowData, formType, customForm, status, version, tenantId,

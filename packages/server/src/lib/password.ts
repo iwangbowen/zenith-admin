@@ -19,17 +19,25 @@ type NativeBcrypt = Pick<typeof import('@node-rs/bcrypt'), 'hash' | 'verify'>;
 
 const require = createRequire(import.meta.url);
 
-let native: NativeBcrypt | null = null;
-try {
-  native = require('@node-rs/bcrypt') as NativeBcrypt;
-} catch (err) {
-  logger.warn('[password] @node-rs/bcrypt 加载失败，降级 bcryptjs（纯 JS，将占用主线程 CPU）', err);
+// 惰性加载：原生 addon 只在实际校验 / 生成密码哈希时加载，避免启动即加载 N-API 二进制
+let native: NativeBcrypt | null | undefined;
+function loadNativeBcrypt(): NativeBcrypt | null {
+  if (native !== undefined) return native;
+  try {
+    native = require('@node-rs/bcrypt') as NativeBcrypt;
+  } catch (err) {
+    native = null;
+    logger.warn('[password] @node-rs/bcrypt 加载失败，降级 bcryptjs（纯 JS，将占用主线程 CPU）', err);
+  }
+  return native;
 }
 
 export async function hashPassword(plain: string): Promise<string> {
-  return native ? native.hash(plain, { cost: PASSWORD_HASH_COST }) : bcryptjs.hash(plain, PASSWORD_HASH_COST);
+  const bcrypt = loadNativeBcrypt();
+  return bcrypt ? bcrypt.hash(plain, { cost: PASSWORD_HASH_COST }) : bcryptjs.hash(plain, PASSWORD_HASH_COST);
 }
 
 export async function verifyPassword(plain: string, hash: string): Promise<boolean> {
-  return native ? native.verify(plain, hash) : bcryptjs.compare(plain, hash);
+  const bcrypt = loadNativeBcrypt();
+  return bcrypt ? bcrypt.verify(plain, hash) : bcryptjs.compare(plain, hash);
 }

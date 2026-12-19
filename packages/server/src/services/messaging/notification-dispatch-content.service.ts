@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import sanitizeHtml from 'sanitize-html';
 import { getNotificationEvent, isNotificationEventKey, type NotificationDispatchContent } from '@zenith/shared/messaging';
+import { loadSanitizeHtml } from '../../lib/lazy-html-sanitizer';
 import { db } from '../../db';
 import { emailSendLogs, inAppMessages, notificationDispatches, notificationOutbox } from '../../db/schema';
 import { hasPermission } from '../../lib/context';
@@ -18,7 +18,7 @@ function emailContent(title: string, html: string, source: 'original' | 'preview
     source,
     title,
     // Keep formatting and visible text. Strip remote assets and links, including signed unsubscribe URLs.
-    content: sanitizeHtml(html, {
+    content: loadSanitizeHtml()(html, {
       allowedTags: ['p', 'br', 'hr', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'b', 'strong', 'i', 'em', 'u', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
       allowedAttributes: {},
     }),

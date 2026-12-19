@@ -13,12 +13,21 @@
 
 import path from 'node:path';
 import type { SonicBoom } from 'sonic-boom';
-import pinoRoll from 'pino-roll';
+import { createRequire } from 'node:module';
 import type { HttpLogLevel, HttpLogFormat, HttpLogMethod } from '../config';
 import { config } from '../config';
 import appLogger from './logger';
 import { formatDateTime } from './datetime';
 import { redactBody } from './sanitize';
+
+// 惰性加载：pino-roll 依赖 date-fns 模块图（300+ 模块），仅在首次写入独立流量日志时加载
+type PinoRoll = typeof import('pino-roll')['default'];
+const require = createRequire(import.meta.url);
+let pinoRollLoader: PinoRoll | null = null;
+function loadPinoRoll(): PinoRoll {
+  pinoRollLoader ??= require('pino-roll') as PinoRoll;
+  return pinoRollLoader;
+}
 
 export type { HttpLogLevel, HttpLogFormat, HttpLogMethod };
 
@@ -188,7 +197,7 @@ let _httpTrafficStream: Promise<SonicBoom> | null = null;
  * 写入 http-traffic.YYYY-MM-DD.N.log，每行是原始的格式化字符串（时间戳 + 消息体，不带级别标签）。
  */
 function getHttpTrafficStream(): Promise<SonicBoom> {
-  _httpTrafficStream ??= pinoRoll({
+  _httpTrafficStream ??= loadPinoRoll()({
     file: path.join(config.log.dir, 'http-traffic'),
     frequency: 'daily',
     dateFormat: 'yyyy-MM-dd',

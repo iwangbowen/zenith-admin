@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from './render-server';
 import { CMS_WIDGET_RENDERER_KEYS, CMS_WIDGET_RENDERER_LABELS } from '@zenith/shared/cms';
 import type { CmsResolvedWidget, CmsWidgetRendererKey, CmsWidgetRendererOption, CmsWidgetType } from '@zenith/shared/cms';
 

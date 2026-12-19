@@ -1,14 +1,23 @@
-import { pinyin } from 'pinyin-pro';
+import { createRequire } from 'node:module';
 
 /**
  * 名称 → 拼音 slug 的唯一服务端实现（栏目 / 标签 / 互动问卷共用）。
  * strategy：initials=首字母缩写（政务公开→zwgk，国内政府/企业站 URL 惯例）；pinyin=逐字全拼。
  * 非拼音字符转中划线；完全无法生成时用 fallbackPrefix+时间戳兜底。
  */
+// 惰性加载：pinyin-pro 带完整词典（~350KB + 30 模块），仅创建 / 重命名栏目时用到
+type PinyinFn = (typeof import('pinyin-pro'))['pinyin'];
+const require = createRequire(import.meta.url);
+let pinyinLoader: PinyinFn | null = null;
+function loadPinyin(): PinyinFn {
+  pinyinLoader ??= (require('pinyin-pro') as typeof import('pinyin-pro')).pinyin;
+  return pinyinLoader;
+}
+
 export function slugifyCmsName(name: string, strategy: 'initials' | 'pinyin' = 'pinyin', fallbackPrefix = 'item'): string {
   const py = strategy === 'initials'
-    ? pinyin(name, { pattern: 'first', toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('')
-    : pinyin(name, { toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('-');
+    ? loadPinyin()(name, { pattern: 'first', toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('')
+    : loadPinyin()(name, { toneType: 'none', type: 'array', nonZh: 'consecutive' }).join('-');
   const slug = py.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
   return slug || `${fallbackPrefix}-${Date.now()}`;
 }

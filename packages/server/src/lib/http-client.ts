@@ -1,4 +1,5 @@
-import { Agent, ProxyAgent, type Dispatcher } from 'undici';
+import type { Agent, Dispatcher } from 'undici';
+import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { formatDateTime } from './datetime';
 import { config } from '../config';
@@ -76,13 +77,21 @@ export interface HttpResponse {
   raw: Response;
 }
 
+// 惰性加载：undici 完整模块图（110+ 模块）仅在出站请求需要代理或 SSRF 专用 dispatcher 时使用
+const require = createRequire(import.meta.url);
+let undici: typeof import('undici') | null = null;
+function loadUndici(): typeof import('undici') {
+  undici ??= require('undici') as typeof import('undici');
+  return undici;
+}
+
 const ssrfDispatchers = new Map<string, Agent>();
 
 function getSsrfDispatcher(allowlist: string[]): Agent {
   const key = [...allowlist].sort().join('\n');
   const existing = ssrfDispatchers.get(key);
   if (existing) return existing;
-  const dispatcher = new Agent({ connect: { lookup: createSafeOutboundLookup(allowlist) } });
+  const dispatcher = new (loadUndici().Agent)({ connect: { lookup: createSafeOutboundLookup(allowlist) } });
   ssrfDispatchers.set(key, dispatcher);
   return dispatcher;
 }
@@ -282,7 +291,7 @@ export async function httpRequest(
     throw new HttpClientError('SSRF-protected requests cannot use a proxy', { status: 0, url: safeUrl });
   }
   const dispatcher = proxy
-    ? new ProxyAgent(proxy)
+    ? new (loadUndici().ProxyAgent)(proxy)
     : ssrfProtection
       ? getSsrfDispatcher(ssrfAllowlist)
       : undefined;

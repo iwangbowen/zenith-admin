@@ -3,7 +3,7 @@
  * 调度器初始化/停机与公开的 scheduleJob / stopJob / runJobOnce。
  */
 import { and, desc, eq, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
-import { PgBoss, type JobWithMetadata, type SendOptions } from 'pg-boss';
+import type { JobWithMetadata, SendOptions } from 'pg-boss';
 import { CronExpressionParser } from 'cron-parser';
 import { CRON_HEALTH_RULES, toMinuteCron } from '@zenith/shared/platform';
 import type { CronRunStatus, CronRunTrigger, ProcessRole } from '@zenith/shared/platform';
@@ -443,6 +443,8 @@ export async function inspectCronSchedules(): Promise<CronScheduleReconcileResul
 
 export async function initCronScheduler(): Promise<void> {
   const executes = schedulerExecutesJobs();
+  // 惰性加载：pg-boss 模块图较大（含 @opentelemetry/api 等），仅在真正初始化调度器时加载
+  const { PgBoss } = await import('pg-boss');
   const createdBoss = new PgBoss({
     connectionString: config.databaseUrl,
     schema: 'pgboss',

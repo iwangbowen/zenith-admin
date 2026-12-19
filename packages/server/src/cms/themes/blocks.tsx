@@ -3,7 +3,7 @@
  * 每个区块类型对应一个渲染组件，renderBlocksHtml 输出整段 HTML 交给主题 customPage 模板包裹。
  * 区块样式内联 <style>（.pb-* 前缀），静态页零外部依赖。
  */
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from './render-server';
 import type { CSSProperties } from 'react';
 import { cmsPageHtmlHasContent, cmsPageImagePresentation, isValidCmsAssetUrl, isDirectCmsHref, type CmsPageBlock } from '@zenith/shared/cms';
 import type { CmsContentItem } from './types';

@@ -4,8 +4,7 @@ import type { UpgradeWebSocket } from 'hono/ws';
 import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as inspector from 'node:inspector';
-import * as pty from 'node-pty';
-import { Client as SshClient } from 'ssh2';
+import { loadSshClient } from '../../lib/ssh-loader';
 import type { JwtPayload } from '../../middleware/auth';
 import { authenticateAdminWs } from '../../lib/ws-auth';
 import { isTokenBlacklisted } from '../../lib/session-manager';
@@ -43,6 +42,13 @@ import { getHostSshConnectionOptions, shellQuoteArg } from '../../lib/host-exec'
 
 /** 终端会话监控权限码 */
 const MONITOR_PERMISSION = 'system:terminal:monitor';
+
+// 惰性加载：node-pty 含原生绑定，仅首次打开终端会话时加载；动态 import 兼容测试替身
+let ptyModule: Promise<typeof import('node-pty')> | null = null;
+function loadPty(): Promise<typeof import('node-pty')> {
+  ptyModule ??= import('node-pty');
+  return ptyModule;
+}
 
 const POWERSHELL_CWD_PROMPT = [
   "$global:__zenith_original_prompt = if (Test-Path function:\\prompt) { (Get-Command prompt).ScriptBlock } else { { 'PS ' + (Get-Location) + '> ' } };",
@@ -232,6 +238,7 @@ async function createSshProcess(
 ): Promise<{ process: TerminalProcess; label: string }> {
   const params = await getSshConnectParams(profileId, userId);
   const label = `${params.username}@${params.host}:${params.port}`;
+  const SshClient = await loadSshClient();
   const process = await new Promise<TerminalProcess>((resolve, reject) => {
     const conn = new SshClient();
     conn.on('ready', () => {
@@ -263,6 +270,7 @@ async function createManagedHostProcess(
   cwd?: string,
 ): Promise<{ process: TerminalProcess; label: string }> {
   const target = await getHostSshConnectionOptions(hostId);
+  const SshClient = await loadSshClient();
   const process = await new Promise<TerminalProcess>((resolve, reject) => {
     const conn = new SshClient();
     conn.on('ready', () => {
@@ -478,7 +486,7 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
               }
               initialCwd = isWsl || isDocker || isDb ? undefined : cwd;
 
-              const ptyProcess = pty.spawn(shellFile, shellArgs, {
+              const ptyProcess = (await loadPty()).spawn(shellFile, shellArgs, {
                 name: 'xterm-256color',
                 cols: 80,
                 rows: 24,

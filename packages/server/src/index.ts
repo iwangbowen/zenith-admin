@@ -24,7 +24,6 @@ import { validateSettingsRegistry } from '@zenith/shared/settings';
 import type { ApiRoleHandle } from './bootstrap/run-api';
 import type { WorkerRoleHandle } from './bootstrap/run-worker';
 import { withTimeout } from './bootstrap/shutdown';
-import { declareBackgroundJobs } from './bootstrap/workers';
 import { listTaskHandlers, sealTaskHandlerRegistry } from './lib/task-center/registry';
 import { computeRegistryDigest, setRegistryDigest } from './lib/registry-digest';
 import { assertRuntimeLogOptions, assertRuntimeRoles, assertRuntimeSecrets, config } from './config';
@@ -34,7 +33,6 @@ import { startErrorReporter, stopErrorReporter } from './lib/error-tracking/repo
 import { startInvalidationBus } from './lib/invalidation-bus';
 import { metricsSampler } from './lib/metrics-sampler';
 import { logPdfFontStatus } from './lib/pdf-font';
-import { stopAllJobs } from './lib/pg-boss-scheduler';
 import { closeRedis } from './lib/redis';
 import { initTelemetry, shutdownTelemetry } from './lib/telemetry';
 import { registerErrorAlertListener } from './services/analytics/error-alert.service';
@@ -140,6 +138,7 @@ async function shutdown(signal: NodeJS.Signals) {
     // pg-boss：worker 等在飞作业收尾（预算 = 硬闸留出 10s 给后续步骤，并传入 pg-boss 的 graceful timeout），
     // api 的 send-only 实例没有在飞作业，即时关闭
     const drainBudgetMs = Math.max(config.shutdownGraceMs - 10_000, 5_000);
+    const { stopAllJobs } = await import('./lib/pg-boss-scheduler');
     await withTimeout('stopAllJobs', stopAllJobs(drainBudgetMs - 1_000), drainBudgetMs);
     if (apiRole) await apiRole.drainRuntime();
     await withTimeout('closeDb', closeDb(), 5_000);
@@ -158,6 +157,9 @@ process.on('SIGINT', () => { if (shuttingDown || isFatalShutdownInProgress()) pr
 process.on('SIGTERM', () => { if (shuttingDown || isFatalShutdownInProgress()) process.exit(143); void shutdown('SIGTERM'); });
 
 // ─── 后台作业声明（所有角色）→ 执行期收尾（worker）────────────────────────────
+// 延迟到接入面已监听后再加载 worker 声明模块：pg-boss 等调度依赖不阻塞端口开始监听，
+// 失败仍由 /startupz 与 /readyz 反映（就绪判定要求声明全部成功）。
+const { declareBackgroundJobs } = await import('./bootstrap/workers');
 const declared = await declareBackgroundJobs();
 if (declared) {
   sealTaskHandlerRegistry();

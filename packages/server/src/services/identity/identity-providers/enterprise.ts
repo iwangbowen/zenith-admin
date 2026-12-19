@@ -17,11 +17,11 @@ import { syncUserDynamicMembershipsSafe } from '../user-group-rules.service';
 import { isDirectoryProviderType, ensureDirectoryProvider, prepareDirectoryClient, mapDirectoryProfile, searchDirectoryEntries } from './directory';
 import { getEnterpriseLoginProvider, getUsableProvider } from './discovery';
 import { normalizeMapping, readMappedString, OIDC_STATE_TTL, OIDC_STATE_PREFIX, SAML_STATE_TTL, SAML_STATE_PREFIX, SAML_REQUEST_PREFIX, SAML_LOGIN_TICKET_TTL, SAML_LOGIN_TICKET_PREFIX } from './shared';
-import { SAML, ValidateInResponseTo, type CacheItem, type CacheProvider, type Profile } from '@node-saml/node-saml';
+import type { CacheItem, CacheProvider, Profile, SAML } from '@node-saml/node-saml';
 import { trimTrailingSlash } from '@zenith/shared/core';
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { InvalidCredentialsError, type Entry } from 'ldapts';
+import type { Entry } from 'ldapts';
 
 /** 企业 SSO 的登录收口：复用 auth.service 的 MFA 决策 + 密码过期检查 + finalizeLogin */
 const completeEnterpriseLogin = completeLoginWithMfa;
@@ -88,16 +88,18 @@ function getSamlSpEntityId(provider: typeof tenantIdentityProviders.$inferSelect
   return spEntityId;
 }
 
-function createSamlClient(
+async function createSamlClient(
   provider: typeof tenantIdentityProviders.$inferSelect,
   options: { onRequestId?: (id: string) => void } = {},
-): SAML {
+): Promise<SAML> {
   if (!provider.samlSsoUrl) throw new HTTPException(400, { message: 'SAML SSO URL 未配置' });
   if (!provider.samlCertificate) throw new HTTPException(400, { message: 'SAML 签名证书未配置' });
   const spEntityId = getSamlSpEntityId(provider);
   const idpIssuer = provider.issuer?.trim();
   if (!idpIssuer) throw new HTTPException(400, { message: 'SAML IdP Issuer 未配置' });
-  return new SAML({
+  // 惰性加载：SAML SDK 模块图较大，仅首次发起 / 校验 SAML 登录时加载
+  const { SAML: SamlCtor, ValidateInResponseTo } = await import('@node-saml/node-saml');
+  return new SamlCtor({
     entryPoint: provider.samlSsoUrl,
     idpCert: provider.samlCertificate,
     issuer: spEntityId,
@@ -136,11 +138,11 @@ export async function generateEnterpriseAuthUrl(providerId: number, client: { ip
       ip: client.ip,
       ua: client.ua,
     };
-    const authUrl = await createSamlClient(provider, {
+    const authUrl = await (await createSamlClient(provider, {
       onRequestId: (id) => {
         samlRequestId = id;
       },
-    }).getAuthorizeUrlAsync(state, undefined, {});
+    })).getAuthorizeUrlAsync(state, undefined, {});
     if (!samlRequestId) throw new HTTPException(500, { message: 'SAML AuthnRequest 生成失败' });
     payload.samlRequestId = samlRequestId;
     await redis.set(`${SAML_STATE_PREFIX}${state}`, JSON.stringify(payload), 'EX', SAML_STATE_TTL);
@@ -506,6 +508,7 @@ export async function handleEnterpriseLdapLogin(input: {
   try {
     await client.bind(entry.dn, input.password);
   } catch (err) {
+    const { InvalidCredentialsError } = await import('ldapts');
     if (err instanceof InvalidCredentialsError) await failCredentials();
     await recordLoginLog({
       ip: input.ip,
@@ -577,7 +580,7 @@ export async function handleEnterpriseSamlAcs(samlResponse: string, relayState: 
 
   let profile: Profile | null;
   try {
-    const validated = await createSamlClient(provider).validatePostResponseAsync({ SAMLResponse: samlResponse });
+    const validated = await (await createSamlClient(provider)).validatePostResponseAsync({ SAMLResponse: samlResponse });
     profile = validated.profile;
   } catch (err) {
     const message = err instanceof Error && err.message ? err.message : 'SAML 断言校验失败';

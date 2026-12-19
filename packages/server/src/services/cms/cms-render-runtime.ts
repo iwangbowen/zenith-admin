@@ -12,7 +12,7 @@ export const CMS_RENDER_RUNTIME_MODULES = new Set([
   'cms-render.service', 'cms-render-pagination', 'cms-render-runtime', 'cms-contents.service', 'cms-contents-query.service', 'cms-contents-internal', 'cms-wall-clock',
   'cms-content-columns', 'cms-channels.service', 'cms-channel-visibility.service', 'cms-urls', 'cms-link.service',
   'cms-resource-refs.service', 'cms-model-field-values', 'cms-models.service', 'cms-friend-links.service',
-  'cms-search.service', 'cms-link-words.service', 'cms-interactions.service', 'cms-captcha.service', 'cms-form-captcha.service',
+  'cms-search.service', 'cms-search-vector', 'cms-link-words.service', 'cms-interactions.service', 'cms-captcha.service', 'cms-form-captcha.service',
   'cms-comments.service', 'cms-ads.service', 'cms-ad-render-proof', 'cms-forms.service', 'cms-widgets.service',
   'cms-pages.service', 'cms-page-blocks', 'cms-page-vip', 'cms-preview', 'cms-html-sanitizer', 'cms-frozen-media',
   'cms-site-inheritance.service', 'cms-site-settings', 'cms-public-settings', 'cms-generation-context', 'cms-generation-read', 'cms-generation-layers',

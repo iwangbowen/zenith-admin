@@ -1,7 +1,8 @@
 import { posix as posixPath } from 'node:path';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
-import SftpClient from 'ssh2-sftp-client';
+import type SftpClient from 'ssh2-sftp-client';
+import { loadSftpClient } from '../../lib/ssh-loader';
 import { HTTPException } from 'hono/http-exception';
 import { formatDateTime } from '../../lib/datetime';
 import { MAX_EDIT_SIZE, assertNotStale, fileEtag, isBinaryBuffer } from '../../lib/fs-text';
@@ -56,6 +57,7 @@ setInterval(() => {
 
 async function connectClient(userId: number, profileId: number): Promise<SftpClient> {
   const params = await getSshConnectParams(profileId, userId);
+  const SftpClient = await loadSftpClient();
   const client = new SftpClient();
   const config: Record<string, unknown> = {
     host: params.host,

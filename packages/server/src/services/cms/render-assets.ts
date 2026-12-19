@@ -2,7 +2,7 @@ import { buildCmsTelemetryContext } from './cms-telemetry-render';
 import { isCmsFrozenBuild, memoCmsBuild } from './cms-build-context';
 import { frozenCmsImageAttributes } from './cms-frozen-media';
 import { createElement, type ComponentType } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from '../../cms/themes/render-server';
 import { eq, and, inArray } from 'drizzle-orm';
 import { db } from '../../db';
 import { cmsChannels, cmsModels, cmsSites, cmsDeployments } from '../../db/schema';

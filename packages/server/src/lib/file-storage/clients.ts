@@ -1,7 +1,7 @@
 import type { BuildMiddleware } from '@smithy/types';
 import type { PutBucketCorsCommandInput, PutBucketCorsCommandOutput } from '@aws-sdk/client-s3';
 import type * as QiniuTypes from 'qiniu';
-import SftpClient from 'ssh2-sftp-client';
+import type SftpClient from 'ssh2-sftp-client';
 import { createRequire } from 'node:module';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -10,6 +10,7 @@ import type { FileStorageConfigRow } from '../../db/schema';
 import { FILE_OBJECT_ACL_SUPPORT } from '@zenith/shared/platform';
 import { HTTPException } from 'hono/http-exception';
 import { formatDate } from '../datetime';
+import { loadSftpClient } from '../ssh-loader';
 import { inlineOrAttachmentDisposition } from '../content-disposition';
 import { httpPost } from '../http-client';
 
@@ -323,6 +324,7 @@ export async function connectSftp(config: FileStorageConfigRow): Promise<SftpCli
   if (!config.sftpHost || !config.sftpUsername) {
     throw new Error('SFTP 配置不完整');
   }
+  const SftpClient = await loadSftpClient();
   const client = new SftpClient();
   await client.connect({
     host: config.sftpHost,

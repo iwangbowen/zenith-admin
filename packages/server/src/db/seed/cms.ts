@@ -1,11 +1,9 @@
-import { captureCmsModelVersion } from '../../services/cms/cms-design-versions.service';
-import { initializeCmsContentWorkingCopy, freezeCmsContentRevision, approveCmsRevision } from '../../services/cms/cms-content-revisions.service';
 import { cmsContentWorkingCopies } from '../schema/cms-revisions';
 import { asyncTaskItems, asyncTasks, cmsSites, cmsSiteInheritances, cmsModels, cmsModelFields, cmsChannels, cmsDistributionRules, cmsContents, cmsTags, cmsContentTags, cmsContentChannels, cmsContentRelations, cmsContentVersions, cmsFriendLinkGroups, cmsFriendLinks, cmsAdSlots, cmsAds, cmsAdEvents, cmsForms, cmsSensitiveWords, cmsErrorProneWords, cmsLinkWords, cmsComments, cmsSiteUsers, cmsChannelUsers, cmsInteractions, cmsInteractionQuestions, cmsInteractionResponses, cmsInteractionAnswers, cmsMemberSubscriptions, cmsResources, cmsResourceFolders, cmsResourceRefs, cmsSearchWords, cmsHotwordGroups, cmsHotwords, cmsCollectRules, cmsCollectItems, cmsWidgets, cmsWidgetRefs, cmsWidgetSourceRefs, cmsPages, cmsPageBlockAcls, cmsPublishArtifacts } from '../schema';
 import { eq, sql } from 'drizzle-orm';
 import logger from '../../lib/logger';
 import { SEED_CMS_SITES, SEED_CMS_SITE_INHERITANCES, SEED_CMS_MODELS, SEED_CMS_CHANNELS, SEED_CMS_DISTRIBUTION_RULES, SEED_CMS_CONTENTS, SEED_CMS_CONTENT_CHANNELS, SEED_CMS_CONTENT_RELATIONS, SEED_CMS_CONTENT_VERSIONS, SEED_CMS_TAGS, SEED_CMS_FRIEND_LINK_GROUPS, SEED_CMS_FRIEND_LINKS, SEED_CMS_AD_SLOTS, SEED_CMS_ADS, SEED_CMS_AD_EVENTS, SEED_CMS_FORMS, SEED_CMS_SENSITIVE_WORDS, SEED_CMS_ERROR_PRONE_WORDS, SEED_CMS_LINK_WORDS, SEED_CMS_COMMENTS, SEED_CMS_INTERACTIONS, SEED_CMS_INTERACTION_RESPONSES, SEED_CMS_INTERACTION_ANSWERS, SEED_CMS_SUBSCRIPTIONS, SEED_CMS_RESOURCES, SEED_CMS_RESOURCE_FOLDERS, SEED_CMS_SEARCH_WORDS, SEED_CMS_HOTWORD_GROUPS, SEED_CMS_HOTWORDS, SEED_CMS_COLLECT_RULES, SEED_CMS_COLLECT_ITEMS, SEED_CMS_WIDGETS, SEED_CMS_WIDGET_REFS, SEED_CMS_WIDGET_SOURCE_REFS, SEED_CMS_PAGES, SEED_CMS_PAGE_BLOCK_ACLS, SEED_CMS_PUBLISH_TASKS, SEED_CMS_PUBLISH_ARTIFACTS, SEED_CMS_DISTRIBUTION_TASKS, SEED_CMS_DISTRIBUTION_TASK_ITEMS } from '@zenith/shared/seed';
-import { contentSearchVector, extendSearchTexts } from '../../services/cms/cms-search.service';
+import { contentSearchVector, extendSearchTexts } from '../../services/cms/cms-search-vector';
 import { extractCmsResourceRefFields } from '../../lib/cms-resource-uri';
 import type { SeedContext } from './context';
 
@@ -367,18 +365,24 @@ export async function seedCms(ctx: SeedContext): Promise<void> {
 
   // Seed the same immutable model/content lifecycle used by application writes.
   await db.transaction(async (tx) => {
+    let designVersions: typeof import('../../services/cms/cms-design-versions.service') | null = null;
+    let revisions: typeof import('../../services/cms/cms-content-revisions.service') | null = null;
     for (const seed of SEED_CMS_MODELS) {
       const [model] = await tx.select().from(cmsModels).where(eq(cmsModels.id, seed.id)).limit(1);
-      if (model && !model.publishedVersionId) await captureCmsModelVersion(tx, model.id);
+      if (model && !model.publishedVersionId) {
+        designVersions ??= await import('../../services/cms/cms-design-versions.service');
+        await designVersions.captureCmsModelVersion(tx, model.id);
+      }
     }
     for (const seed of SEED_CMS_CONTENTS) {
       const [existing] = await tx.select().from(cmsContentWorkingCopies).where(eq(cmsContentWorkingCopies.contentId, seed.id)).limit(1);
       if (existing) continue;
       const [content] = await tx.select().from(cmsContents).where(eq(cmsContents.id, seed.id)).limit(1);
       if (!content) continue;
-      const working = await initializeCmsContentWorkingCopy(tx, content);
-      const revision = await freezeCmsContentRevision(tx, content, working, 'checkpoint', '初始演示内容完整修订');
-      if (content.status === 'published') await approveCmsRevision(tx, revision.id);
+      revisions ??= await import('../../services/cms/cms-content-revisions.service');
+      const working = await revisions.initializeCmsContentWorkingCopy(tx, content);
+      const revision = await revisions.freezeCmsContentRevision(tx, content, working, 'checkpoint', '初始演示内容完整修订');
+      if (content.status === 'published') await revisions.approveCmsRevision(tx, revision.id);
       await tx.update(cmsContentWorkingCopies).set({
         editorialStatus: content.status === 'published' ? 'clean' : content.status === 'pending' ? 'pending' : content.status === 'rejected' ? 'rejected' : 'draft',
         submittedRevisionId: content.status === 'pending' ? revision.id : null,
