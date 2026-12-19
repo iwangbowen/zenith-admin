@@ -299,6 +299,11 @@ export default defineConfig(({ command, mode }) => {
               { name: 'initial-vendor', tags: ['$initial'], test: /node_modules/, priority: 16 },
               { name: 'initial-app', tags: ['$initial'], test: APP_SOURCE, priority: 16 },
               ...(entry === 'main' ? [{
+                // 工作流监控的运维类 Tab（引擎诊断/作业账本/补偿工单）合并为单个懒加载块，控制分包数量。
+                name: 'workflow-monitor-secondary',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]workflow[\\/]monitor[\\/](?:WorkflowEngineDiagnosticsView|WorkflowJobsView|WorkflowCompensationsView)\.tsx$/,
+                priority: 13,
+              }, {
                 // 分析契约只被分析路由消费：独立成按需块，避免被 shared-common 吸入 AdminLayout 首屏。
                 name: 'analytics-contracts',
                 test: /[\\/]packages[\\/]shared[\\/]src[\\/]analytics[\\/]/,

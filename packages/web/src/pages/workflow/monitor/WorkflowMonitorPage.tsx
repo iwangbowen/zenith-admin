@@ -18,6 +18,7 @@ import ExportButton from '@/components/ExportButton';
 import SavedViewsBar from '@/components/workflow/SavedViewsBar';
 import WorkflowPriorityTag, { WORKFLOW_PRIORITY_OPTIONS } from '@/components/workflow/WorkflowPriorityTag';
 import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
+import WorkflowTasksMonitorView from './WorkflowTasksMonitorView';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
@@ -28,17 +29,12 @@ import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceD
 import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
 import { INSTANCE_STATUS_MAP, nodeStatusDisplay } from '@/components/workflow/workflow-runtime';
 import { resolveWorkflowFlowData, resolveWorkflowFormFields } from '@/utils/workflow-snapshot';
-import WorkflowAnalyticsView from './WorkflowAnalyticsView';
-import WorkflowTasksMonitorView from './WorkflowTasksMonitorView';
 import {
   WORKFLOW_NODE_TYPE_LABEL as NODE_TYPE_LABEL,
   taskAssigneeColumn, taskCommentColumn, taskIdColumn, taskNodeColumn, taskNodeTypeColumn, taskStatusColumn, taskStayDurationColumn,
 } from '@/components/workflow/workflow-task-columns';
 import WorkflowHandoverModal from './WorkflowHandoverModal';
-import WorkflowEngineDiagnosticsView from './WorkflowEngineDiagnosticsView';
 import WorkflowDiagnosticsSummary from './WorkflowDiagnosticsSummary';
-import WorkflowJobsView from './WorkflowJobsView';
-import WorkflowCompensationsView from './WorkflowCompensationsView';
 import WorkflowEngineTraceView from './WorkflowEngineTraceView';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, overflowTagColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
@@ -73,6 +69,10 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 /** 只读流程设计器（懒加载）：用于在诊断 SideSheet 内查看发起时的流程定义快照 */
 const WorkflowDesignerPage = lazy(() => import('@/pages/workflow/designer/WorkflowDesignerPage'));
+const WorkflowAnalyticsView = lazy(() => import('./WorkflowAnalyticsView'));
+const WorkflowEngineDiagnosticsView = lazy(() => import('./WorkflowEngineDiagnosticsView'));
+const WorkflowJobsView = lazy(() => import('./WorkflowJobsView'));
+const WorkflowCompensationsView = lazy(() => import('./WorkflowCompensationsView'));
 
 export default function WorkflowMonitorPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'tasks', 'analytics', 'engine', 'jobs', 'compensations'] as const, 'list');
@@ -772,16 +772,16 @@ export default function WorkflowMonitorPage() {
           {activeTab === 'tasks' && <WorkflowTasksMonitorView onOpenInstance={(id) => { setDetailVisible(true); loadDetail(id); }} />}
         </TabPane>
         <TabPane tab="数据分析" itemKey="analytics">
-          {activeTab === 'analytics' && <WorkflowAnalyticsView definitions={definitions} />}
+          {activeTab === 'analytics' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowAnalyticsView definitions={definitions} /></Suspense>}
         </TabPane>
         <TabPane tab="引擎诊断" itemKey="engine">
-          {activeTab === 'engine' && <WorkflowEngineDiagnosticsView onOpenInstanceDiagnostics={openDiagnosticsById} />}
+          {activeTab === 'engine' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowEngineDiagnosticsView onOpenInstanceDiagnostics={openDiagnosticsById} /></Suspense>}
         </TabPane>
         <TabPane tab="作业账本" itemKey="jobs">
-          {activeTab === 'jobs' && <WorkflowJobsView initialStatus={initialJobStatus} />}
+          {activeTab === 'jobs' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowJobsView initialStatus={initialJobStatus} /></Suspense>}
         </TabPane>
         <TabPane tab="补偿工单" itemKey="compensations">
-          {activeTab === 'compensations' && <WorkflowCompensationsView />}
+          {activeTab === 'compensations' && <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}><WorkflowCompensationsView /></Suspense>}
         </TabPane>
       </Tabs></Suspense>
 
