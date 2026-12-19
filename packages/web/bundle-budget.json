@@ -9,7 +9,7 @@
       "routes": {
         "AdminLayout": {
           "maxFiles": 48,
-          "maxGzKB": 680
+          "maxGzKB": 690
         },
         "DashboardPage": {
           "maxFiles": 30,

@@ -55,6 +55,16 @@ export const adminShellRoutes = {
   dashboard: createPreloadedRoute(() => import('@/pages/dashboard/DashboardPage')),
 };
 
+let adminAppRequest: Promise<unknown> | undefined;
+/** 登录后壳层已拆为独立 chunk：已登录冷启动与登录成功时并行预热，避免首帧后再排队下载。 */
+export function preloadAdminApp(): Promise<unknown> {
+  adminAppRequest ??= import('@/AdminApp').catch((error) => {
+    adminAppRequest = undefined;
+    throw error;
+  });
+  return adminAppRequest;
+}
+
 function findMenuComponent(menus: readonly Menu[], pathname: string): string | undefined {
   for (const menu of menus) {
     const pattern = menuRoutePattern(menu);
@@ -83,6 +93,7 @@ export function prefetchAdminShell(queryClient: QueryClient): void {
   const session = queryClient.fetchQuery(authSessionQueryOptions());
   void session.catch(() => {});
   warmMenuIcons();
+  void preloadAdminApp().catch(() => {});
   void adminShellRoutes.layout.preload().catch(() => {});
   if (path === '/' || path === '/login') {
     void adminShellRoutes.dashboard.preload().catch(() => {});

@@ -1,6 +1,6 @@
 {
   "$comment": "Bundle 基线（历史最优值，只降不升；由 scripts/bundle-baseline.mjs --write 逐项取较小值生成，禁止手改数字）。exceptions 为临时放宽：必须带 owner/reason/expires，过期自动失效回基线。",
-  "generatedAt": "2026-12-18T04:40:07.470Z",
+  "generatedAt": "2026-12-19T02:17:04.772Z",
   "dist": "packages/web/dist",
   "metrics": {
     "totals": {
@@ -8,7 +8,7 @@
     },
     "index.html": {
       "maxCriticalFiles": 5,
-      "maxCriticalGzKB": 317.2,
+      "maxCriticalGzKB": 290,
       "maxTotalJsChunks": 880,
       "maxTotalJsMB": 45.9,
       "routes": {
@@ -23,7 +23,7 @@
       },
       "authenticatedFirstScreen": {
         "maxFiles": 49,
-        "maxGzKB": 992.4
+        "maxGzKB": 982
       }
     },
     "member.html": {
@@ -74,18 +74,18 @@
     },
     {
       "metric": "index.html.routes.AdminLayout.maxGzKB",
-      "value": 674,
+      "value": 690,
       "owner": "@frontend",
-      "reason": "v3.86.0 快捷键体系增强（浮层独占 scope、快捷提示、修改快捷键界面）后 AdminLayout 路由实测 671KB gz，叠加原有历史整改余量，待后续拆分偿还",
-      "expires": "2027-12-31",
+      "reason": "将登录后 Provider/快捷键移入惰性 AdminApp 后，部分原关键路径共享模块改计入 AdminLayout 增量；已登录首屏合计由 986.7 降至 982.0 KB gz，待后续壳层继续拆分偿还",
+      "expires": "2027-03-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
     },
     {
       "metric": "index.html.routes.DashboardPage.maxGzKB",
-      "value": 619,
+      "value": 640,
       "owner": "@frontend",
-      "reason": "报表中心整改：筛选器-参数兼容校验（共享 widget-params）使 DashboardPage 路由 +0.1KB gz；知识中心整改：共享 tree 环兜底与 wiki 校验变更使该路由再 +0.3KB gz（两次 CI 实测 617.2，留 0.3KB 抖动余量）；v3.90.0 共享工作流公式时钟依赖与工作台统计预取等共享代码增量使该路由实测 618.3KB gz（预算上限 680KB），待后续拆分偿还",
-      "expires": "2027-01-12",
+      "reason": "同上：AdminApp 惰性化后共享 vendor-common 计入 Dashboard 路由增量，已登录首屏合计未增长",
+      "expires": "2027-03-31",
       "tracking": "知识中心测试整改 v3.81.0 / v3.90.0 共享公式与统计预取"
     },
     {
@@ -106,18 +106,18 @@
     },
     {
       "metric": "index.html.maxTotalJsChunks",
-      "value": 900,
+      "value": 905,
       "owner": "@frontend",
-      "reason": "v3.86.0 快捷键体系增强后 index 入口按需 chunk 总数实测 888；v3.90.0 按需加载后台面板、反馈/快捷键弹窗与页面注册表拆包后实测 900（预算上限 915）",
-      "expires": "2027-12-31",
+      "reason": "新增惰性 AdminApp 与共享公共页入口 chunk，index 入口总 chunk 由 900 增至 902",
+      "expires": "2027-03-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
     },
     {
       "metric": "totals.maxJsChunks",
-      "value": 1122,
+      "value": 1130,
       "owner": "@frontend",
-      "reason": "v3.86.0 快捷键体系增强与共享偏好契约字段后全入口 JS chunk 总数实测 1110；v3.90.0 按需拆包后全入口 JS chunk 总数实测 1122（预算上限 1160）",
-      "expires": "2027-12-31",
+      "reason": "新增惰性 AdminApp 与共享公共页入口 chunk，全入口 chunk 由 1122 增至 1124",
+      "expires": "2027-03-31",
       "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
     },
     {
@@ -164,6 +164,10 @@
     },
     {
       "at": "2026-12-18T04:40:07.470Z",
+      "note": "baseline --write"
+    },
+    {
+      "at": "2026-12-19T02:17:04.772Z",
       "note": "baseline --write"
     }
   ]
