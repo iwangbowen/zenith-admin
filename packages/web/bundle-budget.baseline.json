@@ -106,11 +106,11 @@
     },
     {
       "metric": "index.html.maxTotalJsChunks",
-      "value": 915,
+      "value": 916,
       "owner": "@frontend",
-      "reason": "打印设计器、渠道抽屉与通知弹层按需拆分新增入口内 chunk，index 入口总 chunk 实测 908，仍在预算上限 915 内",
+      "reason": "v3.92.0 文件预览侧边栏与公共文件浏览组件（FilePreviewSplit / file-views / TabContextMenu）新增 1 个共享 chunk，index 入口总 chunk 实测 916，预算上限同步调为 916",
       "expires": "2027-03-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键 / v3.90.0 后台面板按需加载拆包"
+      "tracking": "v3.92.0 文件预览多页签与侧边栏 / 后台加载反馈"
     },
     {
       "metric": "member.html.maxCriticalGzKB",
@@ -146,11 +146,11 @@
     },
     {
       "metric": "totals.maxJsChunks",
-      "value": 1136,
+      "value": 1138,
       "owner": "@frontend",
-      "reason": "行为分析 Tab、工作流监控重型 Tab/JsonViewer、JsonEditor/JsonBlock 拆为按需 chunk 后，主入口增加 6 个懒加载 chunk（路由首屏与认证首屏 gzip 均下降）；待后续合并小 chunk 后再收回基线。",
+      "reason": "v3.92.0 文件预览侧边栏与公共文件浏览组件新增 2 个按需 chunk，全入口 chunk 总数实测 1,138，仍在预算上限 1,160 内",
       "expires": "2027-03-31",
-      "tracking": "perf(web) 按需加载拆分 / Bundle 基线棘轮"
+      "tracking": "v3.92.0 文件预览多页签与侧边栏 / Bundle 基线棘轮"
     }
   ],
   "history": [
