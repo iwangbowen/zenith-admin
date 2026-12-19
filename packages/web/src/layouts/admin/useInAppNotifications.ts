@@ -41,10 +41,11 @@ export function useInAppNotifications() {
   const [selectedMessage, setSelectedMessage] = useState<InAppMessage | null>(null);
   const recentInAppMessageRef = useRef(new Map<string, number>());
 
-  const { data: inAppMessages = [] } = useMyInAppMessages();
+  // 铃铛徽标只需要未读数；消息 / 公告列表在弹层首次打开时才请求，避免每个页面首屏常驻拉列表。
+  const { data: inAppMessages = [] } = useMyInAppMessages({ enabled: messagePopVisible });
   const { data: unreadCount = 0 } = useMyInAppMessageUnreadCount();
   const { data: announcementUnreadCount = 0 } = useMyAnnouncementUnreadCount();
-  const { data: recentAnnouncements = [] } = usePublishedAnnouncements();
+  const { data: recentAnnouncements = [] } = usePublishedAnnouncements({ enabled: announcementPopVisible });
   const markAnnouncementReadMutation = useMarkMyAnnouncementRead();
   const markAllAnnouncementReadMutation = useMarkAllMyAnnouncementsRead();
 

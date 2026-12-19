@@ -49,6 +49,10 @@ beforeEach(() => {
 async function mount() {
   const qc = createTestQueryClient();
   const hook = renderHook(() => useInAppNotifications(), { wrapper: createWrapper(qc) });
+  await act(async () => {
+    hook.result.current.setMessagePopVisible(true);
+    hook.result.current.setAnnouncementPopVisible(true);
+  });
   await waitFor(() => {
     expect(hook.result.current.inAppMessages).toHaveLength(1);
     expect(hook.result.current.recentAnnouncements).toHaveLength(1);

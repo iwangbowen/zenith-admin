@@ -96,8 +96,8 @@ export function useMyAnnouncementUnreadCount() {
 }
 
 /** 顶栏气泡里的最近已发布公告（含本人已读标记） */
-export function usePublishedAnnouncements() {
-  return useApiQuery(announcementContract.published, { requestOptions: silent });
+export function usePublishedAnnouncements(options?: { enabled?: boolean }) {
+  return useApiQuery(announcementContract.published, { enabled: options?.enabled ?? true, requestOptions: silent });
 }
 
 export function useMyAnnouncementList(params: MyAnnouncementListParams) {
