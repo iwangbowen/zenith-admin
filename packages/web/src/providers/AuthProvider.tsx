@@ -45,6 +45,7 @@ import { scopedStorageKey } from '@/utils/storage';
 import { LOCK_SCREEN_STORAGE_KEYS } from '@/hooks/useLockScreen';
 import { subscribeWsStatus, useWebSocket } from '@/hooks/useWebSocket';
 import { invalidateCurrentUserAccess } from '@/hooks/queries/menus';
+import { prefetchLoggedInShell } from '@/lib/shell-prefetch';
 import { parseDateTimeParam } from '@/utils/date';
 
 const DEVICE_ID_KEY = 'zenith_device_id';
@@ -159,12 +160,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     void queryClient.cancelQueries({ queryKey: authKeys.all });
   }, [queryClient, setCredentialPresence]);
 
-  const fetchCurrentSession = useCallback(async () => {
-    if (!hasCredentialsRef.current) return;
+  const fetchCurrentSession = useCallback(async (): Promise<AuthSession | undefined> => {
+    if (!hasCredentialsRef.current) return undefined;
     try {
-      await queryClient.fetchQuery({ ...authSessionQueryOptions(), staleTime: 0 });
+      return await queryClient.fetchQuery({ ...authSessionQueryOptions(), staleTime: 0 });
     } catch (error) {
       if (error instanceof AuthRejectedError) transitionToAnonymous();
+      return undefined;
     }
   }, [queryClient, transitionToAnonymous]);
 
@@ -175,8 +177,10 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     localStorage.setItem(TOKEN_KEY, token.accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, token.refreshToken);
     setHasCredentials(true);
-    await fetchCurrentSession();
-  }, [clearIdentityCache, fetchCurrentSession]);
+    const session = fetchCurrentSession();
+    prefetchLoggedInShell(queryClient, session);
+    await session;
+  }, [clearIdentityCache, fetchCurrentSession, queryClient]);
 
   // ─── 账号切换器 ────────────────────────────────────────────────────
   const [parkedAccounts, setParkedAccounts] = useState<StoredAccount[]>(() => listParkedAccounts());

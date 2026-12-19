@@ -74,6 +74,34 @@ function findMenuComponent(menus: readonly Menu[], pathname: string): string | u
   }
 }
 
+type SessionPermissions = { permissions: readonly string[] };
+
+function prefetchShellResources(
+  queryClient: QueryClient,
+  path: string,
+  session: Promise<SessionPermissions | undefined> | null,
+): void {
+  warmMenuIcons();
+  void preloadAdminApp().catch(() => {});
+  void adminShellRoutes.layout.preload().catch(() => {});
+  if (path === '/' || path === '/login') {
+    void adminShellRoutes.dashboard.preload().catch(() => {});
+    void queryClient.prefetchQuery(userMenuTreeQueryOptions());
+    if (path === '/' && !hasPostLoginHome() && session) {
+      void session.then((result) => {
+        if (result?.permissions.includes('*')) return queryClient.prefetchQuery(dashboardStatsQueryOptions());
+      }).catch(() => {});
+    }
+  } else {
+    void Promise.all([loadPageRegistry(), queryClient.fetchQuery(userMenuTreeQueryOptions())]).then(([{ resolvePageLoader }, menus]) => {
+      const loader = resolvePageLoader(findMenuComponent(menus, path));
+      return loader?.();
+    }).catch(() => {});
+  }
+  void queryClient.prefetchQuery(preferencesQueryOptions());
+  void queryClient.prefetchQuery(apiQueryOptions(settingsContract.me, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } }));
+}
+
 /**
  * 已登录用户冷启动的投机预取。
  *
@@ -92,23 +120,17 @@ export function prefetchAdminShell(queryClient: QueryClient): void {
   if (/^\/(public|oauth|oauth2|enterprise)(\/|$)/.test(path)) return;
   const session = queryClient.fetchQuery(authSessionQueryOptions());
   void session.catch(() => {});
-  warmMenuIcons();
-  void preloadAdminApp().catch(() => {});
-  void adminShellRoutes.layout.preload().catch(() => {});
-  if (path === '/' || path === '/login') {
-    void adminShellRoutes.dashboard.preload().catch(() => {});
-    void queryClient.prefetchQuery(userMenuTreeQueryOptions());
-    if (path === '/' && !hasPostLoginHome()) {
-      void session.then(({ permissions }) => {
-        if (permissions.includes('*')) return queryClient.prefetchQuery(dashboardStatsQueryOptions());
-      }).catch(() => {});
-    }
-  } else {
-    void Promise.all([loadPageRegistry(), queryClient.fetchQuery(userMenuTreeQueryOptions())]).then(([{ resolvePageLoader }, menus]) => {
-      const loader = resolvePageLoader(findMenuComponent(menus, path));
-      return loader?.();
-    }).catch(() => {});
-  }
-  void queryClient.prefetchQuery(preferencesQueryOptions());
-  void queryClient.prefetchQuery(apiQueryOptions(settingsContract.me, { staleTime: LOOKUP_STALE_TIME, requestOptions: { silent: true } }));
+  prefetchShellResources(queryClient, path, session);
+}
+
+/**
+ * 登录成功后的并行预热：/auth/me 已由会话查询发起，这里只启动菜单树、偏好、设置与页面 chunk，
+ * 避免登录后串行经历 /me → 菜单/偏好/设置 → 渲染。
+ */
+export function prefetchLoggedInShell(
+  queryClient: QueryClient,
+  session: Promise<SessionPermissions | undefined>,
+): void {
+  if (typeof localStorage === 'undefined' || !localStorage.getItem(TOKEN_KEY)) return;
+  prefetchShellResources(queryClient, '/', session);
 }
