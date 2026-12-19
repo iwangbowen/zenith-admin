@@ -1,7 +1,7 @@
 import { RUNNING_STATUSES, NODE_STATE_MAP, NODE_STATE_TIMELINE_TYPE, buildDiagNodes, getNodeConfigItems, type DiagNode } from './diagnostics-model';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Form, Input, JsonViewer, Modal, SideSheet, Space, Spin, Tabs, TabPane, Tag, Timeline, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Form, Input, Modal, SideSheet, Space, Spin, Tabs, TabPane, Tag, Timeline, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { Download, UserRoundCog } from 'lucide-react';
@@ -69,6 +69,7 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 /** 只读流程设计器（懒加载）：用于在诊断 SideSheet 内查看发起时的流程定义快照 */
 const WorkflowDesignerPage = lazy(() => import('@/pages/workflow/designer/WorkflowDesignerPage'));
+const JsonViewer = lazy(() => import('@douyinfe/semi-ui/lib/es/jsonViewer'));
 const WorkflowAnalyticsView = lazy(() => import('./WorkflowAnalyticsView'));
 const WorkflowEngineDiagnosticsView = lazy(() => import('./WorkflowEngineDiagnosticsView'));
 const WorkflowJobsView = lazy(() => import('./WorkflowJobsView'));
@@ -318,13 +319,15 @@ export default function WorkflowMonitorPage() {
       );
     }
     return (
-      <JsonViewer
-        value={JSON.stringify(value, null, 2)}
-        width="100%"
-        height={400}
-        showSearch
-        options={{ readOnly: true, autoWrap: true, formatOptions: { tabSize: 2 } }}
-      />
+      <Suspense fallback={<div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}>
+        <JsonViewer
+          value={JSON.stringify(value, null, 2)}
+          width="100%"
+          height={400}
+          showSearch
+          options={{ readOnly: true, autoWrap: true, formatOptions: { tabSize: 2 } }}
+        />
+      </Suspense>
     );
   };
 
