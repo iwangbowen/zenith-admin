@@ -299,8 +299,40 @@ export default defineConfig(({ command, mode }) => {
               { name: 'initial-vendor', tags: ['$initial'], test: /node_modules/, priority: 16 },
               { name: 'initial-app', tags: ['$initial'], test: APP_SOURCE, priority: 16 },
               ...(entry === 'main' ? [{
+                // 分析契约只被分析路由消费：独立成按需块，避免被 shared-common 吸入 AdminLayout 首屏。
+                name: 'analytics-contracts',
+                test: /[\\/]packages[\\/]shared[\\/]src[\\/]analytics[\\/]/,
+                priority: 13,
+              }, {
+                // 行为分析外壳与共享上下文/格式工具独立成块，路由首屏只加载它，不拖入其它子页面。
+                name: 'analytics-shell',
+                test: /(?:[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsPage\.tsx|BehaviorScopeBar\.tsx|behavior-(?:days|scope)-context\.tsx|analytics-(?:format|shared|saved-reports|tag-colors)\.tsx?|AnalyticsComparison\.tsx)|[\\/]packages[\\/]web[\\/]src[\\/]hooks[\\/]queries[\\/]analytics\.ts)$/,
+                priority: 13,
+              }, {
+                // 默认概览 Tab 独立成块，首屏只加载概览；其余 Tab 按使用频次分 3 个懒加载组，控制分包总数。
+                name: 'analytics-tabs-overview',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/]AnalyticsOverviewTab\.tsx$/,
+                priority: 13,
+              }, {
+                name: 'analytics-tabs-core',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsRealtimeTab|AnalyticsPerfTab|AnalyticsMetricTab)\.tsx$/,
+                priority: 13,
+              }, {
+                name: 'analytics-tabs-explore',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsEventQueryTab|AnalyticsExperimentsTab|AnalyticsFunnelTab|AnalyticsAcquisitionTab)\.tsx$/,
+                priority: 13,
+              }, {
+                name: 'analytics-tabs-content',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsDwellTab|AnalyticsFeatureTab|AnalyticsSessionsTab|AnalyticsHeatmapTab)\.tsx$/,
+                priority: 13,
+              }, {
+                name: 'analytics-tabs-users',
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?:AnalyticsRetentionTab|AnalyticsPathTab|AnalyticsUsersTab)\.tsx$/,
+                priority: 13,
+              }, {
+                // 数据管理/错误监控/回放等非行为 Tab 子页合并为路由级共享块，保持旧分块数量而不进入行为路由首屏。
                 name: 'analytics-pages',
-                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/]/,
+                test: /[\\/]packages[\\/]web[\\/]src[\\/]pages[\\/]analytics[\\/](?!(?:AnalyticsPage\.tsx|BehaviorScopeBar\.tsx|behavior-(?:days|scope)-context\.tsx|analytics-(?:format|shared|saved-reports|tag-colors)\.tsx?|AnalyticsComparison\.tsx|Analytics(?:Overview|Realtime|Perf|Metric|EventQuery|Experiments|Funnel|Acquisition|Dwell|Feature|Sessions|Heatmap|Retention|Path|Users)Tab\.tsx)$)/,
                 priority: 13,
               }, {
                 // Orders, events and the demo use the same deferred payment contracts and query definitions.
