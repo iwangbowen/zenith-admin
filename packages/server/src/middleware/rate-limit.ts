@@ -63,6 +63,8 @@ export interface RuleConfig extends RateLimitOptions {
 const DEFAULTS = DEFAULT_RATE_LIMIT_RULES;
 
 const ruleCache = new Map<string, RuleConfig>(Object.entries(DEFAULTS));
+/** 规则只在刷新/失效时重建，匹配热路径不再每请求分配数组。 */
+let ruleList: RuleConfig[] = [...ruleCache.values()];
 
 const RL_PREFIX = `${config.redis.keyPrefix}rl:`;
 const RL_BAN_PREFIX = `${config.redis.keyPrefix}rlban:`;
@@ -232,21 +234,25 @@ async function applyRule(rule: RuleConfig, c: Context, next: () => Promise<void>
   const identity = identityFor(rule, c);
   if (!identity) return next();
   const banKey = RL_BAN_PREFIX + rule.name + '|' + identity;
-  try {
-    if(limiterRedis.status !== 'ready') throw new Error('Rate limiter Redis is not ready');
-    const ttl = await limiterRedis.pttl(banKey);
-    if (ttl > 0) {
-      recordDecision(rule, c, identity, 'banned');
-      return c.json(errBody('访问已被临时封禁，请稍后再试', 429), 429, {
-        'Retry-After': String(Math.max(1, Math.ceil(ttl / 1000))),
-      });
+  // 无白名单规则直接进 Lua（脚本内已先检查 PTTL 封禁），省一次 Redis 往返；
+  // 配置了白名单的规则仍需先检查封禁，保证「手动封禁优先于白名单」。
+  if (rule.allowlist.length > 0) {
+    try {
+      if (limiterRedis.status !== 'ready') throw new Error('Rate limiter Redis is not ready');
+      const ttl = await limiterRedis.pttl(banKey);
+      if (ttl > 0) {
+        recordDecision(rule, c, identity, 'banned');
+        return c.json(errBody('访问已被临时封禁，请稍后再试', 429), 429, {
+          'Retry-After': String(Math.max(1, Math.ceil(ttl / 1000))),
+        });
+      }
+    } catch (err) {
+      return unavailable(rule, c, next, err);
     }
-  } catch (err) {
-    return unavailable(rule, c, next, err);
-  }
-  if (isAllowlisted(rule, c)) {
-    recordDecision(rule, c, identity, 'exempt');
-    return next();
+    if (isAllowlisted(rule, c)) {
+      recordDecision(rule, c, identity, 'exempt');
+      return next();
+    }
   }
   const counterKey = counterBase(rule, identity);
   const windows: RateLimitWindow[] = [{ windowMs: rule.windowMs, limit: rule.limit }, ...(rule.extraWindows ?? [])];
@@ -352,7 +358,7 @@ export function namedRateLimit(name: string): MiddlewareHandler {
 
 async function applyPathRules(c: Context, next: () => Promise<void>, identityStage: boolean): Promise<Response | void> {
   await ensureRateLimitRules();
-  const selected = selectRateLimitRule([...ruleCache.values()], c.req.method, c.req.path, identityStage);
+  const selected = selectRateLimitRule(ruleList, c.req.method, c.req.path, identityStage);
   if (!selected || alreadyApplied(c, selected.name)) return next();
   return applyRule(selected, c, next);
 }
@@ -393,6 +399,7 @@ export function refreshRateLimitRules(): Promise<void> {
       });
     ruleCache.clear();
     for (const [key, rule] of next) ruleCache.set(key, rule);
+    ruleList = [...next.values()];
     loadedAt = generation === startedGeneration ? Date.now() : 0;
   })().finally(() => {
     reload = undefined;

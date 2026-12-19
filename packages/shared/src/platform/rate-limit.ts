@@ -31,7 +31,10 @@ export interface RateLimitMatchPolicy {
   mode?: RateLimitMode;
   algorithm?: RateLimitAlgorithm;
 }
-export function rateLimitPathMatches(pattern: string, path: string): boolean {
+const PATH_PATTERN_CACHE_MAX = 512;
+const pathPatternCache = new Map<string, RegExp>();
+
+function compileRateLimitPathPattern(pattern: string): RegExp {
   const suffix = pattern.endsWith('/*');
   const core = suffix ? pattern.slice(0, -2) : pattern;
   const source = core
@@ -46,7 +49,20 @@ export function rateLimitPathMatches(pattern: string, path: string): boolean {
         .join('');
     })
     .join('/');
-  return new RegExp('^' + source + (suffix ? '(?:/.*)?' : '') + '$').test(path);
+  return new RegExp('^' + source + (suffix ? '(?:/.*)?' : '') + '$');
+}
+
+export function rateLimitPathMatches(pattern: string, path: string): boolean {
+  let compiled = pathPatternCache.get(pattern);
+  if (!compiled) {
+    compiled = compileRateLimitPathPattern(pattern);
+    if (pathPatternCache.size >= PATH_PATTERN_CACHE_MAX) {
+      const oldest = pathPatternCache.keys().next().value;
+      if (oldest !== undefined) pathPatternCache.delete(oldest);
+    }
+    pathPatternCache.set(pattern, compiled);
+  }
+  return compiled.test(path);
 }
 export function rateLimitMatches(rule: RateLimitMatchPolicy, method: string, path: string): boolean {
   return (
@@ -60,11 +76,17 @@ export function selectRateLimitRule<T extends RateLimitMatchPolicy>(
   path: string,
   identityStage: boolean,
 ): T | undefined {
-  return rules
-    .filter(
-      (rule) => rule.enabled && (rule.keyType === 'user') === identityStage && rateLimitMatches(rule, method, path),
-    )
-    .sort((a, b) => b.priority - a.priority || a.name.localeCompare(b.name))[0];
+  let selected: T | undefined;
+  for (const rule of rules) {
+    if (!rule.enabled || (rule.keyType === 'user') !== identityStage) continue;
+    if (!rateLimitMatches(rule, method, path)) continue;
+    if (!selected
+      || rule.priority > selected.priority
+      || (rule.priority === selected.priority && rule.name.localeCompare(selected.name) < 0)) {
+      selected = rule;
+    }
+  }
+  return selected;
 }
 export function rateLimitSummary(rule: {
   windowMs: number;
