@@ -1,6 +1,7 @@
 /** 行为分析各 Tab 共用的小型 UI 组件：环比涨跌、区块标题、图表占位 */
 import type { ReactNode } from 'react';
-import { Empty, Spin, Typography } from '@douyinfe/semi-ui';
+import { Empty, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 
 export function DeltaText({ value, suffix = '%', current }: Readonly<{ value: number | null; suffix?: string; current?: number }>) {
   if (value === null) return <Typography.Text type="tertiary">无上期基线</Typography.Text>;
@@ -34,8 +35,8 @@ export function SectionHeader({
   );
 }
 
-/** 图表 / 榜单无数据时的占位：加载中显示 Spin，否则显示空态 */
+/** 图表 / 榜单无数据时的占位：加载中显示统一加载动画，否则显示空态 */
 export function ChartPlaceholder({ loading, description = '暂无数据' }: Readonly<{ loading: boolean; description?: string }>) {
-  if (loading) return <div style={{ height: 260, display: 'grid', placeItems: 'center' }}><Spin /></div>;
+  if (loading) return <PageLoading inline />;
   return <Empty description={description} />;
 }

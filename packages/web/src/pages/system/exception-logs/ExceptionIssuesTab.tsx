@@ -4,7 +4,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useSearchParams } from 'react-router-dom';
 import type { AnalyticsEnvironment, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, ServerErrorType } from '@zenith/shared/analytics';
 import { ANALYTICS_ENVIRONMENT_OPTIONS, ERROR_LEVEL_OPTIONS, ERROR_STATUS_OPTIONS, SERVER_ERROR_TYPE_OPTIONS } from '@zenith/shared/analytics';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { ErrorLevelTag, ErrorStatusTag, ErrorTypeIcon, ErrorTypeTag, TrendSparkline } from '@/components/error-tracking';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
@@ -152,7 +152,9 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
 
   return (
     <>
-      {overview && (
+      {overviewQuery.isLoading ? (
+        <StatGridSkeleton count={4} minItemWidth={150} />
+      ) : overview && (
         <StatGrid minItemWidth={150}>
           <StatCard title="未处理" value={overview.unresolved} accent="var(--semi-color-danger)" onClick={() => toggleStatusFilter('unresolved')} active={submittedParams.status === 'unresolved'} />
           <StatCard title="今日新增 Issue" value={overview.newToday} />

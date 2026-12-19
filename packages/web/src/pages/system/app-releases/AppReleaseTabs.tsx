@@ -10,7 +10,7 @@ import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { RefreshButton } from '@/components/toolbar-controls';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import {
-  BarChart, ChartCard, LineChart, PieChart, StatCard, StatGrid,
+  BarChart, ChartCard, LineChart, PieChart, StatCard, StatGrid, StatGridSkeleton,
   chartOptions, makeBarSpec, makeLineSpec, makePieSpec, useChartPalette,
 } from '@/components/charts';
 import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
@@ -115,17 +115,19 @@ export function ReleaseStatsTab({ active }: { active: boolean }) {
         <Empty description="暂无应用，请先在「版本管理」中创建应用" style={{ marginTop: 60 }} />
       ) : (
         <>
-          <StatGrid minItemWidth={170}>
-            {statItems.map((item) => (
-              <StatCard
-                key={item.key}
-                title={item.label}
-                value={item.value ?? EMPTY_PLACEHOLDER}
-                icon={item.icon}
-                accent={item.color}
-              />
-            ))}
-          </StatGrid>
+          {statsQuery.isLoading ? <StatGridSkeleton count={5} minItemWidth={170} /> : (
+            <StatGrid minItemWidth={170}>
+              {statItems.map((item) => (
+                <StatCard
+                  key={item.key}
+                  title={item.label}
+                  value={item.value ?? EMPTY_PLACEHOLDER}
+                  icon={item.icon}
+                  accent={item.color}
+                />
+              ))}
+            </StatGrid>
+          )}
 
           <div className="chart-grid" style={{ marginTop: 12 }}>
             <ChartCard title="升级事件趋势" loading={statsQuery.isLoading} placeholder={chartSkeleton}>

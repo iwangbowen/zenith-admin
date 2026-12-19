@@ -14,7 +14,6 @@ import {
   Rating,
   Select,
   Space,
-  Spin,
   Tabs,
   TabPane,
   Tag,
@@ -283,7 +282,7 @@ export default function MpKfSessionsPage() {
               </MasterDetailLayout.Header>
               <MasterDetailLayout.Body>
                 {listQuery.isLoading ? <PageLoading inline /> : (
-                  <Spin spinning={listQuery.isFetching}>
+                  <>
                     {sessions.length === 0 ? (
                       <Empty description="暂无会话" style={{ padding: 32 }} />
                     ) : sessions.map((s) => (
@@ -312,7 +311,7 @@ export default function MpKfSessionsPage() {
                         </div>
                       </div>
                     ))}
-                  </Spin>
+                  </>
                 )}
                 {(listQuery.data?.total ?? 0) > pageSize && (
                   <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0' }}>
@@ -365,7 +364,7 @@ export default function MpKfSessionsPage() {
                 </Space>
               </div>
 
-              <Spin spinning={detailQuery.isFetching} wrapperClassName="kf-detail-spin" style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
+              <div style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                   <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {detail.messages.length === 0 && <Empty description="暂无消息" style={{ margin: 'auto' }} />}
@@ -406,7 +405,7 @@ export default function MpKfSessionsPage() {
                     </div>
                   )}
                 </div>
-              </Spin>
+              </div>
             </>
           )}
         />

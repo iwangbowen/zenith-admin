@@ -21,6 +21,7 @@ import {
   LineChart,
   StatCard,
   StatGrid,
+  StatGridSkeleton,
   chartOptions,
   makeLineSpec,
   useChartPalette,
@@ -78,17 +79,19 @@ function PushStatsSection() {
 
   return (
     <>
-      <StatGrid minItemWidth={150}>
-        {statItems.map((item) => (
-          <StatCard
-            key={item.key}
-            title={item.label}
-            value={item.value ?? EMPTY_PLACEHOLDER}
-            icon={item.icon}
-            accent={item.color}
-          />
-        ))}
-      </StatGrid>
+      {statsQuery.isLoading ? <StatGridSkeleton count={5} minItemWidth={150} /> : (
+        <StatGrid minItemWidth={150}>
+          {statItems.map((item) => (
+            <StatCard
+              key={item.key}
+              title={item.label}
+              value={item.value ?? EMPTY_PLACEHOLDER}
+              icon={item.icon}
+              accent={item.color}
+            />
+          ))}
+        </StatGrid>
+      )}
       <Card
         title={<Text strong style={{ fontSize: 14 }}>推送趋势</Text>}
         headerExtraContent={(

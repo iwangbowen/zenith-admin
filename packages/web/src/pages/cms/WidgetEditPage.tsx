@@ -11,7 +11,6 @@ import {
   Row,
   Select,
   Space,
-  Spin,
   Tag,
   Toast,
   Typography,
@@ -281,7 +280,8 @@ export default function WidgetEditPage() {
         </Space>
       </div>
 
-      <Spin spinning={detailQuery.isFetching && !!activeId} indicator={detailQuery.isLoading ? <PageLoading inline /> : undefined}>
+      {detailQuery.isLoading && !!activeId ? <PageLoading inline /> : (
+        <>
         <Card title="基础信息" style={{ marginBottom: 16 }}>
           <Form
             key={formKey}
@@ -385,7 +385,8 @@ export default function WidgetEditPage() {
             </div>
           )}
         </Card>
-      </Spin>
+        </>
+      )}
 
       <AppModal
         title={itemModal?.index === null ? '新增条目' : '编辑条目'}

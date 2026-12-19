@@ -9,7 +9,7 @@ import { EntityContextView } from '@/components/entity-relations/EntityRelationB
 import UserSelect from '@/components/UserSelect';
 import { EMPTY_PLACEHOLDER, createdAtColumn, dateTimeColumn, overflowTagColumn, renderEllipsis, enabledStatusColumn, useServerTableSort } from '@/utils/table-columns';
 import { iotAlarmSortFields } from '@zenith/shared/iot';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { formatDateForApi } from '@/utils/date';
 import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
@@ -196,27 +196,31 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
 
   return (
     <>
-      <StatGrid style={{ marginBottom: 12 }}>
-        <StatCard
-          title="告警中 · 严重"
-          value={firingCriticalQuery.data?.total ?? 0}
-          accent="var(--semi-color-danger)"
-          onClick={() => applySearch({ ...defaultAlarmSearch, status: 'firing', level: 'critical' })}
-          active={submittedParams.status === 'firing' && submittedParams.level === 'critical'}
-        />
-        <StatCard
-          title="告警中 · 警告"
-          value={firingWarningQuery.data?.total ?? 0}
-          accent="var(--semi-color-warning)"
-          onClick={() => applySearch({ ...defaultAlarmSearch, status: 'firing', level: 'warning' })}
-          active={submittedParams.status === 'firing' && submittedParams.level === 'warning'}
-        />
-        <StatCard
-          title="今日触发"
-          value={todayQuery.data?.total ?? 0}
-          sub="今天 0 点起新触发的告警数"
-        />
-      </StatGrid>
+      {firingCriticalQuery.isLoading || firingWarningQuery.isLoading || todayQuery.isLoading ? (
+        <StatGridSkeleton count={3} style={{ marginBottom: 12 }} />
+      ) : (
+        <StatGrid style={{ marginBottom: 12 }}>
+          <StatCard
+            title="告警中 · 严重"
+            value={firingCriticalQuery.data?.total ?? 0}
+            accent="var(--semi-color-danger)"
+            onClick={() => applySearch({ ...defaultAlarmSearch, status: 'firing', level: 'critical' })}
+            active={submittedParams.status === 'firing' && submittedParams.level === 'critical'}
+          />
+          <StatCard
+            title="告警中 · 警告"
+            value={firingWarningQuery.data?.total ?? 0}
+            accent="var(--semi-color-warning)"
+            onClick={() => applySearch({ ...defaultAlarmSearch, status: 'firing', level: 'warning' })}
+            active={submittedParams.status === 'firing' && submittedParams.level === 'warning'}
+          />
+          <StatCard
+            title="今日触发"
+            value={todayQuery.data?.total ?? 0}
+            sub="今天 0 点起新触发的告警数"
+          />
+        </StatGrid>
+      )}
       <ListSearchToolbar
         keyword={(
           <KeywordInput

@@ -139,7 +139,7 @@ export default function DashboardPage() {
   const selectedNoticeDetail = selectedNotice ? (detailQuery.data ? { ...detailQuery.data, isRead: true } : selectedNotice) : null;
   const loading = noticesQuery.isLoading;
   const statsLoading = statsQuery.isLoading;
-  const chartsLoading = chartsQuery.isFetching;
+  const chartsLoading = chartsQuery.isLoading;
   const noticeDetailLoading = detailQuery.isFetching;
   const now = new Date();
   const todayLabel = `${formatDate(now)} ${WELCOME_WEEKDAYS[now.getDay()]}`;

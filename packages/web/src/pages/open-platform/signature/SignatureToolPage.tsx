@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useRef } from 'react';
-import { Button, Form, Typography, Banner, Tag, Card, Space, Spin } from '@douyinfe/semi-ui';
+import { Button, Form, Typography, Banner, Tag, Card, Space } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { RefreshCw, KeyRound } from 'lucide-react';
 import { usePermission } from '@/hooks/usePermission';
@@ -75,7 +75,7 @@ export default function SignatureToolPage() {
     <div className="page-container">
       <Card style={{ marginBottom: 16 }} title={<Title heading={6} style={{ margin: 0 }}>签名算法说明</Title>}>
         {docQuery.isLoading ? <PageLoading inline /> : (
-          <Spin spinning={docQuery.isFetching}>
+          <>
             {doc ? (
               <div>
                 <Space spacing={8} wrap style={{ marginBottom: 12 }}>
@@ -107,9 +107,9 @@ export default function SignatureToolPage() {
                 )}
               />
             ) : (
-              <Text type="tertiary">加载中…</Text>
+              <PageLoading inline />
             )}
-          </Spin>
+          </>
         )}
       </Card>
 

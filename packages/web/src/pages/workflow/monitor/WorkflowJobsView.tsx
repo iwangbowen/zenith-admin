@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
-import { Button, Col, Descriptions, Empty, Form, Input, JsonViewer, Modal, Popconfirm, Radio, RadioGroup, Row, SideSheet, Space, Tabs, TabPane, Tag, Timeline, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, Col, Descriptions, Empty, Form, Input, JsonViewer, Modal, Popconfirm, Radio, RadioGroup, Row, SideSheet, Skeleton, Space, Tabs, TabPane, Tag, Timeline, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ChevronsDownUp, ChevronsUpDown, Download } from 'lucide-react';
 import { WORKFLOW_JOB_TYPES, WORKFLOW_JOB_TYPE_LABELS, WORKFLOW_JOB_TYPE_OPTIONS, workflowEngineContract, type WorkflowJob, type WorkflowJobClusterDimension, type WorkflowJobExecution, type WorkflowJobStatus, type WorkflowJobSummaryItem, type WorkflowJobType } from '@zenith/shared/workflow';
@@ -38,7 +38,7 @@ import {
 import { RefreshButton } from '@/components/toolbar-controls';
 import { KeywordInput, StatusSelect } from '@/components/search-filters';
 // 本页无图表，直接引具体文件，避免桶文件带入 vchart
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 
 type TagColor = 'amber' | 'blue' | 'cyan' | 'green' | 'grey' | 'orange' | 'red' | 'violet';
@@ -186,13 +186,15 @@ function jobSummaryText(record: WorkflowJob): string {
 interface JobTypePanelProps {
   jobType?: WorkflowJobType;
   summary: WorkflowJobSummaryItem;
+  /** 汇总首载中：用骨架替代尚未返回的统计数字 */
+  summaryLoading?: boolean;
   onMutated: () => void;
   /** 运行状态栏「死信」下钻信号：值变化时打开失败聚类弹窗 */
   clustersSignal?: number;
   initialStatus?: WorkflowJobStatus;
 }
 
-function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStatus }: JobTypePanelProps) {
+function JobTypePanel({ jobType, summary, summaryLoading = false, onMutated, clustersSignal, initialStatus }: JobTypePanelProps) {
   const { hasPermission } = usePermission();
   const canOperate = hasPermission('workflow:engine:operate');
 
@@ -599,17 +601,23 @@ function JobTypePanel({ jobType, summary, onMutated, clustersSignal, initialStat
 
   return (
     <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <Tag size="large" color={jobType ? JOB_TYPE_META[jobType].color : 'grey'}>{jobType ? JOB_TYPE_META[jobType].text : '全部类型'}</Tag>
-        <Tag size="large" color="grey">总数 {summary.total}</Tag>
-        <Tag size="large" color="grey">待处理 {summary.pending}</Tag>
-        <Tag size="large" color="blue">运行中 {summary.running}</Tag>
-        <Tag size="large" color="grey">已暂停 {summary.paused}</Tag>
-        <Tag size="large" color="orange" style={{ cursor: summary.failed > 0 ? 'pointer' : 'default' }} onClick={() => { if (summary.failed > 0) filterByStatus('failed'); }}>失败 {summary.failed}</Tag>
-        <Tag size="large" color="red" style={{ cursor: summary.dead > 0 ? 'pointer' : 'default' }} onClick={() => { if (summary.dead > 0) filterByStatus('dead'); }}>死信 {summary.dead}</Tag>
-        <Tag size="large" color="green">成功 {summary.succeeded}</Tag>
-        <Tag size="large" color="grey">已取消 {summary.canceled}</Tag>
-      </div>
+      {summaryLoading ? (
+        <div style={{ marginBottom: 12 }}>
+          <Skeleton active loading placeholder={<Skeleton.Title style={{ width: 360, height: 28, marginBottom: 0 }} />}>{null}</Skeleton>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <Tag size="large" color={jobType ? JOB_TYPE_META[jobType].color : 'grey'}>{jobType ? JOB_TYPE_META[jobType].text : '全部类型'}</Tag>
+          <Tag size="large" color="grey">总数 {summary.total}</Tag>
+          <Tag size="large" color="grey">待处理 {summary.pending}</Tag>
+          <Tag size="large" color="blue">运行中 {summary.running}</Tag>
+          <Tag size="large" color="grey">已暂停 {summary.paused}</Tag>
+          <Tag size="large" color="orange" style={{ cursor: summary.failed > 0 ? 'pointer' : 'default' }} onClick={() => { if (summary.failed > 0) filterByStatus('failed'); }}>失败 {summary.failed}</Tag>
+          <Tag size="large" color="red" style={{ cursor: summary.dead > 0 ? 'pointer' : 'default' }} onClick={() => { if (summary.dead > 0) filterByStatus('dead'); }}>死信 {summary.dead}</Tag>
+          <Tag size="large" color="green">成功 {summary.succeeded}</Tag>
+          <Tag size="large" color="grey">已取消 {summary.canceled}</Tag>
+        </div>
+      )}
 
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="幂等键 / TraceId / 节点" {...bindKeyword('keyword')} />}
@@ -906,6 +914,7 @@ function RuntimeStatusBar({ onDeadClick }: Readonly<{ onDeadClick?: () => void }
         <Typography.Text strong>运行状态</Typography.Text>
         <RefreshButton onClick={() => void statusQuery.refetch()} loading={statusQuery.isFetching} />
       </div>
+      {statusQuery.isLoading ? <StatGridSkeleton count={11} minItemWidth={150} /> : (
       <StatGrid minItemWidth={150}>
         <Tooltip content={<pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{workerTip}</pre>}>
           <div style={{ minWidth: 0 }}>
@@ -931,6 +940,7 @@ function RuntimeStatusBar({ onDeadClick }: Readonly<{ onDeadClick?: () => void }
         <StatCard title="失败率(1h)" value={status ? `${status.failureRate}%` : EMPTY_PLACEHOLDER} accent={status && status.failureRate >= 20 ? danger : undefined} />
         <StatCard title="平均耗时(1h)" value={status?.avgDurationMs != null ? `${status.avgDurationMs}ms` : EMPTY_PLACEHOLDER} />
       </StatGrid>
+      )}
     </div>
   );
 }
@@ -956,7 +966,7 @@ export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialSt
         onChange={(k) => setActiveType(k as WorkflowJobType)}
       >
         <TabPane itemKey="all" tab="全部类型">
-          {activeType === 'all' && <JobTypePanel summary={(summaryQuery.data ?? []).reduce((acc, row) => ({ ...acc, total: acc.total + row.total, pending: acc.pending + row.pending, running: acc.running + row.running, paused: acc.paused + row.paused, succeeded: acc.succeeded + row.succeeded, failed: acc.failed + row.failed, dead: acc.dead + row.dead, canceled: acc.canceled + row.canceled }), EMPTY_SUMMARY(JOB_TYPES[0]))} onMutated={() => void summaryQuery.refetch()} clustersSignal={clustersSignal} initialStatus={initialStatus} />}
+          {activeType === 'all' && <JobTypePanel summary={(summaryQuery.data ?? []).reduce((acc, row) => ({ ...acc, total: acc.total + row.total, pending: acc.pending + row.pending, running: acc.running + row.running, paused: acc.paused + row.paused, succeeded: acc.succeeded + row.succeeded, failed: acc.failed + row.failed, dead: acc.dead + row.dead, canceled: acc.canceled + row.canceled }), EMPTY_SUMMARY(JOB_TYPES[0]))} summaryLoading={summaryQuery.isLoading} onMutated={() => void summaryQuery.refetch()} clustersSignal={clustersSignal} initialStatus={initialStatus} />}
         </TabPane>
         {JOB_TYPES.map((t) => {
           const item = summaryMap[t] ?? EMPTY_SUMMARY(t);
@@ -968,17 +978,21 @@ export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialSt
               tab={(
                 <Space spacing={6}>
                   {JOB_TYPE_META[t].text}
-                  <Tag
-                    size="small"
-                    color={problem > 0 ? 'red' : 'grey'}
-                    style={{ minWidth: 18, textAlign: 'center', padding: '0 6px', borderRadius: 'var(--semi-border-radius-large)' }}
-                  >
-                    {item.total}
-                  </Tag>
+                  {summaryQuery.isLoading ? (
+                    <Skeleton active loading placeholder={<Skeleton.Title style={{ width: 18, height: 14, marginBottom: 0 }} />}>{null}</Skeleton>
+                  ) : (
+                    <Tag
+                      size="small"
+                      color={problem > 0 ? 'red' : 'grey'}
+                      style={{ minWidth: 18, textAlign: 'center', padding: '0 6px', borderRadius: 'var(--semi-border-radius-large)' }}
+                    >
+                      {item.total}
+                    </Tag>
+                  )}
                 </Space>
               )}
             >
-              {activeType === t && <JobTypePanel jobType={t} summary={item} onMutated={() => void summaryQuery.refetch()} clustersSignal={clustersSignal} initialStatus={initialStatus} />}
+              {activeType === t && <JobTypePanel jobType={t} summary={item} summaryLoading={summaryQuery.isLoading} onMutated={() => void summaryQuery.refetch()} clustersSignal={clustersSignal} initialStatus={initialStatus} />}
             </TabPane>
           );
         })}

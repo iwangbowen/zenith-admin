@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { Card, Empty, Spin, Typography } from '@douyinfe/semi-ui';
+import { Card, Empty, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { BarChart, CommonChart, chartOptions, makeBarSpec, makeMixedBarLineSpec, useChartPalette, StatCard, StatGrid } from '@/components/charts';
 import { Bot, CircleCheck, Coins, Gauge, MessageCircle, Users, Wallet } from 'lucide-react';
@@ -116,7 +116,6 @@ export default function AiUsagePage() {
       />
 
       {statsQuery.isLoading ? <PageLoading inline /> : (
-        <Spin spinning={statsQuery.isFetching}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <StatGrid>
                 <StatCard title="对话总数" value={formatNumber(stats?.overview.totalConversations ?? 0)} icon={<MessageCircle size={20} />} accent="var(--semi-color-primary)" />
@@ -186,7 +185,6 @@ export default function AiUsagePage() {
                 : <Empty description="暂无用户用量" style={{ padding: '86px 0' }} />}
             </Card>
           </div>
-        </Spin>
       )}
     </div>
   );

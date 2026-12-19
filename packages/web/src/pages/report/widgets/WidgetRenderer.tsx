@@ -17,6 +17,7 @@ import { TABLE_PAGE_SIZE_OPTIONS } from '@/hooks/usePagination';
 import { iframeSandboxFor, safeHttpUrl, safeLinkUrl } from '@/utils/safe-url';
 import { reportTableColumnSortOrder, reportTableSortQuery } from './table-query';
 import { withTableSortTips } from '@/utils/table-sorters';
+import PageLoading from '@/components/PageLoading';
 import { applyChartTooltipFormatter, cellStyle, EmptyHint, fmtNumber, resolveTemplate, sortAndLimit, toNumber } from './widget-helpers';
 import { DrillBreadcrumb, Flipper, MapChart, PivotView, ScrollList, Sparkline } from './WidgetSubViews';
 
@@ -99,7 +100,7 @@ export const WidgetRenderer = memo(function WidgetRenderer({
     const interactive = fieldDrill || !!onCategoryClick;
 
     if (error) return <EmptyHint text={`加载失败：${error}`} />;
-    if (showLoading) return <EmptyHint text="加载中…" />;
+    if (showLoading) return <PageLoading inline />;
 
     // 文本组件：不依赖数据集
     if (widget.type === 'text') {

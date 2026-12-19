@@ -11,7 +11,7 @@ import { enumValueOf } from '@zenith/shared/core';
 import { WORKFLOW_TASK_MONITOR_NODE_TYPES, WORKFLOW_TASK_STATUSES, workflowTaskContract, type WorkflowTaskMonitorItem } from '@zenith/shared/workflow';
 import { UserAvatar } from '@/components/UserAvatar';
 import ConfigurableTable from '@/components/ConfigurableTable';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import {
   WORKFLOW_TASK_NODE_TYPE_OPTIONS,
@@ -76,7 +76,6 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
   const listQuery = useWorkflowTaskMonitorList(params);
   const data = listQuery.data ?? null;
   const stats = data?.stats ?? { total: 0, pending: 0, waiting: 0, approved: 0, rejected: 0, skipped: 0 };
-  const statValue = (v: number) => (listQuery.isLoading ? EMPTY_PLACEHOLDER : v);
 
   // 非 0 code（如 429 催办限频）由 api() 抛错走全局错误提示，避免同时弹「已催办」
   const urgeMutation = useApiMutation(workflowTaskContract.urgeTask, {
@@ -153,14 +152,18 @@ export default function WorkflowTasksMonitorView({ onOpenInstance }: Props) {
     <>
       <FilterSelect placeholder="任务视角" value={view} onChange={v => setView(v ?? 'all')} items={[{value:'actionable',label:'可办理人工待办'},{value:'waiting',label:'等待中任务'},{value:'suspended',label:'挂起任务'},{value:'all',label:'全部任务事实'}]} width={220} />
       <Typography.Paragraph type="tertiary">状态汇总为全部可见任务；列表按任务视角与筛选显示。抄送和系统跳过均属于任务事实。</Typography.Paragraph>
-      <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
-        <StatCard title="全部" value={statValue(stats.total ?? 0)} accent="var(--semi-color-text-0)" onClick={() => handleStatCardClick(undefined)} active={!draftParams.status} />
-        <StatCard title="待处理" value={statValue(stats.pending ?? 0)} accent="var(--semi-color-primary)" onClick={() => handleStatCardClick('pending')} active={draftParams.status === 'pending'} />
-        <StatCard title="等待中" value={statValue(stats.waiting ?? 0)} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('waiting')} active={draftParams.status === 'waiting'} />
-        <StatCard title="已通过" value={statValue(stats.approved ?? 0)} accent="#0dc87c" onClick={() => handleStatCardClick('approved')} active={draftParams.status === 'approved'} />
-        <StatCard title="已驳回" value={statValue(stats.rejected ?? 0)} accent="#ff4d4f" onClick={() => handleStatCardClick('rejected')} active={draftParams.status === 'rejected'} />
-        <StatCard title="已跳过" value={statValue(stats.skipped ?? 0)} accent="#8b5cf6" onClick={() => handleStatCardClick('skipped')} active={draftParams.status === 'skipped'} />
-      </StatGrid>
+      {listQuery.isLoading ? (
+        <StatGridSkeleton count={6} minItemWidth={120} style={{ marginBottom: 16 }} />
+      ) : (
+        <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
+          <StatCard title="全部" value={stats.total ?? 0} accent="var(--semi-color-text-0)" onClick={() => handleStatCardClick(undefined)} active={!draftParams.status} />
+          <StatCard title="待处理" value={stats.pending ?? 0} accent="var(--semi-color-primary)" onClick={() => handleStatCardClick('pending')} active={draftParams.status === 'pending'} />
+          <StatCard title="等待中" value={stats.waiting ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('waiting')} active={draftParams.status === 'waiting'} />
+          <StatCard title="已通过" value={stats.approved ?? 0} accent="#0dc87c" onClick={() => handleStatCardClick('approved')} active={draftParams.status === 'approved'} />
+          <StatCard title="已驳回" value={stats.rejected ?? 0} accent="#ff4d4f" onClick={() => handleStatCardClick('rejected')} active={draftParams.status === 'rejected'} />
+          <StatCard title="已跳过" value={stats.skipped ?? 0} accent="#8b5cf6" onClick={() => handleStatCardClick('skipped')} active={draftParams.status === 'skipped'} />
+        </StatGrid>
+      )}
 
       <ListSearchToolbar
         keyword={<KeywordInput placeholder="流程名称 / 申请标题" {...bindKeyword('keyword')} width={200} />}

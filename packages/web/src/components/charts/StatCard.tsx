@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Skeleton } from '@douyinfe/semi-ui';
 import './stat-card.css';
 
 /**
@@ -35,6 +36,40 @@ export function StatGrid({
         {children}
       </div>
     </div>
+  );
+}
+
+/** 统计栅格首载骨架：与 StatGrid / StatCard 保持相同的列宽、内边距与占位高度。 */
+export function StatGridSkeleton({
+  count,
+  minItemWidth = 180,
+  gap = 14,
+  className,
+  style,
+}: Readonly<{
+  count: number;
+  minItemWidth?: number;
+  gap?: number;
+  className?: string;
+  style?: CSSProperties;
+}>) {
+  return (
+    <StatGrid minItemWidth={minItemWidth} gap={gap} className={className} style={style}>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index}>
+          <Skeleton
+            active
+            loading
+            placeholder={(
+              <div>
+                <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
+                <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
+              </div>
+            )}
+          >{null}</Skeleton>
+        </div>
+      ))}
+    </StatGrid>
   );
 }
 

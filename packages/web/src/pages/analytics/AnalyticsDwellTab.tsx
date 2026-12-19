@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { BarChart3, Clock, Eye } from 'lucide-react';
-import { TreemapChart, chartOptions, makeTreemapSpec, datumNumber, useChartPalette, StatCard, StatGrid, type TreemapNode } from '@/components/charts';
+import { TreemapChart, chartOptions, makeTreemapSpec, datumNumber, useChartPalette, StatCard, StatGrid, StatGridSkeleton, type TreemapNode } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import PageLoading from '@/components/PageLoading';
 import { renderEllipsis, useServerTableSort } from '@/utils/table-columns';
@@ -138,11 +138,13 @@ export default function AnalyticsDwellTab() {
         description="页面访问深度与停留分布"
         extra={<Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />}
       />
+      {pageStatsQuery.isLoading ? <StatGridSkeleton count={3} minItemWidth={190} /> : (
       <StatGrid minItemWidth={190}>
         <StatCard title="总访问" value={numberText(data?.totalVisits ?? 0)} icon={<Eye size={19} />} accent={palette.primary} />
         <StatCard title="统计页面" value={numberText(data?.total ?? 0)} icon={<BarChart3 size={19} />} accent="#8b5cf6" />
         <StatCard title="平均停留" value={msToReadable(avgDwell)} icon={<Clock size={19} />} accent="#06b6d4" />
       </StatGrid>
+      )}
       <Card title={`页面停留热区 TOP ${CHART_TOP_N}`} bodyStyle={{ padding: 16 }}>
         {chartQuery.isLoading ? <PageLoading inline /> : !chartRows.length ? (
           <Empty description={chartQuery.isError ? '页面停留数据加载失败' : '暂无页面停留数据'} />

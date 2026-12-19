@@ -5,6 +5,7 @@ import type { ISpec } from '@visactor/vchart';
 import { VChart as VChartReact } from '@visactor/react-vchart';
 import { aggregateReportRows, type ReportWidgetOptions } from '@zenith/shared/report';
 import { chartOptions, type ChartPalette } from '@/components/charts';
+import PageLoading from '@/components/PageLoading';
 import { DataBar } from '@/components/data-viz/DataBar';
 import { EmptyHint, fmtNumber, registeredMapNames, toNumber } from './widget-helpers';
 
@@ -307,7 +308,7 @@ export function MapChart({ geojsonUrl, mapName, areaField, valueField, rows, hei
     tooltip: { visible: true },
   }) as ISpec & { map: string }, [max, name, palette.border, palette.dataColors, palette.fill1, palette.primary, palette.text1, values]);
 
-  if (status === 'loading') return <EmptyHint text="加载地图中…" />;
+  if (status === 'loading') return <PageLoading inline />;
   if (status === 'error') return <EmptyHint text={`地图加载失败：${message}`} />;
   return <VChartReact spec={spec} options={chartOptions} style={{ width: '100%', height }} />;
 }

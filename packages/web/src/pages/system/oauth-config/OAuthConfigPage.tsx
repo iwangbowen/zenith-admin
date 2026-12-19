@@ -40,7 +40,7 @@ export default function OAuthConfigPage() {
     }
   };
 
-  if (configsQuery.isFetching) {
+  if (configsQuery.isLoading) {
     return <PageLoading inline />;
   }
 

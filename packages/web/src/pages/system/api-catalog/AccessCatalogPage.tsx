@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, useTransition } from 'react';
 import { Banner, Radio, RadioGroup, Select, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import { CircleCheck, CircleSlash, Fingerprint, Globe, KeyRound, Layers, Lock, ShieldCheck } from 'lucide-react';
 import { judgeOperation, type OperationVerdict, type PermissionSubject } from '@zenith/shared/permission-catalog-core';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import UserSelect from '@/components/UserSelect';
 import { FilterSelect } from '@/components/search-filters';
 import { config } from '@/config';
@@ -31,7 +31,6 @@ import {
 
 type SubjectKind = 'role' | 'user';
 
-const LOADING_VALUE = '—';
 const NO_LABELS: PermissionLabels = {};
 
 /** 统计卡即筛选：点「需权限码」等于把认证方式 / 访问要求提交为对应值，再点一次取消 */
@@ -78,6 +77,7 @@ export default function AccessCatalogPage() {
   const byPermission = useMemo(() => rowsByPermission(rows), [rows]);
   const stats = useMemo(() => summarizeCatalog(rows), [rows]);
   const loading = catalogQuery.isFetching;
+  const initialLoading = catalogQuery.isLoading;
   const { refetch: refetchCatalog } = catalogQuery;
   const refreshCatalog = useCallback(() => { void refetchCatalog(); }, [refetchCatalog]);
 
@@ -172,12 +172,11 @@ export default function AccessCatalogPage() {
   const canPickUser = hasPermission('system:user:list');
 
   const summaryText = (() => {
-    if (loading) return '正在加载接口目录…';
+    if (initialLoading) return '';
     if (subject) return `${verdictFilter ? VERDICT_LABELS[verdictFilter] : '全部'} ${filtered.length} / ${rows.length} 个接口`;
     if (hasActiveFilter(submittedParams)) return `匹配 ${filtered.length} / ${rows.length} 个接口`;
     return `共 ${rows.length} 个接口，由契约声明派生`;
   })();
-  const stat = (value: number) => (loading ? LOADING_VALUE : value);
 
   return (
     <div className="page-container">
@@ -223,21 +222,21 @@ export default function AccessCatalogPage() {
         <Banner type="info" closeIcon={null} description="按用户查看需要「用户管理 → 查询」权限以检索用户。" style={{ marginBottom: 12 }} />
       )}
 
-      {verdictOf ? (
+      {initialLoading ? <StatGridSkeleton count={verdictOf ? 4 : 6} minItemWidth={150} gap={12} style={{ marginBottom: 12 }} /> : verdictOf ? (
         <StatGrid minItemWidth={150} gap={12} style={{ marginBottom: 12 }}>
-          <StatCard title="全部接口" value={stat(stats.total)} icon={<Layers size={16} />} sub={`其中 ${stats.public + stats.otherCredential} 个不经权限码门禁`} />
-          <StatCard title="可调用" value={stat(verdictCounts.allowed)} icon={<CircleCheck size={16} />} accent="var(--semi-color-success)" onClick={() => toggleVerdict('allowed')} active={verdictFilter === 'allowed'} />
-          <StatCard title="无权限" value={stat(verdictCounts.denied)} icon={<CircleSlash size={16} />} accent="var(--semi-color-danger)" onClick={() => toggleVerdict('denied')} active={verdictFilter === 'denied'} />
-          <StatCard title="仅平台超管" value={stat(verdictCounts['platform-only'])} icon={<ShieldCheck size={16} />} accent="rgb(var(--semi-violet-5))" onClick={() => toggleVerdict('platform-only')} active={verdictFilter === 'platform-only'} />
+          <StatCard title="全部接口" value={stats.total} icon={<Layers size={16} />} sub={`其中 ${stats.public + stats.otherCredential} 个不经权限码门禁`} />
+          <StatCard title="可调用" value={verdictCounts.allowed} icon={<CircleCheck size={16} />} accent="var(--semi-color-success)" onClick={() => toggleVerdict('allowed')} active={verdictFilter === 'allowed'} />
+          <StatCard title="无权限" value={verdictCounts.denied} icon={<CircleSlash size={16} />} accent="var(--semi-color-danger)" onClick={() => toggleVerdict('denied')} active={verdictFilter === 'denied'} />
+          <StatCard title="仅平台超管" value={verdictCounts['platform-only']} icon={<ShieldCheck size={16} />} accent="rgb(var(--semi-violet-5))" onClick={() => toggleVerdict('platform-only')} active={verdictFilter === 'platform-only'} />
         </StatGrid>
       ) : (
         <StatGrid minItemWidth={150} gap={12} style={{ marginBottom: 12 }}>
-          <StatCard title="全部接口" value={stat(stats.total)} icon={<Layers size={16} />} />
-          <StatCard title="需权限码" value={stat(stats.permission)} icon={<KeyRound size={16} />} accent="var(--semi-color-primary)" onClick={() => toggleStat('permission')} active={activeStat === 'permission'} />
-          <StatCard title="登录即可" value={stat(stats.authenticated)} icon={<Lock size={16} />} onClick={() => toggleStat('authenticated')} active={activeStat === 'authenticated'} />
-          <StatCard title="仅平台超管" value={stat(stats.platform)} icon={<ShieldCheck size={16} />} accent="rgb(var(--semi-violet-5))" onClick={() => toggleStat('platform')} active={activeStat === 'platform'} />
-          <StatCard title="公开接口" value={stat(stats.public)} icon={<Globe size={16} />} accent="var(--semi-color-warning)" onClick={() => toggleStat('public')} active={activeStat === 'public'} />
-          <StatCard title="其他凭证" value={stat(stats.otherCredential)} sub="会员令牌 / 设备签名 / 开放网关" icon={<Fingerprint size={16} />} onClick={() => toggleStat('otherCredential')} active={activeStat === 'otherCredential'} />
+          <StatCard title="全部接口" value={stats.total} icon={<Layers size={16} />} />
+          <StatCard title="需权限码" value={stats.permission} icon={<KeyRound size={16} />} accent="var(--semi-color-primary)" onClick={() => toggleStat('permission')} active={activeStat === 'permission'} />
+          <StatCard title="登录即可" value={stats.authenticated} icon={<Lock size={16} />} onClick={() => toggleStat('authenticated')} active={activeStat === 'authenticated'} />
+          <StatCard title="仅平台超管" value={stats.platform} icon={<ShieldCheck size={16} />} accent="rgb(var(--semi-violet-5))" onClick={() => toggleStat('platform')} active={activeStat === 'platform'} />
+          <StatCard title="公开接口" value={stats.public} icon={<Globe size={16} />} accent="var(--semi-color-warning)" onClick={() => toggleStat('public')} active={activeStat === 'public'} />
+          <StatCard title="其他凭证" value={stats.otherCredential} sub="会员令牌 / 设备签名 / 开放网关" icon={<Fingerprint size={16} />} onClick={() => toggleStat('otherCredential')} active={activeStat === 'otherCredential'} />
         </StatGrid>
       )}
 

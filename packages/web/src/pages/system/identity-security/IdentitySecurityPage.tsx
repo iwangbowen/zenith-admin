@@ -5,6 +5,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Save } from 'lucide-react';
 import { identitySecurityContract, type LoginRiskEvent } from '@zenith/shared/identity';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { ListSearchToolbar } from '@/components/list-page';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
@@ -72,6 +73,8 @@ export default function IdentitySecurityPage() {
     <div className="page-container page-tabs-page">
       <Tabs collapsible="auto" type="line" keepDOM={false} activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
         {canManagePolicy && <TabPane tab="策略配置" itemKey="policy">
+          {policyQuery.isLoading ? <PageLoading inline /> : (
+          <>
           <SearchToolbar>
             <Button type="primary" icon={<Save size={14} />} disabled={!editor.dirty} loading={savePolicyMutation.isPending} onClick={handleSavePolicy}>保存</Button>
           </SearchToolbar>
@@ -138,6 +141,8 @@ export default function IdentitySecurityPage() {
               <Form.Switch field="impersonation.notifyTarget" label="通知被模拟用户" extraText="开始模拟时向目标用户发送站内通知" />
             </Form>
           </div>
+          </>
+          )}
         </TabPane>}
 
         {canReadRiskEvents && <TabPane tab="风险事件" itemKey="risk">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button, Typography } from '@douyinfe/semi-ui';
 import dayjs from 'dayjs';
 import { LineChart, chartOptions, compactCount, makeLineSpec, useChartPalette } from '@/components/charts';
+import PageLoading from '@/components/PageLoading';
 import { useMonitorWsTrend, useMonitorWsTrendHistory } from '@/hooks/queries/monitor';
 import type { MonitorHistoryRange } from '@zenith/shared/platform';
 
@@ -146,20 +147,18 @@ export default function WsTrendCharts({ refetchInterval }: Readonly<{ refetchInt
     </div>
   );
 
-  // 采样窗口不足 / 历史为空：保留范围切换器，只把图表区换成一行说明，避免整块区域高度跳动
+  // 采样窗口不足 / 历史为空：保留范围切换器，只把图表区换成加载反馈或说明，避免整块区域高度跳动
   if (points.length < MIN_POINTS) {
-    const empty = query.isPending
-      ? '趋势数据加载中…'
-      : live
-        ? `趋势采样中（每 ${windowLabel}一点），约 ${windowSec * MIN_POINTS} 秒后出现曲线`
-        : `该范围内没有落库的采样点（每分钟记录一次，可直接等待下一分钟或改看实时）`;
+    const empty = live
+      ? `趋势采样中（每 ${windowLabel}一点），约 ${windowSec * MIN_POINTS} 秒后出现曲线`
+      : `该范围内没有落库的采样点（每分钟记录一次，可直接等待下一分钟或改看实时）`;
     return (
       <div className="ws-monitor-trends">
         <div className="ws-monitor-trends__header">
           <Text type="tertiary" size="small">连接趋势</Text>
           {rangePicker}
         </div>
-        <Text type="tertiary" size="small">{empty}</Text>
+        {query.isPending ? <PageLoading inline /> : <Text type="tertiary" size="small">{empty}</Text>}
       </div>
     );
   }

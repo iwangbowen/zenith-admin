@@ -9,7 +9,7 @@ import { OpenApiStatsBreakdown } from './OpenApiStatsBreakdown';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { ExportButton } from '@/components/ExportButton';
-import { AreaChart, BarChart, LineChart, chartOptions, makeAreaSpec, makeBarSpec, makeLineSpec, useChartPalette, ChartCard, EmptyChart, StatCard, StatGrid } from '@/components/charts';
+import { AreaChart, BarChart, LineChart, chartOptions, makeAreaSpec, makeBarSpec, makeLineSpec, useChartPalette, ChartCard, EmptyChart, StatCard, StatGrid, StatGridSkeleton } from '@/components/charts';
 import {
   openApiStatsKeys,
   useOpenApiCallLogs,
@@ -317,6 +317,7 @@ export default function OpenApiStatsPage() {
         />
       )}
 
+      {overviewQuery.isLoading ? <StatGridSkeleton count={7} minItemWidth={150} style={{ marginBottom: 16 }} /> : (
       <StatGrid minItemWidth={150} style={{ marginBottom: 16 }}>
         {/* 从未成功加载时显示占位而非 0，避免把失败兜底当真实数据（已有缓存时保留上次真实值） */}
         <StatCard title="调用总数" value={overview ? overview.totalCalls.toLocaleString() : '—'} sub={`今日 ${overview?.todayCalls ?? '—'}`} />
@@ -335,6 +336,7 @@ export default function OpenApiStatsPage() {
         />
         <StatCard title="活跃应用" value={overview?.activeApps ?? '—'} />
       </StatGrid>
+      )}
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <ChartCard title="调用趋势" loading={trendQuery.isLoading} empty={trendEmpty} height={TREND_HEIGHT}>

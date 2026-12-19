@@ -25,7 +25,7 @@ import type { NginxInfo, NginxSite } from '@zenith/shared/ops';
 import { useListSearch } from '@/hooks/useListSearch';
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { EditFormModal } from '@/components/EditFormModal';
 
 const { Text } = Typography;
@@ -227,7 +227,7 @@ export default function NginxSitesPage() {
 
   return (
     <div className="page-container">
-      {!info?.installed && (
+      {overviewQuery.data && !info?.installed && (
         <Banner
           type="warning"
           closeIcon={null}
@@ -237,6 +237,7 @@ export default function NginxSitesPage() {
       )}
 
       <div style={{ marginBottom: 16 }}>
+        {overviewQuery.isLoading ? <StatGridSkeleton count={6} minItemWidth={210} /> : (
         <StatGrid minItemWidth={210}>
           <StatCard
             title="安装状态"
@@ -257,6 +258,7 @@ export default function NginxSitesPage() {
           <StatCard title="站点配置目录" value={info?.sitesAvailable ? '已发现' : EMPTY_PLACEHOLDER} sub={info?.sitesAvailable ?? undefined} />
           <StatCard title="启用目录" value={info?.sitesEnabled ? '已发现' : EMPTY_PLACEHOLDER} sub={info?.sitesEnabled ?? undefined} />
         </StatGrid>
+        )}
       </div>
 
       <ListSearchToolbar

@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { formatYuan } from '@/utils/payment';
-import { Banner, Checkbox, Select, Spin, Typography } from '@douyinfe/semi-ui';
+import { Banner, Checkbox, Select, Typography } from '@douyinfe/semi-ui';
 import ExportButton from '@/components/ExportButton';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { AreaChart, BarChart, PieChart, chartOptions, makeAreaSpec, makeBarSpec, makePieSpec, useChartPalette, StatCard, StatGrid } from '@/components/charts';
@@ -56,7 +56,6 @@ export default function PaymentReportsPage() {
   const prev = summary?.prev ?? null;
   // 行级环比映射（compare 开启时按 key 对齐）
   const prevRowMap = useMemo(() => new Map((prev?.rows ?? []).map((r) => [r.key, r])), [prev?.rows]);
-  const loading = summaryQuery.isFetching;
   // 期内逐日走势（主维度非「按日」时补一份 day 聚合；选「按日」时主图即走势，避免重复请求）
   const isDayGroup = submittedParams.groupBy === 'day';
   const trendQuery = usePaymentReportSummary({
@@ -230,7 +229,6 @@ export default function PaymentReportsPage() {
       )}
 
       {summaryQuery.isLoading ? <PageLoading inline /> : (
-        <Spin spinning={loading}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <StatGrid minItemWidth={168}>
               <StatCard title="收款总额" value={summary ? yuan(summary.totalGross) : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalGross, prev.totalGross) : null} />
@@ -273,7 +271,6 @@ export default function PaymentReportsPage() {
               {...listTableProps({ ...summaryQuery, data: summary?.rows ?? [] }, { rowKey: 'key', empty: '暂无数据' })}
             />
           </div>
-        </Spin>
       )}
     </div>
   );

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Card, Select, Skeleton, Switch, Typography } from '@douyinfe/semi-ui';
 import { Activity, BarChart3, Clock, Eye, Flame, Target, TrendingUp, Users, Zap } from 'lucide-react';
-import { LineChart, chartOptions, makeLineSpec, useChartPalette, StatCard, StatGrid } from '@/components/charts';
+import { LineChart, chartOptions, makeLineSpec, useChartPalette, StatCard, StatGrid, StatGridSkeleton } from '@/components/charts';
 import { DateRangeFilter } from '@/components/search-filters';
 import { formatDateRangeValuesForApi } from '@/utils/date';
 import { useAnalyticsOverview, useAnalyticsTrends } from '@/hooks/queries/analytics';
@@ -26,7 +26,6 @@ export default function AnalyticsOverviewTab() {
   const trendsQuery = useAnalyticsTrends(range, compare);
   const overview = overviewQuery.data ?? null;
   const trends = trendsQuery.data ?? null;
-  const loading = overviewQuery.isFetching || trendsQuery.isFetching;
 
   const chartData = useMemo<ChartRow[]>(() => {
     if (!trends) return [];
@@ -95,24 +94,15 @@ export default function AnalyticsOverviewTab() {
           </div>
         )}
       />
-      {overviewQuery.isLoading ? (
-        <Skeleton
-          loading
-          active
-          placeholder={
-            <StatGrid minItemWidth={190}>
-              {Array.from({ length: 9 }, (_, i) => `sk-stat-${i}`).map((key) => (
-                <div key={key}>
-                  <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
-                  <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
-                </div>
-              ))}
-            </StatGrid>
-          }
-        >{null}</Skeleton>
-      ) : <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>}
+      {overviewQuery.isLoading
+        ? <StatGridSkeleton count={9} minItemWidth={190} />
+        : <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>}
       <Card title="访问趋势" bodyStyle={{ padding: 16 }}>
-        {chartData.length === 0 ? <ChartPlaceholder loading={loading} /> : (
+        {chartData.length === 0 ? (
+          trendsQuery.isLoading ? (
+            <Skeleton active loading placeholder={<Skeleton.Image style={{ width: '100%', height: 300 }} />}>{null}</Skeleton>
+          ) : <ChartPlaceholder loading={false} />
+        ) : (
           <LineChart {...trendSpec} options={chartOptions} height={300} />
         )}
       </Card>

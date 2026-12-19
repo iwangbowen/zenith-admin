@@ -221,7 +221,9 @@ export default function ChannelCustomerServicePage() {
         </Button>
       </div>
 
-      {channels.length === 0 ? (
+      {channelsQuery.isLoading ? (
+        <div style={{ padding: '60px 0' }}><PageLoading inline /></div>
+      ) : channels.length === 0 ? (
         <Empty description="暂无可服务的运营号" style={{ padding: 60 }} />
       ) : (
         <div style={{ flex: 1, display: 'flex', minHeight: 0, border: '1px solid var(--semi-color-border)', borderRadius: 'var(--semi-border-radius-medium)', overflow: 'hidden' }}>
@@ -262,7 +264,9 @@ export default function ChannelCustomerServicePage() {
               </div>
             </div>
             <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-            {conversations.length === 0 ? (
+            {conversationsQuery.isLoading ? (
+              <PageLoading inline />
+            ) : conversations.length === 0 ? (
               <Empty description="暂无会话" style={{ padding: 40 }} />
             ) : conversations.map((c) => (
               <div

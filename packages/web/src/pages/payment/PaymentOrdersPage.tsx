@@ -8,7 +8,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { CreateButton } from '@/components/toolbar-controls';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 // 本页无图表：直接引组件文件，避免经桶文件带入 ~2MB 的 vchart
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import ExportButton from '@/components/ExportButton';
 import { AppModal } from '@/components/AppModal';
@@ -342,7 +342,9 @@ export default function PaymentOrdersPage() {
     <div className="page-container page-tabs-page">
       <Tabs collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as 'list' | 'stats')} type="line" lazyRender keepDOM={false}>
         <TabPane tab="支付订单" itemKey="list">
-          {stats && (
+          {statsQuery.isLoading ? (
+            <StatGridSkeleton count={5} minItemWidth={150} style={{ marginBottom: 12 }} />
+          ) : stats && (
             <StatGrid minItemWidth={150} style={{ marginBottom: 12 }}>
               <StatCard title="累计成功金额" value={yuan(stats.totalAmount)} />
               <StatCard title="今日成功金额" value={yuan(stats.todayAmount)} />

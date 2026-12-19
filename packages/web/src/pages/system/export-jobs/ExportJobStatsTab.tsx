@@ -6,6 +6,7 @@ import {
   PieChart,
   StatCard,
   StatGrid,
+  StatGridSkeleton,
   chartOptions,
   datumNumber,
   makeBarSpec,
@@ -225,6 +226,7 @@ export default function ExportJobStatsTab() {
         <RefreshButton onClick={() => void statsQuery.refetch()} loading={statsQuery.isFetching} />
       </SearchToolbar>
       <div className="zx-flat-panels">
+        {statsQuery.isPending ? <StatGridSkeleton count={12} minItemWidth={150} style={{ marginBottom: 16 }} /> : (
         <StatGrid minItemWidth={150} style={{ marginBottom: 16 }}>
         <StatCard title="总任务" value={stats?.total ?? EMPTY_PLACEHOLDER} />
         <StatCard
@@ -268,6 +270,7 @@ export default function ExportJobStatsTab() {
           value={stats ? formatDurationMs(stats.avgDurationMs) : EMPTY_PLACEHOLDER}
         />
       </StatGrid>
+        )}
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
         <ChartCard

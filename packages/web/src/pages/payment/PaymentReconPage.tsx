@@ -24,7 +24,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { EditFormModal } from '@/components/EditFormModal';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { InstantFilterToolbar, ListSearchToolbar, listTableProps } from '@/components/list-page';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import WorkflowSideSheet from '@/components/workflow/WorkflowSideSheet';
 import { useEditModal } from '@/hooks/useEditModal';
 import { useListPage } from '@/hooks/useListPage';
@@ -244,14 +244,16 @@ export default function PaymentReconPage() {
         {hasPermission('payment:recon:import') && <Button onClick={() => { setUploadFile(undefined); importModal.openCreate(); }}>导入账单 / 银行流水</Button>}
         {hasPermission('payment:recon:bank-match') && <Button onClick={bankModal.openCreate}>分配银行到账</Button>}
       </Space>} />
-    <StatGrid minItemWidth={140}>
-      <StatCard title="待获取 / 等待出账" value={`${summary.data?.expectedPeriods ?? 0} / ${summary.data?.waitingPeriods ?? 0}`} />
-      <StatCard title="账单获取失败" value={summary.data?.failedPeriods ?? 0} />
-      <StatCard title="待处理 / 挂账案件" value={`${summary.data?.openCases ?? 0} / ${summary.data?.suspendedCases ?? 0}`} />
-      <StatCard title="超期案件" value={summary.data?.overdueCases ?? 0} />
-      <StatCard title="待审批 / 执行" value={summary.data?.pendingAdjustments ?? 0} />
-      <StatCard title="未核验银行 / 结算" value={`${summary.data?.unmatchedBankEntries ?? 0} / ${summary.data?.unmatchedSettlementEntries ?? 0}`} />
-    </StatGrid>
+    {summary.isLoading ? <StatGridSkeleton count={6} minItemWidth={140} /> : (
+      <StatGrid minItemWidth={140}>
+        <StatCard title="待获取 / 等待出账" value={`${summary.data?.expectedPeriods ?? 0} / ${summary.data?.waitingPeriods ?? 0}`} />
+        <StatCard title="账单获取失败" value={summary.data?.failedPeriods ?? 0} />
+        <StatCard title="待处理 / 挂账案件" value={`${summary.data?.openCases ?? 0} / ${summary.data?.suspendedCases ?? 0}`} />
+        <StatCard title="超期案件" value={summary.data?.overdueCases ?? 0} />
+        <StatCard title="待审批 / 执行" value={summary.data?.pendingAdjustments ?? 0} />
+        <StatCard title="未核验银行 / 结算" value={`${summary.data?.unmatchedBankEntries ?? 0} / ${summary.data?.unmatchedSettlementEntries ?? 0}`} />
+      </StatGrid>
+    )}
     {(summary.data?.differenceAmounts ?? []).length > 0 && (
       <div className="payment-recon-difference">
         {(summary.data?.differenceAmounts ?? []).map((item) => <span key={item.currency}>{item.currency} 未解决差异金额：{formatReconciliationAmount(item.amount)}</span>)}

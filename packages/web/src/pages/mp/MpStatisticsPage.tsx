@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Spin, Typography, Skeleton, Card, Button, Toast, Empty } from '@douyinfe/semi-ui';
+import { Typography, Skeleton, Card, Button, Toast, Empty } from '@douyinfe/semi-ui';
 import { Users, UserCheck, UserMinus, Tags, Image, FileText, MessageSquare, Reply, BarChart3 } from 'lucide-react';
 import type { MpStats } from '@zenith/shared/mp';
 import { formatDateForApi, shortDate } from '@/utils/date';
@@ -79,8 +79,7 @@ export default function MpStatisticsPage() {
 
       <MpAccountRequiredBanner loading={accountsLoading} accountCount={accounts.length} />
 
-      <Spin spinning={statsQuery.isFetching && !!stats}>
-        {(statsQuery.isError && !stats) ? (
+      {(statsQuery.isError && !stats) ? (
           <Empty
             description="统计数据加载失败，请稍后重试"
             style={{ padding: 48 }}
@@ -136,7 +135,6 @@ export default function MpStatisticsPage() {
             </div>
           </>
         )}
-      </Spin>
 
       <Card style={{ marginTop: 16 }} bodyStyle={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

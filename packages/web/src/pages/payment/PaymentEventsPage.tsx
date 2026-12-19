@@ -2,7 +2,7 @@ import { Spin, TabPane, Table, Tabs, Tag, Toast, Typography } from '@douyinfe/se
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 // 直接引组件文件而非 charts 桶文件：后者会连带引入 ~2MB 的 vchart，本页无图表
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { JsonBlock } from '@/components/JsonBlock';
 import { PaymentExpandedDetail } from './payment-expanded-detail';
@@ -163,13 +163,17 @@ export default function PaymentEventsPage() {
             filterTitle="支付事件筛选"
           />
 
-          <StatGrid minItemWidth={148} style={{ marginBottom: 12 }}>
-            {HEALTH_LABELS.map(([key, label]) => {
-              const value = health?.[key] ?? 0;
-              const danger = (key === 'outboxFailed' || key === 'webhookFailed24h' || key === 'paymentExceptionsOpen') && value > 0;
-              return <StatCard key={key} title={label} value={value} accent={danger ? 'var(--semi-color-danger)' : undefined} />;
-            })}
-          </StatGrid>
+          {healthQuery.isLoading ? (
+            <StatGridSkeleton count={HEALTH_LABELS.length} minItemWidth={148} style={{ marginBottom: 12 }} />
+          ) : (
+            <StatGrid minItemWidth={148} style={{ marginBottom: 12 }}>
+              {HEALTH_LABELS.map(([key, label]) => {
+                const value = health?.[key] ?? 0;
+                const danger = (key === 'outboxFailed' || key === 'webhookFailed24h' || key === 'paymentExceptionsOpen') && value > 0;
+                return <StatCard key={key} title={label} value={value} accent={danger ? 'var(--semi-color-danger)' : undefined} />;
+              })}
+            </StatGrid>
+          )}
 
           <ConfigurableTable
             columns={columns}

@@ -7,7 +7,7 @@ import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { FilterSelect } from '@/components/search-filters';
 import { CreateButton } from '@/components/toolbar-controls';
 import AppModal from '@/components/AppModal';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { EMPTY_PLACEHOLDER, dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { usePermission } from '@/hooks/usePermission';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
@@ -117,11 +117,15 @@ export default function IotRegisterPage() {
 
   return (
     <div className="page-container">
-      <StatGrid minItemWidth={200} style={{ marginBottom: 16 }}>
-        <StatCard title="白名单总数" value={stats ? `${stats.total} 条` : EMPTY_PLACEHOLDER} />
-        <StatCard title="已注册" value={stats ? `${stats.used} 条` : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" />
-        <StatCard title="待注册" value={stats ? `${stats.total - stats.used} 条` : EMPTY_PLACEHOLDER} accent="var(--semi-color-primary)" />
-      </StatGrid>
+      {statsQuery.isLoading ? (
+        <StatGridSkeleton count={3} minItemWidth={200} style={{ marginBottom: 16 }} />
+      ) : (
+        <StatGrid minItemWidth={200} style={{ marginBottom: 16 }}>
+          <StatCard title="白名单总数" value={stats ? `${stats.total} 条` : EMPTY_PLACEHOLDER} />
+          <StatCard title="已注册" value={stats ? `${stats.used} 条` : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" />
+          <StatCard title="待注册" value={stats ? `${stats.total - stats.used} 条` : EMPTY_PLACEHOLDER} accent="var(--semi-color-primary)" />
+        </StatGrid>
+      )}
 
       {canManage && (
         <div style={{

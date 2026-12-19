@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, BarChart3, Flame, Users } from 'lucide-react';
-import { ScatterChart, chartOptions, makeScatterSpec, datumNumber, datumText, datumBoolean, useChartPalette, StatCard, StatGrid, type ChartDatum } from '@/components/charts';
+import { ScatterChart, chartOptions, makeScatterSpec, datumNumber, datumText, datumBoolean, useChartPalette, StatCard, StatGrid, StatGridSkeleton, type ChartDatum } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import PageLoading from '@/components/PageLoading';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
@@ -104,6 +104,7 @@ export default function AnalyticsHeatmapTab() {
   const data = heatmapQuery.data ?? null;
   const pagesLoading = pagesQuery.isFetching;
   const loading = heatmapQuery.isFetching;
+  const initialLoading = heatmapQuery.isLoading || (!pagePath && pagesQuery.isLoading);
 
   useEffect(() => {
     const nextPage = pages.find((item) => item.pagePath === pagePath) ?? pages[0];
@@ -213,7 +214,9 @@ export default function AnalyticsHeatmapTab() {
       <Typography.Text type="tertiary" size="small">
         落点坐标是视口百分比，桌面端与移动端的分布不可直接比较，建议按设备分开查看
       </Typography.Text>
-      <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>
+      {initialLoading ? <StatGridSkeleton count={4} minItemWidth={190} /> : (
+        <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>
+      )}
       <Card title="落点分布" bodyStyle={{ padding: 16 }}>
         {heatmapQuery.isLoading || (!pagePath && pagesQuery.isLoading) ? <PageLoading inline /> : !data?.points.length ? (
           <Empty description={heatmapQuery.isError || (!pagePath && pagesQuery.isError) ? '点击分布加载失败' : '暂无点击数据'} />
@@ -228,7 +231,7 @@ export default function AnalyticsHeatmapTab() {
         )}
       </Card>
       <Card title="热点元素 TOP 10" bodyStyle={{ padding: 16 }}>
-        {!elementRows.length ? <ChartPlaceholder loading={loading} description="暂无带元素标识的点击" /> : (
+        {!elementRows.length ? <ChartPlaceholder loading={initialLoading} description="暂无带元素标识的点击" /> : (
           <ConfigurableTable<HeatmapElementRow>
             bordered
             columns={elementColumns}
@@ -242,7 +245,7 @@ export default function AnalyticsHeatmapTab() {
         )}
       </Card>
       <Card title="挫败点击（连点无响应）" bodyStyle={{ padding: 16 }}>
-        {!rageRows.length ? <ChartPlaceholder loading={loading} description="该页面暂无挫败点击" /> : (
+        {!rageRows.length ? <ChartPlaceholder loading={initialLoading} description="该页面暂无挫败点击" /> : (
           <ConfigurableTable<RageClickRow>
             bordered
             columns={rageColumns}

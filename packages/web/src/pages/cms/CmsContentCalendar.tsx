@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, Popover, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Popover, Tag, Typography } from '@douyinfe/semi-ui';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import MonthCalendar from '@/components/MonthCalendar';
+import PageLoading from '@/components/PageLoading';
 import { useCmsContentCalendar } from '@/hooks/queries/cms-contents';
 import type { CmsContentCalendarDay, CmsContentCalendarEventKind } from '@zenith/shared/cms';
 
@@ -64,7 +65,7 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
         ))}
       </div>
 
-      <Spin spinning={query.isFetching}>
+      {query.isLoading ? <PageLoading inline /> : (
         <MonthCalendar
           month={month}
           onMonthChange={setMonth}
@@ -102,7 +103,7 @@ export default function CmsContentCalendar({ siteId, onOpen }: Readonly<{ siteId
             );
           }}
         />
-      </Spin>
+      )}
     </div>
   );
 }

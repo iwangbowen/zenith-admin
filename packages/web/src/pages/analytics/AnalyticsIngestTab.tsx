@@ -9,7 +9,7 @@ import { SearchToolbar } from '@/components/SearchToolbar';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { ResetButton, SearchButton } from '@/components/toolbar-controls';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { AppModal } from '@/components/AppModal';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
@@ -241,6 +241,7 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
         onFilterReset={reset}
       />
 
+      {diagnostics.isLoading ? <StatGridSkeleton count={6} /> : (
       <StatGrid>
         <StatCard title="接收事件" value={summary?.received ?? 0} />
         <StatCard title="实际入库" value={summary?.inserted ?? 0} />
@@ -249,6 +250,7 @@ export default function AnalyticsIngestTab({ canReadDetail }: Readonly<{ canRead
         <StatCard title="平均延迟" value={summary?.avgLatencyMs == null ? EMPTY_PLACEHOLDER : formatDurationMs(summary.avgLatencyMs)} sub={summary?.maxLatencyMs == null ? undefined : `最大 ${formatDurationMs(summary.maxLatencyMs)}`} />
         <StatCard title="最后上报" value={summary?.lastReceivedAt ?? EMPTY_PLACEHOLDER} />
       </StatGrid>
+      )}
 
       <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>按站点 / 应用 / 环境</Typography.Title>
       <ConfigurableTable

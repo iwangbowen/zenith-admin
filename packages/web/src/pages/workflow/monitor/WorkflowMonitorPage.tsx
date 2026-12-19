@@ -22,7 +22,7 @@ import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
 import WorkflowTasksMonitorView from './WorkflowTasksMonitorView';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
-import { StatCard, StatGrid } from '@/components/charts/StatCard';
+import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import { usePermission } from '@/hooks/usePermission';
@@ -267,8 +267,6 @@ export default function WorkflowMonitorPage() {
   };
 
   const stats = data?.stats ?? { total: 0, running: 0, suspended: 0, returned: 0, approved: 0, rejected: 0, withdrawn: 0, cancelled: 0 };
-  // 首次加载完成前显示占位符，避免统计短暂闪现误导性的 0
-  const statValue = (v: number) => (listQuery.isLoading ? EMPTY_PLACEHOLDER : v);
 
   const openJump = async (record: WorkflowInstanceListItem) => {
     setJumpRecord(record);
@@ -663,17 +661,21 @@ export default function WorkflowMonitorPage() {
       <Suspense fallback={tabFallback}><Tabs lazyRender keepDOM={false} collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
         <TabPane tab="实例监控" itemKey="list">
       <Typography.Text type="tertiary">统计范围：当前筛选（状态除外）</Typography.Text>
-      <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
-        <StatCard title="全部" value={statValue(stats.total)} accent="var(--semi-color-text-0)" onClick={() => handleStatCardClick(undefined)} active={!draftParams.status} />
-        <StatCard title="草稿" value={statValue(stats.draft ?? 0)} onClick={() => handleStatCardClick('draft')} active={draftParams.status === 'draft'} />
-        <StatCard title="审批中" value={statValue(stats.running)} accent="var(--semi-color-primary)" onClick={() => handleStatCardClick('running')} active={draftParams.status === 'running'} />
-        <StatCard title="已挂起" value={statValue(stats.suspended ?? 0)} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('suspended')} active={draftParams.status === 'suspended'} />
-        <StatCard title="已退回" value={statValue(stats.returned ?? 0)} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('returned')} active={draftParams.status === 'returned'} />
-        <StatCard title="已通过" value={statValue(stats.approved)} accent="#0dc87c" onClick={() => handleStatCardClick('approved')} active={draftParams.status === 'approved'} />
-        <StatCard title="已驳回" value={statValue(stats.rejected)} accent="#ff4d4f" onClick={() => handleStatCardClick('rejected')} active={draftParams.status === 'rejected'} />
-        <StatCard title="已撤回" value={statValue(stats.withdrawn ?? 0)} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('withdrawn')} active={draftParams.status === 'withdrawn'} />
-        <StatCard title="已取消" value={statValue(stats.cancelled ?? 0)} accent="#8b5cf6" onClick={() => handleStatCardClick('cancelled')} active={draftParams.status === 'cancelled'} />
-      </StatGrid>
+      {listQuery.isLoading ? (
+        <StatGridSkeleton count={9} minItemWidth={120} style={{ marginBottom: 16 }} />
+      ) : (
+        <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>
+          <StatCard title="全部" value={stats.total} accent="var(--semi-color-text-0)" onClick={() => handleStatCardClick(undefined)} active={!draftParams.status} />
+          <StatCard title="草稿" value={stats.draft ?? 0} onClick={() => handleStatCardClick('draft')} active={draftParams.status === 'draft'} />
+          <StatCard title="审批中" value={stats.running} accent="var(--semi-color-primary)" onClick={() => handleStatCardClick('running')} active={draftParams.status === 'running'} />
+          <StatCard title="已挂起" value={stats.suspended ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('suspended')} active={draftParams.status === 'suspended'} />
+          <StatCard title="已退回" value={stats.returned ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('returned')} active={draftParams.status === 'returned'} />
+          <StatCard title="已通过" value={stats.approved} accent="#0dc87c" onClick={() => handleStatCardClick('approved')} active={draftParams.status === 'approved'} />
+          <StatCard title="已驳回" value={stats.rejected} accent="#ff4d4f" onClick={() => handleStatCardClick('rejected')} active={draftParams.status === 'rejected'} />
+          <StatCard title="已撤回" value={stats.withdrawn ?? 0} accent="var(--semi-color-warning)" onClick={() => handleStatCardClick('withdrawn')} active={draftParams.status === 'withdrawn'} />
+          <StatCard title="已取消" value={stats.cancelled ?? 0} accent="#8b5cf6" onClick={() => handleStatCardClick('cancelled')} active={draftParams.status === 'cancelled'} />
+        </StatGrid>
+      )}
 
       {/* 搜索栏 */}
       <SavedViewsBar

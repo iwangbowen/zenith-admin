@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import Editor, { type OnMount } from '@/lib/monaco-editor';
-import { Button, Empty, Toast, Spin, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Toast, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { Save } from 'lucide-react';
 import type { editor } from 'monaco-editor';
 import { request } from '@/utils/request';
@@ -59,7 +60,7 @@ function ImagePreview({ filePath, downloadUrl }: { readonly filePath: string; re
   } else if (imgUrl) {
     body = <img src={imgUrl} alt={fileName} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', userSelect: 'none' }} />;
   } else {
-    body = <Spin size="large" />;
+    body = <PageLoading inline />;
   }
 
   return (
@@ -249,7 +250,7 @@ export default function EditorTab({ filePath, active, onDirtyChange }: EditorTab
           </Empty>
         ) : content === null ? (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Spin />
+            <PageLoading inline />
           </div>
         ) : (
           <Editor

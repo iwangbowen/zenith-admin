@@ -3,7 +3,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Banner, Button, Card, Collapse, Empty, Input, Select, SideSheet, Spin, Tabs, TabPane, Tag, Timeline, Typography,
+  Banner, Button, Card, Collapse, Empty, Input, Select, SideSheet, Tabs, TabPane, Tag, Timeline, Typography,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Search } from 'lucide-react';
@@ -77,11 +77,10 @@ function TraceLogsPanel({ correlationId }: { correlationId: string }) {
   const sourceStatusColor = { scanned: 'green', unavailable: 'grey', error: 'red' } as const;
 
   return (
-    <Spin spinning={locatorQuery.isPending}>
-      {locatorQuery.isError ? (
-        <Banner type="danger" closeIcon={null} description={`日志定位失败：${locatorQuery.error.message}`} />
-      ) : (
-        <>
+    locatorQuery.isLoading ? <PageLoading inline /> : locatorQuery.isError ? (
+      <Banner type="danger" closeIcon={null} description={`日志定位失败：${locatorQuery.error.message}`} />
+    ) : (
+      <>
           {statusText && <Banner type={status === 'source_error' || hasSourceError ? 'warning' : 'info'} closeIcon={null} description={statusText} />}
           {locatorQuery.data?.truncated && (
             <Banner type="warning" closeIcon={null} description={`扫描达到保护上限（${locatorQuery.data.scannedFiles} 个文件 / ${locatorQuery.data.scannedBytes} 字节），结果可能不完整。`} />
@@ -141,9 +140,8 @@ function TraceLogsPanel({ correlationId }: { correlationId: string }) {
               已扫描 {locatorQuery.data.scannedFiles} 个文件、{locatorQuery.data.scannedBytes} 字节；命中 {matches.length} 个文件
             </Text>
           )}
-        </>
-      )}
-    </Spin>
+      </>
+    )
   );
 }
 
@@ -199,7 +197,6 @@ function TraceTimelineView({
   }
 
   return (
-    <Spin spinning={timelineQuery.isFetching}>
       <>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
           <Text type="tertiary" size="small">共 {nodes.length} 个节点：</Text>
@@ -238,7 +235,6 @@ function TraceTimelineView({
           </Collapse>
         )}
       </>
-    </Spin>
   );
 }
 

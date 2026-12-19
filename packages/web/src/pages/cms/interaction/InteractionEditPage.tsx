@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banner, Button, Collapse, Form, Modal, Space, Spin, Steps, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Collapse, Form, Modal, Space, Steps, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ArrowLeft, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { CMS_INTERACTION_REPEAT_POLICY_OPTIONS, cmsSlugRegex, CMS_INTERACTION_KIND_OPTIONS, CMS_INTERACTION_PARTICIPANT_SCOPE_OPTIONS, CMS_INTERACTION_RESULT_VISIBILITY_OPTIONS, CMS_INTERACTION_CAPTCHA_POLICY_OPTIONS } from '@zenith/shared/cms';
@@ -277,7 +277,8 @@ export default function InteractionEditPage() {
         </Space>
       </div>
 
-      <Spin spinning={!!editingId && detailQuery.isFetching} wrapperClassName="interaction-editor__spin" indicator={detailQuery.isLoading ? <PageLoading inline /> : undefined}>
+      {!!editingId && detailQuery.isLoading ? <PageLoading inline /> : (
+      <div className="interaction-editor__spin">
         <div className="interaction-editor">
           <Steps type="basic" size="small" current={step} onChange={setStep}>
             {STEPS.map((item) => (
@@ -434,7 +435,8 @@ export default function InteractionEditPage() {
             ) : null}
           </div>
         </div>
-      </Spin>
+      </div>
+      )}
 
       <div className="interaction-editor__footer">
         {canShowPreview ? (

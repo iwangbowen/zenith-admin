@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banner, Button, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Skeleton, Typography } from '@douyinfe/semi-ui';
 import { JOB_MONITOR_TREND_RANGE_OPTIONS, type JobMonitorTrendRange } from '@zenith/shared/platform';
 import { LineChart, chartOptions, compactCount, makeLineSpec, useChartPalette } from '@/components/charts';
 import { RefreshButton } from '@/components/toolbar-controls';
@@ -131,15 +131,21 @@ export default function JobTrendChart() {
             <div className="job-monitor-trend__cell" key={cell.title}>
               <Text strong size="small">{cell.title}</Text>
               <div className="job-monitor-trend__chart" data-empty={!hasCellFacts || undefined}>
-                <LineChart {...buildSpec(chartPoints, cell.lines, palette, range)} options={chartOptions} height={170} />
-                {!hasCellFacts && (
-                  <div
-                    className="job-monitor-trend__empty"
-                    role="status"
-                    aria-label={query.isPending ? '趋势数据加载中…' : '暂无可用的作业趋势样本'}
-                  >
-                    {query.isPending ? '趋势数据加载中…' : '暂无可用的作业趋势样本'}
-                  </div>
+                {query.isPending ? (
+                  <Skeleton active loading placeholder={<Skeleton.Image style={{ width: '100%', height: 170 }} />}>{null}</Skeleton>
+                ) : (
+                  <>
+                    <LineChart {...buildSpec(chartPoints, cell.lines, palette, range)} options={chartOptions} height={170} />
+                    {!hasCellFacts && (
+                      <div
+                        className="job-monitor-trend__empty"
+                        role="status"
+                        aria-label="暂无可用的作业趋势样本"
+                      >
+                        暂无可用的作业趋势样本
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
               <Text type="tertiary" size="small">{cell.note}</Text>

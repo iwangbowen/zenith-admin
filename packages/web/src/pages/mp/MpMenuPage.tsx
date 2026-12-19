@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useState } from 'react';
-import { Button, Input, Modal, Select, Spin, Tag, Toast, Empty } from '@douyinfe/semi-ui';
+import { Button, Input, Modal, Select, Tag, Toast, Empty } from '@douyinfe/semi-ui';
 import { RefreshCw, Save, Send, Trash2, Plus } from 'lucide-react';
 import type { MpMenu, MpMenuButton } from '@zenith/shared/mp';
 import { usePermission } from '@/hooks/usePermission';
@@ -279,7 +279,7 @@ export default function MpMenuPage() {
         actionTitle="自定义菜单操作"
       />
 
-      <Spin spinning={menuQuery.isFetching} indicator={menuQuery.isLoading ? <PageLoading inline /> : undefined}>
+      {menuQuery.isLoading ? <PageLoading inline /> : (
         <div style={{ display: 'flex', gap: 32, alignItems: 'flex-start', flexWrap: 'wrap' }}>
 
           {/* ── 手机预览（无边框风格，适配主题） ── */}
@@ -633,7 +633,7 @@ export default function MpMenuPage() {
           </div>
 
         </div>
-      </Spin>
+      )}
     </div>
   );
 }
