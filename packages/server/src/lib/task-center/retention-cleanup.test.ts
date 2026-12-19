@@ -76,6 +76,13 @@ describe('cleanupAsyncTasks / countCleanableAsyncTasks', () => {
     mocks.overrides = [{ taskType: 'export', retentionDays: 7 }];
     await cleanupAsyncTasks(30);
     expect(await countCleanableAsyncTasks(30)).toBe(6);
-    expect(mocks.counted.map((w) => dialect.sqlToQuery(w))).toEqual(mocks.deleted.map((w) => dialect.sqlToQuery(w)));
+    const counted = mocks.counted.map((w) => dialect.sqlToQuery(w));
+    const deleted = mocks.deleted.map((w) => dialect.sqlToQuery(w));
+    expect(deleted).toHaveLength(counted.length);
+    deleted.forEach((query, index) => {
+      // 清理语句在基础条件外增加了 id 子查询批次与 LIMIT，但筛选条件与参数前缀必须与预览计数一致。
+      expect(query.params.slice(0, counted[index].params.length)).toEqual(counted[index].params);
+      expect(query.sql).toContain(counted[index].sql);
+    });
   });
 });

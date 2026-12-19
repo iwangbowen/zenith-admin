@@ -687,16 +687,26 @@ async function cleanableTaskWheres(retentionDays: number): Promise<SQL[]> {
   return [...perType, rest].filter((where): where is SQL => where !== undefined);
 }
 
-/** 清理超过保留期的已结束任务记录（支持类型级保留期覆盖），返回清理数量 */
+const TASK_CLEANUP_BATCH_SIZE = 500;
+
+/** 清理超过保留期的已结束任务记录（支持类型级保留期覆盖），按批短事务避免大表长锁与全量 RETURNING，返回清理数量 */
 export async function cleanupAsyncTasks(retentionDays = ASYNC_TASK_RETENTION_DAYS): Promise<number> {
   let cleaned = 0;
   for (const where of await cleanableTaskWheres(retentionDays)) {
-    const rows = await db.transaction(async tx => {
-      const deleted = await tx.delete(asyncTasks).where(where).returning();
-      await cleanupTaskState(tx, deleted);
-      return deleted;
-    });
-    cleaned += rows.length;
+    for (;;) {
+      const rows = await db.transaction(async tx => {
+        // 每批最多删除固定行数并跳过已被其它实例锁定的行；返回行数交给类型 cleanup 钩子释放业务引用。
+        const batchWhere = and(where, sql`${asyncTasks.id} IN (
+          SELECT id FROM async_tasks WHERE ${where}
+          ORDER BY id LIMIT ${TASK_CLEANUP_BATCH_SIZE} FOR UPDATE SKIP LOCKED
+        )`)!;
+        const deleted = await tx.delete(asyncTasks).where(batchWhere).returning();
+        await cleanupTaskState(tx, deleted);
+        return deleted;
+      });
+      cleaned += rows.length;
+      if (rows.length < TASK_CLEANUP_BATCH_SIZE) break;
+    }
   }
   return cleaned;
 }
