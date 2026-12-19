@@ -348,13 +348,7 @@ async function executeExportJob(row: typeof exportJobs.$inferSelect, definition:
     await updateExportProgress(row, rendered.rowCount ?? row.rowCount ?? 0, rendered.rowCount ?? row.rowCount);
     const savedFile = await saveGeneratedManagedFile({
       ...(rendered.filePath ? { filePath: rendered.filePath } : { buffer: rendered.buffer! }),
-      filename: rendered.filename,
-      mimeType: rendered.mimeType,
-      tenantId: row.tenantId ?? null,
-      createdBy: row.createdBy,
-      visibility: 'restricted',
-      sourceModule: 'export',
-      sourceRef: String(row.id),
+      filename: rendered.filename, mimeType: rendered.mimeType, tenantId: row.tenantId ?? null, createdBy: row.createdBy, visibility: 'restricted', sourceModule: 'export', sourceRef: String(row.id),
     });
     savedFileId = savedFile.id;
     const completedAt = new Date();
@@ -546,13 +540,7 @@ async function runExportTask(task: TaskRunContext): Promise<Record<string, unkno
     await task.transaction(async tx => { await tx.update(exportJobs).set({ stage: 'uploading' }).where(runningAttempt(job)); });
     const file = await saveGeneratedManagedFile({
       ...(rendered.filePath ? { filePath: rendered.filePath } : { buffer: rendered.buffer! }),
-      filename: rendered.filename,
-      mimeType: rendered.mimeType,
-      tenantId: job.tenantId,
-      createdBy: job.createdBy!,
-      visibility: 'restricted',
-      sourceModule: 'export',
-      sourceRef: String(job.id),
+      filename: rendered.filename, mimeType: rendered.mimeType, tenantId: job.tenantId, createdBy: job.createdBy!, visibility: 'restricted', sourceModule: 'export', sourceRef: String(job.id),
     });
     if (await task.isCancelRequested()) throw new TaskCancelledError('上传完成前任务已取消，产物将自动回收');
     return { fileId: file.id, filename: file.originalName, fileSize: file.size, sha256: hash.digest('hex'), rowCount: rendered.rowCount ?? job.rowCount ?? 0, manifest: rendered.manifest ?? null, authorization: rendered.authorization };

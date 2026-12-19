@@ -23,6 +23,15 @@ export const SYSTEM_POLICIES: readonly RetentionPolicyDefinition[] = [
     description: '全站 API 请求访问事实，含身份、路由、状态码、耗时和脱敏请求快照。',
   },
   {
+    key: 'managed_file_access_logs',
+    title: '受控文件访问日志',
+    module: '系统管理',
+    tableName: 'managed_file_access_logs',
+    timeColumn: 'created_at',
+    defaultDays: 365,
+    description: '受控文件的详情查看、预览、下载与批量下载访问留痕，保留一年便于审计追溯。',
+  },
+  {
     key: 'domain_events',
     title: '对象领域事件',
     module: '系统管理',

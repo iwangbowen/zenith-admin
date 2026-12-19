@@ -76,6 +76,9 @@ export const explicitCrudRoutes: Readonly<Record<string, readonly ExplicitCrudEn
   'files/business-files.ts': [
     { contract: 'businessFileContract', ops: ['list', 'remove'], reason: 'handler 含前置校验 / 业务分支；需记录审计 after 数据' },
   ],
+  'files/file-audit.ts': [
+    { contract: 'fileAuditContract', ops: ['detail'], reason: '服务函数需要请求上下文（当前用户 / IP / UA）作额外入参，详情访问需记录受控文件访问日志' },
+  ],
   'files/files.ts': [
     { contract: 'fileContract', ops: ['removeBatch'], reason: 'handler 含前置校验 / 业务分支' },
   ],

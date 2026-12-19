@@ -506,7 +506,6 @@ async function mergeAndRegister(
       objectAcl: session.objectAcl,
       publicAccess: session.publicAccess,
       accessStrategy: session.accessStrategy,
-      // 业务会话以 init 时写入的可见性为准；通用文件中心保留调用点覆盖能力
       visibility,
       gcState: visibility === 'restricted' ? 'orphan' : 'live',
       orphanedAt: visibility === 'restricted' ? new Date() : null,

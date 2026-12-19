@@ -12,6 +12,8 @@ import { formatDateTime } from '../../lib/datetime';
 import { getSettings } from '../../lib/settings';
 import type { FilesSettings } from '@zenith/shared/settings';
 import { blobUploadTypeSource, validateUploadType, type UploadTypeSource } from './upload-type';
+import type { ManagedFileUploadOptions, ManagedFileUploadSource } from './file-upload-types';
+export type { ManagedFileUploadOptions, ManagedFileUploadSource } from './file-upload-types';
 
 export function mapManagedFile(row: typeof managedFiles.$inferSelect, config?: FileStorageConfigRow) {
   return pickEntity(managedFileSchema, row, {
@@ -33,23 +35,6 @@ export function assertRestrictedStorageSafe(config: FileStorageConfigRow) {
       message: `${config.provider} 不支持对象级 ACL，受控文件要求 Bucket/Container 为私有；请先在文件配置中探测并设为私有`,
     });
   }
-}
-
-export interface ManagedFileUploadSource {
-  sourceModule?: string | null;
-  sourceRef?: string | null;
-}
-
-export interface ManagedFileUploadOptions extends ManagedFileUploadSource {
-  visibility?: FileVisibility;
-  contentHash?: string | null;
-  /**
-   * 跳过 `file_upload_allowed_types` 白名单校验（仍校验大小上限）。
-   * 仅供自带内容策略的归属模块（企业网盘：扩展名黑名单 + 可执行文件魔数拦截）使用。
-   */
-  skipTypeCheck?: boolean;
-  /** Only trusted owning services may select a tenant after authorizing the business object. */
-  tenantId?: number | null;
 }
 
 // ─── 业务逻辑 ─────────────────────────────────────────────────────────────────

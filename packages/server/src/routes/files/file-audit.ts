@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { fileAuditContract } from '@zenith/shared/platform';
 import { defineContractRoute } from '../../lib/contract-route';
+import { mountCrud } from '../_crud';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { getClientIp } from '../../lib/request-helpers';
 import { attachmentDisposition, inlineOrAttachmentDisposition } from '../../lib/content-disposition';
@@ -24,10 +25,6 @@ function auditRequestMeta(c: Context): FileAuditRequestMeta {
     userAgent: c.req.header('user-agent') ?? null,
   };
 }
-
-const listRoute = defineContractRoute(fileAuditContract.list, {
-  handler: async (c) => c.json(okBody(await listAuditFiles(c.req.valid('query'))), 200),
-});
 
 const detailRoute = defineContractRoute(fileAuditContract.detail, {
   responses: { 404: { description: '文件不存在' } },
@@ -82,11 +79,11 @@ const batchDownloadRoute = defineContractRoute(fileAuditContract.batchDownload, 
   },
 });
 
-fileAuditRouter.openapiRoutes([
-  listRoute,
+// 列表由 mountCrud 派生；详情需要请求元信息（IP / UA）并记录访问日志，保留显式路由
+mountCrud(fileAuditRouter, fileAuditContract, { list: listAuditFiles }, { exclude: ['detail'] }, [
   detailRoute,
   contentRoute,
   batchDownloadRoute,
-] as const);
+]);
 
 export default fileAuditRouter;
