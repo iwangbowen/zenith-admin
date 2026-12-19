@@ -1,31 +1,37 @@
-// 开发启动脚本：剥离 VS Code Auto Attach 注入的调试器(inspector)环境变量后再启动。
+// 开发启动脚本：
+//   migrate → seed → esbuild 增量打包 → node 启动并监听源码变化。
 //
-// 原因：Windows 下 node-pty（Web 终端 /api/ws/terminal）在 Node Inspector 附加时，
-// pty.spawn() 会同步死锁、冻结整个后端事件循环（见 microsoft/node-pty#640）。
-// VS Code Auto Attach（smart 模式）会给 `npm run dev` 启动的项目脚本注入 inspector，
-// 从而触发该死锁，并导致启动期每个 tsx 进程退出都有数秒 "Waiting for the debugger
-// to disconnect" 延迟。
+// 开发态不再由 tsx 逐文件转译模块图：esbuild 将 server + @zenith/shared 打成少量 ESM chunk，
+// 动态 import 按需拆 chunk，node_modules 保持 external。重建后先停止旧进程再启动新构建目录。
 //
-// `npm run dev` 是运行模式，本不应被调试器附加；需要调试后端时请使用 VS Code 的
-// "Debug: Server" 启动配置（此时 Web 终端会被 ws-terminal.ts 的兜底检测自动禁用并提示）。
+// Windows 下 node-pty 与 Node Inspector 附加存在已知死锁（microsoft/node-pty#640）：
+// `npm run dev` 是运行模式，不附加调试器；需要调试后端时使用 VS Code 的 "Debug: Server"
+// 启动配置（ws-terminal 会检测 inspector 并禁用 Web 终端）。
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, promises as fs, rmSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { context as esbuildContext } from 'esbuild';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DEV_ROOT = path.join(ROOT, '.dev');
+const WATCHED_ROOTS = [
+  path.join(ROOT, 'src'),
+  path.resolve(ROOT, '../shared/src'),
+  path.resolve(ROOT, '../analytics-sdk/src'),
+];
+const SPLIT = process.argv.includes('--split');
 
 const env = { ...process.env };
-// `npm run dev` 是唯一的开发运行入口：未显式设置时标记为 development，
-// 使 config 在缺省 JWT_SECRET / FIELD_ENCRYPTION_KEY 时回落内置开发密钥（lib/secrets.ts）。
-// 生产启动路径（npm start / node dist/index.js / tsx src/index.ts / PM2）不经此脚本，仍为严格校验。
 env.NODE_ENV ??= 'development';
-// node-pty 与 Node Inspector 的死锁是 Windows ConPTY 特有问题（microsoft/node-pty#640）；
-// 仅在 Windows 剥离 auto-attach 注入的调试器变量（NODE_OPTIONS 含 --require .../bootloader.js）。
-// Linux/macOS 使用 forkpty，不受该死锁影响，保留 `npm run dev` 的可调试性。
 if (process.platform === 'win32') {
   delete env.NODE_OPTIONS;
   delete env.VSCODE_INSPECTOR_OPTIONS;
 }
 
-/** 顺序执行，失败即退出。 */
+/** 顺序执行初始化脚本，失败即退出。 */
 function runSync(command) {
-  const result = spawnSync(command, { stdio: 'inherit', env, shell: true });
+  const result = spawnSync(command, { cwd: ROOT, stdio: 'inherit', env, shell: true });
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
@@ -33,45 +39,188 @@ function runSync(command) {
 runSync('tsx src/db/migrate.ts');
 runSync('tsx src/db/seed.ts');
 
-// 3) 启动并监听文件变化（长驻进程）
-// --exclude：CMS 静态化产物（storage/）与日志（logs/）属于运行时输出，
-// 写入时不应触发 tsx watch 重启，否则每次静态化都会导致后端重启、API 间歇 502。
-//
-// 默认单进程承担全部角色（ZENITH_ROLES 缺省 = all）。`--split` 时按生产拓扑起两个进程：
-// api（业务端口）与 worker（仅健康端口），角色以代码注入环境变量——根脚本里 `env X=1 cmd` 的写法
-// 在 cmd.exe 下不可用，这里对所有平台一致。两个进程各自 tsx watch，热重启开销翻倍，只在验证角色行为时使用。
-const WATCH = 'tsx watch --exclude "storage/**" --exclude "logs/**" src/index.ts';
-const split = process.argv.includes('--split');
+// 3) 清理上次构建目录并启动 esbuild watch + 子进程
+rmSync(DEV_ROOT, { recursive: true, force: true });
 
-const children = [];
+let buildSeq = 0;
+let currentOutDir = '';
+let currentDir = '';
+const children = new Set();
 let exiting = false;
+let restarting = false;
 
-/** 任一子进程退出 → 先终止其余子进程，再以同码退出；否则 split 模式下另一个 tsx watch 会成为孤儿继续占端口 */
-function exitAll(code) {
+function pause(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function stopChildren() {
+  const running = [...children];
+  children.clear();
+  await Promise.all(running.map(async (child) => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    try { child.kill(); } catch { /* 已退出 */ }
+    await Promise.race([exited, pause(4_000)]);
+    if (child.exitCode === null && child.signalCode === null) {
+      try { child.kill('SIGKILL'); } catch { /* 忽略 */ }
+      await Promise.race([exited, pause(1_000)]);
+    }
+  }));
+}
+
+function resolveRoles() {
+  if (SPLIT) return [['api', 'api'], ['worker', 'worker']];
+  return [['server', env.ZENITH_ROLES ?? 'all']];
+}
+
+async function startChildren(outDir) {
+  for (const [label, roles] of resolveRoles()) {
+    const child = spawn(process.execPath, ['--enable-source-maps', path.join(outDir, 'index.js')], {
+      cwd: ROOT,
+      env: { ...env, ZENITH_ROLES: roles },
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+    child.on('error', (err) => console.error(`[dev] ${label} 进程启动失败:`, err));
+    child.on('exit', (code, signal) => {
+      children.delete(child);
+      if (exiting || restarting) return;
+      if (code !== 0 && signal === null) console.error(`[dev] ${label} 进程退出（code=${code ?? 0}），等待文件变化后重启`);
+    });
+    children.add(child);
+  }
+}
+
+async function activateBuild(newDir) {
+  const previousDir = currentDir;
+  await stopChildren();
+  currentDir = newDir;
+  await startChildren(newDir);
+  if (previousDir && previousDir !== newDir) {
+    void fs.rm(previousDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+let firstResolve;
+const firstBuild = new Promise((resolve) => { firstResolve = resolve; });
+let firstSettled = false;
+function settleFirst(ok) {
+  if (firstSettled) return;
+  firstSettled = true;
+  firstResolve(ok);
+}
+
+const isLocalSource = (filename) =>
+  WATCHED_ROOTS.some((root) => filename === root || filename.startsWith(`${root}${path.sep}`));
+
+const loaderFor = (filename) => {
+  if (filename.endsWith('.tsx')) return 'tsx';
+  if (filename.endsWith('.ts') || filename.endsWith('.mts') || filename.endsWith('.cts')) return 'ts';
+  if (filename.endsWith('.jsx')) return 'jsx';
+  return 'js';
+};
+
+const devBundlePlugin = {
+  name: 'zenith-dev-source-urls',
+  setup(build) {
+    // 第三方依赖保持 external；工作区包（@zenith/shared）参与打包
+    build.onResolve({ filter: /.*/ }, (args) => {
+      if (args.kind === 'entry-point') return null;
+      const p = args.path;
+      if (!p || p.startsWith('.') || p.startsWith('/') || p.startsWith('\\') || /^[a-zA-Z]:[\\/]/.test(p)) return null;
+      if (p.startsWith('node:') || p.startsWith('data:') || p.startsWith('file:') || p.startsWith('bun:')) return null;
+      if (p === '@zenith/shared' || p.startsWith('@zenith/shared/')) return null;
+      if (p === '@zenith/analytics-sdk' || p.startsWith('@zenith/analytics-sdk/')) return null;
+      return { path: p, external: true };
+    });
+
+    // 保留源码位置的 import.meta.url：createRequire / 主题 CSS / 字体 / 渲染指纹等相对路径与源码直跑一致。
+    // openapi-warmup 例外：其 worker URL 必须指向本次构建目录下的预打包 worker。
+    build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async (args) => {
+      const filename = args.path;
+      if (!isLocalSource(filename)) return null;
+      const source = await fs.readFile(filename, 'utf8');
+      if (!source.includes('import.meta.url')) return { contents: source, loader: loaderFor(filename) };
+      const targetUrl = filename.endsWith(`${path.sep}bootstrap${path.sep}openapi-warmup.ts`)
+        ? pathToFileURL(path.join(currentOutDir, 'index.js')).href
+        : pathToFileURL(filename).href;
+      const contents = source.replaceAll('import.meta.url', JSON.stringify(targetUrl));
+      return { contents, loader: loaderFor(filename) };
+    });
+
+    build.onStart(() => {
+      buildSeq += 1;
+      currentOutDir = path.join(DEV_ROOT, `build-${buildSeq}`);
+    });
+
+    build.onEnd(async (result) => {
+      if (result.errors.length > 0) {
+        for (const error of result.errors) {
+          const loc = error.location ? `${path.relative(ROOT, error.location.file)}:${error.location.line}:${error.location.column} ` : '';
+          console.error(`[dev] bundle error: ${loc}${error.text}`);
+        }
+        settleFirst(false);
+        return;
+      }
+      const outDir = currentOutDir;
+      try {
+        await fs.mkdir(outDir, { recursive: true });
+        for (const file of result.outputFiles ?? []) {
+          const rel = path.relative(DEV_ROOT, file.path);
+          const target = path.join(outDir, rel);
+          await fs.mkdir(path.dirname(target), { recursive: true });
+          await fs.writeFile(target, file.contents);
+        }
+        if (!existsSync(path.join(outDir, 'index.js'))) throw new Error('bundle 产物缺少 index.js');
+        await activateBuild(outDir);
+        settleFirst(true);
+      } catch (err) {
+        console.error('[dev] 构建产物写入或重启失败:', err);
+        settleFirst(false);
+      }
+    });
+  },
+};
+
+const ctx = await esbuildContext({
+  absWorkingDir: ROOT,
+  entryPoints: {
+    index: 'src/index.ts',
+    'openapi-warmup-worker': 'src/bootstrap/openapi-warmup-worker.ts',
+  },
+  outdir: DEV_ROOT,
+  bundle: true,
+  splitting: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node22',
+  jsx: 'automatic',
+  jsxImportSource: 'react',
+  sourcemap: true,
+  sourcesContent: true,
+  write: false,
+  entryNames: '[name]',
+  chunkNames: 'chunks/[name]-[hash]',
+  assetNames: 'assets/[name]-[hash]',
+  logLevel: 'silent',
+  plugins: [devBundlePlugin],
+});
+
+await ctx.watch();
+const firstOk = await firstBuild;
+if (!firstOk) console.error('[dev] 初始构建失败，继续监听源码变化');
+
+async function shutdown() {
   if (exiting) return;
   exiting = true;
   for (const child of children) {
-    if (child.exitCode === null) child.kill('SIGTERM');
+    try { child.kill(); } catch { /* 已退出 */ }
   }
-  process.exit(code);
+  try { await ctx.dispose(); } catch { /* 忽略 */ }
+  await stopChildren();
+  process.exit(0);
 }
 
-function spawnServer(label, roles) {
-  const child = spawn(WATCH, { stdio: 'inherit', env: { ...env, ZENITH_ROLES: roles }, shell: true });
-  child.on('exit', (code) => {
-    if (split) console.log(`[dev] ${label} 进程退出（code=${code ?? 0}）`);
-    exitAll(code ?? 0);
-  });
-  children.push(child);
-  return child;
-}
-
-if (split) {
-  spawnServer('api', 'api');
-  spawnServer('worker', 'worker');
-} else {
-  spawnServer('all', env.ZENITH_ROLES ?? 'all');
-}
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => { for (const child of children) child.kill(signal); });
+  process.on(signal, () => { void shutdown(); });
 }

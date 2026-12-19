@@ -36,3 +36,6 @@ release_artifacts/
 .tmp/
 
 output/
+
+# dev esbuild 临时构建产物
+.dev/
