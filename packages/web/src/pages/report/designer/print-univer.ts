@@ -1,4 +1,4 @@
-import { LocaleType, type ICellData, type IRange, type IStyleData, type IWorkbookData } from '@univerjs/presets';
+import type { ICellData, IRange, IStyleData, IWorkbookData } from '@univerjs/presets';
 import type { ReportPrintBorder, ReportPrintCell, ReportPrintCellImage, ReportPrintCellStyle, ReportPrintContent, ReportPrintDatasetBinding, ReportPrintGrid, ReportPrintPageConfig, ReportPrintRepeatBlock, ReportPrintSheet, ReportPrintSubreportCell } from '@zenith/shared/report';
 
 type Matrix<T> = { [row: number]: { [col: number]: T | null | undefined } };
@@ -141,7 +141,7 @@ function workbookBase(name: string, sheets: ReportPrintSheet[]): IWorkbookData {
     id: `print-${Date.now().toString(36)}`,
     name,
     appVersion: '0.2.0',
-    locale: LocaleType.ZH_CN,
+    locale: 'zhCN' as IWorkbookData['locale'],
     styles: {},
     sheetOrder,
     sheets: snapshotSheets,

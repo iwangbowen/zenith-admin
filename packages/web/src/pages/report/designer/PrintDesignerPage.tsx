@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button, Divider, Dropdown, Empty, Input, InputNumber, Modal, Select, Space, Switch, Tabs, Tag, TextArea, Toast, Tooltip, Typography,
 } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
-import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import type { IWorkbookData } from '@univerjs/presets';
-import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
-import sheetsCoreZhCN from '@univerjs/preset-sheets-core/locales/zh-CN';
 import { ArrowLeft, Eye, MoreHorizontal, PanelRightOpen, Plus, RefreshCcw, Save, Settings2, Trash2, Wand2 } from 'lucide-react';
-import '@univerjs/preset-sheets-core/lib/index.css';
 import '../report-grid.css';
 import { usePermission } from '@/hooks/usePermission';
 import { useThemeController } from '@/providers/theme-controller';
@@ -43,6 +39,8 @@ import {
   type EditableSheetSnapshot, type EditableWorkbookSnapshot, type PanelKey, type UniverBundle,
 } from './print-designer-helpers';
 
+const PrintDesignerCanvas = lazy(() => import('./PrintDesignerCanvas'));
+
 export default function PrintDesignerPage() {
   const { options: statusOptions } = useDictItems('common_status');
   const routeParams = useParams<{ id: string }>();
@@ -55,8 +53,6 @@ export default function PrintDesignerPage() {
 
   // 用 callback ref 存入 state：容器随查询加载状态延迟渲染，普通 ref 不会重跑挂载 effect，
   // 冷加载（详情/数据集查询未缓存）时 Univer 将永远不初始化
-  const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
-  const bundleRef = useRef<UniverBundle | null>(null);
   const univerAPIRef = useRef<UniverBundle['univerAPI'] | null>(null);
   const seededTemplateId = useRef<number | null>(null);
 
@@ -190,38 +186,14 @@ export default function PrintDesignerPage() {
     setParams((prev) => prev.length ? prev : (selectedDatasetDetailQuery.data?.params ?? []));
   }, [datasetId, selectedDatasetDetailQuery.data]);
 
-  useEffect(() => {
-    if (!containerEl || !workbookSeed) return;
-    bundleRef.current?.univer.dispose();
-    const bundle = createUniver({
-      locale: LocaleType.ZH_CN,
-      darkMode: isDark,
-      locales: { [LocaleType.ZH_CN]: mergeLocales(sheetsCoreZhCN) },
-      presets: [
-        UniverSheetsCorePreset({
-          container: containerEl,
-          header: true,
-          toolbar: true,
-          formulaBar: true,
-          contextMenu: true,
-          footer: { sheetBar: true, statisticBar: true, zoomSlider: true },
-        }),
-      ],
-    });
-    bundleRef.current = bundle;
-    univerAPIRef.current = bundle.univerAPI;
-    const workbook = bundle.univerAPI.createWorkbook(workbookSeed);
-    workbook.setEditable(true);
-    setActiveSheetId(workbook.getActiveSheet()?.getSheetId() ?? null);
-    return () => {
-      if (bundleRef.current === bundle) {
-        bundleRef.current = null;
-        univerAPIRef.current = null;
-      }
-      // Univer owns an internal React root; dispose after the parent commit finishes.
-      queueMicrotask(() => bundle.univer.dispose());
-    };
-  }, [containerEl, workbookSeed, isDark]);
+  const handleUniverReady = useCallback((api: UniverBundle['univerAPI'], activeSheet: string | null) => {
+    univerAPIRef.current = api;
+    setActiveSheetId(activeSheet);
+  }, []);
+
+  const handleUniverDispose = useCallback(() => {
+    univerAPIRef.current = null;
+  }, []);
 
   const insertText = useCallback((text: string) => {
     const workbook = univerAPIRef.current?.getActiveWorkbook();
@@ -747,7 +719,16 @@ export default function PrintDesignerPage() {
 
       <div className="report-designer__main">
         <div className="report-designer__canvas" style={{ padding: 0 }}>
-          <div ref={setContainerEl} style={{ width: '100%', height: '100%', minHeight: 560 }} />
+          {workbookSeed ? (
+            <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 560 }}><PageLoading inline /></div>}>
+              <PrintDesignerCanvas
+                seed={workbookSeed}
+                isDark={isDark}
+                onReady={handleUniverReady}
+                onDispose={handleUniverDispose}
+              />
+            </Suspense>
+          ) : <div style={{ minHeight: 560 }} />}
         </div>
 
         {panelVisible && (
