@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo, type ComponentProps } from 'react';
 import { Badge, Button, Empty, Input, Spin, Tooltip, List as SemiList } from '@douyinfe/semi-ui';
 import { Bookmark, Compass, ExternalLink, MessageSquarePlus, Search, X } from 'lucide-react';
@@ -168,51 +169,53 @@ export function ChatLeftPane({
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minWidth: 0 }}>
-        <Spin spinning={loadingConvs}>
-          {leftPaneMode === 'conversations' && showArchiveToggle && (
-            <ArchiveToggle
-              showArchived={showArchived} setShowArchived={setShowArchived} archivedConvs={archivedConvs}
-              archivedUnread={archivedUnread}
-            />
-          )}
-          {leftPaneMode === 'conversations' && (
-            <SemiList
-              className="chat-conv-list"
-              dataSource={leftListItems}
-              emptyContent={loadingConvs ? null : <Empty description="暂无会话" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />}
-              split={false}
-              renderItem={(item: LeftListItem) => (
-                <LeftListRow
-                  key={item.kind === 'channel' ? `channel-${item.channel.id}` : item.conv.id}
-                  {...toLeftListRowProps(item, listRowProps, failedConvIds)}
-                />
-              )}
-            />
-          )}
-          {leftPaneMode === 'favorites' && (
-            <SemiList
-              className="chat-conv-list"
-              dataSource={favoriteMessages}
-              emptyContent={loadingConvs ? null : <Empty description="暂无收藏消息" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />}
-              split={false}
-              renderItem={(msg: ChatMessage) => (
-                <FavoriteListRow
-                  key={msg.id}
-                  msg={msg} conversations={conversations} setFavPreviewMsg={setFavPreviewMsg}
-                  setFavPreviewVisible={setFavPreviewVisible} setLeftPaneContextMenu={setLeftPaneContextMenu}
-                />
-              )}
-            />
-          )}
-          <GlobalSearchPane leftPaneMode={leftPaneMode} {...globalSearch} />
-          {leftPaneContextMenu && (
-            <LeftPaneContextMenu
-              leftPaneContextMenu={leftPaneContextMenu}
-              setLeftPaneContextMenu={setLeftPaneContextMenu}
-              {...contextMenuProps}
-            />
-          )}
-        </Spin>
+        {loadingConvs && leftListItems.length === 0 ? <PageLoading inline /> : (
+          <Spin spinning={loadingConvs}>
+            {leftPaneMode === 'conversations' && showArchiveToggle && (
+              <ArchiveToggle
+                showArchived={showArchived} setShowArchived={setShowArchived} archivedConvs={archivedConvs}
+                archivedUnread={archivedUnread}
+              />
+            )}
+            {leftPaneMode === 'conversations' && (
+              <SemiList
+                className="chat-conv-list"
+                dataSource={leftListItems}
+                emptyContent={loadingConvs ? null : <Empty description="暂无会话" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />}
+                split={false}
+                renderItem={(item: LeftListItem) => (
+                  <LeftListRow
+                    key={item.kind === 'channel' ? `channel-${item.channel.id}` : item.conv.id}
+                    {...toLeftListRowProps(item, listRowProps, failedConvIds)}
+                  />
+                )}
+              />
+            )}
+            {leftPaneMode === 'favorites' && (
+              <SemiList
+                className="chat-conv-list"
+                dataSource={favoriteMessages}
+                emptyContent={loadingConvs ? null : <Empty description="暂无收藏消息" style={{ padding: '40px 0' }} imageStyle={{ width: 80 }} />}
+                split={false}
+                renderItem={(msg: ChatMessage) => (
+                  <FavoriteListRow
+                    key={msg.id}
+                    msg={msg} conversations={conversations} setFavPreviewMsg={setFavPreviewMsg}
+                    setFavPreviewVisible={setFavPreviewVisible} setLeftPaneContextMenu={setLeftPaneContextMenu}
+                  />
+                )}
+              />
+            )}
+            <GlobalSearchPane leftPaneMode={leftPaneMode} {...globalSearch} />
+            {leftPaneContextMenu && (
+              <LeftPaneContextMenu
+                leftPaneContextMenu={leftPaneContextMenu}
+                setLeftPaneContextMenu={setLeftPaneContextMenu}
+                {...contextMenuProps}
+              />
+            )}
+          </Spin>
+        )}
       </div>
     </>
   );

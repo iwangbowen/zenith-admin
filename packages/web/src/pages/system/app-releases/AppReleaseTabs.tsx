@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
 import { Empty, Modal, Select, Skeleton, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -113,6 +114,8 @@ export function ReleaseStatsTab({ active }: { active: boolean }) {
 
       {appId === undefined ? (
         <Empty description="暂无应用，请先在「版本管理」中创建应用" style={{ marginTop: 60 }} />
+      ) : statsQuery.isLoading ? (
+        <PageLoading inline />
       ) : (
         <>
           <StatGrid minItemWidth={170}>
@@ -128,12 +131,12 @@ export function ReleaseStatsTab({ active }: { active: boolean }) {
           </StatGrid>
 
           <div className="chart-grid" style={{ marginTop: 12 }}>
-            <ChartCard title="升级事件趋势" loading={loading} placeholder={chartSkeleton}>
+            <ChartCard title="升级事件趋势" loading={loading && !stats} placeholder={chartSkeleton}>
               <LineChart {...trendSpec} options={chartOptions} height={240} />
             </ChartCard>
             <ChartCard
               title="平台分布（按检查请求）"
-              loading={loading}
+              loading={loading && !stats}
               placeholder={chartSkeleton}
               empty={platformData.length === 0 ? <Empty description="暂无检查数据" style={{ padding: '48px 0' }} /> : null}
             >
@@ -144,7 +147,7 @@ export function ReleaseStatsTab({ active }: { active: boolean }) {
           <div className="chart-grid" style={{ marginTop: 12 }}>
             <ChartCard
               title="在网版本分布（按活跃设备）"
-              loading={loading}
+              loading={loading && !stats}
               placeholder={chartSkeleton}
               empty={(stats?.versions.length ?? 0) === 0 ? <Empty description="暂无设备版本数据" style={{ padding: '48px 0' }} /> : null}
             >

@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Typography, Space, Dropdown, Spin, Tooltip } from '@douyinfe/semi-ui';
+import { Button, Typography, Space, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { Plus, TerminalSquare, ChevronDown, ChevronLeft, ChevronRight, X, Settings, Server } from 'lucide-react';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import PaneTreeView from './PaneTreeView';
@@ -15,7 +16,7 @@ const DockerExplorer = lazy(() => import('./DockerExplorer'));
 
 const panelFallback = (
   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-    <Spin />
+    <PageLoading inline />
   </div>
 );
 import { usePreferences } from '@/hooks/usePreferences';

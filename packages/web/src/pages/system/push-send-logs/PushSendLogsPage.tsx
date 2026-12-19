@@ -2,8 +2,9 @@
  * App 推送发送记录页(只读日志:事件派发与测试发送的成败留痕)。
  * 顶部统计:窗口汇总卡 + 按日趋势(送达/点击来自供应商回执)。
  */
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
-import { Card, Select, Skeleton, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Card, Select, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CheckCircle2, MousePointerClick, Send, XCircle } from 'lucide-react';
 import {
@@ -54,7 +55,6 @@ function PushStatsSection() {
   const [days, setDays] = useState(14);
   const statsQuery = usePushSendLogStats(days);
   const stats = statsQuery.data ?? null;
-  const loading = statsQuery.isFetching;
 
   const trendSpec = useMemo(() => makeLineSpec({
     data: stats?.trend ?? [],
@@ -77,6 +77,8 @@ function PushStatsSection() {
     { key: 'clicked', label: '已点击', icon: <MousePointerClick size={19} />, color: '#722ED1', value: stats?.totals.clicked },
   ];
 
+  if (statsQuery.isLoading) return <PageLoading inline />;
+
   return (
     <>
       <StatGrid minItemWidth={150}>
@@ -98,11 +100,7 @@ function PushStatsSection() {
         bodyStyle={{ padding: '12px 16px 8px' }}
         style={{ margin: '12px 0' }}
       >
-        {loading && !stats ? (
-          <Skeleton active loading placeholder={<Skeleton.Image style={{ height: 200, width: '100%' }} />} style={{ width: '100%' }} />
-        ) : (
-          <LineChart {...trendSpec} options={chartOptions} height={200} />
-        )}
+        <LineChart {...trendSpec} options={chartOptions} height={200} />
       </Card>
     </>
   );

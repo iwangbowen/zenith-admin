@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Empty, Input, Select, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Input, Select, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, Copy, RadioTower, RefreshCw, Search, X } from 'lucide-react';
 import { useMonitorWsMetrics } from '@/hooks/queries/monitor';
@@ -98,7 +99,7 @@ function MonitorFallback({ query }: Readonly<{ query: ReturnType<typeof useMonit
       </div>
     );
   }
-  if (query.isFetching) return <div className="ws-monitor-empty"><Spin size="large" /></div>;
+  if (query.isFetching) return <div className="ws-monitor-empty"><PageLoading inline /></div>;
   return <div className="ws-monitor-empty"><Empty title="暂无 WebSocket 监控数据" /></div>;
 }
 

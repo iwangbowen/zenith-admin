@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -643,77 +644,89 @@ export default function PaymentLedgerPage() {
       )}
       <Tabs collapsible="auto" activeKey={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)} type="line" lazyRender keepDOM={false}>
         <TabPane tab="账本账户" itemKey="accounts">
-          <ListSearchToolbar
-            keyword={(<KeywordInput placeholder="账户号/账户名称" {...accountSearch.bindKeyword('keyword')} />)}
-            filters={(
-              <>
-                {appFilter(accountSearch.draftParams.appId, accountSearch.setField('appId'))}
-                {merchantFilter(accountSearch.draftParams.channelConfigId, accountSearch.setField('channelConfigId'))}
-                {currencyFilter(accountSearch.draftParams.currency, accountSearch.setField('currency'))}
-                <StatusSelect items={COMMON_STATUS_OPTIONS} {...accountSearch.bind('status')} />
-              </>
-            )}
-            onSearch={accountSearch.handleSearch}
-            onReset={accountSearch.handleReset}
-            create={canCreateAccount && <CreateButton onClick={accountModal.openCreate}>新建账户</CreateButton>}
-            filterTitle="账本账户筛选"
-          />
-          <ConfigurableTable
-            columns={accountColumns}
-            onChange={(change) => accountSort.changeSort(change, () => accountSearch.setPage(1))}
-            {...accountSearch.tableProps}
-          />
+          {accountSearch.listQuery.isLoading ? <PageLoading inline /> : (
+            <>
+              <ListSearchToolbar
+                keyword={(<KeywordInput placeholder="账户号/账户名称" {...accountSearch.bindKeyword('keyword')} />)}
+                filters={(
+                  <>
+                    {appFilter(accountSearch.draftParams.appId, accountSearch.setField('appId'))}
+                    {merchantFilter(accountSearch.draftParams.channelConfigId, accountSearch.setField('channelConfigId'))}
+                    {currencyFilter(accountSearch.draftParams.currency, accountSearch.setField('currency'))}
+                    <StatusSelect items={COMMON_STATUS_OPTIONS} {...accountSearch.bind('status')} />
+                  </>
+                )}
+                onSearch={accountSearch.handleSearch}
+                onReset={accountSearch.handleReset}
+                create={canCreateAccount && <CreateButton onClick={accountModal.openCreate}>新建账户</CreateButton>}
+                filterTitle="账本账户筛选"
+              />
+              <ConfigurableTable
+                columns={accountColumns}
+                onChange={(change) => accountSort.changeSort(change, () => accountSearch.setPage(1))}
+                {...accountSearch.tableProps}
+              />
+            </>
+          )}
         </TabPane>
 
         <TabPane tab="资金凭证" itemKey="journals">
-          <ListSearchToolbar
-            keyword={(<KeywordInput placeholder="来源类型" {...journalSearch.bindKeyword('sourceType')} />)}
-            filters={(
-              <>
-                {appFilter(journalSearch.draftParams.appId, journalSearch.setField('appId'))}
-                {merchantFilter(journalSearch.draftParams.channelConfigId, journalSearch.setField('channelConfigId'))}
-                {currencyFilter(journalSearch.draftParams.currency, journalSearch.setField('currency'))}
-                <DateRangeFilter {...journalSearch.bind('timeRange')} />
-              </>
-            )}
-            onSearch={journalSearch.handleSearch}
-            onReset={journalSearch.handleReset}
-            create={canPostJournal && <CreateButton onClick={openJournalCreate}>新建凭证</CreateButton>}
-            filterTitle="资金凭证筛选"
-          />
-          <ConfigurableTable
-            columns={journalColumns}
-            onChange={(change) => journalSort.changeSort(change, () => journalSearch.setPage(1))}
-            {...journalSearch.tableProps}
-          />
+          {journalSearch.listQuery.isLoading ? <PageLoading inline /> : (
+            <>
+              <ListSearchToolbar
+                keyword={(<KeywordInput placeholder="来源类型" {...journalSearch.bindKeyword('sourceType')} />)}
+                filters={(
+                  <>
+                    {appFilter(journalSearch.draftParams.appId, journalSearch.setField('appId'))}
+                    {merchantFilter(journalSearch.draftParams.channelConfigId, journalSearch.setField('channelConfigId'))}
+                    {currencyFilter(journalSearch.draftParams.currency, journalSearch.setField('currency'))}
+                    <DateRangeFilter {...journalSearch.bind('timeRange')} />
+                  </>
+                )}
+                onSearch={journalSearch.handleSearch}
+                onReset={journalSearch.handleReset}
+                create={canPostJournal && <CreateButton onClick={openJournalCreate}>新建凭证</CreateButton>}
+                filterTitle="资金凭证筛选"
+              />
+              <ConfigurableTable
+                columns={journalColumns}
+                onChange={(change) => journalSort.changeSort(change, () => journalSearch.setPage(1))}
+                {...journalSearch.tableProps}
+              />
+            </>
+          )}
         </TabPane>
 
         <TabPane tab="资金预占" itemKey="reservations">
-          <ListSearchToolbar
-            keyword={(<KeywordInput placeholder="来源类型" {...reservationSearch.bindKeyword('sourceType')} />)}
-            filters={(
-              <>
-                <FilterSelect
-                  placeholder="全部账户"
-                  items={accountOptions}
-                  {...reservationSearch.bind('accountId')}
-                  width={180}
-                  filter
-                />
-                <StatusSelect items={PAYMENT_FUND_RESERVATION_STATUS_OPTIONS} {...reservationSearch.bind('status')} />
-                <DateRangeFilter {...reservationSearch.bind('timeRange')} />
-              </>
-            )}
-            onSearch={reservationSearch.handleSearch}
-            onReset={reservationSearch.handleReset}
-            create={canReserve && <CreateButton onClick={reservationModal.openCreate}>新建预占</CreateButton>}
-            filterTitle="资金预占筛选"
-          />
-          <ConfigurableTable
-            columns={reservationColumns}
-            onChange={(change) => reservationSort.changeSort(change, () => reservationSearch.setPage(1))}
-            {...reservationSearch.tableProps}
-          />
+          {reservationSearch.listQuery.isLoading ? <PageLoading inline /> : (
+            <>
+              <ListSearchToolbar
+                keyword={(<KeywordInput placeholder="来源类型" {...reservationSearch.bindKeyword('sourceType')} />)}
+                filters={(
+                  <>
+                    <FilterSelect
+                      placeholder="全部账户"
+                      items={accountOptions}
+                      {...reservationSearch.bind('accountId')}
+                      width={180}
+                      filter
+                    />
+                    <StatusSelect items={PAYMENT_FUND_RESERVATION_STATUS_OPTIONS} {...reservationSearch.bind('status')} />
+                    <DateRangeFilter {...reservationSearch.bind('timeRange')} />
+                  </>
+                )}
+                onSearch={reservationSearch.handleSearch}
+                onReset={reservationSearch.handleReset}
+                create={canReserve && <CreateButton onClick={reservationModal.openCreate}>新建预占</CreateButton>}
+                filterTitle="资金预占筛选"
+              />
+              <ConfigurableTable
+                columns={reservationColumns}
+                onChange={(change) => reservationSort.changeSort(change, () => reservationSearch.setPage(1))}
+                {...reservationSearch.tableProps}
+              />
+            </>
+          )}
         </TabPane>
       </Tabs>
 

@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banner, Button, Empty, Spin, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { ExternalLink, Save, Settings2 } from 'lucide-react';
 import { emptyIllustration } from '@/components/EmptyIllustration';
 import DateTimeText from '@/components/DateTimeText';
@@ -178,30 +179,32 @@ function ModuleDetail({ module, meta, leaveGuard }: { readonly module: SettingsM
         ) : null}
         {changedPreferences.length > 0 ? <Banner type="info" closeIcon={null} description={`待保存 ${changedPreferences.length} 项偏好策略，其中 ${forcedChanges} 项将统一使用系统值；允许修改的项目保留用户已有选择。`} /> : null}
 
-        <Spin spinning={query.isLoading}>
-          {envelope && value ? (
-            <>
-            <SchemaForm
-              schema={module === 'ui' ? SETTINGS_MODULES.ui.schema.omit({ preferences: true }) : def.schema}
-              value={value}
-              inheritedValue={editor.base?.inherited as Record<string, unknown>}
-              overriddenPaths={editor.overriddenPaths}
-              onFieldChange={editor.setField}
-              onRevert={editor.revert}
-              disabled={Boolean(meta.page) || !meta.canWrite || save.isPending}
-              enumLabels={ENUM_LABELS}
-              controls={module === 'files' ? FILE_SETTINGS_CONTROLS : undefined}
-            />
-            {uiValue ? <PreferencePolicyEditor
-              value={uiValue.preferences}
-              onFieldChange={(path, next) => editor.setField(`preferences.${path}`, next)}
-              overriddenPaths={editor.overriddenPaths}
-              onRevert={(path) => editor.revert(`preferences.${path}`)}
-              disabled={!meta.canWrite || save.isPending}
-            /> : null}
-            </>
-          ) : null}
-        </Spin>
+        {query.isLoading ? <PageLoading inline /> : (
+          <>
+            {envelope && value ? (
+              <>
+              <SchemaForm
+                schema={module === 'ui' ? SETTINGS_MODULES.ui.schema.omit({ preferences: true }) : def.schema}
+                value={value}
+                inheritedValue={editor.base?.inherited as Record<string, unknown>}
+                overriddenPaths={editor.overriddenPaths}
+                onFieldChange={editor.setField}
+                onRevert={editor.revert}
+                disabled={Boolean(meta.page) || !meta.canWrite || save.isPending}
+                enumLabels={ENUM_LABELS}
+                controls={module === 'files' ? FILE_SETTINGS_CONTROLS : undefined}
+              />
+              {uiValue ? <PreferencePolicyEditor
+                value={uiValue.preferences}
+                onFieldChange={(path, next) => editor.setField(`preferences.${path}`, next)}
+                overriddenPaths={editor.overriddenPaths}
+                onRevert={(path) => editor.revert(`preferences.${path}`)}
+                disabled={!meta.canWrite || save.isPending}
+              /> : null}
+              </>
+            ) : null}
+          </>
+        )}
       </div>
     </MasterDetailLayout.Body>
   );

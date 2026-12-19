@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { formatYuan } from '@/utils/payment';
 import { Banner, Checkbox, Select, Spin, Typography } from '@douyinfe/semi-ui';
@@ -228,50 +229,52 @@ export default function PaymentReportsPage() {
         />
       )}
 
-      <Spin spinning={loading}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <StatGrid minItemWidth={168}>
-            <StatCard title="收款总额" value={summary ? yuan(summary.totalGross) : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalGross, prev.totalGross) : null} />
-            <StatCard title="手续费总额" value={summary ? yuan(summary.totalFee) : EMPTY_PLACEHOLDER} accent="var(--semi-color-warning)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalFee, prev.totalFee) : null} />
-            <StatCard title="退款总额" value={summary ? yuan(summary.totalRefund) : EMPTY_PLACEHOLDER} accent="var(--semi-color-warning)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalRefund, prev.totalRefund) : null} />
-            <StatCard title="分账支出" value={summary ? yuan(summary.totalSharing ?? 0) : EMPTY_PLACEHOLDER} deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalSharing, prev.totalSharing) : null} />
-            <StatCard title="净额" value={summary ? yuan(summary.totalNet) : EMPTY_PLACEHOLDER} accent="var(--semi-color-primary)" sub="收款 - 手续费 - 退款 - 分账" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalNet, prev.totalNet) : null} />
-            <StatCard title="成功笔数" value={summary?.totalCount ?? EMPTY_PLACEHOLDER} deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalCount, prev.totalCount) : null} />
-            <StatCard title="客单价" value={avgTicket != null ? yuan(avgTicket) : EMPTY_PLACEHOLDER} sub="收款总额 / 成功笔数" />
-            <StatCard title="退款率" value={refundRatio != null ? `${refundRatio.toFixed(1)}%` : EMPTY_PLACEHOLDER} accent={refundRatio != null && refundRatio > 20 ? 'var(--semi-color-danger)' : undefined} sub="退款 / 收款" />
-            <StatCard title="费率成本" value={feeRatio != null ? `${feeRatio.toFixed(2)}%` : EMPTY_PLACEHOLDER} sub="手续费 / 收款" />
-          </StatGrid>
+      {summaryQuery.isLoading ? <PageLoading inline /> : (
+        <Spin spinning={loading}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <StatGrid minItemWidth={168}>
+              <StatCard title="收款总额" value={summary ? yuan(summary.totalGross) : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalGross, prev.totalGross) : null} />
+              <StatCard title="手续费总额" value={summary ? yuan(summary.totalFee) : EMPTY_PLACEHOLDER} accent="var(--semi-color-warning)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalFee, prev.totalFee) : null} />
+              <StatCard title="退款总额" value={summary ? yuan(summary.totalRefund) : EMPTY_PLACEHOLDER} accent="var(--semi-color-warning)" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalRefund, prev.totalRefund) : null} />
+              <StatCard title="分账支出" value={summary ? yuan(summary.totalSharing ?? 0) : EMPTY_PLACEHOLDER} deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalSharing, prev.totalSharing) : null} />
+              <StatCard title="净额" value={summary ? yuan(summary.totalNet) : EMPTY_PLACEHOLDER} accent="var(--semi-color-primary)" sub="收款 - 手续费 - 退款 - 分账" deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalNet, prev.totalNet) : null} />
+              <StatCard title="成功笔数" value={summary?.totalCount ?? EMPTY_PLACEHOLDER} deltaLabel="环比" deltaFormat="ratio" delta={summary && prev ? calcDelta(summary.totalCount, prev.totalCount) : null} />
+              <StatCard title="客单价" value={avgTicket != null ? yuan(avgTicket) : EMPTY_PLACEHOLDER} sub="收款总额 / 成功笔数" />
+              <StatCard title="退款率" value={refundRatio != null ? `${refundRatio.toFixed(1)}%` : EMPTY_PLACEHOLDER} accent={refundRatio != null && refundRatio > 20 ? 'var(--semi-color-danger)' : undefined} sub="退款 / 收款" />
+              <StatCard title="费率成本" value={feeRatio != null ? `${feeRatio.toFixed(2)}%` : EMPTY_PLACEHOLDER} sub="手续费 / 收款" />
+            </StatGrid>
 
-          {/* 期内逐日走势（主维度为「按日」时下方柱状图即走势，避免重复展示） */}
-          {!isDayGroup && trendData.length > 0 && (
+            {/* 期内逐日走势（主维度为「按日」时下方柱状图即走势，避免重复展示） */}
+            {!isDayGroup && trendData.length > 0 && (
+              <div className="zx-panel">
+                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>收款走势（按日）</div>
+                <AreaChart {...trendSpec} options={chartOptions} height={260} />
+              </div>
+            )}
+
             <div className="zx-panel">
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>收款走势（按日）</div>
-              <AreaChart {...trendSpec} options={chartOptions} height={260} />
+              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>收款 / 退款 / 分账 / 净额分布</div>
+              <BarChart {...barSpec} options={chartOptions} height={300} />
             </div>
-          )}
 
-          <div className="zx-panel">
-            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>收款 / 退款 / 分账 / 净额分布</div>
-            <BarChart {...barSpec} options={chartOptions} height={300} />
+            <div className="chart-grid">
+              <div className="zx-panel">
+                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>净额占比</div>
+                <PieChart {...netPieSpec} options={chartOptions} height={240} />
+              </div>
+              <div className="zx-panel">
+                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>成功笔数分布</div>
+                <BarChart {...countBarSpec} options={chartOptions} height={240} />
+              </div>
+            </div>
+
+            <ConfigurableTable
+              columns={columns}
+              {...listTableProps({ ...summaryQuery, data: summary?.rows ?? [] }, { rowKey: 'key', empty: '暂无数据' })}
+            />
           </div>
-
-          <div className="chart-grid">
-            <div className="zx-panel">
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>净额占比</div>
-              <PieChart {...netPieSpec} options={chartOptions} height={240} />
-            </div>
-            <div className="zx-panel">
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>成功笔数分布</div>
-              <BarChart {...countBarSpec} options={chartOptions} height={240} />
-            </div>
-          </div>
-
-          <ConfigurableTable
-            columns={columns}
-            {...listTableProps({ ...summaryQuery, data: summary?.rows ?? [] }, { rowKey: 'key', empty: '暂无数据' })}
-          />
-        </div>
-      </Spin>
+        </Spin>
+      )}
     </div>
   );
 }

@@ -2,8 +2,9 @@
  * 智能对话页：会话侧栏 + 对话区 + 输入区的状态编排。
  * 生成链路 / 分支树 / 模型选择 / 会话操作 / 语音分别在 ./hooks，UI 块在 ./components，纯函数在 ./chat-utils 等。
  */
+import PageLoading from '@/components/PageLoading';
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
-import { AIChatDialogue, Typography, Spin, Tag, Toast } from '@douyinfe/semi-ui';
+import { AIChatDialogue, Typography, Tag, Toast } from '@douyinfe/semi-ui';
 import { Bot } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@tanstack/react-pacer';
@@ -253,7 +254,7 @@ export default function AIChatPage() {
                   {/* isLoading = 无缓存首载;后台 refetch(saved 落库/停止生成等)不得卸载对话组件,否则整屏闪一下 */}
                   {messagesQuery.isLoading ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                      <Spin size="large" />
+                      <PageLoading inline />
                     </div>
                   ) : messages.length === 0 ? (
                     <ChatWelcome agent={activeAgent} onAsk={(q) => void handleMessageSend({ text: q })} />

@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -773,7 +774,7 @@ export default function FrontendErrorsPage() {
                 ) : <Empty title="暂无高频错误" />}
               </Card>
             </Space>
-          ) : <Empty title={overviewQuery.isFetching ? '正在加载概览...' : '暂无概览数据'} />}
+          ) : overviewQuery.isLoading ? <PageLoading inline /> : <Empty title="暂无概览数据" />}
         </TabPane>
 
         <TabPane tab="错误事件" itemKey="events">

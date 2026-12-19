@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -276,7 +277,7 @@ export default function InteractionEditPage() {
         </Space>
       </div>
 
-      <Spin spinning={!!editingId && detailQuery.isFetching} wrapperClassName="interaction-editor__spin">
+      <Spin spinning={!!editingId && detailQuery.isFetching} wrapperClassName="interaction-editor__spin" indicator={detailQuery.isLoading ? <PageLoading inline /> : undefined}>
         <div className="interaction-editor">
           <Steps type="basic" size="small" current={step} onChange={setStep}>
             {STEPS.map((item) => (

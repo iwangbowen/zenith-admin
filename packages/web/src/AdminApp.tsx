@@ -9,7 +9,6 @@ import { usePermission } from '@/hooks/usePermission';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 import PageLoading from '@/components/PageLoading';
 import RouteSuspense from '@/layouts/RouteSuspense';
-import DashboardSkeleton from '@/pages/dashboard/DashboardSkeleton';
 import LoginPage from '@/pages/login/LoginPage';
 import { adminShellRoutes, loadPageRegistry, readPageRegistry } from '@/lib/shell-prefetch';
 import { hasPostLoginHome, clearPostLoginHome } from '@/lib/post-login';
@@ -69,12 +68,12 @@ function HomeEntry() {
   const homePath = (preferences.homePath ?? '/').trim();
   const safeTarget = homePath.startsWith('/') && !homePath.startsWith('//') && homePath !== '/' && !homePath.startsWith('/login');
   if (postLogin && !ready) {
-    return <DashboardSkeleton />;
+    return <PageLoading inline />;
   }
   if (postLogin && safeTarget) {
     return <Navigate to={homePath} replace />;
   }
-  return <RouteSuspense fallback={<DashboardSkeleton />}><DashboardRoute /></RouteSuspense>;
+  return <RouteSuspense><DashboardRoute /></RouteSuspense>;
 }
 
 function RedirectFromLogin({ login, verifyMfaLogin, register }: Pick<AuthContextValue, 'login' | 'verifyMfaLogin' | 'register'>) {

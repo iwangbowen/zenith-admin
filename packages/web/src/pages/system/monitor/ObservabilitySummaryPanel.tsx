@@ -1,5 +1,6 @@
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, Layers, Radio, Server, Timer } from 'lucide-react';
-import { Banner, Skeleton, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { FreshnessBadge, PartialDataBanner } from '@/components/observability/ObservabilityStatus';
 import { useObservabilitySummary } from '@/hooks/queries/observability';
@@ -38,7 +39,7 @@ function percent(value: number | null): string {
 
 export default function ObservabilitySummaryPanel() {
   const query = useObservabilitySummary();
-  if (query.isPending) return <Skeleton active placeholder={<div className="observability-summary-skeleton" />} />;
+  if (query.isLoading) return <PageLoading inline />;
   if (query.isError || !query.data) {
     return <Banner type="warning" description="观测汇总暂时不可用，基础设施监控仍可继续查看。" closeIcon={null} />;
   }

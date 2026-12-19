@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Banner, Descriptions, Divider, Form, SideSheet, Skeleton, Spin, TabPane, Table, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -361,6 +362,8 @@ function RequestsTab() {
       { key: 'retry', label: '重试发放', hidden: !hasPermission('system:access-governance:grant') || row.provisionStatus !== 'failed' || row.status !== 'approved', loading: retry.isPending, onClick: () => void retry.mutateAsync({ params: { id: row.id } }) },
     ] }),
   ];
+  if (page.listQuery.isLoading) return <PageLoading inline />;
+
   return <><ListSearchToolbar page={page} filters={['keyword', 'provisionStatus', 'riskLevel', 'targetUserId', ['startTime', 'endTime']]} overrides={{
     keyword: p => <KeywordInput placeholder="搜索申请标题 / 业务编号 / 原因" {...p.bindKeyword('keyword')} width={320} />,
     provisionStatus: p => <FilterSelect placeholder="全部发放状态" items={createLabelOptionsFromMap(ACCESS_PROVISION_STATUS_LABELS)} {...p.bind('provisionStatus')} width={160} />,
@@ -392,6 +395,8 @@ function GrantsTab() {
       { key: 'revoke', label: '撤销整包', danger: true, hidden: !hasPermission('system:access-governance:revoke') || !['scheduled', 'active'].includes(row.status), loading: revoke.isPending, onClick: () => revokeModal.openEdit(row) },
     ] }),
   ];
+  if (page.listQuery.isLoading) return <PageLoading inline />;
+
   return <><ListSearchToolbar page={page} filters={['keyword', 'status', 'riskLevel', 'userId']} overrides={{
     status: p => <FilterSelect placeholder="全部授权状态" items={createLabelOptionsFromMap(GRANT_STATUS_LABELS)} {...p.bind('status')} width={160} />,
     riskLevel: p => <FilterSelect placeholder="全部风险等级" items={RISK_OPTIONS} {...p.bind('riskLevel')} width={160} />,
@@ -428,6 +433,8 @@ function PoliciesTab() {
       { key: 'edit', label: '编辑策略', onClick: () => modal.openEdit(row) },
     ] }),
   ];
+  if (page.listQuery.isLoading) return <PageLoading inline />;
+
   return <><div style={{ marginBottom: 12 }}><Text type="tertiary">策略约束后续申请、审批、发放及延期；关闭本人申请不会撤销已授权限，立即收权请到授权台账撤销。</Text></div><ListSearchToolbar page={page} filters={['keyword', 'riskLevel', 'approvalPolicy']} overrides={{
     riskLevel: p => <FilterSelect placeholder="全部风险等级" items={RISK_OPTIONS} {...p.bind('riskLevel')} width={160} />,
     approvalPolicy: p => <FilterSelect placeholder="全部审批策略" items={APPROVAL_OPTIONS} {...p.bind('approvalPolicy')} width={300} />,

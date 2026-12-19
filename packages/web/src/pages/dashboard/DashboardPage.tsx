@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Typography, Tag, Skeleton, Empty, List } from '@douyinfe/semi-ui';
@@ -138,7 +139,7 @@ export default function DashboardPage() {
   const charts: DashboardCharts | null = chartsQuery.data ?? null;
   const selectedNoticeDetail = selectedNotice ? (detailQuery.data ? { ...detailQuery.data, isRead: true } : selectedNotice) : null;
   const loading = noticesQuery.isLoading;
-  const statsLoading = statsQuery.isFetching;
+  const statsLoading = statsQuery.isLoading;
   const chartsLoading = chartsQuery.isFetching;
   const noticeDetailLoading = detailQuery.isFetching;
   const now = new Date();
@@ -280,19 +281,7 @@ export default function DashboardPage() {
       {isAdmin && (
         <section className="dashboard-stats-row" aria-label="系统概览">
           {statsLoading
-            ? STAT_ITEMS.map((item) => (
-              <div key={item.key} className="dashboard-stat-item">
-                <Skeleton active loading placeholder={
-                  <div className="dashboard-stat-skeleton">
-                    <Skeleton.Avatar style={{ width: 16, height: 16, borderRadius: '50%' }} />
-                    <div style={{ flex: 1 }}>
-                      <Skeleton.Title style={{ width: 60, height: 22, marginBottom: 6 }} />
-                      <Skeleton.Paragraph rows={1} style={{ width: 80 }} />
-                    </div>
-                  </div>
-                } />
-              </div>
-            ))
+            ? <div style={{ gridColumn: '1 / -1' }}><PageLoading inline /></div>
             : STAT_ITEMS.map((item) => (
               // 统计行仅超管可见（isAdmin 即权限 ['*']），四个目标页都有权限，无需再按权限门控
               <button

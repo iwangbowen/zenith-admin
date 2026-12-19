@@ -3,6 +3,7 @@
  * 同时用于：表单库独立设计页 与 流程设计器第二步「内联新建/编辑表单」。
  * 顶部为紧凑工具栏（含撤销/重做），主体内嵌 FormDesigner，支持 PC/移动双预览。
  */
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Spin, Toast, Typography, Input, Select, TextArea, RadioGroup, Radio, InputNumber, SideSheet, Divider, Tooltip, Dropdown, Banner, Switch, Tag, Form, JsonViewer } from '@douyinfe/semi-ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -443,10 +444,10 @@ export default function WorkflowFormInlineEditor({
     );
   }, [fields, settings, previewMode, previewState]);
 
-  if (detailQuery.isFetching) {
+  if (embedded ? detailQuery.isFetching : detailQuery.isLoading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 240 }}>
-        <Spin size="large" />
+        {embedded ? <Spin size="large" /> : <PageLoading inline />}
       </div>
     );
   }

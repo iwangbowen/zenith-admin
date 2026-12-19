@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileDetailModal } from '@/components/FileDetailModal';
@@ -581,7 +582,7 @@ export default function FilesPage() {
         extraRows={imageResolution ? [{ key: '分辨率', value: `${imageResolution.width} × ${imageResolution.height} px` }] : []}
       />
 
-      {viewMode === 'list' ? (
+      {listQuery.isLoading ? <PageLoading inline /> : viewMode === 'list' ? (
         <ConfigurableTable<ManagedFile>
           columns={columns}
           onChange={handleTableChange}

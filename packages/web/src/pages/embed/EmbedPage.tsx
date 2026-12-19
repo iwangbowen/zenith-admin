@@ -1,5 +1,5 @@
+import PageLoading from '@/components/PageLoading';
 import { useState } from 'react';
-import { Spin } from '@douyinfe/semi-ui';
 
 type Props = Readonly<{
   /** 外链地址（http/https） */
@@ -18,7 +18,7 @@ export default function EmbedPage({ src, title }: Props) {
     <div style={{ position: 'relative', width: '100%', height: 'calc(100dvh - 128px)' }}>
       {!loaded && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Spin size="large" tip="页面加载中…" />
+          <PageLoading inline />
         </div>
       )}
       <iframe

@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { RUNNING_STATUSES, NODE_STATE_MAP, NODE_STATE_TIMELINE_TYPE, buildDiagNodes, getNodeConfigItems, type DiagNode } from './diagnostics-model';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -74,7 +75,7 @@ const WorkflowAnalyticsView = lazy(() => import('./WorkflowAnalyticsView'));
 const WorkflowEngineDiagnosticsView = lazy(() => import('./WorkflowEngineDiagnosticsView'));
 const WorkflowJobsView = lazy(() => import('./WorkflowJobsView'));
 const WorkflowCompensationsView = lazy(() => import('./WorkflowCompensationsView'));
-const tabFallback = <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>;
+const tabFallback = <PageLoading inline />;
 
 export default function WorkflowMonitorPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'tasks', 'analytics', 'engine', 'jobs', 'compensations'] as const, 'list');
@@ -659,7 +660,7 @@ export default function WorkflowMonitorPage() {
 
   return (
     <div className="page-container page-tabs-page">
-      <Suspense fallback={<Spin />}><Tabs lazyRender keepDOM={false} collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
+      <Suspense fallback={tabFallback}><Tabs lazyRender keepDOM={false} collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)}>
         <TabPane tab="实例监控" itemKey="list">
       <Typography.Text type="tertiary">统计范围：当前筛选（状态除外）</Typography.Text>
       <StatGrid minItemWidth={120} style={{ marginBottom: 16 }}>

@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banner, Card, Empty, List, Spin, Typography } from '@douyinfe/semi-ui';
+import { Banner, Card, Empty, List, Typography } from '@douyinfe/semi-ui';
 import { Archive, BookOpen, CalendarClock, FileCheck2, FileClock, FileText, Flame, MessageSquare, SearchX, TrendingUp, UserRound, UserX } from 'lucide-react';
 import {
   AreaChart, BarChart, EmptyChart, StatCard, StatGrid, chartOptions, isEmptyValues,
@@ -79,39 +80,43 @@ export default function WikiStatsPage() {
         />
       ) : null}
 
-      <Spin spinning={overviewQuery.isPending}>
-        <StatGrid>
-          <StatCard title="知识空间" value={overview?.spaceCount ?? 0} icon={<BookOpen size={16} />} />
-          <StatCard title="文档总数" value={overview?.docCount ?? 0} icon={<FileText size={16} />} />
-          <StatCard title="已发布" value={overview?.publishedCount ?? 0} icon={<FileCheck2 size={16} />} />
-          <StatCard title="待审核" value={overview?.pendingCount ?? 0} icon={<FileClock size={16} />} />
-          <StatCard title="评论数" value={overview?.commentCount ?? 0} icon={<MessageSquare size={16} />} />
-          <StatCard title="本周新增文档" value={overview?.weekNewDocs ?? 0} icon={<TrendingUp size={16} />} />
-          <StatCard title="本周浏览量" value={overview?.weekViews ?? 0} icon={<Flame size={16} />} />
-        </StatGrid>
-      </Spin>
+      {overviewQuery.isLoading ? <PageLoading inline /> : (
+        <>
+          <StatGrid>
+            <StatCard title="知识空间" value={overview?.spaceCount ?? 0} icon={<BookOpen size={16} />} />
+            <StatCard title="文档总数" value={overview?.docCount ?? 0} icon={<FileText size={16} />} />
+            <StatCard title="已发布" value={overview?.publishedCount ?? 0} icon={<FileCheck2 size={16} />} />
+            <StatCard title="待审核" value={overview?.pendingCount ?? 0} icon={<FileClock size={16} />} />
+            <StatCard title="评论数" value={overview?.commentCount ?? 0} icon={<MessageSquare size={16} />} />
+            <StatCard title="本周新增文档" value={overview?.weekNewDocs ?? 0} icon={<TrendingUp size={16} />} />
+            <StatCard title="本周浏览量" value={overview?.weekViews ?? 0} icon={<Flame size={16} />} />
+          </StatGrid>
+        </>
+      )}
 
-      <Spin spinning={opsQuery.isPending}>
-        <StatGrid style={{ marginTop: 16 }}>
-          <StatCard title="近 30 天搜索量" value={ops?.searchCount30d ?? 0} sub={`搜索成功率 ${searchRate}`} icon={<SearchX size={16} />} />
-          <StatCard title="近 30 天审核" value={`${ops?.approvedCount30d ?? 0} / ${ops?.rejectedCount30d ?? 0}`} sub="通过 / 驳回" icon={<FileCheck2 size={16} />} />
-          <StatCard
-            title="审核积压"
-            value={ops?.pendingBacklog ?? 0}
-            icon={<FileClock size={16} />}
-            accent={ops && ops.pendingBacklog > 0 ? 'var(--semi-color-warning)' : undefined}
-          />
-          <StatCard
-            title="已过期文档"
-            value={ops?.expiredCount ?? 0}
-            icon={<CalendarClock size={16} />}
-            accent={ops && ops.expiredCount > 0 ? 'var(--semi-color-danger)' : undefined}
-          />
-          <StatCard title="待复审" value={ops?.reviewDueCount ?? 0} icon={<CalendarClock size={16} />} />
-          <StatCard title="无负责人" value={ops?.noOwnerCount ?? 0} icon={<UserX size={16} />} />
-          <StatCard title="已归档" value={ops?.archivedCount ?? 0} icon={<Archive size={16} />} />
-        </StatGrid>
-      </Spin>
+      {opsQuery.isLoading ? <PageLoading inline /> : (
+        <>
+          <StatGrid style={{ marginTop: 16 }}>
+            <StatCard title="近 30 天搜索量" value={ops?.searchCount30d ?? 0} sub={`搜索成功率 ${searchRate}`} icon={<SearchX size={16} />} />
+            <StatCard title="近 30 天审核" value={`${ops?.approvedCount30d ?? 0} / ${ops?.rejectedCount30d ?? 0}`} sub="通过 / 驳回" icon={<FileCheck2 size={16} />} />
+            <StatCard
+              title="审核积压"
+              value={ops?.pendingBacklog ?? 0}
+              icon={<FileClock size={16} />}
+              accent={ops && ops.pendingBacklog > 0 ? 'var(--semi-color-warning)' : undefined}
+            />
+            <StatCard
+              title="已过期文档"
+              value={ops?.expiredCount ?? 0}
+              icon={<CalendarClock size={16} />}
+              accent={ops && ops.expiredCount > 0 ? 'var(--semi-color-danger)' : undefined}
+            />
+            <StatCard title="待复审" value={ops?.reviewDueCount ?? 0} icon={<CalendarClock size={16} />} />
+            <StatCard title="无负责人" value={ops?.noOwnerCount ?? 0} icon={<UserX size={16} />} />
+            <StatCard title="已归档" value={ops?.archivedCount ?? 0} icon={<Archive size={16} />} />
+          </StatGrid>
+        </>
+      )}
 
       <div className="chart-grid" style={{ marginTop: 16 }}>
         <Card title="近 30 天新建文档趋势">

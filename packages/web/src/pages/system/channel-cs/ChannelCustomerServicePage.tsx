@@ -6,9 +6,10 @@
  * 实时刷新：订阅 WS channel:cs-message 事件即时更新；轮询作为兜底（会话列表 30s、活动会话消息 15s）。
  * 回复框支持快捷回复（插入）与快捷回复 CRUD 管理。
  */
+import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Dropdown, Empty, Input, Select, Spin, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Badge, Button, Dropdown, Empty, Input, Select, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { BarChart3, CheckCheck, MessageSquareText, RotateCcw, Search, Send, Settings, Tag as TagIcon, UserCheck } from 'lucide-react';
 import type { ChannelConversationStatus, ChannelMessage } from '@zenith/shared/messaging';
 import type { WsMessage } from '@zenith/shared/platform';
@@ -358,8 +359,8 @@ export default function ChannelCustomerServicePage() {
                 </div>
 
                 <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: 16, minHeight: 0 }}>
-                  {messagesQuery.isFetching ? (
-                    <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+                  {messagesQuery.isLoading ? (
+                    <PageLoading inline />
                   ) : messages.map((m) => {
                     const isOut = m.direction === 'out';
                     if (m.isRetracted) {

@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Empty, Spin, Typography } from '@douyinfe/semi-ui';
+import { Empty, Typography } from '@douyinfe/semi-ui';
 import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // maplibre 通过运行时拼接 import.meta.url 定位 worker，打包器无法静态收集；显式经 Vite 产出并指定地址，dev 与生产都能加载。
@@ -114,7 +115,7 @@ export default function IotDeviceMap({ devices, loading, onSelect }: Readonly<Io
       <div ref={containerRef} style={FILL_STYLE} />
       {!mapReady && (
         <div style={{ ...FILL_STYLE, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Spin size="large" />
+          <PageLoading inline />
         </div>
       )}
       {mapReady && !loading && devices.length === 0 && (

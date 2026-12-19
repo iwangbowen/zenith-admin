@@ -4,8 +4,9 @@
  * 复用 WorkflowInstanceDetailPanel：设计器表单走内置渲染、自定义业务表单走 BusinessFormHost(view)。
  * 作为系统多页签打开时，标题取实例标题、图标取自定义表单图标 → 分类图标 → 默认。
  */
+import PageLoading from '@/components/PageLoading';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Spin, Empty } from '@douyinfe/semi-ui';
+import { Empty } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import { useTabMeta } from '@/hooks/useTabMeta';
 import { useWorkflowInstanceWithDefinition } from '@/hooks/queries/workflow-shared';
@@ -25,7 +26,7 @@ export default function WorkflowInstancePage() {
   });
 
   if (loading && !data) {
-    return <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>;
+    return <PageLoading inline />;
   }
   if (!Number.isFinite(instanceId) || (!loading && !data)) {
     return <Empty title="流程实例不存在" style={{ padding: 60 }} />;

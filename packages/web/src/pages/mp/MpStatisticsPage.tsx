@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Spin, Typography, Skeleton, Card, Button, Toast, Empty } from '@douyinfe/semi-ui';
+import { Spin, Typography, Card, Button, Toast, Empty } from '@douyinfe/semi-ui';
 import { Users, UserCheck, UserMinus, Tags, Image, FileText, MessageSquare, Reply, BarChart3 } from 'lucide-react';
 import type { MpStats } from '@zenith/shared/mp';
 import { formatDateForApi, shortDate } from '@/utils/date';
@@ -88,30 +89,7 @@ export default function MpStatisticsPage() {
             <Button size="small" onClick={() => void statsQuery.refetch()}>重新加载</Button>
           </Empty>
         ) : (statsQuery.isFetching && !stats) ? (
-          <Skeleton
-            loading
-            active
-            placeholder={
-              <>
-                <StatGrid>
-                  {Array.from({ length: 8 }, (_, i) => `sk-stat-${i}`).map((key) => (
-                    <div key={key}>
-                      <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
-                      <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
-                    </div>
-                  ))}
-                </StatGrid>
-                <div className="chart-grid" style={{ marginTop: 16 }}>
-                  {Array.from({ length: 2 }, (_, i) => `sk-trend-${i}`).map((key) => (
-                    <Card key={key} bodyStyle={{ padding: 16 }}>
-                      <Skeleton.Title style={{ width: '40%', marginBottom: 12 }} />
-                      <Skeleton.Image style={{ width: '100%', height: 180 }} />
-                    </Card>
-                  ))}
-                </div>
-              </>
-            }
-          >{null}</Skeleton>
+          <PageLoading inline />
         ) : (
           <>
             <StatGrid>

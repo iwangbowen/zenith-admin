@@ -9,9 +9,10 @@
  * fs-utils.ts 放纯函数，types.ts 放类型，entry-actions.ts 定义动作；hooks/ 与 components/ 承载特性和视图。
  */
 
+import PageLoading from '@/components/PageLoading';
 import React, { useMemo, useState } from 'react';
 import { HotkeysProvider } from '@tanstack/react-hotkeys';
-import { Button, ImagePreview, Spin, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Button, ImagePreview, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { UploadQueuePanel } from '@/components/UploadQueuePanel';
 import { FolderOpen, Home, PanelLeft, UploadCloud } from 'lucide-react';
 import { useTerminalExtract, useTerminalFileOperation, useTerminalSearch } from '@/hooks/queries/terminal-files';
@@ -222,8 +223,8 @@ function LocalFileManagerPage() {
 
   // ── 渲染内容区 ────────────────────────────────────────────────────────────
   const renderContent = () => {
-    // 仅首载（无任何数据）时整区 Spin；目录切换保留旧列表 + 顶部细进度条，避免闪白
-    if (loading && !listQuery.data) return <div className="fm-content__loading"><Spin size="large" /></div>;
+    // 仅首载（无任何数据）时显示统一加载动画；目录切换保留旧列表 + 顶部细进度条，避免闪白
+    if (loading && !listQuery.data) return <div className="fm-content__loading"><PageLoading inline /></div>;
     if (filteredEntries.length === 0) {
       return (
         <div className="fm-content__empty">

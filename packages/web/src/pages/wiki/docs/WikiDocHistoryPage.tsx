@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banner, Button, Empty, List, Select, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, List, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { confirmDanger } from '@/utils/confirm';
@@ -275,7 +276,7 @@ export default function WikiDocHistoryPage() {
                   ) : !isFirstVersion && effectiveBase === undefined ? (
                     <Empty title="未选择对比基准" description="请选择一个更早的基准版本进行对比" style={{ marginTop: 60 }} />
                   ) : targetQuery.isPending || (effectiveBase !== undefined && baseQuery.isPending) ? (
-                    <div style={{ textAlign: 'center', padding: 40 }}><Spin size="large" /></div>
+                    <PageLoading inline />
                   ) : (
                     <pre style={{
                       margin: 0,

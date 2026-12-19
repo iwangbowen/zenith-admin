@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Empty, Progress, Spin, Switch, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Building2, Clock, HardDrive, Link2, Plus, Share2, Star, Trash2, Users } from 'lucide-react';
@@ -148,7 +149,7 @@ export default function DriveWorkbenchPage() {
   } else if (spaceId && (activeSpace || folderId)) {
     detail = <DriveBrowser spaceId={spaceId} folderId={folderId} onNavigate={navigateFolder} onOpenDetail={setDetailId} onUpload={uploader.enqueue} />;
   } else if (spacesQuery.isPending) {
-    detail = <div className="drive-center"><Spin size="large" /></div>;
+    detail = <div className="drive-center"><PageLoading inline /></div>;
   } else {
     detail = <Empty title="没有可访问的空间" description="联系管理员为你开通个人空间，或加入一个协作空间" style={{ marginTop: 80 }} />;
   }

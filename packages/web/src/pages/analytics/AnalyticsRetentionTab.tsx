@@ -1,4 +1,5 @@
 /** 用户留存：按首访周期形成 cohort 的留存热力表，支持日 / 周 / 月粒度、两种首访口径与分群对比下钻 */
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
 import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import { useAnalyticsEventMeta, useAnalyticsRetention } from '@/hooks/queries/analytics';
@@ -8,7 +9,7 @@ import { ComparisonPicker, DrillUsersSheet, isComparisonReady, useDrillSheet } f
 import { AnalyticsSavedReportControls } from './analytics-saved-reports';
 import { useBehaviorScope } from './behavior-scope-context';
 import { numberText, sectionStyle } from './analytics-format';
-import { ChartPlaceholder, SectionHeader } from './analytics-shared';
+import { SectionHeader } from './analytics-shared';
 
 const RETENTION_DAYS_OPTIONS: Record<AnalyticsRetentionPeriodType, Array<{ label: string; value: number }>> = {
   day: [
@@ -59,7 +60,6 @@ export default function AnalyticsRetentionTab() {
   const effectiveComparison = isComparisonReady(comparison) ? comparison : { type: 'none' as const };
   const retentionQuery = useAnalyticsRetention({ days, siteId, appId, environment, startEvent, returnEvent, mode, periodType, maxPeriods, comparison: effectiveComparison });
   const data = retentionQuery.data ?? null;
-  const loading = retentionQuery.isFetching;
   const savedConfig = { days, siteId, appId, environment, startEvent: startEvent ?? null, returnEvent: returnEvent ?? null, mode, periodType, maxPeriods, comparison };
 
   const loadReport = (config: Record<string, unknown>) => {
@@ -148,7 +148,7 @@ export default function AnalyticsRetentionTab() {
           : '按当前统计窗口内的首次出现周期分组。'}
         {' · 表中的点表示观察周期尚未结束或该同期群无人。'}
       </Typography.Text>
-      {loading && !data ? <Card bodyStyle={{ padding: 16 }}><ChartPlaceholder loading /></Card>
+      {retentionQuery.isLoading ? <PageLoading inline />
         : series.length === 0 ? <Card bodyStyle={{ padding: 16 }}><Empty description="暂无留存数据" /></Card>
           : series.map((s) => (
             <Card

@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Descriptions, Form, Input, Modal, Pagination, Select, TreeSelect, SideSheet, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
@@ -309,7 +310,7 @@ export default function PublishingPage() {
   return (
     <div className="page-container page-tabs-page">
       <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(key) => { setActiveTab(key as TabKey); setSelected([]); }}>
-        <TabPane tab="发布单" itemKey="releases"><Suspense fallback={<Typography.Text>正在加载发布单…</Typography.Text>}><CmsReleasesPanel /></Suspense></TabPane>
+        <TabPane tab="发布单" itemKey="releases"><Suspense fallback={<PageLoading inline />}><CmsReleasesPanel /></Suspense></TabPane>
         <TabPane tab="队列" itemKey="queue">{taskPane}</TabPane>
         <TabPane tab="历史" itemKey="history">{taskPane}</TabPane>
         <TabPane tab="产物" itemKey="artifacts">
@@ -331,8 +332,8 @@ export default function PublishingPage() {
           />
         </TabPane>
         <TabPane tab="失败" itemKey="failed">{taskPane}</TabPane>
-        <TabPane tab="交付验证" itemKey="delivery"><Suspense fallback={<Typography.Text>正在加载交付记录…</Typography.Text>}>{activeTab === 'delivery' ? <CmsDeliveryPanel /> : null}</Suspense></TabPane>
-        <TabPane tab="部署容量" itemKey="capacity"><Suspense fallback={<Typography.Text>正在加载部署容量…</Typography.Text>}>{activeTab === 'capacity' ? <CmsDeploymentCapacityPanel /> : null}</Suspense></TabPane>
+        <TabPane tab="交付验证" itemKey="delivery"><Suspense fallback={<PageLoading inline />}>{activeTab === 'delivery' ? <CmsDeliveryPanel /> : null}</Suspense></TabPane>
+        <TabPane tab="部署容量" itemKey="capacity"><Suspense fallback={<PageLoading inline />}>{activeTab === 'capacity' ? <CmsDeploymentCapacityPanel /> : null}</Suspense></TabPane>
       </Tabs>
 
       <AppModal title="新建 CMS 发布" visible={submitVisible} onCancel={() => setSubmitVisible(false)} onOk={() => void submitBuild()} confirmLoading={submitMutation.isPending} width={560} closeOnEsc>

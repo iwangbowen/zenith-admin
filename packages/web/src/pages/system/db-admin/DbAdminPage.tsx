@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
@@ -9,7 +10,6 @@ import {
   Empty,
   Popconfirm,
   Space,
-  Spin,
   Tabs,
   TabPane,
   Toast,
@@ -69,11 +69,7 @@ import {
   useDeleteDbQueryHistory,
 } from '@/hooks/queries/db-admin';
 import { isCmsGenerationSchema, isDbAdminProtectedSchema, type DbAdminSqlExportMode } from '@zenith/shared/ops';
-import {
-  EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem,
-  isWritableTable, lazyPanelFallback,
-  TableItem, TableStructure, VALID_TABS,
-} from './db-admin-helpers';
+import { EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem, isWritableTable, TableItem, TableStructure, VALID_TABS } from './db-admin-helpers';
 import { TableWorkspacePanes } from './TableWorkspacePanes';
 import type { PaneMeta } from './TableWorkspacePane';
 import './db-admin.css';
@@ -816,7 +812,7 @@ export default function DbAdminPage() {
         <TabPane tab={<span><Play size={14} style={{ verticalAlign: -2, marginRight: 4 }} />SQL 控制台</span>} itemKey="console" style={{ height: '100%' }}>
           <div style={{ height: '100%', padding: 4 }}>
             {(activeTab === 'console' || visitedTabs.has('console')) && (
-              <Suspense fallback={lazyPanelFallback}>
+              <Suspense fallback={<PageLoading inline />}>
                 <SqlConsole
                   ref={handleSqlConsoleRef}
                   tables={tables}
@@ -870,11 +866,11 @@ export default function DbAdminPage() {
               </Text>
             </Space>
             {(() => {
-              if (erLoading && !erSchema) return <div style={{ padding: 24, textAlign: 'center' }}><Spin /></div>;
+              if (erLoading && !erSchema) return <PageLoading inline />;
               if (!erSchema) return <Empty title="暂无数据" />;
               if (erSchema.tables.length === 0) return <Empty title="数据库内没有用户表" />;
               return (activeTab === 'er' || visitedTabs.has('er')) ? (
-                <Suspense fallback={lazyPanelFallback}>
+                <Suspense fallback={<PageLoading inline />}>
                   <ErDiagram
                     schema={erSchema}
                     onNodeDoubleClick={(full) => {

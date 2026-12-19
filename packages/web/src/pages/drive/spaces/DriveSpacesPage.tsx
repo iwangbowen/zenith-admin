@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { driveSpaceSortFields } from '@zenith/shared/drive';
 import { useEffect, useState } from 'react';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
@@ -200,6 +201,8 @@ export default function DriveSpacesPage() {
       ];
     } }),
   ];
+
+  if (listQuery.isLoading) return <PageLoading inline />;
 
   return (
     <div className="page-container">

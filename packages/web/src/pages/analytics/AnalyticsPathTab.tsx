@@ -1,4 +1,5 @@
 /** 页面跳转路径：会话内相邻跳转的桑基图 + 本地分页的跳转明细（回流链路单独标出） */
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
 import { Card, Select, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -141,6 +142,8 @@ export default function AnalyticsPathTab() {
         : <Tag color="green">已入图</Tag>),
     },
   ];
+
+  if (pathQuery.isLoading) return <PageLoading inline />;
 
   return (
     <div style={sectionStyle}>

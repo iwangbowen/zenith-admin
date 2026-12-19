@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { textSorter } from '@/utils/table-sorters';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 /**
@@ -197,7 +198,7 @@ function PolicyEventsTab() {
   ];
 
   if (eventsQuery.isPending) {
-    return <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>;
+    return <PageLoading inline />;
   }
   return (
     <ConfigurableTable

@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useState } from 'react';
-import { Banner, Button, Collapse, Input, Modal, Space, Spin, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Collapse, Input, Modal, Space, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { evaluateIpAccess, inspectIpList, ipAccessSettingsSchema, findIpListOverlap, stableSettingsSerialize } from '@zenith/shared/settings';
 import { SchemaForm } from '@/components/settings/SchemaForm';
 import { SettingsEditorTools } from '@/components/settings/SettingsEditorTools';
@@ -62,7 +63,7 @@ export default function IpAccessConfig() {
       {analysis.invalid.length > 8 ? <Text type="danger" size="small">另有 {analysis.invalid.length - 8} 行无效地址</Text> : null}
     </div>;
   };
-  if (configs.isLoading) return <Spin size="large" />;
+  if (configs.isLoading) return <PageLoading inline />;
   if (configs.isError) return <Space><Text type="danger">无法读取访问控制设置</Text><Button onClick={() => void configs.refetch()}>重试</Button></Space>;
   return <div className="ip-access-config">
     <section aria-label="访问控制摘要">

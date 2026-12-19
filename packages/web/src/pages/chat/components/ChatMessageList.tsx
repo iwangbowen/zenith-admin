@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { ComponentProps, RefObject } from 'react';
-import { Button, Divider, Empty, Spin } from '@douyinfe/semi-ui';
+import { Button, Divider, Empty } from '@douyinfe/semi-ui';
 import { Virtuoso, type VirtuosoHandle, type Components } from 'react-virtuoso';
 import type { ChatConversation, ChatMessage } from '@zenith/shared/chat';
 import { chatContract } from '@zenith/shared/chat';
@@ -160,7 +161,7 @@ export function ChatMessageList({
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, position: 'relative', overflow: 'hidden' }}>
       {isInitialLoadingMessages && (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Spin size="middle" />
+          <PageLoading inline />
         </div>
       )}
       {!isInitialLoadingMessages && isEmptyMessagesView && (

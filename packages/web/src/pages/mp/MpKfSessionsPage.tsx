@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ListSearchToolbar } from '@/components/list-page';
 import { useQueryClient } from '@tanstack/react-query';
@@ -281,36 +282,38 @@ export default function MpKfSessionsPage() {
                 </Tabs>
               </MasterDetailLayout.Header>
               <MasterDetailLayout.Body>
-                <Spin spinning={listQuery.isFetching}>
-                  {sessions.length === 0 ? (
-                    <Empty description="暂无会话" style={{ padding: 32 }} />
-                  ) : sessions.map((s) => (
-                    <div key={s.id} onClick={() => selectSession(s.id)}
-                      style={{
-                        display: 'flex', gap: 10, padding: '10px 12px', cursor: 'pointer',
-                        borderBottom: '1px solid var(--semi-color-fill-0)',
-                        background: selectedId === s.id ? 'var(--semi-color-primary-light-default)' : 'transparent',
-                      }}>
-                      <Badge count={s.unreadCount} overflowCount={99} type="danger">
-                        <Avatar size="small" src={s.fanAvatar ?? undefined} color="light-blue">{(s.fanNickname ?? s.openid).slice(0, 1)}</Avatar>
-                      </Badge>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                          <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150, fontWeight: 500 }}>{s.fanNickname || s.openid}</Text>
-                          <Tag size="small" color={STATUS_COLORS[s.status]} type="light">{MP_KF_SESSION_STATUS_LABELS[s.status]}</Tag>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
-                          <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>
-                            {s.kfNickname ? `客服：${s.kfNickname}` : '等待分配'}
-                          </Text>
-                          <Text type="tertiary" size="small">
-                            {s.status === 'waiting' && s.waitSeconds != null ? `已等待 ${s.waitSeconds}s` : (s.lastMsgAt?.slice(11, 16) ?? '')}
-                          </Text>
+                {listQuery.isLoading ? <PageLoading inline /> : (
+                  <Spin spinning={listQuery.isFetching}>
+                    {sessions.length === 0 ? (
+                      <Empty description="暂无会话" style={{ padding: 32 }} />
+                    ) : sessions.map((s) => (
+                      <div key={s.id} onClick={() => selectSession(s.id)}
+                        style={{
+                          display: 'flex', gap: 10, padding: '10px 12px', cursor: 'pointer',
+                          borderBottom: '1px solid var(--semi-color-fill-0)',
+                          background: selectedId === s.id ? 'var(--semi-color-primary-light-default)' : 'transparent',
+                        }}>
+                        <Badge count={s.unreadCount} overflowCount={99} type="danger">
+                          <Avatar size="small" src={s.fanAvatar ?? undefined} color="light-blue">{(s.fanNickname ?? s.openid).slice(0, 1)}</Avatar>
+                        </Badge>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                            <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 150, fontWeight: 500 }}>{s.fanNickname || s.openid}</Text>
+                            <Tag size="small" color={STATUS_COLORS[s.status]} type="light">{MP_KF_SESSION_STATUS_LABELS[s.status]}</Tag>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
+                            <Text type="tertiary" size="small" ellipsis={{ showTooltip: true }} style={{ maxWidth: 150 }}>
+                              {s.kfNickname ? `客服：${s.kfNickname}` : '等待分配'}
+                            </Text>
+                            <Text type="tertiary" size="small">
+                              {s.status === 'waiting' && s.waitSeconds != null ? `已等待 ${s.waitSeconds}s` : (s.lastMsgAt?.slice(11, 16) ?? '')}
+                            </Text>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </Spin>
+                    ))}
+                  </Spin>
+                )}
                 {(listQuery.data?.total ?? 0) > pageSize && (
                   <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0' }}>
                     <Pagination
@@ -326,7 +329,7 @@ export default function MpKfSessionsPage() {
               </MasterDetailLayout.Body>
             </>
           )}
-          detail={!detail ? (
+          detail={detailQuery.isLoading ? <PageLoading inline /> : !detail ? (
             <Empty image={<MessageSquare size={48} color="var(--semi-color-text-2)" />} description="请选择左侧会话" style={{ margin: 'auto' }} />
           ) : (
             <>

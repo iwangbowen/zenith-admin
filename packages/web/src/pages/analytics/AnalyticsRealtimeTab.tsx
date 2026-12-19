@@ -1,4 +1,5 @@
 /** 实时看板：在线人数 / 事件脉冲 / 热门在线页面 / 最新事件，WebSocket 推送即时刷新 */
+import PageLoading from '@/components/PageLoading';
 import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Tag, Typography } from '@douyinfe/semi-ui';
@@ -31,6 +32,8 @@ export default function AnalyticsRealtimeTab() {
     series: [{ field: 'events', name: '事件数', color: palette.primary }],
     palette,
   }), [data?.perMinute, palette]);
+
+  if (realtimeQuery.isLoading) return <PageLoading inline />;
 
   return (
     <div style={sectionStyle}>

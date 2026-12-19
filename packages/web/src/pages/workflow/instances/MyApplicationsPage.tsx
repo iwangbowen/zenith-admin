@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
@@ -674,6 +675,8 @@ export default function MyApplicationsPage() {
       <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSubmitApply()}>提交</Button>
     </Space>
   );
+
+  if (listQuery.isLoading) return <PageLoading inline />;
 
   return (
     <div className="page-container">

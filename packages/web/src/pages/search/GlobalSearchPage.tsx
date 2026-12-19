@@ -1,7 +1,8 @@
+import PageLoading from '@/components/PageLoading';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { Button, Empty, Input, List, Select, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Input, List, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { Search, Bookmark } from 'lucide-react';
 import { globalSearchTypes, SEARCH_TYPE_ENTITY_TYPES, supportsEntityRelations, type CanonicalEntityRef, type GlobalSearchType } from '@zenith/shared/platform';
 import EntityRelationButton, { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
@@ -158,12 +159,12 @@ export default function GlobalSearchPage() {
         {saved.map((item) => <Tag key={`${item.q}-${item.type ?? 'all'}`} closable onClose={() => removeSaved(item)} onClick={() => { setDraft(item.q); setType(item.type); }}>{item.label}</Tag>)}
       </Space>}
 
-      {search.isFetching && <div style={{ display: 'flex', justifyContent: 'center', padding: 30 }}><Spin /></div>}
+      {search.isLoading && <PageLoading inline />}
       {!search.isFetching && search.error && <Empty description="搜索暂时不可用，请稍后重试" />}
       {!search.isFetching && !search.error && query.length >= 2 && results.length === 0 && <Empty description="没有找到匹配结果" />}
       {!search.isFetching && !search.error && query.length < 2 && <Empty description="输入至少 2 个字符开始搜索" />}
 
-      {!search.isFetching && results.length > 0 && <List
+      {results.length > 0 && <List
         size="default"
         split
         dataSource={results}

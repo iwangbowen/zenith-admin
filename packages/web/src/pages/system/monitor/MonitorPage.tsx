@@ -1,7 +1,8 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { Banner, Button, Descriptions, Skeleton, Tabs, TabPane, Toast, Typography, Select, Tag, Table, RadioGroup, Tooltip } from '@douyinfe/semi-ui';
+import { Banner, Button, Descriptions, Tabs, TabPane, Toast, Typography, Select, Tag, Table, RadioGroup, Tooltip } from '@douyinfe/semi-ui';
 import { LineChart, PieChart, chartOptions, makeLineSpec, makePieSpec, useChartPalette } from '@/components/charts';
 import { RefreshCw, Cpu, HardDrive, Database, Server, MemoryStick, Layers, Activity, Network, Wifi, History, Thermometer, ListTree, Download, Copy as CopyIcon, ExternalLink, Bug } from 'lucide-react';
 import DateTimeText from '@/components/DateTimeText';
@@ -10,7 +11,7 @@ import { TABLE_PAGE_SIZE_OPTIONS, usePagination } from '@/hooks/usePagination';
 import { useMonitorRefreshController } from './useMonitorRefreshController';
 import {
   formatBitrate, formatNumber, formatTimestamp, getMeterTone, getProgressClass,
-  HISTORY_RANGES, loadPrefs, MONITOR_PREFS_KEY, MONITOR_TABS, SKELETON_ROW_KEYS,
+  HISTORY_RANGES, loadPrefs, MONITOR_PREFS_KEY, MONITOR_TABS,
   type DbSlowQuery, type HistoryPoint, type HttpStats, type MonitorData, type MonitorPrefs,
   type MonitorTab, type RedisSlowEntry, type TimeseriesPoint, type TopProcesses,
   type TopProcessItem, type WsConnection, type WsDisconnect,
@@ -138,28 +139,6 @@ export default function MonitorPage() {
     })),
     [history],
   );
-
-  function renderSkeleton() {
-    return (
-      <Skeleton active loading placeholder={
-        <div>
-          <div style={{ display: 'flex', gap: 24, marginBottom: 24 }}>
-            {['a', 'b', 'c', 'd', 'e', 'f'].map((k) => (
-              <Skeleton.Button key={k} style={{ width: 64, height: 32, borderRadius: 'var(--semi-border-radius-small)' }} />
-            ))}
-          </div>
-          <div className="monitor-overview-sys">
-            {SKELETON_ROW_KEYS.map((k) => (
-              <div key={k} style={{ padding: '10px 12px 10px 0', borderBottom: '1px solid var(--color-border)' }}>
-                <Skeleton.Title style={{ width: '40%', height: 12, margin: '0 0 8px' }} />
-                <Skeleton.Title style={{ width: '70%', height: 14, margin: 0 }} />
-              </div>
-            ))}
-          </div>
-        </div>
-      } />
-    );
-  }
 
   function renderTrendChart(title: string, lines: { dataKey: keyof TimeseriesPoint; label: string; color: string }[], opts?: { unit?: string; bytes?: boolean; bitrate?: boolean }) {
     const axis = opts?.bitrate
@@ -509,7 +488,7 @@ export default function MonitorPage() {
   }
 
   function renderRealtimePlaceholder() {
-    if (loading) return renderSkeleton();
+    if (loading) return <PageLoading inline />;
     return <div className="monitor-loading"><Text type="tertiary">{errorMessage ? '监控数据加载失败，请点击顶部刷新重试' : '暂无监控数据'}</Text></div>;
   }
 

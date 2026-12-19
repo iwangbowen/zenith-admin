@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
-import { Card, Radio, RadioGroup, Select, Spin, Typography } from '@douyinfe/semi-ui';
+import { Card, Radio, RadioGroup, Select, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Link2, MousePointerClick, Target, Users } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -101,49 +102,51 @@ export default function ChannelAnalysisPage() {
         <RefreshButton onClick={() => void analysisQuery.refetch()} loading={analysisQuery.isFetching} />
       </div>
 
-      <Spin spinning={analysisQuery.isPending}>
-        <StatGrid>
-          <StatCard title="短链点击（PV）" value={data?.totals.clicks ?? 0} icon={<MousePointerClick size={16} />} />
-          <StatCard title="独立访客（UV）" value={data?.totals.uv ?? 0} icon={<Users size={16} />} />
-          <StatCard title="产生点击的短链" value={data?.totals.links ?? 0} icon={<Link2 size={16} />} />
-          <StatCard
-            title="转化数"
-            value={hasConv ? (data?.totals.conversions ?? 0) : EMPTY_PLACEHOLDER}
-            sub={hasConv ? undefined : '选择转化事件后统计'}
-            icon={<Target size={16} />}
-          />
-        </StatGrid>
+      {analysisQuery.isLoading ? <PageLoading inline /> : (
+        <>
+          <StatGrid>
+            <StatCard title="短链点击（PV）" value={data?.totals.clicks ?? 0} icon={<MousePointerClick size={16} />} />
+            <StatCard title="独立访客（UV）" value={data?.totals.uv ?? 0} icon={<Users size={16} />} />
+            <StatCard title="产生点击的短链" value={data?.totals.links ?? 0} icon={<Link2 size={16} />} />
+            <StatCard
+              title="转化数"
+              value={hasConv ? (data?.totals.conversions ?? 0) : EMPTY_PLACEHOLDER}
+              sub={hasConv ? undefined : '选择转化事件后统计'}
+              icon={<Target size={16} />}
+            />
+          </StatGrid>
 
-        <div className="chart-grid" style={{ marginTop: 16 }}>
-          <Card title="点击趋势">
-            {isEmptyValues((data?.trend ?? []).map((p) => ({ value: p.pv + p.uv }))) ? <EmptyChart height={240} /> : (
-              <AreaChart {...trendSpec} options={chartOptions} height={240} />
-            )}
-          </Card>
-          <Card title="渠道点击 Top 10">
-            {(data?.rows.length ?? 0) === 0 ? <EmptyChart height={240} /> : (
-              <BarChart {...dimSpec} options={chartOptions} height={240} />
-            )}
-          </Card>
-        </div>
+          <div className="chart-grid" style={{ marginTop: 16 }}>
+            <Card title="点击趋势">
+              {isEmptyValues((data?.trend ?? []).map((p) => ({ value: p.pv + p.uv }))) ? <EmptyChart height={240} /> : (
+                <AreaChart {...trendSpec} options={chartOptions} height={240} />
+              )}
+            </Card>
+            <Card title="渠道点击 Top 10">
+              {(data?.rows.length ?? 0) === 0 ? <EmptyChart height={240} /> : (
+                <BarChart {...dimSpec} options={chartOptions} height={240} />
+              )}
+            </Card>
+          </div>
 
-        <Card title="渠道明细" style={{ marginTop: 16 }}>
-          <ConfigurableTable
-            bordered
-            columns={columns}
-            dataSource={data?.rows ?? []}
-            loading={analysisQuery.isFetching}
-            rowKey="name"
-            size="small"
-            empty="窗口内暂无带 UTM 参数的短链点击"
-            onRefresh={() => void analysisQuery.refetch()}
-            refreshLoading={analysisQuery.isFetching}
-          />
-          <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 8 }}>
-            口径说明：点击/访客来自短链跳转（不含爬虫）；转化按所选事件的 UTM 参数归因到渠道，短链跳转时自动携带 UTM。
-          </Text>
-        </Card>
-      </Spin>
+          <Card title="渠道明细" style={{ marginTop: 16 }}>
+            <ConfigurableTable
+              bordered
+              columns={columns}
+              dataSource={data?.rows ?? []}
+              loading={analysisQuery.isFetching}
+              rowKey="name"
+              size="small"
+              empty="窗口内暂无带 UTM 参数的短链点击"
+              onRefresh={() => void analysisQuery.refetch()}
+              refreshLoading={analysisQuery.isFetching}
+            />
+            <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 8 }}>
+              口径说明：点击/访客来自短链跳转（不含爬虫）；转化按所选事件的 UTM 参数归因到渠道，短链跳转时自动携带 UTM。
+            </Text>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

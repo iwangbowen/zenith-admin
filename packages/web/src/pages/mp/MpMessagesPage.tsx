@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Input, Toast, Spin, Empty, Select, Typography } from '@douyinfe/semi-ui';
+import { Avatar, Button, Input, Toast, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import { RefreshCw, Send, Paperclip } from 'lucide-react';
 import { MP_MESSAGE_TYPE_LABELS } from '@zenith/shared/mp';
 import type { MpConversation, MpMessage, MpMessageType } from '@zenith/shared/mp';
@@ -168,8 +169,8 @@ export default function MpMessagesPage() {
       <div ref={bodyRef} style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 16, background: 'var(--semi-color-fill-0)' }}>
         {!selectedOpenid ? (
           <Empty description="请选择一个会话" style={{ paddingTop: 80 }} />
-        ) : threadQuery.isFetching ? (
-          <div style={{ textAlign: 'center', paddingTop: 40 }}><Spin /></div>
+        ) : threadQuery.isLoading ? (
+          <PageLoading inline />
         ) : (
           (thread ?? []).map((m: MpMessage) => (
             <div key={m.id} style={{ display: 'flex', justifyContent: m.direction === 'out' ? 'flex-end' : 'flex-start', marginBottom: 12 }}>

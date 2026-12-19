@@ -9,10 +9,9 @@ describe('page registry', () => {
     expect(lazyPageComponent('missing/UnknownPage')).toBeNull();
   });
 
-  it('excludes tests and loading skeletons', () => {
+  it('excludes tests', () => {
     expect(hasPageComponent('analytics/AnalyticsDebugTab.test')).toBe(false);
     expect(hasPageComponent('workflow/designer/components/FormDesigner.test')).toBe(false);
-    expect(hasPageComponent('dashboard/DashboardSkeleton')).toBe(false);
   });
 
   it('registers every component referenced by seed menus', () => {

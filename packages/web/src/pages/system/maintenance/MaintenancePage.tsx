@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { maintenanceLogSortFields } from '@zenith/shared/ops';
 import { useState } from 'react';
-import { Banner, Button, SideSheet, Space, Spin, TabPane, Tabs } from '@douyinfe/semi-ui';
+import { Banner, Button, SideSheet, Space, TabPane, Tabs } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { maintenanceContract, MAINTENANCE_LOG_STATUS_OPTIONS, type MaintenanceLog } from '@zenith/shared/ops';
 import { useMaintenanceAccess, useMaintenanceStatus, useMaintenanceLogs } from '@/hooks/queries/maintenance';
@@ -44,7 +45,7 @@ export default function MaintenancePage() {
   const access = useMaintenanceAccess();
   const status = useMaintenanceStatus(!!access.data?.canView);
   const [tab, setTab] = useUrlTabState(['config','logs'] as const,'config');
-  if (access.isLoading || (access.data?.canView && status.isLoading)) return <Spin size="large" />;
+  if (access.isLoading || (access.data?.canView && status.isLoading)) return <PageLoading inline />;
   if (!access.data?.canView && access.data?.canViewLogs) return <div className="page-container"><MaintenanceHistory /></div>;
   if (!access.data?.canView && !access.isError) return <Banner type="warning" description="没有维护查看权限" />;
   if (!status.data) return <Banner type="danger" description={<Space>无法读取维护状态，不能将未知状态视为正常运行<Button onClick={() => void status.refetch()}>重试</Button></Space>} />;

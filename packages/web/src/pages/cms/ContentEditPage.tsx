@@ -805,7 +805,7 @@ export default function ContentEditPage() {
       <Tabs collapsible="auto" className="cms-content-edit__tabs" activeKey={activeTab}
         onChange={(tab) => setActiveTab(tab as 'content' | 'workflow' | 'collaboration' | 'reviews' | 'snapshot')} keepDOM>
       <TabPane tab="内容" itemKey="content">
-      <Spin spinning={loading} wrapperClassName="cms-content-edit__spin">
+      <Spin spinning={loading} wrapperClassName="cms-content-edit__spin" indicator={<PageLoading inline />}>
         <Form
           key={formEpoch}
           getFormApi={(api) => { formApi.current = api; }}
@@ -1161,7 +1161,7 @@ export default function ContentEditPage() {
       </TabPane>
       <TabPane tab="审批流程" itemKey="workflow" className="cms-content-edit__workflow-pane">
         {activeTab === 'workflow' ? (
-          <Suspense fallback={<Spin />}>
+          <Suspense fallback={<PageLoading inline />}>
             <BusinessWorkflowPanel
               preview={workflowPreview}
               context={workflowContext}

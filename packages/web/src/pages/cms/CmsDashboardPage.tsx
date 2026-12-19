@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banner, Card, Spin, Typography } from '@douyinfe/semi-ui';
+import { Banner, Card, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
 import { SearchToolbar } from '@/components/SearchToolbar';
@@ -71,74 +72,76 @@ export default function CmsDashboardPage() {
             <CmsSiteSelect value={siteId} onChange={setSiteId} width={200} />
           </SearchToolbar>
 
-          <Spin spinning={statsQuery.isFetching && !stats}>
-            <StatGrid minItemWidth={160}>
-              {STAT_CARDS.map((card) => (
+          {loading ? <PageLoading inline /> : (
+            <>
+              <StatGrid minItemWidth={160}>
+                {STAT_CARDS.map((card) => (
+                  <StatCard
+                    key={card.key}
+                    title={card.label}
+                    value={stats?.totals[card.key] ?? 0}
+                    accent={card.color}
+                    onClick={card.tab && siteId !== undefined ? () => navigate(cmsContentsViewUrl(siteId, { tab: card.tab })) : undefined}
+                  />
+                ))}
+              </StatGrid>
+
+              <StatGrid minItemWidth={160} style={{ marginTop: 12 }}>
+                <StatCard title="今日发布" value={stats?.todayPublished ?? 0} />
+                <StatCard title="累计浏览量" value={stats?.totalViews ?? 0} />
                 <StatCard
-                  key={card.key}
-                  title={card.label}
-                  value={stats?.totals[card.key] ?? 0}
-                  accent={card.color}
-                  onClick={card.tab && siteId !== undefined ? () => navigate(cmsContentsViewUrl(siteId, { tab: card.tab })) : undefined}
+                  title="待审核评论"
+                  value={stats?.pendingComments ?? 0}
+                  accent={stats?.pendingComments ? 'var(--semi-color-warning)' : undefined}
+                  onClick={canAuditComments ? () => navigate('/cms/comments') : undefined}
                 />
-              ))}
-            </StatGrid>
+              </StatGrid>
 
-            <StatGrid minItemWidth={160} style={{ marginTop: 12 }}>
-              <StatCard title="今日发布" value={stats?.todayPublished ?? 0} />
-              <StatCard title="累计浏览量" value={stats?.totalViews ?? 0} />
-              <StatCard
-                title="待审核评论"
-                value={stats?.pendingComments ?? 0}
-                accent={stats?.pendingComments ? 'var(--semi-color-warning)' : undefined}
-                onClick={canAuditComments ? () => navigate('/cms/comments') : undefined}
-              />
-            </StatGrid>
+              <CmsTodoStrip siteId={siteId} />
 
-            <CmsTodoStrip siteId={siteId} />
-
-            <Suspense fallback={<ChartCard title="发布与访问趋势（近 14 天）" loading>{null}</ChartCard>}>
-              <div style={{ marginTop: 12 }}>
-                <CmsPublishVisitTrendChart
-                  publishTrend={stats?.publishTrend}
-                  visitsTrend={visitsQuery.data?.trend}
-                  loading={loading}
-                />
-              </div>
-            </Suspense>
-
-            <div className="chart-grid chart-grid--aside" style={{ ['--chart-aside-main' as string]: '1.4fr', ['--chart-aside-side' as string]: '1fr', marginTop: 12 }}>
-              <Suspense fallback={<ChartCard title="栏目内容分布 TOP10" loading>{null}</ChartCard>}>
-                <CmsChannelDistributionChart
-                  data={stats?.channelDistribution}
-                  loading={loading}
-                  onSelectChannel={siteId === undefined ? undefined : (channelId) => navigate(cmsContentsViewUrl(siteId, { channelId }))}
-                />
-              </Suspense>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-                <Suspense fallback={<ChartCard title="内容形态分布" loading>{null}</ChartCard>}>
-                  <CmsContentTypeDonut
-                    data={stats?.contentTypeDistribution}
+              <Suspense fallback={<ChartCard title="发布与访问趋势（近 14 天）" loading>{null}</ChartCard>}>
+                <div style={{ marginTop: 12 }}>
+                  <CmsPublishVisitTrendChart
+                    publishTrend={stats?.publishTrend}
+                    visitsTrend={visitsQuery.data?.trend}
                     loading={loading}
                   />
-                </Suspense>
-              </div>
-            </div>
+                </div>
+              </Suspense>
 
-            <Card title="热门内容 TOP10（按浏览量）" bodyStyle={{ padding: 0 }} style={{ marginTop: 12 }}>
-              <ConfigurableTable
-                columnSettingsKey="cms-dashboard-top-viewed"
-                columns={topColumns}
-                dataSource={stats?.topViewed ?? []}
-                rowKey="id"
-                size="small"
-                pagination={false}
-                empty="暂无已发布内容"
-                onRefresh={() => void statsQuery.refetch()}
-                refreshLoading={statsQuery.isFetching}
-              />
-            </Card>
-          </Spin>
+              <div className="chart-grid chart-grid--aside" style={{ ['--chart-aside-main' as string]: '1.4fr', ['--chart-aside-side' as string]: '1fr', marginTop: 12 }}>
+                <Suspense fallback={<ChartCard title="栏目内容分布 TOP10" loading>{null}</ChartCard>}>
+                  <CmsChannelDistributionChart
+                    data={stats?.channelDistribution}
+                    loading={loading}
+                    onSelectChannel={siteId === undefined ? undefined : (channelId) => navigate(cmsContentsViewUrl(siteId, { channelId }))}
+                  />
+                </Suspense>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+                  <Suspense fallback={<ChartCard title="内容形态分布" loading>{null}</ChartCard>}>
+                    <CmsContentTypeDonut
+                      data={stats?.contentTypeDistribution}
+                      loading={loading}
+                    />
+                  </Suspense>
+                </div>
+              </div>
+
+              <Card title="热门内容 TOP10（按浏览量）" bodyStyle={{ padding: 0 }} style={{ marginTop: 12 }}>
+                <ConfigurableTable
+                  columnSettingsKey="cms-dashboard-top-viewed"
+                  columns={topColumns}
+                  dataSource={stats?.topViewed ?? []}
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  empty="暂无已发布内容"
+                  onRefresh={() => void statsQuery.refetch()}
+                  refreshLoading={statsQuery.isFetching}
+                />
+              </Card>
+            </>
+          )}
         </>
       ) : (
         <Banner type="warning" description="使用数据看板需要 CMS 看板查询和站点查询权限。" />

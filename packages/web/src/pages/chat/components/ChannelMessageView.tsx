@@ -7,8 +7,9 @@
  *
  * 复用 MessageBubble 渲染气泡，订阅 WS channel:message 实时追加（按 id 去重）。
  */
+import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dropdown, Empty, Rating, Spin, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Dropdown, Empty, Rating, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, BadgeCheck, ChevronUp, ExternalLink, Send, Star } from 'lucide-react';
 import type { ChatMessage, ChatCardAction } from '@zenith/shared/chat';
 import { channelContract } from '@zenith/shared/messaging';
@@ -267,7 +268,7 @@ export function ChannelMessageView({ channel, currentUserId, onBack, onUnsubscri
 
       <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '16px 0', minHeight: 0 }}>
         {loading ? (
-          <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+          <PageLoading inline />
         ) : messages.length === 0 ? (
           <Empty description={isBusiness ? '暂无消息，发送一条试试' : '暂无消息'} style={{ padding: 40 }} />
         ) : (

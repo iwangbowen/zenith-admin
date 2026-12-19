@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -532,7 +533,7 @@ export default function WikiDocCenterPage() {
   const detailContent = !selectedDocId ? (
     <Empty title="选择文档开始阅读" description="从左侧目录树选择一篇文档" style={{ marginTop: 80 }} />
   ) : docQuery.isPending ? (
-    <div style={{ display: 'flex', justifyContent: 'center', marginTop: 80 }}><Spin size="large" /></div>
+    <PageLoading inline />
   ) : docQuery.isError || !doc ? (
     <div style={{ marginTop: 80, textAlign: 'center' }}>
       <Empty title="文档不可用" description={docQuery.isError ? '文档加载失败或没有访问权限' : '文档不存在或没有访问权限'} />

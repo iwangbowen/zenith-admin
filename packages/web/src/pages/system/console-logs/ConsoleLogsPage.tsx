@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useId } from 'react';
-import { Button, Select, Spin, Typography } from '@douyinfe/semi-ui';
+import { Button, Select, Typography } from '@douyinfe/semi-ui';
 import { RefreshCw, Terminal } from 'lucide-react';
 import { CONSOLE_LOG_ROLE_OPTIONS, type ConsoleLogRole } from '@zenith/shared/ops';
 import { LogWorkbench } from '@/components/log-workbench/LogWorkbench';
@@ -52,7 +53,7 @@ export default function ConsoleLogsPage() {
       </Typography.Text>
       <div className="console-logs-page__workbench">
         {sourcesQuery.isPending ? (
-          <div className="console-logs-page__placeholder"><Spin size="large" /></div>
+          <div className="console-logs-page__placeholder"><PageLoading inline /></div>
         ) : sourcesQuery.isError ? (
           <div className="console-logs-page__placeholder">
             <Typography.Text type="tertiary">日志来源加载失败</Typography.Text>
@@ -62,6 +63,7 @@ export default function ConsoleLogsPage() {
           <LogWorkbench
             key={`${logSourceKey(source)}|${initialCorrelationId ?? ''}|${selection.level ?? ''}|${initialKeyword ?? ''}`}
             source={source}
+            initialLoadingFallback={<PageLoading inline />}
             // 链路深链先显示历史定位窗口，用户可手动切换到实时追踪。
             autoTail={!initialCorrelationId}
             initialLevel={parseLevel(selection.level)}

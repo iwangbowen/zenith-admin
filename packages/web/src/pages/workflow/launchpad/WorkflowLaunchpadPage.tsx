@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useRef, useState } from 'react';
-import { Button, Card, Empty, List, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Empty, List, Space, Toast, Typography } from '@douyinfe/semi-ui';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink, Send } from 'lucide-react';
 import type { WorkflowDefinition } from '@zenith/shared/workflow';
@@ -176,7 +177,7 @@ export default function WorkflowLaunchpadPage() {
 
   const renderContent = () => {
     if (loading && !definitionsQuery.data) {
-      return <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>;
+      return <PageLoading inline />;
     }
     if (definitionsQuery.isError) {
       return <Empty title="流程加载失败" description="请重试获取可发起的流程" style={{ padding: 60 }}><Button loading={loading} onClick={() => void definitionsQuery.refetch()}>重试</Button></Empty>;

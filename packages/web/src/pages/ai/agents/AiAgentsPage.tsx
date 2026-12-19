@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Col, Empty, Form, Popconfirm, Row, Space, Spin, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Col, Empty, Form, Popconfirm, Row, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { Bot, Code2, MessageSquare } from 'lucide-react';
 import {
   useMyAiAgents,
@@ -158,7 +159,7 @@ export default function AiAgentsPage() {
 
   const renderMine = () => {
     const list = mineQuery.data ?? [];
-    if (mineQuery.isLoading) return <Spin style={{ margin: '48px auto', display: 'block' }} />;
+    if (mineQuery.isLoading) return <PageLoading inline />;
     if (list.length === 0) {
       return <Empty title="还没有智能体" description="创建即用：预设指令 + 绑定知识库 + 勾选工具，同时注册进 Mastra 供评测与 Studio 使用" style={{ marginTop: 48 }} />;
     }
@@ -185,7 +186,7 @@ export default function AiAgentsPage() {
 
   const renderBuiltin = () => {
     const list = builtinQuery.data ?? [];
-    if (builtinQuery.isLoading) return <Spin style={{ margin: '48px auto', display: 'block' }} />;
+    if (builtinQuery.isLoading) return <PageLoading inline />;
     if (list.length === 0) return <Empty title="暂无内置智能体" description="内置智能体由代码定义（含工具与工作流编排示例），注册进 Mastra 后可在评测与 Studio 中使用" style={{ marginTop: 48 }} />;
     return (
       <Space vertical align="start" spacing={12} style={{ width: '100%' }}>

@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -405,7 +406,7 @@ export default function ChatBiPage() {
   if (!activeSessionId) {
     detailContent = <Empty title="选择或新建会话" description="ChatBI 只会访问会话创建时冻结的数据上下文。" />;
   } else if (detailQuery.isLoading) {
-    detailContent = <Spin size="large" />;
+    detailContent = <PageLoading inline />;
   } else if (detailQuery.isError) {
     detailContent = (
       <Banner

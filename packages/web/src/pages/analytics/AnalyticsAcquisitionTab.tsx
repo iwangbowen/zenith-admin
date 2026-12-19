@@ -5,6 +5,7 @@
  * 本报表按用户归因——每个用户只归属于一条触点，因此各行用户数之和等于总用户数，
  * 可以直接用来比较渠道贡献。
  */
+import PageLoading from '@/components/PageLoading';
 import { percentOf } from '@zenith/shared/core';
 import { useMemo, useState } from 'react';
 import { Card, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
@@ -127,8 +128,8 @@ export default function AnalyticsAcquisitionTab() {
       </Card>
 
       <Card bodyStyle={{ padding: 16 }}>
-        {rows.length === 0 ? (
-          <Empty description={query.isFetching ? '加载中…' : '暂无获客数据'} />
+        {query.isLoading ? <PageLoading inline /> : rows.length === 0 ? (
+          <Empty description="暂无获客数据" />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <Space wrap>

@@ -1,5 +1,5 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useMemo, useState, type CSSProperties } from 'react';
-import { Spin } from '@douyinfe/semi-ui';
 import type { IotDevice } from '@zenith/shared/iot';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { useIotDeviceList } from '@/hooks/queries/iot-devices';
@@ -48,7 +48,7 @@ export default function IotMapPage() {
         <Suspense
           fallback={(
             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Spin size="large" />
+              <PageLoading inline />
             </div>
           )}
         >

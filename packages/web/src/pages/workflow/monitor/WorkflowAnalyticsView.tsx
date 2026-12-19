@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
-import { Button, Empty, Pagination, Select, Spin, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Pagination, Select, Typography } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceDetailSheet';
 import { RotateCcw } from 'lucide-react';
 import {
@@ -137,7 +138,7 @@ export default function WorkflowAnalyticsView({ definitions }: Readonly<{ defini
   }), [approverWorkloadData, palette]);
 
   if (analyticsQuery.isFetching && !data) {
-    return <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>;
+    return <PageLoading inline />;
   }
   if (!data) return <Empty title={analyticsQuery.isError ? '分析读取失败，请重试' : '暂无分析数据'} style={{ padding: 60 }}><Button onClick={() => void analyticsQuery.refetch()}>重新读取</Button></Empty>;
 

@@ -1,6 +1,7 @@
 /** 行为概览：关键指标卡 + 访问趋势（支持自定义日期区间与环比对照） */
+import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
-import { Card, Select, Skeleton, Switch, Typography } from '@douyinfe/semi-ui';
+import { Card, Select, Switch, Typography } from '@douyinfe/semi-ui';
 import { Activity, BarChart3, Clock, Eye, Flame, Target, TrendingUp, Users, Zap } from 'lucide-react';
 import { LineChart, chartOptions, makeLineSpec, useChartPalette, StatCard, StatGrid } from '@/components/charts';
 import { DateRangeFilter } from '@/components/search-filters';
@@ -95,27 +96,16 @@ export default function AnalyticsOverviewTab() {
           </div>
         )}
       />
-      {loading && !overview ? (
-        <Skeleton
-          loading
-          active
-          placeholder={
-            <StatGrid minItemWidth={190}>
-              {Array.from({ length: 9 }, (_, i) => `sk-stat-${i}`).map((key) => (
-                <div key={key}>
-                  <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
-                  <Skeleton.Paragraph rows={1} style={{ width: 80, marginBottom: 0 }} />
-                </div>
-              ))}
-            </StatGrid>
-          }
-        >{null}</Skeleton>
-      ) : <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>}
-      <Card title="访问趋势" bodyStyle={{ padding: 16 }}>
-        {chartData.length === 0 ? <ChartPlaceholder loading={loading} /> : (
-          <LineChart {...trendSpec} options={chartOptions} height={300} />
-        )}
-      </Card>
+      {overviewQuery.isLoading ? <PageLoading inline /> : (
+        <>
+          <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>
+          <Card title="访问趋势" bodyStyle={{ padding: 16 }}>
+            {chartData.length === 0 ? <ChartPlaceholder loading={loading} /> : (
+              <LineChart {...trendSpec} options={chartOptions} height={300} />
+            )}
+          </Card>
+        </>
+      )}
     </div>
   );
 }

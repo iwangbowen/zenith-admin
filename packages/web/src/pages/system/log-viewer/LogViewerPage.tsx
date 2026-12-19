@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Breadcrumb, Button, Checkbox, Dropdown, Input, Select, Spin, Typography } from '@douyinfe/semi-ui';
@@ -388,6 +389,7 @@ export default function LogViewerPage() {
           <LogWorkbench
             key={`${logSourceKey(source)}|${submitted.seq}`}
             source={source}
+            initialLoadingFallback={<PageLoading inline />}
             title={(
               <>
                 <FileText size={14} style={{ flexShrink: 0, color: 'var(--semi-color-primary)' }} />

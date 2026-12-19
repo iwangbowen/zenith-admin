@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useRef } from 'react';
 import { Button, Form, Typography, Banner, Tag, Card, Space, Spin } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -73,41 +74,43 @@ export default function SignatureToolPage() {
   return (
     <div className="page-container">
       <Card style={{ marginBottom: 16 }} title={<Title heading={6} style={{ margin: 0 }}>签名算法说明</Title>}>
-        <Spin spinning={docQuery.isFetching}>
-          {doc ? (
-            <div>
-              <Space spacing={8} wrap style={{ marginBottom: 12 }}>
-                <Tag color="blue">算法：{doc.algorithm}</Tag>
-                <Tag color="orange">时间戳窗口：±{doc.timestampWindow}s</Tag>
-              </Space>
-              <Space spacing={8} wrap style={{ marginBottom: 12 }}>
-                <Text strong>请求头：</Text>
-                <Tag>{doc.headers.appKey}</Tag>
-                <Tag>{doc.headers.timestamp}</Tag>
-                <Tag>{doc.headers.nonce}</Tag>
-                <Tag>{doc.headers.signature}</Tag>
-              </Space>
-              <Paragraph><Text strong>待签名串格式：</Text></Paragraph>
-              <div style={codeBlockStyle}>{doc.stringToSignFormat}</div>
-              <ol style={{ margin: '12px 0 0', paddingLeft: 20, lineHeight: 1.9 }}>
-                {doc.steps.map((s, i) => <li key={i}><Text>{s}</Text></li>)}
-              </ol>
-            </div>
-          ) : docQuery.isError ? (
-            <Banner
-              type="danger"
-              closeIcon={null}
-              description={(
-                <span>
-                  {`算法说明加载失败（${docQuery.error instanceof Error ? docQuery.error.message : '未知错误'}）。 `}
-                  <Button size="small" theme="solid" type="danger" onClick={() => void docQuery.refetch()}>重试</Button>
-                </span>
-              )}
-            />
-          ) : (
-            <Text type="tertiary">加载中…</Text>
-          )}
-        </Spin>
+        {docQuery.isLoading ? <PageLoading inline /> : (
+          <Spin spinning={docQuery.isFetching}>
+            {doc ? (
+              <div>
+                <Space spacing={8} wrap style={{ marginBottom: 12 }}>
+                  <Tag color="blue">算法：{doc.algorithm}</Tag>
+                  <Tag color="orange">时间戳窗口：±{doc.timestampWindow}s</Tag>
+                </Space>
+                <Space spacing={8} wrap style={{ marginBottom: 12 }}>
+                  <Text strong>请求头：</Text>
+                  <Tag>{doc.headers.appKey}</Tag>
+                  <Tag>{doc.headers.timestamp}</Tag>
+                  <Tag>{doc.headers.nonce}</Tag>
+                  <Tag>{doc.headers.signature}</Tag>
+                </Space>
+                <Paragraph><Text strong>待签名串格式：</Text></Paragraph>
+                <div style={codeBlockStyle}>{doc.stringToSignFormat}</div>
+                <ol style={{ margin: '12px 0 0', paddingLeft: 20, lineHeight: 1.9 }}>
+                  {doc.steps.map((s, i) => <li key={i}><Text>{s}</Text></li>)}
+                </ol>
+              </div>
+            ) : docQuery.isError ? (
+              <Banner
+                type="danger"
+                closeIcon={null}
+                description={(
+                  <span>
+                    {`算法说明加载失败（${docQuery.error instanceof Error ? docQuery.error.message : '未知错误'}）。 `}
+                    <Button size="small" theme="solid" type="danger" onClick={() => void docQuery.refetch()}>重试</Button>
+                  </span>
+                )}
+              />
+            ) : (
+              <Text type="tertiary">加载中…</Text>
+            )}
+          </Spin>
+        )}
       </Card>
 
       <Card title={<Title heading={6} style={{ margin: 0 }}>在线验签 / 生成签名</Title>}>

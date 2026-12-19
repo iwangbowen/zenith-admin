@@ -4,9 +4,10 @@
  * 与发起工作台 SideSheet 等价的发起填写表单，作为独立系统多页签承载。
  * 表单主体复用 WorkflowLaunchForm 组件。
  */
+import PageLoading from '@/components/PageLoading';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
-import { Button, Empty, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Empty, Toast, Typography } from '@douyinfe/semi-ui';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
 import { launchSnapshotFromState } from '@/components/workflow/launch-snapshot';
 import { useLaunchLeaveGuard } from '@/components/workflow/useLaunchLeaveGuard';
@@ -93,7 +94,7 @@ export default function WorkflowLaunchPage() {
   };
 
   if (loading && !def) {
-    return <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>;
+    return <PageLoading inline />;
   }
   if (definitionsQuery.isError) {
     return <Empty title="流程加载失败" description="请重试获取流程定义" style={{ padding: 60 }}><Button loading={loading} onClick={() => void definitionsQuery.refetch()}>重试</Button></Empty>;

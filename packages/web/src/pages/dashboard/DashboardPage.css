@@ -156,12 +156,6 @@
   border-radius: var(--semi-border-radius-small);
 }
 
-.dashboard-stat-skeleton {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
 /* 告警区：与统计行同一套「细线分栏」语言，但列数由内容自适应，
    不能并进 .dashboard-stats-row——那一行的分隔线靠 nth-child 按固定 4/3/2 列算行首，
    插入额外项会让行首竖线错位。 */

@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { aiPromptTemplateSortFields } from '@zenith/shared/ai';
 import { useState } from 'react';
 import { ListSearchToolbar, useCrudOperationColumn } from '@/components/list-page';
@@ -125,6 +126,8 @@ export default function PromptTemplatesPage() {
     },
     operationColumn,
   ];
+
+  if (page.listQuery.isLoading) return <PageLoading inline />;
 
   return (
     <div className="page-container">

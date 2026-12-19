@@ -63,6 +63,7 @@ export interface LogWorkbenchProps {
   canTail?: boolean;
   /** 打开时自动实时追踪；旧的文件 / 路径查看页面默认保持静态读取 */
   autoTail?: boolean;
+  initialLoadingFallback?: ReactNode;
   /** 初始级别过滤（深链 `?level=`），仅挂载时读取 */
   initialLevel?: LogLevel;
   /** 初始搜索关键词（深链 `?keyword=`），仅挂载时读取 */
@@ -83,7 +84,7 @@ export interface LogWorkbenchProps {
  * 日志工作台：末尾 N 行 / 服务端全文过滤 / 实时追踪 + 虚拟滚动查看器 + 搜索 / 级别筛选 / 复制导出。
  * 「日志文件」与「日志查看器」两个页面共用，只需提供来源与页面专属动作。
  */
-export function LogWorkbench({ source, title, canTail = true, autoTail = false, initialLevel, initialKeyword, initialCorrelationId, onCorrelationIdChange, headerExtra, menuExtra, exportName }: LogWorkbenchProps) {
+export function LogWorkbench({ source, title, canTail = true, autoTail = false, initialLoadingFallback, initialLevel, initialKeyword, initialCorrelationId, onCorrelationIdChange, headerExtra, menuExtra, exportName }: LogWorkbenchProps) {
   const [correlationId, setCorrelationId] = useState(source.kind !== 'path' ? initialCorrelationId : undefined);
   // 内容搜索：输入即时高亮（防抖），全文模式回车提交服务端过滤
   const [searchDraft, setSearchDraft] = useState(initialKeyword ?? correlationId ?? '');
@@ -607,7 +608,7 @@ export function LogWorkbench({ source, title, canTail = true, autoTail = false, 
         </div>
       ) : contentLoading ? (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Spin size="large" />
+          {initialLoadingFallback ?? <Spin size="large" />}
         </div>
       ) : (
         <LogContentView

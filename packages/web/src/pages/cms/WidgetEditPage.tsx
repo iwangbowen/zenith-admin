@@ -281,7 +281,7 @@ export default function WidgetEditPage() {
         </Space>
       </div>
 
-      <Spin spinning={detailQuery.isFetching && !!activeId}>
+      <Spin spinning={detailQuery.isFetching && !!activeId} indicator={detailQuery.isLoading ? <PageLoading inline /> : undefined}>
         <Card title="基础信息" style={{ marginBottom: 16 }}>
           <Form
             key={formKey}

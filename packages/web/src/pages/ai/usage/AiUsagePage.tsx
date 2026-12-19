@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
 import { Card, Empty, Spin, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -114,77 +115,79 @@ export default function AiUsagePage() {
         filterTitle="用量筛选"
       />
 
-      <Spin spinning={statsQuery.isFetching}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <StatGrid>
-              <StatCard title="对话总数" value={formatNumber(stats?.overview.totalConversations ?? 0)} icon={<MessageCircle size={20} />} accent="var(--semi-color-primary)" />
+      {statsQuery.isLoading ? <PageLoading inline /> : (
+        <Spin spinning={statsQuery.isFetching}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <StatGrid>
+                <StatCard title="对话总数" value={formatNumber(stats?.overview.totalConversations ?? 0)} icon={<MessageCircle size={20} />} accent="var(--semi-color-primary)" />
 
-              <StatCard title="回复消息数" value={formatNumber(stats?.overview.totalMessages ?? 0)} icon={<Bot size={20} />} accent="var(--semi-color-success)" />
+                <StatCard title="回复消息数" value={formatNumber(stats?.overview.totalMessages ?? 0)} icon={<Bot size={20} />} accent="var(--semi-color-success)" />
 
-              <StatCard
-                title="Token 总数"
-                value={formatNumber(stats?.overview.totalTokens ?? 0)}
-                icon={<Coins size={20} />}
-                accent="var(--semi-color-warning)"
-                sub={`输入 ${formatNumber(stats?.overview.tokensInput)} / 输出 ${formatNumber(stats?.overview.tokensOutput)}`}
+                <StatCard
+                  title="Token 总数"
+                  value={formatNumber(stats?.overview.totalTokens ?? 0)}
+                  icon={<Coins size={20} />}
+                  accent="var(--semi-color-warning)"
+                  sub={`输入 ${formatNumber(stats?.overview.tokensInput)} / 输出 ${formatNumber(stats?.overview.tokensOutput)}`}
+                />
+
+                <StatCard title="活跃用户数" value={formatNumber(stats?.overview.activeUsers ?? 0)} icon={<Users size={20} />} accent="var(--semi-color-data-2)" />
+
+                <StatCard
+                  title="预估成本"
+                  value={formatCostYuan(stats?.overview.totalCostFen ?? 0)}
+                  icon={<Wallet size={20} />}
+                  accent="var(--semi-color-data-3)"
+                  sub="未配置单价的模型不计入"
+                />
+
+                <StatCard
+                  title="平均首字延迟"
+                  value={formatDurationMs(stats?.overview.avgTtftMs)}
+                  icon={<Gauge size={20} />}
+                  accent="var(--semi-color-data-4)"
+                />
+
+                <StatCard
+                  title="请求成功率"
+                  value={stats?.overview.successRate == null ? EMPTY_PLACEHOLDER : `${stats.overview.successRate}%`}
+                  icon={<CircleCheck size={20} />}
+                  accent="var(--semi-color-success)"
+                />
+
+            </StatGrid>
+
+            <Card title={<Text strong>每日趋势</Text>} bodyStyle={{ padding: '12px 16px 8px' }}>
+              <CommonChart {...trendSpec} options={chartOptions} height={280} />
+            </Card>
+
+            <Card title={<Text strong>按模型用量</Text>} bodyStyle={{ padding: 12 }}>
+              <ConfigurableTable
+                bordered
+                columns={modelColumns}
+                dataSource={modelData}
+                loading={statsQuery.isFetching}
+                rowKey="model"
+                size="small"
+                pagination={false}
+                empty="暂无模型用量"
+                onRefresh={() => void statsQuery.refetch()}
+                refreshLoading={statsQuery.isFetching}
               />
+            </Card>
 
-              <StatCard title="活跃用户数" value={formatNumber(stats?.overview.activeUsers ?? 0)} icon={<Users size={20} />} accent="var(--semi-color-data-2)" />
-
-              <StatCard
-                title="预估成本"
-                value={formatCostYuan(stats?.overview.totalCostFen ?? 0)}
-                icon={<Wallet size={20} />}
-                accent="var(--semi-color-data-3)"
-                sub="未配置单价的模型不计入"
-              />
-
-              <StatCard
-                title="平均首字延迟"
-                value={formatDurationMs(stats?.overview.avgTtftMs)}
-                icon={<Gauge size={20} />}
-                accent="var(--semi-color-data-4)"
-              />
-
-              <StatCard
-                title="请求成功率"
-                value={stats?.overview.successRate == null ? EMPTY_PLACEHOLDER : `${stats.overview.successRate}%`}
-                icon={<CircleCheck size={20} />}
-                accent="var(--semi-color-success)"
-              />
-            
-          </StatGrid>
-
-          <Card title={<Text strong>每日趋势</Text>} bodyStyle={{ padding: '12px 16px 8px' }}>
-            <CommonChart {...trendSpec} options={chartOptions} height={280} />
-          </Card>
-
-          <Card title={<Text strong>按模型用量</Text>} bodyStyle={{ padding: 12 }}>
-            <ConfigurableTable
-              bordered
-              columns={modelColumns}
-              dataSource={modelData}
-              loading={statsQuery.isFetching}
-              rowKey="model"
-              size="small"
-              pagination={false}
-              empty="暂无模型用量"
-              onRefresh={() => void statsQuery.refetch()}
-              refreshLoading={statsQuery.isFetching}
-            />
-          </Card>
-
-          <Card
-            title={<Text strong>用量 Top 10 用户</Text>}
-            bodyStyle={{ padding: 12 }}
-            headerExtraContent={<Text type="tertiary" size="small">按总 Token</Text>}
-          >
-            {userChartData.length > 0
-              ? <BarChart {...userBarSpec} options={chartOptions} height={320} />
-              : <Empty description="暂无用户用量" style={{ padding: '86px 0' }} />}
-          </Card>
-        </div>
-      </Spin>
+            <Card
+              title={<Text strong>用量 Top 10 用户</Text>}
+              bodyStyle={{ padding: 12 }}
+              headerExtraContent={<Text type="tertiary" size="small">按总 Token</Text>}
+            >
+              {userChartData.length > 0
+                ? <BarChart {...userBarSpec} options={chartOptions} height={320} />
+                : <Empty description="暂无用户用量" style={{ padding: '86px 0' }} />}
+            </Card>
+          </div>
+        </Spin>
+      )}
     </div>
   );
 }

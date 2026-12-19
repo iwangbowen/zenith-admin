@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import CmsWorkbenchPreview from './CmsWorkbenchPreview';
 import CmsConfigurationNotice from './CmsConfigurationNotice';
 import { withField } from '@douyinfe/semi-ui';
@@ -604,9 +605,11 @@ export default function ChannelsPage() {
           <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>
             请先选择站点
           </Typography.Text>
+        ) : treeQuery.isLoading ? (
+          <PageLoading inline />
         ) : channelTreeData.length === 0 ? (
           <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>
-            {treeQuery.isFetching ? '加载中…' : '暂无栏目，点击右上角「+」创建'}
+            暂无栏目，点击右上角「+」创建
           </Typography.Text>
         ) : (
           <Tree

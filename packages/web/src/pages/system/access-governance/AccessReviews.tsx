@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useState } from 'react';
 import { Banner, Button, Form, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -102,6 +103,8 @@ export default function AccessReviews({ onDetail }: Readonly<{ onDetail: (item: 
       { key: 'decide', label: '处置', hidden: !canDecide(row) || batch?.status === 'preparing', onClick: () => decisionModal.openEdit(row) },
     ] }),
   ];
+  if (campaigns.listQuery.isLoading) return <PageLoading inline />;
+
   return <>
     <Space style={{ marginBottom: 12 }}><Button theme="solid" onClick={createModal.openCreate}>新建复核批次</Button><RefreshButton onClick={() => { void campaigns.listQuery.refetch(); void items.listQuery.refetch(); }} loading={campaigns.listQuery.isFetching || items.listQuery.isFetching} /></Space>
     <ConfigurableTable columns={singleLineColumns(campaignColumns)} {...campaigns.tableProps} />

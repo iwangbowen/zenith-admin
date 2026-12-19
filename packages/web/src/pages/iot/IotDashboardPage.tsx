@@ -1,5 +1,6 @@
+import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { Card, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Card, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, BellRing, Boxes, Cpu, Radio } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -102,81 +103,83 @@ export default function IotDashboardPage() {
 
   return (
     <div className="page-container zx-flat-panels">
-      <Spin spinning={query.isPending}>
-        <StatGrid style={{ marginBottom: 16 }}>
-          <StatCard
-            title="设备在线率"
-            icon={<Radio size={14} />}
-            value={`${stats?.onlineRate ?? 0}%`}
-            sub={`在线 ${stats?.onlineCount ?? 0} / 共 ${stats?.deviceTotal ?? 0} 台`}
-            accent="var(--semi-color-success)"
-          />
-          <StatCard
-            title="今日遥测量"
-            icon={<Activity size={14} />}
-            value={stats?.telemetryToday ?? 0}
-            sub="今天 0 点起累计上报点数"
-          />
-          <StatCard
-            title="活跃告警"
-            icon={<BellRing size={14} />}
-            value={(stats?.firingWarning ?? 0) + (stats?.firingCritical ?? 0)}
-            sub={`严重 ${stats?.firingCritical ?? 0} · 警告 ${stats?.firingWarning ?? 0}`}
-            accent={(stats?.firingCritical ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined}
-          />
-          <StatCard
-            title="期望值待确认"
-            icon={<Cpu size={14} />}
-            value={stats?.pendingDesiredDevices ?? 0}
-            sub="存在未收敛期望属性的设备数"
-          />
-          <StatCard
-            title="产品数"
-            icon={<Boxes size={14} />}
-            value={stats?.productTotal ?? 0}
-            sub="启用与禁用产品合计"
-          />
-        </StatGrid>
+      {query.isLoading ? <PageLoading inline /> : (
+        <>
+          <StatGrid style={{ marginBottom: 16 }}>
+            <StatCard
+              title="设备在线率"
+              icon={<Radio size={14} />}
+              value={`${stats?.onlineRate ?? 0}%`}
+              sub={`在线 ${stats?.onlineCount ?? 0} / 共 ${stats?.deviceTotal ?? 0} 台`}
+              accent="var(--semi-color-success)"
+            />
+            <StatCard
+              title="今日遥测量"
+              icon={<Activity size={14} />}
+              value={stats?.telemetryToday ?? 0}
+              sub="今天 0 点起累计上报点数"
+            />
+            <StatCard
+              title="活跃告警"
+              icon={<BellRing size={14} />}
+              value={(stats?.firingWarning ?? 0) + (stats?.firingCritical ?? 0)}
+              sub={`严重 ${stats?.firingCritical ?? 0} · 警告 ${stats?.firingWarning ?? 0}`}
+              accent={(stats?.firingCritical ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined}
+            />
+            <StatCard
+              title="期望值待确认"
+              icon={<Cpu size={14} />}
+              value={stats?.pendingDesiredDevices ?? 0}
+              sub="存在未收敛期望属性的设备数"
+            />
+            <StatCard
+              title="产品数"
+              icon={<Boxes size={14} />}
+              value={stats?.productTotal ?? 0}
+              sub="启用与禁用产品合计"
+            />
+          </StatGrid>
 
-        <div className="chart-grid" style={{ marginBottom: 16 }}>
-          <Card title="在线趋势（近 24 小时）">
-            {(data?.onlineTrend.length ?? 0) === 0
-              ? <EmptyChart height={240} text="暂无在线采样，离线扫描任务运行后逐步生成" />
-              : <AreaChart {...onlineTrendSpec} options={chartOptions} height={240} />}
-          </Card>
-          <Card title="告警趋势（近 7 天）">
-            {(data?.alarmTrend ?? []).every((d) => d.warning === 0 && d.critical === 0)
-              ? <EmptyChart height={240} text="近 7 天无告警" />
-              : <BarChart {...alarmTrendSpec} options={chartOptions} height={240} />}
-          </Card>
-        </div>
+          <div className="chart-grid" style={{ marginBottom: 16 }}>
+            <Card title="在线趋势（近 24 小时）">
+              {(data?.onlineTrend.length ?? 0) === 0
+                ? <EmptyChart height={240} text="暂无在线采样，离线扫描任务运行后逐步生成" />
+                : <AreaChart {...onlineTrendSpec} options={chartOptions} height={240} />}
+            </Card>
+            <Card title="告警趋势（近 7 天）">
+              {(data?.alarmTrend ?? []).every((d) => d.warning === 0 && d.critical === 0)
+                ? <EmptyChart height={240} text="近 7 天无告警" />
+                : <BarChart {...alarmTrendSpec} options={chartOptions} height={240} />}
+            </Card>
+          </div>
 
-        <div className="chart-grid" style={{ marginBottom: 16 }}>
-          <Card title="产品设备分布">
-            {(data?.productDistribution.length ?? 0) === 0
-              ? <EmptyChart height={240} />
-              : <PieChart {...distributionSpec} options={chartOptions} height={240} />}
-          </Card>
-          <Card title="最近告警">
+          <div className="chart-grid" style={{ marginBottom: 16 }}>
+            <Card title="产品设备分布">
+              {(data?.productDistribution.length ?? 0) === 0
+                ? <EmptyChart height={240} />
+                : <PieChart {...distributionSpec} options={chartOptions} height={240} />}
+            </Card>
+            <Card title="最近告警">
+              <ConfigurableTable
+                columnSettingsKey="iot-dashboard-recent-alarms"
+                columns={alarmColumns}
+                {...listTableProps({ ...query, data: data?.recentAlarms ?? [] }, { empty: '暂无告警', loadingMode: 'initial' })}
+              />
+            </Card>
+          </div>
+
+          <Card title="最近设备事件">
             <ConfigurableTable
-              columnSettingsKey="iot-dashboard-recent-alarms"
-              columns={alarmColumns}
-              {...listTableProps({ ...query, data: data?.recentAlarms ?? [] }, { empty: '暂无告警', loadingMode: 'initial' })}
+              columnSettingsKey="iot-dashboard-recent-events"
+              columns={eventColumns}
+              {...listTableProps({ ...query, data: (data?.recentEvents ?? []) as RecentEvent[] }, { empty: '暂无设备事件', loadingMode: 'initial' })}
             />
           </Card>
-        </div>
-
-        <Card title="最近设备事件">
-          <ConfigurableTable
-            columnSettingsKey="iot-dashboard-recent-events"
-            columns={eventColumns}
-            {...listTableProps({ ...query, data: (data?.recentEvents ?? []) as RecentEvent[] }, { empty: '暂无设备事件', loadingMode: 'initial' })}
-          />
-        </Card>
-        <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 8 }}>
-          数据每 30 秒自动刷新；在线趋势来自每分钟一次的在线率采样，长窗口遥测图表使用小时聚合。
-        </Text>
-      </Spin>
+          <Text type="tertiary" size="small" style={{ display: 'block', marginTop: 8 }}>
+            数据每 30 秒自动刷新；在线趋势来自每分钟一次的在线率采样，长窗口遥测图表使用小时聚合。
+          </Text>
+        </>
+      )}
     </div>
   );
 }

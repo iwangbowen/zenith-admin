@@ -1,6 +1,7 @@
+import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banner, Button, Card, Empty, Select, Skeleton, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Select, Skeleton, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import { cmsStatContract, CMS_CONTENT_TYPES, CMS_CONTENT_TYPE_LABELS, type CmsStatMetrics } from '@zenith/shared/cms';
 import { ChartCard } from '@/components/charts/ChartCard';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
@@ -28,30 +29,6 @@ import './StatsPage.css';
 
 const CmsStatsTrend = lazy(() => import('./CmsDashboardCharts').then(charts => ({ default: charts.CmsStatsTrend })));
 
-/** 页签内容区首屏骨架：按总览布局（指标卡 + 趋势图）占位，避免左上角小 spinner 闪烁。 */
-function CmsStatsSkeleton() {
-  return (
-    <Skeleton
-      loading
-      active
-      placeholder={(
-        <>
-          <StatGrid minItemWidth={180}>
-            {Array.from({ length: 4 }, (_, index) => `cms-stats-sk-${index}`).map((key) => (
-              <div key={key}>
-                <Skeleton.Title style={{ width: 64, height: 26, marginBottom: 10 }} />
-                <Skeleton.Paragraph rows={1} style={{ width: '70%', marginBottom: 0 }} />
-              </div>
-            ))}
-          </StatGrid>
-          <Card title="流量与有效参与趋势" style={{ marginTop: 12 }}>
-            <Skeleton.Image style={{ width: '100%', height: 230 }} />
-          </Card>
-        </>
-      )}
-    >{null}</Skeleton>
-  );
-}
 const TABS = ['overview', 'content', 'sources', 'search', 'conversions', 'quality'] as const;
 type Filters = Omit<CmsStatsQuery, 'siteId' | 'startTime' | 'endTime'> & { range: [Date, Date] | null };
 const CONTENT_DIMENSIONS = ['content', 'channel', 'author', 'contentType', 'release'] as const;
@@ -105,10 +82,10 @@ function StatsWorkspace({ siteId, timeZone, siteSelector }: Readonly<{ siteId: n
     if (tab === 'quality') {
       return quality.data
         ? <CmsStatsQuality siteId={query.siteId} data={quality.data} refreshing={quality.isFetching} onRefresh={() => void quality.refetch()} />
-        : <Skeleton active loading placeholder={<Skeleton.Paragraph rows={6} />} />;
+        : quality.isLoading ? <PageLoading inline /> : null;
     }
     if (!metrics || !overview.data) {
-      return overview.isLoading ? <CmsStatsSkeleton /> : <Empty description="尚未取得统计数据，请刷新重试" />;
+      return overview.isLoading ? <PageLoading inline /> : <Empty description="尚未取得统计数据，请刷新重试" />;
     }
     return <>
       {metrics.pv === 0 && !overview.isError && !needsCollectionAction ? <Banner type="info" description={filtered ? '当前筛选下暂无页面浏览；可以重置内容、栏目或版本条件查看全站数据。行为事件仍单独展示。' : (status?.description ?? '当前区间暂无正式访问事件。')} /> : null}
@@ -211,7 +188,7 @@ export default function StatsPage() {
   return <div className="page-container page-tabs-page zx-flat-panels cms-stats-page">
     {siteId && site.data ? <StatsWorkspace key={siteId} siteId={siteId} siteSelector={siteSelector} timeZone={(site.data.settings.telemetry as { timeZone?: string } | undefined)?.timeZone ?? 'Asia/Shanghai'} /> : <>
       <SearchToolbar primary={siteSelector} />
-      {siteId && site.isLoading ? <CmsStatsSkeleton /> : <Empty description={site.isError ? '站点信息加载失败，请刷新重试' : '请选择站点查看统计'} />}
+      {siteId && site.isLoading ? <PageLoading inline /> : <Empty description={site.isError ? '站点信息加载失败，请刷新重试' : '请选择站点查看统计'} />}
     </>}
   </div>;
 }

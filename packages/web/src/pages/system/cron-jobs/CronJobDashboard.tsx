@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, Modal, Popover, Radio, RadioGroup, Spin, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
@@ -13,7 +14,7 @@ import {
   StatCard,
   StatGrid,
 } from '@/components/charts';
-import { LogStatsSkeleton, WEEKDAY_LABELS, calcSuccessRateDelta, deltaOf } from '@/components/logs/LogStatsScaffold';
+import { WEEKDAY_LABELS, calcSuccessRateDelta, deltaOf } from '@/components/logs/LogStatsScaffold';
 import { usePermission } from '@/hooks/usePermission';
 import { CRON_STATS_REFETCH_INTERVAL_MS, useCronJobStats, useRunCronJob, useUpdateCronJobStatus } from '@/hooks/queries/cron-jobs';
 import { formatDurationMs } from '@/utils/format';
@@ -400,7 +401,14 @@ export default function CronJobDashboard({ onViewLogs }: Readonly<Props>) {
     logsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  if (statsQuery.isLoading || !stats) return <LogStatsSkeleton />;
+  if (statsQuery.isLoading) return <PageLoading inline />;
+  if (!stats) {
+    return (
+      <Empty description={statsQuery.isError ? '定时任务统计加载失败' : '暂无定时任务统计'} style={{ padding: 40 }}>
+        <Button size="small" onClick={() => void statsQuery.refetch()}>重新加载</Button>
+      </Empty>
+    );
+  }
 
   // 只有切换统计周期（拿旧周期数据占位）时才盖遮罩；30 秒自动刷新与手动刷新静默换数据，
   // 进度只通过右上角「刷新中…」与旋转图标提示，避免整页周期性闪一次 loading

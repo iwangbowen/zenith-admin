@@ -1,3 +1,4 @@
+import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -188,7 +189,7 @@ function TraceTimelineView({
   }, [nodes]);
   const treeRows = useMemo(() => buildTraceTreeRows(nodes), [nodes]);
 
-  if (timelineQuery.isPending) return <Spin spinning />;
+  if (timelineQuery.isLoading) return <PageLoading inline />;
   if (timelineQuery.isError) {
     const message = timelineQuery.error instanceof Error ? timelineQuery.error.message : '链路加载失败';
     return <Banner type="danger" closeIcon={null} description={`链路加载失败：${message}`} />;
