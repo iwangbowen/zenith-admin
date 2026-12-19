@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import {
-  Button, Collapse, Empty, Space, Spin, Tag, Typography,
+  Button, Collapse, Empty, Space, Tag, Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { RefreshCw, ListOrdered, FunctionSquare, Zap, Tags, Package } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -103,7 +104,8 @@ export function ObjectsPanel({ active }: Readonly<{ active: boolean }>) {
         </Text>}
       </Space>
 
-      {loading && !data && <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>}
+      {objectsQuery.isLoading && <PageLoading inline />}
+      {!data && objectsQuery.isError && <Empty title="数据库对象加载失败" />}
       {data && (
         <Collapse defaultActiveKey={['seq', 'fn', 'enum']} keepDOM={false}>
           <Collapse.Panel header={sectionHeader(<ListOrdered size={15} />, '序列', data.sequences.length)} itemKey="seq">

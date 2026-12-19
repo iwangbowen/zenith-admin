@@ -1,10 +1,11 @@
 /** 页面停留：访问深度与停留分布（treemap 热区 TOP N + 分页明细表） */
 import { useMemo } from 'react';
-import { Card, Select, Typography } from '@douyinfe/semi-ui';
+import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { BarChart3, Clock, Eye } from 'lucide-react';
 import { TreemapChart, chartOptions, makeTreemapSpec, datumNumber, useChartPalette, StatCard, StatGrid, type TreemapNode } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { renderEllipsis, useServerTableSort } from '@/utils/table-columns';
 import { analyticsPageStatsSortFields } from '@zenith/shared/analytics';
 import { usePagination } from '@/hooks/usePagination';
@@ -13,7 +14,7 @@ import type { PageStats } from '@zenith/shared/analytics';
 import { useBehaviorDays } from './behavior-days-context';
 import { useBehaviorScope } from './behavior-scope-context';
 import { CHART_TOP_N, DAYS_OPTIONS, getRouteSegments, msToReadable, numberText, sectionStyle } from './analytics-format';
-import { ChartPlaceholder, SectionHeader } from './analytics-shared';
+import { SectionHeader } from './analytics-shared';
 
 type PageStatsRow = PageStats['list'][number] & { id: string };
 type MutableTreemapNode = {
@@ -143,7 +144,9 @@ export default function AnalyticsDwellTab() {
         <StatCard title="平均停留" value={msToReadable(avgDwell)} icon={<Clock size={19} />} accent="#06b6d4" />
       </StatGrid>
       <Card title={`页面停留热区 TOP ${CHART_TOP_N}`} bodyStyle={{ padding: 16 }}>
-        {!chartRows.length ? <ChartPlaceholder loading={chartQuery.isFetching} description="暂无页面停留数据" /> : (
+        {chartQuery.isLoading ? <PageLoading inline /> : !chartRows.length ? (
+          <Empty description={chartQuery.isError ? '页面停留数据加载失败' : '暂无页面停留数据'} />
+        ) : (
           <TreemapChart {...dwellTreemapSpec} options={chartOptions} height={360} />
         )}
       </Card>

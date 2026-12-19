@@ -1,9 +1,10 @@
 /** 功能使用：按页面 → UI 区域 → 元素聚合的功能热点 treemap + 全局排名分页表 */
 import { useMemo } from 'react';
-import { Card, Select, Tag, Typography } from '@douyinfe/semi-ui';
+import { Card, Empty, Select, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { TreemapChart, chartOptions, makeTreemapSpec, useChartPalette, type TreemapNode } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { usePagination } from '@/hooks/usePagination';
 import { useAnalyticsFeatureStats } from '@/hooks/queries/analytics';
 import { renderEllipsis, useServerTableSort } from '@/utils/table-columns';
@@ -11,7 +12,7 @@ import { analyticsFeatureStatsSortFields, type FeatureStats } from '@zenith/shar
 import { useBehaviorDays } from './behavior-days-context';
 import { useBehaviorScope } from './behavior-scope-context';
 import { CHART_TOP_N, DAYS_OPTIONS, elementDisplayName, numberText, sectionStyle } from './analytics-format';
-import { ChartPlaceholder, SectionHeader } from './analytics-shared';
+import { SectionHeader } from './analytics-shared';
 
 type FeatureStatsRow = FeatureStats['list'][number] & { id: string; rank: number };
 
@@ -129,7 +130,9 @@ export default function AnalyticsFeatureTab() {
         extra={<Select value={days} optionList={DAYS_OPTIONS} onChange={(v) => setDays(Number(v))} style={{ width: 120 }} />}
       />
       <Card title={`功能热点 TOP ${CHART_TOP_N}`} bodyStyle={{ padding: 16 }}>
-        {!chartRows.length ? <ChartPlaceholder loading={chartQuery.isFetching} description="暂无功能使用数据" /> : (
+        {chartQuery.isLoading ? <PageLoading inline /> : !chartRows.length ? (
+          <Empty description={chartQuery.isError ? '功能使用数据加载失败' : '暂无功能使用数据'} />
+        ) : (
           <TreemapChart {...treemapSpec} options={chartOptions} height={360} />
         )}
       </Card>

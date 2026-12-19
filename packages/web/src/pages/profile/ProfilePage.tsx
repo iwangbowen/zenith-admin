@@ -1,4 +1,5 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
+import PageLoading from '@/components/PageLoading';
 import { useState } from 'react';
 import { Form, Button, Typography, Toast, Tag, Space, Spin, Avatar, Modal, Tabs, List as SemiList, Descriptions, Divider, PinCode } from '@douyinfe/semi-ui';
 import { UserRound, Shield, Monitor, List, Key, LogOut, Plus, Copy, CheckCircle, Smartphone, ShieldCheck, BellRing, PenTool } from 'lucide-react';
@@ -190,7 +191,6 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
   const mfaLoading = mfaFactorsQuery.isFetching;
   const sessionsLoading = sessionsQuery.isFetching;
   const kickOthersLoading = kickOthersMutation.isPending;
-  const apiTokensLoading = apiTokensQuery.isFetching;
   const totpSubmitting = beginTotpSetupMutation.isPending || verifyTotpSetupMutation.isPending;
   const avatarLoading = updateAvatarMutation.isPending;
 
@@ -707,8 +707,8 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
                   <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 16 }}>
                     Token 可通过 <code>Authorization: Bearer YOUR_TOKEN</code> 头访问 API，每人最多 20 个。
                   </Text>
-                  {apiTokensLoading ? (
-                    <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
+                  {apiTokensQuery.isLoading ? (
+                    <PageLoading inline />
                   ) : (
                     <ConfigurableTable
                       {...listTableProps(apiTokensQuery)}

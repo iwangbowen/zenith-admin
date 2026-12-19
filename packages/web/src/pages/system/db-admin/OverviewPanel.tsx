@@ -1,4 +1,5 @@
-import { Button, Empty, Spin, Typography, Tag, Space } from '@douyinfe/semi-ui';
+import { Button, Empty, Typography, Tag, Space } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { BarChart, EmptyChart, chartOptions, makeBarSpec, useChartPalette, datumNumber, datumText, StatCard, StatGrid } from '@/components/charts';
 import { RefreshCw, Database, Table as TableIcon, Eye, KeyRound, Network, Activity, HardDrive, Server } from 'lucide-react';
 import { useDbAdminOverview } from '@/hooks/queries/db-admin';
@@ -86,8 +87,9 @@ export function OverviewPanel({ onSelectTable }: Readonly<{ onSelectTable?: (sch
         )}
       </Space>
 
-      {!data && loading && <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>}
-      {!data && !loading && <Empty title="暂无数据" />}
+      {!data && (overviewQuery.isLoading ? <PageLoading inline /> : (
+        <Empty title={overviewQuery.isError ? '数据库概览加载失败' : '暂无数据'} />
+      ))}
 
       {data && (
         <>

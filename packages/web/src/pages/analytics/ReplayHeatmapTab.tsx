@@ -6,7 +6,8 @@
  * 无可用回放或渲染失败时回落纯网格示意图。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Empty, Select, Spin, Switch, Typography } from '@douyinfe/semi-ui';
+import { Empty, Select, Switch, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { fetchReplaySegmentEvents, useClickHeatmap, useHeatmapPages, useReplayDetail, useReplayList } from '@/hooks/queries/session-replays';
 
 const { Text } = Typography;
@@ -144,8 +145,10 @@ export default function ReplayHeatmapTab() {
           description="热力数据来自回放录像的真实点击坐标（视口相对位置，随回放采集持续累积）"
           style={{ padding: '48px 0' }}
         />
+      ) : heatmapQuery.isLoading ? <PageLoading inline /> : !heatmap && heatmapQuery.isError ? (
+        <Empty title="点击热力加载失败" />
       ) : (
-        <Spin spinning={heatmapQuery.isFetching}>
+        <>
           <div
             style={{
               position: 'relative',
@@ -194,7 +197,7 @@ export default function ReplayHeatmapTab() {
                 );
               })}
             </div>
-            {heatmap && heatmap.points.length === 0 && !heatmapQuery.isFetching && (
+            {heatmap && heatmap.points.length === 0 && (
               <Text type="quaternary" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 该页面暂无点击数据
               </Text>
@@ -205,7 +208,7 @@ export default function ReplayHeatmapTab() {
               ? '底图为最近一条访问该页面的回放快照（真实 DOM 还原）；坐标为视口相对位置的近似还原，页面滚动时可能存在偏移'
               : '坐标为视口相对位置的近似还原（不含滚动偏移），画布按 16:10 视口比例示意；悬浮热点查看点击次数'}
           </Text>
-        </Spin>
+        </>
       )}
     </div>
   );

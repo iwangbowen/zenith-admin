@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  Banner, Button, Empty, Modal, Space, Spin, Switch, Table, Tabs, TabPane,
+  Banner, Button, Empty, Modal, Space, Switch, Table, Tabs, TabPane,
   Tag, Toast, Tooltip, Typography,
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { RefreshCw, Activity, Wrench, KeyRound, GitCompare } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import OverflowTagList, { type OverflowTagItem } from '@/components/OverflowTagList';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { confirmDanger } from '@/utils/confirm';
@@ -366,7 +367,8 @@ function IndexHealthPanel() {
           {data.duplicate.length > 0 && <Tag color="red">{data.duplicate.length} 组重复</Tag>}
         </>}
       </Space>
-      {loading && !data && <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}
+      {indexHealthQuery.isLoading && <PageLoading inline />}
+      {!data && indexHealthQuery.isError && <Empty title="索引健康数据加载失败" />}
       {data && (
         <Space vertical align="start" style={{ width: '100%' }} spacing={16}>
           <div style={{ width: '100%' }}>
@@ -431,7 +433,8 @@ function DriftPanel({ onOpenTable }: Readonly<{ onOpenTable?: (schema: string, t
         <Button icon={<RefreshCw size={14} />} onClick={() => void schemaDriftQuery.refetch()} loading={loading}>重新校验</Button>
         {data && <Text type="tertiary" size="small">schema.ts 声明 {data.expectedTables} 表 · DB 实际 {data.actualTables} 表</Text>}
       </Space>
-      {loading && !data && <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>}
+      {schemaDriftQuery.isLoading && <PageLoading inline />}
+      {!data && schemaDriftQuery.isError && <Empty title="结构校验结果加载失败" />}
       {data && data.inSync && (
         <Banner type="success" fullMode={false} closeIcon={null}
           title="结构已同步"

@@ -5,6 +5,7 @@ import { Banner, Button, Descriptions, Skeleton, Tabs, TabPane, Toast, Typograph
 import { LineChart, PieChart, chartOptions, makeLineSpec, makePieSpec, useChartPalette } from '@/components/charts';
 import { RefreshCw, Cpu, HardDrive, Database, Server, MemoryStick, Layers, Activity, Network, Wifi, History, Thermometer, ListTree, Download, Copy as CopyIcon, ExternalLink, Bug } from 'lucide-react';
 import DateTimeText from '@/components/DateTimeText';
+import PageLoading from '@/components/PageLoading';
 import { formatSecondsHuman } from '@/utils/format';
 import { TABLE_PAGE_SIZE_OPTIONS, usePagination } from '@/hooks/usePagination';
 import { useMonitorRefreshController } from './useMonitorRefreshController';
@@ -58,7 +59,7 @@ export default function MonitorPage() {
     initialHistoryRefreshInterval: prefsRef.current.historyRefreshInterval,
   });
   const {
-    data, series, wsMetrics, history, historyLoading, loading,
+    data, series, wsMetrics, history, historyInitialLoading, loading,
     realtimeInterval, historyInterval, refreshInterval, setRefreshInterval,
     refresh, refreshOptions, updatedAt, latestHistoryPeriod, isHistory,
     sseEnabled, sseStatus, errorMessage,
@@ -280,9 +281,9 @@ export default function MonitorPage() {
             <Button size="small" icon={<Download size={14} />} onClick={exportHistoryCsv} disabled={history.length === 0}>导出 CSV</Button>
           </div>
         </div>
-        {history.length === 0 ? (
+        {historyInitialLoading ? <PageLoading inline /> : history.length === 0 ? (
           <div style={{ padding: '48px 0', textAlign: 'center' }}>
-            <Text type="tertiary">{historyLoading ? '加载中…' : errorMessage ? '历史趋势加载失败，请点击顶部刷新重试' : '暂无历史数据（采样任务每分钟落库，请稍后再试）'}</Text>
+            <Text type="tertiary">{errorMessage ? '历史趋势加载失败，请点击顶部刷新重试' : '暂无历史数据（采样任务每分钟落库，请稍后再试）'}</Text>
           </div>
         ) : (
           <div className="monitor-history-grid">

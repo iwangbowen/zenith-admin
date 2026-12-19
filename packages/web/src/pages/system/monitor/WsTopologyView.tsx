@@ -4,7 +4,8 @@ import {
   useNodesInitialized, useReactFlow, useUpdateNodeInternals,
   type Edge as RFEdge, type Node as RFNode, type NodeProps,
 } from '@xyflow/react';
-import { Spin, Table, Tag, Typography } from '@douyinfe/semi-ui';
+import { Table, Tag, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { ThemedReactFlow } from '@/components/ThemedReactFlow';
 import { useGraphSelectionHighlight } from '@/hooks/useGraphSelectionHighlight';
 import { EMPTY_PLACEHOLDER, dateTimeColumn } from '@/utils/table-columns';
@@ -252,7 +253,7 @@ function WsTopologyGraph({ metrics, nodeRates, onSelectUser, onInspectTopic, onS
           <Controls />
         </ThemedReactFlow>
       ) : (
-        <div className="ws-topo-loading"><Spin size="large" /></div>
+        <div className="ws-topo-loading"><PageLoading inline /></div>
       )}
     </div>
   );

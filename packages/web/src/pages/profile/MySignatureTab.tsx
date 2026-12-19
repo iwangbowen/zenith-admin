@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Banner, Button, Empty, Space, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Space, Toast, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import SignaturePad from '@/components/SignaturePad';
 import DateTimeText from '@/components/DateTimeText';
 import { useMySignature, useSaveMySignature, useDeleteMySignature } from '@/hooks/queries/personal-signature';
@@ -27,7 +28,7 @@ export default function MySignatureTab() {
         保存后，可在允许复用的表单和审批中使用。每次签署会保留当次签名，更换或删除个人签名不会改变已保存的签署记录。
       </Typography.Paragraph>
       {query.error && <Banner type="warning" closeIcon={null} description={query.error.message} />}
-      {query.isLoading ? <Spin /> : editing ? (
+      {query.isLoading ? <PageLoading inline /> : editing ? (
         <div className="profile-signature-editor">
           <SignaturePad value={drawing} onChange={setDrawing} width={600} height={200} disabled={save.isPending} />
           <Space spacing={8}>

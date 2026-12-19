@@ -1,10 +1,11 @@
 /** 点击分布：页面 / 区域落点散点（大小 = 点击次数、颜色 = 人均重复）+ 热点元素榜 + 挫败点击榜 */
 import { useEffect, useMemo, useState } from 'react';
-import { Card, Empty, Select, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Card, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, BarChart3, Flame, Users } from 'lucide-react';
 import { ScatterChart, chartOptions, makeScatterSpec, datumNumber, datumText, datumBoolean, useChartPalette, StatCard, StatGrid, type ChartDatum } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { useAnalyticsHeatmap, useAnalyticsHeatmapPages } from '@/hooks/queries/analytics';
 import type { AnalyticsEventSource, HeatmapData, HeatmapElementItem, HeatmapPageListItem, HeatmapRageClickItem } from '@zenith/shared/analytics';
@@ -214,17 +215,17 @@ export default function AnalyticsHeatmapTab() {
       </Typography.Text>
       <StatGrid minItemWidth={190}>{cards.map((card) => <StatCard key={String(card.title)} {...card} />)}</StatGrid>
       <Card title="落点分布" bodyStyle={{ padding: 16 }}>
-        <Spin spinning={loading}>
-          {!data?.points.length ? <Empty description="暂无点击数据" /> : (
-            <div>
-              <ClickScatter data={data} />
-              <ScatterLegend />
-              <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 10 }}>
-                {numberText(data.total)} 次点击 · {data.pagePath} · {data.componentArea || '全页'}
-              </Typography.Text>
-            </div>
-          )}
-        </Spin>
+        {heatmapQuery.isLoading || (!pagePath && pagesQuery.isLoading) ? <PageLoading inline /> : !data?.points.length ? (
+          <Empty description={heatmapQuery.isError || (!pagePath && pagesQuery.isError) ? '点击分布加载失败' : '暂无点击数据'} />
+        ) : (
+          <div>
+            <ClickScatter data={data} />
+            <ScatterLegend />
+            <Typography.Text type="tertiary" style={{ display: 'block', marginTop: 10 }}>
+              {numberText(data.total)} 次点击 · {data.pagePath} · {data.componentArea || '全页'}
+            </Typography.Text>
+          </div>
+        )}
       </Card>
       <Card title="热点元素 TOP 10" bodyStyle={{ padding: 16 }}>
         {!elementRows.length ? <ChartPlaceholder loading={loading} description="暂无带元素标识的点击" /> : (

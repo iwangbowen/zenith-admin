@@ -4,6 +4,7 @@ import { Download, FileArchive, FileText, ListChecks, RefreshCw, Trash2 } from '
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
 import { NavListPanel, NavListItem, NavListItemActions } from '@/components/NavListPanel';
 import { LogWorkbench } from '@/components/log-workbench/LogWorkbench';
+import PageLoading from '@/components/PageLoading';
 import type { LogLevel } from '@/components/log-workbench/log-search';
 import { request } from '@/utils/request';
 import DateTimeText from '@/components/DateTimeText';
@@ -325,6 +326,7 @@ export default function LogFilesPage() {
             <LogWorkbench
               key={JSON.stringify([logSourceKey(source), initialLevel, initialKeyword, initialCorrelationId])}
               source={source}
+              initialLoadingFallback={<PageLoading inline />}
               title={(
                 <>
                   <FileText size={14} style={{ flexShrink: 0, color: 'var(--semi-color-primary)' }} />

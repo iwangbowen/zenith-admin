@@ -134,6 +134,29 @@ describe('useMonitorRefreshController', () => {
     expect(api.urls('GET')).toEqual([`${HISTORY_URL}?range=1h`]);
   });
 
+  it('distinguishes loading history for the first time from refreshing an empty snapshot', async () => {
+    api.on('GET', HISTORY_URL, history('1h', []));
+    const { result } = renderHook(() => useMonitorRefreshController({
+      activeTab: 'history', historyRange: '1h', initialHistoryRefreshInterval: 0,
+    }), { wrapper: wrapper() });
+
+    expect(result.current.historyInitialLoading).toBe(true);
+    await waitFor(() => expect(result.current.updatedAt).toBeGreaterThan(0));
+
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof request.get>>>();
+    vi.spyOn(request, 'get').mockImplementationOnce(() => pending.promise);
+    let refresh!: Promise<void>;
+    act(() => { refresh = result.current.refresh(); });
+    await waitFor(() => expect(result.current.loading).toBe(true));
+    expect(result.current.historyInitialLoading).toBe(false);
+    expect(result.current.history).toEqual([]);
+
+    await act(async () => {
+      pending.resolve({ code: 0, message: 'success', data: history('1h', []) });
+      await refresh;
+    });
+  });
+
   it('ignores an old manual snapshot failure after switching to live streaming', async () => {
     const snapshot: Pick<MonitorSnapshot, 'disk'> = { disk: null };
     api.on('GET', monitorContract.snapshot.fullPath, snapshot)

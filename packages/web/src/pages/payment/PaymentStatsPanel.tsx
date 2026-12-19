@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { formatYuan } from '@/utils/payment';
-import { Spin, Select } from '@douyinfe/semi-ui';
+import { Banner, Select } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import {
   AreaChart,
   BarChart,
@@ -140,72 +141,78 @@ export default function PaymentStatsPanel() {
     tooltip: { value: (v) => `${v} 笔` },
   }), [palette, trendData]);
 
+  const showInitialLoading = !stats && !trendQuery.data && (statsQuery.isLoading || trendQuery.isLoading);
+  const initialError = (!stats ? statsQuery.error : null) ?? (!trendQuery.data ? trendQuery.error : null);
+
   return (
-    <Spin spinning={statsQuery.isFetching || trendQuery.isFetching}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="auto-grid" style={{ ['--auto-grid-cols']: 5, ['--auto-grid-min']: '145px' } as React.CSSProperties}>
-          <Select aria-label="统计环境" value={filters.environment} optionList={[...PAYMENT_APP_ENVIRONMENT_OPTIONS]}
-            onChange={value => setFilters({ environment: value as PaymentStatsFilters['environment'] })} />
-          <Select aria-label="支付应用" placeholder="全部应用" showClear value={filters.applicationId}
-            optionList={(apps.data?.list ?? []).filter(app => app.environment === filters.environment).map(app => ({ value: app.id, label: app.name }))}
-            onChange={value => setFilters(prev => ({ ...prev, applicationId: value == null ? undefined : Number(value) }))} />
-          <Select aria-label="渠道商户号" placeholder="全部渠道商户" showClear value={filters.accountId}
-            optionList={(accounts.data ?? []).filter(account => account.environment === filters.environment).map(account => ({ value: account.id, label: account.name }))}
-            onChange={value => setFilters(prev => ({ ...prev, accountId: value == null ? undefined : Number(value) }))} />
-          <Select aria-label="支付渠道" placeholder="全部渠道" showClear value={filters.channel} optionList={PAYMENT_CHANNEL_OPTIONS}
-            onChange={value => setFilters(prev => ({ ...prev, channel: value as PaymentStatsFilters['channel'] ?? undefined }))} />
-          <Select aria-label="支付方式" placeholder="全部方式" showClear value={filters.payMethod} optionList={PAYMENT_METHOD_OPTIONS}
-            onChange={value => setFilters(prev => ({ ...prev, payMethod: value as PaymentStatsFilters['payMethod'] ?? undefined }))} />
-        </div>
-        {/* 汇总卡片 */}
-        <StatGrid minItemWidth={168}>
-          <StatCard title="累计成功金额" value={stats ? yuan(stats.totalAmount) : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" />
-          <StatCard title="今日成功金额" value={stats ? yuan(stats.todayAmount) : EMPTY_PLACEHOLDER} sub={stats ? `${stats.todayCount} 笔` : ''} />
-          <StatCard title="支付成功率" value={stats ? `${stats.successRate}%` : EMPTY_PLACEHOLDER} sub={stats ? `${stats.successCount}/${stats.orderCount} 单` : ''} accent="var(--semi-color-primary)" />
-          <StatCard title="累计退款" value={stats ? yuan(stats.refundAmount) : EMPTY_PLACEHOLDER} sub={stats ? `${stats.refundCount} 笔` : ''} accent="var(--semi-color-warning)" />
-          <StatCard title="退款率" value={stats ? `${stats.refundRate}%` : EMPTY_PLACEHOLDER} accent={stats && stats.refundRate > 20 ? 'var(--semi-color-danger)' : undefined} />
-          <StatCard title="成功笔均" value={stats ? yuan(stats.avgAmount) : EMPTY_PLACEHOLDER} />
-        </StatGrid>
-
-        {/* 收款趋势 */}
-        <div className="zx-panel">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div style={{ ...sectionTitleStyle, marginBottom: 0 }}>收款趋势</div>
-            <Select size="small" value={days} onChange={(v) => handleDaysChange(v as number)} optionList={DAYS_OPTIONS} style={{ width: 130 }} />
-          </div>
-          <AreaChart {...trendSpec} options={chartOptions} height={280} />
-        </div>
-
-        {/* 渠道金额分布 + 支付方式金额分布 */}
-        <div className="chart-grid">
-          <div className="zx-panel">
-            <div style={sectionTitleStyle}>渠道成功金额分布</div>
-            <BarChart {...channelSpec} options={chartOptions} height={240} />
-          </div>
-          <div className="zx-panel">
-            <div style={sectionTitleStyle}>支付方式成功金额分布</div>
-            <BarChart {...payMethodSpec} options={chartOptions} height={240} />
-          </div>
-        </div>
-
-        {/* 订单状态分布 + 业务类型金额分布 */}
-        <div className="chart-grid">
-          <div className="zx-panel">
-            <div style={sectionTitleStyle}>订单状态分布</div>
-            <PieChart {...statusSpec} options={chartOptions} height={240} />
-          </div>
-          <div className="zx-panel">
-            <div style={sectionTitleStyle}>业务类型成功金额 TOP 10</div>
-            <PieChart {...bizTypeSpec} options={chartOptions} height={240} />
-          </div>
-        </div>
-
-        {/* 成功笔数趋势 */}
-        <div className="zx-panel">
-          <div style={sectionTitleStyle}>成功笔数趋势</div>
-          <BarChart {...countTrendSpec} options={chartOptions} height={220} />
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="auto-grid" style={{ ['--auto-grid-cols']: 5, ['--auto-grid-min']: '145px' } as React.CSSProperties}>
+        <Select aria-label="统计环境" value={filters.environment} optionList={[...PAYMENT_APP_ENVIRONMENT_OPTIONS]}
+          onChange={value => setFilters({ environment: value as PaymentStatsFilters['environment'] })} />
+        <Select aria-label="支付应用" placeholder="全部应用" showClear value={filters.applicationId}
+          optionList={(apps.data?.list ?? []).filter(app => app.environment === filters.environment).map(app => ({ value: app.id, label: app.name }))}
+          onChange={value => setFilters(prev => ({ ...prev, applicationId: value == null ? undefined : Number(value) }))} />
+        <Select aria-label="渠道商户号" placeholder="全部渠道商户" showClear value={filters.accountId}
+          optionList={(accounts.data ?? []).filter(account => account.environment === filters.environment).map(account => ({ value: account.id, label: account.name }))}
+          onChange={value => setFilters(prev => ({ ...prev, accountId: value == null ? undefined : Number(value) }))} />
+        <Select aria-label="支付渠道" placeholder="全部渠道" showClear value={filters.channel} optionList={PAYMENT_CHANNEL_OPTIONS}
+          onChange={value => setFilters(prev => ({ ...prev, channel: value as PaymentStatsFilters['channel'] ?? undefined }))} />
+        <Select aria-label="支付方式" placeholder="全部方式" showClear value={filters.payMethod} optionList={PAYMENT_METHOD_OPTIONS}
+          onChange={value => setFilters(prev => ({ ...prev, payMethod: value as PaymentStatsFilters['payMethod'] ?? undefined }))} />
       </div>
-    </Spin>
+      {showInitialLoading ? <PageLoading inline /> : (
+        <>
+          {initialError && <Banner type="warning" closeIcon={null} description={initialError.message} />}
+          {/* 汇总卡片 */}
+          <StatGrid minItemWidth={168}>
+            <StatCard title="累计成功金额" value={stats ? yuan(stats.totalAmount) : EMPTY_PLACEHOLDER} accent="var(--semi-color-success)" />
+            <StatCard title="今日成功金额" value={stats ? yuan(stats.todayAmount) : EMPTY_PLACEHOLDER} sub={stats ? `${stats.todayCount} 笔` : ''} />
+            <StatCard title="支付成功率" value={stats ? `${stats.successRate}%` : EMPTY_PLACEHOLDER} sub={stats ? `${stats.successCount}/${stats.orderCount} 单` : ''} accent="var(--semi-color-primary)" />
+            <StatCard title="累计退款" value={stats ? yuan(stats.refundAmount) : EMPTY_PLACEHOLDER} sub={stats ? `${stats.refundCount} 笔` : ''} accent="var(--semi-color-warning)" />
+            <StatCard title="退款率" value={stats ? `${stats.refundRate}%` : EMPTY_PLACEHOLDER} accent={stats && stats.refundRate > 20 ? 'var(--semi-color-danger)' : undefined} />
+            <StatCard title="成功笔均" value={stats ? yuan(stats.avgAmount) : EMPTY_PLACEHOLDER} />
+          </StatGrid>
+
+          {/* 收款趋势 */}
+          <div className="zx-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div style={{ ...sectionTitleStyle, marginBottom: 0 }}>收款趋势</div>
+              <Select size="small" value={days} onChange={(v) => handleDaysChange(v as number)} optionList={DAYS_OPTIONS} style={{ width: 130 }} />
+            </div>
+            {trendQuery.isLoading ? <PageLoading inline /> : <AreaChart {...trendSpec} options={chartOptions} height={280} />}
+          </div>
+
+          {/* 渠道金额分布 + 支付方式金额分布 */}
+          <div className="chart-grid">
+            <div className="zx-panel">
+              <div style={sectionTitleStyle}>渠道成功金额分布</div>
+              <BarChart {...channelSpec} options={chartOptions} height={240} />
+            </div>
+            <div className="zx-panel">
+              <div style={sectionTitleStyle}>支付方式成功金额分布</div>
+              <BarChart {...payMethodSpec} options={chartOptions} height={240} />
+            </div>
+          </div>
+
+          {/* 订单状态分布 + 业务类型金额分布 */}
+          <div className="chart-grid">
+            <div className="zx-panel">
+              <div style={sectionTitleStyle}>订单状态分布</div>
+              <PieChart {...statusSpec} options={chartOptions} height={240} />
+            </div>
+            <div className="zx-panel">
+              <div style={sectionTitleStyle}>业务类型成功金额 TOP 10</div>
+              <PieChart {...bizTypeSpec} options={chartOptions} height={240} />
+            </div>
+          </div>
+
+          {/* 成功笔数趋势 */}
+          <div className="zx-panel">
+            <div style={sectionTitleStyle}>成功笔数趋势</div>
+            {trendQuery.isLoading ? <PageLoading inline /> : <BarChart {...countTrendSpec} options={chartOptions} height={220} />}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -6,7 +6,8 @@
  * 只会让用户不确定改动有没有生效。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Banner, Button, Collapse, Form, Select, Spin, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Collapse, Empty, Form, Select, Switch, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import { BellRing, Lock, Volume2 } from 'lucide-react';
 import { enumValueOf } from '@zenith/shared/core';
 import {
@@ -198,8 +199,16 @@ export default function NotificationSettingsTab() {
     saveSettings.mutate({ body: payload }, { onSuccess: () => Toast.success('通知设置已保存') });
   };
 
-  if (settingsQuery.isPending || matrixQuery.isPending) {
-    return <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>;
+  if (settingsQuery.isLoading || matrixQuery.isLoading) return <PageLoading inline />;
+  if ((!settingsQuery.data && settingsQuery.isError) || (!matrixQuery.data && matrixQuery.isError)) {
+    return (
+      <Empty title="通知设置加载失败">
+        <Button onClick={() => {
+          if (settingsQuery.isError) void settingsQuery.refetch();
+          if (matrixQuery.isError) void matrixQuery.refetch();
+        }}>重试</Button>
+      </Empty>
+    );
   }
   const settings = settingsQuery.data;
 

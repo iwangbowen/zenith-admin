@@ -219,7 +219,7 @@ export function useMonitorRefreshController({
     series,
     wsMetrics,
     history,
-    historyLoading: historyQuery.isFetching,
+    historyInitialLoading: historyQuery.isLoading,
     realtimeInterval,
     historyInterval,
     refreshInterval: isHistory ? historyInterval : realtimeInterval,
