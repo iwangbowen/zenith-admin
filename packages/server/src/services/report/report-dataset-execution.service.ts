@@ -25,7 +25,7 @@ import {
   resolveApiHeaders,
 } from './report-datasource.service';
 import { reportScopedWhere } from './report-access';
-import { ensureReportResourceAccess } from './report-resource-acl.service';
+import { assertLoadedReportResourceAccess, ensureReportResourceAccess } from './report-resource-acl.service';
 import { loadCurrentMaterializationSnapshot } from './report-materialization.service';
 import {
   acquireReportQueryCapacity,
@@ -398,9 +398,10 @@ type DatasetExecutionRow = typeof reportDatasets.$inferSelect & {
 
 async function getDatasetDataExecutionCore(
   row: DatasetExecutionRow,
-  params?: Record<string, unknown>,
-  query?: DatasetQueryArg,
-  runtime?: DatasetExecutionContext,
+  params: Record<string, unknown> | undefined,
+  query: DatasetQueryArg,
+  runtime: DatasetExecutionContext | undefined,
+  releaseCapacity: () => void,
 ): Promise<DatasetExecutionResult> {
   const startedAt = Date.now();
   const { id } = row;
@@ -414,11 +415,8 @@ async function getDatasetDataExecutionCore(
   let resolvedParams: Record<string, unknown> | undefined;
   let cacheHit = false;
 
-  const projectMaterializedSnapshot = async (
-    snapshot: ReportDataResult,
-    snapshotCacheHit: boolean,
-  ): Promise<DatasetExecutionResult> => {
-    const projected = applyDatasetGovernance(withFieldMetadata(
+  const projectMaterializedSnapshot = (snapshot: ReportDataResult) =>
+    applyDatasetGovernance(withFieldMetadata(
       applyInMemoryQuery(
         snapshot.rows,
         snapshot.columns,
@@ -428,21 +426,21 @@ async function getDatasetDataExecutionCore(
       declaredFields,
       computed,
     ));
+
+  const complete = async (data: ReportDataResult, resultCacheHit: boolean): Promise<DatasetExecutionResult> => {
+    releaseCapacity();
     await recordDatasetExecutionLog({
       row,
+      resolvedParams,
       durationMs: Date.now() - startedAt,
-      rowCount: projected.rows.length,
-      bytes: projected.bytes ?? null,
-      truncated: projected.truncated ?? false,
-      cacheHit: snapshotCacheHit,
+      rowCount: data.rows.length,
+      bytes: data.bytes ?? null,
+      truncated: data.truncated ?? false,
+      cacheHit: resultCacheHit,
       success: true,
       runtime,
     });
-    return {
-      data: projected,
-      durationMs: Date.now() - startedAt,
-      cacheHit: snapshotCacheHit,
-    };
+    return { data, durationMs: Date.now() - startedAt, cacheHit: resultCacheHit };
   };
 
   try {
@@ -458,7 +456,7 @@ async function getDatasetDataExecutionCore(
         if (snap) {
           cacheHit = true;
           const raw = JSON.parse(snap) as ReportDataResult;
-          return projectMaterializedSnapshot(raw, cacheHit);
+          return complete(projectMaterializedSnapshot(raw), cacheHit);
         }
       } catch (err) {
         logger.warn('读取报表物化快照失败', { datasetId: id, err: err instanceof Error ? err.message : String(err) });
@@ -471,16 +469,17 @@ async function getDatasetDataExecutionCore(
         } catch (err) {
           logger.warn('回温报表物化快照失败', { datasetId: id, err: err instanceof Error ? err.message : String(err) });
         }
-        return projectMaterializedSnapshot(snapshot, true);
+        return complete(projectMaterializedSnapshot(snapshot), true);
       }
       const live = await runReportData(row.type, config, rawContent, {}, MAX_LIMIT, declaredFields, computed);
+      releaseCapacity();
       const snapshot = live;
       try {
         await redis.set(snapshotKey, JSON.stringify(snapshot), 'EX', MATVIEW_TTL_SECONDS);
       } catch (err) {
         logger.warn('写入报表物化快照失败', { datasetId: id, err: err instanceof Error ? err.message : String(err) });
       }
-      return projectMaterializedSnapshot(snapshot, false);
+      return complete(projectMaterializedSnapshot(snapshot), false);
     }
 
     // 行级权限：命中规则以 OR 包裹原查询；无上下文拒绝，未命中注入恒假条件，超管不受限
@@ -505,18 +504,7 @@ async function getDatasetDataExecutionCore(
         if (cached) {
           cacheHit = true;
           const data = applyDatasetGovernance(withFieldMetadata(JSON.parse(cached) as ReportDataResult, declaredFields, computed));
-          await recordDatasetExecutionLog({
-            row,
-            resolvedParams,
-            durationMs: Date.now() - startedAt,
-            rowCount: data.rows.length,
-            bytes: data.bytes ?? null,
-            truncated: data.truncated ?? false,
-            cacheHit,
-            success: true,
-            runtime,
-          });
-          return { data, durationMs: Date.now() - startedAt, cacheHit };
+          return complete(data, cacheHit);
         }
       } catch (err) {
         logger.warn('读取报表数据集缓存失败', { datasetId: id, err: err instanceof Error ? err.message : String(err) });
@@ -524,6 +512,7 @@ async function getDatasetDataExecutionCore(
     }
 
     const data = applyDatasetGovernance(await runReportData(row.type, config, content, resolvedParams, queryOptions, declaredFields, computed));
+    releaseCapacity();
     if (cacheTtl > 0 && cacheKey) {
       try {
         await redis.set(cacheKey, JSON.stringify(data), 'EX', cacheTtl);
@@ -531,19 +520,9 @@ async function getDatasetDataExecutionCore(
         logger.warn('写入报表数据集缓存失败', { datasetId: id, err: err instanceof Error ? err.message : String(err) });
       }
     }
-    await recordDatasetExecutionLog({
-      row,
-      resolvedParams,
-      durationMs: Date.now() - startedAt,
-      rowCount: data.rows.length,
-      bytes: data.bytes ?? null,
-      truncated: data.truncated ?? false,
-      cacheHit: false,
-      success: true,
-      runtime,
-    });
-    return { data, durationMs: Date.now() - startedAt, cacheHit: false };
+    return complete(data, false);
   } catch (err) {
+    releaseCapacity();
     await recordDatasetExecutionLog({
       row,
       resolvedParams,
@@ -571,7 +550,7 @@ export async function getDatasetDataExecution(
   const source = requireRow(sourceOrUndefined, '数据集不存在');
   if (currentUserOrNull()) {
     try {
-      await ensureReportResourceAccess('dataset', id, 'viewer');
+      await assertLoadedReportResourceAccess('dataset', source, 'viewer');
     } catch (error) {
       // 仪表盘作用域委托：用户对引用该数据集的仪表盘有 viewer 时名单内放行，执行层复验看板权限（不信任构造方）
       const delegation = runtime?.dashboardAccess;
@@ -587,23 +566,20 @@ export async function getDatasetDataExecution(
   try {
     quotaLease = await reserveReportQueryQuota(identity);
     capacityLease = await acquireReportQueryCapacity(source.datasourceId);
-    const result = await getDatasetDataExecutionCore(source, params, query, runtime);
-    // Quota settlement and audit writes use the application database. Return the data-source slot first.
-    capacityLease.release();
+    // The execution releases the slot before cache and audit writes, which use shared infrastructure.
+    const result = await getDatasetDataExecutionCore(source, params, query, runtime, capacityLease.release);
     const rows = result.data.rows.length;
     const bytes = result.data.bytes ?? estimateRowsBytes(result.data.rows);
     const durationMs = Date.now() - startedAt;
     const costUnits = calculateQueryCost({ durationMs, rows, bytes, cacheHit: result.cacheHit });
-    try {
-      await settleReportQueryQuota(quotaLease, { rows, bytes, costUnits });
-    } catch (settleError) {
-      logger.warn('结算报表查询配额失败', {
-        datasetId: id,
-        err: settleError instanceof Error ? settleError.message : String(settleError),
-      });
-    }
-    try {
-      await persistReportQueryCost({
+    await Promise.all([
+      settleReportQueryQuota(quotaLease, { rows, bytes, costUnits }).catch(settleError => {
+        logger.warn('结算报表查询配额失败', {
+          datasetId: id,
+          err: settleError instanceof Error ? settleError.message : String(settleError),
+        });
+      }),
+      persistReportQueryCost({
         identity,
         datasetId: id,
         datasourceId: source.datasourceId,
@@ -616,24 +592,24 @@ export async function getDatasetDataExecution(
         costUnits,
         cacheHit: result.cacheHit,
         success: true,
-      });
-    } catch (costLogError) {
-      logger.warn('记录报表查询成本失败', {
-        datasetId: id,
-        err: costLogError instanceof Error ? costLogError.message : String(costLogError),
-      });
-    }
-    await recordReportAssetUsage({
-      tenantId: source.tenantId,
-      resourceType: 'dataset',
-      resourceId: id,
-      action: runtime?.scene?.includes('export') ? 'export' : 'query',
-      scene: runtime?.scene ?? 'dataset',
-      durationMs,
-      rowCount: rows,
-      byteSize: bytes,
-      success: true,
-    });
+      }).catch(costLogError => {
+        logger.warn('记录报表查询成本失败', {
+          datasetId: id,
+          err: costLogError instanceof Error ? costLogError.message : String(costLogError),
+        });
+      }),
+      recordReportAssetUsage({
+        tenantId: source.tenantId,
+        resourceType: 'dataset',
+        resourceId: id,
+        action: runtime?.scene?.includes('export') ? 'export' : 'query',
+        scene: runtime?.scene ?? 'dataset',
+        durationMs,
+        rowCount: rows,
+        byteSize: bytes,
+        success: true,
+      }),
+    ]);
     return {
       ...result,
       data: { ...result.data, costUnits, queueDurationMs: capacityLease.queuedMs },

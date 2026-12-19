@@ -184,11 +184,20 @@ export async function ensureReportResourceAccess(
 ) {
   const resource = await resolveReportResource(resourceType, id);
   if (!currentUserOrNull() && options?.allowAnonymous) return resource;
+  await assertLoadedReportResourceAccess(resourceType, resource, requiredRole);
+  return resource;
+}
+
+/** Reuse the ACL fields of a resource already read under reportScopedWhere. */
+export async function assertLoadedReportResourceAccess(
+  resourceType: ReportResourceType,
+  resource: AccessCandidate,
+  requiredRole: ReportAclRole,
+): Promise<void> {
   const role = await resolveEffectiveRole(resourceType, resource);
   if (!role || !reportAclRoleSatisfies(role, requiredRole)) {
     throw new HTTPException(403, { message: '无权访问该报表资源' });
   }
-  return resource;
 }
 
 async function listCandidates(resourceType: ReportResourceType): Promise<AccessCandidate[]> {
