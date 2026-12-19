@@ -120,3 +120,5 @@ npm run test:server:benchmark -- --label feedback --suite domain-identity,domain
 
 先比较范围和正确性，再比较耗时。相同用例集用于判断执行开销；affected 与全量的比较用于说明反馈范围的缩小。
 重复样本报告中位数与范围，并说明缓存和机器负载；基准运行期间不并行执行 lint、build 或其它重型测试。
+
+服务端启动基准使用 `packages/server/scripts/benchmark-performance-startup.mjs`：默认自动选择空闲的 API / worker 端口，也可用 `--port` 指定 API 端口（worker 使用相邻端口），并需要独立的 `zenith_perf_*` 数据库（`--prepare` 执行迁移）。

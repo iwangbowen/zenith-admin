@@ -34,9 +34,9 @@ Server 以 Hono 和 Drizzle 组成模块化单体，通过 `ZENITH_ROLES` 分配
 | `src/cms/` | 站点渲染、主题、静态化与浏览器 islands |
 | `src/lib/` | 契约路由适配、任务中心、缓存、文件存储、通知与基础设施 |
 | `src/domain-manifest.json`、`src/test-utils/` | 测试领域归属、跨域组、应用装配与契约验证 |
-| `scripts/` | 开发编排、部署目录打包、CMS 渲染资产与 PDF 字体构建 |
+| `scripts/` | 开发编排（migrate / seed 指纹检查 / esbuild 预打包 watch）、部署目录打包、CMS 渲染资产与 PDF 字体构建 |
 
-路由注册从 `src/routes/index.ts` 和 `src/routes/domain-loaders.ts` 查起。测试装配和分片见[后端测试](../backend/testing.md)。
+路由注册从 `src/routes/index.ts` 和 `src/routes/domain-loaders.ts` 查起；路由内的异步服务函数通过 `src/lib/lazy-service.ts` 按需加载。开发进程由 `scripts/dev.mjs` 打包到 `.dev/` 后由 node 执行。测试装配和分片见[后端测试](../backend/testing.md)。
 
 ## `packages/web`
 

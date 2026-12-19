@@ -8,7 +8,7 @@
 | --- | --- |
 | `npm run dev` | 启动 Vite 和单个 Server 进程，Server 默认同时承担 `api` 与 `worker` |
 | `npm run dev:split` | 启动 Vite、独立的 API 与 Worker，适合验证任务执行、跨进程 WebSocket 与探针 |
-| `npm run dev:server` | 仅启动 Server，先迁移和 seed，再用 `tsx watch` 启动 |
+| `npm run dev:server` | 仅启动 Server，先迁移并按需 seed，再用 esbuild 预打包并监听源码变化启动 |
 | `npm run dev:web` | 仅启动 Vite，默认端口 `5373` |
 | `npm run dev:studio` | 启动 Mastra Studio，默认端口 `5380`，连接 `3300` 上的 `/api/mastra` |
 | `npm run dev:demo` | 用 Vite Demo 模式启动 Web。 [Demo 演示模式](./demo-mode.md) |
@@ -23,10 +23,10 @@ VS Code 的 `.vscode/launch.json` 提供 `Debug: Server`、`Debug: Full Stack` �
 ```bash
 npm run db:generate   # 根据 Server schema 生成迁移
 npm run db:migrate    # 将 packages/server/drizzle 中的迁移应用到配置的库
-npm run db:seed       # 写入内置管理员、菜单、字典及各业务域种子数据
+npm run db:seed       # 强制写入内置管理员、菜单、字典及各业务域种子数据
 ```
 
-开发进程启动时会执行迁移和 seed，请将 `packages/server/.env` 指向本次开发使用的数据库。迁移结构、扩展依赖与 seed 维护见[数据库与迁移](../backend/database.md)。
+开发进程启动时会执行迁移并按源码指纹检查 seed，请将 `packages/server/.env` 指向本次开发使用的数据库。seed 源码未变化时跳过完整 seed；需要强制重跑使用 `npm run db:seed`。Server 开发运行由 `packages/server/scripts/dev.mjs` 使用 esbuild 预打包到 `packages/server/.dev/`（已忽略）后由 node 执行并监听重建。迁移结构、扩展依赖与 seed 维护见[数据库与迁移](../backend/database.md)。
 
 ## 构建
 

@@ -531,12 +531,25 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
 - **禁止**在 server 模块顶层静态 import 重型 SDK（首次 import 数百 ms 以上、且仅特定功能使用），
   已知清单：`exceljs`、`pdfkit`、`sharp`、`cheerio`、`dockerode`、`mssql`、`mysql2`、
   `@opentelemetry/sdk-node`、`@alicloud/*`、`tencentcloud-sdk-*`、云存储 SDK
-  （`ali-oss` / `@aws-sdk/*` / `cos-nodejs-sdk-v5` / `qiniu` / `@baiducloud/sdk` / `@azure/storage-blob` / `esdk-obs-nodejs`）
+  （`ali-oss` / `@aws-sdk/*` / `cos-nodejs-sdk-v5` / `qiniu` / `@baiducloud/sdk` / `@azure/storage-blob` / `esdk-obs-nodejs`）、
+  `pino-roll`、`undici`、`sanitize-html`、`pinyin-pro`、`ssh2`、`ssh2-sftp-client`、`node-pty`、`svg-captcha`、
+  `file-type`、`@node-saml/node-saml`、`ldapts`、`@hono/otel`、`pg-boss`、`react-dom/server`、`source-map`、
+  `cron-parser`、`uuid`、`@node-rs/bcrypt`（值导入禁止，纯类型 `import type` 允许）
 - **必须**改为首次使用时经 `createRequire` 惰性加载；类型引用一律 `import type`。
   写法见 [backend-patterns.md](./backend-patterns.md)
 - **禁止**在 ESM 模块中使用裸 `require()`；必须 `createRequire(import.meta.url)`
+- 动态加载本地服务模块用动态 `import()`：路由层异步服务函数一律经 `lib/lazy-service.ts` 的
+  `lazyService(() => import(...))` 包装，仅可包装异步函数；同步映射 / 常量 / 对象与类型保持静态 / `import type`。
+  不得用 `lazyService` 包装同步函数，`vi.mock` 依赖的本地服务不得改成 `createRequire`
+- 启动编排不得在入口静态导入角色声明模块：`bootstrap/workers` 延迟到接入面就绪后动态导入；worker 共用的
+  探针 / 事件监听不得为了读取状态带入完整调度或告警服务模块图
+- 开发启动 `scripts/dev.mjs` 使用 esbuild 预打包本地源码与 `@zenith/shared`（`.dev/` 已忽略）；
+  `import.meta.url` 在打包时替换为源文件 URL（`bootstrap/openapi-warmup.ts` 例外，指向构建入口以解析预打包 worker）
+- seed 快速路径由 `scripts/seed-state.mjs` 维护：源码指纹（`packages/server/src` 与 `packages/shared/src` 非测试 `.ts`）
+  记录在 `system_runtime_state` 键 `seed:fingerprint`；`ensure` 命中跳过完整 seed，未命中或首次执行 seed，
+  `npm run db:seed` 走 `force` 强制重跑并更新记录；禁止另建 seed 标记表或手写该键
 - 新引入第三方依赖先评估加载成本（`node -e "console.time('t');require('pkg');console.timeEnd('t')"`）；
-  启动即需要的依赖（`hono`、`drizzle-orm`、`pino`、`pg-boss`、`ioredis`、`zod`）可静态 import
+  启动即需要的依赖（`hono`、`drizzle-orm`、`pino`、`ioredis`、`zod`）可静态 import
 
 ### 异步任务
 

@@ -356,6 +356,21 @@ undici（Node 原生 fetch 的底层）默认 `bodyTimeout = 300s`——**两次
 
 ---
 
+## 路由服务按需加载
+
+路由文件与 OpenAPI 元数据始终由契约静态注册；只被请求处理过程异步调用的服务函数经 `lib/lazy-service.ts` 延迟加载，减少启动阶段的业务服务模块图：
+
+```ts
+import { lazyService } from '../../lib/lazy-service';
+
+const { listXxx, getXxx } = lazyService(() => import('../../services/domain/xxx.service'));
+```
+
+- 仅用于 `export async function` / 异步箭头函数；同步映射、常量、对象导出（如 `defineCrudService` 实例）保留静态导入，类型使用 `import type`。
+- 不得用 `lazyService` 包装同步函数：代理返回 Promise，会改变同步调用语义。
+- 路由 handler 仍只取参、调用服务、返回信封；`mountCrud` 仍接收标准服务对象或其异步函数 bag。
+- 测试通过 `vi.mock('../../services/...')` 替换服务模块时，动态 `import()` 仍会被拦截；路由文件不得改成 `createRequire` 同步加载服务模块。
+
 ## 重型依赖懒加载
 
 禁用清单与判定规则见 [constraints.md → 重型依赖懒加载](./constraints.md#重型依赖懒加载server)。写法：
@@ -364,7 +379,7 @@ undici（Node 原生 fetch 的底层）默认 `bodyTimeout = 300s`——**两次
 import { createRequire } from 'node:module';
 import type ExcelJS from 'exceljs';                    // 类型引用：编译期擦除
 
-// require() 返回 CJS module.exports 原对象，dev(tsx) 与 prod(node dist) 语义一致
+// require() 返回 CJS module.exports 原对象，dev 与 prod 语义一致
 const require = createRequire(import.meta.url);
 const loadExcelJS = () => require('exceljs') as typeof import('exceljs');
 
@@ -381,4 +396,7 @@ export async function exportXxx(): Promise<ArrayBuffer> {
   CJS 可调用对象，需 `as unknown as typeof import('pkg')['default']` 匹配运行时形状
   （参考 `services/cms/cms-image.service.ts`）
 - 参考实现：`lib/file-storage.ts`（7 个云 SDK）、`lib/sms-sender.ts`、`lib/report-external-db.ts`、
-  `lib/telemetry.ts`（async 场景用动态 `import()`）、`services/ops/docker.service.ts`
+  `lib/telemetry.ts`（async 场景用动态 `import()`）、`services/ops/docker.service.ts`、
+  `lib/lazy-html-sanitizer.ts`、`lib/lazy-cron-parser.ts`、`lib/ssh-loader.ts`、`bootstrap/error-alert-listener.ts`
+- 动态导入本地模块（保留 `vi.mock` 拦截）：`await import('../../services/...')`；配置类 CJS 依赖用 `createRequire` 并缓存加载器
+- 开发启动 `scripts/dev.mjs` 通过 esbuild 预打包本地源码并监听重建；`import.meta.url` 在开发打包时替换为源文件 URL（`openapi-warmup` 例外，指向构建目录），新增依赖路径逻辑必须沿用该约定

@@ -47,7 +47,7 @@ REDIS_URL=redis://127.0.0.1:6379
 npm run dev
 ```
 
-Server 先应用数据库迁移、执行 seed，再启动 `api` 和 `worker` 合一的进程。首次完成 seed 后，后台管理可用 `admin` / `123456` 登录。可以用 API 就绪探针确认服务已连接 PostgreSQL 和 Redis。
+Server 先应用数据库迁移、执行 seed（种子源码指纹未变化时跳过完整 seed），再启动 `api` 和 `worker` 合一的进程。首次完成 seed 后，后台管理可用 `admin` / `123456` 登录。需要强制重跑 seed 时执行 `npm run db:seed`。可以用 API 就绪探针确认服务已连接 PostgreSQL 和 Redis。
 
 | 入口 | 本地地址 |
 | --- | --- |

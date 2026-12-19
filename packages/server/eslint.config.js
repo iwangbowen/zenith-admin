@@ -52,6 +52,66 @@ export default tseslint.config(
       ],
     },
   },
+  // 重型依赖懒加载（constraints.md → 重型依赖懒加载）：仅允许类型引用；值引用必须走
+  // createRequire / 动态 import() / lib 懒加载入口，避免进入 server 启动模块图。
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/**/*.typecheck.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'exceljs',
+                'pdfkit',
+                'sharp',
+                'cheerio',
+                'dockerode',
+                'mssql',
+                'mysql2',
+                '@opentelemetry/sdk-node',
+                '@opentelemetry/exporter-trace-otlp-http',
+                '@opentelemetry/instrumentation-undici',
+                '@alicloud/*',
+                'tencentcloud-sdk-*',
+                'ali-oss',
+                '@aws-sdk/*',
+                'cos-nodejs-sdk-v5',
+                'qiniu',
+                '@baiducloud/sdk',
+                '@azure/storage-blob',
+                '@azure/identity',
+                '@azure/arm-storage',
+                'esdk-obs-nodejs',
+                'pino-roll',
+                'undici',
+                'sanitize-html',
+                'pinyin-pro',
+                'ssh2',
+                'ssh2-sftp-client',
+                'node-pty',
+                'svg-captcha',
+                'file-type',
+                '@node-saml/node-saml',
+                'ldapts',
+                '@hono/otel',
+                'pg-boss',
+                'react-dom/server',
+                'source-map',
+                'cron-parser',
+                'uuid',
+                '@node-rs/bcrypt',
+              ],
+              allowTypeImports: true,
+              message: '禁止顶层静态值导入重型依赖：改为 createRequire / 动态 import() / 现有懒加载入口，类型用 import type。见 constraints.md「重型依赖懒加载」。',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // 部分更新 schema 一律由 partialForUpdate()（@zenith/shared/core）派生：Zod 的 .partial()
   // 保留 .default()，字段省略时会填入默认值并经服务层 .set({ ...data }) 写库，覆盖从未提交的字段。
   // 契约层校验见 app.contract.test.ts（PUT / PATCH 请求体属性不得携带 default）。

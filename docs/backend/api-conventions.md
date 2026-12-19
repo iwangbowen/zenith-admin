@@ -243,6 +243,7 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 - `createAppWithDomains()` 装配常规 API、`/api/mastra/*`、指标和文档，最后注册各域的 fallback。
 - CMS 前台 SSR 等兜底路由放在域的 `fallback()` 中，保证晚于全部 API 与文档路由。
 - 增删端点时同步检查领域和完整 App 的 method + path 快照。快照对路径排序去重，调整挂载顺序时按实际请求核对匹配结果。 [后端测试](./testing.md#路由快照)
+- 路由文件只为需要在请求中执行的服务函数使用 `lib/lazy-service.ts` 的 `lazyService(() => import(...))` 延迟加载服务模块；仅可包装异步函数，同步映射 / 常量 / 对象保持静态导入，纯类型使用 `import type`。标准 CRUD 仍走 `mountCrud`，handler 内直接取参数并调用服务。
 
 ## 数据删除与批量操作规范
 
@@ -271,12 +272,12 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 `GET /metrics` 返回 Prometheus 文本格式指标，不属于 OpenAPI 文档；设置 `METRICS_TOKEN` 后要求 `Authorization: Bearer <token>`（api 主端口与 worker 探针端口同口径），未设置时生产启动告警。指标来源包括：
 
 - `@hono/prometheus` HTTP RED 指标；
-- `@prometheus-io/client` 默认进程指标（根 `overrides` 同时把 `@hono/prometheus` 的 `prom-client` peer 依赖重定向到该包）；
+- `prom-client`（npm 别名 `@prometheus-io/client`）默认进程指标，`@hono/prometheus` 与业务指标共用同一注册表；
 - `registerZenithMetrics()` 注册的 Zenith 业务 / 系统指标（CPU、内存、HTTP、WebSocket、DB、Redis 等）。
 
 ## OpenTelemetry Trace
 
-服务端通过 `@hono/otel` 接入 Hono 请求 Trace。`OTEL_ENABLED=true` 时启用；未显式设置 `OTEL_ENABLED` 但配置了 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时也会启用。采集请求 / 响应头包括 `x-request-id`、`user-agent`。
+服务端通过 `@hono/otel` 接入 Hono 请求 Trace。`OTEL_ENABLED=true` 时启用；未显式设置 `OTEL_ENABLED` 但配置了 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时也会启用。`@hono/otel` 与 OTel SDK 在首次启用时加载，未开启时不计入启动模块图。采集请求 / 响应头包括 `x-request-id`、`user-agent`。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |

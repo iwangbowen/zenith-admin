@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ const { values } = parseArgs({ options: {
   output: { type: 'string' },
   revision: { type: 'string' },
   role: { type: 'string', multiple: true },
+  port: { type: 'string' },
   'skip-warmup': { type: 'boolean' },
 } });
 const runs = Number(values.runs);
@@ -26,13 +28,38 @@ if (!Number.isSafeInteger(runs) || runs < 1 || roles.some(role => !['api', 'work
 process.loadEnvFile(join(root, '.env'));
 const databaseUrl = new URL(process.env.DATABASE_URL);
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname)) throw new Error('Use a local PostgreSQL instance');
+
+/** 取一个本机空闲端口；Windows 上硬编码端口可能落在系统保留区间。 */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+async function resolvePorts() {
+  if (values.port !== undefined) {
+    const apiPort = Number(values.port);
+    if (!Number.isSafeInteger(apiPort) || apiPort < 1 || apiPort > 65535) throw new Error('--port must be a valid TCP port');
+    return { apiPort, workerPort: apiPort < 65535 ? apiPort + 1 : apiPort - 1 };
+  }
+  for (;;) {
+    const apiPort = await freePort();
+    const workerPort = await freePort();
+    if (workerPort !== apiPort) return { apiPort, workerPort };
+  }
+}
+const { apiPort, workerPort } = await resolvePorts();
 const adminUrl = new URL('/postgres', databaseUrl);
 databaseUrl.pathname = `/${databaseName}`;
 const artifactRoot = join(tmpdir(), databaseName);
 await mkdir(artifactRoot, { recursive: true });
 const env = { ...process.env, DATABASE_URL: databaseUrl.toString(), NODE_ENV: 'development',
   CMS_STATIC_ROOT: join(artifactRoot, 'cms'), REDIS_KEY_PREFIX: `${databaseName}:`, LOG_DIR: join(artifactRoot, 'logs'),
-  PORT: '43300', WORKER_HEALTH_PORT: '43301' };
+  PORT: String(apiPort), WORKER_HEALTH_PORT: String(workerPort) };
 delete env.NODE_OPTIONS;
 delete env.VSCODE_INSPECTOR_OPTIONS;
 
@@ -68,7 +95,7 @@ async function probe(url) {
 }
 
 async function sample(role) {
-  const base = role === 'worker' ? 'http://127.0.0.1:43301' : 'http://127.0.0.1:43300/api/health';
+  const base = role === 'worker' ? `http://127.0.0.1:${workerPort}` : `http://127.0.0.1:${apiPort}/api/health`;
   if (await probe(`${base}/livez`)) throw new Error('Benchmark port is occupied');
   const started = performance.now();
   const { child, exit } = runSource('src/index.ts', { ZENITH_ROLES: role }, ['ignore', 'pipe', 'pipe']);
@@ -108,4 +135,5 @@ for (const role of roles) {
   results.push({ role, warmup, samples });
 }
 if (values.output) await writeFile(values.output, `${JSON.stringify({ measuredAt: new Date().toISOString(),
-  revision: values.revision, node: process.version, warmupsPerRole: values['skip-warmup'] ? 0 : 1, pollIntervalMs: 40, results }, null, 2)}\n`, 'utf8');
+  revision: values.revision, node: process.version, warmupsPerRole: values['skip-warmup'] ? 0 : 1, pollIntervalMs: 40,
+  ports: { api: apiPort, worker: workerPort }, results }, null, 2)}\n`, 'utf8');

@@ -320,15 +320,19 @@ mock 初始数据应从 `@zenith/shared/seed` 的 `SEED_XXXS` 派生，而非另
 
 ### `npm run dev:server` 冷启动明显变慢
 
-某模块把重型 SDK（exceljs、sharp、cheerio、云厂商 SDK 等）写成了顶层静态 import，
-被计入每次启动的模块图加载。
+开发启动依次执行迁移、seed 指纹检查与 esbuild 本地预打包（`scripts/dev.mjs`），再以 node 启动。
+先看启动日志判断阶段：`[seed] 种子源码未变化，跳过 seed` 为快速路径；未跳过时确认是否改了
+`packages/server/src` 或 `packages/shared/src` 下任意 `.ts`（指纹会变化），需要强制重跑时执行 `npm run db:seed`。
+
+若构建后应用启动仍慢，通常是某模块把重型依赖写成了顶层静态 import，被计入启动模块图。
 
 **定位**：`cd packages/server && npx tsx -e` 计时 `import('./src/app')`，
 或对可疑包运行 `node -e "console.time('t');require('pkg');console.timeEnd('t')"`。
 
-**解决**：改为 `createRequire` 惰性加载 + `import type`。禁用清单见
+**解决**：改为 `createRequire` / 动态 `import()` 惰性加载 + `import type`；路由内异步服务函数用
+`lib/lazy-service.ts` 的 `lazyService`。禁用清单与检查见
 [constraints.md → 重型依赖懒加载](./constraints.md#重型依赖懒加载server)，
-写法模板见 [backend-patterns.md → 重型依赖懒加载](./backend-patterns.md#重型依赖懒加载)。
+写法模板见 [backend-patterns.md → 重型依赖懒加载与路由服务按需加载](./backend-patterns.md#重型依赖懒加载)。
 
 ### 某功能首次调用报 `require is not defined`
 

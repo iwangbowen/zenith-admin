@@ -36,9 +36,13 @@ npm run db:seed
 | --- | --- |
 | `npm run db:generate` | `npm run db:generate -w @zenith/server` → `drizzle-kit generate` |
 | `npm run db:migrate` | `npm run db:migrate -w @zenith/server` → `tsx src/db/migrate.ts` |
-| `npm run db:seed` | `npm run db:seed -w @zenith/server` → `tsx src/db/seed.ts` |
+| `npm run db:seed` | `npm run db:seed -w @zenith/server` → `node scripts/seed-state.mjs force`（执行 `tsx src/db/seed.ts` 并记录指纹） |
 
-迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 执行 `./drizzle`。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、seed 与服务，任一步失败都会阻断后续启动。生产 `npm start` 只启动服务，部署时必须先显式执行 `npm run db:migrate`（源码）或 `npm run start:migrate -w @zenith/server`（编译产物）；初始化内置数据时另行执行 seed。Docker Compose 由一次性 `migrate` 服务执行迁移，api / worker 等待其成功完成后启动，seed 仍需显式执行。具体命令见[部署指南](../guide/deployment.md)与[Docker 部署](../guide/docker.md)。
+迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 执行 `./drizzle`。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、`node scripts/seed-state.mjs ensure` 与服务，任一步失败都会阻断后续启动；服务端进程使用 esbuild 预打包到 `.dev/` 后由 node 运行。
+
+`seed-state.mjs` 以 `packages/server/src` 与 `packages/shared/src` 下非测试 `.ts` 文件的内容指纹作为 seed 版本，成功执行后写入 `system_runtime_state` 的 `seed:fingerprint` 键；`ensure` 命中相同指纹时跳过完整 seed，未命中或首次初始化时执行 seed。`npm run db:seed` 走 `force` 模式，忽略已有指纹强制重跑并更新记录；不要手工改写该键或另建 seed 标记表。
+
+生产 `npm start` 只启动服务，部署时必须先显式执行 `npm run db:migrate`（源码）或 `npm run start:migrate -w @zenith/server`（编译产物）；初始化内置数据时另行执行 seed。Docker Compose 由一次性 `migrate` 服务执行迁移，api / worker 等待其成功完成后启动，seed 仍需显式执行。具体命令见[部署指南](../guide/deployment.md)与[Docker 部署](../guide/docker.md)。
 
 ## 重要约定
 
