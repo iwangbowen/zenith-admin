@@ -200,13 +200,7 @@ function AlarmRecordsTab({ detailId, onOpenDetail, onCloseDetail }: {
         <StatGridSkeleton count={3} style={{ marginBottom: 12 }} />
       ) : (
         <StatGrid style={{ marginBottom: 12 }}>
-          <StatCard
-            title="告警中 · 严重"
-            value={firingCriticalQuery.data?.total ?? 0}
-            accent="var(--semi-color-danger)"
-            onClick={() => applySearch({ ...defaultAlarmSearch, status: 'firing', level: 'critical' })}
-            active={submittedParams.status === 'firing' && submittedParams.level === 'critical'}
-          />
+          <StatCard title="告警中 · 严重" value={firingCriticalQuery.data?.total ?? 0} accent="var(--semi-color-danger)" onClick={() => applySearch({ ...defaultAlarmSearch, status: 'firing', level: 'critical' })} active={submittedParams.status === 'firing' && submittedParams.level === 'critical'} />
           <StatCard
             title="告警中 · 警告"
             value={firingWarningQuery.data?.total ?? 0}

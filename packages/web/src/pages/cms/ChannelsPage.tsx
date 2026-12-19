@@ -605,12 +605,8 @@ export default function ChannelsPage() {
           <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>
             请先选择站点
           </Typography.Text>
-        ) : treeQuery.isLoading ? (
-          <PageLoading inline />
-        ) : channelTreeData.length === 0 ? (
-          <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>
-            暂无栏目，点击右上角「+」创建
-          </Typography.Text>
+        ) : treeQuery.isLoading ? <PageLoading inline /> : channelTreeData.length === 0 ? (
+          <Typography.Text type="tertiary" style={{ display: 'block', padding: '24px 8px', textAlign: 'center' }}>暂无栏目，点击右上角「+」创建</Typography.Text>
         ) : (
           <Tree
             treeData={channelTreeData}

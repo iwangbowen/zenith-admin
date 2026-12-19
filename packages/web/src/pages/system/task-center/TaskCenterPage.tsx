@@ -640,19 +640,11 @@ export default function TaskCenterPage() {
               刷新
             </Button>
           </SearchToolbar>
-          {statsQuery.isLoading ? (
-            <PageLoading inline />
-          ) : !stats && statsQuery.isError ? (
-            <Empty description="任务统计加载失败" />
-          ) : (
-            <TaskStatsTab stats={stats} />
-          )}
+          {statsQuery.isLoading ? <PageLoading inline /> : !stats && statsQuery.isError ? <Empty description="任务统计加载失败" /> : <TaskStatsTab stats={stats} />}
         </TabPane>
       </Tabs>
 
-      <SideSheet
-        title={detailTask ? `任务详情 #${detailTask.id}` : '任务详情'}
-        visible={!!detailTask}
+      <SideSheet title={detailTask ? `任务详情 #${detailTask.id}` : '任务详情'} visible={!!detailTask}
         onCancel={() => setDetailTask(null)}
         width={720}
       >

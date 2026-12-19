@@ -284,8 +284,7 @@ export default function MpMenuPage() {
 
           {/* ── 手机预览（无边框风格，适配主题） ── */}
           <div style={{
-            width: 280,
-            flexShrink: 0,
+            width: 280, flexShrink: 0,
             borderRadius: 20,
             overflow: 'hidden',
             border: '1px solid var(--semi-color-border)',

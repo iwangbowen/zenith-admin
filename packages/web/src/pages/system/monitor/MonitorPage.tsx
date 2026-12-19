@@ -59,8 +59,7 @@ export default function MonitorPage() {
     initialHistoryRefreshInterval: prefsRef.current.historyRefreshInterval,
   });
   const {
-    data, series, wsMetrics, history, historyInitialLoading, loading,
-    realtimeInterval, historyInterval, refreshInterval, setRefreshInterval,
+    data, series, wsMetrics, history, historyInitialLoading, loading, realtimeInterval, historyInterval, refreshInterval, setRefreshInterval,
     refresh, refreshOptions, updatedAt, latestHistoryPeriod, isHistory,
     sseEnabled, sseStatus, errorMessage,
   } = controller;

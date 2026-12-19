@@ -444,15 +444,7 @@ export default function AnalyticsDataPage() {
 
   const renderSettings = () => {
     if (settingsQuery.isLoading) return <PageLoading inline />;
-    if (!settings) {
-      return (
-        <Card>
-          {settingsQuery.isError ? (
-            <Empty title="采集设置加载失败"><Button onClick={() => void settingsQuery.refetch()}>重试</Button></Empty>
-          ) : <Typography.Text type="tertiary">暂无设置</Typography.Text>}
-        </Card>
-      );
-    }
+    if (!settings) return <Card>{settingsQuery.isError ? <Empty title="采集设置加载失败"><Button onClick={() => void settingsQuery.refetch()}>重试</Button></Empty> : <Typography.Text type="tertiary">暂无设置</Typography.Text>}</Card>;
 
     return (
       <Card>

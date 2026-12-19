@@ -408,13 +408,7 @@ export default function ChatBiPage() {
   } else if (detailQuery.isLoading) {
     detailContent = <PageLoading inline />;
   } else if (detailQuery.isError) {
-    detailContent = (
-      <Banner
-        type="danger"
-        closeIcon={null}
-        description={chatbiRequestErrorMessage(detailQuery.error)}
-      />
-    );
+    detailContent = <Banner type="danger" closeIcon={null} description={chatbiRequestErrorMessage(detailQuery.error)} />;
   } else {
     detailContent = (
       <>

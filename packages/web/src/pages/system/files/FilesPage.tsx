@@ -464,32 +464,9 @@ export default function FilesPage() {
 
   return (
     <div className="page-container page-tabs-page page-container--stretch">
-      <Tabs
-        collapsible="auto"
-        type="line"
-        activeKey={activeTab}
-        onChange={(k) => setActiveTab(k as typeof activeTab)}
-        className="tabs-fill-height"
-        style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
-        contentStyle={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-      >
+      <Tabs collapsible="auto" type="line" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)} className="tabs-fill-height" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }} contentStyle={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <TabPane tab="文件列表" itemKey="list" style={{ height: '100%' }}>
-      <FilePreviewSplit
-        mode={previewWorkspace.mode}
-        previewTabs={previewWorkspace.previewTabs}
-        activePreviewKey={previewWorkspace.activePreviewKey}
-        onActivatePreview={previewWorkspace.activatePreview}
-        onClosePreviewTab={previewWorkspace.closePreviewTab}
-        onPreviewTabAction={previewWorkspace.closePreviewTabAction}
-        onCloseAllPreviews={previewWorkspace.closeAllPreviews}
-        onReorderPreviews={previewWorkspace.reorderPreviews}
-        persistKey="files-preview"
-        defaultSize={520}
-        minSize={420}
-        maxSize={960}
-        detailScroll="auto"
-        detailStyle={{ paddingBottom: 4 }}
-      >
+      <FilePreviewSplit mode={previewWorkspace.mode} previewTabs={previewWorkspace.previewTabs} activePreviewKey={previewWorkspace.activePreviewKey} onActivatePreview={previewWorkspace.activatePreview} onClosePreviewTab={previewWorkspace.closePreviewTab} onPreviewTabAction={previewWorkspace.closePreviewTabAction} onCloseAllPreviews={previewWorkspace.closeAllPreviews} onReorderPreviews={previewWorkspace.reorderPreviews} persistKey="files-preview" defaultSize={520} minSize={420} maxSize={960} detailScroll="auto" detailStyle={{ paddingBottom: 4 }}>
       <ListSearchToolbar
         keyword={(
           <KeywordInput

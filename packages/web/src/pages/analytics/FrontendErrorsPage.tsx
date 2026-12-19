@@ -779,11 +779,7 @@ export default function FrontendErrorsPage() {
 
         <TabPane tab="错误事件" itemKey="events">
           {eventCorrelationId && (
-            <Banner
-              fullMode={false}
-              type="info"
-              bordered
-              closeIcon={null}
+            <Banner fullMode={false} type="info" bordered closeIcon={null}
               description={<Space spacing={8}><span>正在按业务关联 ID <Text code>{eventCorrelationId}</Text> 定位事件</span><Button size="small" theme="borderless" onClick={() => { setEventCorrelationId(undefined); setEventPage(1); }}>清除</Button></Space>}
             />
           )}

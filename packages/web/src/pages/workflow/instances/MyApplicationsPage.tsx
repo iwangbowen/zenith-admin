@@ -663,21 +663,18 @@ export default function MyApplicationsPage() {
     : '发起申请';
 
   const applySheetFooter = editingDraft ? (
-    <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-      <Button onClick={closeApply}>取消</Button>
+    <Space style={{ width: '100%', justifyContent: 'flex-end' }}><Button onClick={closeApply}>取消</Button>
       <Button loading={savingDraft} disabled={submitting} onClick={() => void handleUpdateDraft()}>保存</Button>
       <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSaveAndSubmitDraft()}>保存并提交</Button>
     </Space>
   ) : (
-    <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-      <Button onClick={closeApply}>取消</Button>
+    <Space style={{ width: '100%', justifyContent: 'flex-end' }}><Button onClick={closeApply}>取消</Button>
       <Button loading={savingDraft} disabled={submitting} onClick={() => void handleSaveDraft()}>保存草稿</Button>
       <Button type="primary" loading={submitting} disabled={savingDraft} onClick={() => void handleSubmitApply()}>提交</Button>
     </Space>
   );
 
   if (listQuery.isLoading) return <PageLoading inline />;
-
   return (
     <div className="page-container">
       <SavedViewsBar

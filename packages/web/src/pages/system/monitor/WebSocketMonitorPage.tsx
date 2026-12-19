@@ -90,10 +90,7 @@ function MonitorFallback({ query }: Readonly<{ query: ReturnType<typeof useMonit
   if (query.isError) {
     return (
       <div className="ws-monitor-empty">
-        <Empty
-          title="WebSocket 监控数据加载失败"
-          description={query.error instanceof Error ? query.error.message : '请稍后重试'}
-        >
+        <Empty title="WebSocket 监控数据加载失败" description={query.error instanceof Error ? query.error.message : '请稍后重试'}>
           <Button icon={<RefreshCw size={14} />} loading={query.isFetching} onClick={() => void query.refetch()}>重试</Button>
         </Empty>
       </div>

@@ -601,11 +601,7 @@ function JobTypePanel({ jobType, summary, summaryLoading = false, onMutated, clu
 
   return (
     <>
-      {summaryLoading ? (
-        <div style={{ marginBottom: 12 }}>
-          <Skeleton active loading placeholder={<Skeleton.Title style={{ width: 360, height: 28, marginBottom: 0 }} />}>{null}</Skeleton>
-        </div>
-      ) : (
+      {summaryLoading ? <div style={{ marginBottom: 12 }}><Skeleton active loading placeholder={<Skeleton.Title style={{ width: 360, height: 28, marginBottom: 0 }} />}>{null}</Skeleton></div> : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           <Tag size="large" color={jobType ? JOB_TYPE_META[jobType].color : 'grey'}>{jobType ? JOB_TYPE_META[jobType].text : '全部类型'}</Tag>
           <Tag size="large" color="grey">总数 {summary.total}</Tag>
@@ -978,17 +974,7 @@ export default function WorkflowJobsView({ initialStatus }: Readonly<{ initialSt
               tab={(
                 <Space spacing={6}>
                   {JOB_TYPE_META[t].text}
-                  {summaryQuery.isLoading ? (
-                    <Skeleton active loading placeholder={<Skeleton.Title style={{ width: 18, height: 14, marginBottom: 0 }} />}>{null}</Skeleton>
-                  ) : (
-                    <Tag
-                      size="small"
-                      color={problem > 0 ? 'red' : 'grey'}
-                      style={{ minWidth: 18, textAlign: 'center', padding: '0 6px', borderRadius: 'var(--semi-border-radius-large)' }}
-                    >
-                      {item.total}
-                    </Tag>
-                  )}
+                  {summaryQuery.isLoading ? <Skeleton active loading placeholder={<Skeleton.Title style={{ width: 18, height: 14, marginBottom: 0 }} />}>{null}</Skeleton> : <Tag size="small" color={problem > 0 ? 'red' : 'grey'} style={{ minWidth: 18, textAlign: 'center', padding: '0 6px', borderRadius: 'var(--semi-border-radius-large)' }}>{item.total}</Tag>}
                 </Space>
               )}
             >

@@ -342,9 +342,7 @@ export default function PaymentOrdersPage() {
     <div className="page-container page-tabs-page">
       <Tabs collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as 'list' | 'stats')} type="line" lazyRender keepDOM={false}>
         <TabPane tab="支付订单" itemKey="list">
-          {statsQuery.isLoading ? (
-            <StatGridSkeleton count={5} minItemWidth={150} style={{ marginBottom: 12 }} />
-          ) : stats && (
+          {statsQuery.isLoading ? <StatGridSkeleton count={5} minItemWidth={150} style={{ marginBottom: 12 }} /> : stats && (
             <StatGrid minItemWidth={150} style={{ marginBottom: 12 }}>
               <StatCard title="累计成功金额" value={yuan(stats.totalAmount)} />
               <StatCard title="今日成功金额" value={yuan(stats.todayAmount)} />

@@ -183,13 +183,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
     () => (browseData?.files ?? []).map((entry) => entry.file).filter((file): file is ManagedFile => file !== null),
     [browseData],
   );
-  const registeredEntryByFileId = useMemo(() => {
-    const map = new Map<string, StorageBrowseFile>();
-    for (const entry of browseData?.files ?? []) {
-      if (entry.file) map.set(entry.file.id, entry);
-    }
-    return map;
-  }, [browseData]);
+  const registeredEntryByFileId = useMemo(() => { const map = new Map<string, StorageBrowseFile>(); for (const entry of browseData?.files ?? []) { if (entry.file) map.set(entry.file.id, entry); } return map; }, [browseData]);
   const unregisteredFiles = useMemo(
     () => (browseData?.files ?? []).filter((entry) => !entry.registered),
     [browseData],
@@ -325,21 +319,9 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
     }
   };
 
-  /**
-   * 已收录文件若为受控文件，通用内容接口会按「文件不存在」处理；
-   * 存储浏览器具备存储配置浏览权限，统一改走存储对象代理预览/下载。
-   */
-  const openEntryPreview = (entry: StorageBrowseFile) => (
-    entry.file && entry.file.visibility !== 'restricted'
-      ? preview.handlePreview(entry.file)
-      : openObject(entry)
-  );
-
-  const openEntryDownload = (entry: StorageBrowseFile) => (
-    entry.file && entry.file.visibility !== 'restricted'
-      ? preview.handleDownload(entry.file)
-      : openObject(entry, 'download')
-  );
+  // 已收录的受控文件不能经通用内容接口读取，统一改走存储对象代理预览/下载
+  const openEntryPreview = (entry: StorageBrowseFile) => (entry.file && entry.file.visibility !== 'restricted' ? preview.handlePreview(entry.file) : openObject(entry));
+  const openEntryDownload = (entry: StorageBrowseFile) => (entry.file && entry.file.visibility !== 'restricted' ? preview.handleDownload(entry.file) : openObject(entry, 'download'));
 
   const openRegister = (targets: StorageBrowseFile[]) => {
     setRegisterVisibility('public');
@@ -614,21 +596,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
                       {registeredFiles.map((file) => {
                         const entry = registeredEntryByFileId.get(file.id);
                         return (
-                          <FileGridCard
-                            key={file.id}
-                            file={file}
-                            selected={false}
-                            canSelect={false}
-                            onSelect={() => {}}
-                            onPreview={() => { if (entry) void openEntryPreview(entry); else void preview.handlePreview(file); }}
-                            onDownload={() => { if (entry) void openEntryDownload(entry); else void preview.handleDownload(file); }}
-                            onDelete={handleDelete}
-                            onDetail={handleOpenDetail}
-                            onCopyUrl={handleCopyUrl}
-                            canDelete={hasPermission('system:file:delete')}
-                            previewLoading={preview.previewLoadingId === file.id
-                              || (!!entry && preview.previewLoadingId === `storage:${entry.key}`)}
-                          />
+                          <FileGridCard key={file.id} file={file} selected={false} canSelect={false} onSelect={() => {}} onPreview={() => { if (entry) void openEntryPreview(entry); else void preview.handlePreview(file); }} onDownload={() => { if (entry) void openEntryDownload(entry); else void preview.handleDownload(file); }} onDelete={handleDelete} onDetail={handleOpenDetail} onCopyUrl={handleCopyUrl} canDelete={hasPermission('system:file:delete')} previewLoading={preview.previewLoadingId === file.id || (!!entry && preview.previewLoadingId === `storage:${entry.key}`)} />
                         );
                       })}
                     </div>

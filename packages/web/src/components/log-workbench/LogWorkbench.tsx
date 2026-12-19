@@ -62,8 +62,7 @@ export interface LogWorkbenchProps {
   /** 允许实时追踪（压缩归档 / 无权限时传 false） */
   canTail?: boolean;
   /** 打开时自动实时追踪；旧的文件 / 路径查看页面默认保持静态读取 */
-  autoTail?: boolean;
-  initialLoadingFallback?: ReactNode;
+  autoTail?: boolean; initialLoadingFallback?: ReactNode;
   /** 初始级别过滤（深链 `?level=`），仅挂载时读取 */
   initialLevel?: LogLevel;
   /** 初始搜索关键词（深链 `?keyword=`），仅挂载时读取 */

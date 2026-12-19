@@ -444,13 +444,11 @@ export default function WorkflowFormInlineEditor({
     );
   }, [fields, settings, previewMode, previewState]);
 
-  if (embedded ? detailQuery.isFetching : detailQuery.isLoading) {
-    return (
+  if (embedded ? detailQuery.isFetching : detailQuery.isLoading) return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 240 }}>
         {embedded ? <Spin size="large" /> : <PageLoading inline />}
       </div>
-    );
-  }
+  );
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>

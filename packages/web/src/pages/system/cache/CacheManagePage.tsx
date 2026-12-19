@@ -468,18 +468,12 @@ export default function CacheManagePage() {
         />
         <StatCard title="客户端连接" value={String(overview.connectedClients)} />
         <StatCard title="运行时长" value={formatUptime(overview.uptimeSeconds)} />
-        <StatCard
-          title="内存碎片率"
-          value={overview.memFragmentationRatio ? overview.memFragmentationRatio.toFixed(2) : EMPTY_PLACEHOLDER}
-          accent={overview.memFragmentationRatio > 1.5 ? 'var(--semi-color-warning)' : undefined}
-        />
+        <StatCard title="内存碎片率" value={overview.memFragmentationRatio ? overview.memFragmentationRatio.toFixed(2) : EMPTY_PLACEHOLDER} accent={overview.memFragmentationRatio > 1.5 ? 'var(--semi-color-warning)' : undefined} />
       </StatGrid>
     </div>
-  ) : overviewQuery.isLoading ? (
-    <div style={{ flexShrink: 0 }}><PageLoading inline /></div>
-  ) : overviewQuery.isError ? (
-    <Empty description="Redis 概览加载失败" style={{ flexShrink: 0, padding: 12 }} />
-  ) : null;
+  ) : overviewQuery.isLoading ? <div style={{ flexShrink: 0 }}><PageLoading inline /></div>
+  : overviewQuery.isError ? <Empty description="Redis 概览加载失败" style={{ flexShrink: 0, padding: 12 }} />
+  : null;
 
   const cacheMaster = (
     <>
