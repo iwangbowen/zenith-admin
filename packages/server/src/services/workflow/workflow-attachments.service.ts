@@ -33,7 +33,12 @@ function sourceValues(source: Source) {
 export async function uploadWorkflowAttachment(file: unknown, instanceId?: number) {
   const user = currentUser();
   const tenantId = instanceId === undefined ? getCreateTenantId(user) : (await workflowAttachmentReadScope(instanceId)).instance.tenantId;
-  const uploaded = await uploadManagedFileFromBody(file, { visibility: 'restricted', tenantId });
+  const uploaded = await uploadManagedFileFromBody(file, {
+    visibility: 'restricted',
+    tenantId,
+    sourceModule: 'workflow',
+    sourceRef: instanceId === undefined ? null : String(instanceId),
+  });
   await db.insert(workflowAttachmentUploads).values({ fileId: uploaded.id, userId: user.userId, tenantId });
   return { ...uploaded, directUrl: null, url: workflowAttachmentContract.uploadContent.fullPath.replace('{fileId}', uploaded.id) };
 }

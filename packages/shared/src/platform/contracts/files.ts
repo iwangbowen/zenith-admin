@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { dateRangeQuery, keywordQuery, paginated, paginationQuery, queryBool, queryEnum, requiredIdQuery } from '../../core/api-schemas';
+import { dateRangeQuery, idQuery, keywordQuery, paginated, paginationQuery, queryBool, queryEnum, requiredIdQuery } from '../../core/api-schemas';
 import { defineContract, fileField, multipart, op } from '../../core/contract';
 import {
   FILE_ACCESS_PURPOSES,
@@ -10,6 +10,7 @@ import {
   FILE_UPLOAD_MODES,
   FILE_URL_RESULT_STRATEGIES,
   FILE_VISIBILITIES,
+  FILE_VISIBILITY_OPTIONS,
   STORAGE_BROWSE_MODES,
   UPLOAD_SESSION_STATUSES,
 } from '../constants';
@@ -37,6 +38,16 @@ export const managedFileSchema = z.object({
 }).meta({ id: 'ManagedFile' });
 
 export type ManagedFile = z.infer<typeof managedFileSchema>;
+
+/** 文件审计视图：在托管文件基础上补充归属租户与业务来源 */
+export const managedFileAuditSchema = managedFileSchema.extend({
+  tenantId: z.int().nullable().meta({ description: '所属租户；null 表示平台级' }),
+  tenantName: z.string().nullable().meta({ description: '所属租户名称；平台级为 null' }),
+  sourceModule: z.string().nullable().meta({ description: '来源业务模块' }),
+  sourceRef: z.string().nullable().meta({ description: '来源业务对象标识' }),
+}).meta({ id: 'ManagedFileAudit' });
+
+export type ManagedFileAudit = z.infer<typeof managedFileAuditSchema>;
 
 /** access-url 接口返回的文件访问地址（presigned 每次返回新鲜签名，禁止长期缓存） */
 export const fileAccessUrlSchema = z.object({
@@ -160,6 +171,12 @@ export const fileListQuery = paginationQuery.extend({
   ...dateRangeQuery('上传时间'),
   sortBy: z.enum(['size', 'createdAt', 'name']).optional().meta({ description: '排序字段，默认按上传时间' }),
   sortOrder: z.enum(['asc', 'desc']).optional().meta({ description: '排序方向，默认降序' }),
+});
+
+/** 审计列表查询：在普通文件筛选基础上追加读取范围和所属租户 */
+export const fileAuditListQuery = fileListQuery.extend({
+  visibility: queryEnum(FILE_VISIBILITIES, { description: '读取范围；空 = 全部', options: FILE_VISIBILITY_OPTIONS }),
+  tenantId: idQuery('所属租户'),
 });
 
 export const fileAccessUrlQuery = z.object({
@@ -358,3 +375,14 @@ export const fileContract = defineContract('/api/files', {
   removeBatch: op.delete('/batch', { access: { permission: 'system:file:delete' }, audit: { description: '批量删除文件', recordBody: false }, body: fileIdsBody, summary: '批量删除文件' }),
   remove: op.delete('/{id}', { access: { permission: 'system:file:delete' }, audit: { description: '删除文件', recordBody: false }, params: fileIdParam, summary: '删除文件' }),
 }, { auditModule: '文件管理', tags: ['Files'] });
+
+/**
+ * 受控文件审计接口：统一文件列表在具备 system:file:audit 时改走本契约。
+ * 租户范围在服务层按当前账号视角过滤；通用 content 接口对 restricted 文件保持 404。
+ */
+export const fileAuditContract = defineContract('/api/file-audit', {
+  list: op.get('/files', { access: { permission: 'system:file:audit' }, query: fileAuditListQuery, response: paginated(managedFileAuditSchema), summary: '受控文件审计列表' }),
+  detail: op.get('/files/{id}', { access: { permission: 'system:file:audit' }, params: fileIdParam, response: managedFileAuditSchema, summary: '受控文件审计详情' }),
+  content: op.get('/files/{id}/content', { access: { permission: 'system:file:audit' }, params: fileIdParam, query: z.object({ download: queryBool('是否作为附件下载') }), kind: 'file', summary: '读取受控文件审计内容' }),
+  batchDownload: op.post('/files/batch-download', { access: { permission: 'system:file:audit' }, body: batchDownloadBody, kind: 'file', summary: '批量下载受控文件审计内容' }),
+}, { auditModule: '文件审计', tags: ['Files'] });

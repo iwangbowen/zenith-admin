@@ -140,6 +140,17 @@
   background: color-mix(in srgb, var(--semi-color-bg-0) 65%, transparent);
 }
 
+.file-grid-card__restricted-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-bg-0);
+  color: var(--semi-color-warning);
+  box-shadow: var(--semi-shadow-elevated);
+}
+
 .file-grid-card__checkbox {
   position: absolute;
   top: 4px;

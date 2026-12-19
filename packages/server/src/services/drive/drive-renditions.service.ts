@@ -137,6 +137,7 @@ export async function processDriveRendition(job: RenditionJob): Promise<void> {
       const file = await saveGeneratedManagedFile({
         buffer, filename: `thumb-${node.id}-v${job.version}.webp`, mimeType: 'image/webp',
         tenantId: node.tenantId, createdBy: actorId, visibility: 'restricted',
+        sourceModule: 'drive', sourceRef: String(node.id),
       });
       fileId = file.id;
     } else {

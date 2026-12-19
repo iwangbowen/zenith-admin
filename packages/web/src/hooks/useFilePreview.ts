@@ -159,10 +159,10 @@ export function useFilePreview(getImageFiles: () => PreviewableFile[]) {
     }
   };
 
-  const handleDownload = async (file: PreviewableFile) => {
+  const handleDownload = async (file: PreviewableFile, options?: { url?: string }) => {
     setDownloadLoadingId(file.id);
     try {
-      const blob = await fetchManagedFileBlob(file.url);
+      const blob = await fetchManagedFileBlob(options?.url ?? file.url);
       const objectUrl = globalThis.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;

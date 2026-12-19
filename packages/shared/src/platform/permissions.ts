@@ -37,6 +37,7 @@ export const PLATFORM_PERMISSIONS = definePermissions({
   'system:file:config:default': { label: '设为默认', menu: 'SystemFileConfigs' },
   'system:file:upload': { label: '上传文件', menu: 'SystemFileList' },
   'system:file:delete': { label: '删除文件', menu: 'SystemFileList' },
+  'system:file:audit': { label: '审计受控文件', menu: 'SystemFileList', selfRequestable: false, riskLevel: 'high' },
   'system:monitor:view': { label: '查询', menu: 'SystemMonitor' },
   'system:sql-monitor:list': { label: '查询 SQL 监控', menu: 'SystemSqlMonitor' },
   'system:sql-monitor:terminate': { label: '取消 / 终止会话', menu: 'SystemSqlMonitor' },

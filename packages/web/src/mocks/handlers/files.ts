@@ -1,7 +1,7 @@
 import { sortMockRows } from '../utils/resource';
-import type { AzureContainerAccessLevel, FileBucketAccessInfo, FileStorageConfig, FolderEntry, ManagedFile, StorageBrowseResult, UpdateFileBucketAccess } from '@zenith/shared/platform';
+import type { AzureContainerAccessLevel, FileBucketAccessInfo, FileStorageConfig, FolderEntry, ManagedFile, ManagedFileAudit, StorageBrowseResult, UpdateFileBucketAccess } from '@zenith/shared/platform';
 import { fillPath } from '@zenith/shared/core';
-import { FILE_BUCKET_ACCESS_SUPPORT, fileContract, fileStorageConfigContract, getFileBucketAccessChangeError, parseUploadCorsTarget } from '@zenith/shared/platform';
+import { FILE_BUCKET_ACCESS_SUPPORT, fileAuditContract, fileContract, fileStorageConfigContract, getFileBucketAccessChangeError, parseUploadCorsTarget } from '@zenith/shared/platform';
 import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, notFound, nextIdFrom } from '@/mocks/utils/handlers';
@@ -120,6 +120,10 @@ const seedManagedFiles: Omit<ManagedFile, 'url'>[] = [
 ];
 
 export const mockManagedFiles: ManagedFile[] = seedManagedFiles.map((f) => ({ ...f, url: contentUrlOf(f.id) }));
+
+function auditFileOf(file: ManagedFile): ManagedFileAudit {
+  return { ...file, tenantId: null, tenantName: null, sourceModule: null, sourceRef: null };
+}
 
 /** 把浏览器 File 登记为托管文件（demo 模式的 url 用占位图站，仅供渲染） */
 async function registerUploadedFile(file: File): Promise<ManagedFile> {
@@ -283,6 +287,35 @@ export const filesHandlers = [
     });
     return ok(paginate(rows));
   }),
+
+  mock(fileAuditContract.list, ({ query, ok, paginate }) => {
+    const { keyword, provider, fileType, visibility, startTime, endTime, sortBy, sortOrder } = query;
+    const rows = mockManagedFiles.filter((file) => {
+      const mime = file.mimeType ?? '';
+      const matchesType = !fileType || (fileType === 'document'
+        ? /^(text\/|application\/pdf)|msword|wordprocessingml|spreadsheetml|presentationml|powerpoint|excel/.test(mime)
+        : mime.startsWith(`${fileType}/`));
+      return matchesFilter(file.visibility, visibility)
+        && matchesType
+        && matchesFilter(file.provider, provider)
+        && withinDateRange(file.createdAt, startTime, endTime)
+        && includesKeyword(keyword, file.originalName, file.objectKey, file.storageName, { caseInsensitive: true });
+    });
+    const direction = sortOrder === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      const cmp = sortBy === 'size' ? a.size - b.size : sortBy === 'name' ? a.originalName.localeCompare(b.originalName) : a.createdAt.localeCompare(b.createdAt);
+      return cmp * direction || b.id.localeCompare(a.id);
+    });
+    return ok(paginate(rows.map(auditFileOf)));
+  }),
+  mock(fileAuditContract.detail, ({ params, ok }) => ok(auditFileOf(requireItem(mockManagedFiles, params.id, '文件不存在')))),
+  mock(fileAuditContract.content, ({ params }) => {
+    const file = requireItem(mockManagedFiles, params.id, '文件不存在');
+    return new Response(file.directUrl ?? '', { headers: { 'Content-Type': file.mimeType ?? 'text/plain', 'Cache-Control': 'private, no-store' } });
+  }),
+  mock(fileAuditContract.batchDownload, () => new Response(new Uint8Array(), {
+    headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="files.zip"' },
+  })),
 
   // 按存储配置浏览文件目录（必须放在 detail 之前）
   mock(fileContract.browse, ({ query, ok }) => ok(buildBrowseResult(query.storageConfigId, query.path ?? ''))),

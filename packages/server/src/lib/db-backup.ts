@@ -25,7 +25,7 @@ async function getDefaultStorageConfig() {
 }
 
 /** 上传备份文件到默认存储并登记 managed_files，返回 fileId（无默认存储时返回 null） */
-async function uploadBackupToStorage(filePath: string, filename: string, mimeType: string): Promise<string | null> {
+async function uploadBackupToStorage(filePath: string, filename: string, mimeType: string, backupId: number): Promise<string | null> {
   const storageCfg = await getDefaultStorageConfig();
   if (!storageCfg) return null;
   const fileBuffer = await fs.readFile(filePath);
@@ -49,6 +49,8 @@ async function uploadBackupToStorage(filePath: string, filename: string, mimeTyp
       // gcState 显式 live：文件行还在、记录也在，GC 不得回收（回收只针对 orphan / deleting）。
       visibility: 'restricted',
       gcState: 'live',
+      sourceModule: 'db-backup',
+      sourceRef: String(backupId),
     })
     .returning();
   return managedFile.id;
@@ -69,7 +71,7 @@ export async function runBackupJob(
     await ensureBackupDir();
     const { filename, filePath, mimeType } = await produce();
     const stat = await fs.stat(filePath);
-    const fileId = await uploadBackupToStorage(filePath, filename, mimeType);
+    const fileId = await uploadBackupToStorage(filePath, filename, mimeType, backupId);
 
     const completedAt = new Date();
     const [completed] = await db

@@ -1,7 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { OutputOf, QueryOf } from '@zenith/shared/core';
-import { fileContract, UPLOAD_CHUNK_MIN_BYTES, type FileAccessPurpose, type FileAccessUrl } from '@zenith/shared/platform';
+import { fileAuditContract, fileContract, UPLOAD_CHUNK_MIN_BYTES, type FileAccessPurpose, type FileAccessUrl, type ManagedFileAudit } from '@zenith/shared/platform';
 import { api, contractKey, createResourceQueries, urlOf, useApiQuery } from '@/lib/contract-query';
 import { unwrap } from '@/lib/query';
 import { request } from '@/utils/request';
@@ -10,6 +10,7 @@ import { formDataWithFile, uploadManagedFileAuto } from '@/utils/managed-file-up
 import { useMySettings } from './settings-projections';
 
 export type FileListParams = QueryOf<typeof fileContract.list>;
+export type FileAuditListParams = QueryOf<typeof fileAuditContract.list>;
 
 /**
  * 分片上传阈值（字节）：来自运行时设置 files.chunkThresholdMb，超过即走分片 + 断点续传。
@@ -28,14 +29,26 @@ export const {
   useDelete: useDeleteFiles,
 } = createResourceQueries(fileContract, {
   // 统计面板与目录浏览都按文件表汇总，删除后一并失效
-  onDeleted: (qc) => {
+  onDeleted: (qc, ids) => {
     void qc.invalidateQueries({ queryKey: contractKey(fileContract.stats) });
     void qc.invalidateQueries({ queryKey: contractKey(fileContract.browse) });
+    void qc.invalidateQueries({ queryKey: contractKey(fileAuditContract.list) });
+    for (const id of ids) qc.removeQueries({ queryKey: contractKey(fileAuditContract.detail, { params: { id } }) });
   },
 });
 
 export function useFileStats() {
   return useApiQuery(fileContract.stats);
+}
+
+/** 统一文件列表的受控审计数据源：按当前账号权限与租户视角返回 public + restricted */
+export function useFileAuditList(query: FileAuditListParams, enabled = true) {
+  return useApiQuery(fileAuditContract.list, { query }, { enabled, placeholderData: keepPreviousData });
+}
+
+/** 受控文件审计详情 */
+export function useFileAuditDetail(id: string | undefined, enabled = true) {
+  return useApiQuery<typeof fileAuditContract.detail, ManagedFileAudit>(fileAuditContract.detail, { params: { id: id ?? '' } }, { enabled: enabled && !!id });
 }
 
 /**
@@ -92,6 +105,7 @@ export function invalidateAfterFilesAdded(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: fileKeys.lists });
   void qc.invalidateQueries({ queryKey: contractKey(fileContract.stats) });
   void qc.invalidateQueries({ queryKey: contractKey(fileContract.browse) });
+  void qc.invalidateQueries({ queryKey: contractKey(fileAuditContract.list) });
 }
 
 interface DirectUploadVariables {

@@ -35,7 +35,12 @@ export function assertRestrictedStorageSafe(config: FileStorageConfigRow) {
   }
 }
 
-export interface ManagedFileUploadOptions {
+export interface ManagedFileUploadSource {
+  sourceModule?: string | null;
+  sourceRef?: string | null;
+}
+
+export interface ManagedFileUploadOptions extends ManagedFileUploadSource {
   visibility?: FileVisibility;
   contentHash?: string | null;
   /**
@@ -297,6 +302,8 @@ export async function uploadManagedFile(file: File, options: ManagedFileUploadOp
       gcState: options.visibility === 'restricted' ? 'orphan' : 'live',
       orphanedAt: options.visibility === 'restricted' ? new Date() : null,
       contentHash: options.contentHash ?? null,
+      sourceModule: options.sourceModule ?? null,
+      sourceRef: options.sourceRef ?? null,
       tenantId: options.tenantId !== undefined ? options.tenantId : getCreateTenantId(user),
     })
     .returning();
@@ -309,7 +316,7 @@ export async function saveGeneratedManagedFile(input: ({ buffer: Buffer | Uint8A
   tenantId: number | null;
   createdBy: number;
   visibility?: FileVisibility;
-}) {
+} & ManagedFileUploadSource) {
   const bytes = input.buffer instanceof ArrayBuffer ? new Uint8Array(input.buffer) : input.buffer;
   const blob = input.filePath ? await openAsBlob(input.filePath, { type: input.mimeType }) : new Blob([bytes as BlobPart], { type: input.mimeType });
   const file = new File([blob], input.filename, { type: input.mimeType });
@@ -343,6 +350,8 @@ export async function saveGeneratedManagedFile(input: ({ buffer: Buffer | Uint8A
         visibility: input.visibility ?? 'public',
         gcState: input.visibility === 'restricted' ? 'orphan' : 'live',
         orphanedAt: input.visibility === 'restricted' ? new Date() : null,
+        sourceModule: input.sourceModule ?? null,
+        sourceRef: input.sourceRef ?? null,
         tenantId: input.tenantId,
       })
       .returning(),

@@ -21,6 +21,18 @@
   min-width: 0;
 }
 
+.files-audit-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-left: 3px solid var(--semi-color-warning);
+  border-radius: var(--semi-border-radius-small);
+  background: var(--semi-color-warning-light-default);
+  font-size: 13px;
+}
+
 @media (width <= 640px) {
   .files-resume-prompt {
     align-items: flex-start;

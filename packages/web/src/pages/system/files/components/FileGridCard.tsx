@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dropdown, Spin } from '@douyinfe/semi-ui';
+import { Lock } from 'lucide-react';
 import type { ManagedFile } from '@zenith/shared/platform';
 import { getFileTypeIcon, canPreviewFile } from '@/utils/file-utils';
 import { confirmAndDelete } from '@/components/list-page';
@@ -17,6 +18,7 @@ export interface FileGridCardProps {
   onDelete: (file: ManagedFile) => void;
   onDetail: (file: ManagedFile) => void;
   onCopyUrl: (file: ManagedFile) => void;
+  canCopy?: boolean;
   canDelete: boolean;
   previewLoading: boolean;
 }
@@ -24,7 +26,7 @@ export interface FileGridCardProps {
 export function FileGridCard({
   file, selected, canSelect, onSelect,
   onPreview, onDownload, onDelete, onDetail, onCopyUrl,
-  canDelete, previewLoading,
+  canCopy = true, canDelete, previewLoading,
 }: Readonly<FileGridCardProps>) {
   const [ctxPos, setCtxPos] = useState<{ x: number; y: number } | null>(null);
   const isPreviewable = canPreviewFile(file.mimeType, file.originalName);
@@ -59,6 +61,11 @@ export function FileGridCard({
           </span>
         )}
         mediaBadge={ext || null}
+        extraBadges={file.visibility === 'restricted' ? (
+          <span className="file-grid-card__restricted-badge" title="受控读取">
+            <Lock size={10} />
+          </span>
+        ) : null}
         mediaOverlay={previewLoading ? (
           <div className="file-grid-card__media-overlay">
             <Spin />
@@ -75,7 +82,7 @@ export function FileGridCard({
               {isPreviewable && <Dropdown.Item onClick={() => onPreview(file)}>预览</Dropdown.Item>}
               <Dropdown.Item onClick={() => onDownload(file)}>下载</Dropdown.Item>
               <Dropdown.Item onClick={() => onDetail(file)}>详情</Dropdown.Item>
-              <Dropdown.Item onClick={() => onCopyUrl(file)}>复制链接</Dropdown.Item>
+              {canCopy && <Dropdown.Item onClick={() => onCopyUrl(file)}>复制链接</Dropdown.Item>}
               {canDelete && (
                 <>
                   <Dropdown.Divider />

@@ -232,7 +232,12 @@ async function storeUploadBuffer(buffer: Buffer<ArrayBuffer>, fileName: string, 
   const contentHash = createHash('sha256').update(buffer).digest('hex');
   const dedup = await findFileByHash(contentHash, buffer.byteLength);
   if (dedup) return { id: dedup.id, size: dedup.size, mimeType: dedup.mimeType ?? null, contentHash: dedup.contentHash ?? null };
-  const stored = await uploadManagedFile(new File([buffer], fileName, { type: mimeType }), { visibility: 'restricted', contentHash, skipTypeCheck: true });
+  const stored = await uploadManagedFile(new File([buffer], fileName, { type: mimeType }), {
+    visibility: 'restricted',
+    contentHash,
+    skipTypeCheck: true,
+    sourceModule: 'drive',
+  });
   return { id: stored.id, size: stored.size, mimeType: stored.mimeType ?? null, contentHash: stored.contentHash ?? null };
 }
 

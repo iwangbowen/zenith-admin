@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileDetailModal } from '@/components/FileDetailModal';
 import { UploadQueuePanel, type UploadQueueItem } from '@/components/UploadQueuePanel';
-import { Button, Checkbox, Dropdown, List, Pagination, Space, SplitButtonGroup, Tabs, TabPane, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Dropdown, List, Pagination, Space, SplitButtonGroup, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { ChevronDown, Plus, FolderDown, RefreshCw, X } from 'lucide-react';
-import type { FileUploadDuplicatePolicy, ManagedFile } from '@zenith/shared/platform';
-import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS, fileContract } from '@zenith/shared/platform';
+import type { FileUploadDuplicatePolicy, ManagedFile, ManagedFileAudit } from '@zenith/shared/platform';
+import { FILE_STORAGE_PROVIDERS, FILE_STORAGE_PROVIDER_OPTIONS, FILE_TYPE_FILTERS, FILE_TYPE_FILTER_OPTIONS, FILE_UPLOAD_DUPLICATE_POLICY_OPTIONS, FILE_VISIBILITIES, FILE_VISIBILITY_OPTIONS, fileAuditContract, fileContract } from '@zenith/shared/platform';
 import { enumValueOf } from '@zenith/shared/core';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
 import { formatDateTimeRangeForApi } from '@/utils/date';
@@ -28,7 +28,7 @@ import { usePreferences } from '@/hooks/usePreferences';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { useDefaultFileStorageConfig } from '@/hooks/queries/file-storage-configs';
-import { fileKeys, invalidateAfterFilesAdded, useChunkUploadThreshold, useDeleteFiles, useDirectUploadFile, useFileDetail, useFileList, useUploadFile } from '@/hooks/queries/files';
+import { fileKeys, invalidateAfterFilesAdded, useChunkUploadThreshold, useDeleteFiles, useDirectUploadFile, useFileAuditDetail, useFileAuditList, useFileDetail, useFileList, useUploadFile } from '@/hooks/queries/files';
 import type { FileListParams } from '@/hooks/queries/files';
 import { useListSearch } from '@/hooks/useListSearch';
 import { BatchDeleteButton } from '@/components/toolbar-controls';
@@ -155,10 +155,11 @@ export default function FilesPage() {
     keyword: string;
     provider?: string;
     fileType?: string;
+    visibility?: string;
     timeRange: [Date, Date] | null;
   }
 
-  const defaultSearchParams: SearchParams = { keyword: '', provider: undefined, fileType: undefined, timeRange: null };
+  const defaultSearchParams: SearchParams = { keyword: '', provider: undefined, fileType: undefined, visibility: undefined, timeRange: null };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   /** 区分"页面内点击切换"与"偏好面板外部修改"，防止双重请求 */
   const isInternalToggleRef = useRef(false);
@@ -182,6 +183,8 @@ export default function FilesPage() {
   const [batchDownloadLoading, setBatchDownloadLoading] = useState(false);
   const [detailFile, setDetailFile] = useState<ManagedFile | null>(null);
   const [imageResolution, setImageResolution] = useState<{ width: number; height: number } | null>(null);
+  const canAuditFiles = hasPermission('system:file:audit');
+  const canSelectRows = hasPermission('system:file:delete') || canAuditFiles;
 
   const viewMode = preferences.filesViewMode ?? 'list';
   const defaultConfigQuery = useDefaultFileStorageConfig();
@@ -193,9 +196,18 @@ export default function FilesPage() {
     fileType: enumValueOf(FILE_TYPE_FILTERS, submittedParams.fileType),
     ...formatDateTimeRangeForApi(submittedParams.timeRange),
   });
+  const auditFilterQuery = useFilterQuery({
+    keyword: submittedParams.keyword,
+    provider: enumValueOf(FILE_STORAGE_PROVIDERS, submittedParams.provider),
+    fileType: enumValueOf(FILE_TYPE_FILTERS, submittedParams.fileType),
+    visibility: enumValueOf(FILE_VISIBILITIES, submittedParams.visibility),
+    ...formatDateTimeRangeForApi(submittedParams.timeRange),
+  });
 
   const [fileSort, setFileSort] = useState<Pick<FileListParams, 'sortBy' | 'sortOrder'>>({});
-  const listQuery = useFileList({ page, pageSize, ...filterQuery, ...fileSort });
+  const listQuery = useFileList({ page, pageSize, ...filterQuery, ...fileSort }, !canAuditFiles);
+  const auditListQuery = useFileAuditList({ page, pageSize, ...auditFilterQuery, ...fileSort }, canAuditFiles);
+  const activeListQuery = canAuditFiles ? auditListQuery : listQuery;
   const handleTableChange: TableProps<ManagedFile>['onChange'] = ({ extra, sorter }) => {
     if (extra?.changeType !== 'sorter' || !sorter) return;
     const { dataIndex, sortOrder } = sorter;
@@ -208,7 +220,20 @@ export default function FilesPage() {
     if (fileSort.sortBy !== field) return false;
     return fileSort.sortOrder === 'asc' ? 'ascend' : 'descend';
   };
-  const data = listQuery.data ?? null;
+  const auditContentUrl = (id: string, download = false) => urlOf(
+    fileAuditContract.content,
+    { params: { id }, query: download ? { download: true } : {} },
+  );
+  const normalizeFile = (file: ManagedFile): ManagedFile => (
+    file.visibility === 'restricted' ? { ...file, url: auditContentUrl(file.id) } : file
+  );
+  const rawData = activeListQuery.data ?? null;
+  const data = useMemo(
+    () => (rawData ? { ...rawData, list: rawData.list.map(normalizeFile) } : null),
+    // normalizeFile only depends on contract path which is static
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawData],
+  );
   const preview = useFilePreview(() => data?.list ?? []);
   const uploadFileMutation = useUploadFile({ allowDirect: false });
   const directUploadMutation = useDirectUploadFile();
@@ -220,9 +245,12 @@ export default function FilesPage() {
   const uploadActive = uploadItems.some((item) => !isUploadFinished(item));
   const deleteMutation = useDeleteFiles();
   const batchDeleteMutation = useDeleteFiles();
-  const detailQuery = useFileDetail(detailFile?.id, !!detailFile);
-  const displayedDetailFile = detailQuery.data ?? detailFile;
-  const detailFileLoading = detailQuery.isFetching;
+  const detailQuery = useFileDetail(detailFile?.id, !!detailFile && !canAuditFiles);
+  const auditDetailQuery = useFileAuditDetail(detailFile?.id, !!detailFile && canAuditFiles);
+  const activeDetailQuery = canAuditFiles ? auditDetailQuery : detailQuery;
+  const detailData = activeDetailQuery.data ? normalizeFile(activeDetailQuery.data) : undefined;
+  const displayedDetailFile = detailData ?? detailFile;
+  const detailFileLoading = activeDetailQuery.isFetching;
 
   useEffect(() => {
     if (import.meta.env.VITE_DEMO_MODE === 'true' || defaultStorageConfig?.uploadMode !== 'browser-direct' || !defaultStorageConfig.id) {
@@ -291,11 +319,11 @@ export default function FilesPage() {
   }, [viewMode, setPage, setPageSize, queryClient]);
 
   useEffect(() => {
-    const file = detailQuery.data;
+    const file = detailData;
     if (file?.mimeType?.startsWith('image/')) {
       void loadImageResolution(file).then((r) => { if (r) setImageResolution(r); });
     }
-  }, [detailQuery.data]);
+  }, [detailData]);
 
   useEffect(() => {
     if (uploadItems.length > 0 && uploadItems.every(isUploadFinished) && !uploadNotifiedRef.current) {
@@ -374,6 +402,11 @@ export default function FilesPage() {
   };
 
   const handleBatchDelete = () => {
+    const restrictedSelected = (data?.list ?? []).some((file) => file.visibility === 'restricted' && selectedRowKeys.includes(file.id));
+    if (restrictedSelected) {
+      Toast.warning('受控文件不支持在文件列表中删除，请到来源模块或存储浏览中处理');
+      return;
+    }
     confirmAndDelete({
       title: `确认删除选中的 ${selectedRowKeys.length} 个文件？`,
       content: '删除后将同步尝试删除实际存储对象，无法恢复。',
@@ -387,7 +420,8 @@ export default function FilesPage() {
     if (selectedRowKeys.length === 0) return;
     setBatchDownloadLoading(true);
     try {
-      const blob = await request.getBlob(urlOf(fileContract.batchDownload), { method: 'POST', body: JSON.stringify({ ids: selectedRowKeys }) });
+      const batchDownloadUrl = canAuditFiles ? urlOf(fileAuditContract.batchDownload) : urlOf(fileContract.batchDownload);
+      const blob = await request.getBlob(batchDownloadUrl, { method: 'POST', body: JSON.stringify({ ids: selectedRowKeys }) });
       if (!blob) return;
       downloadBlob(blob, `files_${Date.now()}.zip`);
       Toast.success(`已打包 ${selectedRowKeys.length} 个文件`);
@@ -401,6 +435,12 @@ export default function FilesPage() {
   const handleCopyUrl = async (file: ManagedFile) => {
     await copyTextWithToast(file.directUrl ?? getFileFullUrl(file.url), { success: '链接已复制', error: '复制失败，请手动复制' });
   };
+
+  const handleDownloadFile = (file: PreviewableFile) => (
+    canAuditFiles && (file as ManagedFile).visibility === 'restricted'
+      ? preview.handleDownload(file, { url: auditContentUrl(file.id, true) })
+      : preview.handleDownload(file)
+  );
 
   const columns: ColumnProps<ManagedFile>[] = [
     {
@@ -418,6 +458,28 @@ export default function FilesPage() {
         );
       },
     },
+    ...(canAuditFiles ? [
+      {
+        title: '读取范围',
+        dataIndex: 'visibility',
+        width: 110,
+        render: (visibility: ManagedFile['visibility']) => (
+          visibility === 'restricted'
+            ? <Tag size="small" color="orange">受控读取</Tag>
+            : <Tag size="small" color="green">公开读取</Tag>
+        ),
+      },
+      {
+        title: '所属租户',
+        dataIndex: 'tenantName',
+        width: 140,
+        ellipsis: true,
+        render: (_: unknown, record: ManagedFile) => {
+          const audit = record as ManagedFileAudit;
+          return renderEllipsis(audit.tenantId == null ? '平台级' : (audit.tenantName ?? `租户 #${audit.tenantId}`));
+        },
+      },
+    ] as ColumnProps<ManagedFile>[] : []),
     {
       title: '来源服务',
       dataIndex: 'storageName',
@@ -452,13 +514,17 @@ export default function FilesPage() {
     createOperationColumn<ManagedFile>({
       width: 180,
       desktopInlineKeys: ['preview', 'download'],
-      actions: (record) => buildManagedFileActions(record, {
-        preview: { ...preview, handlePreview: previewWorkspace.openPreview },
-        onDetail: (file) => { void handleOpenDetail(file); },
-        onCopyUrl: handleCopyUrl,
-        onDelete: handleDelete,
-        canDelete: hasPermission('system:file:delete'),
-      }),
+      actions: (record) => {
+        const restricted = record.visibility === 'restricted';
+        const actions = buildManagedFileActions(record, {
+          preview: { ...preview, handlePreview: previewWorkspace.openPreview, handleDownload: handleDownloadFile },
+          onDetail: (file) => { void handleOpenDetail(file); },
+          onCopyUrl: handleCopyUrl,
+          onDelete: handleDelete,
+          canDelete: hasPermission('system:file:delete') && !restricted,
+        });
+        return restricted ? actions.filter((action) => action.key !== 'copy-url') : actions;
+      },
     }),
   ];
 
@@ -489,6 +555,14 @@ export default function FilesPage() {
               {...bind('fileType')}
               width={140}
             />
+            {canAuditFiles && (
+              <FilterSelect
+                placeholder="全部读取范围"
+                items={FILE_VISIBILITY_OPTIONS}
+                {...bind('visibility')}
+                width={140}
+              />
+            )}
             <DateRangeFilter
               type="dateTimeRange"
               {...bind('timeRange')}
@@ -557,6 +631,12 @@ export default function FilesPage() {
         </Space>
       </div>
 
+      {canAuditFiles && (
+        <div className="files-audit-tip" role="note">
+          <Text type="warning">当前列表包含受控文件，预览、下载等操作将记录审计日志；受控文件不支持在此删除。</Text>
+        </div>
+      )}
+
       {resumeCandidates.length > 0 && (
         <div className="files-resume-prompt" role="status">
           <Text ellipsis={{ showTooltip: true }}>
@@ -579,20 +659,31 @@ export default function FilesPage() {
         visible={!!detailFile}
         file={displayedDetailFile}
         loading={detailFileLoading}
-        resolveUrl={(file) => file.directUrl ?? getFileFullUrl(file.url)}
+        resolveUrl={(file) => file.directUrl ?? getFileFullUrl(file.visibility === 'restricted' ? auditContentUrl(file.id) : file.url)}
         onCopyUrl={(file) => void handleCopyUrl(file)}
         onClose={() => { setDetailFile(null); setImageResolution(null); }}
-        extraRows={imageResolution ? [{ key: '分辨率', value: `${imageResolution.width} × ${imageResolution.height} px` }] : []}
+        extraRows={[
+          ...(imageResolution ? [{ key: '分辨率', value: `${imageResolution.width} × ${imageResolution.height} px` }] : []),
+          ...(canAuditFiles && displayedDetailFile ? (() => {
+            const audit = displayedDetailFile as ManagedFileAudit;
+            return [
+              { key: '读取范围', value: displayedDetailFile.visibility === 'restricted' ? '受控读取' : '公开读取' },
+              { key: '所属租户', value: audit.tenantId == null ? '平台级' : (audit.tenantName ?? `租户 #${audit.tenantId}`) },
+              { key: '来源模块', value: audit.sourceModule ?? '—' },
+              ...(audit.sourceRef ? [{ key: '来源对象', value: audit.sourceRef }] : []),
+            ];
+          })() : []),
+        ]}
       />
 
-      {listQuery.isLoading ? <PageLoading inline /> : viewMode === 'list' ? (
+      {activeListQuery.isLoading ? <PageLoading inline /> : viewMode === 'list' ? (
         <ConfigurableTable<ManagedFile>
           columns={columns}
           onChange={handleTableChange}
           empty="暂无文件记录"
-          {...listTableProps(listQuery, {
+          {...listTableProps({ ...activeListQuery, data: data ?? undefined }, {
             pagination: buildPagination,
-            rowSelection: hasPermission('system:file:delete') ? {
+            rowSelection: canSelectRows ? {
               selectedRowKeys,
               onChange: (keys) => setSelectedRowKeys((keys ?? []).map(String)),
             } : undefined,
@@ -600,7 +691,7 @@ export default function FilesPage() {
         />
       ) : (
         <>
-          {hasPermission('system:file:delete') && (data?.list ?? []).length > 0 && (() => {
+          {canSelectRows && (data?.list ?? []).length > 0 && (() => {
             const currentPageIds = (data?.list ?? []).map((f) => f.id);
             const selectedOnPage = currentPageIds.filter((id) => selectedRowKeys.includes(id));
             const allSelected = selectedOnPage.length === currentPageIds.length;
@@ -638,7 +729,7 @@ export default function FilesPage() {
           <List
             className="files-grid-list"
             dataSource={data?.list ?? []}
-            loading={listQuery.isFetching}
+            loading={activeListQuery.isFetching}
             split={false}
             emptyContent={<div className="files-grid-empty">暂无文件记录</div>}
             renderItem={(file) => (
@@ -646,14 +737,15 @@ export default function FilesPage() {
                 <FileGridCard
                   file={file}
                   selected={selectedRowKeys.includes(file.id)}
-                  canSelect={hasPermission('system:file:delete')}
+                  canSelect={canSelectRows}
                   onSelect={handleGridSelect}
                   onPreview={previewWorkspace.openPreview}
-                  onDownload={preview.handleDownload}
+                  onDownload={handleDownloadFile}
                   onDelete={handleDelete}
                   onDetail={handleOpenDetail}
                   onCopyUrl={handleCopyUrl}
-                  canDelete={hasPermission('system:file:delete')}
+                  canCopy={file.visibility !== 'restricted'}
+                  canDelete={hasPermission('system:file:delete') && file.visibility !== 'restricted'}
                   previewLoading={preview.previewLoadingId === file.id}
                 />
               </List.Item>

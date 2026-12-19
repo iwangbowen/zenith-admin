@@ -290,6 +290,7 @@ export function registerImportTaskHandler(): void {
             tenantId: user.tenantId ?? null,
             createdBy: user.userId,
             visibility: 'restricted',
+            sourceModule: 'import-center',
           });
           errorFileId = saved.id;
         }

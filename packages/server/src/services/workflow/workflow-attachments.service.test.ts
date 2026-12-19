@@ -40,7 +40,12 @@ describe('structured workflow attachment boundaries', () => {
     state.upload.mockResolvedValue({ id: fileId, directUrl: 'forbidden-public-url' });
     const file = { name: 'proof.pdf' };
     const result = await uploadWorkflowAttachment(file, 10);
-    expect(state.upload).toHaveBeenCalledWith(file, { visibility: 'restricted', tenantId: 9 });
+    expect(state.upload).toHaveBeenCalledWith(file, {
+      visibility: 'restricted',
+      tenantId: 9,
+      sourceModule: 'workflow',
+      sourceRef: '10',
+    });
     expect(fake.values[0]).toEqual({ fileId, userId: 7, tenantId: 9 });
     expect(result.directUrl).toBeNull();
     expect(result.url).toContain('/uploads/');

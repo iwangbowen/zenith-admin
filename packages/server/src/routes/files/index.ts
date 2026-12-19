@@ -1,6 +1,7 @@
-import { businessFileContract, fileContract, fileStorageConfigContract } from '@zenith/shared/platform';
+import { businessFileContract, fileAuditContract, fileContract, fileStorageConfigContract } from '@zenith/shared/platform';
 import { defineRouteDomain } from '../_kit';
 import businessFilesRoutes from './business-files';
+import fileAuditRoutes from './file-audit';
 import fileStorageConfigsRoutes from './file-storage-configs';
 import filesRoutes from './files';
 
@@ -10,6 +11,7 @@ export default defineRouteDomain({
   mounts: () => [
     [fileStorageConfigContract.basePath, fileStorageConfigsRoutes],
     [fileContract.basePath, filesRoutes],
+    [fileAuditContract.basePath, fileAuditRoutes],
     [businessFileContract.basePath, businessFilesRoutes],
   ],
 });

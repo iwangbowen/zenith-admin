@@ -144,6 +144,9 @@ export const managedFiles = pgTable('managed_files', {
   visibility: fileVisibilityEnum().notNull().default('public'),
   /** 文件来源；存储浏览登记的记录可在该入口删除，普通上传/业务文件仍走各自归属 */
   origin: managedFileOriginEnum().notNull().default('upload'),
+  /** 业务来源模块 / 对象标识，供受控文件审计展示与追溯；平台级与普通上传可为空 */
+  sourceModule: varchar({ length: 64 }),
+  sourceRef: varchar({ length: 128 }),
   /** 内容 SHA-256（hex）；由归属模块按需写入，用于秒传 / 去重，null = 未计算 */
   contentHash: varchar({ length: 64 }),
   /**
@@ -164,11 +167,33 @@ export const managedFiles = pgTable('managed_files', {
   // 存储配置内按对象键前缀浏览目录（browseStorageFiles 的 LIKE 'prefix/%'）；
   // 库排序规则为 en_US.utf8，普通 btree 无法服务 LIKE 前缀，须用 varchar_pattern_ops
   index('managed_files_storage_object_key_idx').on(t.storageConfigId, t.objectKey.op('varchar_pattern_ops')),
+  index('managed_files_audit_scope_idx').on(t.tenantId, t.visibility, t.createdAt),
 ]);
 
 export type ManagedFileRow = typeof managedFiles.$inferSelect;
 
 export type NewManagedFile = typeof managedFiles.$inferInsert;
+
+/** 受控文件访问日志：只追加，不做外键级联，便于文件被业务清理后仍保留访问留痕 */
+export const managedFileAccessLogs = pgTable('managed_file_access_logs', {
+  id: idColumn(),
+  fileId: pgUuid().notNull(),
+  fileTenantId: integer(),
+  fileVisibility: fileVisibilityEnum().notNull(),
+  actorUserId: integer(),
+  actorTenantId: integer(),
+  action: varchar({ length: 32 }).notNull(),
+  result: varchar({ length: 16 }).notNull().default('success'),
+  ip: varchar({ length: 64 }),
+  userAgent: varchar({ length: 512 }),
+  createdAt: timestamptz().defaultNow().notNull(),
+}, (t) => [
+  index('managed_file_access_logs_file_idx').on(t.fileId, t.createdAt),
+  index('managed_file_access_logs_tenant_idx').on(t.fileTenantId, t.createdAt),
+]);
+
+export type ManagedFileAccessLogRow = typeof managedFileAccessLogs.$inferSelect;
+export type NewManagedFileAccessLog = typeof managedFileAccessLogs.$inferInsert;
 
 // ─── 分片上传会话表 ──────────────────────────────────────────────────────────
 /** completing = 已抢占合并权、正在合并（并发 complete 互斥）；合并可重试失败时回到 uploading */

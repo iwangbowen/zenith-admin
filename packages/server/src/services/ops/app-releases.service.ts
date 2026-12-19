@@ -347,6 +347,8 @@ export async function addFileArtifact(releaseId: number, meta: AddFileArtifactMe
     tenantId: null,
     createdBy: currentUser().userId,
     visibility: 'restricted',
+    sourceModule: 'app-release',
+    sourceRef: String(releaseId),
   });
   try {
     return await db.transaction(async (tx) => {

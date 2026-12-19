@@ -511,6 +511,7 @@ async function mergeAndRegister(
       gcState: visibility === 'restricted' ? 'orphan' : 'live',
       orphanedAt: visibility === 'restricted' ? new Date() : null,
       contentHash,
+      sourceModule: session.module ?? null,
       tenantId: getCreateTenantId(user),
   } satisfies typeof managedFiles.$inferInsert;
   const created = session.uploadMode === 'browser-direct'
