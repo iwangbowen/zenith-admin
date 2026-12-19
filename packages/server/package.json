@@ -15,7 +15,7 @@
     "verify:numbering": "tsx scripts/verify-numbering.mts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts",
+    "db:seed": "node scripts/seed-state.mjs force",
     "secret:generate": "tsx scripts/generate-secrets.ts",
     "test": "npm run test:graph && vitest run",
     "test:domain": "node scripts/test-domain.mjs",

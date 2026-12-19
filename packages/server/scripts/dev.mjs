@@ -35,9 +35,9 @@ function runSync(command) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// 1) 数据库迁移  2) 种子数据
+// 1) 数据库迁移  2) 种子数据（源码指纹未变化时跳过完整 seed）
 runSync('tsx src/db/migrate.ts');
-runSync('tsx src/db/seed.ts');
+runSync('node scripts/seed-state.mjs ensure');
 
 // 3) 清理上次构建目录并启动 esbuild watch + 子进程
 rmSync(DEV_ROOT, { recursive: true, force: true });
