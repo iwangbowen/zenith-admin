@@ -3,7 +3,6 @@
  * 多 Sheet / 分页结果统一复用 renderPrintTemplate。
  */
 import { renderPrintTemplate, ensurePrintTemplateExists } from '../report-print.service';
-import { renderPrintExportFile, reportPrintWorkUnits } from '../../../lib/report-print-export';
 import { defineExport } from '../../../lib/export-center/registry';
 import { ensureDatasetExists } from '../report-dataset.service';
 import { HTTPException } from 'hono/http-exception';
@@ -45,13 +44,19 @@ export const reportPrintExportDefinition = defineExport<ReportPrintExportQuery, 
   authorizeDownload: async query => { await authorizePrintDependencies(pickQuery(query).templateId); },
   countRows: async (query) => {
     const { templateId, params, limit } = pickQuery(query);
-    const result = await renderPrintTemplate(templateId, { params, limit });
+    const [result, { reportPrintWorkUnits }] = await Promise.all([
+      renderPrintTemplate(templateId, { params, limit }),
+      import('../../../lib/report-print-export'),
+    ]);
     return reportPrintWorkUnits(result);
   },
   streamRows: () => [],
   renderFile: async (ctx) => {
     const { templateId, params, limit } = pickQuery(ctx.query);
-    const result = await renderPrintTemplate(templateId, { params, limit });
+    const [result, { renderPrintExportFile }] = await Promise.all([
+      renderPrintTemplate(templateId, { params, limit }),
+      import('../../../lib/report-print-export'),
+    ]);
     const format = ctx.format === 'pdf' || ctx.format === 'docx' ? ctx.format : 'xlsx';
     const rendered = await renderPrintExportFile(result, format);
     return {

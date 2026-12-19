@@ -1,7 +1,7 @@
 import { cmsGenerationNow } from './cms-generation-context';
 import { sql, and, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
-import { Jieba } from '@node-rs/jieba';
-import { dict } from '@node-rs/jieba/dict.js';
+import { createRequire } from 'node:module';
+import type { Jieba } from '@node-rs/jieba';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { db } from '../../db';
 import { cmsContents, cmsChannels, cmsSearchWords, cmsModelVersions } from '../../db/schema';
@@ -24,6 +24,22 @@ import { escapeHtml, escapeRegExp } from '@zenith/shared/core';
 import { cmsGenerationContext } from './cms-generation-context';
 
 // ─── 分词器（进程级单例，加载默认词典 + DB 自定义词典）─────────────────────────
+// 与启动图解耦：@node-rs/jieba 原生模块与大词典只在首次分词/词典加载时构造。
+const require = createRequire(import.meta.url);
+let jiebaRuntime: { Jieba: typeof import('@node-rs/jieba').Jieba; dict: typeof import('@node-rs/jieba/dict.js').dict } | undefined;
+function loadJiebaRuntime() {
+  if (!jiebaRuntime) {
+    jiebaRuntime = {
+      Jieba: (require('@node-rs/jieba') as typeof import('@node-rs/jieba')).Jieba,
+      dict: (require('@node-rs/jieba/dict.js') as typeof import('@node-rs/jieba/dict.js')).dict,
+    };
+  }
+  return jiebaRuntime;
+}
+function createJieba(): Jieba {
+  const { Jieba: JiebaRuntime, dict } = loadJiebaRuntime();
+  return JiebaRuntime.withDict(dict);
+}
 const jiebaBySite = new Map<string, Jieba>();
 const stopWordsBySite = new Map<string, Set<string>>();
 const synonymsBySite = new Map<string, Map<string, string[]>>();
@@ -41,7 +57,7 @@ export function releaseCmsGenerationSearchDictionary(generationId: number): void
 
 function getJieba(siteId?: number): Jieba {
   if (siteId && jiebaBySite.has(dictionaryKey(siteId))) return jiebaBySite.get(dictionaryKey(siteId))!;
-  if (!defaultJieba) defaultJieba = Jieba.withDict(dict);
+  if (!defaultJieba) defaultJieba = createJieba();
   return defaultJieba;
 }
 
@@ -64,7 +80,7 @@ export async function reloadCmsSearchDict(siteId?: number): Promise<number> {
   }
   let accepted = 0;
   for (const [targetSiteId, siteRows] of grouped) {
-    const jieba = Jieba.withDict(dict);
+    const jieba = createJieba();
     const extensions = siteRows.filter((row) => row.type === 'extension').flatMap((row) => [row, ...(row.synonyms ?? []).map((word) => ({ ...row, word }))]);
     const synonyms = new Map<string, string[]>();
     for (const row of siteRows.filter((item) => item.type === 'extension')) {

@@ -17,15 +17,6 @@ import logger from '../lib/logger';
 import { runBackgroundJobModules, type BackgroundJobModule } from '../lib/background-jobs-runner';
 import { recordBackgroundModule } from '../lib/health-probe-state';
 import { initCronScheduler } from '../lib/pg-boss-scheduler';
-import { registerTaskDemoHandlers } from '../services/tasks/task-demo-handlers';
-import { registerAnalyticsTaskHandlers } from '../services/analytics/analytics-tasks';
-import { registerCmsTaskHandlers } from '../services/cms/cms-tasks';
-import { registerReportDatasetTaskHandlers } from '../services/report/report-dataset-tasks';
-import { registerReportDatasourceTaskHandlers } from '../services/report/report-datasource-tasks';
-import { registerReportDeliveryTaskHandlers } from '../services/report/report-delivery-tasks';
-import { registerReportDqTaskHandlers } from '../services/report/report-dq-tasks';
-import { registerReportFillTasks } from '../services/report/report-fill-task.service';
-import { registerReportSlaTaskHandlers } from '../services/report/report-sla-tasks';
 
 const MODULE_TIMEOUT_MS = 60_000;
 
@@ -50,7 +41,10 @@ function backgroundJobModules(): BackgroundJobModule[] {
       },
     },
     // 演示任务类型需在任务中心 Worker 启动前注册
-    { name: 'task-demo', run: () => registerTaskDemoHandlers() },
+    {
+      name: 'task-demo',
+      run: async () => (await import('../services/tasks/task-demo-handlers')).registerTaskDemoHandlers(),
+    },
     {
       name: 'payment-recon-tasks',
       run: async () => {
@@ -99,7 +93,10 @@ function backgroundJobModules(): BackgroundJobModule[] {
       },
     },
     // CMS 全站静态化 / 检索索引重建 / 死链检测
-    { name: 'cms-tasks', run: () => registerCmsTaskHandlers() },
+    {
+      name: 'cms-tasks',
+      run: async () => (await import('../services/cms/cms-tasks')).registerCmsTaskHandlers(),
+    },
     {
       name: 'cms-media',
       run: async () => {
@@ -194,13 +191,34 @@ function backgroundJobModules(): BackgroundJobModule[] {
         await reloadCmsSearchDict();
       },
     },
-    { name: 'report-datasource', run: () => registerReportDatasourceTaskHandlers() },
-    { name: 'report-dataset', run: () => registerReportDatasetTaskHandlers() },
-    { name: 'report-delivery', run: () => registerReportDeliveryTaskHandlers() },
-    { name: 'report-dq', run: () => registerReportDqTaskHandlers() },
-    { name: 'report-sla', run: () => registerReportSlaTaskHandlers() },
-    { name: 'report-fill', run: () => registerReportFillTasks() },
-    { name: 'analytics-tasks', run: () => registerAnalyticsTaskHandlers() },
+    {
+      name: 'report-datasource',
+      run: async () => (await import('../services/report/report-datasource-tasks')).registerReportDatasourceTaskHandlers(),
+    },
+    {
+      name: 'report-dataset',
+      run: async () => (await import('../services/report/report-dataset-tasks')).registerReportDatasetTaskHandlers(),
+    },
+    {
+      name: 'report-delivery',
+      run: async () => (await import('../services/report/report-delivery-tasks')).registerReportDeliveryTaskHandlers(),
+    },
+    {
+      name: 'report-dq',
+      run: async () => (await import('../services/report/report-dq-tasks')).registerReportDqTaskHandlers(),
+    },
+    {
+      name: 'report-sla',
+      run: async () => (await import('../services/report/report-sla-tasks')).registerReportSlaTaskHandlers(),
+    },
+    {
+      name: 'report-fill',
+      run: async () => (await import('../services/report/report-fill-task.service')).registerReportFillTasks(),
+    },
+    {
+      name: 'analytics-tasks',
+      run: async () => (await import('../services/analytics/analytics-tasks')).registerAnalyticsTaskHandlers(),
+    },
     {
       name: 'export-job-worker',
       run: async () => {
