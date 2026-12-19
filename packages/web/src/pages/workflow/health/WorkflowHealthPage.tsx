@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { WORKFLOW_HEALTH_ISSUE_TYPE_LABELS, WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS, workflowHealthSortFields, workflowTaskContract, type WorkflowHealthIssue, type WorkflowHealthSummary } from '@zenith/shared/workflow';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import WorkflowInstanceCell from '@/components/workflow/WorkflowInstanceCell';
 import WorkflowInstanceDetailSheet from '@/components/workflow/WorkflowInstanceDetailSheet';
@@ -164,14 +165,18 @@ export default function WorkflowHealthPage() {
         filterTitle="健康巡检筛选"
       />
 
-      <StatGrid minItemWidth={150} style={{ marginBottom: 12 }}>
-        <StatCard title="问题总数" value={data?.stats.total ?? '—'} accent={(data?.stats.total ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined} />
-        <StatCard title="严重" value={data?.stats.critical ?? '—'} accent={(data?.stats.critical ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined} />
-        <StatCard title="警告" value={data?.stats.warning ?? '—'} />
-        <StatCard title="外部审批失败" value={data?.stats.externalFailed ?? '—'} accent={(data?.stats.externalFailed ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined} />
-        <StatCard title="触发器卡住" value={data?.stats.triggerStuck ?? '—'} accent={(data?.stats.triggerStuck ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined} />
-        <StatCard title="事件派发失败" value={data?.stats.outboxFailed ?? '—'} accent={(data?.stats.outboxFailed ?? 0) > 0 ? 'var(--semi-color-danger)' : undefined} />
-      </StatGrid>
+      {summaryQuery.isLoading ? (
+        <PageLoading inline />
+      ) : data && (
+        <StatGrid minItemWidth={150} style={{ marginBottom: 12 }}>
+          <StatCard title="问题总数" value={data.stats.total} accent={data.stats.total > 0 ? 'var(--semi-color-danger)' : undefined} />
+          <StatCard title="严重" value={data.stats.critical} accent={data.stats.critical > 0 ? 'var(--semi-color-danger)' : undefined} />
+          <StatCard title="警告" value={data.stats.warning} />
+          <StatCard title="外部审批失败" value={data.stats.externalFailed} accent={data.stats.externalFailed > 0 ? 'var(--semi-color-danger)' : undefined} />
+          <StatCard title="触发器卡住" value={data.stats.triggerStuck} accent={data.stats.triggerStuck > 0 ? 'var(--semi-color-danger)' : undefined} />
+          <StatCard title="事件派发失败" value={data.stats.outboxFailed} accent={data.stats.outboxFailed > 0 ? 'var(--semi-color-danger)' : undefined} />
+        </StatGrid>
+      )}
 
       <ConfigurableTable
         columns={columns}

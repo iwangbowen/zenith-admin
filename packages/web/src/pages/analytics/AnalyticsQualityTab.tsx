@@ -2,10 +2,11 @@
  * 行为中心阶段 1：数据质量看板 —— 埋点质量日聚合明细 + 租户级事件启停覆盖管理。
  */
 import { useListSearch } from '@/hooks/useListSearch';
-import { Form, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
+import { Empty, Form, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { config } from '@/config';
 import {
   analyticsKeys,
@@ -134,17 +135,23 @@ export default function AnalyticsQualityTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <StatGrid minItemWidth={180}>
-        {ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS.map((option) => (
-          <StatCard
-            key={option.value}
-            title={option.label}
-            value={totalsByType.get(option.value) ?? 0}
-            icon={<AlertTriangle size={16} />}
-            accent="var(--semi-color-warning)"
-          />
-        ))}
-      </StatGrid>
+      {qualityQuery.isLoading ? (
+        <PageLoading inline />
+      ) : !qualityQuery.data && qualityQuery.isError ? (
+        <Empty description="数据质量概览加载失败" />
+      ) : (
+        <StatGrid minItemWidth={180}>
+          {ANALYTICS_QUALITY_ISSUE_TYPE_OPTIONS.map((option) => (
+            <StatCard
+              key={option.value}
+              title={option.label}
+              value={totalsByType.get(option.value) ?? 0}
+              icon={<AlertTriangle size={16} />}
+              accent="var(--semi-color-warning)"
+            />
+          ))}
+        </StatGrid>
+      )}
 
       <div>
         <Typography.Title heading={6} style={{ marginBottom: 12 }}>质量明细（按日 / 事件 / 问题类型）</Typography.Title>

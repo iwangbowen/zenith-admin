@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import {
   Button,
+  Empty,
   Pagination,
   Radio,
   RadioGroup,
@@ -23,6 +24,7 @@ import {
   CellDetailDrawer,
   previewColumnsOf,
 } from '@/components/data-grid';
+import PageLoading from '@/components/PageLoading';
 import { ColumnFilterButton } from './ColumnFilterButton';
 import { TableDataToolbar } from './TableDataToolbar';
 import { GridContextMenu } from './GridContextMenu';
@@ -106,6 +108,7 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
     criteria,
     structure,
     structureLoading,
+    structureError,
     primaryKeyCols,
     columnDefaults,
     rowsData,
@@ -241,6 +244,8 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
     </Space>
   ) : undefined;
 
+  const structureFallback = structureLoading ? <PageLoading inline /> : structureError ? <Empty description="表结构加载失败" /> : null;
+
   return (
     <div className="db-admin-pane__inner">
       <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--semi-color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -282,7 +287,7 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
         contentStyle={{ flex: 1, overflow: 'auto', padding: 12, minHeight: 0, minWidth: 0 }}
       >
         <TabPane tab={`结构（${structure?.columns.length ?? 0}）`} itemKey="structure">
-          <TableStructureTabContent structure={structure} loading={structureLoading} />
+          {structure ? <TableStructureTabContent structure={structure} /> : structureFallback}
         </TabPane>
         <TabPane tab="数据" itemKey="data" style={{ height: '100%' }}>
           <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -438,10 +443,10 @@ export const TableWorkspacePane = memo(function TableWorkspacePane({
           </div>
         </TabPane>
         <TabPane tab={`索引（${structure?.indexes.length ?? 0}）`} itemKey="indexes">
-          <TableIndexesTabContent structure={structure} loading={structureLoading} />
+          {structure ? <TableIndexesTabContent structure={structure} /> : structureFallback}
         </TabPane>
         <TabPane tab={`外键（${structure?.foreignKeys.length ?? 0}）`} itemKey="foreignKeys">
-          <TableForeignKeysTabContent structure={structure} loading={structureLoading} />
+          {structure ? <TableForeignKeysTabContent structure={structure} /> : structureFallback}
         </TabPane>
       </Tabs>
 

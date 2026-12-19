@@ -7,6 +7,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { BarChart, chartOptions, makeBarSpec, useChartPalette } from '@/components/charts';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { listTableProps } from '@/components/list-page';
 import { formatDateRangeValuesForApi } from '@/utils/date';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
@@ -405,8 +406,10 @@ export default function AnalyticsEventQueryTab() {
       </Card>
 
       <Card title="分析结果" bodyStyle={{ padding: 16 }}>
-        {!result ? (
-          <Empty description={eventQuery.isError ? '查询失败，请检查筛选条件后重试' : loading ? '查询中…' : '暂无数据'} />
+        {eventQuery.isLoading ? (
+          <PageLoading inline />
+        ) : !result ? (
+          <Empty description={eventQuery.isError ? '查询失败，请检查筛选条件后重试' : '暂无数据'} />
         ) : result.list.length === 0 ? (
           <Empty description="暂无匹配数据" />
         ) : (

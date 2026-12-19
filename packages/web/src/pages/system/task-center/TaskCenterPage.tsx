@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Descriptions, InputNumber, Modal, Select, SideSheet, Spin, Switch, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Descriptions, Empty, InputNumber, Modal, Select, SideSheet, Spin, Switch, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Eraser, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { enumValueOf } from '@zenith/shared/core';
@@ -10,6 +10,7 @@ import type { AsyncTask, AsyncTaskItem, AsyncTaskItemStatus, AsyncTaskStatus, As
 import { asyncTaskItemColumns, asyncTaskStatusColumn, taskErrorRowExpansion } from '@/components/async-task-columns';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import AsyncTaskProgress from '@/components/AsyncTaskProgress';
 import AppModal from '@/components/AppModal';
 import { createOperationColumn, ResponsiveTableActions, type ResponsiveTableAction } from '@/components/ResponsiveTableActions';
@@ -639,7 +640,13 @@ export default function TaskCenterPage() {
               刷新
             </Button>
           </SearchToolbar>
-          <TaskStatsTab stats={stats} />
+          {statsQuery.isLoading ? (
+            <PageLoading inline />
+          ) : !stats && statsQuery.isError ? (
+            <Empty description="任务统计加载失败" />
+          ) : (
+            <TaskStatsTab stats={stats} />
+          )}
         </TabPane>
       </Tabs>
 

@@ -1,18 +1,15 @@
 import { lazy, memo, Suspense, useCallback, type ReactNode } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
-import { Spin, Tooltip } from '@douyinfe/semi-ui';
+import { Tooltip } from '@douyinfe/semi-ui';
 import { PanelRight, PanelBottom, X } from 'lucide-react';
+import PageLoading from '@/components/PageLoading';
 import TerminalTab from './TerminalTab';
 import { collectLeaves, type PaneLeaf, type PaneNode, type SplitDirection } from './paneTree';
 import './terminal-split.css';
 
 const EditorTab = lazy(() => import('./EditorTab'));
 
-const editorFallback = (
-  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-    <Spin />
-  </div>
-);
+const editorFallback = <PageLoading inline />;
 
 interface PaneTreeViewProps {
   /** 所属 tab 的标识，透传给稳定回调以避免每 tab 构造闭包 */

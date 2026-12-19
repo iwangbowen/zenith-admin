@@ -1,4 +1,4 @@
-import { Empty, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
+import { Empty, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { renderEllipsis } from '@/utils/table-columns';
@@ -46,13 +46,10 @@ const fkColumns: ColumnProps<ForeignKeyInfo>[] = [
 ];
 
 interface StructureTabProps {
-  structure: TableStructure | null;
-  loading: boolean;
+  structure: TableStructure;
 }
 
-export function TableStructureTabContent({ structure, loading }: StructureTabProps) {
-  if (loading) return <Spin />;
-  if (!structure) return null;
+export function TableStructureTabContent({ structure }: StructureTabProps) {
   return (
     <ConfigurableTable<ColumnInfo>
       bordered
@@ -65,9 +62,7 @@ export function TableStructureTabContent({ structure, loading }: StructureTabPro
   );
 }
 
-export function TableIndexesTabContent({ structure, loading }: StructureTabProps) {
-  if (loading) return <Spin />;
-  if (!structure) return null;
+export function TableIndexesTabContent({ structure }: StructureTabProps) {
   if (structure.indexes.length === 0) {
     return <Empty title="无索引" />;
   }
@@ -83,9 +78,7 @@ export function TableIndexesTabContent({ structure, loading }: StructureTabProps
   );
 }
 
-export function TableForeignKeysTabContent({ structure, loading }: StructureTabProps) {
-  if (loading) return <Spin />;
-  if (!structure) return null;
+export function TableForeignKeysTabContent({ structure }: StructureTabProps) {
   if (structure.foreignKeys.length === 0) {
     return <Empty title="无外键" />;
   }

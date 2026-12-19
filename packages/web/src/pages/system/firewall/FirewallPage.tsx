@@ -1,9 +1,10 @@
 import { textSorter } from '@/utils/table-sorters';
 import { useMemo, useState } from 'react';
-import { Banner, Button, Form, Tag, Toast } from '@douyinfe/semi-ui';
+import { Banner, Button, Empty, Form, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { RefreshCw, Shield, ShieldOff } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { deleteAction, InstantFilterToolbar } from '@/components/list-page';
 import { usePermission } from '@/hooks/usePermission';
@@ -159,17 +160,6 @@ export default function FirewallPage() {
     }),
   ];
 
-  const currentStatus = {
-    ...(status ?? {
-      enabled: false,
-      type: 'unknown' as const,
-      version: null,
-      defaultIncoming: null,
-      defaultOutgoing: null,
-    }),
-    type: rulesQuery.data?.type ?? status?.type ?? 'unknown' as const,
-  };
-
   return (
     <div className="page-container">
       {hostId != null && (
@@ -184,8 +174,8 @@ export default function FirewallPage() {
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <HostSelector value={hostId} onChange={setHostId} />
         <Button icon={<RefreshCw size={14} />} loading={statusQuery.isFetching || rulesQuery.isFetching} onClick={() => void fetchAll()}>刷新</Button>
-        {canManageCurrent && (
-          currentStatus.enabled ? (
+        {canManageCurrent && status && (
+          status.enabled ? (
             <Button type="danger" icon={<ShieldOff size={14} />} loading={togglingFirewall} onClick={() => void handleToggle(false)}>禁用</Button>
           ) : (
             <Button type="primary" icon={<Shield size={14} />} loading={togglingFirewall} onClick={() => void handleToggle(true)}>启用</Button>
@@ -193,17 +183,23 @@ export default function FirewallPage() {
         )}
       </div>
       <div style={{ marginBottom: 16 }}>
-        <StatGrid minItemWidth={170}>
-          <StatCard title="防火墙类型" value={FIREWALL_TYPE_LABELS[currentStatus.type]} />
-          <StatCard
-            title="运行状态"
-            value={currentStatus.enabled ? '已启用' : '已关闭'}
-            accent={currentStatus.enabled ? 'var(--semi-color-success)' : 'var(--semi-color-text-2)'}
-          />
-          <StatCard title="版本" value={currentStatus.version ?? EMPTY_PLACEHOLDER} />
-          <StatCard title="默认入站" value={currentStatus.defaultIncoming ?? EMPTY_PLACEHOLDER} />
-          <StatCard title="默认出站" value={currentStatus.defaultOutgoing ?? EMPTY_PLACEHOLDER} />
-        </StatGrid>
+        {statusQuery.isLoading ? (
+          <PageLoading inline />
+        ) : status ? (
+          <StatGrid minItemWidth={170}>
+            <StatCard title="防火墙类型" value={FIREWALL_TYPE_LABELS[rulesQuery.data?.type ?? status.type]} />
+            <StatCard
+              title="运行状态"
+              value={status.enabled ? '已启用' : '已关闭'}
+              accent={status.enabled ? 'var(--semi-color-success)' : 'var(--semi-color-text-2)'}
+            />
+            <StatCard title="版本" value={status.version ?? EMPTY_PLACEHOLDER} />
+            <StatCard title="默认入站" value={status.defaultIncoming ?? EMPTY_PLACEHOLDER} />
+            <StatCard title="默认出站" value={status.defaultOutgoing ?? EMPTY_PLACEHOLDER} />
+          </StatGrid>
+        ) : (
+          <Empty description="防火墙状态加载失败" />
+        )}
       </div>
 
       <InstantFilterToolbar

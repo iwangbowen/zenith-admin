@@ -35,6 +35,7 @@ import {
 } from '@/components/charts';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { RefreshButton, SearchButton } from '@/components/toolbar-controls';
 import { usePermission } from '@/hooks/usePermission';
@@ -451,32 +452,38 @@ export default function SqlMonitorPage() {
       {overviewError && !overview && <ErrorState error={overviewError} onRetry={() => void overviewQuery.refetch()} />}
       {availability && !availability.available && <AvailabilityBanner reason={availability.reason} />}
 
-      <section aria-label="SQL 监控概览">
-        <StatGrid minItemWidth={160}>
-          <StatCard title="统计查询" value={overview ? formatNumber(overview.queryCount) : '—'} icon={<ListFilter size={17} />} accent="var(--semi-color-primary)" sub={overview?.databaseName ?? '数据库未连接'} />
-          <StatCard title="调用次数" value={overview ? formatNumber(overview.calls) : '—'} icon={<Activity size={17} />} accent="#2563eb" />
-          <StatCard title="总耗时" value={overview ? formatMs(overview.totalMs) : '—'} icon={<HistoryIcon size={17} />} accent="#7c3aed" />
-          <StatCard title="平均耗时" value={overview ? formatMs(overview.meanMs) : '—'} icon={<Activity size={17} />} accent="#0891b2" />
-          <StatCard title="活动会话" value={overview ? formatNumber(overview.activeSessions) : '—'} icon={<Users size={17} />} accent="#16a34a" />
-          <StatCard title="阻塞会话" value={overview ? formatNumber(overview.blockedSessions) : '—'} icon={<ShieldAlert size={17} />} accent={blockedCount > 0 ? '#dc2626' : '#16a34a'} sub={overview ? `${overview.waitingSessions} 个会话等待中` : undefined} />
-        </StatGrid>
-      </section>
+      {overviewQuery.isLoading ? (
+        <PageLoading inline />
+      ) : overview && (
+        <section aria-label="SQL 监控概览">
+          <StatGrid minItemWidth={160}>
+            <StatCard title="统计查询" value={formatNumber(overview.queryCount)} icon={<ListFilter size={17} />} accent="var(--semi-color-primary)" sub={overview.databaseName ?? '数据库未连接'} />
+            <StatCard title="调用次数" value={formatNumber(overview.calls)} icon={<Activity size={17} />} accent="#2563eb" />
+            <StatCard title="总耗时" value={formatMs(overview.totalMs)} icon={<HistoryIcon size={17} />} accent="#7c3aed" />
+            <StatCard title="平均耗时" value={formatMs(overview.meanMs)} icon={<Activity size={17} />} accent="#0891b2" />
+            <StatCard title="活动会话" value={formatNumber(overview.activeSessions)} icon={<Users size={17} />} accent="#16a34a" />
+            <StatCard title="阻塞会话" value={formatNumber(overview.blockedSessions)} icon={<ShieldAlert size={17} />} accent={blockedCount > 0 ? '#dc2626' : '#16a34a'} sub={`${overview.waitingSessions} 个会话等待中`} />
+          </StatGrid>
+        </section>
+      )}
 
       <div className="sql-monitor-overview-panels">
-        <Card title="数据库健康" headerExtraContent={overview?.sampledAt ? <Text type="tertiary" size="small">更新于 <DateTimeText value={overview.sampledAt} /></Text> : null}>
-          <div className="sql-monitor-health-grid">
-            <HealthValue label="数据库" value={overview?.databaseName ?? EMPTY_PLACEHOLDER} />
-            <HealthValue label="缓存命中率" value={formatRatio(overview?.cacheHitRatio)} tone={(overview?.cacheHitRatio ?? 100) < 90 ? 'warning' : 'normal'} />
-            <HealthValue label="死锁次数" value={formatNumber(overview?.deadlocks)} tone={(overview?.deadlocks ?? 0) > 0 ? 'danger' : 'normal'} />
-            <HealthValue label="阻塞会话" value={formatNumber(overview?.blockedSessions)} tone={blockedCount > 0 ? 'danger' : 'normal'} />
-            <HealthValue label="采样间隔" value={overview ? `${overview.sampleIntervalMinutes} 分钟` : EMPTY_PLACEHOLDER} />
-            <HealthValue label="历史保留" value={overview ? `${overview.sampleRetentionDays} 天` : EMPTY_PLACEHOLDER} />
-          </div>
-          <div className="sql-monitor-health-footer">
-            <Text type="tertiary" size="small">历史数据由后台采样任务写入。</Text>
-            <Button size="small" theme="borderless" icon={<Archive size={14} />} onClick={() => navigate('/system/retention')}>管理保留策略</Button>
-          </div>
-        </Card>
+        {overview && (
+          <Card title="数据库健康" headerExtraContent={overview.sampledAt ? <Text type="tertiary" size="small">更新于 <DateTimeText value={overview.sampledAt} /></Text> : null}>
+            <div className="sql-monitor-health-grid">
+              <HealthValue label="数据库" value={overview.databaseName ?? EMPTY_PLACEHOLDER} />
+              <HealthValue label="缓存命中率" value={formatRatio(overview.cacheHitRatio)} tone={(overview.cacheHitRatio ?? 100) < 90 ? 'warning' : 'normal'} />
+              <HealthValue label="死锁次数" value={formatNumber(overview.deadlocks)} tone={(overview.deadlocks ?? 0) > 0 ? 'danger' : 'normal'} />
+              <HealthValue label="阻塞会话" value={formatNumber(overview.blockedSessions)} tone={blockedCount > 0 ? 'danger' : 'normal'} />
+              <HealthValue label="采样间隔" value={`${overview.sampleIntervalMinutes} 分钟`} />
+              <HealthValue label="历史保留" value={`${overview.sampleRetentionDays} 天`} />
+            </div>
+            <div className="sql-monitor-health-footer">
+              <Text type="tertiary" size="small">历史数据由后台采样任务写入。</Text>
+              <Button size="small" theme="borderless" icon={<Archive size={14} />} onClick={() => navigate('/system/retention')}>管理保留策略</Button>
+            </div>
+          </Card>
+        )}
         <Card title="Top SQL" headerExtraContent={<Button size="small" theme="borderless" onClick={handleViewAllQueries}>查看全部</Button>}>
           <QueryTable
             queries={overview?.topQueries ?? []}

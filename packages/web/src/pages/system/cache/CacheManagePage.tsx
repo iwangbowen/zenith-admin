@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
-import { Badge, Button, Dropdown, InputNumber, JsonViewer, Radio, RadioGroup, Space, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Badge, Button, Dropdown, Empty, InputNumber, JsonViewer, Radio, RadioGroup, Space, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { RefreshCw, Trash2, MoreHorizontal, Pencil, Clock } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { useUrlSelectionState } from '@/hooks/useUrlSelectionState';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { confirmAndDelete, deleteAction } from '@/components/list-page';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -474,6 +475,10 @@ export default function CacheManagePage() {
         />
       </StatGrid>
     </div>
+  ) : overviewQuery.isLoading ? (
+    <div style={{ flexShrink: 0 }}><PageLoading inline /></div>
+  ) : overviewQuery.isError ? (
+    <Empty description="Redis 概览加载失败" style={{ flexShrink: 0, padding: 12 }} />
   ) : null;
 
   const cacheMaster = (

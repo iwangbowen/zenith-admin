@@ -6,6 +6,7 @@ import { formatBytes } from '@zenith/shared/core';
 import { DRIVE_NODE_SORT_FIELD_OPTIONS, DRIVE_ROLE_LABELS, type DriveNode, type DriveNodeListResult, type DriveNodeSortField } from '@zenith/shared/drive';
 import { EditFormModal } from '@/components/EditFormModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { ListPagination } from '@/components/ListPagination';
 import { CursorContextDropdown, type CursorPoint } from '@/components/CursorContextDropdown';
 import { FileNameCell } from '@/components/FileNameCell';
@@ -339,9 +340,13 @@ export function DriveBrowser({ spaceId, folderId, onNavigate, onOpenDetail, onUp
             onRow={onRow}
             empty={dirQuery.isPending ? <span /> : <Empty description={submittedParams.keyword ? '没有匹配的项目' : (canUpload ? '空文件夹，拖拽文件到此处即可上传' : '空文件夹')} />}
           />
+        ) : dirQuery.isLoading ? (
+          <PageLoading inline />
+        ) : !data && dirQuery.isError ? (
+          <Empty description="文件列表加载失败" style={{ padding: 48 }} />
         ) : (
           <>
-            {list.length === 0 && !dirQuery.isPending && !dirQuery.isFetching ? (
+            {list.length === 0 ? (
               <Empty description={submittedParams.keyword ? '没有匹配的项目' : (canUpload ? '空文件夹，拖拽文件到此处即可上传' : '空文件夹')} style={{ padding: 48 }} />
             ) : (
               <div className="drive-grid">

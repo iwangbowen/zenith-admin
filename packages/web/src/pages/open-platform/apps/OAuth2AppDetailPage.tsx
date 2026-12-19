@@ -82,10 +82,10 @@ function AppStatsTab({ clientId }: Readonly<{ clientId: string }>) {
         ]}
         style={{ marginBottom: 16 }}
       />
-      <Card title="近 30 天调用趋势" loading={trendQuery.isFetching}>
+      <Card title="近 30 天调用趋势" loading={trendQuery.isLoading}>
         {trend.length ? <AreaChart {...trendSpec} options={chartOptions} height={280} /> : <EmptyChart height={280} />}
       </Card>
-      <Card title="端点分布" loading={endpointsQuery.isFetching}>
+      <Card title="端点分布" loading={endpointsQuery.isLoading}>
         {endpoints.length ? (
           <ConfigurableTable
             {...listTableProps(endpointsQuery, { rowKey: 'key' })}

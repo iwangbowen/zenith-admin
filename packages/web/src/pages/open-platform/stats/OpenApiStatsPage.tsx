@@ -128,7 +128,7 @@ export default function OpenApiStatsPage() {
     tooltip: { value: formatMilliseconds },
     palette,
   }), [trend, palette]);
-  const trendEmpty = trendQuery.isError ? '趋势加载失败' : trend.length ? undefined : '暂无调用数据';
+  const trendEmpty = !trendQuery.data && trendQuery.isError ? '趋势加载失败' : trend.length ? undefined : '暂无调用数据';
 
   const appSpec = useMemo(() => makeBarSpec({
     data: byApp,
@@ -337,24 +337,24 @@ export default function OpenApiStatsPage() {
       </StatGrid>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
-        <ChartCard title="调用趋势" loading={trendQuery.isFetching} empty={trendEmpty} height={TREND_HEIGHT}>
+        <ChartCard title="调用趋势" loading={trendQuery.isLoading} empty={trendEmpty} height={TREND_HEIGHT}>
           <AreaChart {...trendSpec} options={chartOptions} height={TREND_HEIGHT} />
         </ChartCard>
-        <ChartCard title="响应耗时趋势" loading={trendQuery.isFetching} empty={trendEmpty} height={TREND_HEIGHT}>
+        <ChartCard title="响应耗时趋势" loading={trendQuery.isLoading} empty={trendEmpty} height={TREND_HEIGHT}>
           <LineChart {...latencySpec} options={chartOptions} height={TREND_HEIGHT} />
         </ChartCard>
       </div>
 
       <div className="chart-grid" style={{ marginBottom: 16 }}>
-        <Card title={<Title heading={6} style={{ margin: 0 }}>应用调用 Top</Title>} loading={byAppQuery.isFetching}>
+        <Card title={<Title heading={6} style={{ margin: 0 }}>应用调用 Top</Title>} loading={byAppQuery.isLoading}>
           {byApp.length ? <BarChart {...appSpec} options={chartOptions} height={300} /> : <EmptyChart height={300} />}
         </Card>
-        <Card title={<Title heading={6} style={{ margin: 0 }}>端点调用 Top</Title>} loading={byEndpointQuery.isFetching}>
+        <Card title={<Title heading={6} style={{ margin: 0 }}>端点调用 Top</Title>} loading={byEndpointQuery.isLoading}>
           {byEndpoint.length ? <BarChart {...endpointSpec} options={chartOptions} height={300} /> : <EmptyChart height={300} />}
         </Card>
       </div>
 
-      <OpenApiStatsBreakdown overview={overviewQuery.data} loading={overviewQuery.isFetching} error={overviewQuery.isError} palette={palette} />
+      <OpenApiStatsBreakdown overview={overviewQuery.data} loading={overviewQuery.isLoading} error={!overviewQuery.data && overviewQuery.isError} palette={palette} />
 
       <Card title={<Title heading={6} style={{ margin: 0 }}>调用日志</Title>}>
         <ConfigurableTable

@@ -5,6 +5,7 @@ import {
   Button,
   Collapse,
   Descriptions,
+  Empty,
   Form,
   Input,
   Modal,
@@ -18,6 +19,7 @@ import {
   Tag,
   Typography,
 } from '@douyinfe/semi-ui';
+import PageLoading from '@/components/PageLoading';
 import type { CreateRateLimitRuleInput, RateLimitRule } from '@zenith/shared/platform';
 import {
   DEFAULT_RATE_LIMIT_RULES,
@@ -357,14 +359,22 @@ export default function RateLimitPage() {
         </TabPane>
         <TabPane tab="运行概览" itemKey="overview">
           <InstantFilterToolbar onRefresh={() => void stats.refetch()} refreshing={stats.isFetching} />
-          <StatGrid minItemWidth={155}>
-            <StatCard title="启用 / 全部" value={rules.filter((r) => r.enabled).length + ' / ' + rules.length} />
-            <StatCard title="规则命中" value={totals.hits} />
-            <StatCard title="实际拦截" value={totals.blocked} />
-            <StatCard title="观察命中" value={totals.monitor} />
-            <StatCard title="故障放行 / 拒绝" value={totals.degraded} />
-          </StatGrid>
-          <LineChart {...trend} options={chartOptions} height={280} />
+          {stats.isLoading ? (
+            <PageLoading inline />
+          ) : !stats.data && stats.isError ? (
+            <Empty description="运行概览加载失败" />
+          ) : (
+            <>
+              <StatGrid minItemWidth={155}>
+                <StatCard title="启用 / 全部" value={rulesQuery.data ? `${rules.filter((r) => r.enabled).length} / ${rules.length}` : '—'} />
+                <StatCard title="规则命中" value={totals.hits} />
+                <StatCard title="实际拦截" value={totals.blocked} />
+                <StatCard title="观察命中" value={totals.monitor} />
+                <StatCard title="故障放行 / 拒绝" value={totals.degraded} />
+              </StatGrid>
+              <LineChart {...trend} options={chartOptions} height={280} />
+            </>
+          )}
         </TabPane>
         <TabPane tab="命中记录" itemKey="blocks">
           <InstantFilterToolbar

@@ -94,7 +94,6 @@ export function useTableWorkspacePane({
 
   const structureQuery = useDbAdminTableStructure(schema, name, active);
   const structure = structureQuery.data ?? null;
-  const structureLoading = structureQuery.isFetching;
   const primaryKeyCols = useMemo(() => structure?.primaryKey ?? EMPTY_PRIMARY_KEY, [structure]);
   const columnDefaults = useMemo(() => Object.fromEntries(
     (structure?.columns ?? []).map((column) => [column.name, column.defaultValue]),
@@ -415,7 +414,8 @@ export function useTableWorkspacePane({
     activeWhere,
     criteria,
     structure,
-    structureLoading,
+    structureLoading: structureQuery.isLoading,
+    structureError: structureQuery.isError,
     primaryKeyCols,
     columnDefaults,
     rowsData,

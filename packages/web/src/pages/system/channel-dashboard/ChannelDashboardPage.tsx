@@ -67,6 +67,7 @@ export default function ChannelDashboardPage() {
   const dashboardQuery = useChannelDashboard();
   const data = dashboardQuery.data ?? null;
   const loading = dashboardQuery.isFetching;
+  const initialLoading = dashboardQuery.isLoading;
 
   const overview = data?.overview;
   const statItems: StatItem[] = [
@@ -238,7 +239,7 @@ export default function ChannelDashboardPage() {
       {/* ===== 概览统计卡 ===== */}
       <StatGrid minItemWidth={170}>
         {statItems.map((item) => (
-          dashboardQuery.isLoading ? (
+          initialLoading ? (
             <div key={item.key}>
               <Skeleton active loading placeholder={
                 <div>
@@ -261,15 +262,15 @@ export default function ChannelDashboardPage() {
 
       {/* ===== 图表区 ===== */}
       <div className="chart-grid chart-grid--3 channel-dashboard-charts-row">
-        <ChartCard title="消息趋势（近 7 天）" loading={loading}>
+        <ChartCard title="消息趋势（近 7 天）" loading={initialLoading}>
           <LineChart {...trendSpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="会话状态分布" loading={loading} empty={statusTotal === 0 ? '暂无会话数据' : null}>
+        <ChartCard title="会话状态分布" loading={initialLoading} empty={statusTotal === 0 ? '暂无会话数据' : null}>
           <PieChart {...statusPieSpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="群发已读率" loading={loading}>
+        <ChartCard title="群发已读率" loading={initialLoading}>
           <div className="channel-dashboard-readrate">
             <Progress
               type="circle"
@@ -285,15 +286,15 @@ export default function ChannelDashboardPage() {
 
       {/* ===== 增长与活跃 ===== */}
       <div className="chart-grid chart-grid--3">
-        <ChartCard title="订阅增长趋势（近 30 天）" loading={loading}>
+        <ChartCard title="订阅增长趋势（近 30 天）" loading={initialLoading}>
           <AreaChart {...subscriptionTrendSpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="按小时消息分布（近 7 天）" loading={loading}>
+        <ChartCard title="按小时消息分布（近 7 天）" loading={initialLoading}>
           <BarChart {...hourlySpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="消息类型分布" loading={loading} empty={messageTypeData.length === 0 ? '暂无已发送消息' : null}>
+        <ChartCard title="消息类型分布" loading={initialLoading} empty={messageTypeData.length === 0 ? '暂无已发送消息' : null}>
           <PieChart {...messageTypeSpec} options={chartOptions} height={220} />
         </ChartCard>
       </div>
@@ -302,14 +303,14 @@ export default function ChannelDashboardPage() {
       <div className="chart-grid">
         <ChartCard
           title="会话评分分布"
-          extra={!loading && ratingDist?.avgRating != null ? <Text type="tertiary" size="small">平均 {ratingDist.avgRating} 分</Text> : null}
-          loading={loading}
+          extra={ratingDist?.avgRating != null ? <Text type="tertiary" size="small">平均 {ratingDist.avgRating} 分</Text> : null}
+          loading={initialLoading}
           empty={ratingTotal === 0 ? '暂无评分数据' : null}
         >
           <BarChart {...ratingSpec} options={chartOptions} height={220} />
         </ChartCard>
 
-        <ChartCard title="自动回复命中类型占比" loading={loading} empty={matchDistData.length === 0 ? '暂无命中记录' : null}>
+        <ChartCard title="自动回复命中类型占比" loading={initialLoading} empty={matchDistData.length === 0 ? '暂无命中记录' : null}>
           <PieChart {...matchDistSpec} options={chartOptions} height={220} />
         </ChartCard>
       </div>

@@ -7,6 +7,7 @@ import { LineChart, chartOptions, makeLineSpec, useChartPalette, StatCard, StatG
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
+import PageLoading from '@/components/PageLoading';
 import { formatDurationMs } from '@/utils/format';
 import { useServerTableSort } from '@/utils/table-columns';
 import {
@@ -168,53 +169,61 @@ export default function AnalyticsPerfTab() {
         )}
       />
 
-      <StatGrid minItemWidth={200}>
-        {ANALYTICS_PERF_METRICS.map((name) => {
-          const item = itemByMetric.get(name);
-          return (
-            <StatCard
-              key={name}
-              title={ANALYTICS_PERF_METRIC_LABELS[name]}
-              value={formatMetricValue(name, item?.p75 ?? null)}
-              sub={item ? `P75 · ${item.count} 个样本 · ${RATING_LABELS[item.rating]}` : '暂无样本'}
-              active={metric === name}
-              onClick={() => setMetric(name)}
-            />
-          );
-        })}
-      </StatGrid>
-
-      {lowSample && (
-        <Typography.Text type="warning" style={{ display: 'block', marginTop: 12 }}>
-          当前指标样本量不足 {MIN_RELIABLE_SAMPLES}，P75 仅作参考。
-        </Typography.Text>
-      )}
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, margin: '16px 0 8px' }}>
-        <Typography.Title heading={6} style={{ margin: 0 }}>{ANALYTICS_PERF_METRIC_LABELS[metric]} 趋势</Typography.Title>
-        <span style={{ flex: 1 }} />
-        <FilterSelect
-          items={ANALYTICS_PERF_METRIC_OPTIONS}
-          value={metric}
-          onChange={(value) => setMetric(value as AnalyticsPerfMetric)}
-          placeholder="指标"
-        />
-        <FilterSelect
-          items={ANALYTICS_PERF_GROUP_DIMENSION_OPTIONS}
-          value={groupBy}
-          onChange={(value) => {
-            if (ANALYTICS_PERF_GROUP_DIMENSIONS.includes(value as AnalyticsPerfGroupDimension)) {
-              setGroupBy(value as AnalyticsPerfGroupDimension);
-            }
-          }}
-          placeholder="拆分维度"
-        />
-      </div>
-
-      {series.length === 0 ? (
-        <Empty description="所选区间暂无性能数据" />
+      {query.isLoading ? (
+        <PageLoading inline />
+      ) : !data && query.isError ? (
+        <Empty description="性能统计加载失败" />
       ) : (
-        <LineChart {...chartSpec} options={chartOptions} height={280} />
+        <>
+          <StatGrid minItemWidth={200}>
+            {ANALYTICS_PERF_METRICS.map((name) => {
+              const item = itemByMetric.get(name);
+              return (
+                <StatCard
+                  key={name}
+                  title={ANALYTICS_PERF_METRIC_LABELS[name]}
+                  value={formatMetricValue(name, item?.p75 ?? null)}
+                  sub={item ? `P75 · ${item.count} 个样本 · ${RATING_LABELS[item.rating]}` : '暂无样本'}
+                  active={metric === name}
+                  onClick={() => setMetric(name)}
+                />
+              );
+            })}
+          </StatGrid>
+
+          {lowSample && (
+            <Typography.Text type="warning" style={{ display: 'block', marginTop: 12 }}>
+              当前指标样本量不足 {MIN_RELIABLE_SAMPLES}，P75 仅作参考。
+            </Typography.Text>
+          )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, margin: '16px 0 8px' }}>
+            <Typography.Title heading={6} style={{ margin: 0 }}>{ANALYTICS_PERF_METRIC_LABELS[metric]} 趋势</Typography.Title>
+            <span style={{ flex: 1 }} />
+            <FilterSelect
+              items={ANALYTICS_PERF_METRIC_OPTIONS}
+              value={metric}
+              onChange={(value) => setMetric(value as AnalyticsPerfMetric)}
+              placeholder="指标"
+            />
+            <FilterSelect
+              items={ANALYTICS_PERF_GROUP_DIMENSION_OPTIONS}
+              value={groupBy}
+              onChange={(value) => {
+                if (ANALYTICS_PERF_GROUP_DIMENSIONS.includes(value as AnalyticsPerfGroupDimension)) {
+                  setGroupBy(value as AnalyticsPerfGroupDimension);
+                }
+              }}
+              placeholder="拆分维度"
+            />
+          </div>
+
+          {series.length === 0 ? (
+            <Empty description="所选区间暂无性能数据" />
+          ) : (
+            <LineChart {...chartSpec} options={chartOptions} height={280} />
+          )}
+        </>
       )}
 
       <Typography.Title heading={6} style={{ margin: '20px 0 8px' }}>{groupByLabel(groupBy)}（前 30）</Typography.Title>
