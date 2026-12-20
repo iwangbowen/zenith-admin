@@ -32,23 +32,30 @@ export function createDemoJobDispatchSnapshot(): JobDispatchSnapshot {
       const nextAtMs = (Math.floor(asOfMs / interval) + 1) * interval;
       return { ...plan, frequency: { unit: 'minute', interval: minutes }, enabled: true, nextAtMs, nextAt: mockDateTime(nextAtMs) };
     }),
-    runs: Array.from({ length: 8 }, (_, offset): JobDispatchRun => {
-      const sequence = batch + 8 - offset;
-      const entry = titles[sequence % titles.length];
-      const startedAtMs = demoDispatchStart + (sequence - 8) * 4500;
-      const running = asOfMs - startedAtMs < 5500;
-      const elapsedMs = running ? null : 5500;
-      const observedAtMs = running ? startedAtMs : startedAtMs + 5500;
-      const timedOut = !running && sequence % 5 === 0;
-      return {
-        key: `${entry.prefix}:${sequence}`, title: entry.title, source: entry.source, scheduleKey: entry.scheduleKey,
-        queueName: entry.source === 'queue' ? 'workflow-jobs' : null,
-        status: running ? 'running' : timedOut ? 'timeout' : 'success',
-        errorMessage: timedOut ? '演示作业超过执行时限' : null,
-        nodeId: entry.source === 'async' ? null : 'demo-worker-1',
-        observedAtMs, observedAt: mockDateTime(observedAtMs), startedAtMs, startedAt: mockDateTime(startedAtMs), elapsedMs, attempt: 0,
-      };
-    }).sort((a, b) => b.observedAtMs - a.observedAtMs),
+    runs: [
+      ...Array.from({ length: 8 }, (_, offset): JobDispatchRun => {
+        const sequence = batch + 8 - offset;
+        const entry = titles[sequence % titles.length];
+        const startedAtMs = demoDispatchStart + (sequence - 8) * 4500;
+        const running = asOfMs - startedAtMs < 5500;
+        const elapsedMs = running ? null : 5500;
+        const observedAtMs = running ? startedAtMs : startedAtMs + 5500;
+        const timedOut = !running && sequence % 5 === 0;
+        return {
+          key: `${entry.prefix}:${sequence}`, title: entry.title, source: entry.source, scheduleKey: entry.scheduleKey,
+          queueName: entry.source === 'queue' ? 'workflow-jobs' : null,
+          status: running ? 'running' : timedOut ? 'timeout' : 'success',
+          errorMessage: timedOut ? '演示作业超过执行时限' : null,
+          nodeId: entry.source === 'async' ? null : 'demo-worker-1',
+          observedAtMs, observedAt: mockDateTime(observedAtMs), startedAtMs, startedAt: mockDateTime(startedAtMs), elapsedMs, attempt: 0,
+        };
+      }),
+      {
+        key: 'sys:pending-demo', title: '流程作业执行', source: 'queue', scheduleKey: null, queueName: 'workflow-jobs',
+        status: 'pending', nodeId: null, observedAtMs: asOfMs - 1500, observedAt: mockDateTime(asOfMs - 1500),
+        startedAtMs: null, startedAt: null, elapsedMs: null, errorMessage: null, attempt: 0,
+      } satisfies JobDispatchRun,
+    ].sort((a, b) => b.observedAtMs - a.observedAtMs),
   };
 }
 

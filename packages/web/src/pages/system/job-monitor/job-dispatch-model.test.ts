@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { JobDispatchRun, JobDispatchSchedule } from '@zenith/shared/platform';
-import { collectDispatchMotion, dispatchEdgeId, dispatchRoutes, groupDispatchSchedules, indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId } from './job-dispatch-model';
+import {
+  collectDispatchFlows, collectDispatchMotion, dispatchEdgeId, dispatchRoutes, dispatchWorkers, groupDispatchSchedules,
+  indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId,
+} from './job-dispatch-model';
 
 const at = 20_000;
 const run: JobDispatchRun = {
@@ -37,6 +40,31 @@ describe('dispatch topology motion', () => {
     const deferred = collectDispatchMotion([{ ...run, status: 'deferred', startedAtMs: null }], at, new Set());
     expect(old.size).toBe(0);
     expect(deferred.size).toBe(0);
+  });
+
+  it('lights running and queued lanes, and skips worker lanes when workers are hidden', () => {
+    const worker = workerNodeId('worker-a');
+    const workers = new Set(['worker-a']);
+    const running = collectDispatchFlows([
+      { ...run, status: 'running', startedAtMs: at - 1000 },
+      { ...run, key: 'queue:1', source: 'queue', status: 'pending', startedAtMs: null },
+    ], workers);
+    expect(running.get(dispatchEdgeId('cron', 'scheduled'))).toEqual({ state: 'running', tone: 'violet', count: 1 });
+    expect(running.get(dispatchEdgeId('scheduled', worker))).toEqual({ state: 'running', tone: 'violet', count: 1 });
+    expect(running.get(dispatchEdgeId('queue', 'pending'))).toEqual({ state: 'queued', tone: 'cyan', count: 1 });
+    const hidden = collectDispatchFlows([{ ...run, status: 'running' }], null);
+    expect([...hidden.keys()]).toEqual([dispatchEdgeId('cron', 'scheduled')]);
+  });
+
+  it('orders online workers with more running jobs first and stale nodes last', () => {
+    const node = (nodeId: string, stale: boolean, runningJobCount: number) => ({
+      nodeId, hostname: nodeId, pid: 1, roles: ['worker' as const], version: null,
+      lastHeartbeatAt: '', runningJobCount, stale,
+    });
+    const workers = dispatchWorkers([
+      node('worker-b', false, 0), node('worker-c', true, 9), node('worker-a', false, 3),
+    ], []);
+    expect(workers.map(worker => worker.nodeId)).toEqual(['worker-a', 'worker-b', 'worker-c']);
   });
 });
 

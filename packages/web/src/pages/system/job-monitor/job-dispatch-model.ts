@@ -97,13 +97,52 @@ export function workerFor(run: JobDispatchRun, visibleWorkers: ReadonlySet<strin
 export function dispatchWorkers(nodes: readonly JobWorkerNode[], runs: readonly JobDispatchRun[]) {
   const seen = new Set(runs.flatMap(run => run.nodeId ? [run.nodeId] : []));
   return nodes.filter(node => node.roles.includes('worker') || seen.has(node.nodeId))
-    .sort((a, b) => Number(a.stale) - Number(b.stale) || a.nodeId.localeCompare(b.nodeId));
+    .sort((a, b) => Number(a.stale) - Number(b.stale)
+      || b.runningJobCount - a.runningJobCount
+      || a.nodeId.localeCompare(b.nodeId));
 }
 
 export interface DispatchMotion {
   id: string;
   tone: DispatchTone;
   delay: number;
+}
+
+export type DispatchFlowState = 'running' | 'queued';
+
+export interface DispatchFlow {
+  state: DispatchFlowState;
+  tone: DispatchTone;
+  count: number;
+}
+
+/**
+ * 当前活跃链路：执行中的样本贯通来源 → 闸门 → 执行节点，待领取样本在来源 → 闸门间排队。
+ * 未展示执行节点时，执行中样本只点亮来源 → 闸门，完成时再由事件光点投递到结果。
+ */
+export function collectDispatchFlows(runs: readonly JobDispatchRun[], workers: ReadonlySet<string> | null) {
+  const flows = new Map<string, DispatchFlow>();
+  const add = (from: DispatchNodeId, to: DispatchNodeId, tone: DispatchTone, state: DispatchFlowState) => {
+    const edge = dispatchEdgeId(from, to);
+    const existing = flows.get(edge);
+    if (existing) {
+      existing.count += 1;
+      if (state === 'running') existing.state = 'running';
+    } else {
+      flows.set(edge, { state, tone, count: 1 });
+    }
+  };
+  for (const run of runs) {
+    const gate = gateFor(run.source);
+    if (run.status === 'pending') {
+      add(run.source, gate, SOURCE_TONES[run.source], 'queued');
+      continue;
+    }
+    if (run.status !== 'running') continue;
+    add(run.source, gate, SOURCE_TONES[run.source], 'running');
+    if (workers !== null) add(gate, workerFor(run, workers), gate === 'scheduled' ? 'violet' : 'cyan', 'running');
+  }
+  return flows;
 }
 
 const MOTION_STEP_DELAY_MS = 620;

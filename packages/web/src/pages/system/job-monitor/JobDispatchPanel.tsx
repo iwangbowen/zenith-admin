@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { Banner, Button, Card, Empty, Space, Switch, Typography } from '@douyinfe/semi-ui';
+import { Pause, Play } from 'lucide-react';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,
   type JobMonitorOverview,
@@ -8,39 +9,38 @@ import DateTimeText from '@/components/DateTimeText';
 import PageLoading from '@/components/PageLoading';
 import { RefreshButton } from '@/components/toolbar-controls';
 import { useJobDispatchSnapshot } from '@/hooks/queries/job-monitor';
-import JobDispatchCanvas, { type DispatchColumn, type DispatchStation } from './JobDispatchCanvas';
+import { useElementSize } from '@/hooks/useElementSize';
+import JobDispatchCanvas, {
+  DispatchClockProvider, type DispatchColumn, type DispatchStation, type DispatchTrigger,
+} from './JobDispatchCanvas';
 import JobDispatchDetails from './JobDispatchDetails';
 import {
   DISPATCH_ENTRIES, DISPATCH_GATES, DISPATCH_LABELS, DISPATCH_RESULTS, OTHER_WORKER, RESULT_TONES, SOURCE_TONES,
-  collectDispatchMotion, dispatchRoutes, dispatchWorkers, gateFor, resultFor, workerFor, workerNodeId,
+  collectDispatchFlows, collectDispatchMotion, dispatchRoutes, dispatchWorkers, gateFor, resultFor, workerFor, workerNodeId,
   type DispatchNodeId,
 } from './job-dispatch-model';
-import { formatAge } from './job-monitor-shared';
 import './job-dispatch.css';
 
 const EMPTY_RUNS: readonly JobDispatchRun[] = [];
 const EMPTY_PLANS: readonly JobDispatchSchedule[] = [];
 
-function nextPlan(plans: readonly JobDispatchSchedule[], now: number) {
-  const next = plans.find(plan => plan.nextAtMs !== null);
-  if (!next || next.nextAtMs === null) return '暂无下次执行';
-  const seconds = Math.ceil((next.nextAtMs - now) / 1000);
-  return seconds > 0 ? `${next.title} · ${formatAge(seconds)}` : `${next.title} · 等待触发`;
+function nextPlanTrigger(plans: readonly JobDispatchSchedule[]): DispatchTrigger | undefined {
+  let next: JobDispatchSchedule | undefined;
+  for (const plan of plans) {
+    if (!plan.enabled || plan.nextAtMs === null) continue;
+    if (!next || plan.nextAtMs < (next.nextAtMs ?? Infinity)) next = plan;
+  }
+  return next && next.nextAtMs !== null ? { title: next.title, atMs: next.nextAtMs } : undefined;
 }
 
 export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ overview: JobMonitorOverview; autoRefresh: boolean }>) {
   const query = useJobDispatchSnapshot(autoRefresh);
-  const [paused, setPaused] = useState(false);
-  const [showWorkers, setShowWorkers] = useState(false);
+  const [motionPaused, setMotionPaused] = useState(false);
+  const [showWorkers, setShowWorkers] = useState(true);
   const workersToggleId = useId();
   const [selected, setSelected] = useState<DispatchNodeId | null>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const [clock, setClock] = useState(Date.now);
-  useEffect(() => {
-    if (!autoRefresh) return;
-    const handle = window.setInterval(() => setClock(Date.now()), 1000);
-    return () => window.clearInterval(handle);
-  }, [autoRefresh]);
+  const workspace = useElementSize<HTMLDivElement>();
+  const wide = workspace.width >= 1040;
 
   const { data, dataUpdatedAt } = query;
   const runs = data?.runs ?? EMPTY_RUNS;
@@ -51,7 +51,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   const visibleWorkerIds = useMemo(() => new Set(visibleWorkers.map(worker => worker.nodeId)), [visibleWorkers]);
   const graphWorkerIds = showWorkers ? visibleWorkerIds : null;
   const asOfMs = data?.asOfMs ?? 0;
-  const now = asOfMs + (autoRefresh ? Math.max(0, clock - dataUpdatedAt) : 0);
+  const flows = useMemo(() => collectDispatchFlows(runs, graphWorkerIds), [runs, graphWorkerIds]);
   const motions = useMemo(() => collectDispatchMotion(runs, asOfMs, graphWorkerIds), [runs, asOfMs, graphWorkerIds]);
   const routes = useMemo(() => dispatchRoutes(graphWorkerIds), [graphWorkerIds]);
   const business = overview.sources.find(source => source.key === 'scheduled-dispatch');
@@ -64,25 +64,51 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
     const entryNodes: DispatchStation[] = DISPATCH_ENTRIES.map(source => {
       const matchingPlans = plans.filter(plan => plan.source === source);
       const enabledCount = matchingPlans.filter(plan => plan.enabled).length;
+      const nextTrigger = source === 'queue' || source === 'async' ? undefined : nextPlanTrigger(matchingPlans);
+      const sourceRuns = runs.filter(run => run.source === source);
+      let summary: string;
+      let secondary: string | undefined;
+      let activeCount: number | undefined;
+      let waitingCount: number | undefined;
+      if (source === 'queue') {
+        summary = queued === undefined ? '队列探测不可用' : `排队 ${queued}`;
+        secondary = active === undefined ? undefined : `执行中 ${active}`;
+        activeCount = active;
+        waitingCount = queued;
+      } else if (source === 'async') {
+        summary = asyncSource ? `待领取 ${asyncSource.counts.pending}` : '任务探测不可用';
+        secondary = asyncSource ? `执行中 ${asyncSource.counts.running}` : undefined;
+        activeCount = asyncSource?.counts.running;
+        waitingCount = asyncSource?.counts.pending;
+      } else {
+        const businessAvailable = source === 'business' && business && business.health !== 'unavailable';
+        summary = businessAvailable
+          ? `已到期 ${business.counts.pending} · 超期 ${business.counts.stuck}` : `${enabledCount} 项已启用`;
+        secondary = nextTrigger ? undefined : '暂无下次执行';
+        if (businessAvailable) {
+          activeCount = business.counts.running;
+          waitingCount = business.counts.pending + business.counts.stuck;
+        } else {
+          activeCount = sourceRuns.filter(run => run.status === 'running').length;
+          waitingCount = sourceRuns.filter(run => run.status === 'pending').length;
+        }
+      }
+      const state: DispatchStation['state'] = activeCount ? 'running' : waitingCount ? 'queued' : undefined;
       return {
         id: source, title: JOB_DISPATCH_SOURCE_LABELS[source], tone: SOURCE_TONES[source],
-        summary: source === 'queue' ? (queued === undefined ? '队列探测不可用' : `排队 ${queued}`)
-          : source === 'async' ? (asyncSource ? `待领取 ${asyncSource.counts.pending}` : '任务探测不可用')
-            : source === 'business' && business && business.health !== 'unavailable'
-              ? `已到期 ${business.counts.pending} · 超期 ${business.counts.stuck}` : `${enabledCount} 项已启用`,
-        secondary: source === 'queue' ? (active === undefined ? undefined : `执行中 ${active}`)
-            : source === 'async' ? (asyncSource ? `执行中 ${asyncSource.counts.running}` : undefined)
-              : nextPlan(matchingPlans, now),
+        summary, secondary, nextTrigger, state,
       };
     });
     const gateNodes: DispatchStation[] = DISPATCH_GATES.map(gate => {
       const list = runs.filter(run => gateFor(run.source) === gate);
       const executing = list.filter(run => run.status === 'running').length;
       const waiting = list.filter(run => run.status === 'pending').length;
-      return { id: gate, title: DISPATCH_LABELS[gate], summary: `正在执行 ${executing}`, secondary: `待领取样本 ${waiting}`,
-        tone: gate === 'scheduled' ? 'violet' : 'cyan', state: executing ? 'running' : waiting ? 'queued' : undefined };
+      return {
+        id: gate, title: DISPATCH_LABELS[gate], summary: `正在执行 ${executing}`, secondary: `待领取样本 ${waiting}`,
+        tone: gate === 'scheduled' ? 'violet' : 'cyan', state: executing ? 'running' : waiting ? 'queued' : undefined,
+      };
     });
-    const graphColumns: DispatchColumn[] = [{ stations: entryNodes }, { stations: gateNodes }];
+    const graphColumns: DispatchColumn[] = [{ title: '触发源', stations: entryNodes }, { title: '调度闸门', stations: gateNodes }];
     if (showWorkers) {
       const workerNodes: DispatchStation[] = visibleWorkers.map(worker => ({
         id: workerNodeId(worker.nodeId), title: worker.hostname,
@@ -90,17 +116,25 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
         state: worker.stale ? 'stale' : worker.runningJobCount ? 'running' : undefined, tone: worker.stale ? 'neutral' : 'blue',
       }));
       const other = runs.filter(run => workerFor(run, visibleWorkerIds) === OTHER_WORKER && run.status === 'running').length;
-      workerNodes.push({ id: OTHER_WORKER, title: '其他执行记录', tone: 'neutral', summary: `运行样本 ${other}`,
-        secondary: workers.length > visibleWorkers.length ? `另有 ${workers.length - visibleWorkers.length} 个节点` : '执行节点未记录或未匹配' });
-      graphColumns.push({ stations: workerNodes });
+      workerNodes.push({
+        id: OTHER_WORKER, title: '其他执行记录', tone: 'neutral', summary: `运行样本 ${other}`,
+        secondary: workers.length > visibleWorkers.length ? `另有 ${workers.length - visibleWorkers.length} 个节点` : '执行节点未记录或未匹配',
+        state: other ? 'running' : undefined,
+      });
+      graphColumns.push({ title: '执行节点', stations: workerNodes });
     }
-    const resultNodes: DispatchStation[] = DISPATCH_RESULTS.map(result => ({
-      id: result, title: DISPATCH_LABELS[result], tone: RESULT_TONES[result],
-      summary: `近期样本 ${runs.filter(run => resultFor(run.status) === result).length}`,
-    }));
-    graphColumns.push({ stations: resultNodes });
+    const resultNodes: DispatchStation[] = DISPATCH_RESULTS.map(result => {
+      const list = runs.filter(run => resultFor(run.status) === result);
+      const timeouts = result === 'failure' ? list.filter(run => run.status === 'timeout').length : 0;
+      return {
+        id: result, title: DISPATCH_LABELS[result], tone: RESULT_TONES[result],
+        summary: `近期样本 ${list.length}`, secondary: timeouts > 0 ? `含超时 ${timeouts}` : undefined,
+      };
+    });
+    graphColumns.push({ title: '结果', stations: resultNodes });
     return graphColumns;
-  }, [active, asyncSource, business, now, plans, queued, runs, showWorkers, visibleWorkerIds, visibleWorkers, workers.length]);
+  }, [active, asyncSource, business, plans, queued, runs, showWorkers, visibleWorkerIds, visibleWorkers, workers.length]);
+
   const selectedRuns = useMemo(() => selected === null ? EMPTY_RUNS : runs.filter(run => selected === run.source || selected === gateFor(run.source)
     || selected === resultFor(run.status) || (run.nodeId !== null && selected === workerNodeId(run.nodeId))
     || (selected === OTHER_WORKER && workerFor(run, visibleWorkerIds) === OTHER_WORKER)), [runs, selected, visibleWorkerIds]);
@@ -116,11 +150,16 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       : '节点不在本次快照'),
     tone: activeStation?.tone ?? 'neutral',
   };
+  const animationsPaused = motionPaused || !autoRefresh || query.isError;
+  const selectNode = useCallback((id: DispatchNodeId | null) => setSelected(id), []);
 
   return (
     <Card className="job-dispatch-panel" title="实时调度拓扑" headerExtraContent={
       <Space wrap spacing={8}>
-        <Typography.Text type="tertiary" size="small">{autoRefresh ? '运行记录每 2 秒更新' : '自动刷新已关闭'}</Typography.Text>
+        <span className="job-dispatch-update">
+          <span className="job-dispatch-live" data-live={autoRefresh && !query.isError}><i aria-hidden="true" />{autoRefresh ? '实时' : '已停止刷新'}</span>
+          <Typography.Text type="tertiary" size="small">{query.isFetching ? '同步中…' : autoRefresh ? '每 2 秒更新' : '自动刷新已关闭'}</Typography.Text>
+        </span>
         <Space spacing={4}>
           <label htmlFor={workersToggleId}><Typography.Text size="small">显示执行节点</Typography.Text></label>
           <Switch id={workersToggleId} size="small" checked={showWorkers} onChange={checked => {
@@ -128,37 +167,49 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
             if (!checked && selected?.startsWith('worker:')) setSelected(null);
           }} />
         </Space>
-        <Button theme="borderless" size="small" onClick={() => setPaused(value => !value)}>{paused ? '继续动效' : '暂停动效'}</Button>
+        <Button theme="borderless" size="small" aria-pressed={motionPaused} disabled={!autoRefresh}
+          icon={motionPaused ? <Play size={14} /> : <Pause size={14} />}
+          onClick={() => setMotionPaused(value => !value)}>{motionPaused ? '继续动效' : '暂停动效'}</Button>
         <RefreshButton size="small" onClick={() => { void query.refetch(); }} loading={query.isFetching} />
       </Space>
     }>
       {query.isError && <Banner type="warning" closeIcon={null} description={query.error?.message ?? '调度拓扑刷新失败'} />}
       {data && (!data.queues.available || !data.workers.available) && <Banner type="warning" closeIcon={null}
         description={!data.queues.available && !data.workers.available ? '队列和 Worker 探测暂不可用' : !data.queues.available ? '队列探测暂不可用' : 'Worker 探测暂不可用'} />}
+      <div ref={workspace.ref} className="job-dispatch-workspace" data-split={selected !== null && wide}>
+        {data && (!selected || wide) && (
+          <DispatchClockProvider asOfMs={asOfMs} syncedAt={dataUpdatedAt} running={autoRefresh}>
+            <JobDispatchCanvas columns={columns} routes={routes} motions={motions} flows={flows}
+              paused={animationsPaused} selectedId={selected} onSelect={selectNode}
+              fitKey={selected && wide ? 'split' : 'full'} />
+          </DispatchClockProvider>
+        )}
+        {data && detailRoot && <JobDispatchDetails key={detailRoot.id} root={detailRoot}
+          schedules={selectedPlans} runs={selectedRuns} workers={selectedWorkers} queues={data.queues}
+          business={business} asOfMs={asOfMs} timeZone={data.timeZone}
+          paused={animationsPaused} onBack={() => setSelected(null)} />}
+      </div>
       {!data ? (query.isPending ? <PageLoading inline /> : <Empty description="暂无调度快照" />) : (
-        <>
-          <div ref={canvasRef}>
-            {detailRoot ? <JobDispatchDetails key={detailRoot.id} root={detailRoot}
-              schedules={selectedPlans} runs={selectedRuns} workers={selectedWorkers} queues={data.queues}
-              business={business} asOfMs={asOfMs} timeZone={data.timeZone}
-              paused={paused || !autoRefresh || query.isError} onBack={() => setSelected(null)} />
-              : <JobDispatchCanvas columns={columns} routes={routes} motions={motions} paused={paused || !autoRefresh || query.isError} onOpen={setSelected} />}
-          </div>
-          <div className="job-dispatch-recent">
+        <div className="job-dispatch-recent">
+          <div className="job-dispatch-recent__header">
             <Typography.Text strong>近期运行记录</Typography.Text>
-            <ul>
-              {runs.slice(0, 4).map(run => <li key={run.key}>
-                <DateTimeText value={run.observedAt} mode="absolute" />
-                <button type="button" onClick={() => {
-                  setSelected(run.source);
-                  canvasRef.current?.scrollIntoView({ block: 'start' });
-                }}>{run.title} <span>{run.key}</span></button>
-                <span data-status={run.status}>{JOB_DISPATCH_STATUS_LABELS[run.status]}</span>
-              </li>)}
-            </ul>
-            {runs.length === 0 && <Typography.Text type="tertiary" size="small">暂无近期运行记录</Typography.Text>}
+            <Typography.Text type="tertiary" size="small">点击定位到对应来源节点</Typography.Text>
           </div>
-        </>
+          {runs.length > 0 ? <ul>
+            {runs.slice(0, 4).map(run => <li key={run.key} data-selected={selected === run.source || undefined}>
+              <span className="job-dispatch-recent__time"><DateTimeText value={run.observedAt} mode="absolute" /></span>
+              <button type="button" onClick={() => {
+                setSelected(run.source);
+                if (!wide) workspace.ref.current?.scrollIntoView({ block: 'start' });
+              }} title={`${run.title} · ${run.key}`}>
+                <i className="job-dispatch-recent__dot" data-tone={SOURCE_TONES[run.source]} aria-hidden="true" />
+                <span className="job-dispatch-recent__title">{run.title}</span>
+                <span className="job-dispatch-recent__key">{run.key}</span>
+              </button>
+              <span className="job-dispatch-recent__status" data-status={run.status}>{JOB_DISPATCH_STATUS_LABELS[run.status]}</span>
+            </li>)}
+          </ul> : <Typography.Text type="tertiary" size="small">暂无近期运行记录</Typography.Text>}
+        </div>
       )}
     </Card>
   );

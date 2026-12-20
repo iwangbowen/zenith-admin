@@ -6,7 +6,7 @@ import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import type { JobDispatchRun, JobDispatchSchedule, JobDispatchSnapshot, JobMonitorOverview, JobWorkerNode } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
 import { FilterSelect } from '@/components/search-filters';
-import JobDispatchCanvas, { type DispatchStation } from './JobDispatchCanvas';
+import { type DispatchStation } from './JobDispatchCanvas';
 import {
   JobDispatchAppointmentList, JobDispatchPlanList, JobDispatchQueueList, JobDispatchRunList, JobDispatchWorkerList,
 } from './JobDispatchLists';
@@ -64,22 +64,6 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
   const count = totals[selectedGroup];
   const runsBySchedule = useMemo(() => indexDispatchScheduleRuns(runs), [runs]);
   const frequencyGroups = useMemo(() => groupDispatchSchedules(schedules, runsBySchedule), [schedules, runsBySchedule]);
-  const toolbar = <div className="job-dispatch-graph__toolbar">
-    <Space wrap spacing={8}>
-      <Button icon={<ArrowLeft size={14} />} size="small" theme="borderless" onClick={onBack}>返回总览</Button>
-      <Typography.Text strong className="job-dispatch-graph__detail-title">{root.title}</Typography.Text>
-    </Space>
-    <Space wrap spacing={8}>
-      {options.length > 1 ? <RadioGroup aria-label="明细类型" type="button" options={options} value={selectedGroup}
-        onChange={event => { setGroup(event.target.value as Group); setFrequency(null); setDisplay(undefined); }} />
-        : <Typography.Text size="small" type="tertiary">{GROUP_LABELS[selectedGroup]}</Typography.Text>}
-      {visualLabel && <RadioGroup aria-label="展示方式" type="button"
-        options={createLabelOptionsFromMap({ visual: visualLabel, list: '清单' })} value={showVisual ? 'visual' : 'list'}
-        onChange={event => setDisplay(event.target.value === 'visual' ? 'visual' : 'list')} />}
-      <Typography.Text size="small" type="tertiary">{count} 条</Typography.Text>
-      {path && <Button theme="borderless" size="small" onClick={() => navigate(path)}>打开管理页</Button>}
-    </Space>
-  </div>;
 
   const scopedSchedules = frequency ? frequencyGroups.find(item => item.key === frequency.key)?.schedules ?? [] : schedules;
   const content = (() => {
@@ -134,5 +118,33 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
   })();
 
   const viewKey = showVisual ? `${selectedGroup}:visual` : `${selectedGroup}:list:${frequency?.key ?? ''}`;
-  return <JobDispatchCanvas list={{ toolbar, content, viewKey }} />;
+  return (
+    <aside className="job-dispatch-detail" aria-label={`${root.title}明细`}>
+      <header className="job-dispatch-detail__header">
+        <div className="job-dispatch-detail__identity">
+          <Button icon={<ArrowLeft size={14} />} size="small" theme="borderless" onClick={onBack}>返回</Button>
+          <span className="job-dispatch-detail__tone" data-tone={root.tone} aria-hidden="true" />
+          <div className="job-dispatch-detail__titles">
+            <Typography.Text strong className="job-dispatch-graph__detail-title">{root.title}</Typography.Text>
+            <Typography.Text size="small" type="tertiary" className="job-dispatch-detail__summary">{root.summary}</Typography.Text>
+          </div>
+        </div>
+        {path && <Button theme="borderless" size="small" onClick={() => navigate(path)}>打开管理页</Button>}
+      </header>
+      <div className="job-dispatch-detail__toolbar">
+        <Space wrap spacing={8}>
+          {options.length > 1 ? <RadioGroup aria-label="明细类型" type="button" options={options} value={selectedGroup}
+            onChange={event => { setGroup(event.target.value as Group); setFrequency(null); setDisplay(undefined); }} />
+            : <Typography.Text size="small" type="tertiary">{GROUP_LABELS[selectedGroup]}</Typography.Text>}
+          {visualLabel && <RadioGroup aria-label="展示方式" type="button"
+            options={createLabelOptionsFromMap({ visual: visualLabel, list: '清单' })} value={showVisual ? 'visual' : 'list'}
+            onChange={event => setDisplay(event.target.value === 'visual' ? 'visual' : 'list')} />}
+        </Space>
+        <Typography.Text size="small" type="tertiary">{count} 条</Typography.Text>
+      </div>
+      <div key={viewKey} className="job-dispatch-detail__body" data-scroll-container>
+        {content}
+      </div>
+    </aside>
+  );
 }

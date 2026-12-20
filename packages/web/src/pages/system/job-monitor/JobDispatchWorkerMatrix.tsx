@@ -39,7 +39,7 @@ export default function JobDispatchWorkerMatrix({ workers, runs }: Readonly<{
         <button type="button" className="job-dispatch-worker-tile"
           data-state={worker.stale ? 'stale' : worker.runningJobCount > 0 ? 'busy' : 'idle'}
           onClick={event => {
-            event.currentTarget.closest('.job-dispatch-graph__list')?.scrollTo(0, 0);
+            event.currentTarget.closest('[data-scroll-container]')?.scrollTo(0, 0);
             setSelectedId(worker.nodeId);
           }}>
           <strong>{worker.hostname}</strong>
