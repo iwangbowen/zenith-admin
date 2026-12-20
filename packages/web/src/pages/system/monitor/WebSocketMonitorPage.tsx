@@ -28,7 +28,7 @@ import {
   type WsTopicDirectionStat,
 } from '@zenith/shared/platform';
 import WsTopologyView, { type WsNodeRate } from './WsTopologyView';
-import WsTopologyInsights from './WsTopologyInsights';
+import { WsClientTypeSection, WsReconnectSection } from './WsTopologyInsights';
 import WsTrendCharts from './WsTrendCharts';
 import WsMessageFlow from './WsMessageFlow';
 import './WebSocketMonitorPage.css';
@@ -112,7 +112,7 @@ export default function WebSocketMonitorPage() {
   const [status, setStatus] = useState<ConnectionStatus | 'all'>('all');
   const [nodeFilter, setNodeFilter] = useState<string>('all');
   const [tenantFilter, setTenantFilter] = useState<string>('all');
-  const [activeView, setActiveView] = useState('connections');
+  const [activeView, setActiveView] = useState<'overview' | 'connections' | 'disconnects' | 'messages' | 'topology'>('overview');
   const [messageFocus, setMessageFocus] = useState({ keyword: '', key: 0 });
   const [reasonFilter, setReasonFilter] = useState<string>('all');
   const [disconnectNode, setDisconnectNode] = useState<string>('all');
@@ -529,11 +529,13 @@ export default function WebSocketMonitorPage() {
           </div>
 
           <div className="ws-monitor-view-tabs" role="tablist" aria-label="WebSocket 监控视图">
-            <button type="button" className={activeView === 'connections' ? 'is-active' : ''} onClick={() => setActiveView('connections')}>连接总览</button>
+            <button type="button" className={activeView === 'overview' ? 'is-active' : ''} onClick={() => setActiveView('overview')}>连接总览</button>
+            <button type="button" className={activeView === 'connections' ? 'is-active' : ''} onClick={() => setActiveView('connections')}>在线连接（{metrics.connections.length}）</button>
+            <button type="button" className={activeView === 'disconnects' ? 'is-active' : ''} onClick={() => setActiveView('disconnects')}>断开与重连</button>
             <button type="button" className={activeView === 'messages' ? 'is-active' : ''} onClick={() => setActiveView('messages')}>消息流（{messages.length}）</button>
             <button type="button" className={activeView === 'topology' ? 'is-active' : ''} onClick={() => setActiveView('topology')}>节点与 Topic</button>
           </div>
-          {activeView === 'connections' && (
+          {activeView === 'overview' && (
             <div className="ws-monitor-view-pane">
               <WsTopologyView
                 metrics={metrics}
@@ -551,10 +553,16 @@ export default function WebSocketMonitorPage() {
                   setKeyword('');
                   setStatus('all');
                   setNodeFilter(nodeId);
+                  setActiveView('connections');
                 }}
               />
-              {/* 连接趋势：与连接列表同屏，看趋势不必切页；暂停刷新时趋势也停下 */}
+              {/* 连接趋势：与关系拓扑同屏，暂停刷新时趋势也停下 */}
               <WsTrendCharts refetchInterval={live ? 10_000 : false} />
+              <WsClientTypeSection clientStats={clientStats} />
+            </div>
+          )}
+          {activeView === 'connections' && (
+            <div className="ws-monitor-view-pane">
               <section className="ws-monitor-section">
             <div className="ws-monitor-section__header">
               <div><Title heading={6}><Activity size={15} />在线连接 <Text type="tertiary">{filteredConnections.length} / {metrics.connections.length}</Text></Title></div>
@@ -616,7 +624,10 @@ export default function WebSocketMonitorPage() {
               refreshLoading={query.isFetching}
             />
           </section>
-
+            </div>
+          )}
+          {activeView === 'disconnects' && (
+            <div className="ws-monitor-view-pane">
           <section className="ws-monitor-section">
             <div className="ws-monitor-section__header">
               <div><Title heading={6}>最近断开 <Text type="tertiary">最多保留 50 条 · 已筛 {filteredDisconnects.length} 条</Text></Title></div>
@@ -665,7 +676,7 @@ export default function WebSocketMonitorPage() {
             />
           </section>
 
-          <WsTopologyInsights clientStats={clientStats} reconnects={reconnects} />
+          <WsReconnectSection reconnects={reconnects} />
             </div>
           )}
           {activeView === 'messages' && (

@@ -363,10 +363,6 @@
   flex-wrap: wrap;
 }
 
-.ws-topo-sections {
-  min-width: 0;
-}
-
 /* ── 关系拓扑流场：Canvas 粒子 + DOM 胶囊 ── */
 
 .ws-topo-flow {
