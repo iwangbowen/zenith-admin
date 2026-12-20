@@ -8,6 +8,7 @@ import {
   useReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from '@xyflow/react';
+import { useIsResizing } from 'react-resizable-panels';
 import { ThemedReactFlow } from '@/components/ThemedReactFlow';
 import { useElementSize } from '@/hooks/useElementSize';
 import { useGraphSelectionHighlight } from '@/hooks/useGraphSelectionHighlight';
@@ -302,6 +303,7 @@ function DispatchFlowView({ vertical, fitKey, ...props }: DispatchGraphProps & R
   });
   const { setViewport } = useReactFlow();
   const container = useElementSize<HTMLDivElement>();
+  const resizing = useIsResizing();
   const structureKey = useMemo(() => [
     vertical ? 'v' : 'h',
     columns.map((column) => `${column.title ?? ''}:${column.stations.map((station) => station.id).join(',')}`).join('|'),
@@ -313,7 +315,7 @@ function DispatchFlowView({ vertical, fitKey, ...props }: DispatchGraphProps & R
   const fitSignature = `${structureKey}:${container.width}x${container.height}`;
 
   useEffect(() => {
-    if (container.width === 0 || container.height === 0 || bounds.width === 0 || bounds.height === 0) return;
+    if (resizing || container.width === 0 || container.height === 0 || bounds.width === 0 || bounds.height === 0) return;
     if (fittedSignature.current === fitSignature) return;
     fittedSignature.current = fitSignature;
     const frame = requestAnimationFrame(() => {
@@ -322,7 +324,7 @@ function DispatchFlowView({ vertical, fitKey, ...props }: DispatchGraphProps & R
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [setViewport, container.width, container.height, bounds, fitSignature]);
+  }, [setViewport, resizing, container.width, container.height, bounds, fitSignature]);
 
   return (
     <div ref={container.ref} className="job-dispatch-flow-container">

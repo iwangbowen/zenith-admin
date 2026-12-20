@@ -58,10 +58,6 @@
 /* ── 拓扑工作区：窄容器下明细替换画布，宽容器下并排展示 ── */
 
 .job-dispatch-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  gap: 0;
   min-width: 0;
   overflow: hidden;
   background: var(--surface-card);
@@ -73,20 +69,40 @@
   display: none;
 }
 
-.job-dispatch-workspace[data-split="true"] {
-  grid-template-columns: minmax(0, 1fr) minmax(460px, 55%);
+.job-dispatch-group {
+  min-width: 0;
 }
 
-/* 容器尺寸变化到阈值以下时先回到单列，避免过渡帧里分栏把画布压成 0 宽 */
-@media (--xl-down) {
-  .job-dispatch-workspace[data-split="true"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.job-dispatch-cell {
+  min-width: 0;
+  min-height: 0;
+}
 
-  .job-dispatch-workspace[data-split="true"] .job-dispatch-detail {
-    border-top: 1px solid var(--semi-color-border);
-    border-inline-start: 0;
-  }
+.job-dispatch-resize-handle {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 1px;
+  cursor: col-resize;
+  background: var(--semi-color-border);
+  outline: none;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.job-dispatch-resize-handle:hover,
+.job-dispatch-resize-handle[data-separator="hover"],
+.job-dispatch-resize-handle[data-separator="active"] {
+  background: var(--semi-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--semi-color-primary) 24%, transparent);
+}
+
+.job-dispatch-resize-handle[data-separator="active"] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--semi-color-primary) 28%, transparent);
+}
+
+.job-dispatch-resize-handle:focus-visible {
+  background: var(--semi-color-primary);
+  box-shadow: 0 0 0 2px var(--semi-color-primary);
 }
 
 .job-dispatch-graph {
@@ -441,9 +457,7 @@ button.job-dispatch-station__content {
   animation: job-dispatch-detail-in 0.2s ease-out;
 }
 
-.job-dispatch-workspace[data-split="true"] .job-dispatch-detail {
-  border-inline-start: 1px solid var(--semi-color-border);
-}
+
 
 .job-dispatch-detail__header {
   display: flex;

@@ -1,4 +1,5 @@
 import { useCallback, useId, useMemo, useState } from 'react';
+import { Group, Panel, Separator } from 'react-resizable-panels';
 import { Banner, Button, Card, Empty, Space, Switch, Typography } from '@douyinfe/semi-ui';
 import { Pause, Play } from 'lucide-react';
 import {
@@ -23,6 +24,9 @@ import './job-dispatch.css';
 
 const EMPTY_RUNS: readonly JobDispatchRun[] = [];
 const EMPTY_PLANS: readonly JobDispatchSchedule[] = [];
+const SPLIT_LAYOUT = { canvas: 45, detail: 55 };
+const GROUP_STYLE = { height: 'auto' } as const;
+const CELL_STYLE = { overflow: 'hidden' } as const;
 
 function nextPlanTrigger(plans: readonly JobDispatchSchedule[]): DispatchTrigger | undefined {
   let next: JobDispatchSchedule | undefined;
@@ -182,17 +186,32 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       {data && (!data.queues.available || !data.workers.available) && <Banner type="warning" closeIcon={null}
         description={!data.queues.available && !data.workers.available ? '队列和 Worker 探测暂不可用' : !data.queues.available ? '队列探测暂不可用' : 'Worker 探测暂不可用'} />}
       <div ref={workspace.ref} className="job-dispatch-workspace" data-split={selected !== null && wide}>
-        {data && (!selected || wide) && (
-          <DispatchClockProvider asOfMs={asOfMs} syncedAt={dataUpdatedAt} running={autoRefresh}>
-            <JobDispatchCanvas columns={columns} routes={routes} motions={motions} flows={flows}
-              paused={animationsPaused} selectedId={selected} onSelect={selectNode}
-              fitKey={selected && wide ? 'split' : 'full'} />
-          </DispatchClockProvider>
+        {data && (
+          <Group id="job-dispatch-workspace" orientation="horizontal" className="job-dispatch-group"
+            defaultLayout={SPLIT_LAYOUT} style={GROUP_STYLE}>
+            {(!selected || wide) && (
+              <Panel id="canvas" minSize="25" defaultSize="45"
+                className="job-dispatch-cell" style={CELL_STYLE}>
+                <DispatchClockProvider asOfMs={asOfMs} syncedAt={dataUpdatedAt} running={autoRefresh}>
+                  <JobDispatchCanvas columns={columns} routes={routes} motions={motions} flows={flows}
+                    paused={animationsPaused} selectedId={selected} onSelect={selectNode} />
+                </DispatchClockProvider>
+              </Panel>
+            )}
+            {detailRoot && wide && (
+              <Separator id="divider" className="job-dispatch-resize-handle" aria-label="拖动调整画布与明细宽度" />
+            )}
+            {detailRoot && (
+              <Panel id="detail" minSize="28" defaultSize="55"
+                className="job-dispatch-cell" style={CELL_STYLE}>
+                <JobDispatchDetails key={detailRoot.id} root={detailRoot}
+                  schedules={selectedPlans} runs={selectedRuns} workers={selectedWorkers} queues={data.queues}
+                  business={business} asOfMs={asOfMs} timeZone={data.timeZone}
+                  paused={animationsPaused} onBack={() => setSelected(null)} />
+              </Panel>
+            )}
+          </Group>
         )}
-        {data && detailRoot && <JobDispatchDetails key={detailRoot.id} root={detailRoot}
-          schedules={selectedPlans} runs={selectedRuns} workers={selectedWorkers} queues={data.queues}
-          business={business} asOfMs={asOfMs} timeZone={data.timeZone}
-          paused={animationsPaused} onBack={() => setSelected(null)} />}
       </div>
       {!data ? (query.isPending ? <PageLoading inline /> : <Empty description="暂无调度快照" />) : (
         <div className="job-dispatch-recent">
