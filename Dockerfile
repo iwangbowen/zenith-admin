@@ -1,5 +1,5 @@
 # ─── Stage 1: Build all packages ─────────────────────────────────────────────
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -55,7 +55,7 @@ RUN node docker/build-studio.mjs packages/web/dist/studio
 RUN node docker/patch-shared-exports.mjs packages/shared
 
 # ─── Stage 2: Server production image ────────────────────────────────────────
-FROM node:24-alpine AS server
+FROM node:26-alpine AS server
 
 WORKDIR /app
 

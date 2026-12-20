@@ -4,7 +4,7 @@
 
 ## 依赖维护
 
-根 `package.json` 声明工作区和 Node.js / npm 版本范围，`package-lock.json` 锁定依赖。GitHub Actions 使用 Node 24 与 npm 12.2.0，并通过 `npm ci` 安装。容器构建使用同一 npm 版本和 lockfile。
+根 `package.json` 声明工作区和 Node.js / npm 版本范围，`package-lock.json` 锁定依赖。GitHub Actions 使用 Node 26 与 npm 12.2.0，并通过 `npm ci` 安装。容器构建使用同一 npm 版本和 lockfile。
 
 根 `package.json` 的 `allowScripts` 管理依赖安装脚本，覆盖整个工作区。更新依赖时运行 `npm install-scripts ls` 核对脚本清单，再根据依赖所需的安装步骤维护许可。
 
