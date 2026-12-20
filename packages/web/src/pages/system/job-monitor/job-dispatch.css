@@ -47,36 +47,54 @@
   background: var(--surface-card);
 }
 
-.job-dispatch-frequency-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
-  gap: 10px;
-  padding: 12px 0 0;
+.job-dispatch-frequency-list {
+  padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.job-dispatch-frequency-card {
+.job-dispatch-frequency-list li {
+  border-bottom: 1px solid var(--semi-color-border);
+}
+
+.job-dispatch-frequency-row {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
   width: 100%;
-  height: 100%;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 10px 0;
   text-align: start;
   overflow-wrap: anywhere;
   color: var(--semi-color-text-0);
   font: inherit;
-  background: var(--surface-card);
-  border: 1px solid var(--semi-color-border);
-  border-inline-start: 3px solid var(--job-dispatch-tone);
-  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  border: 0;
   cursor: pointer;
 }
 
-.job-dispatch-frequency-card span {
+.job-dispatch-frequency-row:hover strong {
+  color: var(--semi-color-primary);
+}
+
+.job-dispatch-frequency-row strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.job-dispatch-frequency-row strong::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--job-dispatch-tone);
+}
+
+.job-dispatch-frequency-row span {
   color: var(--semi-color-text-2);
   font-size: 12px;
 }

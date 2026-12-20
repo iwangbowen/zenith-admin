@@ -55,8 +55,7 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
     || option.value === 'queues' && showQueues);
   const selectedGroup = group ?? options[0].value;
   const visualLabel = VISUAL_LABELS[selectedGroup];
-  const showVisual = visualLabel !== null && (display === undefined
-    ? selectedGroup === 'queues' || selectedGroup === 'workers' : display === 'visual');
+  const showVisual = visualLabel !== null && display !== 'list';
   const path = isWorker ? '/system/scheduler?tab=nodes' : managementPaths[id];
 
   const queueRows = queues.available ? queues.data ?? [] : [];
@@ -106,11 +105,11 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
             runsBySchedule={runsBySchedule} onBack={() => setFrequency(null)} />;
         }
         if (!frequencyGroups.length) return <Empty description="暂无定时计划" />;
-        return <ul className="job-dispatch-frequency-grid" aria-label="定时计划频率分组">
+        return <ul className="job-dispatch-frequency-list" aria-label="定时计划频率分组">
           {frequencyGroups.map(item => {
             const title = dispatchFrequencyLabel(item.frequency);
             return <li key={item.key}>
-              <button type="button" className="job-dispatch-frequency-card" data-tone={item.failures > 0 ? 'red' : root.tone}
+              <button type="button" className="job-dispatch-frequency-row" data-tone={item.failures > 0 ? 'red' : root.tone}
                 onClick={() => setFrequency({ key: item.key, title })}>
                 <strong>{title}</strong>
                 <span>{item.schedules.length} 项任务 · 近期异常 {item.failures} 次</span>
