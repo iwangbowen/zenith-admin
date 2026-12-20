@@ -122,33 +122,105 @@ export interface DispatchFlow {
   count: number;
 }
 
-/**
- * 当前活跃链路：执行中的样本贯通来源 → 闸门 → 执行节点，待领取样本在来源 → 闸门间排队。
- * 未展示执行节点时，执行中样本只点亮来源 → 闸门，完成时再由事件光点投递到结果。
- */
-export function collectDispatchFlows(runs: readonly JobDispatchRun[], workers: ReadonlySet<string> | null) {
-  const flows = new Map<string, DispatchFlow>();
-  const add = (from: DispatchNodeId, to: DispatchNodeId, tone: DispatchTone, state: DispatchFlowState) => {
-    const edge = dispatchEdgeId(from, to);
-    const existing = flows.get(edge);
-    if (existing) {
-      existing.count += 1;
-      if (state === 'running') existing.state = 'running';
-    } else {
-      flows.set(edge, { state, tone, count: 1 });
-    }
-  };
-  for (const run of runs) {
-    const gate = gateFor(run.source);
-    if (run.status === 'pending') {
-      add(run.source, gate, SOURCE_TONES[run.source], 'queued');
-      continue;
-    }
-    if (run.status !== 'running') continue;
-    add(run.source, gate, SOURCE_TONES[run.source], 'running');
-    if (workers !== null) add(gate, workerFor(run, workers), gate === 'scheduled' ? 'violet' : 'cyan', 'running');
+export interface DispatchSourceLoad {
+  running: number;
+  waiting: number;
+}
+
+export type DispatchGateLoads = Record<typeof DISPATCH_GATES[number], DispatchSourceLoad>;
+
+export interface DispatchStageFlows {
+  flows: Map<string, DispatchFlow>;
+  gates: DispatchGateLoads;
+  /** 执行节点（含其他执行记录）按调度在途流量得到的入流计数 */
+  workerInbound: Map<string, number>;
+}
+
+function scaleDispatchCounts(entries: readonly [DispatchNodeId, number][], total: number) {
+  const sum = entries.reduce((acc, [, count]) => acc + count, 0);
+  if (sum <= 0 || total <= 0) return [] as [DispatchNodeId, number][];
+  if (sum === total) return [...entries];
+  if (sum < total) return [...entries];
+  const scaled = entries.map(([target, count], index) => {
+    const exact = (count * total) / sum;
+    const whole = Math.floor(exact);
+    return { target, index, count: whole, fraction: exact - whole };
+  });
+  let remaining = total - scaled.reduce((acc, item) => acc + item.count, 0);
+  const order = [...scaled].sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (const item of order) {
+    if (remaining <= 0) break;
+    item.count += 1;
+    remaining -= 1;
   }
-  return flows;
+  return scaled.filter((item) => item.count > 0).map((item): [DispatchNodeId, number] => [item.target, item.count]);
+}
+
+/**
+ * 当前调度流量：来源 → 闸门的带宽求和等于闸门计数；闸门 → 执行节点优先按运行记录归属到可见节点，
+ * 无法归属或与来源计数不一致的差额归入「其他执行记录」，保证每列流量与节点徽标守恒。
+ * 未展示执行节点时，只保留来源 → 闸门流量，终态样本仍由事件脉冲投递到结果。
+ */
+export function collectDispatchStageFlows(
+  runs: readonly JobDispatchRun[],
+  workers: ReadonlySet<string> | null,
+  sourceLoads: Readonly<Record<JobDispatchSource, DispatchSourceLoad>>,
+): DispatchStageFlows {
+  const flows = new Map<string, DispatchFlow>();
+  const gates: DispatchGateLoads = {
+    scheduled: { running: 0, waiting: 0 },
+    pending: { running: 0, waiting: 0 },
+  };
+  for (const source of DISPATCH_ENTRIES) {
+    const load = sourceLoads[source];
+    const running = Math.max(0, load?.running ?? 0);
+    const waiting = Math.max(0, load?.waiting ?? 0);
+    const gate = gateFor(source);
+    gates[gate].running += running;
+    gates[gate].waiting += waiting;
+    const count = running + waiting;
+    if (count > 0) {
+      flows.set(dispatchEdgeId(source, gate), {
+        state: running > 0 ? 'running' : 'queued', tone: SOURCE_TONES[source], count,
+      });
+    }
+  }
+  const workerInbound = new Map<string, number>();
+  if (workers === null) return { flows, gates, workerInbound };
+
+  const rawByGate = new Map<typeof DISPATCH_GATES[number], Map<DispatchNodeId, number>>();
+  for (const run of runs) {
+    if (run.status !== 'running') continue;
+    const gate = gateFor(run.source);
+    const target = workerFor(run, workers);
+    let bucket = rawByGate.get(gate);
+    if (!bucket) {
+      bucket = new Map();
+      rawByGate.set(gate, bucket);
+    }
+    bucket.set(target, (bucket.get(target) ?? 0) + 1);
+  }
+
+  for (const gate of DISPATCH_GATES) {
+    const targetRunning = gates[gate].running;
+    if (targetRunning <= 0) continue;
+    const bucket = rawByGate.get(gate) ?? new Map<DispatchNodeId, number>();
+    let entries: [DispatchNodeId, number][] = [...bucket.entries()].filter(([, count]) => count > 0);
+    const assigned = entries.reduce((sum, [, count]) => sum + count, 0);
+    if (assigned < targetRunning) {
+      const otherCount = (bucket.get(OTHER_WORKER) ?? 0) + (targetRunning - assigned);
+      entries = [...entries.filter(([target]) => target !== OTHER_WORKER), [OTHER_WORKER, otherCount]];
+    } else if (assigned > targetRunning) {
+      entries = scaleDispatchCounts(entries, targetRunning);
+    }
+    const tone: DispatchTone = gate === 'scheduled' ? 'violet' : 'cyan';
+    for (const [target, count] of entries) {
+      if (count <= 0) continue;
+      flows.set(dispatchEdgeId(gate, target), { state: 'running', tone, count });
+      workerInbound.set(target, (workerInbound.get(target) ?? 0) + count);
+    }
+  }
+  return { flows, gates, workerInbound };
 }
 
 const MOTION_STEP_DELAY_MS = 620;

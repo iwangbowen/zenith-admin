@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { JobDispatchRun, JobDispatchSchedule } from '@zenith/shared/platform';
 import {
-  collectDispatchFlows, collectDispatchMotion, collectDispatchResultSamples, dispatchEdgeId, dispatchRoutes, dispatchWorkers,
-  groupDispatchSchedules, indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId,
+  collectDispatchMotion, collectDispatchResultSamples, collectDispatchStageFlows, dispatchEdgeId, dispatchRoutes,
+  dispatchWorkers, groupDispatchSchedules, indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId,
 } from './job-dispatch-model';
 
 const at = 20_000;
@@ -42,18 +42,59 @@ describe('dispatch topology motion', () => {
     expect(deferred.size).toBe(0);
   });
 
-  it('lights running and queued lanes, and skips worker lanes when workers are hidden', () => {
-    const worker = workerNodeId('worker-a');
-    const workers = new Set(['worker-a']);
-    const running = collectDispatchFlows([
-      { ...run, status: 'running', startedAtMs: at - 1000 },
-      { ...run, key: 'queue:1', source: 'queue', status: 'pending', startedAtMs: null },
-    ], workers);
-    expect(running.get(dispatchEdgeId('cron', 'scheduled'))).toEqual({ state: 'running', tone: 'violet', count: 1 });
-    expect(running.get(dispatchEdgeId('scheduled', worker))).toEqual({ state: 'running', tone: 'violet', count: 1 });
-    expect(running.get(dispatchEdgeId('queue', 'pending'))).toEqual({ state: 'queued', tone: 'cyan', count: 1 });
-    const hidden = collectDispatchFlows([{ ...run, status: 'running' }], null);
-    expect([...hidden.keys()]).toEqual([dispatchEdgeId('cron', 'scheduled')]);
+  it('conserves flow weights from sources through gates to workers', () => {
+    const workerA = workerNodeId('worker-a');
+    const workerB = workerNodeId('worker-b');
+    const stage = collectDispatchStageFlows([
+      { ...run, key: 'cron:run', source: 'cron', status: 'running', nodeId: 'worker-a' },
+      { ...run, key: 'system:run', source: 'system', status: 'running', nodeId: 'worker-b' },
+      { ...run, key: 'queue:run', source: 'queue', status: 'running', nodeId: 'worker-a' },
+      { ...run, key: 'async:run', source: 'async', status: 'running', nodeId: null },
+      { ...run, key: 'queue:pending', source: 'queue', status: 'pending', nodeId: null },
+    ], new Set(['worker-a', 'worker-b']), {
+      system: { running: 1, waiting: 0 },
+      cron: { running: 1, waiting: 1 },
+      business: { running: 0, waiting: 1 },
+      queue: { running: 2, waiting: 5 },
+      async: { running: 1, waiting: 0 },
+    });
+    expect(stage.gates).toEqual({ scheduled: { running: 2, waiting: 2 }, pending: { running: 3, waiting: 5 } });
+    const { flows } = stage;
+    expect(flows.get(dispatchEdgeId('system', 'scheduled'))).toEqual({ state: 'running', tone: 'blue', count: 1 });
+    expect(flows.get(dispatchEdgeId('cron', 'scheduled'))).toEqual({ state: 'running', tone: 'violet', count: 2 });
+    expect(flows.get(dispatchEdgeId('business', 'scheduled'))).toEqual({ state: 'queued', tone: 'violet', count: 1 });
+    expect(flows.get(dispatchEdgeId('queue', 'pending'))).toEqual({ state: 'running', tone: 'cyan', count: 7 });
+    expect(flows.get(dispatchEdgeId('async', 'pending'))).toEqual({ state: 'running', tone: 'cyan', count: 1 });
+    expect(flows.get(dispatchEdgeId('scheduled', workerA))).toEqual({ state: 'running', tone: 'violet', count: 1 });
+    expect(flows.get(dispatchEdgeId('scheduled', workerB))).toEqual({ state: 'running', tone: 'violet', count: 1 });
+    expect(flows.get(dispatchEdgeId('pending', workerA))).toEqual({ state: 'running', tone: 'cyan', count: 1 });
+    // 待领取闸门有 3 个在途，运行记录只能归属 2 个；剩余 1 个归入其他执行记录，保证流量守恒
+    expect(flows.get(dispatchEdgeId('pending', OTHER_WORKER))).toEqual({ state: 'running', tone: 'cyan', count: 2 });
+    expect(stage.workerInbound.size).toBe(3);
+    expect(stage.workerInbound.get(workerA)).toBe(2);
+    expect(stage.workerInbound.get(workerB)).toBe(1);
+    expect(stage.workerInbound.get(OTHER_WORKER)).toBe(2);
+  });
+
+  it('skips worker lanes when workers are hidden and scales down excess run attribution', () => {
+    const workerA = workerNodeId('worker-a');
+    const hidden = collectDispatchStageFlows([{ ...run, status: 'running' }], null, {
+      system: { running: 0, waiting: 0 }, cron: { running: 1, waiting: 0 }, business: { running: 0, waiting: 0 },
+      queue: { running: 0, waiting: 0 }, async: { running: 0, waiting: 0 },
+    });
+    expect([...hidden.flows.keys()]).toEqual([dispatchEdgeId('cron', 'scheduled')]);
+    expect(hidden.workerInbound.size).toBe(0);
+
+    const scaled = collectDispatchStageFlows([
+      { ...run, key: 'a', status: 'running', nodeId: 'worker-a' },
+      { ...run, key: 'b', status: 'running', nodeId: 'worker-a' },
+      { ...run, key: 'c', status: 'running', nodeId: 'worker-a' },
+    ], new Set(['worker-a']), {
+      system: { running: 0, waiting: 0 }, cron: { running: 1, waiting: 0 }, business: { running: 0, waiting: 0 },
+      queue: { running: 0, waiting: 0 }, async: { running: 0, waiting: 0 },
+    });
+    expect(scaled.flows.get(dispatchEdgeId('scheduled', workerA))?.count).toBe(1);
+    expect(scaled.workerInbound.get(workerA)).toBe(1);
   });
 
   it('sums recent result samples per visible worker and falls back to gates when workers are hidden', () => {

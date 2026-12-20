@@ -4,7 +4,7 @@ import { Banner, Button, Card, Empty, RadioGroup, Switch, Tooltip, Typography } 
 import { Columns2, PanelLeft, PanelRight, Pause, Play } from 'lucide-react';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,
-  type JobMonitorOverview,
+  type JobDispatchSource, type JobMonitorOverview,
 } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
 import PageLoading from '@/components/PageLoading';
@@ -17,8 +17,9 @@ import JobDispatchDetails from './JobDispatchDetails';
 import type { DispatchColumn, DispatchStation, DispatchTrigger } from './job-dispatch-types';
 import {
   DISPATCH_ENTRIES, DISPATCH_GATES, DISPATCH_LABELS, DISPATCH_RESULTS, DISPATCH_SHORT_LABELS, OTHER_WORKER,
-  RESULT_TONES, SOURCE_TONES, collectDispatchFlows, collectDispatchMotion, collectDispatchResultSamples,
-  dispatchRoutes, dispatchWorkers, gateFor, resultFor, workerFor, workerNodeId, type DispatchNodeId,
+  RESULT_TONES, SOURCE_TONES, collectDispatchMotion, collectDispatchResultSamples, collectDispatchStageFlows,
+  dispatchRoutes, dispatchWorkers, gateFor, resultFor, workerFor, workerNodeId,
+  type DispatchNodeId, type DispatchSourceLoad,
 } from './job-dispatch-model';
 import './job-dispatch.css';
 
@@ -81,7 +82,6 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   const visibleWorkerIds = useMemo(() => new Set(visibleWorkers.map(worker => worker.nodeId)), [visibleWorkers]);
   const graphWorkerIds = showWorkers ? visibleWorkerIds : null;
   const asOfMs = data?.asOfMs ?? 0;
-  const flows = useMemo(() => collectDispatchFlows(runs, graphWorkerIds), [runs, graphWorkerIds]);
   const samples = useMemo(() => collectDispatchResultSamples(runs, graphWorkerIds), [runs, graphWorkerIds]);
   const motions = useMemo(() => collectDispatchMotion(runs, asOfMs, graphWorkerIds), [runs, asOfMs, graphWorkerIds]);
   const routes = useMemo(() => dispatchRoutes(graphWorkerIds), [graphWorkerIds]);
@@ -90,57 +90,63 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   const queues = data?.queues.available ? data.queues.data : null;
   const queued = queues?.reduce((sum, row) => sum + row.queued, 0);
   const active = queues?.reduce((sum, row) => sum + row.active, 0);
+  const businessAvailable = !!(business && business.health !== 'unavailable');
+  const sourceLoads = useMemo<Record<JobDispatchSource, DispatchSourceLoad>>(() => {
+    const countRuns = (source: JobDispatchSource, status: 'running' | 'pending') =>
+      runs.filter(run => run.source === source && run.status === status).length;
+    return {
+      system: { running: countRuns('system', 'running'), waiting: countRuns('system', 'pending') },
+      cron: { running: countRuns('cron', 'running'), waiting: countRuns('cron', 'pending') },
+      business: businessAvailable && business
+        ? { running: business.counts.running, waiting: business.counts.pending + business.counts.stuck }
+        : { running: countRuns('business', 'running'), waiting: countRuns('business', 'pending') },
+      queue: { running: active ?? 0, waiting: queued ?? 0 },
+      async: asyncSource
+        ? { running: asyncSource.counts.running, waiting: asyncSource.counts.pending }
+        : { running: 0, waiting: 0 },
+    };
+  }, [active, asyncSource, business, businessAvailable, queued, runs]);
+  const stageFlows = useMemo(() => collectDispatchStageFlows(runs, graphWorkerIds, sourceLoads),
+    [runs, graphWorkerIds, sourceLoads]);
+  const flows = stageFlows.flows;
 
   const columns = useMemo(() => {
     const entryNodes: DispatchStation[] = DISPATCH_ENTRIES.map(source => {
       const matchingPlans = plans.filter(plan => plan.source === source);
       const enabledCount = matchingPlans.filter(plan => plan.enabled).length;
       const nextTrigger = source === 'queue' || source === 'async' ? undefined : nextPlanTrigger(matchingPlans);
-      const sourceRuns = runs.filter(run => run.source === source);
+      const load = sourceLoads[source];
       let summary: string;
       let secondary: string | undefined;
-      let activeCount: number | undefined;
-      let waitingCount: number | undefined;
       if (source === 'queue') {
         summary = queued === undefined ? '队列探测不可用' : `排队 ${queued}`;
         secondary = active === undefined ? undefined : `执行中 ${active}`;
-        activeCount = active;
-        waitingCount = queued;
       } else if (source === 'async') {
         summary = asyncSource ? `待领取 ${asyncSource.counts.pending}` : '任务探测不可用';
         secondary = asyncSource ? `执行中 ${asyncSource.counts.running}` : undefined;
-        activeCount = asyncSource?.counts.running;
-        waitingCount = asyncSource?.counts.pending;
       } else {
-        const businessAvailable = source === 'business' && business && business.health !== 'unavailable';
-        summary = businessAvailable
-          ? `已到期 ${business.counts.pending} · 超期 ${business.counts.stuck}` : `${enabledCount} 项已启用`;
+        const businessSource = source === 'business' && businessAvailable ? business : undefined;
+        summary = businessSource
+          ? `已到期 ${businessSource.counts.pending} · 超期 ${businessSource.counts.stuck}` : `${enabledCount} 项已启用`;
         secondary = nextTrigger ? undefined : '暂无下次执行';
-        if (businessAvailable) {
-          activeCount = business.counts.running;
-          waitingCount = business.counts.pending + business.counts.stuck;
-        } else {
-          activeCount = sourceRuns.filter(run => run.status === 'running').length;
-          waitingCount = sourceRuns.filter(run => run.status === 'pending').length;
-        }
       }
-      const state: DispatchStation['state'] = activeCount ? 'running' : waitingCount ? 'queued' : undefined;
+      const state: DispatchStation['state'] = load.running ? 'running' : load.waiting ? 'queued' : undefined;
       return {
         id: source, title: JOB_DISPATCH_SOURCE_LABELS[source], shortTitle: DISPATCH_SHORT_LABELS[source],
         tone: SOURCE_TONES[source], summary, secondary, nextTrigger, state,
-        badge: (activeCount ?? 0) + (waitingCount ?? 0),
-        runningCount: activeCount ?? 0, waitingCount: waitingCount ?? 0,
+        badge: load.running + load.waiting,
+        runningCount: load.running, waitingCount: load.waiting,
       };
     });
     const gateNodes: DispatchStation[] = DISPATCH_GATES.map(gate => {
-      const list = runs.filter(run => gateFor(run.source) === gate);
-      const executing = list.filter(run => run.status === 'running').length;
-      const waiting = list.filter(run => run.status === 'pending').length;
+      const load = stageFlows.gates[gate];
+      const running = load.running;
+      const waiting = load.waiting;
       return {
         id: gate, title: DISPATCH_LABELS[gate], shortTitle: DISPATCH_SHORT_LABELS[gate],
-        summary: `正在执行 ${executing}`, secondary: `待领取样本 ${waiting}`,
-        tone: gate === 'scheduled' ? 'violet' : 'cyan', state: executing ? 'running' : waiting ? 'queued' : undefined,
-        badge: executing + waiting,
+        summary: `正在执行 ${running}`, secondary: `待领取 ${waiting}`,
+        tone: gate === 'scheduled' ? 'violet' : 'cyan', state: running ? 'running' : waiting ? 'queued' : undefined,
+        badge: running + waiting,
       };
     });
     const graphColumns: DispatchColumn[] = [
@@ -148,15 +154,20 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       { title: '调度闸门', shortTitle: '闸门', stations: gateNodes },
     ];
     if (showWorkers) {
-      const workerNodes: DispatchStation[] = visibleWorkers.map(worker => ({
-        id: workerNodeId(worker.nodeId), title: worker.hostname, shortTitle: String(worker.pid),
-        summary: worker.stale ? '心跳失联' : `运行中 ${worker.runningJobCount}`, secondary: `PID ${worker.pid}`,
-        state: worker.stale ? 'stale' : worker.runningJobCount ? 'running' : undefined, tone: worker.stale ? 'neutral' : 'blue',
-        badge: worker.runningJobCount,
-      }));
-      const other = runs.filter(run => workerFor(run, visibleWorkerIds) === OTHER_WORKER && run.status === 'running').length;
+      const workerNodes: DispatchStation[] = visibleWorkers.map(worker => {
+        const inbound = stageFlows.workerInbound.get(workerNodeId(worker.nodeId)) ?? 0;
+        const heartbeat = worker.runningJobCount === inbound ? undefined : `心跳运行中 ${worker.runningJobCount}`;
+        return {
+          id: workerNodeId(worker.nodeId), title: worker.hostname, shortTitle: String(worker.pid),
+          summary: worker.stale ? `调度在途 ${inbound} · 心跳失联` : `调度在途 ${inbound}`,
+          secondary: heartbeat ? `PID ${worker.pid} · ${heartbeat}` : `PID ${worker.pid}`,
+          state: worker.stale ? 'stale' : inbound ? 'running' : undefined, tone: worker.stale ? 'neutral' : 'blue',
+          badge: inbound,
+        };
+      });
+      const other = stageFlows.workerInbound.get(OTHER_WORKER) ?? 0;
       workerNodes.push({
-        id: OTHER_WORKER, title: '其他执行记录', shortTitle: '其他', tone: 'neutral', summary: `运行样本 ${other}`,
+        id: OTHER_WORKER, title: '其他执行记录', shortTitle: '其他', tone: 'neutral', summary: `调度在途 ${other}`,
         secondary: workers.length > visibleWorkers.length ? `另有 ${workers.length - visibleWorkers.length} 个节点` : '执行节点未记录或未匹配',
         state: other ? 'running' : undefined, badge: other,
       });
@@ -173,7 +184,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
     });
     graphColumns.push({ title: '结果', shortTitle: '结果', stations: resultNodes });
     return graphColumns;
-  }, [active, asyncSource, business, plans, queued, runs, showWorkers, visibleWorkerIds, visibleWorkers, workers.length]);
+  }, [active, asyncSource, business, businessAvailable, plans, queued, runs, showWorkers, sourceLoads, stageFlows, visibleWorkers, workers.length]);
 
   const selectedRuns = useMemo(() => selected === null ? EMPTY_RUNS : runs.filter(run => selected === run.source || selected === gateFor(run.source)
     || selected === resultFor(run.status) || (run.nodeId !== null && selected === workerNodeId(run.nodeId))
@@ -186,7 +197,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   const detailRoot: DispatchStation | null = selected === null ? null : {
     id: selected, title: selectedWorker ? `${selectedWorker.hostname} / ${selectedWorker.pid}` : activeStation?.title ?? '执行节点',
     summary: activeStation?.summary ?? (selectedWorker
-      ? selectedWorker.stale ? '心跳失联' : `运行中 ${selectedWorker.runningJobCount}`
+      ? selectedWorker.stale ? '心跳失联' : `心跳运行中 ${selectedWorker.runningJobCount}`
       : '节点不在本次快照'),
     tone: activeStation?.tone ?? 'neutral',
   };
