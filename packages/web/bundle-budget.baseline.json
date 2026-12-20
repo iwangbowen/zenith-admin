@@ -98,19 +98,19 @@
     },
     {
       "metric": "index.html.maxTotalJsMB",
-      "value": 46,
+      "value": 47,
       "owner": "@frontend",
-      "reason": "v3.90.0 按需拆包与共享分包后 index 入口全部 JS 实测 46MB，已到当前预算上限 46MB；后续增长需继续优化分包或评估预算调整",
-      "expires": "2027-03-19",
-      "tracking": "v3.90.0 后台面板按需加载拆包"
+      "reason": "v3.97.0 调度与 WebSocket 拓扑改用粒子流场视图并抽取公共 flow-field 组件后 index 入口全部 JS 实测 46.1MB（关键路径与已登录首屏体积均未增长），预算上限由 46 调至 47MB",
+      "expires": "2027-03-31",
+      "tracking": "v3.97.0 调度 / WebSocket 拓扑粒子流场视图"
     },
     {
       "metric": "index.html.maxTotalJsChunks",
-      "value": 917,
+      "value": 918,
       "owner": "@frontend",
-      "reason": "v3.96.0 作业调度拓扑新增可拖拽分栏与宽度预设后共享分包变化新增 1 个 chunk，index 入口总 chunk 实测 917（关键路径与已登录首屏体积均未增长），预算上限同步调为 917",
+      "reason": "v3.97.0 调度与 WebSocket 拓扑改用粒子流场视图并抽取公共 flow-field 组件新增 1 个共享 chunk，index 入口总 chunk 实测 918，预算上限同步调为 918",
       "expires": "2027-03-31",
-      "tracking": "v3.96.0 作业调度拓扑布局优化 / 后台加载反馈"
+      "tracking": "v3.97.0 调度 / WebSocket 拓扑粒子流场视图 / 后台加载反馈"
     },
     {
       "metric": "member.html.maxCriticalGzKB",
@@ -146,11 +146,11 @@
     },
     {
       "metric": "totals.maxJsChunks",
-      "value": 1139,
+      "value": 1140,
       "owner": "@frontend",
-      "reason": "v3.96.0 作业调度拓扑布局优化新增 1 个共享 chunk，全入口 chunk 总数实测 1,139，仍在预算上限 1,160 内",
+      "reason": "v3.97.0 调度与 WebSocket 拓扑共用 flow-field 组件新增 1 个共享 chunk，全入口 chunk 总数实测 1,140，仍在预算上限 1,160 内",
       "expires": "2027-03-31",
-      "tracking": "v3.96.0 作业调度拓扑布局优化 / Bundle 基线棘轮"
+      "tracking": "v3.97.0 调度 / WebSocket 拓扑粒子流场视图 / Bundle 基线棘轮"
     }
   ],
   "history": [
