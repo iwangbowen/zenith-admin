@@ -302,7 +302,6 @@
   color: var(--semi-color-text-0);
   background: linear-gradient(135deg, color-mix(in srgb, var(--job-dispatch-tone) 9%, var(--surface-card)), var(--surface-card) 58%);
   border: 1px solid color-mix(in srgb, var(--job-dispatch-tone) 30%, var(--semi-color-border));
-  border-inline-start: 3px solid var(--job-dispatch-tone);
   border-radius: var(--semi-border-radius-medium);
   transition: opacity 0.18s ease, filter 0.18s ease, transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -330,10 +329,6 @@
 .job-dispatch-station[data-dimmed="true"] {
   opacity: 0.28;
   filter: saturate(0.35);
-}
-
-.job-dispatch-station[data-status="queued"] {
-  border-inline-start-color: var(--semi-color-warning);
 }
 
 .job-dispatch-station[data-status="stale"] {
@@ -1014,7 +1009,6 @@ summary.job-dispatch-record__body::-webkit-details-marker {
   overflow-wrap: anywhere;
   background: color-mix(in srgb, var(--worker-tone) 9%, var(--surface-card));
   border: 1px solid var(--semi-color-border);
-  border-inline-start: 3px solid var(--worker-tone);
   border-radius: var(--semi-border-radius-medium);
   cursor: pointer;
 }
