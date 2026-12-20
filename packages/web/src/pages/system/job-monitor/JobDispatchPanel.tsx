@@ -129,7 +129,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
           }} />
         </Space>
         <Button theme="borderless" size="small" onClick={() => setPaused(value => !value)}>{paused ? '继续动效' : '暂停动效'}</Button>
-        <RefreshButton onClick={() => { void query.refetch(); }} loading={query.isFetching} />
+        <RefreshButton size="small" onClick={() => { void query.refetch(); }} loading={query.isFetching} />
       </Space>
     }>
       {query.isError && <Banner type="warning" closeIcon={null} description={query.error?.message ?? '调度拓扑刷新失败'} />}

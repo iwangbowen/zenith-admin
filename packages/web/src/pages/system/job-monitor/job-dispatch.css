@@ -2,6 +2,15 @@
   margin-top: 18px;
 }
 
+.job-dispatch-panel .semi-card-header-wrapper {
+  align-items: center;
+}
+
+.job-dispatch-panel .semi-card-header-wrapper-extra label {
+  display: inline-flex;
+  align-items: center;
+}
+
 .job-dispatch-graph {
   display: flex;
   flex-direction: column;

@@ -47,9 +47,11 @@ export function ResetButton({ onClick, disabled, loading, children = '重置' }:
  * 列表刷新按钮：与 `ResetButton` 视觉一致，但语义是「重新拉取数据」而非「清空筛选条件」。
  * 单独成组件，避免二者被同一次样式改动误伤。
  */
-export function RefreshButton({ onClick, disabled, loading, children = '刷新' }: ToolbarButtonProps) {
+export function RefreshButton({ onClick, disabled, loading, children = '刷新', size }: ToolbarButtonProps & Readonly<{
+  size?: 'small' | 'default' | 'large';
+}>) {
   return (
-    <Button type="tertiary" icon={<RotateCcw size={14} />} onClick={onClick} disabled={disabled} loading={loading}>
+    <Button type="tertiary" size={size} icon={<RotateCcw size={14} />} onClick={onClick} disabled={disabled} loading={loading}>
       {children}
     </Button>
   );
