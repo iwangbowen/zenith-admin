@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { Group, Panel, Separator, useGroupRef, type Layout } from 'react-resizable-panels';
-import { Banner, Button, Card, Empty, RadioGroup, Space, Switch, Typography } from '@douyinfe/semi-ui';
-import { Pause, Play } from 'lucide-react';
+import { Banner, Button, Card, Empty, RadioGroup, Switch, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Columns2, PanelLeft, PanelRight, Pause, Play } from 'lucide-react';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,
   type JobMonitorOverview,
@@ -31,7 +31,21 @@ const LAYOUT_PRESETS = [
 ] as const;
 type LayoutPreset = typeof LAYOUT_PRESETS[number]['value'];
 const DEFAULT_LAYOUT_PRESET: LayoutPreset = 'detail';
-const PRESET_OPTIONS = LAYOUT_PRESETS.map(({ value, label }) => ({ value, label }));
+const PRESET_ICONS = { canvas: PanelLeft, balanced: Columns2, detail: PanelRight } as const;
+const PRESET_OPTIONS = LAYOUT_PRESETS.map((preset) => {
+  const Icon = PRESET_ICONS[preset.value];
+  return {
+    value: preset.value,
+    label: (
+      <Tooltip content={`${preset.label} · 画布 ${preset.layout.canvas}% / 明细 ${preset.layout.detail}%`}>
+        <span className="job-dispatch-layout-option">
+          <Icon size={14} aria-hidden="true" />
+          <span className="job-dispatch-sr">{preset.label}</span>
+        </span>
+      </Tooltip>
+    ),
+  };
+});
 const SPLIT_LAYOUT = LAYOUT_PRESETS.find((preset) => preset.value === DEFAULT_LAYOUT_PRESET)!.layout;
 const GROUP_STYLE = { height: 'auto' } as const;
 const CELL_STYLE = { overflow: 'hidden' } as const;
@@ -185,26 +199,46 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   };
 
   return (
-    <Card className="job-dispatch-panel" title="实时调度拓扑" headerExtraContent={
-      <Space wrap spacing={8}>
+    <Card className="job-dispatch-panel" title={
+      <span className="job-dispatch-title">
+        <span>实时调度拓扑</span>
         <span className="job-dispatch-update">
           <span className="job-dispatch-live" data-live={autoRefresh && !query.isError} data-static="true"><i aria-hidden="true" />{autoRefresh ? '实时' : '已停止刷新'}</span>
           <Typography.Text type="tertiary" size="small">{autoRefresh ? '每 2 秒更新' : '自动刷新已关闭'}</Typography.Text>
         </span>
-        <Space spacing={4}>
-          <label htmlFor={workersToggleId}><Typography.Text size="small">显示执行节点</Typography.Text></label>
+      </span>
+    } headerExtraContent={
+      <div className="job-dispatch-toolbar">
+        <div className="job-dispatch-toolbar__group">
+          <label htmlFor={workersToggleId} title="在拓扑中显示执行节点"><Typography.Text size="small" type="tertiary">执行节点</Typography.Text></label>
           <Switch id={workersToggleId} size="small" checked={showWorkers} onChange={checked => {
             setShowWorkers(checked);
             if (!checked && selected?.startsWith('worker:')) setSelected(null);
           }} />
-        </Space>
-        {wide && <RadioGroup aria-label="左右宽度布局" type="button" buttonSize="small" options={PRESET_OPTIONS}
-          value={layoutPreset} disabled={!splitOpen} onChange={event => applyLayoutPreset(event.target.value)} />}
-        <Button theme="borderless" size="small" aria-pressed={motionPaused} disabled={!autoRefresh}
-          icon={motionPaused ? <Play size={14} /> : <Pause size={14} />}
-          onClick={() => setMotionPaused(value => !value)}>{motionPaused ? '继续动效' : '暂停动效'}</Button>
-        <RefreshButton size="small" onClick={refresh} loading={manualRefreshing} />
-      </Space>
+        </div>
+        {wide && (
+          <div className="job-dispatch-toolbar__group">
+            <Typography.Text size="small" type="tertiary">布局</Typography.Text>
+            <RadioGroup aria-label="左右宽度布局" type="button" buttonSize="small" options={PRESET_OPTIONS}
+              value={layoutPreset} disabled={!splitOpen} onChange={event => applyLayoutPreset(event.target.value)} />
+          </div>
+        )}
+        <div className="job-dispatch-toolbar__actions">
+          <Tooltip content={!autoRefresh ? '自动刷新关闭时动效暂停' : motionPaused ? '继续动效' : '暂停动效'}>
+            <span className="job-dispatch-action-wrap">
+              <Button type="tertiary" size="small" aria-pressed={motionPaused} disabled={!autoRefresh}
+                aria-label={motionPaused ? '继续动效' : '暂停动效'}
+                icon={motionPaused ? <Play size={14} /> : <Pause size={14} />}
+                onClick={() => setMotionPaused(value => !value)} />
+            </span>
+          </Tooltip>
+          <Tooltip content="刷新快照">
+            <span className="job-dispatch-action-wrap">
+              <RefreshButton size="small" onClick={refresh} loading={manualRefreshing}><span className="job-dispatch-sr">刷新</span></RefreshButton>
+            </span>
+          </Tooltip>
+        </div>
+      </div>
     }>
       {query.isError && <Banner type="warning" closeIcon={null} description={query.error?.message ?? '调度拓扑刷新失败'} />}
       {data && (!data.queues.available || !data.workers.available) && <Banner type="warning" closeIcon={null}
