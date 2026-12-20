@@ -31,7 +31,7 @@ const LAYOUT_PRESETS = [
 ] as const;
 type LayoutPreset = typeof LAYOUT_PRESETS[number]['value'];
 const DEFAULT_LAYOUT_PRESET: LayoutPreset = 'detail';
-const PRESET_ICONS = { canvas: PanelLeft, balanced: Columns2, detail: PanelRight } as const;
+const PRESET_ICONS = { canvas: PanelRight, balanced: Columns2, detail: PanelLeft } as const;
 const PRESET_OPTIONS = LAYOUT_PRESETS.map((preset) => {
   const Icon = PRESET_ICONS[preset.value];
   return {
