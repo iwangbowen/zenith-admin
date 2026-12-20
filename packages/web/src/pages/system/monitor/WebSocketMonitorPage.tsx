@@ -28,6 +28,7 @@ import {
   type WsTopicDirectionStat,
 } from '@zenith/shared/platform';
 import WsTopologyView, { type WsNodeRate } from './WsTopologyView';
+import WsTopologyInsights from './WsTopologyInsights';
 import WsTrendCharts from './WsTrendCharts';
 import WsMessageFlow from './WsMessageFlow';
 import './WebSocketMonitorPage.css';
@@ -531,10 +532,27 @@ export default function WebSocketMonitorPage() {
             <button type="button" className={activeView === 'connections' ? 'is-active' : ''} onClick={() => setActiveView('connections')}>连接总览</button>
             <button type="button" className={activeView === 'messages' ? 'is-active' : ''} onClick={() => setActiveView('messages')}>消息流（{messages.length}）</button>
             <button type="button" className={activeView === 'topology' ? 'is-active' : ''} onClick={() => setActiveView('topology')}>节点与 Topic</button>
-            <button type="button" className={activeView === 'graph' ? 'is-active' : ''} onClick={() => setActiveView('graph')}>关系拓扑</button>
           </div>
           {activeView === 'connections' && (
             <div className="ws-monitor-view-pane">
+              <WsTopologyView
+                metrics={metrics}
+                nodeRates={nodeRates}
+                paused={!live}
+                onSelectUser={(userId) => {
+                  const target = metrics.connections.find((c) => c.userId === userId);
+                  if (target) openConnection(target);
+                }}
+                onInspectTopic={(topic) => {
+                  setMessageFocus((previous) => ({ keyword: topic, key: previous.key + 1 }));
+                  setActiveView('messages');
+                }}
+                onSelectNode={(nodeId) => {
+                  setKeyword('');
+                  setStatus('all');
+                  setNodeFilter(nodeId);
+                }}
+              />
               {/* 连接趋势：与连接列表同屏，看趋势不必切页；暂停刷新时趋势也停下 */}
               <WsTrendCharts refetchInterval={live ? 10_000 : false} />
               <section className="ws-monitor-section">
@@ -646,6 +664,8 @@ export default function WebSocketMonitorPage() {
               refreshLoading={query.isFetching}
             />
           </section>
+
+          <WsTopologyInsights clientStats={clientStats} reconnects={reconnects} />
             </div>
           )}
           {activeView === 'messages' && (
@@ -694,27 +714,6 @@ export default function WebSocketMonitorPage() {
                 />
               </section>
             </div>
-          )}
-          {activeView === 'graph' && (
-            <WsTopologyView
-              metrics={metrics}
-              nodeRates={nodeRates}
-              reconnects={reconnects}
-              clientStats={clientStats}
-              onSelectUser={(userId) => {
-                const target = metrics.connections.find((c) => c.userId === userId);
-                if (target) openConnection(target);
-              }}
-              onInspectTopic={(topic) => {
-                setMessageFocus((previous) => ({ keyword: topic, key: previous.key + 1 }));
-                setActiveView('messages');
-              }}
-              onSelectNode={(nodeId) => {
-                setKeyword('');
-                setStatus('all');
-                setNodeFilter(nodeId);
-              }}
-            />
           )}
         </>
       ) : (

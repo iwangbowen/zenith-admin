@@ -179,13 +179,14 @@
 /* ── 实时调度流场（Canvas 粒子 + DOM 胶囊） ── */
 
 .job-dispatch-graph {
-  --job-flow-tone-blue: var(--semi-color-primary);
-  --job-flow-tone-violet: rgb(var(--semi-purple-5));
-  --job-flow-tone-cyan: rgb(var(--semi-cyan-5));
-  --job-flow-tone-green: var(--semi-color-success);
-  --job-flow-tone-red: var(--semi-color-danger);
-  --job-flow-tone-neutral: var(--semi-color-text-2);
-  --job-flow-guide: var(--semi-color-text-3);
+  --flow-field-tone-blue: var(--semi-color-primary);
+  --flow-field-tone-violet: rgb(var(--semi-purple-5));
+  --flow-field-tone-cyan: rgb(var(--semi-cyan-5));
+  --flow-field-tone-amber: var(--semi-color-warning);
+  --flow-field-tone-green: var(--semi-color-success);
+  --flow-field-tone-red: var(--semi-color-danger);
+  --flow-field-tone-neutral: var(--semi-color-text-2);
+  --flow-field-guide: var(--semi-color-text-3);
 
   position: relative;
   display: flex;

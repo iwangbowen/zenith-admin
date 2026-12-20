@@ -363,85 +363,244 @@
   flex-wrap: wrap;
 }
 
-.ws-topo-wrap {
-  width: 100%;
-  height: 460px;
-  border: 1px solid var(--semi-color-border);
-  border-radius: var(--semi-border-radius-medium);
-  background: var(--surface-card);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.ws-topo-sections {
+  min-width: 0;
 }
 
+/* ── 关系拓扑流场：Canvas 粒子 + DOM 胶囊 ── */
+
+.ws-topo-flow {
+  --flow-field-tone-blue: var(--semi-color-primary);
+  --flow-field-tone-violet: rgb(var(--semi-purple-5));
+  --flow-field-tone-cyan: var(--semi-color-info);
+  --flow-field-tone-amber: var(--semi-color-warning);
+  --flow-field-tone-green: var(--semi-color-success);
+  --flow-field-tone-red: var(--semi-color-danger);
+  --flow-field-tone-neutral: var(--semi-color-text-2);
+  --flow-field-guide: var(--semi-color-text-3);
+
+  display: flex;
+  flex-direction: column;
+  height: 500px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+}
+
+.ws-topo-flow[data-vertical="true"] {
+  height: 540px;
+}
+
+.ws-topo-flow [data-tone="blue"] { --ws-topo-tone: var(--semi-color-primary); }
+.ws-topo-flow [data-tone="violet"] { --ws-topo-tone: rgb(var(--semi-purple-5)); }
+.ws-topo-flow [data-tone="cyan"] { --ws-topo-tone: var(--semi-color-info); }
+.ws-topo-flow [data-tone="amber"] { --ws-topo-tone: var(--semi-color-warning); }
+.ws-topo-flow [data-tone="green"] { --ws-topo-tone: var(--semi-color-success); }
+.ws-topo-flow [data-tone="red"] { --ws-topo-tone: var(--semi-color-danger); }
+.ws-topo-flow [data-tone="neutral"] { --ws-topo-tone: var(--semi-color-text-2); }
+
 .ws-topo-bar {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--semi-color-border);
-  background: var(--semi-color-fill-0);
-  flex-shrink: 0;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   flex-wrap: wrap;
+  padding: 6px 12px;
+  background: color-mix(in srgb, var(--semi-color-fill-0) 45%, transparent);
+  border-bottom: 1px solid var(--semi-color-border);
 }
 
 .ws-topo-bar__hint {
   margin-left: auto;
 }
 
-.ws-topo-loading {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ws-topo-field {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.ws-topo-node {
+.ws-topo-field__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ws-topo-stage-label {
+  position: absolute;
+  height: 16px;
+  overflow: hidden;
+  color: var(--semi-color-text-3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ws-topo-pill {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   box-sizing: border-box;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--semi-color-text-0);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--ws-topo-tone) 8%, var(--surface-card));
+  border: 1px solid color-mix(in srgb, var(--ws-topo-tone) 24%, var(--semi-color-border));
+  border-radius: var(--semi-border-radius-medium);
+  transition: opacity 0.18s ease, filter 0.18s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ws-topo-pill[data-compact="true"] {
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.ws-topo-pill:hover {
+  z-index: 2;
+  background: color-mix(in srgb, var(--ws-topo-tone) 13%, var(--surface-card));
+  border-color: color-mix(in srgb, var(--ws-topo-tone) 55%, var(--semi-color-border));
+  box-shadow: var(--semi-shadow-elevated);
+}
+
+.ws-topo-pill:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--ws-topo-tone);
+  outline-offset: 1px;
+}
+
+.ws-topo-pill[data-selected="true"] {
+  z-index: 3;
+  background: color-mix(in srgb, var(--ws-topo-tone) 13%, var(--surface-card));
+  border-color: var(--ws-topo-tone);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ws-topo-tone) 26%, transparent);
+}
+
+.ws-topo-pill[data-dimmed="true"] {
+  opacity: 0.28;
+  filter: saturate(0.35);
+}
+
+.ws-topo-pill[data-dimmed="true"]:hover,
+.ws-topo-pill[data-dimmed="true"]:focus-visible {
+  opacity: 0.78;
+}
+
+.ws-topo-flow[data-vertical="true"] .ws-topo-pill,
+.ws-topo-flow[data-vertical="true"] .ws-topo-pill[data-compact="true"] {
+  gap: 3px;
+  padding: 0 4px;
+  font-size: 10.5px;
+}
+
+.ws-topo-flow[data-vertical="true"] .ws-topo-pill__dot {
+  width: 5px;
+  height: 5px;
+}
+
+.ws-topo-flow[data-vertical="true"] .ws-topo-pill__badge {
+  font-size: 10px;
+}
+
+.ws-topo-flow[data-vertical="true"] .ws-topo-stage-label {
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
+
+.ws-topo-pill__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ws-topo-tone);
+}
+
+.ws-topo-pill__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+
+.ws-topo-pill__badge {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--semi-color-text-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-topo-popover {
+  position: absolute;
+  z-index: 6;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 2px;
-  padding: 8px 10px;
-  background: var(--semi-color-bg-2);
+  box-sizing: border-box;
+  width: 240px;
+  padding: 9px 11px;
+  color: var(--semi-color-text-0);
+  pointer-events: none;
+  background: var(--surface-card);
   border: 1px solid var(--semi-color-border);
   border-radius: var(--semi-border-radius-medium);
+  box-shadow: var(--semi-shadow-elevated);
 }
 
-.ws-topo-node__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--semi-color-text-0);
-}
-
-.ws-topo-node__title i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.ws-topo-node__title span {
-  white-space: nowrap;
+.ws-topo-popover strong {
   overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ws-topo-node__sub {
+.ws-topo-popover__line {
+  color: var(--semi-color-text-1);
   font-size: 11px;
-  color: var(--semi-color-text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-.ws-topo-node__meta {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+.ws-topo-popover__line[data-muted="true"] {
+  color: var(--semi-color-text-2);
+}
+
+.ws-topo-popover__hint {
+  margin-top: 2px;
+  color: var(--semi-color-text-3);
+  font-size: 10px;
+}
+
+.ws-topo-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
 }
 
 .ws-monitor-metrics--4 {

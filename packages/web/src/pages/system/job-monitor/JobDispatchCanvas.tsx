@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFlowFieldScene } from '@/components/flow-field/useFlowFieldScene';
+import type { FlowFocusState } from '@/components/flow-field/flow-field-renderer';
 import { useElementSize } from '@/hooks/useElementSize';
-import { useIsMobile, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIsMobile } from '@/hooks/useMediaQuery';
 import { useDispatchNow } from './job-dispatch-clock-context';
 import { buildDispatchFlowLayout } from './job-dispatch-flow';
-import { DispatchFlowScene, readFlowPalette, type FlowFocusState } from './job-dispatch-renderer';
 import type {
   DispatchFlow, DispatchMotion, DispatchNodeId, DispatchRoute, DispatchSampleFlow,
 } from './job-dispatch-model';
@@ -70,17 +71,11 @@ export default function JobDispatchCanvas({
   selectedId = null, onSelect, asOfMs,
 }: JobDispatchCanvasProps) {
   const vertical = useIsMobile();
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const field = useElementSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sceneRef = useRef<DispatchFlowScene | null>(null);
-  const paletteKeyRef = useRef('');
-  const [hoveredId, setHoveredId] = useState<DispatchNodeId | null>(null);
-  const [chipHoverId, setChipHoverId] = useState<DispatchNodeId | null>(null);
-  const [sourceFilterId, setSourceFilterId] = useState<DispatchNodeId | null>(null);
-  const [themeTick, setThemeTick] = useState(0);
-  const [visible, setVisible] = useState(true);
-  const [pageVisible, setPageVisible] = useState(() => (typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'));
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [chipHoverId, setChipHoverId] = useState<string | null>(null);
+  const [sourceFilterId, setSourceFilterId] = useState<string | null>(null);
   const now = useDispatchNow();
 
   const layout = useMemo(() => buildDispatchFlowLayout({
@@ -89,7 +84,7 @@ export default function JobDispatchCanvas({
   }), [columns, routes, flows, samples, field.width, field.height, vertical]);
 
   const stationsById = useMemo(() => {
-    const map = new Map<DispatchNodeId, DispatchStation>();
+    const map = new Map<string, DispatchStation>();
     for (const column of columns) for (const station of column.stations) map.set(station.id, station);
     return map;
   }, [columns]);
@@ -118,11 +113,16 @@ export default function JobDispatchCanvas({
 
   const sourceFocus = chipHoverId ?? sourceFilterId;
   const activeSource = sourceFocus && sourceStations.some((station) => station.id === sourceFocus) ? sourceFocus : null;
+  const focus = useMemo<FlowFocusState>(() => ({ selectedId, hoveredId, sourceId: activeSource }),
+    [selectedId, hoveredId, activeSource]);
+  const { reducedMotion } = useFlowFieldScene({
+    canvasRef, fieldRef: field.ref, layout, focus, motions, paused,
+  });
 
   const dimmedStations = useMemo(() => {
-    const dimmed = new Set<DispatchNodeId>();
+    const dimmed = new Set<string>();
     if (selectedId && stationsById.has(selectedId)) {
-      const related = new Set<DispatchNodeId>([selectedId]);
+      const related = new Set<string>([selectedId]);
       for (const route of routes) {
         if (route.from === selectedId || route.to === selectedId) {
           related.add(route.from);
@@ -140,81 +140,6 @@ export default function JobDispatchCanvas({
 
   const hoveredStation = hoveredId ? stationsById.get(hoveredId) : undefined;
   const hoveredGeometry = hoveredId ? geometryById.get(hoveredId) : undefined;
-
-  // 场景生命周期：创建 / 销毁
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const scene = new DispatchFlowScene(canvas);
-    sceneRef.current = scene;
-    return () => {
-      scene.dispose();
-      sceneRef.current = null;
-      paletteKeyRef.current = '';
-    };
-  }, []);
-
-  useEffect(() => {
-    sceneRef.current?.resize(field.width, field.height);
-  }, [field.width, field.height]);
-
-  useEffect(() => {
-    sceneRef.current?.setLayout(layout);
-  }, [layout]);
-
-  // 主题色变量会随主题切换 / 主题色变化更新到 CSS 自定义属性，重新读取后交给 Canvas
-  useEffect(() => {
-    if (typeof MutationObserver === 'undefined') return;
-    const observer = new MutationObserver(() => setThemeTick((tick) => tick + 1));
-    observer.observe(document.body, { attributes: true, attributeFilter: ['theme-mode', 'style', 'class'] });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const element = field.ref.current;
-    const scene = sceneRef.current;
-    if (!element || !scene) return;
-    const palette = readFlowPalette(element);
-    const key = `${palette.guide}|${Object.values(palette.tones).join('|')}`;
-    if (paletteKeyRef.current === key) return;
-    paletteKeyRef.current = key;
-    scene.setPalette(palette);
-  }, [themeTick, field.width, field.height, field.ref]);
-
-  useEffect(() => {
-    const focus: FlowFocusState = { selectedId, hoveredId, sourceId: activeSource };
-    sceneRef.current?.setFocus(focus);
-  }, [selectedId, hoveredId, activeSource]);
-
-  useEffect(() => {
-    if (paused || reducedMotion) return;
-    sceneRef.current?.enqueueMotions(motions);
-  }, [motions, paused, reducedMotion]);
-
-  useEffect(() => {
-    const element = field.ref.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (entry) setVisible(entry.isIntersecting);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [field.ref]);
-
-  useEffect(() => {
-    const onChange = () => setPageVisible(document.visibilityState !== 'hidden');
-    document.addEventListener('visibilitychange', onChange);
-    return () => document.removeEventListener('visibilitychange', onChange);
-  }, []);
-
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) return;
-    scene.setStatic(reducedMotion);
-    scene.setRunning(!paused && !reducedMotion && visible && pageVisible);
-  }, [paused, reducedMotion, visible, pageVisible]);
 
   const popoverStyle = useMemo(() => {
     if (!hoveredGeometry) return undefined;
@@ -271,7 +196,7 @@ export default function JobDispatchCanvas({
               style={{ left: geometry.box.x, top: geometry.box.y, width: geometry.box.width, height: geometry.box.height }}
               onClick={(event) => {
                 event.stopPropagation();
-                onSelect?.(geometry.id);
+                onSelect?.(geometry.id as DispatchNodeId);
               }}
               onMouseEnter={() => setHoveredId(geometry.id)}
               onMouseLeave={() => setHoveredId((current) => (current === geometry.id ? null : current))}

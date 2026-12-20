@@ -1,15 +1,15 @@
-import type { DispatchMotion, DispatchTone } from './job-dispatch-model';
 import {
-  pointOnFlowBand, type DispatchFlowLayout, type FlowBandGeometry,
-} from './job-dispatch-flow';
+  pointOnFlowBand, type FlowBandGeometry, type FlowFieldLayout, type FlowTone,
+} from './flow-field-layout';
 
 export interface FlowPalette {
-  tones: Record<DispatchTone, string>;
+  tones: Record<FlowTone, string>;
   guide: string;
 }
 
-const TONE_FALLBACKS: Record<DispatchTone, string> = {
-  blue: '#2563eb', violet: '#8b5cf6', cyan: '#06b6d4', green: '#10b981', red: '#ef4444', neutral: '#64748b',
+const TONE_FALLBACKS: Record<FlowTone, string> = {
+  blue: '#2563eb', violet: '#8b5cf6', cyan: '#06b6d4', amber: '#d97706',
+  green: '#10b981', red: '#ef4444', neutral: '#64748b',
 };
 
 /** 从画布容器的 CSS 自定义属性解析主题色，深浅主题切换后由调用方重新读取。 */
@@ -18,14 +18,15 @@ export function readFlowPalette(element: Element): FlowPalette {
   const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
   return {
     tones: {
-      blue: read('--job-flow-tone-blue', TONE_FALLBACKS.blue),
-      violet: read('--job-flow-tone-violet', TONE_FALLBACKS.violet),
-      cyan: read('--job-flow-tone-cyan', TONE_FALLBACKS.cyan),
-      green: read('--job-flow-tone-green', TONE_FALLBACKS.green),
-      red: read('--job-flow-tone-red', TONE_FALLBACKS.red),
-      neutral: read('--job-flow-tone-neutral', TONE_FALLBACKS.neutral),
+      blue: read('--flow-field-tone-blue', TONE_FALLBACKS.blue),
+      violet: read('--flow-field-tone-violet', TONE_FALLBACKS.violet),
+      cyan: read('--flow-field-tone-cyan', TONE_FALLBACKS.cyan),
+      amber: read('--flow-field-tone-amber', TONE_FALLBACKS.amber),
+      green: read('--flow-field-tone-green', TONE_FALLBACKS.green),
+      red: read('--flow-field-tone-red', TONE_FALLBACKS.red),
+      neutral: read('--flow-field-tone-neutral', TONE_FALLBACKS.neutral),
     },
-    guide: read('--job-flow-guide', TONE_FALLBACKS.neutral),
+    guide: read('--flow-field-guide', TONE_FALLBACKS.neutral),
   };
 }
 
@@ -33,6 +34,12 @@ export interface FlowFocusState {
   selectedId: string | null;
   hoveredId: string | null;
   sourceId: string | null;
+}
+
+export interface FlowPulseMotion {
+  id: string;
+  tone: FlowTone;
+  delay: number;
 }
 
 interface FlowParticle {
@@ -50,7 +57,7 @@ interface FlowParticle {
 interface ActivePulse {
   key: string;
   bandId: string;
-  tone: DispatchTone;
+  tone: FlowTone;
   startAt: number;
   duration: number;
 }
@@ -130,13 +137,13 @@ function easeInOutCubic(value: number) {
 }
 
 /**
- * 调度流场 Canvas 场景：持有粒子相位、事件脉冲与淡化过渡，DOM 留给上层做胶囊与浮层。
+ * 流场 Canvas 场景：持有粒子相位、事件脉冲与淡化过渡，DOM 留给上层做胶囊与浮层。
  * 只负责绘制，不读写 React 状态；暂停 / 离屏 / 减少动效由调用方通过 setRunning / setStatic 控制。
  */
-export class DispatchFlowScene {
+export class FlowFieldScene {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private layout: DispatchFlowLayout | null = null;
+  private layout: FlowFieldLayout | null = null;
   private palette: FlowPalette | null = null;
   private focus: FlowFocusState = { selectedId: null, hoveredId: null, sourceId: null };
   private bandMap = new Map<string, FlowBandGeometry>();
@@ -176,7 +183,7 @@ export class DispatchFlowScene {
     this.redrawInstant();
   }
 
-  setLayout(layout: DispatchFlowLayout) {
+  setLayout(layout: FlowFieldLayout) {
     this.layout = layout;
     this.reconcileBands(layout);
     this.recomputeFocus();
@@ -197,8 +204,8 @@ export class DispatchFlowScene {
     this.redrawInstant();
   }
 
-  /** 把快照里新出现的真实调度事件加入脉冲队列（同一事件不重复播放）。 */
-  enqueueMotions(motions: ReadonlyMap<string, readonly DispatchMotion[]>) {
+  /** 把新出现的真实调度事件加入脉冲队列（同一事件不重复播放）。 */
+  enqueueMotions(motions: ReadonlyMap<string, readonly FlowPulseMotion[]>) {
     this.pulses = this.pulses.filter((pulse) => pulse.startAt + pulse.duration > this.clock);
     const nextSeen = new Set(this.pulses.map((pulse) => pulse.key));
     for (const [bandId, list] of motions) {
@@ -247,7 +254,7 @@ export class DispatchFlowScene {
     this.rafId = 0;
   }
 
-  private reconcileBands(layout: DispatchFlowLayout) {
+  private reconcileBands(layout: FlowFieldLayout) {
     const bandMap = new Map<string, FlowBandGeometry>();
     const ribbons = new Map<string, Path2D>();
     const active = layout.bands.filter((band) => band.weight > 0 && (band.thickness0 > 0 || band.thickness3 > 0));
@@ -401,7 +408,7 @@ export class DispatchFlowScene {
       ctx.fill(path);
     }
 
-    // 存量粒子流：密度与带宽来自当前快照真实计数 / 结果侧近期样本
+    // 存量粒子流：密度与带宽来自节点权重
     for (const band of layout.bands) {
       if (band.weight <= 0) continue;
       const alpha = this.bandAlphas.get(band.id) ?? 1;
@@ -420,7 +427,7 @@ export class DispatchFlowScene {
       }
     }
 
-    // 阶段色条（位于流带之上、胶囊之和背后）
+    // 阶段色条（位于流带之上、胶囊之下）
     ctx.lineCap = 'round';
     ctx.lineWidth = 2.6;
     for (const station of layout.stations) {
