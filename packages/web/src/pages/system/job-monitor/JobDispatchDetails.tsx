@@ -126,7 +126,9 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
           <span className="job-dispatch-detail__tone" data-tone={root.tone} aria-hidden="true" />
           <div className="job-dispatch-detail__titles">
             <Typography.Text strong className="job-dispatch-graph__detail-title">{root.title}</Typography.Text>
-            <Typography.Text size="small" type="tertiary" className="job-dispatch-detail__summary">{root.summary}</Typography.Text>
+            <Typography.Text size="small" type="tertiary" className="job-dispatch-detail__summary">
+              <span className="job-dispatch-detail__separator" aria-hidden="true">·</span>{root.summary}
+            </Typography.Text>
           </div>
         </div>
         {path && <Button theme="borderless" size="small" onClick={() => navigate(path)}>打开管理页</Button>}
