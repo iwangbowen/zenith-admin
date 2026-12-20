@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Empty, RadioGroup, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
+import { Empty, RadioGroup, Select, Typography } from '@douyinfe/semi-ui';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import { JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule } from '@zenith/shared/platform';
 import {
@@ -119,25 +119,24 @@ export default function JobDispatchTimeline({ schedules, runs, asOfMs, timeZone,
 
   return (
     <section aria-label="调度时间轴" className="job-dispatch-visual">
-      <div className="job-dispatch-list__toolbar">
+      <div className="job-dispatch-timeline__toolbar">
         <Typography.Text size="small" type="tertiary">过去 {DISPATCH_LOOKBACK_MINUTES} 分钟</Typography.Text>
-        {showPlans && <RadioGroup aria-label="计划时间范围" type="button" options={FUTURE_RANGE_OPTIONS} value={range}
-          onChange={event => setRange(event.target.value as FutureRange)} />}
+        {showPlans && <RadioGroup aria-label="计划时间范围" type="button" buttonSize="small" options={FUTURE_RANGE_OPTIONS}
+          value={range} onChange={event => setRange(event.target.value as FutureRange)} />}
+        <div className="job-dispatch-timeline__legend" aria-label="时间轴图例">
+          {TIMELINE_LEGEND.filter(item => showPlans || item.status !== 'planned').map(item => (
+            <span key={item.status} className="job-dispatch-legend" data-status={item.status}>
+              <i aria-hidden="true" />{item.label}
+            </span>
+          ))}
+        </div>
       </div>
-      <Space wrap spacing={6}>
-        {TIMELINE_LEGEND.filter(item => showPlans || item.status !== 'planned').map(item => (
-          <Tag key={item.status} size="small"
-            color={item.status === 'success' ? 'green' : item.status === 'failed' ? 'red' : item.status === 'running' || item.status === 'planned' ? 'blue' : 'grey'}>
-            {item.label}
-          </Tag>
-        ))}
-      </Space>
       {timeline.events.length ? <>
         <div className="job-dispatch-timeline__chart">
           <CommonChart {...spec} height={Math.max(220, timeline.lanes.length * 34 + 75)} options={chartOptions}
             onClick={event => { const key = datumText(event.datum, 'eventId'); if (key) setSelectedId(key); }} />
         </div>
-        <Select aria-label="查看时间轴事件" placeholder="选择运行记录或计划触发" value={selected?.id} showClear
+        <Select aria-label="查看时间轴事件" size="small" placeholder="选择运行记录或计划触发" value={selected?.id} showClear
           optionList={timeline.events.map(event => ({ value: event.id, label: describeEvent(event, clock) }))}
           onChange={value => setSelectedId(typeof value === 'string' ? value : undefined)} />
       </> : <Empty description="所选时间范围内暂无运行或计划触发" />}

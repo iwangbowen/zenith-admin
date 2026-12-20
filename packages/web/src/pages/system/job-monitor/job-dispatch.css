@@ -606,8 +606,8 @@ button.job-dispatch-station__content {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
-  padding: 8px 12px;
+  gap: 4px 10px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--semi-color-border);
 }
 
@@ -919,11 +919,49 @@ summary.job-dispatch-record__body::-webkit-details-marker {
 .job-dispatch-visual {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 10px 0;
+  padding: 8px 0;
   overflow-wrap: anywhere;
 }
+
+.job-dispatch-timeline__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.job-dispatch-timeline__legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-inline-start: auto;
+}
+
+.job-dispatch-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--semi-color-text-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.job-dispatch-legend i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--legend-tone, var(--semi-color-text-3));
+}
+
+.job-dispatch-legend[data-status="success"] { --legend-tone: var(--semi-color-success); }
+.job-dispatch-legend[data-status="failed"] { --legend-tone: var(--semi-color-danger); }
+.job-dispatch-legend[data-status="running"],
+.job-dispatch-legend[data-status="planned"] { --legend-tone: var(--semi-color-primary); }
 
 .job-dispatch-visual__detail {
   display: grid;

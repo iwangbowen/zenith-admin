@@ -69,18 +69,10 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
   const content = (() => {
     if (showVisual && (selectedGroup === 'plans' || selectedGroup === 'runs')) {
       const scopedRuns = frequency ? scopedSchedules.flatMap(plan => runsBySchedule.get(dispatchScheduleId(plan.source, plan.key)) ?? []) : runs;
-      return <>
-        {frequencyGroups.length > 0 && <div className="job-dispatch-list__toolbar">
-          <FilterSelect aria-label="时间轴执行频率" placeholder="全部执行频率" value={frequency?.key} width={150}
-            items={frequencyGroups.map(item => ({ value: item.key, label: dispatchFrequencyLabel(item.frequency) }))}
-            onChange={value => {
-              const item = frequencyGroups.find(candidate => candidate.key === value);
-              setFrequency(item ? { key: item.key, title: dispatchFrequencyLabel(item.frequency) } : null);
-            }} />
-        </div>}
+      return (
         <JobDispatchTimeline schedules={scopedSchedules} runs={scopedRuns} asOfMs={asOfMs} timeZone={timeZone}
           showPlans={selectedGroup === 'plans'} grouped={frequency === null} />
-      </>;
+      );
     }
     switch (selectedGroup) {
       case 'plans': {
@@ -135,12 +127,20 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
       </header>
       <div className="job-dispatch-detail__toolbar">
         <Space wrap spacing={8}>
-          {options.length > 1 ? <RadioGroup aria-label="明细类型" type="button" options={options} value={selectedGroup}
+          {options.length > 1 ? <RadioGroup aria-label="明细类型" type="button" buttonSize="small" options={options} value={selectedGroup}
             onChange={event => { setGroup(event.target.value as Group); setFrequency(null); setDisplay(undefined); }} />
             : <Typography.Text size="small" type="tertiary">{GROUP_LABELS[selectedGroup]}</Typography.Text>}
-          {visualLabel && <RadioGroup aria-label="展示方式" type="button"
+          {visualLabel && <RadioGroup aria-label="展示方式" type="button" buttonSize="small"
             options={createLabelOptionsFromMap({ visual: visualLabel, list: '清单' })} value={showVisual ? 'visual' : 'list'}
             onChange={event => setDisplay(event.target.value === 'visual' ? 'visual' : 'list')} />}
+          {showVisual && (selectedGroup === 'plans' || selectedGroup === 'runs') && frequencyGroups.length > 0 && (
+            <FilterSelect aria-label="时间轴执行频率" placeholder="全部执行频率" size="small" value={frequency?.key} width={140}
+              items={frequencyGroups.map(item => ({ value: item.key, label: dispatchFrequencyLabel(item.frequency) }))}
+              onChange={value => {
+                const item = frequencyGroups.find(candidate => candidate.key === value);
+                setFrequency(item ? { key: item.key, title: dispatchFrequencyLabel(item.frequency) } : null);
+              }} />
+          )}
         </Space>
         <Typography.Text size="small" type="tertiary">{count} 条</Typography.Text>
       </div>
