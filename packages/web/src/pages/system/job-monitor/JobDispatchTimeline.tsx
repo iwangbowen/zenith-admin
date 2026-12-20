@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react';
 import { Empty, RadioGroup, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import { JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule } from '@zenith/shared/platform';
-import { CommonChart, chartOptions, datumText, makeCommonCartesianSpec, useChartPalette, type ChartDatum, type ICommonChartSpec } from '@/components/charts';
+import {
+  CommonChart, chartOptions, datumText, makeCommonCartesianSpec, makeCommonTooltip, useChartPalette,
+  type ChartDatum, type ICommonChartSpec,
+} from '@/components/charts';
 import DateTimeText from '@/components/DateTimeText';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { formatDurationMs } from '@/utils/format';
@@ -45,10 +48,23 @@ export default function JobDispatchTimeline({ schedules, runs, asOfMs, timeZone,
   }), [timeZone, futureMinutes]);
   const selected = timeline.events.find(event => event.id === selectedId);
   const spec = useMemo((): ICommonChartSpec => {
-    const values = timeline.events.map(event => ({
-      eventId: event.id, lane: event.lane, start: event.start, end: event.end, label: describeEvent(event, clock),
-      status: 'plan' in event ? 'planned' : event.run.status,
-    }));
+    const values = timeline.events.map(event => {
+      if ('plan' in event) {
+        return {
+          eventId: event.id, lane: event.lane, start: event.start, end: event.end, status: 'planned',
+          title: event.plan.title, kind: '计划触发', time: `${clock.format(event.end)} 触发`,
+          noteKey: 'Cron 表达式', note: event.plan.expression,
+        };
+      }
+      const elapsed = event.run.elapsedMs
+        ?? (event.run.status === 'running' && event.run.startedAtMs !== null ? Math.max(0, asOfMs - event.run.startedAtMs) : null);
+      return {
+        eventId: event.id, lane: event.lane, start: event.start, end: event.end, status: event.run.status,
+        title: event.run.title, kind: JOB_DISPATCH_STATUS_LABELS[event.run.status],
+        time: `${clock.format(event.start)} – ${clock.format(event.end)}`,
+        noteKey: '耗时', note: formatDurationMs(elapsed),
+      };
+    });
     const lanes = new Map(timeline.lanes.map(lane => [lane.id, lane.title]));
     function fill(datum: ChartDatum) {
       const status = datumText(datum, 'status');
@@ -85,7 +101,19 @@ export default function JobDispatchTimeline({ schedules, runs, asOfMs, timeZone,
       ],
       markLine: { x: asOfMs, relativeSeriesId: 'execution', endSymbol: { visible: false }, line: { style: { stroke: palette.primary } },
         label: { visible: true, text: '现在', style: { fill: palette.primary } } },
-      tooltip: { trigger: 'hover', activeType: 'mark', mark: { title: { value: 'label' }, content: [] } },
+      tooltip: {
+        ...makeCommonTooltip(palette),
+        trigger: 'hover',
+        activeType: 'mark',
+        mark: {
+          title: { value: (datum?: ChartDatum) => datumText(datum, 'title') },
+          content: [
+            { key: '状态', value: (datum?: ChartDatum) => datumText(datum, 'kind') },
+            { key: '时间', value: (datum?: ChartDatum) => datumText(datum, 'time') },
+            { key: (datum?: ChartDatum) => datumText(datum, 'noteKey'), value: (datum?: ChartDatum) => datumText(datum, 'note') },
+          ],
+        },
+      },
     };
   }, [timeline, clock, palette, isMobile, asOfMs]);
 
