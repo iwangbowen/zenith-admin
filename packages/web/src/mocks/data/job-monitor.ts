@@ -21,10 +21,12 @@ export function createDemoJobDispatchSnapshot(): JobDispatchSnapshot {
   const titles = [
     ...schedules.map(plan => ({ title: plan.title, source: plan.source, prefix: plan.source === 'cron' ? 'cron' : 'sys', scheduleKey: plan.key })),
     { title: '数据导出', source: 'async', prefix: 'async', scheduleKey: null },
+    { title: '流程作业执行', source: 'queue', prefix: 'sys', scheduleKey: null },
   ] as const;
   const batch = Math.floor((asOfMs - demoDispatchStart) / 4500);
   return {
-    asOfMs, queues, workers,
+    asOfMs, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, workers,
+    queues: { ...queues, data: queues.data?.map(queue => ({ ...queue, retry: queue.name === 'workflow-jobs' ? 2 : 0 })) ?? null },
     schedules: schedules.map(({ minutes, ...plan }) => {
       const interval = minutes * 60_000;
       const nextAtMs = (Math.floor(asOfMs / interval) + 1) * interval;
@@ -37,9 +39,12 @@ export function createDemoJobDispatchSnapshot(): JobDispatchSnapshot {
       const running = asOfMs - startedAtMs < 5500;
       const elapsedMs = running ? null : 5500;
       const observedAtMs = running ? startedAtMs : startedAtMs + 5500;
+      const timedOut = !running && sequence % 5 === 0;
       return {
         key: `${entry.prefix}:${sequence}`, title: entry.title, source: entry.source, scheduleKey: entry.scheduleKey,
-        status: running ? 'running' : sequence % 5 === 0 ? 'timeout' : 'success',
+        queueName: entry.source === 'queue' ? 'workflow-jobs' : null,
+        status: running ? 'running' : timedOut ? 'timeout' : 'success',
+        errorMessage: timedOut ? '演示作业超过执行时限' : null,
         nodeId: entry.source === 'async' ? null : 'demo-worker-1',
         observedAtMs, observedAt: mockDateTime(observedAtMs), startedAtMs, startedAt: mockDateTime(startedAtMs), elapsedMs, attempt: 0,
       };

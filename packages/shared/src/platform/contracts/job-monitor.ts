@@ -47,7 +47,10 @@ export const jobMonitorOverviewSchema = z.object({
   queues: sectionOf(z.array(jobQueueRowSchema)), sources: z.array(jobSourceSummarySchema), incidents: z.array(jobStuckItemSchema),
 }).meta({ id: 'JobMonitorOverview' });
 export type JobMonitorOverview = z.infer<typeof jobMonitorOverviewSchema>;
-export const jobMonitorDispatchSchema = jobDispatchSnapshotSchema.extend(jobMonitorOverviewSchema.pick({ workers: true, queues: true }).shape);
+export const jobMonitorDispatchSchema = jobDispatchSnapshotSchema.extend({
+  workers: jobMonitorOverviewSchema.shape.workers,
+  queues: sectionOf(z.array(jobQueueRowSchema.extend({ retry: z.int().nonnegative() }))),
+});
 export type JobDispatchSnapshot = z.infer<typeof jobMonitorDispatchSchema>;
 export const jobMonitorTrendSchema = z.object({ points: z.array(z.object({
   time: z.string(), backlog: z.number().nullable(), stuck: z.number().nullable(), dead: z.number().nullable(), failed1h: z.number().nullable(),

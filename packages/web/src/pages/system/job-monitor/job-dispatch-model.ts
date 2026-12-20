@@ -6,10 +6,12 @@ import {
 export const DISPATCH_ENTRIES = ['system', 'cron', 'business', 'queue', 'async'] as const;
 export const DISPATCH_GATES = ['scheduled', 'pending'] as const;
 export const DISPATCH_RESULTS = ['success', 'failure', 'cancelled'] as const;
+export const QUEUE_BELT_STAGES = ['deferred', 'retry', 'queued', 'active', 'failed'] as const;
 export const OTHER_WORKER = 'worker:other';
 export const MOTION_WINDOW_MS = 6000;
 
-export type DispatchNodeId = JobDispatchSource | typeof DISPATCH_GATES[number] | typeof DISPATCH_RESULTS[number] | `worker:${string}`;
+export type QueueBeltStage = typeof QUEUE_BELT_STAGES[number];
+export type DispatchNodeId = JobDispatchSource | typeof DISPATCH_GATES[number] | typeof DISPATCH_RESULTS[number] | `worker:${string}` | `belt:${QueueBeltStage}`;
 export type DispatchTone = 'blue' | 'violet' | 'cyan' | 'green' | 'red' | 'neutral';
 export type DispatchRoute = { from: DispatchNodeId; to: DispatchNodeId; tone: DispatchTone };
 
@@ -122,6 +124,15 @@ export function dispatchRoutes(workers: ReadonlySet<string> | null): DispatchRou
 
 export function dispatchEdgeId(from: DispatchNodeId, to: DispatchNodeId) {
   return `${from} → ${to}`;
+}
+
+export function collectQueueBeltMotion(runs: readonly JobDispatchRun[], asOfMs: number, queueName: string | undefined) {
+  const claims = runs.filter(run => run.queueName !== null && (queueName === undefined || run.queueName === queueName)
+    && run.startedAtMs !== null && run.startedAtMs <= asOfMs && asOfMs - run.startedAtMs <= MOTION_WINDOW_MS);
+  const motions = claims.slice(0, 3).map((run, index): DispatchMotion => ({
+    id: `${run.key}:${run.attempt}:queue-claim`, tone: 'cyan', delay: index * 140,
+  }));
+  return new Map([[dispatchEdgeId('belt:queued', 'belt:active'), motions]]);
 }
 
 export function collectDispatchMotion(runs: readonly JobDispatchRun[], asOfMs: number, workers: ReadonlySet<string> | null) {

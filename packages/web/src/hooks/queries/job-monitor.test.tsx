@@ -17,7 +17,7 @@ beforeEach(() => {
 
 describe('dispatch snapshot query', () => {
   it('rejects a response without the required queue and worker probes', async () => {
-    recorder.on('GET', '/api/job-monitor/dispatch', { asOfMs: 1000, schedules: [], runs: [] });
+    recorder.on('GET', '/api/job-monitor/dispatch', { asOfMs: 1000, timeZone: 'Asia/Shanghai', schedules: [], runs: [] });
     const { result } = renderHook(() => useJobDispatchSnapshot(false), {
       wrapper: createWrapper(createTestQueryClient()),
     });

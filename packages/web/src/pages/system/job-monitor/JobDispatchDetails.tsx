@@ -3,19 +3,24 @@ import { Button, Empty, RadioGroup, Space, Typography } from '@douyinfe/semi-ui'
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
-import type { JobDispatchRun, JobDispatchSchedule, JobMonitorOverview, JobWorkerNode } from '@zenith/shared/platform';
+import type { JobDispatchRun, JobDispatchSchedule, JobDispatchSnapshot, JobMonitorOverview, JobWorkerNode } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
+import { FilterSelect } from '@/components/search-filters';
 import JobDispatchCanvas, { type DispatchStation } from './JobDispatchCanvas';
 import {
   JobDispatchAppointmentList, JobDispatchPlanList, JobDispatchQueueList, JobDispatchRunList, JobDispatchWorkerList,
 } from './JobDispatchLists';
-import { dispatchFrequencyLabel, groupDispatchSchedules, indexDispatchScheduleRuns } from './job-dispatch-model';
+import { dispatchFrequencyLabel, dispatchScheduleId, groupDispatchSchedules, indexDispatchScheduleRuns } from './job-dispatch-model';
+import JobDispatchTimeline from './JobDispatchTimeline';
+import JobDispatchQueueBelt from './JobDispatchQueueBelt';
+import JobDispatchWorkerMatrix from './JobDispatchWorkerMatrix';
 
 const GROUP_LABELS = {
   plans: '定时计划', appointments: '业务预约', workers: 'Worker 节点', queues: '系统调度队列', runs: '近期运行记录',
 } as const;
 const GROUP_OPTIONS = createLabelOptionsFromMap(GROUP_LABELS);
 type Group = keyof typeof GROUP_LABELS;
+const VISUAL_LABELS = { plans: '时间轴', runs: '时间轴', workers: '状态矩阵', queues: '传送带', appointments: null } as const;
 
 const managementPaths: Partial<Record<DispatchStation['id'], string>> = {
   system: '/system/scheduler?tab=tasks', cron: '/system/cron-jobs',
@@ -23,18 +28,22 @@ const managementPaths: Partial<Record<DispatchStation['id'], string>> = {
   async: '/system/task-center?tab=tasks', scheduled: '/system/scheduler?tab=runs', pending: '/system/scheduler?tab=tasks',
 };
 
-export default function JobDispatchDetails({ root, schedules, runs, workers, queues, business, onBack }: Readonly<{
+export default function JobDispatchDetails({ root, schedules, runs, workers, queues, business, asOfMs, timeZone, paused, onBack }: Readonly<{
   root: DispatchStation;
   schedules: readonly JobDispatchSchedule[];
   runs: readonly JobDispatchRun[];
   workers: readonly JobWorkerNode[];
-  queues: JobMonitorOverview['queues'];
+  queues: JobDispatchSnapshot['queues'];
   business: JobMonitorOverview['sources'][number] | undefined;
+  asOfMs: number;
+  timeZone: string;
+  paused: boolean;
   onBack: () => void;
 }>) {
   const navigate = useNavigate();
   const [group, setGroup] = useState<Group>();
   const [frequency, setFrequency] = useState<{ key: string; title: string } | null>(null);
+  const [display, setDisplay] = useState<'list' | 'visual'>();
   const { id } = root;
   const isWorker = id.startsWith('worker:');
   const showPlans = id === 'system' || id === 'cron' || id === 'business' || id === 'scheduled';
@@ -45,6 +54,9 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
     || option.value === 'workers' && isWorker
     || option.value === 'queues' && showQueues);
   const selectedGroup = group ?? options[0].value;
+  const visualLabel = VISUAL_LABELS[selectedGroup];
+  const showVisual = visualLabel !== null && (display === undefined
+    ? selectedGroup === 'queues' || selectedGroup === 'workers' : display === 'visual');
   const path = isWorker ? '/system/scheduler?tab=nodes' : managementPaths[id];
 
   const queueRows = queues.available ? queues.data ?? [] : [];
@@ -60,19 +72,37 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
     </Space>
     <Space wrap spacing={8}>
       {options.length > 1 ? <RadioGroup aria-label="明细类型" type="button" options={options} value={selectedGroup}
-        onChange={event => { setGroup(event.target.value as Group); setFrequency(null); }} />
+        onChange={event => { setGroup(event.target.value as Group); setFrequency(null); setDisplay(undefined); }} />
         : <Typography.Text size="small" type="tertiary">{GROUP_LABELS[selectedGroup]}</Typography.Text>}
+      {visualLabel && <RadioGroup aria-label="展示方式" type="button"
+        options={createLabelOptionsFromMap({ visual: visualLabel, list: '清单' })} value={showVisual ? 'visual' : 'list'}
+        onChange={event => setDisplay(event.target.value === 'visual' ? 'visual' : 'list')} />}
       <Typography.Text size="small" type="tertiary">{count} 条</Typography.Text>
       {path && <Button theme="borderless" size="small" onClick={() => navigate(path)}>打开管理页</Button>}
     </Space>
   </div>;
 
+  const scopedSchedules = frequency ? frequencyGroups.find(item => item.key === frequency.key)?.schedules ?? [] : schedules;
   const content = (() => {
+    if (showVisual && (selectedGroup === 'plans' || selectedGroup === 'runs')) {
+      const scopedRuns = frequency ? scopedSchedules.flatMap(plan => runsBySchedule.get(dispatchScheduleId(plan.source, plan.key)) ?? []) : runs;
+      return <>
+        {frequencyGroups.length > 0 && <div className="job-dispatch-list__toolbar">
+          <FilterSelect aria-label="时间轴执行频率" placeholder="全部执行频率" value={frequency?.key}
+            items={frequencyGroups.map(item => ({ value: item.key, label: dispatchFrequencyLabel(item.frequency) }))}
+            onChange={value => {
+              const item = frequencyGroups.find(candidate => candidate.key === value);
+              setFrequency(item ? { key: item.key, title: dispatchFrequencyLabel(item.frequency) } : null);
+            }} />
+        </div>}
+        <JobDispatchTimeline schedules={scopedSchedules} runs={scopedRuns} asOfMs={asOfMs} timeZone={timeZone}
+          showPlans={selectedGroup === 'plans'} grouped={frequency === null} />
+      </>;
+    }
     switch (selectedGroup) {
       case 'plans': {
         if (frequency) {
-          const schedulesInGroup = frequencyGroups.find(item => item.key === frequency.key)?.schedules ?? [];
-          return <JobDispatchPlanList title={frequency.title} schedules={schedulesInGroup}
+          return <JobDispatchPlanList title={frequency.title} schedules={scopedSchedules}
             runsBySchedule={runsBySchedule} onBack={() => setFrequency(null)} />;
         }
         if (!frequencyGroups.length) return <Empty description="暂无定时计划" />;
@@ -94,9 +124,9 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
         return <JobDispatchAppointmentList appointments={appointments}
           unavailable={business?.health === 'unavailable' ? business.reason ?? '业务预约探测不可用' : undefined} />;
       case 'workers':
-        return <JobDispatchWorkerList workers={workers} />;
+        return showVisual ? <JobDispatchWorkerMatrix workers={workers} runs={runs} /> : <JobDispatchWorkerList workers={workers} />;
       case 'queues':
-        return <JobDispatchQueueList queues={queues} />;
+        return showVisual ? <JobDispatchQueueBelt queues={queues} runs={runs} asOfMs={asOfMs} paused={paused} /> : <JobDispatchQueueList queues={queues} />;
       case 'runs': {
         const initialView = id === 'success' ? 'success' : id === 'cancelled' ? 'all' : 'attention';
         return <JobDispatchRunList runs={runs} initialView={initialView} />;
@@ -104,5 +134,6 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
     }
   })();
 
-  return <JobDispatchCanvas list={{ toolbar, content, viewKey: frequency?.key ?? selectedGroup }} />;
+  const viewKey = showVisual ? `${selectedGroup}:visual` : `${selectedGroup}:list:${frequency?.key ?? ''}`;
+  return <JobDispatchCanvas list={{ toolbar, content, viewKey }} />;
 }

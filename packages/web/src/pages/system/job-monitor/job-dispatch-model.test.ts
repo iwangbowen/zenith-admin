@@ -4,9 +4,9 @@ import { collectDispatchMotion, dispatchEdgeId, dispatchRoutes, groupDispatchSch
 
 const at = 20_000;
 const run: JobDispatchRun = {
-  key: 'cron:4', title: '日报汇总', source: 'cron', scheduleKey: '18', status: 'success', nodeId: 'worker-a',
+  key: 'cron:4', title: '日报汇总', source: 'cron', scheduleKey: '18', queueName: null, status: 'success', nodeId: 'worker-a',
   startedAt: '2026-12-20 09:00:17', startedAtMs: at - 3000,
-  observedAt: '2026-12-20 09:00:19', observedAtMs: at - 1000, elapsedMs: 2000, attempt: 0,
+  observedAt: '2026-12-20 09:00:19', observedAtMs: at - 1000, elapsedMs: 2000, errorMessage: null, attempt: 0,
 };
 
 describe('dispatch topology motion', () => {

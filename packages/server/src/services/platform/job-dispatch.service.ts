@@ -1,10 +1,10 @@
-import { desc, eq, gte, or } from 'drizzle-orm';
+import { desc, eq, gte, or, sql } from 'drizzle-orm';
 import {
   toMinuteCron, type JobDispatchRun, type JobDispatchSchedule, type JobDispatchSnapshot, type JobDispatchSource,
 } from '@zenith/shared/platform';
 import { db } from '../../db';
 import { asyncTasks, cronJobLogs, cronJobs, systemSchedulerRuns, systemSchedulerTaskConfigs } from '../../db/schema';
-import { formatDateTime, formatNullableDateTime } from '../../lib/datetime';
+import { APP_TIME_ZONE, formatDateTime, formatNullableDateTime } from '../../lib/datetime';
 import { parseCronExpression } from '../../lib/lazy-cron-parser';
 import { CRON_SCHEDULE_TZ, getQueueDepths, getSchedulerIntrospection } from '../../lib/pg-boss-scheduler';
 import { section } from '../../lib/probe-section';
@@ -66,28 +66,40 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
       taskType: systemSchedulerRuns.taskType, status: systemSchedulerRuns.status, nodeId: systemSchedulerRuns.nodeId,
       startedAt: systemSchedulerRuns.startedAt, endedAt: systemSchedulerRuns.endedAt, durationMs: systemSchedulerRuns.durationMs,
       triggerType: systemSchedulerRuns.triggerType, resultMessage: systemSchedulerRuns.resultMessage,
+      errorMessage: sql<string | null>`left(${systemSchedulerRuns.errorMessage}, 512)`,
     }).from(systemSchedulerRuns)
       .where(or(eq(systemSchedulerRuns.status, 'running'), gte(systemSchedulerRuns.startedAt, since), gte(systemSchedulerRuns.endedAt, since)))
       .orderBy(desc(systemSchedulerRuns.startedAt), desc(systemSchedulerRuns.id)).limit(RUN_LIMIT),
     db.select({
       id: cronJobLogs.id, jobId: cronJobLogs.jobId, title: cronJobLogs.jobName, status: cronJobLogs.status, nodeId: cronJobLogs.nodeId,
       startedAt: cronJobLogs.startedAt, endedAt: cronJobLogs.endedAt, durationMs: cronJobLogs.durationMs, attempt: cronJobLogs.attempt,
+      errorMessage: sql<string | null>`left(${cronJobLogs.errorMessage}, 512)`,
     }).from(cronJobLogs)
       .where(or(eq(cronJobLogs.status, 'running'), gte(cronJobLogs.startedAt, since), gte(cronJobLogs.endedAt, since)))
       .orderBy(desc(cronJobLogs.startedAt), desc(cronJobLogs.id)).limit(RUN_LIMIT),
     db.select({
       id: asyncTasks.id, taskType: asyncTasks.taskType, status: asyncTasks.status, attempts: asyncTasks.attempts,
       createdAt: asyncTasks.createdAt, startedAt: asyncTasks.startedAt, endedAt: asyncTasks.completedAt, nextRunAt: asyncTasks.nextRunAt,
-      updatedAt: asyncTasks.updatedAt,
+      updatedAt: asyncTasks.updatedAt, errorMessage: sql<string | null>`left(${asyncTasks.errorMessage}, 512)`,
     }).from(asyncTasks).where(or(eq(asyncTasks.status, 'pending'), eq(asyncTasks.status, 'running'), gte(asyncTasks.completedAt, since)))
       .orderBy(desc(asyncTasks.createdAt), desc(asyncTasks.id)).limit(RUN_LIMIT),
     section(collectWorkers),
     section(async () => {
       const registered = new Map(scheduler.systemQueueWorkers.map(task => [task.name, task]));
-      return (await getQueueDepths()).flatMap(row => {
+      const queueNames = [...registered.keys()];
+      const [depths, retryRows] = await Promise.all([
+        getQueueDepths(),
+        queueNames.length ? db.execute<{ name: string; count: number }>(sql`
+          select name, count(*)::int as count from pgboss.job
+          where state = 'retry' and name in (${sql.join(queueNames.map(name => sql`${name}`), sql`, `)})
+          group by name
+        `) : [],
+      ]);
+      const retries = new Map(retryRows.map(row => [row.name, row.count]));
+      return depths.flatMap(row => {
         const task = registered.get(row.queue);
         return task ? [{ name: row.queue, title: task.title, module: task.module, queued: row.ready,
-          active: row.active, deferred: row.deferred, failed: row.failed }] : [];
+          active: row.active, deferred: row.deferred, failed: row.failed, retry: retries.get(row.queue) ?? 0 }] : [];
       })
         .sort((a, b) => b.queued - a.queued || b.active - a.active || a.name.localeCompare(b.name));
     }),
@@ -105,11 +117,13 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
       const source: JobDispatchSource = row.taskType === 'queue' ? 'queue' : recurringSource(row.taskName);
       const pending = row.status === 'running' && row.triggerType === 'manual' && row.resultMessage === '手动执行已投递，等待后台 worker 处理';
       return formatRun({ key: `sys:${row.id}`, title: row.title, source, scheduleKey: source === 'queue' ? null : row.taskName, status: pending ? 'pending' : row.status,
+        queueName: source === 'queue' ? row.taskName : null, errorMessage: row.errorMessage,
         nodeId: pending ? null : row.nodeId, observedAt: row.endedAt ?? row.startedAt, startedAt: pending ? null : row.startedAt,
         elapsedMs: row.durationMs, attempt: 0 });
     }),
     ...customRuns.map(row => formatRun({
       key: `cron:${row.id}`, title: row.title, source: 'cron', scheduleKey: String(row.jobId), status: row.status === 'fail' ? 'failed' : row.status,
+      queueName: null, errorMessage: row.errorMessage,
       nodeId: row.nodeId, observedAt: row.endedAt ?? row.startedAt, startedAt: row.startedAt, elapsedMs: row.durationMs, attempt: row.attempt,
     })),
     ...tasks.map(row => {
@@ -118,11 +132,12 @@ async function readDispatchSnapshot(now: Date): Promise<JobDispatchSnapshot> {
       const pending = row.status === 'pending';
       const observedAt = pending ? row.updatedAt : row.endedAt ?? row.startedAt ?? row.createdAt;
       return formatRun({ key: `async:${row.id}`, title: getTaskTypeMeta(row.taskType)?.title ?? row.taskType, source: 'async', scheduleKey: null,
+        queueName: null, errorMessage: row.errorMessage,
         status: deferred ? 'deferred' : row.status, nodeId: null, observedAt, startedAt: pending ? null : row.startedAt,
         elapsedMs: row.endedAt && row.startedAt ? Math.max(0, row.endedAt.getTime() - row.startedAt.getTime()) : null, attempt: row.attempts });
     }),
   ].sort((a, b) => b.observedAtMs - a.observedAtMs);
-  return { asOfMs: now.getTime(), schedules, runs, workers, queues };
+  return { asOfMs: now.getTime(), timeZone: APP_TIME_ZONE, schedules, runs, workers, queues };
 }
 
 let snapshot: JobDispatchSnapshot | undefined;

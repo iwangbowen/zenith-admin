@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,
-  type JobMonitorOverview, type JobSourceBreakdown, type JobWorkerNode,
+  type JobDispatchSnapshot, type JobSourceBreakdown, type JobWorkerNode,
 } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
 import { KeywordInput } from '@/components/search-filters';
@@ -154,11 +154,11 @@ export function JobDispatchWorkerList({ workers }: Readonly<{ workers: readonly 
   </>;
 }
 
-export function JobDispatchQueueList({ queues }: Readonly<{ queues: JobMonitorOverview['queues'] }>) {
+export function JobDispatchQueueList({ queues }: Readonly<{ queues: JobDispatchSnapshot['queues'] }>) {
   return <DispatchRecords label="系统调度队列" empty={queues.available ? '暂无系统调度队列' : queues.reason ?? '队列探测不可用'}
     rows={(queues.available ? queues.data ?? [] : []).map(queue => (
       <DispatchRow key={queue.name} title={queue.title} secondary={queue.name === queue.title ? undefined : queue.name}
-        fields={[[ '排队', queue.queued ], [ '执行中', queue.active ], [ '延后', queue.deferred ], [ '失败', queue.failed ]]} />
+        fields={[[ '排队', queue.queued ], [ '执行中', queue.active ], [ '延后', queue.deferred ], [ '重试', queue.retry ], [ '失败', queue.failed ]]} />
     ))} />;
 }
 

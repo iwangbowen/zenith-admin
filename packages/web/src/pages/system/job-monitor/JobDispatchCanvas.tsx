@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import {
-  Background, BaseEdge, Controls, Handle, Position, ReactFlowProvider, getSmoothStepPath, useViewport,
+  Background, BaseEdge, Controls, Handle, Position, ReactFlowProvider, getSmoothStepPath,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from '@xyflow/react';
 import { ThemedReactFlow } from '@/components/ThemedReactFlow';
@@ -16,7 +16,7 @@ export type DispatchStation = {
   state?: 'running' | 'stale' | 'queued';
 };
 
-export type DispatchColumn = { title: string; stations: readonly DispatchStation[] };
+export type DispatchColumn = { stations: readonly DispatchStation[] };
 
 type StationData = {
   title: string;
@@ -119,17 +119,8 @@ function layoutOverview({ columns, routes, motions, paused, onOpen }: OverviewGr
   return { nodes, edges };
 }
 
-function ColumnHeadings({ columns }: Readonly<{ columns: readonly DispatchColumn[] }>) {
-  const { x, zoom } = useViewport();
-  return <div className="job-dispatch-graph__labels" aria-hidden="true">
-    {columns.map(({ title }, index) => <span key={title} style={{ left: x + (index * COLUMN_STEP + NODE_WIDTH / 2) * zoom }}>{title}</span>)}
-  </div>;
-}
-
 export default function JobDispatchCanvas(props: OverviewGraph | DetailList) {
   const vertical = useIsMobile();
-  const columns = 'columns' in props ? props.columns : null;
-  const layout = useMemo(() => 'list' in props ? null : layoutOverview(props, vertical), [props, vertical]);
   if ('list' in props) {
     return <div className="job-dispatch-graph" data-vertical={vertical}>
       {props.list.toolbar}
@@ -138,21 +129,27 @@ export default function JobDispatchCanvas(props: OverviewGraph | DetailList) {
   }
   return (
     <div className="job-dispatch-graph" data-vertical={vertical}>
-      <ReactFlowProvider key={`overview:${columns?.length}:${vertical}`}>
-        {columns && !vertical && <ColumnHeadings columns={columns} />}
-        <div className="job-dispatch-graph__viewport">
-          <ThemedReactFlow<StationNode, MotionEdge> nodes={layout?.nodes} edges={layout?.edges} nodeTypes={NODE_TYPES} edgeTypes={EDGE_TYPES}
-            nodesDraggable={false} nodesConnectable={false} edgesReconnectable={false} elementsSelectable={false}
-            onNodeClick={(_event, node) => node.data.open()}
-            panOnDrag paneDragThreshold={4}
-            fitView fitViewOptions={FIT_OPTIONS} minZoom={0.3} maxZoom={1.6} zoomOnScroll={false}
-            ariaLabelConfig={{ 'controls.zoomIn.ariaLabel': '放大调度图', 'controls.zoomOut.ariaLabel': '缩小调度图',
-              'controls.fitView.ariaLabel': '适应调度图' }}>
-            <Background gap={16} color="var(--semi-color-border)" />
-            <Controls showInteractive={false} fitViewOptions={FIT_OPTIONS} />
-          </ThemedReactFlow>
-        </div>
-      </ReactFlowProvider>
+      <JobDispatchFlow {...props} vertical={vertical} />
     </div>
+  );
+}
+
+export function JobDispatchFlow({ vertical, ...props }: OverviewGraph & Readonly<{ vertical: boolean }>) {
+  const { nodes, edges } = useMemo(() => layoutOverview(props, vertical), [props, vertical]);
+  return (
+    <ReactFlowProvider key={`${props.columns.length}:${vertical}`}>
+      <div className="job-dispatch-graph__viewport">
+        <ThemedReactFlow<StationNode, MotionEdge> nodes={nodes} edges={edges} nodeTypes={NODE_TYPES} edgeTypes={EDGE_TYPES}
+          nodesDraggable={false} nodesConnectable={false} edgesReconnectable={false} elementsSelectable={false}
+          onNodeClick={(_event, node) => node.data.open()}
+          panOnDrag paneDragThreshold={4}
+          fitView fitViewOptions={FIT_OPTIONS} minZoom={0.3} maxZoom={1.6} zoomOnScroll={false}
+          ariaLabelConfig={{ 'controls.zoomIn.ariaLabel': '放大调度图', 'controls.zoomOut.ariaLabel': '缩小调度图',
+            'controls.fitView.ariaLabel': '适应调度图' }}>
+          <Background gap={16} color="var(--semi-color-border)" />
+          <Controls showInteractive={false} fitViewOptions={FIT_OPTIONS} />
+        </ThemedReactFlow>
+      </div>
+    </ReactFlowProvider>
   );
 }

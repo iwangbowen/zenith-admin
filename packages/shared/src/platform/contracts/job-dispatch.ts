@@ -29,6 +29,7 @@ export const jobDispatchRunSchema = z.object({
   title: z.string(),
   source: sourceSchema,
   scheduleKey: z.string().nullable(),
+  queueName: z.string().nullable(),
   status: z.enum(JOB_DISPATCH_STATUSES),
   nodeId: z.string().nullable(),
   observedAt: z.string(),
@@ -36,11 +37,13 @@ export const jobDispatchRunSchema = z.object({
   startedAt: z.string().nullable(),
   startedAtMs: z.int().nullable(),
   elapsedMs: z.int().nullable(),
+  errorMessage: z.string().nullable(),
   attempt: z.int(),
 });
 
 export const jobDispatchSnapshotSchema = z.object({
   asOfMs: z.int(),
+  timeZone: z.string(),
   schedules: z.array(jobDispatchScheduleSchema),
   runs: z.array(jobDispatchRunSchema),
 });

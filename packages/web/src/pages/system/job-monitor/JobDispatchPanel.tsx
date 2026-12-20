@@ -82,7 +82,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       return { id: gate, title: DISPATCH_LABELS[gate], summary: `正在执行 ${executing}`, secondary: `待领取样本 ${waiting}`,
         tone: gate === 'scheduled' ? 'violet' : 'cyan', state: executing ? 'running' : waiting ? 'queued' : undefined };
     });
-    const graphColumns: DispatchColumn[] = [{ title: '触发入口', stations: entryNodes }, { title: '调度与队列', stations: gateNodes }];
+    const graphColumns: DispatchColumn[] = [{ stations: entryNodes }, { stations: gateNodes }];
     if (showWorkers) {
       const workerNodes: DispatchStation[] = visibleWorkers.map(worker => ({
         id: workerNodeId(worker.nodeId), title: worker.hostname,
@@ -92,21 +92,21 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       const other = runs.filter(run => workerFor(run, visibleWorkerIds) === OTHER_WORKER && run.status === 'running').length;
       workerNodes.push({ id: OTHER_WORKER, title: '其他执行记录', tone: 'neutral', summary: `运行样本 ${other}`,
         secondary: workers.length > visibleWorkers.length ? `另有 ${workers.length - visibleWorkers.length} 个节点` : '执行节点未记录或未匹配' });
-      graphColumns.push({ title: '执行节点', stations: workerNodes });
+      graphColumns.push({ stations: workerNodes });
     }
     const resultNodes: DispatchStation[] = DISPATCH_RESULTS.map(result => ({
       id: result, title: DISPATCH_LABELS[result], tone: RESULT_TONES[result],
       summary: `近期样本 ${runs.filter(run => resultFor(run.status) === result).length}`,
     }));
-    graphColumns.push({ title: '作业结果', stations: resultNodes });
+    graphColumns.push({ stations: resultNodes });
     return graphColumns;
   }, [active, asyncSource, business, now, plans, queued, runs, showWorkers, visibleWorkerIds, visibleWorkers, workers.length]);
-  const selectedRuns = selected === null ? EMPTY_RUNS : runs.filter(run => selected === run.source || selected === gateFor(run.source)
+  const selectedRuns = useMemo(() => selected === null ? EMPTY_RUNS : runs.filter(run => selected === run.source || selected === gateFor(run.source)
     || selected === resultFor(run.status) || (run.nodeId !== null && selected === workerNodeId(run.nodeId))
-    || (selected === OTHER_WORKER && workerFor(run, visibleWorkerIds) === OTHER_WORKER));
-  const selectedPlans = selected === null ? EMPTY_PLANS : plans.filter(plan => selected === plan.source || selected === 'scheduled');
-  const selectedWorkers = selected?.startsWith('worker:') ? workers.filter(worker => selected === workerNodeId(worker.nodeId)
-    || (selected === OTHER_WORKER && !visibleWorkerIds.has(worker.nodeId))) : [];
+    || (selected === OTHER_WORKER && workerFor(run, visibleWorkerIds) === OTHER_WORKER)), [runs, selected, visibleWorkerIds]);
+  const selectedPlans = useMemo(() => selected === null ? EMPTY_PLANS : plans.filter(plan => selected === plan.source || selected === 'scheduled'), [plans, selected]);
+  const selectedWorkers = useMemo(() => selected?.startsWith('worker:') ? workers.filter(worker => selected === workerNodeId(worker.nodeId)
+    || (selected === OTHER_WORKER && !visibleWorkerIds.has(worker.nodeId))) : [], [selected, visibleWorkerIds, workers]);
   const activeStation = columns.flatMap(column => column.stations).find(node => node.id === selected);
   const selectedWorker = selected === OTHER_WORKER ? undefined : selectedWorkers[0];
   const detailRoot: DispatchStation | null = selected === null ? null : {
@@ -140,7 +140,8 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
           <div ref={canvasRef}>
             {detailRoot ? <JobDispatchDetails key={detailRoot.id} root={detailRoot}
               schedules={selectedPlans} runs={selectedRuns} workers={selectedWorkers} queues={data.queues}
-              business={business} onBack={() => setSelected(null)} />
+              business={business} asOfMs={asOfMs} timeZone={data.timeZone}
+              paused={paused || !autoRefresh || query.isError} onBack={() => setSelected(null)} />
               : <JobDispatchCanvas columns={columns} routes={routes} motions={motions} paused={paused || !autoRefresh || query.isError} onOpen={setSelected} />}
           </div>
           <div className="job-dispatch-recent">

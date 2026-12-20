@@ -13,23 +13,6 @@
   border-radius: var(--semi-border-radius-medium);
 }
 
-.job-dispatch-graph__labels {
-  position: relative;
-  flex: 0 0 34px;
-  overflow: hidden;
-  color: var(--semi-color-text-2);
-  font-size: 12px;
-  font-weight: 600;
-  border-bottom: 1px solid var(--semi-color-border);
-}
-
-.job-dispatch-graph__labels span {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-}
-
 .job-dispatch-graph__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -341,6 +324,71 @@ button.job-dispatch-station__content {
 .job-dispatch-recent [data-status="success"] { color: var(--semi-color-success); }
 .job-dispatch-recent [data-status="failed"],
 .job-dispatch-recent [data-status="timeout"] { color: var(--semi-color-danger); }
+
+.job-dispatch-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.job-dispatch-visual__detail {
+  display: grid;
+  gap: 5px;
+  padding: 10px 0;
+  border-top: 1px solid var(--semi-color-border);
+}
+
+.job-dispatch-timeline__chart {
+  min-width: 0;
+}
+
+.job-dispatch-belt {
+  display: flex;
+  flex-direction: column;
+  height: 200px;
+  overflow: hidden;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background: var(--color-content-bg);
+}
+
+.job-dispatch-belt[data-vertical="true"] {
+  height: 425px;
+}
+
+.job-dispatch-worker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.job-dispatch-worker-tile {
+  --worker-tone: var(--semi-color-success);
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 9px;
+  color: var(--semi-color-text-0);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--worker-tone) 9%, var(--surface-card));
+  border: 1px solid var(--semi-color-border);
+  border-inline-start: 3px solid var(--worker-tone);
+  border-radius: var(--semi-border-radius-medium);
+  cursor: pointer;
+}
+
+.job-dispatch-worker-tile[data-state="busy"] { --worker-tone: var(--semi-color-primary); }
+.job-dispatch-worker-tile[data-state="stale"] { --worker-tone: var(--semi-color-text-2); }
+.job-dispatch-worker-tile span { color: var(--semi-color-text-2); font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   .job-dispatch-edge__job { display: none; }
