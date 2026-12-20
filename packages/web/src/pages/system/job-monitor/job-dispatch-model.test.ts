@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { JobDispatchRun, JobDispatchSchedule } from '@zenith/shared/platform';
 import {
-  collectDispatchFlows, collectDispatchMotion, dispatchEdgeId, dispatchRoutes, dispatchWorkers, groupDispatchSchedules,
-  indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId,
+  collectDispatchFlows, collectDispatchMotion, collectDispatchResultSamples, dispatchEdgeId, dispatchRoutes, dispatchWorkers,
+  groupDispatchSchedules, indexDispatchScheduleRuns, OTHER_WORKER, workerNodeId,
 } from './job-dispatch-model';
 
 const at = 20_000;
@@ -54,6 +54,28 @@ describe('dispatch topology motion', () => {
     expect(running.get(dispatchEdgeId('queue', 'pending'))).toEqual({ state: 'queued', tone: 'cyan', count: 1 });
     const hidden = collectDispatchFlows([{ ...run, status: 'running' }], null);
     expect([...hidden.keys()]).toEqual([dispatchEdgeId('cron', 'scheduled')]);
+  });
+
+  it('sums recent result samples per visible worker and falls back to gates when workers are hidden', () => {
+    const worker = workerNodeId('worker-a');
+    const runs = [
+      { ...run, key: 'cron:1', status: 'success' as const },
+      { ...run, key: 'cron:2', status: 'timeout' as const, nodeId: null },
+      { ...run, key: 'cron:3', status: 'cancelled' as const, nodeId: 'worker-b' },
+      { ...run, key: 'cron:4', status: 'failed' as const, source: 'queue' as const, nodeId: 'worker-a' },
+      { ...run, key: 'cron:5', status: 'running' as const },
+    ];
+    const visible = collectDispatchResultSamples(runs, new Set(['worker-a']));
+    expect(visible.get(dispatchEdgeId(worker, 'success'))?.count).toBe(1);
+    expect(visible.get(dispatchEdgeId(OTHER_WORKER, 'failure'))?.count).toBe(1);
+    expect(visible.get(dispatchEdgeId(OTHER_WORKER, 'cancelled'))?.count).toBe(1);
+    expect(visible.get(dispatchEdgeId(worker, 'failure'))?.count).toBe(1);
+
+    const hidden = collectDispatchResultSamples(runs, null);
+    expect(hidden.get(dispatchEdgeId('scheduled', 'success'))?.count).toBe(1);
+    expect(hidden.get(dispatchEdgeId('scheduled', 'failure'))?.count).toBe(1);
+    expect(hidden.get(dispatchEdgeId('pending', 'failure'))?.count).toBe(1);
+    expect([...hidden.keys()].some(edge => edge.includes('worker:'))).toBe(false);
   });
 
   it('orders online workers with more running jobs first and stale nodes last', () => {

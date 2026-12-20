@@ -19,6 +19,12 @@ export const DISPATCH_LABELS = {
   scheduled: '定时调度', pending: '队列领取', success: '成功', failure: '失败 / 超时', cancelled: '取消',
 } as const;
 
+/** 窄胶囊 / 窄屏下使用的短标签 */
+export const DISPATCH_SHORT_LABELS = {
+  system: '系统', cron: 'Cron', business: '业务', queue: '队列', async: '异步',
+  scheduled: '定时', pending: '领取', success: '成功', failure: '失败', cancelled: '取消',
+} as const;
+
 export const SOURCE_TONES: Record<JobDispatchSource, DispatchTone> = {
   system: 'blue', cron: 'violet', business: 'violet', queue: 'cyan', async: 'cyan',
 };
@@ -163,6 +169,32 @@ export function dispatchRoutes(workers: ReadonlySet<string> | null): DispatchRou
 
 export function dispatchEdgeId(from: DispatchNodeId, to: DispatchNodeId) {
   return `${from} → ${to}`;
+}
+
+export interface DispatchSampleFlow {
+  tone: DispatchTone;
+  count: number;
+}
+
+/**
+ * 结果侧流带样本量：按终态记录聚合到「执行节点（或闸门）→ 结果」链路。
+ * 快照只含近期运行样本，界面需标注为「近期样本」，不与左侧实时在途计数混淆。
+ */
+export function collectDispatchResultSamples(
+  runs: readonly JobDispatchRun[], workers: ReadonlySet<string> | null,
+): Map<string, DispatchSampleFlow> {
+  const samples = new Map<string, DispatchSampleFlow>();
+  for (const run of runs) {
+    const result = resultFor(run.status);
+    if (!result) continue;
+    const from = workers === null ? gateFor(run.source) : workerFor(run, workers);
+    const edge = dispatchEdgeId(from, result);
+    const tone = RESULT_TONES[result];
+    const existing = samples.get(edge);
+    if (existing) existing.count += 1;
+    else samples.set(edge, { tone, count: 1 });
+  }
+  return samples;
 }
 
 export function collectQueueBeltMotion(runs: readonly JobDispatchRun[], asOfMs: number, queueName: string | undefined) {

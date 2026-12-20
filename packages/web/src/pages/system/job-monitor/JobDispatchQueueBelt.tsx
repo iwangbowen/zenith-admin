@@ -4,7 +4,8 @@ import type { JobDispatchRun, JobDispatchSnapshot } from '@zenith/shared/platfor
 import { FilterSelect } from '@/components/search-filters';
 import { useElementSize } from '@/hooks/useElementSize';
 import { useIsMobile } from '@/hooks/useMediaQuery';
-import { JobDispatchFlow, type DispatchColumn, type DispatchStation } from './JobDispatchCanvas';
+import { JobDispatchFlow } from './JobDispatchFlow';
+import type { DispatchColumn, DispatchStation } from './job-dispatch-types';
 import { JobDispatchQueueList } from './JobDispatchLists';
 import {
   collectQueueBeltMotion, dispatchEdgeId, type DispatchFlow, type DispatchNodeId, type DispatchRoute, type DispatchTone,

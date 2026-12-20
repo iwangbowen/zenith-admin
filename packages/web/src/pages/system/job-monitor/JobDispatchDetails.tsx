@@ -6,7 +6,7 @@ import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import type { JobDispatchRun, JobDispatchSchedule, JobDispatchSnapshot, JobMonitorOverview, JobWorkerNode } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
 import { FilterSelect } from '@/components/search-filters';
-import { type DispatchStation } from './JobDispatchCanvas';
+import { type DispatchStation } from './job-dispatch-types';
 import {
   JobDispatchAppointmentList, JobDispatchPlanList, JobDispatchQueueList, JobDispatchRunList, JobDispatchWorkerList,
 } from './JobDispatchLists';

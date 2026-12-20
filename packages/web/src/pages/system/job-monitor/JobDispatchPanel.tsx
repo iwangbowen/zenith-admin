@@ -11,14 +11,14 @@ import PageLoading from '@/components/PageLoading';
 import { RefreshButton } from '@/components/toolbar-controls';
 import { useJobDispatchSnapshot } from '@/hooks/queries/job-monitor';
 import { useElementSize } from '@/hooks/useElementSize';
-import JobDispatchCanvas, {
-  DispatchClockProvider, type DispatchColumn, type DispatchStation, type DispatchTrigger,
-} from './JobDispatchCanvas';
+import JobDispatchCanvas from './JobDispatchCanvas';
+import { DispatchClockProvider } from './JobDispatchClock';
 import JobDispatchDetails from './JobDispatchDetails';
+import type { DispatchColumn, DispatchStation, DispatchTrigger } from './job-dispatch-types';
 import {
-  DISPATCH_ENTRIES, DISPATCH_GATES, DISPATCH_LABELS, DISPATCH_RESULTS, OTHER_WORKER, RESULT_TONES, SOURCE_TONES,
-  collectDispatchFlows, collectDispatchMotion, dispatchRoutes, dispatchWorkers, gateFor, resultFor, workerFor, workerNodeId,
-  type DispatchNodeId,
+  DISPATCH_ENTRIES, DISPATCH_GATES, DISPATCH_LABELS, DISPATCH_RESULTS, DISPATCH_SHORT_LABELS, OTHER_WORKER,
+  RESULT_TONES, SOURCE_TONES, collectDispatchFlows, collectDispatchMotion, collectDispatchResultSamples,
+  dispatchRoutes, dispatchWorkers, gateFor, resultFor, workerFor, workerNodeId, type DispatchNodeId,
 } from './job-dispatch-model';
 import './job-dispatch.css';
 
@@ -82,6 +82,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   const graphWorkerIds = showWorkers ? visibleWorkerIds : null;
   const asOfMs = data?.asOfMs ?? 0;
   const flows = useMemo(() => collectDispatchFlows(runs, graphWorkerIds), [runs, graphWorkerIds]);
+  const samples = useMemo(() => collectDispatchResultSamples(runs, graphWorkerIds), [runs, graphWorkerIds]);
   const motions = useMemo(() => collectDispatchMotion(runs, asOfMs, graphWorkerIds), [runs, asOfMs, graphWorkerIds]);
   const routes = useMemo(() => dispatchRoutes(graphWorkerIds), [graphWorkerIds]);
   const business = overview.sources.find(source => source.key === 'scheduled-dispatch');
@@ -125,8 +126,10 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       }
       const state: DispatchStation['state'] = activeCount ? 'running' : waitingCount ? 'queued' : undefined;
       return {
-        id: source, title: JOB_DISPATCH_SOURCE_LABELS[source], tone: SOURCE_TONES[source],
-        summary, secondary, nextTrigger, state,
+        id: source, title: JOB_DISPATCH_SOURCE_LABELS[source], shortTitle: DISPATCH_SHORT_LABELS[source],
+        tone: SOURCE_TONES[source], summary, secondary, nextTrigger, state,
+        badge: (activeCount ?? 0) + (waitingCount ?? 0),
+        runningCount: activeCount ?? 0, waitingCount: waitingCount ?? 0,
       };
     });
     const gateNodes: DispatchStation[] = DISPATCH_GATES.map(gate => {
@@ -134,34 +137,41 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       const executing = list.filter(run => run.status === 'running').length;
       const waiting = list.filter(run => run.status === 'pending').length;
       return {
-        id: gate, title: DISPATCH_LABELS[gate], summary: `正在执行 ${executing}`, secondary: `待领取样本 ${waiting}`,
+        id: gate, title: DISPATCH_LABELS[gate], shortTitle: DISPATCH_SHORT_LABELS[gate],
+        summary: `正在执行 ${executing}`, secondary: `待领取样本 ${waiting}`,
         tone: gate === 'scheduled' ? 'violet' : 'cyan', state: executing ? 'running' : waiting ? 'queued' : undefined,
+        badge: executing + waiting,
       };
     });
-    const graphColumns: DispatchColumn[] = [{ title: '触发源', stations: entryNodes }, { title: '调度闸门', stations: gateNodes }];
+    const graphColumns: DispatchColumn[] = [
+      { title: '触发源', shortTitle: '来源', stations: entryNodes },
+      { title: '调度闸门', shortTitle: '闸门', stations: gateNodes },
+    ];
     if (showWorkers) {
       const workerNodes: DispatchStation[] = visibleWorkers.map(worker => ({
-        id: workerNodeId(worker.nodeId), title: worker.hostname,
+        id: workerNodeId(worker.nodeId), title: worker.hostname, shortTitle: String(worker.pid),
         summary: worker.stale ? '心跳失联' : `运行中 ${worker.runningJobCount}`, secondary: `PID ${worker.pid}`,
         state: worker.stale ? 'stale' : worker.runningJobCount ? 'running' : undefined, tone: worker.stale ? 'neutral' : 'blue',
+        badge: worker.runningJobCount,
       }));
       const other = runs.filter(run => workerFor(run, visibleWorkerIds) === OTHER_WORKER && run.status === 'running').length;
       workerNodes.push({
-        id: OTHER_WORKER, title: '其他执行记录', tone: 'neutral', summary: `运行样本 ${other}`,
+        id: OTHER_WORKER, title: '其他执行记录', shortTitle: '其他', tone: 'neutral', summary: `运行样本 ${other}`,
         secondary: workers.length > visibleWorkers.length ? `另有 ${workers.length - visibleWorkers.length} 个节点` : '执行节点未记录或未匹配',
-        state: other ? 'running' : undefined,
+        state: other ? 'running' : undefined, badge: other,
       });
-      graphColumns.push({ title: '执行节点', stations: workerNodes });
+      graphColumns.push({ title: '执行节点', shortTitle: '执行', stations: workerNodes });
     }
     const resultNodes: DispatchStation[] = DISPATCH_RESULTS.map(result => {
       const list = runs.filter(run => resultFor(run.status) === result);
       const timeouts = result === 'failure' ? list.filter(run => run.status === 'timeout').length : 0;
       return {
-        id: result, title: DISPATCH_LABELS[result], tone: RESULT_TONES[result],
+        id: result, title: DISPATCH_LABELS[result], shortTitle: DISPATCH_SHORT_LABELS[result], tone: RESULT_TONES[result],
         summary: `近期样本 ${list.length}`, secondary: timeouts > 0 ? `含超时 ${timeouts}` : undefined,
+        badge: list.length,
       };
     });
-    graphColumns.push({ title: '结果', stations: resultNodes });
+    graphColumns.push({ title: '结果', shortTitle: '结果', stations: resultNodes });
     return graphColumns;
   }, [active, asyncSource, business, plans, queued, runs, showWorkers, visibleWorkerIds, visibleWorkers, workers.length]);
 
@@ -251,8 +261,8 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
               <Panel id="canvas" minSize="25" defaultSize="45"
                 className="job-dispatch-cell" style={CELL_STYLE}>
                 <DispatchClockProvider asOfMs={asOfMs} syncedAt={dataUpdatedAt} running={autoRefresh}>
-                  <JobDispatchCanvas columns={columns} routes={routes} motions={motions} flows={flows}
-                    paused={animationsPaused} selectedId={selected} onSelect={selectNode} />
+                  <JobDispatchCanvas columns={columns} routes={routes} motions={motions} flows={flows} samples={samples}
+                    paused={animationsPaused} selectedId={selected} onSelect={selectNode} asOfMs={asOfMs} />
                 </DispatchClockProvider>
               </Panel>
             )}
