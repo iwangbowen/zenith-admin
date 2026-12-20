@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
-import { Banner, Button, Card, Empty, Space, Switch, Typography } from '@douyinfe/semi-ui';
+import { Group, Panel, Separator, useGroupRef, type Layout } from 'react-resizable-panels';
+import { Banner, Button, Card, Empty, RadioGroup, Space, Switch, Typography } from '@douyinfe/semi-ui';
 import { Pause, Play } from 'lucide-react';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,
@@ -24,7 +24,15 @@ import './job-dispatch.css';
 
 const EMPTY_RUNS: readonly JobDispatchRun[] = [];
 const EMPTY_PLANS: readonly JobDispatchSchedule[] = [];
-const SPLIT_LAYOUT = { canvas: 45, detail: 55 };
+const LAYOUT_PRESETS = [
+  { value: 'canvas', label: '画布优先', layout: { canvas: 65, detail: 35 } },
+  { value: 'balanced', label: '均衡', layout: { canvas: 50, detail: 50 } },
+  { value: 'detail', label: '明细优先', layout: { canvas: 38, detail: 62 } },
+] as const;
+type LayoutPreset = typeof LAYOUT_PRESETS[number]['value'];
+const DEFAULT_LAYOUT_PRESET: LayoutPreset = 'detail';
+const PRESET_OPTIONS = LAYOUT_PRESETS.map(({ value, label }) => ({ value, label }));
+const SPLIT_LAYOUT = LAYOUT_PRESETS.find((preset) => preset.value === DEFAULT_LAYOUT_PRESET)!.layout;
 const GROUP_STYLE = { height: 'auto' } as const;
 const CELL_STYLE = { overflow: 'hidden' } as const;
 
@@ -44,8 +52,11 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   const [showWorkers, setShowWorkers] = useState(true);
   const workersToggleId = useId();
   const [selected, setSelected] = useState<DispatchNodeId | null>(null);
+  const [layoutPreset, setLayoutPreset] = useState<LayoutPreset | undefined>(DEFAULT_LAYOUT_PRESET);
+  const groupRef = useGroupRef();
   const workspace = useElementSize<HTMLDivElement>();
   const wide = workspace.width >= 1040;
+  const splitOpen = selected !== null && wide;
 
   const { data, dataUpdatedAt } = query;
   const runs = data?.runs ?? EMPTY_RUNS;
@@ -157,6 +168,17 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   };
   const animationsPaused = motionPaused || !autoRefresh || query.isError;
   const selectNode = useCallback((id: DispatchNodeId | null) => setSelected(id), []);
+  const handleLayoutChanged = useCallback((layout: Layout, meta: { isUserInteraction: boolean }) => {
+    if (!meta.isUserInteraction || layout.detail === undefined) return;
+    const matched = LAYOUT_PRESETS.find((preset) => Math.abs(preset.layout.detail - layout.detail) < 0.5);
+    setLayoutPreset(matched?.value);
+  }, []);
+  const applyLayoutPreset = (value: string | number | boolean) => {
+    const preset = LAYOUT_PRESETS.find((item) => item.value === value);
+    if (!preset || !splitOpen) return;
+    setLayoutPreset(preset.value);
+    groupRef.current?.setLayout({ ...preset.layout });
+  };
   const refresh = () => {
     setManualRefreshing(true);
     void query.refetch().finally(() => setManualRefreshing(false));
@@ -176,6 +198,8 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
             if (!checked && selected?.startsWith('worker:')) setSelected(null);
           }} />
         </Space>
+        {wide && <RadioGroup aria-label="左右宽度布局" type="button" buttonSize="small" options={PRESET_OPTIONS}
+          value={layoutPreset} disabled={!splitOpen} onChange={event => applyLayoutPreset(event.target.value)} />}
         <Button theme="borderless" size="small" aria-pressed={motionPaused} disabled={!autoRefresh}
           icon={motionPaused ? <Play size={14} /> : <Pause size={14} />}
           onClick={() => setMotionPaused(value => !value)}>{motionPaused ? '继续动效' : '暂停动效'}</Button>
@@ -185,10 +209,10 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
       {query.isError && <Banner type="warning" closeIcon={null} description={query.error?.message ?? '调度拓扑刷新失败'} />}
       {data && (!data.queues.available || !data.workers.available) && <Banner type="warning" closeIcon={null}
         description={!data.queues.available && !data.workers.available ? '队列和 Worker 探测暂不可用' : !data.queues.available ? '队列探测暂不可用' : 'Worker 探测暂不可用'} />}
-      <div ref={workspace.ref} className="job-dispatch-workspace" data-split={selected !== null && wide}>
+      <div ref={workspace.ref} className="job-dispatch-workspace" data-split={splitOpen}>
         {data && (
           <Group id="job-dispatch-workspace" orientation="horizontal" className="job-dispatch-group"
-            defaultLayout={SPLIT_LAYOUT} style={GROUP_STYLE}>
+            groupRef={groupRef} defaultLayout={SPLIT_LAYOUT} onLayoutChanged={handleLayoutChanged} style={GROUP_STYLE}>
             {(!selected || wide) && (
               <Panel id="canvas" minSize="25" defaultSize="45"
                 className="job-dispatch-cell" style={CELL_STYLE}>
