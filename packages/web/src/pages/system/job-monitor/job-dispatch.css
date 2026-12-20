@@ -50,6 +50,11 @@
   animation: job-dispatch-live-pulse 2s ease-out infinite;
 }
 
+/* 标题栏状态点保持静止，避免轮询节奏内出现闪烁 */
+.job-dispatch-live[data-static="true"] i::after {
+  display: none;
+}
+
 /* ── 拓扑工作区：窄容器下明细替换画布，宽容器下并排展示 ── */
 
 .job-dispatch-workspace {

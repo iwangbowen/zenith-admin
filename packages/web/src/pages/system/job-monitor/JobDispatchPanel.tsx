@@ -36,6 +36,7 @@ function nextPlanTrigger(plans: readonly JobDispatchSchedule[]): DispatchTrigger
 export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ overview: JobMonitorOverview; autoRefresh: boolean }>) {
   const query = useJobDispatchSnapshot(autoRefresh);
   const [motionPaused, setMotionPaused] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [showWorkers, setShowWorkers] = useState(true);
   const workersToggleId = useId();
   const [selected, setSelected] = useState<DispatchNodeId | null>(null);
@@ -152,13 +153,17 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
   };
   const animationsPaused = motionPaused || !autoRefresh || query.isError;
   const selectNode = useCallback((id: DispatchNodeId | null) => setSelected(id), []);
+  const refresh = () => {
+    setManualRefreshing(true);
+    void query.refetch().finally(() => setManualRefreshing(false));
+  };
 
   return (
     <Card className="job-dispatch-panel" title="实时调度拓扑" headerExtraContent={
       <Space wrap spacing={8}>
         <span className="job-dispatch-update">
-          <span className="job-dispatch-live" data-live={autoRefresh && !query.isError}><i aria-hidden="true" />{autoRefresh ? '实时' : '已停止刷新'}</span>
-          <Typography.Text type="tertiary" size="small">{query.isFetching ? '同步中…' : autoRefresh ? '每 2 秒更新' : '自动刷新已关闭'}</Typography.Text>
+          <span className="job-dispatch-live" data-live={autoRefresh && !query.isError} data-static="true"><i aria-hidden="true" />{autoRefresh ? '实时' : '已停止刷新'}</span>
+          <Typography.Text type="tertiary" size="small">{autoRefresh ? '每 2 秒更新' : '自动刷新已关闭'}</Typography.Text>
         </span>
         <Space spacing={4}>
           <label htmlFor={workersToggleId}><Typography.Text size="small">显示执行节点</Typography.Text></label>
@@ -170,7 +175,7 @@ export default function JobDispatchPanel({ overview, autoRefresh }: Readonly<{ o
         <Button theme="borderless" size="small" aria-pressed={motionPaused} disabled={!autoRefresh}
           icon={motionPaused ? <Play size={14} /> : <Pause size={14} />}
           onClick={() => setMotionPaused(value => !value)}>{motionPaused ? '继续动效' : '暂停动效'}</Button>
-        <RefreshButton size="small" onClick={() => { void query.refetch(); }} loading={query.isFetching} />
+        <RefreshButton size="small" onClick={refresh} loading={manualRefreshing} />
       </Space>
     }>
       {query.isError && <Banner type="warning" closeIcon={null} description={query.error?.message ?? '调度拓扑刷新失败'} />}
