@@ -34,7 +34,7 @@ export default function JobDispatchQueueBelt({ queues, runs, asOfMs, paused }: R
   const [stage, setStage] = useState<QueueBeltStage>('queued');
   const viewport = useElementSize<HTMLDivElement>();
   const viewportMobile = useIsMobile();
-  const vertical = viewport.width > 0 ? viewport.width < 540 : viewportMobile;
+  const vertical = viewport.width > 0 ? viewport.width < 720 : viewportMobile;
   const rows = queues.data ?? [];
   const selectedQueue = rows.some(queue => queue.name === queueName) ? queueName : undefined;
   const visibleQueues = selectedQueue ? rows.filter(queue => queue.name === selectedQueue) : rows;

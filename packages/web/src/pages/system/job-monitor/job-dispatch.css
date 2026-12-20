@@ -61,7 +61,7 @@
 }
 
 .job-dispatch-workspace[data-split="true"] {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) clamp(400px, 44%, 620px);
 }
 
 /* 容器尺寸变化到阈值以下时先回到单列，避免过渡帧里分栏把画布压成 0 宽 */
