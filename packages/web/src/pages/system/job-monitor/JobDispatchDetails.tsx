@@ -71,7 +71,7 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
       const scopedRuns = frequency ? scopedSchedules.flatMap(plan => runsBySchedule.get(dispatchScheduleId(plan.source, plan.key)) ?? []) : runs;
       return <>
         {frequencyGroups.length > 0 && <div className="job-dispatch-list__toolbar">
-          <FilterSelect aria-label="时间轴执行频率" placeholder="全部执行频率" value={frequency?.key}
+          <FilterSelect aria-label="时间轴执行频率" placeholder="全部执行频率" value={frequency?.key} width={150}
             items={frequencyGroups.map(item => ({ value: item.key, label: dispatchFrequencyLabel(item.frequency) }))}
             onChange={value => {
               const item = frequencyGroups.find(candidate => candidate.key === value);
