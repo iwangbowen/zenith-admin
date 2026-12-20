@@ -58,6 +58,8 @@
 /* ── 拓扑工作区：窄容器下明细替换画布，宽容器下并排展示 ── */
 
 .job-dispatch-workspace {
+  --job-dispatch-pane-header-height: 50px;
+
   min-width: 0;
   overflow: hidden;
   background: var(--surface-card);
@@ -126,11 +128,12 @@
 .job-dispatch-graph__bar {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px 12px;
-  min-height: 32px;
-  padding: 6px 12px;
+  height: var(--job-dispatch-pane-header-height);
+  padding: 0 12px;
+  overflow: hidden;
   color: var(--semi-color-text-2);
   font-size: 11px;
   background: color-mix(in srgb, var(--semi-color-fill-0) 55%, transparent);
@@ -466,9 +469,27 @@ button.job-dispatch-station__content {
   align-items: center;
   justify-content: space-between;
   gap: 6px 8px;
-  padding: 8px 12px;
+  min-height: var(--job-dispatch-pane-header-height);
+  padding: 5px 12px;
   background: color-mix(in srgb, var(--semi-color-fill-0) 55%, transparent);
   border-bottom: 1px solid var(--semi-color-border);
+}
+
+.job-dispatch-workspace[data-split="true"] .job-dispatch-detail__header {
+  flex-wrap: nowrap;
+  height: var(--job-dispatch-pane-header-height);
+  overflow: hidden;
+}
+
+.job-dispatch-workspace[data-split="true"] .job-dispatch-detail__titles {
+  flex: 1 1 auto;
+}
+
+.job-dispatch-workspace[data-split="true"] .job-dispatch-detail__titles > :first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .job-dispatch-detail__identity {
@@ -945,7 +966,7 @@ summary.job-dispatch-record__body::-webkit-details-marker {
   }
 
   .job-dispatch-graph__bar {
-    padding: 6px 10px;
+    padding: 0 10px;
   }
 
   .job-dispatch-detail {
