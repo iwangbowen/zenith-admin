@@ -16,7 +16,6 @@ import {
   describeWsClient,
   groupWsDisconnectReasons,
   inferWsReconnects,
-  isWsConnectionActive,
   statWsClients,
   statWsTopicDirections,
   summarizeWsHealth,
@@ -27,15 +26,16 @@ import {
   type MonitorWsNode,
   type WsTopicDirectionStat,
 } from '@zenith/shared/platform';
-import WsTopologyView, { type WsNodeRate } from './WsTopologyView';
-import { WsClientTypeSection, WsReconnectSection } from './WsTopologyInsights';
-import WsTrendCharts from './WsTrendCharts';
+import type { WsNodeRate } from './WsTopologyView';
+import { WsReconnectSection } from './WsTopologyInsights';
+import WsOverviewPane from './WsOverviewPane';
+import WsMonitorTabs, { type WsMonitorView } from './WsMonitorTabs';
+import { WsConnectionStatusTag, toStatus, type ConnectionStatus } from './WsConnectionStatus';
 import WsMessageFlow from './WsMessageFlow';
 import './WebSocketMonitorPage.css';
 
 const { Title, Text } = Typography;
 
-type ConnectionStatus = 'active' | 'idle';
 const numberFormatter = new Intl.NumberFormat('zh-CN');
 const formatNumber = (value: number) => numberFormatter.format(value);
 const formatRate = (value: number) => (Number.isInteger(value) ? formatNumber(value) : value.toFixed(1));
@@ -59,23 +59,6 @@ const WS_FANOUT_STATE_COLORS: Record<WsFanoutState, 'green' | 'red' | 'grey'> = 
 const PLATFORM_TENANT_KEY = 'platform';
 const connectionKey = (connection: { nodeId: string; connId: string }) => `${connection.nodeId}:${connection.connId}`;
 const tenantKey = (tenantId: number | null) => (tenantId === null ? PLATFORM_TENANT_KEY : String(tenantId));
-
-function toStatus(connection: MonitorWsConnection, now: number): ConnectionStatus {
-  return isWsConnectionActive(connection.lastActivityAt, now) ? 'active' : 'idle';
-}
-
-/**
- * 连接活跃 / 空闲标签。
- *
- * 语义是「由最后活动时间派生的在线态」，与启用 / 禁用无关，因此不适用 `renderEnabledStatusTag`
- * （该类两态标签的文案与配色由 `COMMON_STATUS_LABELS` 定义，这里两个分支的文案都不同）。
- * 列与详情面板共用同一个组件，避免同一状态在两处漂移。
- */
-function StatusTag({ status }: { status: ConnectionStatus }) {
-  return status === 'active'
-    ? <Tag color="green" size="small">活跃</Tag>
-    : <Tag color="orange" size="small">空闲</Tag>;
-}
 
 /** 详情面板的数据来源说明：仍在线的连接是实时数据，已断开的是断开前最后一次采集 */
 function describeDetailSource(liveSelected: MonitorWsConnection | null, live: boolean): string {
@@ -112,7 +95,7 @@ export default function WebSocketMonitorPage() {
   const [status, setStatus] = useState<ConnectionStatus | 'all'>('all');
   const [nodeFilter, setNodeFilter] = useState<string>('all');
   const [tenantFilter, setTenantFilter] = useState<string>('all');
-  const [activeView, setActiveView] = useState<'overview' | 'connections' | 'disconnects' | 'messages' | 'topology'>('overview');
+  const [activeView, setActiveView] = useState<WsMonitorView>('overview');
   const [messageFocus, setMessageFocus] = useState({ keyword: '', key: 0 });
   const [reasonFilter, setReasonFilter] = useState<string>('all');
   const [disconnectNode, setDisconnectNode] = useState<string>('all');
@@ -431,7 +414,7 @@ export default function WebSocketMonitorPage() {
       popoverWidth: 200,
       empty: <Text type="tertiary" size="small">单端</Text>,
     }),
-    { title: '状态', dataIndex: 'connectionStatus', key: 'connectionStatus', width: 80, render: (_: unknown, record: MonitorWsConnection) => <StatusTag status={toStatus(record, now)} /> },
+    { title: '状态', dataIndex: 'connectionStatus', key: 'connectionStatus', width: 80, render: (_: unknown, record: MonitorWsConnection) => <WsConnectionStatusTag status={toStatus(record, now)} /> },
     dateTimeColumn('建立时间', 'connectedAt'),
     dateTimeColumn('最近活动', 'lastActivityAt'),
     {
@@ -528,38 +511,30 @@ export default function WebSocketMonitorPage() {
             <span>丢弃 <strong>{formatNumber(metrics.fanout.dropped)}</strong> 封</span>
           </div>
 
-          <div className="ws-monitor-view-tabs" role="tablist" aria-label="WebSocket 监控视图">
-            <button type="button" className={activeView === 'overview' ? 'is-active' : ''} onClick={() => setActiveView('overview')}>连接总览</button>
-            <button type="button" className={activeView === 'connections' ? 'is-active' : ''} onClick={() => setActiveView('connections')}>在线连接（{metrics.connections.length}）</button>
-            <button type="button" className={activeView === 'disconnects' ? 'is-active' : ''} onClick={() => setActiveView('disconnects')}>断开与重连</button>
-            <button type="button" className={activeView === 'messages' ? 'is-active' : ''} onClick={() => setActiveView('messages')}>消息流（{messages.length}）</button>
-            <button type="button" className={activeView === 'topology' ? 'is-active' : ''} onClick={() => setActiveView('topology')}>节点与 Topic</button>
-          </div>
+          <WsMonitorTabs
+            activeView={activeView}
+            connections={metrics.connections.length}
+            messages={messages.length}
+            onChange={setActiveView}
+          />
           {activeView === 'overview' && (
-            <div className="ws-monitor-view-pane">
-              <WsTopologyView
-                metrics={metrics}
-                nodeRates={nodeRates}
-                paused={!live}
-                onSelectUser={(userId) => {
-                  const target = metrics.connections.find((c) => c.userId === userId);
-                  if (target) openConnection(target);
-                }}
-                onInspectTopic={(topic) => {
-                  setMessageFocus((previous) => ({ keyword: topic, key: previous.key + 1 }));
-                  setActiveView('messages');
-                }}
-                onSelectNode={(nodeId) => {
-                  setKeyword('');
-                  setStatus('all');
-                  setNodeFilter(nodeId);
-                  setActiveView('connections');
-                }}
-              />
-              {/* 连接趋势：与关系拓扑同屏，暂停刷新时趋势也停下 */}
-              <WsTrendCharts refetchInterval={live ? 10_000 : false} />
-              <WsClientTypeSection clientStats={clientStats} />
-            </div>
+            <WsOverviewPane
+              metrics={metrics}
+              nodeRates={nodeRates}
+              live={live}
+              clientStats={clientStats}
+              onOpenConnection={openConnection}
+              onInspectTopic={(topic) => {
+                setMessageFocus((previous) => ({ keyword: topic, key: previous.key + 1 }));
+                setActiveView('messages');
+              }}
+              onSelectNode={(nodeId) => {
+                setKeyword('');
+                setStatus('all');
+                setNodeFilter(nodeId);
+                setActiveView('connections');
+              }}
+            />
           )}
           {activeView === 'connections' && (
             <div className="ws-monitor-view-pane">
@@ -736,7 +711,7 @@ export default function WebSocketMonitorPage() {
           <div className="ws-monitor-detail">
             <div className="ws-monitor-detail__status">
               {liveSelected
-                ? <StatusTag status={toStatus(selectedConnection, now)} />
+                ? <WsConnectionStatusTag status={toStatus(selectedConnection, now)} />
                 : <Tag color="red" size="small">已断开</Tag>}
               <Text type="tertiary">{describeDetailSource(liveSelected, live)}</Text>
             </div>
