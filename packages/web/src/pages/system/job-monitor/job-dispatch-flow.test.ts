@@ -77,7 +77,7 @@ describe('dispatch flow layout', () => {
       }
     }
     const stations = layout.stations;
-    expect(stations.every((item) => item.box.x >= -1 && item.box.x + item.box.width <= 901)).toBe(true);
+    expect(stations.every((item) => item.box.x >= 12 - 1e-6 && item.box.x + item.box.width <= 900 - 12 + 1e-6)).toBe(true);
   });
 
   it('compacts pills on narrow horizontal widths and hides titles when the pill gets too small', () => {

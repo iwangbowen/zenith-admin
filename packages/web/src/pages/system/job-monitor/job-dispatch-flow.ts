@@ -83,6 +83,7 @@ const COMPACT_PILL_MIN = 34;
 const COMPACT_PILL_MAX = 68;
 const HORIZONTAL_TOP = 32;
 const HORIZONTAL_BOTTOM = 10;
+const HORIZONTAL_OUTER_PAD = 12;
 const HORIZONTAL_SIDE_PAD_FULL = 12;
 const HORIZONTAL_SIDE_PAD_COMPACT = 10;
 const HORIZONTAL_MIN_BAND_FULL = 42;
@@ -264,7 +265,7 @@ function emptyLayout(orientation: FlowOrientation, width: number, height: number
 function buildHorizontalLayout(input: DispatchFlowLayoutInput): DispatchFlowLayout {
   const { columns, routes, flows, samples, width, height } = input;
   const stageCount = columns.length;
-  const fullMinWidth = 2 * (FULL_PILL_WIDTH + HORIZONTAL_SIDE_PAD_FULL)
+  const fullMinWidth = 2 * (FULL_PILL_WIDTH + HORIZONTAL_SIDE_PAD_FULL + HORIZONTAL_OUTER_PAD)
     + (stageCount - 1) * (FULL_PILL_WIDTH + HORIZONTAL_MIN_BAND_FULL);
   const compact = width < fullMinWidth;
   let pillWidth = FULL_PILL_WIDTH;
@@ -272,12 +273,13 @@ function buildHorizontalLayout(input: DispatchFlowLayoutInput): DispatchFlowLayo
   if (compact) {
     sidePad = HORIZONTAL_SIDE_PAD_COMPACT;
     const raw = Math.floor(
-      (width - 2 * sidePad - (stageCount - 1) * HORIZONTAL_MIN_BAND_COMPACT) / (stageCount + 1),
+      (width - 2 * HORIZONTAL_OUTER_PAD - 2 * sidePad - (stageCount - 1) * HORIZONTAL_MIN_BAND_COMPACT)
+      / (stageCount + 1),
     );
     pillWidth = clamp(raw, COMPACT_PILL_MIN, COMPACT_PILL_MAX);
   }
-  const leftInset = pillWidth + sidePad;
-  const rightInset = pillWidth + sidePad;
+  const leftInset = HORIZONTAL_OUTER_PAD + pillWidth + sidePad;
+  const rightInset = leftInset;
   const railStart = leftInset;
   const railEnd = Math.max(railStart, width - rightInset);
   const railX = (columnIndex: number) => (stageCount <= 1
@@ -316,7 +318,7 @@ function buildHorizontalLayout(input: DispatchFlowLayoutInput): DispatchFlowLayo
     });
     if (column.title) {
       const box: FlowRect = columnIndex === 0
-        ? { x: 2, y: 8, width: pillWidth, height: 16 }
+        ? { x: HORIZONTAL_OUTER_PAD, y: 8, width: pillWidth, height: 16 }
         : columnIndex === stageCount - 1
           ? { x: x + sidePad, y: 8, width: pillWidth, height: 16 }
           : { x: x - 60, y: 8, width: 120, height: 16 };
