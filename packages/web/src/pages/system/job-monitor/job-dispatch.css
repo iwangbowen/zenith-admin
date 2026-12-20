@@ -56,18 +56,31 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
-  gap: 12px;
+  gap: 0;
   min-width: 0;
+  overflow: hidden;
+  background: var(--surface-card);
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+}
+
+.job-dispatch-workspace:empty {
+  display: none;
 }
 
 .job-dispatch-workspace[data-split="true"] {
-  grid-template-columns: minmax(0, 1fr) minmax(420px, 46%);
+  grid-template-columns: minmax(0, 1fr) minmax(460px, 55%);
 }
 
 /* 容器尺寸变化到阈值以下时先回到单列，避免过渡帧里分栏把画布压成 0 宽 */
 @media (--xl-down) {
   .job-dispatch-workspace[data-split="true"] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-dispatch-workspace[data-split="true"] .job-dispatch-detail {
+    border-top: 1px solid var(--semi-color-border);
+    border-inline-start: 0;
   }
 }
 
@@ -81,8 +94,8 @@
   background:
     radial-gradient(circle at 10% 0%, color-mix(in srgb, var(--semi-color-primary) 7%, transparent), transparent 42%),
     var(--surface-card);
-  border: 1px solid var(--semi-color-border);
-  border-radius: var(--semi-border-radius-medium);
+  border: 0;
+  border-radius: 0;
 }
 
 .job-dispatch-graph[data-vertical="true"] {
@@ -418,9 +431,13 @@ button.job-dispatch-station__content {
   height: 560px;
   overflow: hidden;
   background: var(--surface-card);
-  border: 1px solid var(--semi-color-border);
-  border-radius: var(--semi-border-radius-medium);
+  border: 0;
+  border-radius: 0;
   animation: job-dispatch-detail-in 0.2s ease-out;
+}
+
+.job-dispatch-workspace[data-split="true"] .job-dispatch-detail {
+  border-inline-start: 1px solid var(--semi-color-border);
 }
 
 .job-dispatch-detail__header {
