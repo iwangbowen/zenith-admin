@@ -1,0 +1,151 @@
+import {
+  JOB_DISPATCH_FREQUENCY_UNITS, type JobDispatchFrequency, type JobDispatchRun, type JobDispatchSchedule,
+  type JobDispatchSource, type JobWorkerNode,
+} from '@zenith/shared/platform';
+
+export const DISPATCH_ENTRIES = ['system', 'cron', 'business', 'queue', 'async'] as const;
+export const DISPATCH_GATES = ['scheduled', 'pending'] as const;
+export const DISPATCH_RESULTS = ['success', 'failure', 'cancelled'] as const;
+export const OTHER_WORKER = 'worker:other';
+export const MOTION_WINDOW_MS = 6000;
+
+export type DispatchNodeId = JobDispatchSource | typeof DISPATCH_GATES[number] | typeof DISPATCH_RESULTS[number] | `worker:${string}`;
+export type DispatchTone = 'blue' | 'violet' | 'cyan' | 'green' | 'red' | 'neutral';
+export type DispatchRoute = { from: DispatchNodeId; to: DispatchNodeId; tone: DispatchTone };
+
+export const DISPATCH_LABELS = {
+  scheduled: '定时调度', pending: '队列领取', success: '成功', failure: '失败 / 超时', cancelled: '取消',
+} as const;
+
+export const SOURCE_TONES: Record<JobDispatchSource, DispatchTone> = {
+  system: 'blue', cron: 'violet', business: 'violet', queue: 'cyan', async: 'cyan',
+};
+export const RESULT_TONES = { success: 'green', failure: 'red', cancelled: 'neutral' } as const;
+
+export function gateFor(source: JobDispatchSource): typeof DISPATCH_GATES[number] {
+  return source === 'queue' || source === 'async' ? 'pending' : 'scheduled';
+}
+
+export function resultFor(status: JobDispatchRun['status']) {
+  if (status === 'success' || status === 'cancelled') return status;
+  if (status === 'failed' || status === 'timeout') return 'failure';
+  return null;
+}
+
+const calendarFrequencyLabels = {
+  day: '每天执行', weekday: '工作日执行', week: '按周执行', month: '按月执行', year: '按年执行', custom: '按自定义规则执行',
+} as const;
+
+export function dispatchFrequencyLabel({ unit, interval }: JobDispatchFrequency): string {
+  if (unit === 'minute' || unit === 'hour') {
+    const label = unit === 'minute' ? '分钟' : '小时';
+    return `每${interval === 1 ? '' : ` ${interval} `}${label}执行`;
+  }
+  return calendarFrequencyLabels[unit];
+}
+
+export function dispatchScheduleId(source: JobDispatchSource, key: string): string {
+  return `${source}:${key}`;
+}
+
+export function indexDispatchScheduleRuns(runs: readonly JobDispatchRun[]): ReadonlyMap<string, readonly JobDispatchRun[]> {
+  const index = new Map<string, JobDispatchRun[]>();
+  for (const run of runs) {
+    if (run.scheduleKey === null) continue;
+    const id = dispatchScheduleId(run.source, run.scheduleKey);
+    const records = index.get(id);
+    if (records) records.push(run);
+    else index.set(id, [run]);
+  }
+  return index;
+}
+
+export function countDispatchFailures(runs: readonly JobDispatchRun[] | undefined): number {
+  return runs?.filter(run => resultFor(run.status) === 'failure').length ?? 0;
+}
+
+export function groupDispatchSchedules(
+  schedules: readonly JobDispatchSchedule[], runsBySchedule: ReadonlyMap<string, readonly JobDispatchRun[]>,
+) {
+  const groups = new Map<string, { key: string; frequency: JobDispatchFrequency; schedules: JobDispatchSchedule[]; next: JobDispatchSchedule | null; failures: number }>();
+  for (const schedule of schedules) {
+    const { unit, interval } = schedule.frequency;
+    const key = `${unit}:${interval}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, frequency: schedule.frequency, schedules: [], next: null, failures: 0 };
+      groups.set(key, group);
+    }
+    group.schedules.push(schedule);
+    if (schedule.enabled && schedule.nextAtMs !== null && (!group.next || schedule.nextAtMs < (group.next.nextAtMs ?? Infinity))) group.next = schedule;
+    group.failures += countDispatchFailures(runsBySchedule.get(dispatchScheduleId(schedule.source, schedule.key)));
+  }
+  return [...groups.values()].sort((a, b) => JOB_DISPATCH_FREQUENCY_UNITS.indexOf(a.frequency.unit)
+    - JOB_DISPATCH_FREQUENCY_UNITS.indexOf(b.frequency.unit) || a.frequency.interval - b.frequency.interval);
+}
+
+export function workerNodeId(nodeId: string): `worker:${string}` {
+  return `worker:node:${nodeId}`;
+}
+
+export function workerFor(run: JobDispatchRun, visibleWorkers: ReadonlySet<string>): `worker:${string}` {
+  return run.nodeId && visibleWorkers.has(run.nodeId) ? workerNodeId(run.nodeId) : OTHER_WORKER;
+}
+
+export function dispatchWorkers(nodes: readonly JobWorkerNode[], runs: readonly JobDispatchRun[]) {
+  const seen = new Set(runs.flatMap(run => run.nodeId ? [run.nodeId] : []));
+  return nodes.filter(node => node.roles.includes('worker') || seen.has(node.nodeId))
+    .sort((a, b) => Number(a.stale) - Number(b.stale) || a.nodeId.localeCompare(b.nodeId));
+}
+
+export interface DispatchMotion {
+  id: string;
+  tone: DispatchTone;
+  delay: number;
+}
+
+const MOTION_STEP_DELAY_MS = 620;
+
+export function dispatchRoutes(workers: ReadonlySet<string> | null): DispatchRoute[] {
+  const entries = DISPATCH_ENTRIES.map(source => ({ from: source, to: gateFor(source), tone: SOURCE_TONES[source] }));
+  const resultsFrom = (from: DispatchNodeId) => DISPATCH_RESULTS.map(result => ({ from, to: result, tone: RESULT_TONES[result] }));
+  if (workers === null) return [...entries, ...DISPATCH_GATES.flatMap(resultsFrom)];
+  const workerIds: DispatchNodeId[] = [...Array.from(workers, workerNodeId), OTHER_WORKER];
+  return [
+    ...entries,
+    ...workerIds.flatMap(worker => [
+      ...DISPATCH_GATES.map((gate): DispatchRoute => ({ from: gate, to: worker, tone: gate === 'scheduled' ? 'violet' : 'cyan' })),
+      ...resultsFrom(worker),
+    ]),
+  ];
+}
+
+export function dispatchEdgeId(from: DispatchNodeId, to: DispatchNodeId) {
+  return `${from} → ${to}`;
+}
+
+export function collectDispatchMotion(runs: readonly JobDispatchRun[], asOfMs: number, workers: ReadonlySet<string> | null) {
+  const motions = new Map<string, DispatchMotion[]>();
+  const fresh = (at: number) => asOfMs - at >= 0 && asOfMs - at <= MOTION_WINDOW_MS;
+  for (const run of runs) {
+    const gate = gateFor(run.source);
+    const worker = workers === null ? null : workerFor(run, workers);
+    const result = resultFor(run.status);
+    const claimed = run.startedAtMs !== null && fresh(run.startedAtMs);
+    const enqueued = run.status === 'pending' && fresh(run.observedAtMs);
+    const tone = SOURCE_TONES[run.source];
+    const add = (from: DispatchNodeId, to: DispatchNodeId, phase: string, color: DispatchTone, delay: number) => {
+      const edge = dispatchEdgeId(from, to);
+      const group = motions.get(edge) ?? [];
+      if (group.length >= 3) return;
+      group.push({ id: `${run.key}:${run.attempt}:${phase}`, tone: color, delay: delay + group.length * 140 });
+      motions.set(edge, group);
+    };
+    if (enqueued || claimed) add(run.source, gate, 'dispatch', tone, 0);
+    if (claimed && worker) add(gate, worker, 'claim', tone, MOTION_STEP_DELAY_MS);
+    if (result && fresh(run.observedAtMs)) {
+      add(worker ?? gate, result, 'result', RESULT_TONES[result], claimed ? MOTION_STEP_DELAY_MS * (worker ? 2 : 1) : 0);
+    }
+  }
+  return motions;
+}

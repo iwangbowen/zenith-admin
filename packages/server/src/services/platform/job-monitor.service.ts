@@ -30,7 +30,7 @@ export async function collectJobSource(source: JobSourceRegistration): Promise<J
   };
 }
 
-async function collectWorkers(): Promise<NonNullable<JobMonitorOverview['workers']['data']>> {
+export async function collectWorkers(): Promise<NonNullable<JobMonitorOverview['workers']['data']>> {
   const nodes: Awaited<ReturnType<typeof listSystemSchedulerNodes>>['list'] = [];
   let page = 1;
   let total: number;

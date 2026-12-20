@@ -13,6 +13,7 @@ import QueueBacklogTable from './QueueBacklogTable';
 import WorkerNodesStrip from './WorkerNodesStrip';
 import StuckJobsDrawer from './StuckJobsDrawer';
 import JobTrendChart from './JobTrendChart';
+import JobDispatchPanel from './JobDispatchPanel';
 import { formatAge, JOB_HEALTH_COLORS, JOB_REFRESH_OPTIONS, sortJobSources } from './job-monitor-shared';
 import './job-monitor.css';
 
@@ -90,6 +91,8 @@ export default function JobMonitorPage() {
         <StatCard title="死信" value={data.totals.dead} accent={data.totals.dead > 0 ? 'var(--semi-color-warning)' : undefined} onClick={() => navigate('/system/task-center?tab=tasks&status=dead')} />
         <StatCard title="近 24h 失败" value={data.totals.failed24h} onClick={() => navigate('/system/task-center?tab=tasks&status=failed')} />
       </StatGrid>
+
+      <JobDispatchPanel overview={data} autoRefresh={refreshValue !== 'off'} />
 
       <section className="job-monitor-section job-monitor-issues" aria-label="当前异常">
         <div className="job-monitor-section__header">

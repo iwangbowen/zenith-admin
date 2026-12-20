@@ -59,6 +59,7 @@
   "GET /api/ip-access-logs",
   "GET /api/ip-access/context",
   "GET /api/ip-access/log-health",
+  "GET /api/job-monitor/dispatch",
   "GET /api/job-monitor/overview",
   "GET /api/job-monitor/sources/:key/stuck",
   "GET /api/job-monitor/trend",

@@ -1,10 +1,51 @@
-import { MONITOR_HISTORY_RANGE_CONFIG, type JobMonitorOverview, type JobMonitorTrend, type JobMonitorTrendRange, type JobSourceKey, type JobSourceSummary, type JobStuckItem } from '@zenith/shared/platform';
+import { MONITOR_HISTORY_RANGE_CONFIG, type JobDispatchRun, type JobDispatchSnapshot, type JobMonitorOverview, type JobMonitorTrend, type JobMonitorTrendRange, type JobSourceKey, type JobSourceSummary, type JobStuckItem } from '@zenith/shared/platform';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import { sumJobMonitorCounts } from '@zenith/shared/platform';
 import { mockDirectorySyncRuns } from './directory-sync';
 import { mockBackups } from './db-admin-backups';
 import { isDirectorySyncRunStuck, isDbBackupStuck } from '@/utils/stuck-jobs';
 import { parseDateTimeParam } from '@/utils/date';
+
+const demoDispatchStart = Date.now();
+
+export function createDemoJobDispatchSnapshot(): JobDispatchSnapshot {
+  const asOfMs = Date.now();
+  const { queues, workers } = createDemoJobMonitorOverview();
+  const schedules = [
+    { key: 'expired-session-cleanup', title: '过期会话清理', source: 'system', expression: '* * * * *', minutes: 1 },
+    { key: 'entity-watch-outbox-scan', title: '对象关注通知补投', source: 'system', expression: '* * * * *', minutes: 1 },
+    { key: 'system-heartbeat-sample', title: '系统心跳采样', source: 'system', expression: '*/5 * * * *', minutes: 5 },
+    { key: '18', title: '日报汇总', source: 'cron', expression: '*/2 * * * *', minutes: 2 },
+    { key: 'cms-scheduled-publish', title: 'CMS 定时发布扫描', source: 'business', expression: '* * * * *', minutes: 1 },
+  ] as const;
+  const titles = [
+    ...schedules.map(plan => ({ title: plan.title, source: plan.source, prefix: plan.source === 'cron' ? 'cron' : 'sys', scheduleKey: plan.key })),
+    { title: '数据导出', source: 'async', prefix: 'async', scheduleKey: null },
+  ] as const;
+  const batch = Math.floor((asOfMs - demoDispatchStart) / 4500);
+  return {
+    asOfMs, queues, workers,
+    schedules: schedules.map(({ minutes, ...plan }) => {
+      const interval = minutes * 60_000;
+      const nextAtMs = (Math.floor(asOfMs / interval) + 1) * interval;
+      return { ...plan, frequency: { unit: 'minute', interval: minutes }, enabled: true, nextAtMs, nextAt: mockDateTime(nextAtMs) };
+    }),
+    runs: Array.from({ length: 8 }, (_, offset): JobDispatchRun => {
+      const sequence = batch + 8 - offset;
+      const entry = titles[sequence % titles.length];
+      const startedAtMs = demoDispatchStart + (sequence - 8) * 4500;
+      const running = asOfMs - startedAtMs < 5500;
+      const elapsedMs = running ? null : 5500;
+      const observedAtMs = running ? startedAtMs : startedAtMs + 5500;
+      return {
+        key: `${entry.prefix}:${sequence}`, title: entry.title, source: entry.source, scheduleKey: entry.scheduleKey,
+        status: running ? 'running' : sequence % 5 === 0 ? 'timeout' : 'success',
+        nodeId: entry.source === 'async' ? null : 'demo-worker-1',
+        observedAtMs, observedAt: mockDateTime(observedAtMs), startedAtMs, startedAt: mockDateTime(startedAtMs), elapsedMs, attempt: 0,
+      };
+    }).sort((a, b) => b.observedAtMs - a.observedAtMs),
+  };
+}
 
 const ageSec = (value: string | null) => Math.max(0, Math.floor((Date.now() - (parseDateTimeParam(value)?.getTime() ?? Date.now())) / 1000));
 

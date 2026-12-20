@@ -26,4 +26,5 @@ export * from './user-feedbacks';
 
 export * from './entity-watches';
 export * from './job-monitor';
+export * from './job-dispatch';
 export * from './numbering';

@@ -6,13 +6,25 @@ import { ApiRecorder, createRequestMock, createTestQueryClient, createWrapper } 
 const recorder = new ApiRecorder();
 vi.mock('@/utils/request', () => ({ request: createRequestMock(() => recorder) }));
 
-import { useJobMonitorStuck, useJobMonitorTrend, type JobMonitorTrendRange } from './job-monitor';
+import { useJobDispatchSnapshot, useJobMonitorStuck, useJobMonitorTrend, type JobMonitorTrendRange } from './job-monitor';
 
 beforeEach(() => {
   recorder.reset();
   recorder.on('GET', '/api/job-monitor/sources/async-task/stuck', []);
   recorder.on('GET', '/api/job-monitor/sources/workflow-job/stuck', []);
   recorder.on('GET', '/api/job-monitor/trend', { points: [] });
+});
+
+describe('dispatch snapshot query', () => {
+  it('rejects a response without the required queue and worker probes', async () => {
+    recorder.on('GET', '/api/job-monitor/dispatch', { asOfMs: 1000, schedules: [], runs: [] });
+    const { result } = renderHook(() => useJobDispatchSnapshot(false), {
+      wrapper: createWrapper(createTestQueryClient()),
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.error?.message).toContain('调度接口响应不完整');
+  });
 });
 
 describe('job monitor stuck query', () => {
