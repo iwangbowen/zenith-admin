@@ -11,7 +11,9 @@ import { encryptField } from './encryption';
 import { formatDateTime, parseDateTimeInput } from './datetime';
 import { publishEventInTx, publishNewStreamEventsInTx } from './domain-events';
 import { recordDomainEventViaPort as recordDomainEvent, recordNewDomainEventsViaPort, type RecordDomainEventInput } from './ports/domain-event-port';
-export type WorkflowEventInput = Omit<WorkflowEvent, 'eventId' | 'occurredAt'> & { eventId?: string; occurredAt?: string };
+export type WorkflowEventInput<E extends WorkflowEvent = WorkflowEvent> = E extends WorkflowEvent
+  ? Omit<E, 'eventId' | 'occurredAt'> & { eventId?: string; occurredAt?: string }
+  : never;
 
 function build(event: WorkflowEventInput): WorkflowEvent {
   return { ...event, eventId: event.eventId ?? randomUUID(), occurredAt: event.occurredAt ?? formatDateTime(new Date()) } as WorkflowEvent;

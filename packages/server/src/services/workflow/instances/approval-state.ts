@@ -13,8 +13,10 @@ import { armTaskAsyncJobs } from './async-jobs';
 import { emitTaskEvent } from './shared';
 import { mapTask } from './mapping';
 
-export async function loadApprovalActivations(executor: DbExecutor, instanceId: number, viewerId?: number, administrator = false): Promise<WorkflowNodeActivation[]> {
-  const activations = await executor.select().from(workflowNodeActivations).where(eq(workflowNodeActivations.instanceId, instanceId)).orderBy(workflowNodeActivations.createdAt);
+export async function loadApprovalActivations(executor: DbExecutor, instanceId: number, viewerId?: number, administrator = false, activationId?: string): Promise<WorkflowNodeActivation[]> {
+  const activations = await executor.select().from(workflowNodeActivations)
+    .where(and(eq(workflowNodeActivations.instanceId, instanceId), activationId === undefined ? undefined : eq(workflowNodeActivations.id, activationId)))
+    .orderBy(workflowNodeActivations.createdAt);
   if (activations.length === 0) return [];
   const [policyInstance] = viewerId != null || administrator
     ? await executor.select({ status: workflowInstances.status, snapshot: workflowInstances.definitionSnapshot }).from(workflowInstances).where(and(eq(workflowInstances.id, instanceId), tenantScope(workflowInstances))).limit(1)
@@ -22,7 +24,9 @@ export async function loadApprovalActivations(executor: DbExecutor, instanceId: 
   const activationIds = activations.map((row) => row.id);
   const slots = await executor.select().from(workflowApprovalSlots).where(inArray(workflowApprovalSlots.activationId, activationIds));
   const groups = await executor.select().from(workflowSignGroups).where(inArray(workflowSignGroups.activationId, activationIds));
-  const names = await resolveUserNames(slots.flatMap((slot) => slot.currentAssigneeId == null ? [] : [slot.currentAssigneeId]), executor);
+  const names = viewerId != null || administrator
+    ? await resolveUserNames(slots.flatMap((slot) => slot.currentAssigneeId == null ? [] : [slot.currentAssigneeId]), executor)
+    : new Map<number, string>();
   return activations.map((row) => {
     const members = slots.filter((slot) => slot.activationId === row.id).map((slot) => pickEntity(workflowApprovalSlotSchema, slot, { assigneeName: slot.currentAssigneeId == null ? null : names.get(slot.currentAssigneeId) ?? null }));
     const base = members.filter((slot) => slot.origin === 'base');
@@ -46,7 +50,7 @@ export async function loadApprovalActivations(executor: DbExecutor, instanceId: 
 }
 
 export async function loadApprovalActivation(executor: DbExecutor, instanceId: number, activationId: string): Promise<WorkflowNodeActivation> {
-  return requireRow((await loadApprovalActivations(executor, instanceId)).find((activation) => activation.id === activationId), '缺少显式节点轮次，请重新发起流程', 409);
+  return requireRow((await loadApprovalActivations(executor, instanceId, undefined, false, activationId))[0], '缺少显式节点轮次，请重新发起流程', 409);
 }
 
 /** 正式意见只更新本任务承接的席位；委派建议不能调用。 */
@@ -55,7 +59,7 @@ export async function recordSlotOutcome(executor: DbExecutor, task: typeof workf
   if (task.slotId == null) return;
   if (task.activationId == null) throw new HTTPException(409, { message: '正式审批席位缺少节点轮次' });
   const [slot] = await executor.update(workflowApprovalSlots).set({ status: outcome })
-    .where(and(eq(workflowApprovalSlots.id, task.slotId), eq(workflowApprovalSlots.activationId, task.activationId), eq(workflowApprovalSlots.currentTaskId, task.id), eq(workflowApprovalSlots.status, 'pending'))).returning();
+    .where(and(eq(workflowApprovalSlots.id, task.slotId), eq(workflowApprovalSlots.activationId, task.activationId), eq(workflowApprovalSlots.currentTaskId, task.id), eq(workflowApprovalSlots.status, 'pending'))).returning({ id: workflowApprovalSlots.id });
   requireRow(slot, '审批席位状态已变化，请刷新', 409);
 }
 
@@ -67,6 +71,12 @@ export async function reconcileApprovalActivation(
   const previous = await loadApprovalActivation(executor, inst.id, activationId);
   if (previous.status !== 'active') throw new HTTPException(409, { message: '节点轮次已结束，无法继续处理' });
   const result = evaluateWorkflowApprovalActivation(previous);
+  const currentTaskIds = result.activation.slots.flatMap(slot => slot.currentTaskId == null ? [] : [slot.currentTaskId]);
+  const activeTasks = currentTaskIds.length === 0 ? [] : await executor.select({
+    id: workflowTasks.id, status: workflowTasks.status, waitReason: workflowTasks.waitReason,
+    slaDeadline: workflowTasks.slaDeadline, externalCallbackId: workflowTasks.externalCallbackId,
+  }).from(workflowTasks).where(and(inArray(workflowTasks.id, currentTaskIds), inArray(workflowTasks.status, ['pending', 'waiting'])));
+  const taskById = new Map(activeTasks.map(task => [task.id, task]));
   for (const group of result.activation.signGroups) {
     if (group.status !== previous.signGroups.find((entry) => entry.id === group.id)?.status) await executor.update(workflowSignGroups).set({ status: group.status }).where(eq(workflowSignGroups.id, group.id));
   }
@@ -74,8 +84,8 @@ export async function reconcileApprovalActivation(
     const old = previous.slots.find((entry) => entry.id === slot.id)!;
     if (old.status !== slot.status || old.mandatory !== slot.mandatory) await executor.update(workflowApprovalSlots).set({ status: slot.status, mandatory: slot.mandatory }).where(eq(workflowApprovalSlots.id, slot.id));
     if (slot.currentTaskId == null) continue;
-    const [task] = await executor.select().from(workflowTasks).where(eq(workflowTasks.id, slot.currentTaskId)).limit(1);
-    if (!task || (task.status !== 'pending' && task.status !== 'waiting')) continue;
+    const task = taskById.get(slot.currentTaskId);
+    if (!task) continue;
     const reason = result.waitReasons[slot.id];
     const desired = slot.status === 'cancelled' ? 'skipped' : reason ? 'waiting' : 'pending';
     // 外部等待由回调/异步执行接管，不得被人工阶段评估改为 pending。

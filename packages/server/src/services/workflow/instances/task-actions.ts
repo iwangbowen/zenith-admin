@@ -30,13 +30,14 @@ import { prepareApprovalFormData, normalizeInstanceFormData } from './form-deriv
 import type { MaterializeTrigger } from './materialize';
 import { recordSlotOutcome, reconcileApprovalActivation, cancelApprovalActivations } from './approval-state';
 import { workflowApprovalSlots, workflowNodeActivations } from '../../../db/schema';
-import { emitInstanceEvent, emitNodeEvent, emitTaskEvent, emitTasksEnteredEvents, lockInstanceExpecting, requireCallbackTaskContext, requireVisibleInstance } from './shared';
+import { emitInstanceEvent, emitNodeEvent, emitTaskEvent, emitTasksEnteredEvents, lockInstanceExpecting, persistApprovalEvents, requireCallbackTaskContext, requireVisibleInstance } from './shared';
 import { hasUserHandledTask } from './transfers';
 import { requireRow } from '../../../lib/db-assert';
 import { getWorkflowInstanceBusinessAdapter } from '../../../lib/workflow-business';
 import type { PreparedWorkflowBusinessApproval } from '../../../lib/workflow-business-types';
 import { mapWorkflowApprovalAudit } from './audit';
 import { workflowOperationPhase } from './launch-timing';
+import { launchNeedsStarter } from './launch-definition';
 
 export type WorkflowTaskAttachment = WorkflowAttachmentInput;
 
@@ -260,11 +261,7 @@ export async function approveTaskCore(
     const res = await (async () => {
     // 实例行级锁：序列化同一实例上的并发审批，避免会签末位并发各自读不到对方已审批而都不推进（节点卡死）
     workflowOperationPhase('lock');
-    const [lockedInst] = await tx.select({ status: workflowInstances.status, formData: workflowInstances.formData })
-      .from(workflowInstances).where(eq(workflowInstances.id, inst.id)).for('update').limit(1);
-    if (!lockedInst || lockedInst.status !== 'running') {
-      throw new HTTPException(409, { message: '流程实例状态已变化，请刷新后重试' });
-    }
+    const lockedInst = await lockInstanceExpecting(tx, inst.id, 'running', '流程实例状态已变化，请刷新后重试', { includeFormData: true });
     workflowOperationPhase('settle');
     assertWorkflowFormUpdatesCurrent((inst.formData ?? {}) as Record<string, unknown>, (lockedInst.formData ?? {}) as Record<string, unknown>, options?.formUpdates ?? {});
     await businessApproval?.assertInTransaction(tx);
@@ -314,11 +311,11 @@ export async function approveTaskCore(
     }
 
     const formData = mergedFormData;
-    const starter = await buildStarterContext(inst.initiatorId, inst.tenantId, tx);
     // 选定的下一节点审批人固化进实例快照：后续由触发器作业 / 子流程推进时仍能解析出同一批人
     const effectiveFlowData = options?.selectedNextApprovers && Object.keys(options.selectedNextApprovers).length > 0
       ? await applySelectedNextApproversToFlow(flowData, options.selectedNextApprovers, tx)
       : flowData;
+    const starter = launchNeedsStarter(effectiveFlowData) ? await buildStarterContext(inst.initiatorId, inst.tenantId, tx) : undefined;
     if (effectiveFlowData !== flowData && snapshot) {
       await tx.update(workflowInstances)
         .set({ definitionSnapshot: { ...snapshot, flowData: effectiveFlowData } })
@@ -367,6 +364,11 @@ export async function approveTaskCore(
 
     // 事务性 outbox：审批事件与状态变更在同一事务内入队原子提交（提交后崩溃不丢事件）
     workflowOperationPhase('events');
+    if (!res.row.bizType) {
+      const instance = await persistApprovalEvents(tx, res.row, res.approvedTask, res.skippedTasks, res.newTasks, res, actor, comment);
+      workflowOperationPhase('commit');
+      return { ...res, instance };
+    }
     const meta = { definitionId: res.row.definitionId, tenantId: res.row.tenantId, actor };
     await emitTaskEvent('task.approved', mapTask(res.approvedTask), { ...meta, comment }, tx);
     for (const t of res.skippedTasks) await emitTaskEvent('task.skipped', mapTask(t), meta, tx);
@@ -374,10 +376,11 @@ export async function approveTaskCore(
       await emitNodeEvent('node.left', { instanceId: res.row.id, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType }, tx);
     }
     await emitTasksEnteredEvents(res.row.id, res.newTasks, meta, tx);
-    if (res.finished) await emitInstanceEvent('instance.approved', mapInstance(res.row), actor, tx, comment);
-    if (res.rejected) await emitInstanceEvent('instance.rejected', mapInstance(res.row), actor, tx, '工作流自动拒绝');
+    const instance = mapInstance(res.row);
+    if (res.finished) await emitInstanceEvent('instance.approved', instance, actor, tx, comment);
+    if (res.rejected) await emitInstanceEvent('instance.rejected', instance, actor, tx, '工作流自动拒绝');
     workflowOperationPhase('commit');
-    return res;
+    return { ...res, instance };
   });
 
 
@@ -393,7 +396,7 @@ export async function approveTaskCore(
     message = '审批通过，等待其他审批人处理';
   }
   return {
-    instance: mapInstance(updated.row),
+    instance: updated.instance,
     message,
     ...(options?.audit ? { auditAfter: mapWorkflowApprovalAudit(updated.row, updated.approvedTask, actor.userId) } : {}),
   };

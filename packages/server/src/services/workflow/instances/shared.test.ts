@@ -3,15 +3,15 @@
  * 验证事件顺序、失败传播，以及审批业务回写与事件共享同一事务。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { workflowTasks } from '../../../db/schema';
+import type { workflowTasks, WorkflowInstanceRow } from '../../../db/schema';
 import type { DbTransaction } from '../../../db/types';
 
-const { emit, emitInTx, outcome } = vi.hoisted(() => ({ emit: vi.fn(), emitInTx: vi.fn(async () => ({})), outcome: vi.fn(async () => undefined) }));
-vi.mock('../../../lib/workflow-event-bus', () => ({ workflowEventBus: { emit, emitInTx } }));
+const { emit, emitInTx, emitNewInTx, outcome } = vi.hoisted(() => ({ emit: vi.fn(), emitInTx: vi.fn(async () => ({})), emitNewInTx: vi.fn(), outcome: vi.fn(async () => undefined) }));
+vi.mock('../../../lib/workflow-event-bus', () => ({ workflowEventBus: { emit, emitInTx, emitNewInTx } }));
 vi.mock('../../../lib/workflow-business', () => ({ getWorkflowBusinessAdapter: () => ({ onOutcomeInTransaction: outcome }) }));
 vi.mock('../../../lib/context', () => ({ currentUserOrNull: () => null, currentUserDetail: async () => null }));
 
-import { emitInstanceEvent, emitTasksEnteredEvents } from './shared';
+import { emitInstanceEvent, emitTasksEnteredEvents, persistApprovalEvents } from './shared';
 
 type TaskRow = typeof workflowTasks.$inferSelect;
 
@@ -28,7 +28,20 @@ const meta = { definitionId: 3, tenantId: null, actor: { userId: 9, name: 'op' }
 const executor = {} as DbTransaction;
 const typesOf = (calls: unknown[][]) => calls.map(([ev]) => (ev as { type: string }).type);
 
-beforeEach(() => { emit.mockReset(); emitInTx.mockReset().mockResolvedValue({}); outcome.mockReset().mockResolvedValue(undefined); });
+beforeEach(() => { emit.mockReset(); emitInTx.mockReset().mockResolvedValue({}); emitNewInTx.mockReset(); outcome.mockReset().mockResolvedValue(undefined); });
+
+it('persists a locally approved transition in its established order and propagates write failures', async () => {
+  const row = { id: 10, definitionId: 3, tenantId: null, status: 'approved' } as WorkflowInstanceRow;
+  const persist = () => persistApprovalEvents(executor, row, task({ status: 'approved' }), [task({ id: 2, status: 'skipped' })],
+    [task({ id: 3, status: 'approved' })], { advanced: true, finished: true, rejected: false }, meta.actor, '同意');
+  await persist();
+  expect(emitNewInTx).toHaveBeenCalledExactlyOnceWith(expect.any(Array), row, executor);
+  expect(emitNewInTx.mock.calls[0][0].map(({ type }: { type: string }) => type)).toEqual([
+    'task.approved', 'task.skipped', 'node.left', 'node.entered', 'task.created', 'task.approved', 'instance.approved',
+  ]);
+  emitNewInTx.mockRejectedValueOnce(new Error('outbox unavailable'));
+  await expect(persist()).rejects.toThrow('outbox unavailable');
+});
 
 describe('emitTasksEnteredEvents', () => {
   it('待办任务按顺序持久化 node.entered → task.created → task.assigned', async () => {

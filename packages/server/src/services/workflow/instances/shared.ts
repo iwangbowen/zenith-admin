@@ -1,5 +1,5 @@
 // ─── 工作流事件发射与流水号上下文（拆分自 workflow-instances.service.ts）───
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { getWorkflowBusinessAdapter } from '../../../lib/workflow-business';
 import type { WorkflowTask as WorkflowTaskDto, WorkflowCustomFormConfig, WorkflowDefinitionSnapshot, WorkflowFlowData, WorkflowFormType } from '@zenith/shared/workflow';
@@ -52,12 +52,16 @@ export async function lockInstanceExpecting(
   instanceId: number,
   expectedStatus: typeof workflowInstances.$inferSelect['status'],
   conflictMessage: string,
-): Promise<void> {
-  const [locked] = await tx.select({ status: workflowInstances.status })
+  options?: { includeFormData: boolean },
+) {
+  const [locked] = await tx.select({ status: workflowInstances.status,
+    formData: options?.includeFormData ? workflowInstances.formData : sql<null>`null`,
+  })
     .from(workflowInstances).where(eq(workflowInstances.id, instanceId)).for('update').limit(1);
   if (!locked || locked.status !== expectedStatus) {
     throw new HTTPException(409, { message: conflictMessage });
   }
+  return locked;
 }
 
 /**
@@ -164,6 +168,31 @@ function* enteredTaskEvents(instanceId: number, task: TaskRow, meta: EnteredTask
   if (task.assigneeId && task.status === 'pending') yield { ...data, type: 'task.assigned' } as const;
   if (task.status === 'approved') yield { ...data, type: 'task.approved' } as const;
   if (task.status === 'rejected') yield { ...data, type: 'task.rejected' } as const;
+}
+
+/** The instance lock is held by the caller. Only fresh facts from this transition are batched. */
+export async function persistApprovalEvents(
+  tx: DbTransaction,
+  row: WorkflowInstanceRow,
+  approved: TaskRow,
+  skipped: readonly TaskRow[],
+  entered: readonly TaskRow[],
+  outcome: { advanced: boolean; finished: boolean; rejected: boolean },
+  actor: NonNullable<EnteredTaskMeta['actor']>,
+  comment?: string,
+) {
+  const meta = { instanceId: row.id, definitionId: row.definitionId, tenantId: row.tenantId, actor };
+  const instance = mapInstance(row);
+  const events: Parameters<typeof workflowEventBus.emitNewInTx>[0][number][] = [
+    { type: 'task.approved', ...meta, task: mapTask(approved), comment },
+  ];
+  for (const task of skipped) events.push({ type: 'task.skipped', ...meta, task: mapTask(task) });
+  if (outcome.advanced) events.push({ type: 'node.left', ...meta, nodeKey: approved.nodeKey, nodeName: approved.nodeName, nodeType: approved.nodeType });
+  for (const task of entered) events.push(...enteredTaskEvents(row.id, task, meta));
+  if (outcome.finished) events.push({ type: 'instance.approved', ...meta, instance });
+  if (outcome.rejected) events.push({ type: 'instance.rejected', ...meta, instance });
+  await workflowEventBus.emitNewInTx(events, row, tx);
+  return instance;
 }
 
 export async function persistNewInstanceEvents(

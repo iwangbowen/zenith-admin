@@ -8,7 +8,7 @@ import type { DbExecutor } from '../../../db/types';
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(), dbSelect: vi.fn(), killTokens: vi.fn(), cancelJobs: vi.fn(),
   advance: vi.fn(), checkCompletion: vi.fn(),
-  emitTask: vi.fn(), emitNode: vi.fn(), emitInstance: vi.fn(), emitEntered: vi.fn(), lock: vi.fn(),
+  emitTask: vi.fn(), emitNode: vi.fn(), emitInstance: vi.fn(), emitEntered: vi.fn(), persistApproval: vi.fn(), lock: vi.fn(),
   join: vi.fn(), slotOutcome: vi.fn(), reconcile: vi.fn(), cancelActivations: vi.fn(),
 }));
 vi.mock('../../../db', () => ({ db: { select: mocks.dbSelect } }));
@@ -28,7 +28,7 @@ vi.mock('../../../lib/context', () => ({ currentUser: () => ({ userId: 7, userna
 vi.mock('../workflow-assignee-resolver.service', () => ({ buildStarterContext: async () => ({}), searchSelectableApprovers: vi.fn() }));
 vi.mock('../../../lib/logger', () => ({ default: { error: vi.fn() } }));
 vi.mock('./async-jobs', () => ({ enqueueSubprocessJoin: mocks.join }));
-vi.mock('./initiator-select', () => ({ assertSelectedNextApprovers: vi.fn() }));
+vi.mock('./initiator-select', () => ({ assertSelectedNextApprovers: vi.fn(), flowUsesStarterConditions: () => false }));
 vi.mock('./mapping', () => ({ mapInstance: (row: unknown) => row, mapTask: (row: unknown) => row }));
 vi.mock('./materialize', () => ({
   advanceAndMaterialize: mocks.advance,
@@ -37,7 +37,7 @@ vi.mock('./materialize', () => ({
 }));
 vi.mock('./shared', () => ({
   emitInstanceEvent: mocks.emitInstance, emitNodeEvent: mocks.emitNode, emitTaskEvent: mocks.emitTask,
-  emitTasksEnteredEvents: mocks.emitEntered, lockInstanceExpecting: mocks.lock, requireCallbackTaskContext: vi.fn(),
+  emitTasksEnteredEvents: mocks.emitEntered, persistApprovalEvents: mocks.persistApproval, lockInstanceExpecting: mocks.lock, requireCallbackTaskContext: vi.fn(),
 }));
 vi.mock('./transfers', () => ({ hasUserHandledTask: vi.fn() }));
 
@@ -136,6 +136,8 @@ beforeEach(() => {
   mocks.checkCompletion.mockResolvedValue({ completed: true });
   mocks.reconcile.mockResolvedValue({ completed: false, failed: true, method: 'and' });
   mocks.advance.mockResolvedValue({ createdTasks: [], rejected: false, finished: false, currentNodeKeys: ['target'] });
+  mocks.lock.mockResolvedValue({ status: 'running', formData: {} });
+  mocks.persistApproval.mockImplementation(async (_tx, row) => row);
 });
 
 describe('rejectTaskCore terminal cleanup', () => {
@@ -240,8 +242,16 @@ describe('automatic rejection after approval / return', () => {
     const automatic = task({ id: 4, nodeKey: 'emptyAssignee', status: 'rejected', assigneeId: null });
     mocks.advance.mockResolvedValue({ createdTasks: [automatic], rejected: true, finished: false, currentNodeKeys: [] });
     const tx = executor(inst, tasks);
-    if (action === 'approve') await approveTaskCore(structuredClone(tasks[0]), structuredClone(inst), '同意', actor);
-    else await rejectTaskCore(structuredClone(tasks[0]), structuredClone(inst), '重新审核', actor);
+    if (action === 'approve') {
+      await approveTaskCore(structuredClone(tasks[0]), structuredClone(inst), '同意', actor);
+      expect(inst).toMatchObject({ status: 'rejected', currentNodeKey: null });
+      expect(mocks.killTokens).toHaveBeenCalledWith(tx, inst.id);
+      expect(mocks.persistApproval).toHaveBeenCalledWith(tx, expect.objectContaining({ status: 'rejected' }),
+        expect.objectContaining({ id: 1, status: 'approved' }), expect.arrayContaining([expect.objectContaining({ id: 2, status: 'skipped' }),
+          expect.objectContaining({ id: 3, status: 'skipped' })]), [automatic], expect.objectContaining({ rejected: true }), actor, '同意');
+      return;
+    }
+    await rejectTaskCore(structuredClone(tasks[0]), structuredClone(inst), '重新审核', actor);
     expectTerminalCleanup(tx, inst, tasks);
     expect(skippedIds()).toEqual([2, 3]);
     expect(mocks.emitEntered).toHaveBeenCalledWith(inst.id, [automatic], expect.anything(), tx);
