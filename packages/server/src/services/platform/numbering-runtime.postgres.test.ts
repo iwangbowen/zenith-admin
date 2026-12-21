@@ -6,7 +6,7 @@ import { createPgClient } from '../../db/client';
 import { closeDb } from '../../db';
 import * as schema from '../../db/schema';
 import { runWithCurrentUser } from '../../lib/context';
-import { allocateBusinessNumber, attachBusinessNumber, incrementNumberingCounter } from './numbering-runtime';
+import { allocateBusinessNumber, attachBusinessNumber, incrementNumberingCounter, reserveNumberingCounterBlock } from './numbering-runtime';
 import { listNumberingDefaults, listNumberingRuleUsages, resetNumberingDefault, updateNumberingDefault } from './numbering.service';
 
 // Opt-in only: this suite requires a disposable database created by the QA runner.
@@ -77,6 +77,15 @@ integration('business numbering on PostgreSQL', () => {
     const blocks = await Promise.all(Array.from({ length: 8 }, () => incrementNumberingCounter(database, key, 64n)));
     expect(blocks.sort((a, b) => Number(a - b))).toEqual(Array.from({ length: 8 }, (_, index) => (64n * BigInt(index + 1) - 1n) * 3n));
     await expect(incrementNumberingCounter(database, { ...key, periodKey: '20261012' }, 64n)).resolves.toBe(189n);
+  });
+
+  it('issues the remaining values when a full block would exceed the bigint limit', async () => {
+    const { rule } = await fixture();
+    const max = 9223372036854775807n;
+    const key = { ruleId: rule.id, scopeKey: 'tenant:1/owner:9', periodKey: 'all', start: max - 2n, step: 2n };
+    await expect(reserveNumberingCounterBlock(database, key, 64n)).resolves.toEqual({ next: max - 2n, high: max - 2n });
+    await expect(reserveNumberingCounterBlock(database, key, 64n)).resolves.toEqual({ next: max, high: max });
+    await expect(reserveNumberingCounterBlock(database, key, 64n)).rejects.toThrow('编号流水已达到上限');
   });
 
   it('rolls back counters and receipts with the business transaction', async () => {

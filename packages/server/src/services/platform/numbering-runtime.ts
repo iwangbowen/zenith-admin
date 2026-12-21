@@ -154,10 +154,24 @@ export type NumberingCounterKey = { ruleId: number; scopeKey: string; periodKey:
 
 /** Returns the high watermark of a block. Call with the application executor to reserve outside the business transaction. */
 export async function incrementNumberingCounter(executor: DbExecutor, key: NumberingCounterKey, size: bigint): Promise<bigint> {
+  const high = await tryIncrementNumberingCounter(executor, key, size);
+  if (high === undefined) throw new HTTPException(409, { message: '编号流水已达到上限，请配置新的编号序列' });
+  return high;
+}
+
+export async function reserveNumberingCounterBlock(executor: DbExecutor, key: NumberingCounterKey, size: bigint) {
+  const high = await tryIncrementNumberingCounter(executor, key, size);
+  if (high !== undefined) return { next: high - (size - 1n) * key.step, high };
+  // Fewer than one block of values may remain near the bigint limit.
+  const last = await incrementNumberingCounter(executor, key, 1n);
+  return { next: last, high: last };
+}
+
+async function tryIncrementNumberingCounter(executor: DbExecutor, key: NumberingCounterKey, size: bigint): Promise<bigint | undefined> {
   const increment = size * key.step;
   const firstHigh = key.start + increment - key.step;
   const max = 9223372036854775807n;
-  if (firstHigh > max) throw new HTTPException(409, { message: '编号流水已达到上限，请配置新的编号序列' });
+  if (firstHigh > max) return undefined;
   const [counter] = await executor.insert(numberingCounters).values({
     ruleId: key.ruleId, scopeKey: key.scopeKey, periodKey: key.periodKey, value: firstHigh,
   }).onConflictDoUpdate({
@@ -165,8 +179,7 @@ export async function incrementNumberingCounter(executor: DbExecutor, key: Numbe
     set: { value: sql`(${numberingCounters.value} + ${increment.toString()}::numeric)::bigint` },
     setWhere: sql`${numberingCounters.value} <= ${(max - increment).toString()}::numeric`,
   }).returning({ value: numberingCounters.value });
-  if (!counter) throw new HTTPException(409, { message: '编号流水已达到上限，请配置新的编号序列' });
-  return counter.value;
+  return counter?.value;
 }
 
 export async function insertNumberingAllocation(tx: DbTransaction, input: NumberingRequest & {
