@@ -9,6 +9,8 @@ import { MemoryWorkflowRuntime } from './memory';
 import { createSimulationFacts } from './simulation-facts';
 import { simulateWorkflow } from '../workflow-simulation.service';
 import { registerEventConsumer, sealEventConsumerRegistry } from '../../../lib/domain-events/registry';
+import { registerDomainEventRecorder } from '../../../lib/ports/domain-event-port';
+import { recordDomainEvent, recordNewDomainEvents } from '../../platform/relations/events.service';
 import type { WorkflowFlowData, WorkflowDefinitionSnapshot } from '@zenith/shared/workflow';
 
 const url = process.env.WORKFLOW_TEST_DATABASE_URL;
@@ -18,6 +20,7 @@ integration('PostgreSQL and memory execution parity', () => {
   let ids: number[];
   const fixtures: number[] = [];
   beforeAll(async () => {
+    registerDomainEventRecorder({ record: recordDomainEvent, recordNewBatch: recordNewDomainEvents });
     registerEventConsumer({ key: 'runtime-parity-receipt', matches: () => true, handle: async () => ({ outcome: 'completed' }) });
     sealEventConsumerRegistry();
     ids = (await db.insert(users).values(['initiator','first','second','next'].map((key, index) => ({ username: 'rp-' + key + '-' + Date.now().toString(36), nickname: '运行时对照' + index, password: 'unused-test-fixture' }))).returning()).map(row => row.id);

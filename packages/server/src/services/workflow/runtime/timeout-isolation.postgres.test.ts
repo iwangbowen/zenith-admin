@@ -56,8 +56,11 @@ describe.runIf(Boolean(connection))('workflow timeout isolation on PostgreSQL', 
     notification = await import('../../messaging/notification-outbox.service');
     const { registerNotificationWorkflowSubscriber } = await import('../../../lib/workflow-subscribers/notification');
     const { sealEventConsumerRegistry } = await import('../../../lib/domain-events/registry');
+    const { registerDomainEventRecorder } = await import('../../../lib/ports/domain-event-port');
+    const { recordDomainEvent, recordNewDomainEvents } = await import('../../platform/relations/events.service');
     const { registerNotificationAdapter } = await import('../../../lib/notification/registry');
     const { inAppAdapter } = await import('../../../lib/notification/adapters/inapp.adapter');
+    registerDomainEventRecorder({ record: recordDomainEvent, recordNewBatch: recordNewDomainEvents });
     registerNotificationWorkflowSubscriber();
     sealEventConsumerRegistry();
     registerNotificationAdapter(inAppAdapter);
