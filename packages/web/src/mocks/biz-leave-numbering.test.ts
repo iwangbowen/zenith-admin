@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bizLeaveContract } from '@zenith/shared/biz';
 import { SEED_NUMBERING_BINDINGS, SEED_NUMBERING_RULES, SEED_NUMBERING_VERSIONS } from '@zenith/shared/seed';
@@ -12,7 +13,7 @@ const leaves = structuredClone(mockBizLeaves);
 const createBody = { leaveType: 'annual', startDate: '2026-10-12', endDate: '2026-10-13', days: 2, reason: '编号接入验证' };
 
 async function call(method: string, url: string, body?: unknown) {
-  const request = new Request(`${window.location.origin}${url}`, {
+  const request = new Request(`${MOCK_ORIGIN}${url}`, {
     method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mockAccessToken('admin')}` },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

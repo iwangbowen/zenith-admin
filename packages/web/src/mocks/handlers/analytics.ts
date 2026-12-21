@@ -52,7 +52,7 @@ import { SEED_ANALYTICS_EVENT_META, SEED_ANALYTICS_SITES, SEED_ANALYTICS_SEGMENT
 import { mock, MockHttpError } from '@/mocks/utils/contract';
 import { requireItem, updateItem } from '@/mocks/utils/crud';
 import { badRequest, nextIdFrom, notFound, pageResult } from '@/mocks/utils/handlers';
-import { mockDateTime, mockDateTimeOffset, mockDateOffset } from '../utils/date';
+import { MOCK_ORIGIN, mockDateTime, mockDateTimeOffset, mockDateOffset } from '../utils/date';
 import { createProgressingMockTask } from './async-tasks';
 import { filterByKeyword, includesKeyword, matchesFilter } from '@/mocks/utils/filter';
 import { mockMemberCoupons, mockMembers, type MockMember } from '../data/members';
@@ -428,7 +428,7 @@ let mockCampaigns: AnalyticsSegmentCampaign[] = [
     templateId: 1,
     webhookUrl: null,
     landingUrl: 'https://www.example.com/coupon/landing',
-    shortUrl: `${window.location.origin}/s/cpn2026`,
+    shortUrl: `${MOCK_ORIGIN}/s/cpn2026`,
     clickCount: 37,
     conversionEvent: 'payment.succeeded',
     attributionWindowHours: 168,
@@ -1513,7 +1513,7 @@ export const analyticsHandlers = [
           lastRunAt: mockDateTime(),
           lastError: failed ? `模拟失败 ${failed} 条` : null,
           // 配置了落地页时模拟短链生成与点击回流
-          shortUrl: withLanding ? `${window.location.origin}/s/cam${id}x` : null,
+          shortUrl: withLanding ? `${MOCK_ORIGIN}/s/cam${id}x` : null,
           clickCount: withLanding ? rand(5, total * 2) : null,
           updatedAt: mockDateTime(),
         };

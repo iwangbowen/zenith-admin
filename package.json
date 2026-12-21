@@ -70,7 +70,6 @@
   "devDependencies": {
     "concurrently": "^10.1.0",
     "hono": "^5.0.3",
-    "jsdom": "^31.3.0",
     "mastra": "^1.44.1",
     "mermaid": "^13.0.0",
     "oxlint": "^1.98.0",

@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import { cmsSiteContract, type CmsSiteImportResult } from '@zenith/shared/cms';
 import { cmsBlueprintHandlers } from './handlers/cms-blueprints';
@@ -6,7 +7,7 @@ import { getMockCmsPublishedModelFields } from './handlers/cms-editorial';
 
 describe('CMS blueprint Demo persistence', () => {
   it('creates independently editable graphs and preserves local widget/model bindings', async () => {
-    const request = new Request(`${window.location.origin}${cmsSiteContract.basePath}/from-blueprint`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ blueprint: 'culture-portal', name: '蓝图集成测试', code: 'demo-blueprint' }) });
+    const request = new Request(`${MOCK_ORIGIN}${cmsSiteContract.basePath}/from-blueprint`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ blueprint: 'culture-portal', name: '蓝图集成测试', code: 'demo-blueprint' }) });
     const handler = cmsBlueprintHandlers[1];
     const result = await handler.run({ request, requestId: 'blueprint-test' });
     expect(result?.response?.status).toBe(200);

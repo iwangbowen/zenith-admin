@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CmsMediaProcessing, CmsResource } from '@zenith/shared/cms';
 import { mockCmsResources } from './data/cms';
@@ -6,7 +7,7 @@ import { cmsMediaHandlers, mockCmsResourceWithMedia } from './handlers/cms-media
 afterEach(() => { vi.restoreAllMocks(); mockCmsResources.splice(0, mockCmsResources.length, ...mockCmsResources.filter((row) => row.id < 900000)); });
 async function call<T>(method: string, path: string, body?: unknown) {
   for (const handler of cmsMediaHandlers) {
-    const request = new Request(`${window.location.origin}/api/cms/resources${path}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const request = new Request(`${MOCK_ORIGIN}/api/cms/resources${path}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: 'cms-media-test' });
     if (result?.response) return { status: result.response.status, body: await result.response.json() as { data: T } };
   }

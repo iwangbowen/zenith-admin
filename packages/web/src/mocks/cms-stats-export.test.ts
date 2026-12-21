@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exportJobContract, type ExportJob, type ExportJobCreateResult } from '@zenith/shared/tasks';
 import { cmsStatReportQuery } from '@zenith/shared/cms';
@@ -8,7 +9,7 @@ import { mockCmsContents } from './data/cms';
 
 afterEach(() => vi.restoreAllMocks());
 async function call(path: string, method = 'GET', body?: unknown) {
-  const request = new Request(new URL(path, window.location.origin), { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const request = new Request(new URL(path, MOCK_ORIGIN), { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   for (const handler of exportJobsHandlers) {
     const result = await handler.run({ request: request.clone(), requestId: `export-${Math.random()}` });
     if (result?.response) return result.response;

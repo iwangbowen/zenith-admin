@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import { authContract } from '@zenith/shared/identity';
@@ -12,7 +13,7 @@ afterEach(() => Object.assign(mockUsers[0], structuredClone(original)));
 afterAll(() => server.close());
 
 async function saveProfile(body: Record<string, unknown>) {
-  const response = await fetch(`${window.location.origin}${authContract.updateProfile.fullPath}`, {
+  const response = await fetch(`${MOCK_ORIGIN}${authContract.updateProfile.fullPath}`, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${mockAccessToken('admin')}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

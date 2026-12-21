@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, it, expect } from 'vitest';
 import * as z from 'zod';
 import type { HttpHandler } from 'msw';
@@ -14,7 +15,7 @@ const itemContract = defineContract('/api/items', {
   remove: op.delete('/{id}', { access: 'authenticated', params: idParam, summary: '删除' }),
 });
 
-const ORIGIN = window.location.origin;
+const ORIGIN = MOCK_ORIGIN;
 
 const store = [{ id: 1, name: 'alpha' }, { id: 2, name: 'beta' }, { id: 3, name: 'gamma' }];
 

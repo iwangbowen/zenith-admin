@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import type { PaginatedResponse } from '@zenith/shared/core';
 import type { ReportChatbiMessage, ReportChatbiSession, ReportFillRecord, ReportFillTemplate, ReportMetric, ReportQueryQuotaUsage, ReportResourceAcl } from '@zenith/shared/report';
@@ -8,7 +9,7 @@ import { reportFillHandlers } from '@/mocks/handlers/report-fill';
 import { reportPlatformHandlers } from '@/mocks/handlers/report-platform';
 import { reportQualityCapacityHandlers } from '@/mocks/handlers/report-quality-capacity';
 
-const ORIGIN = window.location.origin;
+const ORIGIN = MOCK_ORIGIN;
 const p2Handlers = [
   ...reportPlatformHandlers,
   ...reportQualityCapacityHandlers,

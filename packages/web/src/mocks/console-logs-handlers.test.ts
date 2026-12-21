@@ -1,10 +1,11 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OutputOf } from '@zenith/shared/core';
 import { consoleLogContract } from '@zenith/shared/ops';
 import { consoleLogsHandlers } from './handlers/console-logs';
 
 async function call(path: string, init?: RequestInit) {
-  const request = new Request(`${window.location.origin}${consoleLogContract.basePath}${path}`, init);
+  const request = new Request(`${MOCK_ORIGIN}${consoleLogContract.basePath}${path}`, init);
   for (const handler of consoleLogsHandlers) {
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: `console-${Math.random()}` });
     if (result?.response) return result.response;

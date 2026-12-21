@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 /**
  * 行为中心阶段 1 治理闭环 Demo MSW handler 冒烟测试。
  * 直接驱动 handler.run() 找到首个匹配并解析响应，校验租户覆盖 CRUD、质量看板查询、
@@ -6,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { analyticsHandlers } from '@/mocks/handlers/analytics';
 
-const ORIGIN = window.location.origin;
+const ORIGIN = MOCK_ORIGIN;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
 interface ApiEnvelope { code: number; message: string; data: any }

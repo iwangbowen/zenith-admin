@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AnyOperation } from '@zenith/shared/core';
 import { workflowInstanceContract, workflowInstanceOpsContract, workflowTaskContract, type WorkflowTask } from '@zenith/shared/workflow';
@@ -32,7 +33,7 @@ async function call(operation: AnyOperation, params: Record<string, number> = {}
   let path = operation.fullPath;
   for (const [key, value] of Object.entries(params)) path = path.replace(`{${key}}`, String(value));
   for (const handler of workflowExtraHandlers) {
-    const request = new Request(new URL(path, window.location.origin), { method: operation.method.toUpperCase(),
+    const request = new Request(new URL(path, MOCK_ORIGIN), { method: operation.method.toUpperCase(),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` },
       body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: `approval-extra-${Math.random()}` });

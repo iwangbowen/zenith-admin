@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cmsComponentContract, type CmsComponent, type CmsComponentImpact, type CmsComponentVersion, type CmsFieldDefinition, type CmsModelField } from '@zenith/shared/cms';
 import { mockCmsModels } from './data/cms';
@@ -12,7 +13,7 @@ afterEach(() => {
   mockCmsModels.splice(0, mockCmsModels.length, ...structuredClone(initialModels));
 });
 async function call<T>(method: string, path: string, body?: unknown) {
-  const request = new Request(`${window.location.origin}${cmsComponentContract.basePath}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const request = new Request(`${MOCK_ORIGIN}${cmsComponentContract.basePath}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   for (const handler of cmsComponentHandlers) {
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: `component-${crypto.randomUUID()}` });
     if (result?.response) return { status: result.response.status, data: (await result.response.json() as { data: T }).data };

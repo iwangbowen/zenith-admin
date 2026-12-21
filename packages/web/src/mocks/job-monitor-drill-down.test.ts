@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, expect, it } from 'vitest';
 import { fillPath, type AnyOperation } from '@zenith/shared/core';
 import { jobMonitorContract } from '@zenith/shared/platform';
@@ -8,7 +9,7 @@ import { asyncTasksHandlers, createImmediateMockTask, mockAsyncTasks } from './h
 const original = structuredClone(mockAsyncTasks);
 afterEach(() => mockAsyncTasks.splice(0, mockAsyncTasks.length, ...structuredClone(original)));
 async function call(operation: AnyOperation, params: Record<string, string | number> = {}) {
-  const request = new Request(new URL(fillPath(operation.fullPath, params), window.location.origin), { method: operation.method.toUpperCase() });
+  const request = new Request(new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN), { method: operation.method.toUpperCase() });
   for (const handler of [...jobMonitorHandlers, ...asyncTasksHandlers]) {
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: 'monitor-drill-down-test' });
     if (result?.response) return result.response;

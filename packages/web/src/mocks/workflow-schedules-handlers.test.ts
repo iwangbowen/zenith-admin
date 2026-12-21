@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fillPath, type AnyOperation, type ApiResponse, type InputOf, type OutputOf } from '@zenith/shared/core';
 import { workflowScheduleContract, workflowScheduleRunDetailSchema } from '@zenith/shared/workflow';
@@ -16,7 +17,7 @@ afterEach(() => {
 
 async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) {
   const { params, body, query } = input as { params?: Record<string, unknown>; body?: unknown; query?: Record<string, unknown> };
-  const url = new URL(fillPath(operation.fullPath, params), window.location.origin);
+  const url = new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
   for (const handler of workflowExtraHandlers) {
     const request = new Request(url, { method: operation.method.toUpperCase(), headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });

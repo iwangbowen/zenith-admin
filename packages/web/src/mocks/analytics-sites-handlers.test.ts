@@ -1,9 +1,10 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 
 import { describe, it, expect } from 'vitest';
 import { analyticsHandlers } from '@/mocks/handlers/analytics';
 import { ANALYTICS_SITE_KEY_HEADER } from '@zenith/shared/analytics';
 
-const ORIGIN = window.location.origin;
+const ORIGIN = MOCK_ORIGIN;
 interface ApiEnvelope { code: number; message: string; data: any }
 async function call(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<ApiEnvelope> {
   for (const h of analyticsHandlers) {

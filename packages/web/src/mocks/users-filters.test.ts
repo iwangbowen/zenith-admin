@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HttpHandler } from 'msw';
 import { userContract, type User } from '@zenith/shared/identity';
@@ -10,7 +11,7 @@ const sessions = [...mockOnlineSessions];
 afterEach(() => { mockOnlineSessions.splice(0, mockOnlineSessions.length, ...sessions); });
 
 async function list(query = '') {
-  const request = new Request(`${window.location.origin}${userContract.list.fullPath}${query}`);
+  const request = new Request(`${MOCK_ORIGIN}${userContract.list.fullPath}${query}`);
   for (const handler of usersHandlers) {
     const result = await (handler as HttpHandler).run({ request, requestId: 'users-filter-test' });
     if (result?.response) return result.response;

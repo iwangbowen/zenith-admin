@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import { iotAlarmContract, iotAlarmSchema } from '@zenith/shared/iot';
 import { urlOf } from '@/lib/contract-query';
@@ -5,7 +6,7 @@ import { iotHandlers } from './handlers/iot';
 import { mockIotAlarms } from './data/iot';
 
 async function call(path: string, method = 'GET', body?: unknown) {
-  const request = new Request(`${window.location.origin}${path}`, {
+  const request = new Request(`${MOCK_ORIGIN}${path}`, {
     method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
   });
   for (const handler of iotHandlers) {

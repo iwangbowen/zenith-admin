@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fillPath, type AnyOperation, type ApiResponse, type InputOf, type OutputOf } from '@zenith/shared/core';
 import { workflowEventSubscriptionContract, workflowEventDeliverySchema } from '@zenith/shared/workflow';
@@ -63,7 +64,7 @@ describe('event subscription Demo configuration', () => {
 
 async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) {
   const { params, query, body } = input as { params?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown };
-  const url = new URL(fillPath(operation.fullPath, params), window.location.origin);
+  const url = new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
   for (const handler of workflowEventSubscriptionsHandlers) {
     const request = new Request(url, { method: operation.method.toUpperCase(), headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });

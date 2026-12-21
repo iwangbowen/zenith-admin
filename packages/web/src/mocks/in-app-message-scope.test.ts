@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inAppMessageContract } from '@zenith/shared/messaging';
 import type { AnyOperation } from '@zenith/shared/core';
@@ -9,7 +10,7 @@ const original = structuredClone(mockInAppMessages);
 afterEach(() => { mockInAppMessages.splice(0, mockInAppMessages.length, ...structuredClone(original)); });
 
 async function call(operation: AnyOperation, query: string, body?: object) {
-  const request = new Request(new URL(operation.fullPath + query, window.location.origin), { method: operation.method.toUpperCase(), headers: { authorization: `Bearer ${mockAccessToken('admin')}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const request = new Request(new URL(operation.fullPath + query, MOCK_ORIGIN), { method: operation.method.toUpperCase(), headers: { authorization: `Bearer ${mockAccessToken('admin')}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   for (const handler of inAppMessagesHandlers) {
     const result = await (handler as unknown as { run(input: object): Promise<{ response?: Response }> }).run({ request, requestId: crypto.randomUUID() });
     if (result?.response) return result.response.json();

@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import type { HttpHandler } from 'msw';
 import { entityWatchContract } from '@zenith/shared/platform';
@@ -9,7 +10,7 @@ import { mockAccessToken } from './utils/auth';
 
 async function call(method: 'GET' | 'POST' | 'DELETE', params: { type: 'payment.order' | 'payment.refund'; key: string }) {
   const operation = method === 'GET' ? entityWatchContract.state : method === 'POST' ? entityWatchContract.follow : entityWatchContract.unfollow;
-  const request = new Request(`${window.location.origin}${urlOf(operation, { params })}`, { method, headers: { Authorization: `Bearer ${mockAccessToken('admin')}` } });
+  const request = new Request(`${MOCK_ORIGIN}${urlOf(operation, { params })}`, { method, headers: { Authorization: `Bearer ${mockAccessToken('admin')}` } });
   for (const handler of entityWatchesHandlers) {
     const result = await (handler as HttpHandler).run({ request, requestId: 'watch-test' });
     if (result?.response) return result.response;

@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import { authContract } from '@zenith/shared/identity';
@@ -10,7 +11,7 @@ import { SIGNATURE_TEST_PNG } from '@/test-utils/signature';
 const server = setupServer(...authHandlers);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
-const endpoint = `${window.location.origin}${authContract.mySignature.fullPath}`;
+const endpoint = `${MOCK_ORIGIN}${authContract.mySignature.fullPath}`;
 const token = (tenantId?: number) => mockAccessToken('admin', tenantId);
 const actorRequest = (accessToken: string) => new Request(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
 async function call(method: 'GET' | 'PUT' | 'DELETE', accessToken?: string, body?: unknown) {

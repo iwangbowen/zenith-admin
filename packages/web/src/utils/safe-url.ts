@@ -39,5 +39,5 @@ export function openExternalUrl(value: string | null | undefined): boolean {
  */
 export function iframeSandboxFor(src: string): string {
   const base = 'allow-scripts allow-popups allow-forms';
-  return isSameOriginUrl(src, window.location.origin) ? base : `${base} allow-same-origin`;
+  return isSameOriginUrl(src, location.origin) ? base : `${base} allow-same-origin`;
 }

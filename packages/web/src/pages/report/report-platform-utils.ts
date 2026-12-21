@@ -2,7 +2,7 @@ import { createReportDqRuleSchema, createReportMetricSchema, createReportQueryQu
 import type { ApplyReportAssetTemplateInput, CreateReportMetricInput, GrantReportResourceAclInput, ReportDqRunStatus, ReportMetric, ReportResourceType, ReportWidgetType } from '@zenith/shared/report';
 import type { AsyncTask } from '@zenith/shared/tasks';
 import { DEFAULT_TIMEZONE } from '@/utils/timezones';
-import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER } from '@/utils/empty-placeholder';
 
 export const METRIC_WIDGET_TYPES: readonly ReportWidgetType[] = ['kpi', 'gauge', 'flipper', 'liquid'];
 

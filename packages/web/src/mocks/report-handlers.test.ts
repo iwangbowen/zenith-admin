@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 /**
  * 报表中心 Demo MSW handler 冒烟测试。
  * 直接驱动 handler.run() 找到首个匹配并解析响应，校验关键端点返回标准 { code, message, data } 包裹
@@ -6,8 +7,8 @@
 import { describe, it, expect } from 'vitest';
 import { reportHandlers } from '@/mocks/handlers/report';
 
-// jsdom 下 location.origin 为 http://localhost:3000；MSW 相对路径按页面 origin 解析，请求需同源
-const ORIGIN = window.location.origin;
+// 测试环境 location.origin 固定为 http://localhost:3000；MSW 相对路径按页面 origin 解析，请求需同源
+const ORIGIN = MOCK_ORIGIN;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
 interface ApiEnvelope { code: number; message: string; data: any }

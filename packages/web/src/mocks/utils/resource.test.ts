@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as z from 'zod';
 import type { HttpHandler } from 'msw';
@@ -30,7 +31,7 @@ const itemContract = defineContract('/api/res-items', {
   toggle: op.post('/{id}/toggle', { access: 'authenticated', params: idParam, response: itemSchema, summary: '切换' }),
 });
 
-const ORIGIN = window.location.origin;
+const ORIGIN = MOCK_ORIGIN;
 let store: Item[];
 let handlers: HttpHandler[];
 

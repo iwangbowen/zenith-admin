@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AnyOperation } from '@zenith/shared/core';
 import { workflowDefinitionContract, workflowInstanceContract, workflowTaskContract, workflowTemplateContract, type WorkflowTask } from '@zenith/shared/workflow';
@@ -11,7 +12,7 @@ import { deleteMockMySignature, saveMockMySignature } from './utils/personal-sig
 
 const IMAGE = 'data:image/png;base64,c2lnbmF0dXJl';
 const headers = { 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` };
-const actorRequest = () => new Request(window.location.origin, { headers });
+const actorRequest = () => new Request(MOCK_ORIGIN, { headers });
 const stores = [mockWorkflowDefinitions, mockWorkflowDefinitionVersions, mockWorkflowInstances, mockWorkflowTasks, mockWorkflowForms, mockNumberingAllocations, mockNumberingBindings, mockNumberingCounters];
 const initial = stores.map((store) => structuredClone(store));
 afterEach(() => {
@@ -23,7 +24,7 @@ async function call(operation: AnyOperation, body: unknown, params: Record<strin
   let path = operation.fullPath;
   for (const [key, value] of Object.entries(params)) path = path.replace(`{${key}}`, String(value));
   for (const handler of [...workflowExtraHandlers, ...workflowHandlers]) {
-    const request = new Request(new URL(path, window.location.origin), { method: operation.method.toUpperCase(), headers, body: JSON.stringify(body) });
+    const request = new Request(new URL(path, MOCK_ORIGIN), { method: operation.method.toUpperCase(), headers, body: JSON.stringify(body) });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: `signature-${crypto.randomUUID()}` });
     if (result?.response) return { status: result.response.status, body: await result.response.json() };
   }

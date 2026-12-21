@@ -136,7 +136,6 @@
     "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
-    "jsdom": "^31.3.0",
     "oxc-parser": "^0.163.0",
     "subset-font": "^2.10.0",
     "tsc-alias": "^1.9.12",

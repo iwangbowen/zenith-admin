@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { WorkflowTask, WorkflowNodeConfig } from '@zenith/shared/workflow';
 import { addMockSignGroup, cancelMockApprovalActivations, createMockActivation, delegateMockApprovalSeat, getMockApprovalActivations, reconcileMockActivation, reduceMockSignGroup, resetMockApprovalState, settleMockApprovalSeat, transferMockApprovalSeat } from './workflow-approval';
@@ -153,7 +154,7 @@ async function endpoint(operation: AnyOperation, body?: unknown, params: Record<
   let route = operation.fullPath;
   for (const [key, value] of Object.entries(params)) route = route.replace(`{${key}}`, String(value));
   for (const handler of workflowHandlers) {
-    const request = new Request(new URL(route, window.location.origin), { method: operation.method.toUpperCase(), headers: { 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const request = new Request(new URL(route, MOCK_ORIGIN), { method: operation.method.toUpperCase(), headers: { 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` }, body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, requestId: crypto.randomUUID() });
     if (result?.response) return { status: result.response.status, body: await result.response.json() };
   }

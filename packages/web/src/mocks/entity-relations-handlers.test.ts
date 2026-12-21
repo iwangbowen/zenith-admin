@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import type { HttpHandler } from 'msw';
 import { entityRelationsContract, entityRelationsResponseSchema, entityRelationPageSchema, entityTimelineContract, entityTimelineResponseSchema, type CanonicalEntityType } from '@zenith/shared/platform';
@@ -18,7 +19,7 @@ import { mockWorkflowInstances } from './data/workflow';
 import { mockWorkflowAttachmentLinks } from './utils/workflow-attachments';
 
 async function call(path: string, { method = 'GET', body, token = mockAccessToken('admin') }: { method?: string; body?: unknown; token?: string | null } = {}) {
-  const request = new Request(`${window.location.origin}${path}`, {
+  const request = new Request(`${MOCK_ORIGIN}${path}`, {
     method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mockCmsContents } from '@/mocks/data/cms';
 import { cmsHandlers } from '@/mocks/handlers/cms';
@@ -11,7 +12,7 @@ afterEach(() => {
 
 async function call(path: string) {
   for (const handler of handlers) {
-    const request = new Request(`${window.location.origin}${path}`, { method: 'GET' });
+    const request = new Request(`${MOCK_ORIGIN}${path}`, { method: 'GET' });
     const result = await (handler as unknown as {
       run(args: unknown): Promise<{ response?: Response } | null>;
     }).run({ request, requestId: `cms-calendar-${Math.random()}` });

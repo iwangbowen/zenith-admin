@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NUMBERING_SCENES, numberingDefaultContract, numberingRuleContract } from '@zenith/shared/platform';
 import { SEED_NUMBERING_BINDINGS, SEED_NUMBERING_RULES, SEED_NUMBERING_VERSIONS } from '@zenith/shared/seed';
@@ -15,7 +16,7 @@ const workflowSnapshots = workflowStores.map(store => structuredClone(store));
 afterEach(() => { workflowStores.forEach((store, index) => (store as unknown[]).splice(0, store.length, ...structuredClone(workflowSnapshots[index]!))); });
 
 async function call(method: string, url: string, body?: unknown, token = mockAccessToken('admin')) {
-  const request = new Request(`${window.location.origin}${url}`, {
+  const request = new Request(`${MOCK_ORIGIN}${url}`, {
     method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

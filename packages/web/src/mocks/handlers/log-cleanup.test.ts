@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import { cronJobContract, operationLogContract } from '@zenith/shared/platform';
@@ -10,7 +11,7 @@ import { mockCronJobLogs } from '@/mocks/data/cron-job-logs';
 
 const server = setupServer(...cronJobsHandlers, ...operationLogsHandlers, ...loginLogsHandlers);
 const initial = { login: structuredClone(mockLoginLogs), operation: structuredClone(mockOperationLogs), cron: structuredClone(mockCronJobLogs) };
-const url = (path: string) => new URL(path, window.location.origin).href;
+const url = (path: string) => new URL(path, MOCK_ORIGIN).href;
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
   mockLoginLogs.splice(0, mockLoginLogs.length, ...structuredClone(initial.login));

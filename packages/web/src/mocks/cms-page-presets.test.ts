@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import { cmsPagePresetContract, type CmsPageBlock, type CmsPagePreset, type CmsPagePresetUsage, type CmsPagePresetVersion, type CmsPagePresetVersionSummary } from '@zenith/shared/cms';
 import { cmsPagePresetHandlers } from './handlers/cms-page-presets';
@@ -5,7 +6,7 @@ import { mockCmsPages, mockCmsSites } from './data/cms';
 import { mockCmsPagePresets, mockCmsPagePresetVersions } from './data/cms-page-presets';
 
 async function call<T>(method: string, path: string, body?: unknown) {
-  const request = new Request(`${window.location.origin}${cmsPagePresetContract.basePath}${path}`, { method,
+  const request = new Request(`${MOCK_ORIGIN}${cmsPagePresetContract.basePath}${path}`, { method,
     ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
   });
   for (const handler of cmsPagePresetHandlers) {

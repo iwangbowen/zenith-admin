@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AnyOperation } from '@zenith/shared/core';
 import { bizPayDemoContract } from '@zenith/shared/biz';
@@ -27,7 +28,7 @@ afterEach(() => { stores.forEach((store, index) => { store.splice(0, store.lengt
 async function call(operation: AnyOperation, body: unknown = {}, options: { params?: Record<string, string | number>; query?: Record<string, string | number>; key?: string } = {}) {
   let path = operation.fullPath;
   for (const [key, value] of Object.entries(options.params ?? {})) path = path.replace(`{${key}}`, String(value));
-  const url = new URL(path, window.location.origin);
+  const url = new URL(path, MOCK_ORIGIN);
   for (const [key, value] of Object.entries(options.query ?? {})) url.searchParams.set(key, String(value));
   const headers = new Headers({ 'content-type': 'application/json', authorization: `Bearer ${mockAccessToken('admin')}` });
   if (options.key) headers.set('x-idempotency-key', options.key);

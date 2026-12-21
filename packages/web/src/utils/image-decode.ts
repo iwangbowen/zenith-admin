@@ -72,7 +72,7 @@ async function decodeTiffToPng(blob: Blob): Promise<Blob> {
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('无法创建 canvas 上下文');
-  // 用 context.createImageData 而非全局 ImageData 构造器：后者在部分运行时（含 jsdom）不存在
+  // 用 context.createImageData 而非全局 ImageData 构造器：后者在部分运行时不提供
   const imageData = context.createImageData(width, height);
   imageData.data.set(rgba.subarray(0, width * height * 4));
   context.putImageData(imageData, 0, 0);

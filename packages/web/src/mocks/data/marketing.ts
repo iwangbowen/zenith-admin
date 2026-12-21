@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { SEED_MARKETING_CAMPAIGNS, SEED_MARKETING_PRIZES } from '@zenith/shared/seed';
 import type { MarketingCampaign, MarketingParticipation, MarketingPrize } from '@zenith/shared/marketing';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
@@ -9,7 +10,7 @@ export const mockMarketingCampaigns: MarketingCampaign[] = SEED_MARKETING_CAMPAI
   endAt: mockDateTimeOffset(30 * 86_400_000),
   participationCount: 128,
   awardCount: 45,
-  shortUrl: `${window.location.origin}/s/lot2026`,
+  shortUrl: `${MOCK_ORIGIN}/s/lot2026`,
 }));
 
 export const mockMarketingPrizes: MarketingPrize[] = SEED_MARKETING_PRIZES.map((p) => ({ ...p }));

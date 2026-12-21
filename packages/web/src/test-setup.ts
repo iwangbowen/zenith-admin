@@ -1,33 +1,67 @@
-import { createRequire, Module } from 'node:module';
-import { configure } from '@testing-library/react';
+// Node 测试环境不创建 DOM，只提供 MSW 解析相对 handler 路径所需的 location，
+// 以及 Web Storage 的最小内存实现（localStorage / sessionStorage）。
+export {};
 
-// 保留 Hook / 查询缓存测试的异步观察窗口，与工作区超时设置一致。
-configure({ asyncUtilTimeout: 5_000 });
+const origin = 'http://localhost:3000';
+Object.defineProperty(globalThis, 'location', {
+  value: {
+    href: `${origin}/`,
+    origin,
+    protocol: 'http:',
+    host: 'localhost:3000',
+    hostname: 'localhost',
+    port: '3000',
+    pathname: '/',
+    search: '',
+    hash: '',
+  },
+  configurable: true,
+});
 
-// Semi 的 CommonJS 聚合入口会导入 Lottie。隔离动画模块的导入期画布副作用；
-// 如果测试实际启动动画则直接失败，不再通过模拟 DOM / Canvas 支持 UI 测试。
-const require = createRequire(import.meta.url);
-const lottiePath = require.resolve('lottie-web');
-const lottieModule = new Module(lottiePath);
-lottieModule.loaded = true;
-lottieModule.exports = {
-  loadAnimation: () => { throw new Error('单元测试不执行 UI 动画'); },
-};
-require.cache[lottiePath] = lottieModule;
-
-// 解码器模块加载时会创建 Worker；保留传输替身，不模拟业务控件。
-class WorkerStub implements Partial<Worker> {
-  onmessage = null;
-  onmessageerror = null;
-  onerror = null;
-  postMessage() {}
-  terminate() {}
-  addEventListener() {}
-  removeEventListener() {}
-  dispatchEvent() { return false; }
+function createMemoryStorage(): Storage {
+  const data = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return data.size;
+    },
+    clear() {
+      data.clear();
+    },
+    getItem(key: string) {
+      return data.get(String(key)) ?? null;
+    },
+    key(index: number) {
+      return [...data.keys()][index] ?? null;
+    },
+    removeItem(key: string) {
+      data.delete(String(key));
+    },
+    setItem(key: string, value: string) {
+      data.set(String(key), String(value));
+    },
+  };
+  return storage;
 }
-window.Worker = WorkerStub as unknown as typeof Worker;
-if (!URL.createObjectURL) {
-  URL.createObjectURL = () => 'blob:stub';
-  URL.revokeObjectURL = () => {};
+
+for (const name of ['localStorage', 'sessionStorage'] as const) {
+  Object.defineProperty(globalThis, name, {
+    value: createMemoryStorage(),
+    configurable: true,
+  });
+}
+
+if (typeof globalThis.ProgressEvent === 'undefined') {
+  class ProgressEventShim extends Event {
+    readonly lengthComputable: boolean;
+    readonly loaded: number;
+    readonly total: number;
+
+    constructor(type: string, init: ProgressEventInit = {}) {
+      super(type);
+      this.lengthComputable = init.lengthComputable ?? false;
+      this.loaded = init.loaded ?? 0;
+      this.total = init.total ?? 0;
+    }
+  }
+  Object.defineProperty(globalThis, 'ProgressEvent', { value: ProgressEventShim, configurable: true });
 }

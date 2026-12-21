@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import {
   notificationMatrixGroupSchema,
@@ -17,7 +18,7 @@ const platform = mockAccessToken('admin');
 const tenant = mockAccessToken('admin', 2);
 
 async function call(op: { fullPath: string; method: string }, token: string, body?: unknown) {
-  const request = new Request(`${window.location.origin}${op.fullPath}`, {
+  const request = new Request(`${MOCK_ORIGIN}${op.fullPath}`, {
     method: op.method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import { workflowAutomationContract, workflowAutomationRunSchema, type WorkflowAutomationRun } from '@zenith/shared/workflow';
@@ -8,7 +9,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 beforeEach(() => { mockWorkflowAutomationRuns.length = 0; });
-const createUrl = new URL(workflowAutomationContract.create.fullPath, window.location.origin).href;
+const createUrl = new URL(workflowAutomationContract.create.fullPath, MOCK_ORIGIN).href;
 const create = (actions: unknown[]) => fetch(createUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ definitionId: 1, name: 'Demo 自动化模板校验', trigger: 'approved', actions }) });
 
@@ -34,13 +35,13 @@ describe('Demo automation contract', () => {
       status: 'succeeded', eventId: 'event-demo', attempts: 1, maxAttempts: 5, nextRetryAt: null, canRetry: false,
       externalOutcomeUncertain: false, error: null, durationMs: 10, tenantId: 1, createdAt: '2026-10-06 04:00:00' };
     mockWorkflowAutomationRuns.push(row);
-    const recordsUrl = new URL(workflowAutomationContract.runs.fullPath, window.location.origin);
+    const recordsUrl = new URL(workflowAutomationContract.runs.fullPath, MOCK_ORIGIN);
     recordsUrl.searchParams.set('ruleId', '7');
     const response = await fetch(recordsUrl);
     const returned = (await response.json()).data.list[0];
     expect(workflowAutomationRunSchema.safeParse(returned).success).toBe(true);
     expect(returned).toMatchObject({ targetInstanceId: 30, targetTitle: '设备验收', status: 'succeeded' });
-    const retryUrl = new URL(workflowAutomationContract.retryRun.fullPath.replace('{id}', '81'), window.location.origin);
+    const retryUrl = new URL(workflowAutomationContract.retryRun.fullPath.replace('{id}', '81'), MOCK_ORIGIN);
     expect((await fetch(retryUrl, { method: 'POST' })).status).toBe(409);
     expect(row.status).toBe('succeeded');
   });

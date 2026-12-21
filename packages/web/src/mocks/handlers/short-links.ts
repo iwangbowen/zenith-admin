@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { channelAnalysisContract, shortLinkContract } from '@zenith/shared/short-link';
 import type { ChannelAnalysisResult, ShortLink, ShortLinkStats } from '@zenith/shared/short-link';
 import { CHANNEL_ANALYSIS_UNSET, SHORT_LINK_CODE_ALPHABET, SHORT_LINK_CODE_LENGTH } from '@zenith/shared/short-link';
@@ -140,7 +141,7 @@ export const shortLinksHandlers = [
     const newLink: ShortLink = {
       id: getNextShortLinkId(),
       code,
-      shortUrl: `${window.location.origin}/s/${code}`,
+      shortUrl: `${MOCK_ORIGIN}/s/${code}`,
       targetUrl: body.targetUrl,
       title: body.title ?? null,
       redirectType: '302',
@@ -221,7 +222,7 @@ export const shortLinksHandlers = [
     const newLink: ShortLink = {
       id: getNextShortLinkId(),
       code,
-      shortUrl: `${window.location.origin}/s/${code}`,
+      shortUrl: `${MOCK_ORIGIN}/s/${code}`,
       targetUrl: body.targetUrl,
       title: body.title ?? null,
       redirectType: body.redirectType,

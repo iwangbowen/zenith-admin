@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { describe, expect, it } from 'vitest';
 import type { HttpHandler } from 'msw';
 import { businessFileContract, entityRelationsContract, entityRelationPageSchema, type CanonicalEntityType } from '@zenith/shared/platform';
@@ -17,7 +18,7 @@ import { mockAnnouncements } from './data/announcements';
 import { mockAccessToken } from './utils/auth';
 
 async function call(path: string, token = mockAccessToken('admin')) {
-  const request = new Request(`${window.location.origin}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const request = new Request(`${MOCK_ORIGIN}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   for (const handler of [...entityRelationsHandlers, ...businessFileDetailHandlers, ...memberAdminHandlers, ...iotHandlers]) {
     const result = await (handler as HttpHandler).run({ request, requestId: 'business-chain-test' });
     if (result?.response) return result.response;

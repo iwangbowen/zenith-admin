@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER } from '@/utils/empty-placeholder';
 
 /** 毫秒时长格式化（ms → s → min），空值返回占位符：适合任务 / 调度 / 接口耗时展示 */
 export function formatDurationMs(ms: number | null | undefined): string {

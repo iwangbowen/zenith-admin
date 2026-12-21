@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cmsDeliveryContract, type CmsDeliveryConfig, type CmsDeliveryRun, type CmsDeliveryRunSummary } from '@zenith/shared/cms';
 import { urlOf } from '@/lib/contract-query';
@@ -9,7 +10,7 @@ beforeEach(() => { resetMockCmsDelivery(); vi.useFakeTimers(); vi.setSystemTime(
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); resetMockCmsDelivery(); });
 async function call<T>(method: string, path: string, body?: unknown) {
   for (const handler of cmsDeliveryHandlers) {
-    const request = new Request(new URL(path, window.location.origin), { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const request = new Request(new URL(path, MOCK_ORIGIN), { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await handler.run({ request, requestId: `delivery-${Math.random()}` });
     if (result?.response) return { status: result.response.status, ...(await result.response.json() as { data: T }) };
   }

@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { identitySecurityContract, authContract, type LoginRiskEvent } from '@zenith/shared/identity';
 import { identitySecurityHandlers } from './handlers/identity-security';
@@ -11,7 +12,7 @@ const originals = mockUsers.map((user) => ({ ...user, roles: [...user.roles] }))
 const readerId = 100_010;
 
 async function call(path: string, token?: string, body?: unknown) {
-  const request = new Request(`${window.location.origin}${path}`, {
+  const request = new Request(`${MOCK_ORIGIN}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

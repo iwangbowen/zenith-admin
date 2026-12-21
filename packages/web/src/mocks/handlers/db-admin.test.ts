@@ -1,10 +1,11 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import { dbAdminContract, parseDbAdminCsv } from '@zenith/shared/ops';
 import { dbAdminHandlers } from './db-admin';
 
 const server = setupServer(...dbAdminHandlers);
-const url = (path: string) => new URL(path, window.location.origin).href;
+const url = (path: string) => new URL(path, MOCK_ORIGIN).href;
 
 function tablePath(suffix: string, schema = 'public', name = 'departments'): string {
   return `/api/db-admin/tables/${schema}/${name}/${suffix}`;

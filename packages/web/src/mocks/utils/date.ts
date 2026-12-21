@@ -1,6 +1,8 @@
 import dayjs from 'dayjs';
 import { DATE_FORMAT, DATE_TIME_FORMAT } from '@/utils/date';
 
+export { MOCK_ORIGIN } from './origin';
+
 type DateInput = Date | string | number;
 
 export function mockDateTime(value: DateInput = new Date()): string {

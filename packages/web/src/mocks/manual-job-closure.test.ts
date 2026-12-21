@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fillPath, type AnyOperation, type ApiResponse, type InputOf, type OutputOf } from '@zenith/shared/core';
 import { directorySyncContract, directorySyncRunSchema } from '@zenith/shared/identity';
@@ -19,7 +20,7 @@ afterEach(() => {
 
 async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) {
   const { params } = input as { params: Record<string, unknown> };
-  const request = new Request(new URL(fillPath(operation.fullPath, params), window.location.origin), { method: operation.method.toUpperCase() });
+  const request = new Request(new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN), { method: operation.method.toUpperCase() });
   for (const handler of [...directorySyncHandlers, ...dbAdminBackupsHandlers]) {
     const result = await (handler as unknown as { run: (args: unknown) => Promise<{ response?: Response } | null> }).run({ request, requestId: 'manual-closure-test' });
     if (result?.response) return { status: result.response.status, body: await result.response.json() as ApiResponse<OutputOf<Op>> };

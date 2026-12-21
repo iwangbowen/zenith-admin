@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fillPath, type AnyOperation, type ApiResponse, type InputOf, type OutputOf } from '@zenith/shared/core';
 import { workflowEngineContract, workflowInstanceContract, workflowInstanceOpsContract, workflowJobDetailSchema, workflowJobSummaryItemSchema, type WorkflowJob } from '@zenith/shared/workflow';
@@ -25,7 +26,7 @@ function job(overrides: Partial<WorkflowJob>): WorkflowJob {
 
 async function call<Op extends AnyOperation>(operation: Op, input: InputOf<Op>) {
   const { params, query, body } = input as { params?: Record<string, unknown>; query?: Record<string, string | number>; body?: unknown };
-  const url = new URL(fillPath(operation.fullPath, params), window.location.origin);
+  const url = new URL(fillPath(operation.fullPath, params), MOCK_ORIGIN);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
   for (const handler of workflowHandlers) {
     const request = new Request(url, { method: operation.method.toUpperCase(),

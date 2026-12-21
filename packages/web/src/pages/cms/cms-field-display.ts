@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import type { CmsModelField } from '@zenith/shared/cms';
-import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
+import { EMPTY_PLACEHOLDER } from '@/utils/empty-placeholder';
 import { formatDate, formatDateTime } from '@/utils/date';
 
 type DisplayField = Pick<CmsModelField, 'fieldType'> & Partial<Pick<CmsModelField, 'options' | 'resolvedOptions' | 'configuration'>>;

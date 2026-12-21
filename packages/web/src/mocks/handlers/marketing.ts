@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { marketingCampaignContract, memberMarketingContract } from '@zenith/shared/marketing';
 import type { MarketingCampaign, MarketingDrawResult, MarketingParticipation, MarketingPrize, MarketingPublicCampaign } from '@zenith/shared/marketing';
 import { mock } from '@/mocks/utils/contract';
@@ -273,7 +274,7 @@ export const marketingHandlers = [
     if (campaign.status === 'published') return badRequest('活动已是进行中状态', { status: 400 });
     if (!mockMarketingPrizes.some((p) => p.campaignId === params.id)) return badRequest('请先配置奖品再发布', { status: 400 });
     campaign.status = 'published';
-    if (campaign.landingUrl) campaign.shortUrl = `${window.location.origin}/s/act${params.id}x`;
+    if (campaign.landingUrl) campaign.shortUrl = `${MOCK_ORIGIN}/s/act${params.id}x`;
     campaign.updatedAt = mockDateTime();
     return ok(campaign, '发布成功');
   }),

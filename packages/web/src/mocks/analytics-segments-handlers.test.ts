@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 /**
  * 行为中心阶段 1（用户分群 + 事件分析工作台 + 漏斗/留存新参数）MSW handler 冒烟测试。
  * 直接驱动 handler.run() 找到首个匹配并解析响应，校验：
@@ -12,7 +13,7 @@ import { mockMembers, mockMemberCoupons } from '@/mocks/data/members';
 import { mockVipRenewals } from '@/mocks/data/payment-contracts';
 import { mockDateTimeOffset } from '@/mocks/utils/date';
 
-const ORIGIN = window.location.origin;
+const ORIGIN = MOCK_ORIGIN;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
 interface ApiEnvelope { code: number; message: string; data: any }

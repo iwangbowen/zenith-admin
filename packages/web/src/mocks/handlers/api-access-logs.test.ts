@@ -1,3 +1,4 @@
+import { MOCK_ORIGIN } from '@/mocks/utils/origin';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { OutputOf } from '@zenith/shared/core';
 import { apiAccessLogContract } from '@zenith/shared/platform';
@@ -15,7 +16,7 @@ afterEach(() => {
 });
 
 async function call(path: string, method = 'GET', token: string | null = mockAccessToken('admin')) {
-  const request = new Request(`${window.location.origin}${apiAccessLogContract.basePath}${path}`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const request = new Request(`${MOCK_ORIGIN}${apiAccessLogContract.basePath}${path}`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   for (const handler of apiAccessLogsHandlers) {
     const result = await (handler as unknown as { run(args: unknown): Promise<{ response?: Response } | null> }).run({ request, correlationId: `access-${path}` });
     if (result?.response) return result.response;
