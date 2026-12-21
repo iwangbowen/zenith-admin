@@ -100,10 +100,12 @@ import dayjs from 'dayjs';
 import { DATE_TIME_FORMAT } from '@/utils/date';
 import { mockWorkflowTriggerExecutions } from './workflow-trigger-executions';
 import { filterByKeyword, matchesFilter } from '@/mocks/utils/filter';
+import { stableStringify } from '@zenith/shared/core';
 
 /** 审批 / 交接的幂等缓存：同一 X-Idempotency-Key 重复提交时原样回放首次结果 */
 const approveIdempotencyCache = new Map<string, { data: WorkflowInstance; message: string }>();
 const handoverIdempotencyCache = new Map<string, { data: WorkflowHandoverResult; message: string }>();
+const launchReceipts = new Map<string, { instanceId: number; request: string }>();
 
 function idempotencyKeyOf(request: Request) {
   return request.headers.get('X-Idempotency-Key');
@@ -2257,6 +2259,21 @@ export const workflowHandlers = [
 
   // 发起流程申请（支持保存草稿 asDraft）
   mock(workflowInstanceContract.create, async ({ body, ok, request }) => {
+    const session = currentMockSession(request);
+    const initiator = session?.user ?? mockUsers.find((user) => user.id === 1)!;
+    const tenantId = session?.viewingTenantId ?? initiator.tenantId ?? null;
+    const clientKey = idempotencyKeyOf(request)?.trim();
+    const receiptKey = clientKey ? JSON.stringify([tenantId, initiator.id, clientKey]) : null;
+    const fingerprint = receiptKey ? stableStringify(body) : '';
+    const replay = () => {
+      const saved = receiptKey && launchReceipts.get(receiptKey);
+      if (!saved) return undefined;
+      if (saved.request !== fingerprint) return fail(409, '同一幂等键不能提交不同内容');
+      const instance = mockWorkflowInstances.find(({ id }) => id === saved.instanceId);
+      return instance ? ok(withActiveNodes(instance)) : fail(410, '该幂等键关联的流程实例已删除');
+    };
+    const previous = replay();
+    if (previous) return previous;
     const def = mockWorkflowDefinitions.find(d => d.id === body.definitionId);
     if (!def) return badRequest('流程定义不存在');
     if (def.status !== 'published') return badRequest('该流程未发布，无法发起申请');
@@ -2264,11 +2281,12 @@ export const workflowHandlers = [
 
     const now = mockDateTime();
     const instanceId = getNextInstanceId();
-    const initiator = currentMockSession(request)?.user ?? mockUsers.find((user) => user.id === 1)!;
     const isDraft = body.asDraft === true;
     const formSnapshot = resolveDefinitionFormSnapshot(def);
     const signed = body.formData == null ? null : await resolveMockWorkflowFormSignatures(request, formSnapshot?.fields ?? [], body.formData);
     let formData = signed == null ? null : await bindMockWorkflowFormAttachments(request, instanceId, formSnapshot?.fields ?? [], stripWorkflowSerialNumberValues(formSnapshot?.fields ?? [], computeWorkflowDerivedValues(formSnapshot?.fields ?? [], signed)));
+    const concurrent = replay();
+    if (concurrent) return concurrent;
 
     let selectedFlow = def.flowData;
     const access = !isDraft ? prepareMockAccess(def, formData ?? {}, initiator.id) : null;
@@ -2295,7 +2313,7 @@ export const workflowHandlers = [
       initiatorId: initiator.id,
       initiatorName: initiator.nickname ?? initiator.username,
       initiatorAvatar: null,
-      tenantId: currentMockSession(request)?.viewingTenantId ?? initiator.tenantId ?? null,
+      tenantId,
       tasks: [],
       createdAt: now,
       updatedAt: now,
@@ -2310,6 +2328,7 @@ export const workflowHandlers = [
       if (!isDraft) { numberMockWorkflowInstance(newInstance); advanceMockWorkflowGraph(newInstance, now); syncMockWorkflowBusinessResult(newInstance); }
     }, [mockWorkflowInstances, mockWorkflowTasks]);
 
+    if (receiptKey) launchReceipts.set(receiptKey, { instanceId, request: fingerprint });
     return ok(withActiveNodes(newInstance));
   }),
 

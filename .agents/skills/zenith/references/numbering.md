@@ -95,7 +95,7 @@ await db.transaction(async (tx) => {
 
 | 场景 | 接入位置 | 分配身份与取号时机 |
 | --- | --- | --- |
-| `workflow.instance` | `services/workflow/workflow-numbering.service.ts` 的 `allocateWorkflowInstanceNumber`；`instances/lifecycle.ts` 与 `instances/subprocess.ts` 调用 | `ownerKey = String(definitionId)`，`allocationKey = instance:{instanceId}`；实例创建或草稿首次正式提交的事务内取号，并关联实例 ID |
+| `workflow.instance` | `services/workflow/workflow-numbering.service.ts` 的 `prepareWorkflowInstanceNumber` / `recordWorkflowInstanceNumber` | `ownerKey = String(definitionId)`，`allocationKey = instance:{instanceId}`；实例事务之前从预留号段取号，事务内写入正式编号与实例关联。见[流程编号](../../../../docs/workflow/instance-lifecycle.md) |
 | `biz.leave` | `services/biz-demo/biz-leave.service.ts` 的 `createBizLeave` | 事务内插入请假单得到 ID，按 `allocationKey = String(leave.id)` 取号、写入 `leaveNo`、关联请假单 ID，再提交 |
 
 本节服务路径均相对于 `packages/server/src/`。后续业务复用公共接入流程，不复制这些业务的专用参数适配器。

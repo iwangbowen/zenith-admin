@@ -470,6 +470,14 @@ export type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
 
 export type NewWorkflowInstance = typeof workflowInstances.$inferInsert;
 
+/** The request identity survives instance deletion, so a late retry cannot recreate a deleted application. */
+export const workflowLaunchReceipts = pgTable('workflow_launch_receipts', {
+  key: varchar({ length: 64 }).primaryKey(),
+  requestHash: varchar({ length: 64 }).notNull(),
+  instanceId: integer().references(() => workflowInstances.id, { onDelete: 'set null' }),
+  createdAt: timestamptz().defaultNow().notNull(),
+}, (t) => [index('workflow_launch_receipts_instance_idx').on(t.instanceId)]);
+
 export const workflowTasks = pgTable('workflow_tasks', {
   id: idColumn(),
   instanceId: integer().notNull().references(() => workflowInstances.id, { onDelete: 'cascade' }),

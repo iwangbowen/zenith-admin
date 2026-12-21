@@ -1,5 +1,5 @@
 import { runtimeSubprocessOutcome } from '../runtime/effect-policy';
-import { allocateWorkflowInstanceNumber } from '../workflow-numbering.service';
+import { prepareWorkflowInstanceNumber, recordWorkflowInstanceNumber } from '../workflow-numbering.service';
 import { normalizeInstanceFormData } from './form-derived';
 import { bindWorkflowFormAttachments } from '../workflow-attachments.service';
 import { workflowTransaction } from '../../../lib/workflow-jobs/lease';
@@ -100,6 +100,7 @@ async function createChildInstanceAndMaterialize(
   const childStarter = await buildStarterContext(childInitiatorId, parentInst.tenantId);
   childFormData = normalizeInstanceFormData(childFormSnapshot, childFormData);
 
+  const preparedNumber = await prepareWorkflowInstanceNumber({ definitionId: def.id, tenantId: parentInst.tenantId, initiatorId: childInitiatorId, flowData, formData: childFormData, formSnapshot: childFormSnapshot });
   const childInst = await workflowTransaction(async (tx) => {
     const [created] = await tx.insert(workflowInstances).values({
       definitionId: def.id,
@@ -116,7 +117,7 @@ async function createChildInstanceAndMaterialize(
       parentTaskItemKey: opts?.itemKey ?? null,
       parentTaskItemIndex: opts?.itemIndex ?? null,
     }).returning();
-    const serialNo = await allocateWorkflowInstanceNumber(tx, { instanceId: created.id, definitionId: def.id, tenantId: created.tenantId, initiatorId: childInitiatorId, flowData, formData: childFormData, formSnapshot: childFormSnapshot });
+    const serialNo = await recordWorkflowInstanceNumber(tx, created.id, preparedNumber);
     childFormData = await bindWorkflowFormAttachments(tx, created, childFormSnapshot, childFormData, 0, [parentInst.id]);
     await tx.update(workflowInstances).set({ formData: childFormData, serialNo }).where(eq(workflowInstances.id, created.id));
     const materialized = await advanceAndMaterialize({ kind: 'seed' }, {

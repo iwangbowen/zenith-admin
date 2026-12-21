@@ -17,7 +17,7 @@ import { workflowTransaction } from '../../../lib/workflow-jobs/lease';
 import { bindWorkflowFormAttachments, releaseWorkflowAttachments } from '../workflow-attachments.service';
 import { buildStarterContext } from '../workflow-assignee-resolver.service';
 import { resolveFormSnapshot } from '../workflow-forms.service';
-import { allocateWorkflowInstanceNumber } from '../workflow-numbering.service';
+import { prepareWorkflowInstanceNumber, recordWorkflowInstanceNumber } from '../workflow-numbering.service';
 import { enqueueSubprocessJoin } from './async-jobs';
 import { normalizeInstanceFormData } from './form-derived';
 import { applyInitiatorSelectedApprovers, hasExecutableEntry, sanitizeFormByStartPerms } from './initiator-select';
@@ -157,6 +157,7 @@ export async function submitDraftInstance(id: number, input: BodyOf<typeof workf
     throw new HTTPException(400, { message: '流程定义中无可执行节点' });
   }
   assertRequiredFormFields(formSnapshot, formData, flowData);
+  const preparedNumber = inst.serialNo ? null : await prepareWorkflowInstanceNumber({ definitionId: def.id, tenantId: inst.tenantId, initiatorId: inst.initiatorId, flowData, formData, formSnapshot });
   const instance = await workflowTransaction(async (tx) => {
     await lockUnchangedWorkflowDraft(tx, inst);
     const [lockedDefinition] = await tx.select().from(workflowDefinitions).where(eq(workflowDefinitions.id, def.id)).for('share').limit(1);
@@ -167,7 +168,7 @@ export async function submitDraftInstance(id: number, input: BodyOf<typeof workf
     }
     formData = await bindWorkflowFormAttachments(tx, inst, formSnapshot, formData, user.userId);
     // returned 重提保留首次提交生成的业务编号，避免同一申请出现两个流水号
-    const serialNo = inst.serialNo ?? await allocateWorkflowInstanceNumber(tx, { instanceId: inst.id, definitionId: def.id, tenantId: inst.tenantId, initiatorId: inst.initiatorId, flowData, formData, formSnapshot });
+    const serialNo = inst.serialNo ?? await recordWorkflowInstanceNumber(tx, inst.id, preparedNumber!);
     await tx.update(workflowInstances).set({
       definitionSnapshot,
       formSnapshot,

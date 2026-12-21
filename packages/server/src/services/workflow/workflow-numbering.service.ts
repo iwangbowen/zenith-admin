@@ -1,11 +1,13 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { WorkflowCustomFormConfig, WorkflowFlowData, WorkflowFormField, WorkflowFormType, WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
 import { getWorkflowNumberingFields, resolveWorkflowNumberingMapping, resolveWorkflowNumberingParameters, validateWorkflowNumberingMapping } from '@zenith/shared/workflow';
-import { getNumberingTemplateBusinessParameters, numberingBindingRefSchema, validateNumberingParameterMapping } from '@zenith/shared/platform';
+import { getNumberingTemplateBusinessParameters, numberingBindingRefSchema, renderBusinessNumber, resolveNumberingPeriodKey, validateNumberingConfig, validateNumberingParameterMapping } from '@zenith/shared/platform';
+import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
-import { departments, tenants, users, workflowDefinitionVersions, workflowForms } from '../../db/schema';
-import { allocateBusinessNumber, attachBusinessNumber, resolveNumberingVersion } from '../platform/numbering-runtime';
+import { departments, numberingRules, numberingVersions, tenants, users, workflowDefinitionVersions, workflowForms } from '../../db/schema';
+import { insertNumberingAllocation, normalizedNumberingContext, numberingContextHash, numberingScopeKey, requireEnabledNumberingRule, resolveNumberingVersion } from '../platform/numbering-runtime';
+import { takeWorkflowSequence } from './numbering-ranges';
 import { lockNumberingBinding } from '../platform/numbering-binding-lock';
 import { buildWhere } from '../../lib/where-helpers';
 import { exactTenantCondition, inheritedTenantCondition } from '../../lib/tenant';
@@ -73,19 +75,19 @@ export async function pinWorkflowNumbering(tx: DbTransaction, input: {
 }
 
 /** Real initiator context, independent from HTTP/currentUser (jobs and subprocesses have no user session). */
-export async function allocateWorkflowInstanceNumber(tx: DbTransaction, input: {
-  instanceId: number; definitionId: number; tenantId: number | null; initiatorId: number;
+export async function prepareWorkflowInstanceNumber(input: {
+  definitionId: number; tenantId: number | null; initiatorId: number;
   flowData: WorkflowFlowData; formData: Record<string, unknown>; formSnapshot: WorkflowInstanceFormSnapshot | null;
-}): Promise<string> {
+}) {
   const reference = input.flowData.settings?.numbering;
   if (!reference) throw new HTTPException(409, { message: '流程尚未固定编号规则版本，请重新发布' });
-  const [initiator] = await tx.select({ username: users.username, nickname: users.nickname, departmentId: users.departmentId,
+  const [initiator] = await db.select({ username: users.username, nickname: users.nickname, departmentId: users.departmentId,
     departmentCode: departments.code, departmentName: departments.name,
   }).from(users).leftJoin(departments, eq(departments.id, users.departmentId)).where(buildWhere(
     eq(users.id, input.initiatorId), inheritedTenantCondition(users.tenantId, input.tenantId),
   )).limit(1);
   if (!initiator) throw new HTTPException(400, { message: '编号发起人不存在或不属于当前租户' });
-  const [tenant] = input.tenantId == null ? [] : await tx.select({ code: tenants.code }).from(tenants).where(eq(tenants.id, input.tenantId)).limit(1);
+  const [tenant] = input.tenantId == null ? [] : await db.select({ code: tenants.code }).from(tenants).where(eq(tenants.id, input.tenantId)).limit(1);
   let parameters: Record<string, string | number>;
   const fields = getWorkflowNumberingFields(input.formSnapshot?.formType ?? 'designer', input.formSnapshot?.fields ?? [], input.formSnapshot?.customForm);
   const mappingErrors = validateWorkflowNumberingMapping(reference.parameterMapping, fields);
@@ -93,12 +95,33 @@ export async function allocateWorkflowInstanceNumber(tx: DbTransaction, input: {
   try { parameters = resolveWorkflowNumberingParameters(reference.parameterMapping, input.formData); }
   catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '编号参数无效' }); }
   const request = { scene: 'workflow.instance', tenantId: input.tenantId, ownerKey: String(input.definitionId) };
-  const number = await allocateBusinessNumber(tx, {
-    ...request, ruleId: reference.ruleId, ruleVersionId: reference.versionId, allocationKey: `instance:${input.instanceId}`,
-    context: { ...parameters, username: initiator.username, nickname: initiator.nickname ?? '',
-      departmentId: initiator.departmentId ?? '', departmentCode: initiator.departmentCode ?? '',
-      departmentName: initiator.departmentName ?? '', tenantCode: tenant?.code ?? '' },
+  const [version] = await db.select({ config: numberingVersions.config }).from(numberingVersions)
+    .innerJoin(numberingRules, eq(numberingRules.id, numberingVersions.ruleId))
+    .where(and(eq(numberingVersions.id, reference.versionId), eq(numberingRules.id, reference.ruleId),
+      eq(numberingRules.scene, request.scene), eq(numberingRules.status, 'enabled'),
+      inheritedTenantCondition(numberingRules.tenantId, request.tenantId))).limit(1);
+  if (!version) throw new HTTPException(409, { message: '编号规则或版本不可用' });
+  const errors = validateNumberingConfig(version.config, request.scene);
+  if (errors.length) throw new HTTPException(409, { message: errors[0] });
+  const context = normalizedNumberingContext(request, {
+    ...parameters, username: initiator.username, nickname: initiator.nickname ?? '',
+    departmentId: initiator.departmentId ?? '', departmentCode: initiator.departmentCode ?? '',
+    departmentName: initiator.departmentName ?? '', tenantCode: tenant?.code ?? '',
   });
-  await attachBusinessNumber(tx, { ...request, number, businessKey: String(input.instanceId) });
-  return number;
+  const at = new Date();
+  const sequence = await takeWorkflowSequence({
+    ruleId: reference.ruleId, scopeKey: numberingScopeKey(version.config, request, context),
+    periodKey: resolveNumberingPeriodKey(version.config, at), start: BigInt(version.config.start), step: BigInt(version.config.step),
+  });
+  let number: string;
+  try { number = renderBusinessNumber(version.config, { sequence, at, context }, request.scene); }
+  catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '无法生成业务编号' }); }
+  return { ...request, ruleId: reference.ruleId, versionId: reference.versionId, number, contextHash: numberingContextHash(context) };
+}
+
+export async function recordWorkflowInstanceNumber(tx: DbTransaction, instanceId: number,
+  prepared: Awaited<ReturnType<typeof prepareWorkflowInstanceNumber>>): Promise<string> {
+  await requireEnabledNumberingRule(tx, prepared, prepared.ruleId);
+  await insertNumberingAllocation(tx, { ...prepared, allocationKey: `instance:${instanceId}`, businessKey: String(instanceId) });
+  return prepared.number;
 }

@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbTransaction } from '../../db/types';
 import type { WorkflowFlowData } from '@zenith/shared/workflow';
-const mocks = vi.hoisted(() => ({ resolve: vi.fn(), allocate: vi.fn(), attach: vi.fn(), lockBinding: vi.fn() }));
-vi.mock('../platform/numbering-runtime', () => ({ resolveNumberingVersion: mocks.resolve, allocateBusinessNumber: mocks.allocate, attachBusinessNumber: mocks.attach }));
+const mocks = vi.hoisted(() => ({ resolve: vi.fn(), reserve: vi.fn(), record: vi.fn(), rule: vi.fn(), select: vi.fn(), lockBinding: vi.fn() }));
+vi.mock('../../db', () => ({ db: { select: mocks.select } }));
+vi.mock('./numbering-ranges', () => ({ takeWorkflowSequence: mocks.reserve }));
+vi.mock('../platform/numbering-runtime', async (original) => ({
+  ...await original<typeof import('../platform/numbering-runtime')>(), resolveNumberingVersion: mocks.resolve,
+  insertNumberingAllocation: mocks.record, requireEnabledNumberingRule: mocks.rule,
+}));
 vi.mock('../platform/numbering-binding-lock', () => ({ lockNumberingBinding: mocks.lockBinding }));
-import { allocateWorkflowInstanceNumber, pinWorkflowNumbering, requirePinnedWorkflowNumbering } from './workflow-numbering.service';
+import { prepareWorkflowInstanceNumber, recordWorkflowInstanceNumber, pinWorkflowNumbering, requirePinnedWorkflowNumbering } from './workflow-numbering.service';
 
 function transaction(...results: unknown[][]): DbTransaction {
-  const chain = { from: vi.fn(), where: vi.fn(), leftJoin: vi.fn(), limit: vi.fn() };
-  chain.from.mockReturnValue(chain); chain.where.mockReturnValue(chain); chain.leftJoin.mockReturnValue(chain);
+  const chain = { from: vi.fn(), where: vi.fn(), leftJoin: vi.fn(), innerJoin: vi.fn(), limit: vi.fn() };
+  chain.from.mockReturnValue(chain); chain.where.mockReturnValue(chain); chain.leftJoin.mockReturnValue(chain); chain.innerJoin.mockReturnValue(chain);
   for (const rows of results) chain.limit.mockResolvedValueOnce(rows);
   const insert = { values: vi.fn(), onConflictDoUpdate: vi.fn().mockResolvedValue(undefined) };
   insert.values.mockReturnValue(insert);
@@ -16,8 +21,12 @@ function transaction(...results: unknown[][]): DbTransaction {
 }
 const ref = { ruleId: 7, versionId: 9, parameterMapping: {} };
 const flow = (): WorkflowFlowData => ({ nodes: [], edges: [], settings: { allowWithdraw: true, allowResubmit: true, notifyInitiator: true, numbering: ref } });
-beforeEach(() => { vi.clearAllMocks(); mocks.resolve.mockResolvedValue({ rule: { id: 7 }, version: { id: 9, config: { template: 'WF-{SEQ}' } } }); mocks.allocate.mockResolvedValue('WF-0001'); });
+beforeEach(() => { vi.clearAllMocks(); mocks.resolve.mockResolvedValue({ rule: { id: 7 }, version: { id: 9, config: { template: 'WF-{SEQ}' } } }); mocks.reserve.mockResolvedValue(1n); });
 
+const config = { template: 'WF-{SEQ}', start: '1', step: '1', width: 4, resetPeriod: 'never', timezone: 'UTC', scope: 'owner' };
+function mockPreparation(...results: unknown[][]) {
+  mocks.select.mockImplementation(transaction(...results).select);
+}
 describe('workflow numbering integration', () => {
   it('pins a default rule and preserves an explicitly selected historical version on subsequent publish', async () => {
     const tx = transaction();
@@ -33,15 +42,20 @@ describe('workflow numbering integration', () => {
     await expect(pinWorkflowNumbering(transaction(), { id: 3, tenantId: null, formId: null, flowData: flow() })).rejects.toThrow('必须映射');
   });
   it('uses the real initiating user, a stable instance key and the published version, attaching in the same transaction', async () => {
-    const tx = transaction([{ username: 'scheduled-user', nickname: '定时发起人', departmentId: 12, departmentCode: 'FIN', departmentName: '财务' }], [{ code: 'T2' }]);
-    expect(await allocateWorkflowInstanceNumber(tx, { instanceId: 82, definitionId: 3, tenantId: 2, initiatorId: 91, flowData: flow(), formData: {}, formSnapshot: null })).toBe('WF-0001');
-    expect(mocks.allocate).toHaveBeenCalledWith(tx, expect.objectContaining({ allocationKey: 'instance:82', ownerKey: '3', ruleVersionId: 9, tenantId: 2,
-      context: expect.objectContaining({ username: 'scheduled-user', departmentCode: 'FIN', tenantCode: 'T2' }) }));
-    expect(mocks.attach).toHaveBeenCalledWith(tx, { scene: 'workflow.instance', tenantId: 2, ownerKey: '3', number: 'WF-0001', businessKey: '82' });
+    mockPreparation([{ username: 'scheduled-user', nickname: '定时发起人', departmentId: 12, departmentCode: 'FIN', departmentName: '财务' }],
+      [{ code: 'T2' }], [{ config: { ...config, template: '{username}-{departmentCode}-{tenantCode}-{SEQ}' } }]);
+    const prepared = await prepareWorkflowInstanceNumber({ definitionId: 3, tenantId: 2, initiatorId: 91, flowData: flow(), formData: {}, formSnapshot: null });
+    expect(prepared.number).toBe('scheduled-user-FIN-T2-0001');
+    expect(mocks.reserve).toHaveBeenCalledWith(expect.objectContaining({ ruleId: 7, scopeKey: 'tenant:2/owner:3' }));
+    expect(mocks.record).not.toHaveBeenCalled();
+    const tx = transaction();
+    await recordWorkflowInstanceNumber(tx, 82, prepared);
+    expect(mocks.rule).toHaveBeenCalledWith(tx, prepared, 7);
+    expect(mocks.record).toHaveBeenCalledWith(tx, expect.objectContaining({ allocationKey: 'instance:82', businessKey: '82', versionId: 9 }));
   });
   it('never follows a mutable current rule for an unpinned running definition', async () => {
-    await expect(allocateWorkflowInstanceNumber(transaction(), { instanceId: 1, definitionId: 3, tenantId: null, initiatorId: 1, flowData: { nodes: [], edges: [] }, formData: {}, formSnapshot: null })).rejects.toThrow('重新发布');
-    expect(mocks.allocate).not.toHaveBeenCalled();
+    await expect(prepareWorkflowInstanceNumber({ definitionId: 3, tenantId: null, initiatorId: 1, flowData: { nodes: [], edges: [] }, formData: {}, formSnapshot: null })).rejects.toThrow('重新发布');
+    expect(mocks.reserve).not.toHaveBeenCalled();
   });
   it.each(['custom', 'external'] as const)('validates %s numbering sources against declared business variables', async formType => {
     mocks.resolve.mockResolvedValue({ rule: { id: 7 }, version: { id: 9, config: { template: '{categoryCode}-{SEQ}' } } });
@@ -62,9 +76,10 @@ describe('workflow numbering integration', () => {
     await expect(pinWorkflowNumbering(transaction([]), input)).rejects.toThrow('不存在');
   });
   it('fails before allocation if the real initiating user cannot be resolved', async () => {
-    await expect(allocateWorkflowInstanceNumber(transaction([]), { instanceId: 1, definitionId: 3, tenantId: 2,
+    mockPreparation([]);
+    await expect(prepareWorkflowInstanceNumber({ definitionId: 3, tenantId: 2,
       initiatorId: 99, flowData: flow(), formData: {}, formSnapshot: null })).rejects.toThrow('发起人不存在');
-    expect(mocks.allocate).not.toHaveBeenCalled();
+    expect(mocks.reserve).not.toHaveBeenCalled();
   });
   it('locks the stable workflow owner before reading the fixed rule without writing a second owner reference', async () => {
     let unlock!: () => void;
@@ -124,13 +139,12 @@ describe('workflow numbering integration', () => {
         { key: 'regionCode', label: '地区已改名', type: 'text' as const }, { key: 'category', label: '类别已改名', type: 'select' as const },
       ], settings: null, customForm: null } };
     const initiator = { username: 'actual-user', nickname: '真实发起人', departmentId: 12, departmentCode: 'FIN', departmentName: '财务' };
-    await allocateWorkflowInstanceNumber(transaction([initiator]), input);
-    expect(mocks.allocate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      context: expect.objectContaining({ 'FORM.地区': 'CN', 'FORM.类别': 'A', departmentCode: 'FIN', username: 'actual-user' }),
-    }));
-    mocks.allocate.mockClear();
-    await expect(allocateWorkflowInstanceNumber(transaction([initiator]), { ...input, formSnapshot: { ...input.formSnapshot, fields: [] } })).rejects.toThrow('不存在');
-    expect(mocks.allocate).not.toHaveBeenCalled();
+    mockPreparation([initiator], [{ config: { ...config, template: '{FORM.地区}-{FORM.类别}-{departmentCode}-{username}-{SEQ}' } }]);
+    expect((await prepareWorkflowInstanceNumber(input)).number).toBe('CN-A-FIN-actual-user-0001');
+    mocks.reserve.mockClear();
+    mockPreparation([initiator]);
+    await expect(prepareWorkflowInstanceNumber({ ...input, formSnapshot: { ...input.formSnapshot, fields: [] } })).rejects.toThrow('不存在');
+    expect(mocks.reserve).not.toHaveBeenCalled();
   });
   it('clearing a specific rule chooses the business default on republish while issued instances retain their fixed reference', async () => {
     const original = flow();
@@ -146,8 +160,9 @@ describe('workflow numbering integration', () => {
     expect(tx.insert).not.toHaveBeenCalled();
     expect(original.settings!.numbering).toEqual(ref);
     const initiator = { username: 'actual', nickname: '原发起人', departmentId: null, departmentCode: null, departmentName: null };
-    await allocateWorkflowInstanceNumber(transaction([initiator]), { instanceId: 22, definitionId: 3, tenantId: null,
+    mockPreparation([initiator], [{ config }]);
+    const prepared = await prepareWorkflowInstanceNumber({ definitionId: 3, tenantId: null,
       initiatorId: 1, flowData: original, formData: {}, formSnapshot: null });
-    expect(mocks.allocate).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ ruleId: 7, ruleVersionId: 9 }));
+    expect(prepared).toMatchObject({ ruleId: 7, versionId: 9 });
   });
 });

@@ -3,7 +3,7 @@ import { asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { getNumberingScene, renderBusinessNumber, resolveNumberingPeriodKey, validateNumberingConfig } from '@zenith/shared/platform';
 import type { NumberingConfig } from '@zenith/shared/platform';
-import type { DbTransaction } from '../../db/types';
+import type { DbExecutor, DbTransaction } from '../../db/types';
 import { numberingAllocations, numberingBindings, numberingCounters, numberingRules, numberingVersions } from '../../db/schema';
 import { requireRow } from '../../lib/db-assert';
 import { getPgConstraintName } from '../../lib/db-errors';
@@ -49,20 +49,26 @@ export async function resolveNumberingVersion(tx: DbTransaction, request: Number
     if (!version || (ruleId !== undefined && version.ruleId !== ruleId)) throw new HTTPException(400, { message: '编号规则与版本不匹配' });
     ruleId = version.ruleId;
   }
-  // Shared lock protects rule status and the published sequence policy until allocation commits.
-  const [rule] = await tx.select().from(numberingRules).where(buildWhere(
-    eq(numberingRules.id, ruleId!), eq(numberingRules.scene, request.scene),
-    inheritedTenantCondition(numberingRules.tenantId, request.tenantId),
-  )).for('share').limit(1);
-  if (!rule || rule.status !== 'enabled' || (!scene.tenantCustomizable && rule.tenantId !== null)) {
-    throw new HTTPException(409, { message: '编号规则不存在、已停用或不属于当前业务作用域' });
-  }
+  const rule = await requireEnabledNumberingRule(tx, request, ruleId!);
   const [version] = await tx.select().from(numberingVersions).where(buildWhere(
     eq(numberingVersions.ruleId, rule.id),
     versionId === undefined ? eq(numberingVersions.version, rule.currentVersion) : eq(numberingVersions.id, versionId),
   )).orderBy(desc(numberingVersions.version)).limit(1);
   if (!version) throw new HTTPException(409, { message: '编号规则尚未发布' });
   return { rule, version, binding };
+}
+
+/** Shared row lock protects revocation until the allocation commits. */
+export async function requireEnabledNumberingRule(executor: DbExecutor, request: NumberingRequest, ruleId: number) {
+  const scene = sceneFor(request.scene);
+  const [rule] = await executor.select().from(numberingRules).where(buildWhere(
+    eq(numberingRules.id, ruleId), eq(numberingRules.scene, request.scene),
+    inheritedTenantCondition(numberingRules.tenantId, request.tenantId),
+  )).for('share').limit(1);
+  if (!rule || rule.status !== 'enabled' || (!scene.tenantCustomizable && rule.tenantId !== null)) {
+    throw new HTTPException(409, { message: '编号规则不存在、已停用或不属于当前业务作用域' });
+  }
+  return rule;
 }
 
 export async function getNumberingReference(tx: DbTransaction, request: NumberingRequest) {
@@ -75,11 +81,11 @@ export function numberingSequencePolicy(config: NumberingConfig): string {
   return JSON.stringify([config.start, config.step, config.resetPeriod, config.timezone, config.scope]);
 }
 
-function normalizedContext(request: NumberingRequest, context: Record<string, string | number>) {
+export function normalizedNumberingContext(request: NumberingRequest, context: Record<string, string | number>) {
   return { ...context, tenantId: String(request.tenantId ?? 0), ownerKey: request.ownerKey ?? '*' };
 }
 
-function scopeFor(config: NumberingConfig, request: NumberingRequest, context: Record<string, string | number>): string {
+export function numberingScopeKey(config: NumberingConfig, request: NumberingRequest, context: Record<string, string | number>): string {
   const tenant = `tenant:${request.tenantId ?? 0}`;
   switch (config.scope) {
     case 'global': return 'global';
@@ -112,8 +118,8 @@ export async function allocateBusinessNumber(tx: DbTransaction, input: AllocateB
   if (!input.allocationKey || input.allocationKey.length > 200 || ownerKey.length > 128) {
     throw new HTTPException(400, { message: '编号分配需要有效且稳定的业务操作标识' });
   }
-  const context = normalizedContext(input, input.context ?? {});
-  const contextHash = createHash('sha256').update(JSON.stringify(Object.entries(context).sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
+  const context = normalizedNumberingContext(input, input.context ?? {});
+  const contextHash = numberingContextHash(context);
   const operationKey = JSON.stringify(['numbering', input.scene, input.tenantId, ownerKey, input.allocationKey]);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${operationKey}, 0))`);
   const [existing] = await tx.select({ number: numberingAllocations.number, contextHash: numberingAllocations.contextHash })
@@ -129,27 +135,53 @@ export async function allocateBusinessNumber(tx: DbTransaction, input: AllocateB
   const errors = validateNumberingConfig(version.config, input.scene);
   if (errors.length) throw new HTTPException(409, { message: errors[0] });
   const now = input.at ?? new Date();
-  const scopeKey = scopeFor(version.config, input, context);
+  const scopeKey = numberingScopeKey(version.config, input, context);
   const periodKey = resolveNumberingPeriodKey(version.config, now);
   const step = BigInt(version.config.step);
-  const [counter] = await tx.insert(numberingCounters).values({
-    ruleId: rule.id, scopeKey, periodKey, value: BigInt(version.config.start),
+  const sequence = await incrementNumberingCounter(tx, { ruleId: rule.id, scopeKey, periodKey, start: BigInt(version.config.start), step }, 1n);
+  let number: string;
+  try { number = renderBusinessNumber(version.config, { sequence, at: now, context }, input.scene); }
+  catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '无法生成业务编号' }); }
+  await insertNumberingAllocation(tx, { ...input, ruleId: rule.id, versionId: version.id, number, contextHash });
+  return number;
+}
+
+export function numberingContextHash(context: Record<string, string | number>): string {
+  return createHash('sha256').update(JSON.stringify(Object.entries(context).sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
+}
+
+export type NumberingCounterKey = { ruleId: number; scopeKey: string; periodKey: string; start: bigint; step: bigint };
+
+/** Returns the high watermark of a block. Call with the application executor to reserve outside the business transaction. */
+export async function incrementNumberingCounter(executor: DbExecutor, key: NumberingCounterKey, size: bigint): Promise<bigint> {
+  const increment = size * key.step;
+  const firstHigh = key.start + increment - key.step;
+  const max = 9223372036854775807n;
+  if (firstHigh > max) throw new HTTPException(409, { message: '编号流水已达到上限，请配置新的编号序列' });
+  const [counter] = await executor.insert(numberingCounters).values({
+    ruleId: key.ruleId, scopeKey: key.scopeKey, periodKey: key.periodKey, value: firstHigh,
   }).onConflictDoUpdate({
     target: [numberingCounters.ruleId, numberingCounters.scopeKey, numberingCounters.periodKey],
-    set: { value: sql`${numberingCounters.value} + ${step.toString()}::bigint` },
-    setWhere: sql`${numberingCounters.value} <= 9223372036854775807::bigint - ${step.toString()}::bigint`,
+    set: { value: sql`(${numberingCounters.value} + ${increment.toString()}::numeric)::bigint` },
+    setWhere: sql`${numberingCounters.value} <= ${(max - increment).toString()}::numeric`,
   }).returning({ value: numberingCounters.value });
   if (!counter) throw new HTTPException(409, { message: '编号流水已达到上限，请配置新的编号序列' });
-  let number: string;
-  try { number = renderBusinessNumber(version.config, { sequence: counter.value, at: now, context }, input.scene); }
-  catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '无法生成业务编号' }); }
+  return counter.value;
+}
+
+export async function insertNumberingAllocation(tx: DbTransaction, input: NumberingRequest & {
+  allocationKey: string; businessKey?: string; ruleId: number; versionId: number; number: string; contextHash: string;
+}): Promise<void> {
+  const scene = sceneFor(input.scene);
+  const ownerKey = input.ownerKey ?? '*';
   const uniqueScope = scene.uniqueScope === 'global' ? 'global'
     : scene.uniqueScope === 'tenant' ? `tenant:${input.tenantId ?? 0}`
       : `tenant:${input.tenantId ?? 0}/owner:${ownerKey}`;
   try {
     await tx.insert(numberingAllocations).values({
       scene: input.scene, tenantId: input.tenantId, ownerKey, allocationKey: input.allocationKey,
-      ruleId: rule.id, versionId: version.id, number, uniqueNamespace: scene.uniqueNamespace, uniqueScope, contextHash,
+      businessKey: input.businessKey, ruleId: input.ruleId, versionId: input.versionId, number: input.number,
+      uniqueNamespace: scene.uniqueNamespace, uniqueScope, contextHash: input.contextHash,
     });
   } catch (error) {
     if (getPgConstraintName(error) === 'numbering_allocations_number_unique') {
@@ -157,7 +189,6 @@ export async function allocateBusinessNumber(tx: DbTransaction, input: AllocateB
     }
     throw error;
   }
-  return number;
 }
 
 /** Attach only after the business row exists, in the same transaction as its allocation. */

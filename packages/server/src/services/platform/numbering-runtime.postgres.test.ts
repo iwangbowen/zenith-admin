@@ -6,7 +6,7 @@ import { createPgClient } from '../../db/client';
 import { closeDb } from '../../db';
 import * as schema from '../../db/schema';
 import { runWithCurrentUser } from '../../lib/context';
-import { allocateBusinessNumber, attachBusinessNumber } from './numbering-runtime';
+import { allocateBusinessNumber, attachBusinessNumber, incrementNumberingCounter } from './numbering-runtime';
 import { listNumberingDefaults, listNumberingRuleUsages, resetNumberingDefault, updateNumberingDefault } from './numbering.service';
 
 // Opt-in only: this suite requires a disposable database created by the QA runner.
@@ -69,6 +69,14 @@ integration('business numbering on PostgreSQL', () => {
     expect(new Set(values).size).toBe(1);
     expect(await database.$count(schema.numberingAllocations, eq(schema.numberingAllocations.ruleId, rule.id))).toBe(1);
     await expect(database.transaction(tx => allocateBusinessNumber(tx, { ...request, context: { categoryCode: 'changed' } }))).rejects.toThrow('业务参数发生变化');
+  });
+
+  it('reserves non-overlapping blocks with the configured step and independent period watermarks', async () => {
+    const { rule } = await fixture();
+    const key = { ruleId: rule.id, scopeKey: 'tenant:1/owner:8', periodKey: '20261011', start: 0n, step: 3n };
+    const blocks = await Promise.all(Array.from({ length: 8 }, () => incrementNumberingCounter(database, key, 64n)));
+    expect(blocks.sort((a, b) => Number(a - b))).toEqual(Array.from({ length: 8 }, (_, index) => (64n * BigInt(index + 1) - 1n) * 3n));
+    await expect(incrementNumberingCounter(database, { ...key, periodKey: '20261012' }, 64n)).resolves.toBe(189n);
   });
 
   it('rolls back counters and receipts with the business transaction', async () => {

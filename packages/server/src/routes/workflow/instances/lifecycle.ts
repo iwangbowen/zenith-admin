@@ -17,11 +17,12 @@ export const draftEditorRoute = defineContractRoute(workflowInstanceContract.dra
 });
 export const deleteOwnDraftRoute = defineContractRoute(workflowInstanceContract.removeDraft, { handler: async c => { await deleteOwnDraft(c.req.valid('param').id); return c.json(okBody(null, '草稿已删除'), 200); } });
 
+const guardUnkeyedLaunch = idempotencyGuard({ ttlSeconds: 10 });
 export const createInstanceRoute = defineContractRoute(workflowInstanceContract.create, {
-  middleware: [idempotencyGuard({ ttlSeconds: 10 })],
+  middleware: [(c, next) => c.req.header('x-idempotency-key') !== undefined ? next() : guardUnkeyedLaunch(c, next)],
   handler: async (c) => {
     const body = c.req.valid('json');
-    const r = await createInstance(body);
+    const r = await createInstance({ ...body, idempotencyKey: c.req.valid('header')['x-idempotency-key'] });
     setAuditAfterData(c, redactWorkflowSignatureImages(r));
     return c.json(okBody(r, body.asDraft ? '草稿已保存' : '申请已提交'), 200);
   },
