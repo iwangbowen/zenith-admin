@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { createStableJsonSerializer, stableStringify, type SubjectRef } from '@zenith/shared/core';
 import type { DbTransaction } from '../../db/types';
+import { transactionStatement } from '../../db/transaction-statement';
 import { eventOutbox, eventConsumerDeliveries } from '../../db/schema/event-outbox';
 import { exactTenantCondition } from '../tenant';
 import { currentCorrelationId, currentParentRef } from '../context';
@@ -27,6 +28,7 @@ function prepared(input: PublishEventInput, stringify = stableStringify) {
 }
 
 const streamKey = ({ tenantId, domain, orderingKey }: PublishEventInput) => `${tenantId ?? 'platform'}:${domain}:${orderingKey}`;
+const lockStream = transactionStatement`select pg_advisory_xact_lock(hashtextextended(${'key'}, 0))`;
 
 function deliveries(input: PublishEventInput, id: number) {
   return matchingEventConsumers(input).map((consumer) => ({
@@ -35,30 +37,8 @@ function deliveries(input: PublishEventInput, id: number) {
   }));
 }
 
-/** A freshly generated fact has the same UUID for eventId and businessKey. Stable replays use publishEventInTx. */
-export async function publishNewStreamEventsInTx(tx: DbTransaction, input: readonly PublishEventInput[]) {
-  if (!input.length) return;
-  const first = input[0];
-  if (input.some((event) => event.tenantId !== first.tenantId || event.domain !== first.domain
-    || event.orderingKey !== first.orderingKey || !event.eventId || event.businessKey !== event.eventId)) {
-    throw new Error('Workflow batch requires new identities in one event stream');
-  }
-  const stringify = createStableJsonSerializer();
-  const rows = input.map((event) => prepared(event, stringify));
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(first)}, 0))`);
-  for (let offset = 0; offset < rows.length; offset += 256) {
-    const payload = JSON.stringify(rows.slice(offset, offset + 256).map((row, ordinal) => ({
-      ordinal, event_id: row.eventId, domain: row.domain, event_type: row.eventType, tenant_id: row.tenantId,
-      business_key: row.businessKey, ordering_key: row.orderingKey, subject_refs: row.subjectRefs,
-      scope: row.scope, payload: row.payload, payload_hash: row.payloadHash, occurred_at: row.occurredAt,
-      correlation_id: row.correlationId, parent_ref: row.parentRef, trace_parent: row.traceParent, trace_state: row.traceState,
-      consumers: matchingEventConsumers(row).map(consumer => ({
-        key: consumer.key, prereqs: consumer.after ?? [], lane: consumer.lane ?? 'business',
-      })),
-    })));
-    // Assign identity values in stream order and join receipts by the UUID supplied by the producer.
-    await tx.execute(sql`with source as (
-      select * from jsonb_to_recordset(${payload}::jsonb) as r(
+const insertStreamBatch = transactionStatement`with source as (
+      select * from jsonb_to_recordset(${'payload'}::jsonb) as r(
         ordinal integer, event_id uuid, domain text, event_type text, tenant_id integer,
         business_key text, ordering_key text, subject_refs jsonb, scope jsonb, payload jsonb, payload_hash text,
         occurred_at timestamptz, correlation_id text, parent_ref text, trace_parent text, trace_state text, consumers jsonb
@@ -74,7 +54,31 @@ export async function publishNewStreamEventsInTx(tx: DbTransaction, input: reado
     insert into event_consumer_deliveries(event_id,consumer_key,ordering_key,"after",lane,run_at)
     select facts.id,target.key,facts.ordering_key,target.prereqs,target.lane,clock_timestamp()
       from facts join source on source.event_id=facts.event_id
-      cross join lateral jsonb_to_recordset(source.consumers) as target(key text, prereqs jsonb, lane text)`);
+      cross join lateral jsonb_to_recordset(source.consumers) as target(key text, prereqs jsonb, lane text)`;
+
+/** A freshly generated fact has the same UUID for eventId and businessKey. Stable replays use publishEventInTx. */
+export async function publishNewStreamEventsInTx(tx: DbTransaction, input: readonly PublishEventInput[]) {
+  if (!input.length) return;
+  const first = input[0];
+  if (input.some((event) => event.tenantId !== first.tenantId || event.domain !== first.domain
+    || event.orderingKey !== first.orderingKey || !event.eventId || event.businessKey !== event.eventId)) {
+    throw new Error('Workflow batch requires new identities in one event stream');
+  }
+  const stringify = createStableJsonSerializer();
+  const rows = input.map((event) => prepared(event, stringify));
+  await lockStream(tx, { key: streamKey(first) });
+  for (let offset = 0; offset < rows.length; offset += 256) {
+    const payload = JSON.stringify(rows.slice(offset, offset + 256).map((row, ordinal) => ({
+      ordinal, event_id: row.eventId, domain: row.domain, event_type: row.eventType, tenant_id: row.tenantId,
+      business_key: row.businessKey, ordering_key: row.orderingKey, subject_refs: row.subjectRefs,
+      scope: row.scope, payload: row.payload, payload_hash: row.payloadHash, occurred_at: row.occurredAt,
+      correlation_id: row.correlationId, parent_ref: row.parentRef, trace_parent: row.traceParent, trace_state: row.traceState,
+      consumers: matchingEventConsumers(row).map(consumer => ({
+        key: consumer.key, prereqs: consumer.after ?? [], lane: consumer.lane ?? 'business',
+      })),
+    })));
+    // Assign identity values in stream order and join receipts by the UUID supplied by the producer.
+    await insertStreamBatch(tx, { payload });
   }
   rememberEventPickup(tx);
 }
@@ -86,7 +90,7 @@ export async function publishEventInTx(tx: DbTransaction, input: PublishEventInp
     // Identity values are allocated before commit, so they cannot establish ordering on their own.
     // Serialize publishers for the same business stream before allocating the event id; the xact lock
     // is released only after commit/rollback, making id order match commit order for that stream.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(input)}, 0))`);
+    await lockStream(tx, { key: streamKey(input) });
     const [inserted] = await tx.insert(eventOutbox).values(row).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(eventOutbox).where(and(

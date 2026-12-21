@@ -8,6 +8,7 @@ import type { DbTransaction } from './types';
 import * as schema from './schema';
 import { instrumentPostgresClient } from './query-metrics';
 import { createPgClient } from './client';
+import { bindTransactionDriver, runWithTransactionDriver } from './transaction-statement';
 
 /**
  * 逐条查询日志器（query + params），由 `LOG_SQL` 独立控制，不再跟随 LOG_LEVEL 自动开启：
@@ -24,7 +25,7 @@ const client = instrumentPostgresClient(createPgClient(config.databaseUrl, {
   idle_timeout: config.database.idleTimeoutSeconds,
   connect_timeout: config.database.connectTimeoutSeconds,
   ssl: config.database.ssl,
-}));
+}), config.log.sql ? undefined : runWithTransactionDriver);
 
 const rawDb = drizzle(client, {
   schema,
@@ -101,7 +102,11 @@ function wrapExecutor<T extends object>(executor: T): T {
       }
       if (prop === 'transaction' && typeof value === 'function') {
         return (cb: (tx: object) => unknown, ...rest: unknown[]) =>
-          value.call(target, (tx: object) => cb(wrapExecutor(tx)), ...rest);
+          value.call(target, (tx: object) => {
+            const wrapped = wrapExecutor(tx);
+            bindTransactionDriver(wrapped);
+            return cb(wrapped);
+          }, ...rest);
       }
       return typeof value === 'function' ? value.bind(target) : value;
     },

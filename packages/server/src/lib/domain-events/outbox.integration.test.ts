@@ -70,7 +70,14 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     const readBatch = () => database.db.select().from(tables.eventOutbox)
       .where(eq(tables.eventOutbox.orderingKey, batch[0].orderingKey)).orderBy(tables.eventOutbox.id);
     await expect(database.db.transaction(async (tx) => {
-      await publishBatch(tx, batch);
+      await tx.transaction(async (nested) => {
+        await publishBatch(nested, batch);
+        const [result] = await nested.execute<{ prepared: boolean }>(sql`
+          select exists (select 1 from pg_prepared_statements
+            where statement like ${'%insert into event_outbox%'}) as prepared
+        `);
+        expect(result.prepared).toBe(true);
+      });
       throw new Error('reject batch');
     })).rejects.toThrow('reject batch');
     expect(await readBatch()).toEqual([]);

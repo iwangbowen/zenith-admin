@@ -1,4 +1,5 @@
 import type { DbTransaction } from '../../../db/types';
+import { transactionStatement } from '../../../db/transaction-statement';
 import { currentUserOrNull } from '../../../lib/context';
 import { domainEventSubjects, domainEvents, entityWatchEvents } from '../../../db/schema';
 import { normalizeAuditSubjects, type AuditSubjectRef } from '../../../lib/audit-subject';
@@ -50,6 +51,26 @@ function subjectValues(eventId: number, tenantId: number | null, subjects: reado
   return subjects.map((subject) => ({ eventId, tenantId, entityType: subject.type, entityKey: subject.key, role: subject.role }));
 }
 
+const insertTimelineBatch = transactionStatement`with source as (
+    select * from jsonb_to_recordset(${'payload'}::jsonb) as r(
+      ordinal integer, tenant_id integer, event_type text, payload jsonb, actor_type text, actor_key text,
+      source_type text, source_key text, correlation_id text, parent_ref text, dedupe_key text, subjects jsonb, watchable boolean
+    )
+  ), facts as (
+    insert into domain_events (tenant_id,event_type,payload,actor_type,actor_key,source_type,source_key,correlation_id,parent_ref,dedupe_key,occurred_at)
+    select tenant_id,event_type,payload,actor_type,actor_key,source_type,source_key,correlation_id,parent_ref,dedupe_key,clock_timestamp()
+      from source order by ordinal
+    returning id,tenant_id,dedupe_key
+  ), attached as (
+    insert into domain_event_subjects(event_id,tenant_id,entity_type,entity_key,role)
+    select facts.id,facts.tenant_id,subject.type,subject.key,subject.role::entity_subject_role
+      from facts join source on source.dedupe_key=facts.dedupe_key and source.tenant_id is not distinct from facts.tenant_id
+      cross join lateral jsonb_to_recordset(source.subjects) as subject(type text,key text,role text)
+  )
+  insert into entity_watch_events(event_id)
+    select facts.id from facts join source on source.dedupe_key=facts.dedupe_key and source.tenant_id is not distinct from facts.tenant_id
+    where source.watchable`;
+
 /** The workflows that generate these dedupe keys commit their new instance and events together. */
 export async function recordNewDomainEvents(tx: DbTransaction, input: readonly RecordDomainEventInput[]): Promise<void> {
   for (let offset = 0; offset < input.length; offset += 256) {
@@ -67,25 +88,7 @@ async function insertDomainEventBatch(tx: DbTransaction, input: readonly RecordD
     correlation_id: values.correlationId, parent_ref: values.parentRef, dedupe_key: values.dedupeKey,
     subjects, watchable: isWatchableDomainEvent(values.eventType),
   })));
-  await tx.execute(sql`with source as (
-    select * from jsonb_to_recordset(${payload}::jsonb) as r(
-      ordinal integer, tenant_id integer, event_type text, payload jsonb, actor_type text, actor_key text,
-      source_type text, source_key text, correlation_id text, parent_ref text, dedupe_key text, subjects jsonb, watchable boolean
-    )
-  ), facts as (
-    insert into domain_events (tenant_id,event_type,payload,actor_type,actor_key,source_type,source_key,correlation_id,parent_ref,dedupe_key,occurred_at)
-    select tenant_id,event_type,payload,actor_type,actor_key,source_type,source_key,correlation_id,parent_ref,dedupe_key,clock_timestamp()
-      from source order by ordinal
-    returning id,tenant_id,dedupe_key
-  ), attached as (
-    insert into domain_event_subjects(event_id,tenant_id,entity_type,entity_key,role)
-    select facts.id,facts.tenant_id,subject.type,subject.key,subject.role::entity_subject_role
-      from facts join source on source.dedupe_key=facts.dedupe_key and source.tenant_id is not distinct from facts.tenant_id
-      cross join lateral jsonb_to_recordset(source.subjects) as subject(type text,key text,role text)
-  )
-  insert into entity_watch_events(event_id)
-    select facts.id from facts join source on source.dedupe_key=facts.dedupe_key and source.tenant_id is not distinct from facts.tenant_id
-    where source.watchable`);
+  await insertTimelineBatch(tx, { payload });
 }
 
 /** Domain event and subjects must commit with the caller's business write. */

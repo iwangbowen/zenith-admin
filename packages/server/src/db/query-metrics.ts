@@ -61,13 +61,20 @@ function observeQuery(value: unknown, text?: unknown, params?: unknown): unknown
 }
 
 /** Wrap the public client API, including transaction clients, without patching driver internals. */
-export function instrumentPostgresClient<T extends object>(client: T): T {
+export function instrumentPostgresClient<T extends object>(client: T, withTransaction?: (client: object, run: () => unknown) => unknown): T {
   return new Proxy(client, {
     apply(target, thisArg, args) { return observeQuery(Reflect.apply(target as unknown as (...args: unknown[]) => unknown, thisArg, args)); },
     get(target, property, receiver) {
       const value: unknown = Reflect.get(target, property, receiver);
       if (typeof value !== 'function') return value;
-      if (property === 'begin' || property === 'savepoint') return (...args: unknown[]) => Reflect.apply(value, target, args.map(arg => typeof arg === 'function' ? (scoped: object) => arg(instrumentPostgresClient(scoped)) : arg));
+      if (property === 'begin' || property === 'savepoint') return (...args: unknown[]) => Reflect.apply(value, target, args.map(arg => {
+        if (typeof arg !== 'function') return arg;
+        return (scoped: object) => {
+          const instrumented = instrumentPostgresClient(scoped, withTransaction);
+          const run = () => arg(instrumented);
+          return withTransaction ? withTransaction(instrumented, run) : run();
+        };
+      }));
       if (property === 'unsafe') return (...args: unknown[]) => observeQuery(Reflect.apply(value, target, args), args[0], args[1]);
       return value.bind(target);
     },
