@@ -778,6 +778,7 @@ export const workflowJobs = pgTable('workflow_jobs', {
 }, (t) => [index('workflow_jobs_task_idx').on(t.taskId), index('workflow_jobs_tenant_idx').on(t.tenantId), 
   index('workflow_jobs_due_idx').on(t.status, t.runAt),
   index('workflow_jobs_claim_idx').on(t.priority, t.runAt, t.id).where(sql`${t.status} = 'pending'`),
+  index('workflow_jobs_delay_due_idx').on(t.runAt, t.priority, t.id).where(sql`${t.status} = 'pending' and ${t.jobType} = 'delay_wake'`),
   index('workflow_jobs_lease_idx').on(t.status, t.leaseUntil),
   index('workflow_jobs_deadline_idx').on(t.status, t.executionDeadline),
   index('workflow_jobs_type_status_idx').on(t.jobType, t.status),

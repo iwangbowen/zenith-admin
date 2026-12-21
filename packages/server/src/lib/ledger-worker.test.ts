@@ -43,4 +43,22 @@ describe('scheduler ledger worker', () => {
     slow.resolve(); await stopping; expect(stopped).toBe(true);
     expect(claim).toHaveBeenCalledTimes(1);
   });
+  it('arms the earliest known due time and rechecks when notified of an earlier job', async () => {
+    vi.useFakeTimers();
+    const initial = Date.now();
+    let due = initial + 300;
+    const claim = vi.fn(async () => Date.now() < due ? [] : [1]);
+    const execute = vi.fn(async () => { due = Infinity; });
+    const worker = createLedgerWorker({ concurrency: 1, claim, execute, onError: vi.fn(),
+      nextDueDelayMs: async () => Number.isFinite(due) ? due - Date.now() : null });
+    worker.start(); await flush();
+    await vi.advanceTimersByTimeAsync(50);
+    due = initial + 150;
+    worker.wake(); await flush();
+    await vi.advanceTimersByTimeAsync(99);
+    expect(execute).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(execute).toHaveBeenCalledExactlyOnceWith(1);
+    await worker.stop();
+  });
 });

@@ -18,7 +18,7 @@ import { retryJob, skipJob } from '../../lib/workflow-jobs/engine';
 import { expiredWorkflowJobCondition } from '../../lib/workflow-jobs/engine';
 import { buildListResult } from '../../lib/list-query';
 import { requireRow } from '../../lib/db-assert';
-import { WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE } from '../../lib/workflow-jobs/types';
+import { WORKFLOW_JOB_QUEUES } from '../../lib/workflow-jobs/types';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 
 export const WORKFLOW_JOB_STUCK_GRACE_MS = 60_000;
@@ -651,7 +651,7 @@ export function workflowLedgerSlots(metadata: unknown): { capacity: number; acti
   if (!metadata || typeof metadata !== 'object' || !('ledgerWorkers' in metadata) || !Array.isArray(metadata.ledgerWorkers)) return { capacity: 0, active: 0 };
   return metadata.ledgerWorkers.reduce((slots: { capacity: number; active: number }, worker: unknown) => {
     if (!worker || typeof worker !== 'object' || !('name' in worker) || !('concurrency' in worker) || !('active' in worker)
-      || ![WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE].includes(String(worker.name))
+      || !WORKFLOW_JOB_QUEUES.includes(String(worker.name))
       || typeof worker.concurrency !== 'number' || !Number.isInteger(worker.concurrency) || worker.concurrency <= 0
       || typeof worker.active !== 'number' || !Number.isInteger(worker.active) || worker.active < 0) return slots;
     return { capacity: slots.capacity + worker.concurrency, active: slots.active + Math.min(worker.active, worker.concurrency) };

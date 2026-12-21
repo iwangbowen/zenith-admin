@@ -1,0 +1,1 @@
+CREATE INDEX "workflow_jobs_delay_due_idx" ON "workflow_jobs" USING btree ("run_at","priority","id") WHERE "workflow_jobs"."status" = 'pending' and "workflow_jobs"."job_type" = 'delay_wake';

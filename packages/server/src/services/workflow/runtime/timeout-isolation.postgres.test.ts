@@ -126,6 +126,35 @@ describe.runIf(Boolean(connection))('workflow timeout isolation on PostgreSQL', 
     return (await database.db.select().from(tables.workflowTasks).where(eq(tables.workflowTasks.id, taskId)))[0];
   }
 
+  it('claims due delay batches once across workers and records each attempt with its lease', async () => {
+    const due = new Date('2020-01-01T00:00:00Z');
+    const [other, future] = await database.db.insert(tables.workflowJobs).values([
+      { jobType: 'subprocess_join', runAt: due },
+      { jobType: 'delay_wake', runAt: new Date('2099-01-01T00:00:00Z') },
+    ]).returning();
+    const inserted = await database.db.insert(tables.workflowJobs).values(
+      Array.from({ length: 13 }, () => ({ jobType: 'delay_wake' as const, runAt: due })),
+    ).returning();
+    const ids = [other.id, future.id, ...inserted.map((job) => job.id)];
+    try {
+      const batches = await Promise.all([jobs.claimDueDelayJobs(8), jobs.claimDueDelayJobs(8)]);
+      expect(batches.every((batch) => batch.length <= 8)).toBe(true);
+      const claims = batches.flat();
+      expect(claims.map((claim) => claim.job.id).sort()).toEqual(inserted.map((row) => row.id).sort());
+      expect(new Set(claims.map((claim) => claim.job.leaseToken)).size).toBe(13);
+      const attempts = await database.db.select().from(tables.workflowJobExecutions).where(inArray(tables.workflowJobExecutions.jobId, ids));
+      expect(attempts).toHaveLength(13);
+      for (const claim of claims) {
+        expect(attempts.find((attempt) => attempt.id === claim.executionId)).toMatchObject({
+          jobId: claim.job.id, leaseToken: claim.job.leaseToken, status: 'running', scheduledAt: due,
+        });
+      }
+      expect(await jobs.nextDelayJobDueMs()).toBeGreaterThan(0);
+    } finally {
+      await database.db.delete(tables.workflowJobs).where(inArray(tables.workflowJobs.id, ids));
+    }
+  });
+
   it('hydrates an older job and transfers exactly once, including a fresh reminder cycle', async () => {
     await setLeader(managerId);
     const { instance, task, job } = await fixture('none', 2);

@@ -147,7 +147,7 @@ describe('workflow execution leases', () => {
     expect(result).toEqual({ recovered: 0, dead: 0, requeued: 50 });
     expect(model.handler).not.toHaveBeenCalled();
     expect(model.state.jobs.every((job) => job.status === 'pending' && job.attempts === 0)).toBe(true);
-    expect(model.send).toHaveBeenCalledTimes(2);
+    expect(model.send).toHaveBeenCalledTimes(3);
     expect(model.send.mock.calls[0][1]).toEqual({});
   });
   it('transactional enqueue has no pre-commit queue or direct-execution side effects', async () => {
@@ -160,7 +160,7 @@ describe('workflow execution leases', () => {
       await enqueueJob({ jobType: 'webhook_delivery' }, tx);
       expect(model.send).not.toHaveBeenCalled();
     });
-    expect(model.send).toHaveBeenCalledTimes(2);
+    expect(model.send).toHaveBeenCalledTimes(3);
     model.send.mockClear();
     await expect(workflowTransaction(async (tx) => {
       await enqueueJob({ jobType: 'webhook_delivery' }, tx);
@@ -199,7 +199,7 @@ describe('workflow execution leases', () => {
     await runJob(1);
     expect(model.state.jobs[0]).toMatchObject({ status: 'pending', lastError: 'event outbox unavailable' });
     expect(model.state.executions[0]).toMatchObject({ status: 'failed', errorMessage: 'event outbox unavailable' });
-    expect(model.send).toHaveBeenCalledTimes(2);
+    expect(model.send).toHaveBeenCalledTimes(3);
   });
   it('a canceled attempt cannot overwrite cancellation when its handler returns', async () => {
     seed(); const wait = deferred(); model.handler.mockReturnValue(wait.promise);
@@ -252,7 +252,7 @@ describe('workflow execution leases', () => {
     await runJob(1);
     expect(model.state.jobs[0]).toMatchObject({ status: 'pending', operationKey: 'op-1' });
     expect(model.state.executions[0]).toMatchObject({ status: 'failed', responseStatus: 400 });
-    expect(model.send).toHaveBeenCalledTimes(2);
+    expect(model.send).toHaveBeenCalledTimes(3);
   });
   it('recovery preserves external uncertainty and exhausts the attempt without requeueing', async () => {
     seed(); const wait = deferred(); model.handler.mockReturnValue(wait.promise);
@@ -293,7 +293,7 @@ describe('workflow execution leases', () => {
     }
     const result = await drainWorkflowJobs({ limit: 2 });
     expect(result).toEqual({ recovered: 2, dead: 0, requeued: 2 });
-    expect(model.send.mock.calls.map((call) => call[1])).toEqual([{}, {}]);
+    expect(model.send.mock.calls.map((call) => call[1])).toEqual([{}, {}, {}]);
     expect(model.state.jobs.slice(0, 2).every((job) => job.lockedBy === null)).toBe(true);
   });
   it('paused timers cannot be claimed and resume with their remaining delay', async () => {
@@ -325,7 +325,7 @@ describe('workflow execution leases', () => {
     expect((await claimDueWorkflowJobs(4)).some((claim) => claim.job.id === 1)).toBe(true);
   });
   it('outbound claims cannot consume the flow lane reserved for subprocess advancement', async () => {
-    seed(10); model.state.jobs[9].jobType = 'subprocess_join';
+    seed(10); model.state.jobs[8].jobType = 'delay_wake'; model.state.jobs[9].jobType = 'subprocess_join';
     expect((await claimDueWorkflowJobs(4, 'outbound')).every((claim) => claim.job.jobType === 'webhook_delivery')).toBe(true);
     expect((await claimDueWorkflowJobs(4, 'flow')).map((claim) => claim.job.id)).toEqual([10]);
   });

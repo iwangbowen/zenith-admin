@@ -207,7 +207,8 @@ export async function claimDueWorkflowJobs(available: number, lane?: 'flow' | 'o
       const turn = claimTurns[lane ?? 'all']++ % 4;
       const due = and(eq(workflowJobs.status, 'pending'), lte(workflowJobs.runAt, dbNow),
         sql`${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`,
-        lane === 'flow' ? inArray(workflowJobs.jobType, FLOW_JOB_TYPES) : lane === 'outbound' ? notInArray(workflowJobs.jobType, FLOW_JOB_TYPES) : undefined);
+        lane === 'flow' ? and(inArray(workflowJobs.jobType, FLOW_JOB_TYPES), ne(workflowJobs.jobType, 'delay_wake'))
+          : lane === 'outbound' ? notInArray(workflowJobs.jobType, FLOW_JOB_TYPES) : undefined);
       const order = turn === 3 ? [asc(workflowJobs.runAt), asc(workflowJobs.id)]
         : [asc(workflowJobs.priority), asc(workflowJobs.runAt), asc(workflowJobs.id)];
       const [candidate] = await tx.select({ id: workflowJobs.id }).from(workflowJobs)
@@ -220,15 +221,55 @@ export async function claimDueWorkflowJobs(available: number, lane?: 'flow' | 'o
   });
 }
 
+const delayCandidates = sql`${workflowJobs.status} = 'pending' AND ${workflowJobs.jobType} = 'delay_wake' AND ${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`;
+
+export async function nextDelayJobDueMs(): Promise<number | null> {
+  const [next] = await db.select({
+    ms: sql<number>`ceil(extract(epoch from (${workflowJobs.runAt} - clock_timestamp())) * 1000)::double precision`,
+  }).from(workflowJobs).where(delayCandidates).orderBy(asc(workflowJobs.runAt)).limit(1);
+  return next?.ms ?? null;
+}
+
+function jobClaimFields(token: string | SQL) {
+  return {
+    status: 'running' as const, lockedAt: dbNow, lockedBy: WORKER_ID, leaseToken: token,
+    leaseUntil: sql`clock_timestamp() + ${WORKFLOW_JOB_LEASE_MS} * interval '1 millisecond'`,
+    executionDeadline: sql`clock_timestamp() + ${workflowJobs.executionTimeoutMs} * interval '1 millisecond'`,
+    attempts: sql`${workflowJobs.attempts} + 1`,
+  };
+}
+
+function jobAttempt(job: WorkflowJobRow) {
+  return {
+    jobId: job.id, jobType: job.jobType, attempt: job.attempts, generation: job.generation,
+    leaseToken: job.leaseToken!, status: 'running' as const, scheduledAt: job.runAt,
+    startedAt: job.lockedAt, tenantId: job.tenantId,
+  };
+}
+
+/** Only claim free execution slots. The lease and its attempt become visible together. */
+export async function claimDueDelayJobs(available: number): Promise<ClaimedJob[]> {
+  if (available <= 0) return [];
+  return withAsyncSpan('zenith.workflow.delay.claim', () => db.transaction(async (tx) => {
+    const candidates = tx.select({ id: workflowJobs.id }).from(workflowJobs)
+      .where(and(delayCandidates, lte(workflowJobs.runAt, sql`statement_timestamp()`)))
+      .orderBy(asc(workflowJobs.runAt), asc(workflowJobs.priority), asc(workflowJobs.id))
+      .limit(available).for('update', { skipLocked: true });
+    const jobs = await tx.update(workflowJobs).set(jobClaimFields(sql`gen_random_uuid()::text`))
+      .where(inArray(workflowJobs.id, candidates)).returning();
+    if (!jobs.length) return [];
+    const attempts = await tx.insert(workflowJobExecutions).values(jobs.map(jobAttempt))
+      .returning({ id: workflowJobExecutions.id, jobId: workflowJobExecutions.jobId });
+    const executions = new Map(attempts.map((attempt) => [attempt.jobId, attempt.id]));
+    return jobs.map((job) => ({ job, executionId: executions.get(job.id)! }));
+  }), { 'zenith.async.kind': 'workflow_delay_claim' });
+}
+
 async function claimJob(jobId: number, executor?: DbTransaction): Promise<ClaimedJob | null> {
   const claim = async (tx: DbTransaction) => {
     const token = randomUUID();
-    const [claimed] = await tx.update(workflowJobs).set({
-      status: 'running', lockedAt: dbNow, lockedBy: WORKER_ID, leaseToken: token,
-      leaseUntil: sql`clock_timestamp() + ${WORKFLOW_JOB_LEASE_MS} * interval '1 millisecond'`,
-      executionDeadline: sql`clock_timestamp() + ${workflowJobs.executionTimeoutMs} * interval '1 millisecond'`,
-      attempts: sql`${workflowJobs.attempts} + 1`,
-    }).where(and(eq(workflowJobs.id, jobId), eq(workflowJobs.status, 'pending'), lte(workflowJobs.runAt, dbNow),
+    const [claimed] = await tx.update(workflowJobs).set(jobClaimFields(token))
+      .where(and(eq(workflowJobs.id, jobId), eq(workflowJobs.status, 'pending'), lte(workflowJobs.runAt, dbNow),
       sql`${workflowJobs.attempts} < ${workflowJobs.maxAttempts}`)).returning();
     if (!claimed) return null;
     let job = claimed;
@@ -239,10 +280,7 @@ async function claimJob(jobId: number, executor?: DbTransaction): Promise<Claime
         .where(eq(workflowTasks.id, job.taskId)).limit(1);
       if (scope) [job] = await tx.update(workflowJobs).set(scope).where(eq(workflowJobs.id, job.id)).returning();
     }
-    const [execution] = await tx.insert(workflowJobExecutions).values({
-      jobId: job.id, jobType: job.jobType, attempt: job.attempts, generation: job.generation,
-      leaseToken: token, status: 'running', scheduledAt: job.runAt, startedAt: job.lockedAt, tenantId: job.tenantId,
-    }).returning({ id: workflowJobExecutions.id });
+    const [execution] = await tx.insert(workflowJobExecutions).values(jobAttempt(job)).returning({ id: workflowJobExecutions.id });
     return { job, executionId: execution.id };
   };
   return withAsyncSpan(

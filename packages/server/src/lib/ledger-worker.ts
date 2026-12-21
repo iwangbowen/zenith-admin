@@ -3,6 +3,7 @@
 export interface LedgerWorkerRegistration<T> {
   concurrency: number;
   pollingIntervalMs?: number;
+  nextDueDelayMs?: () => Promise<number | null>;
   claim: (available: number) => Promise<T[]>;
   execute: (item: T) => Promise<unknown>;
   onError: (error: unknown) => void;
@@ -15,10 +16,22 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
   let pumping: Promise<void> | null = null;
   let notified = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let timerDeadline = Infinity;
 
-  const armPoll = () => {
-    if (stopped || timer) return;
-    timer = setTimeout(() => { timer = null; wake(); }, registration.pollingIntervalMs ?? 2000);
+  const armPoll = (nextDue?: number | null) => {
+    if (stopped) return;
+    const interval = registration.pollingIntervalMs ?? 2000;
+    // Another worker can lock a due row between the claim and the peek.
+    const delay = nextDue == null ? interval : Math.min(interval, Math.max(25, nextDue));
+    const deadline = Date.now() + delay;
+    if (timer && timerDeadline <= deadline) return;
+    if (timer) clearTimeout(timer);
+    timerDeadline = deadline;
+    timer = setTimeout(() => {
+      timer = null;
+      timerDeadline = Infinity;
+      wake();
+    }, delay);
     timer.unref?.();
   };
   const pump = async () => {
@@ -27,7 +40,10 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
         notified = false;
         while (!stopped && inFlight.size < concurrency) {
           const items = await registration.claim(concurrency - inFlight.size);
-          if (!items.length) break;
+          if (!items.length) {
+            if (registration.nextDueDelayMs) armPoll(await registration.nextDueDelayMs());
+            break;
+          }
           // Claim only free slots: leases must never sit in an in-memory waiting queue.
           for (const item of items) {
             const execution = Promise.resolve().then(() => registration.execute(item))
@@ -57,6 +73,8 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
     async stop() {
       stopped = true;
       if (timer) clearTimeout(timer);
+      timer = null;
+      timerDeadline = Infinity;
       timer = null;
       await pumping;
       await Promise.allSettled([...inFlight]);

@@ -5,7 +5,7 @@ import { registerSystemLedgerWorker, registerSystemQueueWorker } from '../lib/pg
 import { APP_WEBHOOK_QUEUE, DRIVE_RENDITION_QUEUE, EVENT_OUTBOX_QUEUE } from '../lib/pg-boss-scheduler/queue-names';
 import { ASYNC_TASK_LANES, asyncTaskQueueName } from '../lib/task-center/types';
 import type { ClaimedJob } from '../lib/workflow-jobs/engine';
-import { WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE } from '../lib/workflow-jobs/types';
+import { WORKFLOW_DELAY_JOB_QUEUE, WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE } from '../lib/workflow-jobs/types';
 import type { RenditionJob } from '../services/drive/drive-renditions.service';
 
 export function declareSchedulerQueues(): void {
@@ -27,7 +27,7 @@ export function declareSchedulerQueues(): void {
       name: lane === 'flow' ? WORKFLOW_JOB_QUEUE : WORKFLOW_OUTBOUND_JOB_QUEUE,
       title: lane === 'flow' ? '工作流推进 Worker' : '工作流事件与外呼 Worker',
       module: '工作流',
-      description: '直接领取工作流账本到期作业，通知合并唤醒，短轮询兜底；推进与外呼各保留4个执行槽。',
+      description: '直接领取工作流账本到期作业，通知合并唤醒，短轮询兜底。',
       concurrency: 4,
       pollingIntervalMs: 2000,
       claim: async (available) => (await import('../lib/workflow-jobs/engine')).claimDueWorkflowJobs(available, lane),
@@ -39,6 +39,18 @@ export function declareSchedulerQueues(): void {
       onError: (error) => logger.error('[workflow-jobs] ledger worker failed', error),
     });
   }
+  registerSystemLedgerWorker<ClaimedJob>({
+    name: WORKFLOW_DELAY_JOB_QUEUE,
+    title: '工作流延时唤醒 Worker',
+    module: '工作流',
+    description: '按最早到期时间唤醒，通过作业账本批量领取延时节点。',
+    concurrency: config.workflow.delayConcurrency,
+    pollingIntervalMs: 1000,
+    claim: async (available) => (await import('../lib/workflow-jobs/engine')).claimDueDelayJobs(available),
+    nextDueDelayMs: async () => (await import('../lib/workflow-jobs/engine')).nextDelayJobDueMs(),
+    execute: async (item) => (await import('../lib/workflow-jobs/engine')).executeClaimedJob(item),
+    onError: (error) => logger.error('[workflow-jobs] delay worker failed', error),
+  });
   registerSystemLedgerWorker<AppWebhookDeliveryRow>({
     name: APP_WEBHOOK_QUEUE,
     title: '应用 Webhook 投递',

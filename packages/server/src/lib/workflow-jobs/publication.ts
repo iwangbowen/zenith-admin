@@ -1,7 +1,7 @@
 import type { DbExecutor } from '../../db/types';
 import { sendSystemJob } from '../pg-boss-scheduler';
 import logger from '../logger';
-import { WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE } from './types';
+import { WORKFLOW_JOB_QUEUES } from './types';
 
 const pendingPickups = new WeakSet<DbExecutor>();
 const options = { retryLimit: 0, expireInSeconds: 60, retentionSeconds: 60 };
@@ -15,7 +15,7 @@ export function publishWorkflowJobPickup(): Promise<boolean> {
   if (pendingPublication) return pendingPublication;
   pendingPublication = Promise.resolve().then(async () => {
     try {
-      await Promise.all([WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE].map((name) => sendSystemJob(name, {}, options)));
+      await Promise.all(WORKFLOW_JOB_QUEUES.map((name) => sendSystemJob(name, {}, options)));
       return true; // null means another pending hint already covers this wakeup.
     } catch (err) {
       logger.warn('[workflow-jobs] wakeup failed; ledger polling will retry', { err });

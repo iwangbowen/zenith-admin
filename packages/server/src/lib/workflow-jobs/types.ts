@@ -1,8 +1,10 @@
 import type { WorkflowJobRow } from '../../db/schema';
 
-/** 统一作业队列（pg-boss queue 名）—— 所有 jobType 共用一个 Worker 消费 */
+/** Wakeup queues for the independent workflow ledger pools. */
 export const WORKFLOW_JOB_QUEUE = 'workflow-ledger';
 export const WORKFLOW_OUTBOUND_JOB_QUEUE = 'workflow-ledger-outbound';
+export const WORKFLOW_DELAY_JOB_QUEUE = 'workflow-ledger-delay';
+export const WORKFLOW_JOB_QUEUES = [WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE, WORKFLOW_DELAY_JOB_QUEUE] as readonly string[];
 /** 兜底扫描 + 崩溃恢复的周期任务名 */
 export const WORKFLOW_JOB_DRAIN_TASK = 'workflow-jobs-drain';
 
