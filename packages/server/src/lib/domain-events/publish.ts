@@ -109,7 +109,7 @@ export async function publishNewStreamEventsInTx(tx: DbTransaction, input: reado
     // The lock precedes identity allocation. This path inserts fresh UUIDs and never reads an earlier writer's facts.
     await insertStreamBatch(tx, { key, payload: streamBatchPayload(rows.slice(offset, offset + 256)) });
   }
-  rememberEventPickup(tx);
+  rememberEventPickup(tx, 'batch');
 }
 
 /** Caller must own the source aggregate lock and await this write before committing. */
