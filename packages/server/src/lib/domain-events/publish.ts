@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { createStableJsonSerializer, stableStringify, type SubjectRef } from '@zenith/shared/core';
+import { createStableJsonSerializer, isPlainObject, stableStringify, type SubjectRef } from '@zenith/shared/core';
 import type { DbTransaction } from '../../db/types';
 import { transactionStatement } from '../../db/transaction-statement';
 import { eventOutbox, eventConsumerDeliveries } from '../../db/schema/event-outbox';
@@ -37,17 +37,22 @@ function deliveries(input: PublishEventInput, id: number) {
   }));
 }
 
-const insertStreamBatch = transactionStatement`with source as (
-      select * from jsonb_to_recordset(${'payload'}::jsonb) as r(
+const insertStreamBatch = transactionStatement`with locked as materialized (
+      select pg_advisory_xact_lock(hashtextextended(${'key'}, 0))
+    ), batch as (select ${'payload'}::jsonb as data), source as materialized (
+      select r.*, case when r.snapshot_key is null then r.payload
+        else r.payload || jsonb_build_object(r.snapshot_key, batch.data -> 'snapshots' -> r.snapshot_index) end as full_payload
+      from locked cross join batch cross join lateral jsonb_to_recordset(batch.data -> 'facts') as r(
         ordinal integer, event_id uuid, domain text, event_type text, tenant_id integer,
         business_key text, ordering_key text, subject_refs jsonb, scope jsonb, payload jsonb, payload_hash text,
-        occurred_at timestamptz, correlation_id text, parent_ref text, trace_parent text, trace_state text, consumers jsonb
+        occurred_at timestamptz, correlation_id text, parent_ref text, trace_parent text, trace_state text, consumers jsonb,
+        snapshot_key text, snapshot_index integer
       )
     ), facts as (
       insert into event_outbox (event_id,domain,event_type,tenant_id,business_key,ordering_key,subject_refs,scope,
         payload,payload_hash,occurred_at,correlation_id,parent_ref,trace_parent,trace_state)
       select event_id,domain,event_type,tenant_id,business_key,ordering_key,subject_refs,scope,
-        payload,payload_hash,coalesce(occurred_at,now()),correlation_id,parent_ref,trace_parent,trace_state
+        full_payload,payload_hash,coalesce(occurred_at,now()),correlation_id,parent_ref,trace_parent,trace_state
         from source order by ordinal
       returning id,event_id,ordering_key
     )
@@ -55,6 +60,39 @@ const insertStreamBatch = transactionStatement`with source as (
     select facts.id,target.key,facts.ordering_key,target.prereqs,target.lane,clock_timestamp()
       from facts join source on source.event_id=facts.event_id
       cross join lateral jsonb_to_recordset(source.consumers) as target(key text, prereqs jsonb, lane text)`;
+
+function streamBatchPayload(rows: readonly ReturnType<typeof prepared>[]) {
+  const snapshots: Record<string, unknown>[] = [];
+  const snapshotIndex = new Map<object, number>();
+  const facts = rows.map((row, ordinal) => {
+    // Start and completion facts frequently share the same immutable task or instance DTO.
+    // Store the original payload for each event, while binding each shared snapshot only once.
+    const key = 'instance' in row.payload ? 'instance' : 'task';
+    const snapshot = row.payload[key];
+    let payload = row.payload;
+    let reference: number | undefined;
+    if (isPlainObject(snapshot)) {
+      reference = snapshotIndex.get(snapshot);
+      if (reference === undefined) {
+        reference = snapshots.push(snapshot) - 1;
+        snapshotIndex.set(snapshot, reference);
+      }
+      payload = { ...payload };
+      delete payload[key];
+    }
+    return {
+      ordinal, event_id: row.eventId, domain: row.domain, event_type: row.eventType, tenant_id: row.tenantId,
+      business_key: row.businessKey, ordering_key: row.orderingKey, subject_refs: row.subjectRefs,
+      scope: row.scope, payload, payload_hash: row.payloadHash, occurred_at: row.occurredAt,
+      correlation_id: row.correlationId, parent_ref: row.parentRef, trace_parent: row.traceParent, trace_state: row.traceState,
+      snapshot_key: reference === undefined ? undefined : key, snapshot_index: reference,
+      consumers: matchingEventConsumers(row).map(consumer => ({
+        key: consumer.key, prereqs: consumer.after ?? [], lane: consumer.lane ?? 'business',
+      })),
+    };
+  });
+  return JSON.stringify({ snapshots, facts });
+}
 
 /** A freshly generated fact has the same UUID for eventId and businessKey. Stable replays use publishEventInTx. */
 export async function publishNewStreamEventsInTx(tx: DbTransaction, input: readonly PublishEventInput[]) {
@@ -66,19 +104,10 @@ export async function publishNewStreamEventsInTx(tx: DbTransaction, input: reado
   }
   const stringify = createStableJsonSerializer();
   const rows = input.map((event) => prepared(event, stringify));
-  await lockStream(tx, { key: streamKey(first) });
+  const key = streamKey(first);
   for (let offset = 0; offset < rows.length; offset += 256) {
-    const payload = JSON.stringify(rows.slice(offset, offset + 256).map((row, ordinal) => ({
-      ordinal, event_id: row.eventId, domain: row.domain, event_type: row.eventType, tenant_id: row.tenantId,
-      business_key: row.businessKey, ordering_key: row.orderingKey, subject_refs: row.subjectRefs,
-      scope: row.scope, payload: row.payload, payload_hash: row.payloadHash, occurred_at: row.occurredAt,
-      correlation_id: row.correlationId, parent_ref: row.parentRef, trace_parent: row.traceParent, trace_state: row.traceState,
-      consumers: matchingEventConsumers(row).map(consumer => ({
-        key: consumer.key, prereqs: consumer.after ?? [], lane: consumer.lane ?? 'business',
-      })),
-    })));
-    // Assign identity values in stream order and join receipts by the UUID supplied by the producer.
-    await insertStreamBatch(tx, { payload });
+    // The lock precedes identity allocation. This path inserts fresh UUIDs and never reads an earlier writer's facts.
+    await insertStreamBatch(tx, { key, payload: streamBatchPayload(rows.slice(offset, offset + 256)) });
   }
   rememberEventPickup(tx);
 }

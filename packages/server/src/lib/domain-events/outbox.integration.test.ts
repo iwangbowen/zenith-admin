@@ -63,9 +63,11 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     await expect(database.db.transaction((tx) => publish(tx, input('same', { changed: true })))).rejects.toThrow('conflicts');
   });
   it('keeps batch order, consumer association and rollback atomicity', async () => {
+    const instance = { id: 1, label: '原始快照', data: { values: [1, 2, 3] } };
     const batch = Array.from({ length: 5 }, (_, index) => {
       const eventId = randomUUID();
-      return { ...input(eventId, { index }), eventId, orderingKey: prefix + ':batch' };
+      const payload = index < 2 ? { index, instance } : index < 4 ? { index, task: instance } : { index, task: null };
+      return { ...input(eventId, payload), eventId, orderingKey: prefix + ':batch' };
     });
     const readBatch = () => database.db.select().from(tables.eventOutbox)
       .where(eq(tables.eventOutbox.orderingKey, batch[0].orderingKey)).orderBy(tables.eventOutbox.id);
@@ -81,10 +83,20 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
       throw new Error('reject batch');
     })).rejects.toThrow('reject batch');
     expect(await readBatch()).toEqual([]);
+    await database.db.transaction(async owner => {
+      const key = `platform:${prefix}:${batch[0].orderingKey}`;
+      await owner.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+      await expect(database.db.transaction(async contender => {
+        await contender.execute(sql`set local lock_timeout='200ms'`);
+        await publishBatch(contender, batch);
+      })).rejects.toThrow(/lock timeout/);
+    });
+    expect(await readBatch()).toEqual([]);
     await database.db.transaction((tx) => publishBatch(tx, batch));
     const stored = await readBatch();
     ids.push(...stored.map((row) => row.id));
     expect(stored.map((row) => row.eventId)).toEqual(batch.map((row) => row.eventId));
+    expect(stored.map((row) => row.payload)).toEqual(batch.map((row) => row.payload));
     expect(await database.db.$count(tables.eventConsumerDeliveries,
       inArray(tables.eventConsumerDeliveries.eventId, stored.map((row) => row.id)))).toBe(batch.length);
     await expect(database.db.transaction((tx) => publishBatch(tx, batch))).rejects.toThrow();
