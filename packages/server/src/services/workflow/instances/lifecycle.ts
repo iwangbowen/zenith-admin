@@ -136,7 +136,7 @@ async function launchInstance(
     eq(workflowDefinitions.id, data.definitionId),
     eq(workflowDefinitions.status, 'published'),
     tenantCondition(workflowDefinitions, user),
-  )).limit(1);
+  )).limit(1).prepare('workflow_launch_definition').execute();
   const { definition: def, form, rowRevision } = requireRow(source, '流程定义不存在或未发布');
   const normalizedBizType = data.bizType?.trim() || null;
   const normalizedBizId = data.bizId?.trim() || null;
@@ -248,7 +248,7 @@ async function launchInstance(
         serialNo: preparedNumber.number,
         bizType: normalizedBizType,
         bizId: normalizedBizId,
-      }).returning(launchColumns);
+      }).returning(launchColumns).prepare('workflow_launch_instance').execute();
       const created = { ...createdInstance, definitionSnapshot, formSnapshot, formData };
       await recordWorkflowInstanceNumber(tx, createdInstance.id, preparedNumber);
       const preparedFormData = formData;
@@ -277,7 +277,7 @@ async function launchInstance(
       }).where(eq(workflowInstances.id, createdInstance.id));
       const updatedInstance = businessAdapter
         ? (await update.returning())[0]
-        : { ...(await update.returning(launchColumns))[0], definitionSnapshot, formSnapshot, formData };
+        : { ...(await update.returning(launchColumns).prepare('workflow_launch_state').execute())[0], definitionSnapshot, formSnapshot, formData };
       // 事务性 outbox：发起事件在同一事务内入队，与实例/任务插入原子提交（崩溃不丢）
       workflowLaunchPhase('events');
       await enqueueSubprocessJoin(updatedInstance, tx);

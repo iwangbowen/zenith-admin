@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { WorkflowCustomFormConfig, WorkflowFlowData, WorkflowFormField, WorkflowFormType, WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
 import { getWorkflowNumberingFields, resolveWorkflowNumberingMapping, resolveWorkflowNumberingParameters, validateWorkflowNumberingMapping } from '@zenith/shared/workflow';
@@ -83,31 +83,30 @@ export async function prepareWorkflowInstanceNumber(input: {
 }) {
   const reference = input.flowData.settings?.numbering;
   if (!reference) throw new HTTPException(409, { message: '流程尚未固定编号规则版本，请重新发布' });
+  const request = { scene: 'workflow.instance', tenantId: input.tenantId, ownerKey: String(input.definitionId) };
   const [initiator] = await db.select({ username: users.username, nickname: users.nickname, departmentId: users.departmentId,
-    departmentCode: departments.code, departmentName: departments.name,
-  }).from(users).leftJoin(departments, eq(departments.id, users.departmentId)).where(buildWhere(
-    eq(users.id, input.initiatorId), inheritedTenantCondition(users.tenantId, input.tenantId),
-  )).limit(1);
+    departmentCode: departments.code, departmentName: departments.name, tenantCode: tenants.code, config: numberingVersions.config,
+  }).from(users)
+    .leftJoin(departments, eq(departments.id, users.departmentId))
+    .leftJoin(tenants, eq(tenants.id, sql<number>`${input.tenantId}::integer`))
+    .leftJoin(numberingRules, and(eq(numberingRules.id, reference.ruleId), eq(numberingRules.scene, request.scene),
+      eq(numberingRules.status, 'enabled'), inheritedTenantCondition(numberingRules.tenantId, request.tenantId)))
+    .leftJoin(numberingVersions, and(eq(numberingVersions.id, reference.versionId), eq(numberingVersions.ruleId, numberingRules.id)))
+    .where(and(eq(users.id, input.initiatorId), inheritedTenantCondition(users.tenantId, input.tenantId))).limit(1)
+    .prepare('workflow_launch_numbering_context').execute();
   if (!initiator) throw new HTTPException(400, { message: '编号发起人不存在或不属于当前租户' });
-  const [tenant] = input.tenantId == null ? [] : await db.select({ code: tenants.code }).from(tenants).where(eq(tenants.id, input.tenantId)).limit(1);
   let parameters: Record<string, string | number>;
   const fields = getWorkflowNumberingFields(input.formSnapshot?.formType ?? 'designer', input.formSnapshot?.fields ?? [], input.formSnapshot?.customForm);
   const mappingErrors = validateWorkflowNumberingMapping(reference.parameterMapping, fields);
   if (mappingErrors.length) throw new HTTPException(400, { message: mappingErrors[0] });
   try { parameters = resolveWorkflowNumberingParameters(reference.parameterMapping, input.formData); }
   catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '编号参数无效' }); }
-  const request = { scene: 'workflow.instance', tenantId: input.tenantId, ownerKey: String(input.definitionId) };
-  const [version] = await db.select({ config: numberingVersions.config }).from(numberingVersions)
-    .innerJoin(numberingRules, eq(numberingRules.id, numberingVersions.ruleId))
-    .where(and(eq(numberingVersions.id, reference.versionId), eq(numberingRules.id, reference.ruleId),
-      eq(numberingRules.scene, request.scene), eq(numberingRules.status, 'enabled'),
-      inheritedTenantCondition(numberingRules.tenantId, request.tenantId))).limit(1);
-  if (!version) throw new HTTPException(409, { message: '编号规则或版本不可用' });
-  // The query above always checks tenant and enabled status. Only the immutable template is reused.
-  const versionKey = JSON.stringify([reference.versionId, version.config]);
+  const config = initiator.config;
+  if (!config) throw new HTTPException(409, { message: '编号规则或版本不可用' });
+  const versionKey = JSON.stringify([reference.versionId, config]);
   let compiled = compiledVersions.get(versionKey);
   if (!compiled) {
-    const result = compileBusinessNumber(version.config, request.scene);
+    const result = compileBusinessNumber(config, request.scene);
     if (!result.compiled) throw new HTTPException(409, { message: result.errors[0] });
     compiled = result.compiled;
     if (compiledVersions.size >= 1024) compiledVersions.delete(compiledVersions.keys().next().value!);
@@ -116,12 +115,12 @@ export async function prepareWorkflowInstanceNumber(input: {
   const context = normalizedNumberingContext(request, {
     ...parameters, username: initiator.username, nickname: initiator.nickname ?? '',
     departmentId: initiator.departmentId ?? '', departmentCode: initiator.departmentCode ?? '',
-    departmentName: initiator.departmentName ?? '', tenantCode: tenant?.code ?? '',
+    departmentName: initiator.departmentName ?? '', tenantCode: initiator.tenantCode ?? '',
   });
   const prepared = compiled(new Date());
   const sequence = await takeWorkflowSequence({
-    ruleId: reference.ruleId, scopeKey: numberingScopeKey(version.config, request, context),
-    periodKey: prepared.periodKey, start: BigInt(version.config.start), step: BigInt(version.config.step),
+    ruleId: reference.ruleId, scopeKey: numberingScopeKey(config, request, context),
+    periodKey: prepared.periodKey, start: BigInt(config.start), step: BigInt(config.step),
   });
   let number: string;
   try { number = prepared.render(sequence, context); }

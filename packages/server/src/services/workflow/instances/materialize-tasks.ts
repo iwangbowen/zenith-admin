@@ -7,6 +7,10 @@ import { planRuntimeActivation, runtimeTaskIdentity } from '../runtime/execute';
 import type { ExpandedTaskRow } from '../runtime/expand-tasks';
 import { armNewTasksAsyncJobs } from './async-jobs';
 
+function executeMaterializationWrite<T>(query: PromiseLike<T> & { prepare(name: string): { execute(): Promise<T> } }, size: number, name: string) {
+  return size === 1 ? query.prepare(name).execute() : query;
+}
+
 export async function insertMaterializedTasks(
   ctx: { instanceId: number; tenantId?: number | null; executor: DbExecutor; flowData: WorkflowFlowData; formData: Record<string, unknown> },
   taskRows: readonly ExpandedTaskRow[], tokens: ReadonlyMap<string, number>,
@@ -43,23 +47,28 @@ export async function insertMaterializedTasks(
   // Bound the number of bind parameters even for very wide approver groups.
   const batchSize = 256;
   for (let offset = 0; offset < activations.length; offset += batchSize) {
-    await exec.insert(workflowNodeActivations).values(activations.slice(offset, offset + batchSize));
+    const rows = activations.slice(offset, offset + batchSize);
+    await executeMaterializationWrite(exec.insert(workflowNodeActivations).values(rows), rows.length, 'workflow_materialize_activation');
   }
   const slotRows: Array<{ id: number }> = [];
   for (let offset = 0; offset < slots.length; offset += batchSize) {
-    slotRows.push(...await exec.insert(workflowApprovalSlots).values(slots.slice(offset, offset + batchSize)).returning({ id: workflowApprovalSlots.id }));
+    const rows = slots.slice(offset, offset + batchSize);
+    const insert = exec.insert(workflowApprovalSlots).values(rows).returning({ id: workflowApprovalSlots.id });
+    slotRows.push(...await executeMaterializationWrite(insert, rows.length, 'workflow_materialize_slot'));
   }
   // Identity values are assigned as the VALUES rows are inserted; RETURNING itself is unordered.
   slotRows.sort((a, b) => a.id - b.id);
   const tasks: Array<typeof workflowTasks.$inferSelect> = [];
   for (let offset = 0; offset < pending.length; offset += batchSize) {
     const rows = pending.slice(offset, offset + batchSize);
-    const inserted = await exec.insert(workflowTasks).values(rows.map(({ values, slotIndex }) => ({
+    const insert = exec.insert(workflowTasks).values(rows.map(({ values, slotIndex }) => ({
       ...values, slotId: slotIndex === undefined ? null : slotRows[slotIndex].id,
     }))).returning();
+    const inserted = await executeMaterializationWrite(insert, rows.length, 'workflow_materialize_task');
     if (rows.some(({ slotIndex }) => slotIndex !== undefined)) {
-      await exec.update(workflowApprovalSlots).set({ currentTaskId: workflowTasks.id }).from(workflowTasks)
+      const link = exec.update(workflowApprovalSlots).set({ currentTaskId: workflowTasks.id }).from(workflowTasks)
         .where(and(eq(workflowApprovalSlots.id, workflowTasks.slotId), inArray(workflowTasks.id, inserted.map(({ id }) => id))));
+      await executeMaterializationWrite(link, inserted.length, 'workflow_materialize_slot_link');
     }
     tasks.push(...inserted);
   }
