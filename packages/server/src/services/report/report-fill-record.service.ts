@@ -222,12 +222,13 @@ export async function submitReportFillRecord(
       reviewComment: null,
       workflowInstanceId: null,
       revision: sql`${reportFillRecords.revision} + 1`,
-    }).where(reportScopedWhere(reportFillRecords, and(
+    }).where(buildWhere(
+      reportTenantScope(reportFillRecords),
       eq(reportFillRecords.id, id),
       eq(reportFillRecords.submitterId, currentUser().userId),
       eq(reportFillRecords.revision, input.expectedRevision),
       inArray(reportFillRecords.status, ['draft', 'rejected']),
-    ))).returning();
+    )).returning();
     return requireRow(updated, '记录已被其他操作更新，请刷新后重试', 409);
   }
 
@@ -301,11 +302,12 @@ export async function reviewReportFillRecord(
       reviewedBy: currentUser().userId,
       reviewComment: input.comment,
       revision: sql`${reportFillRecords.revision} + 1`,
-    }).where(reportScopedWhere(reportFillRecords, and(
+    }).where(buildWhere(
+      reportTenantScope(reportFillRecords),
       eq(reportFillRecords.id, id),
       eq(reportFillRecords.revision, input.expectedRevision),
       eq(reportFillRecords.status, 'submitted'),
-    ))).returning();
+    )).returning();
     const record = requireRow(row, '记录已被其他审核操作处理，请刷新后重试', 409);
     return status === 'approved' ? queueApprovedReportFill(tx, record) : record;
   });
