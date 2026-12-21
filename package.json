@@ -57,7 +57,7 @@
     "ssh2": true
   },
   "overrides": {
-    "@mastra/hono@1.7.31": {
+    "@mastra/hono@1.7.33": {
       "hono": "^5.0.1"
     },
     "@hono/prometheus": {
@@ -69,8 +69,9 @@
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
+    "hono": "^5.0.3",
     "jsdom": "^31.3.0",
-    "mastra": "^1.43.0",
+    "mastra": "^1.44.1",
     "mermaid": "^13.0.0",
     "oxlint": "^1.98.0",
     "oxlint-plugin-eslint": "^1.97.0",
