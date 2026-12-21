@@ -18,7 +18,6 @@ export {
   expiredWorkflowJobCondition,
   pauseInstanceJobs,
   resumeInstanceJobs,
-  registerWorkflowJobWorker,
   scheduleJobPickup,
   WORKFLOW_ADVANCING_JOB_TYPES,
   type EnqueueJobInput,

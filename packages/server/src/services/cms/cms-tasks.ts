@@ -17,7 +17,7 @@ import { registerCmsDeliveryTasks } from './cms-delivery-tasks';
 import { registerCmsPublicationEffectTasks } from './cms-publication-effects.service';
 import type { CmsCapturedConfiguration } from './cms-configuration-snapshot.service';
 
-/** CMS 任务中心 handler 注册（index.ts 启动流程中、registerSystemTasks 之前调用） */
+/** CMS 任务中心 handler 注册，在启动时完成。 */
 export function registerCmsTaskHandlers(): void {
   registerCmsDeadlinkTaskHandler();
   registerCmsContentReviewTaskHandler();

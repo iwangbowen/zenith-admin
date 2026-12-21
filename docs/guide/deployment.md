@@ -50,6 +50,8 @@ VITE_DEPLOYMENT_ID=zenith-admin
 
 生产环境必须显式声明角色。拆分部署时给两类进程分别设置 `ZENITH_ROLES`，让它们连接同一个数据库和 Redis。纯 Worker 的监听端口由 `WORKER_HEALTH_PORT` 控制。进程管理器的停机时限须大于 `SHUTDOWN_GRACE_MS`，默认 API / all 为 15 秒，纯 Worker 为 120 秒。
 
+迁移步骤同时准备 pg-boss schema、共享队列和系统调度默认配置。迁移成功后 API 可以先启动并持久化任务，Worker 上线后领取。升级时以新版本产物执行迁移，再启动相应角色。
+
 ### 迁移与初始化
 
 源码运行时，从仓库根目录执行迁移与 seed。

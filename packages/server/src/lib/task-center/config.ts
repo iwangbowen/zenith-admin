@@ -18,13 +18,6 @@ function clampDelay(value: number): number {
   return Math.min(Math.max(Math.trunc(value), 1000), RETRY_BACKOFF_MAX_MS);
 }
 
-/** 注册时写入类型默认策略（已存在则不覆盖用户修改） */
-export async function ensureTaskTypeConfigs(handlers: readonly TaskHandlerRegistration[]): Promise<void> {
-  if (handlers.length === 0) return;
-  await db.insert(asyncTaskTypeConfigs).values(handlers.map(handler => ({ taskType: handler.taskType, ...defaultsOf(handler) })))
-    .onConflictDoNothing({ target: asyncTaskTypeConfigs.taskType });
-}
-
 /** 仅缺少覆盖行时使用注册默认值；读取故障交由调用方事务回滚。 */
 export async function getTaskTypePolicy(executor: DbExecutor, taskType: string): Promise<TaskTypeRuntimePolicy> {
   const handler = getTaskHandler(taskType);

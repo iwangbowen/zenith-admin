@@ -2,7 +2,6 @@ import { and, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
 import { db } from '../../db';
 import { driveNodePermissions, driveNodes, driveShareLinks } from '../../db/schema';
 import logger from '../../lib/logger';
-import { registerSystemRecurringJob } from '../../lib/pg-boss-scheduler';
 import { notifyGrantExpiring, notifyShareExpiring } from './drive-notify.service';
 import { getDriveSettings } from './drive-settings.service';
 
@@ -72,15 +71,4 @@ export async function dispatchDriveExpiryReminders(): Promise<{ shares: number; 
     }
   }
   return { shares: shareCount, grants: grantCount };
-}
-
-export async function registerDriveExpiryReminderJob(): Promise<void> {
-  await registerSystemRecurringJob({
-    name: 'drive-expiry-reminders', title: '网盘外链 / 临时授权到期提醒', module: '企业网盘',
-    cronExpression: '15 * * * *', allowManualRun: true,
-    run: async () => {
-      const result = await dispatchDriveExpiryReminders();
-      return `已提醒外链 ${result.shares} 条、临时授权 ${result.grants} 条`;
-    },
-  });
 }

@@ -1,6 +1,6 @@
 /**
  * 汇总 import 所有 jobType handler，触发各自的 registerJobHandler 自注册。
- * 由 registerWorkflowJobWorker() 在 worker 启动时引入。
+ * Worker 在绑定队列前统一加载并检查覆盖。
  */
 import './delay-wake';
 import './task-timeout';

@@ -149,7 +149,9 @@ export async function startWorkerRole(): Promise<WorkerRoleHandle> {
  * 对账清理代码中已移除的任务与队列，并做启动期 best-effort 补齐。
  */
 export async function activateWorkerJobs(): Promise<void> {
-  const { purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
+  const { reconcileCronJobs, reconcileSystemSchedules, purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
+  await reconcileCronJobs();
+  await reconcileSystemSchedules();
   await purgeOrphanSystemTasks();
   // 埋点聚合断档自愈：上次每日聚合与昨日之间的缺口在启动时补齐（best-effort）
   const { catchUpRollupGaps } = await import('../services/analytics/analytics-rollup.service');
@@ -159,4 +161,14 @@ export async function activateWorkerJobs(): Promise<void> {
   // 主题代码指纹检测：变更自动重建受影响站点静态页（零维护，详见 cms-theme-watch.service）
   const { checkThemeChangesAndRebuild } = await import('../services/cms/cms-theme-watch.service');
   void checkThemeChangesAndRebuild();
+}
+
+export async function prepareWorkflowJobHandlers(): Promise<void> {
+  await import('../lib/workflow-jobs/handlers');
+  const [{ WORKFLOW_JOB_TYPES }, { getRegisteredJobTypes }] = await Promise.all([
+    import('@zenith/shared/workflow'), import('../lib/workflow-jobs/registry'),
+  ]);
+  const registered = new Set(getRegisteredJobTypes());
+  const missing = WORKFLOW_JOB_TYPES.filter((jobType) => !registered.has(jobType));
+  if (missing.length) throw new Error(`缺少工作流作业执行器：${missing.join(', ')}`);
 }

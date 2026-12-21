@@ -13,8 +13,8 @@ import { captureException } from '../error-tracking/reporter';
 import logger from '../logger';
 import { withAsyncSpan } from '../telemetry-context';
 import {
-  CRON_JOBS_QUEUE, SYSTEM_RECURRING_QUEUE, cancelQueuedJobs, ensureScheduledQueue, ensureScheduledWorker,
-  ensuredScheduledQueues, localNodeQueueOptions, localNodeQueues, pruneSchedules, resetQueueDepthCache,
+  CRON_JOBS_QUEUE, cancelQueuedJobs, ensureScheduledWorker,
+  localNodeQueueOptions, localNodeQueues, pruneSchedules, resetQueueDepthCache,
   scheduledQueueWorkerIds, scheduledSendOptions,
 } from './queues';
 import { shouldRunSchedulerReconcile } from './reconcile-gate';
@@ -25,7 +25,7 @@ import {
   setBoss, setSchedulerHeartbeatTimer, systemQueueWorkers, systemRecurringJobs,
   type SchedulerWarningRecord, type SystemQueueWorkerInfo, type SystemRecurringJobInfo,
 } from './state';
-import { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } from './system-tasks';
+import { heartbeatSystemSchedulerNode } from './system-tasks';
 import { parseCronExpression } from '../lazy-cron-parser';
 
 /** 定时任务失败 → 推送告警卡片给任务创建者（无则推给系统管理员） */
@@ -367,7 +367,6 @@ function cronJobPayload(job: Pick<typeof cronJobs.$inferSelect, 'id' | 'handler'
 }
 
 async function ensureCronQueue(): Promise<string | null> {
-  await ensureScheduledQueue(CRON_JOBS_QUEUE);
   return ensureScheduledWorker<JobData>(CRON_JOBS_QUEUE, runCronJob);
 }
 
@@ -439,13 +438,14 @@ export async function inspectCronSchedules(): Promise<CronScheduleReconcileResul
 
 // ─── 公开 API ────────────────────────────────────────────────────────────────
 
-export async function initCronScheduler(): Promise<void> {
-  const executes = schedulerExecutesJobs();
+export async function connectScheduler(provision = false): Promise<void> {
+  const executes = !provision && schedulerExecutesJobs();
   // 惰性加载：pg-boss 模块图较大（含 @opentelemetry/api 等），仅在真正初始化调度器时加载
   const { PgBoss } = await import('pg-boss');
   const createdBoss = new PgBoss({
     connectionString: config.databaseUrl,
     schema: 'pgboss',
+    migrate: provision,
     // api 角色只投递不执行：关闭维护（过期 / 归档 / 心跳判死）与 cron monitor，两者都由 worker 承担；
     // schedule() / unschedule() 是纯 SQL 写入，不受 schedule 开关影响，后台改启停仍可在 api 上生效
     supervise: executes,
@@ -458,7 +458,6 @@ export async function initCronScheduler(): Promise<void> {
     persistWarnings: true,
     warningRetentionDays: 7,
   });
-  setBoss(createdBoss);
 
   createdBoss.on('error', (err: unknown) => logger.error('pg-boss error:', err));
   // warning 事件没有监听者时会被静默丢弃：队列积压、vacuum 受阻、索引膨胀等都在这里上报
@@ -473,27 +472,29 @@ export async function initCronScheduler(): Promise<void> {
   });
 
   logger.info(`pg-boss: starting (${executes ? 'executes jobs' : 'send-only'})...`);
-  await createdBoss.start();
-  logger.info('pg-boss started');
-  startSchedulerHeartbeat();
-  await refreshSchedulerHealth().catch((err) => logger.warn('pg-boss: schema 健康检查失败', err));
-
-  // 两条调度队列是代码声明的一部分：api 也要建好，否则全新库上 worker 启动前的 send() 会因队列不存在失败
-  await ensureScheduledQueue(CRON_JOBS_QUEUE);
-  await ensureScheduledQueue(SYSTEM_RECURRING_QUEUE);
-  if (!executes) {
-    logger.info('pg-boss: 本进程不执行作业，跳过孤儿清理与 schedule 对账');
-    return;
+  try {
+    await createdBoss.start();
+  } catch (error) {
+    await createdBoss.stop({ graceful: false }).catch(() => undefined);
+    throw error;
   }
+  setBoss(createdBoss);
+  logger.info('pg-boss started');
+  if (!provision) void refreshSchedulerHealth().catch((err) => logger.warn('pg-boss: schema 健康检查失败', err));
+}
 
+export async function bindCronWorker(): Promise<void> {
+  await ensureCronQueue();
+}
+
+export async function reconcileCronJobs(): Promise<void> {
+  if (!await shouldRunSchedulerReconcile('业务定时任务调度')) return;
   await purgeOrphanCronJobs();
   await closeOrphanRunningLogs().catch((err) => logger.warn('pg-boss: 关闭无归属运行中记录失败', err));
 
-  await ensureCronQueue();
   const jobs = await db.select().from(cronJobs).where(eq(cronJobs.status, 'enabled'));
   const reconciled = await reconcileCronSchedules(jobs);
-  logger.info(`pg-boss: ${jobs.length} enabled job(s) scheduled on ${CRON_JOBS_QUEUE}`
-    + (reconciled.orphans.length ? `，删除多余 schedule ${reconciled.orphans.length} 条` : ''));
+  logger.info('pg-boss: reconciled business cron schedules', { enabled: jobs.length, removed: reconciled.orphans.length });
 }
 
 /**
@@ -536,7 +537,6 @@ async function _scheduleOne(job: typeof cronJobs.$inferSelect): Promise<boolean>
 
 /** 注册 / 更新一个任务的 schedule（任务保存或启用时调用） */
 export async function scheduleJob(job: typeof cronJobs.$inferSelect): Promise<boolean> {
-  await ensureCronQueue();
   return _scheduleOne(job);
 }
 
@@ -555,7 +555,7 @@ export async function runJobOnce(jobId: number, triggeredBy: number | null = nul
   if (!job) return { success: false, message: '任务不存在' };
 
   const b = getBoss();
-  const workerId = await ensureCronQueue();
+  const workerId = scheduledQueueWorkerIds.get(CRON_JOBS_QUEUE);
 
   const logsBefore = await db.$count(cronJobLogs, eq(cronJobLogs.jobId, jobId));
   const sentId = await b.send(CRON_JOBS_QUEUE, cronJobPayload(job, 'manual', triggeredBy), cronJobSendOptions(job));
@@ -606,8 +606,8 @@ export async function stopAllJobs(drainTimeoutMs?: number): Promise<void> {
     if (schedulerHeartbeatTimer) {
       clearInterval(schedulerHeartbeatTimer);
       setSchedulerHeartbeatTimer(null);
+      await heartbeatSystemSchedulerNode(false).catch((err) => logger.warn('[system-scheduler] 节点离线标记失败', err));
     }
-    await heartbeatSystemSchedulerNode(false).catch((err) => logger.warn('[system-scheduler] 节点离线标记失败', err));
     // 本进程独有的节点队列随进程消失：先等该队列在飞作业收尾，再删队列（stop 之后连接已关，不能再操作）。
     // 尚未领取的作业对应的任务保持 pending，由任务中心兜底扫描按「节点已下线」标记失败。
     for (const name of localNodeQueues) {
@@ -623,7 +623,6 @@ export async function stopAllJobs(drainTimeoutMs?: number): Promise<void> {
     localNodeQueues.clear();
     localNodeQueueOptions.clear();
     scheduledQueueWorkerIds.clear();
-    ensuredScheduledQueues.clear();
     logger.info('pg-boss stopped');
   }
 }

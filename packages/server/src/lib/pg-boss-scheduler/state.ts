@@ -167,7 +167,7 @@ export let schedulerHeartbeatTimer: NodeJS.Timeout | null = null;
 export const schedulerStartedAt = new Date();
 
 export function getBoss(): PgBoss {
-  if (!boss) throw new Error('pg-boss not initialized. Call initCronScheduler() first.');
+  if (!boss) throw new Error('pg-boss not initialized. Call connectScheduler() first.');
   return boss;
 }
 

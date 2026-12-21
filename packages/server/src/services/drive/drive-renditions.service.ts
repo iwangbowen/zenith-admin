@@ -2,7 +2,7 @@ import { and, asc, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { driveNodes, driveNodeRenditions, driveNodeTexts, type DriveNodeRow } from '../../db/schema';
 import { readStoredFile } from '../../lib/file-storage';
-import { registerSystemQueueWorker, registerSystemRecurringJob, sendSystemJob } from '../../lib/pg-boss-scheduler';
+import { sendSystemJob } from '../../lib/pg-boss-scheduler';
 import { getRestrictedFileForRead, saveGeneratedManagedFile } from '../files/files.service';
 import { releaseManagedFiles, retainManagedFiles } from '../files/file-gc.service';
 import { getDriveSettings } from './drive-settings.service';
@@ -11,7 +11,7 @@ import type { JobStuckItem } from '@zenith/shared/platform';
 import type { JobSourceRawSummary } from '../../lib/job-monitor/registry';
 import { formatDateTime } from '../../lib/datetime';
 
-const QUEUE = 'drive-renditions';
+import { DRIVE_RENDITION_QUEUE } from '../../lib/pg-boss-scheduler/queue-names';
 const THUMBNAIL_MAX_BYTES = 40 * 1024 * 1024;
 const TEXT_MAX_BYTES = 2 * 1024 * 1024;
 const TEXT_MAX_CHARS = 200_000;
@@ -19,7 +19,7 @@ const IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp
 const TEXT_MIMES = new Set(['application/json', 'application/xml', 'application/javascript', 'application/typescript', 'application/x-yaml', 'application/sql', 'application/x-sh', 'application/csv']);
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'xml', 'yaml', 'yml', 'log', 'ini', 'conf', 'cfg', 'js', 'ts', 'tsx', 'jsx', 'py', 'java', 'go', 'rs', 'c', 'h', 'cpp', 'cs', 'sql', 'sh', 'bat', 'ps1', 'html', 'htm', 'css', 'scss', 'less', 'vue', 'toml', 'properties']);
 
-type RenditionJob = { nodeId: number; version: number; kind: 'thumbnail' | 'text' };
+export type RenditionJob = { nodeId: number; version: number; kind: 'thumbnail' | 'text' };
 
 export function stuckDriveRenditionCondition(asOf = new Date()) {
   return and(eq(driveNodeRenditions.status, 'pending'), lt(driveNodeRenditions.updatedAt, new Date(asOf.getTime() - 15 * 60_000)));
@@ -88,7 +88,7 @@ async function sourceBuffer(fileId: string, limit: number): Promise<Buffer> {
 }
 
 async function enqueue(job: RenditionJob): Promise<void> {
-  await sendSystemJob(QUEUE, job, { singletonKey: `${job.nodeId}:${job.version}:${job.kind}`, singletonSeconds: 300 });
+  await sendSystemJob(DRIVE_RENDITION_QUEUE, job, { singletonKey: `${job.nodeId}:${job.version}:${job.kind}`, singletonSeconds: 300 });
 }
 
 /** The rendition row is also an outbox: startup/periodic reconciliation recovers an interrupted send. */
@@ -166,23 +166,11 @@ export async function processDriveRendition(job: RenditionJob): Promise<void> {
   }
 }
 
-export async function registerDriveRenditionWorker(): Promise<void> {
-  await registerSystemQueueWorker<RenditionJob>({
-    name: QUEUE, title: '网盘渲染产物', module: '企业网盘',
-    queueOptions: { retryLimit: 3, retryDelay: 30, expireInSeconds: 300 },
-    handler: processDriveRendition,
-  });
-  const reconcile = async () => {
-    const rows = await db.select({ nodeId: driveNodeRenditions.nodeId, version: driveNodeRenditions.version, kind: driveNodeRenditions.kind })
-      .from(driveNodeRenditions).where(eq(driveNodeRenditions.status, 'pending')).limit(500);
-    for (const row of rows) {
-      if (row.kind === 'thumbnail' || row.kind === 'text') await enqueue({ ...row, kind: row.kind });
-    }
-    return `已补投 ${rows.length} 个待处理产物`;
-  };
-  await reconcile();
-  await registerSystemRecurringJob({
-    name: 'drive-renditions-reconcile', title: '网盘渲染任务补投', module: '企业网盘',
-    cronExpression: '*/5 * * * *', allowManualRun: true, run: reconcile,
-  });
+export async function reconcileDriveRenditions(): Promise<string> {
+  const rows = await db.select({ nodeId: driveNodeRenditions.nodeId, version: driveNodeRenditions.version, kind: driveNodeRenditions.kind })
+    .from(driveNodeRenditions).where(eq(driveNodeRenditions.status, 'pending')).limit(500);
+  for (const row of rows) {
+    if (row.kind === 'thumbnail' || row.kind === 'text') await enqueue({ ...row, kind: row.kind });
+  }
+  return `已补投 ${rows.length} 个待处理产物`;
 }

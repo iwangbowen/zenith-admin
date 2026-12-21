@@ -1,0 +1,75 @@
+import { config } from '../config';
+import type { AppWebhookDeliveryRow, ConsumerDeliveryRow } from '../db/schema';
+import logger from '../lib/logger';
+import { registerSystemLedgerWorker, registerSystemQueueWorker } from '../lib/pg-boss-scheduler';
+import { APP_WEBHOOK_QUEUE, DRIVE_RENDITION_QUEUE, EVENT_OUTBOX_QUEUE } from '../lib/pg-boss-scheduler/queue-names';
+import { ASYNC_TASK_LANES, asyncTaskQueueName } from '../lib/task-center/types';
+import type { ClaimedJob } from '../lib/workflow-jobs/engine';
+import { WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE } from '../lib/workflow-jobs/types';
+import type { RenditionJob } from '../services/drive/drive-renditions.service';
+
+export function declareSchedulerQueues(): void {
+  for (const lane of ['business', 'analytics'] as const) {
+    registerSystemLedgerWorker<ConsumerDeliveryRow>({
+      name: lane === 'business' ? EVENT_OUTBOX_QUEUE : `${EVENT_OUTBOX_QUEUE}-analytics`,
+      title: lane === 'business' ? '领域事件派发' : '权威事件分析',
+      module: '平台',
+      description: '事务事件账本：有界认领、独立消费者回执与故障恢复',
+      concurrency: lane === 'business' ? 4 : 1,
+      pollingIntervalMs: 2000,
+      claim: async (available) => (await import('../lib/domain-events/engine')).claimEventConsumers(available, lane),
+      execute: async (item) => (await import('../lib/domain-events/engine')).executeEventConsumer(item),
+      onError: (error) => logger.error('[domain-events] worker error', { error }),
+    });
+  }
+  for (const lane of ['flow', 'outbound'] as const) {
+    registerSystemLedgerWorker<ClaimedJob>({
+      name: lane === 'flow' ? WORKFLOW_JOB_QUEUE : WORKFLOW_OUTBOUND_JOB_QUEUE,
+      title: lane === 'flow' ? '工作流推进 Worker' : '工作流事件与外呼 Worker',
+      module: '工作流',
+      description: '直接领取工作流账本到期作业，通知合并唤醒，短轮询兜底；推进与外呼各保留4个执行槽。',
+      concurrency: 4,
+      pollingIntervalMs: 2000,
+      claim: async (available) => (await import('../lib/workflow-jobs/engine')).claimDueWorkflowJobs(available, lane),
+      execute: async (item) => {
+        const { executeClaimedJob } = await import('../lib/workflow-jobs/engine');
+        await executeClaimedJob(item);
+        return `作业 ${item.job.id} 已执行`;
+      },
+      onError: (error) => logger.error('[workflow-jobs] ledger worker failed', error),
+    });
+  }
+  registerSystemLedgerWorker<AppWebhookDeliveryRow>({
+    name: APP_WEBHOOK_QUEUE,
+    title: '应用 Webhook 投递',
+    module: '开放平台',
+    description: '领取持久化投递意图，执行授权复检、限流外呼和独立重试',
+    concurrency: 10,
+    pollingIntervalMs: 2000,
+    claim: async (available) => (await import('../services/open-platform/app-webhooks/worker')).claimAppWebhookWork(available),
+    execute: async (item) => (await import('../services/open-platform/app-webhooks/worker')).runAppWebhookWork(item),
+    onError: (error) => logger.error('[app-webhook] worker failed', { error }),
+  });
+  registerSystemQueueWorker<RenditionJob>({
+    name: DRIVE_RENDITION_QUEUE,
+    title: '网盘渲染产物',
+    module: '企业网盘',
+    queueOptions: { retryLimit: 3, retryDelay: 30, expireInSeconds: 300 },
+    handler: async (item) => (await import('../services/drive/drive-renditions.service')).processDriveRendition(item),
+  });
+  for (const lane of ASYNC_TASK_LANES) {
+    registerSystemQueueWorker<{ taskId: number; dispatchToken: string }>({
+      name: asyncTaskQueueName(lane),
+      title: `异步任务执行 Worker（${lane}）`,
+      module: '任务中心',
+      description: `消费 ${lane} 车道任务中心队列，执行业务模块注册的异步任务并维护进度、断点与心跳。`,
+      handler: async ({ taskId, dispatchToken }) => {
+        if (!dispatchToken) return '缺少任务派发标识，等待任务中心补投';
+        const { runAsyncTask } = await import('../lib/task-center/runner');
+        return runAsyncTask(taskId, dispatchToken);
+      },
+      queueOptions: { retentionSeconds: 60 * 60 * 24 * 7 },
+      localConcurrency: config.taskCenter.laneConcurrency[lane],
+    });
+  }
+}

@@ -22,6 +22,6 @@ export {
   drainAsyncTasks,
   cleanupAsyncTasks,
   countCleanableAsyncTasks,
-  registerAsyncTaskWorker,
+  startNodeTaskWorker,
   type SubmitAsyncTaskInput,
 } from './runner';

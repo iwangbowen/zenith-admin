@@ -2,7 +2,7 @@
  * 服务启动编排。
  *
  * 本文件只负责"把进程按角色跑起来"：校验密钥与角色 → 遥测初始化 → 公共运行时（失效总线、采样器）→
- * 按 ZENITH_ROLES 启动接入面（api）/ 执行面（worker）→ 后台作业声明与事件订阅 → 执行期收尾 → 优雅停机。
+ * 完成共同声明 → 验证投递面 → 按 ZENITH_ROLES 启动接入与执行 → 优雅停机。
  *
  * 角色（config.roles）：
  * - api：监听业务端口、承载 WS、订阅跨进程推送；pg-boss 只投递不执行（见 bootstrap/run-api.ts）
@@ -35,7 +35,7 @@ import { metricsSampler } from './lib/metrics-sampler';
 import { logPdfFontStatus } from './lib/pdf-font';
 import { closeRedis } from './lib/redis';
 import { initTelemetry, shutdownTelemetry } from './lib/telemetry';
-import { sealEventConsumerRegistry } from './lib/domain-events';
+import { sealEventConsumerRegistry } from './lib/domain-events/registry';
 import { registerErrorAlertListener } from './bootstrap/error-alert-listener';
 import { getBackgroundModuleHealth, markApplicationStartupReady } from './lib/health-probe-state';
 
@@ -80,37 +80,8 @@ void startInvalidationBus();
 startErrorReporter();
 registerErrorAlertListener();
 
-// 并行加载公共注册模块和本进程需要的角色模块；角色启动仍等到消费者注册表封印之后。
-const [{ declareApplicationCatalogs }, { registerEventSubscribers }, apiRuntime, workerRuntime] = await Promise.all([
-  import('./bootstrap/catalogs'),
-  import('./bootstrap/subscribers'),
-  config.roles.api ? import('./bootstrap/run-api') : null,
-  config.roles.worker ? import('./bootstrap/run-worker') : null,
-  import('./bootstrap/entity-relations').then((module) => module.declareEntityRelations()),
-]);
-// Consumer receipts are materialized at publication time. Register and freeze the complete
-// catalog before either HTTP ingress or a ledger worker can observe business facts.
-declareApplicationCatalogs();
-registerEventSubscribers();
-sealEventConsumerRegistry();
-
-// ─── 按角色启动 ─────────────────────────────────────────────────────────────
 let apiRole: ApiRoleHandle | null = null;
 let workerRole: WorkerRoleHandle | null = null;
-
-if (apiRuntime) {
-  const { startApiRole } = apiRuntime;
-  apiRole = await startApiRole();
-}
-if (workerRuntime) {
-  const { startWorkerRole } = workerRuntime;
-  try {
-    workerRole = await startWorkerRole();
-  } catch (err) {
-    logger.error(`❌ worker 角色启动前自检失败，拒绝启动：${err instanceof Error ? err.message : String(err)}`);
-    process.exit(1);
-  }
-}
 
 // ─── 优雅停机 ───────────────────────────────────────────────────────────────
 let shuttingDown = false;
@@ -157,29 +128,59 @@ async function shutdown(signal: NodeJS.Signals) {
 process.on('SIGINT', () => { if (shuttingDown || isFatalShutdownInProgress()) process.exit(130); void shutdown('SIGINT'); });
 process.on('SIGTERM', () => { if (shuttingDown || isFatalShutdownInProgress()) process.exit(143); void shutdown('SIGTERM'); });
 
-// ─── 后台作业声明（所有角色）→ 执行期收尾（worker）────────────────────────────
-// 延迟到接入面已监听后再加载 worker 声明模块：pg-boss 等调度依赖不阻塞端口开始监听，
-// 失败仍由 /startupz 与 /readyz 反映（就绪判定要求声明全部成功）。
-const { declareBackgroundJobs } = await import('./bootstrap/workers');
-const declared = await declareBackgroundJobs();
-if (declared) {
-  sealTaskHandlerRegistry();
-  // 注册表摘要在封印后计算并随后续心跳上报：对账围栏据此识别混版本/异注册表副本（见 reconcile-gate.ts）
-  const digestModules = getBackgroundModuleHealth();
-  setRegistryDigest(
-    computeRegistryDigest({
-      version: config.otel.serviceVersion,
-      modules: digestModules,
-      taskTypes: listTaskHandlers().map((h) => h.taskType),
-    }),
-    digestModules.map((m) => m.name),
-  );
-  markApplicationStartupReady();
-}
-if (declared && workerRuntime) {
-  await workerRuntime.activateWorkerJobs().catch((err) => logger.error('Failed to activate worker jobs', err));
-}
-if (declared && !shuttingDown) apiRole?.warmupOpenApiDoc();
+const startupStarted = performance.now();
+const [{ declareApplicationCatalogs }, { registerEventSubscribers }, { declareTaskHandlers }, scheduler, apiRuntime, workerRuntime, { declareSchedulerQueues }, { declareSystemTasks }] = await Promise.all([
+  import('./bootstrap/catalogs'),
+  import('./bootstrap/subscribers'),
+  import('./bootstrap/workers'),
+  import('./lib/pg-boss-scheduler'),
+  config.roles.api ? import('./bootstrap/run-api') : null,
+  config.roles.worker ? import('./bootstrap/run-worker') : null,
+  import('./bootstrap/scheduler-queues'),
+  import('./bootstrap/system-tasks'),
+  import('./bootstrap/entity-relations').then((module) => module.declareEntityRelations()),
+  import('./lib/workflow-jobs/handlers/automation-action'),
+]);
+
+// A publisher materializes immutable consumer receipts in the source transaction.
+declareApplicationCatalogs();
+registerEventSubscribers();
+sealEventConsumerRegistry();
+if (workerRuntime) workerRole = await workerRuntime.startWorkerRole();
+
+declareSchedulerQueues();
+declareSystemTasks();
+await Promise.all([declareTaskHandlers(), scheduler.connectScheduler()]);
+sealTaskHandlerRegistry();
+await scheduler.prepareSchedulerCatalog();
+
+const digestModules = getBackgroundModuleHealth();
+setRegistryDigest(
+  computeRegistryDigest({
+    version: config.otel.serviceVersion,
+    modules: digestModules,
+    taskTypes: listTaskHandlers().map((handler) => handler.taskType),
+  }),
+  digestModules.map((module) => module.name),
+);
+
+const { startNodeTaskWorker } = await import('./lib/task-center/runner');
+await startNodeTaskWorker();
+if (workerRuntime) await workerRuntime.prepareWorkflowJobHandlers();
+await scheduler.bindSchedulerWorkers();
+
+const { heartbeatSystemSchedulerNode, startSchedulerHeartbeat } = await import('./lib/pg-boss-scheduler/system-tasks');
+await heartbeatSystemSchedulerNode();
+startSchedulerHeartbeat();
+if (apiRuntime) apiRole = await apiRuntime.startApiRole();
+markApplicationStartupReady();
+logger.info('Application startup complete', { roles: config.roles.list, durationMs: Math.round(performance.now() - startupStarted) });
+
+if (!shuttingDown) apiRole?.warmupOpenApiDoc();
+if (workerRuntime) void workerRuntime.activateWorkerJobs().catch((err) => logger.error('Worker maintenance failed', err));
+void import('./services/cms/cms-search.service')
+  .then((module) => module.reloadCmsSearchDict())
+  .catch((err) => logger.warn('Failed to load CMS search dictionary', err));
 
 // 崩溃哨兵补投：上一次进程异常退出（uncaughtException / unhandledRejection）的告警
 // 由本次健康进程读取哨兵后经通知中心补发；失败保留哨兵下次重试，绝不阻断启动

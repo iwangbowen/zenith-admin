@@ -1,4 +1,3 @@
-import logger from '../lib/logger';
 import { MONITOR_SYSTEM_TASKS } from '@zenith/shared/platform';
 import { registerSystemRecurringJobs, type SystemRecurringJobRegistration } from '../lib/pg-boss-scheduler';
 
@@ -9,7 +8,7 @@ import { registerSystemRecurringJobs, type SystemRecurringJobRegistration } from
  * 数据保留类清理统一由 `data-retention` 任务驱动，策略声明见 `lib/retention/policies.ts`，
  * 不要为单张日志表新增独立清理任务。
  */
-export async function registerSystemTasks(): Promise<void> {
+export function declareSystemTasks(): void {
   const registrations: SystemRecurringJobRegistration[] = [];
   registrations.push({ name: 'maintenance-lifecycle', title: '维护计划与自动恢复', module: '维护模式', cronExpression: '* * * * *', allowManualRun: true, manualSingleton: true,
     description: '每分钟执行维护提醒、到点开始和显式设置的自动恢复；读取当前时段，过期窗口取消，重复执行幂等。', run: async () => (await import('../services/ops/maintenance.service')).runMaintenanceLifecycle() });
@@ -59,8 +58,6 @@ export async function registerSystemTasks(): Promise<void> {
       return `新增账期 ${result.planned}，提交账单任务 ${result.submitted}`;
     },
   });
-  const { registerRetentionPolicies, runAllPolicies } = await import('../lib/retention/index');
-  await registerRetentionPolicies();
   registrations.push({
     name: 'data-retention',
     title: '数据保留清理',
@@ -69,6 +66,7 @@ export async function registerSystemTasks(): Promise<void> {
     description: '每天按「数据保留策略」逐表分批清理超期数据；保留天数为 0 的策略跳过。',
     allowManualRun: true,
     run: async () => {
+      const { runAllPolicies } = await import('../lib/retention/index');
       const results = await runAllPolicies();
       if (results.length === 0) return '无超期数据';
       const total = results.reduce((sum, item) => sum + item.deleted, 0);
@@ -211,8 +209,6 @@ export async function registerSystemTasks(): Promise<void> {
     run: async () => (await import('../services/wiki/governance.service')).runWikiGovernanceTick(),
   });
 
-  const { registerWorkflowJobWorker, drainWorkflowJobs } = await import('../lib/workflow-jobs/index');
-  await registerWorkflowJobWorker();
   registrations.push({
     name: 'workflow-jobs-drain',
     title: '工作流作业兜底扫描',
@@ -221,6 +217,7 @@ export async function registerSystemTasks(): Promise<void> {
     description: '每分钟巡检工作流账本，回收租约失效作业并合并通知 Worker；正常领取由短轮询持续处理。',
     allowManualRun: true,
     run: async () => {
+      const { drainWorkflowJobs } = await import('../lib/workflow-jobs/index');
       const r = await drainWorkflowJobs();
       return `工作流作业补投：回收 ${r.recovered}，已投递 ${r.requeued}，死信 ${r.dead}`;
     },
@@ -308,7 +305,6 @@ export async function registerSystemTasks(): Promise<void> {
     run: async () => (await import('../services/workflow/workflow-engine-ops.service')).runWorkflowEngineHealthCapture(),
   });
 
-  const { registerAsyncTaskWorker, drainAsyncTasks } = await import('../lib/task-center/index');  await registerAsyncTaskWorker();
   registrations.push({
     name: 'async-tasks-drain',
     title: '异步任务兜底扫描',
@@ -317,6 +313,7 @@ export async function registerSystemTasks(): Promise<void> {
     description: '每分钟回收心跳超时的卡死任务（崩溃/重启恢复，从断点续跑），并重投长时间未被领取的待执行任务。',
     allowManualRun: true,
     run: async () => {
+      const { drainAsyncTasks } = await import('../lib/task-center/index');
       const r = await drainAsyncTasks();
       return `异步任务兜底：回收卡死 ${r.recovered}，重投 ${r.redispatched}${r.orphaned ? `，节点下线标记失败 ${r.orphaned}` : ''}`;
     },
@@ -330,10 +327,11 @@ export async function registerSystemTasks(): Promise<void> {
     description: '每 10 分钟回收已下线进程遗留的节点亲和队列，并周期重试受对账围栏保护的孤儿清理（滚动发布窗口跳过删除，旧副本下线后由 leader 补清）；进程被强杀/崩溃时不会走优雅停机的队列删除。',
     allowManualRun: true,
     run: async () => {
-      const { gcDeadNodeQueues, purgeOrphanCronJobs, purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
+      const { gcDeadNodeQueues, reconcileCronJobs, reconcileSystemSchedules, purgeOrphanSystemTasks } = await import('../lib/pg-boss-scheduler');
       const purged = await gcDeadNodeQueues();
       // 破坏性对账只在启动时执行一次时，滚动窗口跳过后无人重试；挂到周期任务上由围栏（版本/摘要/leader）门控后补清
-      await purgeOrphanCronJobs();
+      await reconcileCronJobs();
+      await reconcileSystemSchedules();
       await purgeOrphanSystemTasks();
       return purged > 0 ? `回收 ${purged} 条下线节点队列，孤儿对账已执行` : '无下线节点队列，孤儿对账已执行';
     },
@@ -509,7 +507,6 @@ export async function registerSystemTasks(): Promise<void> {
     run: async () => (await import('../services/iot/iot-rollup.service')).rollupIotTelemetryHourly(),
   });
 
-  const { ensureIotTelemetryPartitions } = await import('../services/iot/iot-partitions.service');
   registrations.push({
     name: 'iot-telemetry-partition-maintain',
     title: 'IoT 遥测分区维护',
@@ -517,13 +514,8 @@ export async function registerSystemTasks(): Promise<void> {
     cronExpression: '20 * * * *',
     description: '每小时滚动预建遥测明细表未来 7 天的日分区（写入命中缺失分区时也会按需补建）；超期分区由「数据保留清理」任务整表 DROP。',
     allowManualRun: true,
-    run: () => ensureIotTelemetryPartitions(),
+    run: async () => (await import('../services/iot/iot-partitions.service')).ensureIotTelemetryPartitions(),
   });
-  // 启动即补齐：迁移只建了迁移当日前后的分区，长期未启动的环境靠这里接上
-  void ensureIotTelemetryPartitions().catch((err) => {
-    logger.warn(`[iot] 启动预建遥测分区失败: ${(err as Error).message}`);
-  });
-
   registrations.push({
     name: 'iot-ota-timeout-sweep',
     title: 'IoT OTA 超时收敛',
@@ -553,5 +545,33 @@ export async function registerSystemTasks(): Promise<void> {
     allowManualRun: true,
     run: async () => (await import('../services/iot/iot-schedules.service')).dispatchDueIotSchedules(),
   });
-  await registerSystemRecurringJobs(registrations);
+  registrations.push(
+    { name: 'files-gc', title: '托管文件孤儿对象回收', module: '文件与存储', cronExpression: '15 * * * *', allowManualRun: true,
+      description: '回收超过宽限期且引用计数为零的托管文件对象和记录。',
+      run: async () => (await import('../services/files/file-gc.service')).drainManagedFileGc() },
+    { name: 'drive-log-partitions', title: '网盘日志分区维护', module: '企业网盘', cronExpression: '5 * * * *', allowManualRun: true,
+      run: async () => (await import('../services/drive/drive-partitions.service')).prepareDriveLogPartitions() },
+    { name: 'drive-renditions-reconcile', title: '网盘渲染任务补投', module: '企业网盘', cronExpression: '*/5 * * * *', allowManualRun: true,
+      run: async () => (await import('../services/drive/drive-renditions.service')).reconcileDriveRenditions() },
+    { name: 'drive-subscription-changes', title: '网盘关注变更通知', module: '企业网盘', cronExpression: '* * * * *', allowManualRun: true,
+      run: async () => {
+        const { dispatchDriveSubscriptionChanges } = await import('../services/drive/drive-collaboration.service');
+        const count = await dispatchDriveSubscriptionChanges();
+        const { reportOrphanDriveSpaces } = await import('../services/drive/drive-handoff.service');
+        await reportOrphanDriveSpaces();
+        return '已派发 ' + count + ' 条变更摘要';
+      } },
+    { name: 'drive-expiry-reminders', title: '网盘外链 / 临时授权到期提醒', module: '企业网盘', cronExpression: '15 * * * *', allowManualRun: true,
+      run: async () => {
+        const { dispatchDriveExpiryReminders } = await import('../services/drive/drive-reminders.service');
+        const result = await dispatchDriveExpiryReminders();
+        return '已提醒外链 ' + result.shares + ' 条、临时授权 ' + result.grants + ' 条';
+      } },
+    { name: 'drive-security-alerts', title: '网盘异常行为告警', module: '企业网盘', cronExpression: '*/5 * * * *', allowManualRun: true,
+      run: async () => {
+        const { dispatchDriveSecurityAlerts } = await import('../services/drive/drive-security-alerts.service');
+        return '本轮触发告警 ' + (await dispatchDriveSecurityAlerts()).alerts + ' 条';
+      } },
+  );
+  registerSystemRecurringJobs(registrations);
 }

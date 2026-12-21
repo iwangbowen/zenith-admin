@@ -395,7 +395,7 @@
 - **`forceLocal` 只给节点亲和队列**：`registerSystemQueueWorker({ forceLocal: true })` 仅用于必须在提交节点本机执行的 node-affine 队列，普通业务队列**禁止**使用。
 - **WebSocket 推送统一出口**：业务模块所有 WS 推送必须走 `lib/ws-manager.ts` 公共函数；IoT 设备推送走 `services/iot/iot-gateway.service.ts` 的 `push*`；**禁止**持有 `WSContext` 集合或直接 `ws.send()`，否则消息不会跨进程扇出。
 - **本机文件系统任务声明亲和性**：任何触碰服务请求所在节点本地文件系统的任务 handler 必须声明 `affinity: 'node'`。
-- **启动职责分层**：绑定角色的启动步骤放在 `bootstrap/run-api.ts` / `bootstrap/run-worker.ts`；角色无关的任务、Cron 与队列声明放在 `bootstrap/workers.ts`。
+- **启动职责分层**：任务类型在 `bootstrap/workers.ts` 装配，系统周期任务与共享队列分别在 `bootstrap/system-tasks.ts` 和 `bootstrap/scheduler-queues.ts` 声明。迁移准备 pg-boss schema、共享队列与默认调度；运行角色验证投递目录，Worker 在目录冻结后绑定处理器，节点亲和队列由各资源宿主绑定。
 - **新增环境变量同步样例**：新增 env 必须写入 `packages/server/.env.example`；涉及部署拓扑时同步 `docker-compose.yml` / `.env.docker`。
 
 ### 时间格式
@@ -541,7 +541,7 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
 - 动态加载本地服务模块用动态 `import()`：路由层异步服务函数一律经 `lib/lazy-service.ts` 的
   `lazyService(() => import(...))` 包装，仅可包装异步函数；同步映射 / 常量 / 对象与类型保持静态 / `import type`。
   不得用 `lazyService` 包装同步函数，`vi.mock` 依赖的本地服务不得改成 `createRequire`
-- 启动编排不得在入口静态导入角色声明模块：`bootstrap/workers` 延迟到接入面就绪后动态导入；worker 共用的
+- 启动编排不得在入口静态导入角色声明模块：`bootstrap/workers` 在启动流程中动态导入，业务接入和共享消费均等待任务目录冻结；worker 共用的
   探针 / 事件监听不得为了读取状态带入完整调度或告警服务模块图
 - 开发启动 `scripts/dev.mjs` 使用 esbuild 预打包本地源码与 `@zenith/shared`（`.dev/` 已忽略）；
   `import.meta.url` 在打包时替换为源文件 URL（`bootstrap/openapi-warmup.ts` 例外，指向构建入口以解析预打包 worker）

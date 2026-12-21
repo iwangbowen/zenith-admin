@@ -9,6 +9,7 @@
  * 迁移失败必须以非零码退出，让开发脚本和部署依赖阻断服务启动，
  * 避免带着半迁移状态对外提供服务。
  */
+import '@hono/zod-openapi';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { config } from '../config';
@@ -33,6 +34,10 @@ try {
   if (!schemaState.current) {
     throw new Error('当前数据库使用旧权限基线，请在空库执行迁移和 seed。');
   }
+  const { provisionScheduler } = await import('../bootstrap/provision-scheduler');
+  await provisionScheduler();
+  const { closeDb } = await import('./index');
+  await closeDb();
   logger.info('Migrations complete.');
 } catch (err) {
   logger.error('Migration failed — 服务不会启动，请修复后重跑。', err);

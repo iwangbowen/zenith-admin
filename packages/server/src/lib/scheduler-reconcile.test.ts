@@ -2,7 +2,7 @@
  * 启动期对账 SQL 的构造校验。
  *
  * 背景：`sql`col <> ALL(${jsArray})`` 会被编译成元组语法 `ALL(($1, $2))`，
- * 这在 PostgreSQL 中是语法错误。该错误发生在 `initCronScheduler()` 内，
+ * 这在 PostgreSQL 中是语法错误。该错误发生在 `reconcileCronJobs()` 内，
  * 而当时的 `declareBackgroundJobs()` 整块包在 try/catch 中（现已按域隔离，见 bootstrap/workers.ts），
  * 结果曾是「系统调度任务列表」与「任务中心类型列表」双双为空且无明显报错。
  *

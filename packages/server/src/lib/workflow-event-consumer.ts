@@ -2,7 +2,7 @@ import type { WorkflowEvent, WorkflowEventType, WorkflowInstanceEventPayload, Wo
 import { isPlainObject } from '@zenith/shared/core';
 import type { DbTransaction } from '../db/types';
 import type { OutboxEventRow } from '../db/schema/event-outbox';
-import { registerEventConsumer, PermanentEventError, type ConsumerResult } from './domain-events';
+import { registerEventConsumer, PermanentEventError, type ConsumerResult } from './domain-events/registry';
 import { formatDateTime } from './datetime';
 
 type EventFor<T extends WorkflowEventType> = T extends `instance.${string}` ? WorkflowInstanceEventPayload : T extends `node.${string}` ? WorkflowNodeEventPayload : WorkflowTaskEventPayload;

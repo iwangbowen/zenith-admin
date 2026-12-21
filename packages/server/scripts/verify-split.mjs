@@ -1,35 +1,46 @@
-// 本地验证 api / worker 角色拆分（替代 CI 中的基础设施集成测试；需要 .env 指向可用的 PostgreSQL 与 Redis，
-// 例如 `docker compose -f docker-compose.dev.yml up -d`）。
-//
-//   npm run verify:split -w @zenith/server
-//
-// 步骤：迁移 → 起 api（ZENITH_ROLES=api, 业务端口）与 worker（ZENITH_ROLES=worker, 健康端口）两个进程 →
-// 断言：api 健康信息 roles=['api'] 且 workers=ok（看见 worker 心跳）、fan-out 已订阅；worker /ready 200、
-// /metrics 带 process_role="worker"；管理员登录后提交演示任务 → 必须由 worker 执行到终态（api 不执行）。
-// 任一断言失败以非零码退出。可用 VERIFY_ADMIN_USER / VERIFY_ADMIN_PASSWORD 覆盖登录账号（默认种子 admin / 123456）。
+// Verifies API-first startup and actual job pickup with a fresh local database.
+import 'dotenv/config';
 import { spawn, spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { once } from 'node:events';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
+import postgres from 'postgres';
 
-// 不经 shell 直接起 node + tsx CLI：shell:true 时 child.kill 在 Windows 只终止 cmd.exe，
-// tsx 与其下的 node src/index.ts 会成为孤儿继续占端口 / 持有 DB 连接，下一次运行就绑定失败
-const require = createRequire(import.meta.url);
-const TSX_CLI = require.resolve('tsx/cli');
-
+const compiled = process.argv.includes('--compiled');
+const compiledHook = new URL('./compiled-workspace-hook.mjs', import.meta.url).href;
+const entry = (path) => compiled
+  ? ['--import', compiledHook, `dist/${path}.js`]
+  : ['--import', 'tsx', `src/${path}.ts`];
 const API_PORT = Number(process.env.VERIFY_API_PORT ?? 3390);
 const WORKER_PORT = Number(process.env.VERIFY_WORKER_PORT ?? 3391);
+const SECOND_WORKER_PORT = WORKER_PORT + 1;
 const ADMIN_USER = process.env.VERIFY_ADMIN_USER ?? 'admin';
 const ADMIN_PASSWORD = process.env.VERIFY_ADMIN_PASSWORD ?? '123456';
 const API = `http://127.0.0.1:${API_PORT}`;
 const WORKER = `http://127.0.0.1:${WORKER_PORT}`;
 
-const baseEnv = { ...process.env, NODE_ENV: process.env.NODE_ENV ?? 'development', LOG_CONSOLE_PRETTY: 'false' };
+const configured = new URL(process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/zenith_admin');
+if (!['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname)) throw new Error('Split QA requires a local PostgreSQL server');
+const database = 'zenith_split_qa_' + Date.now();
+const endpoint = new URL(configured);
+endpoint.pathname = '/' + database;
+const scratch = await mkdtemp(join(tmpdir(), 'zenith-split-'));
+const baseEnv = {
+  ...process.env, NODE_ENV: 'development', LOG_CONSOLE_PRETTY: 'false', DATABASE_URL: endpoint.toString(),
+  REDIS_KEY_PREFIX: database + ':', LOG_DIR: join(scratch, 'logs'),
+  CMS_STATIC_ROOT: join(scratch, 'cms'), STORAGE_SHARED: 'true', STORAGE_ROOT: join(scratch, 'files'),
+};
 delete baseEnv.NODE_OPTIONS;
 delete baseEnv.VSCODE_INSPECTOR_OPTIONS;
+const admin = postgres(configured.toString(), { max: 1, onnotice: () => undefined });
+let databaseCreated = false;
 
 const children = [];
 function start(label, env) {
-  const child = spawn(process.execPath, [TSX_CLI, 'src/index.ts'], { env: { ...baseEnv, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, entry('index'), { env: { ...baseEnv, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   const tag = (chunk) => chunk.toString().trimEnd().split('\n').map((line) => `[${label}] ${line}`).join('\n');
   child.stdout.on('data', (c) => process.stdout.write(`${tag(c)}\n`));
   child.stderr.on('data', (c) => process.stderr.write(`${tag(c)}\n`));
@@ -37,7 +48,7 @@ function start(label, env) {
   return child;
 }
 
-/** 终止全部子进程并等待退出（tsx 会把信号转给它拉起的 node；worker 的优雅停机含 offWork / 删节点队列 / boss.stop，给足预算后再强杀） */
+/** Wait for the owned processes to exit before dropping the isolated database. */
 async function stopAll() {
   const alive = children.filter((child) => child.exitCode === null && child.signalCode === null);
   for (const child of alive) child.kill('SIGTERM');
@@ -73,27 +84,20 @@ function assert(condition, message) {
 }
 
 async function main() {
-  console.log('▶ 1/4 数据库迁移');
-  const migrate = spawnSync('tsx src/db/migrate.ts', { stdio: 'inherit', env: baseEnv, shell: true });
-  if (migrate.status !== 0) throw new Error('迁移失败');
+  await admin.unsafe('create database "' + database + '"');
+  databaseCreated = true;
+  for (const script of ['db/migrate', 'db/seed']) {
+    const result = spawnSync(process.execPath, entry(script), { stdio: 'inherit', env: baseEnv });
+    if (result.status !== 0) throw new Error('QA database setup failed: ' + script);
+  }
 
-  console.log('▶ 2/4 启动 api 与 worker 两个进程');
+  const apiStarted = performance.now();
   start('api', { ZENITH_ROLES: 'api', PORT: String(API_PORT) });
-  start('worker', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(WORKER_PORT), STORAGE_SHARED: 'true' });
+  const apiReady = await waitFor(API + '/api/health/readyz', (res, body) => res.ok && body?.data?.ready === true, 90_000);
+  assert(JSON.stringify(apiReady.data.roles) === '["api"]', 'API-only process is ready');
+  assert(apiReady.data.checks.workers === 'degraded', 'API is ready before workers exist');
+  const apiReadyMs = Math.round(performance.now() - apiStarted);
 
-  const health = await waitFor(`${API}/api/health`, (res, body) => res.status === 200 && body?.data?.checks?.workers === 'ok', 90_000);
-  assert(JSON.stringify(health.data.roles) === '["api"]', 'api 进程只声明 api 角色');
-  assert(health.data.checks.workers === 'ok', 'api 看见活跃的 worker 心跳');
-  assert(health.data.checks.wsFanout === 'ok', 'api 已订阅跨进程 WS fan-out');
-
-  const ready = await waitFor(`${WORKER}/ready`, (res) => res.status === 200);
-  assert(ready.data.roles.includes('worker') && !ready.data.roles.includes('api'), 'worker 进程只声明 worker 角色');
-  const metrics = await (await fetch(`${WORKER}/metrics`)).text();
-  assert(metrics.includes('process_role="worker"'), 'worker /metrics 带 process_role 标签');
-  const notFound = await fetch(`${WORKER}/api/auth/me`);
-  assert(notFound.status === 404, 'worker 进程不暴露业务路由');
-
-  console.log('▶ 3/4 管理员登录并提交演示任务');
   const login = await fetch(`${API}/api/auth/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -115,20 +119,38 @@ async function main() {
   const taskId = submitted.data.id;
   console.log(`  已提交任务 #${taskId}`);
 
-  console.log('▶ 4/4 等待任务由 worker 执行到终态');
-  const done = await waitFor(`${API}/api/async-tasks/${taskId}`, (res, body) => res.status === 200 && ['success', 'failed', 'cancelled'].includes(body?.data?.status), 60_000, headers);
-  assert(done.data.status === 'success', `任务 #${taskId} 执行成功（status=${done.data.status}）`);
+  const pending = await waitFor(API + '/api/async-tasks/' + taskId, (res) => res.ok, 15_000, headers);
+  assert(pending.data.status === 'pending', 'API persisted the task without consuming the shared queue');
 
-  console.log('\n✅ 拆分模式验证通过');
+  const workersStarted = performance.now();
+  start('worker-a', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(WORKER_PORT) });
+  start('worker-b', { ZENITH_ROLES: 'worker', WORKER_HEALTH_PORT: String(SECOND_WORKER_PORT) });
+  const workerStartupMs = await Promise.all([WORKER, 'http://127.0.0.1:' + SECOND_WORKER_PORT].map(async (url) => {
+    const ready = await waitFor(url + '/readyz', (res, body) => res.ok && body?.data?.ready === true, 90_000);
+    assert(JSON.stringify(ready.data.roles) === '["worker"]', 'Worker-only process is ready');
+    assert((await fetch(url + '/api/auth/me')).status === 404, 'Worker exposes no business routes');
+    return Math.round(performance.now() - workersStarted);
+  }));
+  const health = await waitFor(API + '/api/health', (res, body) => res.ok && body?.data?.checks?.workers === 'ok', 30_000);
+  assert(health.data.checks.wsFanout === 'ok', 'API subscribed to WebSocket fan-out');
+  const metrics = await (await fetch(WORKER + '/metrics')).text();
+  assert(metrics.includes('process_role="worker"'), 'Worker metrics include role label');
+
+  const done = await waitFor(API + '/api/async-tasks/' + taskId, (res, body) => res.ok && ['success', 'failed', 'cancelled'].includes(body?.data?.status), 60_000, headers);
+  assert(done.data.status === 'success' && done.data.attempts === 1, 'one Worker completed the submitted task in one attempt');
+  console.log(JSON.stringify({ apiReadyMs, workerStartupMs, taskId, taskStatus: done.data.status }));
 }
 
-main()
-  .then(async () => { await stopAll(); process.exit(0); })
-  .catch(async (err) => {
-    console.error(`\n❌ ${err.message}`);
-    await stopAll();
-    process.exit(1);
-  });
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => { void stopAll().then(() => process.exit(130)); });
+try {
+  await main();
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await stopAll();
+  for (const child of children) {
+    if (child.exitCode === null && child.signalCode === null) await once(child, 'exit');
+  }
+  if (databaseCreated) await admin.unsafe('drop database "' + database + '" with (force)');
+  await admin.end({ timeout: 5 });
 }

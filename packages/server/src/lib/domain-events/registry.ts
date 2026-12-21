@@ -20,6 +20,17 @@ export function registerEventConsumer(consumer: EventConsumer): void {
 /** Seal after bootstrap so every published fact sees the complete, immutable consumer catalog. */
 export function sealEventConsumerRegistry(): void {
   if (consumers.size === 0) throw new Error('Cannot seal an empty event consumer registry');
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  function visit(key: string): void {
+    if (visiting.has(key)) throw new Error(`Cyclic event consumer dependency: ${key}`);
+    if (visited.has(key)) return;
+    visiting.add(key);
+    for (const dependency of getEventConsumer(key).after ?? []) visit(dependency);
+    visiting.delete(key);
+    visited.add(key);
+  }
+  for (const key of consumers.keys()) visit(key);
   sealed = true;
 }
 export function assertEventConsumerRegistrySealed(): void {

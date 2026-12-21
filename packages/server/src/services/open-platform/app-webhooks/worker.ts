@@ -2,9 +2,16 @@
 import logger from '../../../lib/logger';
 import type { AppWebhookDeliveryRow } from '../../../db/schema';
 import { mapWithConcurrency } from '../../../lib/concurrency';
-import { registerSystemLedgerWorker } from '../../../lib/pg-boss-scheduler';
 import { claimWebhookDeliveryBatch, dispatchClaimedDelivery, deliveryLimiter } from './delivery';
 import { RETRY_CONCURRENCY } from './shared';
+
+export function claimAppWebhookWork(available: number): Promise<AppWebhookDeliveryRow[]> {
+  return claimWebhookDeliveryBatch(Math.min(available, Math.max(0, RETRY_CONCURRENCY - deliveryLimiter.active - deliveryLimiter.pending)));
+}
+
+export function runAppWebhookWork(row: AppWebhookDeliveryRow): Promise<boolean> {
+  return deliveryLimiter.run(() => dispatchClaimedDelivery(row));
+}
 
 /** 由定时任务调用：扫描到期重试的投递并触发派发 */
 export async function retryAppWebhookDeliveries(): Promise<{ retried: number }> {
@@ -22,15 +29,4 @@ export async function retryAppWebhookDeliveries(): Promise<{ retried: number }> 
     retried += results.filter(Boolean).length;
   }
   return { retried };
-}
-
-export async function registerAppWebhookWorker(): Promise<void> {
-  await registerSystemLedgerWorker<AppWebhookDeliveryRow>({
-    name: 'app-webhook-deliveries', title: '应用 Webhook 投递', module: '开放平台',
-    description: '领取持久化投递意图，执行授权复检、限流外呼和独立重试', concurrency: RETRY_CONCURRENCY,
-    pollingIntervalMs: 2000,
-    claim: (available) => claimWebhookDeliveryBatch(Math.min(available, Math.max(0, RETRY_CONCURRENCY - deliveryLimiter.active - deliveryLimiter.pending))),
-    execute: (row) => deliveryLimiter.run(() => dispatchClaimedDelivery(row)),
-    onError: (error) => logger.error('[app-webhook] worker failed', { error }),
-  });
 }

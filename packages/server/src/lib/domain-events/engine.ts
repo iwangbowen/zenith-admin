@@ -3,14 +3,12 @@ import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { eventConsumerAttempts, eventConsumerDeliveries as deliveries, eventOutbox, type ConsumerDeliveryRow } from '../../db/schema/event-outbox';
 import type { DbTransaction } from '../../db/types';
-import { registerSystemLedgerWorker } from '../pg-boss-scheduler';
 import { flushTransactionEffects } from '../transaction-effects';
 import logger from '../logger';
 import { runWithCorrelationId, runWithParentRef } from '../context';
 import { runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
 import { EventLeaseLostError, getEventConsumer, PermanentEventError } from './registry';
 import { captureException } from '../error-tracking/reporter';
-import { EVENT_OUTBOX_QUEUE } from './publication';
 import { runInEventConsumer } from './context';
 
 const now = sql`clock_timestamp()`;
@@ -120,13 +118,4 @@ export async function retryEventConsumer(id: number): Promise<boolean> {
       'zenith.event.delivery_id': id,
     },
   );
-}
-
-export async function registerDomainEventWorker(): Promise<void> {
-  for (const lane of ['business', 'analytics'] as const) await registerSystemLedgerWorker<ConsumerDeliveryRow>({
-    name: lane === 'business' ? EVENT_OUTBOX_QUEUE : `${EVENT_OUTBOX_QUEUE}-analytics`, title: lane === 'business' ? '领域事件派发' : '权威事件分析',
-    module: '平台', description: '事务事件账本：有界认领、独立消费者回执与故障恢复', concurrency: lane === 'business' ? 4 : 1,
-    pollingIntervalMs: 2000, claim: (available) => claimEventConsumers(available, lane), execute: executeEventConsumer,
-    onError: (error) => logger.error('[domain-events] worker error', { error }),
-  });
 }

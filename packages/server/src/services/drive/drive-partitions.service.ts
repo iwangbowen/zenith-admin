@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import type { DbExecutor } from '../../db/types';
-import { registerSystemRecurringJob } from '../../lib/pg-boss-scheduler';
 
 const TABLES = ['drive_activities', 'drive_share_access_logs'] as const;
 const ready = new Set<string>();
@@ -39,23 +38,12 @@ export async function ensureDriveLogPartitions(date = new Date(), executor: DbEx
   }
 }
 
-export async function registerDrivePartitionJob(): Promise<void> {
-  const prepare = async () => {
-    const now = new Date();
-    for (let offset = -1; offset <= 2; offset++) {
-      await ensureDriveLogPartitions(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)));
-    }
-    return '网盘日志月分区已就绪';
-  };
-  await prepare();
-  await registerSystemRecurringJob({
-    name: 'drive-log-partitions',
-    title: '网盘日志分区维护',
-    module: '企业网盘',
-    cronExpression: '5 * * * *',
-    allowManualRun: true,
-    run: prepare,
-  });
+export async function prepareDriveLogPartitions(): Promise<string> {
+  const now = new Date();
+  for (let offset = -1; offset <= 2; offset++) {
+    await ensureDriveLogPartitions(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)));
+  }
+  return '网盘日志月分区已就绪';
 }
 
 async function expiredPartitionNames(table: typeof TABLES[number], days: number): Promise<string[]> {

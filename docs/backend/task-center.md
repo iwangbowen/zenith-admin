@@ -23,7 +23,7 @@ async_tasks（pending，快照 maxAttempts / retryDelayMs / tenant / createdBy /
    │  pg-boss 车道队列 async-tasks.<lane>（affinity: 'any'，按 handler.lane 分车道投递）
    │  或 async-tasks/node/<hostname_pid>（affinity: 'node'，只有提交它的进程领取，不分车道）
    ▼
-registerAsyncTaskWorker() → runAsyncTask(taskId, dispatchToken) → handler.run(ctx)
+bindSchedulerWorkers() → runAsyncTask(taskId, dispatchToken) → handler.run(ctx)
    │                                     │
    │                                     ├─ ctx.progress(): 进度 / 断点 / 心跳 / WS 推送
    │                                     ├─ ctx.reportItems(): async_task_items 行级明细 upsert
@@ -46,7 +46,7 @@ data-retention（每天 03:00）:
 - `packages/server/src/lib/task-center/`：框架入口、类型、注册表、运行器、策略与实体映射。
 - `packages/server/src/routes/tasks/async-tasks.ts`：任务中心管理 API。
 - `packages/server/src/services/tasks/async-tasks.service.ts`：列表、统计、权限、操作服务。
-- `packages/server/src/bootstrap/catalogs.ts` 和 `bootstrap/workers.ts`：各角色共用的注册入口与后台队列声明。通用队列由 Worker 领取，节点亲和队列由目标进程领取。
+- `packages/server/src/bootstrap/workers.ts` 装配任务类型，`bootstrap/scheduler-queues.ts` 声明共享队列。通用队列由 Worker 领取，节点亲和队列由目标进程领取。
 - `packages/server/src/bootstrap/system-tasks.ts`：`async-tasks-drain` 兜底扫描注册。
 - 前端：`useAsyncTasks` / `TaskTray` / `/system/task-center` / `/biz/task-demo`。
 
@@ -96,7 +96,7 @@ registerTaskHandler({
 });
 ```
 
-将业务注册函数接入 `bootstrap/workers.ts` 的 `declareBackgroundJobs()`，在 `registerAsyncTaskWorker()` 前完成声明。声明完成后进程冻结任务目录。运行时策略落在 `async_task_type_configs`，管理员可通过任务类型配置覆盖默认值。完整示例见 `services/tasks/task-demo-handlers.ts`。
+将业务注册函数接入 `bootstrap/workers.ts` 的 `declareTaskHandlers()`。启动时先装配并冻结任务目录，再开始接收任务或绑定消费者。运行时策略以代码默认值为基础，管理员在任务类型页保存的调整落在 `async_task_type_configs`。完整示例见 `services/tasks/task-demo-handlers.ts`。
 
 `affinity` 默认为 `any`。需要处理提交节点本地资源时声明 `node`，使用提交进程专属队列。目标节点离线后任务失败并提示重新提交。执行器从持久化记录获取租户、创建者和业务关联信息。业务写入使用受当前执行轮次保护的 `ctx.transaction()`。
 

@@ -6,11 +6,9 @@ import type { WorkflowJobType } from '@zenith/shared/workflow';
 import { db } from '../../db';
 import { workflowJobs, workflowJobExecutions, workflowInstances, workflowTasks, type WorkflowJobRow, type NewWorkflowJob } from '../../db/schema';
 import type { DbExecutor, DbTransaction } from '../../db/types';
-import { registerSystemLedgerWorker } from '../pg-boss-scheduler';
-import logger from '../logger';
 import { currentCorrelationId, currentParentRef, runWithCorrelationId, runWithParentRef } from '../context';
 import { formatDateTime } from '../datetime';
-import { WORKFLOW_JOB_QUEUE, WORKFLOW_OUTBOUND_JOB_QUEUE, WORKFLOW_JOB_LEASE_MS, WORKFLOW_JOB_HEARTBEAT_MS, WORKFLOW_JOB_EXECUTION_TIMEOUT_MS, type WorkflowJobContext, type WorkflowJobResult } from './types';
+import { WORKFLOW_JOB_LEASE_MS, WORKFLOW_JOB_HEARTBEAT_MS, WORKFLOW_JOB_EXECUTION_TIMEOUT_MS, type WorkflowJobContext, type WorkflowJobResult } from './types';
 import { WorkflowJobSkip, WorkflowJobPermanentError, WorkflowJobError, WorkflowJobLeaseLostError, WorkflowJobDeadlineError } from './errors';
 import { computeBackoffMs } from './backoff';
 import { getJobHandler, runJobSettlement } from './registry';
@@ -282,7 +280,7 @@ async function finishJob(context: WorkflowJobContext, error: unknown, result: Wo
   if (row?.status === 'pending') scheduleJobPickup(row.id, row.runAt);
 }
 
-async function executeClaimedJob({ job, executionId }: ClaimedJob): Promise<void> {
+export async function executeClaimedJob({ job, executionId }: ClaimedJob): Promise<void> {
   const controller = new AbortController();
   const context: WorkflowJobContext = {
     job, executionId, attempt: job.attempts, payload: (job.payload ?? {}) as Record<string, unknown>,
@@ -433,21 +431,4 @@ export async function previewDrainableJobs(filter: DrainableFilter & { sampleLim
   return { duePending, stuckRunning, scheduledLater, sample: rows.map((row) => ({
     ...row, runAt: formatDateTime(row.runAt), createdAt: formatDateTime(row.createdAt),
   })) };
-}
-
-export async function registerWorkflowJobWorker(): Promise<void> {
-  // Handler registration belongs to worker bootstrap, not service-module loading.
-  await import('./handlers');
-  for (const lane of ['flow', 'outbound'] as const) {
-    await registerSystemLedgerWorker<ClaimedJob>({
-      name: lane === 'flow' ? WORKFLOW_JOB_QUEUE : WORKFLOW_OUTBOUND_JOB_QUEUE,
-      title: lane === 'flow' ? '工作流推进 Worker' : '工作流事件与外呼 Worker', module: '工作流',
-      description: '直接领取工作流账本到期作业，通知合并唤醒，短轮询兜底；推进与外呼各保留4个执行槽。',
-      concurrency: 4,
-      pollingIntervalMs: 2000,
-      claim: (available) => claimDueWorkflowJobs(available, lane),
-      execute: async (job) => { await executeClaimedJob(job); return `作业 ${job.job.id} 已执行`; },
-      onError: (error) => logger.error('[workflow-jobs] ledger worker failed', error),
-    });
-  }
 }

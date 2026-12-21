@@ -22,20 +22,14 @@ import {
   type SystemSchedulerTaskInfo, type SystemSchedulerTaskPolicy,
 } from './state';
 
-export async function ensureSystemSchedulerTaskConfig(name: string, policy: SystemSchedulerTaskPolicy): Promise<void> {
-  await db.insert(systemSchedulerTaskConfigs).values({
-    taskName: name,
-    ...policy,
-  }).onConflictDoUpdate({
-    target: systemSchedulerTaskConfigs.taskName,
-    set: {
-      updatedAt: new Date(),
-    },
-  });
-}
-
-export async function loadSystemRecurringPolicies(registrations: readonly (SystemSchedulerTaskPolicy & { taskName: string })[]) {
-  await db.insert(systemSchedulerTaskConfigs).values([...registrations]).onConflictDoNothing({ target: systemSchedulerTaskConfigs.taskName });
+export async function loadSystemRecurringPolicies(
+  registrations: readonly (SystemSchedulerTaskPolicy & { taskName: string })[],
+  provision = false,
+) {
+  if (!registrations.length) return new Map<string, SystemSchedulerTaskPolicy>();
+  if (provision) {
+    await db.insert(systemSchedulerTaskConfigs).values([...registrations]).onConflictDoNothing({ target: systemSchedulerTaskConfigs.taskName });
+  }
   const rows = await db.select().from(systemSchedulerTaskConfigs)
     .where(inArray(systemSchedulerTaskConfigs.taskName, registrations.map(task => task.taskName)));
   const defaults = new Map(registrations.map(task => [task.taskName, task]));
@@ -89,7 +83,6 @@ export async function heartbeatSystemSchedulerNode(active = true): Promise<void>
 
 export function startSchedulerHeartbeat(): void {
   if (schedulerHeartbeatTimer) return;
-  void heartbeatSystemSchedulerNode(true).catch((err) => logger.warn('[system-scheduler] 节点心跳上报失败', err));
   const heartbeatTimer = setInterval(() => {
     // schema 漂移 / 版本检查只查 catalog，代价很小，随心跳每 10 分钟复检一次
     if (getBossOrNull() && Date.now() - schedulerHealthCheckedAtMs >= SCHEDULER_HEALTH_REFRESH_MS) {

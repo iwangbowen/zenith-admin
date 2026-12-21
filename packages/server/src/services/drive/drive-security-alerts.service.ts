@@ -2,7 +2,6 @@ import { and, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { driveActivities, driveShareAccessLogs, driveShareLinks } from '../../db/schema';
 import logger from '../../lib/logger';
-import { registerSystemRecurringJob } from '../../lib/pg-boss-scheduler';
 import { notify } from '../messaging/notification-outbox.service';
 import { resolveUserNames } from './drive-common';
 import { resolveDriveAdminUserIds } from './drive-governance.service';
@@ -103,15 +102,4 @@ export async function dispatchDriveSecurityAlerts(): Promise<{ alerts: number }>
     }
   }
   return { alerts };
-}
-
-export async function registerDriveSecurityAlertJob(): Promise<void> {
-  await registerSystemRecurringJob({
-    name: 'drive-security-alerts', title: '网盘异常行为告警', module: '企业网盘',
-    cronExpression: '*/5 * * * *', allowManualRun: true,
-    run: async () => {
-      const result = await dispatchDriveSecurityAlerts();
-      return `本轮触发告警 ${result.alerts} 条`;
-    },
-  });
 }

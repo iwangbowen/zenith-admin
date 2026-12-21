@@ -32,7 +32,6 @@ describe('durable consumer dependency graph', () => {
     registerEventConsumer({ key: 'cycle-a', after: ['cycle-b'], matches, handle });
     registerEventConsumer({ key: 'cycle-b', after: ['cycle-a'], matches, handle });
     expect(() => registerEventConsumer({ key: 'cycle-a', matches, handle })).toThrow('Duplicate');
-    sealEventConsumerRegistry();
-    expect(() => matchingEventConsumers({ domain: 'cycle', eventType: 'cycle.created', payload: {} })).toThrow('Cyclic');
+    expect(() => sealEventConsumerRegistry()).toThrow('Cyclic');
   });
 });

@@ -2,8 +2,9 @@ import { sendSystemJob } from '../pg-boss-scheduler';
 import logger from '../logger';
 import { rememberTransactionEffect } from '../transaction-effects';
 import type { DbExecutor } from '../../db/types';
+import { EVENT_OUTBOX_QUEUE } from '../pg-boss-scheduler/queue-names';
 
-export const EVENT_OUTBOX_QUEUE = 'domain-event-outbox';
+export { EVENT_OUTBOX_QUEUE };
 let publishing: Promise<void> | undefined;
 export function wakeEventConsumers(): Promise<void> {
   return publishing ??= Promise.all([EVENT_OUTBOX_QUEUE, `${EVENT_OUTBOX_QUEUE}-analytics`]

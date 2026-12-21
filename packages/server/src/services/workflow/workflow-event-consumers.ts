@@ -3,9 +3,6 @@ import { registerNotificationWorkflowSubscriber } from '../../lib/workflow-subsc
 import { registerChatWorkflowSubscriber } from '../../lib/workflow-subscribers/chat';
 import { registerNodeListenersSubscriber } from '../../lib/workflow-subscribers/node-listeners';
 import { registerWsWorkflowSubscriber } from '../../lib/workflow-subscribers/ws';
-import { enqueueJob } from '../../lib/workflow-jobs/engine';
-import { enqueueWorkflowAutomationsForEventWithin } from './workflow-automation-runtime';
-import { findMatchingSubscriptions } from './workflow-event-subscriptions.service';
 import { registerWorkflowPrintArchiveSubscriber } from './workflow-print-archive';
 
 let registered = false;
@@ -15,15 +12,15 @@ export function registerWorkflowEventConsumers(): void {
   registerNotificationWorkflowSubscriber(); registerChatWorkflowSubscriber(); registerNodeListenersSubscriber();
   registerWsWorkflowSubscriber(); registerWorkflowPrintArchiveSubscriber();
   registerWorkflowEventConsumer('workflow.automations', ['instance.created', 'instance.approved', 'instance.rejected', 'instance.withdrawn'], async (tx, event) => {
-    const result = await enqueueWorkflowAutomationsForEventWithin(tx, event);
+    const result = await (await import('./workflow-automation-runtime')).enqueueWorkflowAutomationsForEventWithin(tx, event);
     return result.jobId ? { outcome: 'handed_off', refs: { jobId: result.jobId } } : { outcome: 'skipped', reason: 'no automation actions' };
   });
   registerWorkflowEventConsumer('workflow.webhooks', ['instance.created', 'instance.approved', 'instance.rejected', 'instance.withdrawn', 'instance.returned',
     'task.created', 'task.assigned', 'task.approved', 'task.rejected', 'task.skipped', 'task.transferred', 'task.addSigned', 'task.reduceSigned', 'task.urged', 'node.entered', 'node.left'], async (tx, event) => {
-    const subscriptions = await findMatchingSubscriptions({ definitionId: event.definitionId, eventType: event.type, tenantId: event.tenantId }, tx);
+    const subscriptions = await (await import('./workflow-event-subscriptions.service')).findMatchingSubscriptions({ definitionId: event.definitionId, eventType: event.type, tenantId: event.tenantId }, tx);
     const jobIds: number[] = [];
     for (const sub of subscriptions) {
-      const job = await enqueueJob({ jobType: 'webhook_delivery', instanceId: event.instanceId,
+      const job = await (await import('../../lib/workflow-jobs/engine')).enqueueJob({ jobType: 'webhook_delivery', instanceId: event.instanceId,
         taskId: 'task' in event ? event.task.id : null, tenantId: event.tenantId, maxAttempts: 5,
         idempotencyKey: `webhook:${event.eventId}:${sub.id}`, correlationId: event.eventId,
         payload: { subscriptionId: sub.id, event, subscriptionSnapshot: { url: sub.url, headers: sub.headers, signMode: sub.signMode, connectorId: sub.connectorId } },

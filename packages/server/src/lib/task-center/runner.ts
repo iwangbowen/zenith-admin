@@ -10,7 +10,7 @@ import { db, withoutDbExecutor } from '../../db';
 import { asyncTaskItems, asyncTaskSubjects, asyncTasks, asyncTaskTypeConfigs, users } from '../../db/schema';
 import type { AsyncTaskRow } from '../../db/schema';
 import type { DbTransaction } from '../../db/types';
-import { ensureLocalNodeQueue, getSystemJobState, isQueueNotFoundError, registerLocalNodeQueueWorker, registerSystemQueueWorker, isSchedulerNodeAlive, nodeQueueName, sendSystemJob, sendSystemJobAfter } from '../pg-boss-scheduler';
+import { ensureLocalNodeQueue, getSystemJobState, isQueueNotFoundError, registerLocalNodeQueueWorker, isSchedulerNodeAlive, nodeQueueName, sendSystemJob, sendSystemJobAfter } from '../pg-boss-scheduler';
 import { asyncTaskDispatchOptions, dispatchNeedsReplacement } from './dispatch-policy';
 import { PROCESS_ID } from '../process-identity';
 import { captureException } from '../error-tracking/reporter';
@@ -19,9 +19,7 @@ import { exactTenantCondition, getCreateTenantId } from '../tenant';
 import { buildWhere, nullableEq } from '../where-helpers';
 import type { JwtPayload } from '../../middleware/auth';
 import logger from '../logger';
-import { config } from '../../config';
 import {
-  ASYNC_TASK_LANES,
   ASYNC_TASK_QUEUE,
   ASYNC_TASK_RETENTION_DAYS,
   asyncTaskQueueName,
@@ -40,7 +38,7 @@ import {
 } from './types';
 export type { SubmitAsyncTaskInput } from './types';
 import { getTaskHandler } from './registry';
-import { ensureTaskTypeConfigs, getTaskTypePolicy } from './config';
+import { getTaskTypePolicy } from './config';
 import { pushTaskProgress } from './map';
 import { normalizeAuditSubjects } from '../audit-subject';
 import { isCanonicalEntityType } from '@zenith/shared/platform';
@@ -718,28 +716,10 @@ export async function countCleanableAsyncTasks(retentionDays = ASYNC_TASK_RETENT
   return pending;
 }
 
-/**
- * 注册任务中心队列 Worker（启动时调用一次；会出现在系统调度页）。
- * 共享队列的声明在任何角色都做（api 要能投递），领取只在 worker 角色激活（pg-boss-scheduler 内部按角色门控）；
- * 存在节点亲和任务类型时，本进程无论角色都消费自己的节点队列——那是唯一允许 api 执行作业的例外。
- */
-export async function registerAsyncTaskWorker(): Promise<void> {
-  // 为所有已注册任务类型落库默认策略（已存在则保留用户修改）
+/** Each role can execute tasks bound to its own host resources. */
+export async function startNodeTaskWorker(): Promise<void> {
   const { listTaskHandlers } = await import('./registry');
   const handlers = listTaskHandlers();
-  await ensureTaskTypeConfigs(handlers).catch((err) => logger.warn('[task-center] 类型策略初始化失败', { err }));
-  // 分车道注册：interactive/batch/maintenance 各一条队列与本地并发，长任务不再队头阻塞用户任务
-  for (const lane of ASYNC_TASK_LANES) {
-    await registerSystemQueueWorker<{ taskId: number; dispatchToken?: string }>({
-      name: asyncTaskQueueName(lane),
-      title: `异步任务执行 Worker（${lane}）`,
-      module: '任务中心',
-      description: `消费 ${lane} 车道任务中心队列，执行业务模块注册的异步任务并维护进度、断点与心跳。`,
-      handler: ({ taskId, dispatchToken }) => dispatchToken ? runAsyncTask(taskId, dispatchToken) : Promise.resolve('旧派发消息不领取；由业务 pending 恢复扫描补投当前轮次'),
-      queueOptions: { retentionSeconds: 60 * 60 * 24 * 7 },
-      localConcurrency: config.taskCenter.laneConcurrency[lane],
-    });
-  }
   if (handlers.some((handler) => handler.affinity === 'node')) {
     await registerLocalNodeQueueWorker<{ taskId: number; dispatchToken?: string }>(
       ASYNC_TASK_QUEUE,

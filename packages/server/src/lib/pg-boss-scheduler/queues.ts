@@ -23,7 +23,7 @@ import { shouldRunSchedulerReconcile } from './reconcile-gate';
 
 export const CRON_JOBS_QUEUE = 'cron-jobs';
 export const SYSTEM_RECURRING_QUEUE = 'system-recurring';
-const SCHEDULED_QUEUE_POLICY = 'stately';
+export const SCHEDULED_QUEUE_POLICY = 'stately';
 const SCHEDULED_WORKER_LOCAL_CONCURRENCY = 8;
 /** worker 崩溃后多久判定该次执行失联并按重试策略处理（文档建议 ≥ monitorIntervalSeconds） */
 const SCHEDULED_QUEUE_HEARTBEAT_SECONDS = 60;
@@ -37,7 +37,6 @@ const SCHEDULED_QUEUE_OPTIONS: Omit<Queue, 'name' | 'policy' | 'partition' | 'de
   warningQueueSize: 200,
 };
 
-export const ensuredScheduledQueues = new Set<string>();
 export const scheduledQueueWorkerIds = new Map<string, string>();
 
 /** pg-boss 内部队列（如 __pgboss__send-it）不参与对账 */
@@ -45,19 +44,15 @@ function isPgBossInternalQueue(name: string): boolean {
   return name.startsWith('__pgboss__');
 }
 
-/** 按代码声明建队 / 同步参数；policy 建队后不可修改，不一致时重建（排队中的作业由 schedule 在下一个周期重新产生） */
-export async function ensureScheduledQueue(name: string): Promise<void> {
-  if (ensuredScheduledQueues.has(name)) return;
+/** Queue provisioning belongs to the database migration command. */
+export async function provisionScheduledQueue(name: string): Promise<void> {
   const b = getBoss();
   const existing = await b.getQueue(name);
   if (existing && existing.policy !== SCHEDULED_QUEUE_POLICY) {
-    logger.warn(`pg-boss: 队列 ${name} 策略为 ${existing.policy}，按代码要求重建为 ${SCHEDULED_QUEUE_POLICY}`);
-    await b.deleteQueue(name);
+    throw new Error(`pg-boss 队列 ${name} 的策略为 ${existing.policy}，预期 ${SCHEDULED_QUEUE_POLICY}`);
   }
   await b.createQueue(name, { policy: SCHEDULED_QUEUE_POLICY, ...SCHEDULED_QUEUE_OPTIONS });
-  // createQueue 对已存在的队列不更新参数，心跳 / 保留期等以代码为准同步一次
-  await b.updateQueue(name, SCHEDULED_QUEUE_OPTIONS);
-  ensuredScheduledQueues.add(name);
+  if (existing) await b.updateQueue(name, SCHEDULED_QUEUE_OPTIONS);
 }
 
 /**
@@ -347,8 +342,7 @@ export async function gcDeadNodeQueues(): Promise<number> {
 }
 
 /**
- * 队列对账：pg-boss 里只允许存在代码声明的队列。未声明的队列连同其 schedule 与作业一起删除，
- * 执行历史在 cron_job_logs / system_scheduler_runs 中不受影响。须在全部 worker 注册完成后调用。
+ * 队列对账：告警仍有调度或作业的未声明队列，队列退役由部署显式处理。
  * 节点亲和队列不在声明集合里（每个进程独有），只按节点心跳回收已下线进程的。
  */
 export async function reconcileSchedulerQueues(): Promise<void> {
@@ -361,12 +355,9 @@ export async function reconcileSchedulerQueues(): Promise<void> {
   const undeclared = queues.filter((q) => !declared.has(q.name) && !isPgBossInternalQueue(q.name) && !isNodeQueue(q.name));
   for (const queue of undeclared) {
     const schedules = await b.getSchedules(queue.name).catch(() => []);
-    for (const s of schedules) await b.unschedule(queue.name, s.key || undefined).catch(() => undefined);
-    await b.offWork(queue.name, { wait: false }).catch(() => undefined);
-    await b.deleteQueue(queue.name);
-  }
-  if (undeclared.length > 0) {
-    logger.warn(`pg-boss: 已删除 ${undeclared.length} 条代码未声明的队列：${undeclared.map((q) => q.name).join('、')}`);
+    if (schedules.length || queue.queuedCount > 0 || queue.activeCount > 0) {
+      logger.warn('pg-boss: 未声明队列仍有调度或作业，保留直到明确退役', { queue: queue.name });
+    }
   }
   const orphanSystemSchedules = await pruneSchedules(SYSTEM_RECURRING_QUEUE, new Set(systemRecurringJobs.keys()));
   if (orphanSystemSchedules.length > 0) {

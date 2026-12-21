@@ -27,7 +27,7 @@ const fake = vi.hoisted(() => {
     getQueue = async () => null;
     getQueues = async () => businessQueuesEmpty ? [] : [
       { name: 'async-tasks', queuedCount: 12, deferredCount: 4, readyCount: 8, activeCount: 3, failedCount: 1, totalCount: 40 },
-      { name: 'cron-jobs', queuedCount: 0, deferredCount: 0, readyCount: 0, activeCount: 1, failedCount: 0, totalCount: 5 },
+      { name: 'cron-jobs', policy: 'stately', queuedCount: 0, deferredCount: 0, readyCount: 0, activeCount: 1, failedCount: 0, totalCount: 5 },
       { name: '__pgboss__send-it', queuedCount: 9, deferredCount: 0, readyCount: 9, activeCount: 0, failedCount: 0, totalCount: 9 },
       ...extraQueues,
     ];
@@ -104,9 +104,12 @@ async function loadScheduler(roles: 'api' | 'worker' | 'all'): Promise<Scheduler
 }
 
 async function declareAll(s: Scheduler): Promise<void> {
-  await s.initCronScheduler();
+  await s.connectScheduler();
   await s.registerSystemQueueWorker({ name: 'demo-queue', title: '演示队列', module: '测试', handler: async () => undefined });
-  await s.registerSystemRecurringJob({ name: 'demo-recurring', title: '演示周期任务', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' });
+  s.registerSystemRecurringJob({ name: 'demo-recurring', title: '演示周期任务', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' });
+  fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' }, { name: 'demo-queue' });
+  await s.prepareSchedulerCatalog();
+  await s.bindSchedulerWorkers();
 }
 
 afterEach(() => vi.doUnmock('../config'));
@@ -116,29 +119,45 @@ afterEach(() => vi.doUnmock('../config'));
 beforeAll(async () => { await loadScheduler('api'); }, 120_000);
 
 describe('api 角色（只发不执行）', () => {
-  it('keeps the existing schedule when a node declares the same job again, and writes changed schedules', async () => {
-    const scheduler = await loadScheduler('api');
-    await scheduler.initCronScheduler();
-    const job = { name: 'schedule-diff', title: '计划', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' };
-    await scheduler.registerSystemRecurringJobs([job]);
-    const [, cron, data, options] = fake.calls.schedule[0];
-    fake.schedules.push({ key: job.name, cron, data, options, timezone: (options as { tz: string }).tz });
-    await scheduler.registerSystemRecurringJobs([job]);
+  it('provisions schema, queues and schedule defaults without binding any workers', async () => {
+    const s = await loadScheduler('api');
+    await s.connectScheduler(true);
+    s.registerSystemQueueWorker({ name: 'demo-queue', title: '队列', module: '测试', handler: async () => undefined });
+    s.registerSystemRecurringJob({ name: 'schedule-diff', title: '计划', module: '测试', cronExpression: '*/5 * * * *', run: async () => 'ok' });
+    await s.provisionSchedulerCatalog();
+    expect(fake.ctorOptions[0]).toMatchObject({ migrate: true, supervise: false, schedule: false });
+    expect(fake.calls.createQueue.map(([name]) => name)).toEqual([s.CRON_JOBS_QUEUE, s.SYSTEM_RECURRING_QUEUE, 'demo-queue']);
     expect(fake.calls.schedule).toHaveLength(1);
-    await scheduler.registerSystemRecurringJobs([{ ...job, cronExpression: '*/7 * * * *' }]);
-    expect(fake.calls.schedule).toHaveLength(2);
+    expect(fake.calls.work).toBeUndefined();
   });
 
-  it('pg-boss 以 send-only 参数构造，不注册任何轮询 worker，但队列与 schedule 照常声明', async () => {
+  it('keeps unchanged schedules when the worker reconciles the catalog', async () => {
+    const s = await loadScheduler('worker');
+    await declareAll(s);
+    await s.reconcileSystemSchedules();
+    const [, cron, data, options] = fake.calls.schedule[0];
+    fake.schedules.push({ key: 'demo-recurring', cron, data, options, timezone: (options as { tz: string }).tz });
+    await s.reconcileSystemSchedules();
+    expect(fake.calls.schedule).toHaveLength(1);
+  });
+
+  it('opens a send-only runtime client without migrating, provisioning or consuming shared queues', async () => {
     const s = await loadScheduler('api');
     await declareAll(s);
-    expect(fake.ctorOptions[0]).toMatchObject({ supervise: false, schedule: false, max: 2 });
+    expect(fake.ctorOptions[0]).toMatchObject({ migrate: false, supervise: false, schedule: false, max: 2 });
     expect(fake.calls.work).toBeUndefined();
-    const queues = (fake.calls.createQueue ?? []).map(([name]) => name);
-    expect(queues).toEqual(expect.arrayContaining([s.CRON_JOBS_QUEUE, s.SYSTEM_RECURRING_QUEUE, 'demo-queue']));
-    expect((fake.calls.schedule ?? []).map(([queue, , , opts]) => [queue, (opts as { key: string }).key]))
-      .toEqual([[s.SYSTEM_RECURRING_QUEUE, 'demo-recurring']]);
+    expect(fake.calls.createQueue).toBeUndefined();
+    expect(fake.calls.schedule).toBeUndefined();
     expect(s.schedulerExecutesJobs()).toBe(false);
+  });
+
+  it('fails readiness when a declared queue is missing after migration', async () => {
+    const s = await loadScheduler('api');
+    await s.connectScheduler();
+    s.registerSystemQueueWorker({ name: 'missing-queue', title: '队列', module: '测试', handler: async () => undefined });
+    await expect(s.prepareSchedulerCatalog()).rejects.toThrow('missing-queue');
+    expect(fake.calls.createQueue).toBeUndefined();
+    expect(fake.calls.work).toBeUndefined();
   });
 
   it('孤儿对账与队列对账拒绝在 api 角色执行', async () => {
@@ -150,9 +169,11 @@ describe('api 角色（只发不执行）', () => {
 
   it('手动触发只投递，不因缺少本地 worker 而调用 notifyWorker', async () => {
     const s = await loadScheduler('api');
-    await declareAll(s);
+    await s.connectScheduler();
+    fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' });
     // runSystemRecurringJobNow 需要 allowManualRun 与策略；这里只验证 send 路径不抛
     await s.registerSystemRecurringJob({ name: 'manual-job', title: '手动', module: '测试', cronExpression: '0 0 * * *', allowManualRun: true, run: async () => 'ok' });
+    await s.prepareSchedulerCatalog();
     await s.runSystemRecurringJobNow('manual-job', null);
     expect(fake.calls.notifyWorker).toBeUndefined();
     expect(fake.calls.send?.some(([queue]) => queue === s.SYSTEM_RECURRING_QUEUE)).toBe(true);
@@ -160,14 +181,18 @@ describe('api 角色（只发不执行）', () => {
 
   it('forceLocal 的系统队列在 api 角色也会激活本地 worker（节点亲和队列的唯一例外）', async () => {
     const s = await loadScheduler('api');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     await s.registerSystemQueueWorker({ name: 'local-only', title: '本地', module: '测试', forceLocal: true, handler: async () => undefined });
+    fake.extraQueues.push({ name: s.SYSTEM_RECURRING_QUEUE, policy: 'stately' }, { name: 'local-only' });
+    expect(fake.calls.work).toBeUndefined();
+    await s.prepareSchedulerCatalog();
+    await s.bindSchedulerWorkers();
     expect((fake.calls.work ?? []).map(([name]) => name)).toEqual(['local-only']);
   });
 
   it('registerLocalNodeQueueWorker 无论角色都消费本进程独有的节点队列', async () => {
     const s = await loadScheduler('api');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     const name = await s.registerLocalNodeQueueWorker('async-tasks', async () => undefined);
     expect(name).toMatch(/^async-tasks\/node\/[\w.-]+$/);
     expect((fake.calls.work ?? []).map(([queue]) => queue)).toEqual([name]);
@@ -211,7 +236,7 @@ describe('声明漂移守卫', () => {
 describe('队列积压读数', () => {
   it('getQueueDepths 排除 pg-boss 内部队列，ready 取 readyCount；getQueueBacklog 为各队列 ready 之和', async () => {
     const s = await loadScheduler('api');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     const depths = await s.getQueueDepths();
     expect(depths.map((d) => d.queue)).toEqual(['async-tasks', 'cron-jobs']);
     expect(depths[0]).toEqual({ queue: 'async-tasks', ready: 8, deferred: 4, active: 3, failed: 1, total: 40 });
@@ -229,7 +254,7 @@ describe('队列积压读数', () => {
 
   it('成功读取到零条业务队列时仍是 ok，而不是 unavailable', async () => {
     const s = await loadScheduler('api');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     fake.businessQueuesEmpty = true;
     const snapshot = await s.getQueueDepthSnapshot();
     expect(snapshot.status).toBe('ok');
@@ -241,11 +266,11 @@ describe('队列积压读数', () => {
 describe('gcDeadNodeQueues', () => {
   it('只在 worker 角色执行；回收无心跳节点的队列，保留本进程的节点队列，不动普通队列', async () => {
     const api = await loadScheduler('api');
-    await api.initCronScheduler();
+    await api.connectScheduler();
     await expect(api.gcDeadNodeQueues()).rejects.toThrow(/worker 角色/);
 
     const s = await loadScheduler('worker');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     const mine = await s.registerLocalNodeQueueWorker('async-tasks', async () => undefined);
     // db 替身的 select 返回 []：没有任何节点有近期心跳 → 除本进程外的节点队列都视为下线
     fake.extraQueues.push(
@@ -270,19 +295,19 @@ describe('nodeQueueName', () => {
 describe('stopAllJobs', () => {
   it('worker 把排空预算传入 pg-boss graceful stop；api 的 send-only 实例非 graceful 即时关闭', async () => {
     const worker = await loadScheduler('worker');
-    await worker.initCronScheduler();
+    await worker.connectScheduler();
     await worker.stopAllJobs(45_000);
     expect(fake.calls.stop?.[0]).toEqual([{ graceful: true, timeout: 45_000 }]);
 
     const api = await loadScheduler('api');
-    await api.initCronScheduler();
+    await api.connectScheduler();
     await api.stopAllJobs(45_000);
     expect(fake.calls.stop?.[0]).toEqual([{ graceful: false }]);
   });
 
   it('api 持有本地节点队列时仍等待其在飞作业收尾', async () => {
     const s = await loadScheduler('api');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     await s.registerLocalNodeQueueWorker('async-tasks', async () => undefined);
     await s.stopAllJobs(20_000);
     expect(fake.calls.offWork?.[0]?.[1]).toEqual({ wait: true });
@@ -294,7 +319,7 @@ describe('stopAllJobs', () => {
 describe('ensureLocalNodeQueue（节点队列被误删后的自愈）', () => {
   it('队列不存在时按原参数重建；仍存在或非本进程队列时不动', async () => {
     const s = await loadScheduler('api');
-    await s.initCronScheduler();
+    await s.connectScheduler();
     const name = await s.registerLocalNodeQueueWorker('async-tasks', async () => undefined, { retentionSeconds: 60 });
     expect(fake.calls.createQueue?.some(([n]) => n === name)).toBe(true);
     fake.reset();

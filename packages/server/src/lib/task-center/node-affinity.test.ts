@@ -9,7 +9,7 @@ import type { SQL } from 'drizzle-orm';
 
 const mocks = vi.hoisted(() => ({
   send: vi.fn(), sendAfter: vi.fn(), handler: vi.fn(), select: vi.fn(), update: vi.fn(), transaction: vi.fn(), push: vi.fn(),
-  nodeAlive: vi.fn(), registerQueue: vi.fn(), registerLocal: vi.fn(), ensureLocalQueue: vi.fn(),
+  nodeAlive: vi.fn(), registerLocal: vi.fn(), ensureLocalQueue: vi.fn(),
   insert: vi.fn(() => ({ values: () => ({ onConflictDoNothing: async () => undefined }) })),
 }));
 vi.mock('../../db', () => ({ db: { select: mocks.select, update: mocks.update, transaction: mocks.transaction, insert: mocks.insert } }));
@@ -20,7 +20,6 @@ vi.mock('../context', () => ({
 }));
 vi.mock('../process-identity', () => ({ PROCESS_HOSTNAME: 'node-a', PROCESS_PID: 11, PROCESS_ID: 'node-a:11' }));
 vi.mock('../pg-boss-scheduler', () => ({
-  registerSystemQueueWorker: mocks.registerQueue,
   registerLocalNodeQueueWorker: mocks.registerLocal,
   isSchedulerNodeAlive: mocks.nodeAlive,
   ensureLocalNodeQueue: mocks.ensureLocalQueue,
@@ -38,7 +37,7 @@ vi.mock('./registry', async (original) => ({
 vi.mock('./map', () => ({ pushTaskProgress: mocks.push }));
 vi.mock('./terminal-events', () => ({ completeAsyncTasks: (values: unknown, where: unknown) => mocks.update().set(values).where(where).returning() }));
 
-import { drainAsyncTasks, enqueueAsyncTask, persistAsyncTask, registerAsyncTaskWorker } from './runner';
+import { drainAsyncTasks, enqueueAsyncTask, persistAsyncTask, startNodeTaskWorker } from './runner';
 
 const policy = { enabled: true, allowConcurrent: true, maxAttempts: 1, retryDelayMs: 5000, retentionDays: 30 };
 
@@ -161,19 +160,15 @@ describe('兜底扫描', () => {
 });
 
 describe('注册 worker', () => {
-  it('存在节点亲和任务类型时额外消费本进程的节点队列，否则只声明三车道共享队列', async () => {
+  it('仅在存在节点亲和任务类型时消费本进程的节点队列', async () => {
     mocks.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [policy] }) }) }));
     mocks.handler.mockReturnValue({ taskType: 'terminal-file-compress', title: '压缩', module: '文件', affinity: 'node', run: vi.fn() });
-    await registerAsyncTaskWorker();
-    expect(mocks.registerQueue).toHaveBeenCalledTimes(3);
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks.interactive' }));
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks.batch' }));
-    expect(mocks.registerQueue).toHaveBeenCalledWith(expect.objectContaining({ name: 'async-tasks.maintenance' }));
+    await startNodeTaskWorker();
     expect(mocks.registerLocal).toHaveBeenCalledWith('async-tasks', expect.any(Function), expect.any(Object));
 
     vi.clearAllMocks();
     mocks.handler.mockReturnValue({ taskType: 'export', title: '导出', module: '导出', run: vi.fn() });
-    await registerAsyncTaskWorker();
+    await startNodeTaskWorker();
     expect(mocks.registerLocal).not.toHaveBeenCalled();
   });
 });

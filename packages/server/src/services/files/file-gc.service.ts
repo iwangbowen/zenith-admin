@@ -5,7 +5,6 @@ import { fileStorageConfigs, managedFiles } from '../../db/schema';
 import type { DbExecutor } from '../../db/types';
 import { deleteStoredFile } from '../../lib/file-storage';
 import logger from '../../lib/logger';
-import { registerSystemRecurringJob } from '../../lib/pg-boss-scheduler';
 
 /**
  * 托管文件引用计数与延迟 GC。
@@ -107,25 +106,14 @@ export async function countPendingManagedFileGc(graceHours = FILE_GC_GRACE_HOURS
   return db.$count(managedFiles, collectible(cutoff));
 }
 
-/** 系统周期任务：每小时清理一批孤儿对象 */
-export async function registerManagedFileGcJob(): Promise<void> {
-  await registerSystemRecurringJob({
-    name: 'files-gc',
-    title: '托管文件孤儿对象回收',
-    module: '文件与存储',
-    cronExpression: '15 * * * *',
-    description: `删除引用计数归零且超过 ${FILE_GC_GRACE_HOURS} 小时宽限期的托管文件对象与记录（网盘版本 / 渲染产物等归属模块引用的 restricted 文件）。`,
-    allowManualRun: true,
-    run: async () => {
-      let total = 0;
-      let failed = 0;
-      for (let round = 0; round < 20; round++) {
-        const r = await runManagedFileGc();
-        total += r.deleted;
-        failed += r.failed;
-        if (r.failed > 0 || r.deleted < GC_BATCH) break;
-      }
-      return `回收 ${total} 个对象${failed ? `，${failed} 个失败` : ''}`;
-    },
-  });
+export async function drainManagedFileGc(): Promise<string> {
+  let total = 0;
+  let failed = 0;
+  for (let round = 0; round < 20; round++) {
+    const r = await runManagedFileGc();
+    total += r.deleted;
+    failed += r.failed;
+    if (r.failed > 0 || r.deleted < GC_BATCH) break;
+  }
+  return `回收 ${total} 个对象${failed ? `，${failed} 个失败` : ''}`;
 }

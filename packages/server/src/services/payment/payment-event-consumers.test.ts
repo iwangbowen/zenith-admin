@@ -4,7 +4,7 @@ import type { PaymentEvent } from '../../lib/payment-event';
 const { register, settle, prepareWebhook, prepareSharing, rememberEffect, sendToUser } = vi.hoisted(() => ({
   register: vi.fn(), settle: vi.fn(), prepareWebhook: vi.fn(), prepareSharing: vi.fn(), rememberEffect: vi.fn(), sendToUser: vi.fn(),
 }));
-vi.mock('../../lib/domain-events', () => ({ registerEventConsumer: register }));
+vi.mock('../../lib/domain-events/registry', () => ({ registerEventConsumer: register }));
 vi.mock('./payment-local-settlement.service', () => ({ settlePaymentEventWithin: settle }));
 vi.mock('./payment-open-webhook-bridge.service', () => ({ preparePaymentOpenWebhookWithin: prepareWebhook }));
 vi.mock('./payment-sharing.service', () => ({ prepareAutomaticSharingWithin: prepareSharing }));

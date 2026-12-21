@@ -6,12 +6,18 @@ describe('durable event runtime guards', () => {
     const source = await readFile(new URL('../../index.ts', import.meta.url), 'utf8');
     const registerAt = source.indexOf('registerEventSubscribers();');
     const sealAt = source.indexOf('sealEventConsumerRegistry();');
-    const apiAt = source.indexOf('await startApiRole()');
-    const workerAt = source.indexOf('await startWorkerRole()');
+    const apiAt = source.indexOf('await apiRuntime.startApiRole()');
+    const workerAt = source.indexOf('await scheduler.bindSchedulerWorkers()');
+    const prepareAt = source.indexOf('await scheduler.prepareSchedulerCatalog()');
+    const readyAt = source.indexOf('markApplicationStartupReady();');
     expect(registerAt).toBeGreaterThan(0);
     expect(registerAt).toBeLessThan(sealAt);
     expect(sealAt).toBeLessThan(apiAt);
     expect(sealAt).toBeLessThan(workerAt);
+    expect(prepareAt).toBeGreaterThan(sealAt);
+    expect(prepareAt).toBeLessThan(workerAt);
+    expect(readyAt).toBeGreaterThan(apiAt);
+    expect(readyAt).toBeGreaterThan(workerAt);
   });
 
   it('serializes event ids by business stream before insert', async () => {

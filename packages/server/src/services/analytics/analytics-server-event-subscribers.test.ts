@@ -5,7 +5,7 @@ import type { WorkflowEvent } from '@zenith/shared/workflow';
 const { registerEvent, registerWorkflow, persistServerEvent } = vi.hoisted(() => ({
   registerEvent: vi.fn(), registerWorkflow: vi.fn(), persistServerEvent: vi.fn(),
 }));
-vi.mock('../../lib/domain-events', () => ({ registerEventConsumer: registerEvent }));
+vi.mock('../../lib/domain-events/registry', () => ({ registerEventConsumer: registerEvent }));
 vi.mock('../../lib/workflow-event-consumer', () => ({ registerWorkflowEventConsumer: registerWorkflow }));
 vi.mock('./analytics-server-events.service', () => ({ persistServerEvent }));
 

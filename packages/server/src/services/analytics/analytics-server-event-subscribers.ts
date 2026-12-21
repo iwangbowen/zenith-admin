@@ -2,10 +2,9 @@
 import type { PaymentEvent } from '../../lib/payment-event';
 import type { WorkflowEvent } from '@zenith/shared/workflow';
 import { WORKFLOW_EVENT_TYPES } from '@zenith/shared/workflow';
-import { registerEventConsumer } from '../../lib/domain-events';
+import { registerEventConsumer } from '../../lib/domain-events/registry';
 import { formatDateTime } from '../../lib/datetime';
 import { registerWorkflowEventConsumer } from '../../lib/workflow-event-consumer';
-import { persistServerEvent } from './analytics-server-events.service';
 import logger from '../../lib/logger';
 
 let registered = false;
@@ -38,14 +37,14 @@ export function registerAnalyticsServerEventSubscribers(): void {
     handle: async (tx, fact) => {
       const payload = fact.payload as unknown as PaymentEvent;
       const event: PaymentEvent = { ...payload, eventId: fact.eventId, occurredAt: formatDateTime(fact.occurredAt) };
-      await persistServerEvent({ eventName: event.type, eventId: event.eventId, occurredAt: fact.occurredAt,
+      await (await import('./analytics-server-events.service')).persistServerEvent({ eventName: event.type, eventId: event.eventId, occurredAt: fact.occurredAt,
         tenantId: fact.tenantId, userId: event.userId ?? null, properties: mapPaymentProperties(event) }, tx);
       return { outcome: 'completed' };
     },
   });
 
   registerWorkflowEventConsumer('workflow.analytics', WORKFLOW_EVENT_TYPES, async (tx, event, fact) => {
-    await persistServerEvent({ eventName: `workflow.${event.type}`, eventId: event.eventId,
+    await (await import('./analytics-server-events.service')).persistServerEvent({ eventName: `workflow.${event.type}`, eventId: event.eventId,
       occurredAt: fact.occurredAt, tenantId: fact.tenantId, userId: resolveWorkflowUserId(event),
       displayName: event.actor?.name ?? null, properties: mapWorkflowProperties(event) }, tx);
     return { outcome: 'completed' };
@@ -57,7 +56,7 @@ export function registerAnalyticsServerEventSubscribers(): void {
     matches: fact => fact.domain === 'analytics',
     async handle(tx, fact) {
       const { userId, memberId, appId, properties } = fact.payload;
-      await persistServerEvent({
+      await (await import('./analytics-server-events.service')).persistServerEvent({
         eventName: fact.eventType, eventId: fact.eventId, tenantId: fact.tenantId, occurredAt: fact.occurredAt,
         userId: typeof userId === 'number' ? userId : null,
         memberId: typeof memberId === 'number' ? memberId : null,

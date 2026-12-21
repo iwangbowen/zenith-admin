@@ -8,7 +8,6 @@ import { currentUserId } from '../../lib/context';
 import { buildListResult } from '../../lib/list-query';
 import { exactTenantCondition } from '../../lib/tenant';
 import { mapWithConcurrency } from '../../lib/concurrency';
-import { registerSystemRecurringJob } from '../../lib/pg-boss-scheduler';
 import { buildWhere, dateRangeConditions, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { notifyWithin } from '../messaging/notification-outbox.service';
 import { ensureNodeRole, ensureSpaceRole, loadDriveSubjects, loadDriveSubjectsForUser, resolveNodeRoles, visibleNodeCondition } from './drive-access.service';
@@ -16,7 +15,6 @@ import { ensureDriveNodeExists } from './drive-nodes.service';
 import { logDriveActivity, mapDriveActivity } from './drive-activity.service';
 import { resolveUserNames } from './drive-common';
 import { ensureDriveSpaceExists } from './drive-spaces.service';
-import { reportOrphanDriveSpaces } from './drive-handoff.service';
 
 export async function getDriveNodeProfile(nodeId: number): Promise<DriveNodeProfile> {
   const node = await ensureDriveNodeExists(nodeId, { allowDeleted: true });
@@ -133,18 +131,6 @@ export async function dispatchDriveSubscriptionChanges(): Promise<number> {
     });
   });
   return delivered;
-}
-
-export async function registerDriveCollaborationJob(): Promise<void> {
-  await registerSystemRecurringJob({
-    name: 'drive-subscription-changes', title: '网盘关注变更通知', module: '企业网盘',
-    cronExpression: '* * * * *', allowManualRun: true,
-    run: async () => {
-      const count = await dispatchDriveSubscriptionChanges();
-      await reportOrphanDriveSpaces();
-      return `已派发 ${count} 条变更摘要`;
-    },
-  });
 }
 
 export async function readableDriveCommentRecipients(node: DriveNodeRow, ids: number[]): Promise<number[]> {
