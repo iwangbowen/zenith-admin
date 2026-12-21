@@ -28,6 +28,15 @@
       ]
     }
   },
+  "services/workflow/instances/drafts.ts": {
+    "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
+    "tables": {
+      "users": [
+        "id",
+        "status"
+      ]
+    }
+  },
   "services/workflow/instances/lifecycle.ts": {
     "purpose": "Workflow commands verify actor existence and resolve routing or display labels; identity writes are forbidden.",
     "tables": {

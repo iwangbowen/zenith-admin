@@ -92,12 +92,8 @@ export const reportResourceAcls = pgTable('report_resource_acls', {
   ...auditColumns(),
   ...timestampColumns(),
 }, (t) => [
-  uniqueIndex('report_resource_acls_tenant_subject_uq')
-    .on(t.tenantId, t.resourceType, t.resourceId, t.subjectType, t.subjectId, t.inheritFromFolder)
-    .where(sql`${t.tenantId} is not null`),
-  uniqueIndex('report_resource_acls_global_subject_uq')
-    .on(t.resourceType, t.resourceId, t.subjectType, t.subjectId, t.inheritFromFolder)
-    .where(sql`${t.tenantId} is null`),
+  uniqueIndex('report_resource_acls_tenant_subject_uq').on(t.tenantId, t.resourceType, t.resourceId, t.subjectType, t.subjectId, t.inheritFromFolder).where(sql`${t.tenantId} is not null`),
+  uniqueIndex('report_resource_acls_global_subject_uq').on(t.resourceType, t.resourceId, t.subjectType, t.subjectId, t.inheritFromFolder).where(sql`${t.tenantId} is null`),
   index('report_resource_acls_resource_idx').on(t.tenantId, t.resourceType, t.resourceId),
   index('report_resource_acls_subject_idx').on(t.tenantId, t.subjectType, t.subjectId),
   index('report_resource_acls_expires_idx').on(t.expiresAt),

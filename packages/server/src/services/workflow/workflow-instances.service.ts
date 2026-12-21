@@ -54,16 +54,18 @@ export {
 } from './instances/audit';
 export {
   createInstance,
-  getDraftEditor,
-  listOwnDrafts,
-  deleteOwnDraft,
   withdrawInstance,
   cancelInstance,
   deleteInstance,
+} from './instances/lifecycle';
+export {
+  getDraftEditor,
+  listOwnDrafts,
+  deleteOwnDraft,
   updateInstanceDraft,
   submitDraftInstance,
   resubmitInstance,
-} from './instances/lifecycle';
+} from './instances/drafts';
 export {
   listTaskSelectableNextApprovers,
   approveTask,
