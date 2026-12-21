@@ -19,6 +19,7 @@ export function declareSchedulerQueues(): void {
       description: '事务事件账本：有界认领、独立消费者回执与故障恢复',
       concurrency: lane === 'business' ? config.domainEvents.businessBatches : config.domainEvents.analyticsBatches,
       pollingIntervalMs: 1000,
+      summarizeSuccessfulRuns: true,
       claim: async (available) => {
         const rows = await (await import('../lib/domain-events/engine')).claimEventConsumers(available * batchSize, lane);
         const batches: ClaimedDelivery[][] = [];

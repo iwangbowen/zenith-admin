@@ -260,6 +260,8 @@ export interface ExecuteSystemTaskOptions {
   runId?: number;
   jobId?: string | null;
   triggeredBy?: number | null;
+  /** Preserve the observed latency when storing a completed ledger run later. */
+  measured?: { startedAt: Date; endedAt: Date; durationMs: number };
 }
 
 export async function executeSystemTask(
@@ -271,7 +273,7 @@ export async function executeSystemTask(
   fn: () => Promise<unknown>,
   options: ExecuteSystemTaskOptions = {},
 ): Promise<string> {
-  const startedAt = new Date();
+  const startedAt = options.measured?.startedAt ?? new Date();
   const startedAtText = formatDateTime(startedAt);
   const policy = await getRuntimeSystemTaskPolicy(task);
   if (!policy.enabled && task.taskType === 'recurring') {
@@ -365,8 +367,8 @@ export async function executeSystemTask(
       'zenith.scheduler.task_type': task.taskType,
       'zenith.scheduler.trigger': triggerType,
     });
-    const endedAt = new Date();
-    const durationMs = endedAt.getTime() - startedAt.getTime();
+    const endedAt = options.measured?.endedAt ?? new Date();
+    const durationMs = options.measured?.durationMs ?? (endedAt.getTime() - startedAt.getTime());
     const resultMessage = limitText(stringifyRunResult(result));
     await db.update(systemSchedulerRuns).set({
       status: 'success',
@@ -384,8 +386,8 @@ export async function executeSystemTask(
     });
     return resultMessage;
   } catch (err) {
-    const endedAt = new Date();
-    const durationMs = endedAt.getTime() - startedAt.getTime();
+    const endedAt = options.measured?.endedAt ?? new Date();
+    const durationMs = options.measured?.durationMs ?? (endedAt.getTime() - startedAt.getTime());
     const errorMessage = limitText(err instanceof Error ? err.message : String(err));
     // 系统调度任务失败进异常日志（任务中心作业已在 runner 内以 job_failure 采集并打标，这里不会重复）
     captureException(err, {

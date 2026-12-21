@@ -9,6 +9,7 @@ import { db } from '../../db';
 import { systemSchedulerRuns, systemSchedulerTaskConfigs } from '../../db/schema';
 import { formatDateTime } from '../datetime';
 import { createLedgerWorker, type LedgerWorkerRegistration } from '../ledger-worker';
+import { createLedgerRunReporter } from './ledger-runs';
 import logger from '../logger';
 import { bindCronWorker, CRON_SCHEDULE_TZ } from './cron';
 import {
@@ -310,7 +311,8 @@ export function registerSystemQueueWorker<T extends object>(registration: System
 
 /** Bind the wake-up queue and start ledger polling only after all registrations are validated. */
 export function registerSystemLedgerWorker<T>(
-  registration: Omit<SystemQueueWorkerRegistration<object>, 'handler' | 'forceLocal' | 'queueOptions'> & LedgerWorkerRegistration<T>,
+  registration: Omit<SystemQueueWorkerRegistration<object>, 'handler' | 'forceLocal' | 'queueOptions'> & LedgerWorkerRegistration<T>
+    & { summarizeSuccessfulRuns?: boolean },
 ): void {
   registerSystemQueueWorker({
     ...registration,
@@ -320,9 +322,19 @@ export function registerSystemLedgerWorker<T>(
   });
   ledgerBindings.set(registration.name, () => {
     if (!schedulerExecutesJobs()) return;
+    const task = () => systemQueueWorkers.get(registration.name)!;
+    const reporter = registration.summarizeSuccessfulRuns ? createLedgerRunReporter(
+      ({ batches, ...measured }) => executeSystemTask(task(), 'queue', async () => `已处理 ${batches} 批，最长耗时 ${measured.durationMs} ms`, { measured }),
+      (measured, error) => executeSystemTask(task(), 'queue', async () => { throw error; }, { measured }),
+      error => logger.warn('[scheduler] ledger run summary write failed', { name: registration.name, error }),
+    ) : undefined;
     const worker = createLedgerWorker({
       ...registration,
-      execute: (item) => executeSystemTask(systemQueueWorkers.get(registration.name)!, 'queue', () => registration.execute(item)),
+      execute: item => {
+        const run = () => registration.execute(item);
+        return reporter ? reporter.execute(run) : executeSystemTask(task(), 'queue', run);
+      },
+      afterDrain: reporter?.stop ?? registration.afterDrain,
     });
     ledgerWorkers.set(registration.name, worker as ReturnType<typeof createLedgerWorker>);
     worker.start();

@@ -6,6 +6,7 @@ export interface LedgerWorkerRegistration<T> {
   nextDueDelayMs?: () => Promise<number | null>;
   claim: (available: number) => Promise<T[]>;
   execute: (item: T) => Promise<unknown>;
+  afterDrain?: () => Promise<void>;
   onError: (error: unknown) => void;
 }
 
@@ -78,6 +79,7 @@ export function createLedgerWorker<T>(registration: LedgerWorkerRegistration<T>)
       timer = null;
       await pumping;
       await Promise.allSettled([...inFlight]);
+      await registration.afterDrain?.();
     },
   };
 }
