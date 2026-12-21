@@ -4,6 +4,20 @@
 
 ---
 
+## v4.2.0 - 2026-12-21
+
+### Changed
+
+#### 开发工具链
+
+- 编译与类型检查使用 `tsrs`（TypeScript 7.1.2 的 Rust 移植），覆盖 Shared、Analytics SDK、Server、Web 与 Electron 构建；`packages/electron` 的开发监听保留 `tsc --watch`。
+- 各工作区 Oxlint 启用 `--type-aware`，类型感知规则由 `tsrs-lint` 后端执行。
+- 文档站同步 TypeScript 工具链与 VS Code / LSP 配置，编辑器接入 `tsrs` 语言服务。
+
+### 数据库说明
+
+- 本版本无数据库迁移。
+
 ## v4.1.0 - 2026-12-21
 
 ### Changed
