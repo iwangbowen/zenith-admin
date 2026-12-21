@@ -4,7 +4,7 @@ import { resolveWorkflowFormSignatures } from './signatures';
 // ─── 实例生命周期：创建/撤回/取消/删除（拆分自 workflow-instances.service.ts）───
 import { uniquePositiveInts } from '@zenith/shared/core';
 import { getWorkflowBusinessAdapter, getWorkflowDefinitionBusinessAdapter } from '../../../lib/workflow-business';
-import { eq, and, desc, getTableColumns, inArray } from 'drizzle-orm';
+import { eq, and, desc, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { db } from '../../../db';
 import { releaseManagedFiles } from '../../files/file-gc.service';
 import { currentWorkflowJobContext, workflowTransaction } from '../../../lib/workflow-jobs/lease';
@@ -13,7 +13,6 @@ import { enqueueSubprocessJoin } from './async-jobs';
 import { workflowInstances, workflowTasks, workflowDefinitions, workflowForms, workflowJobs, users } from '../../../db/schema';
 import { tenantCondition, getCreateTenantId, exactTenantCondition } from '../../../lib/tenant';
 import { buildWhere } from '../../../lib/where-helpers';
-import { validateFlowData } from '../../../lib/workflow-engine';
 import { cancelJobs, WORKFLOW_ADVANCING_JOB_TYPES } from '../../../lib/workflow-jobs/engine';
 import type { WorkflowFlowData, WorkflowInstanceFormSnapshot, WorkflowEventActor } from '@zenith/shared/workflow';
 import { collectWorkflowFormValidationErrors, WORKFLOW_ACTIVE_INSTANCE_STATUSES } from '@zenith/shared/workflow';
@@ -35,6 +34,7 @@ import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
 import { findWorkflowLaunch, lockWorkflowLaunch, recordWorkflowLaunch, workflowLaunchReceipt } from './launch-receipt';
 import { workflowLaunchPhase } from './launch-timing';
+import { validateLaunchDefinition } from './launch-definition';
 
 /**
  * 发起表单校验（服务端强制）：设计器表单按快照 schema 做全量规则校验——
@@ -79,6 +79,7 @@ type WorkflowLaunchCaller = { userId: number; username: string; tenantId: number
 type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number; replayed?: true }>;
 type BusinessLaunchCommit = (insert: InsertWorkflow) => ReturnType<InsertWorkflow>;
 const { definitionSnapshot: _definitionSnapshot, formSnapshot: _formSnapshot, formData: _formData, ...launchColumns } = getTableColumns(workflowInstances);
+const definitionColumns = { ...getTableColumns(workflowDefinitions), rowRevision: sql<string>`"workflow_definitions".xmin::text` };
 
 export function createInstance(
   data: WorkflowLaunchInput,
@@ -125,7 +126,7 @@ async function launchInstance(
   const skipScopeCheck = !!callerOverride;
   // 租户隔离：定义查询强制限定当前身份可见租户（多租户关闭时无过滤，行为不变）。
   // callerOverride（定时发起/自动化/子流程）同样生效——其 tenantId 来自所属租户配置行。
-  const [def] = await db.select().from(workflowDefinitions).where(buildWhere(
+  const [def] = await db.select(definitionColumns).from(workflowDefinitions).where(buildWhere(
     eq(workflowDefinitions.id, data.definitionId),
     eq(workflowDefinitions.status, 'published'),
     tenantCondition(workflowDefinitions, user),
@@ -138,7 +139,7 @@ async function launchInstance(
   if (!skipScopeCheck) await assertWorkflowInitiatorScope(def, user);
   let baseFlowData = def.flowData as WorkflowFlowData;
   if (!baseFlowData?.nodes?.length) throw new HTTPException(400, { message: '流程定义无效' });
-  const validation = validateFlowData(baseFlowData);
+  const validation = validateLaunchDefinition(def, def.rowRevision, baseFlowData);
   if (!validation.valid) throw new HTTPException(400, { message: validation.errors[0] });
   let formData: Record<string, unknown> = sanitizeFormByStartPerms(baseFlowData, data.formData ?? {});
   const definitionAdapter = getWorkflowDefinitionBusinessAdapter(toDefinitionSnapshot(def));

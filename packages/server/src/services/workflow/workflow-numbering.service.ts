@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { WorkflowCustomFormConfig, WorkflowFlowData, WorkflowFormField, WorkflowFormType, WorkflowInstanceFormSnapshot } from '@zenith/shared/workflow';
 import { getWorkflowNumberingFields, resolveWorkflowNumberingMapping, resolveWorkflowNumberingParameters, validateWorkflowNumberingMapping } from '@zenith/shared/workflow';
-import { getNumberingTemplateBusinessParameters, numberingBindingRefSchema, renderBusinessNumber, resolveNumberingPeriodKey, validateNumberingConfig, validateNumberingParameterMapping } from '@zenith/shared/platform';
+import { compileBusinessNumber, getNumberingTemplateBusinessParameters, numberingBindingRefSchema, validateNumberingParameterMapping } from '@zenith/shared/platform';
 import { db } from '../../db';
 import type { DbTransaction } from '../../db/types';
 import { departments, numberingRules, numberingVersions, tenants, users, workflowDefinitionVersions, workflowForms } from '../../db/schema';
@@ -11,6 +11,8 @@ import { takeWorkflowSequence } from './numbering-ranges';
 import { lockNumberingBinding } from '../platform/numbering-binding-lock';
 import { buildWhere } from '../../lib/where-helpers';
 import { exactTenantCondition, inheritedTenantCondition } from '../../lib/tenant';
+
+const compiledVersions = new Map<string, NonNullable<ReturnType<typeof compileBusinessNumber>['compiled']>>();
 
 /** Validate an already frozen reference and hold its rule's shared lock without rereading mutable form definitions. */
 export async function requirePinnedWorkflowNumbering(tx: DbTransaction, input: {
@@ -101,20 +103,28 @@ export async function prepareWorkflowInstanceNumber(input: {
       eq(numberingRules.scene, request.scene), eq(numberingRules.status, 'enabled'),
       inheritedTenantCondition(numberingRules.tenantId, request.tenantId))).limit(1);
   if (!version) throw new HTTPException(409, { message: '编号规则或版本不可用' });
-  const errors = validateNumberingConfig(version.config, request.scene);
-  if (errors.length) throw new HTTPException(409, { message: errors[0] });
+  // The query above always checks tenant and enabled status. Only the immutable template is reused.
+  const versionKey = JSON.stringify([reference.versionId, version.config]);
+  let compiled = compiledVersions.get(versionKey);
+  if (!compiled) {
+    const result = compileBusinessNumber(version.config, request.scene);
+    if (!result.compiled) throw new HTTPException(409, { message: result.errors[0] });
+    compiled = result.compiled;
+    if (compiledVersions.size >= 1024) compiledVersions.delete(compiledVersions.keys().next().value!);
+    compiledVersions.set(versionKey, compiled);
+  }
   const context = normalizedNumberingContext(request, {
     ...parameters, username: initiator.username, nickname: initiator.nickname ?? '',
     departmentId: initiator.departmentId ?? '', departmentCode: initiator.departmentCode ?? '',
     departmentName: initiator.departmentName ?? '', tenantCode: tenant?.code ?? '',
   });
-  const at = new Date();
+  const prepared = compiled(new Date());
   const sequence = await takeWorkflowSequence({
     ruleId: reference.ruleId, scopeKey: numberingScopeKey(version.config, request, context),
-    periodKey: resolveNumberingPeriodKey(version.config, at), start: BigInt(version.config.start), step: BigInt(version.config.step),
+    periodKey: prepared.periodKey, start: BigInt(version.config.start), step: BigInt(version.config.step),
   });
   let number: string;
-  try { number = renderBusinessNumber(version.config, { sequence, at, context }, request.scene); }
+  try { number = prepared.render(sequence, context); }
   catch (error) { throw new HTTPException(400, { message: error instanceof Error ? error.message : '无法生成业务编号' }); }
   return { ...request, ruleId: reference.ruleId, versionId: reference.versionId, number, contextHash: numberingContextHash(context) };
 }

@@ -76,7 +76,7 @@ export function validateNumberingConfig(config: NumberingConfig, sceneCode?: str
   if (!/^(?:0|[1-9]\d{0,18})$/.test(config.start) || BigInt(config.start) > BigInt(NUMBERING_MAX_SEQUENCE)) errors.push(`起始值必须为 0 至 ${NUMBERING_MAX_SEQUENCE} 的整数`);
   if (!/^[1-9]\d{0,18}$/.test(config.step) || BigInt(config.step) > BigInt(NUMBERING_MAX_SEQUENCE)) errors.push(`步长必须为 1 至 ${NUMBERING_MAX_SEQUENCE} 的整数`);
   if (!Number.isInteger(config.width) || config.width < 1 || config.width > 32) errors.push('流水位数必须为 1 至 32');
-  try { new Intl.DateTimeFormat('en', { timeZone: config.timezone }).format(0); }
+  try { numberingDateFormatter(config.timezone); }
   catch { errors.push('请选择有效的 IANA 时区'); }
   let segments: NumberingSegment[];
   try { segments = parseNumberingTemplate(config.template); }
@@ -112,15 +112,25 @@ export function validateNumberingConfig(config: NumberingConfig, sceneCode?: str
   return errors;
 }
 
+const numberingFormatters = new Map<string, Intl.DateTimeFormat>();
+function numberingDateFormatter(timeZone: string): Intl.DateTimeFormat {
+  const cached = numberingFormatters.get(timeZone);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+    minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  if (numberingFormatters.size >= 64) numberingFormatters.delete(numberingFormatters.keys().next().value!);
+  numberingFormatters.set(timeZone, formatter);
+  return formatter;
+}
+
 function zonedDateParts(at: Date | string, timezone: string): Record<string, string> {
   // 字符串必须带偏移，避免预览浏览器与 API 主机时区不同造成周期偏移。
   if (typeof at === 'string' && !/(?:Z|[+-]\d\d:\d\d)$/.test(at)) throw new Error('编号时间必须包含时区偏移');
   const date = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(date.getTime())) throw new Error('编号时间无效');
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-  }).formatToParts(date);
+  const parts = numberingDateFormatter(timezone).formatToParts(date);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return {
     YYYY: values.year!, YY: values.year!.slice(-2), MM: values.month!, DD: values.day!, HH: values.hour!, mm: values.minute!, ss: values.second!,
@@ -133,7 +143,11 @@ function zonedDateParts(at: Date | string, timezone: string): Record<string, str
 
 export function resolveNumberingPeriodKey(config: NumberingConfig, at: Date | string): string {
   const parts = zonedDateParts(at, config.timezone);
-  switch (config.resetPeriod) {
+  return periodFromDateParts(config.resetPeriod, parts);
+}
+
+function periodFromDateParts(resetPeriod: NumberingConfig['resetPeriod'], parts: Record<string, string>): string {
+  switch (resetPeriod) {
     case 'daily': return parts.YYYYMMDD!;
     case 'monthly': return parts.YYYYMM!;
     case 'yearly': return parts.YYYY!;
@@ -147,20 +161,43 @@ export interface RenderBusinessNumberInput {
   context?: Readonly<Record<string, string | number>>;
 }
 
+/** Validate and compile a numbering rule before repeatedly rendering its immutable version. */
+export function compileBusinessNumber(config: NumberingConfig, sceneCode?: string) {
+  const errors = validateNumberingConfig(config, sceneCode);
+  if (errors.length) return { errors, compiled: null };
+  const segments = parseNumberingTemplate(config.template);
+  const { timezone, resetPeriod, width } = config;
+  const sceneConfig = sceneCode ? getNumberingScene(sceneCode) : null;
+  const scene = sceneConfig ? { maxLength: sceneConfig.maxLength, pattern: new RegExp(sceneConfig.characterPattern) } : null;
+  return { errors, compiled: (at: Date | string) => {
+    const dates = zonedDateParts(at, timezone);
+    return {
+      periodKey: periodFromDateParts(resetPeriod, dates),
+      render: (sequence: string | bigint, context?: RenderBusinessNumberInput['context']) =>
+        renderCompiledNumber(sequence, context, segments, dates, width, scene),
+    };
+  } };
+}
+
 /** sequence 是数据库已分配的实际值，不再次应用起始值或步长。 */
 export function renderBusinessNumber(config: NumberingConfig, input: RenderBusinessNumberInput, sceneCode?: string): string {
-  const errors = validateNumberingConfig(config, sceneCode);
-  if (errors.length) throw new Error(errors.join('；'));
-  const sequence = String(input.sequence);
+  const { errors, compiled } = compileBusinessNumber(config, sceneCode);
+  if (!compiled) throw new Error(errors.join('；'));
+  return compiled(input.at).render(input.sequence, input.context);
+}
+
+function renderCompiledNumber(sequenceValue: string | bigint, context: RenderBusinessNumberInput['context'],
+  segments: readonly NumberingSegment[], dates: Record<string, string>, width: number,
+  scene: { maxLength: number; pattern: RegExp } | null): string {
+  const sequence = String(sequenceValue);
   if (!/^(?:0|[1-9]\d*)$/.test(sequence) || BigInt(sequence) > BigInt(NUMBERING_MAX_SEQUENCE)) throw new Error('流水值须为 bigint 范围内的非负整数');
-  const dates = zonedDateParts(input.at, config.timezone);
-  const value = parseNumberingTemplate(config.template).map(segment => {
+  const value = segments.map(segment => {
     switch (segment.kind) {
       case 'literal': return segment.value;
       case 'date': return dates[segment.value];
-      case 'sequence': return sequence.padStart(segment.width ?? config.width, '0');
+      case 'sequence': return sequence.padStart(segment.width ?? width, '0');
       case 'parameter': {
-        const parameter = input.context && Object.hasOwn(input.context, segment.value) ? input.context[segment.value] : undefined;
+        const parameter = context && Object.hasOwn(context, segment.value) ? context[segment.value] : undefined;
         if (parameter === undefined || parameter === null || String(parameter).length === 0) throw new Error(`缺少编号参数：${segment.value}`);
         if (typeof parameter === 'number' && !Number.isFinite(parameter)) throw new Error(`编号参数 ${segment.value} 必须为有限数值`);
         const text = String(parameter).replace(/[\s\p{Cc}]/gu, '');
@@ -171,10 +208,9 @@ export function renderBusinessNumber(config: NumberingConfig, input: RenderBusin
       }
     }
   }).join('');
-  if (sceneCode) {
-    const scene = getNumberingScene(sceneCode);
+  if (scene) {
     if (value.length > scene.maxLength) throw new Error(`生成编号超过业务允许的 ${scene.maxLength} 位`);
-    if (!new RegExp(scene.characterPattern).test(value)) throw new Error('生成编号包含业务不允许的字符');
+    if (!scene.pattern.test(value)) throw new Error('生成编号包含业务不允许的字符');
   }
   return value;
 }
@@ -182,12 +218,12 @@ export function renderBusinessNumber(config: NumberingConfig, input: RenderBusin
 export function previewBusinessNumbers(config: NumberingConfig, input: { scene: string; at: Date | string; context?: Record<string, string>; count?: number }): { numbers: string[]; periodKey: string } {
   const count = input.count ?? 3;
   if (!Number.isInteger(count) || count < 1 || count > 10) throw new Error('预览数量必须为 1 至 10');
-  const errors = validateNumberingConfig(config, input.scene);
-  if (errors.length) throw new Error(errors.join('；'));
+  const { errors, compiled } = compileBusinessNumber(config, input.scene);
+  if (!compiled) throw new Error(errors.join('；'));
+  const prepared = compiled(input.at);
   return {
-    numbers: Array.from({ length: count }, (_, index) => renderBusinessNumber(config, {
-      sequence: BigInt(config.start) + BigInt(index) * BigInt(config.step), at: input.at, context: input.context,
-    }, input.scene)),
-    periodKey: resolveNumberingPeriodKey(config, input.at),
+    numbers: Array.from({ length: count }, (_, index) =>
+      prepared.render(BigInt(config.start) + BigInt(index) * BigInt(config.step), input.context)),
+    periodKey: prepared.periodKey,
   };
 }

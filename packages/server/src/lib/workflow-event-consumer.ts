@@ -20,8 +20,9 @@ export function registerWorkflowEventConsumer<T extends WorkflowEventType>(key: 
     skipPublication: options.skipPublication as SkipPublication<WorkflowEventType> | undefined });
   if (existing) return;
   registrations.set(key, handlers);
-  registerEventConsumer({ key, lane: options.lane, after: options.after,
-    matches: (event) => event.domain === 'workflow' && [...handlers.keys()].some((type) => event.eventType === `workflow.${type}`)
+  registerEventConsumer({ key, domain: 'workflow', lane: options.lane, after: options.after,
+    matches: (event) => event.domain === 'workflow' && handlers.has(event.eventType.slice('workflow.'.length) as WorkflowEventType)
+      && event.eventType.startsWith('workflow.')
       && (!options.bizType || (isPlainObject(event.payload.instance) && event.payload.instance.bizType === options.bizType)),
     skipPublication: (event) => {
       const type = event.payload.type as WorkflowEventType;

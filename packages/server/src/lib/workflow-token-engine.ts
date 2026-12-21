@@ -83,6 +83,7 @@ export interface PendingDecision {
 export interface AdvanceTokensInput {
   now?: number;
   flowData: WorkflowFlowData;
+  graph?: ReturnType<typeof compileTokenGraph>;
   formData?: Record<string, unknown>;
   starter?: WorkflowStarterContext;
   /** 本实例当前全部 active token（含 parked join token） */
@@ -146,14 +147,17 @@ function decisionIdFor(instanceId: number | undefined, nodeKey: string, path: Br
     .slice(0, 32);
 }
 
+export function compileTokenGraph(flowData: WorkflowFlowData) {
+  const graph = buildAdjacency(flowData);
+  return { ...graph, nodeByKey: new Map([...graph.nodeMap.values()].map(node => [node.data.key, node])) };
+}
+
 export function advanceTokens(input: AdvanceTokensInput): AdvanceTokensResult {
   const { flowData, formData = {}, starter, liveTokens, trigger } = input;
   const completedNodeKeys = input.completedNodeKeys ?? new Set<string>();
   const genBranchId = input.genBranchId ?? (() => randomUUID().slice(0, 8));
 
-  const { nodeMap, outEdges, inEdges } = buildAdjacency(flowData);
-  const nodeByKey = new Map<string, FlowNode>();
-  for (const [, node] of nodeMap) nodeByKey.set(node.data.key, node);
+  const { nodeMap, outEdges, inEdges, nodeByKey } = input.graph ?? compileTokenGraph(flowData);
 
   const tasksToCreate: TaskAction[] = [];
   const consume: number[] = [];

@@ -1,5 +1,5 @@
 import type { WorkflowFlowData, WorkflowStarterContext, WorkflowNodeConfig } from '@zenith/shared/workflow';
-import { advanceTokens, type AdvanceTrigger, type TokenSnapshot, type PendingDecision, type NewTokenSpec } from '../../../lib/workflow-token-engine';
+import { advanceTokens, compileTokenGraph, type AdvanceTrigger, type TokenSnapshot, type PendingDecision, type NewTokenSpec } from '../../../lib/workflow-token-engine';
 import type { TaskAction } from '../../../lib/workflow-engine';
 import type { ExpandedTaskRows, ExpandedTaskRow } from './expand-tasks';
 
@@ -25,6 +25,7 @@ export async function executeWorkflow<T>(trigger: RuntimeTrigger, ctx: {
   flowData: WorkflowFlowData; formData: Record<string, unknown>; starter?: WorkflowStarterContext; instanceId: number; now?: number;
 }, ports: ExecutionPorts<T>): Promise<{ createdTasks: T[]; finished: boolean; rejected: boolean; currentNodeKeys: string[] }> {
   const queue: AdvanceTrigger[] = [];
+  const graph = compileTokenGraph(ctx.flowData);
   const createdTasks: T[] = [];
   let finished = false;
   let rejected = false;
@@ -45,7 +46,7 @@ export async function executeWorkflow<T>(trigger: RuntimeTrigger, ctx: {
   while (queue.length > 0 && !rejected) {
     ports.checkpoint?.();
     const next = queue.shift()!;
-    const result = advanceTokens({ ...ctx, liveTokens: await ports.loadTokens(), trigger: next,
+    const result = advanceTokens({ ...ctx, graph, liveTokens: await ports.loadTokens(), trigger: next,
       completedNodeKeys: await ports.completedKeys(), genBranchId: ports.genBranchId });
     if (result.ops.consume.length) await ports.consumeTokens(result.ops.consume);
     const expanded = result.tasksToCreate.length ? await ports.expand(result.tasksToCreate)
