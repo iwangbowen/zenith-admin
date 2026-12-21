@@ -22,5 +22,6 @@ export function registerWsWorkflowSubscriber(): void {
         type: 'workflow:instanceFinished', payload: { instanceId: event.instanceId, status: event.instance.status, title: event.instance.title },
       });
       return { outcome: 'completed' };
-    });
+    }, { skipPublication: (event) => 'task' in event && (!event.task.assigneeId
+      || (event.type === 'task.created' && event.task.status !== 'pending')) });
 }

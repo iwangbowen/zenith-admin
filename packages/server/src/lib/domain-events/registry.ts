@@ -2,9 +2,12 @@ import type { DbTransaction } from '../../db/types';
 import type { ConsumerDeliveryRow, OutboxEventRow } from '../../db/schema/event-outbox';
 
 export interface ConsumerResult { outcome: 'completed' | 'handed_off' | 'skipped'; reason?: string; refs?: Record<string, unknown> }
+export type EventCandidate = Pick<OutboxEventRow, 'eventType' | 'domain' | 'payload'> & Partial<Pick<OutboxEventRow, 'scope'>>;
 export interface EventConsumer {
   key: string;
-  matches: (event: Pick<OutboxEventRow, 'eventType' | 'domain' | 'payload'>) => boolean;
+  matches: (event: EventCandidate) => boolean;
+  /** A no-op proved by the immutable event, independent of live subscriptions and permissions. */
+  skipPublication?: (event: EventCandidate) => boolean;
   after?: readonly string[];
   lane?: 'business' | 'analytics';
   handle: (tx: DbTransaction, event: OutboxEventRow, delivery: ConsumerDeliveryRow) => Promise<ConsumerResult>;
@@ -46,7 +49,7 @@ export function getEventConsumer(key: string): EventConsumer {
   if (!consumer) throw new Error(`Event consumer is not registered: ${key}`);
   return consumer;
 }
-export function matchingEventConsumers(event: Pick<OutboxEventRow, 'eventType' | 'domain' | 'payload'>): EventConsumer[] {
+export function matchingEventConsumers(event: EventCandidate): EventConsumer[] {
   assertEventConsumerRegistrySealed();
   const matches = [...consumers.values()].filter((consumer) => consumer.matches(event));
   const keys = new Set(matches.map((consumer) => consumer.key));
@@ -63,7 +66,8 @@ export function matchingEventConsumers(event: Pick<OutboxEventRow, 'eventType' |
     visiting.delete(key); visited.add(key);
   };
   for (const key of keys) visit(key);
-  return matches;
+  const required = new Set(matches.flatMap(consumer => [...consumer.after ?? []]));
+  return matches.filter(consumer => required.has(consumer.key) || !consumer.skipPublication?.(event));
 }
 
 export class PermanentEventError extends Error {}

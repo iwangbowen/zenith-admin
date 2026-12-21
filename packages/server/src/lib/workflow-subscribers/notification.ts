@@ -102,7 +102,7 @@ export function registerNotificationWorkflowSubscriber(): void {
           { title: label, node: task.nodeName },
         ),
       });
-  });
+  }, { skipPublication: ({ task }) => !task.assigneeId || (task.nodeType !== 'ccNode' && task.status !== 'pending') });
 
   registerWorkflowEventConsumer('workflow.notification', ['task.urged'], async (tx, event, fact) => {
     const task = event.task;
@@ -176,8 +176,8 @@ export function registerNotificationWorkflowSubscriber(): void {
       });
   };
 
-  registerWorkflowEventConsumer('workflow.notification', ['instance.approved'], notifyInitiator('approved'));
-  registerWorkflowEventConsumer('workflow.notification', ['instance.rejected'], notifyInitiator('rejected'));
-  registerWorkflowEventConsumer('workflow.notification', ['instance.withdrawn'], notifyInitiator('withdrawn'));
-  registerWorkflowEventConsumer('workflow.notification', ['instance.returned'], notifyInitiator('returned'));
+  for (const type of ['approved', 'rejected', 'withdrawn', 'returned'] as const) {
+    registerWorkflowEventConsumer('workflow.notification', [`instance.${type}`], notifyInitiator(type),
+      { skipPublication: (_event, scope) => scope.notifyInitiator === false });
+  }
 }

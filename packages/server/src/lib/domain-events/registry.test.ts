@@ -20,6 +20,18 @@ describe('durable consumer dependency graph', () => {
     expect(() => registerEventConsumer({ key: 'late', matches: () => true, handle })).toThrow('already sealed');
   });
 
+  it('omits proved no-ops but retains a prerequisite receipt for another consumer', () => {
+    const matches = () => true;
+    registerEventConsumer({ key: 'optional', matches, handle, skipPublication: ({ scope }) => scope?.disabled === true });
+    registerEventConsumer({ key: 'prerequisite', matches, handle, skipPublication: () => true });
+    registerEventConsumer({ key: 'dependent', matches, handle, after: ['prerequisite'] });
+    sealEventConsumerRegistry();
+    const event = { domain: 'test', eventType: 'test.created', payload: {} };
+    expect(matchingEventConsumers(event).map(({ key }) => key)).toEqual(['optional', 'prerequisite', 'dependent']);
+    expect(matchingEventConsumers({ ...event, scope: { disabled: true } }).map(({ key }) => key))
+      .toEqual(['prerequisite', 'dependent']);
+  });
+
   it('rejects a prerequisite that does not match the same event', () => {
     registerEventConsumer({ key: 'test-a', matches: (e) => e.domain === 'test-a', handle });
     registerEventConsumer({ key: 'missing-child', after: ['test-a'], matches: (e) => e.domain === 'missing', handle });

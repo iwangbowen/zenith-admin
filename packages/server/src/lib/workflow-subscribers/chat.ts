@@ -44,7 +44,7 @@ export function registerChatWorkflowSubscriber(): void {
         type: 'card', content: card.title, extra: { card },
         dedupeKey: `workflow-event:${event.eventId}:chat`,
       });
-  });
+  }, { skipPublication: ({ task }) => !task.assigneeId || task.nodeType === 'ccNode' || task.status !== 'pending' });
 
   // 审批完成 → 置灰卡片
   const resolveCard = (semanticStatus: SemanticStatus) => async (tx: DbTransaction, event: { task: { id: number } }) => {
@@ -86,8 +86,8 @@ export function registerChatWorkflowSubscriber(): void {
         dedupeKey: `workflow-event:${event.eventId}:chat`,
       });
   };
-  registerWorkflowEventConsumer('workflow.chat', ['instance.approved'], notifyInitiator('approved'));
-  registerWorkflowEventConsumer('workflow.chat', ['instance.rejected'], notifyInitiator('rejected'));
-  registerWorkflowEventConsumer('workflow.chat', ['instance.withdrawn'], notifyInitiator('withdrawn'));
-  registerWorkflowEventConsumer('workflow.chat', ['instance.returned'], notifyInitiator('returned'));
+  for (const type of ['approved', 'rejected', 'withdrawn', 'returned'] as const) {
+    registerWorkflowEventConsumer('workflow.chat', [`instance.${type}`], notifyInitiator(type),
+      { skipPublication: (_event, scope) => scope.notifyInitiator === false });
+  }
 }
