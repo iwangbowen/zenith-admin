@@ -30,7 +30,7 @@ import type { SelectedApproverMap } from './initiator-select';
 import { assertLaunchMatchesFormType, buildInstanceFormSnapshot, mapInstance, mapTask } from './mapping';
 import { advanceAndMaterialize, killInstanceTokens } from './materialize';
 import { normalizeInstanceFormData } from './form-derived';
-import { applyWorkflowBusinessOutcome, emitInstanceEvent, emitTaskEvent, emitTasksEnteredEvents, toDefinitionSnapshot, lockInstanceExpecting, requireVisibleInstance } from './shared';
+import { applyWorkflowBusinessOutcome, emitInstanceEvent, emitTaskEvent, emitTasksEnteredEvents, persistNewInstanceEvents, toDefinitionSnapshot, lockInstanceExpecting, requireVisibleInstance } from './shared';
 import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
 import { findWorkflowLaunch, lockWorkflowLaunch, recordWorkflowLaunch, workflowLaunchReceipt } from './launch-receipt';
@@ -331,6 +331,10 @@ export async function emitInstanceStartEvents(
   actor: { userId: number; name: string },
   executor: DbTransaction,
 ): Promise<void> {
+  if (!getWorkflowBusinessAdapter(instance.bizType)?.onOutcomeInTransaction) {
+    await persistNewInstanceEvents(executor, instance, instanceDto, createdTasks, actor);
+    return;
+  }
   await emitInstanceEvent('instance.created', instanceDto, actor, executor);
   await emitMaterializedAdvanceEvents(instanceDto, instance, createdTasks, actor, executor);
 }

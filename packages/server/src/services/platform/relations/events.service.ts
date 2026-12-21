@@ -20,8 +20,7 @@ export interface RecordDomainEventInput<K extends DomainEventType = DomainEventT
   readonly tenantId: number | null;
 }
 
-/** Domain event and subjects must commit with the caller's business write. */
-export async function recordDomainEvent<K extends DomainEventType>(tx: DbTransaction, input: RecordDomainEventInput<K>): Promise<number> {
+function prepareDomainEvent<K extends DomainEventType>(input: RecordDomainEventInput<K>) {
   const subjects = normalizeAuditSubjects(input.subjects);
   if (subjects.length === 0) throw new Error('Domain event requires at least one subject');
   if (subjects.some((subject) => !isCanonicalEntityType(subject.type))) throw new Error('Domain event has an unregistered subject type');
@@ -31,7 +30,7 @@ export async function recordDomainEvent<K extends DomainEventType>(tx: DbTransac
   const actor = input.actor ? entityRefSchema.parse(input.actor) : principal ? { type: 'identity.user', key: String(principal.userId) } : null;
   const source = entityRefSchema.parse(input.source);
   if (!isCanonicalEntityType(source.type)) throw new Error('Domain event has an unregistered source type');
-  const [event] = await tx.insert(domainEvents).values({
+  const values = {
     tenantId: input.tenantId,
     eventType: input.eventType,
     payload,
@@ -43,7 +42,32 @@ export async function recordDomainEvent<K extends DomainEventType>(tx: DbTransac
     correlationId: input.correlationId ?? null,
     parentRef: input.parentRef ?? null,
     dedupeKey: input.dedupeKey ?? null,
-  }).onConflictDoNothing().returning({ id: domainEvents.id });
+  };
+  return { values, subjects, source, payload };
+}
+
+function subjectValues(eventId: number, tenantId: number | null, subjects: readonly AuditSubjectRef[]) {
+  return subjects.map((subject) => ({ eventId, tenantId, entityType: subject.type, entityKey: subject.key, role: subject.role }));
+}
+
+/** The workflows that generate these dedupe keys commit their new instance and events together. */
+export async function recordNewDomainEvents(tx: DbTransaction, input: readonly RecordDomainEventInput[]): Promise<void> {
+  if (!input.length) return;
+  const rows = input.map(prepareDomainEvent);
+  if (rows.some(({ values }) => !values.dedupeKey)) throw new Error('Batch timeline events require dedupe keys');
+  const facts = await tx.insert(domainEvents).values(rows.map(({ values }) => values))
+    .returning({ id: domainEvents.id, dedupeKey: domainEvents.dedupeKey });
+  const ids = new Map(facts.map((fact) => [fact.dedupeKey, fact.id]));
+  await tx.insert(domainEventSubjects).values(rows.flatMap(({ values, subjects }) => subjectValues(ids.get(values.dedupeKey)!, values.tenantId, subjects)));
+  const watches = rows.filter(({ values }) => isWatchableDomainEvent(values.eventType))
+    .map(({ values }) => ({ eventId: ids.get(values.dedupeKey)! }));
+  if (watches.length) await tx.insert(entityWatchEvents).values(watches).onConflictDoNothing();
+}
+
+/** Domain event and subjects must commit with the caller's business write. */
+export async function recordDomainEvent<K extends DomainEventType>(tx: DbTransaction, input: RecordDomainEventInput<K>): Promise<number> {
+  const { values, subjects, source, payload } = prepareDomainEvent(input);
+  const [event] = await tx.insert(domainEvents).values(values).onConflictDoNothing().returning({ id: domainEvents.id });
   if (!event) {
     if (!input.dedupeKey) throw new Error('Domain event insert failed');
     const [existing] = await tx.select().from(domainEvents).where(and(
@@ -61,13 +85,7 @@ export async function recordDomainEvent<K extends DomainEventType>(tx: DbTransac
     if (isWatchableDomainEvent(input.eventType)) await tx.insert(entityWatchEvents).values({ eventId: existing.id }).onConflictDoNothing();
     return existing.id;
   }
-  await tx.insert(domainEventSubjects).values(subjects.map((subject) => ({
-    eventId: event.id,
-    tenantId: input.tenantId,
-    entityType: subject.type,
-    entityKey: subject.key,
-    role: subject.role,
-  })));
+  await tx.insert(domainEventSubjects).values(subjectValues(event.id, input.tenantId, subjects));
   if (isWatchableDomainEvent(input.eventType)) await tx.insert(entityWatchEvents).values({ eventId: event.id }).onConflictDoNothing();
   return event.id;
 }

@@ -7,16 +7,17 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
   let database: typeof import('../../db');
   let tables: typeof import('../../db/schema/event-outbox');
   let publish: typeof import('./publish').publishEventInTx;
+  let publishBatch: typeof import('./publish').publishNewStreamEventsInTx;
   let claim: typeof import('./engine').claimEventConsumers;
   let execute: typeof import('./engine').executeEventConsumer;
   let retry: typeof import('./engine').retryEventConsumer;
   const prefix = randomUUID(); const ids: number[] = []; let failures = 1;
   beforeAll(async () => {
     const url = new URL(connection!);
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/zenith_review') throw new Error('Requires local zenith_review');
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || !/^\/zenith_review(?:_\d+)?$/.test(url.pathname)) throw new Error('Requires local zenith_review');
     vi.stubEnv('DATABASE_URL', connection!);
     database = await import('../../db'); tables = await import('../../db/schema/event-outbox');
-    ({ publishEventInTx: publish } = await import('./publish'));
+    ({ publishEventInTx: publish, publishNewStreamEventsInTx: publishBatch } = await import('./publish'));
     ({ claimEventConsumers: claim, executeEventConsumer: execute, retryEventConsumer: retry } = await import('./engine'));
     const { registerEventConsumer, sealEventConsumerRegistry } = await import('./registry');
     registerEventConsumer({ key: `integration:${prefix}`, matches: (event) => event.domain === prefix,
@@ -51,6 +52,28 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     const again = await database.db.transaction((tx) => publish(tx, input('same')));
     expect(again.eventId).toBe(first.eventId);
     await expect(database.db.transaction((tx) => publish(tx, input('same', { changed: true })))).rejects.toThrow('conflicts');
+  });
+  it('keeps batch order, consumer association and rollback atomicity', async () => {
+    const batch = Array.from({ length: 5 }, (_, index) => {
+      const eventId = randomUUID();
+      return { ...input(eventId, { index }), eventId, orderingKey: prefix + ':batch' };
+    });
+    const readBatch = () => database.db.select().from(tables.eventOutbox)
+      .where(eq(tables.eventOutbox.orderingKey, batch[0].orderingKey)).orderBy(tables.eventOutbox.id);
+    await expect(database.db.transaction(async (tx) => {
+      await publishBatch(tx, batch);
+      throw new Error('reject batch');
+    })).rejects.toThrow('reject batch');
+    expect(await readBatch()).toEqual([]);
+    await database.db.transaction((tx) => publishBatch(tx, batch));
+    const stored = await readBatch();
+    ids.push(...stored.map((row) => row.id));
+    expect(stored.map((row) => row.eventId)).toEqual(batch.map((row) => row.eventId));
+    expect(await database.db.$count(tables.eventConsumerDeliveries,
+      inArray(tables.eventConsumerDeliveries.eventId, stored.map((row) => row.id)))).toBe(batch.length);
+    await expect(database.db.transaction((tx) => publishBatch(tx, batch))).rejects.toThrow();
+    const replay = await database.db.transaction((tx) => publish(tx, batch[0]));
+    expect(replay.id).toBe(stored[0].id);
   });
   it('rolls back an effect on failure and applies it once after retry', async () => {
     const event = await database.db.transaction((tx) => publish(tx, input('retry', { fail: true }))); ids.push(event.id);

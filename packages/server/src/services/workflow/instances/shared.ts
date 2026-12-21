@@ -155,19 +155,39 @@ export function emitNodeEvent(
 
 type TaskRow = typeof workflowTasks.$inferSelect;
 
+type EnteredTaskMeta = { definitionId: number; tenantId: number | null; actor?: { userId: number; name?: string | null } };
+
+function* enteredTaskEvents(instanceId: number, task: TaskRow, meta: EnteredTaskMeta) {
+  yield { type: 'node.entered', instanceId, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType } as const;
+  const data = { instanceId, ...meta, task: mapTask(task) };
+  yield { ...data, type: 'task.created' } as const;
+  if (task.assigneeId && task.status === 'pending') yield { ...data, type: 'task.assigned' } as const;
+  if (task.status === 'approved') yield { ...data, type: 'task.approved' } as const;
+  if (task.status === 'rejected') yield { ...data, type: 'task.rejected' } as const;
+}
+
+export async function persistNewInstanceEvents(
+  executor: DbTransaction, row: typeof workflowInstances.$inferSelect, instance: ReturnType<typeof mapInstance>,
+  tasks: readonly TaskRow[], actor: NonNullable<EnteredTaskMeta['actor']>,
+) {
+  const meta = { instanceId: row.id, definitionId: row.definitionId, tenantId: row.tenantId, actor };
+  const events: Parameters<typeof workflowEventBus.emitNewInTx>[0][number][] = [
+    { ...meta, type: 'instance.created', instance },
+  ];
+  for (const task of tasks) events.push(...enteredTaskEvents(row.id, task, meta));
+  if (row.status === 'approved') events.push({ ...meta, type: 'instance.approved', instance });
+  if (row.status === 'rejected') events.push({ ...meta, type: 'instance.rejected', instance });
+  await workflowEventBus.emitNewInTx(events, row, executor);
+}
+
 /** 推进产生的新任务在同一事务中按 node.entered → task.created → 状态事件的顺序持久化。 */
 export async function emitTasksEnteredEvents(
   instanceId: number,
   tasks: readonly TaskRow[],
-  meta: { definitionId: number; tenantId: number | null; actor?: { userId: number; name?: string | null } },
+  meta: EnteredTaskMeta,
   executor: DbTransaction,
 ): Promise<void> {
   for (const task of tasks) {
-    await emitNodeEvent('node.entered', { instanceId, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType }, executor);
-    const dto = mapTask(task);
-    await emitTaskEvent('task.created', dto, meta, executor);
-    if (task.assigneeId && task.status === 'pending') await emitTaskEvent('task.assigned', dto, meta, executor);
-    if (task.status === 'approved') await emitTaskEvent('task.approved', dto, meta, executor);
-    if (task.status === 'rejected') await emitTaskEvent('task.rejected', dto, meta, executor);
+    for (const event of enteredTaskEvents(instanceId, task, meta)) await workflowEventBus.emitInTx(event, executor);
   }
 }

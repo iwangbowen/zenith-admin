@@ -14,35 +14,63 @@ export interface PublishEventInput {
   businessKey: string; orderingKey: string; subjectRefs: readonly SubjectRef[];
   payload: Record<string, unknown>; scope?: Record<string, unknown>; occurredAt?: Date; eventId?: string;
 }
+
+function prepared(input: PublishEventInput) {
+  if (input.tenantId === undefined || !input.domain || !input.eventType || !input.businessKey || !input.orderingKey || !input.subjectRefs.length) {
+    throw new Error('Event requires explicit tenant, type, business key, ordering key and subjects');
+  }
+  const signature = stableStringify({ payload: input.payload, scope: input.scope ?? {}, subjects: input.subjectRefs, orderingKey: input.orderingKey });
+  if (Buffer.byteLength(signature) > 262144) throw new Error('Event snapshot exceeds 256 KiB');
+  return { ...input, scope: input.scope ?? {}, eventId: input.eventId ?? randomUUID(),
+    payloadHash: createHash('sha256').update(signature).digest('hex'), correlationId: currentCorrelationId(),
+    parentRef: currentParentRef(), ...currentPersistedOtelContext() };
+}
+
+const streamKey = ({ tenantId, domain, orderingKey }: PublishEventInput) => `${tenantId ?? 'platform'}:${domain}:${orderingKey}`;
+
+function deliveries(input: PublishEventInput, id: number) {
+  return matchingEventConsumers(input).map((consumer) => ({
+    eventId: id, consumerKey: consumer.key, orderingKey: input.orderingKey,
+    after: [...consumer.after ?? []], lane: consumer.lane ?? 'business', runAt: sql`clock_timestamp()`,
+  }));
+}
+
+/** A freshly generated fact has the same UUID for eventId and businessKey. Stable replays use publishEventInTx. */
+export async function publishNewStreamEventsInTx(tx: DbTransaction, input: readonly PublishEventInput[]) {
+  if (!input.length) return;
+  const first = input[0];
+  if (input.some((event) => event.tenantId !== first.tenantId || event.domain !== first.domain
+    || event.orderingKey !== first.orderingKey || !event.eventId || event.businessKey !== event.eventId)) {
+    throw new Error('Workflow batch requires new identities in one event stream');
+  }
+  const rows = input.map(prepared);
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(first)}, 0))`);
+  // VALUES assigns identity keys in input order under the stream lock. Associate RETURNING rows by UUID.
+  const inserted = await tx.insert(eventOutbox).values(rows).returning({ id: eventOutbox.id, eventId: eventOutbox.eventId });
+  const ids = new Map(inserted.map((row) => [row.eventId, row.id]));
+  const work = rows.flatMap((row) => deliveries(row, ids.get(row.eventId)!));
+  if (work.length) await tx.insert(eventConsumerDeliveries).values(work);
+  rememberEventPickup(tx);
+}
+
 /** Caller must own the source aggregate lock and await this write before committing. */
 export async function publishEventInTx(tx: DbTransaction, input: PublishEventInput) {
   return withAsyncSpan('zenith.domain_event.publish', async () => {
-    if (input.tenantId === undefined || !input.domain || !input.eventType || !input.businessKey || !input.orderingKey || !input.subjectRefs.length) {
-      throw new Error('Event requires explicit tenant, type, business key, ordering key and subjects');
-    }
-    const signature = stableStringify({ payload: input.payload, scope: input.scope ?? {}, subjects: input.subjectRefs, orderingKey: input.orderingKey });
-    if (Buffer.byteLength(signature) > 262144) throw new Error('Event snapshot exceeds 256 KiB');
-    const payloadHash = createHash('sha256').update(signature).digest('hex');
+    const row = prepared(input);
     // Identity values are allocated before commit, so they cannot establish ordering on their own.
     // Serialize publishers for the same business stream before allocating the event id; the xact lock
     // is released only after commit/rollback, making id order match commit order for that stream.
-    const streamKey = `${input.tenantId ?? 'platform'}:${input.domain}:${input.orderingKey}`;
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey}, 0))`);
-    const matched = matchingEventConsumers(input);
-    const [inserted] = await tx.insert(eventOutbox).values({ ...input, scope: input.scope ?? {},
-      eventId: input.eventId ?? randomUUID(), payloadHash, correlationId: currentCorrelationId(), parentRef: currentParentRef(),
-      ...currentPersistedOtelContext(),
-    }).onConflictDoNothing().returning();
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(input)}, 0))`);
+    const [inserted] = await tx.insert(eventOutbox).values(row).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(eventOutbox).where(and(
         exactTenantCondition(eventOutbox.tenantId, input.tenantId), eq(eventOutbox.eventType, input.eventType), eq(eventOutbox.businessKey, input.businessKey),
       )).limit(1);
-      if (!existing || existing.payloadHash !== payloadHash) throw new Error('Event business key conflicts with a different fact');
+      if (!existing || existing.payloadHash !== row.payloadHash) throw new Error('Event business key conflicts with a different fact');
       return existing;
     }
-    if (matched.length) await tx.insert(eventConsumerDeliveries).values(matched.map((consumer) => ({
-      eventId: inserted.id, consumerKey: consumer.key, orderingKey: input.orderingKey, after: [...consumer.after ?? []], lane: consumer.lane ?? 'business', runAt: sql`clock_timestamp()`,
-    })));
+    const work = deliveries(input, inserted.id);
+    if (work.length) await tx.insert(eventConsumerDeliveries).values(work);
     rememberEventPickup(tx);
     return inserted;
   }, {

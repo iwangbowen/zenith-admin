@@ -24,6 +24,13 @@ export interface RecordDomainEventInput<K extends DomainEventType = DomainEventT
 
 export interface DomainEventRecorder {
   record<K extends DomainEventType>(tx: DbTransaction, input: RecordDomainEventInput<K>): Promise<number>;
+  recordNewBatch?: (tx: DbTransaction, input: readonly RecordDomainEventInput[]) => Promise<void>;
+}
+
+export async function recordNewDomainEventsViaPort(tx: DbTransaction, input: readonly RecordDomainEventInput[]): Promise<void> {
+  if (!input.length) return;
+  if (!recorder?.recordNewBatch) throw new Error('DomainEventRecorder batch port is not configured');
+  await recorder.recordNewBatch(tx, input);
 }
 
 let recorder: DomainEventRecorder | null = null;
