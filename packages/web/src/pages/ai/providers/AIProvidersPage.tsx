@@ -97,7 +97,7 @@ export default function AIProvidersPage() {
         || a.providerId.localeCompare(b.providerId)
         || (compare ? direction * compare(a, b) : 0),
     );
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [list, search, pinyinReady, sort]);
 
   // providerId → 配置数（组头计数）

@@ -140,7 +140,7 @@ export function PreferencePolicyEditor({ value, onChange, onFieldChange, overrid
       ].filter(Boolean).some((field) => textMatches(String(field), keyword));
     });
   // 拼音词典就绪后重算过滤，补上已输入关键字的拼音命中；pinyinReady 仅作为重算信号
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [draftParams, value, pinyinReady]);
   const adjustedCount = preferenceDefinitions.filter((definition) => isAdjusted(value, definition.path)).length;
   const lockedCount = preferenceDefinitions.filter((definition) => !canOverridePreference(definition.path, value)).length;

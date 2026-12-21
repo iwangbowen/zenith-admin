@@ -74,15 +74,15 @@ vi.mock('../../lib/logger', () => ({
 }));
 
 vi.mock('../../middleware/logger', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   httpLogger: async (_c: any, next: () => Promise<void>) => next(),
 }));
 
 vi.mock('../../middleware/guard', () => ({
   // guard 中间件 → pass-through，不检查权限
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   guard: () => async (_c: any, next: () => Promise<void>) => next(),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   setAuditBeforeData: (_c: any, _data: unknown) => {},
 }));
 
@@ -116,7 +116,7 @@ const dbMock = vi.mocked(db);
 // ─── 工具 ─────────────────────────────────────────────────────────────────────
 // authMiddleware performs a live user/tenant lookup before dispatching a route.
 // Keep a tiny thenable chain so these route tests can focus on users APIs.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'leftJoin', 'where', 'limit', 'offset', 'orderBy', 'returning', 'set', 'values']) {

@@ -32,7 +32,7 @@ import { recordNotificationOutcome } from './notification-delivery-events';
 const dbMock = vi.mocked(db);
 const deliverMock = vi.mocked(deliverOutboxRow);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(resolveWith: (setValues: Record<string, unknown> | undefined) => unknown[]): any {
   const chain: Record<string, unknown> = {};
   let setValues: Record<string, unknown> | undefined;

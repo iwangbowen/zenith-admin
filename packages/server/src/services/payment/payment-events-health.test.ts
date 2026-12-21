@@ -7,7 +7,7 @@ import { getPaymentEventHealth, listStuckPaymentEvents, stuckPaymentEventConditi
 
 const dialect = new PgDialect({ casing: 'snake_case' });
 const now = new Date('2026-10-03T08:00:00Z');
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function chain(rows: unknown[]): any {
   const result: Record<string, unknown> = {};
   for (const method of ['from', 'innerJoin', 'where', 'orderBy', 'limit']) result[method] = vi.fn(() => result);

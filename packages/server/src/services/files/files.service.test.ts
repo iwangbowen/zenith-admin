@@ -29,7 +29,7 @@ vi.mock('../../lib/file-storage', async (importOriginal) => ({
 import { fileStorageConfigs, managedFiles } from '../../db/schema';
 import { findReusableFileByHash, getStoredFileForRead, listManagedFiles } from './files.service';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 type Chain = Record<string, any>;
 
 const STORAGE = { id: 1, name: '本地磁盘', provider: 'local', basePath: 'storage/uploads' };

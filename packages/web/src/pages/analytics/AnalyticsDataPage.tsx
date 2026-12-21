@@ -757,7 +757,7 @@ export default function AnalyticsDataPage() {
                 </Typography.Text>
               )
             )}
-            {/* eslint-disable-next-line no-restricted-syntax -- 表单之前按引用统计条件渲染 Banner，之后还有独立说明区，属复合弹窗 */}
+            {/* oxlint-disable-next-line eslint-js/no-restricted-syntax -- 表单之前按引用统计条件渲染 Banner，之后还有独立说明区，属复合弹窗 */}
             <Form key={metaModal.formKey} {...metaModal.formProps}>
               <Row gutter={16}>
                 <Col span={12}>

@@ -13,7 +13,7 @@ describe('deploy job monitor health', () => {
     vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
       if (!fields || !('stuck' in fields)) return original(fields);
       const builder = { from: () => builder, where: () => Promise.resolve([{ stuck: 2, failed24h: 3, succeeded24h: 9, failed1h: 1, partial24h: 4 }]) };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line typescript/no-explicit-any
       return builder as any;
     });
     const health = await getDeployRunHealth();
@@ -28,7 +28,7 @@ describe('deploy job monitor health', () => {
     const builder = { from: () => builder, where: () => builder, orderBy: () => builder, limit };
     vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
       if (!fields || !('kind' in fields)) return original(fields);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line typescript/no-explicit-any
       return builder as any;
     });
     const [item] = await listStuckDeployRuns(9);

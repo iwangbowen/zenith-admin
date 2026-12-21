@@ -1,20 +1,12 @@
-import js from '@eslint/js';
-import tseslint from 'typescript-eslint';
-import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
-import pluginQuery from '@tanstack/eslint-plugin-query';
+import { defineConfig } from 'oxlint';
 
-// ── @zenith/shared 引用纪律：根入口与旧巨石路径禁止；把全部域收拢在一起的聚合模块只允许 Demo Mock 引用 ──
+// ── @zenith/shared 引用纪律：根入口禁止；把全部域收拢在一起的聚合模块只允许 Demo Mock 引用 ──
 const sharedRootImportRestrictions = [
   {
     name: '@zenith/shared',
     message:
       "请改用域子路径：'@zenith/shared/identity' | 'payment' | 'workflow' | 'cms' | 'report' | 'core' 等；种子数据用 '@zenith/shared/seed'。",
   },
-  { name: '@zenith/shared/types', message: "旧巨石路径已删除，请改用 '@zenith/shared/<domain>'。" },
-  { name: '@zenith/shared/validation', message: "旧巨石路径已删除，请改用 '@zenith/shared/<domain>'。" },
-  { name: '@zenith/shared/constants', message: "旧巨石路径已删除，请改用 '@zenith/shared/<domain>'。" },
-  { name: '@zenith/shared/seed-data', message: "旧巨石路径已删除，请改用 '@zenith/shared/seed'。" },
 ];
 const SHARED_AGGREGATE_MESSAGE =
   '聚合模块会把全部域契约拆进产物并让 app-shared 膨胀：只 import 域子路径（@zenith/shared/<domain>）或叶子模块'
@@ -104,7 +96,7 @@ const listPageBoilerplateRestrictions = [
   },
   {
     selector: 'JSXOpeningElement[name.name="Tag"] > JSXAttribute[name.name="color"] > JSXExpressionContainer > ConditionalExpression > BinaryExpression[right.value="enabled"]',
-    message: 'enabled / disabled 两态状态标签请用 @/utils/table-columns 的 renderEnabledStatusTag（文案与颜色跟随 COMMON_STATUS_LABELS）；三态或语义不同的标签请加 eslint-disable 注释并注明理由。',
+    message: 'enabled / disabled 两态状态标签请用 @/utils/table-columns 的 renderEnabledStatusTag（文案与颜色跟随 COMMON_STATUS_LABELS）；三态或语义不同的标签请加 oxlint-disable 注释并注明理由。',
   },
   {
     // 另一形态：x === 'enabled' ? <Tag …>启用</Tag> : <Tag …>停用</Tag>（整段 Tag 三元）
@@ -114,7 +106,7 @@ const listPageBoilerplateRestrictions = [
   {
     // AppModal({...x.modalProps}) > [Spin] > Form(key={x.formKey}) 三层壳：EditFormModal 已收口（Form 之前另有 Banner 传 header）
     selector: ':matches(JSXElement[openingElement.name.name="AppModal"] > JSXElement[openingElement.name.name="Form"], JSXElement[openingElement.name.name="AppModal"] > JSXElement[openingElement.name.name="Spin"] > JSXElement[openingElement.name.name="Form"]):has(JSXOpeningElement[name.name="Form"] > JSXAttribute[name.name="key"] > JSXExpressionContainer > MemberExpression[property.name="formKey"])',
-    message: '新增 / 编辑弹窗壳请用 @/components/EditFormModal：<EditFormModal modal={modal} width={…}>字段</EditFormModal>（Form 之前的说明传 header，Form 额外属性传 formProps）；抽屉形态用 EditFormSheet。表单之外还有独立编辑区的复合弹窗保留 AppModal 并加 eslint-disable 注释注明理由。',
+    message: '新增 / 编辑弹窗壳请用 @/components/EditFormModal：<EditFormModal modal={modal} width={…}>字段</EditFormModal>（Form 之前的说明传 header，Form 额外属性传 formProps）；抽屉形态用 EditFormSheet。表单之外还有独立编辑区的复合弹窗保留 AppModal 并加 oxlint-disable 注释注明理由。',
   },
   {
     // SideSheet(visible={x.visible} onCancel={x.close} footer={<ModalFooter {...x.footerProps} …/>}) > [Spin] > Form(key={x.formKey})
@@ -133,7 +125,7 @@ const listPageBoilerplateRestrictions = [
   {
     // createOperationColumn 里相邻的「编辑 + deleteAction」二元组：useCrudOperationColumn 已收口权限门控、确认与执行
     selector: 'CallExpression[callee.name="createOperationColumn"] ArrayExpression > ObjectExpression:has(Property[key.name="key"] > Literal[value="edit"]) + CallExpression[callee.name="deleteAction"]',
-    message: '操作列的「编辑 + 删除」请用 @/components/list-page 的 useCrudOperationColumn({ permission, edit, remove, label, extra… })；条件数组 / useMemo 内定义 / 仅删除的列继续 createOperationColumn 并加 eslint-disable 注释注明理由。',
+    message: '操作列的「编辑 + 删除」请用 @/components/list-page 的 useCrudOperationColumn({ permission, edit, remove, label, extra… })；条件数组 / useMemo 内定义 / 仅删除的列继续 createOperationColumn 并加 oxlint-disable 注释注明理由。',
   },
 ];
 
@@ -146,131 +138,131 @@ const mockRestrictions = [
   },
 ];
 
-export default [
-  { ignores: ['dist/**', 'node_modules/**', 'public/mockServiceWorker.js'] },
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-  ...pluginQuery.configs['flat/recommended'],
+const tokenRestrictions = [
+  ...listSearchRestrictions,
+  ...listPageBoilerplateRestrictions,
   {
-    rules: {
-      // queryFn 引用变量必须进 queryKey 的检查误报较多（如 silent 等仅影响行为不影响数据的选项），
-      // 关闭此条；插件其余规则（no-unstable-deps 等）保留
-      '@tanstack/query/exhaustive-deps': 'off',
-    },
+    selector: 'Property[key.name="borderRadius"][value.type="Literal"][value.value>=2][value.value<=14]',
+    message: '内联圆角请使用 var(--semi-border-radius-small/medium/large)，以便跟随「圆角大小」偏好；刻意的造型值请加 oxlint-disable 注释并注明理由。',
   },
   {
-    languageOptions: {
-      parserOptions: {
-        tsconfigRootDir: import.meta.dirname,
-        warnOnUnsupportedTypeScriptVersion: false,
-      },
-    },
+    selector: String.raw`Property[key.name="boxShadow"] Literal[value=/rgba\(\s*0\s*,\s*0\s*,\s*0/]`,
+    message: '自写黑色阴影暗色模式下不可见，请使用 var(--semi-shadow-elevated)；刻意的强调投影请加 oxlint-disable 注释并注明理由。',
   },
   {
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    rules: {
-      // Classic react-hooks rules only (v7 compiler rules are too strict for this codebase)
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
-      'react-refresh/only-export-components': [
-        'warn',
-        {
-          allowConstantExport: true,
-          // MasterDetailLayout 用 Object.assign 挂载 Header/Body 子组件，视为类 HOC 导出；
-          // Semi Form 的 withField(自定义控件) 同样是 HOC 导出（FormXxx 字段包装）
-          extraHOCs: ['assign', 'withField'],
-          // 与组件强相关的工厂函数/选项常量，允许与组件同文件导出
-          allowExportNames: ['createOperationColumn', 'DATA_SCOPE_OPTIONS'],
-        },
-      ],
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
-      ],
-      // @zenith/shared 已按业务域拆分：根入口会把全部 18 个域拉进依赖图与前端产物，
-      // 使「改 CMS 类型」这类局部改动波及所有消费方，故禁止直接引用根入口与已废弃的旧巨石路径。
-      'no-restricted-imports': ['error', { paths: [...sharedRootImportRestrictions, ...iconifyRuntimeRestrictions] }],
-      // 同名规则在后续 files 更窄的配置块中会被整体覆盖而非合并，Token 纪律块需再带一份 clipboardRestrictions
-      'no-restricted-syntax': ['error', ...clipboardRestrictions],
-    },
-  },
-  {
-    // ── 业务模块禁止 import @zenith/shared 的聚合模块；mocks 只进 Demo 构建、测试不进产物，均放行 ──
-    files: ['src/**/*.ts', 'src/**/*.tsx'],
-    ignores: ['src/mocks/**', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
-    rules: {
-      'no-restricted-imports': ['error', { paths: [...sharedRootImportRestrictions, ...sharedAggregateImportRestrictions, ...iconifyRuntimeRestrictions] }],
-    },
-  },
-  {
-    // ── Token 纪律（防复发）：与 .stylelintrc.json 的 CSS 规则对应 ──
-    // member/approval 为独立主题端，mocks 为静态数据，均不受偏好系统管辖
-    files: ['src/**/*.tsx'],
-    ignores: ['src/member/**', 'src/approval/**', 'src/mocks/**'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...clipboardRestrictions,
-        ...listSearchRestrictions,
-        ...listPageBoilerplateRestrictions,
-        {
-          selector: 'Property[key.name="borderRadius"][value.type="Literal"][value.value>=2][value.value<=14]',
-          message: '内联圆角请使用 var(--semi-border-radius-small/medium/large)，以便跟随「圆角大小」偏好；刻意的造型值请加 eslint-disable 注释并注明理由。',
-        },
-        {
-          selector: String.raw`Property[key.name="boxShadow"] Literal[value=/rgba\(\s*0\s*,\s*0\s*,\s*0/]`,
-          message: '自写黑色阴影暗色模式下不可见，请使用 var(--semi-shadow-elevated)；刻意的强调投影请加 eslint-disable 注释并注明理由。',
-        },
-        {
-          // JSX 子节点里直写 {formatDateTime(x)} / {x ? formatDateTime(x) : '—'}：时间元信息应跟随「时间显示方式」偏好
-          selector: ':matches(JSXElement > JSXExpressionContainer > CallExpression[callee.name="formatDateTime"], JSXElement > JSXExpressionContainer > ConditionalExpression > CallExpression[callee.name="formatDateTime"])',
-          message: '展示时间请用 @/components/DateTimeText（跟随「时间显示方式」偏好，相对形态悬停显示精确时刻，空值占位内建）；详情字段等需固定精确时刻的位置传 mode="absolute"。formatDateTime() 只用于数据语义（导出文件名、拼接文本、表单值）。',
-        },
-      ],
-    },
-  },
-  {
-    // 会员端 / 审批端不受 Token 纪律管辖，但列表页搜索与样板纪律同样适用
-    files: ['src/member/**/*.tsx', 'src/approval/**/*.tsx'],
-    rules: {
-      'no-restricted-syntax': ['error', ...clipboardRestrictions, ...listSearchRestrictions, ...listPageBoilerplateRestrictions],
-    },
-  },
-  {
-    // ── MSW Mock handler：同名规则整体覆盖，故把 clipboardRestrictions 一并带上 ──
-    files: ['src/mocks/**/*.ts'],
-    ignores: ['src/mocks/**/*.test.ts'],
-    rules: {
-      'no-restricted-syntax': ['error', ...clipboardRestrictions, ...mockRestrictions],
-    },
-  },
-  {
-    // ── 域 hooks 由契约派生：服务端状态一律经 lib/contract-query 访问，key 由 contractKey 生成 ──
-    // 同名规则整体覆盖，故此处把根配置的 @zenith/shared 路径限制一并带上
-    files: ['src/hooks/queries/**/*.ts'],
-    ignores: ['src/hooks/queries/**/*.test.ts', 'src/hooks/queries/**/*.test.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@tanstack/react-query',
-              importNames: ['useQuery', 'useMutation'],
-              message:
-                '域 hooks 用 useApiQuery / apiQueryOptions / useApiMutation / useSaveMutation / createResourceQueries（lib/contract-query）；'
-                + '仅组合多次请求、非契约通道、多操作分派、上传进度等场景可手写，须在 import 行加 eslint-disable 并注明理由，且 queryKey 仍由 contractKey 生成。',
-            },
-            { name: '@zenith/shared', message: "请改用域子路径 '@zenith/shared/<domain>'。" },
-            ...sharedAggregateImportRestrictions,
-            ...iconifyRuntimeRestrictions,
-          ],
-        },
-      ],
-    },
+    // JSX 子节点里直写 {formatDateTime(x)} / {x ? formatDateTime(x) : '—'}：时间元信息应跟随「时间显示方式」偏好
+    selector: ':matches(JSXElement > JSXExpressionContainer > CallExpression[callee.name="formatDateTime"], JSXElement > JSXExpressionContainer > ConditionalExpression > CallExpression[callee.name="formatDateTime"])',
+    message: '展示时间请用 @/components/DateTimeText（跟随「时间显示方式」偏好，相对形态悬停显示精确时刻，空值占位内建）；详情字段等需固定精确时刻的位置传 mode="absolute"。formatDateTime() 只用于数据语义（导出文件名、拼接文本、表单值）。',
   },
 ];
+
+export default defineConfig({
+  plugins: ['eslint', 'typescript', 'react'],
+  jsPlugins: [
+    { name: 'eslint-js', specifier: 'oxlint-plugin-eslint' },
+    { name: 'query', specifier: 'oxlint-plugin-query' },
+  ],
+  ignorePatterns: ['dist/**', 'node_modules/**', 'public/mockServiceWorker.js'],
+  env: { browser: true },
+  rules: {
+    // react-hooks / react-refresh 的原生实现；只启用 classic hooks 规则，不启用 React Compiler 规则。
+    'react/rules-of-hooks': 'error',
+    'react/exhaustive-deps': 'warn',
+    'react/set-state-in-effect': 'off',
+    'react/refs': 'off',
+    'react/immutability': 'off',
+    'react/purity': 'off',
+    'react/preserve-manual-memoization': 'off',
+    'react/use-memo': 'off',
+    'react/incompatible-library': 'off',
+    'react/static-components': 'off',
+    'react/jsx-key': 'off',
+    'no-unused-private-class-members': 'off',
+    'react/only-export-components': [
+      'warn',
+      {
+        allowConstantExport: true,
+        // MasterDetailLayout 用 Object.assign 挂载 Header/Body 子组件，视为类 HOC 导出；
+        // Semi Form 的 withField(自定义控件) 同样是 HOC 导出（FormXxx 字段包装）
+        customHOCs: ['assign', 'withField'],
+        // 与组件强相关的工厂函数/选项常量，允许与组件同文件导出
+        allowExportNames: ['createOperationColumn', 'DATA_SCOPE_OPTIONS'],
+      },
+    ],
+    // queryFn 引用变量必须进 queryKey 的检查误报较多（如 silent 等仅影响行为不影响数据的选项），
+    // 关闭此条；插件其余规则（no-unstable-deps 等）保留。
+    'query/exhaustive-deps': 'off',
+    'query/no-rest-destructuring': 'warn',
+    'query/stable-query-client': 'error',
+    'query/no-unstable-deps': 'error',
+    'query/infinite-query-property-order': 'error',
+    'query/mutation-property-order': 'error',
+    'typescript/no-explicit-any': 'warn',
+    'no-unused-vars': [
+      'error',
+      { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+    ],
+    // @zenith/shared 已按业务域拆分：根入口会把全部 18 个域拉进依赖图与前端产物，
+    // 使「改 CMS 类型」这类局部改动波及所有消费方，故禁止直接引用根入口。
+    'no-restricted-imports': ['error', { paths: [...sharedRootImportRestrictions, ...iconifyRuntimeRestrictions] }],
+    'eslint-js/no-restricted-syntax': ['error', ...clipboardRestrictions],
+  },
+  overrides: [
+    {
+      // ── 业务模块禁止 import @zenith/shared 的聚合模块；mocks 只进 Demo 构建、测试不进产物，均放行 ──
+      files: ['src/**/*.ts', 'src/**/*.tsx'],
+      excludeFiles: ['src/mocks/**', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
+      rules: {
+        'no-restricted-imports': ['error', { paths: [...sharedRootImportRestrictions, ...sharedAggregateImportRestrictions, ...iconifyRuntimeRestrictions] }],
+      },
+    },
+    {
+      // ── Token 纪律（防复发）：与 .stylelintrc.json 的 CSS 规则对应 ──
+      // member/approval 为独立主题端，mocks 为静态数据，均不受偏好系统管辖
+      files: ['src/**/*.tsx'],
+      excludeFiles: ['src/member/**', 'src/approval/**', 'src/mocks/**'],
+      rules: {
+        'eslint-js/no-restricted-syntax': ['error', ...clipboardRestrictions, ...tokenRestrictions],
+      },
+    },
+    {
+      // 会员端 / 审批端不受 Token 纪律管辖，但列表页搜索与样板纪律同样适用
+      files: ['src/member/**/*.tsx', 'src/approval/**/*.tsx'],
+      rules: {
+        'eslint-js/no-restricted-syntax': ['error', ...clipboardRestrictions, ...listSearchRestrictions, ...listPageBoilerplateRestrictions],
+      },
+    },
+    {
+      // ── MSW Mock handler：同名规则整体覆盖，故把 clipboardRestrictions 一并带上 ──
+      files: ['src/mocks/**/*.ts'],
+      excludeFiles: ['src/mocks/**/*.test.ts'],
+      rules: {
+        'eslint-js/no-restricted-syntax': ['error', ...clipboardRestrictions, ...mockRestrictions],
+      },
+    },
+    {
+      // ── 域 hooks 由契约派生：服务端状态一律经 lib/contract-query 访问，key 由 contractKey 生成 ──
+      files: ['src/hooks/queries/**/*.ts'],
+      excludeFiles: ['src/hooks/queries/**/*.test.ts', 'src/hooks/queries/**/*.test.tsx'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [
+              {
+                name: '@tanstack/react-query',
+                importNames: ['useQuery', 'useMutation'],
+                message:
+                  '域 hooks 用 useApiQuery / apiQueryOptions / useApiMutation / useSaveMutation / createResourceQueries（lib/contract-query）；'
+                  + '仅组合多次请求、非契约通道、多操作分派、上传进度等场景可手写，须在 import 行加 oxlint-disable 并注明理由，且 queryKey 仍由 contractKey 生成。',
+              },
+              { name: '@zenith/shared', message: "请改用域子路径 '@zenith/shared/<domain>'。" },
+              ...sharedAggregateImportRestrictions,
+              ...iconifyRuntimeRestrictions,
+            ],
+          },
+        ],
+      },
+    },
+  ],
+});

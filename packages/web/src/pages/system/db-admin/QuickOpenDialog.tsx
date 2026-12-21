@@ -40,7 +40,7 @@ export function QuickOpenDialog({ visible, tables, onClose, onSelect }: Readonly
     scored.sort((a, b) => b.score - a.score || a.table.name.localeCompare(b.table.name));
     return scored.slice(0, 50).map((x) => x.table);
   // 拼音词典就绪后重算打分，补上已输入关键字的拼音命中；pinyinReady 仅作为重算信号
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [tables, query, pinyinReady]);
 
   useEffect(() => {

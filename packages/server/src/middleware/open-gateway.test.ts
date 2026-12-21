@@ -70,7 +70,7 @@ const resolveTokenMock = vi.mocked(resolveAccessToken);
 
 const SECRET = 'app-signing-secret';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function makeApp(overrides: Record<string, unknown> = {}): any {
   return {
     clientId: 'ak_test_1',
@@ -368,7 +368,7 @@ describe('openRateLimit - 套餐配额', () => {
   function buildLimitApp(app: ReturnType<typeof makeApp> | null = makeApp({ ratePlanId: 9 })) {
     const hono = new Hono();
     hono.use('*', async (c, next) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line typescript/no-explicit-any
       if (app) c.set('openApp' as any, app);
       await next();
     });
@@ -376,7 +376,7 @@ describe('openRateLimit - 套餐配额', () => {
     return hono;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   function makePlan(overrides: Record<string, unknown> = {}): any {
     return { id: 9, code: 'basic', status: 'enabled', qpsLimit: 0, dailyQuota: 0, monthlyQuota: 0, ...overrides };
   }

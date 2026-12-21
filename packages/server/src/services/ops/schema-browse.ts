@@ -61,7 +61,7 @@ export interface QueryResult {
   /** 分页时的总行数；非分页为 null */
   total: number | null;
   page: number | null;
-  // eslint-disable-next-line no-restricted-syntax -- SQL 控制台响应视图模型，不是列表查询入参
+  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- SQL 控制台响应视图模型，不是列表查询入参
   pageSize: number | null;
 }
 

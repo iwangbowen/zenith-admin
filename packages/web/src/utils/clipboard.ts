@@ -39,7 +39,7 @@ function copyViaExecCommand(text: string): boolean {
 export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard) {
     try {
-      // eslint-disable-next-line no-restricted-syntax -- 唯一允许直接调用 Clipboard API 的位置
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 唯一允许直接调用 Clipboard API 的位置
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
@@ -71,7 +71,7 @@ export async function copyTextWithToast(text: string, feedback: CopyFeedback = {
 export async function readClipboardText(): Promise<string | null> {
   if (!navigator.clipboard) return null;
   try {
-    // eslint-disable-next-line no-restricted-syntax -- 唯一允许直接调用 Clipboard API 的位置
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 唯一允许直接调用 Clipboard API 的位置
     return await navigator.clipboard.readText();
   } catch {
     return null;

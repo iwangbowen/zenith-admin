@@ -97,7 +97,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     const col = columns.find((c) => c.name === localSort.column);
     return sortRowsLocally(out, col, localSort.dir);
     // gridEditor.state 驱动过滤重算
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [rawRows, localSort, columns, rowStatusFilter, gridEditor.state]);
 
   // ── 列状态：隐藏 + 宽度（storageKey 持久化） ──
@@ -217,7 +217,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     setEditing(null);
     setLocalSort(null);
     setRowStatusFilter('all');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [columnsKey, storageKey]);
 
   // 切换行状态筛选：下标语义变化，清空选区与编辑态
@@ -253,7 +253,7 @@ export const DataGrid = forwardRef<DataGridHandle, DataGridProps>(function DataG
     if (gridEditor.state.newRows.length === 0) return base;
     return [...base, ...gridEditor.state.newRows.map((d) => d.values)];
     // gridEditor.state 驱动重算
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [rows, gridEditor.state]);
   const displayRowsRef = useRef(displayRows);
   displayRowsRef.current = displayRows;

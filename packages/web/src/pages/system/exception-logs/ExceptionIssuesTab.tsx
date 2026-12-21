@@ -145,7 +145,7 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
         }),
       ],
     }),
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- openDetail / closeDetail / updateStatus 每次渲染重建但只读最新 searchParams，列定义无需随之重算
+  // oxlint-disable-next-line react/exhaustive-deps -- openDetail / closeDetail / updateStatus 每次渲染重建但只读最新 searchParams，列定义无需随之重算
   ], [batchDeleteMutation, canManage, detailGroupId, sortColumn]);
 
   const reporterHealthy = reporter ? reporter.enabled && !reporter.paused : true;

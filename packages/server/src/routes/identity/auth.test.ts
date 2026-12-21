@@ -102,18 +102,18 @@ vi.mock('../../lib/logger', () => ({
 }));
 
 vi.mock('../../middleware/logger', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   httpLogger: async (_c: any, next: () => Promise<void>) => next(),
 }));
 
 // 限流中间件依赖 hono-rate-limiter 的 RedisStore（构造期加载 Lua 脚本 + 请求期 evalsha）。
 // 单测聚焦认证逻辑本身，将三个限流器 mock 为 passthrough，避免脚本行为与 redis mock 漂移导致 500。
 vi.mock('../../middleware/rate-limit', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   authRateLimit: async (_c: any, next: () => Promise<void>) => next(),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   captchaRateLimit: async (_c: any, next: () => Promise<void>) => next(),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   sensitiveRateLimit: async (_c: any, next: () => Promise<void>) => next(),
 }));
 
@@ -136,7 +136,7 @@ import { dispatchInvalidation } from '../../lib/invalidation-bus';
 const dbMock = vi.mocked(db);
 
 // ─── 工具：可 await 的链式 query builder mock ─────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   const methods = ['from', 'where', 'innerJoin', 'leftJoin', 'limit', 'offset', 'orderBy', 'groupBy', 'values', 'returning'];
@@ -178,7 +178,7 @@ function buildApp() {
   app.use('*', contextStorage());
   app.route('/api/auth', authRoutes);
   // 与 src/index.ts 保持一致的 HTTPException 全局处理
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   app.onError((err: any, c) => {
     if (err instanceof HTTPException) {
       return c.json({ code: err.status, message: err.message, data: null }, err.status);
@@ -570,7 +570,7 @@ describe('authMiddleware - API Token 主体副本', () => {
   }
 
   beforeEach(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     findApiToken.mockResolvedValue(apiTokenRow() as any);
   });
 
@@ -607,7 +607,7 @@ describe('authMiddleware - API Token 主体副本', () => {
 
   it('缓存的是原始行：expiresAt 到点后即使命中缓存也拒绝', async () => {
     const app = buildProbeApp();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     findApiToken.mockResolvedValue(apiTokenRow({ expiresAt: new Date(Date.now() + 200) }) as any);
     expect((await probe(app)).status).toBe(200);
 
@@ -634,7 +634,7 @@ describe('authMiddleware - API Token 主体副本', () => {
     expect((await probe(app)).status).toBe(200);
 
     // 角色被回收：令牌副本随 users 广播清空并重读角色
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     findApiToken.mockResolvedValue(apiTokenRow({ user: { userRoles: [] } }) as any);
     dispatchInvalidation({ topic: 'users', key: '1' });
     const downgraded = await probe(app);
@@ -663,7 +663,7 @@ describe('authMiddleware - API Token 主体副本', () => {
 
   it('最近使用时间按 5 分钟节流回写，TTL 内的后续命中不再重复发起 UPDATE', async () => {
     const app = buildProbeApp();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     findApiToken.mockResolvedValue(apiTokenRow({ lastUsedAt: null }) as any);
     dbMock.update.mockReturnValue(createChain([]));
 

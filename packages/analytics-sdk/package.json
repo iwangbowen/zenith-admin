@@ -6,8 +6,8 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsc",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix"
+    "lint": "oxlint src",
+    "lint:fix": "oxlint src --fix"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

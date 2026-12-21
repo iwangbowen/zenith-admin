@@ -43,7 +43,7 @@ import { dispatchQueuedAlert, enqueueAlertWithin } from '../../lib/alert-dispatc
 
 const dbMock = vi.mocked(db);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'where', 'limit', 'set', 'returning', 'for', 'orderBy']) {
@@ -250,7 +250,7 @@ describe('handleEvent', () => {
       triggeredAt: new Date('2026-08-12T08:00:00Z'),
       resolvedAt: null,
       ...overrides,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line typescript/no-explicit-any
     } as any;
   }
 

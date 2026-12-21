@@ -210,7 +210,7 @@ export default function StorageFileBrowser({ config, onClose }: Readonly<Storage
       setRegisterTargets(null);
       preview.resetPreview();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [config, canBrowseStorage]);
 
   const resetCursors = () => {

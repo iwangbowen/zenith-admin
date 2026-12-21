@@ -130,7 +130,7 @@ export const TableDirectory = memo(function TableDirectory({
     }
     return Array.from(groups).sort(([a], [b]) => a.localeCompare(b));
     // 拼音词典加载后重新匹配当前搜索词。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [tables, keyword, kind, pinyinReady]);
 
   const rows = useMemo(() => {

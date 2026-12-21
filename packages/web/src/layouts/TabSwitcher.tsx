@@ -95,7 +95,7 @@ export function TabSwitcher({ tabs, activeKey, onNavigate, onClose, resolveIcon,
       setFocusedIdx(Math.max(0, idx));
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [visible]);
 
   // search 变化时重置 focus

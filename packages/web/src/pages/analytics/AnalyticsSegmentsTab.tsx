@@ -555,7 +555,7 @@ export default function AnalyticsSegmentsTab() {
         { key: 'campaign', label: '触达', onClick: () => setCampaignSegment(record) },
         { key: 'materialize', label: '重算', hidden: !canManage || !!record.frozenAt, loading: materializeMutation.isPending, onClick: () => handleMaterialize(record) },
         { key: 'edit', label: '编辑', hidden: !canManage || !!record.frozenAt, onClick: () => openEdit(record) },
-        // eslint-disable-next-line no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
         deleteAction({
           hidden: !canManage,
           title: `确定删除分群「${record.name}」吗？`,
@@ -563,7 +563,7 @@ export default function AnalyticsSegmentsTab() {
         }),
       ],
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   ], [canManage, materializeMutation.isPending]);
 
   const memberColumns: ColumnProps<AnalyticsSegmentMember>[] = [

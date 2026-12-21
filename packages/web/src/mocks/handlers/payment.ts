@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
+/* oxlint-disable typescript/ban-ts-comment */
 // @ts-nocheck -- Demo fixtures intentionally omit production-only credential metadata in some legacy scenarios.
 import {
   PAYMENT_METHOD_CHANNEL,

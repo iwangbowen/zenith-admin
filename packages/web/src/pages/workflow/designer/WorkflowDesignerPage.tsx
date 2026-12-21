@@ -279,7 +279,7 @@ export default function WorkflowDesignerPage({
     }
     // history.reset 是稳定的 useCallback，不需要追踪；
     // 不能将 history 对象本身加入依赖，否则每次添加节点（pastLen 变化）都会重新触发数据加载
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [definitionQuery.data, isNew, presetDefinition]);
 
   // 预置定义数据（如流程定义快照）：直接用其初始化，跳过路由拉取
@@ -310,7 +310,7 @@ export default function WorkflowDesignerPage({
     }
     pendingBaselineRef.current = true;
     hydrationSkipRef.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [presetDefinition]);
 
   // ─── 节点操作 ─────────────────────────────────────────────────────

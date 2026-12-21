@@ -169,7 +169,7 @@ export default function FeedbacksPage() {
         }),
       ],
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   ], [hasPermission]);
 
   // ─── 搜索区渲染 ────────────────────────────────────────────────────────

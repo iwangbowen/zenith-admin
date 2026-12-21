@@ -155,7 +155,7 @@ export default function SiteEditSheet({ open, site: initialSite, onClose, initia
       });
       Toast.warning({ content: `已清除 ${removed.length} 项在主题「${selectedTheme}」下失效的默认模板配置：${removed.join('、')}（保存后生效）`, duration: 6 });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在主题清单变化时清理，避免编辑操作反复触发
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅在主题清单变化时清理，避免编辑操作反复触发
   }, [themeTemplates, open]);
 
   async function handleSave(previewAfter = false) {

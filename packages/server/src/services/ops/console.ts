@@ -94,7 +94,7 @@ async function resolveOidTypeNames(columns: QueryResult['columns']): Promise<voi
 export interface QueryOptions {
   queryId?: string;
   page?: number;
-  // eslint-disable-next-line no-restricted-syntax -- SQL 控制台请求体选项，非契约 query 入参
+  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- SQL 控制台请求体选项，非契约 query 入参
   pageSize?: number;
 }
 

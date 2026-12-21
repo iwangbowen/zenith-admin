@@ -89,7 +89,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   insertValues.mockReturnValue({ returning: vi.fn().mockResolvedValue([{ id: 1 }]) });
   dbMock.transaction.mockImplementation(async (work) => work(db as never));
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   (dbMock.insert as any).mockReturnValue({ values: insertValues });
   isSuperAdminMock.mockReturnValue(false);
   getUserPermissionsMock.mockResolvedValue([]);

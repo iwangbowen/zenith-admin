@@ -66,7 +66,7 @@ export function requireTenantScopeId(user: JwtPayload): number | null {
  * - Platform admin with viewingTenantId → filter by that tenant
  * - Normal user → filter by their tenantId
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export function tenantCondition<T extends { tenantId: any }>(
   table: T,
   user: JwtPayload,
@@ -123,7 +123,7 @@ export function inheritedTenantCondition(column: SQLWrapper, tenantId: number | 
 import { currentUser } from './context';
 
 /** `tenantCondition` 的零参版本：自动读取当前请求用户。 */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export function tenantScope<T extends { tenantId: any }>(table: T): SQL | undefined {
   return tenantCondition(table, currentUser());
 }

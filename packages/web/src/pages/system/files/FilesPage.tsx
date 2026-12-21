@@ -138,7 +138,7 @@ export default function FilesPage() {
   const data = useMemo(
     () => (rawData ? { ...rawData, list: rawData.list.map(normalizeFile) } : null),
     // normalizeFile only depends on contract path which is static
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
     [rawData],
   );
   const preview = useFilePreview(() => data?.list ?? []);

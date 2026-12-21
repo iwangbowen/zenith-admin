@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 导出详情纯函数供同目录单测验证 */
+/* oxlint-disable react/only-export-components -- 导出详情纯函数供同目录单测验证 */
 import { useEffect, useMemo, useState } from 'react';
 import { Button, SideSheet, Tabs, TabPane, Toast } from '@douyinfe/semi-ui';
 import Editor from '@/lib/monaco-editor';

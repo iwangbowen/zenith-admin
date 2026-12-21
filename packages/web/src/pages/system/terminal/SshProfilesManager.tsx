@@ -149,7 +149,7 @@ export default function SshProfilesManager({ onConnect, onBrowseSftp }: Readonly
         (p.tags ?? []).some((t) => textMatches(t, kw))
       );
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [profiles, keyword, activeTag, pinyinReady]);
 
   // 按分组聚合（未分组归入 UNGROUPED_KEY）

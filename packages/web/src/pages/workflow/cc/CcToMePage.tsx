@@ -67,7 +67,7 @@ export default function CcToMePage() {
       setDetailVisible(true);
       setUrlParams({}, { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   const openForward = (record: WorkflowInstance) => {

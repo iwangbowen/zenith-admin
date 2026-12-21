@@ -749,7 +749,7 @@ class Tracker {
       type Tracked = XMLHttpRequest & { __t?: { url: string; method: string; start: number } };
       OrigXHR.prototype.open = function (this: Tracked, method: string, url: string | URL, ...rest: unknown[]) {
         this.__t = { url: String(url), method: (method || 'GET').toUpperCase(), start: 0 };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         return (open as any).apply(this, [method, url, ...rest]);
       };
       OrigXHR.prototype.send = function (this: Tracked, ...args: unknown[]) {
@@ -761,7 +761,7 @@ class Tracker {
             record(this.__t.url, this.__t.method, this.status, performance.now() - this.__t.start, failed);
           });
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         return (send as any).apply(this, args);
       };
     }

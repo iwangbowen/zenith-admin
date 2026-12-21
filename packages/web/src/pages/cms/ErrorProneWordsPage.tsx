@@ -51,7 +51,7 @@ export default function ErrorProneWordsPage() {
       desktopInlineKeys: ['edit', 'delete'],
       actions: (record) => canManage ? [
         { key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) },
-        // eslint-disable-next-line no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
+        // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 按权限条件拼装的动作数组，保留 createOperationColumn
         deleteAction({
           title: '确定要删除该易错词吗？',
           run: () => deleteMutation.mutateAsync([record.id]),

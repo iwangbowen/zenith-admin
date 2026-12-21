@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 导出纯函数供 GridContextMenu 与单测复用（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 导出纯函数供 GridContextMenu 与单测复用（无缓存副作用） */
 import { useState } from 'react';
 import { Button, Dropdown, Radio, RadioGroup, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Download } from 'lucide-react';

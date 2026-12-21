@@ -65,7 +65,7 @@ export default function PublicDashboardPage() {
     filterValuesRef.current = initialValues;
     setFilterValues(initialValues);
     resetWidgetQueries();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- searchParams 为初始化时的闭包快照，回写不重置
+    // oxlint-disable-next-line react/exhaustive-deps -- searchParams 为初始化时的闭包快照，回写不重置
   }, [dashboard, sessionToken, token]);
 
   const load = useCallback(async (pwd?: string) => {

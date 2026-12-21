@@ -57,7 +57,7 @@ import { changePointsWithin } from './member-points.service';
 const dbMock = vi.mocked(db);
 const publishAnalyticsFactWithinMock = vi.mocked(publishAnalyticsFactWithin);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[] | (() => Promise<unknown[]>)): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'for', 'limit', 'offset', 'orderBy', 'set', 'values', 'returning', 'onConflictDoNothing']) {

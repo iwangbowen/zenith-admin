@@ -100,7 +100,7 @@ export default function SessionReplaysPage() {
   useEffect(() => {
     const target = searchParams.get('replay');
     if (target) setDetailId(target);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   // 详情开关同步 URL，便于分享定位

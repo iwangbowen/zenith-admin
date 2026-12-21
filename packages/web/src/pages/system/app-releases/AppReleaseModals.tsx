@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 标签颜色常量与复制助手随对话框同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 标签颜色常量与复制助手随对话框同文件（无缓存副作用） */
 import { useRef, useState } from 'react';
 import { Button, Card, Col, Form, Modal, Row, Select, SideSheet, Space, Spin, Tag, Toast, Typography, Upload } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';

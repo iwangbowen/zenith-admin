@@ -23,7 +23,7 @@ import {
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 vi.mock('../../middleware/auth', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   authMiddleware: async (c: any, next: () => Promise<void>) => {
     c.set('user', { userId: 1, username: 'admin', roles: ['super_admin'], tenantId: null });
     await next();
@@ -31,9 +31,9 @@ vi.mock('../../middleware/auth', () => ({
 }));
 
 vi.mock('../../middleware/guard', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   guard: () => async (_c: any, next: () => Promise<void>) => next(),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   setAuditBeforeData: (_c: any, _data: unknown) => {},
 }));
 

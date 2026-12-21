@@ -248,7 +248,7 @@ export function useChatGeneration({
       })
       .catch(() => {});
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在切换会话时探测一次
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅在切换会话时探测一次
   }, [activeConvId]);
 
   const handleStopGenerate = useCallback(() => {

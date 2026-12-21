@@ -210,7 +210,7 @@ export default function WikiDocCenterPage() {
       lastWrittenParamsRef.current = str;
       setSearchParams(next, { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在选中态变化时写回 URL
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅在选中态变化时写回 URL
   }, [effectiveSpaceId, selectedDocId, syncPageStateToUrl]);
 
   // 偏好关闭时消费即焚：外部带参深链（评论管理/统计跳转）应用后从地址栏移除
@@ -235,13 +235,13 @@ export default function WikiDocCenterPage() {
       setShowDetailOnNarrow(true);
     }
     if (paramSpaceId !== undefined && paramSpaceId !== spaceId) setSpaceId(paramSpaceId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅响应外部 URL 变化
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅响应外部 URL 变化
   }, [searchParams]);
 
   // 深链只带 docId 时（如从评论管理跳转），文档加载后跟随其所属空间，保证目录树定位正确
   useEffect(() => {
     if (doc && doc.spaceId !== effectiveSpaceId) setSpaceId(doc.spaceId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在文档变化时同步空间
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅在文档变化时同步空间
   }, [doc?.id, doc?.spaceId]);
 
   // 正文中指向文档中心的站内链接（/wiki/docs?docId=N）拦截为页内切换，不整页跳转
@@ -502,7 +502,7 @@ export default function WikiDocCenterPage() {
         if (lastViewedDocIdRef.current === selectedDocId) lastViewedDocIdRef.current = undefined;
       },
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在选中文档变化时上报
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅在选中文档变化时上报
   }, [selectedDocId]);
 
   // 切换文档回到顶部：滚动容器被 React 复用，上一篇的阅读位置会残留

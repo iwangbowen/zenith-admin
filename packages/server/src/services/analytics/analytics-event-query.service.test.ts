@@ -24,7 +24,7 @@ vi.mock('../../lib/tenant', () => ({ tenantScope }));
 import { analyticsEventQuerySchema } from '@zenith/shared/analytics';
 import { queryEvents } from './analytics-event-query.service';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function makeChain(rows: unknown[]): any {
   const chain: Record<string, unknown> = {};
   chain.from = vi.fn(() => chain);
@@ -44,7 +44,7 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
 
   it('rejects a groupBy dimension outside the whitelist (defense-in-depth even if the type system were bypassed)', async () => {
     select.mockReturnValue(makeChain([]));
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await expect(queryEvents({ groupBy: ['__proto__' as any] })).rejects.toThrow(HTTPException);
     expect(select).not.toHaveBeenCalled();
   });

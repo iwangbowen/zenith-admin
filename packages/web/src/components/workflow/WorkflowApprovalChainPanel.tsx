@@ -8,7 +8,7 @@
  * - 通过 `reloadKey` 受控刷新：发起页表单变更（防抖）或点击表头「刷新」时重新预测
  *   （条件分支展开 / 重新解析候选人），刷新期间保留旧链路避免闪烁。
  */
-/* eslint-disable react-refresh/only-export-components */
+/* oxlint-disable react/only-export-components */
 import { uniquePositiveInts } from '@zenith/shared/core';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Button, Empty, Select, Space, Spin, Tag, Timeline, Typography } from '@douyinfe/semi-ui';

@@ -19,7 +19,7 @@ function xmlEscape(s: string): string {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     // 剔除 XML 1.0 非法控制字符
-    // eslint-disable-next-line no-control-regex
+    // oxlint-disable-next-line no-control-regex
     .replaceAll(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 }
 

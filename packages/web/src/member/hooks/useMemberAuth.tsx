@@ -115,7 +115,7 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// oxlint-disable-next-line react/only-export-components
 export function useMemberAuth(): MemberAuthContextValue {
   const ctx = useContext(MemberAuthContext);
   if (!ctx) {

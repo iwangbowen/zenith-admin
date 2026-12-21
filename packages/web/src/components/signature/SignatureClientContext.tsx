@@ -8,7 +8,7 @@ export function SignatureClientProvider({ client, children }: Readonly<{ client:
   return <SignatureClientContext.Provider value={client}>{children}</SignatureClientContext.Provider>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- 与签名客户端 Context 同源的轻量读取 hook
+// oxlint-disable-next-line react/only-export-components -- 与签名客户端 Context 同源的轻量读取 hook
 export function useSignatureClient() {
   return useContext(SignatureClientContext);
 }

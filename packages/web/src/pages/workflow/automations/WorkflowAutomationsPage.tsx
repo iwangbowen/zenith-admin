@@ -506,7 +506,7 @@ export default function WorkflowAutomationsPage() {
         footer={<ModalFooter {...automationModal.footerProps} okText={automationModal.isEdit ? '保存' : '创建'} />}
       >
         <Spin spinning={automationModal.detailLoading}>
-        {/* eslint-disable-next-line no-restricted-syntax -- 表单之后是独立维护的动作编辑区，属复合抽屉 */}
+        {/* oxlint-disable-next-line eslint-js/no-restricted-syntax -- 表单之后是独立维护的动作编辑区，属复合抽屉 */}
         <Form key={automationModal.formKey} {...automationModal.formProps}>
           <Row gutter={16}>
             <Col span={12}>

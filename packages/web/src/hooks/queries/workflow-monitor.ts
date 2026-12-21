@@ -1,6 +1,6 @@
 import { workflowAttachmentContract } from '@zenith/shared/workflow';
 import { usePermission } from '@/hooks/usePermission';
-// eslint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
+// oxlint-disable-next-line no-restricted-imports -- H5 保留：手写 useQuery / useMutation 的理由见本文件对应 hook 的注释；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { InputOf, QueryOf } from '@zenith/shared/core';
 import {
@@ -185,7 +185,7 @@ export function useWorkflowEngineDiagnostics(params: WorkflowEngineDiagnosticsPa
   });
   const platform = platformPermission && current.data?.introspection.scope === 'platform';
   const history = useApiQuery(workflowEngineContract.healthHistory, { query: { hours: params.historyHours } }, { enabled: platform, refetchInterval });
-  // eslint-disable-next-line @tanstack/query/no-rest-destructuring -- Preserve the public query result while exposing independently fetched history.
+  // oxlint-disable-next-line query/no-rest-destructuring -- Preserve the public query result while exposing independently fetched history.
   return { ...current, data: current.data ? { ...current.data, history: history.data ?? null, historyError: history.error } : undefined, refetch: async () => { const result = await current.refetch(); if (platform) await history.refetch(); return result; } };
 }
 

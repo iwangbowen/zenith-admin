@@ -16,7 +16,7 @@ it('reports all pipeline subtypes in breakdown without duplicate executor volume
     if (!fields || !('stuck' in fields)) return original(fields);
     const row = aggregates.shift();
     const builder = { from: () => builder, where: () => Promise.resolve([row]) };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });
   const health = await getCmsPipelineHealth();
@@ -37,7 +37,7 @@ it('merges subtype lists with stable qualified ids and applies one global limit 
     const rows = [{ id: 7, siteId: 1, createdAt: new Date(now - elapsed), updatedAt: new Date(now - elapsed), startedAt: null, error: null, errorMessage: null, status: 'running' }];
     limits[index].mockResolvedValue(rows);
     const builder = { from: () => builder, where: () => builder, orderBy: () => builder, limit: limits[index] };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });
   const items = await listStuckCmsPipelineJobs(2);

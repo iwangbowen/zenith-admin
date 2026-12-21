@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 表单页复用办理策略编辑 hook，非独立路由入口。 */
+/* oxlint-disable react/only-export-components -- 表单页复用办理策略编辑 hook，非独立路由入口。 */
 import { useState } from 'react';
 import { Banner, Form, Tag } from '@douyinfe/semi-ui';
 import { cmsOperationsContract, CMS_FEEDBACK_STATUS_LABELS, CMS_FEEDBACK_STATUS_OPTIONS, type CmsFeedback, type CmsFormHandlingPolicy } from '@zenith/shared/cms';

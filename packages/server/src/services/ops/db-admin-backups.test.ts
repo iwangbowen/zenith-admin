@@ -28,7 +28,7 @@ vi.mock('../../lib/db-backup', () => ({ createPgDumpBackup: vi.fn(), createDrizz
 
 import { deleteDbBackup, getDbBackupFileForDownload } from './db-admin-backups.service';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 type Chain = Record<string, any>;
 
 /** 可无限链式调用、await 后得到 result 的 Drizzle 查询替身；`set` / `where` 的入参可从 mock.calls 取出断言 */

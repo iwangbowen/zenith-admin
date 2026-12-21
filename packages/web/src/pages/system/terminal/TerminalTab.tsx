@@ -203,7 +203,7 @@ function TerminalTab({ sessionId, active, focused, shell, label, cwd, serverSess
       terminalSessionStore.attachCustomKeyEventHandler(sessionId, () => true);
       terminalSessionStore.detach(sessionId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [sessionId]);
 
   useEffect(() => {

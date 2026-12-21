@@ -31,7 +31,7 @@ const { dbState, configState, ctx, logger } = vi.hoisted(() => ({
 
 vi.mock('../../db', () => {
   function chain(kind: 'select' | 'insert' | 'update') {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     const p: any = {
       from: () => p,
       leftJoin: () => p,

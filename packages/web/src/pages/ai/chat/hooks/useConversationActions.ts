@@ -73,7 +73,7 @@ export function useConversationActions({
         activateNewConversation(newConv);
       } catch { /* 请求层已提示 */ }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅处理一次入口参数
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅处理一次入口参数
   }, [searchParams]);
 
   const handleDeleteConversation = async (id: number) => {

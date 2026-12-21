@@ -82,7 +82,7 @@ export default function WorkflowLaunchpadPage() {
       categoryColor: cid === UNCATEGORIZED ? null : (categoryColor.get(cid) ?? null),
       defs,
     }));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [definitions, activeKeyword, categoryName, categoryColor, pinyinReady]);
 
   const openApply = (def: WorkflowDefinition) => {

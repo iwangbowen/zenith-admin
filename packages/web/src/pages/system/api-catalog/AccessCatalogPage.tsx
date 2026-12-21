@@ -137,7 +137,7 @@ export default function AccessCatalogPage() {
   // 输入草稿、翻页、开关详情抽屉这类无关渲染不再触发；pinyinReady 仅作为重算信号
   const filtered = useMemo(() => rows.filter((row) =>
     matchesCatalogFilters(row, submittedParams) && (verdictFilter === undefined || verdictOf?.(row) === verdictFilter)),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   [rows, submittedParams, verdictFilter, verdictOf, pinyinReady]);
   const sorted = useMemo(() => {
     const { sortBy, sortOrder } = sort;

@@ -28,7 +28,7 @@ import { getTenantPackageFeatureSet, resetTenantPackageFeatureCache } from './te
 const dbMock = vi.mocked(db);
 
 /** 构造一次 select().from().leftJoin().leftJoin().where() 链，resolve 指定行 */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'leftJoin', 'where']) chain[m] = vi.fn(() => chain);

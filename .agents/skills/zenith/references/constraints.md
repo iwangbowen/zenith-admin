@@ -61,7 +61,7 @@
 
 ## Shared 层（Step 3-4）
 
-- **域子路径导入**：**禁止**从 `@zenith/shared` 根入口导入（ESLint 报错）。一律用
+- **域子路径导入**：**禁止**从 `@zenith/shared` 根入口导入（Oxlint 报错）。一律用
   `@zenith/shared/{业务域}`（可用域以 `shared/package.json` 的 `exports` 为准），种子数据用 `@zenith/shared/seed`
 - **Zod Schema 位置**：创建 / 更新 schema 定义在 `shared/src/{业务域}/validation.ts`，前后端共用，
   **禁止**在 server / web 中重复定义。若通用 `validation.ts` 已位于前端首屏静态依赖链，独立能力的校验会引入仅该能力使用的运行时，
@@ -90,10 +90,10 @@
   `type XxxListFilter = Omit<QueryOutputOf<typeof xxxContract.list>, 'page' | 'pageSize'>`；
   路径参数（`memberId` / `siteId`）保持独立形参，不混入 query 类型。
   请求体经路由解析后的服务端类型同理用 `z.output<typeof xxxBodySchema>`，不手写含分页字段的 interface。
-  `packages/server/eslint.config.js` 对 `src/services/**` 与 `src/lib/export-center/**` 封禁：含 `pageSize` 的手写 interface、
+  `packages/server/oxlint.config.ts` 对 `src/services/**` 与 `src/lib/export-center/**` 封禁：含 `pageSize` 的手写 interface、
   `and(...conditions)`、只带一个展开实参的 `buildWhere(...conditions)`、`page = 1` / `pageSize = 10` 解构默认值与 `q.page ?? 1`；
   前台渲染 / 引擎内部的分页视图模型与循环拼装的条件数组属例外，
-  加 `eslint-disable-next-line no-restricted-syntax -- 理由` 注明
+  加 `oxlint-disable-next-line eslint-js/no-restricted-syntax -- 理由` 注明
 - **列表排序契约**：在对应列表操作的 query schema 中声明可选的 `sortBy` / `sortOrder`。
   `sortBy` 通过领域契约导出的 `xxxSortFields as const` 和 `z.enum(xxxSortFields)` 限制字段，表头复用同一字段集合。
   `sortOrder` 取 `asc` / `desc`。缺少 `sortBy` 时按列表默认顺序，有字段且省略方向时按降序。
@@ -107,7 +107,7 @@
   列表查询 `paginationQuery.extend({...})`；分页响应 `paginated(xxxSchema)`；
   标准 `startTime` / `endTime` 范围 `...dateRangeQuery('创建时间')`（非标准键名如 `startAt` / `dateStart` 才逐个
   `dateRangeBound(desc, 'start' | 'end')`，止端必须标 `'end'`）；
-  `packages/shared/eslint.config.js` 对 `src/*/contracts/**` 封禁 `startTime` / `endTime` 键下的 `dateRangeBound()`、
+  `packages/shared/oxlint.config.ts` 对 `src/*/contracts/**` 封禁 `startTime` / `endTime` 键下的 `dateRangeBound()`、
   `xxxId` 键下手写的 `z.coerce.number().int().positive().optional()` 与 `keyword` 键下直写的 `z.string().optional()[.meta()]`；
   查询串布尔 `queryBool(description?, { labels?: ['已启用', '已停用'] })`（业务文案声明在契约，前端缺省「是 / 否」）、
   查询串枚举筛选 `queryEnum(XXX_VALUES, { description, dict | options })`（空串 = 未筛选；
@@ -126,7 +126,7 @@
   `"./{新域}"`；域 `index.ts` **不得**导出 seed。`types.ts` 只放无法由 schema 推导的类型（UI 视图模型、联合类型别名）
 - **update = partialForUpdate(create)**：部分更新 schema 一律用 `partialForUpdate()`（`shared/core/validation`）
   由 create schema 派生，不可更改字段用 `partialForUpdate(create.omit({ field: true }))`；
-  **禁止**直接调用 `.partial()`（ESLint 封禁）——Zod 的 `.partial()` 保留 `.default()`，字段省略时会填入默认值
+  **禁止**直接调用 `.partial()`（Oxlint 封禁）——Zod 的 `.partial()` 保留 `.default()`，字段省略时会填入默认值
   并被服务层 `.set({ ...data })` 写库，覆盖从未提交的字段。契约层由 `app.contract.test.ts` 兜底：
   PUT / PATCH 请求体属性不得携带 `default`，全量替换 / upsert 端点须在其例外清单登记理由
 - **全量集合赋值端点**（`PUT /{id}/roles`、`/{id}/members` 等）：集合字段必填（`z.array(...)`），
@@ -164,7 +164,7 @@
   带 join / 投影 / 聚合 count / 行后处理的列表用同文件的 `buildListResult({ page, pageSize, count, rows, map })`，
   它保证 count 与 rows `Promise.all` 并行并套 `{ list, total, page, pageSize }` 包络，条件、排序、投影仍在 `count` / `rows` 闭包里显式书写。
   可见范围为空等无需查库的短路用 `emptyListResult(page, pageSize)`（额外信封字段用 `{ ...emptyListResult(page, pageSize), extra }`），
-  **禁止**手写 `{ list: [], total: 0, page, pageSize }`（ESLint 封禁）。只有聚合 count、需要额外包络字段等特殊形态才手写 `Promise.all`，
+  **禁止**手写 `{ list: [], total: 0, page, pageSize }`（Oxlint 封禁）。只有聚合 count、需要额外包络字段等特殊形态才手写 `Promise.all`，
   且同样禁止串行 `await`
 - **分页列表排序**：先应用可见范围和筛选，再对命中的完整数据集排序，最后分页或截取榜单。
   `defineCrudService` 可按契约中与主表列同名的字段排序；显式列表的普通列用 `lib/list-order.ts` 的 `listOrderBy`。
@@ -235,7 +235,7 @@
 | --- | --- | --- |
 | 用户输入参与 LIKE / ILIKE（单列或跨列、包含或前缀匹配） | `keywordCondition(keyword, [colA, colB], mode?, match?)` | 手写 `like(col, '%…%')` / `or(like(a, '%…%'), …)` / 裸 `sql\`… ILIKE …\`` |
 | 时间范围过滤 | `dateRangeConditions(column, start, end)` | 手写 `parseXxx` + `gte`/`lte` |
-| 合并可选条件 / 附加租户与数据权限条件 | 一个 `buildWhere(cond1, flag ? cond2 : undefined, ...dateRangeConditions(...), tenantCondition(...))` 调用 | `const conditions = []` + 一串 `conditions.push(...)` 再 `and(...conditions)` / `conditions.length ? and(...) : undefined` / `buildWhere(...conditions)`；实参含 `flag ? cond : undefined` / `...(x ? [x] : [])` 的 `and(...)`（ESLint 封禁，`.where(and(...))` 内联同样适用） |
+| 合并可选条件 / 附加租户与数据权限条件 | 一个 `buildWhere(cond1, flag ? cond2 : undefined, ...dateRangeConditions(...), tenantCondition(...))` 调用 | `const conditions = []` + 一串 `conditions.push(...)` 再 `and(...conditions)` / `conditions.length ? and(...) : undefined` / `buildWhere(...conditions)`；实参含 `flag ? cond : undefined` / `...(x ? [x] : [])` 的 `and(...)`（Oxlint 封禁，`.where(and(...))` 内联同样适用） |
 | 可空列与已知值的等值匹配（`parentId` / `appId` / `createdBy`…） | `nullableEq(col, value)`（`null → IS NULL`）；租户列用 `lib/tenant.ts` 的 `exactTenantCondition` | `x === null ? isNull(col) : eq(col, x)` 三目 |
 
 - 条件序列**静态可枚举**时（列表筛选、`ensureXxx` 附加租户条件——绝大多数场景）直接把每个条件写成 `buildWhere` 的实参，
@@ -350,7 +350,7 @@
   `removeBatch`（`/batch`）等静态路径的 handler 必须排在 `detail` / `remove`（`/{id}`）**之前**
 - **自增 ID**：用 `nextIdFrom(list)`；**禁止**手写 `Math.max(...list.map((x) => x.id)) + 1`（空列表得 `-Infinity`）
 - **机械 CRUD 用工具**：关键词多字段过滤用 `filterByKeyword`、枚举 / ID / 布尔精确筛选用 `matchesFilter(actual, expected)`
-  （`mocks/utils/filter.ts`；`!query.x || item.x === query.x` 会把 `false` / `0` 当成未筛选，`src/mocks/**` 下 ESLint 已封禁该写法），按 id 取 / 改 / 删 / 批删用
+  （`mocks/utils/filter.ts`；`!query.x || item.x === query.x` 会把 `false` / `0` 当成未筛选，`src/mocks/**` 下 Oxlint 已封禁该写法），按 id 取 / 改 / 删 / 批删用
   `requireItem` / `updateItem` / `removeItem` / `removeByIds`（`mocks/utils/crud.ts`，找不到抛 `MockHttpError`，`mock()` 映射为 404 响应；
   主键可为 number 或 string），表单或 JSON 请求体用 `readFormOrJsonBody`，`Idempotency-Key` 回放用 `resolveIdempotent`；
   **禁止**在 handler 里手写 `find → notFound → Object.assign` / `findIndex → notFound → splice` / 多字段 `includes` 链。
@@ -519,7 +519,7 @@
   服务层的 count + rows + 包络用 `listRows` / `buildListResult`，空短路用 `emptyListResult`（见 [Service 层](#service-层step-5)）；
   MSW Mock 用契约上下文的 `paginate(list)` / `pageResult(list, page, pageSize)`
 - 禁止手写 `(page - 1) * pageSize`；禁止在 select-builder 链上手写 `.limit(pageSize).offset(pageOffset(page, pageSize))`
-  （ESLint 封禁 `.offset(pageOffset(...))` 链式调用；`pageOffset` 只出现在 RQB 的 `offset:` 属性）
+  （Oxlint 封禁 `.offset(pageOffset(...))` 链式调用；`pageOffset` 只出现在 RQB 的 `offset:` 属性）
 - `page` / `pageSize` 的取值范围与默认值只在契约 `paginationQuery`（默认 1 / 10，`pageSize` 1..200）声明并由路由校验；
   service 入参类型为 `QueryOutputOf<typeof xxxContract.list>` 后二者是必填 `number`，
   **禁止**再写 `const { page = 1, pageSize = 10 } = q`、`q.page ?? 1`、`Math.min(pageSize, 100)` / `Math.max(page, 1)` 之类默认值或二次夹紧
@@ -534,7 +534,7 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
   （`ali-oss` / `@aws-sdk/*` / `cos-nodejs-sdk-v5` / `qiniu` / `@baiducloud/sdk` / `@azure/storage-blob` / `esdk-obs-nodejs`）、
   `pino-roll`、`undici`、`sanitize-html`、`pinyin-pro`、`ssh2`、`ssh2-sftp-client`、`node-pty`、`svg-captcha`、
   `file-type`、`@node-saml/node-saml`、`ldapts`、`@hono/otel`、`pg-boss`、`react-dom/server`、`source-map`、
-  `cron-parser`、`uuid`、`@node-rs/bcrypt`（值导入禁止，纯类型 `import type` 允许）
+  `cron-parser`、`@node-rs/bcrypt`（值导入禁止，纯类型 `import type` 允许）
 - **必须**改为首次使用时经 `createRequire` 惰性加载；类型引用一律 `import type`。
   写法见 [backend-patterns.md](./backend-patterns.md)
 - **禁止**在 ESM 模块中使用裸 `require()`；必须 `createRequire(import.meta.url)`
@@ -580,7 +580,7 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
 
 - **事件通知唯一入口是 `notify()` / `notifyWithin()`**（`services/messaging/notification-outbox.service`）；
   业务域**禁止**直接 import `sendMail` / `sendSmsByProvider` / `sendWebhookNotification` /
-  `notifyUserWithCard`（ESLint 已封禁，豁免清单见 `packages/server/eslint.config.js`，
+  `notifyUserWithCard`（Oxlint 已封禁，豁免清单见 `packages/server/oxlint.config.ts`，
   仅限事务性发信与配置驱动的编排节点）。见 [notifications.md](./notifications.md)
 - **事件先注册后使用**：新事件必须先加进 `shared/messaging/notification-events.ts`
   （key 用 `{域}.{对象}.{动作}` 点分小写，变量用 `eventVars<>()` 声明）；未注册的 key 编译不过

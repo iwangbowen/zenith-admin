@@ -214,7 +214,7 @@ function buildEventConditionSelect(condition: AnalyticsSegmentEventCondition, te
     exactTenantCondition(sql`${userEvents.tenantId}`, tenantId),
   ];
   for (const f of condition.properties ?? []) conditions.push(buildJsonPropertyCondition(userEvents.properties, f));
-  // eslint-disable-next-line no-restricted-syntax -- 数据驱动：按规则 properties 逐条追加 JSON 属性条件；基础条件保证非空
+  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 数据驱动：按规则 properties 逐条追加 JSON 属性条件；基础条件保证非空
   const where = buildWhere(...conditions);
   const minCount = condition.minCount ?? 1;
   if (minCount <= 1) {

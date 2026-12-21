@@ -201,7 +201,7 @@ export function orderRoutes<R extends ContractRoute>(routes: readonly R[]): R[] 
  */
 export function mountCrud<C extends CrudContractLike>(
   // 各路由文件的 OpenAPIHono 泛型槽互不相同，与 `_kit.ts` 的 MountableRouter 同理放宽
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   router: OpenAPIHono<any, any, any>,
   contract: C,
   service: CrudServiceLike<C>,

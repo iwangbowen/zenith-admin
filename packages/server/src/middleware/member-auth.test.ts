@@ -48,7 +48,7 @@ import { dispatchInvalidation } from '../lib/invalidation-bus';
 const dbMock = vi.mocked(db);
 
 // Minimal thenable Drizzle chain used by the live member/tenant lookup.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'leftJoin', 'where', 'limit']) chain[method] = vi.fn(() => chain);

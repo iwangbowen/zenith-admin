@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 纯展示面板与行状态辅助同文件（无缓存副作用），与 table-columns 同例 */
+/* oxlint-disable react/only-export-components -- 纯展示面板与行状态辅助同文件（无缓存副作用），与 table-columns 同例 */
 import { useState } from 'react';
 import { Button, Progress, Tag, Typography } from '@douyinfe/semi-ui';
 import { CheckCircle2, ChevronDown, ChevronUp, CircleX, Loader2, X, Zap } from 'lucide-react';

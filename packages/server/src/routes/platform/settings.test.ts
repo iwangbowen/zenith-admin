@@ -32,7 +32,7 @@ vi.mock('../../config', () => ({
 }));
 
 vi.mock('../../db', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   const chain: any = { from: () => chain, leftJoin: () => chain, where: () => chain, limit: async () => [{ username: 'admin', status: 'enabled', tenantId: null, tenantStatus: null, tenantExpireAt: null }] };
   return { db: { select: () => chain }, pgClient: { listen: vi.fn() } };
 });
@@ -49,7 +49,7 @@ vi.mock('../../lib/logger', () => ({ default: { info: vi.fn(), error: vi.fn(), w
 vi.mock('../../middleware/guard', () => ({
   guard: (opts: unknown) => {
     guardCalls.push(opts);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return async (_c: any, next: () => Promise<void>) => next();
   },
   setAuditBeforeData: vi.fn(),

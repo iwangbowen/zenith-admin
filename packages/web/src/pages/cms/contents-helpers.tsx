@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 筛选状态/常量与标记筛选按钮同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 筛选状态/常量与标记筛选按钮同文件（无缓存副作用） */
 import { useState } from 'react';
 import { Button, Checkbox, Popover, Tag, Typography } from '@douyinfe/semi-ui';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree/interface';

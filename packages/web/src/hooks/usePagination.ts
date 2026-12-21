@@ -115,7 +115,7 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
   // 页码越界自动回退：删除或搜索使总数收缩后当前页可能超出最大页（停在空页），
   // 每次渲染后 O(1) 钳到最后一页。total 为 0 时跳过——查询加载中的占位值（total ?? 0）
   // 会误跳第 1 页，真正删空时列表本就是空态。有意不传依赖数组：total 经 ref 在渲染期更新。
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   useEffect(() => {
     const total = lastTotalRef.current;
     if (!total) return;

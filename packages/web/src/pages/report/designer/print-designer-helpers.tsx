@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 类型/常量/助手与 Field 组件同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 类型/常量/助手与 Field 组件同文件（无缓存副作用） */
 import type { ReactNode } from 'react';
 import { InputNumber, Space, Typography } from '@douyinfe/semi-ui';
 import type { createUniver, IWorkbookData } from '@univerjs/presets';

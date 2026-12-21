@@ -64,7 +64,7 @@ export function useNavItems(menuTree: Menu[], chatUnreadCount: number) {
   const baseNavItems = useMemo(
     () => menuTree.map(menuToNavItem).filter((item): item is NavItem => item !== null),
     // 图标集合异步加载完成后重建 nav 项以补齐菜单图标
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
     [menuTree, iconVersion]
   );
 

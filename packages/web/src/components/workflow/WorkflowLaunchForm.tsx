@@ -117,7 +117,7 @@ const WorkflowLaunchForm = forwardRef<WorkflowLaunchFormHandle, WorkflowLaunchFo
         }
       }, 0);
       return () => clearTimeout(timer);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // oxlint-disable-next-line react/exhaustive-deps
     }, [def.id, user?.nickname, user?.username]);
 
     useImperativeHandle(ref, () => ({

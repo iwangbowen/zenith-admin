@@ -292,7 +292,7 @@ export default function ChatPage({
     if (!conv) return;
     setSearchParams((prev) => { prev.delete('conv'); return prev; }, { replace: true });
     void handleSelectConv(conv);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [conversations, isQuick]);
 
   // 读取 URL ?invite= 邀请令牌，弹出入群确认
@@ -302,7 +302,7 @@ export default function ChatPage({
     if (!invite) return;
     setInviteToken(invite);
     setSearchParams((prev) => { prev.delete('invite'); return prev; }, { replace: true });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [isQuick]);
 
   const { cleanupPreviewBlobs, openImagePreview } = useImagePreview({
@@ -413,14 +413,14 @@ export default function ChatPage({
   const [debouncedDraftInput] = useDebouncedValue(input, { wait: 300 });
   useEffect(() => {
     if (activeConvId) saveDraft(activeConvId, debouncedDraftInput);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [debouncedDraftInput]);
 
   // 拼音词典就绪后重算左栏过滤，补上已输入关键字的拼音命中
   const pinyinReady = usePinyinReady();
   const { archivedConvs, archivedUnread, showArchiveToggle, leftListItems, totalUnread } = useMemo(
     () => computeLeftListModel({ conversations, channels, convSearch, showArchived }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
     [conversations, channels, convSearch, showArchived, pinyinReady],
   );
   // 列表行 memo 依赖稳定回调：handleSelectConv 闭包含 input（保存草稿用），每次击键都会换引用

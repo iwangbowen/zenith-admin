@@ -105,7 +105,7 @@ export const MessageBubble = memo(function MessageBubble({
     if (remaining <= 0) { setCanRecall(false); return; }
     const timer = setTimeout(() => setCanRecall(false), remaining);
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [msg.id, msg.createdAt, isSelf, msg.isRecalled]);
 
   // 24 小时内可编辑（文本消息且为自己发送）

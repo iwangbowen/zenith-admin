@@ -73,7 +73,7 @@ export default function GlobalSearchPage() {
       : undefined;
     if (urlQuery !== query) setDraft(urlQuery);
     if (normalizedType !== type) setType(normalizedType);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [urlQuery, urlType]);
 
   // recent 通过函数式更新写入，避免闭包持有旧快照导致同一条查询被重复记录。

@@ -237,7 +237,7 @@ export function useReportEmbedBridge(options: UseReportEmbedBridgeOptions) {
   const originKey = JSON.stringify(options.allowedOrigins ?? []);
   const allowedOrigins = useMemo(
     () => resolveReportEmbedAllowedOrigins(options.allowedOrigins, window.location.origin),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable value key prevents array identity churn
+    // oxlint-disable-next-line react/exhaustive-deps -- stable value key prevents array identity churn
     [originKey],
   );
   const allowedOriginsKey = JSON.stringify(allowedOrigins);

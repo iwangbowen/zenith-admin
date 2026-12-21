@@ -51,7 +51,7 @@ export function CascaderOptionsEditor({
   // 切换字段时同步草稿
   useEffect(() => {
     setDraft(treeToText(field.cascaderOptions ?? []));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [field.key]);
 
   const commit = (text: string) => {

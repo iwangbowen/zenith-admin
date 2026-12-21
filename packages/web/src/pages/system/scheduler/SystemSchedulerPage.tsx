@@ -258,7 +258,7 @@ export default function SystemSchedulerPage() {
       const matchedStatus = !taskSearch.status || item.lastRunStatus === taskSearch.status;
       return matchedKeyword && matchedModule && matchedType && matchedStatus;
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [taskSearch, tasks, pinyinReady]);
 
   const handleRunTask = (record: SystemSchedulerTask) => {

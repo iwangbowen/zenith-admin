@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-restricted-imports -- useAllAsyncTaskItems 需组合分页请求拉满全部明细，useApiQuery 无法表达多页聚合；queryKey 仍由 contractKey 生成
+// oxlint-disable-next-line no-restricted-imports -- useAllAsyncTaskItems 需组合分页请求拉满全部明细，useApiQuery 无法表达多页聚合；queryKey 仍由 contractKey 生成
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type QueryOf } from '@zenith/shared/core';

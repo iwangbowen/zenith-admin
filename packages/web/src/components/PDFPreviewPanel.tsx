@@ -185,7 +185,7 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
         </Text>
         {actions}
         <Select
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          // oxlint-disable-next-line typescript/no-explicit-any
           value={zoomMode as any}
           onChange={(v) => handleZoomChange(v as ZoomLevel)}
           size="small"

@@ -71,7 +71,7 @@ import type { TenantIdentityProviderRow } from '../../db/schema';
 
 const dbMock = vi.mocked(db);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown = []): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit', 'innerJoin', 'orderBy', 'set', 'values', 'returning', 'onConflictDoNothing']) {

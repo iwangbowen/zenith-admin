@@ -59,7 +59,7 @@ export default function Watermark({
     return () => {
       overlayRef.current?.remove();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [JSON.stringify(lines), fontSize, opacity, rotate, gapX, gapY, zIndex, isDark]);
 
   return (

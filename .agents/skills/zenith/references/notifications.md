@@ -1,7 +1,7 @@
 # 通知中心接入（notify 事件规范）
 
 任何「某件事发生了 → 通知相关的人」都按本文接入通知中心，业务域**禁止**直接调用邮件 / 短信 / 站内信 / Webhook /
-聊天卡片的底层发送函数；硬约束（含 ESLint 封禁与豁免清单位置）见 [constraints.md → 通知发送](./constraints.md#通知发送)。
+聊天卡片的底层发送函数；硬约束（含 Oxlint 封禁与豁免清单位置）见 [constraints.md → 通知发送](./constraints.md#通知发送)。
 
 **不属于事件通知、不走本流程的场景**：登录验证码 / 密码重置等事务性发信（`auth.service` / `member-sms`）、
 用户在流程画布里显式编排的发信节点（workflow connectors / compensation）、

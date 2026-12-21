@@ -86,7 +86,7 @@ service 返回值与契约实体 schema 不一致（字段名、可空性、缺�
 
 ### 共享包类型找不到
 
-`@zenith/shared` 只暴露各业务域子路径与 `/seed`，根入口被 ESLint 禁用。
+`@zenith/shared` 只暴露各业务域子路径与 `/seed`，根入口被 Oxlint 禁用。
 
 1. 导入写法须为 `import type { Xxx } from '@zenith/shared/{业务域}'`
 2. 确认符号确实在该域：`shared/src/{业务域}/{contracts/,types,validation,constants}.ts`

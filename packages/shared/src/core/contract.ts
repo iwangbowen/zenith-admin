@@ -205,7 +205,7 @@ export interface Operation<
   readonly tags: readonly string[];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export type AnyOperation = Operation<HttpMethod, string, any, any, any, any, ResponseKind, any, any>;
 
 /** 展平交叉类型，悬停提示直接显示最终对象形状 */

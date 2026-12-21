@@ -8,7 +8,7 @@ import { analyticsHandlers } from '@/mocks/handlers/analytics';
 
 const ORIGIN = window.location.origin;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 测试中按需访问任意 data 形状
+// oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
 interface ApiEnvelope { code: number; message: string; data: any }
 
 /** 遍历 handlers，返回首个匹配该请求的响应体（解析 JSON 包裹）。 */

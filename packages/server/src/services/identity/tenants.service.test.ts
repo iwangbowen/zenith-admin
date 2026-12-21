@@ -38,7 +38,7 @@ import { listTenants, updateTenant } from './tenants.service';
 const dbMock = vi.mocked(db);
 const forceLogoutMock = vi.mocked(forceLogoutAllByUsers);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit', 'orderBy', 'groupBy', 'set', 'values', 'returning']) {

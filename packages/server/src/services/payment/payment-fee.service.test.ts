@@ -44,7 +44,7 @@ const journalMock = vi.mocked(postSystemJournalWithin);
 const journalWithinMock = vi.mocked(postSystemJournalWithin);
 
 // ─── 工具：可 await 的链式 query builder mock ─────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   const methods = ['from', 'where', 'limit', 'offset', 'orderBy', 'set', 'values', 'returning', 'innerJoin', 'leftJoin'];

@@ -10,7 +10,7 @@ import { runBackupJob } from './db-backup';
 import { managedFiles } from '../db/schema';
 
 const dialect = new PgDialect({ casing: 'snake_case' });
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function chain(rows: unknown): any {
   const builder: Record<string, unknown> = {};
   for (const method of ['from', 'where', 'limit', 'set', 'returning', 'values']) builder[method] = vi.fn(() => builder);

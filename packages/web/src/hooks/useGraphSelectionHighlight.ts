@@ -64,7 +64,7 @@ export function useGraphSelectionHighlight<TNodeData extends { dimmed: boolean; 
       setInternalSelectedId(null);
     }
     // 选中值与回调只在输入重建时读取，不纳入依赖：选中变化不应重置图数据。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [laidOutNodes, baseEdges, setNodes, setEdges, preserveSelection, controlled]);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export function useGraphSelectionHighlight<TNodeData extends { dimmed: boolean; 
     }));
     setEdges((es) => es.map((edge) => ({ ...edge, style: { ...edge.style, ...edgeStyle(relatedEdges.has(edge.id) ? 'related' : 'unrelated') } })));
     // edgeStyle 通常是页面里的字面量函数，每次渲染引用都不同；它只依赖状态参数，不纳入依赖
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [selectedId, laidOutNodes, baseEdges, setNodes, setEdges]);
 
   const handleNodeClick = useCallback((_: unknown, node: RFNode) => {

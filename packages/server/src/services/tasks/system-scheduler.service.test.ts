@@ -23,7 +23,7 @@ vi.mock('../../lib/pg-boss-scheduler', () => ({
 import { cleanupSystemSchedulerRuns, listSystemSchedulerTasks } from './system-scheduler.service';
 import { systemSchedulerRuns } from '../../db/schema';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function chain(result: unknown[]): any {
   const c: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'orderBy', 'groupBy', 'limit', 'as', 'crossJoinLateral']) c[m] = vi.fn(() => c);

@@ -22,7 +22,7 @@ import { resolveDispatchPlan } from './resolver';
 const dbMock = vi.mocked(db);
 const hasAdapterMock = vi.mocked(hasNotificationAdapter);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createSelectChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'where']) {
@@ -69,7 +69,7 @@ function settingsRow(overrides: Record<string, unknown> = {}) {
 
 function resolve(event: NotificationEventDef, options: Parameters<typeof resolveDispatchPlan>[0]['policy'] = null, now?: Date) {
   return resolveDispatchPlan({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     eventKey: 'wiki.doc.commented' as any,
     event,
     recipients: [{ type: 'user', id: 1 }],
@@ -237,7 +237,7 @@ describe('resolveDispatchPlan 渠道策略与外部收件人', () => {
   it('external 收件人跳过偏好，只在自身渠道上投递', async () => {
     dbMock.select.mockReturnValueOnce(createSelectChain([]));
     const plan = await resolveDispatchPlan({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line typescript/no-explicit-any
       eventKey: 'wiki.doc.commented' as any,
       event: baseEvent,
       recipients: [{ type: 'external', channel: 'email', address: 'ops@example.com' }],

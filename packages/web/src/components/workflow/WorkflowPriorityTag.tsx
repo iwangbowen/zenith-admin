@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* oxlint-disable react/only-export-components */
 import { Tag } from '@douyinfe/semi-ui';
 import type { WorkflowInstancePriority } from '@zenith/shared/workflow';
 

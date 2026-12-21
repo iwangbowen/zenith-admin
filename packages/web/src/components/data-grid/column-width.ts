@@ -17,7 +17,7 @@ const VALUE_TEXT_LIMIT = 64;
 export function estimateTextWidth(text: string): number {
   let w = 0;
   for (const ch of text) {
-    // eslint-disable-next-line no-control-regex
+    // oxlint-disable-next-line no-control-regex
     w += /[^\u0000-\u00ff]/.test(ch) ? WIDE_CHAR_WIDTH : CHAR_WIDTH;
   }
   return Math.round(w);

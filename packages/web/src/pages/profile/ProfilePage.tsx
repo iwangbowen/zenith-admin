@@ -520,7 +520,7 @@ export default function ProfilePage({ user, onLogout }: ProfilePageProps) {
                         main={(
                           <div className="oauth-list-main">
                             <Text strong>{factor.name}</Text>
-                            {/* eslint-disable-next-line no-restricted-syntax -- 三态：已启用 / 待验证 / 已停用 */}
+                            {/* oxlint-disable-next-line eslint-js/no-restricted-syntax -- 三态：已启用 / 待验证 / 已停用 */}
                             <Tag color={factor.status === 'enabled' ? 'green' : 'grey'} size="small">
                               {factor.status === 'enabled' ? '已启用' : factor.status === 'pending' ? '待验证' : '已停用'}
                             </Tag>

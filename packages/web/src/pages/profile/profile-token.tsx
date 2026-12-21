@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- Token 字段组件与纯助手同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- Token 字段组件与纯助手同文件（无缓存副作用） */
 import { Form, useFormState } from '@douyinfe/semi-ui';
 import { formatDateTime } from '@/utils/date';
 

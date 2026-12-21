@@ -45,7 +45,7 @@ export default function LaunchListPage() {
     if (!kw) return defs;
     return defs.filter((d) =>
       textMatches(d.name, kw) || textMatches(d.description ?? '', kw));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [defs, keyword, pinyinReady]);
 
   // 最近使用：仅在未搜索时展示，按 localStorage 顺序取仍已发布的定义

@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 懒加载面板/常量与类型别名同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 懒加载面板/常量与类型别名同文件（无缓存副作用） */
 import { lazy } from 'react';
 import { Spin } from '@douyinfe/semi-ui';
 import type { DbAdminQueryHistoryItem, DbAdminTableItem, DbAdminTableStructure, DbAdminColumn as DbAdminColumnInfo, DbAdminForeignKey as DbAdminForeignKeyInfo, DbAdminIndex as DbAdminIndexInfo } from '@zenith/shared/ops';

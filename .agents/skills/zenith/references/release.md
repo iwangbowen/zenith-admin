@@ -148,7 +148,7 @@ vitest 的并发度、超时与隔离策略已在 `packages/server/vitest.config
 
 各路的通过标准：
 
-- **lint**：`npm run lint` 依次跑 shared / server / analytics-sdk / web 四包 eslint，**0 error**（warning 不阻塞）
+- **lint**：`npm run lint` 依次跑 shared / server / analytics-sdk / web 四包 oxlint，**0 error**（warning 不阻塞）
 - **test**：`npm test` 依次跑 Shared、Server（含选择器守卫）与 Web，全部通过
 - **build**：`npm run build`（shared → analytics-sdk → server → web，依赖链**必须**串行）成功后接 `npm run build:demo`。
   ⚠️ `build` 与 `build:demo` 都写 `packages/web/dist` 与 tsbuildinfo，**两者之间禁止并行**，只能如上串联在同一路里

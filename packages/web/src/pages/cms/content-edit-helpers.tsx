@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 懒加载控件/常量与字段控件同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 懒加载控件/常量与字段控件同文件（无缓存副作用） */
 import { lazy } from 'react';
 import { Spin, withField } from '@douyinfe/semi-ui';
 import { createCmsFieldDefaultValue, type CmsModelField, type CmsResource } from '@zenith/shared/cms';

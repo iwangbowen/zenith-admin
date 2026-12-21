@@ -1,4 +1,4 @@
-/* eslint-disable-next-line no-restricted-imports -- useMyAppListAll 需组合分页请求拉满全量应用，useApiQuery 无法表达多页聚合；queryKey 仍由 contractKey 生成 */
+/* oxlint-disable-next-line no-restricted-imports -- useMyAppListAll 需组合分页请求拉满全量应用，useApiQuery 无法表达多页聚合；queryKey 仍由 contractKey 生成 */
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { resourceKeyOf, type BodyOf, type QueryOf } from '@zenith/shared/core';
 import { developerAppContract } from '@zenith/shared/open-platform';

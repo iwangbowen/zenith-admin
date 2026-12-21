@@ -32,7 +32,7 @@ export function PreviewWatermark({ content, visible, contained = false }: Previe
       backgroundRepeat: 'repeat',
       backgroundSize: `${tile.cssWidth}px ${tile.cssHeight}px`,
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [key, visible, contained]);
 
   if (!style) return null;

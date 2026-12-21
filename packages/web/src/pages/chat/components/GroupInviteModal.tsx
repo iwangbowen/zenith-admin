@@ -30,7 +30,7 @@ export function GroupInviteModal({
   useEffect(() => {
     if (!visible) return;
     getInviteMutation.mutateAsync({ params: { id: conversationId } }).then(setInvite).catch(() => setInvite(null));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [visible, conversationId]);
 
   const url = invite ? inviteUrl(invite.token) : '';

@@ -15,7 +15,7 @@ import { attachmentDisposition } from './content-disposition';
  * 统一验证失败 Hook：将 Zod 校验错误转为 { code: 400, message, data: null }
  * 在 new OpenAPIHono({ defaultHook: validationHook }) 中使用
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export const validationHook: Hook<any, any, any, any> = (result, c) => {
   if (!result.success) {
     return c.json({ code: 400, message: formatZodIssue(result.error.issues?.[0]), data: null }, 400);
@@ -200,7 +200,7 @@ export function okCsv(description = 'CSV 文件') {
 }
 
 /** 设置 CSV 响应头并以 ReadableStream 形式返回文件 */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export function csvStreamBody(c: Context<any>, stream: ReadableStream, filename: string): never {
   c.header('Content-Type', 'text/csv; charset=utf-8');
   c.header('Content-Disposition', attachmentDisposition(filename));

@@ -27,7 +27,7 @@ import { getTenantUserLimit, reserveTenantSeats } from './tenant-quota';
 
 const dbMock = vi.mocked(db);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit']) {
@@ -99,7 +99,7 @@ describe('reserveTenantSeats', () => {
   it('先取事务级 advisory lock 再校验', async () => {
     const tx = createTxMock([]);
     configMock.multiTenantMode = false;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await reserveTenantSeats(tx as any, null);
     expect(tx.execute).toHaveBeenCalledTimes(1);
   });
@@ -107,14 +107,14 @@ describe('reserveTenantSeats', () => {
   it('租户席位：新增后恰好等于上限 → 通过（边界允许）', async () => {
     dbMock.select.mockReturnValueOnce(createChain([{ maxUsers: 10, packageId: null }]));
     const tx = createTxMock([[{ count: 9 }]]);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, 1)).resolves.toBeUndefined();
   });
 
   it('租户席位：新增后超过上限 → 400', async () => {
     dbMock.select.mockReturnValueOnce(createChain([{ maxUsers: 10, packageId: null }]));
     const tx = createTxMock([[{ count: 10 }]]);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, 1)).rejects.toMatchObject({
       status: 400,
       message: '该租户用户数已达上限（10），无法新增',
@@ -128,7 +128,7 @@ describe('reserveTenantSeats', () => {
       payload: { limits: { maxUsers: 100, maxTenants: null, maxNodes: null } },
     });
     const tx = createTxMock([[{ count: 100 }]]);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, null)).rejects.toMatchObject({ status: 400 });
   });
 
@@ -140,7 +140,7 @@ describe('reserveTenantSeats', () => {
       payload: { limits: { maxUsers: null, maxTenants: null, maxNodes: null } },
     });
     const tx = createTxMock([]);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, null)).resolves.toBeUndefined();
   });
 
@@ -153,7 +153,7 @@ describe('reserveTenantSeats', () => {
     });
     dbMock.insert.mockReturnValueOnce({ values: vi.fn(() => ({ catch: vi.fn() })) } as never);
     const tx = createTxMock([[{ count: 10 }]]);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     await expect(reserveTenantSeats(tx as any, null)).resolves.toBeUndefined();
   });
 });

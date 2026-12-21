@@ -87,7 +87,7 @@ export default function RecordingPlayer({ cols, rows, duration, events, initialT
       termRef.current = null;
       fitRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   // 主题跟随切换
@@ -209,7 +209,7 @@ export default function RecordingPlayer({ cols, rows, duration, events, initialT
     setElapsed(nextTime);
     elapsedRef.current = nextTime;
     resetTerm(nextTime);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [initialTime, duration]);
 
   return (

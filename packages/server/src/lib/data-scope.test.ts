@@ -27,7 +27,7 @@ function mockUser(departmentId: number | null, roles: MockRole[]) {
 
 // ─── 工具：创建可链式调用且 await 可以拿到指定结果的 mock chain（dept 查询使用）
 function createChain(result: unknown[]) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   const chain: Record<string, any> = {};
   chain.from = vi.fn(() => chain);
   chain.where = vi.fn(() => chain);

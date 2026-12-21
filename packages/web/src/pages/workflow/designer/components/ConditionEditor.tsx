@@ -143,7 +143,7 @@ export default function ConditionEditor({
     setGroups(g);
     setGroupKeys(g.map(() => nextGroupKey()));
     setRuleKeys(g.map(gr => gr.rules.map(() => nextRuleKey())));
-  }, [branch?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [branch?.id]); // oxlint-disable-line react/exhaustive-deps
 
   const handleGroupTypeToggle = (groupIndex: number) => {
     setGroups(prev => prev.map((g, i) =>

@@ -18,7 +18,7 @@ import { isLicenseFeatureKey, type LicenseFeatureKey } from '@zenith/shared/lice
  * `app.route()` 本身是泛型方法，对实参的泛型不作约束，故此处在泛型槽放宽为 any——
  * 仅影响这一处类型标注，运行时与各路由文件内部的类型安全均不受影响。
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export type MountableRouter = Hono<any, any, any>;
 
 /** 一条挂载：[挂载路径, 子路由器, 可选挂载配置] */

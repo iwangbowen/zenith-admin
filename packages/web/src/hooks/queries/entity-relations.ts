@@ -1,5 +1,5 @@
 // Identity-scoped keys and cursor accumulation require the underlying query hooks.
-// eslint-disable-next-line no-restricted-imports
+// oxlint-disable-next-line no-restricted-imports
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { entityRelationsContract, type CanonicalEntityType, type EntityRelationFilters } from '@zenith/shared/platform';
 import { api, apiQueryOptions, contractKey, useApiMutation } from '@/lib/contract-query';

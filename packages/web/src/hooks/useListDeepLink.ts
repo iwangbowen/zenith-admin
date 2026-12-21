@@ -38,6 +38,6 @@ export function useListDeepLink(
     // setSearchParams builds a search-only URL and clears the source object's hash.
     navigate({ search: next.toString(), hash: location.hash }, { replace: true, state: location.state });
     // keys 为页面字面量数组，按值快照做依赖
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [searchParams, navigate, location.hash, location.state, JSON.stringify(keys)]);
 }

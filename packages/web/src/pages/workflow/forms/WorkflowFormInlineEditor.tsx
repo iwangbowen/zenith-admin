@@ -198,7 +198,7 @@ export default function WorkflowFormInlineEditor({
     if (formId != null) return;
     const draft = loadFormDraft(null);
     if (draft) setPendingDraft(draft);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   // 恢复草稿（进撤销栈，可回退）

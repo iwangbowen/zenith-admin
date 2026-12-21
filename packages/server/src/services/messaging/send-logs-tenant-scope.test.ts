@@ -24,7 +24,7 @@ import { smsSendLogs, emailSendLogs } from '../../db/schema';
 import { deleteSmsSendLog, getSmsSendLog } from './sms-send-logs.service';
 import { deleteEmailSendLog, getEmailSendLog } from './email-send-logs.service';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function makeSelectChain(rows: unknown[]): any {
   const chain: Record<string, unknown> = {};
   chain.from = vi.fn(() => chain);
@@ -33,7 +33,7 @@ function makeSelectChain(rows: unknown[]): any {
   return chain;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function makeDeleteChain(): any {
   const chain: Record<string, unknown> = {};
   chain.where = vi.fn(async () => undefined);

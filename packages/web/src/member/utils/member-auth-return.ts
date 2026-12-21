@@ -33,7 +33,7 @@ export function isPublicMemberTarget(target: string): boolean {
 }
 
 export function safeMemberReturnTo(value: string | null): string | null {
-  // eslint-disable-next-line no-control-regex -- URL parsing removes some ASCII control characters.
+  // oxlint-disable-next-line no-control-regex -- URL parsing removes some ASCII control characters.
   if (!value || /[\\\u0000-\u001f\u007f]/.test(value)) return null;
   return isPublicMemberTarget(value) || MEMBER_PATHS.has(targetPath(value)) ? value : null;
 }

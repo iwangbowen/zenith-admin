@@ -127,7 +127,7 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
     setModalType(editing?.type === 'news' ? 'news' : editing?.type === 'image' ? 'image' : 'text');
     setAudienceSel({ mode: 'all', userIds: [], departmentIds: [], roleIds: [] });
     setEstimateCount(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [visible, editing?.id]);
 
   const audienceKey = JSON.stringify(audienceSel);
@@ -154,7 +154,7 @@ export function ChannelPublishModal({ channel, editing, visible, onClose, onSucc
     if (mode === 'roles') audience.roleIds = roleIds;
 
     estimateDebouncer.maybeExecute(audience);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [visible, audienceKey]);
 
   const initValues: PublishFormValues = {

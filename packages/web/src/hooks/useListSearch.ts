@@ -167,7 +167,7 @@ export function useListSearch<T>({
       void queryClient.invalidateQueries({ queryKey });
     }
     // key 通常是页面里的字面量数组，每次渲染引用都不同，按值快照做依赖
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [queryClient, refetchOnSearch, JSON.stringify(listKey), JSON.stringify(extraKeys)]);
 
   const applySearch = useCallback((params: T) => {

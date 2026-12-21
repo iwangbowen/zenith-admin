@@ -8,7 +8,7 @@ import { getDbBackupHealth, listStuckDbBackups, markDbBackupFailed, stuckDbBacku
 
 const dialect = new PgDialect({ casing: 'snake_case' });
 const now = new Date('2026-10-03T08:00:00Z');
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function chain(rows: unknown[]): any {
   const builder: Record<string, unknown> = {};
   for (const method of ['from', 'where', 'orderBy', 'limit', 'set', 'returning']) builder[method] = vi.fn(() => builder);

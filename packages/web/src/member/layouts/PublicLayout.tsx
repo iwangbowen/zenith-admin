@@ -9,7 +9,7 @@ const AuthModal = lazy(() => import('../components/AuthModal').then((module) => 
   default: module.AuthModal,
 })));
 
-// eslint-disable-next-line react-refresh/only-export-components
+// oxlint-disable-next-line react/only-export-components
 export const PUBLIC_NAV = [
   { to: '/features', label: '会员权益' },
   { to: '/levels', label: '等级体系' },

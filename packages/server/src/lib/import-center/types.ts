@@ -27,7 +27,7 @@ export interface ImportDefinition<TRow = unknown, TPrepared = unknown> {
    * 实体上下文参数校验（可选）：需要页面上下文的导入（如 CMS 内容导入的
    * siteId/channelId）在此声明 zod schema，提交时校验、prepare 时取用。
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   contextSchema?: { parse: (input: unknown) => any };
   /**
    * 一次性预载上下文：查重集合、外键编码 Map、策略配置等。

@@ -170,7 +170,7 @@ export default xxxRouter;
 - 路径参数用 `idParam`；自定义路径参数写 `z.object({ code: z.string().meta({ description, example }) })`；
   OpenAPI 元数据一律用 zod 原生 `.meta()`（组件名 `.meta({ id })`）。
 - 部分更新（`PUT` / `PATCH`）的请求体 schema 一律用 `partialForUpdate(createXxxSchema)`（`@zenith/shared/core`）派生，
-  它会剥离全部 `.default()` 再置为可选：省略的字段表示「保持不变」。禁止直接调用 `.partial()`（ESLint 封禁），
+  它会剥离全部 `.default()` 再置为可选：省略的字段表示「保持不变」。禁止直接调用 `.partial()`（Oxlint 封禁），
   契约测试会拒绝任何请求体属性携带 `default` 的 `PUT` / `PATCH` 操作；全量替换 / upsert 端点需在
   `src/app.contract.test.ts` 的整体替换例外清单登记理由。
 - 全量集合赋值端点（`PUT /{id}/roles` 等）的集合字段必填，不得 `.default([])`：字段缺失应校验失败而非静默清空。

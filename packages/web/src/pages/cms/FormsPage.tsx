@@ -149,7 +149,7 @@ export default function FormsPage() {
         ...(canManage ? [
           { key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) },
           { key: 'handling', label: '办理策略', onClick: () => policyEditor.open(record.id) },
-          // eslint-disable-next-line no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
+          // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 嵌套组件 / 复合操作列，保留 createOperationColumn
           deleteAction({
             title: '确定要删除该表单吗？',
             content: '表单的全部提交数据将一并删除',

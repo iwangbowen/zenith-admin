@@ -229,7 +229,7 @@ export default function TerminalPage() {
     if (!IS_DEMO && shells.length > 0 && sessions.length === 0) {
       addTerminal();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [shells.length, sessions.length]);
 
   // 深链:其他运维页跳转打开指定终端。

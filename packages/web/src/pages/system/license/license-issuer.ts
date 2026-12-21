@@ -66,7 +66,7 @@ export async function signLicenseEnvelope(payload: LicensePayload, key: LicenseS
   try {
     privateKey = await subtle.importKey('pkcs8', keyBytes.buffer, LICENSE_ALGORITHM, false, ['sign']);
   } catch (error) {
-    // eslint-disable-next-line preserve-caught-error -- 原始加密异常可能包含私钥输入，不能随 cause 返回页面。
+    // oxlint-disable-next-line preserve-caught-error -- 原始加密异常可能包含私钥输入，不能随 cause 返回页面。
     throw new Error(isUnsupported(error) ? UNSUPPORTED_MESSAGE : INVALID_KEY_MESSAGE);
   } finally {
     keyBytes.fill(0);
@@ -77,7 +77,7 @@ export async function signLicenseEnvelope(payload: LicensePayload, key: LicenseS
   try {
     signature = await subtle.sign(LICENSE_ALGORITHM, privateKey, payloadBytes);
   } catch (error) {
-    // eslint-disable-next-line preserve-caught-error -- 原始加密异常可能包含敏感输入，只返回固定文案。
+    // oxlint-disable-next-line preserve-caught-error -- 原始加密异常可能包含敏感输入，只返回固定文案。
     throw new Error(isUnsupported(error) ? UNSUPPORTED_MESSAGE : '本地签发失败，请检查浏览器的加密能力后重试。');
   }
   return {

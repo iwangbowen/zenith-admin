@@ -31,7 +31,7 @@ import { filterByKeyword, matchesFilter } from '@/mocks/utils/filter';
 import { createImmediateMockTask } from './async-tasks';
 
 /* The legacy in-memory payment fixture intentionally uses broad filters and helper imports. */
-/* eslint-disable no-restricted-syntax */
+/* oxlint-disable eslint-js/no-restricted-syntax */
 
 const SEED = PAYMENT_MOCK_SEED_TIME;
 const now = () => mockDateTime();

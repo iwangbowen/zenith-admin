@@ -14,7 +14,7 @@ import { mockDateTimeOffset } from '@/mocks/utils/date';
 
 const ORIGIN = window.location.origin;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- 测试中按需访问任意 data 形状
+// oxlint-disable-next-line typescript/no-explicit-any -- 测试中按需访问任意 data 形状
 interface ApiEnvelope { code: number; message: string; data: any }
 
 async function call(method: string, path: string, body?: unknown): Promise<ApiEnvelope> {

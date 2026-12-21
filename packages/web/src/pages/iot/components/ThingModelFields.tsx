@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* oxlint-disable react/only-export-components */
 import { Col, Form, Row } from '@douyinfe/semi-ui';
 import { IOT_COMPARE_OP_OPTIONS } from '@zenith/shared/iot';
 import { useIotThingModel } from '@/hooks/queries/iot-products';

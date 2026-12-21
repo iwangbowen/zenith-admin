@@ -109,7 +109,7 @@ export function stripDefaultsDeep<T extends z.ZodType>(
  * 部分更新的契约是「未提交的字段保持不变」。Zod 的 `.partial()` 会保留 `.default()`
  * （`ZodOptional` 遇到能接受 undefined 的内层会直接委托），字段省略时仍会填入默认值，
  * 服务层 `.set({ ...data })` 随即把这些从未提交的字段写回库。因此所有 update schema
- * 一律经本函数派生，禁止直接调用 `.partial()`（ESLint 已封禁）。
+ * 一律经本函数派生，禁止直接调用 `.partial()`（Oxlint 已封禁）。
  *
  * 默认值只属于创建语义；嵌套在 optional / nullable / pipe 内的默认值同样会被剥离。
  * 契约层校验见 `app.contract.test.ts`：PUT / PATCH 请求体属性不得携带 `default`。
@@ -124,7 +124,7 @@ export function partialForUpdate<T extends z.ZodObject<z.ZodRawShape>>(
     stripped[key] = stripDefaults(shape[key]);
   }
   const base = options?.strict ? z.strictObject(stripped) : z.object(stripped);
-  // eslint-disable-next-line no-restricted-syntax -- 唯一合法的 .partial() 调用点：输入已剥离全部默认值
+  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 唯一合法的 .partial() 调用点：输入已剥离全部默认值
   return base.partial() as unknown as z.ZodObject<{
     [K in keyof T['shape']]: z.ZodOptional<StripDefault<T['shape'][K]>>
   }>;

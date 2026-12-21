@@ -66,7 +66,7 @@ import { abortChunkUpload, completeChunkUpload, getUploadStatus, initChunkUpload
 const dbMock = vi.mocked(db);
 const storage = { getMultipartDriver: vi.mocked(getMultipartDriver), getDirectMultipartDriver: vi.mocked(getDirectMultipartDriver), headStoredObject: vi.mocked(headStoredObject), uploadObjectByConfig: vi.mocked(uploadObjectByConfig), readStoredFile: vi.mocked(readStoredFile), deleteObjectByConfig: vi.mocked(deleteObjectByConfig) };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 type Chain = Record<string, any>;
 
 /** 可无限链式调用、await 后得到 result 的查询替身；`set` / `values` 的入参可从 chain.set.mock.calls 取出断言 */

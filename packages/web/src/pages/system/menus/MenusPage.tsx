@@ -129,7 +129,7 @@ export default function MenusPage() {
   const pinyinReady = usePinyinReady();
   const filteredData = useMemo(
     () => (keyword || statusFilter ? filterTree(data, keyword, statusFilter) : data),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
     [data, keyword, statusFilter, filterTree, pinyinReady]
   );
   const canReorder = hasPermission('system:menu:update') && !keyword && !statusFilter;

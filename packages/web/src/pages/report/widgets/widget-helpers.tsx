@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 纯助手与 EmptyHint 同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 纯助手与 EmptyHint 同文件（无缓存副作用） */
 import type { CSSProperties } from 'react';
 import type { ReportConditionalFormat, ReportResultField, ReportWidgetOptions } from '@zenith/shared/report';
 

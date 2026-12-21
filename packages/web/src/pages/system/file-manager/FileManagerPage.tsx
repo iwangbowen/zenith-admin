@@ -105,7 +105,7 @@ function LocalFileManagerPage({ hostSelector }: Readonly<{ hostSelector: React.R
       return collator.compare(a.name, b.name) * dir;
     };
     return [...base].sort(cmp);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [entries, showHidden, keyword, sortState, pinyinReady]);
 
   const sidebarDirs = entries.filter((e) => e.type === 'dir');

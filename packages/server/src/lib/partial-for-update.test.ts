@@ -1,5 +1,5 @@
 /**
- * `partialForUpdate()` 是全部 update schema 的唯一派生入口（ESLint 封禁直接 `.partial()`），
+ * `partialForUpdate()` 是全部 update schema 的唯一派生入口（Oxlint 封禁直接 `.partial()`），
  * 这里锁定它的核心契约：字段省略时不得出现任何默认值，且非默认值的包装原样保留。
  * 契约层的端到端校验见 app.contract.test.ts「部分更新契约」。
  */

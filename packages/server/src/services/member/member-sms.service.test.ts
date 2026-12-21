@@ -30,7 +30,7 @@ import { sendMemberSmsCode } from './member-sms.service';
 const redisMock = vi.mocked(redis);
 const dbMock = vi.mocked(db);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function createChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const m of ['from', 'where', 'limit']) chain[m] = vi.fn(() => chain);

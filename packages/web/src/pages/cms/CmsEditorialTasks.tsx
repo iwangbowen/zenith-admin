@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 私有事项编辑 hook 与其业务面板共用侧栏实现。 */
+/* oxlint-disable react/only-export-components -- 私有事项编辑 hook 与其业务面板共用侧栏实现。 */
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useNavigate } from 'react-router-dom';

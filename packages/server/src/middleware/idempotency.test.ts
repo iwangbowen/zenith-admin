@@ -71,13 +71,13 @@ function buildApp(opts: IdempotencyOptions = {}, status = 200, openAppKey?: stri
   const app = new Hono();
   const handler = vi.fn();
   app.post('/orders', async (c, next) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     if (openAppKey) c.set('openApp', { clientId: openAppKey } as any);
     if (consumeBody) await c.req.json();
     await next();
   }, idempotencyGuard(opts), (c) => {
     handler();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return c.json({ code: 0, message: 'success', data: { orderNo: 'PO-1' } }, status as any);
   });
   return { app, handler };

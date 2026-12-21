@@ -321,7 +321,7 @@ export default function MyApplicationsPage() {
     if (instanceId > 0) openDetail(instanceId);
     if (status) applySearch({ ...submittedParams, status });
     if (instanceId > 0 || status) setUrlParams({}, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   const closeApply = () => {

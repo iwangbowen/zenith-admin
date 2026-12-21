@@ -165,7 +165,7 @@ export default function FileExplorer({ active, onOpenFile, onOpenTerminalAt }: F
     } finally {
       setLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   /** 加载指定目录为新根（Windows 切换盘符时使用） */

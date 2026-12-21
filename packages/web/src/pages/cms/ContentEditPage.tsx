@@ -670,7 +670,7 @@ export default function ContentEditPage() {
       Math.floor(mainPaneHeight - offsetTop - belowHeight - BODY_EDITOR_BOTTOM_GAP),
     );
     // 正文块高度 / 附件 / 模型字段数量都会改变上下方布局，必须在 DOM 重量；exhaustive-deps 看不到这层关系
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [isWideLayout, contentType, mainPaneHeight, mainPaneRef, bodyBlockRef, bodyBlockHeight, editorEpoch, albumImages.length, attachments.length, modelFields.length]);
 
   const loading = (!!id && detailQuery.isFetching && !detail) || treeQuery.isLoading;

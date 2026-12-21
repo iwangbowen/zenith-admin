@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 搜索参数/常量与标签组件同文件（无缓存副作用） */
+/* oxlint-disable react/only-export-components -- 搜索参数/常量与标签组件同文件（无缓存副作用） */
 import { Tag } from '@douyinfe/semi-ui';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import { enumValueOf } from '@zenith/shared/core';

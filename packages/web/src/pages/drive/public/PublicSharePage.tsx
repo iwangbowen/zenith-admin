@@ -157,7 +157,7 @@ export default function PublicSharePage() {
   useEffect(() => {
     if (!meta || session || meta.requirePassword || verifying || fatal) return;
     void unlock();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [meta, session, fatal]);
 
   const unlock = async (pwd?: string) => {

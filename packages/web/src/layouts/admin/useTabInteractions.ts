@@ -102,7 +102,7 @@ export function useTabInteractions({
       }
     }
     prevTabsLengthRef.current = tabs.length;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [tabs.length]);
 
   // 页签栏发起的导航：目标页签在当前页签左侧 → 后退方向，「左滑」路由动画反向播放（其余动画不受影响）

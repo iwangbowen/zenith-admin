@@ -313,7 +313,7 @@ describe('部分更新契约', () => {
    * PUT / PATCH 的语义是「未提交的字段保持不变」。请求体属性一旦携带 `default`，
    * Zod 就会在字段省略时填入默认值，服务层 `.set({ ...data })` 随即把从未提交的字段写回库。
    * update schema 必须经 `partialForUpdate()`（@zenith/shared/core）派生，
-   * 它会剥离全部 `.default()`；直接调用 `.partial()` 已被 ESLint 封禁。
+   * 它会剥离全部 `.default()`；直接调用 `.partial()` 已被 Oxlint 封禁。
    *
    * 这里从装配好的 OpenAPI 文档反向校验，覆盖路由内联 schema、DTO 与全部 shared 域，
    * 不依赖 schema 声明在哪个文件。

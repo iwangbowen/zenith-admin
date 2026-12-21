@@ -74,7 +74,7 @@ export default function PendingApprovalsPage() {
     if (instanceId > 0 && taskId > 0) setSheet({ instanceId, taskId, action: null });
     if (openConsults) setMyConsultsVisible(true);
     if ((instanceId > 0 && taskId > 0) || openConsults) setUrlParams({}, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, []);
   const { renderPhraseBar, phraseManageModal } = useQuickPhrases();
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection<number, PendingItem>({

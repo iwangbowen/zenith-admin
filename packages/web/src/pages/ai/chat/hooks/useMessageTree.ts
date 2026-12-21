@@ -50,7 +50,7 @@ export function useMessageTree({ activeConvId, apiMessages, generating, conversa
       const scrollTimer = setTimeout(() => dialogueRef.current?.scrollToBottom(false), 120);
       return () => clearTimeout(scrollTimer);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- conversations 仅作初始叶子来源，避免列表刷新反复重置
+    // oxlint-disable-next-line react/exhaustive-deps -- conversations 仅作初始叶子来源，避免列表刷新反复重置
   }, [activeConvId, apiMessages, generating]);
 
   /** 分支信息（同父同角色兄弟 > 1 时展示切换器） */
@@ -61,7 +61,7 @@ export function useMessageTree({ activeConvId, apiMessages, generating, conversa
     if (generating) return;
     const path = resolveActivePath(allApiMessages, activeLeafId);
     setMessages(path.map(convertApiMessage));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- generating 变为 false 时由 done 流程主动 invalidate
+    // oxlint-disable-next-line react/exhaustive-deps -- generating 变为 false 时由 done 流程主动 invalidate
   }, [allApiMessages, activeLeafId]);
 
   /** 分支切换：以目标兄弟消息为起点下探最新叶子并激活 */

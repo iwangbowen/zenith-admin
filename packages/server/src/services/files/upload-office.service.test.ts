@@ -28,7 +28,7 @@ import { deleteObjectByConfig, getMultipartDriver, readStoredFile, uploadFileByC
 import { uploadManagedFile } from './files.service';
 import { completeChunkUpload, uploadChunk } from './upload-sessions.service';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- database fluent boundary is deliberately stubbed
+// oxlint-disable-next-line typescript/no-explicit-any -- database fluent boundary is deliberately stubbed
 type Chain = Record<string, any>;
 function chain(result: unknown): Chain {
   const query: Chain = {};

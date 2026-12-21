@@ -18,7 +18,7 @@ const dbMock = vi.mocked(db);
 const notifyMock = vi.mocked(notify);
 const loggerMock = vi.mocked(logger);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function selectChain(result: unknown[]): any {
   const chain: Record<string, unknown> = {};
   for (const method of ['from', 'innerJoin', 'where']) {

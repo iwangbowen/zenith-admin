@@ -17,7 +17,7 @@ const { dbState, ctx } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../db', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   const chain: any = {
     from: () => chain,
     then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => Promise.resolve(dbState.policies).then(resolve, reject),

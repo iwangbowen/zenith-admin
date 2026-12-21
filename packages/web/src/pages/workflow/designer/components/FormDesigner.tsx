@@ -293,7 +293,7 @@ export default function FormDesigner({ fields, onChange, settings, onSettingsCha
     baselineKeyRef.current = baselineKey;
     historyRef.current = { stack: [{ fields, settings: settings ?? {}, label: '初始状态' }], pointer: 0, lastTag: null };
     bumpHistory(v => v + 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在基线标识变化时用当次渲染的 fields/settings 重建
+    // oxlint-disable-next-line react/exhaustive-deps -- 仅在基线标识变化时用当次渲染的 fields/settings 重建
   }, [baselineKey]);
 
   const selectedField = findField(fields, selectedKey ?? '');

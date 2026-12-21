@@ -8,7 +8,7 @@
 const HTTP_PROTOCOLS = new Set(['http:', 'https:']);
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 /** URL 中的控制字符（换行 / 制表 / NUL）——浏览器会静默剔除，可能改变协议判定 */
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line no-control-regex
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 
 function parseUrl(value: string): URL | null {

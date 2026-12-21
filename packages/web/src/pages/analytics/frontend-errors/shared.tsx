@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- 小组件与纯助手同文件（无缓存副作用），与 table-columns 同例 */
+/* oxlint-disable react/only-export-components -- 小组件与纯助手同文件（无缓存副作用），与 table-columns 同例 */
 import { useNavigate } from 'react-router-dom';
 import { Button, Empty, Space, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
 import { JsonBlock } from '@/components/JsonBlock';

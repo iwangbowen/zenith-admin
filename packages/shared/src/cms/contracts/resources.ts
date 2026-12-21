@@ -42,7 +42,7 @@ export const cmsResourceSchema = z.object({
   ownsFile: z.boolean().meta({ description: 'false = 仅引用登记（文件由文件中心/来源站点持有），删除素材不会删除物理文件' }),
   refCount: z.int().optional().meta({ description: '站内引用数（列表返回；0 = 孤立素材）' }),
   // Response metadata, not a query-string association filter.
-  // eslint-disable-next-line no-restricted-syntax -- 响应实体中的可选版本编号不使用查询串 coercion
+  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- 响应实体中的可选版本编号不使用查询串 coercion
   assetVersionId: z.int().positive().optional(),
   media: cmsMediaResultSchema.nullable().optional(),
   createdAt: z.string(),

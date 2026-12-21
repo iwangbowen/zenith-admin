@@ -59,7 +59,7 @@ export default function WorkflowTemplatesPage() {
       [t.name, t.code, t.description, t.categoryName]
         .some((v) => textMatches(v ?? '', kw)),
     );
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   }, [templates, submittedParams.keyword, pinyinReady]);
 
   const openEdit = (record: WorkflowTemplate) => {

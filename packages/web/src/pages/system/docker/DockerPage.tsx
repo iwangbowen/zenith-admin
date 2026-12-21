@@ -367,7 +367,7 @@ function ContainersTab() {
         onRefresh={() => void containersQuery.refetch()} refreshLoading={containersQuery.isFetching}
         empty="未检测到 Docker 容器" pagination={false}
         expandedRowKeys={expandedKeys}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         onExpand={(expanded: boolean | undefined, record: any) =>
           setExpandedKeys(prev => {
             const id = record?.id as string | undefined;
@@ -650,7 +650,7 @@ function ImagesTab() {
         onRefresh={() => void imagesQuery.refetch()} refreshLoading={imagesQuery.isFetching}
         empty="未检测到 Docker 镜像" pagination={false}
         expandedRowKeys={expandedKeys}
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         onExpand={(expanded: boolean | undefined, record: any) =>
           setExpandedKeys((prev) => {
             const id = record?.id as string | undefined;

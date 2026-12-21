@@ -5,7 +5,7 @@
  */
 export function safeReturnUrl(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.startsWith('/')) return '/';
-  // eslint-disable-next-line no-control-regex
+  // oxlint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F]/.test(raw)) return '/';
   const base = 'http://return-url.invalid';
   try {

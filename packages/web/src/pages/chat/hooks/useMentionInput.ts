@@ -52,7 +52,7 @@ export function useMentionInput({
       if (allMatches) return [ALL_MEMBERS_VIRTUAL, ...members];
     }
     return members;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [activeConv?.type, activeGroupMembers, currentUserId, mentionState, pinyinReady]);
 
   // mentionCandidates 变化时重置高亮到第一项

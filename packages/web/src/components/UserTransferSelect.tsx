@@ -296,7 +296,7 @@ export function UserTransferSelect({
         <Transfer
           {...sharedProps}
           dataSource={transferData}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          // oxlint-disable-next-line typescript/no-explicit-any
           filter={filter as any}
           renderSourceItem={renderSourceItem as (item: unknown) => React.ReactNode}
         />
@@ -304,13 +304,13 @@ export function UserTransferSelect({
         <Transfer
           {...sharedProps}
           type="treeList"
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          // oxlint-disable-next-line typescript/no-explicit-any
           dataSource={treeData as any}
           filter
           treeProps={{
             labelEllipsis: true,
             filterTreeNode: filterTreeNode as unknown as never,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            // oxlint-disable-next-line typescript/no-explicit-any
             renderLabel: renderTreeLabel as any,
             disableStrictly: false, // 部门节点 disabled=true 但不影响子节点（用户）可选
           }}

@@ -17,6 +17,6 @@ export function useFilterQuery<T extends Record<string, unknown>>(params: T): Co
   const compacted = compactParams(params);
   const key = JSON.stringify(compacted);
   // 依赖即内容快照：key 不变时沿用上一次的对象，保证引用稳定
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react/exhaustive-deps
   return useMemo(() => compacted, [key]);
 }

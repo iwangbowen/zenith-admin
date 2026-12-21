@@ -6,7 +6,7 @@ import type { ImportEntityMeta } from '@zenith/shared/tasks';
 import { hasPermission } from '../context';
 import { DEFAULT_MAX_ROWS, type ImportDefinition } from './types';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 const definitions = new Map<string, ImportDefinition<any, any>>();
 let sealed = false;
 
@@ -18,7 +18,7 @@ export function registerImport<TRow, TPrepared>(def: ImportDefinition<TRow, TPre
   definitions.set(def.entity, def);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 export function getImportDefinition(entity: string): ImportDefinition<any, any> {
   const maybeDef = definitions.get(entity);
   const def = requireRow(maybeDef, `未注册的导入实体：${entity}`, 400);

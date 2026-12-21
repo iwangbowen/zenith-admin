@@ -17,7 +17,7 @@ import { getCronJobHealth, listStuckCronRuns, stuckCronRunCondition } from './cr
 const dialect = new PgDialect({ casing: 'snake_case' });
 const now = new Date('2026-10-03T08:00:00Z');
 function query(fragment: SQL) { return dialect.sqlToQuery(fragment); }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 function chain(rows: unknown[]): any {
   const result: Record<string, unknown> = {};
   for (const method of ['from', 'where', 'innerJoin', 'leftJoin', 'orderBy', 'limit', 'groupBy']) result[method] = vi.fn(() => result);

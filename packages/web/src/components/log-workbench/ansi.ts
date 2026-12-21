@@ -4,7 +4,7 @@
  * 只解析 16 色（含亮色）；256 色与 truecolor（`38;5;n` / `38;2;r;g;b`）不识别，按默认色渲染。
  */
 
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line no-control-regex
 const ANSI_SGR_RE = /\x1b\[[0-9;]*m/g;
 
 // 只给出变量名：色值随明暗切换，由查看器的 --logansi-* 提供（见 LogContentView.css）。
@@ -40,7 +40,7 @@ export function parseAnsi(raw: string): AnsiSpan[] {
   let bold = false;
   let italic = false;
   let dim = false;
-  // eslint-disable-next-line no-control-regex
+  // oxlint-disable-next-line no-control-regex
   const segments = raw.split(/(\x1b\[[0-9;]*m)/);
   for (const seg of segments) {
     if (seg.startsWith('\x1b[') && seg.endsWith('m')) {

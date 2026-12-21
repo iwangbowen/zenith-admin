@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+/* oxlint-disable react/only-export-components */
 import type { ReactNode } from 'react';
 import dayjs from 'dayjs';
 import { Select, Skeleton, Spin } from '@douyinfe/semi-ui';

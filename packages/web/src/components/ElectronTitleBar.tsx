@@ -50,7 +50,7 @@ export default function ElectronTitleBar() {
         background: 'var(--color-layout-bg, #f5f5f5)',
         borderBottom: '1px solid var(--semi-color-border)',
         userSelect: 'none',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         WebkitAppRegion: 'drag' as any,
         flexShrink: 0,
         zIndex: 100,
@@ -63,7 +63,7 @@ export default function ElectronTitleBar() {
 
       {/* 窗口控制按钮 */}
       <div
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        // oxlint-disable-next-line typescript/no-explicit-any
         style={{ display: 'flex', WebkitAppRegion: 'no-drag' as any } as React.CSSProperties}
       >
         <button

@@ -51,7 +51,7 @@ Web 产物位于 `packages/web/dist/`，可通过 `npm run preview -w @zenith/we
 
 | 命令 | 检查范围 |
 | --- | --- |
-| `npm run lint` | Shared、Server、Analytics SDK 和 Web。Server 同时执行类型检查，Web 同时执行 ESLint 和 Stylelint |
+| `npm run lint` | Shared、Server、Analytics SDK 和 Web。Server 同时执行类型检查，Web 同时执行 Oxlint 和 Stylelint |
 | `npm test` | Shared、Server 和 Web 的全量测试 |
 | `npm run test:shared` / `npm run test:server` / `npm run test:web` | 只运行对应工作区的测试 |
 | `npm run test:server:domain -- identity` | Identity 领域用例、关联跨域组和领域契约 |

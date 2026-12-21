@@ -12,7 +12,7 @@ it('reports incomplete delivery without counting the task executor twice', async
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
     if (!fields || !('stuck' in fields)) return original(fields);
     const builder = { from: () => builder, where: () => Promise.resolve([{ stuck: 2, incomplete: 1, failed24h: 3, succeeded24h: 10, failed1h: 1 }]) };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });
   const health = await getBroadcastHealth();
@@ -28,7 +28,7 @@ it('shows audience progress without returning message content or recipient ids',
   const builder = { from: () => builder, where: () => builder, orderBy: () => builder, limit };
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
     if (!fields || !('title' in fields)) return original(fields);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });
   const [item] = await listStuckBroadcasts(8);

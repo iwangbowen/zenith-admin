@@ -51,7 +51,7 @@ function useDictItemModalDetail(id: number | undefined, enabled?: boolean, recor
 
 export default function DictsPage() {
   const { hasPermission } = usePermission();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any
   const jsonViewerRef = useRef<any>(null);
 
   // ─── 字典列表 ──────────────────────────────────────────────────────────────

@@ -25,8 +25,8 @@
    `useQueries` / `prefetchQuery` / `ensureQueryData` 用 `apiQueryOptions(op, input, extras)`。
    每个域文件仍导出 keys 常量对象（名字稳定供页面 `useListPage` / `useListSearch` 的 `listKey` 与失效引用），取值全部由 `contractKey` 生成，
    **禁止**手写字面量 key 树（`['workflow', 'monitor', 'list', params]` 之类）；`src/hooks/queries/**` 直接 import
-   `useQuery` / `useMutation` 会被 ESLint 拦截，确需手写（组合多次请求、`request.getBlob` / SSE 等非契约通道、
-   按参数在多个契约操作间分派、上传进度、`apiRaw` 读信封、`useInfiniteQuery`）在 import 行 `eslint-disable` 并注明理由，
+   `useQuery` / `useMutation` 会被 Oxlint 拦截，确需手写（组合多次请求、`request.getBlob` / SSE 等非契约通道、
+   按参数在多个契约操作间分派、上传进度、`apiRaw` 读信封、`useInfiniteQuery`）在 import 行 `oxlint-disable-next-line no-restricted-imports` 并注明理由，
    其 key 仍以 `contractKey(主操作, input)` 为前缀再追加区分段
 3. 分页列表查询必须 `placeholderData: keepPreviousData`（翻页不闪白屏）
 4. **查询 / 重置必回源**：列表页统一用 `useListPage`（内部即 `useListSearch`），它把 draft/submitted 双状态、页码重置与
