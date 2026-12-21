@@ -446,14 +446,15 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
       await collectActivity(samples);
       if (samples.length % 5 === 1) outbox.push(await workflowOutboxSample(definitionId));
       if (metricUrls.length && samples.length % 10 === 1) {
-        const readings = await Promise.all(metricUrls.map(async (url) => {
+        const readings = await Promise.allSettled(metricUrls.map(async (url) => {
           const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
           if (!response.ok) return { url: url.href, status: response.status };
           const lines = (await response.text()).split('\n').filter((row) =>
           /^(process_cpu_seconds_total|process_resident_memory_bytes|zenith_event_loop_lag_p99_ms|zenith_db_connections)/.test(row));
           return { url: url.href, lines };
         }));
-        telemetry.push({ at: Date.now(), readings });
+        telemetry.push({ at: Date.now(), readings: readings.map((result, index) => result.status === 'fulfilled'
+          ? result.value : { url: metricUrls[index].href, error: result.reason?.message ?? 'Metrics unavailable' }) });
       }
     }
     catch (error) { sampleError = error.message; }
@@ -475,8 +476,9 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
       const title = prefix + i;
       assigned[target]++;
       const timing = timingMode === '2' && i % 31 === 0 ? '2' : undefined;
+      const dispatchLagMs = +Math.max(0, performance.now() - at).toFixed(3);
       const promise = journey('auto', definitionId, title, undefined, target, timing).then((row) => {
-        rows.push({ ...row, target, scheduledMs: +(at - start).toFixed(3), wallCompleteMs: +(performance.now() - start).toFixed(3) });
+        rows.push({ ...row, target, scheduledMs: +(at - start).toFixed(3), dispatchLagMs, wallCompleteMs: +(performance.now() - start).toFixed(3) });
       }).finally(() => inflight.delete(promise));
       inflight.add(promise);
       peak = Math.max(peak, inflight.size);
@@ -490,6 +492,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     received: rows.length, success: good.length, withinWindow: good.filter((row) => row.wallCompleteMs <= seconds * 1000).length,
     throughput: +(1000 * good.length / elapsedMs).toFixed(2),
     latencyMs: quantiles(good.map((row) => row.wallCompleteMs - row.scheduledMs)),
+    dispatchLagMs: quantiles(rows.map(row => row.dispatchLagMs)),
     errors: groupCounts(rows.filter((row) => row.error).map((row) => row.error.httpStatus ?? row.error.message)),
     peakLocks: Math.max(0, ...samples.map((row) => row.locks)), sampleError,
     ...arrivalWindows(rows, good, seconds),
