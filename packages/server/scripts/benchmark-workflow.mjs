@@ -21,6 +21,7 @@ const db = postgres(dbUrl.toString(), {
 });
 const apiPid = Number(process.env.WB_API_PID ?? 0);
 const requestTimeoutMs = Number(process.env.WB_TIMEOUT_MS ?? 45000);
+const timingEnabled = process.env.WB_TIMING === '1';
 const mode = process.argv[2] ?? 'full';
 const splitMode = mode === 'capacity' || mode === 'rate' || mode === 'delay';
 if (!['full', 'smoke', 'numbering', 'contention', 'capacity', 'rate', 'delay'].includes(mode)) throw Error('Unknown benchmark mode');
@@ -45,6 +46,7 @@ async function request(method, path, input, idempotencyKey, target = base) {
   if (input !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   if (idempotencyKey) headers['X-Idempotency-Key'] = idempotencyKey;
+  if (timingEnabled && method === 'POST' && path === api + '/instances') headers['X-Workflow-Timing'] = '1';
   const response = await fetch(target + path, {
     method, headers, body: input === undefined ? undefined : JSON.stringify(input),
     signal: AbortSignal.timeout(requestTimeoutMs),
@@ -58,7 +60,7 @@ async function request(method, path, input, idempotencyKey, target = base) {
       httpStatus: response.status, path, code: envelope?.code, ms,
     });
   }
-  return { data: envelope.data, ms };
+  return { data: envelope.data, ms, responseBytes: Buffer.byteLength(content), timing: response.headers.get('server-timing') };
 }
 
 function quantiles(samples) {
@@ -136,6 +138,8 @@ async function journey(kind, id, title, wakeAt, target = base) {
     }, undefined, target);
     const instance = created.data;
     row.createMs = created.ms;
+    row.createBytes = created.responseBytes;
+    if (created.timing) row.timing = created.timing;
     row.instanceId = instance.id;
     row.initialStatus = instance.status;
     if (kind === 'manual' || kind === 'parallel') {
@@ -396,7 +400,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
       const at = start + i * 1000 / arrivalsPerSecond;
       const wait = at - performance.now();
       if (wait > 1) await sleep(wait);
-      if (inflight.size >= 200 || performance.now() - at > 1000) {
+      if (inflight.size >= Number(process.env.WB_INFLIGHT_LIMIT ?? 200) || performance.now() - at > 1000) {
         dropped++;
         continue;
       }

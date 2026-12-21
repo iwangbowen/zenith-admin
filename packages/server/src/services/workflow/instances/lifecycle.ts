@@ -34,6 +34,7 @@ import { applyWorkflowBusinessOutcome, emitInstanceEvent, emitTaskEvent, emitTas
 import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
 import { findWorkflowLaunch, lockWorkflowLaunch, recordWorkflowLaunch, workflowLaunchReceipt } from './launch-receipt';
+import { workflowLaunchPhase } from './launch-timing';
 
 /**
  * 发起表单校验（服务端强制）：设计器表单按快照 schema 做全量规则校验——
@@ -209,6 +210,7 @@ async function launchInstance(
   let replayed: true | undefined;
   try {
     const create: InsertWorkflow = async (tx) => {
+      workflowLaunchPhase('instance');
       const existingId = await lockWorkflowLaunch(tx, receipt);
       if (existingId !== undefined) return { instanceId: existingId, replayed: true };
       if (businessCommit) {
@@ -244,6 +246,7 @@ async function launchInstance(
       await tx.update(workflowInstances).set({ formData, serialNo }).where(eq(workflowInstances.id, createdInstance.id));
       const businessRef = await businessAdapter?.attachInTransaction?.(tx, { ...createdInstance, formData });
       if (businessRef) await tx.update(workflowInstances).set(businessRef).where(eq(workflowInstances.id, createdInstance.id));
+      workflowLaunchPhase('materialize');
       const materialized = await advanceAndMaterialize({ kind: 'seed' }, {
         instanceId: createdInstance.id,
         initiatorId: user.userId,
@@ -259,14 +262,17 @@ async function launchInstance(
         currentNodeKey: materialized.rejected || materialized.finished ? null : materialized.currentNodeKeys[0] ?? null,
       }).where(eq(workflowInstances.id, createdInstance.id)).returning();
       // 事务性 outbox：发起事件在同一事务内入队，与实例/任务插入原子提交（崩溃不丢）
+      workflowLaunchPhase('events');
       await enqueueSubprocessJoin(updatedInstance, tx);
       await emitInstanceStartEvents(mapInstance(updatedInstance), updatedInstance, materialized.createdTasks, { userId: user.userId, name: user.username }, tx);
       await recordWorkflowLaunch(tx, receipt, updatedInstance.id);
       if (creationStepKey && jobContext?.job.jobType === 'schedule_launch') {
         await tx.update(workflowJobs).set({ instanceId: updatedInstance.id }).where(eq(workflowJobs.id, jobContext.job.id));
       }
+      workflowLaunchPhase('commit');
       return { instanceId: updatedInstance.id };
     };
+    workflowLaunchPhase('begin');
     const created = businessCommit
       ? await businessCommit(create)
       : creationStepKey ? await runWorkflowJobStep(creationStepKey, create) : await workflowTransaction(create);
@@ -279,6 +285,7 @@ async function launchInstance(
     }
     throw err;
   }
+  workflowLaunchPhase('response');
   const [instance] = await db.select().from(workflowInstances).where(buildWhere(eq(workflowInstances.id, instanceId), tenantCondition(workflowInstances, user))).limit(1);
   requireRow(instance, replayed ? '该幂等键关联的流程实例已删除' : '流程实例不存在', replayed ? 410 : 404);
   const instanceDto = mapInstance(instance);

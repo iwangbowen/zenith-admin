@@ -6,6 +6,8 @@ import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
+import { config } from '../../../config';
+import { measureWorkflowLaunch } from '../../../services/workflow/instances/launch-timing';
 const { createInstance, withdrawInstance, cancelInstance, deleteInstance, getInstanceForAdminAudit, getWorkflowInstanceBeforeAudit, updateInstanceDraft, submitDraftInstance, resubmitInstance } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 const { getDraftEditor, listOwnDrafts, deleteOwnDraft } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
@@ -22,9 +24,15 @@ export const createInstanceRoute = defineContractRoute(workflowInstanceContract.
   middleware: [(c, next) => c.req.header('x-idempotency-key') !== undefined ? next() : guardUnkeyedLaunch(c, next)],
   handler: async (c) => {
     const body = c.req.valid('json');
-    const r = await createInstance({ ...body, idempotencyKey: c.req.valid('header')['x-idempotency-key'] });
-    setAuditAfterData(c, redactWorkflowSignatureImages(r));
-    return c.json(okBody(r, body.asDraft ? '草稿已保存' : '申请已提交'), 200);
+    const run = async () => {
+      const r = await createInstance({ ...body, idempotencyKey: c.req.valid('header')['x-idempotency-key'] });
+      setAuditAfterData(c, redactWorkflowSignatureImages(r));
+      return c.json(okBody(r, body.asDraft ? '草稿已保存' : '申请已提交'), 200);
+    };
+    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
+    const { result, timing } = await measureWorkflowLaunch(run);
+    result.headers.set('Server-Timing', timing);
+    return result;
   },
 });
 
