@@ -38,14 +38,17 @@ function runHandler(tx: DbTransaction, { event, receipt }: ClaimedFact) {
       }))));
 }
 
-async function setConsumerTimeouts(tx: DbTransaction, bounded: boolean) {
+async function setConsumerTimeouts(tx: DbTransaction, bounded: boolean, claiming = false) {
   if (!bounded) {
     await tx.execute(sql`select set_config('statement_timeout','15s',true), set_config('lock_timeout','5s',true)`);
     return;
   }
+  // The ready index supplies the required order. A bulk scan and sort does thousands of
+  // predecessor checks before LIMIT on a backlog; an ordered scan stops as soon as slots fill.
   await tx.execute(sql`select set_config('statement_timeout','8s',true), set_config('lock_timeout','1s',true),
     set_config('idle_in_transaction_session_timeout','10s',true),
-    case when current_setting('server_version_num')::integer >= 170000 then set_config('transaction_timeout','20s',true) end`);
+    case when current_setting('server_version_num')::integer >= 170000 then set_config('transaction_timeout','20s',true) end
+    ${claiming ? sql`, set_config('enable_sort','off',true), set_config('jit','off',true)` : sql.empty()}`);
 }
 
 function isDatabaseDelay(error: unknown) {
@@ -54,7 +57,7 @@ function isDatabaseDelay(error: unknown) {
 }
 
 /** Cancel a queued driver lease and wait for it to settle before freeing the ledger slot. */
-async function consumerTransaction<T>(bounded: boolean, run: (tx: DbTransaction) => Promise<T>): Promise<T> {
+async function consumerTransaction<T>(bounded: boolean, run: (tx: DbTransaction) => Promise<T>, claiming = false): Promise<T> {
   if (!bounded) return db.transaction(async tx => {
     await setConsumerTimeouts(tx, false);
     return run(tx);
@@ -64,7 +67,7 @@ async function consumerTransaction<T>(bounded: boolean, run: (tx: DbTransaction)
   const transaction = db.transaction(async tx => {
     clearTimeout(timer);
     if (acquire.signal.aborted) throw Object.assign(new Error('Timed out acquiring a consumer transaction'), { code: 'QUEUE_TIMEOUT' });
-    await setConsumerTimeouts(tx, true);
+    await setConsumerTimeouts(tx, true, claiming);
     return run(tx);
   });
   try {
@@ -227,7 +230,7 @@ export async function claimEventConsumers(available: number, lane: EventLane = '
     )
     select c.id,c.event_id as "eventId",c.consumer_key as "consumerKey",c.attempts,
       c.max_attempts as "maxAttempts",c.generation,c.lease_token as "leaseToken"
-    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`));
+    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`), true);
 }
 
 /** A failed lease confirmation rolls back the effect as well as the receipt. */
