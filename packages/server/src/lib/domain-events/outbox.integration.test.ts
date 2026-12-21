@@ -132,9 +132,16 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
       const fact = await database.db.transaction(tx => publish(tx, input(`consumer-batch-${index}`, { batched: true, fail })));
       ids.push(fact.id);
     }
-    const rows = await claim(4, 'analytics');
+    const claimed = await Promise.all([claim(2, 'analytics'), claim(2, 'analytics')]);
+    expect(claimed.map(batch => batch.length)).toEqual([2, 2]);
+    const rows = claimed.flat();
     expect(rows).toHaveLength(4);
     expect(new Set(rows.map(row => row.leaseToken)).size).toBe(4);
+    const attempts = await database.db.select().from(tables.eventConsumerAttempts)
+      .where(inArray(tables.eventConsumerAttempts.deliveryId, rows.map(row => row.id)));
+    expect(attempts.map(attempt => [attempt.deliveryId, attempt.generation, attempt.leaseToken]).sort()).toEqual(
+      rows.map(row => [row.id, row.generation, row.leaseToken]).sort(),
+    );
     await executeBatch(rows.slice(2));
     await executeBatch(rows.slice(0, 2));
     const states = await database.db.select().from(tables.eventConsumerDeliveries)
@@ -144,6 +151,22 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     const [{ n }] = await database.db.execute<{ n: number }>(sql`select count(*)::int n from outbox_test_effects
       where key in (select event_id from event_outbox where domain=${prefix} and payload->>'batched'='true')`);
     expect(n).toBe(3);
+  });
+  it('leaves a receipt pending when the attempt record cannot be inserted', async () => {
+    const event = await database.db.transaction(tx => publish(tx, input('attempt-conflict')));
+    ids.push(event.id);
+    const where = eq(tables.eventConsumerDeliveries.eventId, event.id);
+    const [delivery] = await database.db.select().from(tables.eventConsumerDeliveries).where(where);
+    const [attempt] = await database.db.insert(tables.eventConsumerAttempts).values({
+      deliveryId: delivery.id, generation: 1, attempt: 1, leaseToken: randomUUID(),
+    }).returning({ id: tables.eventConsumerAttempts.id });
+    try {
+      await expect(claim(32)).rejects.toThrow();
+      const [unchanged] = await database.db.select().from(tables.eventConsumerDeliveries).where(where);
+      expect(unchanged).toMatchObject({ status: 'pending', attempts: 0, generation: 0, leaseToken: null });
+    } finally {
+      await database.db.delete(tables.eventConsumerAttempts).where(eq(tables.eventConsumerAttempts.id, attempt.id));
+    }
   });
   it('rolls back local effects when the lease expires before receipt confirmation', async () => {
     const event = await database.db.transaction((tx) => publish(tx, input('lost', { expire: true }))); ids.push(event.id);

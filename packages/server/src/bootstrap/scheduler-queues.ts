@@ -1,5 +1,6 @@
 import { config } from '../config';
-import type { AppWebhookDeliveryRow, ConsumerDeliveryRow } from '../db/schema';
+import type { AppWebhookDeliveryRow } from '../db/schema';
+import type { ClaimedDelivery } from '../lib/domain-events/engine';
 import logger from '../lib/logger';
 import { registerSystemLedgerWorker, registerSystemQueueWorker } from '../lib/pg-boss-scheduler';
 import { APP_WEBHOOK_QUEUE, DRIVE_RENDITION_QUEUE, EVENT_OUTBOX_QUEUE } from '../lib/pg-boss-scheduler/queue-names';
@@ -11,7 +12,7 @@ import type { RenditionJob } from '../services/drive/drive-renditions.service';
 export function declareSchedulerQueues(): void {
   for (const lane of ['business', 'analytics'] as const) {
     const batchSize = 16;
-    registerSystemLedgerWorker<ConsumerDeliveryRow[]>({
+    registerSystemLedgerWorker<ClaimedDelivery[]>({
       name: lane === 'business' ? EVENT_OUTBOX_QUEUE : `${EVENT_OUTBOX_QUEUE}-analytics`,
       title: lane === 'business' ? '领域事件派发' : '权威事件分析',
       module: '平台',
@@ -20,7 +21,7 @@ export function declareSchedulerQueues(): void {
       pollingIntervalMs: 1000,
       claim: async (available) => {
         const rows = await (await import('../lib/domain-events/engine')).claimEventConsumers(available * batchSize, lane);
-        const batches: ConsumerDeliveryRow[][] = [];
+        const batches: ClaimedDelivery[][] = [];
         for (let index = 0; index < rows.length; index += batchSize) batches.push(rows.slice(index, index + batchSize));
         return batches;
       },

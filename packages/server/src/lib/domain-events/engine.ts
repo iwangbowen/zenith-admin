@@ -15,9 +15,11 @@ const now = sql`clock_timestamp()`;
 // Five minutes covers bounded multi-step settlements while still recovering a crashed process promptly.
 const leaseMs = 5 * 60_000;
 const clearLease = { leaseToken: null, leaseUntil: null };
-function owned(delivery: ConsumerDeliveryRow) {
+export type ClaimedDelivery = Pick<ConsumerDeliveryRow, 'id' | 'eventId' | 'consumerKey' | 'attempts' | 'maxAttempts' | 'generation'> & { leaseToken: string };
+
+function owned(delivery: ClaimedDelivery) {
   return and(eq(deliveries.id, delivery.id), eq(deliveries.status, 'running'),
-    eq(deliveries.generation, delivery.generation), eq(deliveries.leaseToken, delivery.leaseToken!), gt(deliveries.leaseUntil, now));
+    eq(deliveries.generation, delivery.generation), eq(deliveries.leaseToken, delivery.leaseToken), gt(deliveries.leaseUntil, now));
 }
 
 function runHandler(tx: DbTransaction, { event, receipt }: ClaimedFact) {
@@ -66,7 +68,7 @@ async function confirmConsumerBatch(tx: DbTransaction, confirmations: readonly C
 }
 
 /** The scheduler claims bounded independent receipts. A failed batch is rolled back before isolated retries. */
-export async function executeEventConsumerBatch(batch: readonly ConsumerDeliveryRow[]): Promise<void> {
+export async function executeEventConsumerBatch(batch: readonly ClaimedDelivery[]): Promise<void> {
   const workflow = batch.filter(row => row.consumerKey.startsWith('workflow.'));
   const singles = batch.filter(row => !row.consumerKey.startsWith('workflow.'));
   if (workflow.length <= 1) {
@@ -135,16 +137,13 @@ async function recoverExpiredConsumers(lane: EventLane): Promise<void> {
     and attempt.status='running'`);
 }
 
-export async function claimEventConsumers(available: number, lane: EventLane = 'business'): Promise<ConsumerDeliveryRow[]> {
+export async function claimEventConsumers(available: number, lane: EventLane = 'business'): Promise<ClaimedDelivery[]> {
   if (available <= 0) return [];
   if (performance.now() >= nextReconcile[lane]) {
     nextReconcile[lane] = performance.now() + 2000;
     await recoverExpiredConsumers(lane);
   }
-  return db.transaction(async (tx) => {
-    const claimed = await tx.update(deliveries).set({ status: 'running', attempts: sql`attempts + 1`, generation: sql`generation + 1`,
-      leaseToken: sql`gen_random_uuid()`, leaseUntil: sql`clock_timestamp() + ${leaseMs} * interval '1 millisecond'`,
-    }).where(sql`id in (
+  return db.execute<ClaimedDelivery>(sql`with ready as (
       select d.id from event_consumer_deliveries d
       where d.lane = ${lane} and d.status in ('pending','retrying') and d.run_at <= statement_timestamp() and d.attempts < d.max_attempts
       and not exists (select 1 from event_consumer_deliveries older
@@ -155,16 +154,23 @@ export async function claimEventConsumers(available: number, lane: EventLane = '
           where prerequisite.event_id = d.event_id and prerequisite.consumer_key = dependency.key
           and prerequisite.status in ('succeeded','skipped')))
       order by d.run_at,d.id limit ${Math.min(available, 32)} for update of d skip locked
-    )`).returning();
-    if (claimed.length) await tx.insert(eventConsumerAttempts).values(claimed.map((delivery) => ({
-      deliveryId: delivery.id, generation: delivery.generation, attempt: delivery.attempts, leaseToken: delivery.leaseToken!,
-    })));
-    return claimed;
-  });
+    ), claimed as (
+      update event_consumer_deliveries d set status='running', attempts=d.attempts+1, generation=d.generation+1,
+        lease_token=gen_random_uuid(), lease_until=clock_timestamp() + ${leaseMs}::integer * interval '1 millisecond'
+      from ready where d.id=ready.id
+      returning d.id,d.event_id,d.consumer_key,d.attempts,d.max_attempts,d.generation,d.lease_token,d.run_at
+    ), started as (
+      insert into event_consumer_attempts (delivery_id,generation,attempt,lease_token)
+      select id,generation,attempts,lease_token from claimed
+      returning delivery_id
+    )
+    select c.id,c.event_id as "eventId",c.consumer_key as "consumerKey",c.attempts,
+      c.max_attempts as "maxAttempts",c.generation,c.lease_token as "leaseToken"
+    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`);
 }
 
 /** A failed lease confirmation rolls back the effect as well as the receipt. */
-export async function executeEventConsumer(delivery: ConsumerDeliveryRow): Promise<void> {
+export async function executeEventConsumer(delivery: ClaimedDelivery): Promise<void> {
   let committed: DbTransaction | undefined;
   try {
     await db.transaction(async (tx) => {
