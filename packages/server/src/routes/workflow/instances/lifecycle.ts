@@ -29,8 +29,9 @@ export const createInstanceRoute = defineContractRoute(workflowInstanceContract.
       setAuditAfterData(c, redactWorkflowSignatureImages(r));
       return c.json(okBody(r, body.asDraft ? '草稿已保存' : '申请已提交'), 200);
     };
-    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
-    const { result, timing } = await measureWorkflowLaunch(run);
+    const timingMode = c.req.header('x-workflow-timing');
+    if (!config.isDevelopment || (timingMode !== '1' && timingMode !== '2')) return run();
+    const { result, timing } = await measureWorkflowLaunch(run, timingMode === '2');
     result.headers.set('Server-Timing', timing);
     return result;
   },

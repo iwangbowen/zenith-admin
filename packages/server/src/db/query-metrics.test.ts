@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { instrumentPostgresClient, withDbQueryObserver } from './query-metrics';
+import { instrumentPostgresClient, withDbQueryObserver, type DbStatementSample } from './query-metrics';
 
 class LazyQuery implements PromiseLike<unknown> {
   started = false;
@@ -14,7 +14,7 @@ class LazyQuery implements PromiseLike<unknown> {
 }
 interface QueryClient {
   (): LazyQuery;
-  unsafe(): LazyQuery;
+  unsafe(text?: string, params?: unknown[]): LazyQuery;
   begin<T>(fn: (client: QueryClient) => Promise<T>): Promise<T>;
   savepoint<T>(fn: (client: QueryClient) => Promise<T>): Promise<T>;
 }
@@ -53,6 +53,19 @@ describe('scoped postgres query execution metrics', () => {
       await expect(result).rejects.toBe(error);
     });
     expect(seen).toEqual([9]);
+  });
+
+  it('measures the parameterized SQL shape without returning query text or values', async () => {
+    const query = new LazyQuery();
+    const client = instrumentPostgresClient(clientFor([query]));
+    const samples: DbStatementSample[] = [];
+    const statement = 'insert into workflow_instances (title, tenant_id) values ($1, $2)';
+    query.resolve([]);
+    await withDbQueryObserver((_, sample) => { if (sample) samples.push(sample); }, async () => {
+      await client.unsafe(statement, ['示例', null]);
+    }, true);
+    expect(samples).toEqual([{ shape: expect.stringMatching(/^insert-workflow_instances-[0-9a-f]{12}$/),
+      sqlBytes: Buffer.byteLength(statement), bindBytes: 6 }]);
   });
   it('keeps begin/savepoint callbacks, results and thrown errors while observing their scoped clients', async () => {
     const queries = [new LazyQuery(), new LazyQuery()]; const first = queries[0]; const second = queries[1];

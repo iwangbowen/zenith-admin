@@ -21,7 +21,7 @@ const db = postgres(dbUrl.toString(), {
 });
 const apiPid = Number(process.env.WB_API_PID ?? 0);
 const requestTimeoutMs = Number(process.env.WB_TIMEOUT_MS ?? 45000);
-const timingEnabled = process.env.WB_TIMING === '1';
+const timingMode = process.env.WB_TIMING;
 const formBytes = Number(process.env.WB_FORM_BYTES ?? 0);
 const inflightLimit = Number(process.env.WB_INFLIGHT_LIMIT ?? 200);
 const drainSeconds = Number(process.env.WB_DRAIN_SECONDS ?? 0);
@@ -47,13 +47,13 @@ function emit(type, data, brief = data) {
   console.log(type, JSON.stringify(brief));
 }
 
-async function request(method, path, input, idempotencyKey, target = base) {
+async function request(method, path, input, idempotencyKey, target = base, timing = timingMode === '1' ? '1' : undefined) {
   const start = performance.now();
   const headers = {};
   if (input !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   if (idempotencyKey) headers['X-Idempotency-Key'] = idempotencyKey;
-  if (timingEnabled && method === 'POST' && path === api + '/instances') headers['X-Workflow-Timing'] = '1';
+  if (timing && method === 'POST' && path === api + '/instances') headers['X-Workflow-Timing'] = timing;
   const response = await fetch(target + path, {
     method, headers, body: input === undefined ? undefined : JSON.stringify(input),
     signal: AbortSignal.timeout(requestTimeoutMs),
@@ -137,13 +137,13 @@ function assert(condition, message) {
   if (!condition) throw Error(message);
 }
 
-async function journey(kind, id, title, wakeAt, target = base) {
+async function journey(kind, id, title, wakeAt, target = base, timing) {
   const start = performance.now();
   const row = { title, approvalsMs: [] };
   try {
     const created = await request('POST', api + '/instances', {
       definitionId: id, title, formData: wakeAt ? { ...sampleForm, wakeAt } : sampleForm,
-    }, undefined, target);
+    }, undefined, target, timing);
     const instance = created.data;
     row.createMs = created.ms;
     row.createBytes = created.responseBytes;
@@ -403,6 +403,31 @@ async function observeOutboxDrain(definitionId, started) {
   { count: last.count, dead: last.dead, elapsedMs: last.at - started });
 }
 
+function arrivalWindows(rows, good, seconds) {
+  const bucketMs = 10_000;
+  const windows = Array.from({ length: Math.ceil(seconds * 1000 / bucketMs) }, (_, index) => ({
+    endSeconds: Math.min(seconds, (index + 1) * 10), issued: 0, settled: 0, completed: 0, latency: [],
+  }));
+  for (const row of rows) {
+    const issued = windows[Math.floor(row.scheduledMs / bucketMs)];
+    issued.issued++;
+    const settled = row.wallCompleteMs < seconds * 1000 ? windows[Math.floor(row.wallCompleteMs / bucketMs)] : undefined;
+    if (settled) settled.settled++;
+    if (!row.error) {
+      if (settled) settled.completed++;
+      issued.latency.push(row.wallCompleteMs - row.scheduledMs);
+    }
+  }
+  let outstanding = 0;
+  const buckets = windows.map(({ latency, ...window }) => {
+    outstanding += window.issued - window.settled;
+    return { ...window, outstanding, p95: quantiles(latency).p95 };
+  });
+  const steadyFrom = Math.min(30, Math.floor(seconds / 3));
+  const steady = good.filter(row => row.wallCompleteMs >= steadyFrom * 1000 && row.wallCompleteMs < seconds * 1000);
+  return { steadyFrom, steadyCompletionsPerSecond: +(steady.length / (seconds - steadyFrom)).toFixed(2), buckets };
+}
+
 async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
   const prefix = runId + '-auto-' + tag + '-';
   const count = arrivalsPerSecond * seconds;
@@ -425,7 +450,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
           const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
           if (!response.ok) return { url: url.href, status: response.status };
           const lines = (await response.text()).split('\n').filter((row) =>
-            /^(process_cpu_seconds_total|process_resident_memory_bytes|zenith_event_loop_lag_p99_ms|zenith_pg_connections)/.test(row));
+          /^(process_cpu_seconds_total|process_resident_memory_bytes|zenith_event_loop_lag_p99_ms|zenith_db_connections)/.test(row));
           return { url: url.href, lines };
         }));
         telemetry.push({ at: Date.now(), readings });
@@ -449,7 +474,8 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
       const target = urls[i % urls.length].origin;
       const title = prefix + i;
       assigned[target]++;
-      const promise = journey('auto', definitionId, title, undefined, target).then((row) => {
+      const timing = timingMode === '2' && i % 31 === 0 ? '2' : undefined;
+      const promise = journey('auto', definitionId, title, undefined, target, timing).then((row) => {
         rows.push({ ...row, target, scheduledMs: +(at - start).toFixed(3), wallCompleteMs: +(performance.now() - start).toFixed(3) });
       }).finally(() => inflight.delete(promise));
       inflight.add(promise);
@@ -466,8 +492,10 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     latencyMs: quantiles(good.map((row) => row.wallCompleteMs - row.scheduledMs)),
     errors: groupCounts(rows.filter((row) => row.error).map((row) => row.error.httpStatus ?? row.error.message)),
     peakLocks: Math.max(0, ...samples.map((row) => row.locks)), sampleError,
+    ...arrivalWindows(rows, good, seconds),
   };
-  emit('arrival', { ...summary, definitionId, prefix, rows, samples, telemetry, outbox }, summary);
+  const { buckets, ...brief } = summary;
+  emit('arrival', { ...brief, buckets, definitionId, prefix, rows, samples, telemetry, outbox }, brief);
   const { persisted, ...verified } = await verify(definitionId, prefix, ['approve'], rows);
   const serialCount = new Set(persisted.map((row) => row.serial_no)).size;
   emit('arrival-verify', { tag, ...verified, serialCount });

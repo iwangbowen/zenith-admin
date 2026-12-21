@@ -16,18 +16,29 @@ export function workflowLaunchPhase(phase: Phase): void {
 }
 
 /** Development-only opt-in. Query time includes driver queueing and decoding. */
-export async function measureWorkflowLaunch<T>(run: () => Promise<T>) {
+export async function measureWorkflowLaunch<T>(run: () => Promise<T>, statements = false) {
   const samples = new Map<Phase, Sample>([['prepare', { ms: 0, sql: 0, dbMs: 0 }]]);
+  const shapes = new Map<string, { calls: number; ms: number; text: number; binds: number }>();
   const state = { phase: 'prepare' as Phase, started: performance.now(), samples };
-  const result = await scope.run(state, () => withDbQueryObserver((elapsed) => {
+  const result = await scope.run(state, () => withDbQueryObserver((elapsed, statement) => {
     const phase = samples.get(state.phase)!;
     phase.sql++;
     phase.dbMs += elapsed;
-  }, run));
+    if (!statement) return;
+    const name = `sql-${state.phase}-${statement.shape}`;
+    const totals = shapes.get(name) ?? { calls: 0, ms: 0, text: 0, binds: 0 };
+    totals.calls++;
+    totals.ms += elapsed;
+    totals.text += statement.sqlBytes;
+    totals.binds += statement.bindBytes;
+    shapes.set(name, totals);
+  }, run, statements));
   samples.get(state.phase)!.ms += performance.now() - state.started;
   const timing = [...samples].flatMap(([name, phase]) => [
     `wf-${name};dur=${phase.ms.toFixed(2)}`,
     `wf-${name}-db;dur=${phase.dbMs.toFixed(2)};desc="${phase.sql}"`,
-  ]).join(', ');
+  ]).concat([...shapes].sort((a, b) => b[1].ms - a[1].ms).slice(0, 24).map(([name, totals]) =>
+    `${name};dur=${totals.ms.toFixed(2)};desc="${totals.calls}/${totals.text}/${totals.binds}"`,
+  )).join(', ');
   return { result, timing };
 }

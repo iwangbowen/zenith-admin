@@ -1,8 +1,30 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 
-const observerScope = new AsyncLocalStorage<(elapsedMs: number) => void>();
-export function withDbQueryObserver<T>(observer: (elapsedMs: number) => void, fn: () => Promise<T>): Promise<T> {
-  return observerScope.run(observer, fn);
+export type DbStatementSample = { shape: string; sqlBytes: number; bindBytes: number };
+type Observer = (elapsedMs: number, statement?: DbStatementSample) => void;
+const observerScope = new AsyncLocalStorage<{ observe: Observer; statements: boolean }>();
+export function withDbQueryObserver<T>(observe: Observer, fn: () => Promise<T>, statements = false): Promise<T> {
+  return observerScope.run({ observe, statements }, fn);
+}
+
+function parameterBytes(value: unknown): number {
+  if (value == null) return 0;
+  if (typeof value === 'string') return Buffer.byteLength(value);
+  if (typeof value === 'object') {
+    if (value instanceof Uint8Array) return value.byteLength;
+    return Buffer.byteLength(JSON.stringify(value) ?? '');
+  }
+  return Buffer.byteLength(String(value));
+}
+
+/** Size estimates before driver encoding. Only a fingerprint and known application relation names leave the observer. */
+function statementSample(text: string, params: readonly unknown[]): DbStatementSample {
+  const operation = text.match(/^\s*(select|insert|update|delete|with)\b/i)?.[1]?.toLowerCase() ?? 'other';
+  const relation = text.match(/\b(?:into|update|from)\s+"?((?:workflow_|event_|domain_event|numbering_)[a-z_]+)\b/i)?.[1];
+  const fingerprint = createHash('sha256').update(text).digest('hex').slice(0, 12);
+  return { shape: [operation, relation, fingerprint].filter(Boolean).join('-'), sqlBytes: Buffer.byteLength(text),
+    bindBytes: params.reduce<number>((sum, param) => sum + parameterBytes(param), 0) };
 }
 
 /**
@@ -10,7 +32,7 @@ export function withDbQueryObserver<T>(observer: (elapsedMs: number) => void, fn
  * Measure from first execution until driver resolution, including queueing and decoding.
  * Transaction BEGIN/COMMIT sent internally by the driver are intentionally not counted.
  */
-function observeQuery(value: unknown): unknown {
+function observeQuery(value: unknown, text?: unknown, params?: unknown): unknown {
   const observer = observerScope.getStore();
   if (!observer || !value || typeof value !== 'object' || !('then' in value) || typeof value.then !== 'function') return value;
   const query = value as { then: (...args: unknown[]) => unknown };
@@ -20,7 +42,16 @@ function observeQuery(value: unknown): unknown {
   let began = 0;
   query.then = function (fulfilled: unknown, rejected: unknown) {
     if (!started) { started = true; began = performance.now(); }
-    const finish = () => { if (!finished) { finished = true; observer(performance.now() - began); } };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      const elapsed = performance.now() - began;
+      let sample: DbStatementSample | undefined;
+      if (observer.statements && typeof text === 'string') {
+        try { sample = statementSample(text, Array.isArray(params) ? params : []); } catch { /* Unsupported diagnostic encoding. */ }
+      }
+      observer.observe(elapsed, sample);
+    };
     return Reflect.apply(then, query, [
       (result: unknown) => { finish(); return typeof fulfilled === 'function' ? fulfilled(result) : result; },
       (error: unknown) => { finish(); if (typeof rejected === 'function') return rejected(error); throw error; },
@@ -37,7 +68,7 @@ export function instrumentPostgresClient<T extends object>(client: T): T {
       const value: unknown = Reflect.get(target, property, receiver);
       if (typeof value !== 'function') return value;
       if (property === 'begin' || property === 'savepoint') return (...args: unknown[]) => Reflect.apply(value, target, args.map(arg => typeof arg === 'function' ? (scoped: object) => arg(instrumentPostgresClient(scoped)) : arg));
-      if (property === 'unsafe') return (...args: unknown[]) => observeQuery(Reflect.apply(value, target, args));
+      if (property === 'unsafe') return (...args: unknown[]) => observeQuery(Reflect.apply(value, target, args), args[0], args[1]);
       return value.bind(target);
     },
   });
