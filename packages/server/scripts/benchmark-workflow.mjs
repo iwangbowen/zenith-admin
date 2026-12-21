@@ -22,6 +22,11 @@ const db = postgres(dbUrl.toString(), {
 const apiPid = Number(process.env.WB_API_PID ?? 0);
 const requestTimeoutMs = Number(process.env.WB_TIMEOUT_MS ?? 45000);
 const timingEnabled = process.env.WB_TIMING === '1';
+const formBytes = Number(process.env.WB_FORM_BYTES ?? 0);
+const inflightLimit = Number(process.env.WB_INFLIGHT_LIMIT ?? 200);
+if (!Number.isSafeInteger(formBytes) || formBytes < 0 || formBytes > 65536) throw Error('WB_FORM_BYTES must be between 0 and 65536');
+if (!Number.isSafeInteger(inflightLimit) || inflightLimit < 1 || inflightLimit > 2000) throw Error('WB_INFLIGHT_LIMIT must be between 1 and 2000');
+const sampleForm = formBytes ? { amount: 123, description: 'a'.repeat(formBytes) } : { amount: 123 };
 const mode = process.argv[2] ?? 'full';
 const splitMode = mode === 'capacity' || mode === 'rate' || mode === 'delay';
 if (!['full', 'smoke', 'numbering', 'contention', 'capacity', 'rate', 'delay'].includes(mode)) throw Error('Unknown benchmark mode');
@@ -108,6 +113,7 @@ async function setUp(userId, graphs = Object.fromEntries(['auto', 'manual', 'par
     name: runId, schema: { fields: [
       { key: 'amount', label: 'Amount', type: 'number' },
       { key: 'wakeAt', label: 'Wake at (ISO 8601)', type: 'text' },
+      ...(formBytes ? [{ key: 'description', label: 'Description', type: 'textarea' }] : []),
     ] },
   });
   emit('form', { id: form.id, name: form.name });
@@ -134,7 +140,7 @@ async function journey(kind, id, title, wakeAt, target = base) {
   const row = { title, approvalsMs: [] };
   try {
     const created = await request('POST', api + '/instances', {
-      definitionId: id, title, formData: wakeAt ? { amount: 123, wakeAt } : { amount: 123 },
+      definitionId: id, title, formData: wakeAt ? { ...sampleForm, wakeAt } : sampleForm,
     }, undefined, target);
     const instance = created.data;
     row.createMs = created.ms;
@@ -371,6 +377,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
   const assigned = Object.fromEntries(urls.map((target) => [target.origin, 0]));
   const samples = [];
   const telemetry = [];
+  const outbox = [];
   let monitorBusy = false;
   let sampleError;
   const timer = setInterval(async () => {
@@ -378,6 +385,13 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     monitorBusy = true;
     try {
       await collectActivity(samples);
+      if (samples.length % 5 === 1) {
+        const [pending] = await db`select count(*)::int count,
+          count(*) filter (where d.status = 'dead')::int dead
+          from event_consumer_deliveries d join event_outbox e on e.id=d.event_id
+          where e.domain='workflow' and d.status in ('pending','retrying','running','dead')`;
+        outbox.push({ at: Date.now(), ...pending });
+      }
       if (metricUrls.length && samples.length % 10 === 1) {
         const readings = await Promise.all(metricUrls.map(async (url) => {
           const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
@@ -400,7 +414,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
       const at = start + i * 1000 / arrivalsPerSecond;
       const wait = at - performance.now();
       if (wait > 1) await sleep(wait);
-      if (inflight.size >= Number(process.env.WB_INFLIGHT_LIMIT ?? 200) || performance.now() - at > 1000) {
+      if (inflight.size >= inflightLimit || performance.now() - at > 1000) {
         dropped++;
         continue;
       }
@@ -424,7 +438,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     errors: groupCounts(rows.filter((row) => row.error).map((row) => row.error.httpStatus ?? row.error.message)),
     peakLocks: Math.max(0, ...samples.map((row) => row.locks)), sampleError,
   };
-  emit('arrival', { ...summary, definitionId, prefix, rows, samples, telemetry }, summary);
+  emit('arrival', { ...summary, definitionId, prefix, rows, samples, telemetry, outbox }, summary);
   const { persisted, ...verified } = await verify(definitionId, prefix, ['approve'], rows);
   const serialCount = new Set(persisted.map((row) => row.serial_no)).size;
   emit('arrival-verify', { tag, ...verified, serialCount });
@@ -434,7 +448,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
 
 async function replayLaunch(definitionId) {
   const prefix = runId + '-auto-replay-';
-  const input = { definitionId, title: prefix + '1', formData: { amount: 123 } };
+  const input = { definitionId, title: prefix + '1', formData: sampleForm };
   const replays = await Promise.all(Array.from({ length: 12 }, (_, index) =>
     request('POST', api + '/instances', input, prefix, urls[index % urls.length].origin)));
   assert(new Set(replays.map((r) => r.data.id)).size === 1, 'Concurrent retry created more than one instance');
@@ -464,7 +478,7 @@ try {
   token = login.token?.accessToken;
   assert(token && login.user?.id, 'Login requires an authenticated development session');
   const { data: runtime } = await request('GET', api + '/engine/jobs/runtime-status');
-  emit('run', { runId, mode, base, health, runtime, database, apiPid, requestTimeoutMs, node: process.version,
+  emit('run', { runId, mode, base, health, runtime, database, apiPid, requestTimeoutMs, formBytes, inflightLimit, node: process.version,
     apiUrls: urls.map((address) => address.origin),
     checkout: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim() });
   if (splitMode) {

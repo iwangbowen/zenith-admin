@@ -5,11 +5,31 @@
  * ⚠️ 排序规则被持久化指纹（如子流程实例键）依赖，不得改变。
  */
 export function stableStringify(value: unknown): string {
+  return stringifyStable(value);
+}
+
+/** Retain shared subtrees for a single batch of immutable values. */
+export function createStableJsonSerializer(): (value: unknown) => string {
+  const memo = new WeakMap<object, string>();
+  return (value) => stringifyStable(value, memo);
+}
+
+function stringifyStable(value: unknown, memo?: WeakMap<object, string>): string {
   if (value == null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(',')}]`;
+  const cached = memo?.get(value);
+  if (cached !== undefined) return cached;
+  const result = Array.isArray(value)
+    ? `[${value.map((item) => stringifyStable(item, memo)).join(',')}]`
+    : stableObject(value, memo);
+  memo?.set(value, result);
+  return result;
+}
+
+/** Reuse a memo only while serializing one immutable batch. */
+function stableObject(value: object, memo?: WeakMap<object, string>): string {
   const entries = Object.entries(value as Record<string, unknown>)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, val]) => `${JSON.stringify(key)}:${stableStringify(val)}`);
+    .map(([key, val]) => `${JSON.stringify(key)}:${stringifyStable(val, memo)}`);
   return `{${entries.join(',')}}`;
 }
 

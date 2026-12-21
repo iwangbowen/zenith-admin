@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { stableStringify, type SubjectRef } from '@zenith/shared/core';
+import { createStableJsonSerializer, stableStringify, type SubjectRef } from '@zenith/shared/core';
 import type { DbTransaction } from '../../db/types';
 import { eventOutbox, eventConsumerDeliveries } from '../../db/schema/event-outbox';
 import { exactTenantCondition } from '../tenant';
@@ -15,11 +15,11 @@ export interface PublishEventInput {
   payload: Record<string, unknown>; scope?: Record<string, unknown>; occurredAt?: Date; eventId?: string;
 }
 
-function prepared(input: PublishEventInput) {
+function prepared(input: PublishEventInput, stringify = stableStringify) {
   if (input.tenantId === undefined || !input.domain || !input.eventType || !input.businessKey || !input.orderingKey || !input.subjectRefs.length) {
     throw new Error('Event requires explicit tenant, type, business key, ordering key and subjects');
   }
-  const signature = stableStringify({ payload: input.payload, scope: input.scope ?? {}, subjects: input.subjectRefs, orderingKey: input.orderingKey });
+  const signature = stringify({ payload: input.payload, scope: input.scope ?? {}, subjects: input.subjectRefs, orderingKey: input.orderingKey });
   if (Buffer.byteLength(signature) > 262144) throw new Error('Event snapshot exceeds 256 KiB');
   return { ...input, scope: input.scope ?? {}, eventId: input.eventId ?? randomUUID(),
     payloadHash: createHash('sha256').update(signature).digest('hex'), correlationId: currentCorrelationId(),
@@ -43,7 +43,8 @@ export async function publishNewStreamEventsInTx(tx: DbTransaction, input: reado
     || event.orderingKey !== first.orderingKey || !event.eventId || event.businessKey !== event.eventId)) {
     throw new Error('Workflow batch requires new identities in one event stream');
   }
-  const rows = input.map(prepared);
+  const stringify = createStableJsonSerializer();
+  const rows = input.map((event) => prepared(event, stringify));
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(first)}, 0))`);
   // VALUES assigns identity keys in input order under the stream lock. Associate RETURNING rows by UUID.
   for (let offset = 0; offset < rows.length; offset += 256) {

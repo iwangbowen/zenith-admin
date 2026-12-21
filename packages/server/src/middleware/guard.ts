@@ -179,19 +179,21 @@ export function guard(opts: GuardOptions) {
       const auditOpts = opts.audit;
       // clone 必须在响应流被消费前同步执行；body 读取与 JSON 解析延后到响应发出之后，
       // 避免为写审计日志而增加请求延迟
-      const cloned = c.res.clone();
+      const cloned = auditOpts.recordResponseBody === false && manualAfterData !== undefined ? null : c.res.clone();
       setImmediate(() => {
         (async () => {
           // 捕获响应体作为操作后快照，同时记录完整响应体
           let afterData: string | undefined = manualAfterData;
           let responseBodyStr: string | undefined;
           try {
-            const rawText = await cloned.text();
+            const rawText = await cloned?.text();
             let resJson: unknown;
             let isJson = false;
             try {
-              resJson = JSON.parse(rawText);
-              isJson = true;
+              if (rawText !== undefined) {
+                resJson = JSON.parse(rawText);
+                isJson = true;
+              }
             } catch {
               // 响应体非 JSON（纯文本 / 二进制等）
             }

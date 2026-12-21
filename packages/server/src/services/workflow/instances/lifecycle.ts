@@ -4,7 +4,7 @@ import { resolveWorkflowFormSignatures } from './signatures';
 // ─── 实例生命周期：创建/撤回/取消/删除（拆分自 workflow-instances.service.ts）───
 import { uniquePositiveInts } from '@zenith/shared/core';
 import { getWorkflowBusinessAdapter, getWorkflowDefinitionBusinessAdapter } from '../../../lib/workflow-business';
-import { eq, and, desc, inArray } from 'drizzle-orm';
+import { eq, and, desc, getTableColumns, inArray } from 'drizzle-orm';
 import { db } from '../../../db';
 import { releaseManagedFiles } from '../../files/file-gc.service';
 import { currentWorkflowJobContext, workflowTransaction } from '../../../lib/workflow-jobs/lease';
@@ -78,6 +78,7 @@ interface WorkflowLaunchInput {
 type WorkflowLaunchCaller = { userId: number; username: string; tenantId: number | null; roles?: string[] };
 type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number; replayed?: true }>;
 type BusinessLaunchCommit = (insert: InsertWorkflow) => ReturnType<InsertWorkflow>;
+const { definitionSnapshot: _definitionSnapshot, formSnapshot: _formSnapshot, formData: _formData, ...launchColumns } = getTableColumns(workflowInstances);
 
 export function createInstance(
   data: WorkflowLaunchInput,
@@ -242,13 +243,14 @@ async function launchInstance(
         serialNo: preparedNumber.number,
         bizType: normalizedBizType,
         bizId: normalizedBizId,
-      }).returning();
+      }).returning(launchColumns);
+      const created = { ...createdInstance, definitionSnapshot, formSnapshot, formData };
       await recordWorkflowInstanceNumber(tx, createdInstance.id, preparedNumber);
       const preparedFormData = formData;
-      formData = await bindWorkflowFormAttachments(tx, createdInstance, formSnapshot, formData, user.userId, copyAttachmentSourceIds, true);
+      formData = await bindWorkflowFormAttachments(tx, created, formSnapshot, formData, user.userId, copyAttachmentSourceIds, true);
       const attached = formData !== preparedFormData;
       if (attached && businessAdapter) await tx.update(workflowInstances).set({ formData }).where(eq(workflowInstances.id, createdInstance.id));
-      const businessRef = await businessAdapter?.attachInTransaction?.(tx, { ...createdInstance, formData });
+      const businessRef = await businessAdapter?.attachInTransaction?.(tx, { ...created, formData });
       if (businessRef) await tx.update(workflowInstances).set(businessRef).where(eq(workflowInstances.id, createdInstance.id));
       workflowLaunchPhase('materialize');
       const materialized = await advanceAndMaterialize({ kind: 'seed' }, {
@@ -263,11 +265,14 @@ async function launchInstance(
         emptyInstance: !businessAdapter,
         definitionId: def.id,
       });
-      const [updatedInstance] = await tx.update(workflowInstances).set({
+      const update = tx.update(workflowInstances).set({
         status: materialized.rejected ? 'rejected' : (materialized.finished ? 'approved' : 'running'),
         currentNodeKey: materialized.rejected || materialized.finished ? null : materialized.currentNodeKeys[0] ?? null,
         ...(attached && !businessAdapter ? { formData } : {}),
-      }).where(eq(workflowInstances.id, createdInstance.id)).returning();
+      }).where(eq(workflowInstances.id, createdInstance.id));
+      const updatedInstance = businessAdapter
+        ? (await update.returning())[0]
+        : { ...(await update.returning(launchColumns))[0], definitionSnapshot, formSnapshot, formData };
       // 事务性 outbox：发起事件在同一事务内入队，与实例/任务插入原子提交（崩溃不丢）
       workflowLaunchPhase('events');
       await enqueueSubprocessJoin(updatedInstance, tx);
