@@ -74,13 +74,14 @@ export async function enqueueWorkflowAutomationsForEventWithin(tx: DbTransaction
     'instance.rejected': 'rejected', 'instance.withdrawn': 'withdrawn' } as const;
   if (!(event.type in triggerByType) || !('instance' in event)) return { jobId: null };
   const trigger = triggerByType[event.type as keyof typeof triggerByType];
-    const rules = await readEventBatchConfiguration(
-      `workflow-automations:${JSON.stringify([event.tenantId, event.instance.definitionId, trigger])}`,
+    const enabled = await readEventBatchConfiguration(
+      `workflow-automations:${JSON.stringify([event.tenantId, event.instance.definitionId])}`,
       async () => tx.select().from(workflowAutomations).where(and(
-      eq(workflowAutomations.definitionId, event.instance.definitionId), eq(workflowAutomations.trigger, trigger),
+      eq(workflowAutomations.definitionId, event.instance.definitionId),
       eq(workflowAutomations.status, 'enabled'), exactTenantCondition(workflowAutomations.tenantId, event.tenantId ?? null),
     )).orderBy(asc(workflowAutomations.sort), asc(workflowAutomations.id))
     );
+    const rules = enabled.filter(rule => rule.trigger === trigger);
     const actions: FrozenAutomationAction[] = rules.flatMap((rule) => rule.actions.map((action, actionIndex) => ({
       ruleId: rule.id, ruleName: rule.name, trigger, actionIndex, action,
     })));

@@ -23,12 +23,14 @@ vi.mock('../../lib/workflow-outbound', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../lib/workflow-outbound')>(), workflowHttp: model.http,
 }));
 import { readWorkflowJobStepResult, runWorkflowJobStep } from '../../lib/workflow-jobs/steps';
-import { enqueueWorkflowAutomationsForEvent, executeWorkflowAutomationAction, settleWorkflowAutomationAction } from './workflow-automation-runtime';
+import { runWithEventBatchReads } from '../../lib/domain-events/context';
+import { enqueueWorkflowAutomationsForEvent, enqueueWorkflowAutomationsForEventWithin, executeWorkflowAutomationAction, settleWorkflowAutomationAction } from './workflow-automation-runtime';
 
 interface Receipt { jobId: number; operationKey: string; effectKey: string; result: Record<string, unknown> }
 interface State { receipts: Receipt[]; jobs: WorkflowJobRow[]; instance: { id: number; formData: Record<string, unknown>; formSnapshot: null }; launches: number[]; notifications: number[] }
 let state: State;
-let rules: Array<{ id: number; name: string; actions: Array<Record<string, unknown>> }>;
+let rules: Array<{ id: number; name: string; trigger: string; actions: Array<Record<string, unknown>> }>;
+let ruleReads: number;
 let sourceForm: Record<string, unknown>;
 const dialect = new PgDialect();
 const event = () => ({ type: 'instance.approved', eventId: 'event-approved-7', tenantId: null, instanceId: 7, definitionId: 3,
@@ -41,7 +43,7 @@ function executor(staged: State) {
       let table: unknown; let params: unknown[] = [];
       const rows = () => table === workflowJobEffects
         ? staged.receipts.filter((r) => r.operationKey === params[0] && (params.length < 2 || r.effectKey === params[1]))
-        : table === workflowAutomations ? rules : table === users ? [{ nickname: '采购经办', username: 'buyer' }] : [staged.instance];
+        : table === workflowAutomations ? readRules() : table === users ? [{ nickname: '采购经办', username: 'buyer' }] : [staged.instance];
       const q = { from: (t: unknown) => { table = t; return q; }, where: (predicate: SQL) => { params = dialect.sqlToQuery(predicate).params; return q; },
         orderBy: () => q, for: () => q, limit: async (n: number) => rows().slice(0, n),
         then: (resolve: (value: unknown[]) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(rows()).then(resolve, reject) };
@@ -56,6 +58,7 @@ function executor(staged: State) {
     } }) }),
   } as unknown as DbTransaction;
 }
+function readRules() { ruleReads++; return rules; }
 function actionJob(job: WorkflowJobRow, attempt = 1) {
   model.context = { job, payload: job.payload, operationKey: job.operationKey, attempt, generation: 0,
     executionId: job.id, leaseToken: 'owned', signal: new AbortController().signal } as WorkflowJobContext;
@@ -71,7 +74,8 @@ beforeEach(() => {
   vi.clearAllMocks(); model.failReceipt = undefined; model.launchAvailable = true;
   sourceForm = { note: '原始值' };
   state = { receipts: [], jobs: [], instance: { id: 7, formData: { note: '原始值' }, formSnapshot: null }, launches: [], notifications: [] };
-  rules = [{ id: 2, name: '采购后续', actions: [] }];
+  ruleReads = 0;
+  rules = [{ id: 2, name: '采购后续', trigger: 'approved', actions: [] }];
   model.context = { job: { id: 99 }, operationKey: 'event-operation' } as WorkflowJobContext;
   model.transaction.mockImplementation(async (fn) => {
     const staged = structuredClone(state); const result = await fn(executor(staged)); state = staged; return result;
@@ -101,6 +105,16 @@ beforeEach(() => {
 });
 
 describe('durable automation actions', () => {
+  it('reads enabled rules once per definition and applies each event trigger separately', async () => {
+    rules[0].actions = [{ type: 'updateField', fields: { note: '已审批' } }];
+    rules.push({ id: 3, name: '新建时触发', trigger: 'created', actions: [{ type: 'updateField', fields: { note: '已创建' } }] });
+    await model.transaction((tx: DbTransaction) => runWithEventBatchReads(async () => {
+      await enqueueWorkflowAutomationsForEventWithin(tx, event());
+      await enqueueWorkflowAutomationsForEventWithin(tx, { ...event(), type: 'instance.created', eventId: 'event-created-7' } as WorkflowEvent);
+    }));
+    expect(ruleReads).toBe(1);
+    expect(state.jobs.map(job => job.payload.ruleName)).toEqual(['采购后续', '新建时触发']);
+  });
   it('freezes the whole chain and prevents a second chain on event replay or changed live rules', async () => {
     await seed([{ type: 'updateField', fields: { note: '已登记' } }, { type: 'startWorkflow', definitionId: 4, titleTemplate: '{{formData.note}}' }]);
     rules[0].name = '后来改名'; rules[0].actions = [{ type: 'webhook', url: 'https://example.test/changed' }];

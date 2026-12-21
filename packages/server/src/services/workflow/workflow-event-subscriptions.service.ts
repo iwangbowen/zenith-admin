@@ -234,22 +234,20 @@ export async function toggleSubscription(id: number, enabled: boolean) {
 }
 
 /**
- * 内部 API：查找匹配的订阅；不受 currentUser() 限制，由事件总线后台调用。
+ * 内部 API：读取流程可用订阅，由事件消费者在本批内按事件类型匹配。
  */
-export async function findMatchingSubscriptions(params: {
+export function findEnabledWorkflowSubscriptions(params: {
   definitionId: number;
-  eventType: WorkflowEventType;
   tenantId: number | null;
-}, executor: DbExecutor = db) {
-  const { definitionId, eventType, tenantId } = params;
+}, executor: DbExecutor) {
+  const { definitionId, tenantId } = params;
   const tenantCond = inheritedTenantCondition(workflowEventSubscriptions.tenantId, tenantId);
   const defCond = or(isNull(workflowEventSubscriptions.definitionId), eq(workflowEventSubscriptions.definitionId, definitionId))!;
-  const rows = await executor.select().from(workflowEventSubscriptions).where(and(
+  return executor.select().from(workflowEventSubscriptions).where(and(
     eq(workflowEventSubscriptions.enabled, true),
     tenantCond,
     defCond,
   ));
-  return rows.filter((r) => (Array.isArray(r.events) ? r.events : []).includes(eventType));
 }
 
 // ─── 投递记录 ──────────────────────────────────────────────────────────────
