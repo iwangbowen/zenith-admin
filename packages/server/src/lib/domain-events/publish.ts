@@ -46,15 +46,35 @@ export async function publishNewStreamEventsInTx(tx: DbTransaction, input: reado
   const stringify = createStableJsonSerializer();
   const rows = input.map((event) => prepared(event, stringify));
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(first)}, 0))`);
-  // VALUES assigns identity keys in input order under the stream lock. Associate RETURNING rows by UUID.
   for (let offset = 0; offset < rows.length; offset += 256) {
-    const batch = rows.slice(offset, offset + 256);
-    const inserted = await tx.insert(eventOutbox).values(batch).returning({ id: eventOutbox.id, eventId: eventOutbox.eventId });
-    const ids = new Map(inserted.map((row) => [row.eventId, row.id]));
-    const work = batch.flatMap((row) => deliveries(row, ids.get(row.eventId)!));
-    for (let index = 0; index < work.length; index += 256) {
-      await tx.insert(eventConsumerDeliveries).values(work.slice(index, index + 256));
-    }
+    const payload = JSON.stringify(rows.slice(offset, offset + 256).map((row, ordinal) => ({
+      ordinal, event_id: row.eventId, domain: row.domain, event_type: row.eventType, tenant_id: row.tenantId,
+      business_key: row.businessKey, ordering_key: row.orderingKey, subject_refs: row.subjectRefs,
+      scope: row.scope, payload: row.payload, payload_hash: row.payloadHash, occurred_at: row.occurredAt,
+      correlation_id: row.correlationId, parent_ref: row.parentRef, trace_parent: row.traceParent, trace_state: row.traceState,
+      consumers: matchingEventConsumers(row).map(consumer => ({
+        key: consumer.key, prereqs: consumer.after ?? [], lane: consumer.lane ?? 'business',
+      })),
+    })));
+    // Assign identity values in stream order and join receipts by the UUID supplied by the producer.
+    await tx.execute(sql`with source as (
+      select * from jsonb_to_recordset(${payload}::jsonb) as r(
+        ordinal integer, event_id uuid, domain text, event_type text, tenant_id integer,
+        business_key text, ordering_key text, subject_refs jsonb, scope jsonb, payload jsonb, payload_hash text,
+        occurred_at timestamptz, correlation_id text, parent_ref text, trace_parent text, trace_state text, consumers jsonb
+      )
+    ), facts as (
+      insert into event_outbox (event_id,domain,event_type,tenant_id,business_key,ordering_key,subject_refs,scope,
+        payload,payload_hash,occurred_at,correlation_id,parent_ref,trace_parent,trace_state)
+      select event_id,domain,event_type,tenant_id,business_key,ordering_key,subject_refs,scope,
+        payload,payload_hash,coalesce(occurred_at,now()),correlation_id,parent_ref,trace_parent,trace_state
+        from source order by ordinal
+      returning id,event_id,ordering_key
+    )
+    insert into event_consumer_deliveries(event_id,consumer_key,ordering_key,"after",lane,run_at)
+    select facts.id,target.key,facts.ordering_key,target.prereqs,target.lane,clock_timestamp()
+      from facts join source on source.event_id=facts.event_id
+      cross join lateral jsonb_to_recordset(source.consumers) as target(key text, prereqs jsonb, lane text)`);
   }
   rememberEventPickup(tx);
 }

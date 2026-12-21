@@ -61,13 +61,31 @@ async function insertDomainEventBatch(tx: DbTransaction, input: readonly RecordD
   if (!input.length) return;
   const rows = input.map(prepareDomainEvent);
   if (rows.some(({ values }) => !values.dedupeKey)) throw new Error('Batch timeline events require dedupe keys');
-  const facts = await tx.insert(domainEvents).values(rows.map(({ values }) => values))
-    .returning({ id: domainEvents.id, dedupeKey: domainEvents.dedupeKey });
-  const ids = new Map(facts.map((fact) => [fact.dedupeKey, fact.id]));
-  await tx.insert(domainEventSubjects).values(rows.flatMap(({ values, subjects }) => subjectValues(ids.get(values.dedupeKey)!, values.tenantId, subjects)));
-  const watches = rows.filter(({ values }) => isWatchableDomainEvent(values.eventType))
-    .map(({ values }) => ({ eventId: ids.get(values.dedupeKey)! }));
-  if (watches.length) await tx.insert(entityWatchEvents).values(watches).onConflictDoNothing();
+  const payload = JSON.stringify(rows.map(({ values, subjects }, ordinal) => ({
+    ordinal, tenant_id: values.tenantId, event_type: values.eventType, payload: values.payload,
+    actor_type: values.actorType, actor_key: values.actorKey, source_type: values.sourceType, source_key: values.sourceKey,
+    correlation_id: values.correlationId, parent_ref: values.parentRef, dedupe_key: values.dedupeKey,
+    subjects, watchable: isWatchableDomainEvent(values.eventType),
+  })));
+  await tx.execute(sql`with source as (
+    select * from jsonb_to_recordset(${payload}::jsonb) as r(
+      ordinal integer, tenant_id integer, event_type text, payload jsonb, actor_type text, actor_key text,
+      source_type text, source_key text, correlation_id text, parent_ref text, dedupe_key text, subjects jsonb, watchable boolean
+    )
+  ), facts as (
+    insert into domain_events (tenant_id,event_type,payload,actor_type,actor_key,source_type,source_key,correlation_id,parent_ref,dedupe_key,occurred_at)
+    select tenant_id,event_type,payload,actor_type,actor_key,source_type,source_key,correlation_id,parent_ref,dedupe_key,clock_timestamp()
+      from source order by ordinal
+    returning id,tenant_id,dedupe_key
+  ), attached as (
+    insert into domain_event_subjects(event_id,tenant_id,entity_type,entity_key,role)
+    select facts.id,facts.tenant_id,subject.type,subject.key,subject.role::entity_subject_role
+      from facts join source on source.dedupe_key=facts.dedupe_key and source.tenant_id is not distinct from facts.tenant_id
+      cross join lateral jsonb_to_recordset(source.subjects) as subject(type text,key text,role text)
+  )
+  insert into entity_watch_events(event_id)
+    select facts.id from facts join source on source.dedupe_key=facts.dedupe_key and source.tenant_id is not distinct from facts.tenant_id
+    where source.watchable`);
 }
 
 /** Domain event and subjects must commit with the caller's business write. */

@@ -84,6 +84,33 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     const replay = await database.db.transaction((tx) => publish(tx, batch[0]));
     expect(replay.id).toBe(stored[0].id);
   });
+  it('records workflow timeline subjects and watch intents in the same transaction', async () => {
+    const { recordNewDomainEvents } = await import('../../services/platform/relations/events.service');
+    const { domainEvents, domainEventSubjects } = await import('../../db/schema/entity-relations');
+    const { entityWatchEvents } = await import('../../db/schema/entity-watches');
+    const input = [1, 2].map((instanceId) => ({
+      eventType: 'workflow.instance.approved' as const, tenantId: null,
+      source: { type: 'workflow.instance', key: String(instanceId) },
+      subjects: [{ type: 'workflow.instance', key: String(instanceId), role: 'primary' as const }],
+      payload: { instanceId, status: 'approved' }, dedupeKey: prefix + ':timeline:' + instanceId,
+    }));
+    const where = inArray(domainEvents.dedupeKey, input.map(fact => fact.dedupeKey));
+    await expect(database.db.transaction(async tx => {
+      await recordNewDomainEvents(tx, input);
+      throw new Error('timeline rollback');
+    })).rejects.toThrow('timeline rollback');
+    expect(await database.db.$count(domainEvents, where)).toBe(0);
+    await database.db.transaction(tx => recordNewDomainEvents(tx, input));
+    const facts = await database.db.select().from(domainEvents).where(where).orderBy(domainEvents.id);
+    const keys = facts.map(fact => fact.id);
+    try {
+      expect(facts.map(fact => fact.dedupeKey)).toEqual(input.map(fact => fact.dedupeKey));
+      expect(await database.db.$count(domainEventSubjects, inArray(domainEventSubjects.eventId, keys))).toBe(2);
+      expect(await database.db.$count(entityWatchEvents, inArray(entityWatchEvents.eventId, keys))).toBe(2);
+    } finally {
+      await database.db.delete(domainEvents).where(where);
+    }
+  });
   it('rolls back an effect on failure and applies it once after retry', async () => {
     const event = await database.db.transaction((tx) => publish(tx, input('retry', { fail: true }))); ids.push(event.id);
     const delivery = (await claim(32)).find((row) => row.eventId === event.id)!;
