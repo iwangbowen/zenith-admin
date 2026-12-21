@@ -5,7 +5,7 @@
 ## 统一边界
 
 - `packages/shared/src/platform/contracts/entity-relations.ts` 是关联查询契约的唯一真相；实体类型、对象引用、关系分组、分页响应和摘要状态都从这里派生。
-- `packages/server/src/services/platform/relations/` 负责锚点解析、关系 Provider、权限、租户 / 数据范围和游标签名；关系 Provider 不得把未经授权的目标数量或摘要泄露给客户端。
+- `packages/server/src/services/platform/relations/` 负责目录、锚点批量解析、公共审计 / 人工关联、运行预算和游标签名。领域实现自己的 Provider、权限和数据范围，`bootstrap/entity-relations.ts` 声明类型和惰性加载入口。关系 Provider 不得把未经授权的目标数量或摘要泄露给客户端。
 - `packages/web/src/components/entity-relations/` 负责通用关联上下文和分组展示；业务详情容器内优先直接嵌入 `EntityContextView`，避免“详情 SideSheet → 关联按钮 → 第二个关联 SideSheet”的层级不一致。
 - 目标对象必须通过自身详情契约再次鉴权。关系摘要只用于提示是否有内容，不替代目标详情权限。
 

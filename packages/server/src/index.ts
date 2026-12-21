@@ -86,6 +86,7 @@ const [{ declareApplicationCatalogs }, { registerEventSubscribers }, apiRuntime,
   import('./bootstrap/subscribers'),
   config.roles.api ? import('./bootstrap/run-api') : null,
   config.roles.worker ? import('./bootstrap/run-worker') : null,
+  import('./bootstrap/entity-relations').then((module) => module.declareEntityRelations()),
 ]);
 // Consumer receipts are materialized at publication time. Register and freeze the complete
 // catalog before either HTTP ingress or a ledger worker can observe business facts.

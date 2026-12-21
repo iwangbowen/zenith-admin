@@ -24,7 +24,6 @@ integration('entity relations on isolated PostgreSQL', () => {
   let tables: typeof import('../../../db/schema');
   let context: typeof import('../../../lib/context');
   let registry: typeof import('./registry');
-  let links: typeof import('./edges.service');
   let timeline: typeof import('./timeline');
   let events: typeof import('./events.service');
   let tenantA: number;
@@ -44,10 +43,12 @@ integration('entity relations on isolated PostgreSQL', () => {
     vi.stubEnv('MULTI_TENANT_MODE', 'true');
     vi.stubEnv('LICENSE_MODE', 'off');
     vi.stubEnv('NODE_ENV', 'development');
-    [storage, tables, context, registry, links, timeline, events] = await Promise.all([
+    [storage, tables, context, registry, timeline, events] = await Promise.all([
       import('../../../db'), import('../../../db/schema'), import('../../../lib/context'), import('./registry'),
-      import('./edges.service'), import('./timeline'), import('./events.service'),
+      import('./timeline'), import('./events.service'),
     ]);
+    const { declareEntityRelations } = await import('../../../bootstrap/entity-relations');
+    await declareEntityRelations();
     const [{ name }] = await storage.pgClient<{ name: string }[]>`select current_database() as name`;
     expect(name).toMatch(/^zenith_entity_relations_qa_\d+$/);
     const [a, b] = await storage.db.insert(tables.tenants).values([
@@ -126,6 +127,15 @@ integration('entity relations on isolated PostgreSQL', () => {
     throw new Error('Timeline pagination did not terminate');
   }
 
+  it('resolves every production relation registration against the same anchor catalog', async () => {
+    const catalog = registry.getEntityRelationRegistry();
+    expect(catalog.anchors.size).toBe(35);
+    for (const type of catalog.anchors.keys()) {
+      await catalog.prepareAnchor(type);
+      expect((await catalog.providersFor(type)).has(type + '.links')).toBe(true);
+    }
+  });
+
   it('executes registry describe and keyset section SQL with exact tenant binding and no duplicate subjects', async () => {
     const ids = [await createTask(tenantA, reader, 'QA one'), await createTask(tenantA, reader, 'QA two'), await createTask(tenantA, reader, 'QA three')];
     await attachTask(ids[0], tenantA, ['primary', 'related']);
@@ -202,29 +212,29 @@ integration('entity relations on isolated PostgreSQL', () => {
   it('creates one symmetric N:M edge, reads both directions, rejects cross-tenant/self links and unlinks in reverse', async () => {
     const task = taskRef(await createTask(tenantA, reader));
     await context.runWithCurrentUser(admin, async () => {
-      await links.changeEntityLink(userRef(), task, false);
-      await links.changeEntityLink(task, userRef(), false);
+      await registry.changeEntityLink(userRef(), task, false);
+      await registry.changeEntityLink(task, userRef(), false);
       expect(await storage.db.$count(tables.entityRelationEdges, eq(tables.entityRelationEdges.tenantId, tenantA))).toBe(1);
-      await expect(links.changeEntityLink(userRef(), userRef(), false)).rejects.toMatchObject({ status: 400 });
-      await expect(links.changeEntityLink(userRef(), { type: 'identity.user', key: String(foreignUser.userId) }, false)).rejects.toMatchObject({ status: 400 });
+      await expect(registry.changeEntityLink(userRef(), userRef(), false)).rejects.toMatchObject({ status: 400 });
+      await expect(registry.changeEntityLink(userRef(), { type: 'identity.user', key: String(foreignUser.userId) }, false)).rejects.toMatchObject({ status: 400 });
     });
     const forward = await registry.listEntityRelation({ ...userRef(), sectionKey: 'identity.user.links', limit: 2 }, { user: admin });
     const reverse = await registry.listEntityRelation({ ...task, sectionKey: 'tasks.async.links', limit: 2 }, { user: admin });
     expect(forward.items.map((item) => item.ref)).toEqual([task]);
     expect(reverse.items.map((item) => item.ref)).toEqual([userRef()]);
-    await context.runWithCurrentUser(admin, () => links.changeEntityLink(task, userRef(), true));
+    await context.runWithCurrentUser(admin, () => registry.changeEntityLink(task, userRef(), true));
     expect(await storage.db.$count(tables.entityRelationEdges, eq(tables.entityRelationEdges.tenantId, tenantA))).toBe(0);
   });
 
   it('keeps distinct manual relation types and removes a directional edge from its reverse endpoint', async () => {
     const task = taskRef(await createTask(tenantA, reader));
     await context.runWithCurrentUser(admin, async () => {
-      await links.changeEntityLink(userRef(), task, false, { relationType: 'related' });
-      await links.changeEntityLink(userRef(), task, false, { relationType: 'reference', note: '作为处理依据' });
+      await registry.changeEntityLink(userRef(), task, false, { relationType: 'related' });
+      await registry.changeEntityLink(userRef(), task, false, { relationType: 'reference', note: '作为处理依据' });
     });
     const reverse = await registry.listEntityRelation({ ...task, sectionKey: 'tasks.async.links', limit: 5 }, { user: admin });
     expect(reverse.items.find((item) => item.manual?.type === 'reference')).toMatchObject({ subtitle: '被引用于', manual: { direction: 'incoming', note: '作为处理依据' } });
-    await context.runWithCurrentUser(admin, () => links.changeEntityLink(task, userRef(), true, { relationType: 'reference', direction: 'incoming' }));
+    await context.runWithCurrentUser(admin, () => registry.changeEntityLink(task, userRef(), true, { relationType: 'reference', direction: 'incoming' }));
     const remaining = await registry.listEntityRelation({ ...userRef(), sectionKey: 'identity.user.links', limit: 5 }, { user: admin });
     expect(remaining.items).toHaveLength(1);
     expect(remaining.items[0].manual?.type).toBe('related');
@@ -235,8 +245,8 @@ integration('entity relations on isolated PostgreSQL', () => {
     const privateTask = taskRef(await createTask(tenantA, admin, 'private task'));
     const foreignTask = taskRef(await createTask(tenantB, foreignUser, 'foreign task'));
     await context.runWithCurrentUser(admin, async () => {
-      await links.changeEntityLink(userRef(), ownTask, false);
-      await links.changeEntityLink(userRef(), privateTask, false);
+      await registry.changeEntityLink(userRef(), ownTask, false);
+      await registry.changeEntityLink(userRef(), privateTask, false);
     });
     await storage.db.insert(tables.entityRelationEdges).values([foreignTask, { type: 'tasks.async', key: '2147483647' }].map((target) => ({
       tenantId: tenantA, sourceType: 'identity.user', sourceKey: String(reader.userId), relationKey: 'platform.related', targetType: target.type, targetKey: target.key,

@@ -1,16 +1,16 @@
 import { desc, eq, isNull, lt, ne } from 'drizzle-orm';
 import * as z from 'zod';
-import { announcements, businessFiles, managedFiles, wikiDocs, wikiSpaces } from '../../../../db/schema';
-import { hasPermission } from '../../../../lib/context';
-import { exactTenantCondition, tenantCondition } from '../../../../lib/tenant';
-import { buildWhere } from '../../../../lib/where-helpers';
-import { visibleBusinessFileCondition, visibleManagedBusinessFileCondition, visibleWikiAttachmentOwner } from '../../../files/business-file-access.service';
-import { relationPage } from '../page';
-import { decodeRelationCursor } from '../cursor';
-import { relationFilterWhere } from '../filters';
-import { relationSummaryQuery } from '../summary-query';
-import type { EntityAnchorResolver, RelationProvider } from '../types';
-import { anchorIdsWhere, defineAnchorResolver, numericAnchorResolver } from '../anchor-batch';
+import { announcements, businessFiles, managedFiles, wikiDocs, wikiSpaces } from '../../db/schema';
+import { hasPermission } from '../../lib/context';
+import { exactTenantCondition, tenantCondition } from '../../lib/tenant';
+import { buildWhere } from '../../lib/where-helpers';
+import { visibleBusinessFileCondition, visibleManagedBusinessFileCondition, visibleWikiAttachmentOwner } from './business-file-access.service';
+import { relationPage } from '../platform/relations/page';
+import { decodeRelationCursor } from '../platform/relations/cursor';
+import { relationFilterWhere } from '../platform/relations/filters';
+import { relationSummaryQuery } from '../platform/relations/summary-query';
+import type { EntityAnchorResolver, RelationProvider } from '../platform/relations/types';
+import { anchorIdsWhere, defineAnchorResolver, numericAnchorResolver } from '../platform/relations/anchor-batch';
 
 export const businessFileAnchors: readonly EntityAnchorResolver[] = [
   defineAnchorResolver('platform.managed-file', (key) => z.uuid().safeParse(key).success ? key : undefined, async (ids, access) => {

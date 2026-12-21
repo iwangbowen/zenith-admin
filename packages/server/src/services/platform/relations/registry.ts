@@ -1,85 +1,49 @@
 import { HTTPException } from 'hono/http-exception';
-import { entityRelationPageSchema, entityRelationsResponseSchema, entityRelationsContract, explainEntityRelation, type CanonicalEntityType, type EntityRelationsResponse, type EntityRelationPage } from '@zenith/shared/platform';
+import { entityRelationPageSchema, entityRelationsResponseSchema, entityRelationsContract, explainEntityRelation, type CanonicalEntityRef, type CanonicalEntityType, type EntityRelationsResponse, type EntityRelationPage } from '@zenith/shared/platform';
 import type { QueryOutputOf } from '@zenith/shared/core';
 import { isLicenseFeatureKey } from '@zenith/shared/licensing';
 import { hasPermission } from '../../../lib/context';
 import { isFeatureEnabled } from '../../../lib/licensing';
-import type { EntityAnchorResolver, RelationAccessContext, RelationProvider, VisibleEntityAnchor } from './types';
-import { paymentAnchorResolvers, paymentRelationProviders } from './providers/payment-order.provider';
-import { identityAnchorResolvers, identityRelationProviders } from './providers/identity.provider';
-import { iotContentAnchorResolvers, iotContentRelationProviders } from './providers/iot-content.provider';
-import { workflowAnchorResolvers, workflowRelationProviders } from '../../workflow/workflow-relations.provider';
-import { driveAnchorResolvers, driveRelationProviders } from '../../drive/drive-relations.provider';
-import { wikiAnchorResolvers, wikiRelationProviders } from '../../wiki/wiki-relations.provider';
-import { taskAnchorResolvers } from '../../tasks/tasks-relations.provider';
-import { subjectAnchorResolvers, subjectProviders } from './providers/subjects.provider';
+import type { EntityRelationModule, RelationAccessContext, RelationActionLoaders, RelationProvider, VisibleEntityAnchor } from './types';
+import { subjectProviders } from './providers/subjects.provider';
+import { reverseSubjectProviders } from './providers/reverse-subjects.provider';
 import { readRelationCursor, signRelationCursor } from './cursor';
 import { isStatementTimeout, withRelationRead } from './runtime';
 import { summarizeRelationProviders } from './summary';
-import { manualLinksProvider } from './edges.service';
-import { paymentFinancialAnchorResolvers, paymentFinancialRelationProviders } from '../../payment/payment-financial-relations.service';
-import { reverseSubjectProviders } from './providers/reverse-subjects.provider';
-import { workflowBusinessAnchorResolvers, createWorkflowBusinessRelationProviders } from '../../workflow/workflow-business-relations.service';
-import { workflowArchiveAnchorResolvers, workflowArchiveRelationProviders } from '../../workflow/workflow-archive-relations.service';
-import { workflowAttachmentAnchorResolvers, workflowAttachmentRelationProviders } from '../../workflow/workflow-attachment-relations.service';
+import { manualLinksProvider, writeEntityLink } from './edges.service';
 import { assertSupportedRelationFilters, normalizeRelationFilters } from './filters';
 import { addRelationActions } from './actions';
 import { anchorRefKey, resolveAnchorBatch } from './anchor-resolution';
+import { createEntityRelationRegistry } from './directory';
 
-import { memberFulfillmentAnchors, memberFulfillmentProviders } from './providers/member-fulfillment.provider';
-import { iotOtaAnchors, iotOtaProviders } from './providers/iot-ota.provider';
-import { businessFileAnchors, businessFileProviders } from './providers/business-file.provider';
+let directory: ReturnType<typeof createEntityRelationRegistry> | undefined;
+let actionLoaders: RelationActionLoaders = {};
 
-/** Each module contributes a manifest; registration validates it once at assembly. */
-export interface EntityRelationManifest {
-  readonly anchors: readonly EntityAnchorResolver[];
-  readonly relations: readonly RelationProvider[];
+export function registerEntityRelationModules(modules: readonly EntityRelationModule[], actions: RelationActionLoaders): void {
+  if (directory) throw new Error('Entity relation registry already assembled');
+  let reverseProviders: readonly RelationProvider[] | undefined;
+  directory = createEntityRelationRegistry(modules, resolveVisibleEntityAnchor, (type, supported) => {
+    if (!supported.includes(type)) return [];
+    reverseProviders ??= reverseSubjectProviders(supported, resolveVisibleEntityAnchor, resolveVisibleEntityAnchors);
+    return [
+      ...subjectProviders(type),
+      ...reverseProviders.filter((provider) => provider.sourceType === type),
+      manualLinksProvider(type, supported, resolveVisibleEntityAnchor),
+    ];
+  });
+  actionLoaders = Object.freeze({ ...actions });
 }
-export function createEntityRelationRegistry(manifests: readonly EntityRelationManifest[]) {
-  const anchors = new Map<CanonicalEntityType, EntityAnchorResolver>();
-  const relations = new Map<string, RelationProvider>();
-  for (const manifest of manifests) {
-    for (const anchor of manifest.anchors) {
-      if (anchors.has(anchor.type)) throw new Error(`Duplicate entity resolver: ${anchor.type}`);
-      anchors.set(anchor.type, anchor);
-    }
-    for (const relation of manifest.relations) {
-      if (relations.has(relation.key)) throw new Error(`Duplicate relation: ${relation.key}`);
-      if (relation.key !== relation.descriptor.key) throw new Error(`Mismatched relation descriptor: ${relation.key}`);
-      relations.set(relation.key, relation);
-    }
-  }
-  for (const relation of relations.values()) {
-    if (!anchors.has(relation.sourceType)) throw new Error(`Missing anchor resolver: ${relation.sourceType}`);
-    for (const type of relation.descriptor.targetTypes) {
-      if (!anchors.has(type)) throw new Error(`Missing target resolver: ${type}`);
-    }
-  }
-  return { anchors, relations };
+
+export function getEntityRelationRegistry() {
+  if (!directory) throw new Error('Entity relation registry has not been assembled');
+  return directory;
 }
-const manifests: EntityRelationManifest[] = [
-  { anchors: memberFulfillmentAnchors, relations: memberFulfillmentProviders },
-  { anchors: iotOtaAnchors, relations: iotOtaProviders },
-  { anchors: businessFileAnchors, relations: businessFileProviders },
-  { anchors: paymentAnchorResolvers, relations: paymentRelationProviders },
-  { anchors: paymentFinancialAnchorResolvers, relations: paymentFinancialRelationProviders },
-  { anchors: identityAnchorResolvers, relations: identityRelationProviders.filter((item) => !item.key.endsWith('.audit')) },
-  { anchors: iotContentAnchorResolvers, relations: iotContentRelationProviders },
-  { anchors: workflowAnchorResolvers, relations: workflowRelationProviders },
-  { anchors: driveAnchorResolvers, relations: driveRelationProviders },
-  { anchors: wikiAnchorResolvers, relations: wikiRelationProviders },
-  { anchors: taskAnchorResolvers, relations: [] },
-  { anchors: subjectAnchorResolvers, relations: [] },
-  { anchors: workflowBusinessAnchorResolvers, relations: createWorkflowBusinessRelationProviders(resolveVisibleEntityAnchor) },
-  { anchors: workflowArchiveAnchorResolvers, relations: workflowArchiveRelationProviders },
-  { anchors: workflowAttachmentAnchorResolvers, relations: workflowAttachmentRelationProviders },
-];
-const supportedTypes = manifests.flatMap((manifest) => manifest.anchors.map((anchor) => anchor.type));
-manifests.push({ anchors: [], relations: supportedTypes.flatMap(subjectProviders) });
-manifests.push({ anchors: [], relations: reverseSubjectProviders(supportedTypes, resolveVisibleEntityAnchor, resolveVisibleEntityAnchors) });
-manifests.push({ anchors: [], relations: supportedTypes.map((type) => manualLinksProvider(type, supportedTypes)) });
-export const entityRelationRegistry = createEntityRelationRegistry(manifests);
-export const relationProviders = [...entityRelationRegistry.relations.values()];
+
+export async function changeEntityLink(source: CanonicalEntityRef, target: CanonicalEntityRef, remove: boolean, options?: Parameters<typeof writeEntityLink>[4]) {
+  const registry = getEntityRelationRegistry();
+  await Promise.all([registry.prepareAnchor(source.type), registry.prepareAnchor(target.type)]);
+  return writeEntityLink(resolveVisibleEntityAnchor, source, target, remove, options);
+}
 
 export async function canUseEntityType(type: CanonicalEntityType): Promise<boolean> {
   const domain = type.split('.')[0];
@@ -92,7 +56,7 @@ export async function resolveVisibleEntityAnchor(type: CanonicalEntityType, key:
   return anchor;
 }
 export function resolveVisibleEntityAnchors(refs: readonly VisibleEntityAnchor['ref'][], access: RelationAccessContext) {
-  return resolveAnchorBatch(entityRelationRegistry.anchors, refs, access, canUseEntityType);
+  return resolveAnchorBatch(getEntityRelationRegistry().anchors, refs, access, canUseEntityType);
 }
 export async function canDiscover(provider: RelationProvider): Promise<boolean> {
   if (provider.permissions !== 'authenticated' && !(await hasPermission(...provider.permissions))) return false;
@@ -109,11 +73,14 @@ export function relationCursorScope(anchor: VisibleEntityAnchor, operation: stri
 }
 
 export async function describeEntityRelations(input: { type: CanonicalEntityType; key: string }, caller: Pick<RelationAccessContext, 'user'>): Promise<EntityRelationsResponse> {
+  const registry = getEntityRelationRegistry();
+  await registry.prepareAnchor(input.type);
+  const available = await registry.providersFor(input.type);
   return withRelationRead('describe', caller, async (access) => {
     const anchor = await resolveVisibleEntityAnchor(input.type, input.key, access);
     const providers = [];
-    for (const provider of relationProviders) {
-      if (provider.sourceType !== input.type || (provider.appliesTo && !provider.appliesTo(anchor)) || !(await canDiscover(provider))) continue;
+    for (const provider of available.values()) {
+      if ((provider.appliesTo && !provider.appliesTo(anchor)) || !(await canDiscover(provider))) continue;
       providers.push(provider);
     }
     const sections = await summarizeRelationProviders(providers, anchor, access);
@@ -124,11 +91,14 @@ export async function describeEntityRelations(input: { type: CanonicalEntityType
   });
 }
 export async function listEntityRelation(input: { type: CanonicalEntityType; key: string; sectionKey: string } & QueryOutputOf<typeof entityRelationsContract.section>, caller: Pick<RelationAccessContext, 'user'>): Promise<EntityRelationPage> {
+  const registry = getEntityRelationRegistry();
+  await registry.prepareAnchor(input.type);
+  const available = await registry.providersFor(input.type);
   let authorized = false;
   try {
     return await withRelationRead('section', caller, async (access) => {
       const anchor = await resolveVisibleEntityAnchor(input.type, input.key, access);
-      const provider = entityRelationRegistry.relations.get(input.sectionKey);
+      const provider = available.get(input.sectionKey);
       if (!provider || provider.sourceType !== anchor.ref.type || (provider.appliesTo && !provider.appliesTo(anchor)) || !(await canDiscover(provider))) throw new HTTPException(404, { message: '关联分组不存在或无权查看' });
       const filters = normalizeRelationFilters(input);
       assertSupportedRelationFilters(filters, provider.descriptor.filters);
@@ -136,7 +106,7 @@ export async function listEntityRelation(input: { type: CanonicalEntityType; key
       const cursor = readRelationCursor(input.cursor, scope);
       authorized = true;
       const result = await provider.list(anchor, { cursor, limit: input.limit, access, filters });
-      const actionableItems = await addRelationActions(result.items, anchor, access);
+      const actionableItems = await addRelationActions(result.items, anchor, access, actionLoaders);
       return entityRelationPageSchema.parse({ ...result, items: actionableItems.map((item) => ({ ...item,
         title: item.title.slice(0, 160), subtitle: item.subtitle?.slice(0, 240), description: item.description?.slice(0, 500),
         origin: { explanation: explainEntityRelation(provider.descriptor), ...item.origin, kind: provider.descriptor.kind },

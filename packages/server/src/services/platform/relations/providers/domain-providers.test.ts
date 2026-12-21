@@ -56,8 +56,11 @@ vi.mock('../../../drive/drive-access.service', async (importOriginal) => {
   }) };
 });
 
-import { identityAnchorResolvers, identityRelationProviders, identityUserPaymentsProvider, memberPaymentsProvider, identityUserAuditProvider } from './identity.provider';
-import { iotContentAnchorResolvers, iotContentRelationProviders, cmsContentRelatedProvider, iotDeviceAlarmsProvider } from './iot-content.provider';
+import { identityUserAnchor } from '../../../identity/user-relation-anchor';
+import { memberAnchor } from '../../../member/member-relation-anchor';
+import { identityUserPaymentsProvider, memberPaymentsProvider } from '../../../payment/account-payment-relations.provider';
+import { iotAnchorResolvers, iotDeviceAlarmsProvider } from '../../../iot/iot-device-relations.provider';
+import { cmsContentAnchor, cmsContentRelatedProvider } from '../../../cms/cms-content-relations.provider';
 import { workflowAnchorResolvers, workflowRelationProviders, workflowInstanceChildrenProvider, workflowInstanceTasksProvider } from '../../../workflow/workflow-relations.provider';
 import { driveAnchorResolvers, driveRelationProviders } from '../../../drive/drive-relations.provider';
 import { wikiAnchorResolvers, wikiRelationProviders } from '../../../wiki/wiki-relations.provider';
@@ -67,9 +70,12 @@ const domainAnchorResolvers = [...workflowAnchorResolvers, ...driveAnchorResolve
 const domainRelationProviders = [...workflowRelationProviders, ...driveRelationProviders, ...wikiRelationProviders];
 import { paymentAnchorResolvers, paymentOrderRefundsProvider, paymentOrderDisputesProvider, paymentOrderRiskReviewsProvider } from '../../../payment/payment-relations.service';
 import { subjectProviders } from './subjects.provider';
-import { memberFulfillmentProviders } from './member-fulfillment.provider';
-import { iotOtaProviders } from './iot-ota.provider';
-import { businessFileAnchors, businessFileProviders } from './business-file.provider';
+import { memberFulfillmentProviders } from '../../../member/member-fulfillment-relations.provider';
+import { iotOtaProviders } from '../../../iot/iot-ota-relations.provider';
+import { businessFileAnchors, businessFileProviders } from '../../../files/business-file-relations.provider';
+
+const identityRelationProviders = [identityUserPaymentsProvider, memberPaymentsProvider];
+const iotContentRelationProviders = [iotDeviceAlarmsProvider, cmsContentRelatedProvider];
 
 type Statement = { sql: string; params: unknown[] };
 type ExecutableQuery = { execute: () => Promise<unknown[]>; toSQL: () => Statement };
@@ -121,7 +127,7 @@ beforeEach(() => {
 });
 
 describe('domain anchor batch query cardinality', () => {
-  const resolvers = [...identityAnchorResolvers, ...iotContentAnchorResolvers, ...domainAnchorResolvers, ...paymentAnchorResolvers];
+  const resolvers = [identityUserAnchor, memberAnchor, ...iotAnchorResolvers, cmsContentAnchor, ...domainAnchorResolvers, ...paymentAnchorResolvers];
   it.each(resolvers)('$type resolves 32 targets in one scoped SQL statement', async (resolver) => {
     state.permissions = new Set(['system:user:list', 'member:member:list', 'iot:device:list', 'iot:alarm:list', 'cms:content:list',
       'workflow:instance:monitor', 'wiki:doc:list', 'drive:node:list', 'system:async-task:list',
@@ -202,7 +208,7 @@ describe('domain relation permission and pagination boundaries', () => {
     expect(tx.select).not.toHaveBeenCalled();
   });
 
-  it.each([...identityAnchorResolvers, ...iotContentAnchorResolvers, ...domainAnchorResolvers].filter((resolver) => resolver.type !== 'tasks.async'))('%s anchors deny missing domain permission before querying', async (resolver) => {
+  it.each([identityUserAnchor, memberAnchor, ...iotAnchorResolvers, cmsContentAnchor, ...domainAnchorResolvers].filter((resolver) => resolver.type !== 'tasks.async'))('%s anchors deny missing domain permission before querying', async (resolver) => {
     const { access, tx } = captureAccess();
     expect(await resolver.resolve({ type: resolver.type, key: '21' }, access)).toBeNull();
     expect(tx.select).not.toHaveBeenCalled();
@@ -247,7 +253,7 @@ describe('domain relation permission and pagination boundaries', () => {
   it('audits use tenant-bound EXISTS so multiple subject roles cannot duplicate a page', async () => {
     state.permissions.add('system:log:operation');
     const { access, statements } = captureAccess();
-    await identityUserAuditProvider.list(anchor('identity.user'), { limit: 5, cursor: '40', access });
+    await subjectProviders('identity.user').find((provider) => provider.key === 'identity.user.audit')!.list(anchor('identity.user'), { limit: 5, cursor: '40', access });
     const query = statements[0];
     expect(query.sql).toContain('exists (select');
     expect(query.sql).not.toContain(' join ');
@@ -260,7 +266,7 @@ describe('domain relation permission and pagination boundaries', () => {
   it('CMS anchors and relations enforce global site/channel grants and never project body', async () => {
     state.permissions.add('cms:content:list');
     const { access, statements } = captureAccess();
-    const resolver = iotContentAnchorResolvers.find((entry) => entry.type === 'cms.content')!;
+    const resolver = cmsContentAnchor;
     await resolver.resolve({ type: 'cms.content', key: '21' }, access);
     await cmsContentRelatedProvider.list(anchor('cms.content', { siteId: 5 }), { limit: 2, cursor: '80', access });
     for (const query of statements) {
@@ -355,7 +361,7 @@ describe('domain relation permission and pagination boundaries', () => {
   it.each(['0', '-1', '21x', '1.2', '001', '2147483648'])('rejects noncanonical integer identity %s without queries', async (key) => {
     state.permissions.add('system:user:list');
     const { access, tx } = captureAccess();
-    expect(await identityAnchorResolvers[0].resolve({ type: 'identity.user', key }, access)).toBeNull();
+    expect(await identityUserAnchor.resolve({ type: 'identity.user', key }, access)).toBeNull();
     expect(tx.select).not.toHaveBeenCalled();
   });
 });

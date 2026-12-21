@@ -8,7 +8,7 @@ import { exactTenantCondition, tenantCondition } from '../../../lib/tenant';
 import { buildWhere } from '../../../lib/where-helpers';
 import { canonicalEntityTypeSchema, MANUAL_RELATION_CATALOG, MANUAL_RELATION_TYPES, type ManualRelationType } from '@zenith/shared/platform';
 import { decodeRelationCursor, encodeRelationCursor } from './cursor';
-import { resolveVisibleEntityAnchor } from './registry';
+import type { ResolveRelationAnchor } from './types';
 import type { RelationProvider, VisibleEntityAnchor } from './types';
 import { matchesRelationKeyword } from './filters';
 import { formatDateTime } from '../../../lib/datetime';
@@ -21,7 +21,7 @@ function edgeEnds(a: CanonicalEntityRef, b: CanonicalEntityRef): [CanonicalEntit
   if (aKey === bKey) throw new HTTPException(400, { message: '不能关联对象自身' });
   return aKey < bKey ? [a, b] : [b, a];
 }
-export async function changeEntityLink(source: CanonicalEntityRef, target: CanonicalEntityRef, remove: boolean, options: LinkOptions = {}): Promise<void> {
+export async function writeEntityLink(resolveAnchor: ResolveRelationAnchor, source: CanonicalEntityRef, target: CanonicalEntityRef, remove: boolean, options: LinkOptions = {}): Promise<void> {
   const user = currentUser();
   const relationType = options.relationType ?? 'related';
   const definition = MANUAL_RELATION_CATALOG[relationType];
@@ -30,9 +30,9 @@ export async function changeEntityLink(source: CanonicalEntityRef, target: Canon
   await runWithCurrentUser(user, () => db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('statement_timeout', '1500', true), set_config('lock_timeout', '750', true)`);
     const access = { user, db: tx };
-    const anchor = await resolveVisibleEntityAnchor(source.type, source.key, access);
+    const anchor = await resolveAnchor(source.type, source.key, access);
     let other: VisibleEntityAnchor | undefined;
-    try { other = await resolveVisibleEntityAnchor(target.type, target.key, access); }
+    try { other = await resolveAnchor(target.type, target.key, access); }
     catch (error) {
       if (!remove || !(error instanceof HTTPException) || error.status !== 404) throw error;
     }
@@ -50,7 +50,7 @@ export async function changeEntityLink(source: CanonicalEntityRef, target: Canon
     setAuditSubjects([{ ...anchor.ref, role: 'primary' }, ...(other ? [{ ...other.ref, role: 'related' as const }] : [])], anchor.tenantId);
   }));
 }
-export function manualLinksProvider(type: CanonicalEntityType, targetTypes: readonly CanonicalEntityType[]): RelationProvider {
+export function manualLinksProvider(type: CanonicalEntityType, targetTypes: readonly CanonicalEntityType[], resolveAnchor: ResolveRelationAnchor): RelationProvider {
   return { sourceType: type, key: `${type}.links`, permissions: 'authenticated',
     descriptor: { key: `${type}.links`, labelKey: 'relation.common.related', targetTypes: [...targetTypes], kind: 'direct', cardinality: 'many', capabilities: { view: true, open: true }, filters: { keyword: true } },
     async list(anchor, { cursor, limit, access, filters }) {
@@ -74,7 +74,7 @@ export function manualLinksProvider(type: CanonicalEntityType, targetTypes: read
           const parsedType = canonicalEntityTypeSchema.safeParse(forward ? row.targetType : row.sourceType);
           if (!parsedType.success) continue;
           try {
-            const target = await resolveVisibleEntityAnchor(parsedType.data, forward ? row.targetKey : row.sourceKey, access);
+            const target = await resolveAnchor(parsedType.data, forward ? row.targetKey : row.sourceKey, access);
             if (target.tenantId !== anchor.tenantId) continue;
             const relationType = MANUAL_RELATION_TYPES.find((type) => MANUAL_RELATION_CATALOG[type].key === row.relationKey);
             if (!relationType) continue;

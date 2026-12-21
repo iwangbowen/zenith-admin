@@ -73,3 +73,23 @@ export interface RelationProvider {
 }
 
 export type RelationItemMapper = (item: EntityRelationItem) => EntityRelationItem;
+
+export type ResolveRelationAnchor = (
+  type: CanonicalEntityType, key: string, access: RelationAccessContext,
+) => Promise<VisibleEntityAnchor>;
+
+export type RelationAction = NonNullable<EntityRelationItem['action']>;
+export type ResolveRelationActions = (
+  ids: number[], anchor: VisibleEntityAnchor, access: RelationAccessContext,
+) => Promise<ReadonlyMap<number, RelationAction>>;
+
+export interface EntityRelationModule {
+  readonly anchorTypes: readonly CanonicalEntityType[];
+  readonly sourceTypes?: readonly CanonicalEntityType[];
+  readonly load: (resolveAnchor: ResolveRelationAnchor) => Promise<{
+    anchors: readonly EntityAnchorResolver[];
+    relations: readonly RelationProvider[];
+  }>;
+}
+
+export type RelationActionLoaders = Partial<Record<CanonicalEntityType, () => Promise<ResolveRelationActions>>>;

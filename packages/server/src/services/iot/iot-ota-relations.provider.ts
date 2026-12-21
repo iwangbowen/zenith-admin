@@ -1,15 +1,15 @@
-import { anchorIdsWhere, numericAnchorResolver } from '../anchor-batch';
+import { anchorIdsWhere, numericAnchorResolver } from '../platform/relations/anchor-batch';
 import { and, desc, eq, exists, lt, sql } from 'drizzle-orm';
 import { IOT_OTA_DEVICE_STATUS_OPTIONS, IOT_OTA_TASK_STATUS_OPTIONS } from '@zenith/shared/iot';
-import { iotDevices, iotFirmwares, iotOtaTaskDevices, iotOtaTasks } from '../../../../db/schema';
-import { hasPermission } from '../../../../lib/context';
-import { exactTenantCondition, tenantCondition } from '../../../../lib/tenant';
-import { buildWhere } from '../../../../lib/where-helpers';
-import { decodeRelationCursor } from '../cursor';
-import { relationPage } from '../page';
-import { relationFilterWhere } from '../filters';
-import { relationSummaryQuery } from '../summary-query';
-import type { EntityAnchorResolver, RelationAccessContext, RelationProvider, VisibleEntityAnchor } from '../types';
+import { iotDevices, iotFirmwares, iotOtaTaskDevices, iotOtaTasks } from '../../db/schema';
+import { hasPermission } from '../../lib/context';
+import { exactTenantCondition, tenantCondition } from '../../lib/tenant';
+import { buildWhere } from '../../lib/where-helpers';
+import { decodeRelationCursor } from '../platform/relations/cursor';
+import { relationPage } from '../platform/relations/page';
+import { relationFilterWhere } from '../platform/relations/filters';
+import { relationSummaryQuery } from '../platform/relations/summary-query';
+import type { EntityAnchorResolver, RelationAccessContext, RelationProvider, VisibleEntityAnchor } from '../platform/relations/types';
 
 const otaTypes = ['iot.ota-task', 'iot.ota-device', 'iot.firmware'] as const;
 

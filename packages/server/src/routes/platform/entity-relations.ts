@@ -4,8 +4,7 @@ import { defineContractRoute } from '../../lib/contract-route';
 import { okBody, validationHook } from '../../lib/openapi-schemas';
 import { currentUser } from '../../lib/context';
 import { lazyService } from '../../lib/lazy-service';
-const { describeEntityRelations, listEntityRelation } = lazyService(() => import('../../services/platform/relations/registry'));
-const { changeEntityLink } = lazyService(() => import('../../services/platform/relations/edges.service'));
+const { describeEntityRelations, listEntityRelation, changeEntityLink } = lazyService(() => import('../../services/platform/relations/registry'));
 
 const router = new OpenAPIHono({ defaultHook: validationHook });
 

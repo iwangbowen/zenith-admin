@@ -30,41 +30,41 @@ vi.mock('../../../lib/context', () => ({
 vi.mock('../../../lib/licensing', () => ({ isFeatureEnabled: async (key: string) => !state.disabledFeatures.has(key) }));
 vi.mock('../../../lib/logger', () => ({ default: { error: state.errorLog } }));
 vi.mock('./metrics', () => ({ recordRelationMetric: state.metrics, recordRelationSummaryState: state.summaryMetrics, recordRelationSummaryMetric: state.summaryTiming }));
-vi.mock('./providers/payment-order.provider', () => {
-  const descriptor = (key: string) => ({ key, labelKey: `relation.${key}`, targetTypes: ['payment.refund'], kind: 'direct', cardinality: 'many', capabilities: { view: true, open: true } });
-  return {
-    paymentAnchorResolvers: ['payment.order', 'payment.refund'].map((type) => ({ type, resolve: (...args: unknown[]) => state.resolve(...args), resolveMany: async (keys: string[], access: unknown) => (await Promise.all(keys.map(key => state.resolve({ type, key }, access)))).filter(Boolean) })),
-    paymentRelationProviders: ['payment.order.refunds', 'payment.order.more-refunds'].map((key) => ({
-      sourceType: 'payment.order', key, permissions: ['payment:refund:list'], descriptor: descriptor(key), list: (...args: unknown[]) => state.list(...args),
-    })),
-  };
-});
-vi.mock('./providers/identity.provider', () => ({
-  identityAnchorResolvers: [{ type: 'identity.user', resolve: (...args: unknown[]) => state.resolve(...args), resolveMany: async (keys: string[], access: unknown) => (await Promise.all(keys.map(key => state.resolve({ type: 'identity.user', key }, access)))).filter(Boolean) }],
-  identityRelationProviders: [],
-}));
-vi.mock('./providers/member-fulfillment.provider', () => ({ memberFulfillmentAnchors: [], memberFulfillmentProviders: [] }));
-vi.mock('./providers/iot-ota.provider', () => ({ iotOtaAnchors: [], iotOtaProviders: [] }));
-vi.mock('./providers/business-file.provider', () => ({ businessFileAnchors: [], businessFileProviders: [] }));
-vi.mock('./providers/iot-content.provider', () => ({ iotContentAnchorResolvers: [], iotContentRelationProviders: [] }));
-vi.mock('../../workflow/workflow-relations.provider', () => ({ workflowAnchorResolvers: [], workflowRelationProviders: [] }));
-vi.mock('../../drive/drive-relations.provider', () => ({ driveAnchorResolvers: [], driveRelationProviders: [] }));
-vi.mock('../../wiki/wiki-relations.provider', () => ({ wikiAnchorResolvers: [], wikiRelationProviders: [] }));
-vi.mock('../../tasks/tasks-relations.provider', () => ({ taskAnchorResolvers: [] }));
-vi.mock('./providers/subjects.provider', () => ({ subjectAnchorResolvers: [], subjectProviders: () => [] }));
-vi.mock('../../payment/payment-financial-relations.service', () => ({ paymentFinancialAnchorResolvers: [], paymentFinancialRelationProviders: [] }));
+vi.mock('./providers/subjects.provider', () => ({ subjectProviders: () => [] }));
 vi.mock('./providers/reverse-subjects.provider', () => ({ reverseSubjectProviders: () => [] }));
-vi.mock('../../workflow/workflow-business-relations.service', () => ({ workflowBusinessAnchorResolvers: [], createWorkflowBusinessRelationProviders: () => [] }));
-vi.mock('../../workflow/workflow-archive-relations.service', () => ({ workflowArchiveAnchorResolvers: [], workflowArchiveRelationProviders: [] }));
-vi.mock('../../workflow/workflow-attachment-relations.service', () => ({ workflowAttachmentAnchorResolvers: [], workflowAttachmentRelationProviders: [] }));
 
-// Import edges first: its registry import and the registry's manual-provider
-// import must assemble through the real circular module graph.
-import { changeEntityLink, manualLinksProvider } from './edges.service';
+import { manualLinksProvider } from './edges.service';
 import { addRelationActions } from './actions';
-import { createEntityRelationRegistry, describeEntityRelations, entityRelationRegistry, listEntityRelation } from './registry';
+import { createEntityRelationRegistry } from './directory';
+import { changeEntityLink, describeEntityRelations, getEntityRelationRegistry, listEntityRelation, registerEntityRelationModules, resolveVisibleEntityAnchor } from './registry';
+import { findRefundRelationActions } from '../../payment/payment-relation-actions';
 import { decodeRelationCursor, encodeRelationCursor, readRelationCursor, signRelationCursor } from './cursor';
 import { assertRelationBudget, isStatementTimeout, withRelationRead } from './runtime';
+
+const paymentResolvers = (['payment.order', 'payment.refund'] as const).map(mockResolver);
+const identityResolver = mockResolver('identity.user');
+const providers: RelationProvider[] = ['payment.order.refunds', 'payment.order.more-refunds'].map((key) => ({
+  sourceType: 'payment.order', key, permissions: ['payment:refund:list'],
+  descriptor: { key, labelKey: 'relation.' + key, targetTypes: ['payment.refund'], kind: 'direct', cardinality: 'many', capabilities: { view: true, open: true } },
+  list: (...args) => state.list(...args),
+}));
+
+function mockResolver(type: EntityAnchorResolver['type']): EntityAnchorResolver {
+  return {
+    type,
+    resolve: (...args) => state.resolve(...args),
+    resolveMany: async (keys, access) => (await Promise.all(keys.map((key) => state.resolve({ type, key }, access)))).filter(Boolean),
+  };
+}
+const paymentModule = {
+  anchorTypes: ['payment.order', 'payment.refund'] as const,
+  load: async () => ({ anchors: paymentResolvers, relations: providers }),
+};
+const testActions = { 'payment.refund': async () => findRefundRelationActions };
+registerEntityRelationModules([paymentModule, {
+  anchorTypes: ['identity.user'], load: async () => ({ anchors: [identityResolver], relations: [] }),
+}], testActions);
+const entityRelationRegistry = getEntityRelationRegistry();
 
 type Statement = { sql: string; params: unknown[] };
 type ExecutableQuery = { execute: () => Promise<unknown[]>; toSQL: () => Statement };
@@ -141,7 +141,7 @@ beforeEach(() => {
 
 describe('real registry assembly and authorization control flow', () => {
   it('omits inapplicable groups and denies direct access before executing a provider', async () => {
-    const provider = entityRelationRegistry.relations.get(query.sectionKey)!;
+    const provider = (await entityRelationRegistry.providersFor(source.type)).get(query.sectionKey)!;
       Object.defineProperty(provider, 'appliesTo', { value: () => false, configurable: true });
       try {
         expect((await describeEntityRelations(source, caller())).sections.some((section) => section.key === query.sectionKey)).toBe(false);
@@ -152,9 +152,9 @@ describe('real registry assembly and authorization control flow', () => {
         expect(state.list).not.toHaveBeenCalled();
       } finally { Reflect.deleteProperty(provider, 'appliesTo'); }
   });
-  it('assembles manual-link providers through the registry/edges circular import', () => {
+  it('assembles manual-link providers through the injected resolver', async () => {
     expect(entityRelationRegistry.anchors.has('payment.order')).toBe(true);
-    expect(entityRelationRegistry.relations.get('payment.order.links')?.descriptor.targetTypes).toEqual(['payment.order', 'payment.refund', 'identity.user']);
+    expect((await entityRelationRegistry.providersFor('payment.order')).get('payment.order.links')?.descriptor.targetTypes).toEqual(['payment.order', 'payment.refund', 'identity.user']);
   });
 
   it('returns 404 for invisible and unsupported anchors before a section can be queried', async () => {
@@ -202,22 +202,36 @@ describe('real registry assembly and authorization control flow', () => {
     expect(state.resolve).not.toHaveBeenCalled();
   });
 
-  it('rejects duplicate resolver, duplicate relation and missing source/target registrations', () => {
-    const resolver = entityRelationRegistry.anchors.get('payment.order')!;
-    const refundResolver = entityRelationRegistry.anchors.get('payment.refund')!;
-    const provider = entityRelationRegistry.relations.get(query.sectionKey)!;
-    expect(() => createEntityRelationRegistry([{ anchors: [resolver, resolver], relations: [] }])).toThrow('Duplicate entity resolver');
-    expect(() => createEntityRelationRegistry([{ anchors: [resolver, refundResolver], relations: [provider, provider] }])).toThrow('Duplicate relation');
-    expect(() => createEntityRelationRegistry([{ anchors: [resolver], relations: [provider] }])).toThrow('Missing target resolver');
-    expect(() => createEntityRelationRegistry([{ anchors: [refundResolver], relations: [provider] }])).toThrow('Missing anchor resolver');
-    expect(() => createEntityRelationRegistry([{ anchors: [resolver, refundResolver], relations: [{ ...provider, key: 'mismatch' }] }])).toThrow('Mismatched relation descriptor');
+  it('rejects duplicate resolver, duplicate relation and missing source/target registrations', async () => {
+    const registry = (modules: Parameters<typeof createEntityRelationRegistry>[0]) =>
+      createEntityRelationRegistry(modules, resolveVisibleEntityAnchor, () => []);
+    const moduleWith = (relations: readonly RelationProvider[]) => ({
+      ...paymentModule, load: async () => ({ anchors: paymentResolvers, relations }),
+    });
+    const [provider] = providers;
+    expect(() => registry([paymentModule, paymentModule])).toThrow('Duplicate entity resolver');
+    await expect(registry([moduleWith([provider, provider])]).providersFor('payment.order')).rejects.toThrow('Duplicate relation');
+    const [order] = paymentResolvers;
+    await expect(registry([{
+      anchorTypes: ['payment.order'], load: async () => ({ anchors: [order], relations: [provider] }),
+    }]).providersFor('payment.order')).rejects.toThrow('Missing target resolver');
+    expect(() => registry([{ anchorTypes: [], sourceTypes: ['payment.order'], load: paymentModule.load }])).toThrow('Missing anchor resolver');
+    await expect(registry([moduleWith([{ ...provider, key: 'mismatch' }])]).providersFor('payment.order')).rejects.toThrow('Mismatched relation descriptor');
   });
 
-  it('allows an anchor with no domain relationship providers', () => {
-    const resolver: EntityAnchorResolver = { type: 'identity.user', resolve: async () => null, resolveMany: async () => [] };
-    const registry = createEntityRelationRegistry([{ anchors: [resolver], relations: [] }]);
-    expect(registry.anchors.get('identity.user')).toBe(resolver);
-    expect(registry.relations.size).toBe(0);
+  it('loads only the selected source module and permits anchors without private providers', async () => {
+    const identityLoad = vi.fn(async () => ({ anchors: [identityResolver], relations: [] }));
+    const paymentLoad = vi.fn(paymentModule.load);
+    const registry = createEntityRelationRegistry([
+      { ...paymentModule, load: paymentLoad },
+      { anchorTypes: ['identity.user'], load: identityLoad },
+    ], resolveVisibleEntityAnchor, () => []);
+    expect(paymentLoad).not.toHaveBeenCalled();
+    expect(identityLoad).not.toHaveBeenCalled();
+    expect((await registry.providersFor('identity.user')).size).toBe(0);
+    await registry.prepareAnchor('identity.user');
+    expect(identityLoad).toHaveBeenCalledTimes(1);
+    expect(paymentLoad).not.toHaveBeenCalled();
   });
 });
 
@@ -333,11 +347,11 @@ describe('manual relation mutation and target authorization', () => {
     const item = { ref: target, relationKey: query.sectionKey, title: 'Refund', capabilities: { view: true, open: true } };
     const anchor = state.anchors.get(refKey(source))!;
     const access = { user: state.user, db: tx };
-    expect((await addRelationActions([item], anchor, access))[0].action).toBeUndefined();
+    expect((await addRelationActions([item], anchor, access, testActions))[0].action).toBeUndefined();
     expect(statements).toHaveLength(0);
     state.permissions.add('payment:refund:approve');
     readResults.push([{ id: 31 }]);
-    const result = await addRelationActions([item], anchor, access);
+    const result = await addRelationActions([item], anchor, access, testActions);
     expect(result[0].action).toEqual({ label: '审核退款', target });
     assertBinding(statements[0], '"payment_refunds"."tenant_id"', 7);
     assertBinding(statements[0], '"payment_refunds"."approval_status"', 'pending');
@@ -416,7 +430,7 @@ describe('manual relation mutation and target authorization', () => {
       { id: 80, sourceType: source.type, sourceKey: source.key, targetType: target.type, targetKey: '33', relationKey: 'platform.related' },
       { id: 70, sourceType: source.type, sourceKey: source.key, targetType: target.type, targetKey: target.key, relationKey: 'platform.related', createdByName: null },
     ], []);
-    const provider = manualLinksProvider('payment.order', ['payment.refund']);
+    const provider = manualLinksProvider('payment.order', ['payment.refund'], resolveVisibleEntityAnchor);
     const result = await provider.list(state.anchors.get(refKey(source))!, { limit: 2, access: { user: state.user, db: tx } });
     expect(result.items.map((item) => item.ref)).toEqual([target]);
     expect(result).toMatchObject({ hasMore: false, nextCursor: null });
@@ -430,7 +444,7 @@ describe('manual relation mutation and target authorization', () => {
     addAnchor({ type: 'payment.refund', key: '35' });
     const edge = (id: number, key: string) => ({ id, sourceType: source.type, sourceKey: source.key, targetType: target.type, targetKey: key, relationKey: 'platform.related', createdByName: null });
     readResults.push(Array.from({ length: 32 }, (_, index) => edge(100 - index, index === 0 ? '31' : index === 31 ? '34' : '999')), [edge(68, '35')]);
-    const provider: RelationProvider = manualLinksProvider('payment.order', ['payment.refund']);
+    const provider: RelationProvider = manualLinksProvider('payment.order', ['payment.refund'], resolveVisibleEntityAnchor);
     const result = await provider.list(state.anchors.get(refKey(source))!, { limit: 2, access: { user: state.user, db: tx, deadlineAt: performance.now() + 2500 } });
     expect(result.items.map((item) => item.ref.key)).toEqual(['31', '34']);
     expect(result).toMatchObject({ hasMore: true, nextCursor: '69' });
