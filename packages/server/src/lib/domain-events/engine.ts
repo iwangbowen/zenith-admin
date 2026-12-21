@@ -188,17 +188,17 @@ export async function claimEventConsumers(available: number, lane: EventLane = '
       logger.warn('[domain-events] lease reconciliation deferred', { lane, code: getPgErrorCode(error) });
     }
   }
-  return db.execute<ClaimedDelivery>(sql`with ready as (
+  return consumerTransaction(true, async tx => tx.execute<ClaimedDelivery>(sql`with ready as (
       select d.id from event_consumer_deliveries d
       where d.lane = ${lane} and d.status in ('pending','retrying') and d.run_at <= statement_timestamp() and d.attempts < d.max_attempts
-      and not exists (select 1 from event_consumer_deliveries older
+      and (select true from event_consumer_deliveries older
         where older.consumer_key = d.consumer_key and older.ordering_key = d.ordering_key and older.event_id < d.event_id
-        and older.status not in ('succeeded','skipped'))
+        and older.status not in ('succeeded','skipped') limit 1) is null
       and not exists (select 1 from jsonb_array_elements_text(d.after) dependency(key)
         where not exists (select 1 from event_consumer_deliveries prerequisite
           where prerequisite.event_id = d.event_id and prerequisite.consumer_key = dependency.key
           and prerequisite.status in ('succeeded','skipped')))
-      order by d.run_at,d.id limit ${Math.min(available, 32)} for update of d skip locked
+      order by d.run_at,d.id limit ${Math.min(available, 32)} for no key update of d skip locked
     ), claimed as (
       update event_consumer_deliveries d set status='running', attempts=d.attempts+1, generation=d.generation+1,
         lease_token=gen_random_uuid(), lease_until=clock_timestamp() +
@@ -212,7 +212,7 @@ export async function claimEventConsumers(available: number, lane: EventLane = '
     )
     select c.id,c.event_id as "eventId",c.consumer_key as "consumerKey",c.attempts,
       c.max_attempts as "maxAttempts",c.generation,c.lease_token as "leaseToken"
-    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`);
+    from claimed c join started s on s.delivery_id=c.id order by c.run_at,c.id`));
 }
 
 /** A failed lease confirmation rolls back the effect as well as the receipt. */
