@@ -134,7 +134,7 @@
     "@types/ssh2-sftp-client": "^9.0.6",
     "@types/ua-parser-js": "^0.7.39",
     "@types/ws": "^8.18.2",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
