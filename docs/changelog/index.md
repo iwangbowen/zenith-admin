@@ -4,6 +4,21 @@
 
 ---
 
+## v4.0.0 - 2026-12-21
+
+### Changed
+
+#### 依赖升级
+
+- 前后端、Electron 与工具链依赖升级至最新版本，包括 Mastra 1.44（`@mastra/*`）、`@tanstack/react-hotkeys` 1.1.0、`@tanstack/react-query` 5.108.9、AWS SDK 3.1194、`ssh2` 2.0.0、`pg-boss` 12.43、`msw` 3.0.13、`playwright` 1.66.1、`lucide-react` 1.94.0、`maplibre-gl` 6.23.0、`electron` 45.8.2 等。
+- 同步 `@mastra/hono` override，并提升根 hoist 的 Hono 版本，修复 Hono 类型解析。
+- 更新 MSW `mockServiceWorker.js` 与 Iconify 文件图标清单生成物。
+
+### 升级说明
+
+- 本版本无新增数据库迁移。
+- 按项目版本惯例，minor 从 `v3.99.0` 进位为 `v4.0.0`。
+
 ## v3.99.0 - 2026-12-21
 
 ### Changed
