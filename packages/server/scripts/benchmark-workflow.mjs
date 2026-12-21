@@ -50,6 +50,11 @@ let token;
 const api = '/api/workflows';
 let hasCheckpointerStats = false;
 
+function healthyForBenchmark(health) {
+  return (health.status === 'ok' || (apiOnly && health.status === 'degraded'))
+    && Object.entries(health.checks).every(([name, status]) => status === 'ok' || (apiOnly && name === 'workers' && status === 'degraded'));
+}
+
 function emit(type, data, brief = data) {
   appendFileSync(raw, JSON.stringify({ type, ...data }) + '\n');
   console.log(type, JSON.stringify(brief));
@@ -551,7 +556,7 @@ async function replayLaunch(definitionId) {
 
 try {
   const { data: health } = await request('GET', '/api/health');
-  assert(health.status === 'ok' && Object.values(health.checks).every((value) => value === 'ok') &&
+  assert(healthyForBenchmark(health) &&
     health.roles.includes('api') && (splitMode || health.roles.includes('worker')), 'API/Worker health precheck failed');
   const [database] = await db`
     select current_database() name, current_setting('server_version') version,
@@ -575,7 +580,7 @@ try {
       apiOnly ? 'API-only diagnosis requires no active workers' : 'Expected two workers');
     for (const target of urls) {
       const { data: probe } = await request('GET', '/api/health', undefined, undefined, target.origin);
-      assert(probe.status === 'ok' && probe.roles.join(',') === 'api', 'Capacity targets must be independent API processes');
+      assert(healthyForBenchmark(probe) && probe.roles.join(',') === 'api', 'Capacity targets must be independent API processes');
     }
     const graphs = { auto: 'auto', delay: 'delay' };
     if (mode === 'rate') delete graphs.delay;
