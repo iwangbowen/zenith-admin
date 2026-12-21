@@ -43,6 +43,13 @@
       "when": 1797880234647,
       "tag": "0005_outbox_consumer_claim_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797882759996,
+      "tag": "0006_workflow_definition_cache_invalidation",
+      "breakpoints": true
     }
   ]
 }
