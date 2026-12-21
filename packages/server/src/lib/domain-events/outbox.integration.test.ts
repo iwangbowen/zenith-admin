@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -184,6 +185,83 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     const event = await database.db.transaction((tx) => publish(tx, input('lost', { expire: true }))); ids.push(event.id);
     const delivery = (await claim(32)).find((row) => row.eventId === event.id)!; await execute(delivery);
     expect((await database.db.execute<{ n: number }>(sql`select count(*)::int n from outbox_test_effects where key = ${event.eventId}`))[0].n).toBe(0);
+  });
+  it('completes the unlocked receipt while its batch neighbor is locked, then recovers without restarting', async () => {
+    const events = await database.db.transaction(async (tx) => {
+      const first = await publish(tx, input('blocked-batch', { batched: true }));
+      const other = await publish(tx, input('unblocked-batch', { batched: true }));
+      return [first, other];
+    });
+    ids.push(...events.map(event => event.id));
+    const claimed = (await claim(32, 'analytics')).filter(row => events.some(event => event.id === row.eventId));
+    expect(claimed).toHaveLength(2);
+    const [blocked, unblocked] = claimed;
+    const held = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const hold = database.db.transaction(async tx => {
+      await tx.select({ id: tables.eventConsumerDeliveries.id }).from(tables.eventConsumerDeliveries)
+        .where(eq(tables.eventConsumerDeliveries.id, blocked.id)).for('update');
+      held.resolve();
+      await released.promise;
+    });
+    await Promise.race([held.promise, hold]);
+    const processing = executeBatch(claimed);
+    try {
+      const state = await Promise.race([processing.then(() => 'completed'), sleep(2000, 'blocked', { ref: false })]);
+      if (state === 'blocked') {
+        const waiting = await database.db.execute(sql`select pid, pg_blocking_pids(pid) blockers, wait_event_type, wait_event
+          from pg_stat_activity where datname=current_database() and wait_event_type='Lock'`);
+        console.info('Outbox row lock reproduction', waiting);
+      }
+      expect(state).toBe('completed');
+      const receipts = await database.db.select().from(tables.eventConsumerDeliveries)
+        .where(inArray(tables.eventConsumerDeliveries.id, [blocked.id, unblocked.id]));
+      expect(receipts.find(row => row.id === unblocked.id)?.status).toBe('succeeded');
+      expect(receipts.find(row => row.id === blocked.id)?.status).toBe('running');
+    } finally {
+      released.resolve();
+      await hold;
+      await processing;
+    }
+    // Use the real reconciliation on the next polling interval, with an expired test lease.
+    await database.db.update(tables.eventConsumerDeliveries).set({ leaseUntil: sql`clock_timestamp() - interval '1 second'` })
+      .where(eq(tables.eventConsumerDeliveries.id, blocked.id));
+    await expect.poll(async () => {
+      const recovered = (await claim(32, 'analytics')).find(row => row.id === blocked.id);
+      if (recovered) await execute(recovered);
+      return recovered?.generation;
+    }, { timeout: 4500, interval: 250 }).toBe(blocked.generation + 1);
+    await execute(blocked);
+    const [effects] = await database.db.execute<{ n: number }>(sql`select count(*)::int n from outbox_test_effects
+      where key in (${events[0].eventId}::uuid, ${events[1].eventId}::uuid)`);
+    expect(effects.n).toBe(2);
+  }, 12_000);
+  it('bounds failure settlement when another transaction holds the attempt row', async () => {
+    const event = await database.db.transaction(tx => publish(tx, input('locked-attempt', { batched: true, fail: true })));
+    ids.push(event.id);
+    const delivery = (await claim(32, 'analytics')).find(row => row.eventId === event.id)!;
+    const held = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const hold = database.db.transaction(async tx => {
+      await tx.select({ id: tables.eventConsumerAttempts.id }).from(tables.eventConsumerAttempts)
+        .where(eq(tables.eventConsumerAttempts.deliveryId, delivery.id)).for('update');
+      held.resolve();
+      await released.promise;
+    });
+    await Promise.race([held.promise, hold]);
+    const processing = execute(delivery);
+    try {
+      await expect(Promise.race([processing.then(() => 'completed'), sleep(3000, 'blocked', { ref: false })])).resolves.toBe('completed');
+      const [receipt] = await database.db.select().from(tables.eventConsumerDeliveries)
+        .where(eq(tables.eventConsumerDeliveries.id, delivery.id));
+      expect(receipt).toMatchObject({ status: 'running', generation: delivery.generation, leaseToken: delivery.leaseToken });
+      const [effect] = await database.db.execute<{ n: number }>(sql`select count(*)::int n from outbox_test_effects where key=${event.eventId}`);
+      expect(effect.n).toBe(0);
+    } finally {
+      released.resolve();
+      await hold;
+      await processing;
+    }
   });
   it('executes job-monitor health queries for domain and payment consumers', async () => {
     const monitor = await import('./monitor');
