@@ -5,106 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796196765732,
+      "when": 1797821431707,
       "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1796196765733,
+      "when": 1797821441281,
       "tag": "0001_extensions",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796851181771,
-      "tag": "0002_cms_menu_perm_sort",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1796984884130,
-      "tag": "0003_superb_hercules",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1796988241333,
-      "tag": "0004_open_platform_menu_seed_drift",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1796994078540,
-      "tag": "0005_gorgeous_thunderball",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1796997200000,
-      "tag": "0006_mp_oauth_menu_perm",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1797021636247,
-      "tag": "0007_dapper_sasquatch",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1797023541617,
-      "tag": "0008_yellow_unus",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1797025592375,
-      "tag": "0009_fixed_virginia_dare",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1797160813096,
-      "tag": "0010_workable_bromley",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1797162269562,
-      "tag": "0011_unique_hannibal_king",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1797585719363,
-      "tag": "0012_cooing_wind_dancer",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1797588661662,
-      "tag": "0013_gorgeous_moira_mactaggert",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1797681001731,
-      "tag": "0014_overconfident_carnage",
       "breakpoints": true
     }
   ]

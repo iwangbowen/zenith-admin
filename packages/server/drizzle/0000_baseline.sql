@@ -1,10 +1,3 @@
--- Drizzle skips this baseline for databases that have completed the v3.56.0 chain.
-DO $$
-BEGIN
-  IF to_regclass('public.users') IS NOT NULL THEN
-    RAISE EXCEPTION '当前数据库尚未达到迁移基线，请先使用 v3.56.0 完成 0018_member_vip_fulfillment。';
-  END IF;
-END $$;--> statement-breakpoint
 CREATE EXTENSION IF NOT EXISTS pg_trgm;--> statement-breakpoint
 CREATE TYPE "public"."push_provider" AS ENUM('jpush');--> statement-breakpoint
 CREATE TYPE "public"."status" AS ENUM('enabled', 'disabled');--> statement-breakpoint
@@ -231,7 +224,7 @@ CREATE TYPE "public"."deploy_strategy" AS ENUM('rolling', 'parallel');--> statem
 CREATE TYPE "public"."mp_account_type" AS ENUM('subscribe', 'service', 'test');--> statement-breakpoint
 CREATE TYPE "public"."mp_auto_reply_match" AS ENUM('exact', 'contain', 'regex');--> statement-breakpoint
 CREATE TYPE "public"."mp_auto_reply_type" AS ENUM('subscribe', 'keyword', 'default');--> statement-breakpoint
-CREATE TYPE "public"."mp_broadcast_status" AS ENUM('draft', 'sent', 'failed');--> statement-breakpoint
+CREATE TYPE "public"."mp_broadcast_status" AS ENUM('draft', 'sending', 'sent', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."mp_broadcast_target" AS ENUM('all', 'tag');--> statement-breakpoint
 CREATE TYPE "public"."mp_broadcast_type" AS ENUM('text', 'image', 'mpnews');--> statement-breakpoint
 CREATE TYPE "public"."mp_draft_status" AS ENUM('draft', 'published');--> statement-breakpoint
@@ -248,7 +241,7 @@ CREATE TYPE "public"."mp_message_status" AS ENUM('received', 'sent', 'failed');-
 CREATE TYPE "public"."mp_message_type" AS ENUM('text', 'image', 'voice', 'video', 'shortvideo', 'location', 'link', 'event');--> statement-breakpoint
 CREATE TYPE "public"."mp_qrcode_type" AS ENUM('temporary', 'permanent');--> statement-breakpoint
 CREATE TYPE "public"."mp_reply_content_type" AS ENUM('text', 'image', 'voice', 'video', 'news');--> statement-breakpoint
-CREATE TYPE "public"."mp_template_send_status" AS ENUM('success', 'failed');--> statement-breakpoint
+CREATE TYPE "public"."mp_template_send_status" AS ENUM('pending', 'success', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."report_dashboard_lifecycle_status" AS ENUM('draft', 'published', 'offline');--> statement-breakpoint
 CREATE TYPE "public"."report_dashboard_version_source" AS ENUM('manual', 'publish', 'restore_backup');--> statement-breakpoint
 CREATE TYPE "public"."report_datasource_type" AS ENUM('api', 'sql', 'mysql', 'postgresql', 'sqlserver', 'static');--> statement-breakpoint
@@ -672,6 +665,19 @@ CREATE TABLE "file_storage_configs" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
+CREATE TABLE "managed_file_access_logs" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "managed_file_access_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"file_id" uuid NOT NULL,
+	"file_tenant_id" integer,
+	"file_visibility" "file_visibility" NOT NULL,
+	"actor_user_id" integer,
+	"actor_tenant_id" integer,
+	"action" varchar(32) NOT NULL,
+	"result" varchar(16) DEFAULT 'success' NOT NULL,
+	"ip" varchar(64),
+	"user_agent" varchar(512),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
 CREATE TABLE "managed_files" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"storage_config_id" integer NOT NULL,
@@ -688,6 +694,8 @@ CREATE TABLE "managed_files" (
 	"access_strategy" "file_access_strategy",
 	"visibility" "file_visibility" DEFAULT 'public' NOT NULL,
 	"origin" "managed_file_origin" DEFAULT 'upload' NOT NULL,
+	"source_module" varchar(64),
+	"source_ref" varchar(128),
 	"content_hash" varchar(64),
 	"ref_count" integer DEFAULT 0 NOT NULL,
 	"gc_state" "file_gc_state" DEFAULT 'live' NOT NULL,
@@ -823,6 +831,7 @@ CREATE TABLE "async_tasks" (
 	"trace_state" varchar(1024),
 	"parent_ref" varchar(32),
 	"node_id" varchar(128),
+	"queue_lane" varchar(16) DEFAULT 'interactive' NOT NULL,
 	"tenant_id" integer,
 	"created_by" integer,
 	"updated_by" integer,
@@ -1021,6 +1030,9 @@ CREATE TABLE "system_scheduler_nodes" (
 	"registered_task_count" integer DEFAULT 0 NOT NULL,
 	"running_job_count" integer DEFAULT 0 NOT NULL,
 	"active" boolean DEFAULT true NOT NULL,
+	"registry_hash" varchar(64),
+	"registry_modules" jsonb,
+	"draining_at" timestamp with time zone,
 	"metadata" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -4971,7 +4983,11 @@ CREATE TABLE "oauth2_clients" (
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "oauth2_clients_client_id_unique" UNIQUE("client_id")
+	CONSTRAINT "oauth2_clients_client_id_unique" UNIQUE("client_id"),
+	CONSTRAINT "oauth2_clients_secret_pair_check" CHECK (("client_secret_hash" IS NULL) = ("client_secret_encrypted" IS NULL)
+    AND ("previous_client_secret_hash" IS NULL) = ("previous_client_secret_encrypted" IS NULL)
+    AND ("previous_client_secret_hash" IS NULL) = ("previous_secret_expires_at" IS NULL)
+    AND (NOT "is_public" OR ("client_secret_hash" IS NULL AND "client_secret_encrypted" IS NULL)))
 );--> statement-breakpoint
 CREATE TABLE "oauth2_token_families" (
 	"id" varchar(64) PRIMARY KEY NOT NULL,
@@ -4991,7 +5007,7 @@ CREATE TABLE "oauth2_tokens" (
 	"client_id" varchar(64) NOT NULL,
 	"user_id" integer,
 	"scopes" text[] DEFAULT '{}' NOT NULL,
-	"expires_at" timestamp with time zone,
+	"expires_at" timestamp with time zone NOT NULL,
 	"revoked" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "oauth2_tokens_token_hash_unique" UNIQUE("token_hash")
@@ -5724,8 +5740,7 @@ CREATE TABLE "mp_accounts" (
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "mp_accounts_app_id_unique" UNIQUE("app_id")
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
 CREATE TABLE "mp_auto_replies" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mp_auto_replies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
@@ -5978,7 +5993,7 @@ CREATE TABLE "mp_template_send_logs" (
 	"openid" varchar(64) NOT NULL,
 	"data" jsonb,
 	"url" varchar(1000),
-	"status" "mp_template_send_status" DEFAULT 'success' NOT NULL,
+	"status" "mp_template_send_status" DEFAULT 'pending' NOT NULL,
 	"error_msg" text,
 	"msg_id" varchar(64),
 	"tenant_id" integer,
@@ -6749,56 +6764,115 @@ CREATE TABLE "report_sla_violations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_ad_events" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ad_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"ad_id" integer NOT NULL,
-	"slot_id" integer NOT NULL,
-	"event_type" "cms_ad_event_type" NOT NULL,
-	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"visitor_hash" varchar(64) NOT NULL,
-	"ip_hash" varchar(64) NOT NULL,
-	"user_agent" varchar(500),
-	"device" "cms_device_type" DEFAULT 'pc' NOT NULL,
-	"referrer" varchar(1000),
-	"path" varchar(500),
-	"member_id" integer,
-	"dedupe_key" varchar(64) NOT NULL
+CREATE TABLE "cms_model_fields" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_model_fields_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"model_id" integer NOT NULL,
+	"name" varchar(50) NOT NULL,
+	"label" varchar(100) NOT NULL,
+	"field_type" "cms_field_type" DEFAULT 'text' NOT NULL,
+	"configuration" jsonb,
+	"required" boolean DEFAULT false NOT NULL,
+	"searchable" boolean DEFAULT false NOT NULL,
+	"show_in_list" boolean DEFAULT false NOT NULL,
+	"show_in_detail" boolean DEFAULT false NOT NULL,
+	"detail_group" varchar(50),
+	"detail_sort" integer DEFAULT 0 NOT NULL,
+	"placeholder" varchar(200),
+	"default_value" text,
+	"option_source" "cms_field_option_source" DEFAULT 'manual' NOT NULL,
+	"dict_code" varchar(64),
+	"options" jsonb,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_ad_slots" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ad_slots_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"code" varchar(50) NOT NULL,
+CREATE TABLE "cms_models" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_models_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"published_version_id" integer,
+	"has_unpublished_changes" boolean DEFAULT false NOT NULL,
+	"owner_site_id" integer,
 	"name" varchar(100) NOT NULL,
+	"code" varchar(50) NOT NULL,
+	"description" text,
+	"is_system" boolean DEFAULT false NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "cms_models_code_unique" UNIQUE("code")
+);--> statement-breakpoint
+CREATE TABLE "cms_open_app_grants" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_open_app_grants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"client_id" varchar(64) NOT NULL,
+	"site_id" integer NOT NULL,
+	"channel_ids" integer[] DEFAULT '{}' NOT NULL,
+	"can_publish" boolean DEFAULT false NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
 	"remark" varchar(200),
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_ad_stats" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ad_stats_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"ad_id" integer NOT NULL,
-	"stat_date" varchar(10) NOT NULL,
-	"views" integer DEFAULT 0 NOT NULL,
-	"clicks" integer DEFAULT 0 NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_ads" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ads_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"slot_id" integer NOT NULL,
-	"name" varchar(100) NOT NULL,
-	"image" varchar(500),
-	"link_url" varchar(500),
-	"start_at" timestamp with time zone,
-	"end_at" timestamp with time zone,
-	"click_count" integer DEFAULT 0 NOT NULL,
-	"view_count" integer DEFAULT 0 NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
+CREATE TABLE "cms_site_inheritances" (
+	"site_id" integer PRIMARY KEY NOT NULL,
+	"seo_title" boolean DEFAULT false NOT NULL,
+	"seo_keywords" boolean DEFAULT false NOT NULL,
+	"seo_description" boolean DEFAULT false NOT NULL,
+	"static_mode" boolean DEFAULT false NOT NULL,
+	"review_mode" boolean DEFAULT false NOT NULL,
+	"webhook" boolean DEFAULT false NOT NULL,
+	"cdn" boolean DEFAULT false NOT NULL,
+	"theme" boolean DEFAULT false NOT NULL,
+	"theme_config" boolean DEFAULT false NOT NULL,
+	"templates" boolean DEFAULT false NOT NULL,
+	"revision" integer DEFAULT 0 NOT NULL,
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_site_users" (
+	"site_id" integer NOT NULL,
+	"user_id" integer NOT NULL,
+	CONSTRAINT "cms_site_users_site_id_user_id_pk" PRIMARY KEY("site_id","user_id")
+);--> statement-breakpoint
+CREATE TABLE "cms_sites" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_sites_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"parent_id" integer,
+	"name" varchar(100) NOT NULL,
+	"code" varchar(50) NOT NULL,
+	"domain" varchar(255),
+	"alias_domains" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"is_default" boolean DEFAULT false NOT NULL,
+	"title" varchar(200),
+	"keywords" varchar(500),
+	"description" varchar(1000),
+	"logo" varchar(500),
+	"favicon" varchar(500),
+	"icp" varchar(100),
+	"copyright" varchar(255),
+	"theme" varchar(50) DEFAULT 'default' NOT NULL,
+	"model_id" integer,
+	"extend" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"theme_revision" integer DEFAULT 0 NOT NULL,
+	"template_refs_revision" integer DEFAULT 0 NOT NULL,
+	"public_revision" integer DEFAULT 0 NOT NULL,
+	"static_mode" "cms_static_mode" DEFAULT 'hybrid' NOT NULL,
+	"robots" text,
+	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"remark" text,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "cms_sites_code_unique" UNIQUE("code")
 );--> statement-breakpoint
 CREATE TABLE "cms_channel_users" (
 	"channel_id" integer NOT NULL,
@@ -6835,54 +6909,24 @@ CREATE TABLE "cms_channels" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_collect_items" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_collect_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"rule_id" integer NOT NULL,
-	"url" varchar(500) NOT NULL,
-	"title" varchar(255),
-	"status" "cms_collect_item_status" NOT NULL,
-	"content_id" integer,
-	"error" varchar(500),
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_collect_rules" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_collect_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"channel_id" integer NOT NULL,
+CREATE TABLE "cms_distribution_rules" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_distribution_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(100) NOT NULL,
-	"list_url" varchar(500) NOT NULL,
-	"page_start" integer DEFAULT 1 NOT NULL,
-	"page_end" integer DEFAULT 1 NOT NULL,
-	"list_selector" varchar(200) NOT NULL,
-	"title_selector" varchar(200) NOT NULL,
-	"body_selector" varchar(200) NOT NULL,
-	"summary_selector" varchar(200),
-	"cover_selector" varchar(200),
-	"remove_selectors" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"auto_publish" boolean DEFAULT false NOT NULL,
-	"localize_images" boolean DEFAULT false NOT NULL,
-	"max_items" integer DEFAULT 50 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"source_site_id" integer NOT NULL,
+	"source_channel_id" integer,
+	"target_site_id" integer NOT NULL,
+	"target_channel_id" integer NOT NULL,
+	"mode" "cms_distribution_mode" DEFAULT 'copy' NOT NULL,
+	"conflict_strategy" "cms_distribution_conflict_strategy" DEFAULT 'skip' NOT NULL,
+	"filters" jsonb DEFAULT '{"statuses":["published"],"contentTypes":[],"keyword":null,"publishedFrom":null,"publishedTo":null}'::jsonb NOT NULL,
+	"schedule_cron" varchar(100),
+	"next_run_at" timestamp with time zone,
 	"last_run_at" timestamp with time zone,
-	"remark" varchar(200),
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"revision" integer DEFAULT 1 NOT NULL,
+	"remark" varchar(500),
 	"created_by" integer,
 	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_comments" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_comments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"content_id" integer NOT NULL,
-	"parent_id" integer DEFAULT 0 NOT NULL,
-	"member_id" integer,
-	"nickname" varchar(50) NOT NULL,
-	"content" text NOT NULL,
-	"like_count" integer DEFAULT 0 NOT NULL,
-	"status" "cms_comment_status" DEFAULT 'pending' NOT NULL,
-	"risk_flag" varchar(32),
-	"ip" varchar(64),
-	"user_agent" varchar(255),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
@@ -6890,18 +6934,6 @@ CREATE TABLE "cms_content_channels" (
 	"content_id" integer NOT NULL,
 	"channel_id" integer NOT NULL,
 	CONSTRAINT "cms_content_channels_content_id_channel_id_pk" PRIMARY KEY("content_id","channel_id")
-);--> statement-breakpoint
-CREATE TABLE "cms_content_favorites" (
-	"member_id" integer NOT NULL,
-	"content_id" integer NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "cms_content_favorites_member_id_content_id_pk" PRIMARY KEY("member_id","content_id")
-);--> statement-breakpoint
-CREATE TABLE "cms_content_likes" (
-	"member_id" integer NOT NULL,
-	"content_id" integer NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "cms_content_likes_member_id_content_id_pk" PRIMARY KEY("member_id","content_id")
 );--> statement-breakpoint
 CREATE TABLE "cms_content_op_logs" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_content_op_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
@@ -6917,11 +6949,6 @@ CREATE TABLE "cms_content_relations" (
 	"related_id" integer NOT NULL,
 	"sort" integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "cms_content_relations_content_id_related_id_pk" PRIMARY KEY("content_id","related_id")
-);--> statement-breakpoint
-CREATE TABLE "cms_content_tags" (
-	"content_id" integer NOT NULL,
-	"tag_id" integer NOT NULL,
-	CONSTRAINT "cms_content_tags_content_id_tag_id_pk" PRIMARY KEY("content_id","tag_id")
 );--> statement-breakpoint
 CREATE TABLE "cms_content_tombstones" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_content_tombstones_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
@@ -7013,26 +7040,33 @@ CREATE TABLE "cms_contents" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_distribution_rules" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_distribution_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"name" varchar(100) NOT NULL,
-	"source_site_id" integer NOT NULL,
-	"source_channel_id" integer,
-	"target_site_id" integer NOT NULL,
-	"target_channel_id" integer NOT NULL,
-	"mode" "cms_distribution_mode" DEFAULT 'copy' NOT NULL,
-	"conflict_strategy" "cms_distribution_conflict_strategy" DEFAULT 'skip' NOT NULL,
-	"filters" jsonb DEFAULT '{"statuses":["published"],"contentTypes":[],"keyword":null,"publishedFrom":null,"publishedTo":null}'::jsonb NOT NULL,
-	"schedule_cron" varchar(100),
-	"next_run_at" timestamp with time zone,
-	"last_run_at" timestamp with time zone,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"revision" integer DEFAULT 1 NOT NULL,
-	"remark" varchar(500),
-	"created_by" integer,
-	"updated_by" integer,
+CREATE TABLE "cms_comments" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_comments_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"content_id" integer NOT NULL,
+	"parent_id" integer DEFAULT 0 NOT NULL,
+	"member_id" integer,
+	"nickname" varchar(50) NOT NULL,
+	"content" text NOT NULL,
+	"like_count" integer DEFAULT 0 NOT NULL,
+	"status" "cms_comment_status" DEFAULT 'pending' NOT NULL,
+	"risk_flag" varchar(32),
+	"ip" varchar(64),
+	"user_agent" varchar(255),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_content_favorites" (
+	"member_id" integer NOT NULL,
+	"content_id" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "cms_content_favorites_member_id_content_id_pk" PRIMARY KEY("member_id","content_id")
+);--> statement-breakpoint
+CREATE TABLE "cms_content_likes" (
+	"member_id" integer NOT NULL,
+	"content_id" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "cms_content_likes_member_id_content_id_pk" PRIMARY KEY("member_id","content_id")
 );--> statement-breakpoint
 CREATE TABLE "cms_error_prone_words" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_error_prone_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
@@ -7045,82 +7079,6 @@ CREATE TABLE "cms_error_prone_words" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "cms_error_prone_words_word_unique" UNIQUE("word")
-);--> statement-breakpoint
-CREATE TABLE "cms_form_submissions" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_form_submissions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"form_id" integer NOT NULL,
-	"data" jsonb NOT NULL,
-	"ip" varchar(64),
-	"user_agent" varchar(255),
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_forms" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_forms_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"code" varchar(50) NOT NULL,
-	"name" varchar(100) NOT NULL,
-	"fields" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"success_message" varchar(255),
-	"notify_email" varchar(255),
-	"captcha_provider" "cms_form_captcha_provider" DEFAULT 'inherit' NOT NULL,
-	"turnstile_site_key" varchar(200),
-	"turnstile_secret" varchar(500),
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_friend_link_groups" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_friend_link_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"name" varchar(100) NOT NULL,
-	"code" varchar(50) NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"remark" text,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_friend_links" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_friend_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"group_id" integer,
-	"name" varchar(100) NOT NULL,
-	"url" varchar(500) NOT NULL,
-	"logo" varchar(500),
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"remark" text,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_hotword_groups" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_hotword_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"name" varchar(100) NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_hotwords" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_hotwords_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"group_id" integer,
-	"keyword" varchar(100) NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
 CREATE TABLE "cms_interaction_answers" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_interaction_answers_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
@@ -7178,18 +7136,6 @@ CREATE TABLE "cms_interactions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_link_words" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_link_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"keyword" varchar(50) NOT NULL,
-	"url" varchar(500) NOT NULL,
-	"max_replaces" integer DEFAULT 1 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
 CREATE TABLE "cms_member_subscriptions" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_member_subscriptions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"member_id" integer NOT NULL,
@@ -7213,54 +7159,281 @@ CREATE TABLE "cms_member_view_history" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_model_fields" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_model_fields_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"model_id" integer NOT NULL,
+CREATE TABLE "cms_visit_logs" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_visit_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"path" varchar(500) NOT NULL,
+	"page_kind" varchar(20) DEFAULT 'other' NOT NULL,
+	"content_id" integer,
+	"visitor_hash" varchar(32) NOT NULL,
+	"ip" varchar(64),
+	"device_type" "cms_device_type" DEFAULT 'pc' NOT NULL,
+	"referrer_host" varchar(255),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_content_tags" (
+	"content_id" integer NOT NULL,
+	"tag_id" integer NOT NULL,
+	CONSTRAINT "cms_content_tags_content_id_tag_id_pk" PRIMARY KEY("content_id","tag_id")
+);--> statement-breakpoint
+CREATE TABLE "cms_friend_link_groups" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_friend_link_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"code" varchar(50) NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"remark" text,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_friend_links" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_friend_links_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"group_id" integer,
+	"name" varchar(100) NOT NULL,
+	"url" varchar(500) NOT NULL,
+	"logo" varchar(500),
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"remark" text,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_link_words" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_link_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"keyword" varchar(50) NOT NULL,
+	"url" varchar(500) NOT NULL,
+	"max_replaces" integer DEFAULT 1 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_redirects" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_redirects_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"from_path" varchar(500) NOT NULL,
+	"to_url" varchar(500) NOT NULL,
+	"redirect_type" integer DEFAULT 301 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"remark" varchar(200),
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_tags" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
 	"name" varchar(50) NOT NULL,
-	"label" varchar(100) NOT NULL,
-	"field_type" "cms_field_type" DEFAULT 'text' NOT NULL,
-	"configuration" jsonb,
+	"slug" varchar(100) NOT NULL,
+	"group_name" varchar(50),
+	"vocabulary_id" integer,
+	"parent_id" integer,
+	"aliases" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"locale_labels" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"content_count" integer DEFAULT 0 NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_vocabularies" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_vocabularies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"code" varchar(80) NOT NULL,
+	"description" text,
+	"model_ids" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"required" boolean DEFAULT false NOT NULL,
-	"searchable" boolean DEFAULT false NOT NULL,
-	"show_in_list" boolean DEFAULT false NOT NULL,
-	"show_in_detail" boolean DEFAULT false NOT NULL,
-	"detail_group" varchar(50),
-	"detail_sort" integer DEFAULT 0 NOT NULL,
-	"placeholder" varchar(200),
-	"default_value" text,
-	"option_source" "cms_field_option_source" DEFAULT 'manual' NOT NULL,
-	"dict_code" varchar(64),
-	"options" jsonb,
+	"max_selections" integer DEFAULT 10 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
 	"sort" integer DEFAULT 0 NOT NULL,
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_models" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_models_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"published_version_id" integer,
-	"has_unpublished_changes" boolean DEFAULT false NOT NULL,
-	"owner_site_id" integer,
-	"name" varchar(100) NOT NULL,
+CREATE TABLE "cms_ad_events" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ad_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"ad_id" integer NOT NULL,
+	"slot_id" integer NOT NULL,
+	"event_type" "cms_ad_event_type" NOT NULL,
+	"occurred_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"visitor_hash" varchar(64) NOT NULL,
+	"ip_hash" varchar(64) NOT NULL,
+	"user_agent" varchar(500),
+	"device" "cms_device_type" DEFAULT 'pc' NOT NULL,
+	"referrer" varchar(1000),
+	"path" varchar(500),
+	"member_id" integer,
+	"dedupe_key" varchar(64) NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_ad_slots" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ad_slots_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
 	"code" varchar(50) NOT NULL,
-	"description" text,
-	"is_system" boolean DEFAULT false NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"remark" varchar(200),
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_ad_stats" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ad_stats_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"ad_id" integer NOT NULL,
+	"stat_date" varchar(10) NOT NULL,
+	"views" integer DEFAULT 0 NOT NULL,
+	"clicks" integer DEFAULT 0 NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_ads" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_ads_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"slot_id" integer NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"image" varchar(500),
+	"link_url" varchar(500),
+	"start_at" timestamp with time zone,
+	"end_at" timestamp with time zone,
+	"click_count" integer DEFAULT 0 NOT NULL,
+	"view_count" integer DEFAULT 0 NOT NULL,
 	"sort" integer DEFAULT 0 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_form_submissions" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_form_submissions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"form_id" integer NOT NULL,
+	"data" jsonb NOT NULL,
+	"ip" varchar(64),
+	"user_agent" varchar(255),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_forms" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_forms_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"code" varchar(50) NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"fields" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"success_message" varchar(255),
+	"notify_email" varchar(255),
+	"captcha_provider" "cms_form_captcha_provider" DEFAULT 'inherit' NOT NULL,
+	"turnstile_site_key" varchar(200),
+	"turnstile_secret" varchar(500),
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_sensitive_words" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_sensitive_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"word" varchar(50) NOT NULL,
+	"replace_with" varchar(50),
+	"status" "status" DEFAULT 'enabled' NOT NULL,
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "cms_models_code_unique" UNIQUE("code")
+	CONSTRAINT "cms_sensitive_words_word_unique" UNIQUE("word")
 );--> statement-breakpoint
-CREATE TABLE "cms_open_app_grants" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_open_app_grants_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"client_id" varchar(64) NOT NULL,
+CREATE TABLE "cms_hotword_groups" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_hotword_groups_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"site_id" integer NOT NULL,
-	"channel_ids" integer[] DEFAULT '{}' NOT NULL,
-	"can_publish" boolean DEFAULT false NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
 	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_hotwords" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_hotwords_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"group_id" integer,
+	"keyword" varchar(100) NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_push_logs" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_push_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"engine" varchar(20) NOT NULL,
+	"urls" jsonb NOT NULL,
+	"success" boolean NOT NULL,
+	"status_code" integer,
+	"response" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_search_logs" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_search_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"keyword" varchar(64) NOT NULL,
+	"result_count" integer DEFAULT 0 NOT NULL,
+	"ip" varchar(64),
+	"device_type" "cms_device_type" DEFAULT 'pc' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_search_words" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_search_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"word" varchar(50) NOT NULL,
+	"synonyms" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"type" "cms_search_word_type" DEFAULT 'extension' NOT NULL,
+	"group_name" varchar(100) DEFAULT '默认分组' NOT NULL,
+	"weight" integer DEFAULT 1000 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"remark" varchar(200),
+	"created_by" integer,
+	"updated_by" integer,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_collect_items" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_collect_items_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"rule_id" integer NOT NULL,
+	"url" varchar(500) NOT NULL,
+	"title" varchar(255),
+	"status" "cms_collect_item_status" NOT NULL,
+	"content_id" integer,
+	"error" varchar(500),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_collect_rules" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_collect_rules_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"channel_id" integer NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"list_url" varchar(500) NOT NULL,
+	"page_start" integer DEFAULT 1 NOT NULL,
+	"page_end" integer DEFAULT 1 NOT NULL,
+	"list_selector" varchar(200) NOT NULL,
+	"title_selector" varchar(200) NOT NULL,
+	"body_selector" varchar(200) NOT NULL,
+	"summary_selector" varchar(200),
+	"cover_selector" varchar(200),
+	"remove_selectors" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"auto_publish" boolean DEFAULT false NOT NULL,
+	"localize_images" boolean DEFAULT false NOT NULL,
+	"max_items" integer DEFAULT 50 NOT NULL,
+	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"last_run_at" timestamp with time zone,
 	"remark" varchar(200),
 	"created_by" integer,
 	"updated_by" integer,
@@ -7338,23 +7511,41 @@ CREATE TABLE "cms_publish_artifacts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_push_logs" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_push_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+CREATE TABLE "cms_widget_refs" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_widget_refs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"site_id" integer NOT NULL,
-	"engine" varchar(20) NOT NULL,
-	"urls" jsonb NOT NULL,
-	"success" boolean NOT NULL,
-	"status_code" integer,
-	"response" text,
+	"widget_id" integer NOT NULL,
+	"owner_type" "cms_widget_ref_owner_type" NOT NULL,
+	"owner_id" integer NOT NULL,
+	"field" varchar(100) NOT NULL,
+	"renderer_key" varchar(50) NOT NULL,
+	"style_props" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
+CREATE TABLE "cms_widget_source_refs" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_widget_source_refs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"site_id" integer NOT NULL,
+	"widget_id" integer NOT NULL,
+	"item_id" varchar(100) NOT NULL,
+	"source_type" "cms_widget_source_type" NOT NULL,
+	"source_id" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE TABLE "cms_redirects" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_redirects_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+CREATE TABLE "cms_widgets" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_widgets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"site_id" integer NOT NULL,
-	"from_path" varchar(500) NOT NULL,
-	"to_url" varchar(500) NOT NULL,
-	"redirect_type" integer DEFAULT 301 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
+	"name" varchar(100) NOT NULL,
+	"code" varchar(100) NOT NULL,
+	"type" "cms_widget_type" DEFAULT 'manual-list' NOT NULL,
+	"schema_version" integer DEFAULT 1 NOT NULL,
+	"draft_data" jsonb DEFAULT '{"items":[]}'::jsonb NOT NULL,
+	"published_data" jsonb,
+	"published_name" varchar(100),
+	"draft_revision" integer DEFAULT 1 NOT NULL,
+	"published_revision" integer DEFAULT 0 NOT NULL,
+	"status" "cms_widget_status" DEFAULT 'draft' NOT NULL,
+	"default_renderer_key" varchar(50) DEFAULT 'list-sidebar' NOT NULL,
 	"remark" varchar(200),
 	"created_by" integer,
 	"updated_by" integer,
@@ -7395,182 +7586,6 @@ CREATE TABLE "cms_resources" (
 	"width" integer,
 	"height" integer,
 	"mime_type" varchar(128),
-	"remark" varchar(200),
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_search_logs" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_search_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"keyword" varchar(64) NOT NULL,
-	"result_count" integer DEFAULT 0 NOT NULL,
-	"ip" varchar(64),
-	"device_type" "cms_device_type" DEFAULT 'pc' NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_search_words" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_search_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"word" varchar(50) NOT NULL,
-	"synonyms" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"type" "cms_search_word_type" DEFAULT 'extension' NOT NULL,
-	"group_name" varchar(100) DEFAULT '默认分组' NOT NULL,
-	"weight" integer DEFAULT 1000 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"remark" varchar(200),
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_sensitive_words" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_sensitive_words_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"word" varchar(50) NOT NULL,
-	"replace_with" varchar(50),
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "cms_sensitive_words_word_unique" UNIQUE("word")
-);--> statement-breakpoint
-CREATE TABLE "cms_site_inheritances" (
-	"site_id" integer PRIMARY KEY NOT NULL,
-	"seo_title" boolean DEFAULT false NOT NULL,
-	"seo_keywords" boolean DEFAULT false NOT NULL,
-	"seo_description" boolean DEFAULT false NOT NULL,
-	"static_mode" boolean DEFAULT false NOT NULL,
-	"review_mode" boolean DEFAULT false NOT NULL,
-	"webhook" boolean DEFAULT false NOT NULL,
-	"cdn" boolean DEFAULT false NOT NULL,
-	"theme" boolean DEFAULT false NOT NULL,
-	"theme_config" boolean DEFAULT false NOT NULL,
-	"templates" boolean DEFAULT false NOT NULL,
-	"revision" integer DEFAULT 0 NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_site_users" (
-	"site_id" integer NOT NULL,
-	"user_id" integer NOT NULL,
-	CONSTRAINT "cms_site_users_site_id_user_id_pk" PRIMARY KEY("site_id","user_id")
-);--> statement-breakpoint
-CREATE TABLE "cms_sites" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_sites_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"parent_id" integer,
-	"name" varchar(100) NOT NULL,
-	"code" varchar(50) NOT NULL,
-	"domain" varchar(255),
-	"alias_domains" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"is_default" boolean DEFAULT false NOT NULL,
-	"title" varchar(200),
-	"keywords" varchar(500),
-	"description" varchar(1000),
-	"logo" varchar(500),
-	"favicon" varchar(500),
-	"icp" varchar(100),
-	"copyright" varchar(255),
-	"theme" varchar(50) DEFAULT 'default' NOT NULL,
-	"model_id" integer,
-	"extend" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"theme_revision" integer DEFAULT 0 NOT NULL,
-	"template_refs_revision" integer DEFAULT 0 NOT NULL,
-	"public_revision" integer DEFAULT 0 NOT NULL,
-	"static_mode" "cms_static_mode" DEFAULT 'hybrid' NOT NULL,
-	"robots" text,
-	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"remark" text,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "cms_sites_code_unique" UNIQUE("code")
-);--> statement-breakpoint
-CREATE TABLE "cms_tags" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"name" varchar(50) NOT NULL,
-	"slug" varchar(100) NOT NULL,
-	"group_name" varchar(50),
-	"vocabulary_id" integer,
-	"parent_id" integer,
-	"aliases" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"locale_labels" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"content_count" integer DEFAULT 0 NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_visit_logs" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_visit_logs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"path" varchar(500) NOT NULL,
-	"page_kind" varchar(20) DEFAULT 'other' NOT NULL,
-	"content_id" integer,
-	"visitor_hash" varchar(32) NOT NULL,
-	"ip" varchar(64),
-	"device_type" "cms_device_type" DEFAULT 'pc' NOT NULL,
-	"referrer_host" varchar(255),
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_vocabularies" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_vocabularies_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"name" varchar(100) NOT NULL,
-	"code" varchar(80) NOT NULL,
-	"description" text,
-	"model_ids" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"required" boolean DEFAULT false NOT NULL,
-	"max_selections" integer DEFAULT 10 NOT NULL,
-	"status" "status" DEFAULT 'enabled' NOT NULL,
-	"sort" integer DEFAULT 0 NOT NULL,
-	"created_by" integer,
-	"updated_by" integer,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_widget_refs" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_widget_refs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"widget_id" integer NOT NULL,
-	"owner_type" "cms_widget_ref_owner_type" NOT NULL,
-	"owner_id" integer NOT NULL,
-	"field" varchar(100) NOT NULL,
-	"renderer_key" varchar(50) NOT NULL,
-	"style_props" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_widget_source_refs" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_widget_source_refs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"widget_id" integer NOT NULL,
-	"item_id" varchar(100) NOT NULL,
-	"source_type" "cms_widget_source_type" NOT NULL,
-	"source_id" integer NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);--> statement-breakpoint
-CREATE TABLE "cms_widgets" (
-	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "cms_widgets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"site_id" integer NOT NULL,
-	"name" varchar(100) NOT NULL,
-	"code" varchar(100) NOT NULL,
-	"type" "cms_widget_type" DEFAULT 'manual-list' NOT NULL,
-	"schema_version" integer DEFAULT 1 NOT NULL,
-	"draft_data" jsonb DEFAULT '{"items":[]}'::jsonb NOT NULL,
-	"published_data" jsonb,
-	"published_name" varchar(100),
-	"draft_revision" integer DEFAULT 1 NOT NULL,
-	"published_revision" integer DEFAULT 0 NOT NULL,
-	"status" "cms_widget_status" DEFAULT 'draft' NOT NULL,
-	"default_renderer_key" varchar(50) DEFAULT 'list-sidebar' NOT NULL,
 	"remark" varchar(200),
 	"created_by" integer,
 	"updated_by" integer,
@@ -7942,6 +7957,8 @@ CREATE TABLE "cms_deployments" (
 	"site_id" integer NOT NULL,
 	"release_id" integer NOT NULL,
 	"status" "cms_deployment_status" DEFAULT 'building' NOT NULL,
+	"content_only" boolean DEFAULT false NOT NULL,
+	"config_generation_id" integer,
 	"visibility_epoch" integer DEFAULT 0 NOT NULL,
 	"snapshot" jsonb,
 	"manifest_hash" varchar(64),
@@ -8068,6 +8085,7 @@ CREATE TABLE "wiki_docs" (
 	"is_archived" boolean DEFAULT false NOT NULL,
 	"published_at" timestamp with time zone,
 	"deleted_at" timestamp with time zone,
+	"ai_kb_id" integer,
 	"tenant_id" integer,
 	"created_by" integer,
 	"updated_by" integer,
@@ -8118,11 +8136,12 @@ CREATE TABLE "wiki_tags" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_tags_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"name" varchar(50) NOT NULL,
 	"color" varchar(20),
+	"tenant_id" integer,
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "wiki_tags_name_unique" UNIQUE("name")
+	CONSTRAINT "wiki_tags_tenant_name_unique" UNIQUE("tenant_id","name")
 );--> statement-breakpoint
 CREATE TABLE "wiki_templates" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "wiki_templates_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
@@ -8131,6 +8150,7 @@ CREATE TABLE "wiki_templates" (
 	"content" text DEFAULT '' NOT NULL,
 	"status" "status" DEFAULT 'enabled' NOT NULL,
 	"sort" integer DEFAULT 0 NOT NULL,
+	"tenant_id" integer,
 	"created_by" integer,
 	"updated_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -8175,6 +8195,7 @@ CREATE TABLE "short_links" (
 	"utm_content" varchar(128),
 	"biz_type" varchar(32) DEFAULT 'custom' NOT NULL,
 	"biz_ref" varchar(64),
+	"creator_client_id" varchar(64),
 	"remark" varchar(256),
 	"total_pv" integer DEFAULT 0 NOT NULL,
 	"last_visit_at" timestamp with time zone,
@@ -8956,8 +8977,9 @@ CREATE TABLE "cms_deployment_retention_policies" (
 	"site_id" integer PRIMARY KEY NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
 	"retain_count" integer DEFAULT 10 NOT NULL,
-	"retain_days" integer DEFAULT 30 NOT NULL,
-	"failed_retain_days" integer DEFAULT 7 NOT NULL,
+	"retain_days" integer DEFAULT 3 NOT NULL,
+	"failed_retain_days" integer DEFAULT 1 NOT NULL,
+	"max_generations" integer DEFAULT 20 NOT NULL,
 	"automatic" boolean DEFAULT true NOT NULL,
 	"created_by" integer,
 	"updated_by" integer,
@@ -9166,6 +9188,16 @@ CREATE TABLE "event_outbox" (
 	CONSTRAINT "event_outbox_event_id_unique" UNIQUE("event_id"),
 	CONSTRAINT "event_outbox_version_check" CHECK ("event_outbox"."schema_version" = 1)
 );--> statement-breakpoint
+CREATE TABLE "ws_delivery_outbox" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "ws_delivery_outbox_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"user_id" integer NOT NULL,
+	"kind" varchar(16) DEFAULT 'business' NOT NULL,
+	"event" varchar(64) NOT NULL,
+	"payload" jsonb NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);--> statement-breakpoint
 CREATE UNIQUE INDEX "menus_name_unique" ON "menus" USING btree ("name") WHERE "menus"."name" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "menus_internal_path_unique" ON "menus" USING btree ("path") WHERE "menus"."type" = 'menu' and "menus"."is_external" = false and "menus"."path" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "async_tasks_idem_tenant_uq" ON "async_tasks" USING btree ("tenant_id",coalesce("created_by", 0),"task_type","idempotency_key") WHERE "async_tasks"."idempotency_key" is not null and "async_tasks"."tenant_id" is not null;--> statement-breakpoint
@@ -9237,6 +9269,7 @@ CREATE UNIQUE INDEX "payment_recon_runs_active_statement_unique" ON "payment_rec
 CREATE UNIQUE INDEX "ai_http_tools_name_uq" ON "ai_http_tools" USING btree ("name");--> statement-breakpoint
 CREATE UNIQUE INDEX "ai_shared_conversations_token_uq" ON "ai_shared_conversations" USING btree ("token");--> statement-breakpoint
 CREATE UNIQUE INDEX "ai_user_settings_user_id_uq" ON "ai_user_settings" USING btree ("user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "rate_plans_single_default_unique" ON "rate_plans" USING btree ("is_default") WHERE is_default = true;--> statement-breakpoint
 CREATE UNIQUE INDEX "member_coupons_source_uq" ON "member_coupons" USING btree ("member_id","source_type","source_id") WHERE "member_coupons"."source_type" is not null and "member_coupons"."source_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "member_coupons_reserved_order_uq" ON "member_coupons" USING btree ("reserved_order_no") WHERE "member_coupons"."reserved_order_no" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "member_notifications_member_type_biz_uq" ON "member_notifications" USING btree ("member_id","type","biz_id") WHERE "member_notifications"."biz_id" is not null and "member_notifications"."type" = 'cms_content_published';--> statement-breakpoint
@@ -9251,6 +9284,9 @@ CREATE UNIQUE INDEX "members_invite_code_unique" ON "members" USING btree ("invi
 CREATE UNIQUE INDEX "client_devices_push_reg_unique" ON "client_devices" USING btree ("push_provider","push_registration_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "deploy_releases_current_unique" ON "deploy_releases" USING btree ("target_id","host_id") WHERE "deploy_releases"."is_current" = true;--> statement-breakpoint
 CREATE UNIQUE INDEX "deploy_runs_target_active_unique" ON "deploy_runs" USING btree ("target_id") WHERE "deploy_runs"."status" in ('pending', 'running');--> statement-breakpoint
+CREATE UNIQUE INDEX "mp_accounts_tenant_appid_uq" ON "mp_accounts" USING btree (coalesce("tenant_id", 0),"app_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "mp_accounts_tenant_default_uq" ON "mp_accounts" USING btree (coalesce("tenant_id", 0)) WHERE "mp_accounts"."is_default";--> statement-breakpoint
+CREATE UNIQUE INDEX "mp_auto_replies_singleton_uq" ON "mp_auto_replies" USING btree ("account_id","reply_type") WHERE "mp_auto_replies"."reply_type" in ('subscribe', 'default');--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_fans_account_openid_uq" ON "mp_fans" USING btree ("account_id","openid");--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_kf_accounts_account_kf_uq" ON "mp_kf_accounts" USING btree ("account_id","kf_account");--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_kf_routing_configs_account_uq" ON "mp_kf_routing_configs" USING btree ("account_id");--> statement-breakpoint
@@ -9258,6 +9294,7 @@ CREATE UNIQUE INDEX "mp_kf_sessions_open_uq" ON "mp_kf_sessions" USING btree ("a
 CREATE UNIQUE INDEX "mp_materials_account_media_uq" ON "mp_materials" USING btree ("account_id","wechat_media_id") WHERE "mp_materials"."wechat_media_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_message_templates_account_tpl_uq" ON "mp_message_templates" USING btree ("account_id","template_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_messages_account_msgid_uq" ON "mp_messages" USING btree ("account_id","msg_id") WHERE "mp_messages"."msg_id" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "mp_qrcodes_account_scene_uq" ON "mp_qrcodes" USING btree ("account_id","scene_str");--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_tags_account_name_uq" ON "mp_tags" USING btree ("account_id","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "mp_unmatched_keywords_account_kw_uq" ON "mp_unmatched_keywords" USING btree ("account_id","keyword");--> statement-breakpoint
 CREATE UNIQUE INDEX "report_dashboard_versions_dash_ver_uq" ON "report_dashboard_versions" USING btree ("dashboard_id","version");--> statement-breakpoint
@@ -9297,49 +9334,49 @@ CREATE UNIQUE INDEX "report_resource_acls_tenant_subject_uq" ON "report_resource
 CREATE UNIQUE INDEX "report_resource_acls_global_subject_uq" ON "report_resource_acls" USING btree ("resource_type","resource_id","subject_type","subject_id","inherit_from_folder") WHERE "report_resource_acls"."tenant_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "report_sla_rules_tenant_dataset_name_uq" ON "report_sla_rules" USING btree ("tenant_id","dataset_id","name") WHERE "report_sla_rules"."tenant_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "report_sla_rules_global_dataset_name_uq" ON "report_sla_rules" USING btree ("dataset_id","name") WHERE "report_sla_rules"."tenant_id" is null;--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_ad_events_dedupe_uq" ON "cms_ad_events" USING btree ("dedupe_key");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_ad_slots_site_code_uq" ON "cms_ad_slots" USING btree ("site_id","code");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_ad_stats_ad_date_uq" ON "cms_ad_stats" USING btree ("ad_id","stat_date");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_model_fields_model_name_uq" ON "cms_model_fields" USING btree ("model_id","name");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_open_app_grants_client_site_uq" ON "cms_open_app_grants" USING btree ("client_id","site_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_sites_domain_uq" ON "cms_sites" USING btree ("domain") WHERE "cms_sites"."domain" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_sites_default_uq" ON "cms_sites" USING btree ("is_default") WHERE "cms_sites"."is_default" = true;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_channels_site_path_uq" ON "cms_channels" USING btree ("site_id","path");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_channels_site_code_uq" ON "cms_channels" USING btree ("site_id","code");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_collect_items_rule_url_uq" ON "cms_collect_items" USING btree ("rule_id","url");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_content_tombstones_content_uq" ON "cms_content_tombstones" USING btree ("content_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_content_versions_content_ver_uq" ON "cms_content_versions" USING btree ("content_id","version");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_contents_distribution_materialization_uq" ON "cms_contents" USING btree ("distribution_rule_id","distribution_source_id") WHERE "cms_contents"."distribution_rule_id" is not null and "cms_contents"."distribution_source_id" is not null and "cms_contents"."deleted_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_contents_site_slug_uq" ON "cms_contents" USING btree ("site_id","slug") WHERE "cms_contents"."slug" is not null and "cms_contents"."deleted_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_contents_site_static_path_uq" ON "cms_contents" USING btree ("site_id","static_path") WHERE "cms_contents"."static_path" is not null and "cms_contents"."deleted_at" is null;--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_forms_site_code_uq" ON "cms_forms" USING btree ("site_id","code");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_friend_link_groups_site_code_uq" ON "cms_friend_link_groups" USING btree ("site_id","code");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_hotword_groups_site_name_uq" ON "cms_hotword_groups" USING btree ("site_id","name");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_hotwords_site_keyword_uq" ON "cms_hotwords" USING btree ("site_id","keyword");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_interaction_answers_response_question_uq" ON "cms_interaction_answers" USING btree ("response_id","question_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_interaction_responses_repeat_uq" ON "cms_interaction_responses" USING btree ("interaction_id","repeat_key") WHERE "cms_interaction_responses"."repeat_key" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_interaction_responses_request_uq" ON "cms_interaction_responses" USING btree ("interaction_id","request_key") WHERE "cms_interaction_responses"."request_key" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_interactions_site_code_uq" ON "cms_interactions" USING btree ("site_id","code");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_link_words_site_keyword_uq" ON "cms_link_words" USING btree ("site_id","keyword");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_member_subscriptions_subject_uq" ON "cms_member_subscriptions" USING btree ("member_id","site_id","subject_type","subject_key");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_member_view_history_uq" ON "cms_member_view_history" USING btree ("member_id","content_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_model_fields_model_name_uq" ON "cms_model_fields" USING btree ("model_id","name");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_open_app_grants_client_site_uq" ON "cms_open_app_grants" USING btree ("client_id","site_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_friend_link_groups_site_code_uq" ON "cms_friend_link_groups" USING btree ("site_id","code");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_link_words_site_keyword_uq" ON "cms_link_words" USING btree ("site_id","keyword");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_redirects_site_from_uq" ON "cms_redirects" USING btree ("site_id","from_path");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_tags_site_name_uq" ON "cms_tags" USING btree ("site_id","name");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_tags_site_slug_uq" ON "cms_tags" USING btree ("site_id","slug");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_vocabularies_site_code_uq" ON "cms_vocabularies" USING btree ("site_id","code");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_ad_events_dedupe_uq" ON "cms_ad_events" USING btree ("dedupe_key");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_ad_slots_site_code_uq" ON "cms_ad_slots" USING btree ("site_id","code");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_ad_stats_ad_date_uq" ON "cms_ad_stats" USING btree ("ad_id","stat_date");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_forms_site_code_uq" ON "cms_forms" USING btree ("site_id","code");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_hotword_groups_site_name_uq" ON "cms_hotword_groups" USING btree ("site_id","name");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_hotwords_site_keyword_uq" ON "cms_hotwords" USING btree ("site_id","keyword");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_search_words_site_type_word_uq" ON "cms_search_words" USING btree ("site_id","type","word");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_collect_items_rule_url_uq" ON "cms_collect_items" USING btree ("rule_id","url");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_page_block_acls_grant_uq" ON "cms_page_block_acls" USING btree ("page_id","block_id","subject_type","subject_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_page_preset_versions_preset_version_uq" ON "cms_page_preset_versions" USING btree ("preset_id","version");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_pages_site_slug_uq" ON "cms_pages" USING btree ("site_id","slug");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_pages_site_path_uq" ON "cms_pages" USING btree ("site_id","path") WHERE "cms_pages"."path" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_publish_artifacts_task_path_uq" ON "cms_publish_artifacts" USING btree ("task_id","path");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_redirects_site_from_uq" ON "cms_redirects" USING btree ("site_id","from_path");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_widget_refs_owner_field_uq" ON "cms_widget_refs" USING btree ("owner_type","owner_id","field");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_widget_source_refs_widget_item_uq" ON "cms_widget_source_refs" USING btree ("widget_id","item_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "cms_widgets_site_code_uq" ON "cms_widgets" USING btree ("site_id","code");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_resource_folders_site_parent_name_uq" ON "cms_resource_folders" USING btree ("site_id","parent_id","name") WHERE "cms_resource_folders"."parent_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_resource_folders_site_root_name_uq" ON "cms_resource_folders" USING btree ("site_id","name") WHERE "cms_resource_folders"."parent_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_resource_refs_uq" ON "cms_resource_refs" USING btree ("resource_id","owner_type","owner_id","field");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_resources_site_url_uq" ON "cms_resources" USING btree ("site_id","url");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_search_words_site_type_word_uq" ON "cms_search_words" USING btree ("site_id","type","word");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_sites_domain_uq" ON "cms_sites" USING btree ("domain") WHERE "cms_sites"."domain" is not null;--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_sites_default_uq" ON "cms_sites" USING btree ("is_default") WHERE "cms_sites"."is_default" = true;--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_tags_site_name_uq" ON "cms_tags" USING btree ("site_id","name");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_tags_site_slug_uq" ON "cms_tags" USING btree ("site_id","slug");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_vocabularies_site_code_uq" ON "cms_vocabularies" USING btree ("site_id","code");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_widget_refs_owner_field_uq" ON "cms_widget_refs" USING btree ("owner_type","owner_id","field");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_widget_source_refs_widget_item_uq" ON "cms_widget_source_refs" USING btree ("widget_id","item_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "cms_widgets_site_code_uq" ON "cms_widgets" USING btree ("site_id","code");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_asset_rights_resource_uq" ON "cms_asset_rights" USING btree ("resource_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_asset_versions_resource_version_uq" ON "cms_asset_versions" USING btree ("resource_id","version");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_model_unique_value_uq" ON "cms_model_unique_values" USING btree ("site_id","model_id","field","value_hash");--> statement-breakpoint
@@ -9355,6 +9392,7 @@ CREATE UNIQUE INDEX "cms_editorial_tasks_source_uq" ON "cms_editorial_tasks" USI
 CREATE UNIQUE INDEX "cms_feedback_cases_submission_uq" ON "cms_feedback_cases" USING btree ("submission_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_feedback_history_version_uq" ON "cms_feedback_history" USING btree ("feedback_id","version");--> statement-breakpoint
 CREATE UNIQUE INDEX "cms_form_handling_policies_form_uq" ON "cms_form_handling_policies" USING btree ("form_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "wiki_tags_platform_name_unique" ON "wiki_tags" USING btree ("name") WHERE "wiki_tags"."tenant_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_short_link_daily_stats_link_date" ON "short_link_daily_stats" USING btree ("link_id","stat_date");--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_iot_alarms_active" ON "iot_alarms" USING btree ("rule_id","device_id") WHERE status <> 'resolved';--> statement-breakpoint
 CREATE UNIQUE INDEX "uq_iot_firmwares_product_version" ON "iot_firmwares" USING btree ("product_id","version");--> statement-breakpoint
@@ -10150,10 +10188,13 @@ ALTER TABLE "oauth2_clients" ADD CONSTRAINT "oauth2_clients_owner_id_users_id_fk
 ALTER TABLE "oauth2_clients" ADD CONSTRAINT "oauth2_clients_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth2_clients" ADD CONSTRAINT "oauth2_clients_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth2_clients" ADD CONSTRAINT "oauth2_clients_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "oauth2_token_families" ADD CONSTRAINT "oauth2_token_families_client_id_oauth2_clients_client_id_fk" FOREIGN KEY ("client_id") REFERENCES "public"."oauth2_clients"("client_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth2_token_families" ADD CONSTRAINT "oauth2_token_families_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth2_tokens" ADD CONSTRAINT "oauth2_tokens_family_id_oauth2_token_families_id_fk" FOREIGN KEY ("family_id") REFERENCES "public"."oauth2_token_families"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "oauth2_tokens" ADD CONSTRAINT "oauth2_tokens_client_id_oauth2_clients_client_id_fk" FOREIGN KEY ("client_id") REFERENCES "public"."oauth2_clients"("client_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth2_tokens" ADD CONSTRAINT "oauth2_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "oauth2_user_grants" ADD CONSTRAINT "oauth2_user_grants_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "oauth2_user_grants" ADD CONSTRAINT "oauth2_user_grants_client_id_oauth2_clients_client_id_fk" FOREIGN KEY ("client_id") REFERENCES "public"."oauth2_clients"("client_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "rate_plans" ADD CONSTRAINT "rate_plans_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "rate_plans" ADD CONSTRAINT "rate_plans_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ssh_profiles" ADD CONSTRAINT "ssh_profiles_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -10495,42 +10536,42 @@ ALTER TABLE "report_sla_violations" ADD CONSTRAINT "report_sla_violations_rule_i
 ALTER TABLE "report_sla_violations" ADD CONSTRAINT "report_sla_violations_dataset_id_report_datasets_id_fk" FOREIGN KEY ("dataset_id") REFERENCES "public"."report_datasets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "report_sla_violations" ADD CONSTRAINT "report_sla_violations_acknowledged_by_users_id_fk" FOREIGN KEY ("acknowledged_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "report_sla_violations" ADD CONSTRAINT "report_sla_violations_resolved_by_users_id_fk" FOREIGN KEY ("resolved_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ad_events" ADD CONSTRAINT "cms_ad_events_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ad_events" ADD CONSTRAINT "cms_ad_events_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ad_slots" ADD CONSTRAINT "cms_ad_slots_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ad_slots" ADD CONSTRAINT "cms_ad_slots_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ad_slots" ADD CONSTRAINT "cms_ad_slots_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ad_stats" ADD CONSTRAINT "cms_ad_stats_ad_id_cms_ads_id_fk" FOREIGN KEY ("ad_id") REFERENCES "public"."cms_ads"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ads" ADD CONSTRAINT "cms_ads_slot_id_cms_ad_slots_id_fk" FOREIGN KEY ("slot_id") REFERENCES "public"."cms_ad_slots"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ads" ADD CONSTRAINT "cms_ads_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_ads" ADD CONSTRAINT "cms_ads_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_model_fields" ADD CONSTRAINT "cms_model_fields_model_id_cms_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."cms_models"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_model_fields" ADD CONSTRAINT "cms_model_fields_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_model_fields" ADD CONSTRAINT "cms_model_fields_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_models" ADD CONSTRAINT "cms_models_owner_site_id_cms_sites_id_fk" FOREIGN KEY ("owner_site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_models" ADD CONSTRAINT "cms_models_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_models" ADD CONSTRAINT "cms_models_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_open_app_grants" ADD CONSTRAINT "cms_open_app_grants_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_open_app_grants" ADD CONSTRAINT "cms_open_app_grants_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_open_app_grants" ADD CONSTRAINT "cms_open_app_grants_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_site_inheritances" ADD CONSTRAINT "cms_site_inheritances_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_site_inheritances" ADD CONSTRAINT "cms_site_inheritances_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_site_inheritances" ADD CONSTRAINT "cms_site_inheritances_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_site_users" ADD CONSTRAINT "cms_site_users_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_site_users" ADD CONSTRAINT "cms_site_users_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_parent_id_cms_sites_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cms_sites"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_model_id_cms_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."cms_models"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_channel_users" ADD CONSTRAINT "cms_channel_users_channel_id_cms_channels_id_fk" FOREIGN KEY ("channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_channel_users" ADD CONSTRAINT "cms_channel_users_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_channels" ADD CONSTRAINT "cms_channels_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_channels" ADD CONSTRAINT "cms_channels_model_id_cms_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."cms_models"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_channels" ADD CONSTRAINT "cms_channels_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_channels" ADD CONSTRAINT "cms_channels_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_collect_items" ADD CONSTRAINT "cms_collect_items_rule_id_cms_collect_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."cms_collect_rules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_collect_items" ADD CONSTRAINT "cms_collect_items_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_channel_id_cms_channels_id_fk" FOREIGN KEY ("channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_comments" ADD CONSTRAINT "cms_comments_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_comments" ADD CONSTRAINT "cms_comments_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_comments" ADD CONSTRAINT "cms_comments_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_source_site_id_cms_sites_id_fk" FOREIGN KEY ("source_site_id") REFERENCES "public"."cms_sites"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_source_channel_id_cms_channels_id_fk" FOREIGN KEY ("source_channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_target_site_id_cms_sites_id_fk" FOREIGN KEY ("target_site_id") REFERENCES "public"."cms_sites"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_target_channel_id_cms_channels_id_fk" FOREIGN KEY ("target_channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_channels" ADD CONSTRAINT "cms_content_channels_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_channels" ADD CONSTRAINT "cms_content_channels_channel_id_cms_channels_id_fk" FOREIGN KEY ("channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_content_favorites" ADD CONSTRAINT "cms_content_favorites_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_content_favorites" ADD CONSTRAINT "cms_content_favorites_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_content_likes" ADD CONSTRAINT "cms_content_likes_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_content_likes" ADD CONSTRAINT "cms_content_likes_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_op_logs" ADD CONSTRAINT "cms_content_op_logs_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_op_logs" ADD CONSTRAINT "cms_content_op_logs_operator_id_users_id_fk" FOREIGN KEY ("operator_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_relations" ADD CONSTRAINT "cms_content_relations_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_relations" ADD CONSTRAINT "cms_content_relations_related_id_cms_contents_id_fk" FOREIGN KEY ("related_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_content_tags" ADD CONSTRAINT "cms_content_tags_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_content_tags" ADD CONSTRAINT "cms_content_tags_tag_id_cms_tags_id_fk" FOREIGN KEY ("tag_id") REFERENCES "public"."cms_tags"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_tombstones" ADD CONSTRAINT "cms_content_tombstones_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_versions" ADD CONSTRAINT "cms_content_versions_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_content_versions" ADD CONSTRAINT "cms_content_versions_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -10548,32 +10589,15 @@ ALTER TABLE "cms_contents" ADD CONSTRAINT "cms_contents_dept_id_departments_id_f
 ALTER TABLE "cms_contents" ADD CONSTRAINT "cms_contents_locked_by_users_id_fk" FOREIGN KEY ("locked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_contents" ADD CONSTRAINT "cms_contents_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_contents" ADD CONSTRAINT "cms_contents_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_source_site_id_cms_sites_id_fk" FOREIGN KEY ("source_site_id") REFERENCES "public"."cms_sites"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_source_channel_id_cms_channels_id_fk" FOREIGN KEY ("source_channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_target_site_id_cms_sites_id_fk" FOREIGN KEY ("target_site_id") REFERENCES "public"."cms_sites"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_target_channel_id_cms_channels_id_fk" FOREIGN KEY ("target_channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_distribution_rules" ADD CONSTRAINT "cms_distribution_rules_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_comments" ADD CONSTRAINT "cms_comments_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_comments" ADD CONSTRAINT "cms_comments_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_comments" ADD CONSTRAINT "cms_comments_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_content_favorites" ADD CONSTRAINT "cms_content_favorites_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_content_favorites" ADD CONSTRAINT "cms_content_favorites_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_content_likes" ADD CONSTRAINT "cms_content_likes_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_content_likes" ADD CONSTRAINT "cms_content_likes_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_error_prone_words" ADD CONSTRAINT "cms_error_prone_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_error_prone_words" ADD CONSTRAINT "cms_error_prone_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_form_submissions" ADD CONSTRAINT "cms_form_submissions_form_id_cms_forms_id_fk" FOREIGN KEY ("form_id") REFERENCES "public"."cms_forms"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_forms" ADD CONSTRAINT "cms_forms_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_forms" ADD CONSTRAINT "cms_forms_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_forms" ADD CONSTRAINT "cms_forms_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_link_groups" ADD CONSTRAINT "cms_friend_link_groups_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_link_groups" ADD CONSTRAINT "cms_friend_link_groups_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_link_groups" ADD CONSTRAINT "cms_friend_link_groups_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_group_id_cms_friend_link_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."cms_friend_link_groups"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotword_groups" ADD CONSTRAINT "cms_hotword_groups_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotword_groups" ADD CONSTRAINT "cms_hotword_groups_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotword_groups" ADD CONSTRAINT "cms_hotword_groups_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_group_id_cms_hotword_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."cms_hotword_groups"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_interaction_answers" ADD CONSTRAINT "cms_interaction_answers_response_id_cms_interaction_responses_id_fk" FOREIGN KEY ("response_id") REFERENCES "public"."cms_interaction_responses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_interaction_answers" ADD CONSTRAINT "cms_interaction_answers_question_id_cms_interaction_questions_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."cms_interaction_questions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_interaction_questions" ADD CONSTRAINT "cms_interaction_questions_interaction_id_cms_interactions_id_fk" FOREIGN KEY ("interaction_id") REFERENCES "public"."cms_interactions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -10582,23 +10606,68 @@ ALTER TABLE "cms_interaction_responses" ADD CONSTRAINT "cms_interaction_response
 ALTER TABLE "cms_interactions" ADD CONSTRAINT "cms_interactions_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_interactions" ADD CONSTRAINT "cms_interactions_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_interactions" ADD CONSTRAINT "cms_interactions_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_link_words" ADD CONSTRAINT "cms_link_words_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_link_words" ADD CONSTRAINT "cms_link_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_link_words" ADD CONSTRAINT "cms_link_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_member_subscriptions" ADD CONSTRAINT "cms_member_subscriptions_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_member_subscriptions" ADD CONSTRAINT "cms_member_subscriptions_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_member_view_history" ADD CONSTRAINT "cms_member_view_history_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_member_view_history" ADD CONSTRAINT "cms_member_view_history_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_member_view_history" ADD CONSTRAINT "cms_member_view_history_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_model_fields" ADD CONSTRAINT "cms_model_fields_model_id_cms_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."cms_models"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_model_fields" ADD CONSTRAINT "cms_model_fields_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_model_fields" ADD CONSTRAINT "cms_model_fields_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_models" ADD CONSTRAINT "cms_models_owner_site_id_cms_sites_id_fk" FOREIGN KEY ("owner_site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_models" ADD CONSTRAINT "cms_models_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_models" ADD CONSTRAINT "cms_models_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_open_app_grants" ADD CONSTRAINT "cms_open_app_grants_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_open_app_grants" ADD CONSTRAINT "cms_open_app_grants_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_open_app_grants" ADD CONSTRAINT "cms_open_app_grants_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_visit_logs" ADD CONSTRAINT "cms_visit_logs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_content_tags" ADD CONSTRAINT "cms_content_tags_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_content_tags" ADD CONSTRAINT "cms_content_tags_tag_id_cms_tags_id_fk" FOREIGN KEY ("tag_id") REFERENCES "public"."cms_tags"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_link_groups" ADD CONSTRAINT "cms_friend_link_groups_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_link_groups" ADD CONSTRAINT "cms_friend_link_groups_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_link_groups" ADD CONSTRAINT "cms_friend_link_groups_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_group_id_cms_friend_link_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."cms_friend_link_groups"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_friend_links" ADD CONSTRAINT "cms_friend_links_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_link_words" ADD CONSTRAINT "cms_link_words_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_link_words" ADD CONSTRAINT "cms_link_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_link_words" ADD CONSTRAINT "cms_link_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_redirects" ADD CONSTRAINT "cms_redirects_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_redirects" ADD CONSTRAINT "cms_redirects_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_redirects" ADD CONSTRAINT "cms_redirects_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_vocabulary_id_cms_vocabularies_id_fk" FOREIGN KEY ("vocabulary_id") REFERENCES "public"."cms_vocabularies"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_parent_id_cms_tags_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cms_tags"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_vocabularies" ADD CONSTRAINT "cms_vocabularies_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_vocabularies" ADD CONSTRAINT "cms_vocabularies_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_vocabularies" ADD CONSTRAINT "cms_vocabularies_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ad_events" ADD CONSTRAINT "cms_ad_events_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ad_events" ADD CONSTRAINT "cms_ad_events_member_id_members_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ad_slots" ADD CONSTRAINT "cms_ad_slots_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ad_slots" ADD CONSTRAINT "cms_ad_slots_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ad_slots" ADD CONSTRAINT "cms_ad_slots_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ad_stats" ADD CONSTRAINT "cms_ad_stats_ad_id_cms_ads_id_fk" FOREIGN KEY ("ad_id") REFERENCES "public"."cms_ads"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ads" ADD CONSTRAINT "cms_ads_slot_id_cms_ad_slots_id_fk" FOREIGN KEY ("slot_id") REFERENCES "public"."cms_ad_slots"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ads" ADD CONSTRAINT "cms_ads_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_ads" ADD CONSTRAINT "cms_ads_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_form_submissions" ADD CONSTRAINT "cms_form_submissions_form_id_cms_forms_id_fk" FOREIGN KEY ("form_id") REFERENCES "public"."cms_forms"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_forms" ADD CONSTRAINT "cms_forms_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_forms" ADD CONSTRAINT "cms_forms_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_forms" ADD CONSTRAINT "cms_forms_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_sensitive_words" ADD CONSTRAINT "cms_sensitive_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_sensitive_words" ADD CONSTRAINT "cms_sensitive_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotword_groups" ADD CONSTRAINT "cms_hotword_groups_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotword_groups" ADD CONSTRAINT "cms_hotword_groups_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotword_groups" ADD CONSTRAINT "cms_hotword_groups_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_group_id_cms_hotword_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."cms_hotword_groups"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_hotwords" ADD CONSTRAINT "cms_hotwords_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_push_logs" ADD CONSTRAINT "cms_push_logs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_search_logs" ADD CONSTRAINT "cms_search_logs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_search_words" ADD CONSTRAINT "cms_search_words_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_search_words" ADD CONSTRAINT "cms_search_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_search_words" ADD CONSTRAINT "cms_search_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_collect_items" ADD CONSTRAINT "cms_collect_items_rule_id_cms_collect_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."cms_collect_rules"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_collect_items" ADD CONSTRAINT "cms_collect_items_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_channel_id_cms_channels_id_fk" FOREIGN KEY ("channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_collect_rules" ADD CONSTRAINT "cms_collect_rules_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_page_block_acls" ADD CONSTRAINT "cms_page_block_acls_page_id_cms_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."cms_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_page_preset_versions" ADD CONSTRAINT "cms_page_preset_versions_preset_id_cms_page_presets_id_fk" FOREIGN KEY ("preset_id") REFERENCES "public"."cms_page_presets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_page_preset_versions" ADD CONSTRAINT "cms_page_preset_versions_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -10613,10 +10682,13 @@ ALTER TABLE "cms_publish_artifacts" ADD CONSTRAINT "cms_publish_artifacts_site_i
 ALTER TABLE "cms_publish_artifacts" ADD CONSTRAINT "cms_publish_artifacts_content_id_cms_contents_id_fk" FOREIGN KEY ("content_id") REFERENCES "public"."cms_contents"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_publish_artifacts" ADD CONSTRAINT "cms_publish_artifacts_channel_id_cms_channels_id_fk" FOREIGN KEY ("channel_id") REFERENCES "public"."cms_channels"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_publish_artifacts" ADD CONSTRAINT "cms_publish_artifacts_page_id_cms_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."cms_pages"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_push_logs" ADD CONSTRAINT "cms_push_logs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_redirects" ADD CONSTRAINT "cms_redirects_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_redirects" ADD CONSTRAINT "cms_redirects_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_redirects" ADD CONSTRAINT "cms_redirects_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widget_refs" ADD CONSTRAINT "cms_widget_refs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widget_refs" ADD CONSTRAINT "cms_widget_refs_widget_id_cms_widgets_id_fk" FOREIGN KEY ("widget_id") REFERENCES "public"."cms_widgets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widget_source_refs" ADD CONSTRAINT "cms_widget_source_refs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widget_source_refs" ADD CONSTRAINT "cms_widget_source_refs_widget_id_cms_widgets_id_fk" FOREIGN KEY ("widget_id") REFERENCES "public"."cms_widgets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widgets" ADD CONSTRAINT "cms_widgets_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widgets" ADD CONSTRAINT "cms_widgets_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cms_widgets" ADD CONSTRAINT "cms_widgets_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_resource_folders" ADD CONSTRAINT "cms_resource_folders_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_resource_folders" ADD CONSTRAINT "cms_resource_folders_parent_id_cms_resource_folders_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cms_resource_folders"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_resource_folders" ADD CONSTRAINT "cms_resource_folders_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -10627,37 +10699,6 @@ ALTER TABLE "cms_resources" ADD CONSTRAINT "cms_resources_site_id_cms_sites_id_f
 ALTER TABLE "cms_resources" ADD CONSTRAINT "cms_resources_folder_id_cms_resource_folders_id_fk" FOREIGN KEY ("folder_id") REFERENCES "public"."cms_resource_folders"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_resources" ADD CONSTRAINT "cms_resources_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_resources" ADD CONSTRAINT "cms_resources_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_search_logs" ADD CONSTRAINT "cms_search_logs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_search_words" ADD CONSTRAINT "cms_search_words_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_search_words" ADD CONSTRAINT "cms_search_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_search_words" ADD CONSTRAINT "cms_search_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_sensitive_words" ADD CONSTRAINT "cms_sensitive_words_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_sensitive_words" ADD CONSTRAINT "cms_sensitive_words_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_site_inheritances" ADD CONSTRAINT "cms_site_inheritances_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_site_inheritances" ADD CONSTRAINT "cms_site_inheritances_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_site_inheritances" ADD CONSTRAINT "cms_site_inheritances_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_site_users" ADD CONSTRAINT "cms_site_users_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_site_users" ADD CONSTRAINT "cms_site_users_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_parent_id_cms_sites_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cms_sites"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_model_id_cms_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."cms_models"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_sites" ADD CONSTRAINT "cms_sites_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_vocabulary_id_cms_vocabularies_id_fk" FOREIGN KEY ("vocabulary_id") REFERENCES "public"."cms_vocabularies"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_parent_id_cms_tags_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."cms_tags"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_tags" ADD CONSTRAINT "cms_tags_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_visit_logs" ADD CONSTRAINT "cms_visit_logs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_vocabularies" ADD CONSTRAINT "cms_vocabularies_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_vocabularies" ADD CONSTRAINT "cms_vocabularies_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_vocabularies" ADD CONSTRAINT "cms_vocabularies_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widget_refs" ADD CONSTRAINT "cms_widget_refs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widget_refs" ADD CONSTRAINT "cms_widget_refs_widget_id_cms_widgets_id_fk" FOREIGN KEY ("widget_id") REFERENCES "public"."cms_widgets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widget_source_refs" ADD CONSTRAINT "cms_widget_source_refs_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widget_source_refs" ADD CONSTRAINT "cms_widget_source_refs_widget_id_cms_widgets_id_fk" FOREIGN KEY ("widget_id") REFERENCES "public"."cms_widgets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widgets" ADD CONSTRAINT "cms_widgets_site_id_cms_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."cms_sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widgets" ADD CONSTRAINT "cms_widgets_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "cms_widgets" ADD CONSTRAINT "cms_widgets_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_asset_rights" ADD CONSTRAINT "cms_asset_rights_resource_id_cms_resources_id_fk" FOREIGN KEY ("resource_id") REFERENCES "public"."cms_resources"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_asset_rights" ADD CONSTRAINT "cms_asset_rights_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_asset_rights" ADD CONSTRAINT "cms_asset_rights_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -10790,8 +10831,10 @@ ALTER TABLE "wiki_space_members" ADD CONSTRAINT "wiki_space_members_user_id_user
 ALTER TABLE "wiki_spaces" ADD CONSTRAINT "wiki_spaces_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_spaces" ADD CONSTRAINT "wiki_spaces_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_spaces" ADD CONSTRAINT "wiki_spaces_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wiki_tags" ADD CONSTRAINT "wiki_tags_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_tags" ADD CONSTRAINT "wiki_tags_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_tags" ADD CONSTRAINT "wiki_tags_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wiki_templates" ADD CONSTRAINT "wiki_templates_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_templates" ADD CONSTRAINT "wiki_templates_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_templates" ADD CONSTRAINT "wiki_templates_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "short_link_clicks" ADD CONSTRAINT "short_link_clicks_link_id_short_links_id_fk" FOREIGN KEY ("link_id") REFERENCES "public"."short_links"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -11021,10 +11064,13 @@ CREATE INDEX "user_roles_role_idx" ON "user_roles" USING btree ("role_id");--> s
 CREATE INDEX "users_department_idx" ON "users" USING btree ("department_id");--> statement-breakpoint
 CREATE INDEX "license_events_created_idx" ON "license_events" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "business_files_tenant_idx" ON "business_files" USING btree ("tenant_id");--> statement-breakpoint
+CREATE INDEX "managed_file_access_logs_file_idx" ON "managed_file_access_logs" USING btree ("file_id","created_at");--> statement-breakpoint
+CREATE INDEX "managed_file_access_logs_tenant_idx" ON "managed_file_access_logs" USING btree ("file_tenant_id","created_at");--> statement-breakpoint
 CREATE INDEX "managed_files_tenant_idx" ON "managed_files" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "managed_files_content_hash_idx" ON "managed_files" USING btree ("tenant_id","content_hash");--> statement-breakpoint
 CREATE INDEX "managed_files_orphaned_idx" ON "managed_files" USING btree ("orphaned_at") WHERE "managed_files"."orphaned_at" is not null;--> statement-breakpoint
 CREATE INDEX "managed_files_storage_object_key_idx" ON "managed_files" USING btree ("storage_config_id","object_key" varchar_pattern_ops);--> statement-breakpoint
+CREATE INDEX "managed_files_audit_scope_idx" ON "managed_files" USING btree ("tenant_id","visibility","created_at");--> statement-breakpoint
 CREATE INDEX "upload_session_bindings_module_idx" ON "upload_session_bindings" USING btree ("module");--> statement-breakpoint
 CREATE INDEX "upload_sessions_tenant_idx" ON "upload_sessions" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "upload_sessions_created_at_idx" ON "upload_sessions" USING btree ("created_at");--> statement-breakpoint
@@ -11038,6 +11084,7 @@ CREATE INDEX "async_tasks_type_idx" ON "async_tasks" USING btree ("task_type");-
 CREATE INDEX "async_tasks_status_idx" ON "async_tasks" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "async_tasks_status_heartbeat_idx" ON "async_tasks" USING btree ("status","heartbeat_at");--> statement-breakpoint
 CREATE INDEX "async_tasks_status_next_run_idx" ON "async_tasks" USING btree ("status","next_run_at");--> statement-breakpoint
+CREATE INDEX "async_tasks_status_lane_run_idx" ON "async_tasks" USING btree ("status","queue_lane","next_run_at");--> statement-breakpoint
 CREATE INDEX "async_tasks_status_completed_idx" ON "async_tasks" USING btree ("status","completed_at");--> statement-breakpoint
 CREATE INDEX "async_tasks_created_by_idx" ON "async_tasks" USING btree ("created_by");--> statement-breakpoint
 CREATE INDEX "async_tasks_created_at_idx" ON "async_tasks" USING btree ("created_at");--> statement-breakpoint
@@ -11640,7 +11687,6 @@ CREATE INDEX "mp_messages_account_openid_idx" ON "mp_messages" USING btree ("acc
 CREATE INDEX "mp_messages_account_idx" ON "mp_messages" USING btree ("account_id");--> statement-breakpoint
 CREATE INDEX "mp_qrcodes_tenant_idx" ON "mp_qrcodes" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "mp_qrcodes_account_idx" ON "mp_qrcodes" USING btree ("account_id");--> statement-breakpoint
-CREATE INDEX "mp_qrcodes_account_scene_idx" ON "mp_qrcodes" USING btree ("account_id","scene_str");--> statement-breakpoint
 CREATE INDEX "mp_tags_tenant_idx" ON "mp_tags" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "mp_tags_account_idx" ON "mp_tags" USING btree ("account_id");--> statement-breakpoint
 CREATE INDEX "mp_template_send_logs_tenant_idx" ON "mp_template_send_logs" USING btree ("tenant_id");--> statement-breakpoint
@@ -11756,22 +11802,16 @@ CREATE INDEX "report_resource_transfers_owner_status_idx" ON "report_resource_tr
 CREATE INDEX "report_sla_rules_dataset_enabled_idx" ON "report_sla_rules" USING btree ("dataset_id","enabled");--> statement-breakpoint
 CREATE INDEX "report_sla_violations_rule_time_idx" ON "report_sla_violations" USING btree ("rule_id","created_at");--> statement-breakpoint
 CREATE INDEX "report_sla_violations_tenant_status_idx" ON "report_sla_violations" USING btree ("tenant_id","status","created_at");--> statement-breakpoint
-CREATE INDEX "cms_ad_events_site_time_idx" ON "cms_ad_events" USING btree ("site_id","occurred_at","id");--> statement-breakpoint
-CREATE INDEX "cms_ad_events_ad_time_idx" ON "cms_ad_events" USING btree ("ad_id","occurred_at","id");--> statement-breakpoint
-CREATE INDEX "cms_ad_events_slot_time_idx" ON "cms_ad_events" USING btree ("slot_id","occurred_at","id");--> statement-breakpoint
-CREATE INDEX "cms_ad_events_type_device_time_idx" ON "cms_ad_events" USING btree ("event_type","device","occurred_at");--> statement-breakpoint
+CREATE INDEX "cms_open_app_grants_client_idx" ON "cms_open_app_grants" USING btree ("client_id");--> statement-breakpoint
+CREATE INDEX "cms_open_app_grants_site_idx" ON "cms_open_app_grants" USING btree ("site_id");--> statement-breakpoint
+CREATE INDEX "cms_site_users_user_idx" ON "cms_site_users" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "cms_sites_parent_idx" ON "cms_sites" USING btree ("parent_id","sort","id");--> statement-breakpoint
 CREATE INDEX "cms_channel_users_user_idx" ON "cms_channel_users" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "cms_channels_site_parent_idx" ON "cms_channels" USING btree ("site_id","parent_id");--> statement-breakpoint
-CREATE INDEX "cms_collect_items_content_idx" ON "cms_collect_items" USING btree ("content_id");--> statement-breakpoint
-CREATE INDEX "cms_collect_items_rule_idx" ON "cms_collect_items" USING btree ("rule_id","created_at");--> statement-breakpoint
-CREATE INDEX "cms_collect_rules_channel_idx" ON "cms_collect_rules" USING btree ("channel_id");--> statement-breakpoint
-CREATE INDEX "cms_collect_rules_site_idx" ON "cms_collect_rules" USING btree ("site_id");--> statement-breakpoint
-CREATE INDEX "cms_comments_content_idx" ON "cms_comments" USING btree ("content_id","status");--> statement-breakpoint
-CREATE INDEX "cms_comments_member_idx" ON "cms_comments" USING btree ("member_id");--> statement-breakpoint
+CREATE INDEX "cms_distribution_rules_source_idx" ON "cms_distribution_rules" USING btree ("source_site_id","source_channel_id","status");--> statement-breakpoint
+CREATE INDEX "cms_distribution_rules_target_idx" ON "cms_distribution_rules" USING btree ("target_site_id","target_channel_id","status");--> statement-breakpoint
+CREATE INDEX "cms_distribution_rules_due_idx" ON "cms_distribution_rules" USING btree ("mode","status","next_run_at");--> statement-breakpoint
 CREATE INDEX "cms_content_channels_channel_idx" ON "cms_content_channels" USING btree ("channel_id");--> statement-breakpoint
-CREATE INDEX "cms_content_favorites_content_idx" ON "cms_content_favorites" USING btree ("content_id");--> statement-breakpoint
-CREATE INDEX "cms_content_favorites_member_idx" ON "cms_content_favorites" USING btree ("member_id","created_at");--> statement-breakpoint
-CREATE INDEX "cms_content_likes_content_idx" ON "cms_content_likes" USING btree ("content_id");--> statement-breakpoint
 CREATE INDEX "cms_content_op_logs_operator_idx" ON "cms_content_op_logs" USING btree ("operator_id");--> statement-breakpoint
 CREATE INDEX "cms_content_op_logs_content_idx" ON "cms_content_op_logs" USING btree ("content_id","created_at");--> statement-breakpoint
 CREATE INDEX "cms_content_tombstones_sync_idx" ON "cms_content_tombstones" USING btree ("site_id","deleted_at","content_id");--> statement-breakpoint
@@ -11786,14 +11826,11 @@ CREATE INDEX "cms_contents_mapping_source_idx" ON "cms_contents" USING btree ("m
 CREATE INDEX "cms_contents_distribution_source_idx" ON "cms_contents" USING btree ("distribution_rule_id","distribution_source_id");--> statement-breakpoint
 CREATE INDEX "cms_contents_locked_at_idx" ON "cms_contents" USING btree ("locked_at");--> statement-breakpoint
 CREATE INDEX "cms_contents_sync_idx" ON "cms_contents" USING btree ("site_id","updated_at","id");--> statement-breakpoint
-CREATE INDEX "cms_distribution_rules_source_idx" ON "cms_distribution_rules" USING btree ("source_site_id","source_channel_id","status");--> statement-breakpoint
-CREATE INDEX "cms_distribution_rules_target_idx" ON "cms_distribution_rules" USING btree ("target_site_id","target_channel_id","status");--> statement-breakpoint
-CREATE INDEX "cms_distribution_rules_due_idx" ON "cms_distribution_rules" USING btree ("mode","status","next_run_at");--> statement-breakpoint
-CREATE INDEX "cms_form_submissions_form_idx" ON "cms_form_submissions" USING btree ("form_id");--> statement-breakpoint
-CREATE INDEX "cms_friend_link_groups_site_sort_idx" ON "cms_friend_link_groups" USING btree ("site_id","sort","id");--> statement-breakpoint
-CREATE INDEX "cms_friend_links_site_group_idx" ON "cms_friend_links" USING btree ("site_id","group_id","sort","id");--> statement-breakpoint
-CREATE INDEX "cms_hotword_groups_site_sort_idx" ON "cms_hotword_groups" USING btree ("site_id","sort");--> statement-breakpoint
-CREATE INDEX "cms_hotwords_site_group_sort_idx" ON "cms_hotwords" USING btree ("site_id","group_id","sort");--> statement-breakpoint
+CREATE INDEX "cms_comments_content_idx" ON "cms_comments" USING btree ("content_id","status");--> statement-breakpoint
+CREATE INDEX "cms_comments_member_idx" ON "cms_comments" USING btree ("member_id");--> statement-breakpoint
+CREATE INDEX "cms_content_favorites_content_idx" ON "cms_content_favorites" USING btree ("content_id");--> statement-breakpoint
+CREATE INDEX "cms_content_favorites_member_idx" ON "cms_content_favorites" USING btree ("member_id","created_at");--> statement-breakpoint
+CREATE INDEX "cms_content_likes_content_idx" ON "cms_content_likes" USING btree ("content_id");--> statement-breakpoint
 CREATE INDEX "cms_interaction_answers_question_idx" ON "cms_interaction_answers" USING btree ("question_id");--> statement-breakpoint
 CREATE INDEX "cms_interaction_questions_parent_idx" ON "cms_interaction_questions" USING btree ("interaction_id","sort");--> statement-breakpoint
 CREATE INDEX "cms_interaction_responses_parent_time_idx" ON "cms_interaction_responses" USING btree ("interaction_id","created_at","id");--> statement-breakpoint
@@ -11803,8 +11840,25 @@ CREATE INDEX "cms_member_subscriptions_member_idx" ON "cms_member_subscriptions"
 CREATE INDEX "cms_member_subscriptions_subject_idx" ON "cms_member_subscriptions" USING btree ("site_id","subject_type","subject_key","active");--> statement-breakpoint
 CREATE INDEX "cms_member_view_history_content_idx" ON "cms_member_view_history" USING btree ("content_id");--> statement-breakpoint
 CREATE INDEX "cms_member_view_history_member_idx" ON "cms_member_view_history" USING btree ("member_id","updated_at");--> statement-breakpoint
-CREATE INDEX "cms_open_app_grants_client_idx" ON "cms_open_app_grants" USING btree ("client_id");--> statement-breakpoint
-CREATE INDEX "cms_open_app_grants_site_idx" ON "cms_open_app_grants" USING btree ("site_id");--> statement-breakpoint
+CREATE INDEX "cms_visit_logs_site_time_idx" ON "cms_visit_logs" USING btree ("site_id","created_at");--> statement-breakpoint
+CREATE INDEX "cms_visit_logs_content_idx" ON "cms_visit_logs" USING btree ("content_id") WHERE "cms_visit_logs"."content_id" is not null;--> statement-breakpoint
+CREATE INDEX "cms_friend_link_groups_site_sort_idx" ON "cms_friend_link_groups" USING btree ("site_id","sort","id");--> statement-breakpoint
+CREATE INDEX "cms_friend_links_site_group_idx" ON "cms_friend_links" USING btree ("site_id","group_id","sort","id");--> statement-breakpoint
+CREATE INDEX "cms_ad_events_site_time_idx" ON "cms_ad_events" USING btree ("site_id","occurred_at","id");--> statement-breakpoint
+CREATE INDEX "cms_ad_events_ad_time_idx" ON "cms_ad_events" USING btree ("ad_id","occurred_at","id");--> statement-breakpoint
+CREATE INDEX "cms_ad_events_slot_time_idx" ON "cms_ad_events" USING btree ("slot_id","occurred_at","id");--> statement-breakpoint
+CREATE INDEX "cms_ad_events_type_device_time_idx" ON "cms_ad_events" USING btree ("event_type","device","occurred_at");--> statement-breakpoint
+CREATE INDEX "cms_form_submissions_form_idx" ON "cms_form_submissions" USING btree ("form_id");--> statement-breakpoint
+CREATE INDEX "cms_hotword_groups_site_sort_idx" ON "cms_hotword_groups" USING btree ("site_id","sort");--> statement-breakpoint
+CREATE INDEX "cms_hotwords_site_group_sort_idx" ON "cms_hotwords" USING btree ("site_id","group_id","sort");--> statement-breakpoint
+CREATE INDEX "cms_push_logs_site_idx" ON "cms_push_logs" USING btree ("site_id","created_at");--> statement-breakpoint
+CREATE INDEX "cms_search_logs_site_time_idx" ON "cms_search_logs" USING btree ("site_id","created_at");--> statement-breakpoint
+CREATE INDEX "cms_search_logs_keyword_idx" ON "cms_search_logs" USING btree ("site_id","keyword");--> statement-breakpoint
+CREATE INDEX "cms_search_words_site_group_idx" ON "cms_search_words" USING btree ("site_id","type","group_name");--> statement-breakpoint
+CREATE INDEX "cms_collect_items_content_idx" ON "cms_collect_items" USING btree ("content_id");--> statement-breakpoint
+CREATE INDEX "cms_collect_items_rule_idx" ON "cms_collect_items" USING btree ("rule_id","created_at");--> statement-breakpoint
+CREATE INDEX "cms_collect_rules_channel_idx" ON "cms_collect_rules" USING btree ("channel_id");--> statement-breakpoint
+CREATE INDEX "cms_collect_rules_site_idx" ON "cms_collect_rules" USING btree ("site_id");--> statement-breakpoint
 CREATE INDEX "cms_page_block_acls_block_idx" ON "cms_page_block_acls" USING btree ("page_id","block_id");--> statement-breakpoint
 CREATE INDEX "cms_page_block_acls_subject_idx" ON "cms_page_block_acls" USING btree ("subject_type","subject_id");--> statement-breakpoint
 CREATE INDEX "cms_page_preset_versions_site_idx" ON "cms_page_preset_versions" USING btree ("site_id");--> statement-breakpoint
@@ -11815,7 +11869,11 @@ CREATE INDEX "cms_publish_artifacts_channel_idx" ON "cms_publish_artifacts" USIN
 CREATE INDEX "cms_publish_artifacts_site_time_idx" ON "cms_publish_artifacts" USING btree ("site_id","created_at");--> statement-breakpoint
 CREATE INDEX "cms_publish_artifacts_task_status_idx" ON "cms_publish_artifacts" USING btree ("task_id","status");--> statement-breakpoint
 CREATE INDEX "cms_publish_artifacts_target_idx" ON "cms_publish_artifacts" USING btree ("target_type","content_id","channel_id");--> statement-breakpoint
-CREATE INDEX "cms_push_logs_site_idx" ON "cms_push_logs" USING btree ("site_id","created_at");--> statement-breakpoint
+CREATE INDEX "cms_widget_refs_widget_idx" ON "cms_widget_refs" USING btree ("widget_id");--> statement-breakpoint
+CREATE INDEX "cms_widget_refs_site_owner_idx" ON "cms_widget_refs" USING btree ("site_id","owner_type","owner_id");--> statement-breakpoint
+CREATE INDEX "cms_widget_source_refs_source_idx" ON "cms_widget_source_refs" USING btree ("source_type","source_id");--> statement-breakpoint
+CREATE INDEX "cms_widget_source_refs_site_idx" ON "cms_widget_source_refs" USING btree ("site_id");--> statement-breakpoint
+CREATE INDEX "cms_widgets_site_status_idx" ON "cms_widgets" USING btree ("site_id","status");--> statement-breakpoint
 CREATE INDEX "cms_resource_folders_parent_idx" ON "cms_resource_folders" USING btree ("parent_id");--> statement-breakpoint
 CREATE INDEX "cms_resource_folders_site_parent_idx" ON "cms_resource_folders" USING btree ("site_id","parent_id");--> statement-breakpoint
 CREATE INDEX "cms_resource_refs_resource_idx" ON "cms_resource_refs" USING btree ("resource_id");--> statement-breakpoint
@@ -11824,18 +11882,6 @@ CREATE INDEX "cms_resource_refs_owner_idx" ON "cms_resource_refs" USING btree ("
 CREATE INDEX "cms_resources_site_type_idx" ON "cms_resources" USING btree ("site_id","type");--> statement-breakpoint
 CREATE INDEX "cms_resources_site_folder_idx" ON "cms_resources" USING btree ("site_id","folder_id");--> statement-breakpoint
 CREATE INDEX "cms_resources_file_idx" ON "cms_resources" USING btree ("file_id");--> statement-breakpoint
-CREATE INDEX "cms_search_logs_site_time_idx" ON "cms_search_logs" USING btree ("site_id","created_at");--> statement-breakpoint
-CREATE INDEX "cms_search_logs_keyword_idx" ON "cms_search_logs" USING btree ("site_id","keyword");--> statement-breakpoint
-CREATE INDEX "cms_search_words_site_group_idx" ON "cms_search_words" USING btree ("site_id","type","group_name");--> statement-breakpoint
-CREATE INDEX "cms_site_users_user_idx" ON "cms_site_users" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "cms_sites_parent_idx" ON "cms_sites" USING btree ("parent_id","sort","id");--> statement-breakpoint
-CREATE INDEX "cms_visit_logs_site_time_idx" ON "cms_visit_logs" USING btree ("site_id","created_at");--> statement-breakpoint
-CREATE INDEX "cms_visit_logs_content_idx" ON "cms_visit_logs" USING btree ("content_id") WHERE "cms_visit_logs"."content_id" is not null;--> statement-breakpoint
-CREATE INDEX "cms_widget_refs_widget_idx" ON "cms_widget_refs" USING btree ("widget_id");--> statement-breakpoint
-CREATE INDEX "cms_widget_refs_site_owner_idx" ON "cms_widget_refs" USING btree ("site_id","owner_type","owner_id");--> statement-breakpoint
-CREATE INDEX "cms_widget_source_refs_source_idx" ON "cms_widget_source_refs" USING btree ("source_type","source_id");--> statement-breakpoint
-CREATE INDEX "cms_widget_source_refs_site_idx" ON "cms_widget_source_refs" USING btree ("site_id");--> statement-breakpoint
-CREATE INDEX "cms_widgets_site_status_idx" ON "cms_widgets" USING btree ("site_id","status");--> statement-breakpoint
 CREATE INDEX "cms_asset_versions_file_idx" ON "cms_asset_versions" USING btree ("file_id");--> statement-breakpoint
 CREATE INDEX "cms_editorial_note_replies_note_idx" ON "cms_editorial_note_replies" USING btree ("note_id","id");--> statement-breakpoint
 CREATE INDEX "cms_editorial_notes_content_idx" ON "cms_editorial_notes" USING btree ("content_id","id");--> statement-breakpoint
@@ -11869,6 +11915,7 @@ CREATE INDEX "cms_releases_scheduled_due_idx" ON "cms_releases" USING btree ("ac
 CREATE INDEX "wiki_comments_doc_idx" ON "wiki_comments" USING btree ("doc_id");--> statement-breakpoint
 CREATE INDEX "wiki_doc_views_doc_idx" ON "wiki_doc_views" USING btree ("doc_id");--> statement-breakpoint
 CREATE INDEX "wiki_doc_views_created_idx" ON "wiki_doc_views" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "wiki_doc_views_doc_user_created_idx" ON "wiki_doc_views" USING btree ("doc_id","user_id","created_at");--> statement-breakpoint
 CREATE INDEX "wiki_docs_space_idx" ON "wiki_docs" USING btree ("space_id");--> statement-breakpoint
 CREATE INDEX "wiki_docs_parent_idx" ON "wiki_docs" USING btree ("parent_id");--> statement-breakpoint
 CREATE INDEX "wiki_docs_status_idx" ON "wiki_docs" USING btree ("status");--> statement-breakpoint
@@ -11878,9 +11925,12 @@ CREATE INDEX "wiki_review_records_doc_idx" ON "wiki_review_records" USING btree 
 CREATE INDEX "wiki_review_records_actor_idx" ON "wiki_review_records" USING btree ("actor_id");--> statement-breakpoint
 CREATE INDEX "wiki_search_logs_created_idx" ON "wiki_search_logs" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "wiki_search_logs_keyword_idx" ON "wiki_search_logs" USING btree ("keyword");--> statement-breakpoint
+CREATE INDEX "wiki_tags_tenant_idx" ON "wiki_tags" USING btree ("tenant_id");--> statement-breakpoint
+CREATE INDEX "wiki_templates_tenant_idx" ON "wiki_templates" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "idx_short_link_clicks_link_time" ON "short_link_clicks" USING btree ("link_id","clicked_at");--> statement-breakpoint
 CREATE INDEX "idx_short_links_biz" ON "short_links" USING btree ("biz_type","biz_ref");--> statement-breakpoint
 CREATE INDEX "idx_short_links_tenant" ON "short_links" USING btree ("tenant_id");--> statement-breakpoint
+CREATE INDEX "idx_short_links_creator" ON "short_links" USING btree ("creator_client_id");--> statement-breakpoint
 CREATE INDEX "idx_marketing_campaigns_status" ON "marketing_campaigns" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "idx_marketing_campaigns_tenant" ON "marketing_campaigns" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "idx_marketing_participations_campaign_member" ON "marketing_participations" USING btree ("campaign_id","member_id");--> statement-breakpoint
@@ -11972,4 +12022,6 @@ CREATE INDEX "event_consumer_deliveries_claim_idx" ON "event_consumer_deliveries
 CREATE INDEX "event_consumer_deliveries_order_idx" ON "event_consumer_deliveries" USING btree ("consumer_key","ordering_key","event_id");--> statement-breakpoint
 CREATE INDEX "event_outbox_ordering_idx" ON "event_outbox" USING btree ("ordering_key","id");--> statement-breakpoint
 CREATE INDEX "event_outbox_tenant_occurred_idx" ON "event_outbox" USING btree ("tenant_id","occurred_at");--> statement-breakpoint
-CREATE INDEX "event_outbox_correlation_idx" ON "event_outbox" USING btree ("correlation_id");
+CREATE INDEX "event_outbox_correlation_idx" ON "event_outbox" USING btree ("correlation_id");--> statement-breakpoint
+CREATE INDEX "ws_delivery_outbox_user_id_idx" ON "ws_delivery_outbox" USING btree ("user_id","id");--> statement-breakpoint
+CREATE INDEX "ws_delivery_outbox_expires_idx" ON "ws_delivery_outbox" USING btree ("expires_at");

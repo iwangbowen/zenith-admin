@@ -149,4 +149,4 @@ VITE_DEPLOYMENT_ID=zenith-admin npm run build
 
 ### 迁移基线重建
 
-已有数据库需先完成 `v3.56.0` 迁移链，末步为 `0018_member_vip_fulfillment`。达到该版本的数据库可保留数据并执行当前的迁移命令。若仍停在原链的中间步骤，使用 `v3.56.0` 的完整迁移链处理剩余步骤，再切换版本。遇到无法沿原链升级的数据库，可保留备份，在新库执行迁移与 seed，导入并核对所需数据后再切换连接。 [数据库迁移基线](../backend/database.md#重建基线)
+当前迁移基线（`0000_baseline` + `0001_extensions`）与旧迁移链不兼容，不能沿旧 `__drizzle_migrations` 记录升级。已有数据库需先备份并停止写入，清空或重建为空库后执行 `npm run db:migrate` 与 `npm run db:seed`，按需导入并核对业务数据后再切换连接。 [数据库迁移基线](../backend/database.md#重建基线)

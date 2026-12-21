@@ -79,7 +79,7 @@ npm run db:seed
 
 在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `npm run db:generate`。
 
-本次合并保留了原链末条迁移 `0018_member_vip_fulfillment` 的时间戳，作为 `0001_extensions` 的完成边界。`0000_baseline` 的时间戳比它早 1 毫秒，且晚于原链的倒数第二步。Drizzle 依据数据库中最近的迁移时间戳决定执行范围。完整应用了 `v3.56.0` 迁移链的数据库可以保留现有数据，接续使用后续迁移。 [部署与升级](../guide/deployment.md#迁移基线重建)
+基线重建不保留与旧迁移链的时间戳或数据兼容，旧结构转换与历史数据回填不再保留。已有数据库需先备份，按部署指南清空或重建为空库后执行当前迁移与 seed，再按需导入并核对业务数据。 [部署与升级](../guide/deployment.md#迁移基线重建)
 
 ### 分区表：`iot_telemetry`
 

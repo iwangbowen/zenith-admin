@@ -1,1 +1,0 @@
-CREATE UNIQUE INDEX "wiki_tags_platform_name_unique" ON "wiki_tags" USING btree ("name") WHERE "wiki_tags"."tenant_id" is null;
