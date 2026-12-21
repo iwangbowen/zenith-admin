@@ -124,7 +124,7 @@ flowchart LR
 | `report-sla-rule-evaluate` | SLA「评估」/ 规则巡检 | SLA 评估、违规与通知 |
 | `report-subscription-deliver` | 订阅「立即推送」/ 定时分发 | 生成摘要并逐通道投递 |
 | `report-alert-evaluate` | 预警「评估」/ 定时分发 | 评估阈值并触发通知 |
-| `report-fill-sync` | 填报批准后内部提交 | 同步批准记录到生成数据集 |
+| `report-fill-sync` | 填报批准事务 | 按模板数据版本发布批准记录的一致快照。 [生成数据集](./fill.md#批准后生成数据集) |
 
 取消、重试、并发与保留期全部由任务中心统一管理。
 
@@ -136,7 +136,6 @@ flowchart LR
 |------|------|------|
 | `report-dq-rule-scan` | 每分钟 | 扫描到期的 DQ 规则 Cron 并提交执行 |
 | `report-sla-rule-scan` | 每分钟 | 扫描到期的 SLA 规则并提交评估 |
-| `report-fill-workflow-reconcile` | 每 5 分钟 | 填报工作流对账兜底（见[数据填报](./fill#对账兜底-自动自愈)） |
 | `report-asset-deprecation-scan` | 每小时 | 将到达生效日的弃用公告标记为已处理 |
 | `report-materialization-snapshot-cleanup` | 每日 | 清理过期/孤儿物化快照 |
 

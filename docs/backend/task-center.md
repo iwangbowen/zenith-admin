@@ -10,7 +10,7 @@
 | 数据粒度 | 每个执行器与每次运行日志 | 每次任务的状态、进度、断点、结果、行级明细 |
 | 主要使用者 | 管理员 / 运维 | 业务用户查看自己的任务，管理员监控全局任务 |
 
-任务中心队列 Worker 按车道注册为 `async-tasks.interactive` / `async-tasks.batch` / `async-tasks.maintenance`（② Phase 1B，pg-boss 队列名不允许冒号），本地并发默认 4/2/1（`ASYNC_TASK_CONCURRENCY_*` 可调）；任务实例在「系统设置 → 任务中心」页面查看。
+任务中心使用 `async-tasks.interactive`、`async-tasks.batch` 和 `async-tasks.maintenance` 三条共享队列。本地并发默认分别为 4、2、1，可通过 `ASYNC_TASK_CONCURRENCY_*` 调整。任务实例在「系统设置 → 任务中心」查看。
 
 ## 架构
 
@@ -23,7 +23,7 @@ async_tasks（pending，快照 maxAttempts / retryDelayMs / tenant / createdBy /
    │  pg-boss 车道队列 async-tasks.<lane>（affinity: 'any'，按 handler.lane 分车道投递）
    │  或 async-tasks/node/<hostname_pid>（affinity: 'node'，只有提交它的进程领取，不分车道）
    ▼
-bindSchedulerWorkers() → runAsyncTask(taskId, dispatchToken) → handler.run(ctx)
+共享消费者或节点亲和消费者 → runAsyncTask(taskId, dispatchToken) → handler.run(ctx)
    │                                     │
    │                                     ├─ ctx.progress(): 进度 / 断点 / 心跳 / WS 推送
    │                                     ├─ ctx.reportItems(): async_task_items 行级明细 upsert
@@ -46,7 +46,7 @@ data-retention（每天 03:00）:
 - `packages/server/src/lib/task-center/`：框架入口、类型、注册表、运行器、策略与实体映射。
 - `packages/server/src/routes/tasks/async-tasks.ts`：任务中心管理 API。
 - `packages/server/src/services/tasks/async-tasks.service.ts`：列表、统计、权限、操作服务。
-- `packages/server/src/bootstrap/workers.ts` 装配任务类型，`bootstrap/scheduler-queues.ts` 声明共享队列。通用队列由 Worker 领取，节点亲和队列由目标进程领取。
+- `packages/server/src/bootstrap/workers.ts` 装配任务类型，`bootstrap/scheduler-queues.ts` 声明共享队列。迁移准备共享队列，Worker 绑定消费者。节点亲和队列由目标进程创建并消费。
 - `packages/server/src/bootstrap/system-tasks.ts`：`async-tasks-drain` 兜底扫描注册。
 - 前端：`useAsyncTasks` / `TaskTray` / `/system/task-center` / `/biz/task-demo`。
 

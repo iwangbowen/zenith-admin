@@ -89,7 +89,7 @@
 
 | 配置 | 工作流中的作用 |
 | --- | --- |
-| `ZENITH_ROLES` | `api` 提供 API、回调和 WebSocket 入口；`worker` 执行作业池、调度扫描、事件分发与归档队列；`all` 同时运行两种角色。仅开发环境允许缺省 all，其余环境必须显式设置 |
+| `ZENITH_ROLES` | `api` 提供 API、回调和 WebSocket 入口。`worker` 执行作业池、调度扫描、事件分发和任务中心的归档任务。`all` 同时运行两种角色。仅开发环境允许缺省 `all`，其余环境显式设置角色 |
 | `WORKER_HEALTH_PORT` | 纯 worker 的 `/health`、`/ready`、`/metrics` 端口，缺省 3301；纯 worker 不提供业务 HTTP 路由 |
 | `WORKFLOW_OUTBOUND_ALLOWED_HOSTS` | 为确需访问内网的工作流出站目标设置精确允许清单，逗号分隔，支持 host、`*.suffix` 与 CIDR；缺省不放行内网，保存和执行时都继续校验 |
 | `PUBLIC_BASE_URL` | 对外可达的服务基址，缺省 `http://localhost:3300`；用于触发器回调 URL、审批单验真链接等公开地址，必须与接收方 / 扫码者实际可访问的入口一致 |

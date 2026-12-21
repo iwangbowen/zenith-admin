@@ -1,6 +1,6 @@
 # 定时任务
 
-系统包含两套调度能力：业务可配置定时任务 `cron_jobs`，以及启动时注册的系统级调度任务 `system-scheduler`。两者均基于后端进程与 PgBoss 相关运行时集成。
+系统使用 pg-boss 调度管理员配置的业务定时任务 `cron_jobs` 和代码声明的系统级任务 `system-scheduler`。
 
 ## 业务定时任务
 
@@ -28,7 +28,7 @@
 
 任务字段包括 `name`、`cronExpression`、`handler`、`params`、`status`、`retryCount`、`retryInterval`、`retryBackoff`、`monitorTimeout`（秒）和最近运行结果。
 
-「全部执行日志」与单任务日志抽屉的清除下拉菜单末尾均提供「清除全部日志」，继续保留危险操作二次确认和原有权限门控。
+「全部执行日志」与单任务日志抽屉均提供「清除全部日志」。操作需要相应权限和二次确认。
 清除不受列表筛选条件限制；单任务抽屉始终带任务 ID，不能清理其它任务的日志。省略 `days` 默认保留 180 天，
 只有明确的 `0` 才不限制时间。清除仅影响执行日志及其统计，任务配置和最近运行字段不变。
 
@@ -44,7 +44,7 @@
 | `triggered_by` | 手动执行的操作人 |
 
 状态含 `timeout`：worker 按任务 `monitorTimeout`（秒）计时，到点未完成即记为超时并抛错交给 pg-boss 重试策略；
-调度器启动时会把不属于任何在线节点的 `running` 记录关闭为失败（进程崩溃遗留）。
+Worker 对账时将失联节点的 `running` 记录关闭为失败。
 
 执行概览的健康判定阈值（连续失败次数、成功率下限、P95 / 平均倍数、接近超时比例、未按计划执行容差）
 统一定义在 `packages/shared/src/platform/cron-health.ts`，服务端聚合与 Demo Mock 共用。
@@ -123,23 +123,23 @@
 
 运行日志的清除按钮支持一年前、六个月前、三个月前、一个月前及全部已结束日志的清除。
 `POST /api/system-scheduler/runs/cleanup` 的 `days` 指定保留天数，`0` 表示全部；
-省略 `days` 仍按各任务的留存天数和保留条数执行策略清理，自动清理任务不变。
+省略 `days` 时按各任务的留存天数和保留条数执行策略清理。
 清除范围只使用当前已提交查询的 `taskName`，不受类型、状态、告警或列表日期筛选影响；
 未指定任务时作用于所有任务。所有清理方式均保留运行中的记录，不删除任务配置。
 
-系统任务在启动时由代码注册，运行日志写入 `system_scheduler_runs`，节点心跳写入 `system_scheduler_nodes`。周期任务与普通队列任务由 pg-boss 执行，持久账本还可接入独立执行池：
+系统周期任务和共享队列由代码声明，运行日志写入 `system_scheduler_runs`，节点心跳写入 `system_scheduler_nodes`。
 
 | 类型 | 注册方式 | pg-boss 载体 | 说明 |
 | --- | --- | --- | --- |
-| 周期任务（recurring） | `registerSystemRecurringJob()`，入口 `packages/server/src/bootstrap/system-tasks.ts`，网盘 / 文件等模块在各自 service 内注册 | `system-recurring` 队列上 `key = 任务名` 的 schedule | 5 段 cron，`retryLimit: 0`，`stately` 不重叠；`timeoutMs` 是耗时告警阈值，不打断执行；`manualSingleton` 控制有运行中实例时是否接受手动触发 |
-| 队列型 worker（queue） | `registerSystemQueueWorker()` | 以任务名命名的独立队列，参数由注册方 `queueOptions` 声明 | 由业务代码 `sendSystemJob()` 投递，例如导出任务、异步任务、审批单归档件生成 |
-| 账本执行池 | `registerSystemLedgerWorker()` | 以执行池名注册短保留、无重试的合并唤醒队列；系统调度中仍按 queue 类型展示 | 有空闲槽时直接领取业务账本，由账本管理租约、时限、重试与结果；pg-boss 消息只唤醒扫描，短轮询和执行完成后补位兜底 |
+| 周期任务（recurring） | `bootstrap/system-tasks.ts` 调用 `registerSystemRecurringJobs()` | `system-recurring` 队列上 `key = 任务名` 的 schedule | 使用 5 段 cron、`retryLimit: 0` 和 `stately` 策略。`timeoutMs` 是耗时告警阈值。`manualSingleton` 控制有运行中实例时能否手动触发 |
+| 队列型 Worker（queue） | `bootstrap/scheduler-queues.ts` 调用 `registerSystemQueueWorker()` | 以任务名命名的队列，参数由 `queueOptions` 声明 | Worker 消费队列消息，例如任务中心共享车道和网盘渲染 |
+| 账本执行池 | `bootstrap/scheduler-queues.ts` 调用 `registerSystemLedgerWorker()` | 短保留、无重试的合并唤醒队列，在系统调度中按 queue 类型展示 | Worker 在有空闲槽时领取业务账本。账本管理租约、时限、重试与结果，队列消息与短轮询唤醒扫描 |
 
 页面上每个任务的「待 / 跑 / 延 / 败」读数来自 pg-boss 作业表：周期任务按 `system-recurring` 队列内的 `singletonKey`
 统计，普通队列型任务按队列名统计。账本执行池的 pg-boss 读数只反映唤醒提示，不代表业务作业量；
 工作流业务积压、在途、死信与执行槽使用[作业账本运行状态](../workflow/jobs.md#运行状态面板)。
 
-注册的周期任务：
+常用周期任务如下。完整清单见系统调度的「系统任务」页和 `packages/server/src/bootstrap/system-tasks.ts`。
 
 | name | 标题 | 模块 | cron |
 | --- | --- | --- | --- |
@@ -150,7 +150,7 @@
 | `files-gc` | 托管文件孤儿对象回收 | 文件与存储 | `15 * * * *` |
 | `export-file-cleanup` | 导出文件自动清理 | 导出中心 | `0 3 * * *` |
 | `async-tasks-drain` | 异步任务兜底扫描 | 任务中心 | `* * * * *` |
-| `scheduler-node-queue-gc` | 下线节点队列回收 | 任务中心 | `*/10 * * * *` |
+| `scheduler-node-queue-gc` | 下线节点队列回收与孤儿对账 | 任务中心 | `*/10 * * * *` |
 | `monitor-metrics-persist` | 系统指标与采样落库 | 系统监控 | `* * * * *` |
 | `monitor-alert-evaluate` | 监控告警评估 | 系统监控 | `* * * * *` |
 | `workflow-schedule-tick` | 工作流定时发起扫描 | 工作流 | `* * * * *` |
@@ -173,14 +173,12 @@
 | `drive-expiry-reminders` | 网盘外链 / 临时授权到期提醒 | 企业网盘 | `15 * * * *` |
 | `short-link-daily-rollup` | 短链访问日聚合 | 短链服务 | `30 2 * * *` |
 | `short-link-expiry-scan` | 短链过期提醒扫描 | 短链服务 | `0 9 * * *` |
-| `open-quota-alert-retry` | 开放平台配额告警补偿 | 开放平台 | `* * * * *` |
 | `app-webhook-delivery-retry` | 开放应用 Webhook 重试 | 开放平台 | `*/5 * * * *` |
 | `open-api-call-log-rollup` | 开放 API 调用日志聚合 | 开放平台 | `20 1 * * *` |
 | `report-dq-rule-scan` | 报表数据质量规则扫描 | 报表中心 | `* * * * *` |
 | `report-sla-rule-scan` | 报表 SLA 规则扫描 | 报表中心 | `* * * * *` |
 | `report-asset-deprecation-scan` | 报表资产弃用扫描 | 报表中心 | `5 * * * *` |
 | `report-materialization-snapshot-cleanup` | 报表物化快照清理 | 报表中心 | `20 4 * * *` |
-| `report-fill-workflow-reconcile` | 填报审批与消费对账 | 报表填报 | `*/5 * * * *` |
 | `iot-offline-sweep` | IoT 设备离线扫描 | IoT 设备 | `* * * * *` |
 | `iot-alarm-escalation-sweep` | IoT 告警升级扫描 | IoT 设备 | `* * * * *` |
 | `iot-ota-timeout-sweep` | IoT OTA 超时收敛 | IoT 设备 | `* * * * *` |
@@ -188,27 +186,26 @@
 | `iot-telemetry-rollup` | IoT 遥测小时聚合 | IoT 设备 | `*/10 * * * *` |
 | `iot-telemetry-partition-maintain` | IoT 遥测分区维护 | IoT 设备 | `20 * * * *` |
 
-部分已注册的队列型 worker 与账本执行池：
+共享执行队列与账本执行池如下。
 
 | name | 标题 | 模块 | 载体 |
 | --- | --- | --- | --- |
 | `async-tasks.interactive` / `.batch` / `.maintenance` | 异步任务执行 Worker（三车道） | 任务中心 | 普通队列，本地并发默认 4/2/1 |
-| `export-jobs` | 导出任务执行 Worker | 导出中心 | 普通队列 |
+| `domain-event-outbox` | 领域事件派发 | 平台 | 账本执行池，4 槽、2 秒轮询 |
+| `domain-event-outbox-analytics` | 权威事件分析 | 平台 | 账本执行池，1 槽、2 秒轮询 |
 | `workflow-ledger` | 工作流推进 Worker | 工作流 | 账本执行池，4 槽、2 秒轮询 |
 | `workflow-ledger-outbound` | 工作流事件与外呼 Worker | 工作流 | 账本执行池，4 槽、2 秒轮询 |
-| `workflow-print-archive` | 审批单归档件生成 | 工作流 | 独立普通队列，生成 PDF 存证 |
+| `app-webhook-deliveries` | 应用 Webhook 投递 | 开放平台 | 账本执行池，10 槽、2 秒轮询 |
 | `drive-renditions` | 网盘渲染产物 | 企业网盘 | 普通队列 |
-| `drive-open-events` | 网盘开放事件外推 | 企业网盘 | 普通队列 |
 
 工作流执行池共享 `workflow_jobs` 账本，按类型分别领取到期记录；分池、优先级公平领取、轮次 / 租约与重试回执见[作业执行与恢复](../workflow/jobs.md)。
 `workflow-jobs-drain` 每分钟回收失效租约并补投唤醒，不执行业务 handler。
-`workflow-print-archive` 由通过 / 驳回终态事件按定义的自动归档设置投递，复用 pg-boss 队列重试；它不计入工作流的 11 种账本作业类型，见[审批单打印与存证](../workflow/print-and-archive.md)。
+
+数据导出、审批单归档和填报同步使用任务中心任务类型，由共享车道执行。 [任务中心](./task-center.md#架构)
+
 ## 开发建议
 
 - 新增业务可配置任务时，先注册 handler，再通过种子或管理端创建 `cron_jobs`。
-- 新增平台级固定任务时，使用 `registerSystemRecurringJob()`；需要直接投递队列作业时用 `registerSystemQueueWorker()`，已有持久账本、由业务管理租约和重试时用 `registerSystemLedgerWorker()` 声明执行池。
-- 长耗时、可重试、需要进度的批处理优先接入任务中心；定时任务只负责触发。
-- 不要为周期任务另建 pg-boss 队列或直接调用 `work()`：全部走两条调度队列的 keyed schedule，
-  每个 worker 角色进程对每条队列只有一个 worker；队列参数（心跳、保留期、policy）只在 `pg-boss-scheduler.ts` 中声明，
-  启动对账会删除代码未声明的队列。
-- Cron 表达式按分钟设计；同一分钟触发的任务会并发执行（`localConcurrency: 8`），有先后依赖的工作应合并为一个 handler 或交给工作流。
+- 在 `bootstrap/system-tasks.ts` 声明平台周期任务。长耗时、可重试或需要进度的批处理由周期任务触发，再交给任务中心执行。
+- 共享队列和账本执行池在 `bootstrap/scheduler-queues.ts` 声明。运行迁移准备队列与调度，再启动接入与执行角色。 [部署指南](../guide/deployment.md#迁移与初始化)
+- 周期任务使用两条调度队列的 keyed schedule。Cron 表达式按分钟设计，同一分钟可并发执行。需要顺序执行的工作合并到一个 handler，或通过工作流编排。

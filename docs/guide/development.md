@@ -22,7 +22,7 @@ VS Code 的 `.vscode/launch.json` 提供 `Debug: Server`、`Debug: Full Stack` �
 
 ```bash
 npm run db:generate   # 根据 Server schema 生成迁移
-npm run db:migrate    # 将 packages/server/drizzle 中的迁移应用到配置的库
+npm run db:migrate    # 应用业务 schema 并准备共享调度基础设施
 npm run db:seed       # 强制写入内置管理员、菜单、字典及各业务域种子数据
 ```
 
@@ -57,8 +57,11 @@ Web 产物位于 `packages/web/dist/`，可通过 `npm run preview -w @zenith/we
 | `npm run test:server:domain -- identity` | Identity 领域用例、关联跨域组和领域契约 |
 | `npm run test:server:affected -- --base origin/master --dry-run` | 查看 Server 受影响的测试计划。去掉 `--dry-run` 执行计划 |
 | `npm run test:server:graph` | 校验 Server 测试选择器与分片 |
-| `npm run verify:split` | 验证 API / Worker 拆分链路，使用可用的开发 PostgreSQL 与 Redis |
+| `npm run verify:split` | 使用隔离 PostgreSQL 数据库和独立 Redis 键前缀，验证 API 先就绪、两个 Worker 上线后任务只执行一次 |
+| `npm run verify:split -w @zenith/server -- --compiled` | 对 Shared、Analytics SDK 和 Server 编译产物运行同一验证，执行前需构建这三个工作区 |
 | `npm run check:bundle -w @zenith/web` | 检查 Web 构建产物的包体预算与预览依赖边界 |
+
+拆分验证使用本地 PostgreSQL 与 Redis，数据库账号需要创建临时库的权限。脚本会迁移、初始化并清理该临时库。
 
 测试归属、夹具与快照见[后端测试](../backend/testing.md)。Web 的分包规则、预算与分析命令见[打包与首屏性能](../frontend/bundle-performance.md)。
 

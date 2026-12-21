@@ -50,11 +50,11 @@ VITE_DEPLOYMENT_ID=zenith-admin
 
 生产环境必须显式声明角色。拆分部署时给两类进程分别设置 `ZENITH_ROLES`，让它们连接同一个数据库和 Redis。纯 Worker 的监听端口由 `WORKER_HEALTH_PORT` 控制。进程管理器的停机时限须大于 `SHUTDOWN_GRACE_MS`，默认 API / all 为 15 秒，纯 Worker 为 120 秒。
 
-迁移步骤同时准备 pg-boss schema、共享队列和系统调度默认配置。迁移成功后 API 可以先启动并持久化任务，Worker 上线后领取。升级时以新版本产物执行迁移，再启动相应角色。
+API 在共享投递通道可用后就绪，可以先接收并持久化任务。没有活跃 Worker 时，API 就绪信息的 `checks.workers` 显示 `degraded`，任务由上线后的 Worker 领取。Worker 完成目录装配、队列校验和执行器绑定后就绪。节点亲和任务由资源所在进程执行。 [系统调度](../backend/cron-jobs.md)
 
 ### 迁移与初始化
 
-源码运行时，从仓库根目录执行迁移与 seed。
+在启动 API 或 Worker 前，使用部署产物对应的迁移入口准备业务表、pg-boss schema、共享队列和系统调度默认配置。新环境通过 seed 初始化内置数据。源码运行时，从仓库根目录执行以下命令。
 
 ```bash
 npm run db:migrate
@@ -151,4 +151,4 @@ VITE_DEPLOYMENT_ID=zenith-admin npm run build
 
 ### 迁移基线重建
 
-当前迁移基线（`0000_baseline` + `0001_extensions`）与旧迁移链不兼容，不能沿旧 `__drizzle_migrations` 记录升级。已有数据库需先备份并停止写入，清空或重建为空库后执行 `npm run db:migrate` 与 `npm run db:seed`，按需导入并核对业务数据后再切换连接。 [数据库迁移基线](../backend/database.md#重建基线)
+重建基线时，先备份数据库并停止写入。在空库执行 `npm run db:migrate` 与 `npm run db:seed`，按需导入和核对业务数据，再切换连接。 [数据库迁移基线](../backend/database.md#重建基线)

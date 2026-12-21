@@ -38,7 +38,7 @@ npm run db:seed
 | `npm run db:migrate` | `npm run db:migrate -w @zenith/server` → `tsx src/db/migrate.ts` |
 | `npm run db:seed` | `npm run db:seed -w @zenith/server` → `node scripts/seed-state.mjs force`（执行 `tsx src/db/seed.ts` 并记录指纹） |
 
-迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 执行 `./drizzle`。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、`node scripts/seed-state.mjs ensure` 与服务，任一步失败都会阻断后续启动；服务端进程使用 esbuild 预打包到 `.dev/` 后由 node 运行。
+迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 应用 `./drizzle`，并准备 pg-boss schema、共享队列、系统调度默认配置和保留策略。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、`node scripts/seed-state.mjs ensure` 与服务，任一步失败都会阻断后续启动。服务端进程使用 esbuild 预打包到 `.dev/` 后由 Node 运行。
 
 `seed-state.mjs` 以 `packages/server/src` 与 `packages/shared/src` 下非测试 `.ts` 文件的内容指纹作为 seed 版本，成功执行后写入 `system_runtime_state` 的 `seed:fingerprint` 键；`ensure` 命中相同指纹时跳过完整 seed，未命中或首次初始化时执行 seed。`npm run db:seed` 走 `force` 模式，忽略已有指纹强制重跑并更新记录；不要手工改写该键或另建 seed 标记表。
 
@@ -52,7 +52,7 @@ npm run db:seed
 
 ### 迁移目录
 
-迁移链由 `packages/server/drizzle/meta/_journal.json` 管理。空库使用 `0000_baseline.sql` 创建当前 schema，再用 `0001_extensions.sql` 安装手写数据库对象。迁移完成后运行 seed。
+迁移文件按 `packages/server/drizzle/meta/_journal.json` 的顺序执行。空库依次应用结构基线、扩展和增量迁移，完成后运行 seed。
 
 `0001_extensions.sql` 收口维护 Drizzle schema 无法表达的手写 DDL：
 
@@ -79,7 +79,7 @@ npm run db:seed
 
 在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `npm run db:generate`。
 
-基线重建不保留与旧迁移链的时间戳或数据兼容，旧结构转换与历史数据回填不再保留。已有数据库需先备份，按部署指南清空或重建为空库后执行当前迁移与 seed，再按需导入并核对业务数据。 [部署与升级](../guide/deployment.md#迁移基线重建)
+基线重建使用空库。需要保留业务数据时，先备份，待迁移和 seed 完成后按目标结构导入并核对数据。 [迁移基线重建](../guide/deployment.md#迁移基线重建)
 
 ### 分区表：`iot_telemetry`
 

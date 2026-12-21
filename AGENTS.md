@@ -151,8 +151,9 @@ Client → Middleware → Route（契约）→ Service → Database / Adapter �
 `createApp()` 只负责应用装配，不启动进程级副作用。跨域后续动作通过事件订阅解耦；
 耗时、批量、可重试或需要进度的工作进入统一任务运行时。
 
-后端进程通过 `ZENITH_ROLES` 选择 `api`、`worker` 或 `all` 角色。任务、Cron 与队列元数据在各角色中统一声明，
-但只有 worker 负责通用后台执行；api 负责 HTTP / WebSocket / CMS / 设备接入等入口。
+后端进程通过 `ZENITH_ROLES` 选择 `api`、`worker` 或 `all` 角色。数据库迁移准备共享调度基础设施，
+运行角色装配同一份任务与调度目录。API 负责 HTTP、WebSocket、CMS 与设备接入及作业投递，Worker 负责共享作业执行。
+节点亲和任务由资源所在进程执行。
 跨进程 WebSocket 与设备推送经 Redis pub/sub 扇出，保证 worker 产生的进度和通知能送达任一 api 节点上的浏览器。
 
 ---
@@ -198,6 +199,7 @@ Demo 模式通过 MSW 替换 API 边界，但继续复用真实接口契约，�
 | CRUD、模块修改、异步任务、发布流程 | [`.agents/skills/zenith/SKILL.md`](.agents/skills/zenith/SKILL.md) |
 | 目录与实现位置 | [`docs/guide/project-structure.md`](docs/guide/project-structure.md) |
 | API、安全、多租户与数据库 | [`docs/backend/`](docs/backend/) |
+| 后端模块边界与验证 | [`docs/backend/architecture-boundaries.md`](docs/backend/architecture-boundaries.md) |
 | 前端数据获取与缓存 | [`docs/frontend/data-fetching.md`](docs/frontend/data-fetching.md) |
 | 产品与领域说明 | [`docs/product/`](docs/product/) 及各领域专题目录 |
 | 部署与运维 | [`docs/guide/`](docs/guide/) 与 [`docker/`](docker/) |

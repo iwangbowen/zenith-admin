@@ -24,7 +24,7 @@
 | `compensation_action` | 反向 / 兜底补偿动作 | 事件与外呼 |
 | `automation_action` | 流程自动化的单个动作 | 事件与外呼 |
 
-审批单自动归档使用独立 `workflow-print-archive` 队列生成 PDF，不属于上述作业类型。归档配置与产物见[审批单打印与存证](./print-and-archive.md)。
+审批单自动归档由任务中心执行 `workflow-print-archive` 任务。归档配置与产物见[审批单打印与存证](./print-and-archive.md)。
 
 ## 父作业与执行尝试
 

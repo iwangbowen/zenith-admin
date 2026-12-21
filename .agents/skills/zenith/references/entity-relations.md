@@ -1,6 +1,6 @@
 # 跨对象关联视图
 
-当需求包含“关联信息”“对象上下文”“从一个业务对象打开另一个对象”“反查来源”“详情页时间线”或“关联分组状态提示”时，先读取本参考；产品边界和已验收范围见 [跨对象关联视图](../../../../docs/guide/entity-relations.md)，验收矩阵见 [跨对象关联视图验收记录](../../../../docs/guide/entity-relations-qa.md)。
+当需求涉及关联信息、对象上下文、对象下钻、来源反查、详情时间线或分组状态时，参照本规范。产品范围与授权语义见 [跨对象关联视图](../../../../docs/guide/entity-relations.md)。
 
 ## 统一边界
 
@@ -12,7 +12,7 @@
 ## 新增关系的落地顺序
 
 1. 在 Shared 的实体目录登记 source / target 类型和能力；需要跨模块搜索或详情跳转时，同时登记安全的 `entityDetailRoute`。
-2. 在 Server 增加 `EntityAnchorResolver` 和 `RelationProvider`。Provider 必须声明 `sourceType`、关系 key、目标类型、权限和适用条件；`list()` 使用与锚点相同的租户、数据范围和目标权限约束。
+2. 在所属领域实现 `EntityAnchorResolver` 和 `RelationProvider`，在 `bootstrap/entity-relations.ts` 登记锚点类型、关系源类型与加载入口。Provider 声明 `sourceType`、关系 key、目标类型、权限和适用条件，`list()` 使用与锚点相同的租户及数据范围，并校验目标权限。
 3. 常见关系通过 `summaryQuery()` 返回带完整可见性谓词的 EXISTS SQL，需异步权限准备时用 `prepareSummaryQuery()`；注册表批量执行并用 savepoint 隔离失败，不在同一事务连接上伪并行。多态授权关系可用 `exists()` / `summarize()` 或有界 `list(limit=1)`。摘要只能返回四态；`attention` 必须检查整个可见集合，不能只检查最新记录。
 4. 对写入关系、解除关系和会影响关系结果的业务 mutation，调用 `invalidateEntityRelations()` 或域内具名失效 helper；不能只刷新当前列表。
 5. Web 列表使用 `entityRelationColumn()`；详情页使用 `EntityContextView` 直接展示关联分组和时间线。只有没有标准详情容器的场景才使用 `EntityRelationButton` 打开上下文抽屉。

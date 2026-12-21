@@ -30,6 +30,10 @@
 
 后端公共运行层仅调用 `lib/workflow-business-types.ts` 的领域适配器接口；`bootstrap/workflow-business-adapters.ts` 声明装配，由应用目录注册并冻结；工作流核心不反向读取 bootstrap。权限集成位于 `src/integrations/access-approval/`，两域通过 `services/{domain}/public/` 协作，关联 hook 返回业务引用，由工作流写入实例。领域模块负责预览与提交归一化、冻结执行计划、同事务业务关联、终态回写、审批前校验、事务内再次验证、改派约束与删除限制。不能通过移到普通异步事件订阅来替代必须同事务完成的授权规则。
 
+### 同事务业务审批
+
+提交业务记录与创建流程实例必须原子保存时，经 `services/workflow/public/business-launch.ts` 调用 `createBusinessInstance()`。它在事务外准备流程，在调用方的 `workflowTransaction()` 中写入实例。业务适配器声明 `businessLaunchOnly`，在 `attachInTransaction()` 中关联本轮业务记录，再由引擎推进首批节点。终态回调 `onOutcomeInTransaction()` 随状态转换提交业务结果和必要的持久化任务。 [数据填报](../report/fill.md#填报与审批)
+
 ## 后端桥接 API
 
 `packages/server/src/lib/workflow-biz-bridge.ts` 提供以下入口：
