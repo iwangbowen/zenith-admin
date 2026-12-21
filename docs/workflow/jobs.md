@@ -12,7 +12,7 @@
 
 | 作业类型 | 说明 | 执行池 |
 | --- | --- | --- |
-| `delay_wake` | 延迟器到期唤醒 | 推进 |
+| `delay_wake` | 延迟器到期唤醒 | 延时 |
 | `task_timeout` | 审批 / 办理待办超时处理 | 推进 |
 | `subprocess_spawn` | 发起子流程 | 推进 |
 | `subprocess_join` | 子流程结束后汇聚父任务 | 推进 |
@@ -130,3 +130,13 @@ pg-boss 队列保存可合并的唤醒提示。业务作业和每次重试的权
 | `POST` | `/jobs/replay-preview`、`/jobs/replay-dead` | 条件重放预览、提交 |
 
 作业账本与运行状态是运维整体查询；实例、任务、业务配置和事件投递等页面的租户 / 数据范围规则见[权限与范围控制](./permissions.md)。
+
+## 开发环境容量验证
+
+`node packages/server/scripts/benchmark-workflow.mjs full` 使用本地真实 API 和 PostgreSQL，按每档两个压测窗口覆盖自动审批、人工审批、并行分支和延时排空。`smoke` 模式用于快速验证连通性，`numbering` 模式验证号段边界和同一幂等键的并发发起。
+
+`capacity` 模式使用两个独立 API 和两个 Worker。通过 `WB_API_URLS` 提供两个逗号分隔的本地 API 地址，通过 `WB_URL` 提供入口地址（默认 `http://localhost:5373`）。每 Worker 配置 8 个延时槽，按 PostgreSQL 的总连接预算为不同角色分配业务池和调度池。脚本以每秒 50 个请求持续 5 分钟向同一个流程定义发起，记录成功、丢弃、延迟和落库数量，再测试 128 与 1,000 个作业集中到期。`rate` 模式只测固定到达率，支持 `WB_ARRIVAL_RATE` 和 `WB_ARRIVAL_SECONDS`。
+
+`delay` 模式单独测试 1,000 个延时作业同时到期，可用于比较 Worker 的执行槽和连接池配置。
+
+所有模式通过 `WB_PASSWORD` 提供开发账号密码，可用 `WB_USERNAME` 指定账号（默认 `admin`）。数据库读取使用只读连接。脚本会在开发库创建带 `WF-BENCH-` 前缀的数据，逐批证据写入 `output/workflow-benchmark`。
