@@ -71,6 +71,10 @@ export async function resolveFormSnapshot(
   executor: DbExecutor = db,
 ): Promise<{ fields: WorkflowFormField[]; settings?: WorkflowFormSettings; name: string } | null> {
   const row = await loadDefinitionForm(formId, tenantId, executor);
+  return definitionFormSnapshot(row);
+}
+
+export function definitionFormSnapshot(row: Pick<typeof workflowForms.$inferSelect, 'name' | 'schema'> | null) {
   if (!row) return null;
   const schema = (row.schema ?? null) as WorkflowFormSchema | null;
   return { fields: schema?.fields ?? [], settings: schema?.settings, name: row.name };

@@ -91,7 +91,7 @@ export async function assertSelectedNextApprovers(
 }
 
 /** 流程条件中是否存在引用发起人维度（user/dept/role/post）的规则 */
-function flowUsesStarterConditions(flowData: WorkflowFlowData): boolean {
+export function flowUsesStarterConditions(flowData: WorkflowFlowData): boolean {
   return (flowData.edges ?? []).some((edge) =>
     [edge.condition, ...(edge.conditions ?? []).flatMap((group) => group.rules)]
       .some((rule) => rule?.source === 'starter'));

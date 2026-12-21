@@ -19,7 +19,7 @@ import { collectWorkflowFormValidationErrors, WORKFLOW_ACTIVE_INSTANCE_STATUSES 
 import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../../lib/context';
 import { buildStarterContext } from '../workflow-assignee-resolver.service';
-import { resolveFormSnapshot } from '../workflow-forms.service';
+import { definitionFormSnapshot } from '../workflow-forms.service';
 import type { DbTransaction } from '../../../db/types';
 import { prepareWorkflowInstanceNumber, recordWorkflowInstanceNumber, requirePinnedWorkflowNumbering } from '../workflow-numbering.service';
 import { isPgUniqueViolation } from '../../../lib/db-errors';
@@ -34,7 +34,7 @@ import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
 import { findWorkflowLaunch, lockWorkflowLaunch, recordWorkflowLaunch, workflowLaunchReceipt } from './launch-receipt';
 import { workflowLaunchPhase } from './launch-timing';
-import { validateLaunchDefinition } from './launch-definition';
+import { launchNeedsStarter, validateLaunchDefinition } from './launch-definition';
 
 /**
  * 发起表单校验（服务端强制）：设计器表单按快照 schema 做全量规则校验——
@@ -79,7 +79,10 @@ type WorkflowLaunchCaller = { userId: number; username: string; tenantId: number
 type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number; replayed?: true }>;
 type BusinessLaunchCommit = (insert: InsertWorkflow) => ReturnType<InsertWorkflow>;
 const { definitionSnapshot: _definitionSnapshot, formSnapshot: _formSnapshot, formData: _formData, ...launchColumns } = getTableColumns(workflowInstances);
-const definitionColumns = { ...getTableColumns(workflowDefinitions), rowRevision: sql<string>`"workflow_definitions".xmin::text` };
+const definitionColumns = {
+  definition: getTableColumns(workflowDefinitions), rowRevision: sql<string>`"workflow_definitions".xmin::text`,
+  form: { name: workflowForms.name, schema: workflowForms.schema, revision: workflowForms.revision },
+};
 
 export function createInstance(
   data: WorkflowLaunchInput,
@@ -126,12 +129,15 @@ async function launchInstance(
   const skipScopeCheck = !!callerOverride;
   // 租户隔离：定义查询强制限定当前身份可见租户（多租户关闭时无过滤，行为不变）。
   // callerOverride（定时发起/自动化/子流程）同样生效——其 tenantId 来自所属租户配置行。
-  const [def] = await db.select(definitionColumns).from(workflowDefinitions).where(buildWhere(
+  const [source] = await db.select(definitionColumns).from(workflowDefinitions).leftJoin(workflowForms, and(
+    eq(workflowForms.id, workflowDefinitions.formId),
+    sql`${workflowForms.tenantId} is not distinct from ${workflowDefinitions.tenantId}`,
+  )).where(buildWhere(
     eq(workflowDefinitions.id, data.definitionId),
     eq(workflowDefinitions.status, 'published'),
     tenantCondition(workflowDefinitions, user),
   )).limit(1);
-  requireRow(def, '流程定义不存在或未发布');
+  const { definition: def, form, rowRevision } = requireRow(source, '流程定义不存在或未发布');
   const normalizedBizType = data.bizType?.trim() || null;
   const normalizedBizId = data.bizId?.trim() || null;
   const launchData = { ...data, bizType: normalizedBizType, bizId: normalizedBizId };
@@ -139,7 +145,7 @@ async function launchInstance(
   if (!skipScopeCheck) await assertWorkflowInitiatorScope(def, user);
   let baseFlowData = def.flowData as WorkflowFlowData;
   if (!baseFlowData?.nodes?.length) throw new HTTPException(400, { message: '流程定义无效' });
-  const validation = validateLaunchDefinition(def, def.rowRevision, baseFlowData);
+  const validation = validateLaunchDefinition(def, rowRevision, baseFlowData);
   if (!validation.valid) throw new HTTPException(400, { message: validation.errors[0] });
   let formData: Record<string, unknown> = sanitizeFormByStartPerms(baseFlowData, data.formData ?? {});
   const definitionAdapter = getWorkflowDefinitionBusinessAdapter(toDefinitionSnapshot(def));
@@ -154,15 +160,14 @@ async function launchInstance(
     formData = prepared.formData;
     baseFlowData = prepared.flowData;
   }
-  const resolvedFormSnapshot = await resolveFormSnapshot(def.formId, def.tenantId);
-  const formSnapshot = buildInstanceFormSnapshot(def, resolvedFormSnapshot);
+  const formSnapshot = buildInstanceFormSnapshot(def, definitionFormSnapshot(form));
 
   const existingBizInstance = businessCommit ? null : await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
   if (existingBizInstance) return mapInstance(existingBizInstance);
   formData = await resolveWorkflowFormSignatures(formSnapshot, formData, {}, callerOverride ? { userId: user.userId, tenantId: user.tenantId ?? null } : undefined);
   // 服务端权威派生值：公式/天数/明细聚合在入库前重算（客户端提交值不可信，条件分级依赖它）
   formData = normalizeInstanceFormData(formSnapshot, formData);
-  const starter = data.asDraft ? undefined : await buildStarterContext(user.userId, tenantId);
+  const starter = !data.asDraft && launchNeedsStarter(baseFlowData) ? await buildStarterContext(user.userId, tenantId) : undefined;
   const flowData = data.asDraft ? baseFlowData : await applyInitiatorSelectedApprovers(
     baseFlowData, data.selectedInitiatorApprovers, { formData, formFields: formSnapshot?.fields, starter },
   );
@@ -170,7 +175,6 @@ async function launchInstance(
 
   // 草稿：仅保存表单，不进入流转、不生成业务编号、不触发事件
   if (data.asDraft) {
-    const [draftForm] = def.formId ? await db.select({ revision: workflowForms.revision }).from(workflowForms).where(eq(workflowForms.id, def.formId)).limit(1) : [];
     const draft = await db.transaction(async (tx) => {
       const existingId = await lockWorkflowLaunch(tx, receipt);
       if (existingId !== undefined) {
@@ -185,7 +189,7 @@ async function launchInstance(
         formData,
         formSnapshot,
         draftIntent: { ccUserIds: data.ccUserIds ?? [], selectedInitiatorApprovers: data.selectedInitiatorApprovers },
-        draftFormRevision: draftForm?.revision ?? null,
+        draftFormRevision: form?.revision ?? null,
         status: 'draft',
         priority: data.priority ?? 'normal',
         currentNodeKey: null,

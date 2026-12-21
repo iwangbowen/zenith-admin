@@ -2,6 +2,7 @@ import { onInvalidate } from '../../../lib/invalidation-bus';
 import { validateFlowData } from '../../../lib/workflow-engine';
 import type { WorkflowDefinitionRow } from '../../../db/schema';
 import type { WorkflowFlowData } from '@zenith/shared/workflow';
+import { flowUsesStarterConditions } from './initiator-select';
 
 const validated = new Map<number, string>();
 onInvalidate('workflow_definitions', () => validated.clear());
@@ -15,4 +16,9 @@ export function validateLaunchDefinition(definition: WorkflowDefinitionRow, revi
     validated.set(definition.id, revision);
   }
   return result;
+}
+
+/** A rule table may inspect the starter even when its outgoing edges only reference form values. */
+export function launchNeedsStarter(flow: WorkflowFlowData): boolean {
+  return flowUsesStarterConditions(flow) || flow.nodes.some(({ data }) => data.type === 'routeGateway' && !!data.decisionRuleKey);
 }
