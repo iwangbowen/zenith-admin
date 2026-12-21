@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import ts from 'typescript';
+import { forEachAstChild, parseProgram, type AstNode } from '../test-utils/oxc-ast';
 import { explicitCrudRoutes, type ExplicitCrudEntry } from './_crud-explicit';
 
 /**
@@ -27,22 +27,22 @@ function scanExplicitBlocks(): Map<string, Map<string, string[]>> {
   for (const file of listRouteFiles(ROUTES_DIR)) {
     const src = readFileSync(file, 'utf8');
     if (!src.includes('defineContractRoute(')) continue;
-    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true);
+    const program = parseProgram(file, src);
     const rel = relative(ROUTES_DIR, file).replace(/\\/g, '/');
-    const visit = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'defineContractRoute') {
-        const target = node.arguments[0];
-        if (target && ts.isPropertyAccessExpression(target) && ts.isIdentifier(target.expression) && STD.has(target.name.text)) {
+    const visit = (node: AstNode) => {
+      if (node.type === 'CallExpression' && node.callee?.type === 'Identifier' && node.callee.name === 'defineContractRoute') {
+        const target = node.arguments?.[0];
+        if (target?.type === 'MemberExpression' && !target.computed && target.object?.type === 'Identifier' && target.property?.type === 'Identifier' && STD.has(target.property.name)) {
           const byContract = result.get(rel) ?? new Map<string, string[]>();
-          const ops = byContract.get(target.expression.text) ?? [];
-          ops.push(target.name.text);
-          byContract.set(target.expression.text, ops);
+          const ops = byContract.get(target.object.name) ?? [];
+          ops.push(target.property.name);
+          byContract.set(target.object.name, ops);
           result.set(rel, byContract);
         }
       }
-      ts.forEachChild(node, visit);
+      forEachAstChild(node, visit);
     };
-    visit(sf);
+    visit(program);
   }
   return result;
 }

@@ -6,8 +6,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { dirname, join, matchesGlob, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { createLineLocator, forEachAstChild, literalText, parseProgram } from './ast-utils.mjs';
 import { buildFileGraph, isTestFile, manifest, resolveAffectedDomains, workspaceRoot } from './test-graph.mjs';
+
+const FUNCTION_NODE_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
 const scriptPath = fileURLToPath(import.meta.url);
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -37,41 +39,69 @@ const CONSUMERS = {
 
 /** Preserve edge semantics; dynamic imports are deferred, even when called at module scope. */
 export function architectureReferences(source, filename = 'module.ts') {
-  const tree = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
+  const tree = parseProgram(filename, source);
   const refs = [];
   const registrations = [];
   const unresolved = [];
-  const literal = (node) => node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node));
-  const add = (node, specifier, kind, syntax) => refs.push({ specifier, kind, syntax, line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1 });
+  const lineOf = createLineLocator(source);
+  const add = (node, specifier, kind, syntax) => refs.push({ specifier, kind, syntax, line: lineOf(node.start) });
   const declarationKinds = (node) => {
-    const clause = ts.isImportDeclaration(node) ? node.importClause : node;
-    if (clause?.isTypeOnly) return ['type'];
-    const bindings = ts.isImportDeclaration(node) ? clause?.namedBindings : node.exportClause;
-    const named = bindings && (ts.isNamedImports(bindings) || ts.isNamedExports(bindings)) ? bindings.elements : null;
-    const hasType = named?.some((entry) => entry.isTypeOnly);
-    const hasValue = !named || !named.length || named.some((entry) => !entry.isTypeOnly) || (ts.isImportDeclaration(node) && clause?.name);
+    const typeOnly = node.type === 'ImportDeclaration' ? node.importKind === 'type' : node.exportKind === 'type';
+    if (typeOnly) return ['type'];
+    const specifiers = node.type === 'ExportAllDeclaration' ? [] : node.specifiers ?? [];
+    let hasType = false;
+    let hasValue = specifiers.length === 0;
+    for (const specifier of specifiers) {
+      if (node.type === 'ImportDeclaration') {
+        if (specifier.type === 'ImportSpecifier') {
+          if (specifier.importKind === 'type') hasType = true;
+          else hasValue = true;
+        } else {
+          hasValue = true;
+        }
+      } else if (specifier.exportKind === 'type') {
+        hasType = true;
+      } else {
+        hasValue = true;
+      }
+    }
     return [...(hasValue ? ['eager'] : []), ...(hasType ? ['type'] : [])];
   };
   const visit = (node, functionDepth = 0) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && literal(node.moduleSpecifier)) {
-      for (const kind of declarationKinds(node)) add(node, node.moduleSpecifier.text, kind, ts.isImportDeclaration(node) ? 'import' : 'export');
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && literal(node.moduleReference.expression)) {
-      add(node, node.moduleReference.expression.text, node.isTypeOnly ? 'type' : 'eager', 'require');
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && literal(node.argument.literal)) {
-      add(node, node.argument.literal.text, 'type', 'import-type');
-    } else if (ts.isCallExpression(node)) {
-      const dynamic = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const requireCall = ts.isIdentifier(node.expression) && node.expression.text === 'require';
-      const mock = ts.isPropertyAccessExpression(node.expression) && /^(?:mock|doMock|unmock|doUnmock|importActual|importMock)$/.test(node.expression.name.text);
-      if (dynamic || requireCall || mock) {
-        if (literal(node.arguments[0])) add(node, node.arguments[0].text, mock ? 'test' : dynamic || functionDepth ? 'deferred' : 'eager', dynamic ? 'dynamic-import' : mock ? 'mock' : 'require');
-        else if (dynamic || requireCall) unresolved.push({ line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, syntax: dynamic ? 'dynamic-import' : 'require' });
+    if (node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') {
+      const specifier = literalText(node.source);
+      if (specifier !== null) {
+        for (const kind of declarationKinds(node)) add(node, specifier, kind, node.type === 'ImportDeclaration' ? 'import' : 'export');
       }
-      const name = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : '';
-      if (!functionDepth && /^(?:register|declare|init)[A-Z]/.test(name)) registrations.push({ name, line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1 });
+    } else if (node.type === 'TSImportEqualsDeclaration') {
+      if (node.moduleReference?.type === 'TSExternalModuleReference') {
+        const specifier = literalText(node.moduleReference.expression);
+        if (specifier !== null) add(node, specifier, node.importKind === 'type' ? 'type' : 'eager', 'require');
+      }
+    } else if (node.type === 'TSImportType') {
+      const specifier = literalText(node.source);
+      if (specifier !== null) add(node, specifier, 'type', 'import-type');
+    } else if (node.type === 'ImportExpression') {
+      const specifier = literalText(node.source);
+      if (specifier !== null) add(node, specifier, 'deferred', 'dynamic-import');
+      else unresolved.push({ line: lineOf(node.start), syntax: 'dynamic-import' });
+    } else if (node.type === 'CallExpression') {
+      const callee = node.callee;
+      const requireCall = callee?.type === 'Identifier' && callee.name === 'require';
+      const mock = callee?.type === 'MemberExpression' && !callee.computed && callee.property?.type === 'Identifier'
+        && /^(?:mock|doMock|unmock|doUnmock|importActual|importMock)$/.test(callee.property.name);
+      if (requireCall || mock) {
+        const specifier = literalText(node.arguments?.[0]);
+        if (specifier !== null) add(node, specifier, mock ? 'test' : functionDepth ? 'deferred' : 'eager', mock ? 'mock' : 'require');
+        else if (requireCall) unresolved.push({ line: lineOf(node.start), syntax: 'require' });
+      }
+      let name = '';
+      if (callee?.type === 'Identifier') name = callee.name;
+      else if (callee?.type === 'MemberExpression' && !callee.computed && callee.property?.type === 'Identifier') name = callee.property.name;
+      if (!functionDepth && /^(?:register|declare|init)[A-Z]/.test(name)) registrations.push({ name, line: lineOf(node.start) });
     }
-    const nextDepth = functionDepth + (ts.isFunctionLike(node) ? 1 : 0);
-    ts.forEachChild(node, (child) => visit(child, nextDepth));
+    const nextDepth = functionDepth + (FUNCTION_NODE_TYPES.has(node.type) ? 1 : 0);
+    forEachAstChild(node, (child) => visit(child, nextDepth));
   };
   visit(tree);
   return { refs, registrations, unresolved };

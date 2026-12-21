@@ -56,7 +56,7 @@ Windows PowerShell 可用 `cmd /c npm.cmd ...` 执行上述 npm 命令。
 | `structuralTests` | 增量验证必须执行的租户、权限等结构守卫 |
 | `fullAppTests` | 完整 App 验证文件 |
 
-`scripts/test-graph.mjs` 用 TypeScript AST 读取 import、export、类型导入、字面量动态导入和 mock 依赖，
+`scripts/test-graph.mjs` 用 Oxc parser AST 读取 import、export、类型导入、字面量动态导入和 mock 依赖，
 生成 Server、Shared、Analytics SDK 的文件图。选择器沿反向边追踪实际使用者，保留聚合模块的依赖关系。
 `test:graph` 将实际跨域生产依赖与 `dependsOn` 对账，未声明的新增边会使门禁失败；循环依赖仍完整参与影响闭包。
 源码文件夹和清单不匹配时，选择器不会假定它没有影响。

@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { createLineLocator, forEachAstChild, nodeText, parseProgram, type AstNode } from '../../../test-utils/oxc-ast';
 
 const folder = fileURLToPath(new URL('.', import.meta.url));
 const argumentCounts = new Map([
@@ -15,20 +15,22 @@ describe('workflow business event transaction boundary', () => {
     const errors: string[] = [];
     let calls = 0;
     for (const name of readdirSync(folder).filter((entry) => entry.endsWith('.ts') && !entry.endsWith('.test.ts'))) {
-      const source = ts.createSourceFile(name, readFileSync(join(folder, name), 'utf8'), ts.ScriptTarget.Latest, true);
-      const visit = (node: ts.Node) => {
-        if (ts.isCallExpression(node)) {
-          const required = argumentCounts.get(node.expression.getText(source));
+      const source = readFileSync(join(folder, name), 'utf8');
+      const program = parseProgram(name, source);
+      const lineOf = createLineLocator(source);
+      const visit = (node: AstNode, parent: AstNode | null) => {
+        if (node.type === 'CallExpression' && node.callee?.type === 'Identifier') {
+          const required = argumentCounts.get(node.callee.name);
           if (required != null) {
             calls++;
-            const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-            if (node.arguments.length !== required || node.arguments[required - 1].getText(source) === 'db') errors.push(`${name}:${line} does not pass a transaction`);
-            if (!ts.isAwaitExpression(node.parent) && !ts.isReturnStatement(node.parent)) errors.push(`${name}:${line} does not await event persistence`);
+            const line = lineOf(node.start);
+            if (node.arguments.length !== required || nodeText(source, node.arguments[required - 1]) === 'db') errors.push(`${name}:${line} does not pass a transaction`);
+            if (parent?.type !== 'AwaitExpression' && parent?.type !== 'ReturnStatement') errors.push(`${name}:${line} does not await event persistence`);
           }
         }
-        ts.forEachChild(node, visit);
+        forEachAstChild(node, (child) => visit(child, node));
       };
-      visit(source);
+      visit(program, null);
     }
     expect(calls).toBeGreaterThan(50);
     expect(errors).toEqual([]);

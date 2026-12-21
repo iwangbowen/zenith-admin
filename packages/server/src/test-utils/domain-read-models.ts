@@ -1,49 +1,56 @@
-import ts from 'typescript';
+import { forEachAstChild, literalText, nodeText, parseProgram, type AstNode } from './oxc-ast';
 
 export const IDENTITY_READ_TABLES = new Set(['users', 'departments', 'roles', 'positions', 'tenants', 'userRoles', 'userPositions', 'roleDeptScopes', 'userGroups', 'userGroupMembers', 'userGroupRoles']);
 /** Tracks imported tables, SQL aliases and RQB projections; write permissions are never inferred from read declarations. */
 export function inspectIdentityReadModel(source: string) {
-  const syntax = ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true);
+  const syntax = parseProgram('source.ts', source);
   const names = new Map<string, string>();
   const columns = new Map<string, Set<string>>();
   const writes: string[] = [];
-  for (const node of syntax.statements) {
-    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || !node.moduleSpecifier.text.includes('db/schema') || node.importClause?.isTypeOnly) continue;
-    const bindings = node.importClause?.namedBindings;
-    if (!bindings || !ts.isNamedImports(bindings)) continue;
-    for (const binding of bindings.elements) {
-      const original = binding.propertyName?.text ?? binding.name.text;
-      if (!binding.isTypeOnly && IDENTITY_READ_TABLES.has(original)) { names.set(binding.name.text, original); columns.set(original, new Set()); }
+  for (const node of syntax.body) {
+    if (node.type !== 'ImportDeclaration' || node.importKind === 'type') continue;
+    if (!(literalText(node.source) ?? '').includes('db/schema')) continue;
+    for (const specifier of node.specifiers ?? []) {
+      if (specifier.type !== 'ImportSpecifier' || specifier.importKind === 'type') continue;
+      const original = specifier.imported?.type === 'Identifier' ? specifier.imported.name : literalText(specifier.imported);
+      const local = specifier.local?.type === 'Identifier' ? specifier.local.name : null;
+      if (original && local && IDENTITY_READ_TABLES.has(original)) { names.set(local, original); columns.set(original, new Set()); }
     }
   }
-  function visit(node: ts.Node): void {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isCallExpression(node.initializer)) {
-      const table = node.initializer.arguments[0];
-      if (table && ts.isIdentifier(table) && names.has(table.text)) names.set(node.name.text, names.get(table.text)!);
+  function visit(node: AstNode): void {
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init?.type === 'CallExpression') {
+      const table = node.init.arguments?.[0];
+      if (table && table.type === 'Identifier' && names.has(table.name)) names.set(node.id.name, names.get(table.name)!);
     }
-    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) columns.get(names.get(node.expression.text)!)!.add(node.name.text);
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-      const method = node.expression.name.text;
-      const table = node.arguments[0];
-      if (['insert', 'update', 'delete'].includes(method) && table && ts.isIdentifier(table) && names.has(table.text)) writes.push(`${method}(${names.get(table.text)})`);
-      const query = node.expression.expression;
-      if (ts.isPropertyAccessExpression(query) && IDENTITY_READ_TABLES.has(query.name.text) && ts.isPropertyAccessExpression(query.expression) && query.expression.name.text === 'query') {
-        const set = columns.get(query.name.text) ?? new Set<string>(); columns.set(query.name.text, set);
-        if (!['findFirst', 'findMany'].includes(method)) writes.push(`${query.name.text}.${method}`);
-        const options = node.arguments[0];
-        if (options && ts.isObjectLiteralExpression(options)) for (const prop of options.properties) {
-          if (ts.isPropertyAssignment(prop) && prop.name.getText(syntax) === 'columns' && ts.isObjectLiteralExpression(prop.initializer)) {
-            for (const column of prop.initializer.properties) if (column.name) set.add(column.name.getText(syntax));
+    if (node.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier' && node.object?.type === 'Identifier' && names.has(node.object.name)) {
+      columns.get(names.get(node.object.name)!)!.add(node.property.name);
+    }
+    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && !node.callee.computed && node.callee.property?.type === 'Identifier') {
+      const method = node.callee.property.name;
+      const table = node.arguments?.[0];
+      if (['insert', 'update', 'delete'].includes(method) && table && table.type === 'Identifier' && names.has(table.name)) writes.push(`${method}(${names.get(table.name)})`);
+      const query = node.callee.object;
+      if (query?.type === 'MemberExpression' && !query.computed && query.property?.type === 'Identifier'
+        && IDENTITY_READ_TABLES.has(query.property.name)
+        && query.object?.type === 'MemberExpression' && !query.object.computed
+        && query.object.property?.type === 'Identifier' && query.object.property.name === 'query') {
+        const tableName = query.property.name;
+        const set = columns.get(tableName) ?? new Set<string>(); columns.set(tableName, set);
+        if (!['findFirst', 'findMany'].includes(method)) writes.push(`${tableName}.${method}`);
+        const options = node.arguments?.[0];
+        if (options && options.type === 'ObjectExpression') for (const prop of options.properties) {
+          if (prop.type === 'Property' && !prop.shorthand && !prop.method && prop.key && nodeText(source, prop.key) === 'columns' && prop.value?.type === 'ObjectExpression') {
+            for (const column of prop.value.properties) if (column.key) set.add(nodeText(source, column.key));
           }
         }
       }
     }
-    if (ts.isTaggedTemplateExpression(node)) {
-      const text = node.template.getText(syntax);
-      const interpolatesOwnedTable = ts.isTemplateExpression(node.template) && node.template.templateSpans.some(span => ts.isIdentifier(span.expression) && names.has(span.expression.text));
+    if (node.type === 'TaggedTemplateExpression') {
+      const text = nodeText(source, node.quasi);
+      const interpolatesOwnedTable = node.quasi?.type === 'TemplateLiteral' && node.quasi.expressions.some((span: AstNode) => span.type === 'Identifier' && names.has(span.name));
       if (/\b(?:insert\s+into|update|delete\s+from)\s+["']?(?:users|departments|roles|tenants)\b/i.test(text) || (interpolatesOwnedTable && /\b(?:insert\s+into|update|delete\s+from)\b/i.test(text))) writes.push('raw SQL identity write');
     }
-    ts.forEachChild(node, visit);
+    forEachAstChild(node, visit);
   }
   visit(syntax);
   return { tables: Object.fromEntries([...columns].sort().map(([table, fields]) => [table, [...fields].sort()])), writes };

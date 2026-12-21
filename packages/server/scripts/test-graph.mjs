@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { forEachAstChild, literalText, parseProgram } from './ast-utils.mjs';
 
 export const serverRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const workspaceRoot = resolve(serverRoot, '../..');
@@ -35,28 +35,36 @@ export function listSourceFiles(dir) {
 
 /** Include re-exports, type imports, side effects, literal dynamic imports and mock dependencies. */
 export function readModuleReferences(source, filename = 'module.ts') {
-  const syntax = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
+  const syntax = parseProgram(filename, source);
   const specifiers = new Set();
   let computedImport = false;
-  const literal = (node) => node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node));
+  const addLiteral = (node) => {
+    const value = literalText(node);
+    if (value !== null) {
+      specifiers.add(value);
+      return true;
+    }
+    return false;
+  };
   const visit = (node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && literal(node.moduleSpecifier)) {
-      specifiers.add(node.moduleSpecifier.text);
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && literal(node.moduleReference.expression)) {
-      specifiers.add(node.moduleReference.expression.text);
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && literal(node.argument.literal)) {
-      specifiers.add(node.argument.literal.text);
-    } else if (ts.isCallExpression(node)) {
-      const dynamic = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const requireCall = ts.isIdentifier(node.expression) && node.expression.text === 'require';
-      const mock = ts.isPropertyAccessExpression(node.expression)
-        && /^(?:mock|doMock|unmock|doUnmock|importActual|importMock)$/.test(node.expression.name.text);
-      if (dynamic || requireCall || mock) {
-        if (literal(node.arguments[0])) specifiers.add(node.arguments[0].text);
-        else if (dynamic || requireCall) computedImport = true;
+    if (node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') {
+      addLiteral(node.source);
+    } else if (node.type === 'TSImportEqualsDeclaration') {
+      if (node.moduleReference?.type === 'TSExternalModuleReference') addLiteral(node.moduleReference.expression);
+    } else if (node.type === 'TSImportType') {
+      addLiteral(node.source);
+    } else if (node.type === 'ImportExpression') {
+      if (!addLiteral(node.source)) computedImport = true;
+    } else if (node.type === 'CallExpression') {
+      const callee = node.callee;
+      const requireCall = callee?.type === 'Identifier' && callee.name === 'require';
+      const mock = callee?.type === 'MemberExpression' && !callee.computed && callee.property?.type === 'Identifier'
+        && /^(?:mock|doMock|unmock|doUnmock|importActual|importMock)$/.test(callee.property.name);
+      if (requireCall || mock) {
+        if (!addLiteral(node.arguments?.[0]) && requireCall) computedImport = true;
       }
     }
-    ts.forEachChild(node, visit);
+    forEachAstChild(node, visit);
   };
   visit(syntax);
   return { specifiers: [...specifiers], computedImport };
