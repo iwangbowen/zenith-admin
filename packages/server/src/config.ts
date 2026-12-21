@@ -185,6 +185,8 @@ const envSchema = z.object({
   /** 工作流域出站请求（数据源 / 连接器 / 事件订阅 / 触发器 / 补偿动作 / 节点监听）允许访问的私网/本机目标，语义同上 */
   WORKFLOW_OUTBOUND_ALLOWED_HOSTS: z.string().default(''),
   WORKFLOW_DELAY_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(8),
+  DOMAIN_EVENT_BUSINESS_BATCHES: z.coerce.number().int().min(1).max(8).default(4),
+  DOMAIN_EVENT_ANALYTICS_BATCHES: z.coerce.number().int().min(1).max(8).default(2),
   /** 单次支付渠道 HTTP 调用硬超时。资金写请求超时后进入 unknown，由查单收敛。 */
   PAYMENT_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
   /** 级别默认值按环境分档：开发 debug（解锁 debug 上下文日志），其余 info */
@@ -507,6 +509,10 @@ export const config = {
     notifyBaseUrl: env.PAYMENT_NOTIFY_BASE_URL.replace(/\/+$/, '') || undefined,
     webhookAllowedHosts: env.PAYMENT_WEBHOOK_ALLOWED_HOSTS.split(',').map((s) => s.trim()).filter(Boolean),
     providerTimeoutMs: env.PAYMENT_PROVIDER_TIMEOUT_MS,
+  },
+  domainEvents: {
+    businessBatches: env.DOMAIN_EVENT_BUSINESS_BATCHES,
+    analyticsBatches: env.DOMAIN_EVENT_ANALYTICS_BATCHES,
   },
   workflow: {
     delayConcurrency: env.WORKFLOW_DELAY_CONCURRENCY,

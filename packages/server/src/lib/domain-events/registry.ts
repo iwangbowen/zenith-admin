@@ -3,6 +3,7 @@ import type { ConsumerDeliveryRow, OutboxEventRow } from '../../db/schema/event-
 
 export interface ConsumerResult { outcome: 'completed' | 'handed_off' | 'skipped'; reason?: string; refs?: Record<string, unknown> }
 export type EventCandidate = Pick<OutboxEventRow, 'eventType' | 'domain' | 'payload'> & Partial<Pick<OutboxEventRow, 'scope'>>;
+export type ClaimedFact = { event: OutboxEventRow; receipt: ConsumerDeliveryRow };
 export interface EventConsumer {
   key: string;
   domain?: string;
@@ -12,6 +13,7 @@ export interface EventConsumer {
   after?: readonly string[];
   lane?: 'business' | 'analytics';
   handle: (tx: DbTransaction, event: OutboxEventRow, delivery: ConsumerDeliveryRow) => Promise<ConsumerResult>;
+  handleBatch?: (tx: DbTransaction, facts: readonly ClaimedFact[]) => Promise<readonly ConsumerResult[]>;
 }
 
 const consumers = new Map<string, EventConsumer>();

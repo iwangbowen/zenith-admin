@@ -36,7 +36,7 @@ describe('durable analytics event consumers', () => {
     expect(registerEvent).toHaveBeenCalledTimes(2);
     expect(registerEvent.mock.calls[0][0]).toMatchObject({ key: 'payment.analytics', lane: 'analytics', after: ['payment.local-settlement'] });
     expect(registerWorkflow).toHaveBeenCalledTimes(1);
-    expect(registerWorkflow.mock.calls[0][3]).toEqual({ lane: 'analytics' });
+    expect(registerWorkflow.mock.calls[0][3]).toMatchObject({ lane: 'analytics', handleBatch: expect.any(Function) });
     expect(registerEvent.mock.calls[1][0]).toMatchObject({ key: 'analytics.business-facts', lane: 'analytics' });
   });
 

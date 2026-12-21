@@ -36,6 +36,13 @@
       "when": 1797861662045,
       "tag": "0004_workflow_delay_due",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797880234647,
+      "tag": "0005_outbox_consumer_claim_indexes",
+      "breakpoints": true
     }
   ]
 }

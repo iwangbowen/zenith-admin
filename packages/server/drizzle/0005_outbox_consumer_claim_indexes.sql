@@ -1,0 +1,3 @@
+CREATE INDEX "event_consumer_deliveries_ready_idx" ON "event_consumer_deliveries" USING btree ("lane","run_at","id") WHERE "event_consumer_deliveries"."status" in ('pending', 'retrying');--> statement-breakpoint
+CREATE INDEX "event_consumer_deliveries_unsettled_idx" ON "event_consumer_deliveries" USING btree ("consumer_key","ordering_key","event_id") WHERE "event_consumer_deliveries"."status" not in ('succeeded', 'skipped');--> statement-breakpoint
+CREATE INDEX "event_consumer_deliveries_expired_idx" ON "event_consumer_deliveries" USING btree ("lane","lease_until","id") WHERE "event_consumer_deliveries"."status" = 'running';

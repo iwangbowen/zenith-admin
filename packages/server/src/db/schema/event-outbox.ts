@@ -55,6 +55,9 @@ export const eventConsumerDeliveries = pgTable('event_consumer_deliveries', {
   uniqueIndex('event_consumer_deliveries_event_consumer_unique').on(t.eventId, t.consumerKey),
   index('event_consumer_deliveries_claim_idx').on(t.lane, t.runAt, t.id).where(sql`${t.status} in ('pending', 'retrying', 'running')`),
   index('event_consumer_deliveries_order_idx').on(t.consumerKey, t.orderingKey, t.eventId),
+  index('event_consumer_deliveries_ready_idx').on(t.lane, t.runAt, t.id).where(sql`${t.status} in ('pending', 'retrying')`),
+  index('event_consumer_deliveries_unsettled_idx').on(t.consumerKey, t.orderingKey, t.eventId).where(sql`${t.status} not in ('succeeded', 'skipped')`),
+  index('event_consumer_deliveries_expired_idx').on(t.lane, t.leaseUntil, t.id).where(sql`${t.status} = 'running'`),
   check('event_consumer_deliveries_status_check', sql`${t.status} in ('pending','running','retrying','succeeded','skipped','dead')`),
 ]);
 

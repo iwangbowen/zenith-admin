@@ -124,6 +124,63 @@ function resolveServerPagePath(eventName: string): string {
   return domain ? `/server/${domain}` : '/server';
 }
 
+function prepareServerEvent(input: TrackServerEventInput) {
+  const appId = input.appId?.trim() || DEFAULT_SERVER_APP_ID;
+  // UUID 直接复用；非 UUID 的稳定 ID 确定性派生（跨重投幂等）；未提供才随机生成
+  const eventId = input.eventId
+    ? (UUID_PATTERN.test(input.eventId) ? input.eventId : deriveDeterministicUuid(input.eventId))
+    : randomUUID();
+  // 会员 / 管理员身份互斥：同时传入时以会员身份为准，避免服务端事件归属到两种身份
+  const memberId = input.memberId ?? null;
+  const userId = memberId != null ? null : (input.userId ?? null);
+  const tenantId = input.tenantId ?? null;
+  const source: AnalyticsEventSource = 'server';
+  const environment = resolveServerEnvironment();
+  const distinctId = resolveServerDistinctId(memberId, userId);
+  const occurredAt = parseDateTimeInput(input.occurredAt ?? null) ?? undefined;
+  const properties = sanitizeServerProperties(input.properties, input.eventName);
+
+  // 复用 Tracking Plan 治理：全局屏蔽 / 租户禁用 / 严格模式 schema 校验与 web 采集语义一致
+  const governanceInput: TrackEventInput = {
+    eventId,
+    sessionId: eventId, // 仅满足治理入参契约（min 1）；落库行 sessionId 为 null，见下
+    distinctId: distinctId ?? undefined,
+    eventType: 'custom',
+    eventName: input.eventName,
+    pagePath: resolveServerPagePath(input.eventName),
+    properties: properties ?? undefined,
+    source,
+    appId,
+    environment,
+  };
+
+  const identityType: AnalyticsIdentityType = memberId != null ? 'member' : userId != null ? 'admin' : 'anonymous';
+  const displayName = input.displayName ?? null;
+
+  const row = {
+    eventId,
+    tenantId,
+    distinctId,
+    userId,
+    username: displayName,
+    // 服务端事件无会话语义，必须落 null：概览/趋势/rollup 的会话数用 COUNT(DISTINCT session_id)
+    // 统计（NULL 不计入），若复用 eventId 会导致每个服务端事件虚增一个"会话"
+    sessionId: null,
+    eventType: 'custom' as const,
+    eventName: input.eventName,
+    pagePath: resolveServerPagePath(input.eventName),
+    properties: properties ?? null,
+    source,
+    appId,
+    environment,
+    sdkVersion: resolveServerSdkVersion(),
+    memberId,
+    ...(occurredAt ? { createdAt: occurredAt } : {}),
+  };
+
+  return { row, governanceInput, identityType, occurredAt };
+}
+
 /**
  * 持久化领域事件消费者传入其事务，任何写入失败交由事件消费者重试。
  */
@@ -133,64 +190,16 @@ export async function persistServerEvent(input: TrackServerEventInput, transacti
       logger.warn('[analytics-server-events] 缺少 eventName，已忽略');
       return;
     }
-    const appId = input.appId?.trim() || DEFAULT_SERVER_APP_ID;
-    // UUID 直接复用；非 UUID 的稳定 ID 确定性派生（跨重投幂等）；未提供才随机生成
-    const eventId = input.eventId
-      ? (UUID_PATTERN.test(input.eventId) ? input.eventId : deriveDeterministicUuid(input.eventId))
-      : randomUUID();
-    // 会员 / 管理员身份互斥：同时传入时以会员身份为准，避免服务端事件归属到两种身份
-    const memberId = input.memberId ?? null;
-    const userId = memberId != null ? null : (input.userId ?? null);
     const tenantId = input.tenantId ?? null;
     const policy = transaction
       ? (await loadSettingsEntry(transaction, 'analytics', tenantId)).effective
       : await getIngestPolicy(tenantId);
     if (!policy.enabled) return;
-    const source: AnalyticsEventSource = 'server';
-    const environment = resolveServerEnvironment();
-    const distinctId = resolveServerDistinctId(memberId, userId);
-    const occurredAt = parseDateTimeInput(input.occurredAt ?? null) ?? undefined;
-    const properties = sanitizeServerProperties(input.properties, input.eventName);
-
-    // 复用 Tracking Plan 治理：全局屏蔽 / 租户禁用 / 严格模式 schema 校验与 web 采集语义一致
-    const governanceInput: TrackEventInput = {
-      eventId,
-      sessionId: eventId, // 仅满足治理入参契约（min 1）；落库行 sessionId 为 null，见下
-      distinctId: distinctId ?? undefined,
-      eventType: 'custom',
-      eventName: input.eventName,
-      pagePath: resolveServerPagePath(input.eventName),
-      properties: properties ?? undefined,
-      source,
-      appId,
-      environment,
-    };
+    const { row, governanceInput, identityType, occurredAt } = prepareServerEvent(input);
+    const { eventId, distinctId, userId, memberId, username: displayName, source, appId, environment } = row;
     const { accepted, pendingSchemaIssues } = await evaluateEvents([governanceInput], tenantId, transaction);
-    if (accepted.length === 0) return; // 全局屏蔽 / 租户禁用 / 严格模式 schema 拒收，治理内部已记录质量问题
-
-    const identityType: AnalyticsIdentityType = memberId != null ? 'member' : userId != null ? 'admin' : 'anonymous';
-    const displayName = input.displayName ?? null;
-
-    const row = {
-      eventId,
-      tenantId,
-      distinctId,
-      userId,
-      username: displayName,
-      // 服务端事件无会话语义，必须落 null：概览/趋势/rollup 的会话数用 COUNT(DISTINCT session_id)
-      // 统计（NULL 不计入），若复用 eventId 会导致每个服务端事件虚增一个"会话"
-      sessionId: null,
-      eventType: 'custom' as const,
-      eventName: input.eventName,
-      pagePath: resolveServerPagePath(input.eventName),
-      properties: accepted[0].properties ?? null,
-      source,
-      appId,
-      environment,
-      sdkVersion: resolveServerSdkVersion(),
-      memberId,
-      ...(occurredAt ? { createdAt: occurredAt } : {}),
-    };
+    if (accepted.length === 0) return;
+    row.properties = accepted[0].properties ?? null;
 
     const write = async (tx: DbTransaction) => {
       const insertedRows = await tx
@@ -234,6 +243,62 @@ export async function persistServerEvent(input: TrackServerEventInput, transacti
   else await persist().catch((err: unknown) => {
     logger.error('[analytics-server-events] persistServerEvent 失败', { eventName: input.eventName, err });
   });
+}
+
+/** Persist a bounded cohort and its profile rollups in the delivery transaction. */
+export async function persistServerEventsWithin(inputs: readonly TrackServerEventInput[], tx: DbTransaction): Promise<void> {
+  const groups = new Map<number | null, TrackServerEventInput[]>();
+  for (const input of inputs) {
+    const tenantId = input.tenantId ?? null;
+    const group = groups.get(tenantId) ?? [];
+    group.push(input);
+    groups.set(tenantId, group);
+  }
+  for (const [tenantId, group] of groups) {
+    const policy = (await loadSettingsEntry(tx, 'analytics', tenantId)).effective;
+    if (!policy.enabled) continue;
+    const prepared = new Map(group.filter(item => item.eventName).map(input => {
+      const event = prepareServerEvent(input);
+      return [event.row.eventId, event];
+    }));
+    const { accepted, pendingSchemaIssues } = await evaluateEvents(
+      [...prepared.values()].map(event => event.governanceInput), tenantId, tx,
+    );
+    if (!accepted.length) continue;
+    const inserted = await tx.insert(userEvents).values(accepted.map(event => ({
+      ...prepared.get(event.eventId!)!.row, properties: event.properties ?? null,
+    }))).onConflictDoNothing({ target: userEvents.eventId }).returning({ eventId: userEvents.eventId });
+    if (!inserted.length) continue;
+    const insertedIds = new Set(inserted.map(row => row.eventId));
+    const profiles = new Map<string, ProfileUpsertInput>();
+    const today = formatDate(new Date());
+    const earlierDates = new Set<string>();
+    for (const event of accepted) {
+      if (!insertedIds.has(event.eventId!)) continue;
+      const { row, identityType, occurredAt } = prepared.get(event.eventId!)!;
+      if (occurredAt) {
+        const date = formatDate(occurredAt);
+        if (date < today) earlierDates.add(date);
+      }
+      if (!row.distinctId) continue;
+      const at = occurredAt ?? new Date();
+      const previous = profiles.get(row.distinctId);
+      profiles.set(row.distinctId, { tenantId, distinctId: row.distinctId, identityType,
+        userId: row.userId, memberId: row.memberId, displayName: row.username ?? previous?.displayName ?? null,
+        firstSeenAt: previous?.firstSeenAt && previous.firstSeenAt < at ? previous.firstSeenAt : at,
+        lastSeenAt: previous?.lastSeenAt && previous.lastSeenAt > at ? previous.lastSeenAt : at,
+        properties: { source: row.source, appId: row.appId, environment: row.environment } });
+    }
+    if (earlierDates.size) await invalidateAnalyticsRollupDates(tx, tenantId, [...earlierDates]);
+    await upsertUserProfilesBatch(tx, [...profiles.values()].sort((a, b) => a.distinctId.localeCompare(b.distinctId)));
+    rememberTransactionEffect(tx, 'analytics-batch:' + inserted[0].eventId, async () => {
+      await Promise.allSettled(pendingSchemaIssues.filter(issue => insertedIds.has(issue.event.eventId!))
+        .map(issue => recordSchemaIssues(issue.tenantId, issue.event.eventName ?? '', issue.issues)));
+      const newEvents = accepted.filter(event => insertedIds.has(event.eventId!))
+        .map(event => prepared.get(event.eventId!)!.governanceInput);
+      await touchEventMeta(newEvents, tenantId).catch(() => undefined);
+    });
+  }
 }
 
 /**

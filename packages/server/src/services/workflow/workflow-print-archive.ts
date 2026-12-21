@@ -2,6 +2,7 @@
 import { registerTaskHandler, persistSystemAsyncTask, enqueueAsyncTask } from '../../lib/task-center';
 import { rememberTransactionEffect } from '../../lib/transaction-effects';
 import { registerWorkflowEventConsumer } from '../../lib/workflow-event-consumer';
+import { readEventBatchConfiguration } from '../../lib/domain-events/context';
 import { loadDefinitionPrintConfig } from './workflow-print-config';
 
 export const WORKFLOW_PRINT_ARCHIVE_QUEUE = 'workflow-print-archive';
@@ -21,7 +22,8 @@ export async function registerWorkflowPrintArchiveWorker(): Promise<void> {
 }
 export function registerWorkflowPrintArchiveSubscriber(): void {
   registerWorkflowEventConsumer('workflow.archive', ['instance.approved', 'instance.rejected'], async (tx, event) => {
-    const print = await loadDefinitionPrintConfig(event.definitionId, tx);
+    const print = await readEventBatchConfiguration(`workflow-print:${event.tenantId}:${event.definitionId}`,
+      () => loadDefinitionPrintConfig(event.definitionId, tx));
     if (!print.settings.autoArchive) return { outcome: 'skipped', reason: 'automatic print archive disabled' };
     const task = await persistSystemAsyncTask(tx, { taskType: WORKFLOW_PRINT_ARCHIVE_QUEUE, title: `审批单归档：${event.instance.title}`,
       tenantId: event.tenantId, subjectRefs: [{ type: 'workflow.instance', key: String(event.instanceId), role: 'primary' }],

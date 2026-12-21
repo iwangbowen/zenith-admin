@@ -25,15 +25,40 @@ const { transaction, txInsert, evaluateEvents, recordSchemaIssues, touchEventMet
 }));
 
 vi.mock('./analytics-settings.service', () => ({ getIngestPolicy: async () => ({ enabled: true }) }));
+vi.mock('../../lib/settings', () => ({ loadSettingsEntry: async () => ({ effective: { enabled: true } }) }));
 
 vi.mock('../../db', () => ({ db: { transaction } }));
 vi.mock('./analytics-governance.service', () => ({ evaluateEvents, recordSchemaIssues }));
 vi.mock('./analytics-event-meta.service', () => ({ touchEventMeta }));
 vi.mock('./analytics-profile.service', () => ({ upsertUserProfilesBatch }));
 
-import { persistServerEvent } from './analytics-server-events.service';
+import { persistServerEvent, persistServerEventsWithin } from './analytics-server-events.service';
+import { flushTransactionEffects } from '../../lib/transaction-effects';
+import type { DbTransaction } from '../../db/types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+it('writes one analytics batch and updates the profile only for newly inserted facts', async () => {
+  const eventIds = ['11000000-1111-1111-1111-111111111111', '22000000-1111-1111-1111-111111111111',
+    '33000000-1111-1111-1111-111111111111'];
+  const values = vi.fn(() => ({ onConflictDoNothing: () => ({ returning: async () =>
+    eventIds.slice(0, 2).map(eventId => ({ eventId })) }) }));
+  txInsert.mockReturnValueOnce({ values });
+  const tx = { insert: txInsert } as unknown as DbTransaction;
+  const now = new Date();
+  await persistServerEventsWithin(eventIds.map((eventId, index) => ({
+    eventId, eventName: 'workflow.instance.approved', userId: 5, displayName: index === 2 ? 'Duplicate' : 'Active',
+    occurredAt: new Date(now.getTime() + index),
+  })), tx);
+  expect(evaluateEvents).toHaveBeenCalledTimes(1);
+  expect(values.mock.calls).toHaveLength(1);
+  expect(upsertUserProfilesBatch).toHaveBeenCalledWith(tx, [expect.objectContaining({
+    distinctId: 'u:5', displayName: 'Active', firstSeenAt: now, lastSeenAt: new Date(now.getTime() + 1),
+  })]);
+  expect(touchEventMeta).not.toHaveBeenCalled();
+  await flushTransactionEffects(tx);
+  expect(touchEventMeta).toHaveBeenCalledWith(eventIds.slice(0, 2).map(eventId => expect.objectContaining({ eventId })), null);
+});
 
 /** 构造一个"冲突命中（已存在同 eventId）"的 tx.insert 链，幂等场景 */
 function mockConflictInsert() {

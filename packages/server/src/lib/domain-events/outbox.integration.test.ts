@@ -10,6 +10,7 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
   let publishBatch: typeof import('./publish').publishNewStreamEventsInTx;
   let claim: typeof import('./engine').claimEventConsumers;
   let execute: typeof import('./engine').executeEventConsumer;
+  let executeBatch: typeof import('./engine').executeEventConsumerBatch;
   let retry: typeof import('./engine').retryEventConsumer;
   const prefix = randomUUID(); const ids: number[] = []; let failures = 1;
   beforeAll(async () => {
@@ -18,13 +19,21 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     vi.stubEnv('DATABASE_URL', connection!);
     database = await import('../../db'); tables = await import('../../db/schema/event-outbox');
     ({ publishEventInTx: publish, publishNewStreamEventsInTx: publishBatch } = await import('./publish'));
-    ({ claimEventConsumers: claim, executeEventConsumer: execute, retryEventConsumer: retry } = await import('./engine'));
+    ({ claimEventConsumers: claim, executeEventConsumer: execute, executeEventConsumerBatch: executeBatch, retryEventConsumer: retry } = await import('./engine'));
     const { registerEventConsumer, sealEventConsumerRegistry } = await import('./registry');
-    registerEventConsumer({ key: `integration:${prefix}`, matches: (event) => event.domain === prefix,
+    registerEventConsumer({ key: `integration:${prefix}`, matches: (event) => event.domain === prefix && !event.payload.batched,
       handle: async (tx, event) => {
         await tx.execute(sql`insert into outbox_test_effects (key) values (${event.eventId})`);
         if (event.payload.fail && failures-- > 0) throw new Error('injected failure after effect');
         if (event.payload.expire) await tx.update(tables.eventConsumerDeliveries).set({ leaseUntil: sql`clock_timestamp() - interval '1 second'` }).where(eq(tables.eventConsumerDeliveries.eventId, event.id));
+        return { outcome: 'completed' };
+      },
+    });
+    registerEventConsumer({ key: `workflow.integration:${prefix}`, lane: 'analytics',
+      matches: event => event.domain === prefix && event.payload.batched === true,
+      handle: async (tx, event) => {
+        await tx.execute(sql`insert into outbox_test_effects (key) values (${event.eventId})`);
+        if (event.payload.fail) throw new Error('injected batch effect failure');
         return { outcome: 'completed' };
       },
     });
@@ -83,6 +92,24 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
     await retry(delivery.id); const next = (await claim(32)).find((row) => row.id === delivery.id)!; await execute(next); await execute(next);
     expect((await database.db.execute<{ n: number }>(sql`select count(*)::int n from outbox_test_effects where key = ${event.eventId}`))[0].n).toBe(1);
     expect(await database.db.$count(tables.eventConsumerAttempts, eq(tables.eventConsumerAttempts.deliveryId, delivery.id))).toBe(2);
+  });
+  it('confirms bounded batches atomically and isolates a failing receipt after rollback', async () => {
+    for (const [index, fail] of [false, true, false, false].entries()) {
+      const fact = await database.db.transaction(tx => publish(tx, input(`consumer-batch-${index}`, { batched: true, fail })));
+      ids.push(fact.id);
+    }
+    const rows = await claim(4, 'analytics');
+    expect(rows).toHaveLength(4);
+    expect(new Set(rows.map(row => row.leaseToken)).size).toBe(4);
+    await executeBatch(rows.slice(2));
+    await executeBatch(rows.slice(0, 2));
+    const states = await database.db.select().from(tables.eventConsumerDeliveries)
+      .where(inArray(tables.eventConsumerDeliveries.id, rows.map(row => row.id)));
+    expect(states.filter(row => row.status === 'succeeded')).toHaveLength(3);
+    expect(states.filter(row => row.status === 'retrying')).toHaveLength(1);
+    const [{ n }] = await database.db.execute<{ n: number }>(sql`select count(*)::int n from outbox_test_effects
+      where key in (select event_id from event_outbox where domain=${prefix} and payload->>'batched'='true')`);
+    expect(n).toBe(3);
   });
   it('rolls back local effects when the lease expires before receipt confirmation', async () => {
     const event = await database.db.transaction((tx) => publish(tx, input('lost', { expire: true }))); ids.push(event.id);

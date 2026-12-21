@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { eventConsumerAttempts, eventConsumerDeliveries as deliveries, eventOutbox, type ConsumerDeliveryRow } from '../../db/schema/event-outbox';
 import type { DbTransaction } from '../../db/types';
@@ -7,9 +6,9 @@ import { flushTransactionEffects } from '../transaction-effects';
 import logger from '../logger';
 import { runWithCorrelationId, runWithParentRef } from '../context';
 import { runWithPersistedOtelContext, withAsyncSpan } from '../telemetry-context';
-import { EventLeaseLostError, getEventConsumer, PermanentEventError } from './registry';
+import { EventLeaseLostError, getEventConsumer, PermanentEventError, type ClaimedFact, type ConsumerResult } from './registry';
 import { captureException } from '../error-tracking/reporter';
-import { runInEventConsumer } from './context';
+import { runInEventConsumer, runWithEventBatchReads } from './context';
 
 const now = sql`clock_timestamp()`;
 // Consumers only perform local transactional work; long-running/external work must be handed off.
@@ -21,21 +20,133 @@ function owned(delivery: ConsumerDeliveryRow) {
     eq(deliveries.generation, delivery.generation), eq(deliveries.leaseToken, delivery.leaseToken!), gt(deliveries.leaseUntil, now));
 }
 
-export async function claimEventConsumers(available: number, lane: 'business' | 'analytics' = 'business'): Promise<ConsumerDeliveryRow[]> {
+function runHandler(tx: DbTransaction, { event, receipt }: ClaimedFact) {
+  const consumer = getEventConsumer(receipt.consumerKey);
+  const parentRef = `event:${event.eventId.replaceAll('-', '').slice(0, 25)}`;
+  return runWithPersistedOtelContext(event, () => runWithCorrelationId(event.correlationId ?? event.eventId, () =>
+    runWithParentRef(parentRef, () => withAsyncSpan('zenith.domain_event.consume', () =>
+      runInEventConsumer(receipt.consumerKey, () => consumer.handle(tx, event, receipt)), {
+        'zenith.async.kind': 'domain_event_consumer',
+        'zenith.event.consumer': receipt.consumerKey,
+        'zenith.event.lane': receipt.lane,
+        'zenith.event.attempt': receipt.attempts,
+      }))));
+}
+
+async function setConsumerTimeouts(tx: DbTransaction) {
+  await tx.execute(sql`select set_config('statement_timeout','15s',true), set_config('lock_timeout','5s',true)`);
+}
+
+type Confirmation = Pick<ConsumerDeliveryRow, 'id' | 'generation' | 'leaseToken'> & { result: ConsumerResult };
+
+async function confirmConsumerBatch(tx: DbTransaction, confirmations: readonly Confirmation[]) {
+  const payload = JSON.stringify(confirmations.map(row => ({
+    id: row.id, generation: row.generation, lease: row.leaseToken,
+    status: row.result.outcome === 'skipped' ? 'skipped' : 'succeeded', result: row.result,
+  })));
+  const [totals] = await tx.execute<{ deliveries: number; attempts: number }>(sql`
+    with results as (
+      select * from jsonb_to_recordset(${payload}::jsonb)
+        as batch(id integer,generation integer,lease uuid,status text,result jsonb)
+    ), confirmed as (
+      update event_consumer_deliveries d set status=r.status,result=r.result,finished_at=clock_timestamp(),
+        last_error=null,lease_token=null,lease_until=null
+      from results r where d.id=r.id and d.status='running' and d.generation=r.generation
+        and d.lease_token=r.lease and d.lease_until > clock_timestamp()
+      returning d.id,d.generation,d.status
+    ), attempts as (
+      update event_consumer_attempts a set status=c.status,finished_at=clock_timestamp()
+      from confirmed c join results r on r.id=c.id
+      where a.delivery_id=c.id and a.generation=c.generation and a.status='running' and a.lease_token=r.lease
+      returning a.id
+    )
+    select (select count(*)::int from confirmed) deliveries, (select count(*)::int from attempts) attempts
+  `);
+  if (totals?.deliveries !== confirmations.length || totals.attempts !== confirmations.length) throw new EventLeaseLostError();
+}
+
+/** The scheduler claims bounded independent receipts. A failed batch is rolled back before isolated retries. */
+export async function executeEventConsumerBatch(batch: readonly ConsumerDeliveryRow[]): Promise<void> {
+  const workflow = batch.filter(row => row.consumerKey.startsWith('workflow.'));
+  const singles = batch.filter(row => !row.consumerKey.startsWith('workflow.'));
+  if (workflow.length <= 1) {
+    for (const row of batch) await executeEventConsumer(row);
+    return;
+  }
+  for (const row of singles) await executeEventConsumer(row);
+  let committed: DbTransaction | undefined;
+  try {
+    await db.transaction(tx => runWithEventBatchReads(async () => {
+      await setConsumerTimeouts(tx);
+      const receiptById = new Map(workflow.map(row => [row.id, row]));
+      const facts: ClaimedFact[] = await tx.select({ event: eventOutbox, receipt: deliveries })
+        .from(deliveries).innerJoin(eventOutbox, eq(deliveries.eventId, eventOutbox.id))
+        .where(and(inArray(deliveries.id, workflow.map(row => row.id)), eq(deliveries.status, 'running'), gt(deliveries.leaseUntil, now)))
+        .orderBy(asc(deliveries.id)).for('update', { of: deliveries });
+      if (facts.length !== workflow.length || facts.some(({ receipt }) => {
+        const claimed = receiptById.get(receipt.id);
+        return claimed?.generation !== receipt.generation || claimed.leaseToken !== receipt.leaseToken;
+      })) throw new EventLeaseLostError();
+      const confirmations: Confirmation[] = [];
+      const groups = new Map<string, ClaimedFact[]>();
+      for (const fact of facts) {
+        const group = groups.get(fact.receipt.consumerKey) ?? [];
+        group.push(fact);
+        groups.set(fact.receipt.consumerKey, group);
+      }
+      for (const [key, group] of groups) {
+        const handler = getEventConsumer(key).handleBatch;
+        if (handler && group.length > 1) {
+          const results = await runInEventConsumer(key, () => handler(tx, group));
+          if (results.length !== group.length) throw new Error('Consumer batch returned an invalid result count');
+          confirmations.push(...group.map((fact, index) => ({ ...fact.receipt, result: results[index] })));
+        } else {
+          for (const fact of group) confirmations.push({ ...fact.receipt, result: await runHandler(tx, fact) });
+        }
+      }
+      await confirmConsumerBatch(tx, confirmations);
+      committed = tx;
+    }));
+  } catch (error) {
+    logger.debug('[domain-events] batch rolled back; executing receipts independently', { error, size: workflow.length });
+    for (const row of workflow) await executeEventConsumer(row);
+    return;
+  }
+  if (committed) await flushTransactionEffects(committed);
+}
+
+type EventLane = 'business' | 'analytics';
+const nextReconcile: Record<EventLane, number> = { business: 0, analytics: 0 };
+
+async function recoverExpiredConsumers(lane: EventLane): Promise<void> {
+  await db.execute(sql`with recovered as (
+    update event_consumer_deliveries
+    set status = case when attempts >= max_attempts then 'dead' else 'retrying' end,
+      last_error = 'Consumer lease expired before confirmation',
+      run_at = clock_timestamp() + interval '1 second', lease_token = null, lease_until = null
+    where id in (
+      select id from event_consumer_deliveries where lane = ${lane} and status = 'running'
+        and lease_until <= statement_timestamp() order by lease_until,id limit 100 for update skip locked
+    ) returning id,generation
+  )
+  update event_consumer_attempts as attempt
+  set status='failed', finished_at=clock_timestamp(), error='Consumer lease expired before confirmation'
+  from recovered where attempt.delivery_id=recovered.id and attempt.generation=recovered.generation
+    and attempt.status='running'`);
+}
+
+export async function claimEventConsumers(available: number, lane: EventLane = 'business'): Promise<ConsumerDeliveryRow[]> {
   if (available <= 0) return [];
+  if (performance.now() >= nextReconcile[lane]) {
+    nextReconcile[lane] = performance.now() + 2000;
+    await recoverExpiredConsumers(lane);
+  }
   return db.transaction(async (tx) => {
-    const expired = await tx.update(deliveries).set({
-      status: sql`case when attempts >= max_attempts then 'dead' else 'retrying' end`,
-      lastError: 'Consumer lease expired before confirmation', runAt: sql`clock_timestamp() + interval '1 second'`, ...clearLease,
-    }).where(sql`id in (select id from event_consumer_deliveries where lane = ${lane} and status = 'running'
-      and lease_until <= clock_timestamp() order by id limit 100 for update skip locked)`).returning({ id: deliveries.id, generation: deliveries.generation });
-    for (const expiredDelivery of expired) await tx.update(eventConsumerAttempts).set({ status: 'failed', finishedAt: now, error: 'Consumer lease expired before confirmation' })
-      .where(and(eq(eventConsumerAttempts.deliveryId, expiredDelivery.id), eq(eventConsumerAttempts.generation, expiredDelivery.generation), eq(eventConsumerAttempts.status, 'running')));
     const claimed = await tx.update(deliveries).set({ status: 'running', attempts: sql`attempts + 1`, generation: sql`generation + 1`,
-      leaseToken: randomUUID(), leaseUntil: sql`clock_timestamp() + ${leaseMs} * interval '1 millisecond'`,
+      leaseToken: sql`gen_random_uuid()`, leaseUntil: sql`clock_timestamp() + ${leaseMs} * interval '1 millisecond'`,
     }).where(sql`id in (
       select d.id from event_consumer_deliveries d
-      where d.lane = ${lane} and d.status in ('pending','retrying') and d.run_at <= clock_timestamp() and d.attempts < d.max_attempts
+      where d.lane = ${lane} and d.status in ('pending','retrying') and d.run_at <= statement_timestamp() and d.attempts < d.max_attempts
       and not exists (select 1 from event_consumer_deliveries older
         where older.consumer_key = d.consumer_key and older.ordering_key = d.ordering_key and older.event_id < d.event_id
         and older.status not in ('succeeded','skipped'))
@@ -57,22 +168,12 @@ export async function executeEventConsumer(delivery: ConsumerDeliveryRow): Promi
   let committed: DbTransaction | undefined;
   try {
     await db.transaction(async (tx) => {
-      await tx.execute(sql`set local statement_timeout = '15s'`);
-      await tx.execute(sql`set local lock_timeout = '5s'`);
+      await setConsumerTimeouts(tx);
       const [current] = await tx.select().from(deliveries).where(owned(delivery)).for('update');
       if (!current) throw new EventLeaseLostError();
       const [event] = await tx.select().from(eventOutbox).where(eq(eventOutbox.id, current.eventId));
       if (!event) throw new PermanentEventError('Event fact is missing');
-      const consumer = getEventConsumer(current.consumerKey);
-      const parentRef = `event:${event.eventId.replaceAll('-', '').slice(0, 25)}`;
-      const result = await runWithPersistedOtelContext(event, () => runWithCorrelationId(event.correlationId ?? event.eventId, () =>
-        runWithParentRef(parentRef, () => withAsyncSpan('zenith.domain_event.consume', () =>
-          runInEventConsumer(current.consumerKey, () => consumer.handle(tx, event, current)), {
-            'zenith.async.kind': 'domain_event_consumer',
-            'zenith.event.consumer': current.consumerKey,
-            'zenith.event.lane': current.lane,
-            'zenith.event.attempt': current.attempts,
-          }))));
+      const result = await runHandler(tx, { event, receipt: current });
       const status = result.outcome === 'skipped' ? 'skipped' : 'succeeded';
       const confirmed = await tx.update(deliveries).set({ status, result: { ...result }, finishedAt: now, lastError: null, ...clearLease })
         .where(owned(delivery)).returning({ id: deliveries.id });

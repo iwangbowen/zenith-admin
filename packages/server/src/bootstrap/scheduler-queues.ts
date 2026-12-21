@@ -10,15 +10,21 @@ import type { RenditionJob } from '../services/drive/drive-renditions.service';
 
 export function declareSchedulerQueues(): void {
   for (const lane of ['business', 'analytics'] as const) {
-    registerSystemLedgerWorker<ConsumerDeliveryRow>({
+    const batchSize = 16;
+    registerSystemLedgerWorker<ConsumerDeliveryRow[]>({
       name: lane === 'business' ? EVENT_OUTBOX_QUEUE : `${EVENT_OUTBOX_QUEUE}-analytics`,
       title: lane === 'business' ? '领域事件派发' : '权威事件分析',
       module: '平台',
       description: '事务事件账本：有界认领、独立消费者回执与故障恢复',
-      concurrency: lane === 'business' ? 4 : 1,
-      pollingIntervalMs: 2000,
-      claim: async (available) => (await import('../lib/domain-events/engine')).claimEventConsumers(available, lane),
-      execute: async (item) => (await import('../lib/domain-events/engine')).executeEventConsumer(item),
+      concurrency: lane === 'business' ? config.domainEvents.businessBatches : config.domainEvents.analyticsBatches,
+      pollingIntervalMs: 1000,
+      claim: async (available) => {
+        const rows = await (await import('../lib/domain-events/engine')).claimEventConsumers(available * batchSize, lane);
+        const batches: ConsumerDeliveryRow[][] = [];
+        for (let index = 0; index < rows.length; index += batchSize) batches.push(rows.slice(index, index + batchSize));
+        return batches;
+      },
+      execute: async (items) => (await import('../lib/domain-events/engine')).executeEventConsumerBatch(items),
       onError: (error) => logger.error('[domain-events] worker error', { error }),
     });
   }

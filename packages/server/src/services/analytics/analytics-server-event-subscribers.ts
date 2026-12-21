@@ -3,6 +3,7 @@ import type { PaymentEvent } from '../../lib/payment-event';
 import type { WorkflowEvent } from '@zenith/shared/workflow';
 import { WORKFLOW_EVENT_TYPES } from '@zenith/shared/workflow';
 import { registerEventConsumer } from '../../lib/domain-events/registry';
+import type { OutboxEventRow } from '../../db/schema/event-outbox';
 import { formatDateTime } from '../../lib/datetime';
 import { registerWorkflowEventConsumer } from '../../lib/workflow-event-consumer';
 import logger from '../../lib/logger';
@@ -29,6 +30,12 @@ function mapWorkflowProperties(event: WorkflowEvent): Record<string, unknown> {
   return { instanceId: event.instanceId, taskId: event.task.id, nodeKey: event.task.nodeKey, status: event.task.status };
 }
 
+function workflowAnalyticsInput(event: WorkflowEvent, fact: OutboxEventRow) {
+  return { eventName: `workflow.${event.type}`, eventId: event.eventId, occurredAt: fact.occurredAt,
+    tenantId: fact.tenantId, userId: resolveWorkflowUserId(event), displayName: event.actor?.name ?? null,
+    properties: mapWorkflowProperties(event) };
+}
+
 export function registerAnalyticsServerEventSubscribers(): void {
   if (registered) return;
   registered = true;
@@ -44,11 +51,13 @@ export function registerAnalyticsServerEventSubscribers(): void {
   });
 
   registerWorkflowEventConsumer('workflow.analytics', WORKFLOW_EVENT_TYPES, async (tx, event, fact) => {
-    await (await import('./analytics-server-events.service')).persistServerEvent({ eventName: `workflow.${event.type}`, eventId: event.eventId,
-      occurredAt: fact.occurredAt, tenantId: fact.tenantId, userId: resolveWorkflowUserId(event),
-      displayName: event.actor?.name ?? null, properties: mapWorkflowProperties(event) }, tx);
+    await (await import('./analytics-server-events.service')).persistServerEvent(workflowAnalyticsInput(event, fact), tx);
     return { outcome: 'completed' };
-  }, { lane: 'analytics' });
+  }, { lane: 'analytics', async handleBatch(tx, facts) {
+    const { persistServerEventsWithin } = await import('./analytics-server-events.service');
+    await persistServerEventsWithin(facts.map(({ event, fact }) => workflowAnalyticsInput(event, fact)), tx);
+    return facts.map(() => ({ outcome: 'completed' }));
+  } });
 
   registerEventConsumer({
     key: 'analytics.business-facts',
