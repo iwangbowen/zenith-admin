@@ -181,6 +181,22 @@ describe.skipIf(!connection)('durable events real PostgreSQL transactions', () =
       await database.db.delete(tables.eventConsumerAttempts).where(eq(tables.eventConsumerAttempts.id, attempt.id));
     }
   });
+  it('claims only the earliest unsettled receipt for a consumer stream', async () => {
+    const orderingKey = prefix + ':claim-order';
+    const events = await database.db.transaction(async tx => [
+      await publish(tx, { ...input('claim-order-first'), orderingKey }),
+      await publish(tx, { ...input('claim-order-second'), orderingKey }),
+    ]);
+    ids.push(...events.map(event => event.id));
+    const relevant = (row: Awaited<ReturnType<typeof claim>>[number]) => events.some(event => event.id === row.eventId);
+    const [first] = (await claim(32)).filter(relevant);
+    expect(first.eventId).toBe(events[0].id);
+    expect((await claim(32)).filter(relevant)).toEqual([]);
+    await execute(first);
+    const second = (await claim(32)).filter(relevant);
+    expect(second.map(row => row.eventId)).toEqual([events[1].id]);
+    await execute(second[0]);
+  });
   it('rolls back local effects when the lease expires before receipt confirmation', async () => {
     const event = await database.db.transaction((tx) => publish(tx, input('lost', { expire: true }))); ids.push(event.id);
     const delivery = (await claim(32)).find((row) => row.eventId === event.id)!; await execute(delivery);

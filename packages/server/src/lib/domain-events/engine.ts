@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { db } from '../../db';
 import { eventConsumerAttempts, eventConsumerDeliveries as deliveries, eventOutbox, type ConsumerDeliveryRow } from '../../db/schema/event-outbox';
 import type { DbTransaction } from '../../db/types';
@@ -111,7 +112,18 @@ export async function executeEventConsumerBatch(batch: readonly ClaimedDelivery[
     return;
   }
   for (const row of singles) await executeEventConsumer(row);
+  const skipped = await settleWorkflowBatch(workflow);
+  if (!skipped.length) return;
+  // Concurrent claims can briefly lock a newly updated tuple while PostgreSQL rechecks their snapshot.
+  // Retry only the missing lease owners, after releasing every lock from the successful batch.
+  await sleep(25);
+  if (skipped.length === 1) await executeEventConsumer(skipped[0]);
+  else await settleWorkflowBatch(skipped);
+}
+
+async function settleWorkflowBatch(workflow: readonly ClaimedDelivery[]): Promise<ClaimedDelivery[]> {
   let committed: DbTransaction | undefined;
+  let skipped: ClaimedDelivery[] = [];
   try {
     await consumerTransaction(true, tx => runWithEventBatchReads(async () => {
       const receiptById = new Map(workflow.map(row => [row.id, row]));
@@ -123,6 +135,8 @@ export async function executeEventConsumerBatch(batch: readonly ClaimedDelivery[
         const claimed = receiptById.get(receipt.id);
         return claimed?.generation === receipt.generation && claimed.leaseToken === receipt.leaseToken;
       });
+      for (const { receipt } of locked) receiptById.delete(receipt.id);
+      skipped = [...receiptById.values()];
       if (!facts.length) return;
       const confirmations: Confirmation[] = [];
       const groups = new Map<string, ClaimedFact[]>();
@@ -147,13 +161,14 @@ export async function executeEventConsumerBatch(batch: readonly ClaimedDelivery[
   } catch (error) {
     if (isDatabaseDelay(error)) {
       logger.warn('[domain-events] batch interrupted; leases will be reconciled', { code: getPgErrorCode(error), size: workflow.length });
-      return;
+      return [];
     }
     logger.debug('[domain-events] batch rolled back; executing receipts independently', { error, size: workflow.length });
     for (const row of workflow) await executeEventConsumer(row);
-    return;
+    return [];
   }
   if (committed) await flushTransactionEffects(committed);
+  return skipped;
 }
 
 type EventLane = 'business' | 'analytics';
@@ -220,7 +235,7 @@ export async function executeEventConsumer(delivery: ClaimedDelivery): Promise<v
   let committed: DbTransaction | undefined;
   try {
     await consumerTransaction(delivery.consumerKey.startsWith('workflow.'), async (tx) => {
-      const [current] = await tx.select().from(deliveries).where(owned(delivery)).for('no key update', { skipLocked: true });
+      const [current] = await tx.select().from(deliveries).where(owned(delivery)).for('no key update');
       if (!current) return;
       const [event] = await tx.select().from(eventOutbox).where(eq(eventOutbox.id, current.eventId));
       if (!event) throw new PermanentEventError('Event fact is missing');
@@ -238,7 +253,8 @@ export async function executeEventConsumer(delivery: ClaimedDelivery): Promise<v
     });
     if (committed) await flushTransactionEffects(committed);
   } catch (error) {
-    const message = (error instanceof Error ? error.message : String(error)).slice(0, 2048);
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    const message = (cause instanceof Error ? cause.message : String(cause)).slice(0, 2048);
     const dead = error instanceof PermanentEventError || delivery.attempts >= delivery.maxAttempts;
     const final = await consumerTransaction(true, async (tx) => {
       const [current] = await tx.select({ id: deliveries.id }).from(deliveries).where(owned(delivery))
