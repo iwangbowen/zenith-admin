@@ -24,6 +24,8 @@ const requestTimeoutMs = Number(process.env.WB_TIMEOUT_MS ?? 45000);
 const timingEnabled = process.env.WB_TIMING === '1';
 const formBytes = Number(process.env.WB_FORM_BYTES ?? 0);
 const inflightLimit = Number(process.env.WB_INFLIGHT_LIMIT ?? 200);
+const drainSeconds = Number(process.env.WB_DRAIN_SECONDS ?? 0);
+if (!Number.isSafeInteger(drainSeconds) || drainSeconds < 0 || drainSeconds > 600) throw Error('WB_DRAIN_SECONDS must be between 0 and 600');
 if (!Number.isSafeInteger(formBytes) || formBytes < 0 || formBytes > 65536) throw Error('WB_FORM_BYTES must be between 0 and 65536');
 if (!Number.isSafeInteger(inflightLimit) || inflightLimit < 1 || inflightLimit > 2000) throw Error('WB_INFLIGHT_LIMIT must be between 1 and 2000');
 const sampleForm = formBytes ? { amount: 123, description: 'a'.repeat(formBytes) } : { amount: 123 };
@@ -369,6 +371,38 @@ async function delayBurst(definitionId, limit, tag) {
     'Delay ledger verification failed for ' + tag);
 }
 
+async function workflowOutboxSample(definitionId) {
+  const rows = await db`select d.consumer_key,
+    count(*)::int total,
+    count(*) filter (where d.status in ('succeeded','skipped'))::int done,
+    count(*) filter (where d.status='skipped')::int skipped,
+    count(*) filter (where d.status='dead')::int dead,
+    extract(epoch from clock_timestamp() - min(e.occurred_at)
+      filter (where d.status in ('pending','retrying','running')))::float8 oldest_seconds
+    from event_consumer_deliveries d join event_outbox e on e.id=d.event_id
+    where e.domain='workflow' and e.ordering_key in (
+      select 'workflow:'||id::text from workflow_instances where definition_id=${definitionId}
+    ) group by d.consumer_key order by d.consumer_key`;
+  return { at: Date.now(), rows,
+    count: rows.reduce((n, row) => n + row.total - row.done - row.dead, 0),
+    dead: rows.reduce((n, row) => n + row.dead, 0) };
+}
+
+async function observeOutboxDrain(definitionId, started) {
+  const deadline = Date.now() + drainSeconds * 1000;
+  const samples = [];
+  do {
+    const sample = await workflowOutboxSample(definitionId);
+    samples.push(sample);
+    if (!sample.count || Date.now() >= deadline) break;
+    await sleep(Math.min(2000, Math.max(0, deadline - Date.now())));
+  } while (true);
+  const last = samples.at(-1);
+  emit('outbox-drain', { samples, count: last.count, dead: last.dead,
+    elapsedMs: last.at - started, consumers: last.rows },
+  { count: last.count, dead: last.dead, elapsedMs: last.at - started });
+}
+
 async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
   const prefix = runId + '-auto-' + tag + '-';
   const count = arrivalsPerSecond * seconds;
@@ -385,13 +419,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     monitorBusy = true;
     try {
       await collectActivity(samples);
-      if (samples.length % 5 === 1) {
-        const [pending] = await db`select count(*)::int count,
-          count(*) filter (where d.status = 'dead')::int dead
-          from event_consumer_deliveries d join event_outbox e on e.id=d.event_id
-          where e.domain='workflow' and d.status in ('pending','retrying','running','dead')`;
-        outbox.push({ at: Date.now(), ...pending });
-      }
+      if (samples.length % 5 === 1) outbox.push(await workflowOutboxSample(definitionId));
       if (metricUrls.length && samples.length % 10 === 1) {
         const readings = await Promise.all(metricUrls.map(async (url) => {
           const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
@@ -430,6 +458,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     await Promise.all(inflight);
   } finally { clearInterval(timer); }
   const elapsedMs = performance.now() - start;
+  const arrivalStopped = Date.now() - Math.max(0, elapsedMs - seconds * 1000);
   const good = rows.filter((row) => !row.error);
   const summary = { tag, arrivalsPerSecond, seconds, count, dropped, assigned, peak,
     received: rows.length, success: good.length, withinWindow: good.filter((row) => row.wallCompleteMs <= seconds * 1000).length,
@@ -444,6 +473,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
   emit('arrival-verify', { tag, ...verified, serialCount });
   assert(!verified.mismatch.length && !verified.invalid.length && verified.count === serialCount &&
     persisted.every((row) => row.serial_no), 'Capacity data failed persistence verification');
+  await observeOutboxDrain(definitionId, arrivalStopped);
 }
 
 async function replayLaunch(definitionId) {
