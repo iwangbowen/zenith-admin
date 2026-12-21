@@ -1,5 +1,5 @@
 /**
- * 岛脚本资产装配：浏览器端源码 src/cms/islands/**（不参与服务端 tsc）由 esbuild 打成单个 ESM，
+ * 岛脚本资产装配：浏览器端源码 src/cms/islands/**（不参与服务端 tsrs）由 esbuild 打成单个 ESM，
  * 以 `_assets/islands.{hash}.js` 内容指纹外链交付（与 theme.{hash}.css 同一套落盘 / 自愈 / immutable 机制）。
  *
  * - 生产：读取 scripts/build-islands.mjs 预构建到 dist/cms/islands/islands.js 的产物，进程内缓存。

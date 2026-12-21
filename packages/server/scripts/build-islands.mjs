@@ -1,5 +1,5 @@
 // 构建后置步骤：把 CMS 前台岛脚本（src/cms/islands/**）用 esbuild 打成单个 ESM 写入 dist。
-// 服务端 tsc 不编译该目录（浏览器端代码，见 tsconfig.json exclude / tsconfig.islands.json）；
+// 服务端 tsrs 不编译该目录（浏览器端代码，见 tsconfig.json exclude / tsconfig.islands.json）；
 // 运行时由 cms/themes/islands-asset.ts 读取本产物并按内容指纹以 _assets/islands.{hash}.js 交付。
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';

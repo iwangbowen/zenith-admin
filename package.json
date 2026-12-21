@@ -78,9 +78,13 @@
     "oxlint-plugin-query": "^0.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tsrs": "7.1.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17"
+  },
+  "optionalDependencies": {
+    "@tsrs/win32-x64": "7.1.0"
   }
 }

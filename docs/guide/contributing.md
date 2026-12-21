@@ -8,6 +8,8 @@
 
 根 `package.json` 的 `allowScripts` 管理依赖安装脚本，覆盖整个工作区。更新依赖时运行 `npm install-scripts ls` 核对脚本清单，再根据依赖所需的安装步骤维护许可。
 
+TypeScript 编译与类型检查由精确固定版本的 `tsrs@7.1.0` 提供，对应 TypeScript 7.1.2。`typescript@^7.1.2` 继续保留在工作区依赖中，供 `packages/electron` 的 `dev` 脚本以 `tsc --watch` 监听主进程，并作为编辑器和工具链回退；升级 `tsrs` 时同步核对它移植的 TypeScript 版本与各工作区 `typescript` 版本。
+
 ## CI
 
 `.github/workflows/ci.yml` 在 `master` push、PR、手动触发和每日 UTC 19:00 运行。

@@ -15,10 +15,10 @@
   },
   "scripts": {
     "dev": "tsc && concurrently \"npm run dev -w @zenith/web\" \"tsc --watch --preserveWatchOutput\" \"wait-on http://localhost:5373 && electron .\"",
-    "build": "tsc && electron-builder --config electron-builder.config.js",
-    "build:win": "tsc && electron-builder --config electron-builder.config.js --win",
-    "build:mac": "tsc && electron-builder --config electron-builder.config.js --mac",
-    "build:linux": "tsc && electron-builder --config electron-builder.config.js --linux"
+    "build": "tsrs && electron-builder --config electron-builder.config.js",
+    "build:win": "tsrs && electron-builder --config electron-builder.config.js --win",
+    "build:mac": "tsrs && electron-builder --config electron-builder.config.js --mac",
+    "build:linux": "tsrs && electron-builder --config electron-builder.config.js --linux"
   },
   "devDependencies": {
     "@types/yauzl": "^3.4.0",

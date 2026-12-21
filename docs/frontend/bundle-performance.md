@@ -22,7 +22,7 @@ Web 从 `packages/web/entries.json` 定义的管理后台、会员前台和移�
 VITE_DEPLOYMENT_ID=bundle-check npm run build -w @zenith/web
 ```
 
-1. `tsc -b` 完成 TypeScript 检查，`scripts/build.mjs` 读取入口清单，对每个入口设置 `ZENITH_WEB_ENTRY` 后分别构建。
+1. `tsrs -b` 完成 TypeScript 检查，`scripts/build.mjs` 读取入口清单，对每个入口设置 `ZENITH_WEB_ENTRY` 后分别构建。
 2. 三个入口的 JS 分别写入 `dist/assets/`、`dist/assets-member/`、`dist/assets-approval/`。可共用的静态资源按内容哈希输出到 `dist/assets/`。
 3. `scripts/precompress.mjs` 生成 `.gz` 与 `.br` 副本，供反向代理直接下发。
 

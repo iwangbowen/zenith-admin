@@ -14,7 +14,7 @@ npm run dev:server
 npm run dev:electron
 ```
 
-桌面脚本启动 Web dev server、监听主进程 TypeScript，并在 `http://localhost:5373` 可用后打开窗口。连接已有后端时，可在 Web 的开发环境文件中调整 `VITE_API_PROXY_TARGET`。
+桌面脚本启动 Web dev server，使用 `tsc --watch` 监听主进程 TypeScript，并在 `http://localhost:5373` 可用后打开窗口。连接已有后端时，可在 Web 的开发环境文件中调整 `VITE_API_PROXY_TARGET`。
 
 ## 构建安装包
 

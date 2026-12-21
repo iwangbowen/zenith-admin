@@ -47,11 +47,21 @@ npm.cmd run build
 
 Web 产物位于 `packages/web/dist/`，可通过 `npm run preview -w @zenith/web` 本地预览。生产构建与 Demo 构建都会写入该目录，依次执行。Mastra Studio 静态资源用 `npm run build:studio` 加到 Web 产物中。桌面安装包的命令见[构建安装包](./electron.md#构建安装包)。
 
+## TypeScript 工具链
+
+工作区的编译与类型检查使用 `tsrs`（TypeScript 7.1.2 的 Rust 移植），版本精确固定在 `7.1.0`。`npm run build` 中的编译步骤执行 `tsrs` / `tsrs -b`，Server 的契约和岛屿检查执行 `tsrs -p tsconfig.typecheck.json` 与 `tsrs -p tsconfig.islands.json`。`packages/electron` 的 `dev` 脚本继续使用 `tsc --watch` 监听主进程，构建脚本使用 `tsrs`；`typescript@^7.1.2` 依赖因此保留。
+
+`tsrs` 默认遵循 TypeScript 7.1.2 的检查行为，CI 和权威构建使用默认模式。需要本地性能优化时可使用 `tsrs --fast` 或设置 `TSRS_FAST=1`；`--fast` 与默认模式的增量缓存互不兼容，切换模式后的首次构建会重新检查。
+
+## 编辑器
+
+VS Code 安装 TypeScript 7 原生预览扩展（`TypeScriptTeam.native-preview`）并信任工作区后，使用仓库的 `.vscode/settings.json` 启用原生语言服务。Windows 的 `js/ts.tsdk.path` 指向 `./node_modules/@tsrs/win32-x64`（由根 `optionalDependencies` 安装），macOS / Linux 将其覆盖为 `./node_modules/tsrs/tsdk`。其它编辑器通过 `tsrs --lsp -stdio` 接入。
+
 ## 代码与产物检查
 
 | 命令 | 检查范围 |
 | --- | --- |
-| `npm run lint` | Shared、Server、Analytics SDK 和 Web。Server 同时执行类型检查，Web 同时执行 Oxlint 和 Stylelint |
+| `npm run lint` | Shared、Server、Analytics SDK 和 Web。Oxlint 启用 `--type-aware`，类型感知规则由 `tsrs-lint` 后端执行，告警以 warning 输出且不阻塞命令；Server 同时执行 `verify-layers` 与契约 / 岛屿类型检查，Web 同时执行 Stylelint |
 | `npm test` | Shared、Server 和 Web 的全量测试 |
 | `npm run test:shared` / `npm run test:server` / `npm run test:web` | 只运行对应工作区的测试 |
 | `npm run test:server:domain -- identity` | Identity 领域用例、关联跨域组和领域契约 |

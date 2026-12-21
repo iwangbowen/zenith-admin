@@ -6,7 +6,7 @@
  *   node scripts/build.mjs --mode demo     # Demo（MSW）
  *   node scripts/build.mjs --entry main    # 只构建某个入口（调试）
  *
- * 为什么分开构建：见 vite.config.ts 中 ENTRY_INPUTS 的说明。类型检查（tsc -b）仍由 package.json 的
+ * 为什么分开构建：见 vite.config.ts 中 ENTRY_INPUTS 的说明。类型检查（tsrs -b）仍由 package.json 的
  * build 脚本在本脚本之前执行。
  */
 import { spawnSync } from 'node:child_process';

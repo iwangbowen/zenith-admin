@@ -5,9 +5,9 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "tsc",
-    "lint": "oxlint src",
-    "lint:fix": "oxlint src --fix"
+    "build": "tsrs",
+    "lint": "oxlint --type-aware src",
+    "lint:fix": "oxlint --type-aware src --fix"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "dev:demo": "vite --mode demo",
-    "build": "tsc -b && node scripts/build.mjs",
-    "build:demo": "tsc -b && node scripts/build.mjs --mode demo",
+    "build": "tsrs -b && node scripts/build.mjs",
+    "build:demo": "tsrs -b && node scripts/build.mjs --mode demo",
     "preview": "vite preview",
     "analyze:bundle": "node scripts/bundle-analyze.mjs",
     "check:bundle": "node scripts/bundle-analyze.mjs --check --quiet && node scripts/check-preview-chunks.mjs && node scripts/check-chunk-cycles.mjs",
@@ -19,9 +19,9 @@
     "icons:iconify": "node scripts/gen-iconify-assets.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "oxlint src && stylelint \"src/**/*.css\"",
+    "lint": "oxlint --type-aware src && stylelint \"src/**/*.css\"",
     "lint:css": "stylelint \"src/**/*.css\"",
-    "lint:fix": "oxlint src --fix && stylelint \"src/**/*.css\" --fix"
+    "lint:fix": "oxlint --type-aware src --fix && stylelint \"src/**/*.css\" --fix"
   },
   "dependencies": {
     "@douyinfe/semi-illustrations": "^2.105.2",

@@ -5,11 +5,11 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "build": "tsc && tsc-alias --resolve-full-paths",
+    "build": "tsrs && tsc-alias --resolve-full-paths",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "oxlint src",
-    "lint:fix": "oxlint src --fix"
+    "lint": "oxlint --type-aware src",
+    "lint:fix": "oxlint --type-aware src --fix"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

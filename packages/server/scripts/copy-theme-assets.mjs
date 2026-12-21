@@ -1,5 +1,5 @@
 // 构建后置步骤：把主题样式表（src/cms/themes/**/*.css）拷贝进 dist 对应位置。
-// tsc 只编译 TS，主题 CSS 是运行时经 theme-css.ts 从磁盘装配的兄弟资产。
+// tsrs 只编译 TS，主题 CSS 是运行时经 theme-css.ts 从磁盘装配的兄弟资产。
 import { cpSync, globSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
