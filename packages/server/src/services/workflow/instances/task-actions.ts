@@ -20,7 +20,6 @@ import { HTTPException } from 'hono/http-exception';
 import { currentUser } from '../../../lib/context';
 import { buildStarterContext, searchSelectableApprovers } from '../workflow-assignee-resolver.service';
 import type { WorkflowSelectableNextApproverGroup } from '@zenith/shared/workflow';
-import logger from '../../../lib/logger';
 import { cancelJobs, WORKFLOW_ADVANCING_JOB_TYPES } from '../../../lib/workflow-jobs/engine';
 import { armTaskAsyncJobs } from './async-jobs';
 import { assertSelectedNextApprovers, applySelectedNextApproversToFlow } from './initiator-select';
@@ -32,8 +31,6 @@ import { recordSlotOutcome, reconcileApprovalActivation, cancelApprovalActivatio
 import { workflowApprovalSlots, workflowNodeActivations } from '../../../db/schema';
 import { emitInstanceEvent, emitNodeEvent, emitTaskEvent, emitTasksEnteredEvents, lockInstanceExpecting, requireCallbackTaskContext, requireVisibleInstance } from './shared';
 import { hasUserHandledTask } from './transfers';
-import { bridgeReportFillWorkflowOutcome } from '../../report/report-fill-workflow-bridge.service';
-import { submitReportFillSyncForWorkflowInstance } from '../../report/report-fill-task.service';
 import { requireRow } from '../../../lib/db-assert';
 import { getWorkflowInstanceBusinessAdapter } from '../../../lib/workflow-business';
 import type { PreparedWorkflowBusinessApproval } from '../../../lib/workflow-business-types';
@@ -237,19 +234,6 @@ export async function approveTaskByCallback(callbackId: string, comment: string 
 
 type InstanceRow = typeof workflowInstances.$inferSelect;
 type TaskRow = typeof workflowTasks.$inferSelect;
-type FillBridgeResult = Awaited<ReturnType<typeof bridgeReportFillWorkflowOutcome>>;
-
-/** 报表填报桥接确认通过后，异步补发同步任务 */
-function scheduleReportFillSync(fillBridge: FillBridgeResult | null, instanceId: number): void {
-  if (!fillBridge?.approved) return;
-  void submitReportFillSyncForWorkflowInstance(instanceId).catch((error) => {
-    logger.error('[report-fill] enqueue sync task failed', {
-      workflowInstanceId: instanceId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  });
-}
-
 export async function approveTaskCore(
   task: typeof workflowTasks.$inferSelect,
   inst: typeof workflowInstances.$inferSelect,
@@ -317,7 +301,7 @@ export async function approveTaskCore(
         .set({ currentNodeKey: task.nodeKey })
         .where(eq(workflowInstances.id, inst.id))
         .returning();
-      return { row, finished: false, rejected: false, advanced: false, approvedTask, skippedTasks: [] as TaskRow[], newTasks: [] as typeof workflowTasks.$inferSelect[], fillBridge: null };
+      return { row, finished: false, rejected: false, advanced: false, approvedTask, skippedTasks: [] as TaskRow[], newTasks: [] as typeof workflowTasks.$inferSelect[] };
     }
 
     const formData = mergedFormData;
@@ -353,23 +337,23 @@ export async function approveTaskCore(
     if (materialized.rejected) {
       // 下游自动拒绝终止流程
       const settled = await settleInstanceInTx(tx, inst.id, {
-        outcome: 'rejected', actorId: actor.userId, comment: '工作流自动拒绝',
+        outcome: 'rejected',
       });
-      return { row: settled.row, finished: false, rejected: true, advanced: true, approvedTask, skippedTasks: settled.skippedTasks, newTasks: materialized.createdTasks, fillBridge: settled.fillBridge };
+      return { row: settled.row, finished: false, rejected: true, advanced: true, approvedTask, skippedTasks: settled.skippedTasks, newTasks: materialized.createdTasks };
     }
 
     if (materialized.finished) {
       const settled = await settleInstanceInTx(tx, inst.id, {
-        outcome: 'approved', actorId: actor.userId, comment: comment ?? null,
+        outcome: 'approved',
       });
-      return { row: settled.row, finished: true, rejected: false, advanced: true, approvedTask, skippedTasks: settled.skippedTasks, newTasks: materialized.createdTasks, fillBridge: settled.fillBridge };
+      return { row: settled.row, finished: true, rejected: false, advanced: true, approvedTask, skippedTasks: settled.skippedTasks, newTasks: materialized.createdTasks };
     }
 
     const [row] = await tx.update(workflowInstances)
       .set({ currentNodeKey: materialized.currentNodeKeys[0] ?? null })
       .where(eq(workflowInstances.id, inst.id))
       .returning();
-    return { row, finished: false, rejected: false, advanced: true, approvedTask, skippedTasks: [] as TaskRow[], newTasks: materialized.createdTasks, fillBridge: null };
+    return { row, finished: false, rejected: false, advanced: true, approvedTask, skippedTasks: [] as TaskRow[], newTasks: materialized.createdTasks };
     })();
 
     // 事务性 outbox：审批事件与状态变更在同一事务内入队原子提交（提交后崩溃不丢事件）
@@ -380,12 +364,11 @@ export async function approveTaskCore(
       await emitNodeEvent('node.left', { instanceId: res.row.id, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType }, tx);
     }
     await emitTasksEnteredEvents(res.row.id, res.newTasks, meta, tx);
-    if (res.finished) await emitInstanceEvent('instance.approved', mapInstance(res.row), actor, tx);
-    if (res.rejected) await emitInstanceEvent('instance.rejected', mapInstance(res.row), actor, tx);
+    if (res.finished) await emitInstanceEvent('instance.approved', mapInstance(res.row), actor, tx, comment);
+    if (res.rejected) await emitInstanceEvent('instance.rejected', mapInstance(res.row), actor, tx, '工作流自动拒绝');
     return res;
   });
 
-  scheduleReportFillSync(updated.fillBridge, updated.row.id);
 
   let message: string;
   if (updated.rejected) {
@@ -500,7 +483,6 @@ export async function rejectTaskCore(
         rejectedTask,
         skippedTasks: [] as typeof workflowTasks.$inferSelect[],
         newTasks: [] as typeof workflowTasks.$inferSelect[],
-        fillBridge: null,
       };
     }
 
@@ -519,9 +501,9 @@ export async function rejectTaskCore(
     // 终止：实例置为 rejected
     if (strategy === 'terminate' || !targetNodeKey || !flowData) {
       const settled = await settleInstanceInTx(tx, inst.id, {
-        outcome: 'rejected', actorId: actor.userId, comment,
+        outcome: 'rejected',
       });
-      return { row: settled.row, terminated: true, rejectedTask, skippedTasks: [...skipped, ...settled.skippedTasks], newTasks: [] as typeof workflowTasks.$inferSelect[], fillBridge: settled.fillBridge };
+      return { row: settled.row, terminated: true, rejectedTask, skippedTasks: [...skipped, ...settled.skippedTasks], newTasks: [] as typeof workflowTasks.$inferSelect[] };
     }
 
     // 回退：在目标节点重新生成任务；returnStart 例外——实例交还发起人（returned），由发起人修改后重新提交
@@ -545,7 +527,7 @@ export async function rejectTaskCore(
         .set({ status: 'returned', currentNodeKey: null })
         .where(eq(workflowInstances.id, inst.id))
         .returning();
-      return { row, terminated: false, finished: false, returned: true, rejectedTask, skippedTasks: [...skipped, ...crossNodeSkipped], newTasks: [] as typeof workflowTasks.$inferSelect[], fillBridge: null };
+      return { row, terminated: false, finished: false, returned: true, rejectedTask, skippedTasks: [...skipped, ...crossNodeSkipped], newTasks: [] as typeof workflowTasks.$inferSelect[] };
     }
 
     const formData = (inst.formData ?? {}) as Record<string, unknown>;
@@ -558,9 +540,9 @@ export async function rejectTaskCore(
 
     if (!returnTrigger || !targetCfg) {
       const settled = await settleInstanceInTx(tx, inst.id, {
-        outcome: 'rejected', actorId: actor.userId, comment,
+        outcome: 'rejected',
       });
-      return { row: settled.row, terminated: true, rejectedTask, skippedTasks: [...skipped, ...settled.skippedTasks], newTasks: [] as typeof workflowTasks.$inferSelect[], fillBridge: settled.fillBridge };
+      return { row: settled.row, terminated: true, rejectedTask, skippedTasks: [...skipped, ...settled.skippedTasks], newTasks: [] as typeof workflowTasks.$inferSelect[] };
     }
 
     const decision: WorkflowTaskDecision = { action: 'returnNode', targetNodeKey: targetCfg.key, targetNodeName: targetCfg.label };
@@ -597,23 +579,23 @@ export async function rejectTaskCore(
     if (materialized.rejected) {
       // 下游自动拒绝终止流程
       const settled = await settleInstanceInTx(tx, inst.id, {
-        outcome: 'rejected', actorId: actor.userId, comment,
+        outcome: 'rejected',
       });
-      return { row: settled.row, terminated: true, rejectedTask, skippedTasks: [...skipped, ...settled.skippedTasks], newTasks: materialized.createdTasks, fillBridge: settled.fillBridge };
+      return { row: settled.row, terminated: true, rejectedTask, skippedTasks: [...skipped, ...settled.skippedTasks], newTasks: materialized.createdTasks };
     }
 
     if (materialized.finished) {
       const settled = await settleInstanceInTx(tx, inst.id, {
-        outcome: 'approved', actorId: actor.userId, comment,
+        outcome: 'approved',
       });
-      return { row: settled.row, terminated: false, finished: true, rejectedTask, skippedTasks: skipped, newTasks: materialized.createdTasks, fillBridge: settled.fillBridge };
+      return { row: settled.row, terminated: false, finished: true, rejectedTask, skippedTasks: skipped, newTasks: materialized.createdTasks };
     }
 
     const [row] = await tx.update(workflowInstances)
       .set({ currentNodeKey: materialized.currentNodeKeys[0] ?? null })
       .where(eq(workflowInstances.id, inst.id))
       .returning();
-    return { row, terminated: false, finished: false, rejectedTask, skippedTasks: skipped, newTasks: materialized.createdTasks, fillBridge: null };
+    return { row, terminated: false, finished: false, rejectedTask, skippedTasks: skipped, newTasks: materialized.createdTasks };
     })();
 
     // 事务性 outbox：驳回事件与状态变更在同一事务内入队原子提交（提交后崩溃不丢事件）
@@ -627,17 +609,16 @@ export async function rejectTaskCore(
       await emitNodeEvent('node.left', { instanceId: res.row.id, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType }, tx);
       await emitTasksEnteredEvents(res.row.id, res.newTasks, meta, tx);
       if (res.terminated) {
-        await emitInstanceEvent('instance.rejected', mapInstance(res.row), actor, tx);
+        await emitInstanceEvent('instance.rejected', mapInstance(res.row), actor, tx, comment);
       } else if ((res as { returned?: boolean }).returned) {
         await emitInstanceEvent('instance.returned', mapInstance(res.row), actor, tx);
       } else {
-        if (res.finished) await emitInstanceEvent('instance.approved', mapInstance(res.row), actor, tx);
+        if (res.finished) await emitInstanceEvent('instance.approved', mapInstance(res.row), actor, tx, comment);
       }
     }
     return res;
   });
 
-  scheduleReportFillSync(updated.fillBridge, updated.row.id);
   if ((updated as { partial?: boolean }).partial) {
     return { instance: mapInstance(updated.row), message: '已驳回' };
   }

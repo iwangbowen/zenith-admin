@@ -60,27 +60,26 @@ async function enqueueSagaRollback(tx: DbExecutor, args: { instanceId: number; f
 }
 
 /** 终局收尾：跳过存量待办（可带注释）→（可选）杀死 token → 实例置 rejected，返回更新后的实例行 */
-async function markInstanceRejected(tx: DbExecutor, args: { instanceId: number; comment?: string; killTokens?: boolean; actorId?: number | null }) {
-  const result = await settleInstanceInTx(tx, args.instanceId, { outcome: 'rejected', actorId: args.actorId ?? 0, comment: args.comment, outcomeReason: 'execution_failed' });
+async function markInstanceRejected(tx: DbExecutor, instanceId: number) {
+  const result = await settleInstanceInTx(tx, instanceId, { outcome: 'rejected', outcomeReason: 'execution_failed' });
   return result.row;
 }
 
 /**
- * 把 materialize 结果落为实例状态：无可达节点（或显式驳回）→ 驳回收尾；流程走完 → 通过并回写填报桥接；
+ * 把 materialize 结果落为实例状态：无可达节点（或显式驳回）→ 驳回收尾；流程走完 → 通过；
  * 否则只更新当前节点。返回更新后的实例行与终态标记，供调用方补发事件。
  */
 async function settleMaterialized(
   tx: DbExecutor,
   instanceId: number,
   materialized: Awaited<ReturnType<typeof advanceAndMaterialize>>,
-  outcome: { comment: string; actorId: number | null },
 ): Promise<{ row: typeof workflowInstances.$inferSelect; finished: boolean; rejected: boolean }> {
   if (materialized.rejected || (!materialized.finished && materialized.currentNodeKeys.length === 0 && materialized.createdTasks.length === 0)) {
-    const row = await markInstanceRejected(tx, { instanceId, comment: outcome.comment, actorId: outcome.actorId });
+    const row = await markInstanceRejected(tx, instanceId);
     return { row, finished: false, rejected: true };
   }
   if (materialized.finished) {
-    const { row } = await settleInstanceInTx(tx, instanceId, { outcome: 'approved', actorId: outcome.actorId ?? 0, comment: outcome.comment });
+    const { row } = await settleInstanceInTx(tx, instanceId, { outcome: 'approved' });
     return { row, finished: true, rejected: false };
   }
   const [row] = await tx.update(workflowInstances).set({ currentNodeKey: materialized.currentNodeKeys[0] ?? null })
@@ -184,13 +183,13 @@ async function applyNodeFailurePolicy(input: {
 
       // 将 materialize 结果落库为实例状态
       const settleFromMaterialized = async (materialized: Awaited<ReturnType<typeof advanceAndMaterialize>>) => ({
-        ...await settleMaterialized(tx, lockedInst.id, materialized, { comment: errorComment, actorId: input.actor.userId }),
+        ...await settleMaterialized(tx, lockedInst.id, materialized),
         newTasks: materialized.createdTasks,
       });
 
       if (disposition === 'terminate') {
         await recordCompensation(tx, { instanceId: lockedInst.id, nodeKey: input.nodeKey, nodeName: input.nodeName, errorMessage: input.errorMessage, action: 'terminate', status: 'terminated', tenantId: lockedInst.tenantId });
-        const row = await markInstanceRejected(tx, { instanceId: lockedInst.id, comment: errorComment, killTokens: true, actorId: input.actor.userId });
+        const row = await markInstanceRejected(tx, lockedInst.id);
         return { row, affectedTasks, newTasks: [] as typeof workflowTasks.$inferSelect[], repairTask: null, finished: false, rejected: true };
       }
 
@@ -228,7 +227,7 @@ async function applyNodeFailurePolicy(input: {
       const adminId = await resolveAdminUserId(lockedInst.tenantId, tx);
       if (!adminId) {
         await recordCompensation(tx, { instanceId: lockedInst.id, nodeKey: input.nodeKey, nodeName: input.nodeName, errorMessage: `${input.errorMessage}；未找到管理员`, action: ticketAction, status: 'terminated', tenantId: lockedInst.tenantId });
-        const row = await markInstanceRejected(tx, { instanceId: lockedInst.id, comment: errorComment, killTokens: true, actorId: input.actor.userId });
+        const row = await markInstanceRejected(tx, lockedInst.id);
         return { row, affectedTasks, newTasks: [] as typeof workflowTasks.$inferSelect[], repairTask: null, finished: false, rejected: true };
       }
       const compId = await recordCompensation(tx, {
@@ -257,8 +256,8 @@ async function applyNodeFailurePolicy(input: {
     }
     await emitNodeEvent('node.left', { instanceId: updated.row.id, ...meta, nodeKey: input.nodeKey, nodeName: input.nodeName, nodeType: input.task?.nodeType ?? null }, tx);
     await emitTasksEnteredEvents(updated.row.id, updated.newTasks, meta, tx);
-    if (updated.finished) await emitInstanceEvent('instance.approved', mapInstance(updated.row), input.actor, tx);
-    if (updated.rejected) await emitInstanceEvent('instance.rejected', mapInstance(updated.row), input.actor, tx);
+    if (updated.finished) await emitInstanceEvent('instance.approved', mapInstance(updated.row), input.actor, tx, input.errorMessage);
+    if (updated.rejected) await emitInstanceEvent('instance.rejected', mapInstance(updated.row), input.actor, tx, input.errorMessage);
   });
   return true;
 }
@@ -296,7 +295,7 @@ export async function resumeInstanceForCompensation(id: number): Promise<{ resum
       instanceId: inst.id, initiatorId: inst.initiatorId, executor: tx, flowData, formData, settings: flowData.settings, starter, tenantId: inst.tenantId,
     });
 
-    const settled = await settleMaterialized(tx, inst.id, materialized, { comment: '补偿完成，恢复推进', actorId: cu.userId });
+    const settled = await settleMaterialized(tx, inst.id, materialized);
     const row = settled.row;
 
     await tx.update(workflowCompensations)
@@ -365,7 +364,7 @@ export async function handleNodeExecutionError(input: {
 
       if (action === 'terminate') {
         const catchTask = await insertCatchTask(tx, { instanceId: lockedInst.id, nodeKey: catchCfg.key, nodeName: catchCfg.label, assigneeId: null, status: 'rejected', comment: errorComment, actionAt: new Date() });
-        const row = await markInstanceRejected(tx, { instanceId: lockedInst.id, comment: errorComment, killTokens: true, actorId: input.actor.userId });
+        const row = await markInstanceRejected(tx, lockedInst.id);
         return { row, affectedTasks, catchTask, newTasks: [] as typeof workflowTasks.$inferSelect[], finished: false, rejected: true };
       }
 
@@ -373,7 +372,7 @@ export async function handleNodeExecutionError(input: {
         const adminId = await resolveAdminUserId(lockedInst.tenantId, tx);
         if (!adminId) {
           const catchTask = await insertCatchTask(tx, { instanceId: lockedInst.id, nodeKey: catchCfg.key, nodeName: catchCfg.label, assigneeId: null, status: 'rejected', comment: `${errorComment}；未找到管理员`, actionAt: new Date() });
-          const row = await markInstanceRejected(tx, { instanceId: lockedInst.id, comment: errorComment, killTokens: true, actorId: input.actor.userId });
+          const row = await markInstanceRejected(tx, lockedInst.id);
           return { row, affectedTasks, catchTask, newTasks: [] as typeof workflowTasks.$inferSelect[], finished: false, rejected: true };
         }
         const repairToken = await swapFailedTokenTo(tx, { instanceId: lockedInst.id, failedNodeKey: input.nodeKey, targetNodeKey: catchCfg.key, tenantId: lockedInst.tenantId });
@@ -402,7 +401,7 @@ export async function handleNodeExecutionError(input: {
         },
       );
 
-      const settled = await settleMaterialized(tx, lockedInst.id, materialized, { comment: errorComment, actorId: input.actor.userId });
+      const settled = await settleMaterialized(tx, lockedInst.id, materialized);
       return { ...settled, affectedTasks, catchTask, newTasks: materialized.createdTasks };
     })();
 
@@ -421,8 +420,8 @@ export async function handleNodeExecutionError(input: {
     // 先发 catch 任务，再发其余新任务，保持事件顺序
     await emitTasksEnteredEvents(updated.row.id, [updated.catchTask], meta, tx);
     await emitTasksEnteredEvents(updated.row.id, updated.newTasks.filter((task) => task.id !== updated.catchTask.id), meta, tx);
-    if (updated.finished) await emitInstanceEvent('instance.approved', mapInstance(updated.row), input.actor, tx);
-    if (updated.rejected) await emitInstanceEvent('instance.rejected', mapInstance(updated.row), input.actor, tx);
+    if (updated.finished) await emitInstanceEvent('instance.approved', mapInstance(updated.row), input.actor, tx, input.errorMessage);
+    if (updated.rejected) await emitInstanceEvent('instance.rejected', mapInstance(updated.row), input.actor, tx, input.errorMessage);
   });
   return true;
 }

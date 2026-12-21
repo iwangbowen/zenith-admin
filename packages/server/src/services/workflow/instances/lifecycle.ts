@@ -33,8 +33,7 @@ import type { SelectedApproverMap } from './initiator-select';
 import { assertLaunchMatchesFormType, buildInstanceFormSnapshot, mapInstance, mapTask } from './mapping';
 import { advanceAndMaterialize, killInstanceTokens } from './materialize';
 import { normalizeInstanceFormData } from './form-derived';
-import { emitInstanceEvent, emitTaskEvent, emitTasksEnteredEvents, toDefinitionSnapshot, lockInstanceExpecting, requireVisibleInstance } from './shared';
-import { bridgeReportFillWorkflowOutcome } from '../../report/report-fill-workflow-bridge.service';
+import { applyWorkflowBusinessOutcome, emitInstanceEvent, emitTaskEvent, emitTasksEnteredEvents, toDefinitionSnapshot, lockInstanceExpecting, requireVisibleInstance } from './shared';
 import { requireRow } from '../../../lib/db-assert';
 import { assertWorkflowInitiatorScope } from '../workflow-launch-access';
 
@@ -65,7 +64,45 @@ function assertRequiredFormFields(
   throw new HTTPException(400, { message: `${errors[0].message}${rest}` });
 }
 
-export async function createInstance(data: { definitionId: number; title: string; formData?: Record<string, unknown> | null; asDraft?: boolean; priority?: import('@zenith/shared/workflow').WorkflowInstancePriority; ccUserIds?: number[]; selectedInitiatorApprovers?: SelectedApproverMap; bizType?: string | null; bizId?: string | null }, callerOverride?: { userId: number; username: string; tenantId: number | null; roles?: string[] }, copyAttachmentSourceIds: readonly number[] = [], creationStepKey?: string) {
+interface WorkflowLaunchInput {
+  definitionId: number;
+  title: string;
+  formData?: Record<string, unknown> | null;
+  asDraft?: boolean;
+  priority?: import('@zenith/shared/workflow').WorkflowInstancePriority;
+  ccUserIds?: number[];
+  selectedInitiatorApprovers?: SelectedApproverMap;
+  bizType?: string | null;
+  bizId?: string | null;
+}
+type WorkflowLaunchCaller = { userId: number; username: string; tenantId: number | null; roles?: string[] };
+type InsertWorkflow = (tx: DbTransaction) => Promise<{ instanceId: number }>;
+type BusinessLaunchCommit = (insert: InsertWorkflow) => ReturnType<InsertWorkflow>;
+
+export function createInstance(
+  data: WorkflowLaunchInput,
+  callerOverride?: WorkflowLaunchCaller,
+  copyAttachmentSourceIds: readonly number[] = [],
+  creationStepKey?: string,
+) {
+  return launchInstance(data, callerOverride, copyAttachmentSourceIds, creationStepKey);
+}
+
+/** Prepare the workflow before the business service opens its write transaction. */
+export function createBusinessInstance(
+  data: Pick<WorkflowLaunchInput, 'definitionId' | 'title' | 'formData'> & { bizType: string; bizId: string },
+  commit: BusinessLaunchCommit,
+) {
+  return launchInstance(data, undefined, [], undefined, commit);
+}
+
+async function launchInstance(
+  data: WorkflowLaunchInput,
+  callerOverride: WorkflowLaunchCaller | undefined,
+  copyAttachmentSourceIds: readonly number[],
+  creationStepKey?: string,
+  businessCommit?: BusinessLaunchCommit,
+) {
   const user = callerOverride
     ? { userId: callerOverride.userId, username: callerOverride.username, roles: callerOverride.roles ?? [], tenantId: callerOverride.tenantId }
     : currentUser();
@@ -96,7 +133,13 @@ export async function createInstance(data: { definitionId: number; title: string
   const validation = validateFlowData(baseFlowData);
   if (!validation.valid) throw new HTTPException(400, { message: validation.errors[0] });
   let formData: Record<string, unknown> = sanitizeFormByStartPerms(baseFlowData, data.formData ?? {});
-  const businessAdapter = getWorkflowDefinitionBusinessAdapter(toDefinitionSnapshot(def));
+  const definitionAdapter = getWorkflowDefinitionBusinessAdapter(toDefinitionSnapshot(def));
+  const externalAdapter = getWorkflowBusinessAdapter(normalizedBizType);
+  if (Boolean(externalAdapter?.businessLaunchOnly) !== Boolean(businessCommit)
+    || (businessCommit && (definitionAdapter || !normalizedBizId))) {
+    throw new HTTPException(400, { message: '该工作流必须由所属业务发起' });
+  }
+  const businessAdapter = businessCommit ? externalAdapter : definitionAdapter;
   if (businessAdapter?.prepare && !data.asDraft) {
     const prepared = await businessAdapter.prepare({ mode: 'submit', definition: toDefinitionSnapshot(def), formData, flowData: baseFlowData, actor: user });
     formData = prepared.formData;
@@ -105,7 +148,7 @@ export async function createInstance(data: { definitionId: number; title: string
   const resolvedFormSnapshot = await resolveFormSnapshot(def.formId, def.tenantId);
   const formSnapshot = buildInstanceFormSnapshot(def, resolvedFormSnapshot);
 
-  const existingBizInstance = await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
+  const existingBizInstance = businessCommit ? null : await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
   if (existingBizInstance) return mapInstance(existingBizInstance);
   formData = await resolveWorkflowFormSignatures(formSnapshot, formData, {}, callerOverride ? { userId: user.userId, tenantId: user.tenantId ?? null } : undefined);
   // 服务端权威派生值：公式/天数/明细聚合在入库前重算（客户端提交值不可信，条件分级依赖它）
@@ -151,7 +194,14 @@ export async function createInstance(data: { definitionId: number; title: string
   if (!skipScopeCheck) assertRequiredFormFields(formSnapshot, formData, flowData);
   let instanceId: number;
   try {
-    const create = async (tx: import('../../../db/types').DbTransaction) => {
+    const create: InsertWorkflow = async (tx) => {
+      if (businessCommit) {
+        const [published] = await tx.select({ id: workflowDefinitions.id }).from(workflowDefinitions).where(and(
+          eq(workflowDefinitions.id, def.id), eq(workflowDefinitions.status, 'published'), eq(workflowDefinitions.version, def.version),
+          tenantCondition(workflowDefinitions, user),
+        )).for('share').limit(1);
+        requireRow(published, '流程定义已变更，请重新提交', 409);
+      }
       const jobContext = currentWorkflowJobContext();
       if (jobContext?.job.jobType === 'schedule_launch') {
         const [initiator] = await tx.select({ status: users.status }).from(users)
@@ -200,10 +250,12 @@ export async function createInstance(data: { definitionId: number; title: string
       }
       return { instanceId: updatedInstance.id };
     };
-    const created = creationStepKey ? await runWorkflowJobStep(creationStepKey, create) : await workflowTransaction(create);
+    const created = businessCommit
+      ? await businessCommit(create)
+      : creationStepKey ? await runWorkflowJobStep(creationStepKey, create) : await workflowTransaction(create);
     instanceId = created.instanceId;
   } catch (err) {
-    if (normalizedBizType && normalizedBizId && isPgUniqueViolation(err)) {
+    if (!businessCommit && normalizedBizType && normalizedBizId && isPgUniqueViolation(err)) {
       const existing = await findInstanceByBusinessKey(normalizedBizType, normalizedBizId, tenantId);
       if (existing) return mapInstance(existing);
     }
@@ -317,11 +369,6 @@ export async function withdrawInstance(id: number) {
     await cancelJobs({ instanceId: id, jobTypes: WORKFLOW_ADVANCING_JOB_TYPES }, tx);
     const [row] = await tx.update(workflowInstances).set({ status: 'withdrawn' }).where(where).returning();
     await enqueueSubprocessJoin(row, tx);
-    await bridgeReportFillWorkflowOutcome(tx, {
-      workflowInstanceId: id,
-      outcome: 'withdrawn',
-      actorId: user.userId,
-    });
     // 事务性 outbox：撤回事件与状态变更原子提交（提交后崩溃不丢事件）
     const actor = { userId: user.userId, name: user.username };
     for (const t of cancelled) {
@@ -344,8 +391,7 @@ export async function cancelWorkflowInstanceInTransaction(tx: DbTransaction, id:
   await cancelJobs({ instanceId: id, jobTypes: WORKFLOW_ADVANCING_JOB_TYPES }, tx);
   const [row] = await tx.update(workflowInstances).set({ status: 'cancelled', currentNodeKey: null, suspendedAt: null, suspendReason: null }).where(where).returning();
   await enqueueSubprocessJoin(row, tx);
-  await bridgeReportFillWorkflowOutcome(tx, { workflowInstanceId: id, outcome: 'cancelled', actorId: actor?.userId ?? null });
-  await getWorkflowBusinessAdapter(row.bizType)?.onOutcomeInTransaction?.(tx, mapInstance(row), actor?.userId ?? null);
+  await applyWorkflowBusinessOutcome(tx, mapInstance(row), actor?.userId ?? null, reason);
   for (const task of cancelled) await emitTaskEvent('task.skipped', mapTask(task), { definitionId: row.definitionId, tenantId: row.tenantId, actor }, tx);
   return row;
 }

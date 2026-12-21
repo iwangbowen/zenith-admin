@@ -15,6 +15,13 @@
       "when": 1797821441281,
       "tag": "0001_extensions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797828329982,
+      "tag": "0002_report_fill_atomic_approval",
+      "breakpoints": true
     }
   ]
 }

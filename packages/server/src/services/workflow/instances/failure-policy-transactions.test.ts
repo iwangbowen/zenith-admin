@@ -4,7 +4,7 @@ import { workflowInstances, workflowTasks } from '../../../db/schema';
 
 type Instance = typeof workflowInstances.$inferSelect;
 type Task = typeof workflowTasks.$inferSelect;
-type Outcome = { instance: Instance; task: Task; events: string[]; compensations: number; reportResults: string[] };
+type Outcome = { instance: Instance; task: Task; events: string[]; compensations: number };
 const harness = vi.hoisted(() => ({
   active: undefined as Outcome | undefined,
   failAt: '',
@@ -20,9 +20,6 @@ vi.mock('../workflow-compensations.service', () => ({
   recordCompensation: async () => { harness.active!.compensations++; return 1; }, addCompensationLog: vi.fn(),
 }));
 vi.mock('../../../lib/context', () => ({ currentUser: () => ({ userId: 1, username: '申请人' }) }));
-vi.mock('../../report/report-fill-workflow-bridge.service', () => ({
-  bridgeReportFillWorkflowOutcome: async (_tx: unknown, input: { outcome: string }) => { harness.active!.reportResults.push(input.outcome); },
-}));
 vi.mock('./mapping', () => ({ mapInstance: (row: unknown) => row, mapTask: (row: unknown) => row, findExceptionCatchNode: () => null }));
 vi.mock('./materialize', () => ({ advanceAndMaterialize: vi.fn(), killInstanceTokens: vi.fn(), loadLiveTokens: async () => [] }));
 vi.mock('./shared', () => {
@@ -43,7 +40,7 @@ beforeEach(() => {
       definitionSnapshot: { flowData: { nodes: [{ data: { key: 'approve', label: '审批', type: 'approve', failurePolicy: { action: 'terminate' } } }], edges: [] } },
     } as unknown as Instance,
     task: { id: 20, instanceId: 10, status: 'pending', nodeKey: 'approve', nodeType: 'approve' } as Task,
-    events: [], compensations: 0, reportResults: [],
+    events: [], compensations: 0,
   };
   harness.failAt = ''; harness.active = undefined;
   harness.transaction = async (fn) => {
@@ -68,10 +65,9 @@ describe('workflow failure-policy event atomicity', () => {
   const execute = () => handleNodeExecutionError({ instance: committed.instance, task: committed.task,
     nodeKey: 'approve', nodeName: '审批', errorMessage: '处理失败', actor: { userId: 1 } });
 
-  it('persists rejected state, report bridge, compensation and ordered events before committing', async () => {
+  it('persists rejected state, compensation and ordered events before committing', async () => {
     expect(await execute()).toBe(true);
     expect(committed.instance.status).toBe('rejected');
-    expect(committed.reportResults).toEqual(['rejected']);
     expect(committed.compensations).toBe(1);
     expect(committed.events).toEqual(['task.rejected', 'node.left', 'instance.rejected']);
   });
@@ -82,7 +78,6 @@ describe('workflow failure-policy event atomicity', () => {
     expect(committed.instance.status).toBe('running');
     expect(committed.task.status).toBe('pending');
     expect(committed.events).toEqual([]);
-    expect(committed.reportResults).toEqual([]);
     expect(committed.compensations).toBe(0);
     harness.failAt = '';
     expect(await execute()).toBe(true);

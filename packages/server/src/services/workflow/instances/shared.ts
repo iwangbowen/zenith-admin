@@ -83,15 +83,25 @@ export function toDefinitionSnapshot(
   };
 }
 
+export async function applyWorkflowBusinessOutcome(
+  tx: DbTransaction,
+  instance: ReturnType<typeof mapInstance>,
+  actorId: number | null,
+  comment?: string | null,
+): Promise<void> {
+  await getWorkflowBusinessAdapter(instance.bizType)?.onOutcomeInTransaction?.(tx, instance, actorId, comment);
+}
+
 /** 在业务事务内持久化实例事件，并同步执行必须随审批提交的业务回写。 */
 export async function emitInstanceEvent(
   type: 'instance.created' | 'instance.approved' | 'instance.rejected' | 'instance.withdrawn' | 'instance.returned',
   instance: ReturnType<typeof mapInstance>,
   actor: { userId: number; name?: string | null },
   executor: DbTransaction,
+  comment?: string | null,
 ): Promise<unknown> {
   if (type !== 'instance.created') {
-    await getWorkflowBusinessAdapter(instance.bizType)?.onOutcomeInTransaction?.(executor, instance, actor.userId);
+    await applyWorkflowBusinessOutcome(executor, instance, actor.userId, comment);
   }
   const ev = {
     type,

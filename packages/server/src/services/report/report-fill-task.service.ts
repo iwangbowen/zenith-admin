@@ -1,41 +1,22 @@
-import { requireRow } from '../../lib/db-assert';
-import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, lte, ne, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { db } from '../../db';
-import {
-  reportDatasets,
-  reportDatasources,
-  reportFillRecords,
-  reportFillTemplates,
-  users,
-} from '../../db/schema';
-import { config } from '../../config';
-import redis from '../../lib/redis';
-import { runWithCurrentUser } from '../../lib/context';
-import { exactTenantCondition } from '../../lib/tenant';
-import { registerTaskHandler, submitAsyncTask } from '../../lib/task-center';
-import type { JwtPayload } from '../../middleware/auth';
-import type { ReportField, ReportFieldType } from '@zenith/shared/report';
+import type { ReportField, ReportFieldType, ReportStaticDatasetContent } from '@zenith/shared/report';
 import type { WorkflowFormField } from '@zenith/shared/workflow';
-import { createDatasource } from './report-datasource.service';
-import { createDataset, updateDataset } from './report-dataset.service';
+import { readSnapshot } from '../../db';
+import { reportDatasets, reportDatasources, reportFillRecords, reportFillTemplates } from '../../db/schema';
+import type { DbTransaction } from '../../db/types';
+import { requireRow } from '../../lib/db-assert';
+import { persistSystemAsyncTask, registerTaskHandler, TaskExecutionLostError } from '../../lib/task-center';
+import type { TaskRunContext } from '../../lib/task-center';
+import { exactTenantCondition } from '../../lib/tenant';
+import { rememberTransactionEffect } from '../../lib/transaction-effects';
 import { declaredReportFillFields } from './report-fill-validation';
 
 export const REPORT_FILL_SYNC_TASK = 'report-fill-sync';
 const MAX_STATIC_FILL_ROWS = 50_000;
 
-export function reportFillSyncIdempotencyKey(
-  recordId: number,
-  revision: number,
-  suffix?: string,
-): string {
-  return `${REPORT_FILL_SYNC_TASK}:${recordId}:${suffix ?? revision}`;
-}
-
-export function isApprovedFillRecordConsumable(status: string): boolean {
-  return status === 'approved';
-}
+type FillTemplate = typeof reportFillTemplates.$inferSelect;
+type FillRecord = typeof reportFillRecords.$inferSelect;
 
 function fieldType(field: WorkflowFormField): ReportFieldType {
   if (['number', 'amount', 'slider', 'rate'].includes(field.type)) return 'number';
@@ -44,190 +25,152 @@ function fieldType(field: WorkflowFormField): ReportFieldType {
   return 'string';
 }
 
-function buildDatasetShape(
-  template: typeof reportFillTemplates.$inferSelect,
-  records: Array<typeof reportFillRecords.$inferSelect>,
-) {
-  const schema = template.publishedSchema ?? template.formSchema;
-  const declared = declaredReportFillFields(schema);
-  const fields: ReportField[] = declared.map((field) => ({
+function buildDatasetShape(template: FillTemplate, records: { data: FillRecord['data'] }[]) {
+  const fields: ReportField[] = declaredReportFillFields(template.publishedSchema ?? template.formSchema).map((field) => ({
     name: field.key,
     label: field.label,
     type: fieldType(field),
   }));
   const columns = fields.map((field) => field.name);
-  const data = records.map((record) => Object.fromEntries(
-    columns.map((column) => [column, record.data[column] ?? null]),
-  ));
-  return { fields, columns, data };
-}
-
-export async function loadReportFillUserPayload(userId: number): Promise<JwtPayload> {
-  const userOrUndefined = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { id: true, username: true, tenantId: true },
-    with: { userRoles: { columns: {}, with: { role: { columns: { code: true } } } } },
-  });
-  const user = requireRow(userOrUndefined, '填报模板负责人不存在，无法同步数据集', 409);
-  return {
-    userId: user.id,
-    username: user.username,
-    tenantId: user.tenantId,
-    roles: user.userRoles.map((item) => item.role.code),
+  const content: ReportStaticDatasetContent = {
+    columns,
+    data: records.map((record) => Object.fromEntries(columns.map((column) => [column, record.data[column] ?? null]))),
   };
+  return { fields, content };
 }
 
-async function acquireTemplateLock(templateId: number) {
-  const key = `${config.redis.keyPrefix}report:fill:sync:${templateId}`;
-  const token = randomUUID();
-  if (!await redis.set(key, token, 'EX', 120, 'NX')) {
-    throw new HTTPException(409, { message: '同一填报模板正在同步，请稍后重试' });
-  }
-  return async () => {
-    await redis.eval(
-      'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end',
-      1,
-      key,
-      token,
-    );
-  };
+/** Both the approval and the task are committed by the caller. */
+export async function queueApprovedReportFill(tx: DbTransaction, record: FillRecord): Promise<FillRecord> {
+  const scope = templateScope(record.templateId, record.tenantId);
+  const [updated] = await tx.update(reportFillTemplates)
+    .set({ dataVersion: sql`${reportFillTemplates.dataVersion} + 1` })
+    .where(scope)
+    .returning({ version: reportFillTemplates.dataVersion });
+  const { version } = requireRow(updated, '填报模板不存在');
+  const task = await persistSystemAsyncTask(tx, {
+    taskType: REPORT_FILL_SYNC_TASK,
+    title: `同步填报消费数据 #${record.id}`,
+    payload: { recordId: record.id, templateId: record.templateId, version },
+    idempotencyKey: `${REPORT_FILL_SYNC_TASK}:${record.templateId}:${version}`,
+  }, record.tenantId);
+  const [queued] = await tx.update(reportFillRecords).set({
+    approvedDataVersion: version,
+    syncTaskId: task.id,
+    syncStatus: 'pending',
+    syncError: null,
+  }).where(and(
+    eq(reportFillRecords.id, record.id),
+    exactTenantCondition(reportFillRecords.tenantId, record.tenantId),
+  )).returning();
+  return queued;
 }
 
-export async function synchronizeApprovedFillRecords(input: {
-  recordId: number;
-  isCancelled?: () => Promise<boolean>;
-}) {
-  const recordOrUndefined = await db.query.reportFillRecords.findFirst({
-    where: eq(reportFillRecords.id, input.recordId),
-  });
-  const record = requireRow(recordOrUndefined, '填报记录不存在');
-  if (!isApprovedFillRecordConsumable(record.status)) {
-    return { skipped: true, reason: '记录未批准，不进入消费数据集' };
+function templateScope(templateId: number, tenantId: number | null) {
+  return and(eq(reportFillTemplates.id, templateId), exactTenantCondition(reportFillTemplates.tenantId, tenantId));
+}
+
+function coveredRecords(templateId: number, tenantId: number | null, after: number, through: number) {
+  return and(
+    eq(reportFillRecords.templateId, templateId),
+    exactTenantCondition(reportFillRecords.tenantId, tenantId),
+    eq(reportFillRecords.status, 'approved'),
+    gt(reportFillRecords.approvedDataVersion, after),
+    lte(reportFillRecords.approvedDataVersion, through),
+  );
+}
+
+async function writeStaticDataset(
+  tx: DbTransaction,
+  template: FillTemplate,
+  ownerId: number,
+  shape: ReturnType<typeof buildDatasetShape>,
+) {
+  const marker = `report-fill-template:${template.id}`;
+  if (template.generatedDatasetId !== null) {
+    const [row] = await tx.update(reportDatasets).set(shape).where(and(
+      eq(reportDatasets.id, template.generatedDatasetId),
+      exactTenantCondition(reportDatasets.tenantId, template.tenantId),
+      eq(reportDatasets.type, 'static'),
+      eq(reportDatasets.remark, marker),
+    )).returning({ id: reportDatasets.id });
+    return requireRow(row, '填报生成数据集已被改动，请检查数据集配置', 409).id;
   }
-  const templateOrUndefined = await db.query.reportFillTemplates.findFirst({
-    where: eq(reportFillTemplates.id, record.templateId),
-  });
-  const template = requireRow(templateOrUndefined, '填报模板不存在');
-  const ownerId = template.ownerId ?? template.createdBy ?? record.submitterId;
-  const owner = await loadReportFillUserPayload(ownerId);
-  const release = await acquireTemplateLock(template.id);
-  try {
-    if (await input.isCancelled?.()) return { skipped: true, reason: '任务已取消' };
-    const approved = await db.select().from(reportFillRecords).where(and(
-      eq(reportFillRecords.templateId, template.id),
-      eq(reportFillRecords.status, 'approved'),
-    )).orderBy(reportFillRecords.id).limit(MAX_STATIC_FILL_ROWS + 1);
+
+  const datasourceName = `填报数据源 #${template.id}`;
+  const [existing] = await tx.select({ id: reportDatasources.id }).from(reportDatasources).where(and(
+    exactTenantCondition(reportDatasources.tenantId, template.tenantId),
+    eq(reportDatasources.name, datasourceName),
+    eq(reportDatasources.type, 'static'),
+    eq(reportDatasources.remark, marker),
+  )).limit(1);
+  const sourceValues = { tenantId: template.tenantId, ownerId, type: 'static' as const, remark: marker };
+  const [datasource] = existing ? [existing] : await tx.insert(reportDatasources).values({
+    ...sourceValues, name: datasourceName,
+  }).returning({ id: reportDatasources.id });
+  const [dataset] = await tx.insert(reportDatasets).values({
+    ...sourceValues,
+    ...shape,
+    datasourceId: datasource.id,
+    name: `填报数据 · ${template.name.slice(0, 42)} #${template.id}`,
+  }).returning({ id: reportDatasets.id });
+  return dataset.id;
+}
+
+/** Read an MVCC snapshot, then publish only if no newer snapshot has won the template lock. */
+async function synchronizeApprovedFillRecords(ctx: TaskRunContext) {
+  const { recordId, templateId, version } = ctx.payload;
+  if (typeof recordId !== 'number' || typeof templateId !== 'number' || typeof version !== 'number'
+    || ![recordId, templateId, version].every((value) => Number.isSafeInteger(value) && value > 0)) {
+    throw new Error('填报同步任务参数无效');
+  }
+  const scope = templateScope(templateId, ctx.tenantId);
+  const snapshot = await readSnapshot(async (tx) => {
+    const [templateRow] = await tx.select().from(reportFillTemplates).where(scope).limit(1);
+    const template = requireRow(templateRow, '填报模板不存在');
+    if (template.publishedDataVersion >= version) return { template } as const;
+    if (version > template.dataVersion) throw new Error('填报同步版本尚未提交');
+    const [sourceRow] = await tx.select({ submitterId: reportFillRecords.submitterId }).from(reportFillRecords).where(and(
+      eq(reportFillRecords.id, recordId), eq(reportFillRecords.syncTaskId, ctx.taskId),
+      coveredRecords(templateId, ctx.tenantId, version - 1, version),
+    )).limit(1);
+    const source = requireRow(sourceRow, '填报同步来源不存在');
+    const ownerId = template.ownerId ?? template.createdBy ?? source.submitterId;
+    const approved = await tx.select({ data: reportFillRecords.data }).from(reportFillRecords)
+      .where(coveredRecords(templateId, ctx.tenantId, 0, template.dataVersion))
+      .orderBy(reportFillRecords.id).limit(MAX_STATIC_FILL_ROWS + 1);
     if (approved.length > MAX_STATIC_FILL_ROWS) {
       throw new HTTPException(409, { message: `已批准填报记录超过静态消费数据集上限（${MAX_STATIC_FILL_ROWS}）` });
     }
-    if (await input.isCancelled?.()) return { skipped: true, reason: '任务已取消' };
-    const shape = buildDatasetShape(template, approved);
-    const marker = `report-fill-template:${template.id}`;
-    const tenantWhere = exactTenantCondition(reportDatasources.tenantId, template.tenantId);
-    let datasource = await db.query.reportDatasources.findFirst({
-      where: and(tenantWhere, eq(reportDatasources.type, 'static'), eq(reportDatasources.remark, marker)),
-    });
-    let datasetId = template.generatedDatasetId;
-    await runWithCurrentUser(owner, async () => {
-      if (!datasource) {
-        const created = await createDatasource({
-          name: `填报数据源 · ${template.code}`,
-          type: 'static',
-          config: {},
-          ownerId,
-          status: 'enabled',
-          remark: marker,
-        });
-        datasource = await db.query.reportDatasources.findFirst({
-          where: eq(reportDatasources.id, created.id),
-        });
-      }
-      if (!datasource) throw new HTTPException(500, { message: '填报数据源创建失败' });
-      const currentDataset = datasetId
-        ? await db.query.reportDatasets.findFirst({ where: eq(reportDatasets.id, datasetId) })
-        : null;
-      if (currentDataset) {
-        await updateDataset(currentDataset.id, {
-          content: { columns: shape.columns, data: shape.data },
-          fields: shape.fields,
-        });
-      } else {
-        const created = await createDataset({
-          name: `填报数据 · ${template.name}`,
-          datasourceId: datasource.id,
-          content: { columns: shape.columns, data: shape.data },
-          fields: shape.fields,
-          params: [],
-          computedFields: [],
-          rowRules: [],
-          cacheTtl: 0,
-          ownerId,
-          status: 'enabled',
-          remark: marker,
-        });
-        datasetId = created.id;
-      }
-    });
-    if (!datasetId) throw new HTTPException(500, { message: '填报消费数据集创建失败' });
-    const now = new Date();
-    await db.transaction(async (tx) => {
-      await tx.update(reportFillTemplates).set({ generatedDatasetId: datasetId })
-        .where(eq(reportFillTemplates.id, template.id));
-      await tx.update(reportFillRecords).set({
-        generatedDatasetId: datasetId,
-        syncStatus: 'succeeded',
-        syncError: null,
-        syncedAt: now,
-      }).where(and(
-        eq(reportFillRecords.templateId, template.id),
-        eq(reportFillRecords.status, 'approved'),
-      ));
-    });
-    return { skipped: false, datasetId, approvedRecords: approved.length };
-  } finally {
-    await release();
-  }
-}
-
-export async function submitReportFillSyncTask(recordId: number, idempotencySuffix?: string) {
-  const record = await db.query.reportFillRecords.findFirst({
-    where: eq(reportFillRecords.id, recordId),
+    return { template, approved, ownerId } as const;
   });
-  if (!record || record.status !== 'approved') {
-    throw new HTTPException(409, { message: '仅已批准填报记录可以提交消费同步任务' });
-  }
-  const task = await submitAsyncTask({
-    taskType: REPORT_FILL_SYNC_TASK,
-    title: `同步填报消费数据 #${record.id}`,
-    payload: { recordId: record.id, templateId: record.templateId },
-    idempotencyKey: reportFillSyncIdempotencyKey(record.id, record.revision, idempotencySuffix),
-  });
-  await db.update(reportFillRecords).set({
-    syncStatus: task.status === 'success' ? 'succeeded' : 'pending',
-    syncTaskId: task.id,
-    syncError: null,
-  }).where(eq(reportFillRecords.id, record.id));
-  return task;
-}
+  if (!snapshot.approved) return { datasetId: snapshot.template.generatedDatasetId, version: snapshot.template.publishedDataVersion };
 
-export async function submitReportFillSyncTaskAsUser(
-  recordId: number,
-  userId: number,
-  idempotencySuffix?: string,
-) {
-  const user = await loadReportFillUserPayload(userId);
-  return runWithCurrentUser(user, () => submitReportFillSyncTask(recordId, idempotencySuffix));
-}
-
-export async function submitReportFillSyncForWorkflowInstance(workflowInstanceId: number) {
-  const record = await db.query.reportFillRecords.findFirst({
-    where: and(
-      eq(reportFillRecords.workflowInstanceId, workflowInstanceId),
-      eq(reportFillRecords.status, 'approved'),
-    ),
+  const shape = buildDatasetShape(snapshot.template, snapshot.approved);
+  const snapshotVersion = snapshot.template.dataVersion;
+  const approvedRecords = snapshot.approved.length;
+  return ctx.transaction(async (tx) => {
+    const [locked] = await tx.select().from(reportFillTemplates).where(scope).for('update').limit(1);
+    const template = requireRow(locked, '填报模板不存在');
+    if (template.publishedDataVersion >= snapshotVersion) {
+      return { datasetId: template.generatedDatasetId, version: template.publishedDataVersion };
+    }
+    if (template.publishedRevision !== snapshot.template.publishedRevision) {
+      throw new Error('填报模板已发布新版本，需重新读取数据快照');
+    }
+    const datasetId = await writeStaticDataset(tx, template, snapshot.ownerId, shape);
+    await tx.update(reportFillTemplates).set({ generatedDatasetId: datasetId, publishedDataVersion: snapshotVersion }).where(scope);
+    await tx.update(reportFillRecords).set({
+      generatedDatasetId: datasetId,
+      syncStatus: 'succeeded',
+      syncError: null,
+      syncedAt: new Date(),
+    }).where(coveredRecords(template.id, template.tenantId, template.publishedDataVersion, snapshotVersion));
+    rememberTransactionEffect(tx, `report-dataset-cache:${datasetId}`, async () => {
+      const { clearDatasetCache } = await import('./report-dataset-execution.service');
+      await clearDatasetCache(datasetId);
+    });
+    return { datasetId, version: snapshotVersion, approvedRecords };
   });
-  if (!record) return null;
-  return submitReportFillSyncTask(record.id);
 }
 
 export function registerReportFillTasks(): void {
@@ -236,52 +179,32 @@ export function registerReportFillTasks(): void {
     title: '同步填报消费数据',
     module: '报表填报',
     description: '将已批准填报记录同步到模板唯一的受治理静态数据集',
+    lane: 'batch',
     allowConcurrent: true,
     maxAttempts: 3,
     retryDelayMs: 5000,
     retentionDays: 30,
     run: async (ctx) => {
-      const recordId = Number(ctx.payload.recordId);
-      if (!Number.isInteger(recordId) || recordId <= 0) throw new Error('任务参数 recordId 无效');
-      await db.update(reportFillRecords).set({ syncStatus: 'running', syncError: null })
-        .where(and(eq(reportFillRecords.id, recordId), eq(reportFillRecords.status, 'approved')));
-      let completed = false;
       try {
-        const start = await ctx.progress({
-          processed: 0,
-          total: 1,
-          note: '正在读取已批准记录',
-          checkpoint: { stage: 'load', recordId },
-        });
-        if (start.cancelRequested) {
-          completed = true;
-          await db.update(reportFillRecords).set({ syncStatus: 'pending' }).where(eq(reportFillRecords.id, recordId));
-          return { cancelled: true };
+        return await synchronizeApprovedFillRecords(ctx);
+      } catch (error) {
+        if (!(error instanceof TaskExecutionLostError)) {
+          try {
+            await ctx.transaction(async (tx) => {
+              await tx.update(reportFillRecords).set({
+                syncStatus: 'failed',
+                syncError: '填报消费数据同步任务失败，请在任务中心查看详情',
+              }).where(and(
+                eq(reportFillRecords.syncTaskId, ctx.taskId),
+                exactTenantCondition(reportFillRecords.tenantId, ctx.tenantId),
+                ne(reportFillRecords.syncStatus, 'succeeded'),
+              ));
+            });
+          } catch (statusError) {
+            if (!(statusError instanceof TaskExecutionLostError)) throw statusError;
+          }
         }
-        const result = await synchronizeApprovedFillRecords({
-          recordId,
-          isCancelled: ctx.isCancelRequested,
-        });
-        if (result.skipped) {
-          completed = true;
-          await db.update(reportFillRecords).set({ syncStatus: 'pending' }).where(eq(reportFillRecords.id, recordId));
-          return { skipped: true, reason: result.reason };
-        }
-        await ctx.progress({
-          processed: 1,
-          total: 1,
-          note: '填报消费数据同步完成',
-          checkpoint: { stage: 'done', recordId, datasetId: result.datasetId },
-        });
-        completed = true;
-        return { datasetId: result.datasetId, approvedRecords: result.approvedRecords };
-      } finally {
-        if (!completed) {
-          await db.update(reportFillRecords).set({
-            syncStatus: 'failed',
-            syncError: '填报消费数据同步任务失败，请在任务中心查看详情',
-          }).where(eq(reportFillRecords.id, recordId));
-        }
+        throw error;
       }
     },
   });

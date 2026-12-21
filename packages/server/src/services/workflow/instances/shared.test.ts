@@ -83,8 +83,8 @@ describe('emitInstanceEvent transaction authority', () => {
   const instance = { id: 10, definitionId: 3, tenantId: null, bizType: 'access_request', status: 'approved' } as Parameters<typeof emitInstanceEvent>[1];
 
   it('审批结果先同步回写业务，再在同一事务保存事件', async () => {
-    await emitInstanceEvent('instance.approved', instance, meta.actor, executor);
-    expect(outcome).toHaveBeenCalledWith(executor, instance, meta.actor.userId);
+    await emitInstanceEvent('instance.approved', instance, meta.actor, executor, '同意');
+    expect(outcome).toHaveBeenCalledWith(executor, instance, meta.actor.userId, '同意');
     expect(outcome.mock.invocationCallOrder[0]).toBeLessThan(emitInTx.mock.invocationCallOrder[0]);
     expect(emitInTx.mock.calls[0][1]).toBe(executor);
   });

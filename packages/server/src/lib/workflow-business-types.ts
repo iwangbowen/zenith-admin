@@ -9,6 +9,8 @@ export type PreparedWorkflowBusinessApproval = { assertInTransaction: (executor:
 
 export interface WorkflowBusinessAdapter {
   readonly businessType: string;
+  /** The owning service starts this workflow in the same transaction as its business record. */
+  readonly businessLaunchOnly?: true;
   /** 业务拥有固定的审批语义时，统一声明设计图及不可修改的设置。 */
   readonly definitionDesign?: Readonly<WorkflowDesignPolicy> & {
     readonly normalizeFlow: (flow: WorkflowFlowData | null) => WorkflowFlowData;
@@ -17,7 +19,7 @@ export interface WorkflowBusinessAdapter {
     mode: 'preview' | 'submit'; definition: WorkflowDefinitionSnapshot; formData: Record<string, unknown>; flowData: WorkflowFlowData; actor: WorkflowBusinessCaller;
   }) => Promise<{ formData: Record<string, unknown>; flowData: WorkflowFlowData }>;
   attachInTransaction?: (executor: DbTransaction, instance: WorkflowBusinessInstance) => Promise<void | { bizType: string; bizId: string }>;
-  onOutcomeInTransaction?: (executor: DbTransaction, instance: WorkflowInstance, actorId: number | null) => Promise<void>;
+  onOutcomeInTransaction?: (executor: DbTransaction, instance: WorkflowInstance, actorId: number | null, comment?: string | null) => Promise<void>;
   assertDeletable?: (instance: WorkflowBusinessInstance) => void | Promise<void>;
   prepareApproval?: (context: {
     instance: WorkflowBusinessInstance; task: WorkflowBusinessTask; actor: WorkflowEventActor; input?: Record<string, unknown>; formUpdates?: Record<string, unknown>;

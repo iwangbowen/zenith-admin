@@ -24,7 +24,9 @@ describe('workflow business event transaction boundary', () => {
           if (required != null) {
             calls++;
             const line = lineOf(node.start);
-            if (node.arguments.length !== required || nodeText(source, node.arguments[required - 1]) === 'db') errors.push(`${name}:${line} does not pass a transaction`);
+            const optionalComment = node.callee.name === 'emitInstanceEvent' && node.arguments.length === required + 1;
+            if ((!optionalComment && node.arguments.length !== required)
+              || nodeText(source, node.arguments[required - 1]) === 'db') errors.push(`${name}:${line} does not pass a transaction`);
             if (parent?.type !== 'AwaitExpression' && parent?.type !== 'ReturnStatement') errors.push(`${name}:${line} does not await event persistence`);
           }
         }

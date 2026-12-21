@@ -227,20 +227,6 @@ export async function registerSystemTasks(): Promise<void> {
   });
 
   registrations.push({
-    name: 'report-fill-workflow-reconcile',
-    title: '填报审批与消费对账',
-    module: '报表填报',
-    cronExpression: '*/5 * * * *',
-    description: '有界对账填报工作流终态、缺失实例链接及已批准记录的消费同步任务。',
-    allowManualRun: true,
-    run: async () => {
-      const { reconcileReportFillWorkflows } = await import('../services/report/report-fill-reconciliation.service');
-      const result = await reconcileReportFillWorkflows(100);
-      return `填报对账完成：终态 ${result.bridged}，恢复实例 ${result.resumed}，提交同步 ${result.syncSubmitted}`;
-    },
-  });
-
-  registrations.push({
     name: 'app-webhook-delivery-retry',
     title: '开放应用 Webhook 重试',
     module: '开放平台',

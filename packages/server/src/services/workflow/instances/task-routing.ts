@@ -23,9 +23,6 @@ import { requireVisibleInstance, emitTasksEnteredEvents } from './shared';
 import { getInstanceDetail } from './queries';
 import { armTaskAsyncJobs } from './async-jobs';
 import { loadTaskHandledUserIds, recordTaskTransfer, assertAssigneesNotActiveOnNode } from './transfers';
-import logger from '../../../lib/logger';
-import { bridgeReportFillWorkflowOutcome } from '../../report/report-fill-workflow-bridge.service';
-import { submitReportFillSyncForWorkflowInstance } from '../../report/report-fill-task.service';
 import { requireRow } from '../../../lib/db-assert';
 import { findEnabledUserInTenant, requireTenantUser } from '../../../lib/user-nicknames';
 import { exactTenantCondition, tenantCondition } from '../../../lib/tenant';
@@ -279,7 +276,7 @@ export async function reduceSignTask(groupId: number, targetSlotIds: number[], c
     // 复核节点完成状态（例如 ratio 比例会签减签后阈值已达成，需跳过余下任务并推进流程）
     const { completed } = await checkNodeCompletion(tx, inst, task.nodeKey, flowData, group.activationId);
     if (!completed || !flowData) {
-      return { removed: updated, advanced: false, finished: false, rejected: false, row: inst, newTasks: [] as typeof workflowTasks.$inferSelect[], fillBridge: null };
+      return { removed: updated, advanced: false, finished: false, rejected: false, row: inst, newTasks: [] as typeof workflowTasks.$inferSelect[] };
     }
     // 减签触发节点完成：推进流程（checkNodeCompletion 已跳过本节点剩余 pending/waiting 任务）
     const formData = (inst.formData ?? {}) as Record<string, unknown>;
@@ -300,30 +297,18 @@ export async function reduceSignTask(groupId: number, targetSlotIds: number[], c
         .where(and(eq(workflowTasks.instanceId, inst.id), inArray(workflowTasks.status, ['pending', 'waiting'])));
       const [row] = await tx.update(workflowInstances).set({ status: 'rejected', currentNodeKey: null }).where(eq(workflowInstances.id, inst.id)).returning();
       await enqueueSubprocessJoin(row, tx);
-      const fillBridge = await bridgeReportFillWorkflowOutcome(tx, {
-        workflowInstanceId: inst.id,
-        outcome: 'rejected',
-        actorId: actor.userId,
-        comment: reduceComment,
-      });
-      return { removed: updated, advanced: true, finished: false, rejected: true, row, newTasks: materialized.createdTasks, fillBridge };
+      return { removed: updated, advanced: true, finished: false, rejected: true, row, newTasks: materialized.createdTasks };
     }
     if (materialized.finished) {
       const [row] = await tx.update(workflowInstances).set({ status: 'approved', currentNodeKey: null }).where(eq(workflowInstances.id, inst.id)).returning();
       await enqueueSubprocessJoin(row, tx);
-      const fillBridge = await bridgeReportFillWorkflowOutcome(tx, {
-        workflowInstanceId: inst.id,
-        outcome: 'approved',
-        actorId: actor.userId,
-        comment: reduceComment,
-      });
-      return { removed: updated, advanced: true, finished: true, rejected: false, row, newTasks: materialized.createdTasks, fillBridge };
+      return { removed: updated, advanced: true, finished: true, rejected: false, row, newTasks: materialized.createdTasks };
     }
     const [row] = await tx.update(workflowInstances)
       .set({ currentNodeKey: materialized.currentNodeKeys[0] ?? null })
       .where(eq(workflowInstances.id, inst.id))
       .returning();
-    return { removed: updated, advanced: true, finished: false, rejected: false, row, newTasks: materialized.createdTasks, fillBridge: null };
+    return { removed: updated, advanced: true, finished: false, rejected: false, row, newTasks: materialized.createdTasks };
     })();
     const meta = { definitionId: inst.definitionId, tenantId: inst.tenantId, actor };
     for (const row of outcome.removed) {
@@ -332,19 +317,10 @@ export async function reduceSignTask(groupId: number, targetSlotIds: number[], c
     }
     if (outcome.advanced) await emitNodeEvent('node.left', { instanceId: inst.id, ...meta, nodeKey: task.nodeKey, nodeName: task.nodeName, nodeType: task.nodeType }, tx);
     await emitTasksEnteredEvents(inst.id, outcome.newTasks, meta, tx);
-    if (outcome.finished) await emitInstanceEvent('instance.approved', mapInstance(outcome.row), actor, tx);
-    if (outcome.rejected) await emitInstanceEvent('instance.rejected', mapInstance(outcome.row), actor, tx);
+    if (outcome.finished) await emitInstanceEvent('instance.approved', mapInstance(outcome.row), actor, tx, reduceComment);
+    if (outcome.rejected) await emitInstanceEvent('instance.rejected', mapInstance(outcome.row), actor, tx, reduceComment);
     return outcome;
   });
-
-  if (result.fillBridge?.approved) {
-    void submitReportFillSyncForWorkflowInstance(result.row.id).catch((error) => {
-      logger.error('[report-fill] enqueue sync task failed', {
-        workflowInstanceId: result.row.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
-  }
 
   const { removed } = result;
   const advanceNote = result.finished ? '，流程已完成' : (result.advanced ? '，流程已推进' : '');

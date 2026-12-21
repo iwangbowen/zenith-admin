@@ -7,7 +7,7 @@ import type { DbExecutor } from '../../../db/types';
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(), dbSelect: vi.fn(), killTokens: vi.fn(), cancelJobs: vi.fn(),
-  advance: vi.fn(), checkCompletion: vi.fn(), bridge: vi.fn(),
+  advance: vi.fn(), checkCompletion: vi.fn(),
   emitTask: vi.fn(), emitNode: vi.fn(), emitInstance: vi.fn(), emitEntered: vi.fn(), lock: vi.fn(),
   join: vi.fn(), slotOutcome: vi.fn(), reconcile: vi.fn(), cancelActivations: vi.fn(),
 }));
@@ -40,8 +40,6 @@ vi.mock('./shared', () => ({
   emitTasksEnteredEvents: mocks.emitEntered, lockInstanceExpecting: mocks.lock, requireCallbackTaskContext: vi.fn(),
 }));
 vi.mock('./transfers', () => ({ hasUserHandledTask: vi.fn() }));
-vi.mock('../../report/report-fill-workflow-bridge.service', () => ({ bridgeReportFillWorkflowOutcome: mocks.bridge }));
-vi.mock('../../report/report-fill-task.service', () => ({ submitReportFillSyncForWorkflowInstance: vi.fn() }));
 
 vi.mock('./approval-state', () => ({ recordSlotOutcome: mocks.slotOutcome, reconcileApprovalActivation: mocks.reconcile, cancelApprovalActivations: mocks.cancelActivations }));
 
@@ -129,12 +127,11 @@ function expectTerminalCleanup(tx: DbExecutor, inst: InstanceRow, tasks: TaskRow
   expect(mocks.cancelJobs).toHaveBeenCalledWith({ instanceId: inst.id, jobTypes: WORKFLOW_ADVANCING_JOB_TYPES }, tx);
   expect(mocks.join).toHaveBeenCalledWith(expect.objectContaining({ id: inst.id, status: 'rejected' }), tx);
   expect(mocks.emitTask.mock.calls.every(([, , , executor]) => executor === tx)).toBe(true);
-  expect(mocks.emitInstance).toHaveBeenCalledWith('instance.rejected', expect.objectContaining({ id: inst.id, status: 'rejected' }), actor, tx);
+  expect(mocks.emitInstance).toHaveBeenCalledWith('instance.rejected', expect.objectContaining({ id: inst.id, status: 'rejected' }), actor, tx, expect.any(String));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.bridge.mockResolvedValue({ changed: false, approved: false });
   mocks.cancelJobs.mockResolvedValue(0);
   mocks.checkCompletion.mockResolvedValue({ completed: true });
   mocks.reconcile.mockResolvedValue({ completed: false, failed: true, method: 'and' });
@@ -248,7 +245,6 @@ describe('automatic rejection after approval / return', () => {
     expectTerminalCleanup(tx, inst, tasks);
     expect(skippedIds()).toEqual([2, 3]);
     expect(mocks.emitEntered).toHaveBeenCalledWith(inst.id, [automatic], expect.anything(), tx);
-    expect(mocks.bridge).toHaveBeenCalledWith(tx, expect.objectContaining({ outcome: 'rejected' }));
   });
 
   it.each(['approve', 'handler'] as const)('records %s decisions on the task before a downstream automatic rejection', async (nodeType) => {

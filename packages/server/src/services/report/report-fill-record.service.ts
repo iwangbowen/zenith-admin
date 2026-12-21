@@ -3,15 +3,16 @@ import type { QueryOutputOf } from '@zenith/shared/core';
 import { requireRow } from '../../lib/db-assert';
 import { buildListResult, emptyListResult } from '../../lib/list-query';
 import { HTTPException } from 'hono/http-exception';
-import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
+import type { DbTransaction } from '../../db/types';
 import { reportFillRecords, reportFillTemplates, users } from '../../db/schema';
 import { currentUser } from '../../lib/context';
 import { formatDateTime, formatTimestamps } from '../../lib/datetime';
 import { getUserPermissions, isSuperAdmin } from '../../lib/permissions';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 import type { CancelReportFillRecordInput, CreateReportFillRecordInput, ReportFillRecord, ReviewReportFillRecordInput, SubmitReportFillRecordInput, UpdateReportFillRecordInput } from '@zenith/shared/report';
-import { createInstance, withdrawInstance } from '../workflow/instances/lifecycle';
+import { createBusinessInstance, withdrawInstance, workflowTransaction } from '../workflow/public/business-launch';
 import { reportCreateTenantId, reportScopedWhere, reportTenantScope } from './report-access';
 import {
   ensureReportResourceAccess,
@@ -19,8 +20,8 @@ import {
 } from './report-resource-acl.service';
 import { ensureReportFillTemplate } from './report-fill-template.service';
 import { validateReportFillValues } from './report-fill-validation';
-import { bridgeReportFillWorkflowOutcome } from './report-fill-workflow-bridge.service';
-import { submitReportFillSyncTask } from './report-fill-task.service';
+import { REPORT_FILL_BUSINESS_TYPE } from './report-fill-workflow-adapter';
+import { queueApprovedReportFill } from './report-fill-task.service';
 import {
   assertReportFillRecordRevision,
   isReportFillRecordActionAllowed,
@@ -196,61 +197,12 @@ export async function updateReportFillRecord(
   return mapReportFillRecord(row);
 }
 
-async function completeWorkflowLink(record: RecordRow) {
-  const template = await ensureReportFillTemplate(record.templateId, 'viewer');
-  if (!record.workflowDefinitionIdSnapshot) return record;
-  const instance = await createInstance({
-    definitionId: record.workflowDefinitionIdSnapshot,
-    title: `${template.name} #${record.id}`,
-    formData: record.data,
-    bizType: 'report_fill',
-    bizId: String(record.id),
-  });
-  const [linked] = await db.update(reportFillRecords).set({
-    workflowInstanceId: instance.id,
-    status: instance.status === 'running' ? 'in_review' : record.status,
-  }).where(and(
-    eq(reportFillRecords.id, record.id),
-    eq(reportFillRecords.status, 'submitted'),
-    or(
-      sql`${reportFillRecords.workflowInstanceId} is null`,
-      eq(reportFillRecords.workflowInstanceId, instance.id),
-    ),
-  )).returning({ id: reportFillRecords.id });
-  if (!linked) {
-    const current = await ensureRecordRow(record.id);
-    if (current.workflowInstanceId === instance.id) return current;
-    if (instance.status === 'running') await withdrawInstance(instance.id);
-    return current;
-  }
-  if (['approved', 'rejected', 'withdrawn', 'cancelled'].includes(instance.status)) {
-    const bridge = await db.transaction((tx) => bridgeReportFillWorkflowOutcome(tx, {
-      workflowInstanceId: instance.id,
-      outcome: instance.status as 'approved' | 'rejected' | 'withdrawn' | 'cancelled',
-      actorId: currentUser().userId,
-    }));
-    if (bridge.approved && bridge.recordId) await submitReportFillSyncTask(bridge.recordId);
-  }
-
-  return ensureRecordRow(record.id);
-}
-
-export async function resumeReportFillWorkflow(recordId: number): Promise<ReportFillRecord> {
-  const record = await ensureOwnRecord(recordId);
-  if (!['submitted', 'in_review'].includes(record.status) || record.workflowInstanceId) {
-    return mapReportFillRecord(record);
-  }
-  return mapReportFillRecord(await completeWorkflowLink(record));
-}
-
 export async function submitReportFillRecord(
   id: number,
   input: SubmitReportFillRecordInput,
 ): Promise<ReportFillRecord> {
-  let existing = await ensureOwnRecord(id);
-  if (['approved', 'cancelled'].includes(existing.status)) return mapReportFillRecord(existing);
-  if (['submitted', 'in_review'].includes(existing.status)) {
-    if (!existing.workflowInstanceId) existing = await completeWorkflowLink(existing);
+  const existing = await ensureOwnRecord(id);
+  if (['submitted', 'in_review', 'approved', 'cancelled'].includes(existing.status)) {
     return mapReportFillRecord(existing);
   }
   if (!isReportFillRecordActionAllowed(existing.status, 'submit')) {
@@ -258,36 +210,47 @@ export async function submitReportFillRecord(
   }
   assertReportFillRecordRevision(existing.revision, input.expectedRevision);
   validateReportFillValues(existing.templateSchemaSnapshot, existing.data);
+
   const nextStatus = existing.templateNeedReview ? 'submitted' : 'approved';
-  const [updated] = await db.update(reportFillRecords).set({
-    status: nextStatus,
-    submittedAt: new Date(),
-    submitComment: input.comment,
-    reviewedAt: nextStatus === 'approved' ? new Date() : null,
-    reviewedBy: nextStatus === 'approved' ? currentUser().userId : null,
-    reviewComment: null,
-    syncStatus: nextStatus === 'approved' ? 'pending' : existing.syncStatus,
-    syncError: null,
-    revision: sql`${reportFillRecords.revision} + 1`,
-  }).where(and(
-    eq(reportFillRecords.id, id),
-    eq(reportFillRecords.revision, input.expectedRevision),
-    inArray(reportFillRecords.status, ['draft', 'rejected']),
-  )).returning();
-  if (!updated) {
-    existing = await ensureOwnRecord(id);
-    if (['submitted', 'in_review'].includes(existing.status) && !existing.workflowInstanceId) {
-      existing = await completeWorkflowLink(existing);
-    }
-    if (['submitted', 'in_review', 'approved'].includes(existing.status)) return mapReportFillRecord(existing);
-    throw new HTTPException(409, { message: '记录已被其他操作更新，请刷新后重试' });
+  async function submitWithin(tx: DbTransaction) {
+    const [updated] = await tx.update(reportFillRecords).set({
+      status: nextStatus,
+      submittedAt: new Date(),
+      submitComment: input.comment,
+      reviewedAt: nextStatus === 'approved' ? new Date() : null,
+      reviewedBy: nextStatus === 'approved' ? currentUser().userId : null,
+      reviewComment: null,
+      workflowInstanceId: null,
+      revision: sql`${reportFillRecords.revision} + 1`,
+    }).where(reportScopedWhere(reportFillRecords, and(
+      eq(reportFillRecords.id, id),
+      eq(reportFillRecords.submitterId, currentUser().userId),
+      eq(reportFillRecords.revision, input.expectedRevision),
+      inArray(reportFillRecords.status, ['draft', 'rejected']),
+    ))).returning();
+    return requireRow(updated, '记录已被其他操作更新，请刷新后重试', 409);
   }
-  if (nextStatus === 'approved') {
-    await submitReportFillSyncTask(updated.id);
-    return mapReportFillRecord(await ensureRecordRow(updated.id));
+
+  if (nextStatus === 'submitted' && existing.workflowDefinitionIdSnapshot) {
+    const template = await ensureReportFillTemplate(existing.templateId, 'viewer');
+    await createBusinessInstance({
+      definitionId: existing.workflowDefinitionIdSnapshot,
+      title: `${template.name} #${existing.id}`,
+      formData: existing.data,
+      bizType: REPORT_FILL_BUSINESS_TYPE,
+      bizId: String(existing.id),
+    }, (insert) => workflowTransaction(async (tx) => {
+      await submitWithin(tx);
+      return insert(tx);
+    }));
+    return mapReportFillRecord(await ensureOwnRecord(id));
   }
-  const linked = updated.workflowDefinitionIdSnapshot ? await completeWorkflowLink(updated) : updated;
-  return mapReportFillRecord(linked);
+
+  const updated = await workflowTransaction(async (tx) => {
+    const record = await submitWithin(tx);
+    return nextStatus === 'approved' ? queueApprovedReportFill(tx, record) : record;
+  });
+  return mapReportFillRecord(updated);
 }
 
 export async function cancelReportFillRecord(
@@ -331,20 +294,20 @@ export async function reviewReportFillRecord(
     throw new HTTPException(409, { message: '该记录必须通过绑定的工作流审批，不能直接审核' });
   }
   const status = input.decision;
-  const [rowOrUndefined] = await db.update(reportFillRecords).set({
-    status,
-    reviewedAt: new Date(),
-    reviewedBy: currentUser().userId,
-    reviewComment: input.comment,
-    syncStatus: status === 'approved' ? 'pending' : existing.syncStatus,
-    syncError: status === 'approved' ? null : existing.syncError,
-    revision: sql`${reportFillRecords.revision} + 1`,
-  }).where(and(
-    eq(reportFillRecords.id, id),
-    eq(reportFillRecords.revision, input.expectedRevision),
-    inArray(reportFillRecords.status, ['submitted', 'in_review']),
-  )).returning();
-  const row = requireRow(rowOrUndefined, '记录已被其他审核操作处理，请刷新后重试', 409);
-  if (status === 'approved') await submitReportFillSyncTask(row.id);
-  return mapReportFillRecord(await ensureRecordRow(row.id));
+  const updated = await workflowTransaction(async (tx) => {
+    const [row] = await tx.update(reportFillRecords).set({
+      status,
+      reviewedAt: new Date(),
+      reviewedBy: currentUser().userId,
+      reviewComment: input.comment,
+      revision: sql`${reportFillRecords.revision} + 1`,
+    }).where(reportScopedWhere(reportFillRecords, and(
+      eq(reportFillRecords.id, id),
+      eq(reportFillRecords.revision, input.expectedRevision),
+      eq(reportFillRecords.status, 'submitted'),
+    ))).returning();
+    const record = requireRow(row, '记录已被其他审核操作处理，请刷新后重试', 409);
+    return status === 'approved' ? queueApprovedReportFill(tx, record) : record;
+  });
+  return mapReportFillRecord(updated);
 }

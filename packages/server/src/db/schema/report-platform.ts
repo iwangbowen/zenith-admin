@@ -536,6 +536,8 @@ export const reportFillTemplates = pgTable('report_fill_templates', {
   workflowDefinitionId: integer().references(() => workflowDefinitions.id, { onDelete: 'set null' }),
   needReview: boolean().notNull().default(false),
   generatedDatasetId: integer().references(() => reportDatasets.id, { onDelete: 'set null' }),
+  dataVersion: integer().notNull().default(0),
+  publishedDataVersion: integer().notNull().default(0),
   status: reportFillTemplateStatusEnum().notNull().default('draft'),
   revision: integer().notNull().default(1),
   publishedAt: timestamptz(),
@@ -568,6 +570,7 @@ export const reportFillRecords = pgTable('report_fill_records', {
   reviewedBy: integer().references(() => users.id, { onDelete: 'set null' }),
   reviewComment: varchar({ length: 1000 }),
   workflowInstanceId: integer().references(() => workflowInstances.id, { onDelete: 'set null' }),
+  approvedDataVersion: integer(),
   generatedDatasetId: integer().references(() => reportDatasets.id, { onDelete: 'set null' }),
   syncStatus: reportFillSyncStatusEnum().notNull().default('pending'),
   syncTaskId: integer(),
@@ -579,7 +582,7 @@ export const reportFillRecords = pgTable('report_fill_records', {
 }, (t) => [
   index('report_fill_records_template_status_time_idx').on(t.templateId, t.status, t.createdAt),
   index('report_fill_records_submitter_status_time_idx').on(t.tenantId, t.submitterId, t.status, t.createdAt),
-  index('report_fill_records_workflow_idx').on(t.workflowInstanceId),
+  uniqueIndex('report_fill_records_workflow_uq').on(t.workflowInstanceId),
   index('report_fill_records_dataset_idx').on(t.generatedDatasetId),
   index('report_fill_records_sync_idx').on(t.tenantId, t.syncStatus, t.updatedAt),
 ]);

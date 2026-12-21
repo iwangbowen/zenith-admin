@@ -1,5 +1,7 @@
 import { bindWorkflowAttachments, type WorkflowAttachmentInput } from './workflow-attachments.service';
 import type { WorkflowAttachment } from '@zenith/shared/workflow';
+import { applyWorkflowBusinessOutcome } from './instances/shared';
+import { mapInstance } from './instances/mapping';
 import { settleInstanceInTx } from './instances/settlement';
 import { workflowMonitorScope } from './workflow-access';
 import { workflowInstanceOpsContract } from '@zenith/shared/workflow';
@@ -112,7 +114,8 @@ export async function resolveCompensation(id: number, action: 'resolve' | 'termi
     const [current] = await tx.select().from(workflowCompensations).where(eq(workflowCompensations.id, id)).for('update').limit(1);
     if (current?.status !== 'pending') throw new HTTPException(409, { message: '工单已由其他操作处理，请刷新' });
     if (action === 'terminate') {
-      await settleInstanceInTx(tx, row.instanceId, { outcome: 'rejected', actorId: currentUser().userId, comment: resolution ?? '运维终止', outcomeReason: 'operations_terminated' });
+      const { row: instance } = await settleInstanceInTx(tx, row.instanceId, { outcome: 'rejected', outcomeReason: 'operations_terminated' });
+      await applyWorkflowBusinessOutcome(tx, mapInstance(instance), currentUser().userId, resolution ?? '运维终止');
     }
     const [updated] = await tx.update(workflowCompensations)
       .set({ status: action === 'terminate' ? 'terminated' : 'resolved', resolution: resolution ?? null, resolvedBy: currentUser()?.userId ?? null, resolvedAt: new Date() })
