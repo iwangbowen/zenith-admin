@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkflowFlowData } from '@zenith/shared/workflow';
 import type { DbExecutor } from '../../../db/types';
 import { workflowApprovalSlots, workflowNodeActivations, workflowTasks } from '../../../db/schema';
@@ -11,8 +11,31 @@ function executeMaterializationWrite<T>(query: PromiseLike<T> & { prepare(name: 
   return size === 1 ? query.prepare(name).execute() : query;
 }
 
+function insertFirstApproval(
+  exec: DbExecutor, activation: typeof workflowNodeActivations.$inferInsert,
+  slot: typeof workflowApprovalSlots.$inferInsert, task: typeof workflowTasks.$inferInsert,
+) {
+  // Build every INSERT through the audited executor. Each CTE reads the preceding INSERT's result.
+  const node = exec.$with('new_activation').as(exec.insert(workflowNodeActivations).values(activation)
+    .returning({ id: workflowNodeActivations.id }));
+  const seat = exec.$with('new_slot').as(exec.insert(workflowApprovalSlots).values({
+    ...slot, activationId: sql`(${exec.select({ id: node.id }).from(node)})`,
+  }).returning({ id: workflowApprovalSlots.id }));
+  const item = exec.$with('new_task').as(exec.insert(workflowTasks).values({
+    ...task, activationId: sql`(${exec.select({ id: node.id }).from(node)})`,
+    slotId: sql`(${exec.select({ id: seat.id }).from(seat)})`,
+  }).returning());
+  return exec.with(node, seat, item).select().from(item).prepare('workflow_materialize_first_approval').execute();
+}
+
+async function linkTaskSlots(exec: DbExecutor, tasks: readonly Pick<typeof workflowTasks.$inferSelect, 'id'>[]) {
+  const link = exec.update(workflowApprovalSlots).set({ currentTaskId: workflowTasks.id }).from(workflowTasks)
+    .where(and(eq(workflowApprovalSlots.id, workflowTasks.slotId), inArray(workflowTasks.id, tasks.map(({ id }) => id))));
+  await executeMaterializationWrite(link, tasks.length, 'workflow_materialize_slot_link');
+}
+
 export async function insertMaterializedTasks(
-  ctx: { instanceId: number; tenantId?: number | null; executor: DbExecutor; flowData: WorkflowFlowData; formData: Record<string, unknown> },
+  ctx: { instanceId: number; tenantId?: number | null; executor: DbExecutor; flowData: WorkflowFlowData; formData: Record<string, unknown>; emptyInstance?: boolean },
   taskRows: readonly ExpandedTaskRow[], tokens: ReadonlyMap<string, number>,
 ) {
   if (taskRows.length === 0) return [];
@@ -44,6 +67,13 @@ export async function insertMaterializedTasks(
         order: taskOrder ?? null, tenantId });
     }
   }
+
+  if (ctx.emptyInstance && pending.length === 1 && slots.length === 1) {
+    const tasks = await insertFirstApproval(exec, activations[0], slots[0], pending[0].values);
+    await linkTaskSlots(exec, tasks);
+    await armNewTasksAsyncJobs(tasks, { id: instanceId, flowData, formData, tenantId }, exec);
+    return tasks;
+  }
   // Bound the number of bind parameters even for very wide approver groups.
   const batchSize = 256;
   for (let offset = 0; offset < activations.length; offset += batchSize) {
@@ -66,9 +96,7 @@ export async function insertMaterializedTasks(
     }))).returning();
     const inserted = await executeMaterializationWrite(insert, rows.length, 'workflow_materialize_task');
     if (rows.some(({ slotIndex }) => slotIndex !== undefined)) {
-      const link = exec.update(workflowApprovalSlots).set({ currentTaskId: workflowTasks.id }).from(workflowTasks)
-        .where(and(eq(workflowApprovalSlots.id, workflowTasks.slotId), inArray(workflowTasks.id, inserted.map(({ id }) => id))));
-      await executeMaterializationWrite(link, inserted.length, 'workflow_materialize_slot_link');
+      await linkTaskSlots(exec, inserted);
     }
     tasks.push(...inserted);
   }
