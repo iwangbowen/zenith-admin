@@ -3,9 +3,10 @@ import { createHash } from 'node:crypto';
 
 export type DbStatementSample = { shape: string; sqlBytes: number; bindBytes: number };
 type Observer = (elapsedMs: number, statement?: DbStatementSample) => void;
-const observerScope = new AsyncLocalStorage<{ observe: Observer; statements: boolean }>();
-export function withDbQueryObserver<T>(observe: Observer, fn: () => Promise<T>, statements = false): Promise<T> {
-  return observerScope.run({ observe, statements }, fn);
+type TransactionObserver = (part: 'acquire' | 'finish', elapsedMs: number) => void;
+const observerScope = new AsyncLocalStorage<{ observe: Observer; statements: boolean; transaction?: TransactionObserver }>();
+export function withDbQueryObserver<T>(observe: Observer, fn: () => Promise<T>, statements = false, transaction?: TransactionObserver): Promise<T> {
+  return observerScope.run({ observe, statements, transaction }, fn);
 }
 
 function parameterBytes(value: unknown): number {
@@ -67,14 +68,25 @@ export function instrumentPostgresClient<T extends object>(client: T, withTransa
     get(target, property, receiver) {
       const value: unknown = Reflect.get(target, property, receiver);
       if (typeof value !== 'function') return value;
-      if (property === 'begin' || property === 'savepoint') return (...args: unknown[]) => Reflect.apply(value, target, args.map(arg => {
-        if (typeof arg !== 'function') return arg;
-        return (scoped: object) => {
-          const instrumented = instrumentPostgresClient(scoped, withTransaction);
-          const run = () => arg(instrumented);
-          return withTransaction ? withTransaction(instrumented, run) : run();
-        };
-      }));
+      if (property === 'begin' || property === 'savepoint') return (...args: unknown[]) => {
+        const observe = property === 'begin' ? observerScope.getStore()?.transaction : undefined;
+        const startedAt = observe ? performance.now() : 0;
+        let settlingAt: number | undefined;
+        const result = Reflect.apply(value, target, args.map(arg => {
+          if (typeof arg !== 'function') return arg;
+          return (scoped: object) => {
+            const instrumented = instrumentPostgresClient(scoped, withTransaction);
+            const run = () => arg(instrumented);
+            if (!observe) return withTransaction ? withTransaction(instrumented, run) : run();
+            observe('acquire', performance.now() - startedAt);
+            return Promise.resolve().then(() => withTransaction ? withTransaction(instrumented, run) : run())
+              .finally(() => { settlingAt = performance.now(); });
+          };
+        }));
+        return observe ? Promise.resolve(result).finally(() => {
+          observe(settlingAt === undefined ? 'acquire' : 'finish', performance.now() - (settlingAt ?? startedAt));
+        }) : result;
+      };
       if (property === 'unsafe') return (...args: unknown[]) => observeQuery(Reflect.apply(value, target, args), args[0], args[1]);
       return value.bind(target);
     },

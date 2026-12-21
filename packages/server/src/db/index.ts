@@ -20,10 +20,12 @@ class DrizzleLogger implements Logger {
   }
 }
 
+const dbRole = config.roles?.worker ? (config.roles.api ? 'all' : 'worker') : 'api';
 const client = instrumentPostgresClient(createPgClient(config.databaseUrl, {
   max: config.database.maxConnections,
   idle_timeout: config.database.idleTimeoutSeconds,
   connect_timeout: config.database.connectTimeoutSeconds,
+  connection: { application_name: `zenith-${dbRole}-${process.pid}` },
   ssl: config.database.ssl,
 }), config.log.sql ? undefined : runWithTransactionDriver);
 

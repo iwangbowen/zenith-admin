@@ -31,7 +31,14 @@ if (!Number.isSafeInteger(inflightLimit) || inflightLimit < 1 || inflightLimit >
 const sampleForm = formBytes ? { amount: 123, description: 'a'.repeat(formBytes) } : { amount: 123 };
 const mode = process.argv[2] ?? 'full';
 const splitMode = mode === 'capacity' || mode === 'rate' || mode === 'delay';
+const apiOnly = process.env.WB_API_ONLY === '1';
+const lockDiagnostics = process.env.WB_LOCK_DIAGNOSTICS === '1';
+const sourceRef = process.env.WB_SOURCE_REF;
+const settleSeconds = Number(process.env.WB_SETTLE_SECONDS ?? 0);
 if (!['full', 'smoke', 'numbering', 'contention', 'capacity', 'rate', 'delay'].includes(mode)) throw Error('Unknown benchmark mode');
+if (apiOnly && mode !== 'rate') throw Error('WB_API_ONLY requires rate mode');
+if (sourceRef && !/^[0-9a-f]{7,40}$/.test(sourceRef)) throw Error('WB_SOURCE_REF must be a commit hash');
+if (!Number.isSafeInteger(settleSeconds) || settleSeconds < 0 || settleSeconds > 120) throw Error('WB_SETTLE_SECONDS must be between 0 and 120');
 const urls = (process.env.WB_API_URLS ?? base).split(',').map((address) => new URL(address));
 const metricUrls = (process.env.WB_METRICS_URLS ?? '').split(',').filter(Boolean).map((address) => new URL(address));
 if ([...urls, ...metricUrls].some((address) => !['localhost', '127.0.0.1', '[::1]'].includes(address.hostname))) throw Error('Use only local endpoints');
@@ -41,6 +48,7 @@ mkdirSync(resultDirectory, { recursive: true });
 const raw = resolve(resultDirectory, 'results.jsonl');
 let token;
 const api = '/api/workflows';
+let hasCheckpointerStats = false;
 
 function emit(type, data, brief = data) {
   appendFileSync(raw, JSON.stringify({ type, ...data }) + '\n');
@@ -200,7 +208,7 @@ async function verify(definitionId, prefix, expectedTasks, rows) {
 async function collectActivity(samples) {
   const [row] = await db`
     with activity as (
-      select state, wait_event_type, wait_event,
+      select pid, application_name, xact_start, state, wait_event_type, wait_event,
         coalesce(substring(query from 'pg_advisory_[a-z_]+'),
                  substring(query from '(?:workflow|domain_event|numbering|notification)[a-z_]+'), 'other') relation
       from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and backend_type='client backend'
@@ -211,9 +219,22 @@ async function collectActivity(samples) {
       count(*) filter (where state='active' and wait_event_type='LWLock')::int lwlocks,
       count(*) filter (where state='idle in transaction')::int idle_tx,
       coalesce(jsonb_agg(jsonb_build_array(wait_event, relation))
-        filter (where state='active' and wait_event_type='Lock'), '[]'::jsonb) lock_events
-    from activity`;
+        filter (where state='active' and wait_event_type='Lock'), '[]'::jsonb) lock_events,
+      ${lockDiagnostics ? db`coalesce(jsonb_agg(jsonb_build_object(
+        'waiter', pid, 'application', application_name, 'event', wait_event, 'relation', relation,
+        'blockers', (select jsonb_agg(jsonb_build_object('pid', b.pid, 'application', b.application_name,
+          'state', b.state, 'relation', b.relation, 'xact_ms', extract(epoch from (clock_timestamp() - b.xact_start))*1000))
+          from activity b where b.pid=any(pg_blocking_pids(a.pid)))))
+          filter (where state='active' and wait_event_type='Lock'), '[]'::jsonb)` : db`'[]'::jsonb`} blockers
+    from activity a`;
   samples.push(row);
+}
+
+async function sampleCheckpointer() {
+  const [sample] = await db`select clock_timestamp() ts, c.num_timed, c.num_requested,
+    c.write_time, c.sync_time, c.buffers_written, pg_current_wal_lsn() wal_lsn
+    from pg_stat_checkpointer c`;
+  return sample;
 }
 
 function apiProcess() {
@@ -377,6 +398,8 @@ async function workflowOutboxSample(definitionId) {
     count(*) filter (where d.status in ('succeeded','skipped'))::int done,
     count(*) filter (where d.status='skipped')::int skipped,
     count(*) filter (where d.status='dead')::int dead,
+      count(*) filter (where d.status='running')::int running,
+      count(*) filter (where d.status='running' and d.lease_until <= statement_timestamp())::int expired,
     extract(epoch from clock_timestamp() - min(e.occurred_at)
       filter (where d.status in ('pending','retrying','running')))::float8 oldest_seconds
     from event_consumer_deliveries d join event_outbox e on e.id=d.event_id
@@ -437,6 +460,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
   const samples = [];
   const telemetry = [];
   const outbox = [];
+  const checkpoints = [];
   let monitorBusy = false;
   let sampleError;
   const timer = setInterval(async () => {
@@ -445,6 +469,7 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     try {
       await collectActivity(samples);
       if (samples.length % 5 === 1) outbox.push(await workflowOutboxSample(definitionId));
+      if (hasCheckpointerStats && samples.length % 10 === 1) checkpoints.push(await sampleCheckpointer());
       if (metricUrls.length && samples.length % 10 === 1) {
         const readings = await Promise.allSettled(metricUrls.map(async (url) => {
           const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
@@ -498,13 +523,13 @@ async function fixedArrival(definitionId, arrivalsPerSecond, seconds, tag) {
     ...arrivalWindows(rows, good, seconds),
   };
   const { buckets, ...brief } = summary;
-  emit('arrival', { ...brief, buckets, definitionId, prefix, rows, samples, telemetry, outbox }, brief);
+  emit('arrival', { ...brief, buckets, definitionId, prefix, rows, samples, telemetry, outbox, checkpoints }, brief);
   const { persisted, ...verified } = await verify(definitionId, prefix, ['approve'], rows);
   const serialCount = new Set(persisted.map((row) => row.serial_no)).size;
   emit('arrival-verify', { tag, ...verified, serialCount });
   assert(!verified.mismatch.length && !verified.invalid.length && verified.count === serialCount &&
     persisted.every((row) => row.serial_no), 'Capacity data failed persistence verification');
-  await observeOutboxDrain(definitionId, arrivalStopped);
+  if (!apiOnly) await observeOutboxDrain(definitionId, arrivalStopped);
 }
 
 async function replayLaunch(definitionId) {
@@ -531,7 +556,9 @@ try {
   const [database] = await db`
     select current_database() name, current_setting('server_version') version,
       current_setting('default_transaction_read_only') read_only,
-      exists(select 1 from pg_extension where extname='pg_stat_statements') statement_stats`;
+      exists(select 1 from pg_extension where extname='pg_stat_statements') statement_stats,
+      to_regclass('pg_catalog.pg_stat_checkpointer') is not null as checkpointer_stats`;
+  hasCheckpointerStats = lockDiagnostics && database.checkpointer_stats;
   const { data: login } = await request('POST', '/api/auth/login', {
     username: process.env.WB_USERNAME ?? 'admin', password: process.env.WB_PASSWORD,
     deviceId: 'zenith-workflow-benchmark',
@@ -540,11 +567,12 @@ try {
   assert(token && login.user?.id, 'Login requires an authenticated development session');
   const { data: runtime } = await request('GET', api + '/engine/jobs/runtime-status');
   emit('run', { runId, mode, base, health, runtime, database, apiPid, requestTimeoutMs, formBytes, inflightLimit, node: process.version,
-    apiUrls: urls.map((address) => address.origin),
+    apiUrls: urls.map((address) => address.origin), apiOnly, lockDiagnostics, sourceRef, settleSeconds,
     checkout: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim() });
   if (splitMode) {
-    assert(urls.length === 2 && new Set(urls.map((address) => address.origin)).size === 2 &&
-      runtime.activeWorkers === 2 && runtime.totalSlots >= 32, 'Expected two distinct APIs and two workers');
+    assert(urls.length === 2 && new Set(urls.map((address) => address.origin)).size === 2, 'Expected two distinct APIs');
+    assert(apiOnly ? runtime.activeWorkers === 0 : runtime.activeWorkers === 2 && runtime.totalSlots >= 32,
+      apiOnly ? 'API-only diagnosis requires no active workers' : 'Expected two workers');
     for (const target of urls) {
       const { data: probe } = await request('GET', '/api/health', undefined, undefined, target.origin);
       assert(probe.status === 'ok' && probe.roles.join(',') === 'api', 'Capacity targets must be independent API processes');
@@ -556,6 +584,7 @@ try {
     if (fixtures.auto) {
       await measure('auto', fixtures.auto, 8, 'warm', { limit: 32, distribute: true });
       await replayLaunch(fixtures.auto);
+      if (settleSeconds) await sleep(settleSeconds * 1000);
       const seconds = Number(process.env.WB_ARRIVAL_SECONDS ?? (mode === 'capacity' ? 300 : 30));
       const rate = mode === 'capacity' ? 50 : Number(process.env.WB_ARRIVAL_RATE ?? 12);
       assert(Number.isSafeInteger(seconds) && seconds > 0, 'WB_ARRIVAL_SECONDS must be a positive integer');

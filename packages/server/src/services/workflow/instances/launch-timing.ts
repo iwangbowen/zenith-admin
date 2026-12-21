@@ -19,6 +19,7 @@ export function workflowLaunchPhase(phase: Phase): void {
 export async function measureWorkflowLaunch<T>(run: () => Promise<T>, statements = false) {
   const samples = new Map<Phase, Sample>([['prepare', { ms: 0, sql: 0, dbMs: 0 }]]);
   const shapes = new Map<string, { calls: number; ms: number; text: number; binds: number }>();
+  const transaction = new Map<string, { calls: number; ms: number }>();
   const state = { phase: 'prepare' as Phase, started: performance.now(), samples };
   const result = await scope.run(state, () => withDbQueryObserver((elapsed, statement) => {
     const phase = samples.get(state.phase)!;
@@ -32,13 +33,20 @@ export async function measureWorkflowLaunch<T>(run: () => Promise<T>, statements
     totals.text += statement.sqlBytes;
     totals.binds += statement.bindBytes;
     shapes.set(name, totals);
-  }, run, statements));
+  }, run, statements, (part, elapsed) => {
+    const totals = transaction.get(part) ?? { calls: 0, ms: 0 };
+    totals.calls++;
+    totals.ms += elapsed;
+    transaction.set(part, totals);
+  }));
   samples.get(state.phase)!.ms += performance.now() - state.started;
   const timing = [...samples].flatMap(([name, phase]) => [
     `wf-${name};dur=${phase.ms.toFixed(2)}`,
     `wf-${name}-db;dur=${phase.dbMs.toFixed(2)};desc="${phase.sql}"`,
   ]).concat([...shapes].sort((a, b) => b[1].ms - a[1].ms).slice(0, 24).map(([name, totals]) =>
     `${name};dur=${totals.ms.toFixed(2)};desc="${totals.calls}/${totals.text}/${totals.binds}"`,
+  )).concat([...transaction].map(([part, totals]) =>
+    `wf-pg-${part};dur=${totals.ms.toFixed(2)};desc="${totals.calls}"`,
   )).join(', ');
   return { result, timing };
 }
