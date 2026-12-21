@@ -97,7 +97,7 @@ PR 使用目标分支的基准 SHA 生成受影响计划。`master` push、手�
 只分配给一个分片。完整计划包含完整 App 门禁，避免重复装配全部领域契约。
 
 `Server tests (affected / full)` 汇总门禁要求计划与全部所需分片成功；无 Server 影响时允许跳过分片。
-主 CI 任务执行 Shared / Web 测试、lint、生产构建和 bundle 守卫。文档与 Demo 构建由 Pages 工作流执行。 [项目维护](../guide/contributing.md)
+CI 并行执行 lint、Shared / Web 测试和生产构建与 bundle 守卫，汇总门禁 `Lint / Test / Build` 要求这些检查全部通过。文档与 Demo 构建由 Pages 工作流执行。 [项目维护](../guide/contributing.md)
 
 ## 基准采集
 

@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    name: Lint / Test / Build
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -48,10 +48,98 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test
-        run: |
-          npm run test:shared
-          npm run test:web
+  test-shared:
+    name: Test Shared
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Setup npm
+        run: npm install --global npm@12.2.0
+
+      - name: Cache node_modules
+        id: modules-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.modules-cache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Test Shared
+        run: npm run test:shared
+
+  test-web:
+    name: Test Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Setup npm
+        run: npm install --global npm@12.2.0
+
+      - name: Cache node_modules
+        id: modules-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.modules-cache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Test Web
+        run: npm run test:web
+
+  build:
+    name: Build / Bundle checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Setup npm
+        run: npm install --global npm@12.2.0
+
+      - name: Cache node_modules
+        id: modules-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.modules-cache.outputs.cache-hit != 'true'
+        run: npm ci
 
       - name: Build
         env:
@@ -76,6 +164,24 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run smoke -w @zenith/web
+
+  ci:
+    name: Lint / Test / Build
+    if: always()
+    needs: [lint, test-shared, test-web, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to pass
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          TEST_SHARED_RESULT: ${{ needs.test-shared.result }}
+          TEST_WEB_RESULT: ${{ needs.test-web.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          test "$LINT_RESULT" = "success"
+          test "$TEST_SHARED_RESULT" = "success"
+          test "$TEST_WEB_RESULT" = "success"
+          test "$BUILD_RESULT" = "success"
 
   server-plan:
     name: Plan Server tests

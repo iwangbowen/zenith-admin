@@ -14,7 +14,7 @@ TypeScript 编译与类型检查由精确固定版本的 `tsrs@7.1.0` 提供，�
 
 `.github/workflows/ci.yml` 在 `master` push、PR、手动触发和每日 UTC 19:00 运行。
 
-- 主任务运行 lint、Shared 与 Web 测试，使用 `VITE_DEPLOYMENT_ID=ci-build` 构建，再检查 Web 产物预算。
+- CI 并行执行 `Lint`、`Test Shared`、`Test Web` 和 `Build / Bundle checks`；构建任务使用 `VITE_DEPLOYMENT_ID=ci-build` 并检查 Web 产物预算，汇总任务 `Lint / Test / Build` 要求全部通过。
 - Server 独立生成测试计划。PR 根据基准提交选择受影响用例，其余触发方式使用全量计划。分片执行计划指定的文件，汇总门禁检查计划和所需分片。 [后端测试](../backend/testing.md#ci)
 
 ## 文档站与 Demo
