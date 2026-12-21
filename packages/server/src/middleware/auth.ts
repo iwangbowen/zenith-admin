@@ -52,13 +52,17 @@ export interface ImpersonationClaim {
   readOnly: boolean;
 }
 
-/** Hono Env 类型——声明 Variables 中的 user 字段类型，供中间件消费方推断 */
+type AuthContextVariables = {
+  user: JwtPayload;
+  auditBeforeData?: string;
+  auditAfterData?: string;
+  auditSubjects?: NormalizedAuditSubjectRef[];
+  auditTenantId?: number | null;
+};
+
+/** 已认证请求的身份和审计上下文。 */
 export type AuthEnv = {
-  Variables: JwtVariables<JwtPayload> & {
-    user: JwtPayload;
-    auditBeforeData?: string;
-    auditAfterData?: string;
-  };
+  Variables: JwtVariables<JwtPayload> & AuthContextVariables;
 };
 
 const jwtMiddleware = jwt({
@@ -387,12 +391,7 @@ tagMiddleware(authMiddleware, { kind: 'auth' });
  * 无需为每个路由器重复声明 AuthEnv 泛型。
  */
 declare module 'hono' {
-  interface ContextVariableMap { maintenanceVerifiedUser?: JwtPayload }
-  interface ContextVariableMap {
-    user: JwtPayload;
-    auditBeforeData: string | undefined;
-    auditAfterData: string | undefined;
-    auditSubjects: NormalizedAuditSubjectRef[] | undefined;
-    auditTenantId: number | null | undefined;
+  interface ContextVariableMap extends AuthContextVariables {
+    maintenanceVerifiedUser?: JwtPayload;
   }
 }
