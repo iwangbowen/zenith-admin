@@ -2,11 +2,23 @@ import { redactWorkflowSignatureImages } from './signature-audit';
 // ─── 审计前置数据读取（拆分自 workflow-instances.service.ts）───
 import { eq, and } from 'drizzle-orm';
 import { db } from '../../../db';
-import { workflowTasks } from '../../../db/schema';
+import { workflowTasks, type WorkflowInstanceRow } from '../../../db/schema';
 import { currentUser } from '../../../lib/context';
-import { mapInstance } from './mapping';
+import { mapInstance, mapTask } from './mapping';
 import { getInstanceDetail } from './queries';
 import { findVisibleInstance } from './shared';
+import { sanitizeDetailFormDataForViewer } from '../workflow-form-access';
+
+type TaskRow = typeof workflowTasks.$inferSelect;
+
+/** Audit this action's instance and task using the fields visible at its approval node. */
+export function mapWorkflowApprovalAudit(instance: WorkflowInstanceRow, task: TaskRow, viewerId: number) {
+  return redactWorkflowSignatureImages(mapInstance({
+    ...instance,
+    draftIntent: null,
+    formData: sanitizeDetailFormDataForViewer({ ...instance, tasks: [task] }, viewerId),
+  }, { tasks: [mapTask(task)] }));
+}
 
 export async function getWorkflowInstanceBeforeAudit(id: number) {
   try {

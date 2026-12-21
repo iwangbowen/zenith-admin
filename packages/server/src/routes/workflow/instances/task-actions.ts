@@ -6,6 +6,8 @@ import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
 import { okBody } from '../../../lib/openapi-schemas';
 import { lazyService } from '../../../lib/lazy-service';
+import { config } from '../../../config';
+import { measureWorkflowOperation } from '../../../services/workflow/instances/launch-timing';
 const { approveTask, rejectTask, getWorkflowTaskBeforeAudit, listTaskSelectableNextApprovers } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 
 export const approveRoute = defineContractRoute(workflowTaskContract.approve, {
@@ -13,11 +15,16 @@ export const approveRoute = defineContractRoute(workflowTaskContract.approve, {
   handler: async (c) => {
     const { taskId } = c.req.valid('param');
     const { comment, attachments, selectedNextApprovers, signature, formUpdates, businessInput } = c.req.valid('json');
-    const before = await getWorkflowTaskBeforeAudit(taskId);
-    if (before) setAuditBeforeData(c, before);
-    const result = await approveTask(taskId, comment, attachments, selectedNextApprovers, signature, formUpdates, businessInput);
-    setAuditAfterData(c, redactWorkflowSignatureImages(result.instance));
-    return c.json(okBody(result.instance, result.message), 200);
+    const run = async () => {
+      const result = await approveTask(taskId, comment, attachments, selectedNextApprovers, signature, formUpdates, businessInput,
+        before => setAuditBeforeData(c, before));
+      setAuditAfterData(c, result.auditAfter ?? redactWorkflowSignatureImages(result.instance));
+      return c.json(okBody(result.instance, result.message), 200);
+    };
+    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
+    const { result, timing } = await measureWorkflowOperation(run);
+    result.headers.set('Server-Timing', timing);
+    return result;
   },
 });
 

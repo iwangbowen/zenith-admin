@@ -1,11 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { withDbQueryObserver } from '../../../db/query-metrics';
 
-type Phase = 'prepare' | 'begin' | 'instance' | 'materialize' | 'events' | 'commit' | 'response';
 type Sample = { ms: number; sql: number; dbMs: number };
-const scope = new AsyncLocalStorage<{ phase: Phase; started: number; samples: Map<Phase, Sample> }>();
+const scope = new AsyncLocalStorage<{ phase: string; started: number; samples: Map<string, Sample> }>();
 
-export function workflowLaunchPhase(phase: Phase): void {
+export function workflowOperationPhase(phase: string): void {
   const state = scope.getStore();
   if (!state) return;
   const now = performance.now();
@@ -16,11 +15,11 @@ export function workflowLaunchPhase(phase: Phase): void {
 }
 
 /** Development-only opt-in. Query time includes driver queueing and decoding. */
-export async function measureWorkflowLaunch<T>(run: () => Promise<T>, statements = false) {
-  const samples = new Map<Phase, Sample>([['prepare', { ms: 0, sql: 0, dbMs: 0 }]]);
+export async function measureWorkflowOperation<T>(run: () => Promise<T>, statements = false) {
+  const samples = new Map<string, Sample>([['prepare', { ms: 0, sql: 0, dbMs: 0 }]]);
   const shapes = new Map<string, { calls: number; ms: number; text: number; binds: number }>();
   const transaction = new Map<string, { calls: number; ms: number }>();
-  const state = { phase: 'prepare' as Phase, started: performance.now(), samples };
+  const state = { phase: 'prepare', started: performance.now(), samples };
   const result = await scope.run(state, () => withDbQueryObserver((elapsed, statement) => {
     const phase = samples.get(state.phase)!;
     phase.sql++;
@@ -50,3 +49,5 @@ export async function measureWorkflowLaunch<T>(run: () => Promise<T>, statements
   )).join(', ');
   return { result, timing };
 }
+
+export { workflowOperationPhase as workflowLaunchPhase, measureWorkflowOperation as measureWorkflowLaunch };

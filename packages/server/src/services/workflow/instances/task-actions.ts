@@ -3,7 +3,8 @@ import { settleSystemActivationOutcome } from './system-outcome';
 import { bindWorkflowAttachments, bindWorkflowFormAttachments, type WorkflowAttachmentInput } from '../workflow-attachments.service';
 import { assertIndependentReconApproval } from '../../payment/payment-recon-adjustment-policy';
 import { assertWorkflowFormUpdatesCurrent } from './signature-concurrency';
-import { nullableEq } from '../../../lib/where-helpers';
+import { buildWhere, nullableEq } from '../../../lib/where-helpers';
+import { tenantCondition } from '../../../lib/tenant';
 import type { SignatureInput, SignatureSnapshot } from '@zenith/shared/core';
 import { resolveWorkflowFormSignatures, resolveWorkflowTaskSignature, signatureTaskValues } from './signatures';
 import { workflowTaskContract } from '@zenith/shared/workflow';
@@ -34,6 +35,8 @@ import { hasUserHandledTask } from './transfers';
 import { requireRow } from '../../../lib/db-assert';
 import { getWorkflowInstanceBusinessAdapter } from '../../../lib/workflow-business';
 import type { PreparedWorkflowBusinessApproval } from '../../../lib/workflow-business-types';
+import { mapWorkflowApprovalAudit } from './audit';
+import { workflowOperationPhase } from './launch-timing';
 
 export type WorkflowTaskAttachment = WorkflowAttachmentInput;
 
@@ -87,6 +90,7 @@ export function assertActionUploadRequirement(
 export interface ApproveResult {
   instance: ReturnType<typeof mapInstance>;
   message: string;
+  auditAfter?: ReturnType<typeof mapWorkflowApprovalAudit>;
 }
 
 /** 解析前端传来的「审批表单待提交值」查询参数；非法 JSON 视为未传 */
@@ -157,16 +161,17 @@ export async function listTaskSelectableNextApprovers(
   }));
 }
 
-export async function approveTask(taskId: number, comment?: string, attachments?: WorkflowTaskAttachment[], selectedNextApprovers?: Record<string, number[]>, signature?: SignatureInput, formUpdates?: Record<string, unknown>, businessInput?: Record<string, unknown>): Promise<ApproveResult> {
-  return approveUserTask(taskId, comment, attachments, selectedNextApprovers, signature, formUpdates, false, businessInput);
+export async function approveTask(taskId: number, comment?: string, attachments?: WorkflowTaskAttachment[], selectedNextApprovers?: Record<string, number[]>, signature?: SignatureInput, formUpdates?: Record<string, unknown>, businessInput?: Record<string, unknown>, captureBefore?: (snapshot: ReturnType<typeof mapWorkflowApprovalAudit>) => void): Promise<ApproveResult> {
+  return approveUserTask(taskId, comment, attachments, selectedNextApprovers, signature, formUpdates, false, businessInput, captureBefore);
 }
 
 export async function approveTaskInBatch(taskId: number, comment?: string, signature?: Extract<SignatureInput, { source: 'saved' }>): Promise<ApproveResult> {
   return approveUserTask(taskId, comment, undefined, undefined, signature, undefined, true);
 }
 
-async function approveUserTask(taskId: number, comment: string | undefined, attachments: WorkflowTaskAttachment[] | undefined, selectedNextApprovers: Record<string, number[]> | undefined, signature: SignatureInput | undefined, formUpdates: Record<string, unknown> | undefined, batch: boolean, businessInput?: Record<string, unknown>): Promise<ApproveResult> {
+async function approveUserTask(taskId: number, comment: string | undefined, attachments: WorkflowTaskAttachment[] | undefined, selectedNextApprovers: Record<string, number[]> | undefined, signature: SignatureInput | undefined, formUpdates: Record<string, unknown> | undefined, batch: boolean, businessInput?: Record<string, unknown>, captureBefore?: (snapshot: ReturnType<typeof mapWorkflowApprovalAudit>) => void): Promise<ApproveResult> {
   const { task, inst, actor } = await getOwnPendingTask(taskId);
+  captureBefore?.(mapWorkflowApprovalAudit(inst, task, actor.userId));
   assertIndependentReconApproval(inst.bizType, inst.initiatorId, actor.userId);
   // 校验"操作按钮设置"：通过按钮须启用 + 附件必填（uploadMode === 'required'）
   const flowData = inst.definitionSnapshot?.flowData;
@@ -196,16 +201,17 @@ async function approveUserTask(taskId: number, comment: string | undefined, atta
   const signedFormUpdates = await resolveWorkflowFormSignatures(inst.formSnapshot,
     permittedFormUpdates,
     (inst.formData ?? {}) as Record<string, unknown>);
+  const options = { selectedNextApprovers, signature: signatureSnapshot, attachments, formUpdates: signedFormUpdates, businessApproval, audit: !!captureBefore };
   // 委派任务：suggest（建议制）由代理人操作时生成回执给委托人确认；full（默认）代理人直接代批，comment 留痕
   if (task.delegatedFromId && task.delegatedFromId !== actor.userId) {
     if (task.delegationMode === 'suggest') {
-      return processDelegatedReceipt(task, inst, 'approved', comment, actor, attachments, signedFormUpdates, signatureSnapshot);
+      return processDelegatedReceipt(task, inst, 'approved', comment, actor, attachments, signedFormUpdates, signatureSnapshot, options.audit);
     }
     const principalName = await findUserDisplayName(task.delegatedFromId);
     const decorated = `[代 ${principalName} 审批] ${comment ?? ''}`.trim();
-    return approveTaskCore(task, inst, decorated, actor, { selectedNextApprovers, signature: signatureSnapshot, attachments, formUpdates: signedFormUpdates, businessApproval });
+    return approveTaskCore(task, inst, decorated, actor, options);
   }
-  return approveTaskCore(task, inst, comment, actor, { selectedNextApprovers, signature: signatureSnapshot, attachments, formUpdates: signedFormUpdates, businessApproval });
+  return approveTaskCore(task, inst, comment, actor, options);
 }
 
 /** 外部审批回调：根据 callbackId 找到 waiting 任务并审批通过 */
@@ -239,7 +245,7 @@ export async function approveTaskCore(
   inst: typeof workflowInstances.$inferSelect,
   comment: string | undefined,
   actor: WorkflowEventActor,
-  options?: { selectedNextApprovers?: Record<string, number[]>; signature?: SignatureSnapshot; attachments?: WorkflowTaskAttachment[]; formUpdates?: Record<string, unknown>; businessApproval?: PreparedWorkflowBusinessApproval },
+  options?: { selectedNextApprovers?: Record<string, number[]>; signature?: SignatureSnapshot; attachments?: WorkflowTaskAttachment[]; formUpdates?: Record<string, unknown>; businessApproval?: PreparedWorkflowBusinessApproval; audit?: boolean },
 ): Promise<ApproveResult> {
   assertIndependentReconApproval(inst.bizType, inst.initiatorId, actor.userId);
   const activationId = requireRow(task.activationId, '任务缺少显式节点轮次', 409);
@@ -249,14 +255,17 @@ export async function approveTaskCore(
   if (!flowData) throw new HTTPException(500, { message: '流程快照数据异常' });
   const businessApproval = options?.businessApproval ?? await getWorkflowInstanceBusinessAdapter(inst)?.prepareApproval?.({ instance: inst, task, actor, formUpdates: options?.formUpdates });
 
+  workflowOperationPhase('begin');
   const updated = await workflowTransaction(async (tx) => {
     const res = await (async () => {
     // 实例行级锁：序列化同一实例上的并发审批，避免会签末位并发各自读不到对方已审批而都不推进（节点卡死）
+    workflowOperationPhase('lock');
     const [lockedInst] = await tx.select({ status: workflowInstances.status, formData: workflowInstances.formData })
       .from(workflowInstances).where(eq(workflowInstances.id, inst.id)).for('update').limit(1);
     if (!lockedInst || lockedInst.status !== 'running') {
       throw new HTTPException(409, { message: '流程实例状态已变化，请刷新后重试' });
     }
+    workflowOperationPhase('settle');
     assertWorkflowFormUpdatesCurrent((inst.formData ?? {}) as Record<string, unknown>, (lockedInst.formData ?? {}) as Record<string, unknown>, options?.formUpdates ?? {});
     await businessApproval?.assertInTransaction(tx);
     // 乐观并发保护：仅当任务仍处于读取时的状态才能推进，防止并发重复审批导致流程重复前进
@@ -357,6 +366,7 @@ export async function approveTaskCore(
     })();
 
     // 事务性 outbox：审批事件与状态变更在同一事务内入队原子提交（提交后崩溃不丢事件）
+    workflowOperationPhase('events');
     const meta = { definitionId: res.row.definitionId, tenantId: res.row.tenantId, actor };
     await emitTaskEvent('task.approved', mapTask(res.approvedTask), { ...meta, comment }, tx);
     for (const t of res.skippedTasks) await emitTaskEvent('task.skipped', mapTask(t), meta, tx);
@@ -366,10 +376,12 @@ export async function approveTaskCore(
     await emitTasksEnteredEvents(res.row.id, res.newTasks, meta, tx);
     if (res.finished) await emitInstanceEvent('instance.approved', mapInstance(res.row), actor, tx, comment);
     if (res.rejected) await emitInstanceEvent('instance.rejected', mapInstance(res.row), actor, tx, '工作流自动拒绝');
+    workflowOperationPhase('commit');
     return res;
   });
 
 
+  workflowOperationPhase('response');
   let message: string;
   if (updated.rejected) {
     message = '审批通过，后续自动拒绝节点已终止流程';
@@ -383,6 +395,7 @@ export async function approveTaskCore(
   return {
     instance: mapInstance(updated.row),
     message,
+    ...(options?.audit ? { auditAfter: mapWorkflowApprovalAudit(updated.row, updated.approvedTask, actor.userId) } : {}),
   };
 }
 
@@ -632,11 +645,11 @@ export async function rejectTaskCore(
 /** 通用：获取当前用户名下的 pending 任务 + 实例（含校验） */
 export async function getOwnPendingTask(taskId: number) {
   const user = currentUser();
-  const [task] = await db.select().from(workflowTasks)
-    .where(and(eq(workflowTasks.id, taskId), eq(workflowTasks.assigneeId, user.userId)))
+  const [context] = await db.select({ task: workflowTasks, inst: workflowInstances }).from(workflowTasks)
+    .innerJoin(workflowInstances, eq(workflowInstances.id, workflowTasks.instanceId))
+    .where(buildWhere(eq(workflowTasks.id, taskId), eq(workflowTasks.assigneeId, user.userId), tenantCondition(workflowInstances, user)))
     .limit(1);
-  requireRow(task, '任务不存在或无权操作');
-  const inst = await requireVisibleInstance(task.instanceId, '任务不存在或无权操作');
+  const { task, inst } = requireRow(context, '任务不存在或无权操作');
   if ((task.taskKind !== 'approval' && task.taskKind !== 'suggestion') || task.slotId == null || task.activationId == null) throw new HTTPException(400, { message: '该任务没有正式审批席位，不能人工办理' });
   if (task.status !== 'pending') throw new HTTPException(400, { message: '任务尚未激活或已处理' });
   if (inst.status !== 'running') throw new HTTPException(400, { message: inst.status === 'suspended' ? '流程已挂起，暂不可处理' : '流程实例不在进行中' });
@@ -653,6 +666,7 @@ async function processDelegatedReceipt(
   attachments?: WorkflowTaskAttachment[],
   formUpdates?: Record<string, unknown>,
   signature?: SignatureSnapshot,
+  audit = false,
 ): Promise<ApproveResult> {
   const activationId = requireRow(task.activationId, '委派任务缺少显式节点轮次', 409);
   const delegatorId = task.delegatedFromId;
@@ -661,7 +675,7 @@ async function processDelegatedReceipt(
   const tail = comment ? `：${comment}` : '';
   const receiptComment = `[委派回执] ${actor.name ?? '系统'} 建议${verb}${tail}`;
 
-  await workflowTransaction(async (tx) => {
+  const closed = await workflowTransaction(async (tx) => {
     await lockInstanceExpecting(tx, inst.id, 'running', '流程状态已变化，无法反馈委派意见');
     const [closedTask] = await tx.update(workflowTasks).set({
       status: action,
@@ -724,5 +738,6 @@ async function processDelegatedReceipt(
   return {
     instance: mapInstance(inst),
     message: '已提交委派回执，等待原审批人确认',
+    ...(audit ? { auditAfter: mapWorkflowApprovalAudit(inst, closed.closedTask, actor.userId) } : {}),
   };
 }
