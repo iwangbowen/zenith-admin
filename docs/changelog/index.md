@@ -4,6 +4,23 @@
 
 ---
 
+## v3.98.0 - 2026-12-21
+
+### Changed
+
+#### 工具链与静态分析
+
+- TypeScript 升级至 7.1.2 原生编译器：移除 `@typescript/native` 别名，各工作区统一使用 `typescript@^7.1.2`，并移除 TS 6 兼容别名。
+- 使用 Oxlint 替换 ESLint：各包迁移到 `oxlint.config.ts`，移除 ESLint 配置文件及相关依赖，`lint` / `lint:fix` 命令同步切换为 `oxlint`；Server 仍保留 `verify-layers` 与契约 / 岛屿类型检查。
+- 服务端静态分析迁移到 Oxc parser（`oxc-parser`）：测试图选择器、架构基准、租户隔离扫描、CRUD 覆盖检查，以及事件事务与领域只读模型相关测试工具统一改用 Oxc AST，共用 `scripts/ast-utils.mjs` / `src/test-utils/oxc-ast.ts`。
+- 移除依赖 TypeScript AST 的领域事件静态清单脚本 `packages/server/scripts/domain-events/inventory.mjs`。
+- 更新开发、测试与规范文档中关于 Oxlint 与 Oxc parser 的说明及禁用注释写法。
+
+### 升级说明
+
+- 本版本无新增数据库迁移。
+- 本版本仅涉及开发工具链与静态分析迁移，运行时行为无变更。
+
 ## v3.97.0 - 2026-12-20
 
 ### Changed
