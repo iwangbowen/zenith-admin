@@ -192,7 +192,7 @@ async function launchInstance(
         bizType: normalizedBizType,
         bizId: normalizedBizId,
       }).returning();
-      const bound = await bindWorkflowFormAttachments(tx, created, formSnapshot, formData, user.userId, copyAttachmentSourceIds);
+      const bound = await bindWorkflowFormAttachments(tx, created, formSnapshot, formData, user.userId, copyAttachmentSourceIds, true);
       const [draft] = await tx.update(workflowInstances).set({ formData: bound }).where(eq(workflowInstances.id, created.id)).returning();
       await recordWorkflowLaunch(tx, receipt, draft.id);
       return draft;
@@ -208,6 +208,7 @@ async function launchInstance(
   const preparedNumber = await prepareWorkflowInstanceNumber({ definitionId: def.id, tenantId, initiatorId: user.userId, flowData, formData, formSnapshot });
   let instanceId: number;
   let replayed: true | undefined;
+  let createdInstanceResult: { row: typeof workflowInstances.$inferSelect; dto: ReturnType<typeof mapInstance> } | undefined;
   try {
     const create: InsertWorkflow = async (tx) => {
       workflowLaunchPhase('instance');
@@ -237,13 +238,16 @@ async function launchInstance(
         priority: data.priority ?? 'normal',
         currentNodeKey: null,
         initiatorId: user.userId,
-        tenantId: getCreateTenantId(user),
+        tenantId,
+        serialNo: preparedNumber.number,
         bizType: normalizedBizType,
         bizId: normalizedBizId,
       }).returning();
-      const serialNo = await recordWorkflowInstanceNumber(tx, createdInstance.id, preparedNumber);
-      formData = await bindWorkflowFormAttachments(tx, createdInstance, formSnapshot, formData, user.userId, copyAttachmentSourceIds);
-      await tx.update(workflowInstances).set({ formData, serialNo }).where(eq(workflowInstances.id, createdInstance.id));
+      await recordWorkflowInstanceNumber(tx, createdInstance.id, preparedNumber);
+      const preparedFormData = formData;
+      formData = await bindWorkflowFormAttachments(tx, createdInstance, formSnapshot, formData, user.userId, copyAttachmentSourceIds, true);
+      const attached = formData !== preparedFormData;
+      if (attached && businessAdapter) await tx.update(workflowInstances).set({ formData }).where(eq(workflowInstances.id, createdInstance.id));
       const businessRef = await businessAdapter?.attachInTransaction?.(tx, { ...createdInstance, formData });
       if (businessRef) await tx.update(workflowInstances).set(businessRef).where(eq(workflowInstances.id, createdInstance.id));
       workflowLaunchPhase('materialize');
@@ -256,19 +260,24 @@ async function launchInstance(
         settings: flowData.settings,
         starter,
         tenantId: createdInstance.tenantId,
+        emptyInstance: !businessAdapter,
+        definitionId: def.id,
       });
       const [updatedInstance] = await tx.update(workflowInstances).set({
         status: materialized.rejected ? 'rejected' : (materialized.finished ? 'approved' : 'running'),
         currentNodeKey: materialized.rejected || materialized.finished ? null : materialized.currentNodeKeys[0] ?? null,
+        ...(attached && !businessAdapter ? { formData } : {}),
       }).where(eq(workflowInstances.id, createdInstance.id)).returning();
       // 事务性 outbox：发起事件在同一事务内入队，与实例/任务插入原子提交（崩溃不丢）
       workflowLaunchPhase('events');
       await enqueueSubprocessJoin(updatedInstance, tx);
-      await emitInstanceStartEvents(mapInstance(updatedInstance), updatedInstance, materialized.createdTasks, { userId: user.userId, name: user.username }, tx);
+      const dto = mapInstance(updatedInstance);
+      await emitInstanceStartEvents(dto, updatedInstance, materialized.createdTasks, { userId: user.userId, name: user.username }, tx);
       await recordWorkflowLaunch(tx, receipt, updatedInstance.id);
       if (creationStepKey && jobContext?.job.jobType === 'schedule_launch') {
         await tx.update(workflowJobs).set({ instanceId: updatedInstance.id }).where(eq(workflowJobs.id, jobContext.job.id));
       }
+      if (!businessAdapter && !businessCommit && !creationStepKey) createdInstanceResult = { row: updatedInstance, dto };
       workflowLaunchPhase('commit');
       return { instanceId: updatedInstance.id };
     };
@@ -286,9 +295,10 @@ async function launchInstance(
     throw err;
   }
   workflowLaunchPhase('response');
-  const [instance] = await db.select().from(workflowInstances).where(buildWhere(eq(workflowInstances.id, instanceId), tenantCondition(workflowInstances, user))).limit(1);
+  const instance = createdInstanceResult?.row
+    ?? (await db.select().from(workflowInstances).where(buildWhere(eq(workflowInstances.id, instanceId), tenantCondition(workflowInstances, user))).limit(1))[0];
   requireRow(instance, replayed ? '该幂等键关联的流程实例已删除' : '流程实例不存在', replayed ? 410 : 404);
-  const instanceDto = mapInstance(instance);
+  const instanceDto = createdInstanceResult?.dto ?? mapInstance(instance);
   if (replayed) return instanceDto;
   // 事件与异步作业均已在事务内入队（outbox + 在库作业）
   // 发起时自选抄送：插入 ccNode 任务（best-effort，失败不影响发起结果；接收人通过「抄送我的」查看）

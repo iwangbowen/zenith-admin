@@ -9,7 +9,7 @@ vi.mock('../workflow-assignee-resolver.service', () => ({
 }));
 vi.mock('../workflow-delegations.service', () => ({ resolveActiveDelegate: async () => null }));
 vi.mock('./assignees', () => ({ applyAssigneeRuntimeStrategies: async () => ({ ids: state.users, excluded: [] }) }));
-vi.mock('./async-jobs', () => ({ armTaskAsyncJobs: async () => undefined }));
+vi.mock('./async-jobs', () => ({ armNewTasksAsyncJobs: async () => undefined }));
 import { advanceAndMaterialize } from './materialize';
 
 describe('materialized approval method', () => {
@@ -25,11 +25,12 @@ describe('materialized approval method', () => {
         const result = table === workflowInstances ? [{ definitionId: 8 }] : [];
         return { where: () => Object.assign(Promise.resolve(result), { orderBy: async () => result, limit: async () => result }) };
       } }),
-      insert: (table: unknown) => ({ values: (values: Record<string, unknown>) => {
-        inserted.push({ table, values });
-        return { returning: async () => [{ ...values, id: ++id }] };
+      insert: (table: unknown) => ({ values: (value: Record<string, unknown> | Record<string, unknown>[]) => {
+        const records = Array.isArray(value) ? value : [value];
+        inserted.push(...records.map((values) => ({ table, values })));
+        return { returning: async () => records.map((values) => ({ ...values, id: ++id })).reverse() };
       } }),
-      update: () => ({ set: () => ({ where: async () => undefined }) }),
+      update: () => ({ set: () => ({ from: () => ({ where: async () => undefined }) }) }),
     } as unknown as DbExecutor;
     const configs: WorkflowNodeConfig[] = [
       { key: 'start', type: 'start', label: '开始' },

@@ -46,10 +46,15 @@ export async function publishNewStreamEventsInTx(tx: DbTransaction, input: reado
   const rows = input.map(prepared);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${streamKey(first)}, 0))`);
   // VALUES assigns identity keys in input order under the stream lock. Associate RETURNING rows by UUID.
-  const inserted = await tx.insert(eventOutbox).values(rows).returning({ id: eventOutbox.id, eventId: eventOutbox.eventId });
-  const ids = new Map(inserted.map((row) => [row.eventId, row.id]));
-  const work = rows.flatMap((row) => deliveries(row, ids.get(row.eventId)!));
-  if (work.length) await tx.insert(eventConsumerDeliveries).values(work);
+  for (let offset = 0; offset < rows.length; offset += 256) {
+    const batch = rows.slice(offset, offset + 256);
+    const inserted = await tx.insert(eventOutbox).values(batch).returning({ id: eventOutbox.id, eventId: eventOutbox.eventId });
+    const ids = new Map(inserted.map((row) => [row.eventId, row.id]));
+    const work = batch.flatMap((row) => deliveries(row, ids.get(row.eventId)!));
+    for (let index = 0; index < work.length; index += 256) {
+      await tx.insert(eventConsumerDeliveries).values(work.slice(index, index + 256));
+    }
+  }
   rememberEventPickup(tx);
 }
 

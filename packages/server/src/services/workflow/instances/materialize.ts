@@ -8,20 +8,20 @@ import { HTTPException } from 'hono/http-exception';
 import { createDeptTree, resolveAssigneeIds } from '../workflow-assignee-resolver.service';
 import { decide } from '../../platform/rules-runtime.service';
 import type { DbExecutor, DbTransaction } from '../../../db/types';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { resolveActiveDelegate } from '../workflow-delegations.service';
 import { resolveAdminUserId } from '../workflow-assignee-resolver.service';
 import { notifyWithin } from '../../messaging/notification-outbox.service';
 import { applyAssigneeRuntimeStrategies } from './assignees';
-import { armTaskAsyncJobs } from './async-jobs';
-import { workflowNodeActivations, workflowApprovalSlots } from '../../../db/schema';
+import { workflowNodeActivations } from '../../../db/schema';
 import { cancelApprovalActivations, reconcileApprovalActivation } from './approval-state';
 import { optionalExactTenantCondition } from '../../../lib/tenant';
 
-import { executeWorkflow, planRuntimeActivation, runtimeTaskIdentity, type RuntimeTrigger } from '../runtime/execute';
-import { expandRuntimeTasks, type ExpandedTaskRows, type ExpandedTaskRow } from '../runtime/expand-tasks';
+import { executeWorkflow, type RuntimeTrigger } from '../runtime/execute';
+import { expandRuntimeTasks, type ExpandedTaskRows } from '../runtime/expand-tasks';
+import { insertMaterializedTasks } from './materialize-tasks';
 
-type ExpandTasksContext = { instanceId: number; initiatorId: number; tenantId: number | null; executor: DbExecutor; formData?: Record<string, unknown>; settings?: WorkflowFlowData['settings']; selectedNextApprovers?: Record<string, number[]>; flowData?: WorkflowFlowData };
+type ExpandTasksContext = { instanceId: number; definitionId?: number; initiatorId: number; tenantId: number | null; executor: DbExecutor; formData?: Record<string, unknown>; settings?: WorkflowFlowData['settings']; selectedNextApprovers?: Record<string, number[]>; flowData?: WorkflowFlowData };
 
 async function expandTasksToRows(
   tasks: TaskAction[],
@@ -32,7 +32,7 @@ async function expandTasksToRows(
   const deptTree = createDeptTree(ctx.executor, ctx.tenantId);
 
   // 审批代理（离岗委托）：按需懒加载本实例的 definitionId，将待办自动转交给代理人
-  let cachedDefinitionId: number | null = null;
+  let cachedDefinitionId: number | null = ctx.definitionId ?? null;
   const resolveDefinitionId = async (): Promise<number> => {
     if (cachedDefinitionId == null) {
       const [r] = await ctx.executor
@@ -184,46 +184,38 @@ export type MaterializeTrigger = RuntimeTrigger;
  */
 export async function advanceAndMaterialize(
   trigger: MaterializeTrigger,
-  ctx: { instanceId: number; initiatorId: number; executor: DbExecutor; flowData: WorkflowFlowData; formData: Record<string, unknown>; settings?: WorkflowFlowData['settings']; selectedNextApprovers?: Record<string, number[]>; starter?: WorkflowStarterContext; tenantId?: number | null; scopeKey?: string | null },
+  ctx: { instanceId: number; definitionId?: number; initiatorId: number; executor: DbExecutor; flowData: WorkflowFlowData; formData: Record<string, unknown>; settings?: WorkflowFlowData['settings']; selectedNextApprovers?: Record<string, number[]>; starter?: WorkflowStarterContext; tenantId?: number | null; scopeKey?: string | null; emptyInstance?: boolean },
 ): Promise<{ createdTasks: typeof workflowTasks.$inferSelect[]; finished: boolean; rejected: boolean; currentNodeKeys: string[] }> {
   const exec = ctx.executor;
+  const fresh = trigger.kind === 'seed' && ctx.emptyInstance;
+  let loadInitialTokens = !!fresh;
+  let loadInitialCompletedKeys = !!fresh;
   return executeWorkflow(trigger, ctx, {
-    loadTokens: () => loadLiveTokens(exec, ctx.instanceId),
-    completedKeys: () => getCompletedNodeKeys(exec, ctx.instanceId),
+    loadTokens: async () => {
+      if (!loadInitialTokens) return loadLiveTokens(exec, ctx.instanceId);
+      loadInitialTokens = false;
+      return [];
+    },
+    completedKeys: async () => {
+      if (!loadInitialCompletedKeys) return getCompletedNodeKeys(exec, ctx.instanceId);
+      loadInitialCompletedKeys = false;
+      return new Set(['start']);
+    },
     completeToken: async tokenId => {
       await exec.update(workflowNodeActivations).set({ status: 'approved', settledAt: new Date() }).where(eq(workflowNodeActivations.tokenId, tokenId));
     },
     consumeTokens: async ids => {
       await exec.update(workflowTokens).set({ status: 'consumed', consumedAt: new Date() }).where(and(eq(workflowTokens.instanceId, ctx.instanceId), inArray(workflowTokens.id, ids), optionalExactTenantCondition(workflowTokens.tenantId, ctx.tenantId)));
     },
-    createToken: async spec => {
-      const [token] = await exec.insert(workflowTokens).values({ instanceId: ctx.instanceId, nodeKey: spec.nodeKey, status: 'active', branchPath: spec.branchPath, parentTokenId: spec.parentTokenId, scopeKey: ctx.scopeKey ?? null, tenantId: ctx.tenantId ?? null }).returning();
-      return token.id;
+    createTokens: async specs => {
+      const rows = await exec.insert(workflowTokens).values(specs.map(spec => ({
+        instanceId: ctx.instanceId, nodeKey: spec.nodeKey, status: 'active' as const, branchPath: spec.branchPath,
+        parentTokenId: spec.parentTokenId, scopeKey: ctx.scopeKey ?? null, tenantId: ctx.tenantId ?? null,
+      }))).returning({ id: workflowTokens.id, nodeKey: workflowTokens.nodeKey });
+      return rows.sort((a, b) => a.id - b.id);
     },
     expand: tasks => expandTasksToRows(tasks, { ...ctx, tenantId: ctx.tenantId ?? null }),
-    materialize: async (taskRows, tokens) => {
-      const createdTasks: typeof workflowTasks.$inferSelect[] = [];
-      const rowsByNode = new Map<string, ExpandedTaskRow[]>();
-      for (const row of taskRows) { const bucket = rowsByNode.get(row.nodeKey) ?? []; bucket.push(row); rowsByNode.set(row.nodeKey, bucket); }
-      for (const [nodeKey, rows] of rowsByNode) {
-        const activationId = randomUUID();
-        const nodeConfig = ctx.flowData.nodes.find(node => node.data.key === nodeKey)?.data;
-        const { method, ratio, required, baseTotal, kind: activationKind, includeInEfficiencyStats } = planRuntimeActivation(rows, nodeConfig);
-        await exec.insert(workflowNodeActivations).values({ id: activationId, instanceId: ctx.instanceId, tokenId: tokens.get(nodeKey) ?? null, nodeKey, nodeName: rows[0].nodeName, kind: activationKind, status: tokens.has(nodeKey) ? 'active' : 'approved', approveMethod: method, approveRatio: ratio, baseTotal, baseRequired: required, includeInEfficiencyStats, tenantId: ctx.tenantId ?? null });
-        for (const expandedRow of rows) {
-          const { taskOrder, approveMethod: _method, approveRatio: _ratio, taskKind: specifiedKind, ...row } = expandedRow;
-          const { kind, taskKind, waitReason } = runtimeTaskIdentity({ ...row, taskKind: specifiedKind }, method);
-          let slotId: number | null = null;
-          if (kind === 'approval') {
-            const [slot] = await exec.insert(workflowApprovalSlots).values({ activationId, origin: 'base', originalAssigneeId: row.delegatedFromId ?? row.assigneeId ?? null, currentAssigneeId: row.assigneeId ?? null, status: row.status === 'approved' ? 'approved' : row.status === 'rejected' ? 'rejected' : 'pending', order: taskOrder ?? null, tenantId: ctx.tenantId ?? null }).returning(); slotId = slot.id;
-          }
-          const [task] = await exec.insert(workflowTasks).values({ ...row, activationId, slotId, taskKind, waitReason, activatedAt: row.status === 'pending' ? new Date() : null }).returning();
-          if (slotId != null) await exec.update(workflowApprovalSlots).set({ currentTaskId: task.id }).where(eq(workflowApprovalSlots.id, slotId));
-          createdTasks.push(task); await armTaskAsyncJobs(task, { id: ctx.instanceId, flowData: ctx.flowData, formData: ctx.formData, tenantId: ctx.tenantId ?? null }, exec);
-        }
-      }
-      return createdTasks;
-    },
+    materialize: (taskRows, tokens) => insertMaterializedTasks(ctx, taskRows, tokens),
     resolveDecisions: pending => resolvePendingDecisions(exec, ctx, pending),
     reject: async createdTasks => {
       const orphanIds = createdTasks

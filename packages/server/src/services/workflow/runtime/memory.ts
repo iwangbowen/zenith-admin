@@ -129,7 +129,11 @@ export class MemoryWorkflowRuntime {
       },
       completeToken: async id => { for (const activation of run.activations) if (activation.tokenId === id) activation.status = 'approved'; },
       consumeTokens: async ids => { run.tokens = run.tokens.filter(token => !ids.includes(token.id)); },
-      createToken: async spec => { const id = this.nextId++; run.tokens.push({ id, nodeKey: spec.nodeKey, branchPath: spec.branchPath }); return id; },
+      createTokens: async specs => specs.map(spec => {
+        const token = { id: this.nextId++, nodeKey: spec.nodeKey, branchPath: spec.branchPath };
+        run.tokens.push(token);
+        return token;
+      }),
       expand: tasks => expandRuntimeTasks(tasks, { instanceId: run.id, initiatorId: run.initiatorId, flowData: run.flow,
         ports: { resolve: config => this.resolve(run, config), admin: this.facts.admin,
           applyPolicy: (task, ids) => applyRuntimeAssigneePolicy(task, ids, { initiatorId: run.initiatorId, settings: run.flow.settings,

@@ -52,6 +52,12 @@ function subjectValues(eventId: number, tenantId: number | null, subjects: reado
 
 /** The workflows that generate these dedupe keys commit their new instance and events together. */
 export async function recordNewDomainEvents(tx: DbTransaction, input: readonly RecordDomainEventInput[]): Promise<void> {
+  for (let offset = 0; offset < input.length; offset += 256) {
+    await insertDomainEventBatch(tx, input.slice(offset, offset + 256));
+  }
+}
+
+async function insertDomainEventBatch(tx: DbTransaction, input: readonly RecordDomainEventInput[]): Promise<void> {
   if (!input.length) return;
   const rows = input.map(prepareDomainEvent);
   if (rows.some(({ values }) => !values.dedupeKey)) throw new Error('Batch timeline events require dedupe keys');

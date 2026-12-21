@@ -39,18 +39,29 @@ export interface EnqueueJobInput {
   tenantId?: number | null;
 }
 
+function jobValues(input: EnqueueJobInput): NewWorkflowJob {
+  return {
+    jobType: input.jobType, status: 'pending', payload: input.payload ?? {},
+    instanceId: input.instanceId ?? null, taskId: input.taskId ?? null, nodeKey: input.nodeKey ?? null,
+    idempotencyKey: input.idempotencyKey ?? null, correlationId: input.correlationId ?? currentCorrelationId() ?? null,
+    parentRef: currentParentRef() ?? null, ...currentPersistedOtelContext(), priority: input.priority ?? 100,
+    maxAttempts: input.maxAttempts ?? 1, runAt: input.runAt ?? new Date(), tenantId: input.tenantId ?? null,
+    executionTimeoutMs: Math.max(1, Math.min(input.executionTimeoutMs ?? WORKFLOW_JOB_EXECUTION_TIMEOUT_MS, 3_600_000)),
+  };
+}
+
+export async function enqueueWorkflowJobsInTx(executor: DbExecutor, input: readonly EnqueueJobInput[]): Promise<void> {
+  for (let offset = 0; offset < input.length; offset += 256) {
+    const [first] = await executor.insert(workflowJobs).values(input.slice(offset, offset + 256).map(jobValues))
+      .onConflictDoNothing({ target: workflowJobs.idempotencyKey }).returning({ id: workflowJobs.id, runAt: workflowJobs.runAt });
+    if (first) rememberWorkflowJobPickup(executor, first.id, first.runAt);
+  }
+}
+
 /** Transactional callers persist only; reconciliation covers a missed post-commit wakeup. */
 export async function enqueueJob(input: EnqueueJobInput, executor: DbExecutor = db): Promise<WorkflowJobRow | null> {
   return withAsyncSpan('zenith.workflow.job.enqueue', async () => {
-    const values: NewWorkflowJob = {
-      jobType: input.jobType, status: 'pending', payload: input.payload ?? {},
-      instanceId: input.instanceId ?? null, taskId: input.taskId ?? null, nodeKey: input.nodeKey ?? null,
-      idempotencyKey: input.idempotencyKey ?? null, correlationId: input.correlationId ?? currentCorrelationId() ?? null,
-      parentRef: currentParentRef() ?? null, ...currentPersistedOtelContext(), priority: input.priority ?? 100,
-      maxAttempts: input.maxAttempts ?? 1, runAt: input.runAt ?? new Date(), tenantId: input.tenantId ?? null,
-      executionTimeoutMs: Math.max(1, Math.min(input.executionTimeoutMs ?? WORKFLOW_JOB_EXECUTION_TIMEOUT_MS, 3_600_000)),
-    };
-    const insertion = executor.insert(workflowJobs).values(values);
+    const insertion = executor.insert(workflowJobs).values(jobValues(input));
     const [row] = input.idempotencyKey
       ? await insertion.onConflictDoNothing({ target: workflowJobs.idempotencyKey }).returning()
       : await insertion.returning();

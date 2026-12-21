@@ -113,7 +113,8 @@ export async function bindWorkflowAttachments(
 
 /** Full form state only; arbitrary objects and URL-looking strings never become file references. */
 export async function bindWorkflowFormAttachments(executor: DbExecutor, instance: Instance,
-  snapshot: WorkflowInstanceFormSnapshot | null | undefined, values: Record<string, unknown>, actorId?: number, copyFromInstanceIds: readonly number[] = []) {
+  snapshot: WorkflowInstanceFormSnapshot | null | undefined, values: Record<string, unknown>, actorId?: number, copyFromInstanceIds: readonly number[] = [],
+  freshInstance = false) {
   if (snapshot?.formType !== 'designer') return values;
   const currentIds = new Set<number>();
   const result = await mapWorkflowFormAttachments(snapshot.fields, values, async (value, field, path, fieldKeys) => {
@@ -126,6 +127,7 @@ export async function bindWorkflowFormAttachments(executor: DbExecutor, instance
     for (const attachment of attachments) currentIds.add(attachment.id);
     return attachments;
   });
+  if (freshInstance) return result;
   const obsolete = await executor.delete(workflowAttachmentLinks).where(buildWhere(
     eq(workflowAttachmentLinks.instanceId, instance.id), exactTenantCondition(workflowAttachmentLinks.tenantId, instance.tenantId),
     eq(workflowAttachmentLinks.source, 'form'), currentIds.size ? not(inArray(workflowAttachmentLinks.id, [...currentIds])) : undefined,

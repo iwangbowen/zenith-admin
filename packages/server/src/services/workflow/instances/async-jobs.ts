@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { workflowInstances, workflowTasks } from '../../../db/schema';
 import type { WorkflowFlowData } from '@zenith/shared/workflow';
 import type { DbExecutor } from '../../../db/types';
-import { enqueueJob } from '../../../lib/workflow-jobs/engine';
+import { enqueueJob, enqueueWorkflowJobsInTx, type EnqueueJobInput } from '../../../lib/workflow-jobs/engine';
 import { computeTimeoutAt } from '../../../lib/workflow-timeout';
 import type { WorkflowTriggerNodeConfig } from '@zenith/shared/workflow';
 import { runtimeDelayWakeAt } from '../runtime/clock';
@@ -38,26 +38,39 @@ function resolveTriggerMaxAttempts(cfg?: WorkflowTriggerNodeConfig): number {
  * 子流程（spawn/join）仍走既有 maybeSpawnSubProcessChild / 恢复巡检，不在此处理。
  * 默认用 db 执行器（在提交后的事件发射循环中调用）。
  */
-export async function armTaskAsyncJobs(
-  task: typeof workflowTasks.$inferSelect,
-  inst: { id: number; flowData: WorkflowFlowData | null; formData: Record<string, unknown> | null; tenantId: number | null },
-  executor: DbExecutor = db,
-): Promise<void> {
-  const cfg = inst.flowData?.nodes.find((n) => n.data.key === task.nodeKey)?.data;
+type Task = typeof workflowTasks.$inferSelect;
+type TaskInstance = { id: number; flowData: WorkflowFlowData | null; formData: Record<string, unknown> | null; tenantId: number | null };
+
+export async function armTaskAsyncJobs(task: Task, inst: TaskInstance, executor: DbExecutor = db): Promise<void> {
+  const job = await taskJob(task, inst, executor);
+  if (job) await enqueueJob(job, executor);
+}
+
+export async function armNewTasksAsyncJobs(tasks: readonly Task[], inst: TaskInstance, executor: DbExecutor): Promise<void> {
+  const nodes = new Map(inst.flowData?.nodes.map(({ data }) => [data.key, data]));
+  const jobs: EnqueueJobInput[] = [];
+  for (const task of tasks) {
+    const job = await taskJob(task, inst, executor, nodes);
+    if (job) jobs.push(job);
+  }
+  await enqueueWorkflowJobsInTx(executor, jobs);
+}
+
+async function taskJob(task: Task, inst: TaskInstance, executor: DbExecutor,
+  nodes?: Map<string, NonNullable<TaskInstance['flowData']>['nodes'][number]['data']>): Promise<EnqueueJobInput | undefined> {
+  const cfg = nodes ? nodes.get(task.nodeKey) : inst.flowData?.nodes.find((n) => n.data.key === task.nodeKey)?.data;
   if (!cfg) return;
   const tenantId = inst.tenantId ?? null;
   const base = { instanceId: inst.id, nodeKey: task.nodeKey, taskId: task.id, tenantId, payload: { taskId: task.id } } as const;
 
   if (task.nodeType === 'subProcess') {
-    await enqueueJob({ ...base, jobType: 'subprocess_spawn', maxAttempts: 5, idempotencyKey: `subprocess_spawn:${task.id}` }, executor);
-    return;
+    return { ...base, jobType: 'subprocess_spawn', maxAttempts: 5, idempotencyKey: `subprocess_spawn:${task.id}` };
   }
   if (task.nodeType === 'delay' && task.status === 'waiting') {
-    await enqueueJob({ ...base, jobType: 'delay_wake', runAt: runtimeDelayWakeAt(cfg, (inst.formData ?? {}) as Record<string, unknown>), maxAttempts: 3, idempotencyKey: `delay_wake:${task.id}` }, executor);
-    return;
+    return { ...base, jobType: 'delay_wake', runAt: runtimeDelayWakeAt(cfg, inst.formData ?? {}), maxAttempts: 3, idempotencyKey: `delay_wake:${task.id}` };
   }
   if (task.nodeType === 'trigger') {
-    await enqueueJob({
+    return {
       ...base,
       jobType: 'trigger_dispatch',
       // triggerType 只存在于定义快照的节点配置，读取侧拿不到，随作业落库；
@@ -65,19 +78,17 @@ export async function armTaskAsyncJobs(
       payload: { taskId: task.id, triggerType: cfg.triggerConfig?.triggerType ?? 'webhook' },
       maxAttempts: resolveTriggerMaxAttempts(cfg.triggerConfig),
       idempotencyKey: `trigger_dispatch:${task.id}`,
-    }, executor);
-    return;
+    };
   }
   if (task.nodeType === 'approve' && task.status === 'waiting' && task.externalCallbackId && cfg.externalApproval?.enabled) {
-    await enqueueJob({ ...base, jobType: 'external_dispatch', maxAttempts: 3, idempotencyKey: `external_dispatch:${task.id}` }, executor);
-    return;
+    return { ...base, jobType: 'external_dispatch', maxAttempts: 3, idempotencyKey: `external_dispatch:${task.id}` };
   }
   if ((task.nodeType === 'approve' || task.nodeType === 'handler') && task.status === 'pending') {
     if (!task.activatedAt) throw new Error('活动审批任务缺少激活时间');
     const timeoutAt = task.slaPausedRemainingMs != null ? new Date(Date.now() + task.slaPausedRemainingMs) : task.slaDeadline ?? computeTimeoutAt(cfg.timeout, task.activatedAt);
     if (timeoutAt) await executor.update(workflowTasks).set({ slaDeadline: timeoutAt, slaPausedRemainingMs: null, slaVersion: task.slaVersion + 1 }).where(eq(workflowTasks.id, task.id));
     if (timeoutAt) {
-      await enqueueJob({ ...base, jobType: 'task_timeout', runAt: timeoutAt, maxAttempts: 3, idempotencyKey: `task_timeout:${task.id}:${task.activatedAt.getTime()}` }, executor);
+      return { ...base, jobType: 'task_timeout', runAt: timeoutAt, maxAttempts: 3, idempotencyKey: `task_timeout:${task.id}:${task.activatedAt.getTime()}` };
     }
   }
 }

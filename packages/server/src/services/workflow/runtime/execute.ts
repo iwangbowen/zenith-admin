@@ -11,7 +11,7 @@ export interface ExecutionPorts<T> {
   completedKeys(): Promise<Set<string>>;
   completeToken(tokenId: number): Promise<void>;
   consumeTokens(ids: number[]): Promise<void>;
-  createToken(spec: NewTokenSpec): Promise<number>;
+  createTokens(specs: readonly NewTokenSpec[]): Promise<Array<{ id: number; nodeKey: string }>>;
   expand(tasks: TaskAction[]): Promise<ExpandedTaskRows>;
   materialize(rows: ExpandedTaskRow[], tokens: Map<string, number>): Promise<T[]>;
   resolveDecisions(pending: PendingDecision[]): Promise<AdvanceTrigger[]>;
@@ -52,9 +52,13 @@ export async function executeWorkflow<T>(trigger: RuntimeTrigger, ctx: {
       : { rows: [], autoApprovedNodeKeys: [], autoRejectedNodeKey: null };
     const automatic = new Set(expanded.autoApprovedNodeKeys);
     const tokens = new Map<string, number>();
+    const pendingTokens: NewTokenSpec[] = [];
     for (const spec of result.ops.create) {
       if (automatic.has(spec.nodeKey)) queue.push({ type: 'continue', nodeKey: spec.nodeKey, branchPath: spec.branchPath, parentTokenId: spec.parentTokenId });
-      else tokens.set(spec.nodeKey, await ports.createToken(spec));
+      else pendingTokens.push(spec);
+    }
+    if (pendingTokens.length) {
+      for (const token of await ports.createTokens(pendingTokens)) tokens.set(token.nodeKey, token.id);
     }
     createdTasks.push(...await ports.materialize(expanded.rows, tokens));
     if (!result.rejected && result.pendingDecisions.length) queue.push(...await ports.resolveDecisions(result.pendingDecisions));
