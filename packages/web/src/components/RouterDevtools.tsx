@@ -1,7 +1,18 @@
 import { Suspense, lazy } from 'react';
 import { useRouter } from '@tanstack/react-router';
 
-const Devtools = import.meta.env.DEV && new URLSearchParams(window.location.search).has('tanstack-devtools')
+/** 是否启用 TanStack Router Devtools：仅开发模式且显式带 `?tanstack-devtools` 查询参数。 */
+export function isRouterDevtoolsEnabled(search: string, isDev = import.meta.env.DEV): boolean {
+  return Boolean(isDev && new URLSearchParams(search).has('tanstack-devtools'));
+}
+
+function readCurrentSearch(): string {
+  if (typeof window !== 'undefined') return window.location.search;
+  if (typeof globalThis.location !== 'undefined') return globalThis.location.search;
+  return '';
+}
+
+const Devtools = isRouterDevtoolsEnabled(readCurrentSearch())
   ? lazy(async () => {
       const module = await import('@tanstack/react-router-devtools');
       return { default: module.TanStackRouterDevtools };

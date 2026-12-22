@@ -15,7 +15,8 @@ import {
   stringifyFlatSearch,
 } from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
-import AdminContextRoutePage, { createAdminContextRouteGuard } from './admin-context-route';
+import AdminContextRoutePage from './admin-context-route';
+import { createAdminContextRouteGuard } from './admin-context-guard';
 import NotFoundOrForbidden from '@/layouts/admin/NotFoundOrForbidden';
 import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
 import {

@@ -242,6 +242,16 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 ---
 
+## 路由回归测试
+
+- `src/lib/router-adapters.test.tsx`：覆盖 `useRawSearchParams` / `useReplaceRawSearch` 的扁平查询串读写、path/hash/state 保留，`PageRouteProvider` 保活快照下 `usePageLocation` / `usePageParams` 的取值，以及 `usePageSearch` 的 typed 解析、局部更新与未知参数保留
+- `src/lib/page-search.test.ts`：覆盖字符串、数字、可选正数、布尔、枚举字段的解析、默认值回退与序列化规则
+- `src/router/admin-context-guard.test.ts`：覆盖固定业务深链守卫的菜单归属、权限码、通配权限、缺失鉴权与未知路径 `notFound` 行为
+- `src/components/RouterDevtools.test.ts` 与 `src/components/RouterDevtools.injection.test.tsx`：覆盖 `?tanstack-devtools` 仅在开发模式生效，以及启用时懒加载注入 Devtools 面板
+- 三条入口（管理后台、会员前台、移动审批）的登录/公开页、受保护重定向、动态菜单/固定深链与 `?tanstack-devtools` 作为发布前 smoke 矩阵验证
+
+---
+
 ## pages 目录结构
 
 `packages/web/src/pages/` 按业务域组织后台页面。管理后台菜单记录位于 `packages/shared/src/seed/menus/`，可沿 `component` 找到对应页面。会员前台与移动审批的页面分别在 `src/member/pages/` 和 `src/approval/pages/`。
