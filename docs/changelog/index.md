@@ -4,6 +4,52 @@
 
 ---
 
+## v4.4.0 - 2026-12-22
+
+### Added
+
+#### 工作流
+
+- 发起流程接口支持 `X-Idempotency-Key` 幂等键，按调用人与租户隔离；相同请求重试返回原实例，请求内容冲突返回 409，关联实例已删除返回 410。
+- 新增独立延时作业池 `workflow-ledger-delay`，每 Worker 默认 8 个执行槽，可通过 `WORKFLOW_DELAY_CONCURRENCY` 配置；空闲时按最早到期时间调度，并批量写入租约与尝试记录。
+- 新增工作流容量基准脚本 `packages/server/scripts/benchmark-workflow.mjs`，支持 `smoke`、`numbering`、`capacity`、`rate`、`delay` 与 `full` 模式。
+
+#### 领域事件
+
+- 领域事件消费者支持批量处理，业务与分析并发分别通过 `DOMAIN_EVENT_BUSINESS_BATCHES`（默认 4）和 `DOMAIN_EVENT_ANALYTICS_BATCHES`（默认 2）配置；发布时跳过可证明不适用的事件投递，并合并提交后短时间内的唤醒提示。
+
+### Changed
+
+#### 工作流性能
+
+- 工作流发起按规则、范围与周期从 PostgreSQL 预留号段，在实例事务前取号并随实例写入正式编号回执；复用已校验的流程定义、编号规则编译结果与发起快照序列化结果。
+- 优化发起、审批与运行时写入：批量持久化发起事件、运行时状态、外发与时间线记录，首次审批通过单条语句创建，审批流转事件批量写入。
+- 合并实例详情读取并补充子流程、评论、转办等关联关系；新增 `workflow_instances_parent_instance_id_idx` 等索引优化实例查询。
+
+#### 领域事件与 Outbox
+
+- 批量处理工作流投递与分析事件，分析消费者按租户复用本批治理配置并批量更新画像；回执认领、失败回写与租约回收限制连接等待、锁等待与语句执行时间。
+- 优化 Outbox 消费者在大积压场景下的有序认领与流前驱探测，并补充就绪、未结算与过期回执的局部索引。
+
+#### 可观测性
+
+- 数据库查询观测可记录参数化 SQL 形态指纹、语句长度与绑定参数大小，不输出 SQL 原文或参数值；工作流事务观测补充连接获取与结束阶段耗时。
+
+#### 文档
+
+- 同步工作流编号、实例生命周期、延时作业调度、领域事件 Outbox 与容量测试说明。
+
+### Fixed
+
+- 修复流程定义编辑后其他副本缓存未失效的问题，新增 `workflow_definitions` 缓存失效触发器。
+- 修复编号接近 bigint 上限时剩余编号分配边界。
+- 修复被其他事务锁定的 Outbox 回执阻塞同批处理的问题，限制认领与结算批次，并在结算后重试短暂锁定的认领。
+
+### 升级说明
+
+- 本版本新增数据库迁移 `0003_workflow_launch_receipts.sql`、`0004_workflow_delay_due.sql`、`0005_outbox_consumer_claim_indexes.sql`、`0006_workflow_definition_cache_invalidation.sql`、`0007_workflow_instance_children_index.sql`。
+- 新增可选环境变量 `WORKFLOW_DELAY_CONCURRENCY`、`DOMAIN_EVENT_BUSINESS_BATCHES` 与 `DOMAIN_EVENT_ANALYTICS_BATCHES`。
+
 ## v4.3.0 - 2026-12-21
 
 ### Changed
