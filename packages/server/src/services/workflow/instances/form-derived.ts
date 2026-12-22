@@ -35,9 +35,8 @@ export function prepareApprovalFormData(input: {
     resolveNodeFieldPermissions(input.flowData, input.nodeKey),
     input.formUpdates,
   );
-  const mergedFormData = normalizeInstanceFormData(input.formSnapshot, {
-    ...(input.instanceFormData ?? {}),
-    ...allowedUpdates,
-  });
+  const baseFormData = input.instanceFormData ?? {};
+  const mergedFormData = normalizeInstanceFormData(input.formSnapshot,
+    Object.keys(allowedUpdates).length ? { ...baseFormData, ...allowedUpdates } : baseFormData);
   return { allowedUpdates, mergedFormData };
 }

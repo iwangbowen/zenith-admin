@@ -9,7 +9,7 @@ import { pickEntity } from '../../../lib/entity-map';
 import { resolveUserNames } from '../../../lib/user-nicknames';
 import { tenantCondition, tenantScope } from '../../../lib/tenant';
 import { currentUserOrNull } from '../../../lib/context';
-import { buildWhere } from '../../../lib/where-helpers';
+import { buildWhere, nullableEq } from '../../../lib/where-helpers';
 import { cancelJobs } from '../../../lib/workflow-jobs/engine';
 import { armTaskAsyncJobs } from './async-jobs';
 import { emitTaskEvent } from './shared';
@@ -18,6 +18,7 @@ import { mapTask } from './mapping';
 type ActivationRow = typeof workflowNodeActivations.$inferSelect;
 type SlotRow = typeof workflowApprovalSlots.$inferSelect;
 type GroupRow = typeof workflowSignGroups.$inferSelect;
+type TaskRow = typeof workflowTasks.$inferSelect;
 type ActivationPolicy = Pick<typeof workflowInstances.$inferSelect, 'status' | 'definitionSnapshot'>;
 
 function groupBy<T, K>(values: readonly T[], keyOf: (value: T) => K): Map<K, T[]> {
@@ -96,20 +97,47 @@ export async function recordSlotOutcome(executor: DbExecutor, task: typeof workf
   requireRow(slot, '审批席位状态已变化，请刷新', 409);
 }
 
+export async function recordTaskApproval(executor: DbTransaction, task: TaskRow, values: Partial<typeof workflowTasks.$inferInsert>): Promise<TaskRow> {
+  const writeTask = executor.update(workflowTasks).set(values).where(and(
+    eq(workflowTasks.id, task.id), eq(workflowTasks.status, task.status), nullableEq(workflowTasks.assigneeId, task.assigneeId),
+  )).returning();
+  if (task.taskKind !== 'approval' || task.slotId == null || task.activationId == null) {
+    const [approved] = await writeTask;
+    return requireRow(approved, '任务已被处理，请刷新后重试', 409);
+  }
+  const approvedTask = executor.$with('approved_task').as(writeTask);
+  const approvedSlot = executor.$with('approved_slot').as(executor.update(workflowApprovalSlots).set({ status: 'approved' })
+    .where(and(eq(workflowApprovalSlots.id, task.slotId), eq(workflowApprovalSlots.activationId, task.activationId),
+      eq(workflowApprovalSlots.currentTaskId, sql`(select ${approvedTask.id} from ${approvedTask})`), eq(workflowApprovalSlots.status, 'pending')))
+    .returning({ id: workflowApprovalSlots.id }));
+  const [result] = await executor.with(approvedTask, approvedSlot).select().from(approvedTask).leftJoin(approvedSlot, sql`true`);
+  const approved = requireRow(result, '任务已被处理，请刷新后重试', 409);
+  requireRow(approved.approved_slot, '审批席位状态已变化，请刷新', 409);
+  return approved.approved_task;
+}
+
 /** 在实例锁内应用唯一评估器的结果，激活/清场与事件、超时作业原子提交。 */
 export async function reconcileApprovalActivation(
   executor: DbTransaction, inst: typeof workflowInstances.$inferSelect, activationId: string, actor: WorkflowEventActor,
   flowData?: WorkflowFlowData,
 ): Promise<{ completed: boolean; failed: boolean; method: WorkflowNodeActivation['approveMethod'] }> {
-  const previous = await loadApprovalActivation(executor, inst.id, activationId, false);
+  const user = currentUserOrNull();
+  const activation = requireRow(await executor.query.workflowNodeActivations.findFirst({
+    where: buildWhere(eq(workflowNodeActivations.instanceId, inst.id), eq(workflowNodeActivations.id, activationId),
+      user ? tenantCondition(workflowNodeActivations, user) : undefined),
+    with: {
+      slots: true,
+      signGroups: true,
+      tasks: {
+        where: inArray(workflowTasks.status, ['pending', 'waiting']),
+        columns: { id: true, status: true, waitReason: true, slaDeadline: true, externalCallbackId: true },
+      },
+    },
+  }), '缺少显式节点轮次，请重新发起流程', 409);
+  const previous = mapApprovalActivation(activation, activation.slots, activation.signGroups, () => null);
   if (previous.status !== 'active') throw new HTTPException(409, { message: '节点轮次已结束，无法继续处理' });
   const result = evaluateWorkflowApprovalActivation(previous);
-  const currentTaskIds = result.activation.slots.flatMap(slot => slot.currentTaskId == null ? [] : [slot.currentTaskId]);
-  const activeTasks = currentTaskIds.length === 0 ? [] : await executor.select({
-    id: workflowTasks.id, status: workflowTasks.status, waitReason: workflowTasks.waitReason,
-    slaDeadline: workflowTasks.slaDeadline, externalCallbackId: workflowTasks.externalCallbackId,
-  }).from(workflowTasks).where(and(inArray(workflowTasks.id, currentTaskIds), inArray(workflowTasks.status, ['pending', 'waiting'])));
-  const taskById = new Map(activeTasks.map(task => [task.id, task]));
+  const taskById = new Map(activation.tasks.map(task => [task.id, task]));
   for (const group of result.activation.signGroups) {
     if (group.status !== previous.signGroups.find((entry) => entry.id === group.id)?.status) await executor.update(workflowSignGroups).set({ status: group.status }).where(eq(workflowSignGroups.id, group.id));
   }

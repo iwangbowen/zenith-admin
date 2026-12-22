@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { and, eq } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { WORKFLOW_ADVANCING_JOB_TYPES } from '@zenith/shared/workflow';
 import { workflowInstances, workflowTasks } from '../../../db/schema';
@@ -41,7 +42,15 @@ vi.mock('./shared', () => ({
 }));
 vi.mock('./transfers', () => ({ hasUserHandledTask: vi.fn() }));
 
-vi.mock('./approval-state', () => ({ recordSlotOutcome: mocks.slotOutcome, reconcileApprovalActivation: mocks.reconcile, cancelApprovalActivations: mocks.cancelActivations }));
+vi.mock('./approval-state', () => ({
+  recordSlotOutcome: mocks.slotOutcome,
+  recordTaskApproval: async (tx: DbExecutor, task: TaskRow, values: Partial<TaskRow>) => {
+    const [row] = await tx.update(workflowTasks).set(values)
+      .where(and(eq(workflowTasks.id, task.id), eq(workflowTasks.status, task.status))).returning();
+    return row;
+  },
+  reconcileApprovalActivation: mocks.reconcile, cancelApprovalActivations: mocks.cancelActivations,
+}));
 
 import { approveTaskCore, rejectTaskCore } from './task-actions';
 
