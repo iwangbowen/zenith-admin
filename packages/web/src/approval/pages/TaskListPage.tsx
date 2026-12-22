@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
 import { Banner, Button, Checkbox, Modal, Select, SideSheet, Spin, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { BarChart2, Bell, Check, CheckCheck, CircleCheckBig, ClipboardCheck, FilePlus2, ListChecks, LogOut, Plus, Send, UserRoundCog, type LucideIcon } from 'lucide-react';
 import { type SignatureInput } from '@zenith/shared/core';
@@ -27,6 +26,7 @@ import {
 import { useInfiniteSentinel, usePullRefresh } from '../lib/usePullRefresh';
 import { INSTANCE_STATUS_MAP as STATUS_MAP } from '@/components/workflow/workflow-runtime';
 import { KeywordInput } from '@/components/search-filters';
+import { approvalHref, useApprovalListSearch, useApprovalNavigate } from '../router';
 
 const SignatureField = lazy(() => import('@/components/signature/SignatureField'));
 
@@ -47,7 +47,7 @@ type ApplicationStatus = 'draft' | 'returned' | 'running' | 'approved' | 'reject
 const EMPTY_FILTERS: ApprovalFilters = { definitionId: null, priority: null, overdue: false };
 
 /** 将管理后台工作流通知深链转换为移动审批路由；其它业务通知留在通知面板中。 */
-function mobileApprovalLink(link: string | null): string | null {
+function mobileApprovalLink(link: string | null): { instanceId: number; taskId?: number } | null {
   if (!link) return null;
   const [path, query = ''] = link.split('?', 2);
   if (!['/workflow/applications', '/workflow/pending', '/workflow/cc'].includes(path)) return null;
@@ -56,8 +56,8 @@ function mobileApprovalLink(link: string | null): string | null {
   if (!Number.isFinite(instanceId) || instanceId <= 0) return null;
   const taskId = Number(params.get('taskId'));
   return path === '/workflow/pending' && Number.isFinite(taskId) && taskId > 0
-    ? `/detail/${instanceId}/${taskId}`
-    : `/detail/${instanceId}`;
+    ? { instanceId, taskId }
+    : { instanceId };
 }
 
 /** 底部标签栏（主流 App TabBar）：图标 + 文字 + 角标，中间为凸起「发起」按钮 */
@@ -170,18 +170,18 @@ export default function TaskListPage() {
 }
 
 function TaskListContent() {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useApprovalNavigate();
+  const initialSearch = useApprovalListSearch();
   const me = useApprovalMe();
   const can = (permission: string) => !!me.data?.permissions?.some(p => p === '*' || p === permission);
   const canHandle = can('workflow:task:handle');
   const canListTasks = canHandle || can('workflow:task:list');
   const canList = can('workflow:instance:list');
   const canCreate = can('workflow:instance:create');
-  const [tab, setTab] = useState<ApprovalTab>(() => { const value = searchParams.get('tab'); return value && ['pending', 'handled', 'mine', 'cc'].includes(value) ? value as ApprovalTab : canListTasks ? 'pending' : 'mine'; });
+  const [tab, setTab] = useState<ApprovalTab>(() => initialSearch.tab ?? (canListTasks ? 'pending' : 'mine'));
   const [size, setSize] = useState(10);
-  const [keywordDraft, setKeywordDraft] = useState(() => searchParams.get('keyword') ?? '');
-  const [keyword, setKeyword] = useState(() => searchParams.get('keyword') ?? '');
+  const [keywordDraft, setKeywordDraft] = useState(() => initialSearch.keyword ?? '');
+  const [keyword, setKeyword] = useState(() => initialSearch.keyword ?? '');
   const countsQuery = useApprovalCounts();
   const markCcRead = useMarkCcRead();
   const quickAction = useTaskAction();
@@ -196,10 +196,18 @@ function TaskListContent() {
   const [batchSignature, setBatchSignature] = useState<SignatureInput | null>(null);
   const [batchResult, setBatchResult] = useState<{ result: WorkflowBatchActionResponse; titles: Record<number, string>; instances: Record<number, number> } | null>(null);
   const [ccReadingAll, setCcReadingAll] = useState(false);
-  const [filters, setFilters] = useState<ApprovalFilters>(() => ({ definitionId: Number(searchParams.get('definitionId')) || null, priority: searchParams.get('priority') as ApprovalFilters['priority'], overdue: searchParams.get('overdue') === 'true' }));
-  const [instanceStatus, setInstanceStatus] = useState<ApplicationStatus | undefined>(() => (searchParams.get('status') || undefined) as ApplicationStatus | undefined);
+  const [filters, setFilters] = useState<ApprovalFilters>(() => ({
+    definitionId: initialSearch.definitionId ?? null,
+    priority: initialSearch.priority ?? null,
+    overdue: initialSearch.overdue ?? false,
+  }));
+  const [instanceStatus, setInstanceStatus] = useState<ApplicationStatus | undefined>(initialSearch.status);
   const tabAllowed = tab === 'pending' || tab === 'handled' ? canListTasks : canList || (tab === 'mine' && instanceStatus === 'draft' && canCreate);
-  useEffect(() => { if (!canListTasks && !canList && canCreate && instanceStatus !== 'draft') navigate('/launch', { replace: true }); }, [canListTasks, canList, canCreate, instanceStatus, navigate]);
+  useEffect(() => {
+    if (!canListTasks && !canList && canCreate && instanceStatus !== 'draft') {
+      void navigate({ href: approvalHref.launchList, replace: true }).catch(() => {});
+    }
+  }, [canListTasks, canList, canCreate, instanceStatus, navigate]);
   const listQuery = useApprovalList(tab, size, keyword, tabAllowed || (tab === 'mine' && instanceStatus === 'draft' && canCreate), { ...filters, status: instanceStatus });
   const definitionsQuery = useApprovalDefinitionOptions(canListTasks, canCreate);
   const [filtersVisible, setFiltersVisible] = useState(false);
@@ -258,20 +266,28 @@ function TaskListContent() {
     return () => element.removeEventListener('scroll', save);
   }, [scrollRef, me.data?.id, tab, keyword, instanceStatus, filters, list.length]);
   useEffect(() => {
-    const params = new URLSearchParams({ tab });
-    if (keyword) params.set('keyword', keyword);
-    if (instanceStatus) params.set('status', instanceStatus);
-    if (filters.definitionId) params.set('definitionId', String(filters.definitionId));
-    if (filters.priority) params.set('priority', filters.priority);
-    if (filters.overdue) params.set('overdue', 'true');
-    setSearchParams(params, { replace: true });
-  }, [tab, keyword, instanceStatus, filters, setSearchParams]);
+    void navigate({
+      to: '/',
+      search: {
+        tab,
+        keyword: keyword || undefined,
+        status: instanceStatus,
+        definitionId: filters.definitionId ?? undefined,
+        priority: filters.priority ?? undefined,
+        overdue: filters.overdue || undefined,
+      },
+      replace: true,
+    }).catch(() => {});
+  }, [tab, keyword, instanceStatus, filters, navigate]);
   const sentinelRef = useInfiniteSentinel(hasMore, listQuery.isFetching, () => { void listQuery.fetchNextPage(); });
+
+  const openDetail = useCallback((instanceId: number, taskId?: number) => {
+    void navigate({ href: approvalHref.detail(instanceId, taskId) }).catch(() => {});
+  }, [navigate]);
 
   const switchTab = (k: ApprovalTab) => {
     setTab(k);
     setInstanceStatus(undefined);
-    setSearchParams({ tab: k }, { replace: true });
     setSize(10);
     setKeywordDraft('');
     setKeyword('');
@@ -283,7 +299,7 @@ function TaskListContent() {
 
   const logout = async () => {
     try { await api(authContract.logout, { client: approvalRequest, silent: true, skipAuth: true }); }
-    finally { clearApprovalSession(); navigate('/login', { replace: true }); }
+    finally { clearApprovalSession(); void navigate({ to: '/login', replace: true }).catch(() => {}); }
   };
 
   const openItem = (item: ApprovalListItem) => {
@@ -305,9 +321,9 @@ function TaskListContent() {
       markCcRead.mutate(item.ccTaskId);
     }
     if (tab === 'pending' && item.pendingTaskId) {
-      navigate(`/detail/${item.id}/${item.pendingTaskId}`);
+      openDetail(item.id, item.pendingTaskId);
     } else {
-      navigate(`/detail/${item.id}`);
+      openDetail(item.id);
     }
   };
 
@@ -328,7 +344,7 @@ function TaskListContent() {
           // 意见必填 / 必传附件 / 下游选人等场景由服务端拦截，引导进详情处理
           const msg = err instanceof Error ? err.message : '';
           Toast.info(msg ? `${msg}，请进入详情处理` : '请进入详情处理');
-          navigate(`/detail/${item.id}/${pendingTaskId}`);
+          openDetail(item.id, pendingTaskId);
         } finally {
           setQuickTaskId(null);
         }
@@ -393,7 +409,7 @@ function TaskListContent() {
   const openNotification = async (item: InAppMessage) => {
     setNotificationsVisible(false);
     const target = mobileApprovalLink(item.link);
-    if (target) navigate(target);
+    if (target) openDetail(target.instanceId, target.taskId);
     else Toast.info(item.link ? '请在管理后台打开该通知' : item.title);
     if (!item.isRead) {
       try { await markNotificationRead.mutateAsync(item.id); }
@@ -421,7 +437,7 @@ function TaskListContent() {
     <div className="ap-page">
       <div className="ap-header">
         <span className="ap-header__title">移动审批</span>
-        {canViewApprovalStatistics(me.data?.permissions) && <Button theme="borderless" icon={<BarChart2 size={17} />} onClick={() => navigate('/statistics')} aria-label="审批统计" />}
+        {canViewApprovalStatistics(me.data?.permissions) && <Button theme="borderless" icon={<BarChart2 size={17} />} onClick={() => { void navigate({ href: approvalHref.statistics }).catch(() => {}); }} aria-label="审批统计" />}
         <Button
           theme="borderless"
           className="ap-header__notification"
@@ -449,7 +465,7 @@ function TaskListContent() {
         <button type="button" className="ap-workbench__item" onClick={() => switchTab('pending')}>
           <span>待办</span><strong>{countsQuery.data?.pending ?? '—'}</strong>
         </button>
-        <button type="button" className="ap-workbench__item" onClick={() => { switchTab('mine'); setInstanceStatus('draft'); setSearchParams({ tab: 'mine', status: 'draft' }, { replace: true }); }}>
+        <button type="button" className="ap-workbench__item" onClick={() => { switchTab('mine'); setInstanceStatus('draft'); }}>
           <span>草稿</span><strong>{countsQuery.data?.drafts ?? '—'}</strong>
         </button>
         <button type="button" className="ap-workbench__item" onClick={() => switchTab('cc')}>
@@ -457,7 +473,7 @@ function TaskListContent() {
         </button>
       </div>
       <div className="ap-search">
-        {tab === 'mine' && <Select value={instanceStatus} placeholder="全部状态" showClear style={{ minWidth: 90 }} optionList={[{ value: 'draft', label: '草稿' }, { value: 'returned', label: '已退回' }, { value: 'running', label: '审批中' }, { value: 'approved', label: '已通过' }, { value: 'rejected', label: '已拒绝' }, { value: 'withdrawn', label: '已撤回' }]} onChange={v => { setInstanceStatus(v as typeof instanceStatus); setSearchParams({ tab, ...(v ? { status: String(v) } : {}) }, { replace: true }); }} />}
+        {tab === 'mine' && <Select value={instanceStatus} placeholder="全部状态" showClear style={{ minWidth: 90 }} optionList={[{ value: 'draft', label: '草稿' }, { value: 'returned', label: '已退回' }, { value: 'running', label: '审批中' }, { value: 'approved', label: '已通过' }, { value: 'rejected', label: '已拒绝' }, { value: 'withdrawn', label: '已撤回' }]} onChange={v => { setInstanceStatus(v as typeof instanceStatus); }} />}
         <KeywordInput
           placeholder="搜索标题 / 流程名称"
           width="100%"
@@ -500,7 +516,7 @@ function TaskListContent() {
             checked={item.pendingTaskId != null && checkedIds.has(item.pendingTaskId)}
           />
         ))}
-        {!tabAllowed && <div className="ap-empty">当前账号没有此列表权限{canCreate ? <Button onClick={() => navigate('/launch')}>发起申请</Button> : null}</div>}
+        {!tabAllowed && <div className="ap-empty">当前账号没有此列表权限{canCreate ? <Button onClick={() => { void navigate({ href: approvalHref.launchList }).catch(() => {}); }}>发起申请</Button> : null}</div>}
         {tabAllowed && !listQuery.isError && !listQuery.isFetching && filteredList.length === 0 && (
           <div className="ap-empty">{keyword || filtersActive ? '没有匹配的结果' : EMPTY_TEXT[tab]}</div>
         )}
@@ -561,7 +577,7 @@ function TaskListContent() {
                 key="launch"
                 type="button"
                 className="ap-tabbar__item ap-tabbar__item--launch"
-                onClick={() => navigate('/launch')}
+                onClick={() => { void navigate({ href: approvalHref.launchList }).catch(() => {}); }}
                 aria-label="发起申请"
                 disabled={!canCreate}
               >
@@ -702,7 +718,7 @@ function TaskListContent() {
       <SideSheet placement="bottom" height="80%" title="批量审批结果" visible={batchResult !== null} onCancel={() => setBatchResult(null)}>
         {batchResult && <WorkflowBatchResults {...batchResult} onOpenTask={(taskId) => {
           const instanceId = batchResult.instances[taskId];
-          if (instanceId) navigate(`/detail/${instanceId}/${taskId}`);
+          if (instanceId) openDetail(instanceId, taskId);
         }} />}
       </SideSheet>
     </div>

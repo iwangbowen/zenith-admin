@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { FloatButton, Spin } from '@douyinfe/semi-ui';
 import { MessageCircle, X } from 'lucide-react';
-import { useLocation, useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawRouterLocation } from '@/lib/router-url-state';
 import type { WsMessage } from '@zenith/shared/platform';
 import { useAuth } from '@/hooks/useAuth';
 import { useConversations } from '@/hooks/queries/chat';
@@ -13,7 +14,7 @@ const QuickChatPanel = lazy(() => import('@/pages/chat/ChatPage'));
 
 export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => void }>) {
   const navigate = useNavigate();
-  const location = useLocation();
+  const location = useRawRouterLocation();
   const { user } = useAuth();
   const currentUserId = user?.id ?? null;
 
@@ -76,7 +77,7 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
     if (!location.pathname.startsWith('/chat')) return;
     if (!lastActiveConvIdRef.current) return;
     if (location.search.includes('conv=')) return; // 已有 conv 参数（由 handleOpenFullPage 传入）
-    navigate(`/chat?conv=${lastActiveConvIdRef.current}`, { replace: true });
+    void navigate({ href: `/chat?conv=${lastActiveConvIdRef.current}`, replace: true }).catch(() => {});
     lastActiveConvIdRef.current = null;
   }, [location.pathname, location.search, navigate]);
 
@@ -119,7 +120,7 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
     lastActiveConvIdRef.current = null; // handleOpenFullPage 自带 convId，无需再读 ref
     setOpen(false);
     setClosing(false);
-    navigate(convId ? `/chat?conv=${convId}` : '/chat');
+    void navigate({ href: convId ? `/chat?conv=${convId}` : '/chat' }).catch(() => {});
   }, [navigate]);
 
   if (location.pathname.startsWith('/chat')) return null;

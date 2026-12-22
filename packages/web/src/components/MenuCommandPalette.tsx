@@ -1,5 +1,5 @@
 import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Modal, Spin } from '@douyinfe/semi-ui';
 import { useAppHotkeyList, useFormatForDisplay } from '@tanstack/react-hotkeys';
 import CommandPaletteHotkeys from './CommandPaletteHotkeys';
@@ -155,18 +155,18 @@ export default function MenuCommandPalette({ menus, recentMenus, onClearRecents,
       if (!isSafeInternalSearchRoute(item.value.route)) return;
       trackEvent('global_search_result_click', { source: 'palette', type: item.value.type });
       onClose();
-      navigate(item.value.route);
+      void navigate({ href: item.value.route }).catch(() => {});
       return;
     }
     onClose();
-    navigate(route);
+    void navigate({ href: route }).catch(() => {});
   }, [navigate, onClose]);
 
   const openSearchCenter = useCallback(() => {
     const value = query.trim();
     const typeParam = selectedType === 'all' ? '' : `&type=${encodeURIComponent(selectedType)}`;
     onClose();
-    navigate(value ? `/search?q=${encodeURIComponent(value)}${typeParam}` : '/search');
+    void navigate({ href: value ? `/search?q=${encodeURIComponent(value)}${typeParam}` : '/search' }).catch(() => {});
   }, [navigate, onClose, query, selectedType]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {

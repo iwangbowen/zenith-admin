@@ -1,6 +1,6 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from '@/lib/router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Breadcrumb, Button, Empty, Input, Progress, Spin, Table, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CheckCircle2, Download, FolderInput, HardDrive, Inbox, Lock, UploadCloud } from 'lucide-react';
@@ -125,8 +125,10 @@ async function fetchPublicBlob(url: string): Promise<Blob> {
   return res.blob();
 }
 
+const publicDriveRoute = getRouteApi('/public/drive/$token');
+
 export default function PublicSharePage() {
-  const { token = '' } = useParams<{ token: string }>();
+  const { token = '' } = publicDriveRoute.useParams();
   const [session, setSession] = useState<string | null>(() => (token ? sessionStorage.getItem(SESSION_KEY(token)) : null));
   const [meta, setMeta] = useState<DrivePublicShareMeta | null>(null);
   const [password, setPassword] = useState('');

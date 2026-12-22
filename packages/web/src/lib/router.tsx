@@ -21,8 +21,6 @@ import {
 } from 'react';
 import type { ComponentPropsWithoutRef, CSSProperties, MouseEvent, ReactNode } from 'react';
 import {
-  createBrowserHistory,
-  createHashHistory,
   createRouter,
   Outlet as TanstackOutlet,
   useBlocker,
@@ -33,6 +31,9 @@ import {
 } from '@tanstack/react-router';
 import type { AnyRoute, AnyRouter, ParsedLocation } from '@tanstack/react-router';
 import { matchPath, matchRoutePath } from './route-match';
+import { getAppBasepath, getAppHistory, parseFlatSearch, stringifyFlatSearch } from './router-core';
+
+export { getAppBasepath, getAppHistory };
 
 export { matchPath, matchRoutePath };
 
@@ -104,30 +105,8 @@ function readHistoryKey(state: unknown): string {
 }
 
 /** TanStack Router 全局搜索参数解析器：保持扁平字符串语义。 */
-export function parseCompatSearch(searchStr: string): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (!searchStr) return result;
-  const params = new URLSearchParams(searchStr);
-  for (const [key, value] of params) result[key] = value;
-  return result;
-}
-
-export function stringifyCompatSearch(search: Record<string, unknown>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search)) {
-    if (value === undefined || value === null) continue;
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item === undefined || item === null) continue;
-        params.append(key, typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' ? String(item) : JSON.stringify(item));
-      }
-    } else {
-      params.set(key, typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value));
-    }
-  }
-  const query = params.toString();
-  return query ? `?${query}` : '';
-}
+export const parseCompatSearch = parseFlatSearch;
+export const stringifyCompatSearch = stringifyFlatSearch;
 
 interface ParsedTarget {
   pathname: string;
@@ -256,24 +235,6 @@ function navigateTarget(
 }
 
 // ─── Router 创建 ────────────────────────────────────────────────────────────
-
-let sharedHistory: ReturnType<typeof createHashHistory> | undefined;
-let sharedHistoryIsHash: boolean | undefined;
-
-/** 同一页面内所有入口路由器共享同一个 history，避免登录态切换时位置不同步。 */
-export function getAppHistory(hash = import.meta.env.VITE_ELECTRON === 'true') {
-  if (!sharedHistory || sharedHistoryIsHash !== hash) {
-    sharedHistory = hash ? createHashHistory() : createBrowserHistory();
-    sharedHistoryIsHash = hash;
-  }
-  return sharedHistory;
-}
-
-export function getAppBasepath(hash = import.meta.env.VITE_ELECTRON === 'true') {
-  return hash
-    ? '/'
-    : (import.meta.env.BASE_URL.replace(/\/$/, '') || '/');
-}
 
 export function createAppRouter<TRouteTree extends AnyRoute>(
   routeTree: TRouteTree,

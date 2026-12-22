@@ -1,11 +1,10 @@
-import { Suspense, lazy } from 'react';
-import { Outlet } from '@tanstack/react-router';
+import { Suspense, lazy, useEffect } from 'react';
+import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import { Button } from '@douyinfe/semi-ui';
 import { useAuth } from '@/hooks/useAuth';
 import { PreferencesProvider } from '@/hooks/PreferencesProvider';
 import PageLoading from '@/components/PageLoading';
 import { useMaintenanceAccess } from '@/hooks/queries/maintenance';
-import { Navigate, useLocation } from '@/lib/router';
 import { useAppShell } from '@/router/app-shell-context';
 
 const MaintenanceOverlay = lazy(() => import('@/components/MaintenanceOverlay'));
@@ -13,9 +12,14 @@ const MaintenanceManagementPage = lazy(() => import('@/pages/system/maintenance/
 
 function MaintenanceManagementOnly() {
   const { logout } = useAuth();
-  const location = useLocation();
-  if (location.pathname !== '/system/maintenance') {
-    return <Navigate to="/system/maintenance" replace />;
+  const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(() => {
+    if (pathname === '/system/maintenance') return;
+    void router.navigate({ href: '/system/maintenance', replace: true }).catch(() => {});
+  }, [pathname, router]);
+  if (pathname !== '/system/maintenance') {
+    return <PageLoading />;
   }
   return (
     <div style={{ padding: 16 }}>

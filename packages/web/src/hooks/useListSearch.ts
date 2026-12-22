@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useOptionalPathname } from '@/lib/router';
+import { useOptionalPathname } from '@/lib/router-url-state';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryKey } from '@tanstack/react-query';
 import { usePagination, type UsePaginationReturn } from '@/hooks/usePagination';

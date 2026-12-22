@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect } from 'react';
-import { useLocation } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
 
 export interface TabsMetaContextValue {
   enabled: boolean;
@@ -17,12 +17,12 @@ export const TabsMetaContext = createContext<TabsMetaContextValue | null>(null);
  */
 export function useTabMeta(meta: { title?: string | null; icon?: string | null }) {
   const ctx = useContext(TabsMetaContext);
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const title = meta.title ?? undefined;
   const icon = meta.icon ?? undefined;
   useEffect(() => {
     if (!ctx?.enabled) return;
     if (!title && !icon) return;
-    ctx.setTabMeta(location.pathname, { title, icon });
-  }, [ctx, location.pathname, title, icon]);
+    ctx.setTabMeta(pathname, { title, icon });
+  }, [ctx, pathname, title, icon]);
 }

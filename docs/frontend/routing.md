@@ -1,6 +1,6 @@
 # 前端路由与菜单
 
-本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；会员与移动审批入口的路由树分别在 `member/App-member.tsx`、`approval/App-approval.tsx`。`packages/web/src/lib/router.tsx` 提供过渡兼容 API（`useNavigate` / `useLocation` / `useSearchParams` / `Link` / `useBlocker` 封装），底层全部由 TanStack Router 驱动；固定路由和新增页面优先使用原生 typed search / `getRouteApi` / `lazyRouteComponent`，例如 `/search` 已迁移为路由级 typed search（`router/search-params.ts` + `GlobalSearchPage`）。
+本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；移动审批使用独立路由树 `approval/router.tsx`（已完全移除兼容层依赖，typed search + 路由参数包装 + 原生导航）；会员入口路由树位于 `member/App-member.tsx`。`packages/web/src/lib/router.tsx` 保留过渡兼容 API（`useNavigate` / `useLocation` / `useSearchParams` / `Link` / `useBlocker` 封装），底层全部由 TanStack Router 驱动；共享扁平查询串解析与 history 工具位于 `lib/router-core.ts`，共享 URL 状态 hooks 已改由 `lib/router-url-state.ts` 直接基于原生 Router。固定路由和新增页面优先使用原生 typed search / `getRouteApi`，例如 `/search`、`/login`、`/reset-password`、OAuth/企业回调、公开链接等路由与页面已完成迁移。
 
 ---
 
@@ -48,7 +48,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 - `/reset-password` 的 `beforeLoad` 跳转首页
 - `/search` 通过 `validateSearch` 校验 `q` / `type` / `entityType` / `entityKey`，页面通过 `getRouteApi` 读写 typed search，不再依赖兼容层 `useSearchParams`
 
-移动审批入口的受保护布局同样通过 `beforeLoad` 检查本地 token，并以 `returnTo` search 参数跳转登录页；会员入口受保护布局的 `beforeLoad` 检查会员 token 并按会员返回地址规范跳转登录。
+移动审批入口的受保护布局同样通过 `beforeLoad` 检查本地 token，并以 `returnTo` search 参数跳转登录页；路由树集中在 `approval/router.tsx`，`/` 列表页使用 `validateSearch` 校验 `tab` / `keyword` / `status` / `definitionId` / `priority` / `overdue`，页面通过路由级 hooks 读写 typed search，路径参数由路由包装组件传入页面。会员入口受保护布局的 `beforeLoad` 检查会员 token 并按会员返回地址规范跳转登录。
 
 主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），并启用 `defaultPreload: 'intent'` 与 `lazyRouteComponent`（固定壳层路由悬停/聚焦时预加载组件 chunk）。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
 
@@ -208,7 +208,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
-- 登录/搜索等固定路由优先使用 `validateSearch` + route API 的原生 typed search；旧页面继续通过兼容层过渡，新页面不再引入新的兼容 API 依赖
+- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 已切到原生 Router 适配层；动态菜单业务页面仍通过 `lib/router.tsx` 兼容层过渡，后续继续逐页清理
 - 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
 - `PageErrorBoundary` / `RouteErrorBoundary` 识别动态模块加载失败，提示页面资源加载失败并通过整页刷新恢复
 - chunk 分层、体积预算与度量脚本见 [打包与首屏性能](./bundle-performance.md)

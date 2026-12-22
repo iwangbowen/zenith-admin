@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import {
@@ -41,6 +40,7 @@ import {
   type ApprovalTaskActionVariables,
 } from '../lib/queries';
 import { INSTANCE_STATUS_MAP as STATUS_MAP } from '@/components/workflow/workflow-runtime';
+import { approvalHref, useApprovalNavigate, useApprovalRouterInstance } from '../router';
 
 type ActionKind = 'approve' | 'reject' | 'transfer' | 'delegate' | 'addSign' | 'return' | null;
 const SignatureField = lazy(() => import('@/components/signature/SignatureField'));
@@ -56,11 +56,11 @@ function resolveBtn(
 
 /** 详情页头部骨架（返回键常驻，避免加载时无法退出） */
 function PageShell({ title, tag, actions, children }: Readonly<{ title: string; tag?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }>) {
-  const navigate = useNavigate();
+  const router = useApprovalRouterInstance();
   return (
     <div className="ap-page">
       <div className="ap-header">
-        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => navigate(-1)} aria-label="返回" />
+        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => router.history.back()} aria-label="返回" />
         <span className="ap-header__title">{title}</span>
         {tag}
         {actions}
@@ -99,15 +99,18 @@ function SharePrintButton({ instanceId, title }: Readonly<{ instanceId: number; 
   return <Button theme="borderless" icon={<Share2 size={18} />} loading={loading} onClick={() => void share()} aria-label="分享审批单 PDF" />;
 }
 
-export default function TaskDetailPage() {
-  return <SignatureClientProvider client={approvalRequest}><TaskDetailContent /></SignatureClientProvider>;
+export default function TaskDetailPage({ instanceId: instanceIdParam, taskId: taskIdParam }: Readonly<{ instanceId: string; taskId?: string }>) {
+  return (
+    <SignatureClientProvider client={approvalRequest}>
+      <TaskDetailContent instanceId={instanceIdParam} taskId={taskIdParam} />
+    </SignatureClientProvider>
+  );
 }
 
-function TaskDetailContent() {
-  const navigate = useNavigate();
-  const params = useParams<{ instanceId: string; taskId?: string }>();
-  const instanceId = Number(params.instanceId);
-  const requestedTaskId = params.taskId ? Number(params.taskId) : null;
+function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }: Readonly<{ instanceId: string; taskId?: string }>) {
+  const navigate = useApprovalNavigate();
+  const instanceId = Number(instanceIdParam);
+  const requestedTaskId = taskIdParam ? Number(taskIdParam) : null;
   const queryClient = useQueryClient();
 
   const detailQuery = useApprovalDetail(Number.isFinite(instanceId) ? instanceId : null);
@@ -383,7 +386,7 @@ function TaskDetailContent() {
       businessActionFormApi.current?.onActionSuccess?.();
       setAction(null);
       if (action === 'addSign') { Toast.success('加签已创建，请继续完成本人的审批意见'); return; }
-      if (!continuous) { Toast.success('操作已完成'); navigate('/', { replace: true }); return; }
+      if (!continuous) { Toast.success('操作已完成'); void navigate({ to: '/', replace: true }).catch(() => {}); return; }
       // 连续审批（对标钉钉）：处理完自动进入下一条待办，清零后回列表
       const doneLabel = action === 'approve' ? (currentTask?.taskKind === 'suggestion' ? '已提交同意建议，等待原审批人确认' : '已同意')
         : action === 'reject' ? '已驳回'
@@ -394,14 +397,17 @@ function TaskDetailContent() {
         const { next, remaining } = await fetchNextPendingTask(taskId, instanceId);
         if (next) {
           Toast.success(`${doneLabel} · 还剩 ${remaining} 条待办，已进入下一条`);
-          navigate(`/detail/${next.instanceId}/${next.taskId}`, { replace: true });
+          void navigate({
+            href: approvalHref.detail(next.instanceId, next.taskId),
+            replace: true,
+          }).catch(() => {});
           return;
         }
         Toast.success(remaining > 0 ? `${doneLabel} · 还剩 ${remaining} 条待办，请返回列表继续` : `${doneLabel} · 待办已清零 🎉`);
       } catch {
         Toast.success(doneLabel);
       }
-      navigate('/', { replace: true });
+      void navigate({ to: '/', replace: true }).catch(() => {});
     } catch { /* 表单校验失败或请求失败（request 层已 Toast） */ }
   };
 
@@ -410,7 +416,7 @@ function TaskDetailContent() {
     try {
       await withdrawMutation.mutateAsync({ id: detail.id });
       Toast.success('已撤回');
-      navigate('/', { replace: true });
+      void navigate({ to: '/', replace: true }).catch(() => {});
     } catch { /* request 层已 Toast */ }
   };
 
@@ -419,7 +425,7 @@ function TaskDetailContent() {
     try {
       await deleteMutation.mutateAsync(detail.id);
       Toast.success('草稿已删除');
-      navigate('/', { replace: true });
+      void navigate({ to: '/', replace: true }).catch(() => {});
       // 先让详情观察者卸载，再清理已删除实例的缓存，避免 active query
       // 在删除响应后立刻回源并弹出「流程实例不存在」。
       window.setTimeout(() => {
@@ -558,8 +564,8 @@ function TaskDetailContent() {
       <nav className="ap-detail-nav" aria-label="详情分区">{[{ key: 'content', label: '申请内容' }, { key: 'progress', label: '审批进度' }, { key: 'comments', label: '沟通' }].map(item => <Button key={item.key} theme={section === item.key ? 'light' : 'borderless'} onClick={() => { setSection(item.key); if (item.key === 'progress') setProgressOpen(true); document.getElementById(`approval-${item.key}`)?.scrollIntoView({ block: 'start' }); }}>{item.label}</Button>)}</nav>
       <div className={`ap-body${hasFooter ? ' ap-body--with-footer' : ''}`}>
         <div className="ap-section">{detail.status !== 'draft' && me?.permissions?.some(p => p === '*' || p === 'workflow:instance:list') && <Button onClick={() => { setCollaborationAction('forward'); setCollaborationUsers([]); }}>抄送他人</Button>}{actionable && <Button onClick={() => { setCollaborationAction('consult'); setCollaborationUsers([]); }}>邀请协办</Button>}{recallableTask && detail.status === 'running' && <Popconfirm title="撤回我的处理？后续已处理时将无法撤回。" onConfirm={() => void collaboration.mutateAsync({ action: 'recall', taskId: recallableTask.id })}><Button>撤回我的处理</Button></Popconfirm>}</div>
-        {requestedTaskId == null && myPendingTasks.length > 1 && <div className="ap-section"><Typography.Text>请选择本次处理的任务</Typography.Text>{myPendingTasks.map(t => <Button key={t.id} block onClick={() => navigate(`/detail/${instanceId}/${t.id}`, { replace: true })}>{t.nodeName}{t.signPosition ? ' · 加签意见' : ''}</Button>)}</div>}
-        {requestedTaskId != null && !actionable && <Banner type="info" closeIcon={null} description={<>此任务已处理或不再由你处理。{myPendingTasks.map(t => <Button key={t.id} onClick={() => navigate(`/detail/${instanceId}/${t.id}`, { replace: true })}>处理「{t.nodeName}」</Button>)}<Button theme="borderless" onClick={() => navigate('/')}>返回待办列表</Button></>} />}
+        {requestedTaskId == null && myPendingTasks.length > 1 && <div className="ap-section"><Typography.Text>请选择本次处理的任务</Typography.Text>{myPendingTasks.map(t => <Button key={t.id} block onClick={() => { void navigate({ href: approvalHref.detail(instanceId, t.id), replace: true }).catch(() => {}); }}>{t.nodeName}{t.signPosition ? ' · 加签意见' : ''}</Button>)}</div>}
+        {requestedTaskId != null && !actionable && <Banner type="info" closeIcon={null} description={<>此任务已处理或不再由你处理。{myPendingTasks.map(t => <Button key={t.id} onClick={() => { void navigate({ href: approvalHref.detail(instanceId, t.id), replace: true }).catch(() => {}); }}>处理「{t.nodeName}」</Button>)}<Button theme="borderless" onClick={() => { void navigate({ href: approvalHref.list }).catch(() => {}); }}>返回待办列表</Button></>} />}
         {detail.status === 'suspended' && (
           <Banner type="warning" closeIcon={null} description={`流程已挂起${detail.suspendReason ? `：${detail.suspendReason}` : ''}，恢复前不可审批`} style={{ marginBottom: 12 }} />
         )}
@@ -717,7 +723,7 @@ function TaskDetailContent() {
       {/* 底部操作条：草稿 */}
       {draftActionable && (
         <div className="ap-footer-bar">
-          <Button theme="light" onClick={() => navigate(`/draft/${detail.id}`)}>
+          <Button theme="light" onClick={() => { void navigate({ href: approvalHref.draft(detail.id) }).catch(() => {}); }}>
             {detail.status === 'returned' ? '修改并重新提交' : '继续编辑'}
           </Button>
           {detail.status === 'draft' && <Popconfirm title="提交这份申请？" content="将使用已保存的表单和审批人设置。若需调整，请先继续编辑。" onConfirm={async () => { try { await submitDraftMutation.mutateAsync({ id: detail.id, expectedRevision: detail.draftRevision, expectedDefinitionVersion: def?.version, expectedFormRevision: detail.draftFormRevision, selectedInitiatorApprovers: detail.draftIntent?.selectedInitiatorApprovers }); Toast.success('申请已提交'); } catch { /* 请求层提示；输入不完整时继续编辑 */ } }}>
@@ -730,7 +736,7 @@ function TaskDetailContent() {
           </Popconfirm>}
         </div>
       )}
-      {cloneActionable && <div className="ap-footer-bar"><Button block theme="solid" loading={resubmitMutation.isPending} onClick={() => { void resubmitMutation.mutateAsync(detail.id).then(d => navigate(`/draft/${d.id}`)); }}>重新申请</Button></div>}
+      {cloneActionable && <div className="ap-footer-bar"><Button block theme="solid" loading={resubmitMutation.isPending} onClick={() => { void resubmitMutation.mutateAsync(detail.id).then(d => navigate({ href: approvalHref.draft(d.id) })); }}>重新申请</Button></div>}
 
       {/* 底部操作条：审批人 */}
       {actionable && (

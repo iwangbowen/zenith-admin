@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDebouncedCallback } from '@tanstack/react-pacer';
-import { useNavigate, useParams } from '@/lib/router';
 import { Banner, Button, Empty, Input, Select, Skeleton, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ChevronLeft, Clock, GitBranch, Mail, Send, UserPlus, type LucideIcon } from 'lucide-react';
@@ -30,6 +29,7 @@ import {
   useApprovalChainPreview, useApprovalDraftEditor, useApprovalMe, useApprovalUsers, useLaunchInstance,
   usePublishedDefinitions, useSubmitApprovalDraft, useUpdateApprovalDraft,
 } from '../lib/queries';
+import { approvalHref, useApprovalNavigate, useApprovalRouterInstance } from '../router';
 
 const CHAIN_ICON: Record<string, LucideIcon> = {
   approve: Clock, handler: Clock, ccNode: Mail, subProcess: GitBranch,
@@ -150,14 +150,21 @@ function ChainSection({
   );
 }
 
-export default function LaunchFormPage() {
-  const params = useParams();
-  return <SignatureClientProvider client={approvalRequest}><LaunchFormContent key={`${params.definitionId ?? 'draft'}-${params.instanceId ?? 'new'}`} /></SignatureClientProvider>;
+export default function LaunchFormPage({ definitionId, instanceId }: Readonly<{ definitionId?: string; instanceId?: string }>) {
+  return (
+    <SignatureClientProvider client={approvalRequest}>
+      <LaunchFormContent
+        key={`${definitionId ?? 'draft'}-${instanceId ?? 'new'}`}
+        definitionId={definitionId}
+        instanceId={instanceId}
+      />
+    </SignatureClientProvider>
+  );
 }
 
-function LaunchFormContent() {
-  const navigate = useNavigate();
-  const { definitionId, instanceId: draftInstanceIdParam } = useParams<{ definitionId?: string; instanceId?: string }>();
+function LaunchFormContent({ definitionId, instanceId: draftInstanceIdParam }: Readonly<{ definitionId?: string; instanceId?: string }>) {
+  const navigate = useApprovalNavigate();
+  const router = useApprovalRouterInstance();
   const draftInstanceId = draftInstanceIdParam ? Number(draftInstanceIdParam) : null;
   const defsQuery = usePublishedDefinitions();
   const editorQuery = useApprovalDraftEditor(Number.isFinite(draftInstanceId) ? draftInstanceId : null);
@@ -333,7 +340,9 @@ function LaunchFormContent() {
           await submitDraftMutation.mutateAsync({ id: draftInstanceId, selectedInitiatorApprovers: selected, expectedRevision: saved.draftRevision, expectedDefinitionVersion: def.version, expectedFormRevision: editorQuery.data?.formRevision });
         }
         Toast.success(asDraft ? '草稿已保存' : '提交成功');
-        if (!asDraft) navigate(`/detail/${draftInstanceId}`, { replace: true });
+        if (!asDraft) {
+          void navigate({ href: approvalHref.detail(draftInstanceId), replace: true }).catch(() => {});
+        }
         return;
       }
       const mutation = asDraft ? draftMutation : launchMutation;
@@ -350,7 +359,11 @@ function LaunchFormContent() {
       removeApprovalRecovery(def.id);
       dirty.current = false;
       Toast.success(asDraft ? '草稿已保存' : '提交成功');
-      navigate(asDraft ? `/draft/${created.id}` : `/detail/${created.id}`, { replace: true });
+      if (asDraft) {
+        void navigate({ href: approvalHref.draft(created.id), replace: true }).catch(() => {});
+      } else {
+        void navigate({ href: approvalHref.detail(created.id), replace: true }).catch(() => {});
+      }
     } catch { dirty.current = true; /* 校验或请求失败（request 层已 Toast） */ } finally { manualSubmission.current = false; }
   };
 
@@ -440,7 +453,7 @@ function LaunchFormContent() {
   return (
     <div className="ap-page">
       <div className="ap-header">
-        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => { void (async () => { if ((dirty.current || saving.current) && !(await confirmDangerAsync({ title: '尚有未保存内容，确定离开？', content: '可先取消并保存，避免丢失最近修改。', okText: '离开', cancelText: '继续编辑' }))) return; navigate(-1); })(); }} aria-label="返回" />
+        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => { void (async () => { if ((dirty.current || saving.current) && !(await confirmDangerAsync({ title: '尚有未保存内容，确定离开？', content: '可先取消并保存，避免丢失最近修改。', okText: '离开', cancelText: '继续编辑' }))) return; router.history.back(); })(); }} aria-label="返回" />
         <span className="ap-header__title">{def?.name ?? '发起申请'}</span>
         {def && canSubmit ? (
           <MobileWorkflowGraph flowData={def.flowData} formFields={def.formFields ?? undefined} />

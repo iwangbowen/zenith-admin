@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import './PaymentLinkPublicPage.css';
 import { formatYuan, getPaymentQrInstruction } from '@/utils/payment';
 import { copyText } from '@/utils/clipboard';
-import { useParams, useSearchParams } from '@/lib/router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Banner, Button, Form, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { QRCodeSVG } from 'qrcode.react';
@@ -58,10 +58,13 @@ interface PayFormValues {
   payMethod?: PaymentCashierMethod;
 }
 
+const paymentLinkPublicRoute = getRouteApi('/public/payment/link/$token');
+
 export default function PaymentLinkPublicPage() {
-  const { token = '' } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const sessionToken = searchParams.get('session')?.trim() || undefined;
+  const navigate = paymentLinkPublicRoute.useNavigate();
+  const { token = '' } = paymentLinkPublicRoute.useParams();
+  const { session: sessionParam } = paymentLinkPublicRoute.useSearch();
+  const sessionToken = sessionParam?.trim() || undefined;
   // useEditModal 例外：公开支付页的付款信息表单（提交后进入收银台），非后台实体新增 / 编辑
   const formApi = useRef<FormApi | null>(null);
   const payIdempotencyKey = useRef<string | null>(null);
@@ -149,9 +152,10 @@ export default function PaymentLinkPublicPage() {
         },
       });
       payIdempotencyKey.current = null;
-      const nextSearchParams = new URLSearchParams(searchParams);
-      nextSearchParams.set('session', res.sessionToken);
-      setSearchParams(nextSearchParams, { replace: true });
+      void navigate({
+        search: (prev) => ({ ...prev, session: res.sessionToken }),
+        replace: true,
+      }).catch(() => {});
       Toast.success('下单成功');
       // 移动端跳转类支付直接唤起收银台，减少一步点击
       if (res.payParams?.payUrl && (env === 'alipay' || env === 'mobile')) {
@@ -177,9 +181,10 @@ export default function PaymentLinkPublicPage() {
   const secureContext = globalThis.isSecureContext === true;
 
   function clearSession() {
-    const nextSearchParams = new URLSearchParams(searchParams);
-    nextSearchParams.delete('session');
-    setSearchParams(nextSearchParams, { replace: true });
+    void navigate({
+      search: (prev) => ({ ...prev, session: undefined }),
+      replace: true,
+    }).catch(() => {});
   }
 
   async function copyPageUrl() {

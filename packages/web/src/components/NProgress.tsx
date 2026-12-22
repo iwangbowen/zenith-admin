@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
 import './NProgress.css';
 
 /**
@@ -7,17 +7,17 @@ import './NProgress.css';
  * 监听 useLocation() pathname 变化，以 transform: scaleX() 在合成器线程驱动进度条动画
  */
 export default function NProgress() {
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevPathRef = useRef(location.pathname);
+  const prevPathRef = useRef(pathname);
 
   useEffect(() => {
-    if (location.pathname === prevPathRef.current) return;
-    prevPathRef.current = location.pathname;
+    if (pathname === prevPathRef.current) return;
+    prevPathRef.current = pathname;
 
     const clearTimers = () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -54,7 +54,7 @@ export default function NProgress() {
     }, 400);
 
     return clearTimers;
-  }, [location.pathname]);
+  }, [pathname]);
 
   if (!visible) return null;
 

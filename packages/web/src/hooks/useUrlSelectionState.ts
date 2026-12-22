@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useLocation, useNavigate, useSearchParams } from '@/lib/router';
+import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 
 export type UrlSelection<K extends string> = Readonly<Record<K, string | null>>;
@@ -60,9 +60,9 @@ export function useUrlSelectionParams<K extends string>(
 ): [UrlSelection<K>, Dispatch<SetStateAction<UrlSelection<K>>>] {
   // 文件 + 定位筛选等完整上下文：新深链省略的字段应清空，消费后无参数的 URL 则保持选中。
   const replaceOnNavigate = options.replaceOnNavigate ?? false;
-  const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useNavigate();
+  const location = useRawRouterLocation();
+  const replaceSearch = useReplaceRawSearch();
+  const searchParams = location.searchParams;
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
 
@@ -124,8 +124,8 @@ export function useUrlSelectionParams<K extends string>(
     syncRef.current = syncToUrl;
 
     if (!selectionEquals(selection, nextSelection, names)) setSelection(nextSelection);
-    if (nextSearch !== search) navigate({ search: nextSearch, hash: location.hash }, { replace: true, state: location.state });
-  }, [location.hash, location.state, search, searchParams, selection, navigate, syncToUrl, replaceOnNavigate]);
+    if (nextSearch !== search) replaceSearch(nextSearch);
+  }, [location, search, searchParams, selection, replaceSearch, syncToUrl, replaceOnNavigate]);
 
   return [selection, setSelection];
 }

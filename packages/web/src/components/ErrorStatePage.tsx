@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { useLocation, useNavigate } from '@/lib/router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { Button, Empty } from '@douyinfe/semi-ui';
 import { trackEvent } from '@/utils/tracker';
 
@@ -14,12 +14,12 @@ interface ErrorStatePageProps {
 
 /** 整页错误态（403 / 404）：插画 + 文案 + 「返回首页 / 返回上一页」，并上报一次语义事件 */
 export default function ErrorStatePage({ image, darkModeImage, title, description, trackEventName }: ErrorStatePageProps) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   useEffect(() => {
-    trackEvent(trackEventName, { path: location.pathname });
-  }, [trackEventName, location.pathname]);
+    trackEvent(trackEventName, { path: pathname });
+  }, [trackEventName, pathname]);
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -30,8 +30,8 @@ export default function ErrorStatePage({ image, darkModeImage, title, descriptio
         description={description}
       >
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 16 }}>
-          <Button type="primary" onClick={() => navigate('/')}>返回首页</Button>
-          <Button onClick={() => navigate(-1)}>返回上一页</Button>
+          <Button type="primary" onClick={() => { void router.navigate({ to: '/' }).catch(() => {}); }}>返回首页</Button>
+          <Button onClick={() => router.history.back()}>返回上一页</Button>
         </div>
       </Empty>
     </div>

@@ -1,7 +1,8 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { useParams, useSearchParams } from '@/lib/router';
+import { getRouteApi } from '@tanstack/react-router';
+import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
 import { Button, Spin, Empty, Toast } from '@douyinfe/semi-ui';
 import { Lock } from 'lucide-react';
 import './report-grid.css';
@@ -29,10 +30,13 @@ import { usePublicReportDashboard, usePublicReportDashboardAccess, usePublicRepo
 import { ApiError } from '@/lib/query';
 import { sanitizeReportEmbedFilterValues, useReportEmbedBridge } from '@/components/report-embed-bridge';
 
+const publicReportRoute = getRouteApi('/public/report/$token');
+
 export default function PublicDashboardPage() {
-  const { token } = useParams<{ token: string }>();
+  const { token } = publicReportRoute.useParams();
   const isMobile = useIsMobile();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { searchParams } = useRawRouterLocation();
+  const replaceSearch = useReplaceRawSearch();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [needPwd, setNeedPwd] = useState(false);
   const [pwdInput, setPwdInput] = useState('');
@@ -99,19 +103,19 @@ export default function PublicDashboardPage() {
     filterValuesRef.current = next;
     setFilterValues(next);
     resetWidgetQueries();
-    setSearchParams((prev) => withFilterParam(prev, fid, val), { replace: true });
+    replaceSearch((prev) => withFilterParam(prev, fid, val));
   }
 
   const setFiltersAndUrl = useCallback((values: Record<string, unknown>) => {
     filterValuesRef.current = values;
     setFilterValues(values);
     resetWidgetQueries();
-    setSearchParams((previous) => {
+    replaceSearch((previous) => {
       let next = new URLSearchParams(previous);
       for (const filter of filters) next = withFilterParam(next, filter.id, values[filter.id]);
       return next;
-    }, { replace: true });
-  }, [filters, resetWidgetQueries, setSearchParams]);
+    });
+  }, [filters, resetWidgetQueries, replaceSearch]);
 
   const refresh = useCallback(async () => {
     await Promise.all([dashboardQuery.refetch(), dataQuery.refetch()]);

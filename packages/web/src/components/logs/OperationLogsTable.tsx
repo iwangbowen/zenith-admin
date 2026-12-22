@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { useSearchParams } from '@/lib/router';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
 import { Button, Descriptions, JsonViewer, TabPane, Tabs, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import AppModal from '@/components/AppModal';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -117,7 +117,8 @@ export function OperationLogsTable({
   columnSettings,
   columnSettingsKey,
 }: OperationLogsTableProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { searchParams } = useRawRouterLocation();
+  const replaceSearch = useReplaceRawSearch();
   const operationLogParam = searchParams.get('operationLogId');
   const linkedOperationLogId = operationLogParam && /^[1-9]\d*$/.test(operationLogParam) && Number.isSafeInteger(Number(operationLogParam)) ? Number(operationLogParam) : undefined;
   const [detailLog, setDetailLog] = useState<OperationLog | null>(null);
@@ -125,16 +126,24 @@ export function OperationLogsTable({
   const [detailActiveTab, setDetailActiveTab] = useState('basic');
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
+  const clearOperationLogParam = () => {
+    replaceSearch((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('operationLogId');
+      return next;
+    });
+  };
   useEffect(() => {
     if (!linkedOperationLogId || !linkedDetailQuery.data) return;
     setDetailLog(linkedDetailQuery.data);
-    const next = new URLSearchParams(searchParams); next.delete('operationLogId'); setSearchParams(next, { replace: true });
-  }, [linkedOperationLogId, linkedDetailQuery.data, searchParams, setSearchParams]);
+    clearOperationLogParam();
+  // oxlint-disable-next-line react/exhaustive-deps
+  }, [linkedOperationLogId, linkedDetailQuery.data, replaceSearch]);
 
   const closeDetail = () => {
     setDetailLog(null); setDetailActiveTab('basic');
     if (!searchParams.has('operationLogId')) return;
-    const next = new URLSearchParams(searchParams); next.delete('operationLogId'); setSearchParams(next, { replace: true });
+    clearOperationLogParam();
   };
 
   const columns = useMemo<ColumnProps<OperationLog>[]>(() => [
@@ -255,7 +264,7 @@ export function OperationLogsTable({
                                   size="small"
                                   theme="borderless"
                                   type="primary"
-                                  onClick={() => navigate(`/system/trace?correlationId=${encodeURIComponent(detailLog.correlationId!)}`)}
+                                  onClick={() => { void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(detailLog.correlationId!)}` }).catch(() => {}); }}
                                 >
                                   查看链路
                                 </Button>

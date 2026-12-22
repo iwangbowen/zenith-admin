@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from '@/lib/router';
+import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 
 function parseTab<T extends string>(
@@ -28,9 +28,9 @@ export function useUrlTabState<T extends string>(
   defaultTab: T,
   paramName = 'tab',
 ): [T, (tab: T) => void] {
-  const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useNavigate();
+  const location = useRawRouterLocation();
+  const replaceSearch = useReplaceRawSearch();
+  const searchParams = location.searchParams;
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
   const validRef = useRef(validTabs);
@@ -79,17 +79,16 @@ export function useUrlTabState<T extends string>(
     configRef.current = configKey;
 
     if (nextTab !== activeTab) setActiveTab(nextTab);
-    if (nextSearch !== search) navigate({ search: nextSearch, hash: location.hash }, { replace: true, state: location.state });
+    if (nextSearch !== search) replaceSearch(nextSearch);
   }, [
     activeTab,
-    location.hash,
-    location.state,
+    location,
+    searchParams,
     configKey,
     defaultTab,
     paramName,
     search,
-    searchParams,
-    navigate,
+    replaceSearch,
     syncToUrl,
   ]);
 

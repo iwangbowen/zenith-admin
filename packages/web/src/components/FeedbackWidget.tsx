@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useLocation } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
 import { Empty, Feedback, Radio, RadioGroup, Rating, TextArea, Typography } from '@douyinfe/semi-ui';
 import { loadTracker } from '@/lib/tracker-boot';
 import { useSubmitFeedback } from '@/hooks/queries/user-feedbacks';
@@ -17,7 +17,7 @@ interface FeedbackWidgetProps {
 
 /** 全局意见反馈弹层（入口位于用户头像下拉菜单，由 feedback_entry_enabled 系统配置控制显隐） */
 export function FeedbackWidget({ visible, onClose }: FeedbackWidgetProps) {
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const submitMutation = useSubmitFeedback();
   const [score, setScore] = useState(0);
   const [category, setCategory] = useState<UserFeedbackCategory>('suggestion');
@@ -44,7 +44,7 @@ export function FeedbackWidget({ visible, onClose }: FeedbackWidgetProps) {
           score: score || null,
           category,
           content: content.trim() || null,
-          pagePath: location.pathname,
+          pagePath: pathname,
           replayId,
         },
       });
@@ -59,7 +59,7 @@ export function FeedbackWidget({ visible, onClose }: FeedbackWidgetProps) {
         resetForm();
       }, 200);
     }, 1500);
-  }, [submitMutation, score, category, content, location.pathname, onClose, resetForm]);
+  }, [submitMutation, score, category, content, pathname, onClose, resetForm]);
 
   const canSubmit = score > 0 || content.trim() !== '';
 

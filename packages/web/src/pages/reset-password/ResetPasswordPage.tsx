@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Form, Button, Toast, Typography, Spin } from '@douyinfe/semi-ui';
 import { Lock, CheckCircle } from 'lucide-react';
 import { config } from '@/config';
@@ -10,11 +10,11 @@ import { ApiError } from '@/lib/query';
 import { PasswordStrengthMeter } from '@/components/PasswordStrengthMeter';
 
 const { Title, Text } = Typography;
+const resetPasswordRoute = getRouteApi('/reset-password');
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token');
+  const { token } = resetPasswordRoute.useSearch();
 
   const [loading, setLoading] = useState(false);
   const [validating, setValidating] = useState(true);
@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
           <p style={{ color: 'var(--semi-color-text-2)', fontSize: 13, marginBottom: 20 }}>
             请使用新密码登录
           </p>
-          <Button type="primary" theme="solid" block size="large" onClick={() => navigate('/login', { replace: true })}>
+          <Button type="primary" theme="solid" block size="large" onClick={() => { void navigate({ to: '/login', replace: true }).catch(() => {}); }}>
             立即登录
           </Button>
         </div>
@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
           <p style={{ color: 'var(--semi-color-danger)', marginBottom: 20 }}>
             重置链接无效或已过期，请重新申请。
           </p>
-          <Button type="primary" theme="solid" block size="large" onClick={() => navigate('/login', { replace: true })}>
+          <Button type="primary" theme="solid" block size="large" onClick={() => { void navigate({ to: '/login', replace: true }).catch(() => {}); }}>
             返回登录
           </Button>
         </div>

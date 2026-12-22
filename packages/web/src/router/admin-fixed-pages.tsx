@@ -1,5 +1,5 @@
 import { lazy, useState, useEffect } from 'react';
-import { Navigate } from '@/lib/router';
+import { useRouter } from '@tanstack/react-router';
 import { useAuth } from '@/hooks/useAuth';
 import { usePreferences } from '@/hooks/usePreferences';
 import { hasPostLoginHome, clearPostLoginHome } from '@/lib/post-login';
@@ -18,6 +18,7 @@ function DashboardRoute() {
 }
 
 function HomeEntry() {
+  const router = useRouter();
   const { preferences, ready } = usePreferences();
   const [postLogin] = useState(hasPostLoginHome);
   useEffect(() => {
@@ -25,11 +26,16 @@ function HomeEntry() {
   }, [ready]);
   const homePath = (preferences.homePath ?? '/').trim();
   const safeTarget = homePath.startsWith('/') && !homePath.startsWith('//') && homePath !== '/' && !homePath.startsWith('/login');
+  const redirectTarget = postLogin && safeTarget ? homePath : null;
+  useEffect(() => {
+    if (!redirectTarget) return;
+    void router.navigate({ href: redirectTarget, replace: true }).catch(() => {});
+  }, [redirectTarget, router]);
   if (postLogin && !ready) {
     return <PageLoading inline />;
   }
-  if (postLogin && safeTarget) {
-    return <Navigate to={homePath} replace />;
+  if (redirectTarget) {
+    return <PageLoading inline />;
   }
   return <DashboardRoute />;
 }

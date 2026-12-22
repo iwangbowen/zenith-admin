@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLocation } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
 import { loadTracker } from '@/lib/tracker-boot';
 
 /**
@@ -16,13 +16,12 @@ import { loadTracker } from '@/lib/tracker-boot';
  *                   由 true→false（或组件卸载）时产生匹配的 page_leave。
  */
 export function usePageTracker(pageTitle?: string, enabled = true) {
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   useEffect(() => {
     if (!enabled) return;
     let disposed = false;
     let leave: (() => void) | undefined;
-    const { pathname } = location;
     void loadTracker().then(({ trackPageView, trackPageLeave }) => {
       if (disposed) return;
       trackPageView(pathname, pageTitle);
@@ -33,5 +32,5 @@ export function usePageTracker(pageTitle?: string, enabled = true) {
       leave?.();
     };
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [location.pathname, enabled]);
+  }, [pathname, enabled]);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from '@/lib/router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Empty, MarkdownRender, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { Sparkles } from 'lucide-react';
 import { aiPublicContract } from '@zenith/shared/ai';
@@ -9,9 +9,11 @@ import DateTimeText from '@/components/DateTimeText';
 
 const { Text, Title } = Typography;
 
+const publicAiChatRoute = getRouteApi('/public/ai-chat/$token');
+
 /** 对话分享只读页（免登录，/public/ai-chat/:token） */
 export default function PublicAiChatPage() {
-  const { token } = useParams<{ token: string }>();
+  const { token } = publicAiChatRoute.useParams();
   const [data, setData] = useState<AiSharedConversation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

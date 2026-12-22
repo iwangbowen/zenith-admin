@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate, useSearchParams } from '@/lib/router';
+import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
 
 /**
  * 消费列表页的一次性深链筛选参数（如 `?memberKeyword=`）：
@@ -15,9 +15,8 @@ export function useListDeepLink(
   apply: (picked: Record<string, string>) => void,
   options?: { getNextParams?: (picked: Record<string, string>) => Record<string, string> | undefined },
 ): void {
-  const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useNavigate();
+  const location = useRawRouterLocation();
+  const replaceSearch = useReplaceRawSearch();
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const optionsRef = useRef(options);
@@ -26,18 +25,17 @@ export function useListDeepLink(
   useEffect(() => {
     const picked: Record<string, string> = {};
     for (const key of keys) {
-      const value = searchParams.get(key);
+      const value = location.searchParams.get(key);
       if (value) picked[key] = value;
     }
     if (Object.keys(picked).length === 0) return;
     applyRef.current(picked);
     const additions = optionsRef.current?.getNextParams?.(picked);
-    const next = new URLSearchParams(searchParams);
+    const next = new URLSearchParams(location.searchParams);
     for (const key of Object.keys(picked)) next.delete(key);
     for (const [key, value] of Object.entries(additions ?? {})) next.set(key, value);
-    // setSearchParams builds a search-only URL and clears the source object's hash.
-    navigate({ search: next.toString(), hash: location.hash }, { replace: true, state: location.state });
+    replaceSearch(next.toString());
     // keys 为页面字面量数组，按值快照做依赖
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [searchParams, navigate, location.hash, location.state, JSON.stringify(keys)]);
+  }, [location, replaceSearch, JSON.stringify(keys)]);
 }

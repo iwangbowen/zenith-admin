@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Button, Empty, Skeleton, Tag } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Clock, Monitor } from 'lucide-react';
 import type { WorkflowDefinition } from '@zenith/shared/workflow';
@@ -9,6 +8,7 @@ import { usePublishedDefinitions } from '../lib/queries';
 import { KeywordInput } from '@/components/search-filters';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
+import { approvalHref, useApprovalNavigate, useApprovalRouterInstance } from '../router';
 
 function DefCard({ def, onOpen }: Readonly<{ def: WorkflowDefinition; onOpen: () => void }>) {
   const mobileOk = canLaunchOnMobile(def);
@@ -33,7 +33,11 @@ function DefCard({ def, onOpen }: Readonly<{ def: WorkflowDefinition; onOpen: ()
 }
 
 export default function LaunchListPage() {
-  const navigate = useNavigate();
+  const navigate = useApprovalNavigate();
+  const router = useApprovalRouterInstance();
+  const openDefinition = (definitionId: number) => {
+    void navigate({ href: approvalHref.launchForm(definitionId) }).catch(() => {});
+  };
   const defsQuery = usePublishedDefinitions();
   const [keyword, setKeyword] = useState('');
   const defs = useMemo(() => defsQuery.data ?? [], [defsQuery.data]);
@@ -71,9 +75,9 @@ export default function LaunchListPage() {
   return (
     <div className="ap-page">
       <div className="ap-header">
-        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => navigate(-1)} aria-label="返回" />
+        <Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => router.history.back()} aria-label="返回" />
         <span className="ap-header__title">发起申请</span>
-        <Button theme="borderless" onClick={() => navigate('/?tab=mine&status=draft')}>草稿箱</Button>
+        <Button theme="borderless" onClick={() => { void navigate({ to: '/', search: { tab: 'mine', status: 'draft' } }).catch(() => {}); }}>草稿箱</Button>
       </div>
       <div className="ap-search">
         <KeywordInput placeholder="搜索流程名称" value={keyword} onChange={setKeyword} />
@@ -87,7 +91,7 @@ export default function LaunchListPage() {
           <div>
             <div className="ap-section-title"><Clock size={12} style={{ verticalAlign: -1, marginRight: 4 }} />最近使用</div>
             {recent.map((def) => (
-              <DefCard key={`recent-${def.id}`} def={def} onOpen={() => navigate(`/launch/${def.id}`)} />
+              <DefCard key={`recent-${def.id}`} def={def} onOpen={() => openDefinition(def.id)} />
             ))}
           </div>
         )}
@@ -95,7 +99,7 @@ export default function LaunchListPage() {
           <div key={category}>
             <div className="ap-section-title">{category}</div>
             {list.map((def) => (
-              <DefCard key={def.id} def={def} onOpen={() => navigate(`/launch/${def.id}`)} />
+              <DefCard key={def.id} def={def} onOpen={() => openDefinition(def.id)} />
             ))}
           </div>
         ))}

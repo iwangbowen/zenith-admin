@@ -12,12 +12,19 @@ import { queryClient } from '@/lib/query';
 import {
   getAppBasepath,
   getAppHistory,
-  parseCompatSearch,
-  stringifyCompatSearch,
-} from '@/lib/router';
+  parseFlatSearch,
+  stringifyFlatSearch,
+} from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
 import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
-import { validateAdminSearchSearch } from './search-params';
+import {
+  validateAdminSearchSearch,
+  validateEnterpriseCallbackSearch,
+  validateOAuth2AuthorizeSearch,
+  validateOAuthCallbackSearch,
+  validatePaymentLinkSearch,
+  validateResetPasswordSearch,
+} from './search-params';
 import {
   EnterpriseCallbackRoute,
   LoginFormRoute,
@@ -111,6 +118,7 @@ const loginRoute = createRoute({
 const resetPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/reset-password',
+  validateSearch: validateResetPasswordSearch,
   beforeLoad: ({ context }) => {
     if (context.auth?.user) throw redirect({ to: '/', replace: true });
   },
@@ -120,24 +128,28 @@ const resetPasswordRoute = createRoute({
 const oauthCallbackRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/oauth/callback/$provider',
+  validateSearch: validateOAuthCallbackSearch,
   component: OAuthCallbackRoute,
 });
 
 const enterpriseCallbackRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/enterprise/callback',
+  validateSearch: validateEnterpriseCallbackSearch,
   component: EnterpriseCallbackRoute,
 });
 
 const oauth2AuthorizeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/oauth2/authorize',
+  validateSearch: validateOAuth2AuthorizeSearch,
   component: OAuth2AuthorizeRoute,
 });
 
 const paymentLinkRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/public/payment/link/$token',
+  validateSearch: validatePaymentLinkSearch,
   component: PaymentLinkRoute,
 });
 
@@ -265,8 +277,8 @@ export const appRouter = createRouter({
     auth: null,
     queryClient,
   },
-  parseSearch: parseCompatSearch,
-  stringifySearch: stringifyCompatSearch,
+  parseSearch: parseFlatSearch,
+  stringifySearch: stringifyFlatSearch,
   defaultPreload: 'intent',
   scrollRestoration: false,
   defaultPendingComponent: RoutePendingFallback,

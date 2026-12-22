@@ -1,5 +1,4 @@
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Banner, Button, Empty, Select, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import { WORKFLOW_INSTANCE_STATUS_LABELS } from '@zenith/shared/workflow';
@@ -7,11 +6,12 @@ import { formatDateTime } from '@/utils/date';
 import { formatSecondsHuman } from '@/utils/format';
 import { useApprovalMe } from '../lib/queries';
 import { canViewApprovalStatistics, useApprovalStatistics, useApprovalStatisticsDefinitions, useApprovalStatisticsDetail, type StatisticsDetail } from '../lib/statistics';
+import { approvalHref, useApprovalNavigate } from '../router';
 
 const Charts = lazy(() => import('../components/ApprovalStatisticsCharts'));
 
 export default function StatisticsPage() {
-  const navigate = useNavigate();
+  const navigate = useApprovalNavigate();
   const me = useApprovalMe();
   const allowed = canViewApprovalStatistics(me.data?.permissions);
   const [definitionId, setDefinitionId] = useState<number>();
@@ -24,7 +24,7 @@ export default function StatisticsPage() {
   const open = (kind: StatisticsDetail) => { setPage(1); setDetail(kind); };
   const running = data?.statusCounts.find(row => row.status === 'running')?.count ?? 0;
   return <div className="ap-page">
-    <div className="ap-header"><Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => navigate('/')} aria-label="返回工作台" /><span className="ap-header__title">审批统计</span>{allowed && <Button theme="borderless" icon={<RefreshCw size={18} />} loading={stats.isFetching} onClick={() => { void stats.refetch(); }} aria-label="刷新统计" />}</div>
+    <div className="ap-header"><Button theme="borderless" icon={<ChevronLeft size={18} />} onClick={() => { void navigate({ to: '/', replace: true }).catch(() => {}); }} aria-label="返回工作台" /><span className="ap-header__title">审批统计</span>{allowed && <Button theme="borderless" icon={<RefreshCw size={18} />} loading={stats.isFetching} onClick={() => { void stats.refetch(); }} aria-label="刷新统计" />}</div>
     <div className="ap-body">
       {me.isLoading ? <Spin /> : !allowed ? <Empty title="没有统计查看权限" description="请联系管理员开通流程监控权限。" /> : <>
         <div className="ap-section"><Select style={{ width: '100%' }} placeholder="全部流程" showClear filter loading={definitions.isLoading} value={definitionId} optionList={(definitions.data ?? []).map(item => ({ value: item.id, label: item.name }))} onChange={value => { setDefinitionId(typeof value === 'number' ? value : undefined); setDetail(null); }} />{definitions.isError && <Button onClick={() => { void definitions.refetch(); }}>流程选项加载失败，重试</Button>}<Typography.Text size="small" type="tertiary">按当前账号及租户视角统计 · {stats.dataUpdatedAt ? `更新于 ${formatDateTime(new Date(stats.dataUpdatedAt))}` : '加载中'}</Typography.Text></div>
@@ -48,7 +48,7 @@ export default function StatisticsPage() {
     </div>
     <SideSheet title="统计明细" placement="bottom" height="85dvh" className="ap-sheet" visible={detail != null && allowed} onCancel={() => setDetail(null)}>
       <div className="ap-sheet__body">{details.isFetching && <Spin />}{details.isError && <Banner type="warning" description={<>{details.error?.message}<Button onClick={() => { void details.refetch(); }}>重试</Button></>} />}
-        {details.rows.map(row => <button className="ap-stat-row" key={row.key} onClick={() => navigate(`/detail/${row.id}`)}><span>{row.title}</span><small>{row.subtitle}</small></button>)}
+        {details.rows.map(row => <button className="ap-stat-row" key={row.key} onClick={() => { void navigate({ href: approvalHref.detail(row.id) }).catch(() => {}); }}><span>{row.title}</span><small>{row.subtitle}</small></button>)}
         {!details.isFetching && !details.isError && details.rows.length === 0 && <Empty description="当前条件暂无记录" />}
         <div className="ap-sheet__actions"><Button disabled={page === 1 || details.isFetching} onClick={() => setPage(value => value - 1)}>上一页</Button><span>第 {page} 页 · 共 {details.data?.total ?? 0} 条</span><Button disabled={page * 20 >= (details.data?.total ?? 0) || details.isFetching} onClick={() => setPage(value => value + 1)}>下一页</Button></div>
       </div>

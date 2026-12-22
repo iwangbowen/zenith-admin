@@ -1,6 +1,5 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from '@/lib/router';
 import { Banner, Button, Form, Input, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { TOKEN_KEY } from '@zenith/shared/core';
@@ -10,25 +9,30 @@ import { ApiError } from '@/lib/query';
 import { getPreciseOs } from '@/utils/client-os';
 import { approvalRequest } from '../lib/approval-request';
 import { activateApprovalSession, approvalReturnTo } from '../lib/session';
+import { useApprovalNavigate } from '../router';
 
 export { default as ApprovalChangePassword } from '../components/ApprovalChangePassword';
 
-export default function LoginPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const returnTo = approvalReturnTo(new URLSearchParams(location.search).get('returnTo'));
+export default function LoginPage({ returnTo: returnToParam }: Readonly<{ returnTo?: string }>) {
+  const navigate = useApprovalNavigate();
+  const returnTo = approvalReturnTo(returnToParam);
   const [submitting, setSubmitting] = useState(false);
   const formApi = useRef<FormApi | null>(null);
   const [challenge, setChallenge] = useState<Exclude<LoginResult, { token: unknown }> | null>(null);
   const [code, setCode] = useState('');
   const accept = (result: LoginResult) => {
-    if ('token' in result) { activateApprovalSession(result.token); navigate(returnTo, { replace: true }); }
-    else { setChallenge(result); setCode(''); }
+    if ('token' in result) {
+      activateApprovalSession(result.token);
+      void navigate({ href: returnTo, replace: true }).catch(() => {});
+    } else {
+      setChallenge(result);
+      setCode('');
+    }
   };
 
   // 已登录（admin 同域 token 存在）时直接进列表
   useEffect(() => {
-    if (localStorage.getItem(TOKEN_KEY)) navigate(returnTo, { replace: true });
+    if (localStorage.getItem(TOKEN_KEY)) void navigate({ href: returnTo, replace: true }).catch(() => {});
   }, [navigate, returnTo]);
 
   const submit = async () => {

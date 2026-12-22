@@ -6,7 +6,7 @@
  *   - 已登录 → 展示应用信息和权限范围，用户选择同意/拒绝
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from '@/lib/router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Spin, Card, Avatar, Tag, Button, Space, Typography, Divider, Toast } from '@douyinfe/semi-ui';
 import { ShieldCheck, X } from 'lucide-react';
 import { TOKEN_KEY } from '@zenith/shared/core';
@@ -16,18 +16,19 @@ import type { OAuth2AuthorizeInfo } from '@zenith/shared/open-platform';
 import { api } from '@/lib/contract-query';
 
 const { Title, Text, Paragraph } = Typography;
+const oauth2AuthorizeRoute = getRouteApi('/oauth2/authorize');
 
 export default function OAuth2AuthorizePage() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const search = oauth2AuthorizeRoute.useSearch();
 
-  const clientId = searchParams.get('client_id') ?? '';
-  const redirectUri = searchParams.get('redirect_uri') ?? '';
-  const responseType = searchParams.get('response_type') ?? 'code';
-  const scope = searchParams.get('scope') ?? 'openid';
-  const state = searchParams.get('state') ?? '';
-  const codeChallenge = searchParams.get('code_challenge') ?? '';
-  const codeChallengeMethod = searchParams.get('code_challenge_method') ?? '';
+  const clientId = search.client_id ?? '';
+  const redirectUri = search.redirect_uri ?? '';
+  const responseType = search.response_type ?? 'code';
+  const scope = search.scope ?? 'openid';
+  const state = search.state ?? '';
+  const codeChallenge = search.code_challenge ?? '';
+  const codeChallengeMethod = search.code_challenge_method ?? '';
 
   const [info, setInfo] = useState<OAuth2AuthorizeInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,8 +39,8 @@ export default function OAuth2AuthorizePage() {
     // 检查是否已登录
     const token = localStorage.getItem(TOKEN_KEY);
     if (!token) {
-      const returnUrl = encodeURIComponent(globalThis.location.pathname + globalThis.location.search);
-      navigate(`/login?redirect=${returnUrl}`, { replace: true });
+      const returnUrl = globalThis.location.pathname + globalThis.location.search;
+      void navigate({ to: '/login', search: { redirect: returnUrl }, replace: true }).catch(() => {});
       return;
     }
 

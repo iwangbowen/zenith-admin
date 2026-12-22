@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
-import { useNavigate, useLocation } from '@/lib/router';
+import { getRouteApi, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Button, Checkbox, Divider, PinCode, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import { User, Lock, Mail, AtSign, Building2, ShieldCheck, ShieldAlert, BriefcaseBusiness, Check, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -94,16 +94,18 @@ function isLoginCaptchaChallenge(data: LoginResult): data is LoginCaptchaChallen
   return 'captchaRequired' in data && data.captchaRequired;
 }
 
+const loginRoute = getRouteApi('/login');
+
 export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly<LoginPageProps>) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  // 企业 SSO / 第三方 OAuth 回调页命中 MFA 或会话冲突时经 location.state 交接，复用本页验证表单 / 确认弹层
-  const mfaHandoff = readMfaHandoff(location.state);
-  const redirectTo = mfaHandoff?.redirectTo || params.get('redirect') || '/';
+  const locationState = useRouterState({ select: (state) => state.location.state });
+  const loginSearch = loginRoute.useSearch();
+  // 企业 SSO / 第三方 OAuth 回调页命中 MFA 或会话冲突时经 history state 交接，复用本页验证表单 / 确认弹层
+  const mfaHandoff = readMfaHandoff(locationState);
+  const redirectTo = mfaHandoff?.redirectTo || loginSearch.redirect || '/';
   // 添加账号模式：保留当前登录，成功后停靠原账号并整页切换为新账号
-  const addAccountMode = params.get('add_account') === '1';
-  const prefillUsername = params.get('username') ?? '';
+  const addAccountMode = loginSearch.add_account === '1';
+  const prefillUsername = loginSearch.username ?? '';
   const loginOptions: LoginOptions | undefined = addAccountMode ? { addAccount: true } : undefined;
   const { status: authStatus, parkedAccounts, canAddAccount, switchAccount, resolveSessionConflict } = useAuth();
   const [resumingId, setResumingId] = useState<number | null>(null);
@@ -114,7 +116,11 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   // 登录成功后的统一跳转：落地首页时打标记，供 HomeEntry 按偏好 homePath 二次跳转
   const navigateAfterLogin = (target: string) => {
     if (target === '/') markPostLoginHome();
-    navigate(target, { replace: true });
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target.trim())) {
+      window.location.assign(target.trim());
+      return;
+    }
+    void navigate({ href: target, replace: true }).catch(() => {});
   };
 
   useEffect(() => {
@@ -722,7 +728,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
           )}
           {renderCardBody()}
           {addAccountMode && authStatus === 'authenticated' && !mfaChallenge && (
-            <Button theme="borderless" type="tertiary" block style={{ marginTop: -8, marginBottom: 12 }} onClick={() => navigate('/')}>
+            <Button theme="borderless" type="tertiary" block style={{ marginTop: -8, marginBottom: 12 }} onClick={() => { void navigate({ href: '/', replace: true }).catch(() => {}); }}>
               取消添加，返回工作台
             </Button>
           )}

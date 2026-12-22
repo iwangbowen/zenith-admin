@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocation } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
 import { Button, Empty } from '@douyinfe/semi-ui';
 import { RefreshCw, Home, Copy } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
@@ -189,10 +189,10 @@ export class PageErrorBoundary extends React.Component<Props, State> {
  * 路由感知版 PageErrorBoundary
  *
  * 路由变更时自动重置错误状态。直接替换 Suspense 外层使用。
- * 注意：本组件是函数组件，内部使用 useLocation hook，因此需要在 BrowserRouter 内部使用。
+ * 注意：本组件是函数组件，内部订阅 TanStack Router 的 location pathname，因此需要在 RouterProvider 内部使用。
  */
 export function RouteErrorBoundary({ children }: { readonly children: React.ReactNode }) {
-  const { pathname } = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
     <PageErrorBoundary resetKey={pathname}>
       {children}

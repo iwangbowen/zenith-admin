@@ -5,7 +5,7 @@
  *   推送，失效相关 TanStack Query 缓存并对新待办弹出提醒（挂载于 AdminLayout，一处生效）
  */
 import { useCallback } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Notification } from '@douyinfe/semi-ui';
 import type { WsMessage } from '@zenith/shared/platform';
@@ -33,12 +33,12 @@ export function useWorkflowRealtime() {
             tabIndex={0}
             onClick={() => {
               Notification.close(notifyId);
-              navigate(`/workflow/pending?instanceId=${instanceId}&taskId=${taskId}`);
+              void navigate({ href: `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}` }).catch(() => {});
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 Notification.close(notifyId);
-                navigate(`/workflow/pending?instanceId=${instanceId}&taskId=${taskId}`);
+                void navigate({ href: `/workflow/pending?instanceId=${instanceId}&taskId=${taskId}` }).catch(() => {});
               }
             }}
           >
