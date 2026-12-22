@@ -41,6 +41,7 @@ VITE_DEPLOYMENT_ID=bundle-check npm run build -w @zenith/web
 | `analytics-pages`、`payment-data` | 后台的数据分析页面与支付查询、契约分组 |
 | `entity-primitives`、`entity-discovery` | 共享实体元数据与按需打开的搜索、关联、时间线及关注界面 |
 | `vendor-member-icons`、`vendor-approval-icons` | 会员和移动审批静态闭包之外的图标 |
+| `vendor` 微 chunk 合并 | `entriesAwareMergeThreshold: 768` 合并小于 768B 的动态图标/辅助子组，减少请求数 |
 | `vendor-approval-query`、`vendor-approval-pacer`、`approval-file-preview`、`approval-ui` | 移动审批入口的查询、调度、文件面板与轻量展示组件 |
 | `vendor-common`、`shared-common`、`app-shared` | 高复用第三方模块、Shared 契约与工具、Web 公共逻辑 |
 | `vendor` 与页面 chunk | 其余第三方按消费入口分组，页面及其私有模块按路由加载 |
@@ -96,11 +97,11 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 | 入口 | 关键路径 JS | 入口 CSS 文件数 | 入口全部 JS |
 | --- | --- | --- | --- |
-| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 919 个，≤ 47 MB |
+| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 880 个，≤ 47 MB |
 | `member.html` | ≤ 8 个，≤ 285 KB gz | ≤ 4 | ≤ 75 个，≤ 2.2 MB |
 | `approval.html` | ≤ 8 个，≤ 235 KB gz | ≤ 4 | ≤ 190 个，≤ 22 MB |
 
-全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 680 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
+全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 690 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
 
 > v3.86.0：引入 `@tanstack/react-hotkeys` 统一全局快捷键与帮助面板后，`index.html` 关键路径实测 330.8 KB gz、认证首屏实测 1,004.6 KB gz、AdminLayout / 认证首屏静态闭包各增加 1 个共享文件，关键路径预算由 330 KB 上调至 340 KB，基线棘轮例外同步登记在 `bundle-budget.baseline.json`。
 >
@@ -117,3 +118,5 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 > v4.5.x（TanStack Router 迁移）：全量替换 React Router DOM 后，`index.html` 关键路径实测 302.2 KB gz、认证首屏 993 KB gz 均下降；会员入口引入 TanStack Router 运行时后关键路径 280.2 KB gz（原预算 280 KB）、入口全部 JS 2.1 MB（原预算 2 MB），移动审批关键路径 230.2 KB gz（原预算 225 KB），按产品决策将 `member.html` 预算调至 285 KB / 2.2 MB、`approval.html` 关键路径调至 235 KB（chunk 数与其他指标保持不变）。
 >
 > 后续移除 React Router 兼容层并原生化动态页导航/后台壳层后，共享分包变化新增 1 个按需 chunk：`index.html` 入口 chunk 总数实测 919、关键路径约 303 KB gz、认证首屏约 994 KB gz 均未增长，`maxTotalJsChunks` 预算由 918 调至 919。
+>
+> v4.5.x 后续：移除 raw 路由适配层并开启 `vendor` 组 `entriesAwareMergeThreshold: 768` 合并微 chunk 后，`index.html` 入口 chunk 总数实测 859（较 919 减少 60）、全部 JS 46 MB、关键路径 303.8 KB gz、已登录首屏 998.8 KB gz，`maxTotalJsChunks` 预算由 919 收紧至 880。

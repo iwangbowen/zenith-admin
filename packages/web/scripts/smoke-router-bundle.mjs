@@ -1,0 +1,309 @@
+#!/usr/bin/env node
+/**
+ * 可离线运行的构建产物三入口路由 smoke 矩阵（CI 友好，无需后端与真实账号）：
+ * - 启动极小静态服务器托管 dist，并用 Playwright 拦截 `/api/**` 返回固定 fixture；
+ * - 通过预置 localStorage token 模拟已登录会话，验证后台/审批受保护路由、typed search、
+ *   动态页面与固定业务深链 beforeLoad 守卫，以及会员受保护回跳。
+ *
+ * 用法：node scripts/smoke-router-bundle.mjs [--dist packages/web/dist] [--channel chrome]
+ * 前置：已执行构建（例如 `VITE_DEPLOYMENT_ID=smoke npm run build -w @zenith/web`）。
+ */
+import { createServer } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const index = args.indexOf(name);
+  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
+};
+const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = resolve(opt('--dist', join(webRoot, 'dist')));
+const channel = opt('--channel', process.env.SMOKE_CHANNEL);
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+  '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
+  '.otf': 'font/otf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8',
+};
+
+const publicSettings = {
+  auth: { captchaEnabled: false, captchaComplexity: 'medium', allowRegistration: false, forgotPasswordEnabled: false },
+  identitySecurity: { password: { minLength: 6, requireUppercase: false, requireSpecialChar: false, expiryEnabled: false, expiryDays: 90 } },
+};
+let mySettings = {
+  ...publicSettings,
+  identitySecurity: {
+    ...publicSettings.identitySecurity,
+    impersonation: { enabled: false },
+    session: { idleTimeoutMinutes: 120 },
+  },
+  ui: {
+    watermark: { enabled: false, content: '', fontSize: 14, opacity: 15 },
+    quickChatEnabled: false,
+    feedbackEntryEnabled: false,
+    preferencesEntryEnabled: true,
+    preferences: {
+      defaults: { multiSelectLayout: 'single-line', terminal: {}, grayscale: false, colorBlind: false, reduceMotion: false },
+      allowUserOverride: {},
+    },
+  },
+  files: { chunkThresholdMb: 16, chunkSizeMb: 4, uploadDuplicatePolicy: 'reject' },
+};
+
+const adminUser = {
+  id: 1,
+  username: 'admin',
+  nickname: '管理员',
+  email: 'admin@smoke.local',
+  phone: null,
+  avatar: null,
+  status: 'active',
+  tenantId: null,
+  viewingTenantId: null,
+  roles: [{ id: 1, code: 'super_admin', name: '超级管理员' }],
+  permissions: ['workflow:instance:create', 'workflow:task:list', 'workflow:task:handle', 'workflow:instance:list', 'drive:admin:link:list'],
+  permissionBoundaryAt: null,
+};
+
+async function loadPreferencePolicy() {
+  const distPath = resolve(webRoot, '../shared/dist/preferences/index.js');
+  if (!existsSync(distPath)) return undefined;
+  try {
+    const module = await import(pathToFileURL(distPath).href);
+    return module.defaultPreferencePolicy;
+  } catch {
+    return undefined;
+  }
+}
+const menu = (id, parentId, title, name, path, component, type = 'menu', children) => ({
+  id, parentId, title, name, path, component, icon: 'Folder', type, sort: id, status: 'enabled', visible: true,
+  createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', ...(children ? { children } : {}),
+});
+const menus = [
+  menu(100, 0, '企业网盘', 'DriveRoot', null, null, 'directory', [
+    menu(101, 100, '合规治理', 'DriveAdminGovernance', '/drive/admin/governance', 'drive/admin/DriveAdminGovernancePage'),
+  ]),
+  menu(200, 0, '工作流引擎', 'WorkflowRoot', null, null, 'directory', [
+    menu(201, 200, '发起申请', 'WorkflowLaunchpad', '/workflow/launchpad', 'workflow/launchpad/WorkflowLaunchpadPage'),
+  ]),
+];
+const menuPaths = ['/drive/admin/governance', '/workflow/launchpad'];
+
+function apiData(url) {
+  const pathname = new URL(url).pathname;
+  if (pathname === '/api/auth/me') return adminUser;
+  if (pathname === '/api/menus/user') return menus;
+  if (pathname === '/api/menus/paths') return menuPaths;
+  if (pathname === '/api/settings/public') return publicSettings;
+  if (pathname === '/api/settings/me') return mySettings;
+  if (pathname === '/api/auth/preferences') return { overrides: {} };
+  if (pathname === '/api/auth/favorite-menus' || pathname === '/api/chat/conversations' || pathname === '/api/async-tasks/mine' || pathname === '/api/announcements/published' || pathname.startsWith('/api/dicts/') || pathname.endsWith('/definitions')) return [];
+  if (/\/instances\/(?:handled-mine|pending-mine|cc-mine|drafts\/mine)$/.test(pathname) || pathname === '/api/workflows/instances') {
+    return { list: [], total: 0, page: 1, pageSize: 10 };
+  }
+  if (/\/list|\/all\b|menus|options|tree|children|paths/.test(pathname)) return [];
+  if (/page|records|rows|items/.test(pathname)) return { list: [], total: 0, page: 1, pageSize: 10 };
+  return {};
+}
+
+function resolveWithinDist(rawPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+  const candidate = resolve(dist, decoded.replace(/^[/\\]+/, ''));
+  if (candidate !== dist && !candidate.startsWith(dist + sep)) return null;
+  return candidate;
+}
+
+function startServer() {
+  return new Promise((resolveServer) => {
+    const server = createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      const pathname = url.pathname;
+      let file = resolveWithinDist(pathname === '/' ? '/index.html' : pathname);
+      if (file && (!existsSync(file) || !statSync(file).isFile())) file = null;
+      if (!file) {
+        if (extname(pathname)) {
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+          res.end('Not Found');
+          return;
+        }
+        const html = pathname.startsWith('/member') ? 'member.html' : pathname.startsWith('/approval') ? 'approval.html' : 'index.html';
+        file = join(dist, html);
+      }
+      try {
+        res.writeHead(200, {
+          'content-type': MIME[extname(file)] ?? 'application/octet-stream',
+          'cache-control': 'no-store',
+        });
+        res.end(readFileSync(file));
+      } catch {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+      }
+    });
+    server.listen(0, '127.0.0.1', () => resolveServer({ server, port: server.address().port }));
+  });
+}
+
+async function launchBrowser() {
+  const candidates = channel ? [{ channel }] : [undefined, { channel: 'chrome' }, { channel: 'msedge' }];
+  let lastError;
+  for (const options of candidates) {
+    try {
+      return await chromium.launch(options);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  console.error('无法启动浏览器，请先执行 npx playwright install chromium，或使用 --channel chrome/msedge');
+  throw lastError;
+}
+
+async function attachApiMocks(page) {
+  await page.route('**/api/**', (route) => {
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 0, message: 'success', data: apiData(route.request().url()) }),
+    });
+  });
+}
+
+async function seedAdminToken(page, loginUrl) {
+  await page.goto(loginUrl, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('zenith_token', 'smoke-access-token'));
+}
+
+const results = [];
+let failed = 0;
+
+async function check(name, run) {
+  try {
+    await run();
+    results.push({ name, ok: true });
+    console.log(`  PASS  ${name}`);
+  } catch (error) {
+    failed += 1;
+    results.push({ name, ok: false, error });
+    console.error(`  FAIL  ${name}`);
+    console.error(`        ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+async function main() {
+  if (!existsSync(join(dist, 'index.html'))) {
+    throw new Error(`未找到构建产物：${dist}，请先构建 @zenith/web（例如设置 VITE_DEPLOYMENT_ID 后执行 npm run build -w @zenith/web）`);
+  }
+  const preferencePolicy = await loadPreferencePolicy();
+  if (preferencePolicy) mySettings = { ...mySettings, ui: { ...mySettings.ui, preferences: preferencePolicy } };
+  const { server, port } = await startServer();
+  const base = `http://127.0.0.1:${port}`;
+  const browser = await launchBrowser();
+  console.log(`构建产物路由 smoke 矩阵：${base}（dist: ${dist}）`);
+  try {
+    // 管理后台：预置 token，无后端与登录接口
+    const adminContext = await browser.newContext();
+    const adminPage = await adminContext.newPage();
+    await attachApiMocks(adminPage);
+    await seedAdminToken(adminPage, `${base}/login`);
+
+    await check('admin(bundle): 受保护路由加载后台壳层', async () => {
+      await adminPage.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+      await adminPage.locator('.admin-header').waitFor({ timeout: 20_000 });
+      await adminPage.getByText('企业网盘', { exact: true }).first().waitFor({ timeout: 20_000 });
+    });
+
+    await check('admin(bundle): 动态页面 typed search', async () => {
+      await adminPage.goto(`${base}/drive/admin/governance?tab=logs`, { waitUntil: 'domcontentloaded' });
+      await adminPage.getByText('外链访问日志', { exact: true }).waitFor({ timeout: 20_000 });
+      const selected = await adminPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
+      if (!selected.some((text) => text.includes('外链访问日志'))) {
+        throw new Error(`未选中日志页签：${selected.join(', ')}`);
+      }
+    });
+
+    await check('admin(bundle): 固定业务深链 beforeLoad 守卫按菜单/权限放行', async () => {
+      await adminPage.goto(`${base}/workflow/launch/1`, { waitUntil: 'domcontentloaded' });
+      await adminPage.locator('.admin-header').waitFor({ timeout: 20_000 });
+      await adminPage.waitForTimeout(500);
+      if (new URL(adminPage.url()).pathname !== '/workflow/launch/1') {
+        throw new Error(`深链被重定向：${adminPage.url()}`);
+      }
+      const body = await adminPage.locator('body').innerText();
+      if (/页面不存在|无权访问|403|404/.test(body)) {
+        throw new Error('深链守卫未放行到业务页面');
+      }
+    });
+
+    await adminContext.close();
+
+    // 会员前台：无 token
+    const memberContext = await browser.newContext();
+    const memberPage = await memberContext.newPage();
+    await attachApiMocks(memberPage);
+
+    await check('member(bundle): 公开首页渲染且未登录回跳保留 returnTo', async () => {
+      await memberPage.goto(`${base}/member.html#/`, { waitUntil: 'domcontentloaded' });
+      await memberPage.getByText('会员中心', { exact: true }).first().waitFor({ timeout: 20_000 });
+      await memberPage.goto(`${base}/member.html#/profile`, { waitUntil: 'domcontentloaded' });
+      await memberPage.waitForURL(/#\/login\?returnTo=%2Fprofile/, { timeout: 20_000 });
+    });
+
+    await memberContext.close();
+
+    // 移动审批：未登录回跳 + 已登录查询恢复
+    const approvalContext = await browser.newContext();
+    const approvalPage = await approvalContext.newPage();
+    await attachApiMocks(approvalPage);
+
+    await check('approval(bundle): 未登录访问跳转登录页', async () => {
+      await approvalPage.goto(`${base}/approval.html#/`, { waitUntil: 'domcontentloaded' });
+      await approvalPage.waitForURL(/#\/login\?returnTo=%2F/, { timeout: 20_000 });
+      await approvalPage.getByRole('heading', { name: '移动审批' }).waitFor();
+    });
+    await approvalContext.close();
+
+    const approvalAuthContext = await browser.newContext();
+    const approvalSeedPage = await approvalAuthContext.newPage();
+    await attachApiMocks(approvalSeedPage);
+    await seedAdminToken(approvalSeedPage, `${base}/approval.html#/login`);
+    await approvalSeedPage.close();
+    const approvalAuthPage = await approvalAuthContext.newPage();
+    await attachApiMocks(approvalAuthPage);
+
+    await check('approval(bundle): 已登录恢复 tab/keyword/priority 查询', async () => {
+      await approvalAuthPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, { waitUntil: 'domcontentloaded' });
+      await approvalAuthPage.getByText(/优先级：高/).first().waitFor({ timeout: 20_000 });
+      const selected = await approvalAuthPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
+      if (!selected.some((text) => text.includes('已办'))) {
+        const tabs = await approvalAuthPage.locator('[role="tab"]').evaluateAll((els) => els.map((el) => ({
+          text: el.textContent,
+          selected: el.getAttribute('aria-selected'),
+          disabled: el.hasAttribute('disabled'),
+        })));
+        throw new Error(`未恢复已办页签：selected=${JSON.stringify(selected)} tabs=${JSON.stringify(tabs)} body=${(await approvalAuthPage.locator('body').innerText()).slice(0, 160)}`);
+      }
+    });
+    await approvalAuthContext.close();
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  console.log(`结果：${results.filter((item) => item.ok).length} 通过，${failed} 失败`);
+  if (failed > 0) process.exit(1);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -105,9 +105,9 @@ search.set({ id: 42, keyword: 'hello' }, { replace: true });
 ```
 
 - 字段构造器覆盖字符串、可选字符串、数字/可选正数、布尔、枚举，以及 `jsonField` / `stringArrayField` / `customField`，可表达数组、JSON 和看板筛选等动态 schema
-- 解析失败或非法值回退到默认值 / `undefined`，不会把脏值扩散到页面逻辑；非规范值（如非法枚举、前导零数字、失效布尔）由 `normalizePageSearch` 自动 replace 回写为规范查询串
+- 解析失败或非法值回退到默认值 / `undefined`，不会把脏值扩散到页面逻辑；非规范值（如非法枚举、前导零数字、失效布尔）由 `normalizePageSearch` 自动 replace 回写为规范查询串，写回基于最新 `router.state.location` 只 patch 当前 schema 字段，多个 schema 并存时不会互相覆盖
 - `set` 支持对象或函数式 patch；`undefined` / 空值按字段语义从 URL 删除，未声明参数原样保留
-- `clear` 清空全部查询串并保留 pathname/hash；更新通过原生 `router.navigate`，不再需要 `setRaw` / raw URLSearchParams 逃生口
+- `clear` 清空全部查询串并保留 pathname/hash；`set` / `clear` / 规范化回写统一经 `hooks/useReplaceRouterSearch.ts` 原生 helper 处理，不再需要 `setRaw` / raw URLSearchParams 逃生口
 - schema 定义在模块级常量，避免每次渲染重复解析依赖；看板筛选等运行时字段使用 `useMemo` 生成的动态字段 schema
 
 ### 菜单数据的加载失败语义
@@ -236,7 +236,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
-- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 与实体关联导航均直接使用原生 `useRouterState` / `useRouter` / `useNavigate`；全项目已无 `lib/router.tsx` 兼容层与 `lib/router-url-state.ts` raw 适配层依赖，动态菜单页面通过 `usePageSearch`（`lib/page-search.ts`）声明查询字段 schema，支持字符串、整数/正数校验、布尔、枚举、JSON 数组与动态字段，更新时仅改声明字段并保留其他查询参数，非法值自动规范化回写；保活快照由 `PageRouteProvider` 维护
+- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 与实体关联导航均直接使用原生 `useRouterState` / `useRouter` / `useNavigate`（查询串替换统一收口到 `useReplaceRouterSearch`）；全项目已无 `lib/router.tsx` 兼容层与 `lib/router-url-state.ts` raw 适配层依赖，动态菜单页面通过 `usePageSearch`（`lib/page-search.ts`）声明查询字段 schema，支持字符串、整数/正数校验、布尔、枚举、JSON 数组与动态字段，更新时仅改声明字段并保留其他查询参数，非法值基于最新位置自动规范化回写且多个 schema 互不覆盖；保活快照由 `PageRouteProvider` 维护
 - 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools（管理后台、会员入口、移动审批三个入口均支持）；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
 - `PageErrorBoundary` / `RouteErrorBoundary` 识别动态模块加载失败，提示页面资源加载失败并通过整页刷新恢复
 - chunk 分层、体积预算与度量脚本见 [打包与首屏性能](./bundle-performance.md)
@@ -247,10 +247,13 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 - `src/lib/router-adapters.test.tsx`：覆盖 `lib/router-core.ts` 原生 href/search/history state 工具、`PageRouteProvider` 保活快照下 `usePageLocation` / `usePageParams` 的取值，以及 `usePageSearch` 的 typed 解析、局部更新与未知参数保留
 - `src/lib/page-search.test.ts`：覆盖字符串、数字、可选正数、布尔、枚举、JSON 数组/对象字段的解析、默认值回退、序列化与规范化回写规则
+- `src/hooks/useUrlStateHooks.test.tsx`：覆盖 `useReplaceRouterSearch` 原生更新、`useUrlTabState` / `useUrlSelectionState` 初始恢复与 `useListDeepLink` 纯函数消费逻辑
+- `src/approval/lib/route-guard.test.ts` 与 `src/approval/lib/session.test.ts`：覆盖审批未登录回跳地址编码与会话快照变化
 - `src/lib/route-index.test.ts`：覆盖动态菜单路径首段索引、静态桶命中、通配/参数兜底与原优先级顺序保持
 - `src/router/admin-context-guard.test.ts`：覆盖固定业务深链守卫的菜单归属、权限码、通配权限、缺失鉴权与未知路径 `notFound` 行为
 - `src/components/RouterDevtools.test.ts` 与 `src/components/RouterDevtools.injection.test.tsx`：覆盖 `?tanstack-devtools` 仅在开发模式生效，以及启用时懒加载注入 Devtools 面板
 - `npm run smoke:router -w @zenith/web`：启动本地 dev server 后运行三入口 smoke 矩阵（管理后台登录/typed search/固定深链/Devtools、会员公开页/受保护回跳/Devtools、移动审批未登录回跳/登录/查询恢复/Devtools）
+- `npm run smoke:router:bundle -w @zenith/web`：可离线运行的构建产物 smoke 矩阵，托管 `dist` 并用 Playwright 拦截 `/api/**` 固定 fixture，不依赖后端和真实账号即可验证三入口核心路由与守卫
 
 ---
 

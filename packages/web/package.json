@@ -14,6 +14,7 @@
     "bundle:baseline": "node scripts/bundle-baseline.mjs",
     "smoke": "node scripts/smoke-bundle.mjs",
     "smoke:router": "node scripts/smoke-router-matrix.mjs",
+    "smoke:router:bundle": "node scripts/smoke-router-bundle.mjs",
     "precompress": "node scripts/precompress.mjs dist",
     "bench:runtime": "node scripts/bench-runtime.mjs",
     "icons": "node scripts/gen-icons.mjs",
