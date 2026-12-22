@@ -100,12 +100,12 @@ import dayjs from 'dayjs';
 import { DATE_TIME_FORMAT } from '@/utils/date';
 import { mockWorkflowTriggerExecutions } from './workflow-trigger-executions';
 import { filterByKeyword, matchesFilter } from '@/mocks/utils/filter';
-import { stableStringify } from '@zenith/shared/core';
+import { createLaunchReceipts } from './workflow-launch-receipts';
 
 /** 审批 / 交接的幂等缓存：同一 X-Idempotency-Key 重复提交时原样回放首次结果 */
 const approveIdempotencyCache = new Map<string, { data: WorkflowInstance; message: string }>();
 const handoverIdempotencyCache = new Map<string, { data: WorkflowHandoverResult; message: string }>();
-const launchReceipts = new Map<string, { instanceId: number; request: string }>();
+const launchReceipt = createLaunchReceipts((id: number) => mockWorkflowInstances.find((instance) => instance.id === id));
 
 function idempotencyKeyOf(request: Request) {
   return request.headers.get('X-Idempotency-Key');
@@ -121,21 +121,12 @@ function isBusinessFormType(formType: WorkflowDefinition['formType'] | undefined
 
 function resolveWorkflowDefinition(definition: WorkflowDefinition): WorkflowDefinition {
   const form = definition.formId != null ? mockWorkflowForms.find((item) => item.id === definition.formId) : undefined;
-  return {
-    ...definition,
-    formName: form?.name ?? null,
-    formFields: cloneFormFields(form?.schema?.fields ?? null),
-    formSettings: form?.schema?.settings ?? null,
-  };
+  return { ...definition, formName: form?.name ?? null, formFields: cloneFormFields(form?.schema?.fields ?? null), formSettings: form?.schema?.settings ?? null };
 }
 
 function resolveWorkflowDefinitionVersion(version: WorkflowDefinitionVersion): WorkflowDefinitionVersion {
   const form = version.formId != null ? mockWorkflowForms.find((item) => item.id === version.formId) : undefined;
-  return {
-    ...version,
-    formName: form?.name ?? version.formName ?? null,
-    formFields: cloneFormFields(form?.schema?.fields ?? version.formFields ?? null),
-  };
+  return { ...version, formName: form?.name ?? version.formName ?? null, formFields: cloneFormFields(form?.schema?.fields ?? version.formFields ?? null) };
 }
 
 function resolveDefinitionFormFields(definition: WorkflowDefinition): WorkflowFormField[] | null {
@@ -2262,18 +2253,9 @@ export const workflowHandlers = [
     const session = currentMockSession(request);
     const initiator = session?.user ?? mockUsers.find((user) => user.id === 1)!;
     const tenantId = session?.viewingTenantId ?? initiator.tenantId ?? null;
-    const clientKey = idempotencyKeyOf(request)?.trim();
-    const receiptKey = clientKey ? JSON.stringify([tenantId, initiator.id, clientKey]) : null;
-    const fingerprint = receiptKey ? stableStringify(body) : '';
-    const replay = () => {
-      const saved = receiptKey && launchReceipts.get(receiptKey);
-      if (!saved) return undefined;
-      if (saved.request !== fingerprint) return fail(409, '同一幂等键不能提交不同内容');
-      const instance = mockWorkflowInstances.find(({ id }) => id === saved.instanceId);
-      return instance ? ok(withActiveNodes(instance)) : fail(410, '该幂等键关联的流程实例已删除');
-    };
-    const previous = replay();
-    if (previous) return previous;
+    const launch = launchReceipt(tenantId, initiator.id, idempotencyKeyOf(request), body);
+    const replay = () => { const result = launch.replay(); return result ? (result.ok ? ok(withActiveNodes(result.instance)) : fail(result.status, result.message)) : undefined; };
+    const previous = replay(); if (previous) return previous;
     const def = mockWorkflowDefinitions.find(d => d.id === body.definitionId);
     if (!def) return badRequest('流程定义不存在');
     if (def.status !== 'published') return badRequest('该流程未发布，无法发起申请');
@@ -2285,8 +2267,7 @@ export const workflowHandlers = [
     const formSnapshot = resolveDefinitionFormSnapshot(def);
     const signed = body.formData == null ? null : await resolveMockWorkflowFormSignatures(request, formSnapshot?.fields ?? [], body.formData);
     let formData = signed == null ? null : await bindMockWorkflowFormAttachments(request, instanceId, formSnapshot?.fields ?? [], stripWorkflowSerialNumberValues(formSnapshot?.fields ?? [], computeWorkflowDerivedValues(formSnapshot?.fields ?? [], signed)));
-    const concurrent = replay();
-    if (concurrent) return concurrent;
+    const concurrent = replay(); if (concurrent) return concurrent;
 
     let selectedFlow = def.flowData;
     const access = !isDraft ? prepareMockAccess(def, formData ?? {}, initiator.id) : null;
@@ -2328,7 +2309,7 @@ export const workflowHandlers = [
       if (!isDraft) { numberMockWorkflowInstance(newInstance); advanceMockWorkflowGraph(newInstance, now); syncMockWorkflowBusinessResult(newInstance); }
     }, [mockWorkflowInstances, mockWorkflowTasks]);
 
-    if (receiptKey) launchReceipts.set(receiptKey, { instanceId, request: fingerprint });
+    launch.record(instanceId);
     return ok(withActiveNodes(newInstance));
   }),
 

@@ -456,9 +456,7 @@ export const workflowInstances = pgTable('workflow_instances', {
   // 允许业务记录被驳回/撤回后重新发起；returned（退回待修改重提）仍占用业务键——重提是同一行
   // 的 UPDATE（returned→running），不会与自身冲突。状态列表与 shared WORKFLOW_ACTIVE_INSTANCE_STATUSES 保持一致。
   // tenant_id 可空（平台级/单租户数据），用 coalesce 归一为 0 保证空租户下依旧防重
-  uniqueIndex('workflow_instances_biz_key_uniq')
-    .on(sql`coalesce(${t.tenantId}, 0)`, t.bizType, t.bizId)
-    .where(sql`${t.status} in ('draft', 'running', 'suspended', 'returned')`),
+  uniqueIndex('workflow_instances_biz_key_uniq').on(sql`coalesce(${t.tenantId}, 0)`, t.bizType, t.bizId).where(sql`${t.status} in ('draft', 'running', 'suspended', 'returned')`),
   uniqueIndex('workflow_instances_parent_task_item_key_idx').on(t.parentTaskId, t.parentTaskItemKey),
   index('workflow_instances_parent_instance_id_idx').on(t.parentInstanceId, t.id).where(sql`${t.parentInstanceId} is not null`),
   // 全局监控 / 租户视角列表的高频组合条件
@@ -472,12 +470,8 @@ export type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
 export type NewWorkflowInstance = typeof workflowInstances.$inferInsert;
 
 /** The request identity survives instance deletion, so a late retry cannot recreate a deleted application. */
-export const workflowLaunchReceipts = pgTable('workflow_launch_receipts', {
-  key: varchar({ length: 64 }).primaryKey(),
-  requestHash: varchar({ length: 64 }).notNull(),
-  instanceId: integer().references(() => workflowInstances.id, { onDelete: 'set null' }),
-  createdAt: timestamptz().defaultNow().notNull(),
-}, (t) => [index('workflow_launch_receipts_instance_idx').on(t.instanceId)]);
+export const workflowLaunchReceipts = pgTable('workflow_launch_receipts', { key: varchar({ length: 64 }).primaryKey(), requestHash: varchar({ length: 64 }).notNull(),
+  instanceId: integer().references(() => workflowInstances.id, { onDelete: 'set null' }), createdAt: timestamptz().defaultNow().notNull() }, (t) => [index('workflow_launch_receipts_instance_idx').on(t.instanceId)]);
 
 export const workflowTasks = pgTable('workflow_tasks', {
   id: idColumn(),
@@ -777,14 +771,8 @@ export const workflowJobs = pgTable('workflow_jobs', {
   ...auditColumns(),
   ...timestampColumns(),
 }, (t) => [index('workflow_jobs_task_idx').on(t.taskId), index('workflow_jobs_tenant_idx').on(t.tenantId), 
-  index('workflow_jobs_due_idx').on(t.status, t.runAt),
-  index('workflow_jobs_claim_idx').on(t.priority, t.runAt, t.id).where(sql`${t.status} = 'pending'`),
-  index('workflow_jobs_delay_due_idx').on(t.runAt, t.priority, t.id).where(sql`${t.status} = 'pending' and ${t.jobType} = 'delay_wake'`),
-  index('workflow_jobs_lease_idx').on(t.status, t.leaseUntil),
-  index('workflow_jobs_deadline_idx').on(t.status, t.executionDeadline),
-  index('workflow_jobs_type_status_idx').on(t.jobType, t.status),
-  index('workflow_jobs_correlation_idx').on(t.correlationId),
-  index('workflow_jobs_instance_idx').on(t.instanceId),
+  index('workflow_jobs_due_idx').on(t.status, t.runAt), index('workflow_jobs_claim_idx').on(t.priority, t.runAt, t.id).where(sql`${t.status} = 'pending'`), index('workflow_jobs_delay_due_idx').on(t.runAt, t.priority, t.id).where(sql`${t.status} = 'pending' and ${t.jobType} = 'delay_wake'`),
+  index('workflow_jobs_lease_idx').on(t.status, t.leaseUntil), index('workflow_jobs_deadline_idx').on(t.status, t.executionDeadline), index('workflow_jobs_type_status_idx').on(t.jobType, t.status), index('workflow_jobs_correlation_idx').on(t.correlationId), index('workflow_jobs_instance_idx').on(t.instanceId),
 ]);
 
 export type WorkflowJobRow = typeof workflowJobs.$inferSelect;

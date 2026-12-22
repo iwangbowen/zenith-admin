@@ -521,14 +521,10 @@ async function loadInstanceDetail(id: number, business?: { bizType: string; bizI
         with: { assignee: { columns: { nickname: true, avatar: true } } },
         orderBy: workflowTasks.id,
       },
-      approvalActivations: {
-        orderBy: workflowNodeActivations.createdAt,
-        with: { slots: { with: { currentAssignee: { columns: { nickname: true, username: true } } } }, signGroups: true },
-      },
-      childInstances: {
-        columns: { id: true, title: true, status: true, parentTaskId: true, createdAt: true },
-        orderBy: workflowInstances.id,
-      },
+      approvalActivations: { orderBy: workflowNodeActivations.createdAt,
+        with: { slots: { with: { currentAssignee: { columns: { nickname: true, username: true } } } }, signGroups: true } },
+      childInstances: { columns: { id: true, title: true, status: true, parentTaskId: true, createdAt: true },
+        orderBy: workflowInstances.id },
       tokens: { columns: { nodeKey: true }, where: eq(workflowTokens.status, 'active') },
     },
   }), '流程实例不存在');
