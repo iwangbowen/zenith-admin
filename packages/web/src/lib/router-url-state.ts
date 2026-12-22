@@ -1,6 +1,30 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import type { AnyRouter } from '@tanstack/react-router';
+import type { AnyRouter, HistoryState } from '@tanstack/react-router';
+
+const INTERNAL_STATE_KEYS = new Set(['key', '__TSR_key', '__TSR_index', '__tempLocation', '__tempKey']);
+
+function stripInternalState(state: unknown): unknown {
+  if (!state || typeof state !== 'object') return state ?? null;
+  const source = state as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!INTERNAL_STATE_KEYS.has(key)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function readHistoryKey(state: unknown): string {
+  if (!state || typeof state !== 'object') return 'default';
+  const source = state as Record<string, unknown>;
+  const value = source.key ?? source.__TSR_key;
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : 'default';
+}
+
+/** TanStack 的 HistoryState 是空接口；运行时 history.state 可承载任意可序列化对象。 */
+export function toHistoryState(value: object): HistoryState {
+  return value as unknown as HistoryState;
+}
 
 export interface RawRouterLocation {
   pathname: string;
@@ -9,6 +33,7 @@ export interface RawRouterLocation {
   /** 带 `#` 的 hash；无 hash 时为空串 */
   hash: string;
   state: unknown;
+  key: string;
   searchParams: URLSearchParams;
 }
 
@@ -24,7 +49,8 @@ export function useRawRouterLocation(): RawRouterLocation {
       pathname: location.pathname,
       search,
       hash: location.hash ? `#${location.hash}` : '',
-      state: location.state,
+      state: stripInternalState(location.state),
+      key: readHistoryKey(location.state),
       searchParams: new URLSearchParams(search),
     };
   }, [location.pathname, location.searchStr, location.hash, location.state]);
@@ -58,7 +84,32 @@ export function useReplaceRawSearch(): (next: RawSearchUpdater) => void {
     void router.navigate({
       href: `${location.pathname}${query}${hash}`,
       replace: true,
-      state: location.state,
+      state: stripInternalState(location.state) && typeof stripInternalState(location.state) === 'object'
+        ? toHistoryState(stripInternalState(location.state) as object)
+        : undefined,
     }).catch(() => {});
+  }, [router]);
+}
+
+export type RouterNavigationType = 'POP' | 'PUSH' | 'REPLACE';
+
+export function useNavigationType(): RouterNavigationType {
+  const router = useRouter();
+  const [navigationType, setNavigationType] = useState<RouterNavigationType>('POP');
+  useEffect(() => {
+    return router.history.subscribe((opts) => {
+      const action = typeof opts.action === 'string' ? opts.action : opts.action?.type;
+      if (action === 'PUSH') setNavigationType('PUSH');
+      else if (action === 'REPLACE') setNavigationType('REPLACE');
+      else setNavigationType('POP');
+    });
+  }, [router]);
+  return navigationType;
+}
+
+export function useHrefNavigate(): (href: string, options?: { replace?: boolean; state?: HistoryState }) => void {
+  const router = useRouter();
+  return useCallback((href: string, options?: { replace?: boolean; state?: HistoryState }) => {
+    void router.navigate({ href, replace: options?.replace, state: options?.state }).catch(() => {});
   }, [router]);
 }

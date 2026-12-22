@@ -1,6 +1,5 @@
 /** 我的投稿：列表 + 状态筛选 + 写投稿入口（CMS 会员投稿） */
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Button, Empty, Spin, Tag } from '@douyinfe/semi-ui';
 import { PenLine, Trash2, Pencil } from 'lucide-react';
 import { type CmsContentStatus, type CmsEditorialStatus } from '@zenith/shared/cms';
@@ -10,6 +9,7 @@ import { useMyContributions, useDeleteContribution } from '../../hooks/queries';
 import { confirmAndDelete } from '@/components/list-page';
 import { usePagination } from '@/hooks/usePagination';
 import { ListPagination } from '@/components/ListPagination';
+import { useMemberNavigate } from '../../router';
 
 const STATUS_META: Record<CmsContentStatus, { label: string; color: 'grey' | 'orange' | 'green' | 'red' | 'blue' }> = {
   draft: { label: '草稿', color: 'grey' },
@@ -27,7 +27,7 @@ const FILTERS: { value: CmsContentStatus | undefined; label: string }[] = [
 ];
 
 export default function ContributionsPage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const [status, setStatus] = useState<CmsContentStatus | undefined>();
   const { page, pageSize, setPage, buildPagination } = usePagination(10);
   const listQuery = useMyContributions({ page, pageSize, status: status === 'published' ? 'published' : undefined, editorialStatus: status === 'pending' || status === 'rejected' ? status as CmsEditorialStatus : undefined });

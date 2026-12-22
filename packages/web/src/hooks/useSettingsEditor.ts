@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useLocation, useRouterLeaveGuard } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
+import { useRouterLeaveGuard } from '@/lib/router-leave-guard';
 import { Modal, Toast } from '@douyinfe/semi-ui';
 import {
   SETTINGS_MODULES, mergeSettingsLayers, removeSettingsOverride, setSettingsOverride,
@@ -84,7 +85,7 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
     }
   };
 
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const confirming = useRef(false);
   const confirmLeave = useCallback((action: () => void) => {
     if (!state.current.dirty) { action(); return; }
@@ -111,7 +112,7 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
     });
   });
   useRouterLeaveGuard({
-    pathname: location.pathname,
+    pathname,
     shouldBlock: (current, next) => {
       if (!state.current.dirty) return false;
       if (current.pathname === next.pathname) {

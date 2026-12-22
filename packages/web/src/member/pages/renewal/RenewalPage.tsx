@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@/lib/router';
+import { MemberLink } from '../../components/MemberLink';
 import { Button, Modal, Select, Spin, Tag, Toast } from '@douyinfe/semi-ui';
 import { BadgeCheck, CalendarClock, Repeat, ShieldCheck } from 'lucide-react';
 import { MemberPage } from '../../components/MemberPage';
@@ -104,7 +104,7 @@ export default function RenewalPage() {
   }
 
   return (
-    <MemberPage title="VIP 会员" rightSlot={<Link to="/payment-orders">我的订单</Link>}>
+    <MemberPage title="VIP 会员" rightSlot={<MemberLink to="/payment-orders">我的订单</MemberLink>}>
       <MemberVipPurchase />
       <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ color: 'var(--m-text-secondary)', fontSize: 13 }}>支付应用</span>

@@ -7,7 +7,7 @@
  * 仅需在 MemberApp 顶层挂载一次，不应逐页重复调用。
  */
 import { useEffect, useMemo } from 'react';
-import { useLocation } from '@/lib/router';
+import { useRouterState } from '@tanstack/react-router';
 import { usePageTracker } from '@/hooks/usePageTracker';
 import { loadTracker, trackerResetIdentity } from '@/lib/tracker-boot';
 import { useMemberAuth } from '../hooks/useMemberAuth';
@@ -36,12 +36,12 @@ const ROUTE_TITLES: Record<string, string> = {
 };
 
 export function MemberAnalyticsBridge() {
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { member } = useMemberAuth();
   const { status } = useAnalyticsConsent();
   const consented = status === 'accepted';
 
-  const pageTitle = useMemo(() => ROUTE_TITLES[location.pathname] ?? location.pathname, [location.pathname]);
+  const pageTitle = useMemo(() => ROUTE_TITLES[pathname] ?? pathname, [pathname]);
   usePageTracker(pageTitle, consented);
 
   useEffect(() => {

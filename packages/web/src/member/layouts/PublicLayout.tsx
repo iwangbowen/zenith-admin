@@ -1,9 +1,14 @@
-import { lazy, Suspense, useState } from 'react';
-import { Navigate, Outlet, useNavigate, useLocation } from '@/lib/router';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Outlet } from '@tanstack/react-router';
 import { Avatar, Button, Dropdown } from '@douyinfe/semi-ui';
 import { Crown, House, Coins, Wallet, Ticket, LogOut } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { isPublicMemberTarget, memberReturnFromSearch } from '../utils/member-auth-return';
+import { useRawRouterLocation } from '@/lib/router-url-state';
+import { useMemberNavigate } from '../router';
+import { MemberPublicLayoutContext, type PublicOutletContext } from './public-layout-context';
+
+export type { PublicOutletContext } from './public-layout-context';
 
 const AuthModal = lazy(() => import('../components/AuthModal').then((module) => ({
   default: module.AuthModal,
@@ -17,14 +22,9 @@ export const PUBLIC_NAV = [
   { to: '/about', label: '关于' },
 ] as const;
 
-export type PublicOutletContext = {
-  openLogin: () => void;
-  openRegister: () => void;
-};
-
 export default function PublicLayout() {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate = useMemberNavigate();
+  const location = useRawRouterLocation();
   const { member, loading, logout } = useMemberAuth();
   const [modalTab, setModalTab] = useState<'login' | 'register' | null>(null);
   const routeTab = location.pathname === '/login' ? 'login' : location.pathname === '/register' ? 'register' : null;
@@ -32,12 +32,17 @@ export default function PublicLayout() {
   const authTab = routeTab ?? modalTab;
   const openLogin = () => setModalTab('login');
   const openRegister = () => setModalTab('register');
+
+  useEffect(() => {
+    if (routeTab && member) navigate(returnTo ?? '/home', { replace: true });
+  }, [routeTab, member, returnTo, navigate]);
+
   const closeAuth = () => {
     setModalTab(null);
     if (routeTab) navigate(returnTo && isPublicMemberTarget(returnTo) ? returnTo : '/', { replace: true });
   };
 
-  if (routeTab && member) return <Navigate to={returnTo ?? '/home'} replace />;
+  if (routeTab && member) return null;
 
   const avatarMenu = (
     <Dropdown.Menu>
@@ -103,7 +108,9 @@ export default function PublicLayout() {
         </div>
       </header>
 
-      <Outlet context={{ openLogin, openRegister } satisfies PublicOutletContext} />
+      <MemberPublicLayoutContext.Provider value={{ openLogin, openRegister } satisfies PublicOutletContext}>
+        <Outlet />
+      </MemberPublicLayoutContext.Provider>
 
       <footer className="mc-landing-footer" id="about-footer">
         <div className="mc-landing-logo">

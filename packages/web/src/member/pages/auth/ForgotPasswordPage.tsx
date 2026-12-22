@@ -1,18 +1,19 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useLocation, useNavigate } from '@/lib/router';
 import { Button, Toast } from '@douyinfe/semi-ui';
 import { useSmsCode } from '../../hooks/useSmsCode';
 import { useResetMemberPassword } from '../../hooks/queries';
 import { MemberAuthCard, SmsCodeField } from '../../components/MemberAuthCard';
 import { memberAuthSearch, memberReturnFromSearch } from '../../utils/member-auth-return';
+import { useRawRouterLocation } from '@/lib/router-url-state';
+import { useMemberNavigate } from '../../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export default function ForgotPasswordPage() {
-  const navigate = useNavigate();
-  const { search } = useLocation();
-  const loginRoute = `/login${memberAuthSearch(memberReturnFromSearch(search))}`;
+  const navigate = useMemberNavigate();
+  const location = useRawRouterLocation();
+  const loginRoute = `/login${memberAuthSearch(memberReturnFromSearch(location.search))}`;
   const { counting, send } = useSmsCode('reset');
   const [phone, setPhone] = useState('');
   const [smsCode, setSmsCode] = useState('');

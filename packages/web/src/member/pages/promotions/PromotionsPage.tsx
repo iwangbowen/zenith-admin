@@ -1,4 +1,4 @@
-import { Link } from '@/lib/router';
+import { MemberLink } from '../../components/MemberLink';
 import { Button, Spin, Tag } from '@douyinfe/semi-ui';
 import { MARKETING_CAMPAIGN_TYPE_LABELS } from '@zenith/shared/marketing';
 import { ListPagination } from '@/components/ListPagination';
@@ -35,7 +35,7 @@ export default function PromotionsPage() {
               {campaigns.map((campaign) => (
                 <article className="mc-feature-card mc-campaign-card" key={campaign.id}>
                   <Tag>{MARKETING_CAMPAIGN_TYPE_LABELS[campaign.type]}</Tag>
-                  <h2 className="mc-feature-title"><Link to={`/promotions/${campaign.id}`}>{campaign.name}</Link></h2>
+                  <h2 className="mc-feature-title"><MemberLink to={`/promotions/${campaign.id}`}>{campaign.name}</MemberLink></h2>
                   <p className="mc-feature-desc">活动结束时间 {formatDateTime(campaign.endAt)}</p>
                 </article>
               ))}

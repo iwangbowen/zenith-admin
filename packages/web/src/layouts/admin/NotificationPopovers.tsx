@@ -1,7 +1,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { Badge, Button, Empty, List, Popover, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Bell, Megaphone } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import type { InAppMessage, Announcement } from '@zenith/shared/messaging';
 import DateTimeText from '@/components/DateTimeText';
 import SemanticStatus from '@/components/SemanticStatus';
@@ -42,7 +42,7 @@ interface NotificationPopoverProps<T extends NotificationItem> {
   markAllReadLoading?: boolean;
   viewAllPath: string;
   unreadCount: number;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   icon: ReactNode;
   iconTitle: string;
   actionClassName: string;
@@ -199,7 +199,7 @@ export function AnnouncementPopover({
   markAllReadPending: boolean;
   setSelectedAnnouncement: Dispatch<SetStateAction<Announcement | null>>;
   announcementUnreadCount: number;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
 }>) {
   return (
     <NotificationPopover
@@ -250,7 +250,7 @@ export function MessagePopover({
   markAllReadPending: boolean;
   setSelectedMessage: Dispatch<SetStateAction<InAppMessage | null>>;
   unreadCount: number;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
 }>) {
   return (
     <NotificationPopover

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@/lib/router';
+import { MemberLink } from '../../components/MemberLink';
 import { QRCodeSVG } from 'qrcode.react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal, Button, Select, Toast, RadioGroup, Radio, InputNumber } from '@douyinfe/semi-ui';
@@ -142,7 +142,7 @@ export default function WalletPage() {
         >
           充值
         </Button>
-        {' '}<Link to="/payment-orders">我的订单</Link>
+        {' '}<MemberLink to="/payment-orders">我的订单</MemberLink>
       </div>
 
       <div className="mc-card-title">收支明细</div>

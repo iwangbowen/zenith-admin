@@ -1,6 +1,6 @@
 import { Button } from '@douyinfe/semi-ui';
 import { Clock, X } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import type { TabItem } from '@/hooks/useTabsStore';
 import { renderLucideIcon } from '@/utils/icons';
@@ -27,7 +27,7 @@ export function MobileQuickPagesPanel({
   handleTabClose: (key: string) => void;
   clearRecents: () => void;
   removeRecent: (id: number) => void;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
 }>) {
   return (
     <div className="mobile-quick-pages-panel">

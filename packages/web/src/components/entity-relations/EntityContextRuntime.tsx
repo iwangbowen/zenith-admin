@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from '@/lib/router';
+import { useHrefNavigate, useRawRouterLocation } from '@/lib/router-url-state';
 import { Button, Space, Tabs, TabPane } from '@douyinfe/semi-ui';
 import { AppSideSheet } from '@/components/AppSideSheet';
 import { ArrowLeft } from 'lucide-react';
@@ -27,8 +27,12 @@ function EntityContextContent({ entityRef, showAnchor }: {
   readonly entityRef: CanonicalEntityRef;
   readonly showAnchor: boolean;
 }) {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const rawLocation = useRawRouterLocation();
+  const location = {
+    ...rawLocation,
+    search: rawLocation.search ? `?${rawLocation.search}` : '',
+  };
+  const navigate = useHrefNavigate();
   const accessKey = JSON.stringify(useEntityAccessKey());
   const sheet = useContext(EntitySheetContext);
   const root = useRef<HTMLDivElement>(null);

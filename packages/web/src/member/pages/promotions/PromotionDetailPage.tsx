@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { Link, useOutletContext, useParams } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Space, Spin, Tag } from '@douyinfe/semi-ui';
 import { MARKETING_CAMPAIGN_TYPE_LABELS, MARKETING_PRIZE_TYPE_LABELS } from '@zenith/shared/marketing';
@@ -7,7 +6,8 @@ import { formatDateTime } from '@/utils/date';
 import { ApiError } from '@/lib/query';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { invalidateMemberAward, useDrawMemberCampaign, useMemberCampaign, useMemberCampaignRecords } from '../../hooks/queries';
-import type { PublicOutletContext } from '../../layouts/PublicLayout';
+import { usePublicLayoutContext } from '../../layouts/public-layout-context';
+import { MemberLink } from '../../components/MemberLink';
 
 const AWARD_LABELS = {
   not_applicable: '未中奖',
@@ -19,7 +19,7 @@ const AWARD_LABELS = {
 
 function CampaignContent({ id }: Readonly<{ id: number }>) {
   const { member, loading } = useMemberAuth();
-  const { openLogin } = useOutletContext<PublicOutletContext>();
+  const { openLogin } = usePublicLayoutContext();
   const queryClient = useQueryClient();
   const campaignQuery = useMemberCampaign(id, member?.id, !loading);
   const recordsQuery = useMemberCampaignRecords(id, member?.id);
@@ -138,15 +138,14 @@ function CampaignContent({ id }: Readonly<{ id: number }>) {
   );
 }
 
-export default function PromotionDetailPage() {
-  const { id: idParam } = useParams();
+export default function PromotionDetailPage({ id: idParam }: Readonly<{ id: string }>) {
   const id = Number(idParam);
-  const validId = /^[1-9]\d*$/.test(idParam ?? '') && Number.isSafeInteger(id);
+  const validId = /^[1-9]\d*$/.test(idParam) && Number.isSafeInteger(id);
   const { member } = useMemberAuth();
   return (
     <section className="mc-features-section">
       <div className="mc-section-container">
-        <Link to="/promotions">返回优惠活动</Link>
+        <MemberLink to="/promotions">返回优惠活动</MemberLink>
         {validId ? <CampaignContent key={`${id}-${member?.id ?? 'guest'}`} id={id} /> : (
           <p role="alert">活动编号无效</p>
         )}

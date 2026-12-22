@@ -1,6 +1,5 @@
 import { PasswordInput } from '@/components/PasswordInput';
-import { useState } from 'react';
-import { useNavigate, Navigate, Link } from '@/lib/router';
+import { useEffect, useState } from 'react';
 import { Avatar, Button, Modal, PinCode, Toast } from '@douyinfe/semi-ui';
 import type { MemberDeactivationResult } from '@zenith/shared/member';
 import { Crown, LogOut, Palette, UserX } from 'lucide-react';
@@ -10,6 +9,8 @@ import { ThemeColorPicker } from '../../components/ThemeColorPicker';
 import { AnalyticsConsentSettings } from '../../components/AnalyticsConsentBanner';
 import { useDeactivateAccount } from '../../hooks/queries';
 import { useSmsCode } from '../../hooks/useSmsCode';
+import { MemberLink } from '../../components/MemberLink';
+import { useMemberNavigate } from '../../router';
 
 const BLOCKER_LABELS: Record<MemberDeactivationResult['blockers'][number], string> = {
   wallet_balance: '钱包仍有余额或冻结款项',
@@ -18,14 +19,18 @@ const BLOCKER_LABELS: Record<MemberDeactivationResult['blockers'][number], strin
 };
 
 export default function ProfilePage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const { member, logout, refresh } = useMemberAuth();
   const deactivateMutation = useDeactivateAccount();
   const { send: sendSmsCode, counting: smsCountdown } = useSmsCode('reset');
   const [deactivateVisible, setDeactivateVisible] = useState(false);
   const [credential, setCredential] = useState('');
 
-  if (!member) return <Navigate to="/login" replace />;
+  useEffect(() => {
+    if (!member) navigate('/login', { replace: true });
+  }, [member, navigate]);
+
+  if (!member) return null;
 
   const needPassword = !!member.hasPassword;
   const phone = member.phone;
@@ -150,8 +155,8 @@ export default function ProfilePage() {
             {result.blockers.map((blocker) => (
               <li key={blocker}>
                 {BLOCKER_LABELS[blocker]}
-                {blocker === 'wallet_balance' && <> · <Link to="/wallet">查看钱包</Link></>}
-                {blocker === 'auto_renewal' && <> · <Link to="/renewal">管理自动续费</Link></>}
+                {blocker === 'wallet_balance' && <> · <MemberLink to="/wallet">查看钱包</MemberLink></>}
+                {blocker === 'auto_renewal' && <> · <MemberLink to="/renewal">管理自动续费</MemberLink></>}
               </li>
             ))}
           </ul>

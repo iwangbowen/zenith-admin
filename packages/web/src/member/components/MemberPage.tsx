@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Button } from '@douyinfe/semi-ui';
 import { ChevronLeft } from 'lucide-react';
+import { useMemberRouterInstance } from '../router';
 
 interface MemberPageProps {
   title: string;
@@ -13,7 +13,7 @@ interface MemberPageProps {
 }
 
 export function MemberPage({ title, showBack, rightSlot, children }: Readonly<MemberPageProps>) {
-  const navigate = useNavigate();
+  const router = useMemberRouterInstance();
   return (
     <div className="mc-page">
       <div className="mc-page-header">
@@ -24,7 +24,7 @@ export function MemberPage({ title, showBack, rightSlot, children }: Readonly<Me
               size="small"
               icon={<ChevronLeft size={18} />}
               style={{ marginLeft: -8 }}
-              onClick={() => navigate(-1)}
+              onClick={() => router.history.back()}
             />
           )}
           <h2 className="mc-page-title">{title}</h2>

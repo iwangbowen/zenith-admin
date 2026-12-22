@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate, NavLink } from '@/lib/router';
+import { Outlet } from '@tanstack/react-router';
 import { Nav, Avatar, Modal } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useUnreadNotificationCount } from '../hooks/queries';
+import { useRawRouterLocation } from '@/lib/router-url-state';
+import { useMemberNavigate } from '../router';
+import { MemberLink } from '../components/MemberLink';
 import { MEMBER_NAV_ITEMS, MemberNavIcon, getSelectedMemberNavKey } from './member-nav';
 
 export default function MemberLayout() {
   const { member, logout } = useMemberAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate = useMemberNavigate();
+  const location = useRawRouterLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const unreadQuery = useUnreadNotificationCount(!!member);
@@ -58,9 +61,9 @@ export default function MemberLayout() {
       }
       if (!key.startsWith('/')) return itemElement;
       return (
-        <NavLink to={key} style={{ display: 'contents' }}>
+        <MemberLink to={key} style={{ display: 'contents' }}>
           {itemElement}
-        </NavLink>
+        </MemberLink>
       );
     },
     [],

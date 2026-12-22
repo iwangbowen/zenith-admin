@@ -1,13 +1,14 @@
 import { useRef } from 'react';
+import { useRouterState } from '@tanstack/react-router';
 import { Modal } from '@douyinfe/semi-ui';
-import { useLocation, useRouterLeaveGuard, withoutNavigationGuards } from '@/lib/router';
+import { useRouterLeaveGuard, withoutNavigationGuards } from '@/lib/router-leave-guard';
 
 /**
  * 离开页面确认：基于 TanStack Router 的 blocker 实现，只拦截当前激活页面，
  * 保活缓存中的隐藏页签不会误拦其他页签导航。
  */
 export function useLaunchLeaveGuard(hasUnsavedChanges: () => boolean, enabled = true, messages?: { title: string; content: string }) {
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const check = useRef(hasUnsavedChanges);
   check.current = hasUnsavedChanges;
   const allowed = useRef(false);
@@ -48,7 +49,7 @@ export function useLaunchLeaveGuard(hasUnsavedChanges: () => boolean, enabled = 
   };
 
   useRouterLeaveGuard({
-    pathname: location.pathname,
+    pathname,
     enabled,
     shouldBlock: (current, next) => {
       if (current.pathname === next.pathname) return false;

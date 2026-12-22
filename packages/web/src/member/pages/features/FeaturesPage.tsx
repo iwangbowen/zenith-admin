@@ -1,4 +1,4 @@
-import { Link } from '@/lib/router';
+import { MemberLink } from '../../components/MemberLink';
 
 export default function FeaturesPage() {
   return (
@@ -11,12 +11,12 @@ export default function FeaturesPage() {
           <article className="mc-feature-card">
             <h2 className="mc-feature-title">等级权益</h2>
             <p className="mc-feature-desc">查看各会员等级的成长值要求和已配置的权益。</p>
-            <Link to="/levels">查看会员等级</Link>
+            <MemberLink to="/levels">查看会员等级</MemberLink>
           </article>
           <article className="mc-feature-card">
             <h2 className="mc-feature-title">活动奖励</h2>
             <p className="mc-feature-desc">活动详情会说明参与条件、时间和奖品。</p>
-            <Link to="/promotions">查看正在进行的活动</Link>
+            <MemberLink to="/promotions">查看正在进行的活动</MemberLink>
           </article>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { Link } from '@/lib/router';
+import { MemberLink } from '../../components/MemberLink';
 
 export default function AboutPage() {
   return (
@@ -12,12 +12,12 @@ export default function AboutPage() {
           <article className="mc-feature-card">
             <h2 className="mc-feature-title">管理账户</h2>
             <p className="mc-feature-desc">在个人设置中维护资料、修改密码、查看登录历史或注销账户。</p>
-            <Link to="/profile">前往个人设置</Link>
+            <MemberLink to="/profile">前往个人设置</MemberLink>
           </article>
           <article className="mc-feature-card">
             <h2 className="mc-feature-title">找回密码</h2>
             <p className="mc-feature-desc">手机号已绑定的会员可以用手机验证码重置密码。</p>
-            <Link to="/forgot-password">重置密码</Link>
+            <MemberLink to="/forgot-password">重置密码</MemberLink>
           </article>
         </div>
       </div>

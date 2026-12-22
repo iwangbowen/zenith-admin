@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Input, Button, Toast, Select, Card, Avatar } from '@douyinfe/semi-ui';
 import { Camera, X } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
@@ -7,9 +6,10 @@ import { MemberPage } from '../../components/MemberPage';
 import { FieldRow } from '../../components/FieldRow';
 import { useUpdateMemberProfile, useUploadMemberAvatar } from '../../hooks/queries';
 import { AvatarSelectModal } from '@/components/AvatarSelectModal';
+import { useMemberRouterInstance } from '../../router';
 
 export default function EditProfilePage() {
-  const navigate = useNavigate();
+  const router = useMemberRouterInstance();
   const { member, updateMember } = useMemberAuth();
   const [nickname, setNickname] = useState(member?.nickname ?? '');
   const [email, setEmail] = useState(member?.email ?? '');
@@ -34,7 +34,7 @@ export default function EditProfilePage() {
     });
     updateMember(updated);
     Toast.success('已保存');
-    navigate(-1);
+    router.history.back();
   };
 
   /** 会员头像上传通道（独立于管理后台文件中心）；裁剪后的 Blob 经此上传 */

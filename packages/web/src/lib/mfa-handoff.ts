@@ -1,5 +1,5 @@
-import type { HistoryState } from '@tanstack/react-router';
 import type { MfaLoginChallenge, SessionConflict } from '@zenith/shared/identity';
+export { toHistoryState } from './router-url-state';
 
 /**
  * 企业 SSO（OIDC / SAML / LDAP）/ 第三方 OAuth 回调拿到 MFA 挑战或会话并发冲突后，跳回登录页复用同一套
@@ -30,9 +30,4 @@ export function handoffFromLoginResult(result: object, redirectTo: string | null
   if ('mfaRequired' in result && result.mfaRequired === true) return { mfaChallenge: result as MfaLoginChallenge, redirectTo: redirectTo ?? null };
   if ('sessionConflict' in result && result.sessionConflict === true) return { sessionConflict: result as SessionConflict, redirectTo: redirectTo ?? null };
   return null;
-}
-
-/** TanStack Router 的 HistoryState 是空接口，对象变量直接赋值会触发弱类型校验；运行时 history.state 可承载任意可序列化对象。 */
-export function toHistoryState(value: object): HistoryState {
-  return value as unknown as HistoryState;
 }

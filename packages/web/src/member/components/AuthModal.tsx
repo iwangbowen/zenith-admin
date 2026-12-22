@@ -1,6 +1,5 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from '@/lib/router';
 import { Modal, Input, Button, PinCode, Toast } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import type { LoginCaptchaChallenge } from '@zenith/shared/identity';
@@ -8,6 +7,8 @@ import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useSmsCode } from '../hooks/useSmsCode';
 import { CaptchaChallengeField } from './CaptchaChallengeField';
 import { memberAuthSearch } from '../utils/member-auth-return';
+import { useRawRouterLocation } from '@/lib/router-url-state';
+import { useMemberNavigate } from '../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
@@ -20,8 +21,8 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', returnTo }: Readonly<AuthModalProps>) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate = useMemberNavigate();
+  const location = useRawRouterLocation();
   const { login, register } = useMemberAuth();
   const [mode, setMode] = useState<'login' | 'register'>(defaultTab);
   const [loginType, setLoginType] = useState<'password' | 'sms'>('password');
@@ -159,7 +160,8 @@ export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', r
 
             <div style={{ textAlign: 'right', margin: '10px 0 20px' }}>
               <button type="button" className="mc-auth-link" onClick={() => {
-                navigate(`/forgot-password${memberAuthSearch(returnTo ?? location.pathname + location.search + location.hash)}`);
+                const currentPath = `${location.pathname}${location.search ? `?${location.search}` : ''}${location.hash}`;
+                navigate(`/forgot-password${memberAuthSearch(returnTo ?? currentPath)}`);
               }}>
                 忘记密码？
               </button>

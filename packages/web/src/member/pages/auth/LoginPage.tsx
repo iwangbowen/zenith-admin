@@ -1,17 +1,17 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Input, Button, PinCode, Toast } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import type { LoginCaptchaChallenge } from '@zenith/shared/identity';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { useSmsCode } from '../../hooks/useSmsCode';
 import { CaptchaChallengeField } from '../../components/CaptchaChallengeField';
+import { useMemberNavigate } from '../../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export default function LoginPage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const { login } = useMemberAuth();
   const { counting, send } = useSmsCode('login');
   const [tab, setTab] = useState<'password' | 'sms'>('password');

@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Badge, Button, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { ArrowLeftRight, Bell, ChevronDown, Keyboard, Lock, LogOut, Megaphone, MessageSquareHeart, Settings, Smartphone, User as UserIcon, VenetianMask } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import type { User } from '@zenith/shared/identity';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/hooks/useAuth';
@@ -32,7 +32,7 @@ export function UserDropdown({
   onLogout,
 }: Readonly<{
   user: Omit<User, 'password'>;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   unreadCount: number;
   announcementUnreadCount: number;
   feedbackEntryEnabled: boolean;

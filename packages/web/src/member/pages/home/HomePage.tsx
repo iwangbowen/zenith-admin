@@ -1,13 +1,13 @@
-import { useNavigate } from '@/lib/router';
 import { Avatar } from '@douyinfe/semi-ui';
 import { Coins, Wallet, Ticket, Crown, Repeat, Gift } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { MemberPage } from '../../components/MemberPage';
 import { formatYuan } from '../../utils/format';
 import { useMemberCouponList, useMemberPointAccount, useMemberWallet } from '../../hooks/queries';
+import { useMemberNavigate } from '../../router';
 
 export default function HomePage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const { member } = useMemberAuth();
   const pointsQuery = useMemberPointAccount();
   const walletQuery = useMemberWallet();

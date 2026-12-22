@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type Dispatch, type MutableRef
 import { useQueryClient } from '@tanstack/react-query';
 import { createEntityRelationEventHandler } from '@/lib/entity-relation-cache';
 import { Notification } from '@douyinfe/semi-ui';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import type { InAppMessage } from '@zenith/shared/messaging';
 import type { WsMessage } from '@zenith/shared/platform';
@@ -48,7 +48,7 @@ export function useLayoutWs({
   recentInAppMessageRef: MutableRefObject<Map<string, number>>;
   userTenantId: number | null | undefined;
   viewingTenantId: number | null;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
 }) {
   const queryClient = useQueryClient();
   const relationEvents = useMemo(() => createEntityRelationEventHandler(queryClient), [queryClient]);

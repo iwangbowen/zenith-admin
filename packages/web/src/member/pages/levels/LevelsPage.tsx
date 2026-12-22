@@ -1,9 +1,9 @@
-import { useNavigate, useOutletContext } from '@/lib/router';
 import { Button, Spin } from '@douyinfe/semi-ui';
 import { Crown, Zap } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { useMemberLevels } from '../../hooks/queries';
-import type { PublicOutletContext } from '../../layouts/PublicLayout';
+import { usePublicLayoutContext } from '../../layouts/public-layout-context';
+import { useMemberNavigate } from '../../router';
 
 /** 等级卡片配色：按等级序号循环取用（与真实等级数量解耦） */
 const LEVEL_PALETTE = [
@@ -22,9 +22,9 @@ function discountText(discount: number): string {
 }
 
 export default function LevelsPage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const { member } = useMemberAuth();
-  const { openRegister } = useOutletContext<PublicOutletContext>();
+  const { openRegister } = usePublicLayoutContext();
   const levelsQuery = useMemberLevels();
   const levels = levelsQuery.data ?? [];
 

@@ -1,15 +1,15 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Input, Button, Toast } from '@douyinfe/semi-ui';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { useSmsCode } from '../../hooks/useSmsCode';
 import { MemberAuthCard, SmsCodeField } from '../../components/MemberAuthCard';
+import { useMemberNavigate } from '../../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export default function RegisterPage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const { register } = useMemberAuth();
   const { counting, send } = useSmsCode('register');
   const [loading, setLoading] = useState(false);

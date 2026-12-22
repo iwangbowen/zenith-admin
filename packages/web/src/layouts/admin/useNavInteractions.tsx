@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { NavLink, type NavigateFunction } from '@/lib/router';
+import { AdminNavLink, type AdminNavigate } from './navigation';
 import type { NavItem } from './utils';
 
 // ─── Render wrappers 与导航交互 ────────────────────────────────────────────
@@ -10,7 +10,7 @@ export function useNavInteractions({
   setManualTopKey,
 }: {
   navItems: NavItem[];
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   setMobileNavVisible: (visible: boolean) => void;
   setManualTopKey: (key: string | null) => void;
 }) {
@@ -58,9 +58,9 @@ export function useNavInteractions({
         );
       }
       return (
-        <NavLink to={withMenuQuery(itemKey)} className="admin-nav-link-wrapper">
+        <AdminNavLink to={withMenuQuery(itemKey)} className="admin-nav-link-wrapper">
           {itemElement}
-        </NavLink>
+        </AdminNavLink>
       );
     },
     [externalNavKeys, withMenuQuery],
@@ -85,9 +85,9 @@ export function useNavInteractions({
         );
       }
       return (
-        <NavLink to={withMenuQuery(itemKey)} className="admin-nav-link-wrapper" onClick={() => setMobileNavVisible(false)}>
+        <AdminNavLink to={withMenuQuery(itemKey)} className="admin-nav-link-wrapper" onClick={() => setMobileNavVisible(false)}>
           {itemElement}
-        </NavLink>
+        </AdminNavLink>
       );
     },
     [externalNavKeys, withMenuQuery, setMobileNavVisible],

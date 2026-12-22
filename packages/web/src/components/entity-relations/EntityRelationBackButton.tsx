@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { Button, Space, Tooltip } from '@douyinfe/semi-ui';
-import { useLocation, useNavigate, useNavigationType } from '@/lib/router';
+import { toHistoryState, useHrefNavigate, useNavigationType, useRawRouterLocation } from '@/lib/router-url-state';
 import { useAuth } from '@/hooks/useAuth';
 import {
   clearEntityRelationNavigation, getEntityRelationNavigation, observeEntityRelationLocation,
@@ -14,9 +14,13 @@ const EntityContextSheet = lazy(() => import('./EntityContextRuntime').then((mod
 /** One host for the entire admin runtime, mounted only while a relation navigation is active. */
 export default function EntityRelationBackButton() {
   const navigation = useEntityRelationNavigationSession();
-  const location = useLocation();
-  const navigate = useNavigate();
+  const location = useRawRouterLocation();
+  const navigate = useHrefNavigate();
   const navigationType = useNavigationType();
+  const restoreFrame = (frame: { url: string; state?: unknown }) => {
+    const state = frame.state && typeof frame.state === 'object' ? toHistoryState(frame.state) : undefined;
+    navigate(frame.url, { replace: true, state });
+  };
   const { user, impersonation } = useAuth();
   const accessKey = JSON.stringify([user?.id ?? null, user?.tenantId ?? null, user?.viewingTenantId ?? null, impersonation?.impersonationId ?? null]);
   const [portalTarget, setPortalTarget] = useState<HTMLElement>(document.body);
@@ -32,7 +36,7 @@ export default function EntityRelationBackButton() {
       const sourceIndex = current.stack.map((frame) => frame.locationKey).lastIndexOf(location.key);
       if (sourceIndex >= 0) {
         const frame = popEntityRelationNavigation(sourceIndex);
-        if (frame) navigate(frame.url, { replace: true, state: frame.state });
+        if (frame) restoreFrame(frame);
         return;
       }
     }
@@ -79,7 +83,7 @@ export default function EntityRelationBackButton() {
       <Tooltip content="返回上一个关联对象">
         <Button theme="borderless" size="small" icon={<ArrowLeft size={16} />} aria-label="返回上一个关联对象" onClick={() => {
           const frame = popEntityRelationNavigation();
-          if (frame) navigate(frame.url, { replace: true, state: frame.state });
+          if (frame) restoreFrame(frame);
         }} />
       </Tooltip>
       <Tooltip content="结束关联浏览">

@@ -1,14 +1,16 @@
 /** 写投稿 / 修改被驳回投稿：站点+栏目选择 + 标题/摘要/正文 */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
 import { Button, Input, Select, TextArea, Toast, Banner } from '@douyinfe/semi-ui';
 import { Send } from 'lucide-react';
 import { MemberPage } from '../../components/MemberPage';
 import { useContribChannels, useMyContribution, useSaveContribution } from '../../hooks/queries';
+import { useRawRouterLocation } from '@/lib/router-url-state';
+import { useMemberNavigate, useMemberRouterInstance } from '../../router';
 
 export default function ContributionEditPage() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const navigate = useMemberNavigate();
+  const router = useMemberRouterInstance();
+  const { searchParams } = useRawRouterLocation();
   const id = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
 
   const { data: sites } = useContribChannels();
@@ -89,7 +91,7 @@ export default function ContributionEditPage() {
         <TextArea placeholder="摘要（选填，列表页展示）" value={summary} onChange={setSummary} rows={2} maxCount={500} />
         <TextArea placeholder="正文（必填，支持纯文本/HTML）" value={body} onChange={setBody} rows={12} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <Button onClick={() => navigate(-1)}>取消</Button>
+          <Button onClick={() => router.history.back()}>取消</Button>
           <Button theme="solid" icon={<Send size={14} />} loading={saveMutation.isPending} onClick={() => void handleSubmit()}>
             提交审核
           </Button>

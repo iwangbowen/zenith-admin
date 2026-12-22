@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Badge, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { Bell, Files, Megaphone, MoreHorizontal } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import type { ThemeMode } from '@/hooks/useTheme';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
@@ -90,7 +90,7 @@ export function MoreDropdown({
   mode,
   handleThemeModeChange,
 }: Readonly<{
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   announcementUnreadCount: number;
   unreadCount: number;
   mode: ThemeMode;

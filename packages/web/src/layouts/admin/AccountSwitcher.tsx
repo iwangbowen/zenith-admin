@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Divider, Modal, Spin, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { LogOut, UserPlus, X } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import { MAX_STORED_ACCOUNTS } from '@zenith/shared/core';
 import { useAuth } from '@/hooks/useAuth';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -18,7 +18,7 @@ const { Text } = Typography;
 export function AccountSwitcherModal({ visible, onClose, navigate, disconnectWs }: Readonly<{
   visible: boolean;
   onClose: () => void;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   disconnectWs?: () => void;
 }>) {
   const { user, parkedAccounts, canAddAccount, switchAccount, removeAccount, logoutAllAccounts } = useAuth();

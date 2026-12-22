@@ -10,13 +10,9 @@ import {
   type ReactNode,
 } from 'react';
 import { Activity } from 'react';
-import {
-  PageRouteProvider,
-  matchRoutePath,
-  useLocation,
-  type Location,
-  type PageRouteSnapshot,
-} from '@/lib/router';
+import { PageRouteProvider, type Location, type PageRouteSnapshot } from '@/lib/page-route-context';
+import { matchRoutePath } from '@/lib/route-match';
+import { useRawRouterLocation } from '@/lib/router-url-state';
 import type { Menu } from '@zenith/shared/identity';
 import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
 import type { RouteAnimation } from '@/hooks/usePreferences';
@@ -36,7 +32,7 @@ const EmbedPage = lazy(() => import('@/pages/embed/EmbedPage'));
 const MAX_CACHE = 10;
 
 function NotFoundOrForbidden() {
-  const location = useLocation();
+  const rawLocation = useRawRouterLocation();
   const allPathsQuery = useMenuPaths();
   if (allPathsQuery.isPending) return <PageLoading />;
   if (allPathsQuery.isError) {
@@ -50,7 +46,7 @@ function NotFoundOrForbidden() {
       />
     );
   }
-  return isKnownMenuRoute(location.pathname, allPathsQuery.data) ? <ForbiddenPage /> : <NotFoundPage />;
+  return isKnownMenuRoute(rawLocation.pathname, allPathsQuery.data) ? <ForbiddenPage /> : <NotFoundPage />;
 }
 
 function flattenEmbedMenus(menus: Menu[]): Menu[] {
@@ -117,8 +113,15 @@ export default function AdminPageHost({
   refreshVersion,
   animation,
 }: Readonly<AdminPageHostProps>) {
-  const location = useLocation();
-  const pathname = location.pathname;
+  const rawLocation = useRawRouterLocation();
+  const pathname = rawLocation.pathname;
+  const location = useMemo<Location>(() => ({
+    pathname: rawLocation.pathname,
+    search: rawLocation.search ? `?${rawLocation.search}` : '',
+    hash: rawLocation.hash,
+    state: rawLocation.state,
+    key: rawLocation.key,
+  }), [rawLocation]);
   const { permissions } = usePermission();
   const [registry, setRegistry] = useState(readPageRegistry);
   const [registryError, setRegistryError] = useState<Error>();

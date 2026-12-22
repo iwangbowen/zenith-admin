@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, List, Popover, Tooltip } from '@douyinfe/semi-ui';
 import { Star, X } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
 import { renderLucideIcon, useLucideIconVersion } from '@/utils/icons';
@@ -32,7 +32,7 @@ export function FavoritesPopover({
 }: Readonly<{
   favorites: number[];
   flatMenus: FlatMenuItem[];
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   toggleFavorite: (id: number) => void;
 }>) {
   const [visible, setVisible] = useState(false);

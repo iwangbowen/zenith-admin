@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Breadcrumb, Space, Tooltip } from '@douyinfe/semi-ui';
 import { RotateCcw, Star } from 'lucide-react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './navigation';
 import BreadcrumbMenuPopover from '@/components/BreadcrumbMenuPopover';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { renderLucideIcon } from '@/utils/icons';
@@ -66,7 +66,7 @@ export function HeaderBreadcrumb({
   showFavorites: boolean | undefined;
   onRefresh: () => void;
   navigateHome: () => void;
-  navigate: NavigateFunction;
+  navigate: AdminNavigate;
   pathname: string;
   flatMenus: FlatMenuItem[];
   isFavorite: (id: number) => boolean;

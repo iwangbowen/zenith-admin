@@ -23,7 +23,6 @@ import type { ComponentPropsWithoutRef, CSSProperties, MouseEvent, ReactNode } f
 import {
   createRouter,
   Outlet as TanstackOutlet,
-  useBlocker,
   useLinkProps,
   useParams as useTanstackParams,
   useRouter,
@@ -32,8 +31,14 @@ import {
 import type { AnyRoute, AnyRouter, ParsedLocation } from '@tanstack/react-router';
 import { matchPath, matchRoutePath } from './route-match';
 import { getAppBasepath, getAppHistory, parseFlatSearch, stringifyFlatSearch } from './router-core';
+import { isNavigationGuardIgnored } from './router-leave-guard';
+import { usePageRouteSnapshot, type Location } from './page-route-context';
 
 export { getAppBasepath, getAppHistory };
+export type { LeaveGuardLocation, RouterLeaveGuardOptions } from './router-leave-guard';
+export { useRouterLeaveGuard, withoutNavigationGuards } from './router-leave-guard';
+export type { Location, PageRouteSnapshot } from './page-route-context';
+export { PageRouteProvider } from './page-route-context';
 
 export { matchPath, matchRoutePath };
 
@@ -57,31 +62,7 @@ export type NavigateFunction = {
   (delta: number): void;
 };
 
-export interface Location {
-  pathname: string;
-  search: string;
-  hash: string;
-  state: unknown;
-  key: string;
-}
-
 export type NavigationType = 'POP' | 'PUSH' | 'REPLACE';
-
-/** 页面路由快照：供保活缓存页在隐藏时保持自己的 params / location。 */
-export interface PageRouteSnapshot {
-  pathname: string;
-  params: Record<string, string>;
-  location: Location;
-}
-
-const PageRouteContext = createContext<PageRouteSnapshot | null>(null);
-
-export function PageRouteProvider({
-  snapshot,
-  children,
-}: Readonly<{ snapshot: PageRouteSnapshot; children: ReactNode }>) {
-  return <PageRouteContext.Provider value={snapshot}>{children}</PageRouteContext.Provider>;
-}
 
 // ─── URL / Search 解析 ──────────────────────────────────────────────────────
 
@@ -204,18 +185,6 @@ function toCompatLocation(parsed: ParsedLocation): Location {
   };
 }
 
-let ignoredBlockerDepth = 0;
-
-/** 在回调内触发的导航跳过 router blockers（保存后跳转、确认离开后的导航等）。 */
-export function withoutNavigationGuards<T>(action: () => T): T {
-  ignoredBlockerDepth += 1;
-  try {
-    return action();
-  } finally {
-    ignoredBlockerDepth -= 1;
-  }
-}
-
 function navigateTarget(
   router: AnyRouter,
   to: To,
@@ -228,7 +197,7 @@ function navigateTarget(
     href,
     replace: options?.replace,
     state: options?.state as never,
-    ignoreBlocker: ignoredBlockerDepth > 0,
+    ignoreBlocker: isNavigationGuardIgnored(),
   }).catch(() => {
     // 导航被阻塞或目标不可达时由 router 状态负责呈现；这里不向事件处理器抛出未处理异常。
   });
@@ -263,7 +232,7 @@ function useBaseLocation(): Location {
 
 export function useLocation(): Location {
   const base = useBaseLocation();
-  const page = useContext(PageRouteContext);
+  const page = usePageRouteSnapshot();
   if (page && page.pathname !== base.pathname) return page.location;
   return base;
 }
@@ -327,7 +296,7 @@ export function useSearchParams(): [
 export function useParams<
   T extends Record<string, string | undefined> = Record<string, string | undefined>,
 >(): T {
-  const page = useContext(PageRouteContext);
+  const page = usePageRouteSnapshot();
   const params = useTanstackParams({ strict: false });
   if (page) return page.params as T;
   return (params ?? {}) as T;
@@ -372,55 +341,6 @@ export function useOptionalPathname(): string | undefined {
     () => router?.state.location.pathname,
     () => undefined,
   );
-}
-
-export interface LeaveGuardLocation {
-  pathname: string;
-  search: Record<string, string>;
-}
-
-export interface RouterLeaveGuardOptions {
-  /** 仅当当前激活路径等于该路径时生效（防止保活隐藏页拦截其他页签导航）。 */
-  pathname: string;
-  enabled?: boolean;
-  shouldBlock: (current: LeaveGuardLocation, next: LeaveGuardLocation) => boolean;
-  /** 返回 true 表示拦截（留在当前页），false 表示允许离开。 */
-  confirmBlock: () => Promise<boolean>;
-  shouldWarnBeforeUnload: () => boolean;
-}
-
-/** 基于 TanStack Router 原生 blocker 的离开确认，替代原 UNSAFE_NavigationContext 劫持。 */
-export function useRouterLeaveGuard({
-  pathname,
-  enabled = true,
-  shouldBlock,
-  confirmBlock,
-  shouldWarnBeforeUnload,
-}: RouterLeaveGuardOptions): void {
-  const router = useRouter();
-  const stateRef = useRef({ pathname, shouldBlock, confirmBlock, shouldWarnBeforeUnload });
-  stateRef.current = { pathname, shouldBlock, confirmBlock, shouldWarnBeforeUnload };
-  const shouldBlockFn = useCallback(async ({
-    current,
-    next,
-  }: {
-    current: LeaveGuardLocation;
-    next: LeaveGuardLocation;
-  }) => {
-    const state = stateRef.current;
-    if (router.state.location.pathname !== state.pathname) return false;
-    if (!state.shouldBlock(current, next)) return false;
-    return state.confirmBlock();
-  }, [router]);
-  const enableBeforeUnload = useCallback(() => {
-    const state = stateRef.current;
-    return router.state.location.pathname === state.pathname && state.shouldWarnBeforeUnload();
-  }, [router]);
-  useBlocker({
-    shouldBlockFn: shouldBlockFn as never,
-    enableBeforeUnload,
-    disabled: !enabled,
-  });
 }
 
 // ─── Components ─────────────────────────────────────────────────────────────

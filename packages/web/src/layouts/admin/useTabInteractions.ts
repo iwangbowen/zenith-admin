@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import type { Location, NavigateFunction } from '@/lib/router';
+import type { AdminLocation, AdminNavigate } from './navigation';
 import { useTabsStore, type TabItem } from '@/hooks/useTabsStore';
 import { useFavoriteMenus } from '@/hooks/useFavoriteMenus';
 import { useEventCallback } from '@/hooks/useEventCallback';
@@ -48,8 +48,8 @@ export function useTabInteractions({
   reorderTabs: TabsStore['reorderTabs'];
   pinTab: TabsStore['pinTab'];
   unpinTab: TabsStore['unpinTab'];
-  navigate: NavigateFunction;
-  location: Location;
+  navigate: AdminNavigate;
+  location: AdminLocation;
   preferences: UserPreferences;
   menuTree: Menu[];
   toggleFavorite: FavoriteToggle;

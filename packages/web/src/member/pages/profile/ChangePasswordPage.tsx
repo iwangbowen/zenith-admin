@@ -1,14 +1,14 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
 import { Button, Toast, Card } from '@douyinfe/semi-ui';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
 import { MemberPage } from '../../components/MemberPage';
 import { FieldRow } from '../../components/FieldRow';
 import { useChangeMemberPassword } from '../../hooks/queries';
+import { useMemberRouterInstance } from '../../router';
 
 export default function ChangePasswordPage() {
-  const navigate = useNavigate();
+  const router = useMemberRouterInstance();
   const { member } = useMemberAuth();
   const needOld = member?.hasPassword ?? true;
   const [oldPassword, setOldPassword] = useState('');
@@ -37,7 +37,7 @@ export default function ChangePasswordPage() {
         },
       });
       Toast.success('密码已修改');
-      navigate(-1);
+      router.history.back();
     } catch {
       // memberRequest 已展示服务端错误，页面只需收住 rejected promise。
     }

@@ -1,8 +1,9 @@
-import { Link, useNavigate, useOutletContext } from '@/lib/router';
 import { Button } from '@douyinfe/semi-ui';
 import { Crown, Coins, Ticket, CalendarCheck, ChevronRight } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';
-import type { PublicOutletContext } from '../../layouts/PublicLayout';
+import { usePublicLayoutContext } from '../../layouts/public-layout-context';
+import { MemberLink } from '../../components/MemberLink';
+import { useMemberNavigate } from '../../router';
 
 const FEATURES = [
   { icon: Coins, title: '积分', desc: '查看积分余额和明细' },
@@ -12,9 +13,9 @@ const FEATURES = [
 ];
 
 export default function LandingPage() {
-  const navigate = useNavigate();
+  const navigate = useMemberNavigate();
   const { member } = useMemberAuth();
-  const { openLogin, openRegister } = useOutletContext<PublicOutletContext>();
+  const { openLogin, openRegister } = usePublicLayoutContext();
 
   return (
     <>
@@ -76,7 +77,7 @@ export default function LandingPage() {
               );
             })}
           </div>
-          <div className="mc-campaign-entry"><Link to="/promotions">查看优惠活动</Link></div>
+          <div className="mc-campaign-entry"><MemberLink to="/promotions">查看优惠活动</MemberLink></div>
         </div>
       </section>
 

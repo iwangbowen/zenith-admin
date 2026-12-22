@@ -1,5 +1,5 @@
 import { addTransitionType, startTransition } from 'react';
-import type { NavigateFunction } from '@/lib/router';
+import type { AdminNavigate } from './admin/navigation';
 
 /** 路由 Transition 类型：目标位于当前页签左侧（后退方向），slide 类路由动画据此反向播放 */
 export const ROUTE_BACK_TRANSITION_TYPE = 'route-back';
@@ -12,7 +12,7 @@ export const ROUTE_BACK_TRANSITION_TYPE = 'route-back';
  * `<ViewTransition enter / exit={{ [ROUTE_BACK_TRANSITION_TYPE]: …, default: … }}>` 就能按方向选 class。
  * 非后退方向不附加类型，走 default class。
  */
-export function navigateWithDirection(navigate: NavigateFunction, to: string, backward: boolean) {
+export function navigateWithDirection(navigate: AdminNavigate, to: string, backward: boolean) {
   startTransition(() => {
     if (backward) addTransitionType(ROUTE_BACK_TRANSITION_TYPE);
     navigate(to);
