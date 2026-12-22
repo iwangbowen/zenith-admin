@@ -1,6 +1,6 @@
 # 前端路由与菜单
 
-本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；移动审批与会员入口分别使用独立路由树 `approval/router.tsx`、`member/router.tsx`，使用原生 Router 导航、参数包装与共享的 `lib/router-url-state.ts`。原 `lib/router.tsx` React Router 兼容层已完全移除；共享扁平查询串解析与 history 工具位于 `lib/router-core.ts`，离开确认基于原生 `useBlocker` 封装于 `lib/router-leave-guard.ts`，保活页面路由快照位于 `lib/page-route-context.tsx`。后台壳层、公共组件、实体关联导航与动态业务页面均直接基于原生 Router API；动态页面查询串过渡读写使用 `lib/router-url-state.ts` 的 `useRawSearchParams`，后续可继续逐页升级为 typed search。
+本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；移动审批与会员入口分别使用独立路由树 `approval/router.tsx`、`member/router.tsx`，使用原生 Router 导航、参数包装与共享的 `lib/router-url-state.ts`。原 `lib/router.tsx` React Router 兼容层已完全移除；共享扁平查询串解析与 history 工具位于 `lib/router-core.ts`，离开确认基于原生 `useBlocker` 封装于 `lib/router-leave-guard.ts`，保活页面路由快照位于 `lib/page-route-context.tsx`。后台壳层、公共组件、实体关联导航与动态业务页面均直接基于原生 Router API；动态菜单页面的已知查询参数通过 `lib/page-search.ts` 的 `usePageSearch` + 字段 schema 进行 typed parse/序列化，底层继续复用 `lib/router-url-state.ts` 的扁平 URLSearchParams 适配层（保留动态筛选等未声明参数）。
 
 ---
 
@@ -87,6 +87,27 @@ catch-all 的 403 / 404 判别使用 `GET /api/menus/paths` 的轻量页面路�
 - `lib/route-match.ts` 编译并缓存菜单路径模式正则，`AdminPageHost` 按静态段数量预排序候选路由并优先命中，避免每次渲染重新编译全部菜单路由。
 - 侧边栏菜单项悬停/聚焦时通过 `preloadPageComponent` 预加载对应 `page-registry` 页面 chunk，降低首次进入动态页的下载等待。
 - `AdminPageHost` 对当前页内容元素做 memo 化，稳定 `PageRouteProvider` 快照引用，避免壳层其他状态更新触发页面重复渲染；保活快照仍按路径保存并按页签回收。
+
+### 动态页面 typed search
+
+动态菜单页面的路径与组件仍由服务端菜单驱动，无法在静态路由树上逐页声明 `validateSearch`，因此页面使用 `usePageSearch` 在页面边界声明查询 schema：
+
+```tsx
+const detailSearch = {
+  tab: enumField(['all', 'unread'] as const, 'all'),
+  id: optionalNumberField({ integer: true, positive: true }),
+  keyword: optionalStringField(),
+};
+
+const search = usePageSearch(detailSearch);
+search.values.tab; // 'all' | 'unread'
+search.set({ id: 42, keyword: 'hello' }, { replace: true });
+```
+
+- 解析失败或非法值回退到默认值 / `undefined`，不会把脏值扩散到页面逻辑
+- `set` 支持对象或函数式 patch；`undefined` / 空值按字段语义从 URL 删除，未声明参数原样保留
+- `clear` 清空全部查询串并保留 pathname/hash；`setRaw` 供看板筛选等动态键场景与旧逻辑衔接
+- schema 定义在模块级常量，避免每次渲染重复解析依赖
 
 ### 菜单数据的加载失败语义
 
@@ -214,7 +235,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
-- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 已切到原生 Router 适配层；全项目已无 `lib/router.tsx` 兼容层依赖，动态菜单页面通过原生适配 hooks 维护保活快照与 URLSearchParams，后续可继续按业务域把查询参数升级为 typed search
+- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 已切到原生 Router 适配层；全项目已无 `lib/router.tsx` 兼容层依赖，动态菜单页面通过 `usePageSearch`（`lib/page-search.ts`）声明查询字段 schema，支持字符串、可选字符串、整数/正数校验、布尔与枚举字段，更新时仅改声明字段并保留其他查询参数；需要动态筛选键的页面保留 `setRaw` 逃生口，保活快照仍由 `PageRouteProvider` 维护
 - 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools（管理后台、会员入口、移动审批三个入口均支持）；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
 - `PageErrorBoundary` / `RouteErrorBoundary` 识别动态模块加载失败，提示页面资源加载失败并通过整页刷新恢复
 - chunk 分层、体积预算与度量脚本见 [打包与首屏性能](./bundle-performance.md)

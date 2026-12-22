@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { formatYuan } from '@/utils/payment';
 import { Banner, Button, Form, Tabs, TabPane, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -68,8 +68,14 @@ interface RiskFormValues {
 
 type ReviewDecision = 'approve' | 'reject';
 
+const paymentRiskRulesSearch = {
+  tab: optionalStringField(),
+  hitId: optionalNumberField({ integer: true, positive: true }),
+  reviewId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function PaymentRiskRulesPage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(paymentRiskRulesSearch);
   const { items: statusItems, options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const canReview = hasPermission('payment:risk:review');
@@ -156,18 +162,18 @@ export default function PaymentRiskRulesPage() {
   }, [hitDetailId, hitDetailQuery.isError, reviewDetailId, reviewDetailQuery.isError]);
 
   function openRiskDetail(type: 'hit' | 'review', id: number) {
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', type === 'hit' ? 'hits' : 'reviews');
-    next.set(type === 'hit' ? 'hitId' : 'reviewId', String(id));
-    setSearchParams(next, { replace: true });
-    if (type === 'hit') { setHitDetailId(id); setReviewDetailId(undefined); } else { setReviewDetailId(id); setHitDetailId(undefined); }
+    if (type === 'hit') {
+      setHitDetailId(id); setReviewDetailId(undefined);
+      pageSearch.set({ tab: 'hits', hitId: id, reviewId: undefined }, { replace: true });
+    } else {
+      setReviewDetailId(id); setHitDetailId(undefined);
+      pageSearch.set({ tab: 'reviews', reviewId: id, hitId: undefined }, { replace: true });
+    }
   }
 
   function closeRiskDetail(type: 'hit' | 'review') {
     if (type === 'hit') setHitDetailId(undefined); else setReviewDetailId(undefined);
-    const next = new URLSearchParams(searchParams);
-    next.delete(type === 'hit' ? 'hitId' : 'reviewId');
-    setSearchParams(next, { replace: true });
+    pageSearch.set(type === 'hit' ? { hitId: undefined } : { reviewId: undefined }, { replace: true });
   }
 
   const saveMutation = useSavePaymentRiskRule();

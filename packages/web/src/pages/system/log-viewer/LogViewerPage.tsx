@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Breadcrumb, Button, Checkbox, Dropdown, Input, Select, Spin, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Check, Download, File, FileText, Folder, FolderOpen, History, Search } from 'lucide-react';
 import { request } from '@/utils/request';
@@ -213,15 +213,22 @@ function readRecentPaths(): string[] {
   }
 }
 
+const logViewerSearch = {
+  path: optionalStringField(),
+  hostId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function LogViewerPage() {
   const { hasPermission } = usePermission();
   const [filePath, setFilePath] = useState('');
   const [projectFile, setProjectFile] = useState('');
   const [recentPaths, setRecentPaths] = useState<string[]>(readRecentPaths);
   const [submitted, setSubmitted] = useState<SubmittedLog | null>(null);
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(logViewerSearch);
+  const pathParam = pageSearch.values.path;
+  const setPageSearch = pageSearch.set;
   // 显式 ?path= 且无 hostId 的站内深链必须落本机，不能被上一次远端主机选择污染。
-  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(searchParams, 'path'));
+  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(pageSearch.raw, 'path'));
   const [downloading, setDownloading] = useState(false);
   const [pathPickerVisible, setPathPickerVisible] = useState(false);
   const canUseProjectLogs = hostId == null && hasPermission('system:log:files');
@@ -232,13 +239,12 @@ export default function LogViewerPage() {
 
   // 深链：?path= 直接加载指定日志，消费后清空参数。
   useEffect(() => {
-    const path = searchParams.get('path');
-    if (!path) return;
-    const source: LogSource = { kind: 'path', path, hostId };
-    setFilePath(path);
+    if (!pathParam) return;
+    const source: LogSource = { kind: 'path', path: pathParam, hostId };
+    setFilePath(pathParam);
     setSubmitted((prev) => ({ source, seq: (prev?.seq ?? 0) + 1 }));
-    setSearchParams(hostId == null ? {} : { hostId: String(hostId) }, { replace: true });
-  }, [searchParams, setSearchParams, hostId]);
+    setPageSearch({ path: undefined, hostId: hostId ?? undefined }, { replace: true });
+  }, [pathParam, setPageSearch, hostId]);
 
   const rememberPath = useCallback((path: string) => {
     const next = [path, ...recentPaths.filter((item) => item !== path)].slice(0, MAX_RECENT_PATHS);

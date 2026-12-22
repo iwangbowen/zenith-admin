@@ -4,18 +4,21 @@
  * 路由：/workflow/forms/designer（新建） 或 /workflow/forms/designer?id=123（编辑）
  */
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import type { WorkflowForm } from '@zenith/shared/workflow';
 import WorkflowFormInlineEditor from './WorkflowFormInlineEditor';
 
+const workflowFormDesignerSearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function WorkflowFormDesignerPage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const idParam = searchParams.get('id');
-  const id = idParam && Number.isFinite(Number(idParam)) ? Number(idParam) : null;
+  const pageSearch = usePageSearch(workflowFormDesignerSearch);
+  const id = pageSearch.values.id ?? null;
 
   const handleSaved = (form: WorkflowForm) => {
-    if (id == null) setSearchParams({ id: String(form.id) }, { replace: true });
+    if (id == null) pageSearch.set({ id: form.id }, { replace: true });
   };
 
   return (

@@ -1,6 +1,6 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { formatYuan } from '@/utils/payment';
 import { Button, Descriptions, Form, SideSheet, Spin, Tabs, TabPane, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -49,14 +49,19 @@ const REVERSAL_STATUS_COLOR = { processing: 'blue', unknown: 'orange', success: 
 interface ReceiverFormValues { name: string; receiverType: PaymentSharingReceiverType; account: string; ratioPercent?: number; autoShare?: boolean; status?: 'enabled' | 'disabled'; remark?: string; }
 interface DispatchFormValues { orderNo: string; receiverId: number; amountYuan?: number; remark?: string; }
 
+const paymentSharingSearch = {
+  tab: optionalStringField(),
+  reversalId: optionalNumberField({ integer: true, positive: true }),
+  sharingOrderId: optionalNumberField({ integer: true, positive: true }),
+  receiverId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function PaymentSharingPage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const reversalParam = searchParams.get('reversalId');
-  const orderParam = searchParams.get('sharingOrderId');
-  const receiverParam = searchParams.get('receiverId');
-  const linkedReversalId = reversalParam && /^[1-9]\d*$/.test(reversalParam) && Number.isSafeInteger(Number(reversalParam)) ? Number(reversalParam) : undefined;
-  const linkedOrderId = orderParam && /^[1-9]\d*$/.test(orderParam) && Number.isSafeInteger(Number(orderParam)) ? Number(orderParam) : undefined;
-  const linkedReceiverId = receiverParam && /^[1-9]\d*$/.test(receiverParam) && Number.isSafeInteger(Number(receiverParam)) ? Number(receiverParam) : undefined;
+  const pageSearch = usePageSearch(paymentSharingSearch);
+  const linkedReversalId = pageSearch.values.reversalId;
+  const linkedOrderId = pageSearch.values.sharingOrderId;
+  const linkedReceiverId = pageSearch.values.receiverId;
+  const setPageSearch = pageSearch.set;
   const { options: statusOptions } = useDictItems('common_status');
   const { hasPermission } = usePermission();
   const canManage = hasPermission('payment:sharing:manage');
@@ -110,27 +115,27 @@ export default function PaymentSharingPage() {
     if (linkedOrderQuery.isError) Toast.error('分账单不存在或无权查看');
     else if (linkedOrderQuery.data) { setActiveTab('orders'); setOrderDetailTarget(linkedOrderQuery.data); }
     else return;
-    const next = new URLSearchParams(searchParams); next.delete('sharingOrderId'); setSearchParams(next, { replace: true });
-  }, [linkedOrderId, linkedOrderQuery.data, linkedOrderQuery.isError, searchParams, setActiveTab, setSearchParams]);
+    setPageSearch({ sharingOrderId: undefined }, { replace: true });
+  }, [linkedOrderId, linkedOrderQuery.data, linkedOrderQuery.isError, setActiveTab, setPageSearch]);
 
   useEffect(() => {
     if (!linkedReceiverId) return;
     if (linkedReceiverQuery.isError) Toast.error('分账接收方不存在或无权查看');
     else if (linkedReceiverQuery.data) { setActiveTab('receivers'); setReceiverDetailTarget(linkedReceiverQuery.data); }
     else return;
-    const next = new URLSearchParams(searchParams); next.delete('receiverId'); setSearchParams(next, { replace: true });
-  }, [linkedReceiverId, linkedReceiverQuery.data, linkedReceiverQuery.isError, searchParams, setActiveTab, setSearchParams]);
+    setPageSearch({ receiverId: undefined }, { replace: true });
+  }, [linkedReceiverId, linkedReceiverQuery.data, linkedReceiverQuery.isError, setActiveTab, setPageSearch]);
 
   function closeOrderDetail() {
     setOrderDetailTarget(null);
-    if (!searchParams.has('sharingOrderId')) return;
-    const next = new URLSearchParams(searchParams); next.delete('sharingOrderId'); setSearchParams(next, { replace: true });
+    if (linkedOrderId === undefined) return;
+    setPageSearch({ sharingOrderId: undefined }, { replace: true });
   }
 
   function closeReceiverDetail() {
     setReceiverDetailTarget(null);
-    if (!searchParams.has('receiverId')) return;
-    const next = new URLSearchParams(searchParams); next.delete('receiverId'); setSearchParams(next, { replace: true });
+    if (linkedReceiverId === undefined) return;
+    setPageSearch({ receiverId: undefined }, { replace: true });
   }
 
   useEffect(() => {
@@ -141,25 +146,18 @@ export default function PaymentSharingPage() {
       setActiveTab('reversals');
       setReversalDetailTarget(linkedReversalQuery.data);
     } else return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('reversalId');
-    setSearchParams(next, { replace: true });
-  }, [linkedReversalId, linkedReversalQuery.data, linkedReversalQuery.isError, searchParams, setActiveTab, setSearchParams]);
+    setPageSearch({ reversalId: undefined }, { replace: true });
+  }, [linkedReversalId, linkedReversalQuery.data, linkedReversalQuery.isError, setActiveTab, setPageSearch]);
 
   function openReversalDetail(record: PaymentSharingReversal) {
     setReversalDetailTarget(record);
-    const next = new URLSearchParams(searchParams);
-    next.set('reversalId', String(record.id));
-    next.set('tab', 'reversals');
-    setSearchParams(next, { replace: true });
+    setPageSearch({ reversalId: record.id, tab: 'reversals' }, { replace: true });
   }
 
   function closeReversalDetail() {
     setReversalDetailTarget(null);
-    if (!searchParams.has('reversalId')) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('reversalId');
-    setSearchParams(next, { replace: true });
+    if (linkedReversalId === undefined) return;
+    setPageSearch({ reversalId: undefined }, { replace: true });
   }
   const saveReceiverMutation = useSavePaymentSharingReceiver();
   const toggleReceiverMutation = useSavePaymentSharingReceiver();

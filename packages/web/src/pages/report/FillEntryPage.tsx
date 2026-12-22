@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Descriptions, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -26,12 +26,15 @@ function getErrorMessage(error: unknown) {
 }
 
 const fillEntryRoute = getRouteApi('/protected/admin-shell/report/fill/$code');
+const fillEntrySearch = {
+  recordId: optionalStringField(),
+};
 
 export default function FillEntryPage() {
   const navigate = useNavigate();
   const { code } = fillEntryRoute.useParams();
-  const [searchParams] = useRawSearchParams();
-  const recordIdText = searchParams.get('recordId');
+  const pageSearch = usePageSearch(fillEntrySearch);
+  const recordIdText = pageSearch.values.recordId;
   const recordId = recordIdText && /^\d+$/.test(recordIdText) ? Number(recordIdText) : undefined;
   const malformedRecordId = Boolean(recordIdText && !recordId);
   const { hasPermission } = usePermission();

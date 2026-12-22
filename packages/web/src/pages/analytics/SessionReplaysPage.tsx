@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Checkbox, Descriptions, SideSheet, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Download } from 'lucide-react';
@@ -64,17 +64,21 @@ const sourceOptions = [
   { value: 'web_member', label: '会员前台' },
 ];
 
+const sessionReplaysSearch = {
+  replay: optionalStringField(),
+};
+
 export default function SessionReplaysPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(sessionReplaysSearch);
   const {
     page, pageSize, buildPagination,
     draftParams, setField, bind, bindKeyword, submittedParams,
     handleSearch, handleReset,
   } = useListSearch<SearchParams>({ defaults: defaultSearchParams, listKey: replayKeys.lists });
 
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(() => pageSearch.values.replay ?? null);
   const canManage = hasPermission('monitor:replay:manage');
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection<string>();
 
@@ -97,22 +101,11 @@ export default function SessionReplaysPage() {
   const statsQuery = useReplayStorageStats();
   const stats = statsQuery.data ?? null;
 
-  // ?replay={id} 直达（错误监控跳转）
+  // 详情开关同步 URL，便于分享定位；初始 detailId 已从 ?replay= 读取
   useEffect(() => {
-    const target = searchParams.get('replay');
-    if (target) setDetailId(target);
-    // oxlint-disable-next-line react/exhaustive-deps
-  }, []);
-
-  // 详情开关同步 URL，便于分享定位
-  useEffect(() => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (detailId) next.set('replay', detailId);
-      else next.delete('replay');
-      return next;
-    }, { replace: true });
-  }, [detailId, setSearchParams]);
+    if ((pageSearch.values.replay ?? null) === detailId) return;
+    pageSearch.set({ replay: detailId ?? undefined }, { replace: true });
+  }, [detailId, pageSearch]);
 
   const columns: ColumnProps<ReplaySession>[] = useMemo(() => [
     {

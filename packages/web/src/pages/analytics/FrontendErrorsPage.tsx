@@ -3,7 +3,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -126,6 +126,10 @@ const defaultSourceMapUpload: SourceMapUploadForm = {
   release: (import.meta.env.VITE_APP_VERSION as string) || '',
   fileName: '',
   content: '',
+};
+
+const frontendErrorsSearch = {
+  issue: optionalNumberField({ integer: true, positive: true }),
 };
 
 export default function FrontendErrorsPage() {
@@ -258,21 +262,21 @@ export default function FrontendErrorsPage() {
   // ?issue= 深链：进入页面（或外部导航带参）时直达 Issue 详情，关闭详情时清除参数。
   // lastWrittenIssueRef 区分「自己写回 URL」与「外部变化」，issueSyncReadyRef 保证
   // 挂载首轮由 URL 主导（深链先落地），state 追平后才开始反向接管。
-  const [issueSearchParams, setIssueSearchParams] = useRawSearchParams();
+  const issuePageSearch = usePageSearch(frontendErrorsSearch);
+  const issueParam = issuePageSearch.values.issue;
+  const setIssuePageSearch = issuePageSearch.set;
   const lastWrittenIssueRef = useRef<string | null>(null);
   const issueSyncReadyRef = useRef(false);
 
   useEffect(() => {
-    const raw = issueSearchParams.get('issue');
+    const raw = issueParam !== undefined ? String(issueParam) : null;
     if (raw === lastWrittenIssueRef.current) return;
     lastWrittenIssueRef.current = raw;
-    if (raw) {
-      const id = Number(raw);
-      if (Number.isInteger(id) && id > 0) openGroupDetail(id);
-    } else if (issueSyncReadyRef.current) {
+    if (issueParam !== undefined) openGroupDetail(issueParam);
+    else if (issueSyncReadyRef.current) {
       setDetailVisible(false);
     }
-  }, [issueSearchParams, openGroupDetail]);
+  }, [issueParam, openGroupDetail]);
 
   useEffect(() => {
     const val = detailVisible && detailGroupId ? String(detailGroupId) : null;
@@ -282,11 +286,8 @@ export default function FrontendErrorsPage() {
     }
     if (val === lastWrittenIssueRef.current) return;
     lastWrittenIssueRef.current = val;
-    const next = new URLSearchParams(window.location.search);
-    if (val) next.set('issue', val);
-    else next.delete('issue');
-    setIssueSearchParams(next, { replace: true });
-  }, [detailVisible, detailGroupId, setIssueSearchParams]);
+    setIssuePageSearch({ issue: detailVisible && detailGroupId ? detailGroupId : undefined }, { replace: true });
+  }, [detailVisible, detailGroupId, setIssuePageSearch]);
 
   const updateGroupStatus = useCallback(async (id: number, status: ErrorStatus) => {
     await updateGroupMutation.mutateAsync({ params: { id }, body: { status } });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Descriptions, Empty, InputNumber, Modal, Select, SideSheet, Spin, Switch, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -98,13 +98,18 @@ function renderJson(value: Record<string, unknown> | null) {
   return <JsonBlock value={value} />;
 }
 
+const taskCenterSearch = {
+  taskId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function TaskCenterPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
   const { user } = useAuth();
   const isPlatformAdmin = useIsPlatformAdmin();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(taskCenterSearch);
+  const setPageSearch = pageSearch.set;
   const canManage = hasPermission('system:async-task:manage');
   const platformGlobal = !appConfig.multiTenantMode || (isPlatformAdmin && user?.viewingTenantId == null);
   const canCleanup = platformGlobal && hasPermission('system:async-task:cleanup');
@@ -158,7 +163,7 @@ export default function TaskCenterPage() {
     status: enumValueOf(ASYNC_TASK_ITEM_STATUSES, itemStatusFilter),
   }, detailTask != null);
   const data = listQuery.data?.list ?? EMPTY_TASKS;
-  const deepLinkedTaskId = Number(searchParams.get('taskId')) || undefined;
+  const deepLinkedTaskId = pageSearch.values.taskId;
   const deepLinkedTaskQuery = useAsyncTaskDetail(deepLinkedTaskId, deepLinkedTaskId !== undefined);
   useEffect(() => {
     const taskId = deepLinkedTaskId;
@@ -166,10 +171,8 @@ export default function TaskCenterPage() {
     const target = data.find((task) => task.id === taskId) ?? deepLinkedTaskQuery.data;
     if (!target) return;
     setDetailTask(target);
-    const next = new URLSearchParams(searchParams);
-    next.delete('taskId');
-    setSearchParams(next, { replace: true });
-  }, [data, deepLinkedTaskId, deepLinkedTaskQuery.data, searchParams, setSearchParams]);
+    setPageSearch({ taskId: undefined }, { replace: true });
+  }, [data, deepLinkedTaskId, deepLinkedTaskQuery.data, setPageSearch]);
   const total = listQuery.data?.total ?? 0;
   const stats = statsQuery.data ?? null;
   const types = typesQuery.data ?? EMPTY_TYPES;

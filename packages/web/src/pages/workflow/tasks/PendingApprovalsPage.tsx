@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { booleanField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
 import { Button, Select, SideSheet, Spin, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -55,6 +55,12 @@ const SignatureField = lazy(() => import('@/components/signature/SignatureField'
 /** 发起协办弹窗状态（打开时一次性初始化，关闭即整体丢弃） */
 type ConsultState = { taskId: number; userIds: number[]; question: string } | null;
 
+const pendingApprovalsSearch = {
+  instanceId: optionalNumberField({ integer: true, positive: true }),
+  taskId: optionalNumberField({ integer: true, positive: true }),
+  consults: booleanField(false),
+};
+
 export default function PendingApprovalsPage() {
   const queryClient = useQueryClient();
   const { sort, sortColumn, changeSort } = useServerTableSort(workflowPendingMineSortFields);
@@ -66,14 +72,12 @@ export default function PendingApprovalsPage() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [mySignGroupsVisible, setMySignGroupsVisible] = useState(false);
   // 深链：/workflow/pending?instanceId=&taskId= 自动弹出对应审批详情；?consults=1 打开「我的协办」抽屉（发起工作台概览卡片）——消费后清掉参数
-  const [urlParams, setUrlParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(pendingApprovalsSearch);
   useEffect(() => {
-    const instanceId = Number(urlParams.get('instanceId'));
-    const taskId = Number(urlParams.get('taskId'));
-    const openConsults = urlParams.get('consults') === '1';
-    if (instanceId > 0 && taskId > 0) setSheet({ instanceId, taskId, action: null });
+    const { instanceId, taskId, consults: openConsults } = pageSearch.values;
+    if (instanceId && taskId) setSheet({ instanceId, taskId, action: null });
     if (openConsults) setMyConsultsVisible(true);
-    if ((instanceId > 0 && taskId > 0) || openConsults) setUrlParams({}, { replace: true });
+    if ((instanceId && taskId) || openConsults) pageSearch.clear({ replace: true });
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
   const { renderPhraseBar, phraseManageModal } = useQuickPhrases();

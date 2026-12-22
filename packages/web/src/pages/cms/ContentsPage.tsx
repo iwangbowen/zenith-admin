@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Toast, Tooltip, Modal, Tabs, TabPane, Tree, TreeSelect, Typography, Dropdown, Form, SplitButtonGroup, Space, Select } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -48,10 +48,15 @@ import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps } fro
 const CmsContentWorkflowSheet = lazy(() => import('./CmsContentWorkflowSheet'));
 
 
+const contentsPageSearch = {
+  view: optionalStringField(),
+};
+
 export default function ContentsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const [urlParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(contentsPageSearch);
+  const viewParam = pageSearch.values.view;
   const { user } = useAuth();
   const { data: users } = useAllUsers();
   const queryClient = useQueryClient();
@@ -93,17 +98,16 @@ export default function ContentsPage() {
   }, [viewStorageKey]);
   const appliedUrlView = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const raw = urlParams.get('view');
-    if (!raw || appliedUrlView.current === raw) return;
-    appliedUrlView.current = raw;
+    if (!viewParam || appliedUrlView.current === viewParam) return;
+    appliedUrlView.current = viewParam;
     try {
-      const parsed = JSON.parse(raw) as Partial<ContentFilters> & { siteId?: number; channelId?: number; contentType?: CmsContentType; tab?: TabKey };
+      const parsed = JSON.parse(viewParam) as Partial<ContentFilters> & { siteId?: number; channelId?: number; contentType?: CmsContentType; tab?: TabKey };
       if (parsed.siteId) setSiteId(parsed.siteId);
       setChannelId(parsed.channelId); setContentType(parsed.contentType);
       if (parsed.tab && ['all', 'pending', 'published', 'archived', 'recycle', 'calendar'].includes(parsed.tab)) setActiveTab(parsed.tab);
       applySearch({ ...DEFAULT_FILTERS, ...parsed, timeRange: parsed.timeRange ? [new Date(String(parsed.timeRange[0])), new Date(String(parsed.timeRange[1]))] : null });
     } catch { Toast.warning('无法读取分享视图'); }
-  }, [urlParams, applySearch, setActiveTab]);
+  }, [viewParam, applySearch, setActiveTab]);
   function saveView() {
     let name = '';
     Modal.confirm({ title: '保存当前筛选视图', content: <Input placeholder="视图名称" maxLength={50} onChange={(value) => { name = value; }} />, onOk: () => {

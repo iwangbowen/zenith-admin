@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { enumField, usePageSearch } from '@/lib/page-search';
 import { Button, Checkbox, Form, Input, InputNumber, Select, Space, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Scale } from 'lucide-react';
@@ -346,16 +346,18 @@ function OpenGrantsTab() {
 
 // ─── 页面 ─────────────────────────────────────────────────────────────────────
 
+const driveGovernanceSearch = {
+  tab: enumField(TABS, 'holds'),
+};
+
 export default function DriveAdminGovernancePage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const initial = searchParams.get('tab');
-  const [tab, setTab] = useState<TabKey>(initial && (TABS as readonly string[]).includes(initial) ? initial as TabKey : 'holds');
+  const pageSearch = usePageSearch(driveGovernanceSearch);
+  const tab = pageSearch.values.tab;
   const { hasPermission } = usePermission();
   const canSeeLogs = hasPermission('drive:admin:link:list');
 
   const change = (key: string) => {
-    setTab(key as TabKey);
-    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set('tab', key); return next; }, { replace: true });
+    pageSearch.set({ tab: key as TabKey }, { replace: true });
   };
 
   return (

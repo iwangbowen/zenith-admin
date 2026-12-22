@@ -1,7 +1,7 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useEffect, useMemo, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import {
   Banner,
   Button,
@@ -37,20 +37,20 @@ function prettyJson(value: string): string {
   }
 }
 
+const apiDebugSearch = {
+  appId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function ApiDebugConsolePage() {
-  const [searchParams] = useRawSearchParams();
-  // 注意 Number(null) === 0：无 appId 参数时必须落到 undefined，否则选择器显示「0」且自动选中首个应用的逻辑失效
-  const initialAppIdRaw = searchParams.get('appId');
-  const initialAppId = initialAppIdRaw === null ? Number.NaN : Number(initialAppIdRaw);
+  const pageSearch = usePageSearch(apiDebugSearch);
+  const initialAppId = pageSearch.values.appId;
   const appListQuery = useMyAppListAll();
   const endpointsQuery = useDebugEndpoints();
   const debugMutation = useDebugMyApp();
   const apps = useMemo(() => appListQuery.data ?? [], [appListQuery.data]);
   // 端点目录来自服务端（按实际注册的开放路由派生），新增开放端点后调试台自动可见
   const endpoints = useMemo(() => endpointsQuery.data ?? [], [endpointsQuery.data]);
-  const [appId, setAppId] = useState<number | undefined>(
-    Number.isInteger(initialAppId) && initialAppId > 0 ? initialAppId : undefined,
-  );
+  const [appId, setAppId] = useState<number | undefined>(initialAppId);
   const [endpointKey, setEndpointKey] = useState<string>(DEFAULT_ENDPOINT_KEY);
   const [pathParams, setPathParams] = useState('');
   const [queryText, setQueryText] = useState('{\n  "message": "hello"\n}');

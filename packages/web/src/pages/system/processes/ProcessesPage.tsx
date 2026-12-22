@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Button, Descriptions, Form, InputNumber, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
@@ -61,6 +61,11 @@ interface PriorityRecord {
 // ════════════════════════════════════════════════════════════════════════════
 // 主组件
 // ════════════════════════════════════════════════════════════════════════════
+const processesPageSearch = {
+  pid: optionalStringField(),
+  hostId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function ProcessesPage() {
   const { hasPermission } = usePermission();
   const sseAbortRef = useRef<AbortController | null>(null);
@@ -76,15 +81,16 @@ export default function ProcessesPage() {
   const [keyword, setKeyword] = useState('');
   const navigate = useNavigate();
   // 深链:?pid= 直接定位到指定进程(端口页「查看进程」跳入),消费后清空参数
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(processesPageSearch);
+  const pidParam = pageSearch.values.pid;
+  const setPageSearch = pageSearch.set;
   // 带 pid 的深链若未显式给 hostId，语义是本机进程；不能继承上次远端选择。
-  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(searchParams, 'pid'));
+  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(pageSearch.raw, 'pid'));
   useEffect(() => {
-    const pid = searchParams.get('pid');
-    if (!pid) return;
-    setKeyword(pid);
-    setSearchParams(hostId == null ? {} : { hostId: String(hostId) }, { replace: true });
-  }, [searchParams, setSearchParams, hostId]);
+    if (!pidParam) return;
+    setKeyword(pidParam);
+    setPageSearch({ pid: undefined, hostId: hostId ?? undefined }, { replace: true });
+  }, [pidParam, setPageSearch, hostId]);
   const [filterStatus, setFilterStatus] = useState<string | undefined>();
 
   // ─── 详情弹窗 ──────────────────────────────────────────────────────────
@@ -120,8 +126,8 @@ export default function ProcessesPage() {
     setProcesses([]);
     setDetailVisible(false);
     setDetailProcess(null);
-    setSearchParams(nextHostId == null ? {} : { hostId: String(nextHostId) }, { replace: true });
-  }, [setHostId, setSearchParams]);
+    setPageSearch({ pid: undefined, hostId: nextHostId ?? undefined }, { replace: true });
+  }, [setHostId, setPageSearch]);
 
   // ─── 虚拟表格高度（Semi UI 要求数字型 scroll.y）──────────────────────────
   const [tableHeight, setTableHeight] = useState(() => Math.max(200, window.innerHeight - 320));

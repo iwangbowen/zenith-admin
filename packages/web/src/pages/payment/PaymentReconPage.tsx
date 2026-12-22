@@ -1,6 +1,6 @@
 import { JsonBlock } from '@/components/JsonBlock';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import EntityRelationButton, { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { usePaymentReconAdjustment } from '@/hooks/queries/payment-recon';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -105,25 +105,28 @@ function encodeFile(file: File): Promise<string> {
   });
 }
 
+const paymentReconSearch = {
+  adjustmentId: optionalNumberField({ integer: true, positive: true }),
+  tab: optionalStringField(),
+};
+
 export default function PaymentReconPage() {
   const qc = useQueryClient();
   const { hasPermission } = usePermission();
   const [accountId, setAccountId] = useState<number>();
   const { tab, setTab, periodId, statementId, setStatementId, caseId, openPeriod, closePeriod, openCase, closeCase } = usePaymentReconNavigation();
   const [adjustment, setAdjustment] = useState<PaymentReconAdjustment>();
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const adjustmentKey = searchParams.get('adjustmentId');
-  const linkedAdjustmentId = adjustmentKey && /^[1-9]\d*$/.test(adjustmentKey) && Number.isSafeInteger(Number(adjustmentKey)) ? Number(adjustmentKey) : undefined;
+  const pageSearch = usePageSearch(paymentReconSearch);
+  const linkedAdjustmentId = pageSearch.values.adjustmentId;
+  const setPageSearch = pageSearch.set;
   const linkedAdjustment = usePaymentReconAdjustment(linkedAdjustmentId);
   const [definitionId, setDefinitionId] = useState<number>();
   const [selectedInstanceId, setSelectedInstanceId] = useState<number>();
   useEffect(() => {
     if (!linkedAdjustmentId || !linkedAdjustment.data) return;
     setAdjustment(linkedAdjustment.data); setDefinitionId(undefined); setSelectedInstanceId(undefined);
-    const next = new URLSearchParams(searchParams);
-    next.delete('adjustmentId'); next.set('tab', 'adjustments');
-    setSearchParams(next, { replace: true });
-  }, [linkedAdjustmentId, linkedAdjustment.data, searchParams, setSearchParams]);
+    setPageSearch({ adjustmentId: undefined, tab: 'adjustments' }, { replace: true });
+  }, [linkedAdjustmentId, linkedAdjustment.data, setPageSearch]);
   const [uploadFile, setUploadFile] = useState<File>();
   const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
   const accounts = usePaymentChannelAccounts();

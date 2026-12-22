@@ -1,6 +1,6 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { PAYMENT_CHANNEL_TAG_COLOR } from '@/utils/payment';
 import { Descriptions, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -29,10 +29,14 @@ function formatRaw(raw: string | null | undefined): string {
   try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; }
 }
 
+const paymentLogsSearch = {
+  notifyLogId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function PaymentLogsPage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const logParam = searchParams.get('notifyLogId');
-  const linkedLogId = logParam && /^[1-9]\d*$/.test(logParam) && Number.isSafeInteger(Number(logParam)) ? Number(logParam) : undefined;
+  const pageSearch = usePageSearch(paymentLogsSearch);
+  const linkedLogId = pageSearch.values.notifyLogId;
+  const setPageSearch = pageSearch.set;
   const [detailLogId, setDetailLogId] = useState<number>();
   const linkedLogQuery = usePaymentLogDetail(linkedLogId, linkedLogId !== undefined);
   const detailLogQuery = usePaymentLogDetail(detailLogId, detailLogId !== undefined);
@@ -42,9 +46,9 @@ export default function PaymentLogsPage() {
     if (linkedLogQuery.isError) Toast.error('回调日志不存在或无权查看');
     else if (linkedLogQuery.data) setDetailLogId(linkedLogId);
     else return;
-    const next = new URLSearchParams(searchParams); next.delete('notifyLogId'); setSearchParams(next, { replace: true });
-  }, [linkedLogId, linkedLogQuery.data, linkedLogQuery.isError, searchParams, setSearchParams]);
-  function closeDetail() { setDetailLogId(undefined); if (!searchParams.has('notifyLogId')) return; const next = new URLSearchParams(searchParams); next.delete('notifyLogId'); setSearchParams(next, { replace: true }); }
+    setPageSearch({ notifyLogId: undefined }, { replace: true });
+  }, [linkedLogId, linkedLogQuery.data, linkedLogQuery.isError, setPageSearch]);
+  function closeDetail() { setDetailLogId(undefined); if (linkedLogId === undefined) return; setPageSearch({ notifyLogId: undefined }, { replace: true }); }
   const { sort, sortColumn, changeSort } = useServerTableSort(paymentNotifyLogSortFields);
   const {
     bind,

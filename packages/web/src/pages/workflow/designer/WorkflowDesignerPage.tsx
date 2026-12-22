@@ -7,7 +7,8 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useNavigate } from '@tanstack/react-router';
-import { toHistoryState, useRawSearchParams } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { usePageLocation, usePageParams } from '@/lib/page-route-context';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
@@ -109,6 +110,10 @@ function WorkflowDesignerUndoRedoHotkeys({
   return null;
 }
 
+const workflowDesignerSearch = {
+  categoryId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function WorkflowDesignerPage({
   readOnly = false,
   embedded = false,
@@ -187,13 +192,8 @@ export default function WorkflowDesignerPage({
   const [metaDesc, setMetaDesc] = useState('');
   const [metaInitiatorScopeType, setMetaInitiatorScopeType] = useState<'all' | 'users' | 'departments' | 'roles'>('all');
   const [metaInitiatorScopeIds, setMetaInitiatorScopeIds] = useState<number[]>([]);
-  const [searchParams] = useRawSearchParams();
-  const initialCategoryId = (() => {
-    const v = searchParams.get('categoryId');
-    if (!v) return null;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  })();
+  const pageSearch = usePageSearch(workflowDesignerSearch);
+  const initialCategoryId = pageSearch.values.categoryId ?? null;
   const [metaCategoryId, setMetaCategoryId] = useState<number | null>(initialCategoryId);
   const definitionId = id && id !== 'new' ? Number(id) : null;
   const definitionQuery = useWorkflowDefinitionDetail(definitionId, !presetDefinition && !isNew);

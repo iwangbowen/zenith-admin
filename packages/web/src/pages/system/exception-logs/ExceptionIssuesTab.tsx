@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Banner, Button, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import type { AnalyticsEnvironment, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, ServerErrorType } from '@zenith/shared/analytics';
 import { ANALYTICS_ENVIRONMENT_OPTIONS, ERROR_LEVEL_OPTIONS, ERROR_STATUS_OPTIONS, SERVER_ERROR_TYPE_OPTIONS } from '@zenith/shared/analytics';
 import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';
@@ -44,10 +44,15 @@ interface IssueFilters {
 const DEFAULT_FILTERS: IssueFilters = { keyword: '', status: undefined, errorType: undefined, level: undefined, environment: undefined, range: null };
 const OVERVIEW_DAYS = 30;
 
+const exceptionIssuesSearch = {
+  issue: optionalNumberField({ integer: true, positive: true }),
+};
+
 export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('system:exception-log:manage');
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(exceptionIssuesSearch);
+  const detailGroupId = pageSearch.values.issue;
 
   const { selectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const search = useListSearch<IssueFilters>({
@@ -80,11 +85,9 @@ export function ExceptionIssuesTab({ active }: Readonly<{ active: boolean }>) {
   const batchDeleteMutation = useBatchDeleteExceptionGroups();
 
   // ?issue= 深链：通知 / 前端错误页跳转直达分组详情
-  const issueParam = searchParams.get('issue');
-  const detailGroupId = issueParam && /^\d+$/.test(issueParam) ? Number(issueParam) : undefined;
   useListDeepLink(['keyword'], ({ keyword }) => applySearch({ ...DEFAULT_FILTERS, keyword }));
-  const openDetail = (id: number) => setSearchParams((prev) => { prev.set('issue', String(id)); return prev; }, { replace: true });
-  const closeDetail = () => setSearchParams((prev) => { prev.delete('issue'); return prev; }, { replace: true });
+  const openDetail = (id: number) => pageSearch.set({ issue: id }, { replace: true });
+  const closeDetail = () => pageSearch.set({ issue: undefined }, { replace: true });
   const [eventDetail, setEventDetail] = useState<ErrorEvent | null>(null);
 
   const updateStatus = async (id: number, status: ErrorStatus) => {

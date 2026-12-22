@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Col, Empty, Form, Row, Select, SideSheet, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { REPORT_RESOURCE_TYPES } from '@zenith/shared/report';
@@ -33,17 +33,16 @@ import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis, renderEnabledStatusTag } from '@/utils/table-columns';
 import { EditFormModal } from '@/components/EditFormModal';
 
+const governanceResourceSearch = {
+  resourceType: optionalEnumField(REPORT_RESOURCE_TYPES),
+  resourceId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function GovernanceResourceTab() {
   const { hasPermission } = usePermission();
-  const [searchParams] = useRawSearchParams();
-  const initialType = searchParams.get('resourceType');
-  const initialResourceId = Number(searchParams.get('resourceId'));
-  const [resourceType, setResourceType] = useState<ReportResourceType>(
-    REPORT_RESOURCE_TYPES.includes(initialType as ReportResourceType) ? initialType as ReportResourceType : 'dataset',
-  );
-  const [resourceId, setResourceId] = useState<number | undefined>(
-    Number.isInteger(initialResourceId) && initialResourceId > 0 ? initialResourceId : undefined,
-  );
+  const pageSearch = usePageSearch(governanceResourceSearch);
+  const [resourceType, setResourceType] = useState<ReportResourceType>(pageSearch.values.resourceType ?? 'dataset');
+  const [resourceId, setResourceId] = useState<number | undefined>(pageSearch.values.resourceId);
   const [aclVisible, setAclVisible] = useState(false);
   const [subjectType, setSubjectType] = useState<ReportAclSubjectType>('user');
 

@@ -3,7 +3,7 @@ import { useDebouncer } from '@tanstack/react-pacer';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { usePageLocation } from '@/lib/page-route-context';
 import { useRouterLeaveGuard } from '@/lib/router-leave-guard';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Checkbox, Input, Modal, Select, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Eye, EyeOff, HardDrive, Save, Send } from 'lucide-react';
 import type { WikiDoc } from '@zenith/shared/wiki';
@@ -37,20 +37,24 @@ interface EditorDraft {
  * 全屏 Markdown 编辑器（搭建器型工作区，保存后不关闭）：
  * 不适用 useEditModal —— 非弹窗表单、双栏实时预览、保存后需原地继续编辑。
  */
+const wikiDocEditSearch = {
+  id: optionalStringField(),
+  spaceId: optionalStringField(),
+  parentId: optionalStringField(),
+};
+
 export default function WikiDocEditPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const location = usePageLocation();
-  const [searchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(wikiDocEditSearch);
   const { hasPermission } = usePermission();
   const { user } = useAuth();
-  const idRaw = searchParams.get('id');
-  const spaceIdRaw = searchParams.get('spaceId');
-  const parentIdRaw = searchParams.get('parentId');
+  const { id: idRaw, spaceId: spaceIdRaw, parentId: parentIdRaw } = pageSearch.values;
   const id = idRaw ? Number(idRaw) : undefined;
   const spaceIdParam = spaceIdRaw ? Number(spaceIdRaw) : undefined;
   const parentIdParam = parentIdRaw ? Number(parentIdRaw) : undefined;
-  const invalidParam = [idRaw, spaceIdRaw, parentIdRaw].some((raw) => raw !== null && (!Number.isInteger(Number(raw)) || Number(raw) <= 0));
+  const invalidParam = [idRaw, spaceIdRaw, parentIdRaw].some((raw) => raw !== undefined && (!Number.isInteger(Number(raw)) || Number(raw) <= 0));
 
   const detailQuery = useWikiDocDetail(invalidParam ? undefined : id);
   const createMutation = useCreateWikiDoc();

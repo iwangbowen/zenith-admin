@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Collapse, Form, Modal, Space, Steps, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ArrowLeft, Eye, EyeOff, Sparkles } from 'lucide-react';
@@ -95,12 +95,17 @@ function errorFieldsOf(err: unknown): string[] {
  * 分步表单 + 题目设计 + 前台预览三块内容同屏，弹窗承载不下，因此独立成页：
  * 由「互动问卷」列表页以 `?id=`（编辑）或 `?siteId=`（新增）跳入。
  */
+const interactionEditSearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+  siteId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function InteractionEditPage() {
   const navigate = useNavigate();
-  const [searchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(interactionEditSearch);
   const { hasPermission } = usePermission();
-  const editingId = Number(searchParams.get('id')) || undefined;
-  const routeSiteId = Number(searchParams.get('siteId')) || undefined;
+  const editingId = pageSearch.values.id;
+  const routeSiteId = pageSearch.values.siteId;
 
   // useEditModal 例外：整页编辑器（路由页，保存后跳转列表）；详情到达后经 formKey 重挂载
   const formApi = useRef<FormApi<InteractionFormValues> | null>(null);

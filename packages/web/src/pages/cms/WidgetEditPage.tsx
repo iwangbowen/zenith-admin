@@ -2,7 +2,7 @@ import CmsWorkbenchPreview from './CmsWorkbenchPreview';
 import CmsConfigurationNotice from './CmsConfigurationNotice';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import {
   Button,
   Card,
@@ -56,12 +56,17 @@ function itemLabel(item: CmsWidgetItem, lookup?: { channelNames?: Map<number, st
   return '未命名条目';
 }
 
+const widgetEditSearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+  siteId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function WidgetEditPage() {
   const navigate = useNavigate();
-  const [searchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(widgetEditSearch);
   const { hasPermission } = usePermission();
-  const routeId = Number(searchParams.get('id')) || undefined;
-  const initialSiteId = Number(searchParams.get('siteId')) || undefined;
+  const routeId = pageSearch.values.id;
+  const initialSiteId = pageSearch.values.siteId;
   const [activeId, setActiveId] = useState<number | undefined>(routeId);
   const [siteId, setSiteId] = useState<number | undefined>(initialSiteId);
   const [items, setItems] = useState<CmsWidgetItem[]>([]);

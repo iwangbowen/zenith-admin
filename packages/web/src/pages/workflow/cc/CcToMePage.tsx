@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Input, Select, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { WorkflowInstance } from '@zenith/shared/workflow';
@@ -27,6 +27,10 @@ import { useFilterQuery } from '@/hooks/useFilterQuery';
 interface SearchParams {
   keyword: string;
 }
+
+const ccToMeSearch = {
+  instanceId: optionalNumberField({ integer: true, positive: true }),
+};
 
 export default function CcToMePage() {
   const { page, pageSize, setPage, buildPagination, bindKeyword, submittedParams, handleSearch, handleReset, applySearch } =
@@ -59,13 +63,13 @@ export default function CcToMePage() {
   };
 
   // 通知深链：/workflow/cc?instanceId= 自动弹出抄送详情（消费后清掉参数）
-  const [urlParams, setUrlParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(ccToMeSearch);
   useEffect(() => {
-    const instanceId = Number(urlParams.get('instanceId'));
-    if (instanceId > 0) {
+    const instanceId = pageSearch.values.instanceId;
+    if (instanceId) {
       setSelectedId(instanceId);
       setDetailVisible(true);
-      setUrlParams({}, { replace: true });
+      pageSearch.clear({ replace: true });
     }
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);

@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -120,6 +120,11 @@ function DbAdminHotkeys({ onQuickOpen }: Readonly<{ onQuickOpen: () => void }>) 
 const fullName = (t: TableItem) => (t.schema === 'public' ? t.name : `${t.schema}.${t.name}`);
 const copyToClipboard = (text: string, msg: string) => copyTextWithToast(text, { success: msg, error: '复制失败' });
 
+const dbAdminSearch = {
+  tab: optionalStringField(),
+  table: optionalStringField(),
+};
+
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -135,12 +140,12 @@ export default function DbAdminPage() {
   const monacoTheme = isDark ? 'vs-dark' : 'light';
 
   // Tab 与选中表同步到 URL（?tab=&table=schema.name），刷新恢复、可直接分享
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(dbAdminSearch);
   const [activeTab, setActiveTab] = useState<string>(() => {
-    const tab = searchParams.get('tab');
+    const tab = pageSearch.values.tab;
     return tab && VALID_TABS.has(tab) ? tab : 'overview';
   });
-  const initialTableParamRef = useRef<string | null>(searchParams.get('table'));
+  const initialTableParamRef = useRef<string | null>(pageSearch.values.table ?? null);
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set(['overview']));
   const sqlConsoleRef = useRef<SqlConsoleHandle | null>(null);
   const pendingConsoleSqlRef = useRef<string | null>(null);
@@ -511,8 +516,8 @@ export default function DbAdminPage() {
       if (activeTab !== 'overview') next.set('tab', activeTab);
       if (selected) next.set('table', `${selected.schema}.${selected.name}`);
     }
-    if (next.toString() !== current.toString()) setSearchParams(next, { replace: true });
-  }, [activeTab, selected, setSearchParams, syncPageStateToUrl]);
+    if (next.toString() !== current.toString()) pageSearch.setRaw(next, { replace: true });
+  }, [activeTab, selected, pageSearch, syncPageStateToUrl]);
 
   // 历史分页
   const {

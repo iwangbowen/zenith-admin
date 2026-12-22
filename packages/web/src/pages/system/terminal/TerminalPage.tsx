@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Button, Typography, Space, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { Plus, TerminalSquare, ChevronDown, ChevronLeft, ChevronRight, X, Settings, Server } from 'lucide-react';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
@@ -146,6 +146,12 @@ function DemoNotice() {
   );
 }
 
+const terminalPageSearch = {
+  open: optionalStringField(),
+  cwd: optionalStringField(),
+  title: optionalStringField(),
+};
+
 export default function TerminalPage() {
   const { terminal, setTerminalPref, canEditTerminalPreferences } = useTerminalPreferences();
   const { preferences, canEditPreference } = usePreferences();
@@ -235,26 +241,28 @@ export default function TerminalPage() {
   // 深链:其他运维页跳转打开指定终端。
   // ?open=docker-exec:<id>:sh / ssh:<profileId> 立即打开;
   // 普通 shell 或仅 ?cwd= 需等 shells 白名单就绪。消费后清空参数避免刷新重复开。
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(terminalPageSearch);
+  const openParam = pageSearch.values.open;
+  const cwdParam = pageSearch.values.cwd;
+  const titleParam = pageSearch.values.title;
+  const clearSearch = pageSearch.clear;
   const deepLinkDoneRef = useRef(false);
   useEffect(() => {
     if (IS_DEMO || deepLinkDoneRef.current) return;
-    const open = searchParams.get('open');
-    const cwd = searchParams.get('cwd') ?? undefined;
-    if (!open && !cwd) return;
-    if (open && (open.startsWith('docker-exec:') || open.startsWith('ssh:') || open.startsWith('host:'))) {
-      const title = searchParams.get('title') ?? open;
-      const leaf = createLeaf({ kind: 'terminal', shell: open, cwd, title });
+    if (!openParam && !cwdParam) return;
+    if (openParam && (openParam.startsWith('docker-exec:') || openParam.startsWith('ssh:') || openParam.startsWith('host:'))) {
+      const title = titleParam ?? openParam;
+      const leaf = createLeaf({ kind: 'terminal', shell: openParam, cwd: cwdParam, title });
       const tabId = nextTabId();
       setSessions((prev) => [...prev, { id: tabId, root: leaf, activePaneId: leaf.id }]);
       setActiveId(tabId);
     } else {
       if (shells.length === 0) return;
-      addTerminal(open ?? undefined, cwd);
+      addTerminal(openParam ?? undefined, cwdParam);
     }
     deepLinkDoneRef.current = true;
-    setSearchParams({}, { replace: true });
-  }, [searchParams, setSearchParams, shells.length, addTerminal]);
+    clearSearch({ replace: true });
+  }, [openParam, cwdParam, titleParam, clearSearch, shells.length, addTerminal]);
 
   // 持久化 Tab/分屏布局，刷新后可恢复（终端面板由 stableSessionId 重连存活的 PTY）
   useEffect(() => {

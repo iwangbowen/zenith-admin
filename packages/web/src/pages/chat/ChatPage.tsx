@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Empty, Toast, ImagePreview } from '@douyinfe/semi-ui';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
@@ -78,6 +78,11 @@ export interface ChatPageProps {
   onConvChange?: (convId: number | null) => void;
 }
 
+const chatPageSearch = {
+  conv: optionalNumberField({ integer: true, positive: true }),
+  invite: optionalStringField(),
+};
+
 export default function ChatPage({
   variant = 'page',
   onClose,
@@ -86,7 +91,7 @@ export default function ChatPage({
   onConvChange,
 }: Readonly<ChatPageProps> = {}) {
   const isQuick = variant === 'quick';
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(chatPageSearch);
   const navigate = useNavigate();
   const [cardSheet, setCardSheet] = useState<{ instanceId: number; taskId: number | null; action: 'approve' | 'reject' | null; messageId?: number } | null>(null);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -282,29 +287,26 @@ export default function ChatPage({
   }, [activeConvId, input]);
 
   // 读取 URL ?conv= 参数，在会话列表加载后自动激活对应会话
+  const convParam = pageSearch.values.conv;
+  const inviteParam = pageSearch.values.invite;
+  const setPageSearch = pageSearch.set;
   useEffect(() => {
-    if (isQuick) return;
-    const convParam = searchParams.get('conv');
-    if (!convParam) return;
-    const convId = Number(convParam);
-    if (!Number.isFinite(convId) || convId <= 0) return;
+    if (isQuick || !convParam) return;
     if (conversations.length === 0) return; // 等列表加载完再处理
-    const conv = conversations.find((c) => c.id === convId);
+    const conv = conversations.find((c) => c.id === convParam);
     if (!conv) return;
-    setSearchParams((prev) => { prev.delete('conv'); return prev; }, { replace: true });
+    setPageSearch({ conv: undefined }, { replace: true });
     void handleSelectConv(conv);
   // oxlint-disable-next-line react/exhaustive-deps
-  }, [conversations, isQuick]);
+  }, [conversations, isQuick, convParam]);
 
   // 读取 URL ?invite= 邀请令牌，弹出入群确认
   useEffect(() => {
-    if (isQuick) return;
-    const invite = searchParams.get('invite');
-    if (!invite) return;
-    setInviteToken(invite);
-    setSearchParams((prev) => { prev.delete('invite'); return prev; }, { replace: true });
+    if (isQuick || !inviteParam) return;
+    setInviteToken(inviteParam);
+    setPageSearch({ invite: undefined }, { replace: true });
   // oxlint-disable-next-line react/exhaustive-deps
-  }, [isQuick]);
+  }, [isQuick, inviteParam]);
 
   const { cleanupPreviewBlobs, openImagePreview } = useImagePreview({
     previewSessionRef, previewBlobUrlsRef, setPreviewSrcList, setPreviewCurrentIndex, setPreviewVisible,

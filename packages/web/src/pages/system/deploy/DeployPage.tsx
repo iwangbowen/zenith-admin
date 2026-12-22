@@ -21,7 +21,7 @@ import { useOpsHosts } from '@/hooks/queries/ops-hosts';
 import { useCreateDeployRun, useDeleteDeployTarget, useDeployReleaseList, useDeployRunDetail, useDeployRunList, useDeployRunLogs, useDeployTargetList, useSaveDeployTarget, useSyncDeployTarget, deployKeys } from '@/hooks/queries/deploy';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import './DeployPage.css';
 
 const { Text } = Typography;
@@ -121,9 +121,13 @@ function ReleasesTab({ onRollback }: { active: boolean; onRollback: (r: DeployRe
   return <><ListSearchToolbar page={page} filters={['appId', 'targetId', 'hostId', 'keyword', 'includeRemoved']} actions={<RefreshButton onClick={() => void page.listQuery.refetch()} loading={page.listQuery.isFetching} />} /><ConfigurableTable columns={columns} {...page.tableProps} /></>;
 }
 
+const deployPageSearch = {
+  status: optionalStringField(),
+};
+
 export default function DeployPage() {
-  const [searchParams] = useRawSearchParams();
-  const defaultTab = enumValueOf(DEPLOY_RUN_STATUSES, searchParams.get('status')) ? 'records' : 'targets';
+  const pageSearch = usePageSearch(deployPageSearch);
+  const defaultTab = enumValueOf(DEPLOY_RUN_STATUSES, pageSearch.values.status) ? 'records' : 'targets';
   const [activeTab, setActiveTab] = useUrlTabState(['targets', 'records', 'releases'] as const, defaultTab); const [runId, setRunId] = useState<number | null>(null); const [target, setTarget] = useState<DeployTarget | null>(null); const [release, setRelease] = useState<AppRelease | null>(null); const create = useCreateDeployRun(); const qc = useQueryClient();
   const handleRollback = (r: DeployRelease) => { if (r.isCurrent) return; Modal.confirm({ title: `确认回滚到 v${r.version}？`, content: `目标：${r.targetName ?? r.targetId} / 主机：${r.hostName ?? r.hostId}`, onOk: async () => { await create.mutateAsync({ body: { kind: 'rollback', targetId: r.targetId, releaseName: r.releaseName } }); Toast.success('回滚任务已提交'); void qc.invalidateQueries({ queryKey: deployKeys.runs }); } }); };
   return <div className="page-container page-tabs-page zx-flat-panels"><Tabs collapsible="auto" activeKey={activeTab} onChange={(k) => setActiveTab(k as typeof activeTab)} type="line" lazyRender keepDOM={false}><TabPane tab="部署目标" itemKey="targets"><TargetTab active={activeTab === 'targets'} onDeploy={setTarget} /></TabPane><TabPane tab="部署记录" itemKey="records"><RunsTab active={activeTab === 'records'} onOpen={setRunId} /></TabPane><TabPane tab="发布备份" itemKey="releases"><ReleasesTab active={activeTab === 'releases'} onRollback={handleRollback} /></TabPane></Tabs><DeployModal target={target} release={release} onClose={() => { setTarget(null); setRelease(null); }} /><RunDetail runId={runId} onClose={() => setRunId(null)} /></div>;

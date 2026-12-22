@@ -17,7 +17,7 @@ import {
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ExternalLink, Megaphone, Plus, Undo2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { toHistoryState } from '@/lib/router-url-state';
 import { WORKFLOW_INSTANCE_PRIORITIES, WORKFLOW_INSTANCE_STATUSES, WORKFLOW_INSTANCE_STATUS_OPTIONS, workflowInstanceContract, type WorkflowDefinition, type WorkflowInstance, type WorkflowUrgeResult } from '@zenith/shared/workflow';
 import { buildWorkflowSummaryItems } from '@zenith/shared/workflow';
@@ -260,6 +260,11 @@ function InstanceDetailDrawer({
   );
 }
 
+const myApplicationsSearch = {
+  instanceId: optionalNumberField({ integer: true, positive: true }),
+  status: optionalEnumField(WORKFLOW_INSTANCE_STATUSES),
+};
+
 export default function MyApplicationsPage() {
   const launchFormRef = useRef<WorkflowLaunchFormHandle>(null);
   const [detailVisible, setDetailVisible] = useState(false);
@@ -316,13 +321,13 @@ export default function MyApplicationsPage() {
   };
 
   // 深链：/workflow/applications?instanceId= 自动弹出实例详情；?status= 带筛选进入（发起工作台概览卡片）——消费后清掉参数
-  const [urlParams, setUrlParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(myApplicationsSearch);
   useEffect(() => {
-    const instanceId = Number(urlParams.get('instanceId'));
-    const status = enumValueOf(WORKFLOW_INSTANCE_STATUSES, urlParams.get('status'));
-    if (instanceId > 0) openDetail(instanceId);
+    const instanceId = pageSearch.values.instanceId;
+    const status = pageSearch.values.status;
+    if (instanceId) openDetail(instanceId);
     if (status) applySearch({ ...submittedParams, status });
-    if (instanceId > 0 || status) setUrlParams({}, { replace: true });
+    if (instanceId || status) pageSearch.clear({ replace: true });
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 

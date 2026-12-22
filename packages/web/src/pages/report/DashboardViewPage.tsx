@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { toHistoryState, useRawSearchParams } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-url-state';
+import { enumField, usePageSearch } from '@/lib/page-search';
 import { Avatar, Banner, Button, Empty, Pagination, SideSheet, Space, Spin, TextArea, Toast, Typography, Tag } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, RotateCcw, PencilRuler, Maximize, Image, MessageSquare, Send, Trash2, CheckCircle2, CornerDownRight } from 'lucide-react';
@@ -43,12 +44,17 @@ function defaultFilterValues(filters: readonly ReportFilter[]): Record<string, u
 }
 
 const dashboardViewRoute = getRouteApi('/protected/admin-shell/report/dashboards/$id/view');
+const dashboardViewSearch = {
+  mode: enumField(['auto', 'draft', 'published'] as const, 'auto'),
+};
 
 export default function DashboardViewPage() {
   const { id } = dashboardViewRoute.useParams();
   const dashboardId = Number(id);
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(dashboardViewSearch);
+  const searchParams = pageSearch.raw;
+  const setSearchParams = pageSearch.setRaw;
   const { hasPermission } = usePermission();
   const isMobile = useIsMobile();
 
@@ -65,7 +71,7 @@ export default function DashboardViewPage() {
   const [commentWidgetId, setCommentWidgetId] = useState<string | undefined>(undefined);
   const [replyTo, setReplyTo] = useState<{ id: number; widgetId?: string | null } | null>(null);
   const [commentPage, setCommentPage] = useState(1);
-  const viewMode = (searchParams.get('mode') as 'auto' | 'draft' | 'published' | null) ?? 'auto';
+  const viewMode = pageSearch.values.mode;
 
   const dashboardQuery = useReportDashboardDetail(dashboardId, !!dashboardId, viewMode);
   const dashboard = dashboardQuery.data ?? null;

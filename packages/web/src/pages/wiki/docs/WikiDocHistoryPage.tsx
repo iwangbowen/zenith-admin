@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Empty, List, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -63,13 +63,17 @@ const DIFF_LINE_STYLE: Record<DiffLine['type'], React.CSSProperties> = {
   del: { backgroundColor: 'rgba(249, 57, 32, 0.12)', textDecoration: 'line-through', opacity: 0.85 },
 };
 
+const wikiDocHistorySearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function WikiDocHistoryPage() {
   const navigate = useNavigate();
   const router = useRouter();
-  const [searchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(wikiDocHistorySearch);
   const { hasPermission } = usePermission();
   const { user } = useAuth();
-  const docId = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
+  const docId = pageSearch.values.id;
 
   const [selectedVersion, setSelectedVersion] = useState<number>();
   const [baseVersion, setBaseVersion] = useState<number>();

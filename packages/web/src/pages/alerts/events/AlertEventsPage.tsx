@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, stringField, usePageSearch } from '@/lib/page-search';
 import { Button, Descriptions, Form, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -384,22 +384,33 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
  * 路由页：URL 是联查的唯一来源（规则页「查看事件」/ 概览统计卡跳转），刷新后依然生效。
  * 与旧行为一致：ruleId 及筛选初值取自 URL，关闭规则标签时清空 URL 参数。
  */
+const alertEventsSearch = {
+  ruleId: optionalNumberField({ integer: true, positive: true }),
+  startTime: optionalStringField(),
+  endTime: optionalStringField(),
+  keyword: stringField(''),
+  level: stringField(''),
+  status: stringField(''),
+  notifyStatus: stringField(''),
+  handleStatus: stringField(''),
+};
+
 export default function AlertEventsPage() {
   // 从告警规则页「查看事件」或概览页统计卡跳转而来时按 URL 过滤
-  const [urlParams, setUrlParams] = useRawSearchParams();
-  const ruleId = Number(urlParams.get('ruleId')) || undefined;
-  const startTime = parseDateTimeParam(urlParams.get('startTime'));
-  const endTime = parseDateTimeParam(urlParams.get('endTime'));
+  const search = usePageSearch(alertEventsSearch);
+  const { ruleId, startTime: startTimeRaw, endTime: endTimeRaw, ...filters } = search.values;
+  const startTime = parseDateTimeParam(startTimeRaw);
+  const endTime = parseDateTimeParam(endTimeRaw);
   return (
     <AlertEventsPanel
       ruleId={ruleId}
-      onClearRuleId={ruleId ? () => setUrlParams({}, { replace: true }) : undefined}
+      onClearRuleId={ruleId ? () => search.clear({ replace: true }) : undefined}
       initialFilters={{
-        keyword: urlParams.get('keyword') ?? '',
-        level: urlParams.get('level') ?? '',
-        status: urlParams.get('status') ?? '',
-        notifyStatus: urlParams.get('notifyStatus') ?? '',
-        handleStatus: urlParams.get('handleStatus') ?? '',
+        keyword: filters.keyword,
+        level: filters.level,
+        status: filters.status,
+        notifyStatus: filters.notifyStatus,
+        handleStatus: filters.handleStatus,
         timeRange: startTime && endTime ? [startTime, endTime] : null,
       }}
     />

@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { ListSearchToolbar } from '@/components/list-page';
 import { ArrayField, Banner, Button, Descriptions, Form, Modal, SideSheet, Spin, TabPane, Tabs, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -208,8 +208,13 @@ function JournalLinesField({ accountOptions }: Readonly<{ accountOptions: Array<
   );
 }
 
+const paymentLedgerSearch = {
+  journalId: optionalNumberField({ integer: true, positive: true }),
+  tab: optionalStringField(),
+};
+
 export default function PaymentLedgerPage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(paymentLedgerSearch);
   const { hasPermission } = usePermission();
   const canView = hasPermission('payment:ledger:list');
   const canCreateAccount = hasPermission('payment:ledger:account:create');
@@ -442,19 +447,14 @@ export default function PaymentLedgerPage() {
 
   function openJournalDetail(record: PaymentJournal) {
     setJournalDetailTarget(record);
-    const next = new URLSearchParams(searchParams);
-    next.set('journalId', String(record.id));
-    next.set('tab', 'journals');
-    setSearchParams(next, { replace: true });
+    pageSearch.set({ journalId: record.id, tab: 'journals' }, { replace: true });
   }
 
   function closeJournalDetail() {
     setJournalDetailTarget(null);
     setLinkedJournalId(undefined);
-    if (!searchParams.has('journalId')) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('journalId');
-    setSearchParams(next, { replace: true });
+    if (pageSearch.values.journalId === undefined) return;
+    pageSearch.set({ journalId: undefined }, { replace: true });
   }
   const detailDebit = detailJournal ? amountTotal(detailJournal.lines, 'debitAmount') : 0n;
   const detailCredit = detailJournal ? amountTotal(detailJournal.lines, 'creditAmount') : 0n;

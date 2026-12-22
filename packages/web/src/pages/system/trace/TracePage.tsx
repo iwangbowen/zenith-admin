@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import {
   Banner, Button, Card, Collapse, Empty, Input, Select, SideSheet, Tabs, TabPane, Tag, Timeline, Typography,
 } from '@douyinfe/semi-ui';
@@ -340,10 +340,14 @@ function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => vo
   );
 }
 
+const tracePageSearch = {
+  correlationId: optionalStringField(),
+};
+
 export default function TracePage() {
   const { hasPermission } = usePermission();
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const correlationId = searchParams.get('correlationId');
+  const pageSearch = usePageSearch(tracePageSearch);
+  const correlationId = pageSearch.values.correlationId;
   const [activeTab, setActiveTab] = useUrlTabState(['query', 'failures'] as const, 'query');
   const [draft, setDraft] = useState(correlationId ?? '');
   const [detailNode, setDetailNode] = useState<TraceTimelineNode | null>(null);
@@ -355,10 +359,9 @@ export default function TracePage() {
    * 与 `useUrlTabState` 的「各写各的参数」一致；参数无变化时不写 URL，不污染历史记录。
    */
   function applyCorrelationId(next: string | null) {
-    const params = new URLSearchParams(searchParams);
-    if (next) params.set('correlationId', next);
-    else params.delete('correlationId');
-    if (params.toString() !== searchParams.toString()) setSearchParams(params);
+    const normalized = next || undefined;
+    if (normalized === correlationId) return;
+    pageSearch.set({ correlationId: normalized });
   }
 
   function handleSearch() {

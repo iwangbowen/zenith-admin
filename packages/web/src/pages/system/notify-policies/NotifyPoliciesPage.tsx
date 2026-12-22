@@ -8,7 +8,7 @@ import { entityRelationColumn } from '@/components/entity-relations/entity-relat
  * Tab 2 投递日志：每次派发的「收件人 × 渠道」决策与归因，回答「为什么他没收到」。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Button, Descriptions, Modal, SideSheet, Spin, Switch, Tabs, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Lock, RotateCcw, Unlock } from 'lucide-react';
@@ -363,9 +363,14 @@ function DispatchContent({ dispatch }: { dispatch: NotificationDispatch }) {
   );
 }
 
+const notifyPoliciesSearch = {
+  outboxId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function NotifyPoliciesPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['events', 'dispatches'] as const, 'events');
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(notifyPoliciesSearch);
+  const outboxIdParam = pageSearch.values.outboxId;
   const [detailId, setDetailId] = useState<number>();
   const detailQuery = useNotificationOutboxDetail(detailId, detailId !== undefined);
   useListDeepLink(['outboxId'], (params) => {
@@ -381,7 +386,7 @@ export default function NotifyPoliciesPage() {
   useEffect(() => {
     if (detailId !== undefined && detailQuery.isError) Toast.error('通知事件不存在或无权查看');
   }, [detailId, detailQuery.isError]);
-  function closeDetail() { setDetailId(undefined); if (!searchParams.has('outboxId')) return; const next = new URLSearchParams(searchParams); next.delete('outboxId'); setSearchParams(next, { replace: true }); }
+  function closeDetail() { setDetailId(undefined); if (outboxIdParam === undefined) return; pageSearch.set({ outboxId: undefined }, { replace: true }); }
 
   return (
     <div className="page-container page-tabs-page">

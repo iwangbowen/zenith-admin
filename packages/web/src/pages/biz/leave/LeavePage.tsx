@@ -1,7 +1,7 @@
 /** 业务表单直接承载流程预览、当前审批与往次记录。 */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { toHistoryState } from '@/lib/router-url-state';
 import EntityRelationButton from '@/components/entity-relations/EntityRelationButton';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
@@ -58,11 +58,15 @@ function LeaveFormReady({ onReady }: Readonly<{ onReady: () => void }>) {
   return null;
 }
 
+const leavePageSearch = {
+  leaveId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function LeavePage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const leaveKey = searchParams.get('leaveId');
-  const deepLinkedId = leaveKey && /^[1-9]\d*$/.test(leaveKey) && Number.isSafeInteger(Number(leaveKey)) ? Number(leaveKey) : undefined;
+  const pageSearch = usePageSearch(leavePageSearch);
+  const deepLinkedId = pageSearch.values.leaveId;
+  const setPageSearch = pageSearch.set;
   const deepLinked = useBizLeaveRecord(deepLinkedId);
   const { hasPermission } = usePermission();
   const { options: leaveTypeOptions, getLabel: getLeaveTypeLabel } = useDictItems('leave_type');
@@ -89,10 +93,8 @@ export default function LeavePage() {
     if (!deepLinkedId || !deepLinked.data) return;
     setMode('view'); setSelectedInstanceId(undefined); setFormValues(null);
     openLinkedRecord(deepLinked.data);
-    const next = new URLSearchParams(searchParams);
-    next.delete('leaveId');
-    setSearchParams(next, { replace: true });
-  }, [deepLinkedId, deepLinked.data, openLinkedRecord, searchParams, setSearchParams]);
+    setPageSearch({ leaveId: undefined }, { replace: true });
+  }, [deepLinkedId, deepLinked.data, openLinkedRecord, setPageSearch]);
   const canEdit = mode === 'edit' && (!editing || editing.status === 'draft') && selectedInstanceId === undefined;
   const showPreview = (!editing || editing.status === 'draft') && selectedInstanceId === undefined;
   const previewBody = useMemo(() => {

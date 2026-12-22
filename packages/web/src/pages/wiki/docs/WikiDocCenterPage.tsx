@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Banner, Breadcrumb, Button, Divider, Dropdown, Empty, List, Pagination, Popover, Select, Space, Spin, Tabs, Tag, Toast, Tooltip, Tree, Typography } from '@douyinfe/semi-ui';
 import type { OnDragProps } from '@douyinfe/semi-ui/lib/es/tree';
 import {
@@ -43,6 +43,11 @@ const { Text, Title } = Typography;
 const READING_COLUMN_STYLE = { maxWidth: 860, margin: '0 auto' } as const;
 const READING_COL_CLASS = 'wiki-reading-col';
 
+const wikiDocCenterSearch = {
+  spaceId: optionalNumberField({ integer: true, positive: true }),
+  docId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function WikiDocCenterPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
@@ -50,9 +55,9 @@ export default function WikiDocCenterPage() {
   const { user } = useAuth();
 
   // 空间与文档选中态同步到 URL（?spaceId=&docId=），支持刷新恢复、分享链接与跨页跳转
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const [spaceId, setSpaceId] = useState<number | undefined>(() => Number(searchParams.get('spaceId')) || undefined);
-  const [selectedDocId, setSelectedDocId] = useState<number | undefined>(() => Number(searchParams.get('docId')) || undefined);
+  const pageSearch = usePageSearch(wikiDocCenterSearch);
+  const [spaceId, setSpaceId] = useState<number | undefined>(pageSearch.values.spaceId);
+  const [selectedDocId, setSelectedDocId] = useState<number | undefined>(pageSearch.values.docId);
   const [showDetailOnNarrow, setShowDetailOnNarrow] = useState(false);
   const isNarrowLayoutRef = useRef(false);
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
@@ -207,9 +212,9 @@ export default function WikiDocCenterPage() {
     if (effectiveSpaceId !== undefined) next.set('spaceId', String(effectiveSpaceId));
     if (selectedDocId !== undefined) next.set('docId', String(selectedDocId));
     const str = next.toString();
-    if (str !== searchParams.toString()) {
+    if (str !== pageSearch.raw.toString()) {
       lastWrittenParamsRef.current = str;
-      setSearchParams(next, { replace: true });
+      pageSearch.setRaw(next, { replace: true });
     }
     // oxlint-disable-next-line react/exhaustive-deps -- 仅在选中态变化时写回 URL
   }, [effectiveSpaceId, selectedDocId, syncPageStateToUrl]);
@@ -217,27 +222,27 @@ export default function WikiDocCenterPage() {
   // 偏好关闭时消费即焚：外部带参深链（评论管理/统计跳转）应用后从地址栏移除
   useEffect(() => {
     if (syncPageStateToUrl) return;
-    if (!searchParams.has('spaceId') && !searchParams.has('docId')) return;
-    const next = new URLSearchParams(searchParams);
+    if (pageSearch.values.spaceId === undefined && pageSearch.values.docId === undefined) return;
+    const next = new URLSearchParams(pageSearch.raw);
     next.delete('spaceId');
     next.delete('docId');
     lastWrittenParamsRef.current = next.toString();
-    setSearchParams(next, { replace: true });
-  }, [syncPageStateToUrl, searchParams, setSearchParams]);
+    pageSearch.setRaw(next, { replace: true });
+  }, [syncPageStateToUrl, pageSearch.values.spaceId, pageSearch.values.docId, pageSearch.raw, pageSearch.setRaw]);
 
   // URL → 状态：页面已挂载时从其他页面（评论管理/知识空间/统计）跳转进来
   useEffect(() => {
-    const str = searchParams.toString();
+    const str = pageSearch.raw.toString();
     if (str === lastWrittenParamsRef.current) return;
-    const paramDocId = Number(searchParams.get('docId')) || undefined;
-    const paramSpaceId = Number(searchParams.get('spaceId')) || undefined;
+    const paramDocId = pageSearch.values.docId;
+    const paramSpaceId = pageSearch.values.spaceId;
     if (paramDocId !== undefined && paramDocId !== selectedDocId) {
       setSelectedDocId(paramDocId);
       setShowDetailOnNarrow(true);
     }
     if (paramSpaceId !== undefined && paramSpaceId !== spaceId) setSpaceId(paramSpaceId);
     // oxlint-disable-next-line react/exhaustive-deps -- 仅响应外部 URL 变化
-  }, [searchParams]);
+  }, [pageSearch.raw]);
 
   // 深链只带 docId 时（如从评论管理跳转），文档加载后跟随其所属空间，保证目录树定位正确
   useEffect(() => {

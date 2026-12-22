@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { formatYuan } from '@/utils/payment';
 import { Banner, Button, Input, Modal, SideSheet, Spin, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -37,10 +37,14 @@ const channelOptions = PAYMENT_CHANNEL_OPTIONS;
 interface SearchParams { keyword: string; status?: string; type?: string; channel?: string; route?: string }
 const defaultSearchParams: SearchParams = { keyword: '', status: undefined, type: undefined, channel: undefined, route: '' };
 
+const paymentDisputesSearch = {
+  disputeId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function PaymentDisputesPage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const disputeParam = searchParams.get('disputeId');
-  const linkedDisputeId = disputeParam && /^[1-9]\d*$/.test(disputeParam) && Number.isSafeInteger(Number(disputeParam)) ? Number(disputeParam) : undefined;
+  const pageSearch = usePageSearch(paymentDisputesSearch);
+  const linkedDisputeId = pageSearch.values.disputeId;
+  const setPageSearch = pageSearch.set;
   const { hasPermission } = usePermission();
   const canHandle = hasPermission('payment:dispute:handle');
   const {
@@ -75,10 +79,8 @@ export default function PaymentDisputesPage() {
     } else if (linkedDetailQuery.data) {
       setDetailId(linkedDisputeId);
     } else return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('disputeId');
-    setSearchParams(next, { replace: true });
-  }, [linkedDisputeId, linkedDetailQuery.data, linkedDetailQuery.isError, searchParams, setSearchParams]);
+    setPageSearch({ disputeId: undefined }, { replace: true });
+  }, [linkedDisputeId, linkedDetailQuery.data, linkedDetailQuery.isError, setPageSearch]);
 
   const replyMutation = useReplyPaymentDispute();
   const resolveMutation = useResolvePaymentDispute();
@@ -94,17 +96,13 @@ export default function PaymentDisputesPage() {
     setReplyContent('');
     setRefundAmountYuan('');
     setDetailId(id);
-    const next = new URLSearchParams(searchParams);
-    next.set('disputeId', String(id));
-    setSearchParams(next, { replace: true });
+    setPageSearch({ disputeId: id }, { replace: true });
   }
 
   function closeDetail() {
     setDetailId(null);
-    if (!searchParams.has('disputeId')) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('disputeId');
-    setSearchParams(next, { replace: true });
+    if (linkedDisputeId === undefined) return;
+    setPageSearch({ disputeId: undefined }, { replace: true });
   }
 
   async function handleReply() {

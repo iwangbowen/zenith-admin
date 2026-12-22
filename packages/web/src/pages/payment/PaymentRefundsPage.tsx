@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { formatYuan, PAYMENT_CHANNEL_TAG_COLOR, PAYMENT_REFUND_STATUS_TAG_COLOR } from '@/utils/payment';
 import { Form, Input, SideSheet, Tag, Toast, Typography, Descriptions } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -34,11 +34,14 @@ const yuan = formatYuan;
 interface SearchParams { keyword: string; channel?: string; status?: string; approvalStatus?: string; timeRange: [Date, Date] | null; }
 const defaultSearch: SearchParams = { keyword: '', channel: undefined, status: undefined, approvalStatus: undefined, timeRange: null };
 
+const paymentRefundsSearch = {
+  refundId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export default function PaymentRefundsPage() {
-  const [searchParams, setSearchParams] = useRawSearchParams();
-  const refundIdParam = searchParams.get('refundId');
-  const linkedRefundId = refundIdParam && /^[1-9]\d*$/.test(refundIdParam) && Number.isSafeInteger(Number(refundIdParam))
-    ? Number(refundIdParam) : undefined;
+  const pageSearch = usePageSearch(paymentRefundsSearch);
+  const linkedRefundId = pageSearch.values.refundId;
+  const setPageSearch = pageSearch.set;
   const { hasPermission } = usePermission();
   const {
     page, pageSize, resetPage, buildPagination,
@@ -80,24 +83,18 @@ export default function PaymentRefundsPage() {
     } else {
       setDetail(linkedDetailQuery.data);
     }
-    const next = new URLSearchParams(searchParams);
-    next.delete('refundId');
-    setSearchParams(next, { replace: true });
-  }, [linkedRefundId, linkedDetailQuery.data, linkedDetailQuery.isError, searchParams, setSearchParams]);
+    setPageSearch({ refundId: undefined }, { replace: true });
+  }, [linkedRefundId, linkedDetailQuery.data, linkedDetailQuery.isError, setPageSearch]);
 
   function closeDetail() {
     setDetail(null);
-    if (!searchParams.has('refundId')) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('refundId');
-    setSearchParams(next, { replace: true });
+    if (linkedRefundId === undefined) return;
+    setPageSearch({ refundId: undefined }, { replace: true });
   }
 
   function openDetail(record: PaymentRefund) {
     setDetail(record);
-    const next = new URLSearchParams(searchParams);
-    next.set('refundId', String(record.id));
-    setSearchParams(next, { replace: true });
+    setPageSearch({ refundId: record.id }, { replace: true });
   }
 
   function handleRefundQuery(record: PaymentRefund) {

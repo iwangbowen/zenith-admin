@@ -5,7 +5,7 @@ import CmsValueDiff from './CmsValueDiff';
 import CmsBodyDiff from './CmsBodyDiff';
 import CmsContentConflictView from './CmsContentConflictView';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalEnumField, optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Button, Dropdown, Form, Spin, Toast, Tooltip, Row, Col, Banner, SideSheet, Space, Timeline, Modal, Upload, Typography, Tag, Input, Tabs, TabPane, Pagination } from '@douyinfe/semi-ui';
 import { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -59,26 +59,35 @@ import {
 } from './content-edit-helpers';
 import './ContentEditPage.css';
 
+const contentEditSearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+  siteId: optionalNumberField({ integer: true, positive: true }),
+  channelId: optionalNumberField({ integer: true, positive: true }),
+  field: optionalStringField(),
+  block: optionalStringField(),
+  contentType: optionalEnumField(CMS_CONTENT_TYPES),
+};
+
 export default function ContentEditPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
   const router = useRouter();
-  const [searchParams] = useRawSearchParams();
+  const pageSearch = usePageSearch(contentEditSearch);
   // useEditModal 例外：整页内容编辑器；仅采用服务端基线时更新 formEpoch，首次创建切换 id 不重挂表单
   const formApi = useRef<FormApi | null>(null);
   const uploadCmsImage = useUploadCmsImage();
 
-  const id = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
-  const siteIdParam = searchParams.get('siteId') ? Number(searchParams.get('siteId')) : undefined;
-  const channelIdParam = searchParams.get('channelId') ? Number(searchParams.get('channelId')) : undefined;
-  const deepLinkField = searchParams.get('field');
-  const deepLinkBlock = searchParams.get('block');
+  const {
+    id,
+    siteId: siteIdParam,
+    channelId: channelIdParam,
+    field: deepLinkField,
+    block: deepLinkBlock,
+    contentType: contentTypeParam,
+  } = pageSearch.values;
   const consumedFieldLink = useRef<string | undefined>(undefined);
   // 内容形态由列表页「新增」分裂按钮指定，创建后不可变更
-  const contentTypeParam = searchParams.get('contentType');
-  const newContentType: CmsContentType = CMS_CONTENT_TYPES.includes(contentTypeParam as CmsContentType)
-    ? (contentTypeParam as CmsContentType)
-    : 'article';
+  const newContentType: CmsContentType = contentTypeParam ?? 'article';
 
   const [formRecord, setFormRecord] = useState<CmsContent>();
   const detailQuery = useCmsContentWorkflowRecord(id);

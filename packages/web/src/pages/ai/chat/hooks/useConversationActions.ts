@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useRawSearchParams } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Toast } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { QueryClient } from '@tanstack/react-query';
@@ -14,6 +14,10 @@ import { aiConversationKeys, type useCreateAiConversation } from '@/hooks/querie
 import { abortSubmit } from '@/lib/abort-submit';
 import type { ChatMessage as Message } from '../message-adapters';
 import { extractPromptVariables } from '../chat-utils';
+
+const conversationActionsSearch = {
+  agentId: optionalNumberField({ integer: true, positive: true }),
+};
 
 interface UseConversationActionsOptions {
   queryClient: QueryClient;
@@ -45,7 +49,7 @@ export function useConversationActions({
   const [shareConvId, setShareConvId] = useState<number | null>(null);
   const [tagsConvId, setTagsConvId] = useState<number | null>(null);
   const [tagsDraft, setTagsDraft] = useState<string[]>([]);
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const search = usePageSearch(conversationActionsSearch);
 
   const handleNewConversation = async () => {
     try {
@@ -59,22 +63,21 @@ export function useConversationActions({
 
   // ?agentId= 入口：从智能体页跳转，自动以该智能体开启新对话
   const agentParamHandled = useRef(false);
+  const agentIdParam = search.values.agentId;
+  const clearSearch = search.clear;
   useEffect(() => {
-    const agentIdStr = searchParams.get('agentId');
-    if (!agentIdStr || agentParamHandled.current) return;
+    if (!agentIdParam || agentParamHandled.current) return;
     agentParamHandled.current = true;
-    const agentId = Number(agentIdStr);
-    setSearchParams({}, { replace: true });
-    if (!Number.isFinite(agentId)) return;
+    clearSearch({ replace: true });
     void (async () => {
       try {
         setShowArchived(false);
-        const newConv = await createConversationMutation.mutateAsync({ body: { title: '新对话', agentId } });
+        const newConv = await createConversationMutation.mutateAsync({ body: { title: '新对话', agentId: agentIdParam } });
         activateNewConversation(newConv);
       } catch { /* 请求层已提示 */ }
     })();
     // oxlint-disable-next-line react/exhaustive-deps -- 仅处理一次入口参数
-  }, [searchParams]);
+  }, [agentIdParam, clearSearch]);
 
   const handleDeleteConversation = async (id: number) => {
     try {
