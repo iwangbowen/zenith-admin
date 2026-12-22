@@ -1,19 +1,19 @@
 import PageLoading from '@/components/PageLoading';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { Button, Empty, Input, List, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { Search, Bookmark } from 'lucide-react';
-import { globalSearchTypes, SEARCH_TYPE_ENTITY_TYPES, supportsEntityRelations, type CanonicalEntityRef, type GlobalSearchType } from '@zenith/shared/platform';
+import { SEARCH_TYPE_ENTITY_TYPES, supportsEntityRelations, type CanonicalEntityRef, type GlobalSearchType } from '@zenith/shared/platform';
 import EntityRelationButton, { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { useGlobalSearch } from '@/hooks/queries/global-search';
 import { renderLucideIcon } from '@/utils/icons';
 import { GLOBAL_SEARCH_TYPE_LABELS, GLOBAL_SEARCH_TYPE_OPTIONS, isSafeInternalSearchRoute } from '@/utils/global-search';
 import { trackEvent } from '@/utils/tracker';
-import { useListDeepLink } from '@/hooks/useListDeepLink';
 import type { SearchHistoryEntry } from './search-history';
 import { normalizeSearchHistoryEntry, pushSearchHistory, sanitizeSearchHistory } from './search-history';
 
+const searchRoute = getRouteApi('/protected/admin-shell/search');
 const TYPE_LABELS = GLOBAL_SEARCH_TYPE_LABELS;
 const TYPE_OPTIONS = GLOBAL_SEARCH_TYPE_OPTIONS;
 const SAVED_KEY = 'zenith:global-search:saved';
@@ -38,17 +38,25 @@ function persistStored(key: string, value: SavedSearch[]) {
 }
 
 export default function GlobalSearchPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
+  const navigate = searchRoute.useNavigate();
+  const urlSearch = searchRoute.useSearch();
+  const urlQuery = urlSearch.q ?? '';
+  const urlType = urlSearch.type;
+  const { entityType, entityKey } = urlSearch;
   const [entityRef, setEntityRef] = useState<CanonicalEntityRef | null>(null);
-  useListDeepLink(['entityType', 'entityKey'], (params) => {
-    if (supportsEntityRelations(params.entityType) && params.entityKey) setEntityRef({ type: params.entityType, key: params.entityKey });
-  });
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [draft, setDraft] = useState(searchParams.get('q') ?? '');
-  const [type, setType] = useState<GlobalSearchType | undefined>(() => {
-    const value = searchParams.get('type');
-    return value && globalSearchTypes.includes(value as GlobalSearchType) ? value as GlobalSearchType : undefined;
-  });
+
+  useEffect(() => {
+    if (!entityType || !entityKey) return;
+    if (supportsEntityRelations(entityType)) setEntityRef({ type: entityType, key: entityKey });
+    void navigate({
+      search: (prev) => ({ ...prev, entityType: undefined, entityKey: undefined }),
+      replace: true,
+    }).catch(() => {});
+  }, [entityType, entityKey, navigate]);
+
+  const [draft, setDraft] = useState(urlQuery);
+  const [type, setType] = useState<GlobalSearchType | undefined>(urlType);
   const [limit, setLimit] = useState(10);
   const [sort, setSort] = useState<'relevance' | 'type'>('relevance');
   const [saved, setSaved] = useState<SavedSearch[]>(() => loadStored(SAVED_KEY));
@@ -56,24 +64,20 @@ export default function GlobalSearchPage() {
   const search = useGlobalSearch(draft, true, type ? [type] : undefined, limit);
   const query = draft.trim();
   const [settledQuery] = useDebouncedValue(query, { wait: RECENT_SETTLE_DELAY });
-  const urlType = searchParams.get('type');
-  const urlQuery = searchParams.get('q') ?? '';
 
   useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    if (query) next.set('q', query); else next.delete('q');
-    if (type) next.set('type', type); else next.delete('type');
-    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
-  }, [query, type, searchParams, setSearchParams]);
+    if (urlQuery === query && urlType === type) return;
+    void navigate({
+      search: (prev) => ({ ...prev, q: query || undefined, type }),
+      replace: true,
+    }).catch(() => {});
+  }, [query, type, navigate, urlQuery, urlType]);
 
   // URL 变化时才反向同步；query/type 刻意不放入依赖，避免用户输入时被旧 URL 覆盖。
   useEffect(() => {
-    const normalizedType = urlType && globalSearchTypes.includes(urlType as GlobalSearchType)
-      ? urlType as GlobalSearchType
-      : undefined;
     if (urlQuery !== query) setDraft(urlQuery);
-    if (normalizedType !== type) setType(normalizedType);
-  // oxlint-disable-next-line react/exhaustive-deps
+    if (urlType !== type) setType(urlType);
+  // eslint-disable-next-line react/exhaustive-deps
   }, [urlQuery, urlType]);
 
   // recent 通过函数式更新写入，避免闭包持有旧快照导致同一条查询被重复记录。
@@ -175,7 +179,7 @@ export default function GlobalSearchPage() {
               if (!isSafeInternalSearchRoute(item.route)) return;
               recordRecent(query, type);
               trackEvent('global_search_result_click', { source: 'search-center', type: item.type });
-              navigate(item.route);
+              void router.navigate({ href: item.route }).catch(() => {});
             }}
             style={{ cursor: 'pointer', padding: '12px 8px' }}
           >

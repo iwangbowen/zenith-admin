@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
 import {
@@ -32,7 +32,7 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 const { Text } = Typography;
 
 export default function InboxPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { page, pageSize, setPage, buildPagination } = usePagination();
   const [activeTab, setActiveTab] = useUrlTabState(['all', 'unread', 'read'] as const, 'all');
@@ -297,7 +297,18 @@ export default function InboxPage() {
             <Space>
               {selectedIndex >= 0 && <Text type="tertiary" size="small">{`${selectedIndex + 1} / ${list.length}`}</Text>}
               {selectedLink && (
-                <Button type="primary" onClick={() => navigate(selectedLink)}>前往处理</Button>
+                <Button
+                  type="primary"
+                  onClick={() => {
+                    const target = selectedLink.trim();
+                    if (!target) return;
+                    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) {
+                      window.location.assign(target);
+                      return;
+                    }
+                    void router.navigate({ href: target }).catch(() => {});
+                  }}
+                >前往处理</Button>
               )}
               <Button onClick={() => setSelected(null)}>关闭</Button>
             </Space>

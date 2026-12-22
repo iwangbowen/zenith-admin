@@ -108,6 +108,7 @@
     "@tanstack/react-devtools": "0.10.17",
     "@tanstack/react-hotkeys-devtools": "1.0.2",
     "@tanstack/react-query-devtools": "^5.108.9",
+    "@tanstack/react-router-devtools": "^1.167.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

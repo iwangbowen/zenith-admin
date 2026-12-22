@@ -1,12 +1,13 @@
-import { Suspense, lazy, type ReactNode } from 'react';
+import { Suspense, lazy } from 'react';
 import {
   Outlet,
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
+  useRouter,
 } from '@tanstack/react-router';
-import PageLoading from '@/components/PageLoading';
 import { queryClient } from '@/lib/query';
 import {
   getAppBasepath,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/router';
 import type { AppRouterContext } from './app-shell-context';
 import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
+import { validateAdminSearchSearch } from './search-params';
 import {
   EnterpriseCallbackRoute,
   LoginFormRoute,
@@ -27,22 +29,36 @@ import {
   PublicReportRoute,
   ResetPasswordRoute,
 } from './public-pages';
-const AdminAppGate = lazy(() => import('@/AdminApp'));
+const AdminAppGate = lazyRouteComponent(() => import('@/AdminApp'));
 const loadAdminShellModule = () => import('./AdminRouteShell');
-const AdminRouteShell = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminRouteShell })));
-const AdminHomeRoute = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminHomeRoute })));
-const AdminProfileRoute = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminProfileRoute })));
-const AdminAnnouncementsRoute = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminAnnouncementsRoute })));
-const AdminInboxRoute = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminInboxRoute })));
-const AdminSearchRoute = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminSearchRoute })));
-const AdminForbiddenRoute = lazy(() => loadAdminShellModule().then((module) => ({ default: module.AdminForbiddenRoute })));
+const AdminRouteShell = lazyRouteComponent(loadAdminShellModule, 'AdminRouteShell');
+const AdminHomeRoute = lazyRouteComponent(loadAdminShellModule, 'AdminHomeRoute');
+const AdminProfileRoute = lazyRouteComponent(loadAdminShellModule, 'AdminProfileRoute');
+const AdminAnnouncementsRoute = lazyRouteComponent(loadAdminShellModule, 'AdminAnnouncementsRoute');
+const AdminInboxRoute = lazyRouteComponent(loadAdminShellModule, 'AdminInboxRoute');
+const AdminSearchRoute = lazyRouteComponent(loadAdminShellModule, 'AdminSearchRoute');
+const AdminForbiddenRoute = lazyRouteComponent(loadAdminShellModule, 'AdminForbiddenRoute');
+
+const RouterDevtools = import.meta.env.DEV
+  && new URLSearchParams(window.location.search).has('tanstack-devtools')
+  ? lazy(async () => {
+      const module = await import('@tanstack/react-router-devtools');
+      return { default: module.TanStackRouterDevtools };
+    })
+  : null;
 
 function RootRoute() {
-  return <Outlet />;
-}
-
-function Suspended({ children }: Readonly<{ children: ReactNode }>) {
-  return <Suspense fallback={<PageLoading />}>{children}</Suspense>;
+  const router = useRouter();
+  return (
+    <>
+      <Outlet />
+      {RouterDevtools && (
+        <Suspense fallback={null}>
+          <RouterDevtools router={router} position="bottom-right" initialIsOpen={false} />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
 interface LoginSearch {
@@ -146,11 +162,7 @@ const publicDriveRoute = createRoute({
 const protectedLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'protected',
-  component: () => (
-    <Suspended>
-      <AdminAppGate />
-    </Suspended>
-  ),
+  component: AdminAppGate,
   beforeLoad: ({ context, location }) => {
     if (!context.auth?.user) {
       throw redirect({
@@ -165,11 +177,7 @@ const protectedLayoutRoute = createRoute({
 const adminShellRoute = createRoute({
   getParentRoute: () => protectedLayoutRoute,
   id: 'admin-shell',
-  component: () => (
-    <Suspended>
-      <AdminRouteShell />
-    </Suspended>
-  ),
+  component: AdminRouteShell,
 });
 
 const adminIndexRoute = createRoute({
@@ -199,6 +207,7 @@ const adminInboxRoute = createRoute({
 const adminSearchRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'search',
+  validateSearch: validateAdminSearchSearch,
   component: AdminSearchRoute,
 });
 
@@ -258,7 +267,7 @@ export const appRouter = createRouter({
   },
   parseSearch: parseCompatSearch,
   stringifySearch: stringifyCompatSearch,
-  defaultPreload: false,
+  defaultPreload: 'intent',
   scrollRestoration: false,
   defaultPendingComponent: RoutePendingFallback,
   defaultErrorComponent: RouteErrorFallback,
