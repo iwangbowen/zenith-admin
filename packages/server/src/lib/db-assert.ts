@@ -1,6 +1,6 @@
 import { HTTPException } from 'hono/http-exception';
 
-type AssertStatus = 400 | 403 | 404 | 409;
+type AssertStatus = 400 | 403 | 404 | 409 | 410;
 
 /**
  * 行存在性断言：查询仍由调用方书写（投影、租户 / 数据范围条件都留在调用方可见），

@@ -10,7 +10,7 @@ export function redactWorkflowSignatureImages<T>(value: T): T {
     for (const [key, item] of Object.entries(value)) {
       const redacted = redactWorkflowSignatureImages(item);
       if (redacted !== item) {
-        copy ??= { ...value };
+        copy ??= { ...(value as Record<string, unknown>) };
         Object.defineProperty(copy, key, { value: redacted, writable: true, configurable: true, enumerable: true });
       }
     }

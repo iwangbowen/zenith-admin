@@ -1,6 +1,7 @@
 import { redactWorkflowSignatureImages } from '../../../services/workflow/instances/signature-audit';
 // ─── 实例生命周期：创建/撤回/取消/删除/草稿/重新提交 ───
 import { workflowInstanceContract } from '@zenith/shared/workflow';
+import { createMiddleware } from 'hono/factory';
 import { setAuditAfterData, setAuditBeforeData } from '../../../middleware/guard';
 import { idempotencyGuard } from '../../../middleware/idempotency';
 import { defineContractRoute } from '../../../lib/contract-route';
@@ -20,8 +21,9 @@ export const draftEditorRoute = defineContractRoute(workflowInstanceContract.dra
 export const deleteOwnDraftRoute = defineContractRoute(workflowInstanceContract.removeDraft, { handler: async c => { await deleteOwnDraft(c.req.valid('param').id); return c.json(okBody(null, '草稿已删除'), 200); } });
 
 const guardUnkeyedLaunch = idempotencyGuard({ ttlSeconds: 10 });
+const guardLaunchIdempotency = createMiddleware((c, next) => c.req.header('x-idempotency-key') !== undefined ? next() : guardUnkeyedLaunch(c, next));
 export const createInstanceRoute = defineContractRoute(workflowInstanceContract.create, {
-  middleware: [(c, next) => c.req.header('x-idempotency-key') !== undefined ? next() : guardUnkeyedLaunch(c, next)],
+  middleware: [guardLaunchIdempotency],
   handler: async (c) => {
     const body = c.req.valid('json');
     const run = async () => {

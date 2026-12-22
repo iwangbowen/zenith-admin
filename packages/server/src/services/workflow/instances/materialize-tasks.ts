@@ -41,7 +41,12 @@ export async function insertMaterializedTasks(
   if (taskRows.length === 0) return [];
   const { executor: exec, instanceId, flowData, formData } = ctx;
   const tenantId = ctx.tenantId ?? null;
-  const byNode = Map.groupBy(taskRows, (task) => task.nodeKey);
+  const byNode = new Map<string, ExpandedTaskRow[]>();
+  for (const task of taskRows) {
+    const group = byNode.get(task.nodeKey) ?? [];
+    group.push(task);
+    byNode.set(task.nodeKey, group);
+  }
   const activations: Array<typeof workflowNodeActivations.$inferInsert> = [];
   const slots: Array<typeof workflowApprovalSlots.$inferInsert> = [];
   const pending: Array<{ values: typeof workflowTasks.$inferInsert; slotIndex?: number }> = [];
