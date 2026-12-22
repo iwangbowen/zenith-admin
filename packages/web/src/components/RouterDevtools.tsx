@@ -12,7 +12,8 @@ function readCurrentSearch(): string {
   return '';
 }
 
-const Devtools = isRouterDevtoolsEnabled(readCurrentSearch())
+// 保留直接的 `import.meta.env.DEV &&` 条件，确保生产构建能静态消除 Devtools 动态 import。
+const Devtools = import.meta.env.DEV && isRouterDevtoolsEnabled(readCurrentSearch(), true)
   ? lazy(async () => {
       const module = await import('@tanstack/react-router-devtools');
       return { default: module.TanStackRouterDevtools };
