@@ -30,8 +30,7 @@ import {
   useSaveReportDashboardDesign,
 } from '@/hooks/queries/report-designer';
 import type { ReportWidget, ReportWidgetType, ReportGridItem, ReportCanvasItem, ReportWidgetOptions, ReportFilter, ReportDashboardConfig, ReportScreenConfig, ReportCarouselConfig, ReportDataResult } from '@zenith/shared/report';
-const COLS = 12;
-const ROW_HEIGHT = 40;
+const COLS = 12; const ROW_HEIGHT = 40;
 const DEFAULT_SCREEN: ReportScreenConfig = { width: 1920, height: 1080, scaleMode: 'fit', background: '#0a1330' };
 
 /** 测量容器与 GridLayout 同步挂载，避免条件渲染 / 模式切换后 hook 拿不到 ref */
@@ -56,7 +55,6 @@ function seedCanvasFromGrid(layout: Layout, screenWidth: number): ReportCanvasIt
   const colW = screenWidth / COLS;
   return layout.map((it) => ({ i: it.i, x: Math.round(it.x * colW), y: Math.round(it.y * (ROW_HEIGHT + 12)), w: Math.round(it.w * colW - 12), h: Math.round(it.h * (ROW_HEIGHT + 12) - 12), z: 1 }));
 }
-
 /** 栅格布局的下一空行（新增 / 复制组件的落点） */
 function layoutNextY(layout: Layout): number {
   return layout.reduce((max, it) => Math.max(max, it.y + it.h), 0);

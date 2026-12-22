@@ -155,14 +155,7 @@ function InstanceDetailDrawer({
 
   // 打印入口由 WorkflowInstanceDetailPanel 内置提供，这里只保留页面级动作
   const openInTabAction = data ? (
-    <Button
-      theme="borderless"
-      size="small"
-      icon={<ExternalLink size={13} />}
-      onClick={() => { onClose(); void navigate({ href: `/workflow/instance/${viewId}`, state: toHistoryState({ tabTitle: data.title }) }); }}
-    >
-      在新页签打开
-    </Button>
+    <Button theme="borderless" size="small" icon={<ExternalLink size={13} />} onClick={() => { onClose(); void navigate({ href: `/workflow/instance/${viewId}`, state: toHistoryState({ tabTitle: data.title }) }); }}>在新页签打开</Button>
   ) : null;
 
   return (
@@ -260,10 +253,7 @@ function InstanceDetailDrawer({
   );
 }
 
-const myApplicationsSearch = {
-  instanceId: optionalNumberField({ integer: true, positive: true }),
-  status: optionalEnumField(WORKFLOW_INSTANCE_STATUSES),
-};
+const myApplicationsSearch = { instanceId: optionalNumberField({ integer: true, positive: true }), status: optionalEnumField(WORKFLOW_INSTANCE_STATUSES) };
 
 export default function MyApplicationsPage() {
   const launchFormRef = useRef<WorkflowLaunchFormHandle>(null);

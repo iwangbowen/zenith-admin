@@ -110,9 +110,7 @@ function WorkflowDesignerUndoRedoHotkeys({
   return null;
 }
 
-const workflowDesignerSearch = {
-  categoryId: optionalNumberField({ integer: true, positive: true }),
-};
+const workflowDesignerSearch = { categoryId: optionalNumberField({ integer: true, positive: true }) };
 
 export default function WorkflowDesignerPage({
   readOnly = false,

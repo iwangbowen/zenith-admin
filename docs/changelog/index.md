@@ -4,6 +4,42 @@
 
 ---
 
+## v4.6.0 - 2026-12-22
+
+### Added
+
+#### 前端路由
+
+- 管理后台、会员前台与移动审批入口统一迁移至 TanStack Router v1 代码路由；固定壳层页、`ADMIN_CONTEXT_ROUTES` 固定业务深链、公开与鉴权路由均注册为真实路由节点。
+- 新增动态菜单页面 typed search 体系：`usePageSearch` 字段 schema 支持字符串、数字、布尔、枚举、JSON 数组与看板筛选等动态字段，并自动规范化非法查询参数。
+- 新增固定业务深链路由守卫：通过路由 context 的 `queryClient` 预热菜单树并校验菜单归属与权限码，失败进入路由级 403 / 404 边界。
+- 新增三入口路由回归 smoke 矩阵：本地 dev server 版 `smoke:router` 与离线构建产物 / Mock API 版 `smoke:router:bundle`；开发模式支持 `?tanstack-devtools` 按需加载 Router Devtools。
+- 新增动态菜单路由首段索引、菜单悬停预加载、保活快照优化及路由适配层 / 守卫测试。
+
+### Changed
+
+#### 前端路由与运行时
+
+- 会员与移动审批入口的会话守卫统一接入路由 context 会话快照；登录、登出、token 清理与跨页签变化时自动失效 Router 重新执行守卫。
+- 共享 URL 状态 hooks、实体关联导航、动态菜单页面与后台壳层统一使用原生 Router API；查询串替换统一收口到 `useReplaceRouterSearch`。
+- 合并小于 768B 的 `entriesAware` vendor 微 chunk，`index.html` 入口 chunk 总数降至 859，预算收紧至 880。
+
+#### 工程与文档
+
+- 更新 Zenith Skill 与文档站的前端路由规范、认证请求说明和项目结构说明，移除历史迁移评估文档。
+- 启用 `oxlint` 类型检查与内置插件，修复相关类型错误并收敛规则噪声。
+- 加宽操作日志与登录日志 ID 列。
+
+### Fixed
+
+- 修复多 schema typed search 规范化回写互相覆盖的问题。
+- 修复 CMS 站点切换器向 DOM 透传小写 `autofocus` 属性导致的控制台警告。
+- 修复 TanStack Router Devtools 在生产构建中无法被静态裁剪的问题。
+
+### 数据库说明
+
+- 本版本无数据库迁移。
+
 ## v4.5.0 - 2026-12-22
 
 ### Changed

@@ -92,15 +92,12 @@ const refreshIntervalOptions = [
 
 const EMPTY_TASKS: AsyncTask[] = [];
 const EMPTY_TYPES: AsyncTaskTypeMeta[] = [];
-
 function renderJson(value: Record<string, unknown> | null) {
   if (!value || Object.keys(value).length === 0) return <Typography.Text type="tertiary">{EMPTY_PLACEHOLDER}</Typography.Text>;
   return <JsonBlock value={value} />;
 }
 
-const taskCenterSearch = {
-  taskId: optionalNumberField({ integer: true, positive: true }),
-};
+const taskCenterSearch = { taskId: optionalNumberField({ integer: true, positive: true }) };
 
 export default function TaskCenterPage() {
   const queryClient = useQueryClient();

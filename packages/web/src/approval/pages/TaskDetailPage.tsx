@@ -100,11 +100,7 @@ function SharePrintButton({ instanceId, title }: Readonly<{ instanceId: number; 
 }
 
 export default function TaskDetailPage({ instanceId: instanceIdParam, taskId: taskIdParam }: Readonly<{ instanceId: string; taskId?: string }>) {
-  return (
-    <SignatureClientProvider client={approvalRequest}>
-      <TaskDetailContent instanceId={instanceIdParam} taskId={taskIdParam} />
-    </SignatureClientProvider>
-  );
+  return <SignatureClientProvider client={approvalRequest}><TaskDetailContent instanceId={instanceIdParam} taskId={taskIdParam} /></SignatureClientProvider>;
 }
 
 function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }: Readonly<{ instanceId: string; taskId?: string }>) {
@@ -397,10 +393,7 @@ function TaskDetailContent({ instanceId: instanceIdParam, taskId: taskIdParam }:
         const { next, remaining } = await fetchNextPendingTask(taskId, instanceId);
         if (next) {
           Toast.success(`${doneLabel} · 还剩 ${remaining} 条待办，已进入下一条`);
-          void navigate({
-            href: approvalHref.detail(next.instanceId, next.taskId),
-            replace: true,
-          }).catch(() => {});
+          void navigate({ href: approvalHref.detail(next.instanceId, next.taskId), replace: true }).catch(() => {});
           return;
         }
         Toast.success(remaining > 0 ? `${doneLabel} · 还剩 ${remaining} 条待办，请返回列表继续` : `${doneLabel} · 待办已清零 🎉`);

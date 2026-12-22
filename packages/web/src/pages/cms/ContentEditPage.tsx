@@ -5,7 +5,7 @@ import CmsValueDiff from './CmsValueDiff';
 import CmsBodyDiff from './CmsBodyDiff';
 import CmsContentConflictView from './CmsContentConflictView';
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { optionalEnumField, optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { usePageSearch } from '@/lib/page-search';
 import { Button, Dropdown, Form, Spin, Toast, Tooltip, Row, Col, Banner, SideSheet, Space, Timeline, Modal, Upload, Typography, Tag, Input, Tabs, TabPane, Pagination } from '@douyinfe/semi-ui';
 import { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -31,7 +31,7 @@ import {
   useCmsContentWorkflowPreview, useCmsContentWorkflowContext,
 } from '@/hooks/queries/cms';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
-import { CMS_CONTENT_TYPE_LABELS, CMS_CONTENT_TYPES, CMS_TITLE_STYLE_COLORS, CMS_RESOURCE_URI_PREFIX } from '@zenith/shared/cms';
+import { CMS_CONTENT_TYPE_LABELS, CMS_TITLE_STYLE_COLORS, CMS_RESOURCE_URI_PREFIX } from '@zenith/shared/cms';
 import type { CmsContent, CmsPreviewLink, CmsEditLock, CmsTextCheckResult, CmsContentType, CmsAlbumImage, CmsContentAttachment, CmsResource, CmsDocumentAnchor } from '@zenith/shared/cms';
 import { useCmsLinkPicker } from './CmsLinkInput';
 import { formatBytes } from '@zenith/shared/core';
@@ -54,19 +54,10 @@ import { copyTextWithToast } from '@/utils/clipboard';
 import { INSTANCE_STATUS_MAP } from '@/components/workflow/workflow-runtime';
 import {
   AUTO_SAVE_INTERVAL_MS, BODY_EDITOR_BOTTOM_GAP, BODY_EDITOR_MIN_HEIGHT, BusinessWorkflowPanel,
-  EDIT_LOCK_HEARTBEAT_MS, editorLoadingFallback, flattenFormErrors, FormCmsAsset, FormContentReference,
+  EDIT_LOCK_HEARTBEAT_MS, contentEditSearch, editorLoadingFallback, flattenFormErrors, FormCmsAsset, FormContentReference,
   FormTaxonomyInput, ModelFieldControl, RichTextEditor,
 } from './content-edit-helpers';
 import './ContentEditPage.css';
-
-const contentEditSearch = {
-  id: optionalNumberField({ integer: true, positive: true }),
-  siteId: optionalNumberField({ integer: true, positive: true }),
-  channelId: optionalNumberField({ integer: true, positive: true }),
-  field: optionalStringField(),
-  block: optionalStringField(),
-  contentType: optionalEnumField(CMS_CONTENT_TYPES),
-};
 
 export default function ContentEditPage() {
   const { hasPermission } = usePermission();
@@ -77,14 +68,7 @@ export default function ContentEditPage() {
   const formApi = useRef<FormApi | null>(null);
   const uploadCmsImage = useUploadCmsImage();
 
-  const {
-    id,
-    siteId: siteIdParam,
-    channelId: channelIdParam,
-    field: deepLinkField,
-    block: deepLinkBlock,
-    contentType: contentTypeParam,
-  } = pageSearch.values;
+  const { id, siteId: siteIdParam, channelId: channelIdParam, field: deepLinkField, block: deepLinkBlock, contentType: contentTypeParam } = pageSearch.values;
   const consumedFieldLink = useRef<string | undefined>(undefined);
   // 内容形态由列表页「新增」分裂按钮指定，创建后不可变更
   const newContentType: CmsContentType = contentTypeParam ?? 'article';

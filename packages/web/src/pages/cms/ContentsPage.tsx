@@ -47,10 +47,7 @@ import { channelsToSelectTree } from './channel-tree';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 const CmsContentWorkflowSheet = lazy(() => import('./CmsContentWorkflowSheet'));
 
-
-const contentsPageSearch = {
-  view: optionalStringField(),
-};
+const contentsPageSearch = { view: optionalStringField() };
 
 export default function ContentsPage() {
   const { hasPermission } = usePermission();

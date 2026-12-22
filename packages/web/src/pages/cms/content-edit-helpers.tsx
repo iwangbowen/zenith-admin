@@ -1,12 +1,22 @@
 /* oxlint-disable react/only-export-components -- 懒加载控件/常量与字段控件同文件（无缓存副作用） */
 import { lazy } from 'react';
 import { Spin, withField } from '@douyinfe/semi-ui';
-import { createCmsFieldDefaultValue, type CmsModelField, type CmsResource } from '@zenith/shared/cms';
+import { CMS_CONTENT_TYPES, createCmsFieldDefaultValue, type CmsModelField, type CmsResource } from '@zenith/shared/cms';
+import { optionalEnumField, optionalNumberField, optionalStringField } from '@/lib/page-search';
 import CmsTaxonomyInput from './CmsTaxonomyInput';
 import CmsContentReferenceInput from './CmsContentReferenceInput';
 import { CmsAssetField } from './components/CmsAssetField';
 import { CmsModelFieldControl } from './model-field-renderer';
 import CmsModelMediaField from './CmsModelMediaField';
+
+export const contentEditSearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+  siteId: optionalNumberField({ integer: true, positive: true }),
+  channelId: optionalNumberField({ integer: true, positive: true }),
+  field: optionalStringField(),
+  block: optionalStringField(),
+  contentType: optionalEnumField(CMS_CONTENT_TYPES),
+};
 
 /** 内容编辑页的懒加载控件、编辑器常量与模型字段控件（原 ContentEditPage.tsx 内嵌）。 */
 // 富文本引擎（wangeditor）压缩后约 266 KB。静态导入会阻塞整个编辑页 chunk 的加载，

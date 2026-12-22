@@ -3,9 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { Button, Descriptions, Form, InputNumber, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import {
-  Activity,
-} from 'lucide-react';
+import { Activity } from 'lucide-react';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { InstantFilterToolbar } from '@/components/list-page';
@@ -61,10 +59,7 @@ interface PriorityRecord {
 // ════════════════════════════════════════════════════════════════════════════
 // 主组件
 // ════════════════════════════════════════════════════════════════════════════
-const processesPageSearch = {
-  pid: optionalStringField(),
-  hostId: optionalNumberField({ integer: true, positive: true }),
-};
+const processesPageSearch = { pid: optionalStringField(), hostId: optionalNumberField({ integer: true, positive: true }) };
 
 export default function ProcessesPage() {
   const { hasPermission } = usePermission();
@@ -85,11 +80,7 @@ export default function ProcessesPage() {
   const pidParam = pageSearch.values.pid;
   const setPageSearch = pageSearch.set;
   // 带 pid 的深链若未显式给 hostId，语义是本机进程；不能继承上次远端选择。
-  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(
-    pageSearch.values.hostId,
-    pageSearch.has('hostId'),
-    pageSearch.has('pid'),
-  ));
+  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(pageSearch.values.hostId, pageSearch.has('hostId'), pageSearch.has('pid')));
   useEffect(() => {
     if (!pidParam) return;
     setKeyword(pidParam);

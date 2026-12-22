@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { usePageSearch } from '@/lib/page-search';
+import { chatPageSearch } from './chat-page-search';
 import { Empty, Toast, ImagePreview } from '@douyinfe/semi-ui';
 import type { VirtuosoHandle } from 'react-virtuoso';
-
 import { BadgeCheck } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useEventCallback } from '@/hooks/useEventCallback';
@@ -77,11 +77,6 @@ export interface ChatPageProps {
   onUnreadChange?: (count: number) => void;
   onConvChange?: (convId: number | null) => void;
 }
-
-const chatPageSearch = {
-  conv: optionalNumberField({ integer: true, positive: true }),
-  invite: optionalStringField(),
-};
 
 export default function ChatPage({
   variant = 'page',

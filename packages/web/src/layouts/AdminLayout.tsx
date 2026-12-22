@@ -110,9 +110,7 @@ export interface AdminLayoutProps {
   /** 当前用户可见菜单树（由 App 的 TanStack Query 提供，本组件不再持有副本） */
   readonly menus: Menu[];
 }
-
 const TAB_EVICTION_NOTICE_KEY = scopedStorageKey('zenith_tab_eviction_notice_shown');
-
 export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLayoutProps) {
   const { preferences, setPreferences, resetPreferences, canEditPreference } = usePreferences();
   const {
@@ -127,12 +125,10 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     mobilePagesVisible,
     setMobilePagesVisible,
   } = useSidebarCollapseState(preferences.sidebarHoverTrigger ?? false);
-
   // 内容区是顶栏下滑隐藏的唯一滚动容器
   const contentRef = useRef<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLDivElement | null>(null);
-
   const flatMenus = useFlatMenus(menuTree);
   const { mode, themeColor, isDark, setThemeMode, setThemeColor } = useThemeController();
 

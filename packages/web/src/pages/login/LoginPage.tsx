@@ -23,6 +23,7 @@ import { useDebouncedValue } from '@tanstack/react-pacer';
 import { useLoginForm, type FieldRules } from './login-form';
 import { LoginField, LoginFormError } from './LoginField';
 import type { DirectoryLoginValues } from './DirectoryLoginModal';
+import { CAPTCHA_BOX_STYLE } from './login-styles';
 import './LoginPage.css';
 
 // 登录页静态打包在关键路径里（见 App.tsx），因此这里只能用轻量控件：
@@ -70,17 +71,6 @@ const INVALIDATED_TITLES: Record<string, string> = {
 
 const PRIMARY_BUTTON_STYLE = { marginTop: 8, borderRadius: 'var(--semi-border-radius-medium)', height: 42 } as const;
 
-/** 验证码图片容器：全局开关可点击刷新；失败防护下发的挑战图提交后会自动换新 */
-const CAPTCHA_BOX_STYLE = {
-  flexShrink: 0,
-  borderRadius: 'var(--semi-border-radius-small)',
-  overflow: 'hidden',
-  border: '1px solid var(--semi-color-border)',
-  padding: 0,
-  background: 'transparent',
-  lineHeight: 0,
-} as const;
-
 function isMfaChallenge(data: LoginResult): data is MfaLoginChallenge {
   return 'mfaRequired' in data && data.mfaRequired;
 }
@@ -116,10 +106,7 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
   // 登录成功后的统一跳转：落地首页时打标记，供 HomeEntry 按偏好 homePath 二次跳转
   const navigateAfterLogin = (target: string) => {
     if (target === '/') markPostLoginHome();
-    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target.trim())) {
-      window.location.assign(target.trim());
-      return;
-    }
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target.trim())) return window.location.assign(target.trim());
     void navigate({ href: target, replace: true }).catch(() => {});
   };
 
