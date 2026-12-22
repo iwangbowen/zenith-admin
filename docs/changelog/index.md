@@ -4,6 +4,29 @@
 
 ---
 
+## v4.7.0 - 2026-12-22
+
+### Changed
+
+#### 包管理与工程
+
+- 包管理器从 npm workspaces 迁移至 pnpm 12 工作区：根 `package.json` 固定 `packageManager`，新增 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml`，移除 `package-lock.json`。
+- 工作区内部依赖统一改为 `workspace:*`；根脚本与子包脚本统一使用 `pnpm --filter`，脚本参数按 pnpm 规则直接传递。
+- 依赖安装策略集中至 `pnpm-workspace.yaml`：`allowBuilds` 显式许可安装脚本、`overrides` 保留依赖覆盖、`minimumReleaseAgeExclude` 登记发布冷却例外、依赖技能默认不自动链接。
+- CI、Pages 与 Release 工作流改用 `pnpm/action-setup`、pnpm store 缓存与 `pnpm install --frozen-lockfile`；Docker 构建阶段与生产阶段改用 pnpm，并继续复用工作区缓存。
+- `package:server` 发布产物复制 `pnpm-workspace.yaml`，将内部 `workspace:*` 依赖转换为对应版本范围，并携带 `packageManager` 与 `engines`。
+- 更新 VS Code 任务与调试配置、Docker Compose、环境变量模板与相关文档中的命令及工程约定。
+
+#### 依赖与构建
+
+- 补齐严格 `node_modules` 布局下暴露的未声明直接依赖：Server 补充 `undici`、`@smithy/types`、`domhandler`、`jszip`、`sonic-boom`，Web 补充 `@douyinfe/semi-foundation`、`@file-viewer/core`、`@visactor/vchart`、`highlight.js`、`react-resizable`、`zod`。
+- 修正 Web 中 maplibre worker 与 rrweb-player 资源的相对路径，改为引用工作区包内 `node_modules`，不再依赖根 `node_modules` 提升。
+- 更新测试选择图、架构基准与测试基准脚本的 lockfile 识别与哈希来源；Web Bundle 基线登记 approval 入口 chunk 数例外（实测 165，预算上限 190）。
+
+### 数据库说明
+
+- 本版本无数据库迁移。
+
 ## v4.6.0 - 2026-12-22
 
 ### Added
