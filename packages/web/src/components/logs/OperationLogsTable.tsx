@@ -138,7 +138,7 @@ export function OperationLogsTable({
   };
 
   const columns = useMemo<ColumnProps<OperationLog>[]>(() => [
-    { title: 'ID', dataIndex: 'id', width: 70 },
+    { title: 'ID', dataIndex: 'id', width: 100 },
     {
       title: '操作人',
       dataIndex: 'username',

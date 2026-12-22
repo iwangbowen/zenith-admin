@@ -58,7 +58,7 @@ export function LoginLogsTable({
   const [detailLog, setDetailLog] = useState<LoginLog | null>(null);
 
   const columns = useMemo<ColumnProps<LoginLog>[]>(() => [
-    { title: 'ID', dataIndex: 'id', width: 80 },
+    { title: 'ID', dataIndex: 'id', width: 100 },
     { title: '用户', dataIndex: 'username', width: 160, render: (v: string, r: LoginLog) => <UserDisplayCell username={v} nickname={r.nickname} /> },
     {
       title: '事件',
