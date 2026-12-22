@@ -13,6 +13,7 @@
     "check:bundle": "node scripts/bundle-analyze.mjs --check --quiet && node scripts/check-preview-chunks.mjs && node scripts/check-chunk-cycles.mjs",
     "bundle:baseline": "node scripts/bundle-baseline.mjs",
     "smoke": "node scripts/smoke-bundle.mjs",
+    "smoke:router": "node scripts/smoke-router-matrix.mjs",
     "precompress": "node scripts/precompress.mjs dist",
     "bench:runtime": "node scripts/bench-runtime.mjs",
     "icons": "node scripts/gen-icons.mjs",

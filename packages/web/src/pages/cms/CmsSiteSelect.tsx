@@ -1,7 +1,7 @@
 import { usePageLocation } from '@/lib/page-route-context';
-import { TreeSelect } from '@douyinfe/semi-ui';
+import { Input, TreeSelect } from '@douyinfe/semi-ui';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ComponentProps } from 'react';
 import { useAllCmsSites } from '@/hooks/queries/cms';
 import type { CmsSite } from '@zenith/shared/cms';
 
@@ -13,6 +13,13 @@ interface CmsSiteSelectProps {
 
 /** 当前站点选择的持久化 key：全部 CMS 管理页共享同一份 */
 const CMS_SITE_STORAGE_KEY = 'zenith_cms_site';
+
+type SiteSearchProps = ComponentProps<typeof Input> & { autofocus?: boolean };
+
+/** Semi TreeSelect trigger 搜索输入会把 `autofocus` 小写属性透传到 DOM，这里转成受控的 `autoFocus`。 */
+function renderSiteSearch({ autofocus, autoFocus, ...props }: SiteSearchProps) {
+  return <Input {...props} autoFocus={autoFocus ?? autofocus} />;
+}
 
 function readStoredSiteId(): number | undefined {
   try {
@@ -94,6 +101,7 @@ export function CmsSiteSelect({ value, onChange, width = 200 }: Readonly<CmsSite
       expandAll
       filterTreeNode
       searchPosition="trigger"
+      searchRender={renderSiteSearch}
       showClear={false}
     />
   );

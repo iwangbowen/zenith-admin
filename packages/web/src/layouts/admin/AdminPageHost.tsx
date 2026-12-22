@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { Activity } from 'react';
 import { PageRouteProvider, usePageLocation, type Location, type PageRouteSnapshot } from '@/lib/page-route-context';
-import { matchRoutePath } from '@/lib/route-match';
+import { createRouteIndex } from '@/lib/route-index';
 import type { Menu } from '@zenith/shared/identity';
 import type { RouteAnimation } from '@/hooks/usePreferences';
 import { useMenuPaths } from '@/hooks/queries/menus';
@@ -142,6 +142,7 @@ export default function AdminPageHost({
       })
       .sort((a, b) => b.score - a.score);
   }, [dynamicRoutes, registry]);
+  const routeIndex = useMemo(() => createRouteIndex(routeCandidates), [routeCandidates]);
 
   const resolution = useMemo<PageResolution>(() => {
     if (!active) return { kind: 'notFound' };
@@ -156,9 +157,7 @@ export default function AdminPageHost({
       return registryError ? { kind: 'registryError' } : { kind: 'loading' };
     }
 
-    for (const candidate of routeCandidates) {
-      const params = matchRoutePath(candidate.path, pathname, { end: true });
-      if (!params) continue;
+    for (const { route: candidate, params } of routeIndex.match(pathname)) {
       if (!candidate.Component) {
         console.warn(`[Router] Component not found for path: ${candidate.path} -> ${candidate.componentName}`);
         continue;
@@ -167,7 +166,7 @@ export default function AdminPageHost({
       return { kind: 'page', page: { params, render: () => <Page /> } };
     }
     return { kind: 'notFound' };
-  }, [active, embedRoutes, pathname, registry, registryError, routeCandidates]);
+  }, [active, embedRoutes, pathname, registry, registryError, routeIndex]);
 
   const cacheRef = useRef(new Map<string, CacheEntry>());
   const prevPathRef = useRef<string | null>(null);
