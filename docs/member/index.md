@@ -441,7 +441,7 @@ JWT 签名有效不等于会员仍然有效：`memberAuthMiddleware`（CMS 前�
 
 - HTML 入口：`packages/web/member.html`
 - 代码目录：`packages/web/src/member/`（入口、认证 Provider、独立请求客户端、布局）
-- 路由：`HashRouter`
+- 路由：TanStack Router（`createHashHistory`），路由树位于 `packages/web/src/member/router.tsx`；受保护布局的 `beforeLoad` 通过路由 context 会话快照守卫，未登录携带 `returnTo` 跳转登录页
 
 `member-request.ts` 自动携带 `zenith_member_token`，遇到 401 会调用 `/api/member/auth/refresh` 刷新 Access Token；刷新失败时清理会员 Token 并跳转到 `member.html#/login`。
 

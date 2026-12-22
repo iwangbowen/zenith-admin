@@ -32,7 +32,7 @@ Server 是基于 Hono 的模块化单体，以 PostgreSQL 保存业务数据，�
 | 层级 | 技术 |
 | --- | --- |
 | 后端 | Node.js 26、Hono v4、Drizzle ORM、PostgreSQL、Redis、pg-boss |
-| Web | React 19、Vite 8、React Router 7、TanStack Query v5、Semi Design v2 |
+| Web | React 19、Vite 8、TanStack Router v1、TanStack Query v5、Semi Design v2 |
 | AI | Mastra 管理模型、智能体、记忆、RAG 与评测 |
 | 桌面 | Electron 45、electron-builder、electron-updater |
 | 契约与文档 | 共享 Zod schema、OpenAPI、VitePress |

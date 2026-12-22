@@ -103,20 +103,4 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 690 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
 
-> v3.86.0：引入 `@tanstack/react-hotkeys` 统一全局快捷键与帮助面板后，`index.html` 关键路径实测 330.8 KB gz、认证首屏实测 1,004.6 KB gz、AdminLayout / 认证首屏静态闭包各增加 1 个共享文件，关键路径预算由 330 KB 上调至 340 KB，基线棘轮例外同步登记在 `bundle-budget.baseline.json`。
->
-> v3.86.0（快捷键体系增强）：新增浮层独占快捷键 scope、快捷提示与键帽文案、命令面板快捷键动作、单键快捷键开关、改键录制与个人偏好持久化后，AdminLayout 路由实测 671 KB gz / 44 个文件、认证首屏 1,013.2 KB gz / 56 个文件、DashboardPage 17 个文件；入口 chunk 总量 1,110、`index.html` 888，其余指标仍在 `bundle-budget.json` 现有预算内，基线例外已同步更新。
->
-> v3.90.0：按需加载后台面板与弹窗、拆出页面注册表并优化首屏预取后，关键路径实测 310.6 KB gz、认证首屏 986.7 KB gz 均下降；按需 chunk 数增至 `index.html` 900、全入口 1,122，`index.html` 全部 JS 为 46 MB，仍在 `bundle-budget.json` 现有预算内（915 / 1,160 / 46 MB），基线棘轮例外已同步登记在 `bundle-budget.baseline.json`。
-
-> v3.92.0：文件预览侧边栏、预览多页签与公共文件浏览组件新增 2 个按需 chunk，`index.html` 入口 chunk 总数实测 916、全入口 1,138，预算上限由 915 调至 916（全入口上限 1,160 不变），基线棘轮例外已同步更新。
->
-> v3.96.0：作业调度拓扑新增可拖拽分栏与宽度预设后共享分包变化新增 1 个 chunk，`index.html` 入口 chunk 总数实测 917、全入口 1,139，预算上限由 916 调至 917（全入口上限 1,160 不变）；关键路径与已登录首屏体积均未增长，基线棘轮例外已同步更新。
->
-> v3.97.0：调度与 WebSocket 拓扑改用粒子流场视图并抽取公共 `flow-field` 组件，`index.html` 入口 chunk 总数实测 918、全部 JS 46.1 MB、全入口 1,140；预算上限由 917 调至 918、总包上限由 46 MB 调至 47 MB（全入口上限 1,160 不变），关键路径与已登录首屏体积均未增长，基线棘轮例外已同步更新。
->
-> v4.5.x（TanStack Router 迁移）：全量替换 React Router DOM 后，`index.html` 关键路径实测 302.2 KB gz、认证首屏 993 KB gz 均下降；会员入口引入 TanStack Router 运行时后关键路径 280.2 KB gz（原预算 280 KB）、入口全部 JS 2.1 MB（原预算 2 MB），移动审批关键路径 230.2 KB gz（原预算 225 KB），按产品决策将 `member.html` 预算调至 285 KB / 2.2 MB、`approval.html` 关键路径调至 235 KB（chunk 数与其他指标保持不变）。
->
-> 后续移除 React Router 兼容层并原生化动态页导航/后台壳层后，共享分包变化新增 1 个按需 chunk：`index.html` 入口 chunk 总数实测 919、关键路径约 303 KB gz、认证首屏约 994 KB gz 均未增长，`maxTotalJsChunks` 预算由 918 调至 919。
->
-> v4.5.x 后续：移除 raw 路由适配层并开启 `vendor` 组 `entriesAwareMergeThreshold: 768` 合并微 chunk 后，`index.html` 入口 chunk 总数实测 859（较 919 减少 60）、全部 JS 46 MB、关键路径 303.8 KB gz、已登录首屏 998.8 KB gz，`maxTotalJsChunks` 预算由 919 收紧至 880。
+当前构建实测：`index.html` 入口 JS 859 个 chunk / 46 MB，关键路径 303.8 KB gz，已登录首屏 998.8 KB gz；变更后以 `npm run check:bundle -w @zenith/web` 的实际输出为准。

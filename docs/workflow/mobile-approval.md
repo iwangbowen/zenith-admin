@@ -10,7 +10,7 @@
 | 后台头像菜单 → 移动审批 | 从管理后台快捷打开轻页 |
 | `/approval.html#/login` | 未登录时的登录页；登录态与后台共享 |
 
-路由使用 **HashRouter**（多入口零 rewrite）：
+路由使用 TanStack Router + Hash History（`createHashHistory`，多入口零 rewrite），路由树位于 `packages/web/src/approval/router.tsx`；受保护布局在 `beforeLoad` 校验路由 context 中的会话快照，未登录携带 `returnTo` 跳转登录页：
 
 | 路由 | 页面 |
 | --- | --- |

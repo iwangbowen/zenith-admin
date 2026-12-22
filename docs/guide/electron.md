@@ -18,7 +18,7 @@ npm run dev:electron
 
 ## 构建安装包
 
-打包后管理后台从本地 `file://` 资源加载，使用相对静态路径与 HashRouter。构建前在 `packages/web/.env.production.local` 配置部署标识，以及客户端可访问的 HTTP API 和 WebSocket 地址。基地址位于 `/api` 之前。
+打包后管理后台从本地 `file://` 资源加载，使用相对静态路径与 TanStack Router Hash History（`createHashHistory`）。构建前在 `packages/web/.env.production.local` 配置部署标识，以及客户端可访问的 HTTP API 和 WebSocket 地址。基地址位于 `/api` 之前。
 
 ```dotenv
 VITE_DEPLOYMENT_ID=zenith-desktop

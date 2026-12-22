@@ -163,7 +163,7 @@ server: {
 
 ## 会员端独立请求实例
 
-会员前台使用 `member.html` 入口、`member/App-member.tsx`、`MemberAuthProvider`、`memberQueryClient` 与 `memberRequest`。会员路由基于 `HashRouter`，公开页在 `/`、`/features`、`/levels`、`/promotions`、`/about`，会员中心页由 `RequireMember` 保护。会员 token 与后台管理员 token 隔离，退出登录时清空会员 Query 缓存。
+会员前台使用 `member.html` 入口、`member/App-member.tsx`、`MemberAuthProvider`、`memberQueryClient` 与 `memberRequest`。会员路由树集中在 `member/router.tsx`，使用 TanStack Router `createHashHistory`；公开页在 `/`、`/features`、`/levels`、`/promotions`、`/about`，会员中心页由 `member-layout` 受保护路由的 `beforeLoad` 守卫保护：会话状态经路由 context 的同步 getter 读取，未登录或会话失效时 `MemberAuthProvider` 失效 Router 并跳转 `/login?returnTo=...`。会员 token 与后台管理员 token 隔离，退出登录时清空会员 Query 缓存。
 
 ## 移动审批会话
 

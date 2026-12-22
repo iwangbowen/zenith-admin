@@ -395,6 +395,19 @@
 - **局部等待由所属组件反馈。** 表格查询、翻页和刷新走 [搜索栏与表格](#搜索栏与表格) 的组件反馈。
   弹窗、抽屉和按钮提交使用各自的局部加载态。会员前台与移动审批使用各自入口的加载反馈。
 
+## 路由与 URL 状态
+
+Zenith Web 统一使用 **TanStack Router v1 代码路由**；路由只能通过 TanStack Router 原生 API 编写，不引入其他路由库或另封装一套路由抽象。当前标准：
+
+- **路由树**：后台入口集中在 `router/app-routes.tsx`（`createBrowserHistory`；Electron 使用 `createHashHistory`，`basepath` 取 `BASE_URL`），审批与会员分别集中在 `approval/router.tsx`、`member/router.tsx`（`createHashHistory`）。后台 router 通过 `Register` 注册路由类型；会员 / 审批通过各自 router 的参数 / search 包装读取类型安全参数。
+- **固定路由与守卫**：固定路径与 `ADMIN_CONTEXT_ROUTES` 使用 `createRoute` 注册为真实节点；受保护布局在 `beforeLoad` 通过路由 context（`auth` / `queryClient`）裁决跳转。固定业务深链守卫由 `router/admin-context-guard.ts` 通过 `queryClient.ensureQueryData(userMenuTreeQueryOptions())` 预热菜单树并校验 owner 菜单与权限码，失败抛 `notFound()` 交给路由级 `NotFoundOrForbidden`；审批 / 会员入口通过路由 context 同步会话 getter + `router.invalidate()` 处理登录态变化，不在组件内补跳转。
+- **动态菜单页**：页面由服务端菜单驱动，`AdminPageHost` 在后台 catch-all 路由内按 `flattenMenus()` / embed 菜单匹配，经 `lib/route-index.ts` 首段索引与 `preloadPageComponent` 预加载渲染 `page-registry` 页面；固定壳层页走 `<Outlet />`，动态页保活由 `AdminPageHost` + `PageRouteProvider` 维护；非后台入口禁止 import `utils/page-registry.ts`。
+- **typed search**：固定路由使用 `validateSearch` + route API；动态菜单页使用 `lib/page-search.ts` 的 `usePageSearch(schema)`。字段构造器覆盖 string / optionalString / number / optionalNumber / boolean / enum / `jsonField` / `stringArrayField` / `customField`；schema 放模块级常量或 `useMemo`（看板筛选等运行时字段）。`set` / `clear` 经 `hooks/useReplaceRouterSearch.ts` 基于最新 `router.state.location` 只修改当前 schema 字段，非法值由 hook 规范化回写；**禁止**页面直接读写 `URLSearchParams` / `searchParams.get` 或自建 raw 适配器。
+- **页面 location / params / 保活**：动态页读取地址与参数使用 `lib/page-route-context.tsx` 的 `usePageLocation()` / `usePageParams()`（保活缓存页自动读取 `PageRouteProvider` 快照）；公共组件读取路由状态用原生 `useRouterState` / `useLocation`，导航用 `Link` / `useNavigate` / `useRouter`；**禁止**用 `window.location` 做站内跳转，**禁止**把业务返回依赖放进会被查询消费清空的 Router state（`toHistoryState` 只承载页签标题等 UI 元数据）。
+- **URL 状态 hooks**：页面级 Tabs 用 `useUrlTabState`、分栏选中项用 `useUrlSelectionState` / `useUrlSelectionParams`、列表一次性深链筛选消费用 `useListDeepLink`；查询串替换统一经 `useReplaceRouterSearch`，保留 pathname / hash / 业务 history state。Tabs 与选中项的具体布局规则和豁免见 [布局与响应式](#布局与响应式)。
+- **离开确认**：使用 `lib/router-leave-guard.ts` 的 `useRouterLeaveGuard`（原生 `useBlocker`）；保活隐藏页签只在路径为当前激活路径时参与拦截。
+- **验证**：路由改动需运行 `npm run test -w @zenith/web`；本地 dev server 启动后运行 `npm run smoke:router -w @zenith/web`；离线 CI 在构建产物后运行 `npm run smoke:router:bundle -w @zenith/web`。
+
 ## 布局与响应式
 
 写法见 [ui-patterns.md](./ui-patterns.md)。
@@ -415,16 +428,15 @@
   关闭时深链进入仍生效一次、参数消费后移除，切换不写 URL；页面代码不感知该偏好。
   **不适用**：弹窗 / 抽屉 / 分栏面板内部 Tabs 与页面二级 Tabs；tab 集合来自动态数据的场景
   （SDK 示例语言、OAuth 提供商列表）；登录方式切换；以及 db-admin 的 `tab`+`table` 联合
-  原子写回（拆入 hook 会造成双 effect 竞写 searchParams，保持手写实现，但须同样读取
-  `syncPageStateToUrl` 保证全站行为一致）。
+  原子写回（由页面状态经单个 `usePageSearch` schema 同步，不走 `useUrlTabState`，但保持同样的 URL 同步语义）。
   需要「记住上次停留 Tab」的页面（如监控页）把偏好值作为 `defaultTab` 传入即可与 URL 定位共存
 - **分栏页的选中项必须走 `hooks/useUrlSelectionState.ts`**（深链直达、replace 写回、
   未选中删参、外部导航跟随，同受 `syncPageStateToUrl` 偏好控制）；参数名取所选实体的领域名词
   （`dict` / `channel` / `file` / `openid`…），**禁止** `id` / `item` 这类无信息量的通用名，
   也**禁止**手写 `searchParams.get` 等价实现。硬规则：
-  - **同页已有 `useUrlTabState` 时选中项不入 URL（以 tab 为准）**：同一页面两个写 URL 的
-    hook 实例会双 effect 竞写 searchParams（react-router 的 setSearchParams 含函数式都基于
-    渲染期快照），且 tab 切换即使选中失效，深链语义含糊。选中项退回本地 `useState`
+  - **同页已有 `useUrlTabState` 时选中项不入 URL（以 tab 为准）**：同一页面挂两个写 URL 的
+    hook 实例会双 effect 竞写查询串（即使基于函数式更新，也依赖调用时刻的 location 快照），
+    且 tab 切换会使选中失效，深链语义含糊。选中项退回本地 `useState`
   - **上下文相关的 id 必须带上下文成组入 URL**：选中项 id 只在某上下文内唯一或可解析时
     （站点下的栏目、公众号下的会话 openid），用 `useUrlSelectionParams(['site', 'channel'])`
     单实例原子管理两参数；**禁止**为每个参数各挂一个 hook 实例。上下文默认值（localStorage
@@ -433,10 +445,9 @@
     按 id 拉详情兜底，仅确认无效（非法 id / 404）才清参；数据在途（isFetching）时等待
   - 「桌面端自动选中首项」作为渲染期派生回退实现，**不写回 URL**
   写法见 [ui-patterns.md → 选中项同步到 URL](./ui-patterns.md#选中项同步到-urluseurlselectionstate)。
-  **不适用**：wiki 文档中心 `spaceId`+`docId` 联合写回（跨页跳转契约成熟，保持手写实现，
-  同样读取 `syncPageStateToUrl`）；「消费即焚」的一次性激活参数（聊天 `?conv=` 选中即触发
-  已读等副作用、列表筛选深链走 `useListDeepLink`）；master 为筛选树的页面（部门 / 分类是
-  查询条件而非选中项，入 URL 应使用领域筛选参数，单独评估）
+  **不适用**：wiki 文档中心 `spaceId`+`docId` 选择态（跨页跳转契约由页面状态与 `usePageSearch` 联合写回）；
+  「消费即焚」的一次性激活参数（聊天 `?conv=` 选中即触发已读等副作用、列表筛选深链走 `useListDeepLink`）；
+  master 为筛选树的页面（部门 / 分类是查询条件而非选中项，入 URL 应使用领域筛选参数，单独评估）
 - **Tabs 自动溢出折叠**：所有 `<Tabs>` 必须带 `collapsible="auto"`——宽度充足时渲染与不加时一致，
   仅在真放不下时折叠，因此**没有「这个页面标签少所以不用加」的例外**（溢出判定机理见
   [ui-patterns.md → 页面级多 Tab 布局](./ui-patterns.md#页面级多-tab-布局)）。

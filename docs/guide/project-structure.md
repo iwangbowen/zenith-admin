@@ -48,7 +48,8 @@ React 19、Vite 8 和 Semi Design v2 构成 Web 工作区。`entries.json` 定�
 | `member.html` | `src/member/main-member.tsx`，会员前台 | `dist/assets-member/` |
 | `approval.html` | `src/approval/main-approval.tsx`，移动审批 | `dist/assets-approval/` |
 
-- 后台菜单页面位于 `src/pages/`，由 `src/utils/page-registry.ts` 注册。移动审批等入口用 `src/utils/business-form-registry.ts` 加载工作流业务表单。
+- 后台菜单页面位于 `src/pages/`，由 `src/utils/page-registry.ts` 注册；动态菜单页面由 `layouts/admin/AdminPageHost.tsx` 按服务端菜单与 `lib/route-index.ts` 索引分发，并通过 `lib/page-search.ts` 的 `usePageSearch` 管理 typed search 与规范化回写。移动审批等入口用 `src/utils/business-form-registry.ts` 加载工作流业务表单。
+- 路由树位于 `src/router/app-routes.tsx`（管理后台）、`src/approval/router.tsx` 和 `src/member/router.tsx`，统一使用 TanStack Router 代码路由；`src/router/admin-context-guard.ts`、`src/lib/page-route-context.tsx` 与 `src/lib/router-leave-guard.ts` 分别承载业务深链守卫、保活快照与离开确认。
 - `src/layouts/`、`src/components/` 和 `src/styles/` 分别维护后台布局、公共组件和全局样式。
 - `src/hooks/queries/` 维护域查询和变更 hooks，`src/lib/contract-query.ts` 按 Shared 契约派生调用。
 - `src/mocks/` 包含 Demo 的数据和 MSW handlers，`bundle-budget.json` 定义分包预算。见[打包与首屏性能](../frontend/bundle-performance.md)。
