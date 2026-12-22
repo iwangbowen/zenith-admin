@@ -5,12 +5,12 @@
 
 ## 选择验证范围
 
-1. 修改前确认业务域、契约、跨域调用和所需基础设施；用 `npm run test:server:affected -- --dry-run --base <commit>` 查看影响计划。
+1. 修改前确认业务域、契约、跨域调用和所需基础设施；用 `pnpm run test:server:affected --dry-run --base <commit>` 查看影响计划。
 2. 领域内的纯函数、Service 和单路由行为用就近的 `*.test.ts`；涉及跨域交接的断言加入
    `packages/server/src/domain-manifest.json` 对应 `integrationGroups`。
-3. 开发反馈用 `npm run test:server:domain -- <domain>`；确认整个变更范围时用
-   `npm run test:server:affected -- --base <commit>`。工具选择全量时不要手工缩小结果。
-4. 共享基础设施、路由装配、认证授权、租户隔离、测试工具和依赖变更执行 `npm run test:server`；
+3. 开发反馈用 `pnpm run test:server:domain <domain>`；确认整个变更范围时用
+   `pnpm run test:server:affected --base <commit>`。工具选择全量时不要手工缩小结果。
+4. 共享基础设施、路由装配、认证授权、租户隔离、测试工具和依赖变更执行 `pnpm run test:server`；
    变更测试选择器时还要核对 dry-run、实际文件收集和 CI 分片的覆盖。
 5. 需要真实数据库的行为按用例声明的环境开关运行，并单独报告启用的集成测试与默认跳过项。
 
@@ -35,12 +35,12 @@
   现有依赖环保持可见，不能从选择器中排除。
 - 域内通常就近放测试；跨域组引用的是实际测试文件，支持带替身的边界测试和显式启用的数据库集成测试。
   报告必须说明替身覆盖范围，不能把调用映射单测写成真实履约或端到端验证。
-- 端点变化后用 `npm run test:server:domain -- --contract-only <domain> --update` 更新领域路径快照并审查差异；
+- 端点变化后用 `pnpm run test:server:domain --contract-only <domain> --update` 更新领域路径快照并审查差异；
   完整路径快照仍由 `src/app.contract.test.ts` 维护。不要用更新快照消除认证、权限或数据隔离失败。
 
 ## 性能验证
 
-使用 `npm run test:server:benchmark -- --label candidate --suite full,identity,workflow,payment --out output/server-tests`。
+使用 `pnpm run test:server:benchmark --label candidate --suite full,identity,workflow,payment --out output/server-tests`。
 同一标签的样本不覆盖；聚焦用例的稳定性比较可加 `--repeat 3`。比较既定版本时传入不可变源码副本
 `--server-root <directory> --source-ref <commit>`，复用相同版本的依赖和运行配置。
 

@@ -8,7 +8,7 @@
 
 ```bash
 cp .env.docker .env
-npm run secret:generate -- --docker
+pnpm run secret:generate --docker
 ```
 
 | 常用运行配置 | 默认值或用法 |

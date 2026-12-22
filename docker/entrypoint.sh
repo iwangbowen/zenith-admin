@@ -10,7 +10,7 @@
 # Using exec so Node.js receives OS signals (SIGTERM) for graceful shutdown.
 set -e
 
-# npm scripts inject npm_package_version automatically; plain `node` does not.
+# Package manager scripts inject npm_package_version automatically; plain `node` does not.
 # /api/health reports it, so derive it from package.json here.
 export npm_package_version="$(node -p "require('./package.json').version")"
 

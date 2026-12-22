@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { PDFViewer, ZoomMode } from '@embedpdf/react-pdf-viewer';
 import type { PDFViewerRef, PluginRegistry } from '@embedpdf/react-pdf-viewer';
-// 本地加载 PDFium WASM：经 npm 安装，dev 与生产构建均由 Vite 处理为本地资源，
+// 本地加载 PDFium WASM：随依赖安装，dev 与生产构建均由 Vite 处理为本地资源，
 // 避免运行时从 jsDelivr CDN 拉取 pdfium.wasm。
 import pdfiumWasmUrl from '@embedpdf/pdfium/pdfium.wasm?url';
 import { Button, Select, Typography } from '@douyinfe/semi-ui';
@@ -219,7 +219,7 @@ export function PDFPreviewPanel({ file, onClose, fullscreen, onToggleFullscreen,
           onReady={handleReady}
           config={{
             theme: themeConfig,
-            // 本地 npm 资源（绝对 URL），替代默认的 jsDelivr CDN wasm
+            // 本地依赖资源（绝对 URL），替代默认的 jsDelivr CDN wasm
             wasmUrl: pdfiumWasmAbsUrl,
             zoom: { defaultZoomLevel: ZoomMode.FitWidth },
             // 电子签章通常是 /FT /Sig 表单的外观流，必须由 PDFium 绘制；

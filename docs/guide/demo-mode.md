@@ -7,7 +7,7 @@ Demo 在浏览器内通过 MSW 返回模拟接口数据。管理后台、会员�
 安装工作区依赖后，从仓库根目录启动。
 
 ```bash
-npm run dev:demo
+pnpm run dev:demo
 ```
 
 脚本以 `vite --mode demo` 运行，读取 `packages/web/.env.demo` 中的 `VITE_DEMO_MODE=true`。默认地址如下，管理后台使用 `admin` / `123456` 登录。
@@ -21,7 +21,7 @@ npm run dev:demo
 如需和完整开发环境同时运行，给 Demo 使用不同的端口，避免两个站点共用 Service Worker scope。
 
 ```bash
-npm run dev:demo -w @zenith/web -- --port 5374
+pnpm --filter @zenith/web run dev:demo --port 5374
 ```
 
 ## 构建和预览
@@ -31,14 +31,14 @@ npm run dev:demo -w @zenith/web -- --port 5374
 ::: code-group
 
 ```bash [Bash]
-VITE_DEPLOYMENT_ID=demo-local npm run build:demo
-npm run preview -w @zenith/web
+VITE_DEPLOYMENT_ID=demo-local pnpm run build:demo
+pnpm --filter @zenith/web run preview
 ```
 
 ```powershell [PowerShell]
 $env:VITE_DEPLOYMENT_ID = 'demo-local'
-npm.cmd run build:demo
-npm.cmd run preview -w @zenith/web
+pnpm run build:demo
+pnpm --filter @zenith/web run preview
 ```
 
 :::

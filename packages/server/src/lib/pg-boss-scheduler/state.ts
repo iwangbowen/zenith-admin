@@ -285,7 +285,7 @@ export async function refreshSchedulerHealth(): Promise<void> {
       drift.constraintDrift.length ? `约束漂移 ${drift.constraintDrift.map((c) => c.table).join('、')}` : '',
       drift.enumDrift ? 'job_state 枚举漂移' : '',
     ].filter(Boolean).join('；');
-    recordSchedulerWarning({ message: `pg-boss schema v${schemaVersion} 存在漂移：${summary}（运行 npx pg-boss doctor 查看修复语句）`, data: { type: 'schema_drift', issues } });
+    recordSchedulerWarning({ message: `pg-boss schema v${schemaVersion} 存在漂移：${summary}（运行 pnpm exec pg-boss doctor 查看修复语句）`, data: { type: 'schema_drift', issues } });
   } else {
     logger.info(`pg-boss: schema v${schemaVersion}，漂移检查通过`);
   }

@@ -146,9 +146,9 @@
     },
     {
       "metric": "approval.html.maxTotalJsChunks",
-      "value": 164,
+      "value": 165,
       "owner": "@frontend",
-      "reason": "v4.6.0 TanStack Router 入口分包使 approval 入口全部 JS chunk 数实测 164（预算上限 190）",
+      "reason": "v4.6.0 TanStack Router 入口分包与工作区直接依赖显式声明后 approval 入口全部 JS chunk 数实测 165（预算上限 190）",
       "expires": "2027-12-31",
       "tracking": "v4.6.0 TanStack Router 入口预算例外"
     },

@@ -332,13 +332,13 @@ export function createWsTerminalRoute(upgradeWebSocket: UpgradeWebSocket) {  con
           // ⚠️ node-pty 在 Windows 上与 Node Inspector（调试器）附加存在已知死锁：
           // 当 inspector 激活时调用 pty.spawn() 会同步阻塞、冻结整个 Node 事件循环，
           // 导致后端所有请求无响应。检测到调试器时拒绝启动 pty，避免卡死整个服务。
-          // 正常开发请用 `npm run dev`（已通过 scripts/dev.mjs 剖离 inspector）。
+          // 正常开发请用 `pnpm run dev`（已通过 scripts/dev.mjs 剖离 inspector）。
           if (os.platform() === 'win32' && inspector.url() !== undefined) {
             ws.send(JSON.stringify({
               type: 'terminal:error',
               message:
                 '检测到 Node 调试器（Inspector）已附加。Windows 下 node-pty 与调试器冲突会导致后端卡死，' +
-                'Web 终端已自动禁用。请改用 `npm run dev` 运行后端（已自动剖离调试器）。',
+                'Web 终端已自动禁用。请改用 `pnpm run dev` 运行后端（已自动剖离调试器）。',
             }));
             ws.close(1011, 'Inspector attached');
             return;

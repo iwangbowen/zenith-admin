@@ -162,8 +162,8 @@ logger.info('  ✔ Xxxs seeded (onConflictDoNothing)');
 只新增不更新、结构字段改动须配数据迁移、手工 ID 区间等规则见
 [constraints.md → 菜单与权限配置](./constraints.md#菜单与权限配置step-9-10)。操作上：
 
-- 新增菜单：维护 `SEED_MENUS` 后重跑 `npm run db:seed`（或重启 dev）即可插入，无需改 seed.ts
-- 修改 / 删除既有内置菜单：`npx drizzle-kit generate --custom` 建独立迁移写 `UPDATE menus ...` / `DELETE`
+- 新增菜单：维护 `SEED_MENUS` 后重跑 `pnpm run db:seed`（或重启 dev）即可插入，无需改 seed.ts
+- 修改 / 删除既有内置菜单：`pnpm exec drizzle-kit generate --custom` 建独立迁移写 `UPDATE menus ...` / `DELETE`
   （删除前先清理 `role_menus` / `user_menus` 引用）
 - 角色绑定：超管角色每次 seed 对当前全部菜单补齐绑定（`onConflictDoNothing`）；其他角色按 `SEED_ROLES.menuIds` 绑定，
   菜单 ID 用 `collectMenuSubtreeIds(rootId)` 等推导（定义在 `shared/src/seed/menus.ts`）

@@ -21,7 +21,7 @@ const opt = (name, def) => {
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(opt('--dist', join(webRoot, 'dist')));
 if (!existsSync(dist)) {
-  console.error(`未找到构建产物：${dist}（先执行 npm run build）`);
+  console.error(`未找到构建产物：${dist}（先执行 pnpm run build）`);
   process.exit(2);
 }
 await init();

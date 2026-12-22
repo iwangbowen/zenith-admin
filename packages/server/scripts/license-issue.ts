@@ -3,17 +3,17 @@
  *
  * 用法：
  *   # 生成生产密钥对（私钥自行保管，公钥配到部署环境 LICENSE_ISSUER_PUBLIC_KEY）
- *   npx tsx scripts/license-issue.ts --gen-keys
+ *   pnpm exec tsx scripts/license-issue.ts --gen-keys
  *
  *   # 用内置测试私钥签发（仅供开发/评估；生产必须用 --private-key）
- *   npx tsx scripts/license-issue.ts \
+ *   pnpm exec tsx scripts/license-issue.ts \
  *     --installation-id <系统设置→License 授权页显示的安装 ID> \
  *     --customer "ACME 公司" --edition pro \
  *     --features workflow,report,cms --days 365 \
  *     --max-users 100 --out acme.zenlic
  *
  *   # 用自有私钥签发
- *   npx tsx scripts/license-issue.ts --private-key <base64 PKCS8> --key-id prod-2026 ...
+ *   pnpm exec tsx scripts/license-issue.ts --private-key <base64 PKCS8> --key-id prod-2026 ...
  *
  * ⚠️ 内置测试密钥对是公开的：任何人都能签发通过默认公钥验证的 License。
  *    它的用途是让模板开箱可测，不是保护手段。商用部署必须 --gen-keys 自建密钥。

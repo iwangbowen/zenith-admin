@@ -7,7 +7,7 @@
  * - `JWT_SECRET` 属于**运行中的服务实例**：token 只会被签发它的那台服务校验；
  * - `FIELD_ENCRYPTION_KEY` 属于**数据库**：库里的密文用它加密，连同一个库的所有实例必须用同一把。
  *
- * 开发模式（`NODE_ENV=development`，`npm run dev` 自动设置）下未配置的密钥回落到内置开发密钥，
+ * 开发模式（`NODE_ENV=development`，`pnpm run dev` 自动设置）下未配置的密钥回落到内置开发密钥，
  * 因而连接同一开发库的同事无需交换密钥；其他任何环境（含未设置 NODE_ENV）都必须显式配置合规值，
  * 由服务启动时的 `assertRuntimeSecrets()` fail-fast。
  */
@@ -133,7 +133,7 @@ export function collectRuntimeSecretErrors(input: RuntimeSecretsInput): string[]
 
 /** 启动失败时给运维的一段可直接照做的提示 */
 export const RUNTIME_SECRETS_HINT = [
-  '生成方式：在仓库根目录运行 `npm run secret:generate`，把输出的两行写入 packages/server/.env（或部署环境变量）。',
+  '生成方式：在仓库根目录运行 `pnpm run secret:generate`，把输出的两行写入 packages/server/.env（或部署环境变量）。',
   'FIELD_ENCRYPTION_KEY 按数据库共享（连同一个库的实例必须一致）；JWT_SECRET 按实例独立即可。',
-  '本地开发请使用 `npm run dev`（自动 NODE_ENV=development，未配置时使用内置开发密钥）。',
+  '本地开发请使用 `pnpm run dev`（自动 NODE_ENV=development，未配置时使用内置开发密钥）。',
 ].join('\n');

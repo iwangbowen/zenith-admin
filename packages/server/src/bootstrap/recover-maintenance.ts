@@ -12,7 +12,7 @@ const read = (key: string) => args.includes(key) ? args[args.indexOf(key) + 1] :
 try {
   const actorId = Number(read('--actor-id')); const reason = read('--reason')?.trim();
   if (!args.includes('--confirm-disable') || !Number.isSafeInteger(actorId) || actorId < 1 || !reason || reason.length > 450) {
-    throw new Error('Usage: npm run maintenance:recover -- --actor-id <platform-admin-id> --reason <reason> --confirm-disable');
+    throw new Error('Usage: pnpm run maintenance:recover --actor-id <platform-admin-id> --reason <reason> --confirm-disable');
   }
   const [actor] = await db.select({ userId: users.id, username: users.username, tenantId: users.tenantId, status: users.status }).from(users).where(eq(users.id, actorId));
   if (!actor || actor.status !== 'enabled' || actor.tenantId !== null) throw new Error('Recovery actor must be an enabled platform maintenance administrator');

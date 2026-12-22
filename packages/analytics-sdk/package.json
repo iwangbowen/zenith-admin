@@ -16,7 +16,7 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
-    "@zenith/shared": "^4.0.0",
+    "@zenith/shared": "workspace:*",
     "rrweb": "^2.4.1",
     "web-vitals": "^6.2.3"
   }

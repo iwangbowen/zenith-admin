@@ -18,8 +18,8 @@
 
 | 场景 | 方式 |
 | --- | --- |
-| 开发 | `npm run dev:studio`（端口 5380 直连后端 3300）；VS Code 提供「Mastra Studio」/「Full Stack + Studio」运行配置 |
-| 生产 | `npm run build:studio` 产出同源自适应静态产物；Docker 镜像内置 `/studio` 入口 |
+| 开发 | `pnpm run dev:studio`（端口 5380 直连后端 3300）；VS Code 提供「Mastra Studio」/「Full Stack + Studio」运行配置 |
+| 生产 | `pnpm run build:studio` 产出同源自适应静态产物；Docker 镜像内置 `/studio` 入口 |
 
 ## 可观测性
 

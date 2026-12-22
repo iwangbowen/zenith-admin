@@ -17,7 +17,7 @@ const httpLogFormatEnum = z.enum(['text', 'json', 'curl']);
 const envBool = (def: boolean) => z.preprocess((v) => (v === '' ? undefined : v), z.stringbool().default(def));
 
 /**
- * 是否为 `npm run dev` 注入的开发模式（NODE_ENV=development；dev.mjs 是唯一入口）。
+ * 是否为 `pnpm run dev` 注入的开发模式（NODE_ENV=development；dev.mjs 是唯一入口）。
  * 与内置开发密钥、验证码回传同一套判定：只有显式的 development 才算，未设置 NODE_ENV 一律按严格模式。
  */
 const DEV = isDevelopmentEnv(process.env.NODE_ENV);
@@ -252,7 +252,7 @@ const envSchema = z.object({
   WEBRTC_TURN_URLS: z.string().default(''),
   WEBRTC_TURN_USERNAME: z.string().default(''),
   WEBRTC_TURN_CREDENTIAL: z.string().default(''),
-  // npm 运行时自动注入
+  // 包管理器脚本运行时自动注入
   npm_package_version: z.string().optional(),
 }).loose(); // 允许其他未声明的环境变量透传（如 NODE_APP_INSTANCE）
 
@@ -406,7 +406,7 @@ export const config = {
   /** 优雅停机硬闸（毫秒）；纯 worker 缺省 120s（排空作业），其余 15s */
   shutdownGraceMs: env.SHUTDOWN_GRACE_MS ?? (processRoles.worker && !processRoles.api ? 120_000 : 15_000),
   /**
-   * 是否为开发模式（NODE_ENV=development，`npm run dev` 自动注入）。
+   * 是否为开发模式（NODE_ENV=development，`pnpm run dev` 自动注入）。
    * 只有它才解锁「内置开发密钥」「验证码回传」等联调便利；未设置 NODE_ENV 一律按严格模式处理。
    */
   isDevelopment: isDevelopmentEnv(process.env.NODE_ENV),

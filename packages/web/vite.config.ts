@@ -309,7 +309,7 @@ export default defineConfig(({ command, mode }) => {
            *   引用整个公共层；
            * - 把 Semi 按组件拆散或与其 foundation 分开：跨 chunk 环 → TDZ（"reading 'PREFIX'"）白屏，构建仍 exit 0；
            * - 把 prismjs 与 Semi codeHighlight 分开：语言组件依赖 core 先设置全局 Prism，跨 chunk 后顺序丢失。
-           * 任何分包改动都必须通过 `npm run check:bundle`（预算）与 `npm run smoke`（真实浏览器启动）。
+           * 任何分包改动都必须通过 `pnpm run check:bundle`（预算）与 `pnpm run smoke`（真实浏览器启动）。
            */
           codeSplitting: {
             includeDependenciesRecursively: false,

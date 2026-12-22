@@ -141,7 +141,7 @@ await db.transaction(async (tx) => {
 - 长流水保持精度，达到长度或 bigint 上限时报错而不截断。
 - seed、Demo Mock、列表/详情编号展示和业务深链同步接入。
 
-真实数据库验证执行 `npm run verify:numbering -w @zenith/server`。`packages/server/scripts/verify-numbering.mts` 仅使用本机 PostgreSQL，自动创建临时库、执行迁移，并以单 worker 运行以下两组测试，结束后清理临时库；账号需有建库权限，不在正常业务库运行测试。
+真实数据库验证执行 `pnpm --filter @zenith/server run verify:numbering`。`packages/server/scripts/verify-numbering.mts` 仅使用本机 PostgreSQL，自动创建临时库、执行迁移，并以单 worker 运行以下两组测试，结束后清理临时库；账号需有建库权限，不在正常业务库运行测试。
 
 - `services/platform/numbering-runtime.postgres.test.ts`：真实并发首取号、同键并发重试、参数冲突、事务回滚、租户 / owner 隔离、固定版本与流水延续、时区周期、超长流水，以及 PAY / DED / PAC 跨租户共享唯一域。
 - `services/biz-demo/biz-leave-numbering.postgres.test.ts`：调用真实请假创建服务，验证请假单与分配记录同事务持久化、编辑 / 删除草稿保留编号凭据，以及规则不能取号时请假业务行一起回滚。

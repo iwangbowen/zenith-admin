@@ -6,7 +6,7 @@
  *   动态页面与固定业务深链 beforeLoad 守卫，以及会员受保护回跳。
  *
  * 用法：node scripts/smoke-router-bundle.mjs [--dist packages/web/dist] [--channel chrome]
- * 前置：已执行构建（例如 `VITE_DEPLOYMENT_ID=smoke npm run build -w @zenith/web`）。
+ * 前置：已执行构建（例如 `VITE_DEPLOYMENT_ID=smoke pnpm --filter @zenith/web run build`）。
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -165,7 +165,7 @@ async function launchBrowser() {
       lastError = error;
     }
   }
-  console.error('无法启动浏览器，请先执行 npx playwright install chromium，或使用 --channel chrome/msedge');
+  console.error('无法启动浏览器，请先执行 pnpm exec playwright install chromium，或使用 --channel chrome/msedge');
   throw lastError;
 }
 
@@ -202,7 +202,7 @@ async function check(name, run) {
 
 async function main() {
   if (!existsSync(join(dist, 'index.html'))) {
-    throw new Error(`未找到构建产物：${dist}，请先构建 @zenith/web（例如设置 VITE_DEPLOYMENT_ID 后执行 npm run build -w @zenith/web）`);
+    throw new Error(`未找到构建产物：${dist}，请先构建 @zenith/web（例如设置 VITE_DEPLOYMENT_ID 后执行 pnpm --filter @zenith/web run build）`);
   }
   const preferencePolicy = await loadPreferencePolicy();
   if (preferencePolicy) mySettings = { ...mySettings, ui: { ...mySettings.ui, preferences: preferencePolicy } };

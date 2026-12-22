@@ -12,9 +12,9 @@
 git clone https://github.com/iwangbowen/zenith-admin.git
 cd zenith-admin
 git checkout vX.Y.Z
-npm ci
+pnpm install --frozen-lockfile
 cp packages/server/.env.example packages/server/.env
-npm run secret:generate
+pnpm run secret:generate
 ```
 
 在 `packages/server/.env` 中配置运行环境。将生成器输出的两项密钥填入模板，并把示例连接地址和域名替换为部署值。
@@ -57,8 +57,8 @@ API 在共享投递通道可用后就绪，可以先接收并持久化任务。�
 在启动 API 或 Worker 前，使用部署产物对应的迁移入口准备业务表、pg-boss schema、共享队列和系统调度默认配置。新环境通过 seed 初始化内置数据。源码运行时，从仓库根目录执行以下命令。
 
 ```bash
-npm run db:migrate
-npm run db:seed
+pnpm run db:migrate
+pnpm run db:seed
 ```
 
 seed 初始化内置管理员、菜单、字典和业务种子数据。首次启动后用 `admin` / `123456` 登录并更换初始密码，再开放外部访问。
@@ -69,21 +69,21 @@ seed 初始化内置管理员、菜单、字典和业务种子数据。首次启
 
 ```bash
 cd packages/server
-npm exec -- tsx src/index.ts
+pnpm exec tsx src/index.ts
 ```
 
 运行编译产物时，在部署专用的 checkout 中构建 Shared 和 Server。Web 也需要由此 checkout 构建时，先完成 Web 构建，再运行 `patch-shared-exports.mjs` 将工作区包的导出切换到编译产物。
 
 ```bash
-npm run build -w @zenith/shared
-npm run build -w @zenith/server
+pnpm --filter @zenith/shared run build
+pnpm --filter @zenith/server run build
 node docker/patch-shared-exports.mjs packages/shared
-npm run start:migrate -w @zenith/server
+pnpm --filter @zenith/server run start:migrate
 (cd packages/server && node dist/db/seed.js)
-npm start -w @zenith/server
+pnpm --filter @zenith/server start
 ```
 
-`npm start` 直接运行 `dist/index.js`，迁移与 seed 分别执行。GitHub Release 的 Server zip 包含 `dist/`、`drizzle/`、`assets/fonts/` 与打包后的 `package.json`，运行时仍需依赖与可供 Node 加载的 `@zenith/shared` 工作区编译产物。 [项目维护](./contributing.md#版本发布)
+`pnpm --filter @zenith/server start` 直接运行 `dist/index.js`，迁移与 seed 分别执行。GitHub Release 的 Server zip 包含 `dist/`、`drizzle/`、`assets/fonts/`、打包后的 `package.json`（工作区依赖已转为版本范围）与 `pnpm-workspace.yaml` 安装策略，运行时仍需依赖与可供 Node 加载的 `@zenith/shared` 工作区编译产物。 [项目维护](./contributing.md#版本发布)
 
 ### 多实例与本地存储
 
@@ -104,7 +104,7 @@ npm start -w @zenith/server
 
 ### PDF 字体 {#_7-pdf-字体-子集-全量}
 
-报表和审批单在 Server 生成 PDF。源码包含 Noto Sans SC 全量字体，Docker 镜像和 Server 发布包默认携带子集。可用 `npm run package:server -- --pdf-font=full` 打包全量字体，或在 Compose 的 `.env` 中设置 `PDF_FONT=full` 后重建镜像。
+报表和审批单在 Server 生成 PDF。源码包含 Noto Sans SC 全量字体，Docker 镜像和 Server 发布包默认携带子集。可用 `pnpm run package:server --pdf-font=full` 打包全量字体，或在 Compose 的 `.env` 中设置 `PDF_FONT=full` 后重建镜像。
 
 服务端依次尝试 `REPORT_PDF_FONT_PATH`、内置全量字体、内置子集及系统字体。确认 CJK 字体是否可用时，查看启动日志中的 `[pdf-font]` 选用记录以及导出时的缺字提示。
 
@@ -115,7 +115,7 @@ npm start -w @zenith/server
 同源部署的页面可使用相对 API 路径，由代理将 `/api` 和 `/api/ws` 转发到 Server。源码构建时指定稳定的 `VITE_DEPLOYMENT_ID`。
 
 ```bash
-VITE_DEPLOYMENT_ID=zenith-admin npm run build
+VITE_DEPLOYMENT_ID=zenith-admin pnpm run build
 ```
 
 将 `packages/web/dist/` 作为站点根目录。也可以使用 GitHub Release 的 Web zip，静态文件在 `web/dist/`。发布 zip 附带 `web/precompress.mjs`，部署侧可执行 `node web/precompress.mjs web/dist` 生成预压缩副本。
@@ -134,7 +134,7 @@ VITE_DEPLOYMENT_ID=zenith-admin npm run build
 
 ### Mastra Studio
 
-在 Web 构建后执行 `npm run build:studio`，静态文件写入 `packages/web/dist/studio/`。Docker Web 镜像构建时会执行同一步骤。生产使用者需登录并具备 `ai:studio:access`，在 Studio 的 Settings → Custom headers 中填写 `Authorization` 请求头。 [Mastra Studio](../ai-platform/studio.md)
+在 Web 构建后执行 `pnpm run build:studio`，静态文件写入 `packages/web/dist/studio/`。Docker Web 镜像构建时会执行同一步骤。生产使用者需登录并具备 `ai:studio:access`，在 Studio 的 Settings → Custom headers 中填写 `Authorization` 请求头。 [Mastra Studio](../ai-platform/studio.md)
 
 ## 上线校验
 
@@ -151,4 +151,4 @@ VITE_DEPLOYMENT_ID=zenith-admin npm run build
 
 ### 迁移基线重建
 
-重建基线时，先备份数据库并停止写入。在空库执行 `npm run db:migrate` 与 `npm run db:seed`，按需导入和核对业务数据，再切换连接。 [数据库迁移基线](../backend/database.md#重建基线)
+重建基线时，先备份数据库并停止写入。在空库执行 `pnpm run db:migrate` 与 `pnpm run db:seed`，按需导入和核对业务数据，再切换连接。 [数据库迁移基线](../backend/database.md#重建基线)

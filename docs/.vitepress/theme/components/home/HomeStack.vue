@@ -27,7 +27,7 @@ const layers = [
   {
     name: 'Engineering',
     items: [
-      ['npm monorepo', '5 工作区'],
+      ['pnpm workspace', '5 工作区'],
       ['Zod', '前后端共享校验'],
       ['OpenAPI / Swagger', '自动生成'],
       ['MSW', 'Demo 模式'],

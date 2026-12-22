@@ -77,7 +77,7 @@ Mastra Studio ──/api/mastra/*(标准 API)──▶ agents / datasets / exper
 | 语义召回 / 用户画像 | 配置 `ai.embeddingModel` 后自动启用（画像可在个人设置关闭） |
 | 自定义智能体 | 「智能体」页组合 instructions / 模型 / 知识库 / 工具 |
 | 模型评测 | 「模型评测」页建数据集 → 发起实验 |
-| Studio 调试 | `npm run dev:studio`，详见 [Mastra Studio](./studio.md) |
+| Studio 调试 | `pnpm run dev:studio`，详见 [Mastra Studio](./studio.md) |
 
 ## 运行时设置速查
 

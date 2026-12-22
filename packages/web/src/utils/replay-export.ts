@@ -13,8 +13,8 @@ export async function exportReplayHtml(replayId: string, title: string, segments
     return;
   }
   const [playerJs, playerCss, chunks] = await Promise.all([
-    // 相对路径直取文件绕过包 exports 封锁（rrweb-player 仅导出 '.' 与 './dist/style.css'）
-    import('../../../../node_modules/rrweb-player/dist/rrweb-player.umd.min.cjs?raw').then((m) => m.default),
+    // 经工作区包内 node_modules 的相对路径直取文件，绕过包 exports 封锁（rrweb-player 仅导出 '.' 与 './dist/style.css'）
+    import('../../node_modules/rrweb-player/dist/rrweb-player.umd.min.cjs?raw').then((m) => m.default),
     import('rrweb-player/dist/style.css?raw').then((m) => m.default),
     Promise.all(segments.map((seg) => fetchReplaySegmentEvents(replayId, seg.seq))),
   ]);

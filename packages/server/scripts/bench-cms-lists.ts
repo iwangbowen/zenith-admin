@@ -4,9 +4,9 @@
  * 逐项计时，并记录每次调用在 PG 侧读取的 cms_contents 堆块与 TOAST 块数、以及交给渲染层 / HTTP 层的 JSON 字节数。
  *
  * 用法（packages/server 目录，需 .env 指向可写的本地库、Redis 可用）：
- *   npx tsx scripts/bench-cms-lists.ts                              # 默认 3000 篇 × 30KB 正文，7 轮取中位数
- *   npx tsx scripts/bench-cms-lists.ts --contents 3000 --body-kb 30 --runs 7 --out ../../docs/backend/perf/cms-lists.json
- *   npx tsx scripts/bench-cms-lists.ts --cleanup                    # 删除基准站点（级联清理全部数据）
+ *   pnpm exec tsx scripts/bench-cms-lists.ts                              # 默认 3000 篇 × 30KB 正文，7 轮取中位数
+ *   pnpm exec tsx scripts/bench-cms-lists.ts --contents 3000 --body-kb 30 --runs 7 --out ../../docs/backend/perf/cms-lists.json
+ *   pnpm exec tsx scripts/bench-cms-lists.ts --cleanup                    # 删除基准站点（级联清理全部数据）
  *
  * 数据可重复：同一参数下重复运行不重复建站；正文 / 标志位 / 时间分布由固定种子生成，改造前后可直接对比。
  * PG 块统计依赖 pg_stat_force_next_flush()（PG 15+），把连接池里每个后端的统计立即刷到共享内存后再读。

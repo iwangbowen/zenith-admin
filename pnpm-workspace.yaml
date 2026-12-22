@@ -1,0 +1,28 @@
+packages:
+  - packages/*
+
+allowBuilds:
+  '@alicloud/openapi-core': true
+  cpu-features: true
+  electron-winstaller: true
+  es5-ext: true
+  esbuild: true
+  fsevents: true
+  msw: true
+  node-pty: true
+  protobufjs: true
+  ssh2: true
+
+# pnpm 12 默认对发布不足 24 小时的版本执行安装冷却；确需立即采用时按精确版本登记例外
+minimumReleaseAgeExclude:
+  - oxlint@1.99.0
+  - oxlint-plugin-eslint@1.99.0
+  - '@oxlint/*@1.99.0'
+
+overrides:
+  '@mastra/hono@1.7.33>hono': ^5.0.1
+  '@hono/prometheus>prom-client': 'npm:@prometheus-io/client@^0.16.1'
+  'vitepress-plugin-mermaid>mermaid': ^13.0.0
+
+skills:
+  dirs: []

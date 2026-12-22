@@ -50,7 +50,7 @@
 | `replay_sessions` | 回放会话（客户端 UUID 主键幂等、录制模式 / 状态机 `recording→completed/expired`、触发器 JSONB 数组、聚合列：分片数 / 字节 / 错误 / 翻页 / 点击、平台与身份字段） |
 | `replay_segments` | 录像分片（`(replayId, seq)` 唯一重传幂等、rrweb 事件 gzip 后 bytea 直存、时间范围与全量快照标记；随会话级联删除） |
 
-> 修改这些表后需 `npm run db:generate && npm run db:migrate`，并在 `packages/shared/src/seed/{业务域}.ts` 同步菜单/权限。
+> 修改这些表后需 `pnpm run db:generate && pnpm run db:migrate`，并在 `packages/shared/src/seed/{业务域}.ts` 同步菜单/权限。
 
 ## 服务端实现
 

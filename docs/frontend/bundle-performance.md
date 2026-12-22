@@ -16,10 +16,10 @@ Web 从 `packages/web/entries.json` 定义的管理后台、会员前台和移�
 
 ## 构建编排
 
-从仓库根目录执行生产 Web 构建。用部署环境的稳定标识替换示例中的 `bundle-check`，本机 PowerShell 可先设置 `$env:VITE_DEPLOYMENT_ID = 'bundle-check'`，再执行相同的 npm 构建命令。
+从仓库根目录执行生产 Web 构建。用部署环境的稳定标识替换示例中的 `bundle-check`，本机 PowerShell 可先设置 `$env:VITE_DEPLOYMENT_ID = 'bundle-check'`，再执行相同的 pnpm 构建命令。
 
 ```bash
-VITE_DEPLOYMENT_ID=bundle-check npm run build -w @zenith/web
+VITE_DEPLOYMENT_ID=bundle-check pnpm --filter @zenith/web run build
 ```
 
 1. `tsrs -b` 完成 TypeScript 检查，`scripts/build.mjs` 读取入口清单，对每个入口设置 `ZENITH_WEB_ENTRY` 后分别构建。
@@ -85,9 +85,9 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 | 命令（`packages/web`） | 作用 |
 | --- | --- |
-| `npm run analyze:bundle` | 分析生产产物，可通过 `-- --dist <dir> --json <path> --md <path>` 指定目录与报告 |
-| `npm run check:bundle` | 检查 `bundle-budget.json` 预算及预览 chunk 静态依赖，超限返回非零状态 |
-| `npm run bench:runtime` | 用 Playwright 采样冷缓存登录页和已登录仪表盘，默认取 3 次运行，需可访问的预览站和本地开发 API |
+| `pnpm run analyze:bundle` | 分析生产产物，可通过 `-- --dist <dir> --json <path> --md <path>` 指定目录与报告 |
+| `pnpm run check:bundle` | 检查 `bundle-budget.json` 预算及预览 chunk 静态依赖，超限返回非零状态 |
+| `pnpm run bench:runtime` | 用 Playwright 采样冷缓存登录页和已登录仪表盘，默认取 3 次运行，需可访问的预览站和本地开发 API |
 
 运行时可传 `--url`、`--api`、`--runs`、`--latency`、`--download` 和 `--json`。记录被测提交、浏览器、网络与代理压缩配置，以相同条件比较结果。CI 在生产构建后运行 `check:bundle`。 [项目维护](../guide/contributing.md#ci)
 
@@ -103,4 +103,4 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 690 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
 
-当前构建实测：`index.html` 入口 JS 859 个 chunk / 46 MB，关键路径 303.8 KB gz，已登录首屏 998.8 KB gz；变更后以 `npm run check:bundle -w @zenith/web` 的实际输出为准。
+当前构建实测：`index.html` 入口 JS 859 个 chunk / 46 MB，关键路径 303.8 KB gz，已登录首屏 998.8 KB gz；变更后以 `pnpm --filter @zenith/web run check:bundle` 的实际输出为准。

@@ -6,13 +6,13 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run dev` | 启动 Vite 和单个 Server 进程，Server 默认同时承担 `api` 与 `worker` |
-| `npm run dev:split` | 启动 Vite、独立的 API 与 Worker，适合验证任务执行、跨进程 WebSocket 与探针 |
-| `npm run dev:server` | 仅启动 Server，先迁移并按需 seed，再用 esbuild 预打包并监听源码变化启动 |
-| `npm run dev:web` | 仅启动 Vite，默认端口 `5373` |
-| `npm run dev:studio` | 启动 Mastra Studio，默认端口 `5380`，连接 `3300` 上的 `/api/mastra` |
-| `npm run dev:demo` | 用 Vite Demo 模式启动 Web。 [Demo 演示模式](./demo-mode.md) |
-| `npm run dev:electron` | 启动 Vite 与 Electron。 [Electron 桌面客户端](./electron.md) |
+| `pnpm run dev` | 启动 Vite 和单个 Server 进程，Server 默认同时承担 `api` 与 `worker` |
+| `pnpm run dev:split` | 启动 Vite、独立的 API 与 Worker，适合验证任务执行、跨进程 WebSocket 与探针 |
+| `pnpm run dev:server` | 仅启动 Server，先迁移并按需 seed，再用 esbuild 预打包并监听源码变化启动 |
+| `pnpm run dev:web` | 仅启动 Vite，默认端口 `5373` |
+| `pnpm run dev:studio` | 启动 Mastra Studio，默认端口 `5380`，连接 `3300` 上的 `/api/mastra` |
+| `pnpm run dev:demo` | 用 Vite Demo 模式启动 Web。 [Demo 演示模式](./demo-mode.md) |
+| `pnpm run dev:electron` | 启动 Vite 与 Electron。 [Electron 桌面客户端](./electron.md) |
 
 开发时可在 `packages/web/.env.development.local` 覆盖 `VITE_PORT` 和 `VITE_API_PROXY_TARGET`。后者仅由 Vite 开发服务器读取。改动后端监听端口时同步调整代理地址。
 
@@ -21,12 +21,12 @@ VS Code 的 `.vscode/launch.json` 提供 `Debug: Server`、`Debug: Full Stack` �
 ## 数据库命令
 
 ```bash
-npm run db:generate   # 根据 Server schema 生成迁移
-npm run db:migrate    # 应用业务 schema 并准备共享调度基础设施
-npm run db:seed       # 强制写入内置管理员、菜单、字典及各业务域种子数据
+pnpm run db:generate   # 根据 Server schema 生成迁移
+pnpm run db:migrate    # 应用业务 schema 并准备共享调度基础设施
+pnpm run db:seed       # 强制写入内置管理员、菜单、字典及各业务域种子数据
 ```
 
-开发进程启动时会执行迁移并按源码指纹检查 seed，请将 `packages/server/.env` 指向本次开发使用的数据库。seed 源码未变化时跳过完整 seed；需要强制重跑使用 `npm run db:seed`。Server 开发运行由 `packages/server/scripts/dev.mjs` 使用 esbuild 预打包到 `packages/server/.dev/`（已忽略）后由 node 执行并监听重建。迁移结构、扩展依赖与 seed 维护见[数据库与迁移](../backend/database.md)。
+开发进程启动时会执行迁移并按源码指纹检查 seed，请将 `packages/server/.env` 指向本次开发使用的数据库。seed 源码未变化时跳过完整 seed；需要强制重跑使用 `pnpm run db:seed`。Server 开发运行由 `packages/server/scripts/dev.mjs` 使用 esbuild 预打包到 `packages/server/.dev/`（已忽略）后由 node 执行并监听重建。迁移结构、扩展依赖与 seed 维护见[数据库与迁移](../backend/database.md)。
 
 ## 构建
 
@@ -35,21 +35,21 @@ npm run db:seed       # 强制写入内置管理员、菜单、字典及各业�
 ::: code-group
 
 ```bash [Bash]
-VITE_DEPLOYMENT_ID=local npm run build
+VITE_DEPLOYMENT_ID=local pnpm run build
 ```
 
 ```powershell [PowerShell]
 $env:VITE_DEPLOYMENT_ID = 'local'
-npm.cmd run build
+pnpm run build
 ```
 
 :::
 
-Web 产物位于 `packages/web/dist/`，可通过 `npm run preview -w @zenith/web` 本地预览。生产构建与 Demo 构建都会写入该目录，依次执行。Mastra Studio 静态资源用 `npm run build:studio` 加到 Web 产物中。桌面安装包的命令见[构建安装包](./electron.md#构建安装包)。
+Web 产物位于 `packages/web/dist/`，可通过 `pnpm --filter @zenith/web run preview` 本地预览。生产构建与 Demo 构建都会写入该目录，依次执行。Mastra Studio 静态资源用 `pnpm run build:studio` 加到 Web 产物中。桌面安装包的命令见[构建安装包](./electron.md#构建安装包)。
 
 ## TypeScript 工具链
 
-工作区的编译与类型检查使用 `tsrs`（TypeScript 7.1.2 的 Rust 移植），版本精确固定在 `7.1.0`。`npm run build` 中的编译步骤执行 `tsrs` / `tsrs -b`，Server 的契约和岛屿检查执行 `tsrs -p tsconfig.typecheck.json` 与 `tsrs -p tsconfig.islands.json`。`packages/electron` 的 `dev` 脚本继续使用 `tsc --watch` 监听主进程，构建脚本使用 `tsrs`；`typescript@^7.1.2` 依赖因此保留。
+工作区的编译与类型检查使用 `tsrs`（TypeScript 7.1.2 的 Rust 移植），版本精确固定在 `7.1.0`。`pnpm run build` 中的编译步骤执行 `tsrs` / `tsrs -b`，Server 的契约和岛屿检查执行 `tsrs -p tsconfig.typecheck.json` 与 `tsrs -p tsconfig.islands.json`。`packages/electron` 的 `dev` 脚本继续使用 `tsc --watch` 监听主进程，构建脚本使用 `tsrs`；`typescript@^7.1.2` 依赖因此保留。
 
 `tsrs` 默认遵循 TypeScript 7.1.2 的检查行为，CI 和权威构建使用默认模式。需要本地性能优化时可使用 `tsrs --fast` 或设置 `TSRS_FAST=1`；`--fast` 与默认模式的增量缓存互不兼容，切换模式后的首次构建会重新检查。
 
@@ -61,15 +61,15 @@ VS Code 安装 TypeScript 7 原生预览扩展（`TypeScriptTeam.native-preview`
 
 | 命令 | 检查范围 |
 | --- | --- |
-| `npm run lint` | Shared、Server、Analytics SDK 和 Web。Oxlint 启用 `--type-aware`，类型感知规则由 `tsrs-lint` 后端执行，告警以 warning 输出且不阻塞命令；Server 同时执行 `verify-layers` 与契约 / 岛屿类型检查，Web 同时执行 Stylelint |
-| `npm test` | Shared、Server 和 Web 的全量测试 |
-| `npm run test:shared` / `npm run test:server` / `npm run test:web` | 只运行对应工作区的测试 |
-| `npm run test:server:domain -- identity` | Identity 领域用例、关联跨域组和领域契约 |
-| `npm run test:server:affected -- --base origin/master --dry-run` | 查看 Server 受影响的测试计划。去掉 `--dry-run` 执行计划 |
-| `npm run test:server:graph` | 校验 Server 测试选择器与分片 |
-| `npm run verify:split` | 使用隔离 PostgreSQL 数据库和独立 Redis 键前缀，验证 API 先就绪、两个 Worker 上线后任务只执行一次 |
-| `npm run verify:split -w @zenith/server -- --compiled` | 对 Shared、Analytics SDK 和 Server 编译产物运行同一验证，执行前需构建这三个工作区 |
-| `npm run check:bundle -w @zenith/web` | 检查 Web 构建产物的包体预算与预览依赖边界 |
+| `pnpm run lint` | Shared、Server、Analytics SDK 和 Web。Oxlint 启用 `--type-aware`，类型感知规则由 `tsrs-lint` 后端执行，告警以 warning 输出且不阻塞命令；Server 同时执行 `verify-layers` 与契约 / 岛屿类型检查，Web 同时执行 Stylelint |
+| `pnpm test` | Shared、Server 和 Web 的全量测试 |
+| `pnpm run test:shared` / `pnpm run test:server` / `pnpm run test:web` | 只运行对应工作区的测试 |
+| `pnpm run test:server:domain identity` | Identity 领域用例、关联跨域组和领域契约 |
+| `pnpm run test:server:affected --base origin/master --dry-run` | 查看 Server 受影响的测试计划。去掉 `--dry-run` 执行计划 |
+| `pnpm run test:server:graph` | 校验 Server 测试选择器与分片 |
+| `pnpm run verify:split` | 使用隔离 PostgreSQL 数据库和独立 Redis 键前缀，验证 API 先就绪、两个 Worker 上线后任务只执行一次 |
+| `pnpm --filter @zenith/server run verify:split --compiled` | 对 Shared、Analytics SDK 和 Server 编译产物运行同一验证，执行前需构建这三个工作区 |
+| `pnpm --filter @zenith/web run check:bundle` | 检查 Web 构建产物的包体预算与预览依赖边界 |
 
 拆分验证使用本地 PostgreSQL 与 Redis，数据库账号需要创建临时库的权限。脚本会迁移、初始化并清理该临时库。
 
@@ -87,9 +87,9 @@ VS Code 安装 TypeScript 7 原生预览扩展（`TypeScriptTeam.native-preview`
 ## 文档站
 
 ```bash
-npm run docs:dev       # http://localhost:4177
-npm run docs:build     # docs/.vitepress/dist/
-npm run docs:preview   # http://localhost:4178
+pnpm run docs:dev       # http://localhost:4177
+pnpm run docs:build     # docs/.vitepress/dist/
+pnpm run docs:preview   # http://localhost:4178
 ```
 
 页面编辑方式见[文档维护规范](./documentation-standards.md)。CI、Pages 和版本发布见[项目维护](./contributing.md)。

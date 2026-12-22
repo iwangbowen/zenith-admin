@@ -1,17 +1,17 @@
 # Electron 桌面客户端
 
-`packages/electron` 将 Web 产物装入桌面窗口，业务请求仍访问部署好的 Zenith Server。安装包构建使用仓库的 Node.js 和 npm 工具链。 [快速开始](./getting-started.md)
+`packages/electron` 将 Web 产物装入桌面窗口，业务请求仍访问部署好的 Zenith Server。安装包构建使用仓库的 Node.js 和 pnpm 工具链。 [快速开始](./getting-started.md)
 
 ## 开发调试
 
 先启动后端，再启动桌面调试。在两个终端分别运行下列命令。
 
 ```bash
-npm run dev:server
+pnpm run dev:server
 ```
 
 ```bash
-npm run dev:electron
+pnpm run dev:electron
 ```
 
 桌面脚本启动 Web dev server，使用 `tsc --watch` 监听主进程 TypeScript，并在 `http://localhost:5373` 可用后打开窗口。连接已有后端时，可在 Web 的开发环境文件中调整 `VITE_API_PROXY_TARGET`。
@@ -28,18 +28,18 @@ VITE_WS_BASE_URL=wss://admin.example.com
 
 | 根目录命令 | 产物 |
 | --- | --- |
-| `npm run build:electron` | 当前平台安装包 |
-| `npm run build:electron:win` | Windows NSIS，x64 |
-| `npm run build:electron:mac` | macOS dmg 和 zip，x64 / arm64 |
-| `npm run build:electron:linux` | Linux AppImage，x64 |
+| `pnpm run build:electron` | 当前平台安装包 |
+| `pnpm run build:electron:win` | Windows NSIS，x64 |
+| `pnpm run build:electron:mac` | macOS dmg 和 zip，x64 / arm64 |
+| `pnpm run build:electron:linux` | Linux AppImage，x64 |
 
 根脚本用 `env VITE_ELECTRON=true` 构建 Web，再运行相应的 Electron 工作区脚本。PowerShell 下可以分步执行，以下以 Windows 为例。
 
 ```powershell
 $env:VITE_ELECTRON = 'true'
-npm.cmd run build -w @zenith/web
+pnpm --filter @zenith/web run build
 if ($LASTEXITCODE -eq 0) {
-  npm.cmd run build:win -w @zenith/electron
+  pnpm --filter @zenith/electron run build:win
 }
 Remove-Item Env:VITE_ELECTRON
 ```

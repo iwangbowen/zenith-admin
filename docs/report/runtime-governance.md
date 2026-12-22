@@ -141,8 +141,8 @@ flowchart LR
 
 ## 运维要点
 
-1. **Schema 变更**：修改报表相关表后必须 `npm run db:generate` 生成 Drizzle 迁移，再 `npm run db:migrate`；禁止手写迁移 SQL。
-2. **种子数据**：`npm run db:seed` 可重复运行，不覆盖已有用户资源；内置示例资源只在归属为空时补齐 `owner/folder`。
+1. **Schema 变更**：修改报表相关表后必须 `pnpm run db:generate` 生成 Drizzle 迁移，再 `pnpm run db:migrate`；禁止手写迁移 SQL。
+2. **种子数据**：`pnpm run db:seed` 可重复运行，不覆盖已有用户资源；内置示例资源只在归属为空时补齐 `owner/folder`。
 3. **部署检查**：确认 Redis、PostgreSQL（pg-boss 队列）与任务中心 worker 可用，核对物化、DQ、SLA、填报、订阅、预警、数据源健康检查等 handler 已注册；监控任务失败率、队列深度、数据库只读查询超时与存储增长。
 4. **凭据安全**：环境 `baseUrl/config` 不存密钥；数据源凭据由加密字段管理；生产环境发布只使用审批快照。
 5. **回滚**：回滚应用前先确认数据库迁移是否向后兼容；资源晋级失败使用环境回滚状态机，不直接改生产快照。

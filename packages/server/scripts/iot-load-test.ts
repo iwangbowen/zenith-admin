@@ -2,11 +2,11 @@
  * IoT 遥测接入压测：批量创建虚拟设备 → 并发上报遥测 → 统计吞吐与延迟。
  *
  * 用法（需服务已启动，管理员账号可用）：
- *   npx tsx scripts/iot-load-test.ts                                  # 100 台 × 每台 1 帧/s × 30s，HTTP 接入
- *   npx tsx scripts/iot-load-test.ts --devices 500 --rate 2 --duration 60
- *   npx tsx scripts/iot-load-test.ts --transport ws                   # WS 帧上报（无逐帧回执，以服务端今日上报量差值核对）
- *   npx tsx scripts/iot-load-test.ts --batch 5                        # 每帧携带 5 个点
- *   npx tsx scripts/iot-load-test.ts --cleanup                        # 删除压测设备与产品
+ *   pnpm exec tsx scripts/iot-load-test.ts                                  # 100 台 × 每台 1 帧/s × 30s，HTTP 接入
+ *   pnpm exec tsx scripts/iot-load-test.ts --devices 500 --rate 2 --duration 60
+ *   pnpm exec tsx scripts/iot-load-test.ts --transport ws                   # WS 帧上报（无逐帧回执，以服务端今日上报量差值核对）
+ *   pnpm exec tsx scripts/iot-load-test.ts --batch 5                        # 每帧携带 5 个点
+ *   pnpm exec tsx scripts/iot-load-test.ts --cleanup                        # 删除压测设备与产品
  *
  * 其他选项：--server http://localhost:3300  --username admin  --password 123456  --product "IoT 压测产品"
  *

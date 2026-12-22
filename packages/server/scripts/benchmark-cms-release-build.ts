@@ -1,6 +1,6 @@
 /**
  * Real builder baseline. Requires a migrated disposable local zenith_review database.
- * TEST_DATABASE_URL=... npx tsx --tsconfig packages/server/tsconfig.json packages/server/scripts/benchmark-cms-release-build.ts --output C:/tmp/cms-build.json
+ * TEST_DATABASE_URL=... pnpm exec tsx --tsconfig packages/server/tsconfig.json packages/server/scripts/benchmark-cms-release-build.ts --output C:/tmp/cms-build.json
  * Calls the production candidate builder directly: queue latency is explicitly excluded.
  * Optional --counts 1000,10000 --concurrency 4; defaults run both capacity sizes.
  * Forced-full parity uses one renderer connection to compare serial/full against parallel/incremental output.

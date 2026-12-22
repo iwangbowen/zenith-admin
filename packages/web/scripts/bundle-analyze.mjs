@@ -34,7 +34,7 @@ const entries = (args.entries ?? defaultEntries).split(',').filter((h) => exists
 const budgetFile = resolve(args.budget ?? join(webRoot, 'bundle-budget.json'));
 
 if (!existsSync(dist) || entries.length === 0) {
-  console.error(`未找到构建产物：${dist}（先执行 npm run build）`);
+  console.error(`未找到构建产物：${dist}（先执行 pnpm run build）`);
   process.exit(2);
 }
 

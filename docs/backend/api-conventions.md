@@ -283,7 +283,7 @@ export const { list: listXxxs, get: getXxx, ensure: ensureXxxExists, create: cre
 | --- | --- | --- |
 | `OTEL_ENABLED` | `false` | 是否启用 Trace |
 | `OTEL_SERVICE_NAME` | `zenith-admin-server` | 服务名 |
-| `OTEL_SERVICE_VERSION` | npm package version | 服务版本 |
+| `OTEL_SERVICE_VERSION` | `npm_package_version`（包版本） | 服务版本 |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | 空 | OTLP traces 专用导出地址 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 空 | 通用 OTLP 导出地址 |
 | `OTEL_EXPORTER_OTLP_HEADERS` | 空 | 导出请求头 |

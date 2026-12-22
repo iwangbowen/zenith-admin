@@ -1,6 +1,6 @@
 # Zenith Admin — 项目架构导航
 
-Zenith Admin 是一个基于 **Hono + React + Drizzle ORM** 的模块化全栈后台系统，采用 npm monorepo 管理。
+Zenith Admin 是一个基于 **Hono + React + Drizzle ORM** 的模块化全栈后台系统，采用 pnpm workspace 管理。
 后端是模块化单体，提供 API、后台运行时和 CMS 前台渲染；前端提供多个应用入口，共享层统一前后端契约。
 
 ## 文档定位
@@ -207,14 +207,14 @@ Demo 模式通过 MSW 替换 API 边界，但继续复用真实接口契约，�
 ## 常用命令
 
 ```bash
-npm run dev          # 启动 Server 与 Web
-npm run build        # 构建核心工作区
-npm run lint         # 检查 Shared、Server、SDK 与 Web
-npm test             # 运行 Server 与 Web 测试
-npm run db:generate  # 生成数据库迁移
-npm run db:migrate   # 执行数据库迁移
-npm run db:seed      # 填充初始数据
-npm run docs:dev     # 启动文档站
+pnpm run dev          # 启动 Server 与 Web
+pnpm run build        # 构建核心工作区
+pnpm run lint         # 检查 Shared、Server、SDK 与 Web
+pnpm test             # 运行 Server 与 Web 测试
+pnpm run db:generate  # 生成数据库迁移
+pnpm run db:migrate   # 执行数据库迁移
+pnpm run db:seed      # 填充初始数据
+pnpm run docs:dev     # 启动文档站
 ```
 
 当本文与实现出现偏差时，以当前代码、测试和迁移为可执行事实，并同步修正文档；

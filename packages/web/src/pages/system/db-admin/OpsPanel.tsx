@@ -445,7 +445,7 @@ function DriftPanel({ onOpenTable }: Readonly<{ onOpenTable?: (schema: string, t
         <>
           <Banner type="warning" fullMode={false} closeIcon={null} style={{ marginBottom: 12 }}
             title={`发现 ${data.drifts.length} 处结构差异`}
-            description="以下差异表示数据库实际结构与 schema.ts 不一致，建议通过生成并执行 Drizzle 迁移修复（npm run db:generate && npm run db:migrate）。"
+            description="以下差异表示数据库实际结构与 schema.ts 不一致，建议通过生成并执行 Drizzle 迁移修复（pnpm run db:generate && pnpm run db:migrate）。"
           />
           <Space vertical align="start" style={{ width: '100%' }} spacing={10}>
             {data.drifts.map((d) => (

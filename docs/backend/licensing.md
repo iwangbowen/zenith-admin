@@ -68,4 +68,4 @@ License 控制部署可用功能，租户套餐控制可分配的菜单范围，
 - `app.contract.test.ts` 检查每个授权项都有实际挂载门控，防止只增加矩阵标签。
 - License 模式、会员营销独立挂载和全局搜索过滤测试覆盖未授权拒绝、已授权放行和核心功能可用。
 
-授权登记同时影响 Shared 菜单目录和 Server 装配。涉及新授权项或挂载边界时，运行 `npm run test:shared`、`npm run test:server` 与 `npm run lint`。 [后端测试](./testing.md)
+授权登记同时影响 Shared 菜单目录和 Server 装配。涉及新授权项或挂载边界时，运行 `pnpm run test:shared`、`pnpm run test:server` 与 `pnpm run lint`。 [后端测试](./testing.md)

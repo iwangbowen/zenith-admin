@@ -4,7 +4,7 @@
  * 拷贝 dist/studio,并替换 index.html 中的 %%VAR%% 运行时占位符。
  *
  * 用法:node docker/build-studio.mjs <out-dir>
- * (Docker 构建与手动部署共用;npm script: `npm run build:studio`)
+ * (Docker 构建与手动部署共用;pnpm script: `pnpm run build:studio`)
  *
  * 生产配置要点:
  * - MASTRA_AUTO_DETECT_URL=true:Studio 以 window.location.origin 为服务端地址,

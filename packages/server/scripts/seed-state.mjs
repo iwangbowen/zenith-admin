@@ -1,7 +1,7 @@
 // 种子数据快速路径：源码指纹未变化时跳过完整 seed，避免每次开发启动重复加载种子模块图。
 //
 // 指纹覆盖服务端与共享包源码（排除测试/类型检查文件）；执行 seed 成功后写入 system_runtime_state
-// 的 `seed:fingerprint` 键。`npm run db:seed` 走 force 强制重跑，`npm run dev` 走 ensure。
+// 的 `seed:fingerprint` 键。`pnpm run db:seed` 走 force 强制重跑，`pnpm run dev` 走 ensure。
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';

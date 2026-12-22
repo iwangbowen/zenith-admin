@@ -3,69 +3,43 @@
   "version": "4.6.0",
   "private": true,
   "engines": {
-    "node": ">=26.15.1 <27",
-    "npm": ">=12.2.0"
+    "node": ">=26.15.1 <27"
   },
-  "workspaces": [
-    "packages/*"
-  ],
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "dev": "concurrently \"npm run dev -w @zenith/server\" \"npm run dev -w @zenith/web\"",
-    "dev:split": "concurrently \"npm run dev:split -w @zenith/server\" \"npm run dev -w @zenith/web\"",
-    "verify:split": "npm run verify:split -w @zenith/server",
-    "dev:server": "npm run dev -w @zenith/server",
-    "dev:web": "npm run dev -w @zenith/web",
+    "dev": "concurrently \"pnpm --filter @zenith/server run dev\" \"pnpm --filter @zenith/web run dev\"",
+    "dev:split": "concurrently \"pnpm --filter @zenith/server run dev:split\" \"pnpm --filter @zenith/web run dev\"",
+    "verify:split": "pnpm --filter @zenith/server run verify:split",
+    "dev:server": "pnpm --filter @zenith/server run dev",
+    "dev:web": "pnpm --filter @zenith/web run dev",
     "dev:studio": "mastra studio -p 5380 -s 3300 --server-api-prefix /api/mastra",
-    "dev:electron": "npm run dev -w @zenith/electron",
-    "build:electron": "env VITE_ELECTRON=true npm run build -w @zenith/web && npm run build -w @zenith/electron",
-    "build:electron:win": "env VITE_ELECTRON=true npm run build -w @zenith/web && npm run build:win -w @zenith/electron",
-    "build:electron:mac": "env VITE_ELECTRON=true npm run build -w @zenith/web && npm run build:mac -w @zenith/electron",
-    "build:electron:linux": "env VITE_ELECTRON=true npm run build -w @zenith/web && npm run build:linux -w @zenith/electron",
-    "dev:demo": "npm run dev:demo -w @zenith/web",
+    "dev:electron": "pnpm --filter @zenith/electron run dev",
+    "build:electron": "env VITE_ELECTRON=true pnpm --filter @zenith/web run build && pnpm --filter @zenith/electron run build",
+    "build:electron:win": "env VITE_ELECTRON=true pnpm --filter @zenith/web run build && pnpm --filter @zenith/electron run build:win",
+    "build:electron:mac": "env VITE_ELECTRON=true pnpm --filter @zenith/web run build && pnpm --filter @zenith/electron run build:mac",
+    "build:electron:linux": "env VITE_ELECTRON=true pnpm --filter @zenith/web run build && pnpm --filter @zenith/electron run build:linux",
+    "dev:demo": "pnpm --filter @zenith/web run dev:demo",
     "docs:dev": "vitepress dev docs --host 0.0.0.0 --port 4177",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs --host 0.0.0.0 --port 4178",
-    "build": "npm run build -w @zenith/shared && npm run build -w @zenith/analytics-sdk && npm run build -w @zenith/server && npm run build -w @zenith/web",
+    "build": "pnpm --filter @zenith/shared run build && pnpm --filter @zenith/analytics-sdk run build && pnpm --filter @zenith/server run build && pnpm --filter @zenith/web run build",
     "build:studio": "node docker/build-studio.mjs packages/web/dist/studio",
-    "build:demo": "npm run build -w @zenith/shared && npm run build:demo -w @zenith/web",
-    "db:generate": "npm run db:generate -w @zenith/server",
-    "db:migrate": "npm run db:migrate -w @zenith/server",
-    "db:seed": "npm run db:seed -w @zenith/server",
-    "secret:generate": "npm run secret:generate -w @zenith/server --",
-    "package:server": "npm run package -w @zenith/server --",
-    "test": "npm run test -w @zenith/shared && npm run test -w @zenith/server && npm run test -w @zenith/web",
-    "test:shared": "npm run test -w @zenith/shared",
-    "test:server": "npm run test -w @zenith/server",
-    "test:server:domain": "npm run test:domain -w @zenith/server --",
-    "test:server:affected": "npm run test:affected -w @zenith/server --",
-    "test:server:graph": "npm run test:graph -w @zenith/server",
-    "test:server:benchmark": "npm run test:benchmark -w @zenith/server --",
-    "test:web": "npm run test -w @zenith/web",
-    "lint": "npm run lint -w @zenith/shared && npm run lint -w @zenith/server && npm run lint -w @zenith/analytics-sdk && npm run lint -w @zenith/web && node scripts/check-file-sizes.mjs",
-    "lint:fix": "npm run lint:fix -w @zenith/shared && npm run lint:fix -w @zenith/server && npm run lint:fix -w @zenith/analytics-sdk && npm run lint:fix -w @zenith/web"
-  },
-  "allowScripts": {
-    "@alicloud/openapi-core": true,
-    "cpu-features": true,
-    "electron-winstaller": true,
-    "es5-ext": true,
-    "esbuild": true,
-    "fsevents": true,
-    "msw": true,
-    "node-pty": true,
-    "protobufjs": true,
-    "ssh2": true
-  },
-  "overrides": {
-    "@mastra/hono@1.7.33": {
-      "hono": "^5.0.1"
-    },
-    "@hono/prometheus": {
-      "prom-client": "npm:@prometheus-io/client@^0.16.1"
-    },
-    "vitepress-plugin-mermaid": {
-      "mermaid": "$mermaid"
-    }
+    "build:demo": "pnpm --filter @zenith/shared run build && pnpm --filter @zenith/web run build:demo",
+    "db:generate": "pnpm --filter @zenith/server run db:generate",
+    "db:migrate": "pnpm --filter @zenith/server run db:migrate",
+    "db:seed": "pnpm --filter @zenith/server run db:seed",
+    "secret:generate": "pnpm --filter @zenith/server run secret:generate",
+    "package:server": "pnpm --filter @zenith/server run package",
+    "test": "pnpm --filter @zenith/shared run test && pnpm --filter @zenith/server run test && pnpm --filter @zenith/web run test",
+    "test:shared": "pnpm --filter @zenith/shared run test",
+    "test:server": "pnpm --filter @zenith/server run test",
+    "test:server:domain": "pnpm --filter @zenith/server run test:domain",
+    "test:server:affected": "pnpm --filter @zenith/server run test:affected",
+    "test:server:graph": "pnpm --filter @zenith/server run test:graph",
+    "test:server:benchmark": "pnpm --filter @zenith/server run test:benchmark",
+    "test:web": "pnpm --filter @zenith/web run test",
+    "lint": "pnpm --filter @zenith/shared run lint && pnpm --filter @zenith/server run lint && pnpm --filter @zenith/analytics-sdk run lint && pnpm --filter @zenith/web run lint && node scripts/check-file-sizes.mjs",
+    "lint:fix": "pnpm --filter @zenith/shared run lint:fix && pnpm --filter @zenith/server run lint:fix && pnpm --filter @zenith/analytics-sdk run lint:fix && pnpm --filter @zenith/web run lint:fix"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

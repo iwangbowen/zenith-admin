@@ -1,11 +1,11 @@
 # Zenith Admin — 本地开发基础设施
 #
-# 仅启动 PostgreSQL 和 Redis，供本地 `npm run dev` 使用。
+# 仅启动 PostgreSQL 和 Redis，供本地 `pnpm run dev` 使用。
 # 不会构建 Node.js / Nginx 镜像。
 #
 # 用法：
 #   docker compose -f docker-compose.dev.yml up -d
-#   npm run dev
+#   pnpm run dev
 #
 name: zenith-admin-dev
 

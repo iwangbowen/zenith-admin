@@ -259,7 +259,7 @@ function currentSnapshot(moves) {
   for (const file of Object.values(samples)) if (!graph.nodes.has(file)) throw new Error(`Sample missing: ${file}. Supply its explicit --moves mapping.`);
   return {
     schemaVersion: 1, capturedAt: new Date().toISOString(),
-    metadata: { head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceRoot, encoding: 'utf8' }).trim(), node: process.version, platform: os.platform(), release: os.release(), arch: os.arch(), lockHash: sha256(readFileSync(join(workspaceRoot, 'package-lock.json'))), workingTreeStatus: execFileSync('git', ['status', '--porcelain'], { cwd: workspaceRoot, encoding: 'utf8' }).trim() },
+    metadata: { head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceRoot, encoding: 'utf8' }).trim(), node: process.version, platform: os.platform(), release: os.release(), arch: os.arch(), lockHash: sha256(readFileSync(join(workspaceRoot, 'pnpm-lock.yaml'))), workingTreeStatus: execFileSync('git', ['status', '--porcelain'], { cwd: workspaceRoot, encoding: 'utf8' }).trim() },
     manifest, samples, plans: Object.fromEntries(Object.entries(samples).map(([name, file]) => [name, resolveAffectedDomains([file], graph)])),
     graph: { nodes: [...graph.nodes], edges: graph.edges, tests: graph.tests, uncertain: [...graph.uncertain] },
     sources: Object.fromEntries(sorted(graph.nodes).map((file) => [file, readFileSync(join(workspaceRoot, file), 'utf8')])),

@@ -27,22 +27,24 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
-
-      - name: Setup npm
-        run: npm install --global npm@12.2.0
+          cache: pnpm
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Build all packages
         env:
           VITE_DEPLOYMENT_ID: release-artifact
-        run: npm run build
+        run: pnpm run build
 
       - name: Determine tag name
         id: tag
@@ -56,9 +58,9 @@ jobs:
       - name: Package server artifact
         run: |
           TAG="${{ steps.tag.outputs.name }}"
-          # 与 Dockerfile / 本地 npm run package:server 同一脚本：dist + drizzle + package.json + assets/fonts。
+          # 与 Dockerfile / 本地 pnpm run package:server 同一脚本：dist + drizzle + package.json + assets/fonts + pnpm-workspace.yaml。
           # Release 只携带子集字体（约 2.5MB）；需要全量字体的用户自行打包（--pdf-font=full）或部署后把全量文件放进 assets/fonts
-          npm run package:server -- --out release_artifacts/server
+          pnpm run package:server --out release_artifacts/server
           cd release_artifacts
           zip -r "../zenith-admin-server-${TAG}.zip" server/
           cd ..
@@ -69,7 +71,7 @@ jobs:
           mkdir -p release_artifacts/web
           cp -r packages/web/dist release_artifacts/web/dist
           # 预压缩副本（.gz/.br）不进发布包：它们是同一份 JS/CSS 的另一种编码、zip 无法再压缩（约占包体积一半），
-          # 部署时按需生成：node web/precompress.mjs web/dist（Docker 镜像内由 npm run build 自行产出）
+          # 部署时按需生成：node web/precompress.mjs web/dist（Docker 镜像内由 pnpm run build 自行产出）
           find release_artifacts/web/dist -type f \( -name '*.gz' -o -name '*.br' \) -delete
           cp packages/web/scripts/precompress.mjs release_artifacts/web/precompress.mjs
           cd release_artifacts

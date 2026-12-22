@@ -70,7 +70,7 @@ themes/
 | 站点标识路径 `/__cms/{code}` | `baseUrl` 非空 | 内联 `<style>` | 直接输出所读取代次的主题样式 |
 | 正式渲染（域名访问 / 静态化产出） | `baseUrl` 为空 | `<link href="/_assets/theme.{hash}.css">` | 复用可长缓存的指纹样式表 |
 
-指纹资产 `_assets/theme.{hash}.css` 写入站点静态目录，`hash` 随最终 CSS 内容变化，响应头 `Cache-Control: public, max-age=31536000, immutable`。前台 `_assets/` 路由在文件缺失时**现场生成自愈**；请求非当前指纹时返回当前 CSS 并降为 `no-cache`，不污染 immutable 语义。整站重建的孤儿清扫豁免 `_assets/` 目录。构建产物侧，`npm run build` 后置 `copy-theme-assets` 把主题 CSS 拷入 `dist`。
+指纹资产 `_assets/theme.{hash}.css` 写入站点静态目录，`hash` 随最终 CSS 内容变化，响应头 `Cache-Control: public, max-age=31536000, immutable`。前台 `_assets/` 路由在文件缺失时**现场生成自愈**；请求非当前指纹时返回当前 CSS 并降为 `no-cache`，不污染 immutable 语义。整站重建的孤儿清扫豁免 `_assets/` 目录。构建产物侧，`pnpm run build` 后置 `copy-theme-assets` 把主题 CSS 拷入 `dist`。
 
 主题源码里**不要**手写 `<style>` 或内联样式字符串——公共组件样式进 `base.css`，主题差异进自己的 `styles.css`。
 
@@ -85,7 +85,7 @@ themes/
 | 容器岛 | `follow`、`likes`、`comments`、`captcha`、`survey/**`、`article-tools` | 每个岛只读自身容器上的 `data-*`，找不到期望元素时静默 no-op |
 | 页面岛 | `analytics`、`ads` | 无容器、每页运行一次；配置来自 `SeoHead` 输出的 `<meta name="cms-site" / "cms-analytics-key" / "cms-content-id">` |
 | 共享件 | `islands/shared/` | 会员 token 读取与登录跳转、`fetch` + 鉴权头 + `code` 判定、meta 读取 |
-| 类型检查 / 测试 | `tsconfig.islands.json`（lib DOM，`npm run lint` 内）、`*.test.ts`（node 环境） | 与服务端主程序编译隔离；测试只覆盖纯逻辑 / 数据边界，不依赖 DOM；类型可仅类型导入 `@zenith/shared/cms` 契约 |
+| 类型检查 / 测试 | `tsconfig.islands.json`（lib DOM，`pnpm run lint` 内）、`*.test.ts`（node 环境） | 与服务端主程序编译隔离；测试只覆盖纯逻辑 / 数据边界，不依赖 DOM；类型可仅类型导入 `@zenith/shared/cms` 契约 |
 
 `analytics` 岛启动 CMS 行为采集器：它只读 `SeoHead` 输出的签名上下文（`cms-telemetry-context` / `cms-telemetry-config`）与发布标识 meta，按 `cms.page_view`、`cms.engagement`、`cms.read`、`cms.search`、`cms.media_*`、`cms.component_*` 等事件上报。**主题不需要写任何埋点代码**，但曝光 / 点击 / 阅读 / 表单 / 媒体统计靠 `data-*` 契约定位元素：
 

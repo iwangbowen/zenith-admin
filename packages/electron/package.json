@@ -14,7 +14,7 @@
     "yauzl": "^3.4.0"
   },
   "scripts": {
-    "dev": "tsc && concurrently \"npm run dev -w @zenith/web\" \"tsc --watch --preserveWatchOutput\" \"wait-on http://localhost:5373 && electron .\"",
+    "dev": "tsc && concurrently \"pnpm --filter @zenith/web run dev\" \"tsc --watch --preserveWatchOutput\" \"wait-on http://localhost:5373 && electron .\"",
     "build": "tsrs && electron-builder --config electron-builder.config.js",
     "build:win": "tsrs && electron-builder --config electron-builder.config.js --win",
     "build:mac": "tsrs && electron-builder --config electron-builder.config.js --mac",

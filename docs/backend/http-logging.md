@@ -21,7 +21,7 @@ HTTP 流量日志由 `packages/server/src/lib/http-logger.ts` 和 `packages/serv
 入站与出站流量日志各有一个**总开关，开箱为关闭**（`HTTP_LOG_INCOMING_ENABLED` / `HTTP_LOG_OUTGOING_ENABLED`）：
 关闭时中间件在链路上直接跳过，不产出任何流量日志行。下文各处的「默认配置」均指**开关打开后**的档位。
 
-例外只有一处：`npm run dev`（`NODE_ENV=development`，由 `scripts/dev.mjs` 注入）下两个开关默认打开，
+例外只有一处：`pnpm run dev`（`NODE_ENV=development`，由 `scripts/dev.mjs` 注入）下两个开关默认打开，
 且入站与出站都取 `access` 级，用于本地看清「谁调了谁、通不通」；出站在该档位不用 `full`，
 避免逐条倾倒 headers 与 body。任何显式环境变量赋值都优先于这个开发档，其余环境（含未设置 `NODE_ENV`）行为不变。
 

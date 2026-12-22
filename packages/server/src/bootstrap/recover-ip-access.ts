@@ -11,7 +11,7 @@ const actorId = Number(read('--actor-id'));
 const reason = args.includes('--reason') ? read('--reason')?.trim() : '';
 try {
   if (!args.includes('--confirm-disable') || !args.includes('--actor-id') || !Number.isInteger(actorId) || actorId < 1 || !reason || reason.length > 450) {
-    throw new Error('Usage: npm run ip-access:recover -- --actor-id <platform-admin-id> --reason <reason> --confirm-disable');
+    throw new Error('Usage: pnpm run ip-access:recover --actor-id <platform-admin-id> --reason <reason> --confirm-disable');
   }
   const [actor] = await db.select({ userId: users.id, username: users.username, tenantId: users.tenantId, status: users.status })
     .from(users).where(eq(users.id, actorId));

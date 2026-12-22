@@ -12,19 +12,19 @@ Server 测试采用领域验证、跨域测试组和完整应用验证三种范�
 在仓库根目录执行：
 
 ```bash
-npm run test:server                             # 选择器守卫 + 全量 Server Vitest
-npm run test:server:domain -- identity            # 本领域用例 + 相关跨域组 + 领域契约
-npm run test:server:domain -- identity workflow   # 多领域，测试文件去重
-npm run test:server:domain -- --group payment-member
-npm run test:server:domain -- --contract-only identity
-npm run test:server:affected -- --base <commit> --dry-run
-npm run test:server:affected -- --base <commit>
-npm run test:server:graph                        # 选择器、文件收集与分片守卫
+pnpm run test:server                             # 选择器守卫 + 全量 Server Vitest
+pnpm run test:server:domain identity            # 本领域用例 + 相关跨域组 + 领域契约
+pnpm run test:server:domain identity workflow   # 多领域，测试文件去重
+pnpm run test:server:domain --group payment-member
+pnpm run test:server:domain --contract-only identity
+pnpm run test:server:affected --base <commit> --dry-run
+pnpm run test:server:affected --base <commit>
+pnpm run test:server:graph                        # 选择器、文件收集与分片守卫
 ```
 
-开发中先用 `test:domain` 运行负责的领域，再用 `test:affected -- --base <commit> --dry-run` 核对反向依赖和全局守卫。需要逐文件审查时加 `--json`。通过 `--plan-out <path>` 保存计划后，可用 `npm run test:server:affected -- --plan <path>` 执行同一份计划。相对路径从仓库根目录解析，`--full` 强制执行完整验证。
+开发中先用 `test:domain` 运行负责的领域，再用 `test:affected --base <commit> --dry-run` 核对反向依赖和全局守卫。需要逐文件审查时加 `--json`。通过 `--plan-out <path>` 保存计划后，可用 `pnpm run test:server:affected --plan <path>` 执行同一份计划。相对路径从仓库根目录解析，`--full` 强制执行完整验证。
 
-Windows PowerShell 可用 `cmd /c npm.cmd ...` 执行上述 npm 命令。
+Windows PowerShell 可直接执行上述 `pnpm` 命令。
 
 ## 测试范围
 
@@ -76,7 +76,7 @@ Windows PowerShell 可用 `cmd /c npm.cmd ...` 执行上述 npm 命令。
 真实数据库用例保留显式环境开关与隔离数据，默认跳过的用例不计入已验证的数据库行为。完整领域契约不替代
 真实 Service 的事务、租户隔离和并发测试。
 
-双租户回归使用已迁移的本地隔离数据库 `zenith_tenant_review`。设置 `TENANT_ISOLATION_TEST_DATABASE_URL` 后执行 `npm run test:server:domain -- --group tenant-isolation`。测试使用真实 PostgreSQL 和内存 Redis 替身，覆盖同租户操作、跨租户拒绝与平台授权。
+双租户回归使用已迁移的本地隔离数据库 `zenith_tenant_review`。设置 `TENANT_ISOLATION_TEST_DATABASE_URL` 后执行 `pnpm run test:server:domain --group tenant-isolation`。测试使用真实 PostgreSQL 和内存 Redis 替身，覆盖同租户操作、跨租户拒绝与平台授权。
 
 ### 路由快照
 
@@ -84,10 +84,10 @@ Windows PowerShell 可用 `cmd /c npm.cmd ...` 执行上述 npm 命令。
 有意增加或删除端点时更新并审查相应快照：
 
 ```bash
-npm run test:server:domain -- --contract-only identity --update
+pnpm run test:server:domain --contract-only identity --update
 ```
 
-更新完整快照可在 `packages/server` 执行 `npx vitest run src/app.contract.test.ts --update`。
+更新完整快照可在 `packages/server` 执行 `pnpm exec vitest run src/app.contract.test.ts --update`。
 快照变更必须与端点变更一致；认证、权限、审计、租户或协议失败需要修复行为。
 
 ## CI
@@ -102,9 +102,9 @@ CI 并行执行 lint、Shared / Web 测试和生产构建与 bundle 守卫，汇
 ## 基准采集
 
 ```bash
-npm run test:server:benchmark -- --label candidate --suite full,identity,workflow,payment --out output/server-tests
-npm run test:server:benchmark -- --label repeated --suite identity --repeat 3 --out output/server-tests
-npm run test:server:benchmark -- --label feedback --suite domain-identity,domain-workflow,domain-payment --out output/server-tests
+pnpm run test:server:benchmark --label candidate --suite full,identity,workflow,payment --out output/server-tests
+pnpm run test:server:benchmark --label repeated --suite identity --repeat 3 --out output/server-tests
+pnpm run test:server:benchmark --label feedback --suite domain-identity,domain-workflow,domain-payment --out output/server-tests
 ```
 
 `identity` 等基础 profile 只收集原域的 route / service 文件，适合比较同一用例集合；

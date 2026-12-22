@@ -59,7 +59,7 @@ async function launchBrowser() {
       lastError = error;
     }
   }
-  console.error('无法启动浏览器，请先执行 npx playwright install chromium，或使用 --channel chrome/msedge');
+  console.error('无法启动浏览器，请先执行 pnpm exec playwright install chromium，或使用 --channel chrome/msedge');
   throw lastError;
 }
 

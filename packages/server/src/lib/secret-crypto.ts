@@ -26,7 +26,7 @@ export class SecretDecryptError extends Error {
 function getKey(): Buffer {
   const key = Buffer.from(config.fieldEncryptionKey, 'hex');
   if (key.length !== KEY_LENGTH) {
-    throw new Error('FIELD_ENCRYPTION_KEY 必须是 64 位十六进制（32 字节）；运行 `npm run secret:generate` 生成');
+    throw new Error('FIELD_ENCRYPTION_KEY 必须是 64 位十六进制（32 字节）；运行 `pnpm run secret:generate` 生成');
   }
   return key;
 }

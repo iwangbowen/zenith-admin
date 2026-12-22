@@ -18,7 +18,7 @@
 
 ## 后端结构
 
-### `npm run db:generate` 报 "Integrity constraint violation"
+### `pnpm run db:generate` 报 "Integrity constraint violation"
 
 对已有数据的列做了不兼容修改（如给有数据的表加 NOT NULL 列）。
 分三步：先设为 nullable 执行迁移 → 更新已有数据 → 再改为 NOT NULL。
@@ -35,7 +35,7 @@ Drizzle 会自动处理；如需在中间插入，必须创建新枚举并迁移
 
 ### 迁移文件已存在但 schema 有变化
 
-删除 `packages/server/drizzle/` 下最新的迁移文件，重新 `npm run db:generate`。
+删除 `packages/server/drizzle/` 下最新的迁移文件，重新 `pnpm run db:generate`。
 
 ### 新增路由后 `/api/docs` 不显示
 
@@ -100,13 +100,13 @@ ESM 值环导致 TDZ：某域 `validation.ts` 引用了另一域 `validation.ts`
 
 把被跨域 `z.enum()` 引用的常量数组上移到所属域的 `constants.ts`（枚举 SSOT），
 `validation.ts` 只做 `z.enum(XXX_TYPES)` 引用。定位环路可用
-`npx madge --circular --extensions ts packages/shared/src`——注意它不区分 `import` 与 `import type`，
+`pnpm dlx madge --circular --extensions ts packages/shared/src`——注意它不区分 `import` 与 `import type`，
 只有**值**导入构成的环才会崩溃，`import type` 形成的环编译后被擦除，可忽略。
 
-### `npm run build` 失败
+### `pnpm run build` 失败
 
 看错误中的文件路径与行号。常见原因：导入路径层级不对、service 返回值与契约实体不一致、
-契约实体漏写 `.meta({ id })`（Swagger 中显示为内联 schema）。用 `npm run dev:server` / `npm run dev:web` 可获得更详细的实时错误。
+契约实体漏写 `.meta({ id })`（Swagger 中显示为内联 schema）。用 `pnpm run dev:server` / `pnpm run dev:web` 可获得更详细的实时错误。
 
 ---
 
@@ -151,7 +151,7 @@ ESM 值环导致 TDZ：某域 `validation.ts` 引用了另一域 `validation.ts`
 
 时间列不是 `timestamptz`、SQL 依赖会话时区（`CURRENT_DATE`、`date(col)`、`to_char(col, …)`、`extract(hour from col)`），
 或把 `formatDateTime()` 文本当 SQL 参数。按 [constraints.md → 时间格式](./constraints.md#时间格式) 改用 `timestamptz()` 与
-`lib/datetime-sql.ts`；`npm run test -w @zenith/server` 的守卫测试会指出具体位置。
+`lib/datetime-sql.ts`；`pnpm --filter @zenith/server run test` 的守卫测试会指出具体位置。
 
 ---
 
@@ -295,7 +295,7 @@ mock 初始数据应从 `@zenith/shared/seed` 的 `SEED_XXXS` 派生，而非另
 
 ### Server 测试反馈慢或超时
 
-先用 `npm run test:server:affected -- --base <commit> --dry-run` 检查范围，确认领域用例没有直接导入完整 App 或全局契约目录。
+先用 `pnpm run test:server:affected --base <commit> --dry-run` 检查范围，确认领域用例没有直接导入完整 App 或全局契约目录。
 `test:server:domain` 提供开发反馈，`test:server` 保留完整应用门禁；规则见 [后端测试工作流](./testing.md)。
 
 耗时报告需区分文件收集、transform / import、断言执行和外部基础设施等待。单个文件的传递依赖也可能很大，
@@ -318,15 +318,15 @@ mock 初始数据应从 `@zenith/shared/seed` 的 `SEED_XXXS` 派生，而非另
 `test-utils/redis-stub.ts` 的内存替身；单个文件仍可用自己的 `vi.mock('../lib/redis', ...)`
 覆盖。若再看到真实连接日志，先确认 setupFiles 配置未被移除。
 
-### `npm run dev:server` 冷启动明显变慢
+### `pnpm run dev:server` 冷启动明显变慢
 
 开发启动依次执行迁移、seed 指纹检查与 esbuild 本地预打包（`scripts/dev.mjs`），再以 node 启动。
 先看启动日志判断阶段：`[seed] 种子源码未变化，跳过 seed` 为快速路径；未跳过时确认是否改了
-`packages/server/src` 或 `packages/shared/src` 下任意 `.ts`（指纹会变化），需要强制重跑时执行 `npm run db:seed`。
+`packages/server/src` 或 `packages/shared/src` 下任意 `.ts`（指纹会变化），需要强制重跑时执行 `pnpm run db:seed`。
 
 若构建后应用启动仍慢，通常是某模块把重型依赖写成了顶层静态 import，被计入启动模块图。
 
-**定位**：`cd packages/server && npx tsx -e` 计时 `import('./src/app')`，
+**定位**：`cd packages/server && pnpm exec tsx -e` 计时 `import('./src/app')`，
 或对可疑包运行 `node -e "console.time('t');require('pkg');console.timeEnd('t')"`。
 
 **解决**：改为 `createRequire` / 动态 `import()` 惰性加载 + `import type`；路由内异步服务函数用

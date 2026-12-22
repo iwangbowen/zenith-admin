@@ -28,15 +28,15 @@
 
 ---
 
-## Step 3：同步 package-lock.json
+## Step 3：同步 pnpm-lock.yaml
 
-版本号写入后，在项目根目录执行以下命令，使 `package-lock.json` 与 `package.json` 保持一致：
+版本号写入后，在项目根目录执行以下命令，使 `pnpm-lock.yaml` 与 `package.json` 保持一致：
 
 ```bash
-npm install --package-lock-only
+pnpm install --lockfile-only
 ```
 
-> `--package-lock-only` 仅更新 lock 文件，不安装/变更 node_modules，速度快且安全。
+> `--lockfile-only` 仅更新 lock 文件，不安装/变更 node_modules，速度快且安全。
 
 ---
 
@@ -87,7 +87,7 @@ git diff --name-only <上一版本tag>..HEAD
 | `packages/server/**` | server |
 | `packages/web/**` | web |
 | `packages/electron/**` | 无独立测试，跟随 web（仅打包 web 产物） |
-| `docs/**` | `npm run docs:build`（Step 4 的 changelog 属于此类，docs 路必跑） |
+| `docs/**` | `pnpm run docs:build`（Step 4 的 changelog 属于此类，docs 路必跑） |
 | CI 与根依赖 / TypeScript 配置 | Server 全量及对应 lint / build；无法判定影响时走 5c |
 | `.agents/**` 等规范文件 | 校验规范与引用；涉及文档站时执行 docs 构建 |
 
@@ -98,16 +98,16 @@ git diff --name-only <上一版本tag>..HEAD
 
 ```bash
 # 例：仅 web 受影响时
-npx concurrently --group --timings -n lint,test,docs \
-  "npm run lint -w @zenith/web" \
-  "npm run test -w @zenith/web" \
-  "npm run docs:build"
+pnpm exec concurrently --group --timings -n lint,test,docs \
+  "pnpm --filter @zenith/web run lint" \
+  "pnpm --filter @zenith/web run test" \
+  "pnpm run docs:build"
 ```
 
 通过标准：lint **0 error**（warning 不阻塞）、test 全部通过、docs 输出 `build complete`。
 多包受影响时按包各加一对 lint / test 命令。
 
-Server 的本地快验可使用 `npm run test:server:affected -- --base <上一版本提交>`；领域 / 全局判定和新增用例归属见
+Server 的本地快验可使用 `pnpm run test:server:affected --base <上一版本提交>`；领域 / 全局判定和新增用例归属见
 [后端测试工作流](./testing.md)。推送 `master` 后的 CI 保留完整 App 门禁。测试性能基准独占执行，不与发布校验并行。
 
 ### 5c. 全量路径（回退用）
@@ -116,14 +116,14 @@ Server 的本地快验可使用 `npm run test:server:affected -- --base <上一�
 Lint、测试、构建、文档站四类验证**互相独立**（只读源码、产物互不干扰），统一并行执行（项目已内置 `concurrently`）：
 
 ```bash
-npx concurrently --group --timings --kill-others-on-fail -n lint,test,build,docs \
-  "npm run lint" \
-  "npm test" \
-  "VITE_DEPLOYMENT_ID=local npm run build && VITE_DEPLOYMENT_ID=local npm run build:demo" \
-  "npm run docs:build"
+pnpm exec concurrently --group --timings --kill-others-on-fail -n lint,test,build,docs \
+  "pnpm run lint" \
+  "pnpm test" \
+  "VITE_DEPLOYMENT_ID=local pnpm run build && VITE_DEPLOYMENT_ID=local pnpm run build:demo" \
+  "pnpm run docs:build"
 ```
 
-> 本地构建必须带 `VITE_DEPLOYMENT_ID`：`npm run build` / `build:demo` 都写 `packages/web/dist`，
+> 本地构建必须带 `VITE_DEPLOYMENT_ID`：`pnpm run build` / `build:demo` 都写 `packages/web/dist`，
 > 而生产构建缺这个标识会直接抛「生产构建必须设置唯一的 VITE_DEPLOYMENT_ID」（CI 由 workflow 注入 `ci-build` / `ci-demo`，
 > 本地用任意合规标识即可，如 `local`）。标识只在产物里烘焙一次，与 CI 注入值不同不影响验证。
 
@@ -148,11 +148,11 @@ vitest 的并发度、超时与隔离策略已在 `packages/server/vitest.config
 
 各路的通过标准：
 
-- **lint**：`npm run lint` 依次跑 shared / server / analytics-sdk / web 四包 oxlint，**0 error**（warning 不阻塞）
-- **test**：`npm test` 依次跑 Shared、Server（含选择器守卫）与 Web，全部通过
-- **build**：`npm run build`（shared → analytics-sdk → server → web，依赖链**必须**串行）成功后接 `npm run build:demo`。
+- **lint**：`pnpm run lint` 依次跑 shared / server / analytics-sdk / web 四包 oxlint，**0 error**（warning 不阻塞）
+- **test**：`pnpm test` 依次跑 Shared、Server（含选择器守卫）与 Web，全部通过
+- **build**：`pnpm run build`（shared → analytics-sdk → server → web，依赖链**必须**串行）成功后接 `pnpm run build:demo`。
   ⚠️ `build` 与 `build:demo` 都写 `packages/web/dist` 与 tsbuildinfo，**两者之间禁止并行**，只能如上串联在同一路里
-- **docs**：`npm run docs:build` 输出 `build complete`
+- **docs**：`pnpm run docs:build` 输出 `build complete`
 
 ---
 
@@ -181,7 +181,7 @@ git push origin vX.Y.Z
 ## Step 7：等待 GitHub Actions 完成
 
 - `release.yml` 触发后会自动：构建产物 → 打包 zip → 提取 Changelog → 发布 GitHub Release
-- 发布产物包含：`zenith-admin-server-vX.Y.Z.zip`（后端，由 `npm run package:server` 组装，只带约 2.5MB 的 PDF 字体子集；
+- 发布产物包含：`zenith-admin-server-vX.Y.Z.zip`（后端，由 `pnpm run package:server` 组装，只带约 2.5MB 的 PDF 字体子集；
   全量字体由用户自行 `--pdf-font=full` 打包或 `--build-arg PDF_FONT=full` 构建镜像，不进 Release）和 `zenith-admin-web-vX.Y.Z.zip`（前端静态文件）
 
 ---

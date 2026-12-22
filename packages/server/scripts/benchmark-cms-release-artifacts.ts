@@ -1,6 +1,6 @@
 /**
  * Artifact-layer baseline, not an end-to-end renderer benchmark.
- * Run after final validation: npx tsx packages/server/scripts/benchmark-cms-release-artifacts.ts
+ * Run after final validation: pnpm exec tsx packages/server/scripts/benchmark-cms-release-artifacts.ts
  * Optional --output <absolute-file.json>; generated evidence belongs outside the repository.
  * Uses only a temporary filesystem tree and the production checksum/reuse/resume helpers.
  */

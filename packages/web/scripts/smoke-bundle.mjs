@@ -7,7 +7,7 @@
  * 其余业务错误（夹具数据不完整导致的渲染异常）只告警不失败——本冒烟只守「构建成功 ≠ 能启动」这一类回归。
  *
  *   node scripts/smoke-bundle.mjs [--dist <path>] [--entry index.html]
- * 前置：dist 已构建；浏览器依赖 playwright 的 chromium（首次运行需 npx playwright install chromium）。
+ * 前置：dist 已构建；浏览器依赖 playwright 的 chromium（首次运行需 pnpm exec playwright install chromium）。
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';

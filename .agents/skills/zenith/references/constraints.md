@@ -293,7 +293,7 @@
 - **设置类接口不另开端点**：模块级设置的读写只经 `routes/platform/settings.ts` 循环注册表生成的 `GET/PUT /api/settings/{module-path}`，
   **禁止**在业务域路由再暴露 `/settings` / `/policy` 之类的独立设置端点；读写权限与 License 门控由 `settingsContract`
   直接取模块定义的 `readPermission` / `writePermission` / `feature`，平台作用域在多租户模式下仅平台管理员可写
-- **契约编译期检查**：`npm run typecheck:contracts`（随 `lint` 执行）以 `src/**/*.typecheck.ts` 锁定
+- **契约编译期检查**：`pnpm run typecheck:contracts`（随 `lint` 执行）以 `src/**/*.typecheck.ts` 锁定
   handler 入参 / 响应类型约束，改动 `lib/contract-route.ts` 必须保持其绿色
 - **外呼 HTTP**：服务端任何对外请求**必须**走 `lib/http-client.ts` 的 `httpRequest` / `httpGet` /
   `httpPost` 等，**禁止**全局 `fetch()`（见 [backend-patterns.md](./backend-patterns.md)）
@@ -324,7 +324,7 @@
 - **菜单种子只新增不更新**：seed.ts 对 `menus` 按 id `onConflictDoNothing`，`SEED_MENUS` 只决定新菜单的初始定义；
   已存在的行（含管理后台的改名 / 图标 / 排序 / 禁用 / 隐藏 / 换父级）不会被 seed 回写。
   **修改既有内置菜单的 path / component / 权限码等结构字段时，必须同时提供数据迁移**
-  （`npx drizzle-kit generate --custom` 建独立迁移写 UPDATE），否则已初始化的环境不会跟随代码变化；新增菜单只需维护 `SEED_MENUS`。
+  （`pnpm exec drizzle-kit generate --custom` 建独立迁移写 UPDATE），否则已初始化的环境不会跟随代码变化；新增菜单只需维护 `SEED_MENUS`。
   角色 / 套餐引用菜单 ID 用 `collectMenuSubtreeIds()` 等结构化推导，**禁止**硬编码魔法数字
 - **手工菜单 ID 从 100000 起**（seed.ts `MENU_CUSTOM_ID_START`），`SEED_MENUS` 的 id **禁止**进入该区间
 - **新菜单模块必须归类授权**：新顶层入口在 `LICENSE_FEATURE_CATALOG.menuRoots` 或带原因的
@@ -547,7 +547,7 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
   `import.meta.url` 在打包时替换为源文件 URL（`bootstrap/openapi-warmup.ts` 例外，指向构建入口以解析预打包 worker）
 - seed 快速路径由 `scripts/seed-state.mjs` 维护：源码指纹（`packages/server/src` 与 `packages/shared/src` 非测试 `.ts`）
   记录在 `system_runtime_state` 键 `seed:fingerprint`；`ensure` 命中跳过完整 seed，未命中或首次执行 seed，
-  `npm run db:seed` 走 `force` 强制重跑并更新记录；禁止另建 seed 标记表或手写该键
+  `pnpm run db:seed` 走 `force` 强制重跑并更新记录；禁止另建 seed 标记表或手写该键
 - 新引入第三方依赖先评估加载成本（`node -e "console.time('t');require('pkg');console.timeEnd('t')"`）；
   启动即需要的依赖（`hono`、`drizzle-orm`、`pino`、`ioredis`、`zod`）可静态 import
 
@@ -624,4 +624,4 @@ server 启动时加载全部路由 / 服务模块图，任何模块顶层静态 
 - **测试**：浏览器端测试范围遵循 [前端测试](./constraints-frontend.md#前端测试)；测试在 node 环境运行，不创建 DOM 环境。
   需覆盖接口、安全与数据处理边界时只测纯逻辑与请求契约，页面交互按实测验证；不要写 grep 主题源码的字符串断言
 - **交付不需改**：`scripts/build-islands.mjs` 打包、`themes/islands-asset.ts` 指纹、`_assets/islands.{hash}.js` 路由已就位，
-  新增岛只需上述四步；产物由 `npm run build` 生成、`npm run lint` 含 `tsrs -p tsconfig.islands.json`
+  新增岛只需上述四步；产物由 `pnpm run build` 生成、`pnpm run lint` 含 `tsrs -p tsconfig.islands.json`

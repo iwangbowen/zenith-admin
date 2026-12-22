@@ -30,7 +30,7 @@ mkdirSync(output, { recursive: true });
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceRoot, encoding: 'utf8' }).trim();
 const manifest = { node: process.version, platform: process.platform, arch: process.arch,
   cpus: cpus().length, memoryGiB: totalmem() / 1024 ** 3, maxWorkers: 8, pool: 'forks', isolate: true,
-  lockHash: createHash('sha256').update(readFileSync(join(workspaceRoot, 'package-lock.json'))).digest('hex'),
+  lockHash: createHash('sha256').update(readFileSync(join(workspaceRoot, 'pnpm-lock.yaml'))).digest('hex'),
   runnerCommit: sha, sourceCommit: options['source-ref'] ?? (target === serverRoot ? sha : null),
   fsModuleCache: false, dotenv: 'disabled for benchmark',
   pdfFontSha256: createHash('sha256').update(readFileSync(pdfFont)).digest('hex'),

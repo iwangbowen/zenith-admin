@@ -7,7 +7,7 @@
 
 基于 **Hono v4 + React 19 + Semi Design v2 + Drizzle ORM** 的全栈后台管理系统。涵盖认证授权（OAuth / 企业 SSO）、组织架构（含通讯录同步）、权限控制、运行时设置、通知中心（事件驱动多渠道触达）、会话中心（IM / 音视频通话）、日志审计、告警中心、在线会话、定时任务、文件存储、企业网盘、缓存管理、低代码工作流、规则引擎、智能助手（Mastra 驱动的 AI 对话 / 智能体 / RAG 知识库）、全局搜索、数据分析、报表中心（BI）、支付中心（含对账）、会员体系（含 C 端门户）、公众号管理、增长运营（短链 / 营销）、开放平台、CMS 内容管理、知识中心（Wiki）、物联网（IoT）、服务器运维（Web 终端 / SSH / Docker）等完整业务场景，并内置可选的 **多租户（Multi-Tenant）** 与 **License 授权** 支持。
 
-项目采用 **npm monorepo** 结构：后端使用 Hono + PostgreSQL 提供 RESTful API，前端使用 React 19 + Vite + Semi Design v2 构建界面，`shared` 包统一维护前后端共享类型、常量与 Zod 校验 schema。
+项目采用 **pnpm monorepo** 结构：后端使用 Hono + PostgreSQL 提供 RESTful API，前端使用 React 19 + Vite + Semi Design v2 构建界面，`shared` 包统一维护前后端共享类型、常量与 Zod 校验 schema。
 
 ---
 
@@ -129,7 +129,7 @@
 | 可观测性 | OpenTelemetry + Prometheus |
 | 文件存储 | 本地 / 阿里云 OSS / 腾讯云 COS / 华为云 OBS / 七牛云 Kodo / 百度云 BOS / Azure Blob / S3 兼容 / SFTP |
 | 桌面客户端 | [Electron](https://www.electronjs.org/)（Windows / macOS / Linux） |
-| 包管理器 | npm（monorepo） |
+| 包管理器 | pnpm（monorepo） |
 
 ---
 
@@ -292,13 +292,15 @@ Zenith Admin 专为 AI 辅助开发场景设计，让 GitHub Copilot、Claude、
 
 ## 快速开始
 
-**前置条件**：Node.js 26.x、PostgreSQL、Redis
+**前置条件**：Node.js 26.x、pnpm 12.30.1、PostgreSQL、Redis
 
 ### 1. 安装依赖
 
 ```bash
-npm install
+pnpm install
 ```
+
+仓库通过 `packageManager` 固定 pnpm 12.30.1；未安装时先执行 `npm install --global pnpm@12.30.1`。
 
 ### 2. 配置环境变量
 
@@ -309,24 +311,24 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/zenith_admin
 REDIS_URL=redis://127.0.0.1:6379
 ```
 
-`JWT_SECRET` / `FIELD_ENCRYPTION_KEY` 本地开发（`npm run dev`）可以省略，会自动使用内置开发密钥；生产环境必填且无默认值，用 `npm run secret:generate` 生成。
+`JWT_SECRET` / `FIELD_ENCRYPTION_KEY` 本地开发（`pnpm run dev`）可以省略，会自动使用内置开发密钥；生产环境必填且无默认值，用 `pnpm run secret:generate` 生成。
 
 前端默认请求 `http://localhost:3300`，如需修改，在 `packages/web/` 下创建 `.env` 并设置 `VITE_API_BASE_URL`。
 
 ### 3. 初始化数据库
 
 ```bash
-npm run db:migrate   # 执行数据库迁移
-npm run db:seed      # 填充初始数据（创建默认 admin 账号）
+pnpm run db:migrate   # 执行数据库迁移
+pnpm run db:seed      # 填充初始数据（创建默认 admin 账号）
 ```
 
 ### 4. 启动开发服务器
 
 ```bash
-npm run dev            # 同时启动前端 + 后端（推荐）
+pnpm run dev            # 同时启动前端 + 后端（推荐）
 
-npm run dev:server     # 仅启动后端
-npm run dev:web        # 仅启动前端
+pnpm run dev:server     # 仅启动后端
+pnpm run dev:web        # 仅启动前端
 ```
 
 默认账号：`admin` / 密码：`123456`
@@ -334,7 +336,7 @@ npm run dev:web        # 仅启动前端
 ### 5. 生产构建
 
 ```bash
-npm run build          # 顺序构建：shared → server → web
+pnpm run build          # 顺序构建：shared → server → web
 ```
 
 构建产物：后端 `packages/server/dist/`，前端 `packages/web/dist/`。

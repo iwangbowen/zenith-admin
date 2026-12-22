@@ -393,7 +393,7 @@ describe('runHostPipeline · deploy', () => {
 
   it('before_switch 钩子在 release 目录内执行并带上部署环境变量；脚本非零退出 → 步骤失败且不切换', async () => {
     const host = new FakeHost(ROOT, { current: '20251201000000-1.1.0', releases: ['20251201000000-1.1.0'] });
-    const { input, logs } = makeInput(host, { snapshot: snapshot({ scripts: { beforeSwitch: 'npm ci --omit=dev', restart: null }, env: { NODE_ENV: 'production' } }) });
+    const { input, logs } = makeInput(host, { snapshot: snapshot({ scripts: { beforeSwitch: 'pnpm install --frozen-lockfile --prod', restart: null }, env: { NODE_ENV: 'production' } }) });
     await runHostPipeline(input);
     expect(host.scripts).toHaveLength(1);
     expect(host.scripts[0].cwd).toBe(`${ROOT}/releases/20260101120000-1.2.0`);

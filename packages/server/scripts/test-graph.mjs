@@ -141,7 +141,7 @@ export function undeclaredDomainDependencies(graph, definitions = manifest.domai
 }
 
 function relevant(path) {
-  return /^(?:package(?:-lock)?\.json|tsconfig\.base\.json|vitest\.config\.mts)$/.test(path)
+  return /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|vitest\.config\.mts)$/.test(path)
     || path === '.github/workflows/ci.yml' || /^packages\/(?:server|shared|analytics-sdk)\//.test(path);
 }
 

@@ -251,8 +251,8 @@ export default function MaintenanceEditor({ status, reload, refreshing }: {
         <Title heading={6}>维护范围</Title><Text>维护控制 API 与实时业务入口。后台任务、支付结果回调、已有 HTTP 请求可能继续执行，不提供数据库停写保证。</Text>
         <Title heading={6}>恢复时间</Title><Text>预计结束时间仅用于展示；只有显式设置自动恢复时间才会自动开放。计划与自动恢复由 Worker 每分钟推进。</Text>
         <Title heading={6}>管理员恢复</Title><Text>具有维护管理权限的合法账号可以进入恢复控制台，业务通行需要独立权限。无法进入页面时，在服务器部署目录执行受控维护恢复命令。</Text>
-        <Text code copyable>npm run maintenance:recover -- --actor-id &lt;平台管理员ID&gt; --reason "维护完成，恢复服务" --confirm-disable</Text>
-        <Text type="tertiary" size="small">monorepo 根目录执行时加 -w @zenith/server；源码开发环境使用 maintenance:recover:dev。命令校验当前账号及管理权限并记录原因。</Text>
+        <Text code copyable>pnpm run maintenance:recover --actor-id &lt;平台管理员ID&gt; --reason "维护完成，恢复服务" --confirm-disable</Text>
+        <Text type="tertiary" size="small">monorepo 根目录执行时使用 pnpm --filter @zenith/server run maintenance:recover；源码开发环境使用 maintenance:recover:dev。命令校验当前账号及管理权限并记录原因。</Text>
       </div> : null}
     </SideSheet>
   </div>;

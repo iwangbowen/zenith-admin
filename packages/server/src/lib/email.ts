@@ -29,7 +29,7 @@ async function getTransporter(config: EmailConfigRow): Promise<Transporter> {
 
   const nodemailer = await import('nodemailer').catch(() => null);
   if (!nodemailer) {
-    throw new Error('nodemailer 模块加载失败，请检查依赖安装（npm install）');
+    throw new Error('nodemailer 模块加载失败，请检查依赖安装（pnpm install）');
   }
   cached?.transporter.close();
   const transporter = nodemailer.default.createTransport({

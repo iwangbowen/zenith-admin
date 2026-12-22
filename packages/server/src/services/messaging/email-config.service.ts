@@ -44,7 +44,7 @@ export async function sendTestEmail(toEmail: string) {
   if (!config?.smtpHost || !config?.smtpUser) throw new HTTPException(400, { message: '请先完整配置SMTP信息' });
 
   const nodemailer = await import('nodemailer').catch(() => null);
-  if (!nodemailer) throw new HTTPException(500, { message: 'nodemailer 模块加载失败，请检查依赖安装（npm install）' });
+  if (!nodemailer) throw new HTTPException(500, { message: 'nodemailer 模块加载失败，请检查依赖安装（pnpm install）' });
   try {
     const secure = config.encryption === 'ssl';
     const transporter = nodemailer.default.createTransport({

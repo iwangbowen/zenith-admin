@@ -60,7 +60,7 @@ export const xxxYyys = pgTable('xxx_yyys', {
 ## Step 2：迁移
 
 ```bash
-npm run db:generate && npm run db:migrate
+pnpm run db:generate && pnpm run db:migrate
 ```
 
 ## Step 3：共享 Zod Schema（`shared/src/{业务域}/validation.ts`）
@@ -373,4 +373,4 @@ export default defineRouteDomain({
 - 新增业务域：建 `routes/{业务域}/index.ts`，再加进 `routes/index.ts` 的 `ROUTE_DOMAINS`
 
 OpenAPI spec 无需手工维护，由各契约操作自动汇总到 `/api/openapi.json`（组件名取实体 schema 的 `.meta({ id })`）。
-挂载后执行 `npm run dev:server`，刷新 <http://localhost:3300/api/docs> 确认新接口出现。
+挂载后执行 `pnpm run dev:server`，刷新 <http://localhost:3300/api/docs> 确认新接口出现。

@@ -40,7 +40,7 @@
      枚举展示文案在 `SettingsPage.tsx` 的 `ENUM_LABELS` 登记
 2. 需要匿名 / 登录可见：模块 `visibility` 加该字段，并同步 `contracts.ts` 的 `publicSettingsSchema` / `mySettingsSchema`
    （`.pick({...})`）——`settings.test.ts` 断言两处一致
-3. 运行 `npm run test -w @zenith/shared`，再 `npm run build -w @zenith/shared`（server / web 类型检查依赖 dist）
+3. 运行 `pnpm --filter @zenith/shared run test`，再 `pnpm --filter @zenith/shared run build`（server / web 类型检查依赖 dist）
 4. 服务端读取：`const { uploadMaxSizeMb } = await getSettings('files');`
 5. 声明了 `page` 的模块在其专用页面补一行 `SettingRow`；其余模块页面零改动
 6. Demo 模式无需改动：Mock 默认值来自 schema
@@ -65,7 +65,7 @@
 
 2. `registry.ts`：`SETTINGS_MODULES` 加 `xxx: xxxSettingsModule`，`SETTINGS_MODULE_PATHS` 加 `xxx: '/xxx'`（kebab-case，不得为 `public` / `me`）
 3. `contracts.ts`：`const xxx = moduleOps('xxx');` 并在 `settingsContract` 加 `getXxx: xxx.get, updateXxx: xxx.update`
-4. `index.ts` 导出模块文件；`npm run test -w @zenith/shared` 会跑 `validateSettingsRegistry()`（默认值幂等、路径唯一、可见性字段存在、敏感字段名）
+4. `index.ts` 导出模块文件；`pnpm --filter @zenith/shared run test` 会跑 `validateSettingsRegistry()`（默认值幂等、路径唯一、可见性字段存在、敏感字段名）
 5. 服务端 `routes/platform/settings.ts` 循环注册表，**无需改路由**；`app.contract.test.ts` 快照需 `-u` 重新生成
 6. 只有需要专用页面（表单结构复杂、带联动 / 预览）才写页面并在模块声明 `page: '/xxx/settings'`；否则通用设置页直接可用
 7. 使用域专属权限码（如 `drive:setting:view`）时在注册表中绑定所属页面；用通用 `system:setting:*` 则无需新增菜单
@@ -102,6 +102,6 @@ const policy = await getSettings('identitySecurity', { tenantId: user.tenantId }
 - [ ] 叶子 `.default()`、嵌套 `.prefault({})`、`.meta({ title, description })` 齐全
 - [ ] `scope` 与读者一致（后台任务读 → platform）
 - [ ] `visibility` 与 `publicSettingsSchema` / `mySettingsSchema` 同步（如有）
-- [ ] `npm run test -w @zenith/shared` 通过；`npm run build -w @zenith/shared` 后 server / web 类型检查通过
+- [ ] `pnpm --filter @zenith/shared run test` 通过；`pnpm --filter @zenith/shared run build` 后 server / web 类型检查通过
 - [ ] 服务端读取符合 [constraints.md → Service 层](./constraints.md#service-层step-5)（不在事务内、无 `??` 默认值、无环境变量兜底）
 - [ ] 通用设置页或专用页面能看到并保存该字段；Demo 模式同样可用

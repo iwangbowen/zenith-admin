@@ -608,7 +608,7 @@ function warnUncoveredGlyphs(font: ResolvedPdfFont, parts: PdfDocumentPart[]): v
   const missing = findUncoveredChars((codePoint) => glyphFont.hasGlyphForCodePoint(codePoint), collectPdfTexts(parts));
   if (missing.length === 0) return;
   const hint = font.source === 'bundled-subset'
-    ? '请改用全量字体（docker build --build-arg PDF_FONT=full / npm run package:server -- --pdf-font=full，或把 NotoSansSC-Regular.otf 放进 assets/fonts）'
+    ? '请改用全量字体（docker build --build-arg PDF_FONT=full / pnpm run package:server --pdf-font=full，或把 NotoSansSC-Regular.otf 放进 assets/fonts）'
     : '请改用覆盖更全的字体（REPORT_PDF_FONT_PATH）';
   logger.warn(
     `[pdf-font] ${PDF_FONT_SOURCE_TEXT[font.source]}缺少以下字符的字形，PDF 中将显示为空白：${missing.join(' ')}；${hint}`,

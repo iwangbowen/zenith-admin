@@ -2,7 +2,7 @@
 /**
  * 从 Vitest JSON 报告生成分片权重（scripts/test-weights.json，供 test-ci-plan.mjs 的 shardTestPlan 使用）。
  *
- *   npx vitest run --reporter=json --outputFile=.tmp/vitest-report.json
+ *   pnpm exec vitest run --reporter=json --outputFile=.tmp/vitest-report.json
  *   node scripts/gen-test-weights.mjs .tmp/vitest-report.json
  *
  * 权重 = 文件级墙钟秒（优先 testResults 的 startTime/endTime，缺失时回退断言耗时之和），

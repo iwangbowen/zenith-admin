@@ -4,9 +4,9 @@
  * 总耗时、吞吐（行 / 秒）、单次调用处理的行数、同时在飞的渠道投递峰值（进程内实际并发）。
  *
  * 用法（packages/server 目录，需 .env 指向可写的本地库、Redis 可用）：
- *   npx tsx scripts/bench-notification-outbox.ts                                  # 200 行 × 单收件人，渠道延迟 300ms
- *   npx tsx scripts/bench-notification-outbox.ts --rows 200 --fanout 1 --latency 300 --out ../../docs/backend/perf/notification-outbox.json
- *   npx tsx scripts/bench-notification-outbox.ts --rows 40 --fanout 25 --latency 300     # 大扇出：每行 25 个收件人
+ *   pnpm exec tsx scripts/bench-notification-outbox.ts                                  # 200 行 × 单收件人，渠道延迟 300ms
+ *   pnpm exec tsx scripts/bench-notification-outbox.ts --rows 200 --fanout 1 --latency 300 --out ../../docs/backend/perf/notification-outbox.json
+ *   pnpm exec tsx scripts/bench-notification-outbox.ts --rows 40 --fanout 25 --latency 300     # 大扇出：每行 25 个收件人
  *
  * 基准行带独立 correlationId，结束后连同派发留痕一起清理，不影响真实通知。
  */

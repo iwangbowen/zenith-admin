@@ -15,22 +15,22 @@ import { withBase } from 'vitepress'
       <div class="step">
         <span class="step__n">1</span>
         <h3>克隆并安装</h3>
-        <p>npm monorepo，一次安装全部工作区依赖。</p>
+        <p>pnpm monorepo，一次安装全部工作区依赖。</p>
         <pre>git clone https://github.com/iwangbowen/zenith-admin
-cd zenith-admin &amp;&amp; npm install</pre>
+cd zenith-admin &amp;&amp; pnpm install</pre>
       </div>
       <div class="step">
         <span class="step__n">2</span>
         <h3>配置并初始化数据库</h3>
         <p>复制环境变量模板，执行迁移并写入菜单、角色与演示数据。</p>
         <pre>cp packages/server/.env.example packages/server/.env
-npm run db:migrate &amp;&amp; npm run db:seed</pre>
+pnpm run db:migrate &amp;&amp; pnpm run db:seed</pre>
       </div>
       <div class="step">
         <span class="step__n">3</span>
         <h3>启动</h3>
         <p>同时启动 Hono API 与 React 前端，默认管理员 admin / 123456。</p>
-        <pre>npm run dev
+        <pre>pnpm run dev
 <span class="d"># API :3300 · Web :5373 · Swagger /api/docs</span></pre>
       </div>
     </div>

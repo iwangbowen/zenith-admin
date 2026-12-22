@@ -4,7 +4,7 @@
     {
       "label": "DB: Migrate & Seed",
       "type": "shell",
-      "command": "npm run db:migrate && npm run db:seed",
+      "command": "pnpm run db:migrate && pnpm run db:seed",
       "options": {
         "cwd": "${workspaceFolder}"
       },

@@ -19,11 +19,11 @@ const sharedAggregateImportRestrictions = [
 
 // ── 图标纪律：@iconify/react 在运行时向公网 Iconify API 拉图标数据（内网 / 离线 / Demo 下空白，登录页还多一个第三方源）。
 //    文件类型 / 文件夹 / shell 图标走 components/FileTypeIcon（构建期生成的 SVG 资产），单色品牌图标走 components/icons/MonoIcon；
-//    新增图标字面量后运行 `npm run icons:iconify`。其余图标一律 lucide-react ──
+//    新增图标字面量后运行 `pnpm run icons:iconify`。其余图标一律 lucide-react ──
 const iconifyRuntimeRestrictions = [
   {
     name: '@iconify/react',
-    message: '禁止运行时拉取 Iconify 图标：文件类型图标用 @/components/FileTypeIcon，单色图标用 @/components/icons/MonoIcon（npm run icons:iconify 生成数据），其余用 lucide-react。',
+    message: '禁止运行时拉取 Iconify 图标：文件类型图标用 @/components/FileTypeIcon，单色图标用 @/components/icons/MonoIcon（pnpm run icons:iconify 生成数据），其余用 lucide-react。',
   },
 ];
 

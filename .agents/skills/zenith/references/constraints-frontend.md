@@ -34,7 +34,7 @@
   `renderHook` 仅用于不渲染业务控件、也不操作 DOM 的 Hook 逻辑，状态通过返回值或业务回调驱动。
   组件交互与破坏性操作确认改由按需页面实测验证，不为规避此边界把 UI 操作藏进测试 helper 或 mock。
 - **检查完整执行链**：测试触发的业务函数、Provider 与 helper 内若实际执行 DOM 创建 / 查询 / 修改或窗口交互，
-  对应用例同样删除；独立的 UI / DOM 冒烟脚本及其 npm、CI 入口也不保留。
+  对应用例同样删除；独立的 UI / DOM 冒烟脚本及其包管理器脚本、CI 入口也不保留。
 
 ## 必须复用的公共 hook / 工具
 
@@ -406,7 +406,7 @@ Zenith Web 统一使用 **TanStack Router v1 代码路由**；路由只能通过
 - **页面 location / params / 保活**：动态页读取地址与参数使用 `lib/page-route-context.tsx` 的 `usePageLocation()` / `usePageParams()`（保活缓存页自动读取 `PageRouteProvider` 快照）；公共组件读取路由状态用原生 `useRouterState` / `useLocation`，导航用 `Link` / `useNavigate` / `useRouter`；**禁止**用 `window.location` 做站内跳转，**禁止**把业务返回依赖放进会被查询消费清空的 Router state（`toHistoryState` 只承载页签标题等 UI 元数据）。
 - **URL 状态 hooks**：页面级 Tabs 用 `useUrlTabState`、分栏选中项用 `useUrlSelectionState` / `useUrlSelectionParams`、列表一次性深链筛选消费用 `useListDeepLink`；查询串替换统一经 `useReplaceRouterSearch`，保留 pathname / hash / 业务 history state。Tabs 与选中项的具体布局规则和豁免见 [布局与响应式](#布局与响应式)。
 - **离开确认**：使用 `lib/router-leave-guard.ts` 的 `useRouterLeaveGuard`（原生 `useBlocker`）；保活隐藏页签只在路径为当前激活路径时参与拦截。
-- **验证**：路由改动需运行 `npm run test -w @zenith/web`；本地 dev server 启动后运行 `npm run smoke:router -w @zenith/web`；离线 CI 在构建产物后运行 `npm run smoke:router:bundle -w @zenith/web`。
+- **验证**：路由改动需运行 `pnpm --filter @zenith/web run test`；本地 dev server 启动后运行 `pnpm --filter @zenith/web run smoke:router`；离线 CI 在构建产物后运行 `pnpm --filter @zenith/web run smoke:router:bundle`。
 
 ## 布局与响应式
 
@@ -505,7 +505,7 @@ Zenith Web 统一使用 **TanStack Router v1 代码路由**；路由只能通过
 ## 打包与首屏性能
 
 chunk 分层机理、度量脚本与预算数字见 [docs/frontend/bundle-performance.md](../../../../docs/frontend/bundle-performance.md)；
-本节只列改动时必须遵守的规则。违规不会报错，只会表现为 `npm run check:bundle` 预算失败或首屏请求数 / 体积回退。
+本节只列改动时必须遵守的规则。违规不会报错，只会表现为 `pnpm run check:bundle` 预算失败或首屏请求数 / 体积回退。
 
 - **页面文件命名即注册，两张注册表分离**：`utils/page-registry.ts` 收 `src/pages/**/*Page.tsx`（后台菜单路由页，仅后台
   `App.tsx` 消费）；`utils/business-form-registry.ts` 收 `pages/biz/**`、`*BusinessForm.tsx`、`*ApprovalView.tsx`
@@ -513,7 +513,7 @@ chunk 分层机理、度量脚本与预算数字见 [docs/frontend/bundle-perfor
   **禁止**用 `Page.tsx` 后缀（会被拆成独立 chunk 并多一次请求）；能被菜单 `component` 或工作流 `customForm` 引用的组件**必须**符合对应命名
 - **非后台入口禁止触达后台注册表**：会员端 / 审批端 / 任何新入口**禁止**直接或间接 import `utils/page-registry.ts` 与后台 `App.tsx`，
   业务表单只经 `business-form-registry` 取——否则整套后台页面会被复制进该入口的 `assetsDir`。
-  新增入口在 `entries.json` 登记后须跑 `npm run analyze:bundle -w @zenith/web`，按实测给 `bundle-budget.json` 补预算
+  新增入口在 `entries.json` 登记后须跑 `pnpm --filter @zenith/web run analyze:bundle`，按实测给 `bundle-budget.json` 补预算
 - **公共层禁止静态引入重库**：`src/hooks/`、`src/lib/`、`src/utils/`、`src/providers/`、`src/config/` 以及被 ≥ 10 个页面共享的
   `src/components/**` 模块进入公共 chunk（`app-shared` / `vendor-common`），任何一处静态 `import` 了
   `@visactor/*`、`@douyinfe/semi-illustrations`、`pinyin-pro`、`lottie-web`、`@wangeditor*`、`monaco-editor`、`@xyflow/*`、
@@ -543,7 +543,7 @@ chunk 分层机理、度量脚本与预算数字见 [docs/frontend/bundle-perfor
 - **启动链路的新增网络请求必须并行**：认证后壳层所需的数据（当前用户菜单树、个人设置等）通过 `lib/shell-prefetch.ts`
   与 `/api/auth/me` 并行预取，**禁止**再往 `AdminRouteLoader` 首载 gate 里串行新增查询；
   只在错误 / 兜底路径使用的数据（如完整菜单树）由对应组件自行拉取
-- **提交前必须通过**：`npm run check:bundle -w @zenith/web`（`bundle-budget.json`：每入口关键路径预算与
+- **提交前必须通过**：`pnpm --filter @zenith/web run check:bundle`（`bundle-budget.json`：每入口关键路径预算与
   `maxTotalJsChunks` / `maxTotalJsMB` 总量门禁）。入口启动与登录链路按需页面实测，不设置依赖 UI / DOM 操作的自动化门禁。
   预算只能因明确的产品决策上调，上调时同步更新 `bundle-performance.md` 的记录表；不得为让 CI 通过而放宽
 

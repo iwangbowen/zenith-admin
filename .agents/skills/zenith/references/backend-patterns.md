@@ -173,7 +173,7 @@ export const businessTypeEnum = pgEnum('business_type', ['announcement', 'notice
 ```
 
 ```bash
-npm run db:generate && npm run db:migrate
+pnpm run db:generate && pnpm run db:migrate
 ```
 
 同步在 `shared/src/{业务域}/constants.ts` 追加常量数组与派生 union type。

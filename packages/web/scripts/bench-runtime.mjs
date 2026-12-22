@@ -3,7 +3,7 @@
  * 运行时首屏基准：用系统 Chrome（Playwright channel=chrome，无需下载浏览器）访问已构建并由
  * `vite preview` 托管的站点，记录两条冷缓存链路的请求数 / 传输字节 / 时序，取多次中位数。
  *
- *   npm run preview -w @zenith/web            # 另一终端：托管 dist（/api 代理到 3300）
+ *   pnpm --filter @zenith/web run preview            # 另一终端：托管 dist（/api 代理到 3300）
  *   node scripts/bench-runtime.mjs --url http://localhost:4173 --api http://localhost:3300 \
  *        --deployment-id local-build --runs 3 --latency 50 --json out.json
  * 凭证通过 ZENITH_PERF_PASSWORD 提供。可用 --scenarios 登录、首页、用户列表和移动审批的场景名。

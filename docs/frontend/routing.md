@@ -252,8 +252,8 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - `src/lib/route-index.test.ts`：覆盖动态菜单路径首段索引、静态桶命中、通配/参数兜底与原优先级顺序保持
 - `src/router/admin-context-guard.test.ts`：覆盖固定业务深链守卫的菜单归属、权限码、通配权限、缺失鉴权与未知路径 `notFound` 行为
 - `src/components/RouterDevtools.test.ts` 与 `src/components/RouterDevtools.injection.test.tsx`：覆盖 `?tanstack-devtools` 仅在开发模式生效，以及启用时懒加载注入 Devtools 面板
-- `npm run smoke:router -w @zenith/web`：启动本地 dev server 后运行三入口 smoke 矩阵（管理后台登录/typed search/固定深链/Devtools、会员公开页/受保护回跳/Devtools、移动审批未登录回跳/登录/查询恢复/Devtools）
-- `npm run smoke:router:bundle -w @zenith/web`：可离线运行的构建产物 smoke 矩阵，托管 `dist` 并用 Playwright 拦截 `/api/**` 固定 fixture，不依赖后端和真实账号即可验证三入口核心路由与守卫
+- `pnpm --filter @zenith/web run smoke:router`：启动本地 dev server 后运行三入口 smoke 矩阵（管理后台登录/typed search/固定深链/Devtools、会员公开页/受保护回跳/Devtools、移动审批未登录回跳/登录/查询恢复/Devtools）
+- `pnpm --filter @zenith/web run smoke:router:bundle`：可离线运行的构建产物 smoke 矩阵，托管 `dist` 并用 Playwright 拦截 `/api/**` 固定 fixture，不依赖后端和真实账号即可验证三入口核心路由与守卫
 
 ---
 

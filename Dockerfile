@@ -3,8 +3,8 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 
-# Use the same dependency resolver and install-script policy as local development / CI.
-RUN npm install --global npm@12.2.0
+# Use the same package manager and install-script policy as local development / CI.
+RUN npm install --global pnpm@12.30.1
 
 # node-pty (packages/server dependency, used by the web terminal feature) ships
 # no prebuilt binary for Linux and must be compiled via node-gyp, which needs
@@ -13,14 +13,14 @@ RUN npm install --global npm@12.2.0
 RUN apk add --no-cache python3 make g++
 
 # Copy workspace manifests first (leverages Docker layer cache)
-COPY package.json package-lock.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/analytics-sdk/package.json ./packages/analytics-sdk/
 COPY packages/server/package.json ./packages/server/
 COPY packages/web/package.json ./packages/web/
 
 # Install all dependencies
-RUN npm ci
+RUN pnpm install --frozen-lockfile
 
 # Copy source code
 COPY tsconfig.base.json ./
@@ -32,14 +32,14 @@ COPY packages/web ./packages/web
 
 # Build: shared → analytics-sdk → server → web
 # (server build also subsets the bundled Noto Sans SC into assets/fonts/NotoSansSC-Regular.subset.otf)
-RUN npm run build -w @zenith/shared \
- && npm run build -w @zenith/analytics-sdk \
- && npm run build -w @zenith/server \
- && npm run build -w @zenith/web
+RUN pnpm --filter @zenith/shared run build \
+ && pnpm --filter @zenith/analytics-sdk run build \
+ && pnpm --filter @zenith/server run build \
+ && pnpm --filter @zenith/web run build
 
 # PDF export font shipped in the server image: `subset` (default, ~2.5MB, GB 2312 ∪ 通用规范汉字表 + common
 # symbols) or `full` (~8MB Noto Sans SC incl. traditional / rare characters). Same script as the GitHub
-# Release zip and `npm run package:server`, so all three deployment paths share one layout.
+# Release zip and `pnpm run package:server`, so all three deployment paths share one layout.
 #   docker build --build-arg PDF_FONT=full --target server .
 ARG PDF_FONT=subset
 RUN node packages/server/scripts/package-server.mjs --pdf-font="$PDF_FONT" --out /app/server-pkg
@@ -59,10 +59,10 @@ FROM node:26-alpine AS server
 
 WORKDIR /app
 
-RUN npm install --global npm@12.2.0
+RUN npm install --global pnpm@12.30.1
 
 # Copy workspace manifests for production dependency install
-COPY package.json package-lock.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/analytics-sdk/package.json ./packages/analytics-sdk/
 COPY packages/server/package.json ./packages/server/
@@ -71,11 +71,11 @@ COPY packages/web/package.json ./packages/web/
 # node-pty has no Linux prebuild and is compiled via node-gyp during install.
 # libstdc++ is kept permanently (the compiled native addon links against it at
 # runtime); python3/make/g++ are only needed to build it, so they're installed
-# as a removable virtual group and dropped again once `npm ci` finishes to keep
+# as a removable virtual group and dropped again once production install finishes to keep
 # the production image lean.
 RUN apk add --no-cache libstdc++ tzdata \
  && apk add --no-cache --virtual .build-deps python3 make g++ \
- && npm ci --omit=dev \
+ && pnpm install --frozen-lockfile --prod --filter @zenith/server... \
  && apk del .build-deps
 
 # Overwrite shared package.json with the patched version (exports → dist/)

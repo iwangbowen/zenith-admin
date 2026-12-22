@@ -20,29 +20,29 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/zenith_admin
 修改 `packages/server/src/db/schema/` 后，在仓库根目录执行：
 
 ```bash
-npm run db:generate
-npm run db:migrate
+pnpm run db:generate
+pnpm run db:migrate
 ```
 
 如需初始化演示 / 内置数据：
 
 ```bash
-npm run db:seed
+pnpm run db:seed
 ```
 
 根目录脚本会转发到 `@zenith/server`：
 
 | 根目录脚本 | Server 脚本 |
 | --- | --- |
-| `npm run db:generate` | `npm run db:generate -w @zenith/server` → `drizzle-kit generate` |
-| `npm run db:migrate` | `npm run db:migrate -w @zenith/server` → `tsx src/db/migrate.ts` |
-| `npm run db:seed` | `npm run db:seed -w @zenith/server` → `node scripts/seed-state.mjs force`（执行 `tsx src/db/seed.ts` 并记录指纹） |
+| `pnpm run db:generate` | `pnpm --filter @zenith/server run db:generate` → `drizzle-kit generate` |
+| `pnpm run db:migrate` | `pnpm --filter @zenith/server run db:migrate` → `tsx src/db/migrate.ts` |
+| `pnpm run db:seed` | `pnpm --filter @zenith/server run db:seed` → `node scripts/seed-state.mjs force`（执行 `tsx src/db/seed.ts` 并记录指纹） |
 
 迁移入口 `packages/server/src/db/migrate.ts` 使用 Drizzle migrator 应用 `./drizzle`，并准备 pg-boss schema、共享队列、系统调度默认配置和保留策略。开发启动脚本 `scripts/dev.mjs` 依次执行迁移、`node scripts/seed-state.mjs ensure` 与服务，任一步失败都会阻断后续启动。服务端进程使用 esbuild 预打包到 `.dev/` 后由 Node 运行。
 
-`seed-state.mjs` 以 `packages/server/src` 与 `packages/shared/src` 下非测试 `.ts` 文件的内容指纹作为 seed 版本，成功执行后写入 `system_runtime_state` 的 `seed:fingerprint` 键；`ensure` 命中相同指纹时跳过完整 seed，未命中或首次初始化时执行 seed。`npm run db:seed` 走 `force` 模式，忽略已有指纹强制重跑并更新记录；不要手工改写该键或另建 seed 标记表。
+`seed-state.mjs` 以 `packages/server/src` 与 `packages/shared/src` 下非测试 `.ts` 文件的内容指纹作为 seed 版本，成功执行后写入 `system_runtime_state` 的 `seed:fingerprint` 键；`ensure` 命中相同指纹时跳过完整 seed，未命中或首次初始化时执行 seed。`pnpm run db:seed` 走 `force` 模式，忽略已有指纹强制重跑并更新记录；不要手工改写该键或另建 seed 标记表。
 
-生产 `npm start` 只启动服务，部署时必须先显式执行 `npm run db:migrate`（源码）或 `npm run start:migrate -w @zenith/server`（编译产物）；初始化内置数据时另行执行 seed。Docker Compose 由一次性 `migrate` 服务执行迁移，api / worker 等待其成功完成后启动，seed 仍需显式执行。具体命令见[部署指南](../guide/deployment.md)与[Docker 部署](../guide/docker.md)。
+生产 `pnpm --filter @zenith/server start` 只启动服务，部署时必须先显式执行 `pnpm run db:migrate`（源码）或 `pnpm --filter @zenith/server run start:migrate`（编译产物）；初始化内置数据时另行执行 seed。Docker Compose 由一次性 `migrate` 服务执行迁移，api / worker 等待其成功完成后启动，seed 仍需显式执行。具体命令见[部署指南](../guide/deployment.md)与[Docker 部署](../guide/docker.md)。
 
 ## 重要约定
 
@@ -77,7 +77,7 @@ npm run db:seed
 
 常规 schema 变更生成增量迁移。需要重建基线时，在隔离库应用当前完整迁移链，用 `packages/server/scripts/schema-catalog.sql` 保存结构清单。再以当前 schema 生成基线，并补齐扩展、分区父表、初始子分区、触发器、函数、执行角色与外键依赖顺序。
 
-在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `npm run db:generate`。
+在第二个空库执行新链，再对比结构清单并运行 seed、`migration-baseline.test.ts` 和 `pnpm run db:generate`。
 
 基线重建使用空库。需要保留业务数据时，先备份，待迁移和 seed 完成后按目标结构导入并核对数据。 [迁移基线重建](../guide/deployment.md#迁移基线重建)
 

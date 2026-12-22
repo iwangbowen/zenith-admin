@@ -7,7 +7,7 @@ user-invocable: true
 
 # Zenith Admin 开发辅助 Skill
 
-Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系统，npm monorepo 结构
+Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系统，pnpm monorepo 结构
 （`packages/server` + `packages/web` + `packages/shared`）。
 前后端与 Mock 的 API 契约（路径、入参、响应形状）统一定义在 `packages/shared/src/{业务域}/contracts/`，
 服务端路由、前端 hooks、MSW handler 与 OpenAPI 文档都由契约派生。
@@ -67,14 +67,14 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 | Step | 任务 | 文件 |
 | --- | --- | --- |
 | 1 | 数据库 Schema | `packages/server/src/db/schema/{业务域}.ts`（relations 写在 `db/schema/relations.ts`） |
-| 2 | 生成并执行迁移 | `npm run db:generate && npm run db:migrate` |
+| 2 | 生成并执行迁移 | `pnpm run db:generate && pnpm run db:migrate` |
 | 3 | 共享 Zod 校验 Schema | `packages/shared/src/{业务域}/validation.ts`（枚举常量放同域 `constants.ts`） |
 | 4 | 共享契约（实体 schema + 操作） | `packages/shared/src/{业务域}/contracts/xxxs.ts`（在 `contracts/index.ts` 登记） |
 | 5 | Service 层 | `packages/server/src/services/{业务域}/xxx.service.ts` |
 | 6 | 路由（`defineContractRoute`） | `packages/server/src/routes/{业务域}/xxx.ts` |
 | 7 | 注册路由 | `packages/server/src/routes/{业务域}/index.ts`（挂载路径取 `xxxContract.basePath`；新增域需同步 `routes/index.ts`） |
 
-> Step 7 完成后执行 `npm run dev:server` 冒烟验证，无编译错误再继续。
+> Step 7 完成后执行 `pnpm run dev:server` 冒烟验证，无编译错误再继续。
 > 实现过程中按本次涉及的章节对照 [constraints.md](./references/constraints.md)，不要在入口文件复制约束正文。
 
 ## 第二阶段：前端（Step 8）
@@ -107,13 +107,13 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 
 全部通过才算完成（修改已有模块时同样按本清单核对，差异项见 [module-modification.md](./references/module-modification.md#修改后的验证)）：
 
-- [ ] `npm run db:generate && npm run db:migrate` 已执行，迁移文件已提交
-- [ ] `npm run build` 无报错
-- [ ] `npm run dev:server` 冒烟通过，新接口在 `/api/docs` 中可见且可调用
-- [ ] `npm run lint` 通过（web 含 Oxlint 与 stylelint；server 含契约编译期检查）
+- [ ] `pnpm run db:generate && pnpm run db:migrate` 已执行，迁移文件已提交
+- [ ] `pnpm run build` 无报错
+- [ ] `pnpm run dev:server` 冒烟通过，新接口在 `/api/docs` 中可见且可调用
+- [ ] `pnpm run lint` 通过（web 含 Oxlint 与 stylelint；server 含契约编译期检查）
 - [ ] 按 [后端测试工作流](./references/testing.md) 验证 Server 改动；领域 / 跨域用例已归属，路由变化已审查领域与完整快照
-- [ ] `npm run test -w @zenith/shared` 通过（契约 DSL 与类型推导）
-- [ ] `npm run test -w @zenith/web` 通过；域 hooks 的失效行为测试已补充
+- [ ] `pnpm --filter @zenith/shared run test` 通过（契约 DSL 与类型推导）
+- [ ] `pnpm --filter @zenith/web run test` 通过；域 hooks 的失效行为测试已补充
 - [ ] 页面实测：查询 / 重置 / 新增 / 编辑 / 删除 / 导出，确认操作后相关列、统计与面板都刷新
       （欠失效比多失效更危险），移动端窄屏同样走一遍
 - [ ] Step 0 确认需要 MSW Mock 时，Demo 模式（`VITE_DEMO_MODE=true`）下页面功能完整

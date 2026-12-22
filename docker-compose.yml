@@ -1,7 +1,7 @@
 # Zenith Admin — 生产环境 Docker Compose
 #
 # 用法：
-#   1. 复制 .env.docker → .env，填入 npm run secret:generate -- --docker 输出的四个密钥 / 口令
+#   1. 复制 .env.docker → .env，填入 pnpm run secret:generate --docker 输出的四个密钥 / 口令
 #   2. docker compose up -d
 #   3. 前端访问 http://localhost:80（API 与 WebSocket 由 Nginx 同源代理 /api）
 #
@@ -31,9 +31,9 @@ x-server-env: &server-env
   APP_TIME_ZONE: ${APP_TIME_ZONE:-Asia/Shanghai}
   # Runtime timezone is for Node/pino-roll file dates only; business code uses APP_TIME_ZONE.
   TZ: ${APP_TIME_ZONE:-Asia/Shanghai}
-  # ── Auth / Encryption（无默认值；生成：npm run secret:generate）────────
-  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (run `npm run secret:generate`)}
-  FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?FIELD_ENCRYPTION_KEY is required (run `npm run secret:generate`)}
+  # ── Auth / Encryption（无默认值；生成：pnpm run secret:generate）────────
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (run `pnpm run secret:generate`)}
+  FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?FIELD_ENCRYPTION_KEY is required (run `pnpm run secret:generate`)}
   # ── Database ─────────────────────────────────────────────────────────
   DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/zenith_admin
   # ── Redis（口令来自 REDIS_PASSWORD；外部 Redis 可整体覆盖 REDIS_URL）──────
@@ -76,7 +76,7 @@ services:
     environment:
       POSTGRES_DB: zenith_admin
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (run `npm run secret:generate -- --docker`)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (run `pnpm run secret:generate --docker`)}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -97,7 +97,7 @@ services:
     command: >
       sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec'
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required (run `npm run secret:generate -- --docker`)}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required (run `pnpm run secret:generate --docker`)}
     volumes:
       - redis_data:/data
     healthcheck:

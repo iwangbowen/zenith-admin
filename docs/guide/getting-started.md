@@ -1,18 +1,18 @@
 # 快速开始
 
-Zenith Admin 使用 Hono、React 和 PostgreSQL，源码由 npm workspaces 管理。想先体验界面，可以打开在线 Demo，用 `admin` / `123456` 登录。需要实际的 API、数据库和后台任务时，按下面的步骤启动本地开发环境。[在线 Demo](https://iwangbowen.github.io/zenith-admin/demo/)
+Zenith Admin 使用 Hono、React 和 PostgreSQL，源码由 pnpm workspace 管理。想先体验界面，可以打开在线 Demo，用 `admin` / `123456` 登录。需要实际的 API、数据库和后台任务时，按下面的步骤启动本地开发环境。[在线 Demo](https://iwangbowen.github.io/zenith-admin/demo/)
 
 ## 1. 安装依赖 {#安装依赖}
 
-需要 Node.js `>=26.15.1 <27`、npm `>=12.2.0`、PostgreSQL 15 或更高版本，以及 Redis。仓库的开发 Compose 使用 PostgreSQL 16 和 Redis 7。以下命令在仓库根目录执行。
+需要 Node.js `>=26.15.1 <27`、pnpm `12.30.1`（由根 `package.json` 的 `packageManager` 固定）、PostgreSQL 15 或更高版本，以及 Redis。仓库的开发 Compose 使用 PostgreSQL 16 和 Redis 7。以下命令在仓库根目录执行。
 
 ```bash
 node --version
-npm --version
-npm ci
+pnpm --version
+pnpm install --frozen-lockfile
 ```
 
-如需更新 npm，可先执行 `npm install --global npm@12.2.0`。在 Windows PowerShell 中可用 `npm.cmd` 执行同样的命令。
+未安装 pnpm 时，先执行 `npm install --global pnpm@12.30.1`，再用 `pnpm --version` 确认。
 
 ## 2. 准备数据库和 Redis
 
@@ -44,10 +44,10 @@ REDIS_URL=redis://127.0.0.1:6379
 ## 3. 启动应用
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
-Server 先应用数据库迁移、执行 seed（种子源码指纹未变化时跳过完整 seed），再启动 `api` 和 `worker` 合一的进程。首次完成 seed 后，后台管理可用 `admin` / `123456` 登录。需要强制重跑 seed 时执行 `npm run db:seed`。可以用 API 就绪探针确认服务已连接 PostgreSQL 和 Redis。
+Server 先应用数据库迁移、执行 seed（种子源码指纹未变化时跳过完整 seed），再启动 `api` 和 `worker` 合一的进程。首次完成 seed 后，后台管理可用 `admin` / `123456` 登录。需要强制重跑 seed 时执行 `pnpm run db:seed`。可以用 API 就绪探针确认服务已连接 PostgreSQL 和 Redis。
 
 | 入口 | 本地地址 |
 | --- | --- |

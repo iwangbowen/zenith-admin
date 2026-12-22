@@ -1,5 +1,5 @@
 /**
- * 契约路由适配的编译期契约（`npm run typecheck:contracts`，随 lint 执行）。
+ * 契约路由适配的编译期契约（`pnpm run typecheck:contracts`，随 lint 执行）。
  *
  * 正例必须通过，反例以 `@ts-expect-error` 锁定：任何让 handler 入参 / 响应类型
  * 失去契约约束的改动都会在这里变红。不参与构建产物，也不在 vitest 中运行。

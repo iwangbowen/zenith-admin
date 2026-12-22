@@ -20,9 +20,9 @@
 
 ## 验证
 
-运行 `npm run test:server:graph` 校验领域依赖、文件归属与测试选择。共享上下文、启动装配或执行事务有改动时，运行全量 Server 测试。按改动范围检查 Shared、Server 类型、lint、构建和 Web 流程。涉及权限、事务或并发时，使用隔离 PostgreSQL 验证并记录用例的基础设施配置。 [后端测试](./testing.md)
+运行 `pnpm run test:server:graph` 校验领域依赖、文件归属与测试选择。共享上下文、启动装配或执行事务有改动时，运行全量 Server 测试。按改动范围检查 Shared、Server 类型、lint、构建和 Web 流程。涉及权限、事务或并发时，使用隔离 PostgreSQL 验证并记录用例的基础设施配置。 [后端测试](./testing.md)
 
-对象关系回归覆盖锚点与目标授权、分页和人工关联。填报回归覆盖发起即完成、驳回重提、并发批准和数据集发布。调度回归使用 `npm run verify:split` 验证 API 先就绪和 Worker 领取任务。 [代码与产物检查](../guide/development.md#代码与产物检查)
+对象关系回归覆盖锚点与目标授权、分页和人工关联。填报回归覆盖发起即完成、驳回重提、并发批准和数据集发布。调度回归使用 `pnpm run verify:split` 验证 API 先就绪和 Worker 领取任务。 [代码与产物检查](../guide/development.md#代码与产物检查)
 
 ## 度量
 

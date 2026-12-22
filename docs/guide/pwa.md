@@ -23,7 +23,7 @@ globPatterns: ['index.html', '**/*.{js,css,woff2,png,svg,ico}'],
 ```
 
 ```bash
-npm run build -w @zenith/web
+pnpm --filter @zenith/web run build
 ```
 
 部署 `packages/web/dist/`，确认 `manifest.webmanifest` 和 `sw.js` 能从该站点路径加载。Service Worker 需要 HTTPS 或 localhost。Docker 构建时把这些公开配置传入镜像构建阶段。 [Docker 部署](./docker.md#配置-web-镜像构建)

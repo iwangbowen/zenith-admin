@@ -20,18 +20,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
+          cache: pnpm
 
-      - name: Setup npm
-        run: npm install --global npm@12.2.0
-
-      # 缓存 node_modules 本体（含 workspace 符号链接与 web 的 .vite/deps 预打包产物）。
-      # setup-node 的 npm 缓存只存下载包，105s 大头在 npm ci 的解压与链接；
-      # key 包含 npm 版本与安装策略 / lockfile，命中复用已完成安装脚本的依赖。
+      # 缓存 node_modules 本体（含 pnpm 虚拟存储链接与 web 的 .vite/deps 预打包产物）。
+      # setup-node 的 pnpm 缓存保存包仓库，构建脚本与模块链接仍由工作区缓存复用；
+      # key 包含 pnpm 版本、lockfile 与 workspace 安装策略。
       - name: Cache node_modules
         id: modules-cache
         uses: actions/cache@v4
@@ -39,14 +41,14 @@ jobs:
           path: |
             node_modules
             packages/*/node_modules
-          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: modules-${{ runner.os }}-node26-pnpm12.30.1-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
       - name: Install dependencies
         if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: npm run lint
+        run: pnpm run lint
 
   test-shared:
     name: Test Shared
@@ -55,14 +57,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
-
-      - name: Setup npm
-        run: npm install --global npm@12.2.0
+          cache: pnpm
 
       - name: Cache node_modules
         id: modules-cache
@@ -71,14 +75,14 @@ jobs:
           path: |
             node_modules
             packages/*/node_modules
-          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: modules-${{ runner.os }}-node26-pnpm12.30.1-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
       - name: Install dependencies
         if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Test Shared
-        run: npm run test:shared
+        run: pnpm run test:shared
 
   test-web:
     name: Test Web
@@ -87,14 +91,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
-
-      - name: Setup npm
-        run: npm install --global npm@12.2.0
+          cache: pnpm
 
       - name: Cache node_modules
         id: modules-cache
@@ -103,14 +109,14 @@ jobs:
           path: |
             node_modules
             packages/*/node_modules
-          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: modules-${{ runner.os }}-node26-pnpm12.30.1-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
       - name: Install dependencies
         if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Test Web
-        run: npm run test:web
+        run: pnpm run test:web
 
   build:
     name: Build / Bundle checks
@@ -119,14 +125,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
-
-      - name: Setup npm
-        run: npm install --global npm@12.2.0
+          cache: pnpm
 
       - name: Cache node_modules
         id: modules-cache
@@ -135,35 +143,35 @@ jobs:
           path: |
             node_modules
             packages/*/node_modules
-          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: modules-${{ runner.os }}-node26-pnpm12.30.1-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
       - name: Install dependencies
         if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Build
         env:
           VITE_DEPLOYMENT_ID: ci-build
           # hidden sourcemap 供 bundle 归因；本次构建产物只用于 CI 门禁，不作为发布产物
           ZENITH_ANALYZE: '1'
-        run: npm run build
+        run: pnpm run build
 
       # 产物预算：入口关键路径文件数 / 体积、壳层增量、chunk 总数超过 packages/web/bundle-budget.json 即失败；
       # chunk 环检测（TDZ 风险）一并在 check:bundle 内执行
       - name: Bundle budget
-        run: npm run check:bundle -w @zenith/web
+        run: pnpm --filter @zenith/web run check:bundle
 
       # 基线棘轮：任何指标高于 bundle-budget.baseline.json（只降不升）即失败；基线须由生产构建 --write 生成并提交。
       # 基线文件是仓库必检物：缺失时直接失败（--check 退出 2），不能跳过门禁。
       - name: Bundle baseline ratchet
-        run: npm run bundle:baseline -w @zenith/web -- --check
+        run: pnpm --filter @zenith/web run bundle:baseline --check
 
       # 启动冒烟（TDZ 白屏）：体积门禁测不了运行时求值顺序，nightly 用真实浏览器守三入口启动
       - name: Smoke bundle (nightly)
         if: github.event_name == 'schedule'
         run: |
-          npx playwright install --with-deps chromium
-          npm run smoke -w @zenith/web
+          pnpm --filter @zenith/web exec playwright install --with-deps chromium
+          pnpm --filter @zenith/web run smoke
 
   ci:
     name: Lint / Test / Build
@@ -193,22 +201,28 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
-      - run: npm install --global npm@12.2.0
+          cache: pnpm
+
       - uses: actions/cache@v4
         id: modules-cache
         with:
           path: |
             node_modules
             packages/*/node_modules
-          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: modules-${{ runner.os }}-node26-pnpm12.30.1-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
       - if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - name: Test selector and domain boundaries
-        run: npm run test:graph -w @zenith/server
+        run: pnpm --filter @zenith/server run test:graph
       - name: Plan affected or full validation
         id: plan
         env:
@@ -235,26 +249,32 @@ jobs:
       matrix: ${{ fromJSON(needs.server-plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 26
-          cache: npm
-      - run: npm install --global npm@12.2.0
+          cache: pnpm
+
       - uses: actions/cache@v4
         id: modules-cache
         with:
           path: |
             node_modules
             packages/*/node_modules
-          key: modules-${{ runner.os }}-node26-npm12.2.0-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: modules-${{ runner.os }}-node26-pnpm12.30.1-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
       - if: steps.modules-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
           name: server-test-plans
           path: .tmp/server-test-plans/
       - name: Execute exact Server test shard
-        run: npm run test:affected -w @zenith/server -- --plan .tmp/server-test-plans/${{ matrix.plan }}
+        run: pnpm --filter @zenith/server run test:affected --plan .tmp/server-test-plans/${{ matrix.plan }}
 
   server-tests:
     name: Server tests (affected / full)

@@ -49,7 +49,7 @@ test('Windows paths and Shared domains with different route owners are classifie
   for (const shared of ['settings', 'licensing', 'rules']) assert.equal(domainFromPath(`packages/shared/src/${shared}/index.ts`), 'platform');
 });
 test('root config, lockfile, SDK, test infrastructure and unknown files require full tests', () => {
-  for (const file of ['package-lock.json', 'tsconfig.base.json', '.github/workflows/ci.yml', 'packages/analytics-sdk/src/index.ts', `${prefix}src/test-utils/contract.ts`, `${prefix}src/unknown.ts`]) {
+  for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json', '.github/workflows/ci.yml', 'packages/analytics-sdk/src/index.ts', `${prefix}src/test-utils/contract.ts`, `${prefix}src/unknown.ts`]) {
     assert.equal(resolveAffectedDomains([file], graph).mode, 'full', file);
   }
 });

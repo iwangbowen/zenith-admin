@@ -5,7 +5,7 @@
 // 动态 import 按需拆 chunk，node_modules 保持 external。重建后先停止旧进程再启动新构建目录。
 //
 // Windows 下 node-pty 与 Node Inspector 附加存在已知死锁（microsoft/node-pty#640）：
-// `npm run dev` 是运行模式，不附加调试器；需要调试后端时使用 VS Code 的 "Debug: Server"
+// `pnpm run dev` 是运行模式，不附加调试器；需要调试后端时使用 VS Code 的 "Debug: Server"
 // 启动配置（ws-terminal 会检测 inspector 并禁用 Web 终端）。
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, promises as fs, rmSync } from 'node:fs';

@@ -1,6 +1,6 @@
 # 项目结构
 
-Zenith Admin 是一个 npm workspaces monorepo。Server 提供业务 API、后台运行时与 CMS 前台，Web 提供管理后台、会员前台和移动审批，Shared 维护跨运行时契约。
+Zenith Admin 是一个 pnpm workspace monorepo。Server 提供业务 API、后台运行时与 CMS 前台，Web 提供管理后台、会员前台和移动审批，Shared 维护跨运行时契约。
 
 ```text
 zenith-admin/

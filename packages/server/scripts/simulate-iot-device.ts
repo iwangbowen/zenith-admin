@@ -2,12 +2,12 @@
  * IoT 模拟设备：跑通「WS 接入 → 遥测上报 → 指令/期望属性接收 → 回执/回报」全链路。
  *
  * 用法（默认连演示设备 1 号）：
- *   npx tsx scripts/simulate-iot-device.ts
- *   npx tsx scripts/simulate-iot-device.ts --sn SN-XXX --secret yyy --server http://localhost:3300
- *   npx tsx scripts/simulate-iot-device.ts --hot              # 上报 36~38℃ 高温，触发阈值告警
- *   npx tsx scripts/simulate-iot-device.ts --event sensor_fault  # 启动后上报一次故障事件
- *   npx tsx scripts/simulate-iot-device.ts --gateway           # 网关模式：代理演示子设备批量上报
- *   npx tsx scripts/simulate-iot-device.ts --log               # 周期上报设备运行日志（log 帧）
+ *   pnpm exec tsx scripts/simulate-iot-device.ts
+ *   pnpm exec tsx scripts/simulate-iot-device.ts --sn SN-XXX --secret yyy --server http://localhost:3300
+ *   pnpm exec tsx scripts/simulate-iot-device.ts --hot              # 上报 36~38℃ 高温，触发阈值告警
+ *   pnpm exec tsx scripts/simulate-iot-device.ts --event sensor_fault  # 启动后上报一次故障事件
+ *   pnpm exec tsx scripts/simulate-iot-device.ts --gateway           # 网关模式：代理演示子设备批量上报
+ *   pnpm exec tsx scripts/simulate-iot-device.ts --log               # 周期上报设备运行日志（log 帧）
  *
  * 行为：
  * - WS 在线 + 按 report_interval（默认 15s，可被期望属性远程调整）上报温湿度

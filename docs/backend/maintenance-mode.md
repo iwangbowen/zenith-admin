@@ -124,10 +124,10 @@ HTTP 标识或 `maintenance:changed` 控制消息触发公开状态失效，30 �
 浏览器不可用时，在服务器部署目录执行：
 
 ```bash
-npm run maintenance:recover -- --actor-id <平台管理员ID> --reason "维护完成，恢复服务" --confirm-disable
+pnpm run maintenance:recover --actor-id <平台管理员ID> --reason "维护完成，恢复服务" --confirm-disable
 ```
 
-在 monorepo 根目录执行时，加 `-w @zenith/server`；源码开发环境使用 `maintenance:recover:dev`，运行时配置须满足开发环境要求。
+在 monorepo 根目录执行时，使用 `pnpm --filter @zenith/server run maintenance:recover` 并传入相同参数；源码开发环境使用 `maintenance:recover:dev`，运行时配置须满足开发环境要求。
 命令验证启用的平台账号及当前管理权限，复用版本与事务锁：待开始计划执行取消，进行中维护执行结束，无当前时段时保持正常开放。
 恢复原因和操作者写入对应时段；命令不会提供公开 HTTP 绕过入口。数据库不可用时先恢复数据库。部署要求见[部署指南](../guide/deployment.md#维护模式与受控恢复)。
 
