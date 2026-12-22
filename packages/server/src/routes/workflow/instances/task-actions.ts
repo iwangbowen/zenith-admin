@@ -21,8 +21,9 @@ export const approveRoute = defineContractRoute(workflowTaskContract.approve, {
       setAuditAfterData(c, result.auditAfter ?? redactWorkflowSignatureImages(result.instance));
       return c.json(okBody(result.instance, result.message), 200);
     };
-    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
-    const { result, timing } = await measureWorkflowOperation(run);
+    const mode = c.req.header('x-workflow-timing');
+    if (!config.isDevelopment || (mode !== '1' && mode !== '3')) return run();
+    const { result, timing } = await measureWorkflowOperation(run, false, mode === '3');
     result.headers.set('Server-Timing', timing);
     return result;
   },

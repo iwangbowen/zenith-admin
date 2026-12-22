@@ -2,7 +2,7 @@ import { createPgClient } from './client';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import { instrumentPostgresClient, withDbQueryObserver } from './query-metrics';
+import { instrumentPostgresClient, withDbDriverObserver, withDbQueryObserver } from './query-metrics';
 
 const connection = process.env.TEST_DATABASE_URL;
 const client = connection ? instrumentPostgresClient(createPgClient(connection, { max: 2, onnotice: () => undefined })) : null;
@@ -20,6 +20,12 @@ describe.skipIf(!connection)('postgres query execution metrics integration', () 
     }), false, part => transactions.push(part));
     expect(rows.value).toBe(7); expect(elapsed.length).toBeGreaterThanOrEqual(2); expect(elapsed.some(ms => ms >= 20)).toBe(true);
     expect(transactions).toEqual(['acquire', 'finish']);
+    const firstByteMs: number[] = [];
+    await withDbDriverObserver(sample => firstByteMs.push(sample.firstByteMs), async () => {
+      await db.execute(sql`select pg_sleep(0.03)`);
+    });
+    expect(firstByteMs).toHaveLength(1);
+    expect(firstByteMs[0]).toBeGreaterThanOrEqual(20);
     const error = new Error('rollback identity');
     await expect(withDbQueryObserver(() => undefined, () => db.transaction(async () => { throw error; }))).rejects.toBe(error);
   });

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { withDbQueryObserver } from '../../../db/query-metrics';
+import { withDbDriverObserver, withDbQueryObserver } from '../../../db/query-metrics';
 
 type Sample = { ms: number; sql: number; dbMs: number };
 const scope = new AsyncLocalStorage<{ phase: string; started: number; samples: Map<string, Sample> }>();
@@ -15,12 +15,13 @@ export function workflowOperationPhase(phase: string): void {
 }
 
 /** Development-only opt-in. Query time includes driver queueing and decoding. */
-export async function measureWorkflowOperation<T>(run: () => Promise<T>, statements = false) {
+export async function measureWorkflowOperation<T>(run: () => Promise<T>, statements = false, wire = false) {
   const samples = new Map<string, Sample>([['prepare', { ms: 0, sql: 0, dbMs: 0 }]]);
   const shapes = new Map<string, { calls: number; ms: number; text: number; binds: number }>();
   const transaction = new Map<string, { calls: number; ms: number }>();
+  const driver = new Map<string, { calls: number; queueMs: number; firstByteMs: number; receiveMs: number }>();
   const state = { phase: 'prepare', started: performance.now(), samples };
-  const result = await scope.run(state, () => withDbQueryObserver((elapsed, statement) => {
+  const execute = () => scope.run(state, () => withDbQueryObserver((elapsed, statement) => {
     const phase = samples.get(state.phase)!;
     phase.sql++;
     phase.dbMs += elapsed;
@@ -38,6 +39,14 @@ export async function measureWorkflowOperation<T>(run: () => Promise<T>, stateme
     totals.ms += elapsed;
     transaction.set(part, totals);
   }));
+  const result = wire ? await withDbDriverObserver(sample => {
+    const totals = driver.get(state.phase) ?? { calls: 0, queueMs: 0, firstByteMs: 0, receiveMs: 0 };
+    totals.calls++;
+    totals.queueMs += sample.queueMs;
+    totals.firstByteMs += sample.firstByteMs;
+    totals.receiveMs += sample.receiveMs;
+    driver.set(state.phase, totals);
+  }, execute) : await execute();
   samples.get(state.phase)!.ms += performance.now() - state.started;
   const timing = [...samples].flatMap(([name, phase]) => [
     `wf-${name};dur=${phase.ms.toFixed(2)}`,
@@ -46,6 +55,11 @@ export async function measureWorkflowOperation<T>(run: () => Promise<T>, stateme
     `${name};dur=${totals.ms.toFixed(2)};desc="${totals.calls}/${totals.text}/${totals.binds}"`,
   )).concat([...transaction].map(([part, totals]) =>
     `wf-pg-${part};dur=${totals.ms.toFixed(2)};desc="${totals.calls}"`,
+  )).concat([...driver].flatMap(([phase, totals]) => [
+    `wf-wire-${phase}-queue;dur=${totals.queueMs.toFixed(2)};desc="${totals.calls}"`,
+    `wf-wire-${phase}-first;dur=${totals.firstByteMs.toFixed(2)}`,
+    `wf-wire-${phase}-receive;dur=${totals.receiveMs.toFixed(2)}`,
+  ],
   )).join(', ');
   return { result, timing };
 }

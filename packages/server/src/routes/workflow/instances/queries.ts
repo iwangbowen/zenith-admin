@@ -85,8 +85,9 @@ export const detailRoute = defineContractRoute(workflowInstanceContract.detail, 
   handler: async (c) => {
     const id = c.req.valid('param').id;
     const run = async () => c.json(okBody(await getInstanceDetail(id)), 200);
-    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
-    const { result, timing } = await measureWorkflowOperation(run);
+    const mode = c.req.header('x-workflow-timing');
+    if (!config.isDevelopment || (mode !== '1' && mode !== '3')) return run();
+    const { result, timing } = await measureWorkflowOperation(run, false, mode === '3');
     result.headers.set('Server-Timing', timing);
     return result;
   },

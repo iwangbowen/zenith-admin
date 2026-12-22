@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
+import { tracingChannel } from 'node:diagnostics_channel';
 
 export type DbStatementSample = { shape: string; sqlBytes: number; bindBytes: number };
 type Observer = (elapsedMs: number, statement?: DbStatementSample) => void;
@@ -7,6 +8,38 @@ type TransactionObserver = (part: 'acquire' | 'finish', elapsedMs: number) => vo
 const observerScope = new AsyncLocalStorage<{ observe: Observer; statements: boolean; transaction?: TransactionObserver }>();
 export function withDbQueryObserver<T>(observe: Observer, fn: () => Promise<T>, statements = false, transaction?: TransactionObserver): Promise<T> {
   return observerScope.run({ observe, statements, transaction }, fn);
+}
+
+type DriverTrace = { queued: number; sent: number | null; firstByte: number | null; complete: number | null };
+type DriverObserver = (timing: { queueMs: number; firstByteMs: number; receiveMs: number }) => void;
+const driverScope = new AsyncLocalStorage<DriverObserver>();
+const driverTraces = new WeakMap<DriverTrace, DriverObserver>();
+const driverChannel = tracingChannel<DriverTrace>('postgres:query');
+const driverHandlers = {
+  start(trace: DriverTrace) {
+    const observer = driverScope.getStore();
+    if (observer) driverTraces.set(trace, observer);
+  },
+  asyncEnd(trace: DriverTrace) {
+    const observe = driverTraces.get(trace);
+    if (!observe || trace.sent == null || trace.firstByte == null || trace.complete == null) return;
+    observe({
+      queueMs: Math.max(0, trace.sent - trace.queued),
+      firstByteMs: Math.max(0, trace.firstByte - trace.sent),
+      receiveMs: Math.max(0, trace.complete - trace.firstByte),
+    });
+  },
+};
+let driverObservers = 0;
+
+/** Opt-in Postgres.js wire timings. Query text and parameters never leave this observer. */
+export async function withDbDriverObserver<T>(observe: DriverObserver, run: () => Promise<T>): Promise<T> {
+  if (driverObservers++ === 0) driverChannel.subscribe(driverHandlers);
+  try {
+    return await driverScope.run(observe, run);
+  } finally {
+    if (--driverObservers === 0) driverChannel.unsubscribe(driverHandlers);
+  }
 }
 
 function parameterBytes(value: unknown): number {
