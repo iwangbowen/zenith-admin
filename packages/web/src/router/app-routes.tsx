@@ -16,7 +16,9 @@ import {
   stringifyFlatSearch,
 } from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
+import AdminContextRoutePage from './admin-context-route';
 import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
+import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
 import {
   validateAdminSearchSearch,
   validateEnterpriseCallbackSearch,
@@ -238,7 +240,18 @@ const adminUsersRedirectRoute = createRoute({
   component: NullRoute,
 });
 
-/** 服务端菜单驱动的动态页面、隐藏深链与嵌外链菜单由后台壳层内的分发器承载。 */
+/** 固定业务深链（权限受控的隐藏详情页）注册为真实路由，参数由 TanStack Router 匹配。 */
+function toAdminRoutePath(pattern: string): string {
+  return pattern.replace(/^\//, '').replace(/:([A-Za-z0-9_]+)/g, '$$$1');
+}
+
+const adminContextRoutes = ADMIN_CONTEXT_ROUTES.map((definition) => createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: toAdminRoutePath(definition.path),
+  component: () => <AdminContextRoutePage path={definition.path} component={definition.component} />,
+}));
+
+/** 服务端菜单驱动的动态页面、外链内嵌菜单与登录后可见的开放平台隐藏入口由后台壳层内的分发器承载。 */
 const adminDynamicRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: '$',
@@ -264,6 +277,7 @@ const routeTree = rootRoute.addChildren([
       adminSearchRoute,
       adminForbiddenRoute,
       adminUsersRedirectRoute,
+      ...adminContextRoutes,
       adminDynamicRoute,
     ]),
   ]),

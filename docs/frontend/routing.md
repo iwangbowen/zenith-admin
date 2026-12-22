@@ -10,8 +10,8 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 后台路由分两类：
 
-- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden` 以及 `/users` 重定向都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染
-- **动态菜单与隐藏深链页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在后台 catch-all 路由内按菜单 `path` + `component` 解析并渲染页面，同时承载 `ADMIN_CONTEXT_ROUTES` 中带权限条件的业务深链；保活页面的 `<Activity>` 缓存常驻在 `AdminLayout`，切到固定路由时只隐藏而不卸载
+- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向，以及 `ADMIN_CONTEXT_ROUTES` 中的固定业务深链（`/workflow/launch/:definitionId`、`/workflow/instance/:id`、`/report/dashboards/:id/design`、`/report/dashboards/:id/view`、`/report/print/:id/design`、`/report/fill/:code`、`/system/oauth2-apps/:id`）都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染，业务深链由 `router/admin-context-route.tsx` 统一做菜单授权/权限校验与懒加载页面守卫
+- **动态菜单页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在后台 catch-all 路由内按菜单 `path` + `component` 解析并渲染页面，同时承载外链内嵌菜单和登录后可见的开放平台隐藏入口；保活页面的 `<Activity>` 缓存常驻在 `AdminLayout`，切到固定路由时只隐藏而不卸载
 
 菜单侧边栏与动态页面分发使用同一棵用户菜单树，因此可见菜单与可访问页面保持一致。
 
@@ -68,13 +68,13 @@ AdminRouteShell 调用 useCurrentUserMenuTree() → GET /api/menus/user   当前
     ↓
 首载 gate：仅此一个查询 isPending 时显示 PageLoading；后台 refetch 保留旧数据
     ↓
-AdminLayout：固定壳层路由走 <Outlet />；动态菜单页面走常驻的 AdminPageHost
+AdminLayout：静态壳层路由与固定业务深链走 <Outlet />；动态菜单页面走常驻的 AdminPageHost
     ↓
-AdminPageHost 用 flattenMenus() / ADMIN_CONTEXT_ROUTES / embed 菜单匹配 pathname 与路径参数，
+AdminPageHost 用 flattenMenus() / embed 菜单匹配 pathname 与路径参数，
 用 lazyPageComponent(m.component)（utils/page-registry.ts）解析懒加载组件并按需渲染
 ```
 
-后台固定路由（`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向）与公开路由由 `appRouter` 的静态代码路由承载；动态菜单页面、外链内嵌与 `ADMIN_CONTEXT_ROUTES` 权限深链由 `AdminPageHost` 统一分发，避免为服务端菜单在构建期生成路由文件。侧边栏继续使用同一用户菜单树。
+后台固定路由（`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向）、固定业务深链与公开路由由 `appRouter` 的静态代码路由承载；动态菜单页面、外链内嵌与登录后隐藏入口由 `AdminPageHost` 统一分发，避免为服务端菜单在构建期生成路由文件。侧边栏继续使用同一用户菜单树。
 
 启动时加载当前用户的菜单树。落入兜底路由时才请求当前租户的有效路由模式目录。
 

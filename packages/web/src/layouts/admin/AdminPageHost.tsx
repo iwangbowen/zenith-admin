@@ -14,9 +14,7 @@ import { PageRouteProvider, type Location, type PageRouteSnapshot } from '@/lib/
 import { matchRoutePath } from '@/lib/route-match';
 import { useRawRouterLocation } from '@/lib/router-url-state';
 import type { Menu } from '@zenith/shared/identity';
-import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
 import type { RouteAnimation } from '@/hooks/usePreferences';
-import { usePermission } from '@/hooks/usePermission';
 import { useMenuPaths } from '@/hooks/queries/menus';
 import { flattenMenus, isKnownMenuRoute } from '@/lib/menu-routes';
 import { loadPageRegistry, readPageRegistry } from '@/lib/shell-prefetch';
@@ -122,7 +120,6 @@ export default function AdminPageHost({
     state: rawLocation.state,
     key: rawLocation.key,
   }), [rawLocation]);
-  const { permissions } = usePermission();
   const [registry, setRegistry] = useState(readPageRegistry);
   const [registryError, setRegistryError] = useState<Error>();
 
@@ -138,11 +135,6 @@ export default function AdminPageHost({
   }, [active, registry, startRegistry]);
 
   const dynamicRoutes = useMemo(() => loginVisibleRoutes(menus), [menus]);
-  const contextRoutes = useMemo(() => {
-    const assignedKeys = new Set(dynamicRoutes.map((menu) => menu.name));
-    return ADMIN_CONTEXT_ROUTES.filter((route) => (!route.owner || assignedKeys.has(route.owner))
-      && (permissions.includes('*') || route.anyPermission.some((code) => permissions.includes(code))));
-  }, [dynamicRoutes, permissions]);
   const embedRoutes = useMemo(() => flattenEmbedMenus(menus), [menus]);
 
   const resolution = useMemo<PageResolution>(() => {
@@ -168,11 +160,6 @@ export default function AdminPageHost({
       }
     };
 
-    for (const route of contextRoutes) {
-      const Component = registry.lazyPageComponent(route.component);
-      if (!Component) continue;
-      consider(route.path, () => <Component />);
-    }
     for (const menu of dynamicRoutes) {
       if (!menu.path) continue;
       const Component = registry.lazyPageComponent(menu.component);
@@ -186,7 +173,7 @@ export default function AdminPageHost({
     }
     if (best) return { kind: 'page', page: best.page };
     return { kind: 'notFound' };
-  }, [active, contextRoutes, dynamicRoutes, embedRoutes, pathname, registry, registryError]);
+  }, [active, dynamicRoutes, embedRoutes, pathname, registry, registryError]);
 
   const cacheRef = useRef(new Map<string, CacheEntry>());
   const prevPathRef = useRef<string | null>(null);
