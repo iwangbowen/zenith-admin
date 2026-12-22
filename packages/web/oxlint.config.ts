@@ -157,7 +157,7 @@ const tokenRestrictions = [
 ];
 
 export default defineConfig({
-  plugins: ['eslint', 'typescript', 'react'],
+  plugins: ['eslint', 'typescript', 'react', 'import', 'promise', 'vitest'],
   jsPlugins: [
     { name: 'eslint-js', specifier: 'oxlint-plugin-eslint' },
     { name: 'query', specifier: 'oxlint-plugin-query' },
@@ -165,6 +165,24 @@ export default defineConfig({
   ignorePatterns: ['dist/**', 'node_modules/**', 'public/mockServiceWorker.js'],
   env: { browser: true },
   rules: {
+    // promise 默认规则对 DOM/React 常用变量名 next / done 误报较多，其余规则保留；这里只关闭该条。
+    'promise/no-callback-in-promise': 'off',
+    'promise/no-multiple-resolved': 'error',
+    'promise/no-return-wrap': 'error',
+    'import/no-self-import': 'error',
+    'import/no-absolute-path': 'error',
+    'import/no-empty-named-blocks': 'error',
+    // vitest 默认 correctness 规则误报/噪声较多（如 expect(actual, message)、beforeEach 内断言、mock 泛型等），
+    // 这里只保留 .only / .skip 防护，其余按需再逐步评估。
+    'vitest/no-focused-tests': 'error',
+    'vitest/no-disabled-tests': 'warn',
+    'vitest/require-mock-type-parameters': 'off',
+    'vitest/no-conditional-expect': 'off',
+    'vitest/require-to-throw-message': 'off',
+    'vitest/expect-expect': 'off',
+    'vitest/valid-expect': 'off',
+    'vitest/no-standalone-expect': 'off',
+    'vitest/valid-describe-callback': 'off',
     // react-hooks / react-refresh 的原生实现；只启用 classic hooks 规则，不启用 React Compiler 规则。
     'react/rules-of-hooks': 'error',
     'react/exhaustive-deps': 'warn',

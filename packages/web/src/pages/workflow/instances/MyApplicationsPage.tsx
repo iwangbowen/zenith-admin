@@ -28,7 +28,7 @@ import { AppModal } from '@/components/AppModal';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import UrgeModal, { type UrgeTarget } from '@/components/workflow/UrgeModal';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
-import WorkflowPriorityTag, {} from '@/components/workflow/WorkflowPriorityTag';
+import WorkflowPriorityTag from '@/components/workflow/WorkflowPriorityTag';
 import { useWorkflowCategories } from '@/hooks/useWorkflowCategories';
 import { dateTimeColumn, renderEllipsis, useServerTableSort } from '../../../utils/table-columns';
 import { normalizeWorkflowFormSnapshot, resolveWorkflowFormType } from '@/utils/workflow-snapshot';

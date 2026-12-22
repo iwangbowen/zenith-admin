@@ -133,7 +133,7 @@ const partialRule = {
 };
 
 export default defineConfig({
-  plugins: ['eslint', 'typescript'],
+  plugins: ['eslint', 'typescript', 'import', 'promise', 'node', 'vitest'],
   jsPlugins: [{ name: 'eslint-js', specifier: 'oxlint-plugin-eslint' }],
   ignorePatterns: ['dist/**', 'drizzle/**', 'node_modules/**', 'logs/**', 'storage/**'],
   env: { node: true },
@@ -147,6 +147,29 @@ export default defineConfig({
     // @zenith/shared 已按业务域拆分：根入口会把全部域拉进依赖图。
     'no-restricted-imports': ['error', { paths: sharedRootImports }],
     'eslint-js/no-restricted-syntax': ['error', partialRule],
+    // promise 默认规则对 DOM/React 常用变量名 next / done 误报较多，其余规则保留；这里只关闭该条。
+    'promise/no-callback-in-promise': 'off',
+    'promise/no-multiple-resolved': 'error',
+    'promise/no-return-wrap': 'error',
+    'import/no-self-import': 'error',
+    'import/no-absolute-path': 'error',
+    'import/no-empty-named-blocks': 'error',
+    'node/no-path-concat': 'error',
+    'node/no-new-require': 'error',
+    'node/no-exports-assign': 'error',
+    'node/no-mixed-requires': 'error',
+    'node/handle-callback-err': 'error',
+    // vitest 默认 correctness 规则误报/噪声较多（如 expect(actual, message)、beforeEach 内断言、mock 泛型等），
+    // 这里只保留 .only / .skip 防护，其余按需再逐步评估。
+    'vitest/no-focused-tests': 'error',
+    'vitest/no-disabled-tests': 'warn',
+    'vitest/require-mock-type-parameters': 'off',
+    'vitest/no-conditional-expect': 'off',
+    'vitest/require-to-throw-message': 'off',
+    'vitest/expect-expect': 'off',
+    'vitest/valid-expect': 'off',
+    'vitest/no-standalone-expect': 'off',
+    'vitest/valid-describe-callback': 'off',
   },
   overrides: [
     // 重型依赖懒加载（constraints.md → 重型依赖懒加载）：仅允许类型引用；值引用必须走
