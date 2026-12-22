@@ -17,10 +17,11 @@ export function useAdminNavigate(): AdminNavigate {
 }
 
 /** 后台菜单/页签等内部链接：保留 a 标签语义并交由原生 Router 处理 SPA 导航。 */
-export function AdminNavLink({ to, className, onClick, children }: Readonly<{
+export function AdminNavLink({ to, className, onClick, onPreload, children }: Readonly<{
   to: string;
   className?: string;
   onClick?: () => void;
+  onPreload?: () => void;
   children?: ReactNode;
 }>) {
   const router = useRouter();
@@ -34,7 +35,14 @@ export function AdminNavLink({ to, className, onClick, children }: Readonly<{
     void router.navigate({ href: to }).catch(() => {});
   };
   return (
-    <a href={to} className={className} aria-current={isActive ? 'page' : undefined} onClick={handleClick}>
+    <a
+      href={to}
+      className={className}
+      aria-current={isActive ? 'page' : undefined}
+      onClick={handleClick}
+      onMouseEnter={onPreload}
+      onFocus={onPreload}
+    >
       {children}
     </a>
   );

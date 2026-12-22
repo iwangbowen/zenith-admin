@@ -10,7 +10,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 后台路由分两类：
 
-- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向，以及 `ADMIN_CONTEXT_ROUTES` 中的固定业务深链（`/workflow/launch/:definitionId`、`/workflow/instance/:id`、`/report/dashboards/:id/design`、`/report/dashboards/:id/view`、`/report/print/:id/design`、`/report/fill/:code`、`/system/oauth2-apps/:id`）都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染，业务深链由 `router/admin-context-route.tsx` 统一做菜单授权/权限校验与懒加载页面守卫，页面通过 `getRouteApi(...).useParams()` 读取类型安全参数
+- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向，以及 `ADMIN_CONTEXT_ROUTES` 中的固定业务深链（`/workflow/launch/:definitionId`、`/workflow/instance/:id`、`/report/dashboards/:id/design`、`/report/dashboards/:id/view`、`/report/print/:id/design`、`/report/fill/:code`、`/system/oauth2-apps/:id`）都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染，业务深链的 `beforeLoad` 先通过 route context 的 `queryClient` 预热菜单树并校验菜单归属与权限码，失败抛 `notFound()` 进入路由级 `NotFoundOrForbidden` 边界，通过后再按需加载页面注册表组件；页面通过 `getRouteApi(...).useParams()` 读取类型安全参数
 - **动态菜单页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在后台 catch-all 路由内按菜单 `path` + `component` 解析并渲染页面，同时承载外链内嵌菜单和登录后可见的开放平台隐藏入口；保活页面的 `<Activity>` 缓存常驻在 `AdminLayout`，切到固定路由时只隐藏而不卸载
 
 菜单侧边栏与动态页面分发使用同一棵用户菜单树，因此可见菜单与可访问页面保持一致。
@@ -48,7 +48,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 - `/reset-password` 的 `beforeLoad` 跳转首页
 - `/search` 通过 `validateSearch` 校验 `q` / `type` / `entityType` / `entityKey`，页面通过 `getRouteApi` 读写 typed search，不再依赖兼容层 `useSearchParams`
 
-移动审批入口的受保护布局同样通过 `beforeLoad` 检查本地 token，并以 `returnTo` search 参数跳转登录页；路由树集中在 `approval/router.tsx`，`/` 列表页使用 `validateSearch` 校验 `tab` / `keyword` / `status` / `definitionId` / `priority` / `overdue`，页面通过路由级 hooks 读写 typed search，路径参数由路由包装组件传入页面。会员入口路由树集中在 `member/router.tsx`，受保护布局的 `beforeLoad` 检查会员 token 并按会员返回地址规范跳转登录；会员公开布局的登录/注册弹窗上下文、`MemberLink`、懒加载页面与未登录回跳均使用原生 Router 实现。
+移动审批入口的受保护布局同样通过 `beforeLoad` 检查本地 token，并以 `returnTo` search 参数跳转登录页；路由树集中在 `approval/router.tsx`，`/` 列表页使用 `validateSearch` 校验 `tab` / `keyword` / `status` / `definitionId` / `priority` / `overdue`，页面通过路由级 hooks 读写 typed search，路径参数由路由包装组件传入页面。会员入口路由树集中在 `member/router.tsx`，会员会话通过路由 context 中的同步快照 getter 提供，受保护布局的 `beforeLoad` 根据会话 loading / member 状态统一跳转登录或放行；`MemberAuthProvider` 登录/登出/刷新状态变化时失效 Router 重新执行守卫，公开布局的登录/注册弹窗上下文、`MemberLink`、懒加载页面与未登录回跳均使用原生 Router 实现。
 
 主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），并启用 `defaultPreload: 'intent'` 与 `lazyRouteComponent`（固定壳层路由悬停/聚焦时预加载组件 chunk）。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
 
@@ -81,6 +81,12 @@ AdminPageHost 用 flattenMenus() / embed 菜单匹配 pathname 与路径参数�
 页面节点承载导航和读权限；操作权限只由权限注册表/权限目录承载，不生成菜单节点。`getUserMenuIds()` 只返回显式页面授权；只授予读/操作权限时页面不注册（API-only）。页面授权缺少读权限时由服务端 fail-closed，前端不自行从权限码推导页面。
 
 catch-all 的 403 / 404 判别使用 `GET /api/menus/paths` 的轻量页面路径集合（任意登录用户可读），不依赖 `system:menu:list` 的管理菜单树；命中已知路径但不在当前用户菜单中时返回 403，否则 404。
+
+### 动态菜单运行时优化
+
+- `lib/route-match.ts` 编译并缓存菜单路径模式正则，`AdminPageHost` 按静态段数量预排序候选路由并优先命中，避免每次渲染重新编译全部菜单路由。
+- 侧边栏菜单项悬停/聚焦时通过 `preloadPageComponent` 预加载对应 `page-registry` 页面 chunk，降低首次进入动态页的下载等待。
+- `AdminPageHost` 对当前页内容元素做 memo 化，稳定 `PageRouteProvider` 快照引用，避免壳层其他状态更新触发页面重复渲染；保活快照仍按路径保存并按页签回收。
 
 ### 菜单数据的加载失败语义
 

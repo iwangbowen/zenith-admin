@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect } from 'react';
 import {
   Outlet,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   createHashHistory,
@@ -11,10 +11,8 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { Spin } from '@douyinfe/semi-ui';
-import { MEMBER_TOKEN_KEY } from '@zenith/shared/core';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
-import { useRawRouterLocation } from '@/lib/router-url-state';
-import { useMemberAuth } from './hooks/useMemberAuth';
+import { getMemberAuthSnapshot, useMemberAuth, type MemberAuthState } from './hooks/useMemberAuth';
 import PublicLayout from './layouts/PublicLayout';
 import MemberLayout from './layouts/MemberLayout';
 import { MemberAnalyticsBridge } from './components/MemberAnalyticsBridge';
@@ -61,16 +59,6 @@ export function MemberRouteFallback() {
 
 function RequireMemberLayout() {
   const { member, loading } = useMemberAuth();
-  const router = useMemberRouterInstance();
-  const location = useRawRouterLocation();
-  const target = `/login${memberAuthSearch(location.pathname + (location.search ? `?${location.search}` : '') + location.hash)}`;
-
-  useEffect(() => {
-    if (!loading && !member) {
-      void router.navigate({ href: target, replace: true }).catch(() => {});
-    }
-  }, [loading, member, router, target]);
-
   if (loading || !member) return <MemberRouteFallback />;
   return <MemberLayout />;
 }
@@ -104,7 +92,11 @@ function PromotionDetailRouteComponent() {
   return <PromotionDetailPage id={params.id} />;
 }
 
-const rootRoute = createRootRoute({ component: MemberRootRoute });
+export interface MemberRouterContext {
+  getMemberAuth: () => MemberAuthState;
+}
+
+const rootRoute = createRootRouteWithContext<MemberRouterContext>()({ component: MemberRootRoute });
 
 const publicLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -134,8 +126,10 @@ const forgotPasswordRoute = createRoute({
 const memberLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'member-protected-layout',
-  beforeLoad: ({ location }) => {
-    if (!localStorage.getItem(MEMBER_TOKEN_KEY)) {
+  beforeLoad: ({ context, location }) => {
+    const auth = context.getMemberAuth();
+    if (auth.loading) return;
+    if (!auth.member) {
       const hash = location.hash ? `#${location.hash}` : '';
       const target = location.pathname + location.searchStr + hash;
       throw redirect({
@@ -210,6 +204,7 @@ const routeTree = rootRoute.addChildren([
 export const memberRouter = createRouter({
   routeTree,
   history: createHashHistory(),
+  context: { getMemberAuth: getMemberAuthSnapshot },
   parseSearch: parseFlatSearch,
   stringifySearch: stringifyFlatSearch,
   scrollRestoration: true,

@@ -13,9 +13,16 @@ export type MemberLoginParams = BodyOf<typeof memberAuthContract.login>;
 
 export type MemberRegisterParams = BodyOf<typeof memberAuthContract.register>;
 
-interface MemberAuthState {
+export interface MemberAuthState {
   member: Member | null;
   loading: boolean;
+}
+
+let memberAuthSnapshot: MemberAuthState = { member: null, loading: true };
+
+/** 供路由 beforeLoad 同步读取最新会员会话快照，避免 React 状态提交前守卫读到旧值。 */
+export function getMemberAuthSnapshot(): MemberAuthState {
+  return memberAuthSnapshot;
 }
 
 interface MemberAuthContextValue extends MemberAuthState {
@@ -29,47 +36,51 @@ interface MemberAuthContextValue extends MemberAuthState {
 const MemberAuthContext = createContext<MemberAuthContextValue | null>(null);
 
 export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const [state, setState] = useState<MemberAuthState>({ member: null, loading: true });
+  const [state, setState] = useState<MemberAuthState>(() => memberAuthSnapshot);
+  const updateState = useCallback((next: MemberAuthState) => {
+    memberAuthSnapshot = next;
+    setState(next);
+  }, []);
 
   const fetchMember = useCallback(async () => {
     const token = localStorage.getItem(MEMBER_TOKEN_KEY);
     if (!token) {
-      setState({ member: null, loading: false });
+      updateState({ member: null, loading: false });
       return;
     }
     try {
       const res = await apiRaw(memberAuthContract.me, { client: memberRequest, silent: true });
       if (res.code === 0) {
-        setState({ member: res.data, loading: false });
+        updateState({ member: res.data, loading: false });
       } else if (res.code === -1 || res.code === 429 || res.code >= 500) {
         // 网络错误（如后端未就绪），不清除 token，只重置 loading
-        setState((prev) => ({ ...prev, loading: false }));
+        updateState({ ...memberAuthSnapshot, loading: false });
       } else {
         localStorage.removeItem(MEMBER_TOKEN_KEY);
         localStorage.removeItem(MEMBER_REFRESH_TOKEN_KEY);
-        setState({ member: null, loading: false });
+        updateState({ member: null, loading: false });
       }
     } catch {
-      setState((prev) => ({ ...prev, loading: false }));
+      updateState({ ...memberAuthSnapshot, loading: false });
     }
-  }, []);
+  }, [updateState]);
 
   useEffect(() => {
     const clearSession = () => {
       memberQueryClient.clear();
-      setState({ member: null, loading: false });
+      updateState({ member: null, loading: false });
     };
     globalThis.addEventListener(MEMBER_SESSION_INVALIDATED_EVENT, clearSession);
     fetchMember();
     return () => globalThis.removeEventListener(MEMBER_SESSION_INVALIDATED_EVENT, clearSession);
-  }, [fetchMember]);
+  }, [fetchMember, updateState]);
 
   /** 登录 / 注册成功后的统一落地：持久化双 token 并切换为已登录态 */
   const applyLoginResult = useCallback((result: MemberLoginResult) => {
     localStorage.setItem(MEMBER_TOKEN_KEY, result.token.accessToken);
     localStorage.setItem(MEMBER_REFRESH_TOKEN_KEY, result.token.refreshToken);
-    setState({ member: result.member, loading: false });
-  }, []);
+    updateState({ member: result.member, loading: false });
+  }, [updateState]);
 
   const login = useCallback(async (params: MemberLoginParams) => {
     // 直接消费响应包络：code / message 决定登录页的错误提示分支，不走 api() 解包
@@ -95,12 +106,12 @@ export function MemberAuthProvider({ children }: Readonly<{ children: ReactNode 
     localStorage.removeItem(MEMBER_TOKEN_KEY);
     localStorage.removeItem(MEMBER_REFRESH_TOKEN_KEY);
     memberQueryClient.clear();
-    setState({ member: null, loading: false });
-  }, []);
+    updateState({ member: null, loading: false });
+  }, [updateState]);
 
   const updateMember = useCallback((member: Member) => {
-    setState((prev) => ({ ...prev, member }));
-  }, []);
+    updateState({ ...memberAuthSnapshot, member });
+  }, [updateState]);
 
   // 稳定引用：避免 Provider 每次渲染都生成新 value 导致所有消费组件级联重渲染
   const value = useMemo(

@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
+import { notFound } from '@tanstack/react-router';
+import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
 import FullPageRetry from '@/components/FullPageRetry';
 import PageLoading from '@/components/PageLoading';
-import { usePermission } from '@/hooks/usePermission';
-import { useCurrentUserMenuTree } from '@/hooks/queries/menus';
 import { flattenMenus } from '@/lib/menu-routes';
 import { loadPageRegistry, readPageRegistry } from '@/lib/shell-prefetch';
 import NotFoundOrForbidden from '@/layouts/admin/NotFoundOrForbidden';
-import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
+import { userMenuTreeQueryOptions } from '@/hooks/queries/menus';
+import type { AppRouterContext } from './app-shell-context';
 
-function LazyRegistryContextPage({ component, allowed }: Readonly<{ component: string; allowed: boolean }>) {
+function LazyRegistryContextPage({ component }: Readonly<{ component: string }>) {
   const [registry, setRegistry] = useState(readPageRegistry);
   const [error, setError] = useState<Error>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!allowed || registry) return;
+    if (registry) return;
     let cancelled = false;
     setError(undefined);
     void loadPageRegistry().then((next) => {
@@ -23,9 +24,8 @@ function LazyRegistryContextPage({ component, allowed }: Readonly<{ component: s
       if (!cancelled) setError(reason instanceof Error ? reason : new Error(String(reason)));
     });
     return () => { cancelled = true; };
-  }, [allowed, attempt, registry]);
+  }, [attempt, registry]);
 
-  if (!allowed) return <NotFoundOrForbidden />;
   if (error) {
     return (
       <FullPageRetry
@@ -42,25 +42,21 @@ function LazyRegistryContextPage({ component, allowed }: Readonly<{ component: s
   return <Component />;
 }
 
-/** 固定业务深链（权限受控的隐藏详情页）静态路由组件。 */
-export default function AdminContextRoutePage({ path, component }: Readonly<{ path: string; component: string }>) {
-  const { permissions } = usePermission();
-  const menusQuery = useCurrentUserMenuTree();
-  const definition = ADMIN_CONTEXT_ROUTES.find((route) => route.path === path);
-  if (!definition || menusQuery.isPending) return <PageLoading />;
-  if (menusQuery.isError) {
-    return (
-      <FullPageRetry
-        title="导航菜单加载失败"
-        description="网络异常或服务暂不可用，请稍后重试。"
-        error={menusQuery.error}
-        retrying={menusQuery.isFetching}
-        onRetry={() => void menusQuery.refetch()}
-      />
-    );
-  }
-  const assignedKeys = new Set(flattenMenus(menusQuery.data ?? []).map((menu) => menu.name));
-  const allowed = (!definition.owner || assignedKeys.has(definition.owner))
-    && (permissions.includes('*') || definition.anyPermission.some((code) => permissions.includes(code)));
-  return <LazyRegistryContextPage component={component} allowed={allowed} />;
+/** 固定业务深链的路由守卫：在页面渲染前完成菜单授权/权限码校验，失败抛 notFound 走 403/404 路由边界。 */
+export function createAdminContextRouteGuard(pattern: string) {
+  const definition = ADMIN_CONTEXT_ROUTES.find((route) => route.path === pattern);
+  return async ({ context }: { context: AppRouterContext }) => {
+    if (!definition) throw notFound();
+    const menus = await context.queryClient.ensureQueryData(userMenuTreeQueryOptions());
+    const assignedKeys = new Set(flattenMenus(menus ?? []).map((menu) => menu.name));
+    const permissions = context.auth?.permissions ?? [];
+    const allowed = (!definition.owner || assignedKeys.has(definition.owner))
+      && (permissions.includes('*') || definition.anyPermission.some((code) => permissions.includes(code)));
+    if (!allowed) throw notFound();
+  };
+}
+
+/** 固定业务深链（权限受控的隐藏详情页）的懒加载页面组件。 */
+export default function AdminContextRoutePage({ component }: Readonly<{ component: string }>) {
+  return <LazyRegistryContextPage component={component} />;
 }

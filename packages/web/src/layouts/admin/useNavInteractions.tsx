@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { preloadPageComponent } from '@/lib/shell-prefetch';
 import { AdminNavLink, type AdminNavigate } from './navigation';
 import type { NavItem } from './utils';
 
@@ -40,6 +41,23 @@ export function useNavInteractions({
     return map;
   }, [navItems]);
 
+  const componentByKey = useMemo(() => {
+    const map = new Map<string, string>();
+    function walk(items: NavItem[]) {
+      for (const item of items) {
+        if (item.component) map.set(item.itemKey, item.component);
+        if (item.items) walk(item.items);
+      }
+    }
+    walk(navItems);
+    return map;
+  }, [navItems]);
+
+  const preloadFor = useCallback((key: string) => {
+    const component = componentByKey.get(key);
+    if (component) preloadPageComponent(component);
+  }, [componentByKey]);
+
   const withMenuQuery = useCallback((key: string) => {
     const query = navQueryByKey.get(key);
     return query ? `${key}?${query}` : key;
@@ -58,12 +76,16 @@ export function useNavInteractions({
         );
       }
       return (
-        <AdminNavLink to={withMenuQuery(itemKey)} className="admin-nav-link-wrapper">
+        <AdminNavLink
+          to={withMenuQuery(itemKey)}
+          className="admin-nav-link-wrapper"
+          onPreload={() => preloadFor(itemKey)}
+        >
           {itemElement}
         </AdminNavLink>
       );
     },
-    [externalNavKeys, withMenuQuery],
+    [externalNavKeys, preloadFor, withMenuQuery],
   );
 
   const renderMobileWrapper = useCallback(
@@ -85,12 +107,17 @@ export function useNavInteractions({
         );
       }
       return (
-        <AdminNavLink to={withMenuQuery(itemKey)} className="admin-nav-link-wrapper" onClick={() => setMobileNavVisible(false)}>
+        <AdminNavLink
+          to={withMenuQuery(itemKey)}
+          className="admin-nav-link-wrapper"
+          onClick={() => setMobileNavVisible(false)}
+          onPreload={() => preloadFor(itemKey)}
+        >
           {itemElement}
         </AdminNavLink>
       );
     },
-    [externalNavKeys, withMenuQuery, setMobileNavVisible],
+    [externalNavKeys, preloadFor, withMenuQuery, setMobileNavVisible],
   );
 
   const handleDoubleRailClick = useCallback((item: NavItem) => {

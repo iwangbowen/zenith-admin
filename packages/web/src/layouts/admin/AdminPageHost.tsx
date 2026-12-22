@@ -136,6 +136,20 @@ export default function AdminPageHost({
 
   const dynamicRoutes = useMemo(() => loginVisibleRoutes(menus), [menus]);
   const embedRoutes = useMemo(() => flattenEmbedMenus(menus), [menus]);
+  const routeCandidates = useMemo(() => {
+    if (!registry) return [];
+    return dynamicRoutes
+      .flatMap((menu) => {
+        if (!menu.path) return [];
+        return [{
+          path: menu.path,
+          componentName: menu.component,
+          score: pageScore(menu.path),
+          Component: registry.lazyPageComponent(menu.component),
+        }];
+      })
+      .sort((a, b) => b.score - a.score);
+  }, [dynamicRoutes, registry]);
 
   const resolution = useMemo<PageResolution>(() => {
     if (!active) return { kind: 'notFound' };
@@ -150,30 +164,18 @@ export default function AdminPageHost({
       return registryError ? { kind: 'registryError' } : { kind: 'loading' };
     }
 
-    let best: { page: ResolvedPage; score: number } | undefined;
-    const consider = (pattern: string, render: () => ReactNode) => {
-      const params = matchRoutePath(pattern, pathname, { end: true });
-      if (!params) return;
-      const score = pageScore(pattern);
-      if (!best || score > best.score) {
-        best = { score, page: { params, render } };
-      }
-    };
-
-    for (const menu of dynamicRoutes) {
-      if (!menu.path) continue;
-      const Component = registry.lazyPageComponent(menu.component);
-      if (!Component) {
-        if (matchRoutePath(menu.path, pathname, { end: true })) {
-          console.warn(`[Router] Component not found for path: ${menu.path} -> ${menu.component}`);
-        }
+    for (const candidate of routeCandidates) {
+      const params = matchRoutePath(candidate.path, pathname, { end: true });
+      if (!params) continue;
+      if (!candidate.Component) {
+        console.warn(`[Router] Component not found for path: ${candidate.path} -> ${candidate.componentName}`);
         continue;
       }
-      consider(menu.path, () => <Component />);
+      const Page = candidate.Component;
+      return { kind: 'page', page: { params, render: () => <Page /> } };
     }
-    if (best) return { kind: 'page', page: best.page };
     return { kind: 'notFound' };
-  }, [active, dynamicRoutes, embedRoutes, pathname, registry, registryError]);
+  }, [active, embedRoutes, pathname, registry, registryError, routeCandidates]);
 
   const cacheRef = useRef(new Map<string, CacheEntry>());
   const prevPathRef = useRef<string | null>(null);
@@ -235,27 +237,29 @@ export default function AdminPageHost({
     prevPathRef.current = pathname;
   }, [pathname, cache]);
 
-  let currentContent: ReactNode;
-  if (resolution.kind === 'page') {
-    currentContent = createElement(resolution.page, pathname, location);
-  } else if (resolution.kind === 'loading') {
-    currentContent = <PageLoading inline />;
-  } else if (resolution.kind === 'registryError') {
-    currentContent = (
-      <FullPageRetry
-        title="页面组件加载失败"
-        description="请重试加载页面组件。"
-        error={registryError}
-        onRetry={startRegistry}
-      />
-    );
-  } else {
-    currentContent = (
+  const currentContent = useMemo<ReactNode>(() => {
+    if (resolution.kind === 'page') {
+      return createElement(resolution.page, pathname, location);
+    }
+    if (resolution.kind === 'loading') {
+      return <PageLoading inline />;
+    }
+    if (resolution.kind === 'registryError') {
+      return (
+        <FullPageRetry
+          title="页面组件加载失败"
+          description="请重试加载页面组件。"
+          error={registryError}
+          onRetry={startRegistry}
+        />
+      );
+    }
+    return (
       <RouteSuspense>
         <NotFoundOrForbidden />
       </RouteSuspense>
     );
-  }
+  }, [resolution, pathname, location, createElement, registryError, startRegistry]);
 
   return (
     <>

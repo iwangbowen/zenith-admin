@@ -49,6 +49,8 @@ export type NavItem = {
   isExternal?: boolean;
   /** 菜单配置的默认路由参数（querystring，不含 `?`），跳转时拼接到 path */
   query?: string | null;
+  /** 服务端菜单对应的页面注册表 component，用于悬停预加载页面 chunk */
+  component?: string | null;
 };
 
 /** 未读数徽标拼到导航文字后（Badge 独立使用形态，Semi 官方推荐无 children 时单独渲染） */
@@ -107,7 +109,14 @@ export function menuToNavItem(menu: Menu): NavItem | null {
   if (menu.isExternal && menu.embed) {
     return { itemKey: `/embed/${menu.id}`, text: menuTitle(menu.title), icon, isExternal: false };
   }
-  return { itemKey: menu.path ?? `menu-${menu.id}`, text: menuTitle(menu.title), icon, isExternal: menu.isExternal ?? false, query: menu.query ?? null };
+  return {
+    itemKey: menu.path ?? `menu-${menu.id}`,
+    text: menuTitle(menu.title),
+    icon,
+    isExternal: menu.isExternal ?? false,
+    query: menu.query ?? null,
+    component: menu.component ?? null,
+  };
 }
 
 export function findNavItemAncestorKeys(items: NavItem[], targetKey: string): string[] | null {

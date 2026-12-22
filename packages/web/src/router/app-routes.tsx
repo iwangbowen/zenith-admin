@@ -15,7 +15,8 @@ import {
   stringifyFlatSearch,
 } from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
-import AdminContextRoutePage from './admin-context-route';
+import AdminContextRoutePage, { createAdminContextRouteGuard } from './admin-context-route';
+import NotFoundOrForbidden from '@/layouts/admin/NotFoundOrForbidden';
 import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
 import {
   validateAdminSearchSearch,
@@ -229,43 +230,57 @@ const adminUsersRedirectRoute = createRoute({
 const adminWorkflowLaunchRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'workflow/launch/$definitionId',
-  component: () => <AdminContextRoutePage path="/workflow/launch/:definitionId" component="workflow/launchpad/WorkflowLaunchPage" />,
+  beforeLoad: createAdminContextRouteGuard('/workflow/launch/:definitionId'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="workflow/launchpad/WorkflowLaunchPage" />,
 });
 
 const adminWorkflowInstanceRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'workflow/instance/$id',
-  component: () => <AdminContextRoutePage path="/workflow/instance/:id" component="workflow/instances/WorkflowInstancePage" />,
+  beforeLoad: createAdminContextRouteGuard('/workflow/instance/:id'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="workflow/instances/WorkflowInstancePage" />,
 });
 
 const adminDashboardDesignRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'report/dashboards/$id/design',
-  component: () => <AdminContextRoutePage path="/report/dashboards/:id/design" component="report/designer/DashboardDesignerPage" />,
+  beforeLoad: createAdminContextRouteGuard('/report/dashboards/:id/design'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="report/designer/DashboardDesignerPage" />,
 });
 
 const adminDashboardViewRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'report/dashboards/$id/view',
-  component: () => <AdminContextRoutePage path="/report/dashboards/:id/view" component="report/DashboardViewPage" />,
+  beforeLoad: createAdminContextRouteGuard('/report/dashboards/:id/view'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="report/DashboardViewPage" />,
 });
 
 const adminPrintDesignRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'report/print/$id/design',
-  component: () => <AdminContextRoutePage path="/report/print/:id/design" component="report/designer/PrintDesignerPage" />,
+  beforeLoad: createAdminContextRouteGuard('/report/print/:id/design'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="report/designer/PrintDesignerPage" />,
 });
 
 const adminFillEntryRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'report/fill/$code',
-  component: () => <AdminContextRoutePage path="/report/fill/:code" component="report/FillEntryPage" />,
+  beforeLoad: createAdminContextRouteGuard('/report/fill/:code'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="report/FillEntryPage" />,
 });
 
 const adminOAuth2AppDetailRoute = createRoute({
   getParentRoute: () => adminShellRoute,
   path: 'system/oauth2-apps/$id',
-  component: () => <AdminContextRoutePage path="/system/oauth2-apps/:id" component="open-platform/apps/OAuth2AppDetailPage" />,
+  beforeLoad: createAdminContextRouteGuard('/system/oauth2-apps/:id'),
+  notFoundComponent: NotFoundOrForbidden,
+  component: () => <AdminContextRoutePage component="open-platform/apps/OAuth2AppDetailPage" />,
 });
 
 const adminContextRoutes = [

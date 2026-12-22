@@ -31,6 +31,19 @@ export function loadPageRegistry() {
   return pageRegistryRequest;
 }
 
+const pageComponentPreloads = new Map<string, Promise<unknown>>();
+
+/** 菜单悬停/聚焦时预加载对应页面 chunk，避免首次导航才发起请求。 */
+export function preloadPageComponent(component?: string | null): void {
+  if (!component || pageComponentPreloads.has(component)) return;
+  const request = loadPageRegistry()
+    .then(({ resolvePageLoader }) => resolvePageLoader(component)?.())
+    .catch(() => {
+      pageComponentPreloads.delete(component);
+    });
+  pageComponentPreloads.set(component, request);
+}
+
 function createPreloadedRoute<Props extends object>(load: () => Promise<{ default: ComponentType<Props> }>) {
   let component: ComponentType<Props> | undefined;
   let pending: ReturnType<typeof load> | undefined;
