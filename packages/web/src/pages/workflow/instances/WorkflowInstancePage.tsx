@@ -5,15 +5,16 @@
  * 作为系统多页签打开时，标题取实例标题、图标取自定义表单图标 → 分类图标 → 默认。
  */
 import PageLoading from '@/components/PageLoading';
-import { useNavigate } from '@tanstack/react-router';
-import { usePageParams } from '@/lib/page-route-context';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Empty } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import { useTabMeta } from '@/hooks/useTabMeta';
 import { useWorkflowInstanceWithDefinition } from '@/hooks/queries/workflow-shared';
 
+const workflowInstanceRoute = getRouteApi('/protected/admin-shell/workflow/instance/$id');
+
 export default function WorkflowInstancePage() {
-  const { id } = usePageParams<{ id: string }>();
+  const { id } = workflowInstanceRoute.useParams();
   const navigate = useNavigate();
   const instanceId = Number(id);
   const detailQuery = useWorkflowInstanceWithDefinition(Number.isFinite(instanceId) ? instanceId : null);

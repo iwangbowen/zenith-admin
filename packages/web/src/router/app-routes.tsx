@@ -1,4 +1,3 @@
-import { Suspense, lazy } from 'react';
 import {
   Outlet,
   createRootRouteWithContext,
@@ -6,8 +5,8 @@ import {
   createRouter,
   lazyRouteComponent,
   redirect,
-  useRouter,
 } from '@tanstack/react-router';
+import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { queryClient } from '@/lib/query';
 import {
   getAppBasepath,
@@ -18,7 +17,6 @@ import {
 import type { AppRouterContext } from './app-shell-context';
 import AdminContextRoutePage from './admin-context-route';
 import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
-import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
 import {
   validateAdminSearchSearch,
   validateEnterpriseCallbackSearch,
@@ -48,24 +46,11 @@ const AdminInboxRoute = lazyRouteComponent(loadAdminShellModule, 'AdminInboxRout
 const AdminSearchRoute = lazyRouteComponent(loadAdminShellModule, 'AdminSearchRoute');
 const AdminForbiddenRoute = lazyRouteComponent(loadAdminShellModule, 'AdminForbiddenRoute');
 
-const RouterDevtools = import.meta.env.DEV
-  && new URLSearchParams(window.location.search).has('tanstack-devtools')
-  ? lazy(async () => {
-      const module = await import('@tanstack/react-router-devtools');
-      return { default: module.TanStackRouterDevtools };
-    })
-  : null;
-
 function RootRoute() {
-  const router = useRouter();
   return (
     <>
       <Outlet />
-      {RouterDevtools && (
-        <Suspense fallback={null}>
-          <RouterDevtools router={router} position="bottom-right" initialIsOpen={false} />
-        </Suspense>
-      )}
+      <RouterDevtoolsHost />
     </>
   );
 }
@@ -241,15 +226,57 @@ const adminUsersRedirectRoute = createRoute({
 });
 
 /** 固定业务深链（权限受控的隐藏详情页）注册为真实路由，参数由 TanStack Router 匹配。 */
-function toAdminRoutePath(pattern: string): string {
-  return pattern.replace(/^\//, '').replace(/:([A-Za-z0-9_]+)/g, '$$$1');
-}
-
-const adminContextRoutes = ADMIN_CONTEXT_ROUTES.map((definition) => createRoute({
+const adminWorkflowLaunchRoute = createRoute({
   getParentRoute: () => adminShellRoute,
-  path: toAdminRoutePath(definition.path),
-  component: () => <AdminContextRoutePage path={definition.path} component={definition.component} />,
-}));
+  path: 'workflow/launch/$definitionId',
+  component: () => <AdminContextRoutePage path="/workflow/launch/:definitionId" component="workflow/launchpad/WorkflowLaunchPage" />,
+});
+
+const adminWorkflowInstanceRoute = createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: 'workflow/instance/$id',
+  component: () => <AdminContextRoutePage path="/workflow/instance/:id" component="workflow/instances/WorkflowInstancePage" />,
+});
+
+const adminDashboardDesignRoute = createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: 'report/dashboards/$id/design',
+  component: () => <AdminContextRoutePage path="/report/dashboards/:id/design" component="report/designer/DashboardDesignerPage" />,
+});
+
+const adminDashboardViewRoute = createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: 'report/dashboards/$id/view',
+  component: () => <AdminContextRoutePage path="/report/dashboards/:id/view" component="report/DashboardViewPage" />,
+});
+
+const adminPrintDesignRoute = createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: 'report/print/$id/design',
+  component: () => <AdminContextRoutePage path="/report/print/:id/design" component="report/designer/PrintDesignerPage" />,
+});
+
+const adminFillEntryRoute = createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: 'report/fill/$code',
+  component: () => <AdminContextRoutePage path="/report/fill/:code" component="report/FillEntryPage" />,
+});
+
+const adminOAuth2AppDetailRoute = createRoute({
+  getParentRoute: () => adminShellRoute,
+  path: 'system/oauth2-apps/$id',
+  component: () => <AdminContextRoutePage path="/system/oauth2-apps/:id" component="open-platform/apps/OAuth2AppDetailPage" />,
+});
+
+const adminContextRoutes = [
+  adminWorkflowLaunchRoute,
+  adminWorkflowInstanceRoute,
+  adminDashboardDesignRoute,
+  adminDashboardViewRoute,
+  adminPrintDesignRoute,
+  adminFillEntryRoute,
+  adminOAuth2AppDetailRoute,
+];
 
 /** 服务端菜单驱动的动态页面、外链内嵌菜单与登录后可见的开放平台隐藏入口由后台壳层内的分发器承载。 */
 const adminDynamicRoute = createRoute({

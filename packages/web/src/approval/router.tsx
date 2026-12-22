@@ -16,6 +16,7 @@ import { Spin } from '@douyinfe/semi-ui';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import type { WorkflowInstancePriority } from '@zenith/shared/workflow';
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
+import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import { approvalQueryClient } from './lib/query-client';
 import { approvalSessionScope, subscribeApprovalSession } from './lib/session';
@@ -133,6 +134,7 @@ function ApprovalRootRoute() {
           <Outlet />
         </Suspense>
       </MaintenanceBoundary>
+      <RouterDevtoolsHost />
     </>
   );
 }

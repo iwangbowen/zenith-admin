@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { usePageParams } from '@/lib/page-route-context';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button, Divider, Dropdown, Empty, Input, InputNumber, Modal, Select, Space, Switch, Tabs, Tag, TextArea, Toast, Tooltip, Typography,
@@ -42,9 +41,11 @@ import {
 
 const PrintDesignerCanvas = lazy(() => import('./PrintDesignerCanvas'));
 
+const printDesignerRoute = getRouteApi('/protected/admin-shell/report/print/$id/design');
+
 export default function PrintDesignerPage() {
   const { options: statusOptions } = useDictItems('common_status');
-  const routeParams = usePageParams<{ id: string }>();
+  const routeParams = printDesignerRoute.useParams();
   const templateId = Number(routeParams.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();

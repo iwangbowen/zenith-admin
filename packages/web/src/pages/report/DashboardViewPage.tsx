@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { toHistoryState, useRawSearchParams } from '@/lib/router-url-state';
-import { usePageParams } from '@/lib/page-route-context';
 import { Avatar, Banner, Button, Empty, Pagination, SideSheet, Space, Spin, TextArea, Toast, Typography, Tag } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, RotateCcw, PencilRuler, Maximize, Image, MessageSquare, Send, Trash2, CheckCircle2, CornerDownRight } from 'lucide-react';
@@ -43,8 +42,10 @@ function defaultFilterValues(filters: readonly ReportFilter[]): Record<string, u
   return Object.fromEntries(filters.map((filter) => [filter.id, defaultFilterValue(filter)]));
 }
 
+const dashboardViewRoute = getRouteApi('/protected/admin-shell/report/dashboards/$id/view');
+
 export default function DashboardViewPage() {
-  const { id } = usePageParams<{ id: string }>();
+  const { id } = dashboardViewRoute.useParams();
   const dashboardId = Number(id);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useRawSearchParams();

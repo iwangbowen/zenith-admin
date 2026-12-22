@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useRawSearchParams } from '@/lib/router-url-state';
-import { usePageParams } from '@/lib/page-route-context';
 import { Banner, Button, Descriptions, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -26,9 +25,11 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请稍后重试';
 }
 
+const fillEntryRoute = getRouteApi('/protected/admin-shell/report/fill/$code');
+
 export default function FillEntryPage() {
   const navigate = useNavigate();
-  const { code = '' } = usePageParams<{ code: string }>();
+  const { code } = fillEntryRoute.useParams();
   const [searchParams] = useRawSearchParams();
   const recordIdText = searchParams.get('recordId');
   const recordId = recordIdText && /^\d+$/.test(recordIdText) ? Number(recordIdText) : undefined;

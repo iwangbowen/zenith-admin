@@ -10,7 +10,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 后台路由分两类：
 
-- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向，以及 `ADMIN_CONTEXT_ROUTES` 中的固定业务深链（`/workflow/launch/:definitionId`、`/workflow/instance/:id`、`/report/dashboards/:id/design`、`/report/dashboards/:id/view`、`/report/print/:id/design`、`/report/fill/:code`、`/system/oauth2-apps/:id`）都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染，业务深链由 `router/admin-context-route.tsx` 统一做菜单授权/权限校验与懒加载页面守卫
+- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向，以及 `ADMIN_CONTEXT_ROUTES` 中的固定业务深链（`/workflow/launch/:definitionId`、`/workflow/instance/:id`、`/report/dashboards/:id/design`、`/report/dashboards/:id/view`、`/report/print/:id/design`、`/report/fill/:code`、`/system/oauth2-apps/:id`）都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染，业务深链由 `router/admin-context-route.tsx` 统一做菜单授权/权限校验与懒加载页面守卫，页面通过 `getRouteApi(...).useParams()` 读取类型安全参数
 - **动态菜单页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在后台 catch-all 路由内按菜单 `path` + `component` 解析并渲染页面，同时承载外链内嵌菜单和登录后可见的开放平台隐藏入口；保活页面的 `<Activity>` 缓存常驻在 `AdminLayout`，切到固定路由时只隐藏而不卸载
 
 菜单侧边栏与动态页面分发使用同一棵用户菜单树，因此可见菜单与可访问页面保持一致。
@@ -209,7 +209,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
 - 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 已切到原生 Router 适配层；全项目已无 `lib/router.tsx` 兼容层依赖，动态菜单页面通过原生适配 hooks 维护保活快照与 URLSearchParams，后续可继续按业务域把查询参数升级为 typed search
-- 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
+- 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools（管理后台、会员入口、移动审批三个入口均支持）；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
 - `PageErrorBoundary` / `RouteErrorBoundary` 识别动态模块加载失败，提示页面资源加载失败并通过整页刷新恢复
 - chunk 分层、体积预算与度量脚本见 [打包与首屏性能](./bundle-performance.md)
 

@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { usePageParams } from '@/lib/page-route-context';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Card, Descriptions, Empty, Skeleton, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ArrowLeft } from 'lucide-react';
@@ -217,6 +216,8 @@ function WebhooksTab({ clientId }: Readonly<{ clientId: string }>) {
   );
 }
 
+const oauth2AppDetailRoute = getRouteApi('/protected/admin-shell/system/oauth2-apps/$id');
+
 export default function OAuth2AppDetailPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['overview', 'stats', 'grants', 'tokens', 'webhooks'] as const, 'overview');
   const navigate = useNavigate();
@@ -224,7 +225,8 @@ export default function OAuth2AppDetailPage() {
   const canManage = hasPermission('system:oauth2-apps:manage');
   const canViewStats = hasPermission('open:stats:view');
   const canViewWebhooks = hasAnyPermission('open:webhook:view', 'open:webhook:manage');
-  const id = Number(usePageParams<{ id: string }>().id);
+  const { id: idParam } = oauth2AppDetailRoute.useParams();
+  const id = Number(idParam);
   const detailQuery = useOAuth2AppDetail(Number.isFinite(id) ? id : undefined);
   const ratePlansQuery = useOAuth2RatePlans();
   const ratePlans = ratePlansQuery.data ?? [];

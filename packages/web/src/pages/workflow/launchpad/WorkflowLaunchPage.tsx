@@ -6,9 +6,9 @@
  */
 import PageLoading from '@/components/PageLoading';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { toHistoryState } from '@/lib/router-url-state';
-import { usePageLocation, usePageParams } from '@/lib/page-route-context';
+import { usePageLocation } from '@/lib/page-route-context';
 import { Button, Empty, Toast, Typography } from '@douyinfe/semi-ui';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
 import { launchSnapshotFromState } from '@/components/workflow/launch-snapshot';
@@ -18,8 +18,10 @@ import { usePublishedWorkflowDefinitions } from '@/hooks/queries/workflow-defini
 import { useLaunchWorkflowInstance } from '@/hooks/queries/workflow-launch';
 import { ApiError } from '@/lib/query';
 
+const workflowLaunchRoute = getRouteApi('/protected/admin-shell/workflow/launch/$definitionId');
+
 export default function WorkflowLaunchPage() {
-  const { definitionId } = usePageParams<{ definitionId: string }>();
+  const { definitionId } = workflowLaunchRoute.useParams();
   const navigate = useNavigate();
   const tabsCtx = useContext(TabsMetaContext);
   const defId = Number(definitionId);

@@ -19,6 +19,7 @@ import PublicLayout from './layouts/PublicLayout';
 import MemberLayout from './layouts/MemberLayout';
 import { MemberAnalyticsBridge } from './components/MemberAnalyticsBridge';
 import { AnalyticsConsentBanner } from './components/AnalyticsConsentBanner';
+import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { memberAuthSearch } from './utils/member-auth-return';
 
 // 路由级懒加载：首页不携带会员中心各页，按需加载每个大页面。
@@ -83,6 +84,7 @@ function MemberRootRoute() {
         <Outlet />
       </Suspense>
       {pathname !== '/profile' ? <AnalyticsConsentBanner /> : null}
+      <RouterDevtoolsHost />
     </>
   );
 }

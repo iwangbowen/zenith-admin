@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, memo, type ComponentProps } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
-import { useNavigate } from '@tanstack/react-router';
-import { usePageParams } from '@/lib/page-route-context';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button, Input, Select, Toast, Typography, Empty, Tooltip, Form, Space, Modal } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { Save, ArrowLeft, Eye, Trash2, Copy, Undo2, Redo2, SlidersHorizontal, LayoutGrid, Monitor, Settings2, Images } from 'lucide-react';
@@ -103,8 +102,10 @@ function DashboardDesignerHotkeys({ onSave }: Readonly<{ onSave: () => void }>) 
   return null;
 }
 
+const dashboardDesignerRoute = getRouteApi('/protected/admin-shell/report/dashboards/$id/design');
+
 export default function DashboardDesignerPage() {
-  const { id } = usePageParams<{ id: string }>();
+  const { id } = dashboardDesignerRoute.useParams();
   const dashboardId = Number(id);
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
