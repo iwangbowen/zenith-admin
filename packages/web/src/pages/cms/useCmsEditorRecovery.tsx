@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { useLocation, useRouterLeaveGuard, withoutNavigationGuards } from '@/lib/router';
+import { usePageLocation } from '@/lib/page-route-context';
+import { useRouterLeaveGuard, withoutNavigationGuards } from '@/lib/router-leave-guard';
 import { Button, Modal } from '@douyinfe/semi-ui';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { useAuth } from '@/hooks/useAuth';
@@ -23,7 +24,7 @@ export function useCmsEditorRecovery({ key, dirty, getDraft }: Readonly<{
   getDraft: () => Omit<CmsEditorDraft, 'savedAt'>;
 }>) {
   const { user } = useAuth();
-  const location = useLocation();
+  const location = usePageLocation();
   const storageKey = `cms-editor-recovery:${user?.id ?? 0}:${key}`;
   const getter = useRef(getDraft);
   getter.current = getDraft;

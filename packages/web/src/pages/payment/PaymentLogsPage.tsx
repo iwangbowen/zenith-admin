@@ -1,6 +1,6 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { PAYMENT_CHANNEL_TAG_COLOR } from '@/utils/payment';
 import { Descriptions, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -30,7 +30,7 @@ function formatRaw(raw: string | null | undefined): string {
 }
 
 export default function PaymentLogsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const logParam = searchParams.get('notifyLogId');
   const linkedLogId = logParam && /^[1-9]\d*$/.test(logParam) && Number.isSafeInteger(Number(logParam)) ? Number(logParam) : undefined;
   const [detailLogId, setDetailLogId] = useState<number>();

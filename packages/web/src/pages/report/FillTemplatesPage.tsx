@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState } from '@/lib/router-url-state';
 import { Banner, Button, Col, Form, Modal, Row, SideSheet, Space, Steps, TabPane, Tabs, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Copy, Eye } from 'lucide-react';
@@ -254,7 +255,7 @@ export default function FillTemplatesPage() {
           key: 'entry',
           label: '填报入口',
           hidden: record.status !== 'published' || !hasPermission('report:fill:record:create'),
-          onClick: () => navigate(`/report/fill/${encodeURIComponent(record.code)}`, { state: { tabTitle: `填报·${record.name}` } }),
+          onClick: () => void navigate({ href: `/report/fill/${encodeURIComponent(record.code)}`, state: toHistoryState({ tabTitle: `填报·${record.name}` }) }),
         },
         {
           key: 'edit',

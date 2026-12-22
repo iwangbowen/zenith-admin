@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { usePageParams } from '@/lib/page-route-context';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button, Divider, Dropdown, Empty, Input, InputNumber, Modal, Select, Space, Switch, Tabs, Tag, TextArea, Toast, Tooltip, Typography,
@@ -43,7 +44,7 @@ const PrintDesignerCanvas = lazy(() => import('./PrintDesignerCanvas'));
 
 export default function PrintDesignerPage() {
   const { options: statusOptions } = useDictItems('common_status');
-  const routeParams = useParams<{ id: string }>();
+  const routeParams = usePageParams<{ id: string }>();
   const templateId = Number(routeParams.id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -652,7 +653,7 @@ export default function PrintDesignerPage() {
       <div className="report-designer__topbar">
         {/* 身份控件组禁止压缩：顶栏空间不足时优先收纳右侧按钮，不挤压名称 / 数据源选择 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-          <Button icon={<ArrowLeft size={14} />} onClick={() => navigate('/report/print')}>返回</Button>
+          <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/print' })}>返回</Button>
           <Input value={name} onChange={setName} placeholder="模板名称" style={{ width: 220 }} showClear />
           <Select
             value={sourceType}
@@ -1325,8 +1326,8 @@ export default function PrintDesignerPage() {
       <Modal
         visible={!canSave}
         title="只读提示"
-        footer={<Button onClick={() => navigate('/report/print')}>返回列表</Button>}
-        onCancel={() => navigate('/report/print')}
+        footer={<Button onClick={() => void navigate({ href: '/report/print' })}>返回列表</Button>}
+        onCancel={() => void navigate({ href: '/report/print' })}
         closeOnEsc
       >
         当前账号没有打印模板设计权限。

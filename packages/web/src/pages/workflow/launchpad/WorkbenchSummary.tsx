@@ -1,5 +1,5 @@
 import { Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { ClipboardCheck, FileEdit, Hourglass, MessageSquareText, Send, Undo2 } from 'lucide-react';
 import type { WorkflowWorkbenchSummary } from '@zenith/shared/workflow';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
@@ -54,7 +54,7 @@ export default function WorkbenchSummary() {
               value={isPending || value === null ? LOADING_VALUE : value}
               accent={value ? card.accent : ZERO_COLOR}
               sub={overdue > 0 ? <Typography.Text type="danger" size="small">超时 {overdue}</Typography.Text> : undefined}
-              onClick={() => navigate(card.to)}
+              onClick={() => void navigate({ href: card.to })}
             />
           );
         })}

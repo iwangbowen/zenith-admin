@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Descriptions, Form, Tag, Typography } from '@douyinfe/semi-ui';
 import { IMPERSONATION_DURATION_OPTIONS, IMPERSONATION_REASON_PRESETS, type User } from '@zenith/shared/identity';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -21,7 +21,7 @@ export function ImpersonateModal({ modal }: Readonly<{ modal: UseEditModalReturn
 
   const openPolicySettings = () => {
     modal.close();
-    navigate('/system/identity-security');
+    void navigate({ href: '/system/identity-security' });
   };
 
   const durationOptions = useMemo(() => {

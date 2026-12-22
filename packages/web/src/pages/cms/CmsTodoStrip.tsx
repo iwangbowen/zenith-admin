@@ -1,4 +1,4 @@
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Card, Typography } from '@douyinfe/semi-ui';
 import { usePermission } from '@/hooks/usePermission';
 import { useCmsEditorialMetrics } from '@/hooks/queries/cms-editorial';
@@ -39,7 +39,7 @@ export default function CmsTodoStrip({ siteId }: Readonly<{ siteId: number | und
           <button
             key={item.key}
             type="button"
-            onClick={() => navigate(item.to)}
+            onClick={() => void navigate({ href: item.to })}
             title={`查看${item.label}`}
             style={{
               flex: '1 1 0',

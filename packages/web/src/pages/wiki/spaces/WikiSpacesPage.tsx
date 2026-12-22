@@ -1,5 +1,5 @@
 import { wikiSpaceSortFields } from '@zenith/shared/wiki';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Col, Form, Row, Select, SideSheet, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -116,7 +116,7 @@ export default function WikiSpacesPage() {
         <Text
           link
           ellipsis={{ showTooltip: true }}
-          onClick={() => navigate(`/wiki/docs?spaceId=${record.id}`)}
+          onClick={() => void navigate({ href: `/wiki/docs?spaceId=${record.id}` })}
         >
           {v}
         </Text>

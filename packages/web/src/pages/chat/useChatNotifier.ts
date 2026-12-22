@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useNavigate, useLocation } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { usePageLocation } from '@/lib/page-route-context';
 import type { WsMessage } from '@zenith/shared/platform';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
@@ -22,7 +23,7 @@ function isAbsoluteUrl(url: string | null | undefined): url is string {
  */
 export function useChatNotifier(currentUserId: number | null) {
   const navigate = useNavigate();
-  const location = useLocation();
+  const location = usePageLocation();
   const soundStyle = useOptionalPreferences()?.preferences.notificationSoundStyle;
   const mutedRef = useRef<Set<number>>(new Set());
   const locationRef = useRef(location.pathname);
@@ -50,7 +51,7 @@ export function useChatNotifier(currentUserId: number | null) {
         body: getMessageSummary(msg),
         tag: `chat-${msg.conversationId}`,
         icon: isAbsoluteUrl(msg.senderAvatar) ? msg.senderAvatar : undefined,
-        onClick: () => navigate(`/chat?conv=${msg.conversationId}`),
+        onClick: () => void navigate({ href: `/chat?conv=${msg.conversationId}` }),
       });
     }
   }, [currentUserId, navigate, soundStyle]);

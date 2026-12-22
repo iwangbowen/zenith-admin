@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Button, Checkbox, Form, Input, InputNumber, Select, Skeleton, Toast, Typography, withField } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Building2, Files, HardDrive, Link2, RefreshCcw, Search, Upload } from 'lucide-react';
 import { COMMON_STATUS_LABELS, COMMON_STATUS_OPTIONS, formatBytes } from '@zenith/shared/core';
 import {
@@ -154,7 +154,7 @@ export default function DriveAdminSpacesPage() {
   const stats = statsQuery.data;
   // 页面宽约 1190px：创建时间 / 外链开关移出列表（外链关闭以标签提示，编辑弹窗可改），保证名称列可读且无横向滚动
   const columns: ColumnProps<DriveSpace>[] = [
-    { ...driveSpaceNameColumn(navigate), ...sortColumn('name') },
+    { ...driveSpaceNameColumn((to) => { void navigate({ href: to }); }), ...sortColumn('name') },
     driveSpaceTypeColumn,
     driveSpaceOwnerColumn({ orphanTag: true }),
     driveSpaceDefaultRoleColumn,
@@ -194,7 +194,7 @@ export default function DriveAdminSpacesPage() {
       tagSize: 'small',
     }),
     createOperationColumn<DriveSpace>({ width: 180, desktopInlineKeys: ['open', 'edit'], actions: (s) => [
-      { key: 'open', label: '打开', onClick: () => navigate(`/drive?space=${s.id}`) },
+      { key: 'open', label: '打开', onClick: () => void navigate({ href: `/drive?space=${s.id}` }) },
       { key: 'edit', label: '编辑', hidden: !canEdit, onClick: () => modal.openEdit(s) },
       { key: 'handoff', label: '交接空间', hidden: !canEdit || (s.type !== 'personal' && !isOrphanedDriveSpace(s)), onClick: () => handoff.openEdit(s) },
       { key: 'recalc', label: '重算容量', hidden: !canEdit, onClick: () => runTask('recalc', s.id) },
@@ -213,7 +213,7 @@ export default function DriveAdminSpacesPage() {
           <StatCard title="文件 / 文件夹" value={`${stats.fileCount} / ${stats.folderCount}`} icon={<Files />} />
           <StatCard title="总占用" value={formatBytes(stats.totalBytes)} icon={<HardDrive />} sub={`回收站 ${formatBytes(stats.recycleBytes)} · 历史版本 ${formatBytes(stats.versionBytes)}`} />
           <StatCard title="今日上传 / 下载" value={`${stats.todayUploads} / ${stats.todayDownloads}`} icon={<Upload />} />
-          <StatCard title="有效外链" value={stats.activeShareLinks} icon={<Link2 />} onClick={() => navigate('/drive/admin/share-links')} />
+          <StatCard title="有效外链" value={stats.activeShareLinks} icon={<Link2 />} onClick={() => void navigate({ href: '/drive/admin/share-links' })} />
         </StatGrid>
       ) : statsQuery.isLoading ? <Skeleton active loading placeholder={<Skeleton.Paragraph rows={2} />} /> : null}
       {stats && (

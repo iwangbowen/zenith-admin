@@ -1,5 +1,5 @@
 import { Button, Empty, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { JobMonitorOverview } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
 
@@ -12,7 +12,7 @@ export default function WorkerNodesStrip({ workers }: Readonly<{ workers: JobMon
     <section className="job-monitor-section job-monitor-workers" aria-label="Worker 节点">
       <div className="job-monitor-section__header">
         <Typography.Text strong>Worker 节点</Typography.Text>
-        <Button theme="borderless" size="small" onClick={() => navigate('/system/scheduler?tab=nodes')}>查看全部</Button>
+        <Button theme="borderless" size="small" onClick={() => void navigate({ href: '/system/scheduler?tab=nodes' })}>查看全部</Button>
       </div>
       {!workers.available ? (
         <Typography.Text type="warning" size="small">节点探测不可用：{workers.reason ?? '未知原因'}</Typography.Text>

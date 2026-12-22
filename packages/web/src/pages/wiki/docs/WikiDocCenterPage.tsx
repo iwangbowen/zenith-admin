@@ -1,7 +1,8 @@
 import PageLoading from '@/components/PageLoading';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Banner, Breadcrumb, Button, Divider, Dropdown, Empty, List, Pagination, Popover, Select, Space, Spin, Tabs, Tag, Toast, Tooltip, Tree, Typography } from '@douyinfe/semi-ui';
 import type { OnDragProps } from '@douyinfe/semi-ui/lib/es/tree';
 import {
@@ -49,7 +50,7 @@ export default function WikiDocCenterPage() {
   const { user } = useAuth();
 
   // 空间与文档选中态同步到 URL（?spaceId=&docId=），支持刷新恢复、分享链接与跨页跳转
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const [spaceId, setSpaceId] = useState<number | undefined>(() => Number(searchParams.get('spaceId')) || undefined);
   const [selectedDocId, setSelectedDocId] = useState<number | undefined>(() => Number(searchParams.get('docId')) || undefined);
   const [showDetailOnNarrow, setShowDetailOnNarrow] = useState(false);
@@ -312,7 +313,7 @@ export default function WikiDocCenterPage() {
     const items: React.ReactNode[] = [];
     if (canCreateInTree) {
       items.push(
-        <Dropdown.Item key="child" icon={<FilePlus2 size={14} />} onClick={() => navigate(`/wiki/docs/edit?spaceId=${effectiveSpaceId}&parentId=${n.id}`)}>
+        <Dropdown.Item key="child" icon={<FilePlus2 size={14} />} onClick={() => void navigate({ href: `/wiki/docs/edit?spaceId=${effectiveSpaceId}&parentId=${n.id}` })}>
           新建子文档
         </Dropdown.Item>,
       );
@@ -635,7 +636,7 @@ export default function WikiDocCenterPage() {
             />
           </Tooltip>
           {canEditDoc && doc.status !== 'pending' ? (
-            <Button icon={<Pencil size={14} />} onClick={() => navigate(`/wiki/docs/edit?id=${doc.id}&spaceId=${doc.spaceId}`)}>编辑</Button>
+            <Button icon={<Pencil size={14} />} onClick={() => void navigate({ href: `/wiki/docs/edit?id=${doc.id}&spaceId=${doc.spaceId}` })}>编辑</Button>
           ) : null}
           {canSubmitDoc && (doc.status === 'draft' || doc.status === 'rejected') ? (
             <Button
@@ -665,7 +666,7 @@ export default function WikiDocCenterPage() {
             position="bottomRight"
             render={(
               <Dropdown.Menu>
-                <Dropdown.Item icon={<History size={14} />} onClick={() => navigate(`/wiki/docs/history?id=${doc.id}`)}>
+                <Dropdown.Item icon={<History size={14} />} onClick={() => void navigate({ href: `/wiki/docs/history?id=${doc.id}` })}>
                   版本历史
                 </Dropdown.Item>
                 {canManageDoc && hasPermission('wiki:doc:edit') && doc.status !== 'pending' ? (
@@ -843,7 +844,7 @@ export default function WikiDocCenterPage() {
                       size="small"
                       theme="borderless"
                       icon={<FilePlus2 size={15} />}
-                      onClick={() => navigate(`/wiki/docs/edit?spaceId=${effectiveSpaceId}`)}
+                      onClick={() => void navigate({ href: `/wiki/docs/edit?spaceId=${effectiveSpaceId}` })}
                     />
                   </Tooltip>
                   <input
@@ -902,7 +903,7 @@ export default function WikiDocCenterPage() {
                     <Empty description="空间还没有文档" style={{ marginTop: 32 }}>
                       {canCreateInTree ? (
                         <div style={{ textAlign: 'center' }}>
-                          <Button theme="solid" icon={<FilePlus2 size={14} />} onClick={() => navigate(`/wiki/docs/edit?spaceId=${effectiveSpaceId}`)}>
+                          <Button theme="solid" icon={<FilePlus2 size={14} />} onClick={() => void navigate({ href: `/wiki/docs/edit?spaceId=${effectiveSpaceId}` })}>
                             新建文档
                           </Button>
                         </div>

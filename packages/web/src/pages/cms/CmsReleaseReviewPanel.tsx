@@ -1,6 +1,6 @@
 import { Banner, Button, Collapsible, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { CMS_RELEASE_CHANGE_LABELS, CMS_RELEASE_CHANGE_OPERATIONS, CMS_RELEASE_CHECK_ACTION_LABELS, cmsReleaseFieldLabel } from '@zenith/shared/cms';
 import { ASYNC_TASK_STATUS_LABELS } from '@zenith/shared/tasks';
 import { useCmsReleaseReview, useRecreateCmsRelease, useResolveCmsReleaseDependencies } from '@/hooks/queries/cms-workbench';
@@ -33,7 +33,7 @@ export default function CmsReleaseReviewPanel({ releaseId, onRecreated, onPrevie
       return <div key={key} style={{ width: '100%' }}>
         <Space wrap><Tag>{CMS_RELEASE_CHANGE_LABELS[change.kind]}</Tag><Tag color={change.operation === 'remove' ? 'red' : 'blue'}>{CMS_RELEASE_CHANGE_OPERATIONS[change.operation]}</Tag>
           <Button theme="borderless" onClick={() => setExpanded(expanded === key ? undefined : key)}>{change.title} · {change.fields.length} 个字段</Button>
-          <Button size="small" theme="borderless" onClick={() => navigate(change.editPath)}>打开编辑对象</Button>
+          <Button size="small" theme="borderless" onClick={() => void navigate({ href: change.editPath })}>打开编辑对象</Button>
         </Space>
         <Collapsible isOpen={expanded === key}>{change.fields.map((field) => <div key={field.path} style={{ marginTop: 12 }}><Typography.Text strong>{cmsReleaseFieldLabel(field.path)}</Typography.Text><CmsValueDiff before={field.before} after={field.after} html={field.path === 'body' || field.path === 'page_content'} beforeLabel="比较版本" afterLabel="本次变更" /></div>)}</Collapsible>
       </div>;
@@ -46,7 +46,7 @@ export default function CmsReleaseReviewPanel({ releaseId, onRecreated, onPrevie
       return <Banner key={`${check.object.kind}:${check.object.id}:${check.code}:${check.fieldPath}:${check.nodeId}:${index}`} type={check.severity === 'error' ? 'danger' : 'warning'} description={<Space vertical align="start" style={{ width: '100%' }}>
         <Space wrap><Typography.Text strong>{check.object.title}</Typography.Text>{check.object.revisionId ? <Tag>固定修订 #{check.object.revisionId}</Tag> : null}{check.fieldLabel ? <Tag>{check.fieldLabel}</Tag> : null}{check.nodeId ? <Typography.Text type="tertiary">区块 {check.nodeId}</Typography.Text> : null}</Space>
         <Typography.Text>{check.message}</Typography.Text>
-        <Space wrap><Typography.Text type="secondary">建议：{CMS_RELEASE_CHECK_ACTION_LABELS[check.recommendedAction]}</Typography.Text>{check.editTarget ? <Button size="small" theme="borderless" onClick={() => navigate(check.editTarget!.href)}>{check.editTarget.label}</Button> : null}</Space>
+        <Space wrap><Typography.Text type="secondary">建议：{CMS_RELEASE_CHECK_ACTION_LABELS[check.recommendedAction]}</Typography.Text>{check.editTarget ? <Button size="small" theme="borderless" onClick={() => void navigate({ href: check.editTarget!.href })}>{check.editTarget.label}</Button> : null}</Space>
         {options.length && canResolve ? <Select aria-label={`为${check.object.title}选择已批准依赖`} placeholder="明确选择一份已批准修订" showClear style={{ width: '100%', minWidth: 250 }} value={selected[options[0].contentId]}
           optionList={options.map(option => ({ value: option.revisionId, label: `${option.title} · 修订 ${option.revisionVersion}（#${option.revisionId}）` }))}
           onChange={value => setDependencySelection(current => { const revisions = current.fingerprint === review.fingerprint ? { ...current.revisions } : {}; const contentId = options[0].contentId; if (typeof value === 'number') revisions[contentId] = value; else delete revisions[contentId]; return { fingerprint: review.fingerprint, revisions }; })} /> : null}

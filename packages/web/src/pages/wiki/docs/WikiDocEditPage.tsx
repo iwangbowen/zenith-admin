@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
-import { useLocation, useNavigate, useRouterLeaveGuard, useSearchParams } from '@/lib/router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { usePageLocation } from '@/lib/page-route-context';
+import { useRouterLeaveGuard } from '@/lib/router-leave-guard';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Banner, Button, Checkbox, Input, Modal, Select, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Eye, EyeOff, HardDrive, Save, Send } from 'lucide-react';
 import type { WikiDoc } from '@zenith/shared/wiki';
@@ -36,8 +39,9 @@ interface EditorDraft {
  */
 export default function WikiDocEditPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const router = useRouter();
+  const location = usePageLocation();
+  const [searchParams] = useRawSearchParams();
   const { hasPermission } = usePermission();
   const { user } = useAuth();
   const idRaw = searchParams.get('id');
@@ -270,7 +274,7 @@ export default function WikiDocEditPage() {
         setChangeNote('');
         clearDraft();
       }
-      if (!id) navigate(`/wiki/docs/edit?id=${saved.id}`, { replace: true });
+      if (!id) void navigate({ href: `/wiki/docs/edit?id=${saved.id}`, replace: true });
       return saved.id;
     } catch (err) {
       if (err instanceof ApiError && err.code === 409) handleConflict();
@@ -298,7 +302,7 @@ export default function WikiDocEditPage() {
   function leave() {
     // 新标签页的 about:blank 也占一条历史，直接用 >1 会退到白屏；>2 才视为有可回退的站内页
     if (window.history.length > 2) {
-      navigate(-1);
+      router.history.back();
       return;
     }
     const fallbackSpaceId = doc?.spaceId ?? spaceIdParam;
@@ -306,7 +310,7 @@ export default function WikiDocEditPage() {
     if (fallbackSpaceId !== undefined) params.set('spaceId', String(fallbackSpaceId));
     if (id !== undefined) params.set('docId', String(id));
     const query = params.toString();
-    navigate(query ? `/wiki/docs?${query}` : '/wiki/docs');
+    void navigate({ href: query ? `/wiki/docs?${query}` : '/wiki/docs' });
   }
 
   function handleBack() {
@@ -345,7 +349,7 @@ export default function WikiDocEditPage() {
     return (
       <div className="page-container">
         <Banner type="danger" description="链接参数不合法（文档/空间 ID 必须为正整数），请从文档中心重新进入" />
-        <Button style={{ marginTop: 12 }} onClick={() => navigate('/wiki/docs')}>返回文档中心</Button>
+        <Button style={{ marginTop: 12 }} onClick={() => { void navigate({ href: '/wiki/docs' }); }}>返回文档中心</Button>
       </div>
     );
   }
@@ -364,7 +368,7 @@ export default function WikiDocEditPage() {
         <Banner type="danger" description="文档加载失败或没有访问权限，无法进入编辑">
           <Space spacing={8} style={{ marginTop: 8 }}>
             <Button size="small" onClick={() => void detailQuery.refetch()}>重试</Button>
-            <Button size="small" onClick={() => navigate('/wiki/docs')}>返回文档中心</Button>
+            <Button size="small" onClick={() => { void navigate({ href: '/wiki/docs' }); }}>返回文档中心</Button>
           </Space>
         </Banner>
       </div>

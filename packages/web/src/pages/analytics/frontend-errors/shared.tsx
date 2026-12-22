@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components -- 小组件与纯助手同文件（无缓存副作用），与 table-columns 同例 */
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Empty, Space, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
 import { JsonBlock } from '@/components/JsonBlock';
 import { BarChart, chartOptions, makeBarSpec, useChartPalette } from '@/components/charts';
@@ -65,12 +65,12 @@ export function TraceJumpButton({ event }: Readonly<{ event: Pick<ErrorEvent, 'c
   return (
     <>
       {hasPermission('system:trace:view') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => navigate(`/system/trace?correlationId=${encodeURIComponent(correlationId)}`)}>
+        <Button size="small" theme="borderless" type="primary" onClick={() => void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(correlationId)}` })}>
           查看服务端链路
         </Button>
       )}
       {hasPermission('system:exception-log:list') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => navigate(`/system/exception-logs?tab=events&correlationId=${encodeURIComponent(correlationId)}`)}>
+        <Button size="small" theme="borderless" type="primary" onClick={() => void navigate({ href: `/system/exception-logs?tab=events&correlationId=${encodeURIComponent(correlationId)}` })}>
           查看服务端异常
         </Button>
       )}
@@ -88,7 +88,7 @@ export function ReplayJumpButton({ replayId }: Readonly<{ replayId: string | nul
       size="small"
       theme="borderless"
       type="primary"
-      onClick={() => navigate(`/analytics/replays?replay=${encodeURIComponent(replayId)}`)}
+      onClick={() => void navigate({ href: `/analytics/replays?replay=${encodeURIComponent(replayId)}` })}
     >
       查看会话回放
     </Button>

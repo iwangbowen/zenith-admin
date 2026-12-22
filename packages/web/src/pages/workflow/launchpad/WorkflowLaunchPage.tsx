@@ -6,7 +6,9 @@
  */
 import PageLoading from '@/components/PageLoading';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { useLocation, useParams, useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState } from '@/lib/router-url-state';
+import { usePageLocation, usePageParams } from '@/lib/page-route-context';
 import { Button, Empty, Toast, Typography } from '@douyinfe/semi-ui';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
 import { launchSnapshotFromState } from '@/components/workflow/launch-snapshot';
@@ -17,11 +19,11 @@ import { useLaunchWorkflowInstance } from '@/hooks/queries/workflow-launch';
 import { ApiError } from '@/lib/query';
 
 export default function WorkflowLaunchPage() {
-  const { definitionId } = useParams<{ definitionId: string }>();
+  const { definitionId } = usePageParams<{ definitionId: string }>();
   const navigate = useNavigate();
   const tabsCtx = useContext(TabsMetaContext);
   const defId = Number(definitionId);
-  const location = useLocation();
+  const location = usePageLocation();
   const [snapshot, setSnapshot] = useState(() => launchSnapshotFromState(location.state, defId));
   const transferredDefinition = useRef(defId);
 
@@ -35,7 +37,7 @@ export default function WorkflowLaunchPage() {
     if (!next) return;
     const { launchSnapshot: _consumed, ...remainingState } = location.state as Record<string, unknown>;
     void _consumed;
-    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: remainingState });
+    void navigate({ href: `${location.pathname}${location.search}${location.hash}`, replace: true, state: toHistoryState(remainingState) });
   }, [defId, location.hash, location.pathname, location.search, location.state, navigate]);
   const submitNonceRef = useRef<string>('');
   // 深链发起页从「已发布定义」取数：与发起工作台同源，仅需发起权限
@@ -84,9 +86,9 @@ export default function WorkflowLaunchPage() {
     setSnapshot(undefined);
     leaveGuard.allowNavigation(() => {
       if (!asDraft && newId) {
-        navigate(`/workflow/instance/${newId}`, { state: { tabTitle: String(values.title ?? '流程详情') } });
+        void navigate({ href: `/workflow/instance/${newId}`, state: toHistoryState({ tabTitle: String(values.title ?? '流程详情') }) });
       } else {
-        navigate('/workflow/instances');
+        void navigate({ href: '/workflow/instances' });
       }
     });
     // 关闭当前发起整页标签，避免遗留已消费的“发起：X”标签
@@ -121,7 +123,7 @@ export default function WorkflowLaunchPage() {
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button onClick={() => navigate('/workflow/launchpad')}>取消</Button>
+        <Button onClick={() => void navigate({ href: '/workflow/launchpad' })}>取消</Button>
         <Button loading={savingDraft} disabled={submitting || isExternal} onClick={() => void handleSubmit(true)}>保存草稿</Button>
         <Button type="primary" loading={submitting} disabled={savingDraft || isExternal} onClick={() => void handleSubmit(false)}>提交</Button>
       </div>

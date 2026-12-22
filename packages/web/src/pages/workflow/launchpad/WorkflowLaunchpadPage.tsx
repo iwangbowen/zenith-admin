@@ -1,7 +1,8 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, List, Space, Toast, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState } from '@/lib/router-url-state';
 import { ExternalLink, Send } from 'lucide-react';
 import type { WorkflowDefinition } from '@zenith/shared/workflow';
 import { ListSearchToolbar } from '@/components/list-page';
@@ -105,9 +106,7 @@ export default function WorkflowLaunchpadPage() {
     const launchSnapshot = launchFormRef.current?.getSnapshot();
     if (!launchSnapshot) return;
     const icon = selectedDef.customForm?.icon ?? selectedDef.categoryIcon ?? 'Send';
-    leaveGuard.allowNavigation(() => navigate(`/workflow/launch/${selectedDef.id}`, {
-      state: { tabTitle: `发起：${selectedDef.name}`, tabIcon: icon, launchSnapshot },
-    }));
+    leaveGuard.allowNavigation(() => void navigate({ href: `/workflow/launch/${selectedDef.id}`, state: toHistoryState({ tabTitle: `发起：${selectedDef.name}`, tabIcon: icon, launchSnapshot }) }));
     closeApply();
   };
 
@@ -197,7 +196,7 @@ export default function WorkflowLaunchpadPage() {
         >
           {canManage && (
             <div style={{ textAlign: 'center' }}>
-              <Button theme="solid" type="primary" onClick={() => navigate('/workflow/definitions')}>
+              <Button theme="solid" type="primary" onClick={() => void navigate({ href: '/workflow/definitions' })}>
                 去流程定义
               </Button>
             </div>

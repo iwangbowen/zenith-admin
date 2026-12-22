@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Descriptions, Empty, InputNumber, Modal, Select, SideSheet, Spin, Switch, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -103,7 +104,7 @@ export default function TaskCenterPage() {
   const { user } = useAuth();
   const isPlatformAdmin = useIsPlatformAdmin();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const canManage = hasPermission('system:async-task:manage');
   const platformGlobal = !appConfig.multiTenantMode || (isPlatformAdmin && user?.viewingTenantId == null);
   const canCleanup = platformGlobal && hasPermission('system:async-task:cleanup');
@@ -673,7 +674,7 @@ export default function TaskCenterPage() {
                           {hasPermission('system:trace:view') && (
                             <Button
                               size="small" theme="borderless" type="primary"
-                              onClick={() => navigate(`/system/trace?correlationId=${encodeURIComponent(detailTask.correlationId!)}`)}
+                              onClick={() => void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(detailTask.correlationId!)}` })}
                             >
                               查看链路
                             </Button>

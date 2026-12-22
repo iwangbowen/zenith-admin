@@ -5,14 +5,15 @@
  * 作为系统多页签打开时，标题取实例标题、图标取自定义表单图标 → 分类图标 → 默认。
  */
 import PageLoading from '@/components/PageLoading';
-import { useParams, useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { usePageParams } from '@/lib/page-route-context';
 import { Empty } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import { useTabMeta } from '@/hooks/useTabMeta';
 import { useWorkflowInstanceWithDefinition } from '@/hooks/queries/workflow-shared';
 
 export default function WorkflowInstancePage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = usePageParams<{ id: string }>();
   const navigate = useNavigate();
   const instanceId = Number(id);
   const detailQuery = useWorkflowInstanceWithDefinition(Number.isFinite(instanceId) ? instanceId : null);
@@ -39,7 +40,7 @@ export default function WorkflowInstancePage() {
           instance={data}
           definition={definition}
           loading={loading}
-          onOpenInstance={(nextId) => navigate(`/workflow/instance/${nextId}`)}
+          onOpenInstance={(nextId) => void navigate({ href: `/workflow/instance/${nextId}` })}
         />
       </div>
     </div>

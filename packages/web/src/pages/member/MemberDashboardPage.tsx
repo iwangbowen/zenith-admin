@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Card, Space, Typography, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import {
   AreaChart,
@@ -208,15 +208,15 @@ export default function MemberDashboardPage() {
     <div className="page-container zx-flat-panels">
       <Space wrap>
         {hasPermission('analytics:data:view') && (
-          <Button theme="light" onClick={() => navigate('/analytics/data?tab=segments')}>会员分群与触达</Button>
+          <Button theme="light" onClick={() => void navigate({ href: '/analytics/data?tab=segments' })}>会员分群与触达</Button>
         )}
         {hasPermission('system:notify-policy:list') && (
           <Tooltip content="在投递日志中筛选「积分及卡券到期提醒」，按收件会员查询送达结果">
-            <Button theme="light" onClick={() => navigate('/system/notify-policies?tab=dispatches')}>查看到期提醒投递</Button>
+            <Button theme="light" onClick={() => void navigate({ href: '/system/notify-policies?tab=dispatches' })}>查看到期提醒投递</Button>
           </Tooltip>
         )}
         {hasPermission('member:coupon:list') && (
-          <Button theme="light" onClick={() => navigate('/member/coupon-records')}>查看优惠券核销记录</Button>
+          <Button theme="light" onClick={() => void navigate({ href: '/member/coupon-records' })}>查看优惠券核销记录</Button>
         )}
       </Space>
       {/* 概览卡片：点击下钻到对应管理页 */}
@@ -225,7 +225,7 @@ export default function MemberDashboardPage() {
           const raw = overview[item.key];
           const value = item.format ? item.format(raw) : raw;
           const sub = item.key === 'todayCheckins' ? `签到率 ${overview.todayCheckinRate}%` : undefined;
-          return <StatCard key={item.key} title={item.label} value={value} icon={item.icon} accent={item.color} sub={sub} onClick={item.to ? () => navigate(item.to!) : undefined} />;
+          return <StatCard key={item.key} title={item.label} value={value} icon={item.icon} accent={item.color} sub={sub} onClick={item.to ? () => void navigate({ href: item.to! }) : undefined} />;
         })}
         {activation && (
           <StatCard title="注册后 7 天激活率" value={activationRate === null ? '—' : `${activationRate}%`}

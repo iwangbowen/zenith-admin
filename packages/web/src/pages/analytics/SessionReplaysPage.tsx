@@ -3,7 +3,8 @@
  * 与页面点击热力两个 Tab。支持 ?replay={id} 深链直达。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Banner, Button, Checkbox, Descriptions, SideSheet, Space, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Download } from 'lucide-react';
@@ -66,7 +67,7 @@ const sourceOptions = [
 export default function SessionReplaysPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const {
     page, pageSize, buildPagination,
     draftParams, setField, bind, bindKeyword, submittedParams,
@@ -360,7 +361,7 @@ export default function SessionReplaysPage() {
                       size="small"
                       ellipsis={{ showTooltip: true }}
                       style={{ maxWidth: '100%', cursor: 'pointer' }}
-                      onClick={() => navigate(`/analytics/errors?issue=${e.groupId}`)}
+                      onClick={() => void navigate({ href: `/analytics/errors?issue=${e.groupId}` })}
                     >
                       [{e.createdAt.slice(11, 19)}] {e.errorType}: {e.message}
                     </Text>

@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { useParams, useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState, useRawSearchParams } from '@/lib/router-url-state';
+import { usePageParams } from '@/lib/page-route-context';
 import { Avatar, Banner, Button, Empty, Pagination, SideSheet, Space, Spin, TextArea, Toast, Typography, Tag } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, RotateCcw, PencilRuler, Maximize, Image, MessageSquare, Send, Trash2, CheckCircle2, CornerDownRight } from 'lucide-react';
@@ -42,10 +44,10 @@ function defaultFilterValues(filters: readonly ReportFilter[]): Record<string, u
 }
 
 export default function DashboardViewPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = usePageParams<{ id: string }>();
   const dashboardId = Number(id);
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const { hasPermission } = usePermission();
   const isMobile = useIsMobile();
 
@@ -163,7 +165,7 @@ export default function DashboardViewPage() {
       if (dd.type === 'url' && dd.url) { openExternalUrl(dd.url.replace('{value}', encodeURIComponent(value))); }
       else if (dd.targetDashboardId) {
         const q = dd.paramName ? `?${encodeURIComponent(dd.paramName)}=${encodeURIComponent(value)}` : '';
-        navigate(`/report/dashboards/${dd.targetDashboardId}/view${q}`);
+        void navigate({ href: `/report/dashboards/${dd.targetDashboardId}/view${q}` });
       }
     }
   }
@@ -265,7 +267,7 @@ export default function DashboardViewPage() {
       key: 'edit',
       label: '编辑',
       icon: <PencilRuler size={15} />,
-      onClick: () => navigate(`/report/dashboards/${dashboardId}/design`, { state: { tabTitle: `设计·${dashboard?.name ?? dashboardId}` } }),
+      onClick: () => void navigate({ href: `/report/dashboards/${dashboardId}/design`, state: toHistoryState({ tabTitle: `设计·${dashboard?.name ?? dashboardId}` }) }),
     }] : []),
   ];
 
@@ -279,13 +281,13 @@ export default function DashboardViewPage() {
         <MobileDashboardHeader
           title={dashboard?.name ?? '仪表盘'}
           dark={isDark}
-          onBack={() => navigate('/report/dashboards')}
+          onBack={() => void navigate({ href: '/report/dashboards' })}
           filter={mobileFilter}
           actions={mobileActions}
         />
       ) : (
         <div className={`report-screen-header${isDark ? ' report-screen-header--dark' : ''}`} style={isCanvas ? undefined : { padding: 0, marginBottom: 12 }}>
-          <Button icon={<ArrowLeft size={16} />} theme="borderless" onClick={() => navigate('/report/dashboards')}>返回</Button>
+          <Button icon={<ArrowLeft size={16} />} theme="borderless" onClick={() => void navigate({ href: '/report/dashboards' })}>返回</Button>
           <span className="report-screen-header__title" style={{ margin: 0, color: isDark ? '#eaf4ff' : 'var(--semi-color-text-0)', fontSize: isCanvas ? 20 : 18 }}>{dashboard?.name ?? '仪表盘'}</span>
           <div style={{ flex: 1 }} />
           <Button icon={<RotateCcw size={16} />} loading={isFetching} onClick={() => refresh()}>刷新</Button>
@@ -295,7 +297,7 @@ export default function DashboardViewPage() {
             <Button icon={<MessageSquare size={16} />} onClick={openComments}>评论</Button>
           )}
           {hasPermission('report:dashboard:update') && (
-            <Button icon={<PencilRuler size={16} />} onClick={() => navigate(`/report/dashboards/${dashboardId}/design`, { state: { tabTitle: `设计·${dashboard?.name ?? dashboardId}` } })}>编辑</Button>
+            <Button icon={<PencilRuler size={16} />} onClick={() => void navigate({ href: `/report/dashboards/${dashboardId}/design`, state: toHistoryState({ tabTitle: `设计·${dashboard?.name ?? dashboardId}` }) })}>编辑</Button>
           )}
         </div>
       )}

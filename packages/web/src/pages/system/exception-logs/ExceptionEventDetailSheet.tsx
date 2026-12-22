@@ -2,7 +2,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { Button, Descriptions, Empty, SideSheet, Space, Typography } from '@douyinfe/semi-ui';
 import type { ErrorEvent } from '@zenith/shared/analytics';
 import { ANALYTICS_ENVIRONMENT_LABELS } from '@zenith/shared/analytics';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { CodeBlock, ErrorLevelTag, ErrorTypeIcon, ErrorTypeTag } from '@/components/error-tracking';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateTime } from '@/utils/date';
@@ -29,12 +29,12 @@ export function TraceActions({ correlationId }: Readonly<{ correlationId: string
   return (
     <Space spacing={4} wrap>
       {hasPermission('system:trace:view') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => navigate(`/system/trace?correlationId=${encodeURIComponent(correlationId)}`)}>
+        <Button size="small" theme="borderless" type="primary" onClick={() => void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(correlationId)}` })}>
           查看链路
         </Button>
       )}
       {hasPermission('monitor:error:list') && (
-        <Button size="small" theme="borderless" type="primary" onClick={() => navigate(`/analytics/errors?tab=events&correlationId=${encodeURIComponent(correlationId)}`)}>
+        <Button size="small" theme="borderless" type="primary" onClick={() => void navigate({ href: `/analytics/errors?tab=events&correlationId=${encodeURIComponent(correlationId)}` })}>
           查看前端现场
         </Button>
       )}

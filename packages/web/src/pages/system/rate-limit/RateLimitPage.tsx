@@ -65,7 +65,7 @@ import { Toast } from '@douyinfe/semi-ui';
 import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTime } from '@/utils/date';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 const { Text, Title } = Typography;
 type RuleValues = Omit<CreateRateLimitRuleInput, 'windowMs'> & {
   windowSeconds: number;
@@ -441,7 +441,7 @@ export default function RateLimitPage() {
                     label: '链路',
                     hidden: !r.correlationId,
                     onClick: () =>
-                      navigate('/system/api-access-logs?correlationId=' + encodeURIComponent(r.correlationId ?? '')),
+                      void navigate({ href: '/system/api-access-logs?correlationId=' + encodeURIComponent(r.correlationId ?? '') }),
                   },
                 ],
               }),

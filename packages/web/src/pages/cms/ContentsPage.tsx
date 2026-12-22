@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Toast, Tooltip, Modal, Tabs, TabPane, Tree, TreeSelect, Typography, Dropdown, Form, SplitButtonGroup, Space, Select } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -50,7 +51,7 @@ const CmsContentWorkflowSheet = lazy(() => import('./CmsContentWorkflowSheet'));
 export default function ContentsPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const [urlParams] = useSearchParams();
+  const [urlParams] = useRawSearchParams();
   const { user } = useAuth();
   const { data: users } = useAllUsers();
   const queryClient = useQueryClient();
@@ -501,7 +502,7 @@ export default function ContentsPage() {
             ...(hasPermission('cms:content:update') ? [{
               key: 'edit',
               label: '编辑',
-              onClick: () => navigate(`/cms/contents/edit?id=${record.id}&siteId=${record.siteId}`),
+              onClick: () => void navigate({ href: `/cms/contents/edit?id=${record.id}&siteId=${record.siteId}` }),
             }] : []),
             ...(hasPermission('cms:widget:list') ? [{
               key: 'widget-refs',
@@ -594,9 +595,7 @@ export default function ContentsPage() {
     }),
   ];
 
-  const gotoCreate = (type: CmsContentType) => navigate(
-    `/cms/contents/edit?siteId=${siteId}${channelId ? `&channelId=${channelId}` : ''}&contentType=${type}`,
-  );
+  const gotoCreate = (type: CmsContentType) => void navigate({ href: `/cms/contents/edit?siteId=${siteId}${channelId ? `&channelId=${channelId}` : ''}&contentType=${type}` });
 
   /** 窄屏单栏模式下的「按栏目」入口（宽屏侧栏常驻时隐藏，与用户管理「按部门」一致） */
   const renderChannelTreeButton = (forceVisible = false) => (
@@ -931,7 +930,7 @@ export default function ContentsPage() {
               <TabPane tab="已发布" itemKey="published">{tableContent}</TabPane>
               <TabPane tab="归档" itemKey="archived">{tableContent}</TabPane>
               <TabPane tab="回收站" itemKey="recycle">{tableContent}</TabPane>
-              <TabPane tab="内容日历" itemKey="calendar"><CmsContentCalendar siteId={siteId} onOpen={(id) => navigate(`/cms/contents/edit?id=${id}&siteId=${siteId}`)} /></TabPane>
+              <TabPane tab="内容日历" itemKey="calendar"><CmsContentCalendar siteId={siteId} onOpen={(id) => void navigate({ href: `/cms/contents/edit?id=${id}&siteId=${siteId}` })} /></TabPane>
             </Tabs>
           </div>
         )}

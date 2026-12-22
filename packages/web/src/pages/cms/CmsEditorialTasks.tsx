@@ -1,7 +1,7 @@
 /* oxlint-disable react/only-export-components -- 私有事项编辑 hook 与其业务面板共用侧栏实现。 */
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { BodyOf } from '@zenith/shared/core';
 import { cmsOperationsContract, CMS_EDITORIAL_TASK_SOURCE_LABELS, CMS_EDITORIAL_TASK_STATUS_LABELS, CMS_EDITORIAL_TASK_STATUS_OPTIONS, type CmsEditorialTask } from '@zenith/shared/cms';
 import { useCmsContentList } from '@/hooks/queries/cms';
@@ -40,7 +40,7 @@ export function useCmsTaskEditor(siteId?: number) {
   if (modal.editing?.contentId && !options.some((option) => option.value === modal.editing?.contentId)) options.push({ value: modal.editing.contentId, label: modal.editing.contentTitle ?? `稿件 #${modal.editing.contentId}` });
   return { ...modal, editor: <EditFormSheet modal={modal} width={760}>
     {modal.editing ? <Typography.Paragraph type="secondary">来源：{CMS_EDITORIAL_TASK_SOURCE_LABELS[modal.editing.source]}{modal.editing.sourceKeyword ? ` · ${modal.editing.sourceKeyword}` : ''}{modal.editing.feedbackId ? ` · 来信 #${modal.editing.feedbackId}` : ''}</Typography.Paragraph> : null}
-    {modal.editing ? <Space><Tag>{CMS_EDITORIAL_TASK_STATUS_LABELS[modal.editing.status]}</Tag><Button theme="borderless" onClick={() => { modal.modalProps.onCancel(); navigate(`/cms/workspace?siteId=${modal.editing!.siteId}&task=${modal.editing!.id}`); }}>前往事项复盘</Button></Space> : null}
+    {modal.editing ? <Space><Tag>{CMS_EDITORIAL_TASK_STATUS_LABELS[modal.editing.status]}</Tag><Button theme="borderless" onClick={() => { modal.modalProps.onCancel(); void navigate({ href: `/cms/workspace?siteId=${modal.editing!.siteId}&task=${modal.editing!.id}` }); }}>前往事项复盘</Button></Space> : null}
     <Form.Input field="title" label="事项标题" maxLength={255} rules={[{ required: true, message: '请输入事项标题' }]} />
     <Form.TextArea field="description" label="选题与处理说明" maxCount={5000} rows={4} />
     <Form.Select field="ownerId" label="负责人" showClear filter optionList={(assignees.data ?? []).map((user) => ({ value: user.id, label: user.name }))} loading={assignees.isFetching} style={{ width: '100%' }} />
@@ -72,7 +72,7 @@ export default function CmsEditorialTasks({ siteId, initialTaskId, onTaskOpened 
       { title: '状态', width: 100, render: (_, row) => <Tag>{CMS_EDITORIAL_TASK_STATUS_LABELS[row.status]}</Tag> },
       { title: '负责人', dataIndex: 'ownerName', width: 100, render: (value) => value ?? '未分派' },
       dateTimeColumn('截止时间', 'dueAt'),
-      { title: '关联稿件', width: 240, render: (_, row) => row.contentId ? <Space vertical align="start" spacing={4}><Button theme="borderless" onClick={() => navigate(`/cms/contents/edit?id=${row.contentId}&site=${siteId}`)}>{row.contentTitle ?? `稿件 #${row.contentId}`}</Button><Typography.Text type="tertiary">{row.contentStatus === 'published' ? '已上线' : '尚未上线'}{row.hasUnpublishedChanges ? ' · 有未发布修改' : ''}</Typography.Text></Space> : '未关联' },
+      { title: '关联稿件', width: 240, render: (_, row) => row.contentId ? <Space vertical align="start" spacing={4}><Button theme="borderless" onClick={() => void navigate({ href: `/cms/contents/edit?id=${row.contentId}&site=${siteId}` })}>{row.contentTitle ?? `稿件 #${row.contentId}`}</Button><Typography.Text type="tertiary">{row.contentStatus === 'published' ? '已上线' : '尚未上线'}{row.hasUnpublishedChanges ? ' · 有未发布修改' : ''}</Typography.Text></Space> : '未关联' },
       createOperationColumn<CmsEditorialTask>({ width: 145, desktopInlineKeys: ['review', 'edit'], actions: (row) => hasPermission('cms:editorial-task:manage') ? [{ key: 'review', label: '查看复盘', onClick: () => setTaskId(row.id) }, { key: 'edit', label: '编辑', onClick: () => editor.openEdit(row) }] : [] }),
     ]} {...page.tableProps} />
     {editor.editor}

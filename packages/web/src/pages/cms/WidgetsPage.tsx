@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Modal, SideSheet, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -139,7 +139,7 @@ export default function WidgetsPage() {
 
   const operationColumn = useCrudOperationColumn<CmsWidget>({
     permission: 'cms:widget',
-    edit: (record) => navigate(`/cms/widgets/edit?id=${record.id}&siteId=${record.siteId}`),
+    edit: (record) => void navigate({ href: `/cms/widgets/edit?id=${record.id}&siteId=${record.siteId}` }),
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: (record) => `删除页面部件「${record.name}」？`,
     content: (record) => record.referenceCount > 0
@@ -249,7 +249,7 @@ export default function WidgetsPage() {
         )}
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="cms:widget:create" onClick={() => navigate(`/cms/widgets/edit?siteId=${siteId}`)} disabled={!siteId} />}
+        create={<CreateButton permission="cms:widget:create" onClick={() => void navigate({ href: `/cms/widgets/edit?siteId=${siteId}` })} disabled={!siteId} />}
         actions={batchActions}
         filterTitle="页面部件筛选"
       />

@@ -1,7 +1,7 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import {
   Banner,
   Button,
@@ -38,7 +38,7 @@ function prettyJson(value: string): string {
 }
 
 export default function ApiDebugConsolePage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useRawSearchParams();
   // 注意 Number(null) === 0：无 appId 参数时必须落到 undefined，否则选择器显示「0」且自动选中首个应用的逻辑失效
   const initialAppIdRaw = searchParams.get('appId');
   const initialAppId = initialAppIdRaw === null ? Number.NaN : Number(initialAppIdRaw);

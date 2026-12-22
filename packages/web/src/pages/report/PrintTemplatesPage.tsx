@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState } from '@/lib/router-url-state';
 import { Form, Radio, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -101,7 +102,7 @@ export default function PrintTemplatesPage() {
       };
     },
     onSaved: (saved, { isEdit }) => {
-      if (!isEdit) navigate(`/report/print/${saved.id}/design`, { state: { tabTitle: `设计·${saved.name}` } });
+      if (!isEdit) void navigate({ href: `/report/print/${saved.id}/design`, state: toHistoryState({ tabTitle: `设计·${saved.name}` }) });
     },
   });
 
@@ -205,11 +206,11 @@ export default function PrintTemplatesPage() {
       width: 240,
       desktopInlineKeys: ['design', 'preview', 'edit'],
       actions: (record) => [
-        ...(hasPermission('report:print:update') ? [{ key: 'design', label: '设计', onClick: () => navigate(`/report/print/${record.id}/design`, { state: { tabTitle: `设计·${record.name}` } }) }] : []),
+        ...(hasPermission('report:print:update') ? [{ key: 'design', label: '设计', onClick: () => void navigate({ href: `/report/print/${record.id}/design`, state: toHistoryState({ tabTitle: `设计·${record.name}` }) }) }] : []),
         // 实体模板没有数据集可取数：预览 / 导出在审批实例详情或设计器的样例预览中进行
         ...(hasPermission('report:print:list') && record.sourceType !== 'entity' ? [{ key: 'preview', label: '预览', onClick: () => void openPreview(record) }] : []),
         ...(hasPermission('report:print:update') ? [{ key: 'edit', label: '编辑', onClick: () => { setDialogSourceType(record.sourceType); printModal.openEdit(record); } }] : []),
-        { key: 'governance', label: '权限与转移', onClick: () => navigate(`/report/governance?resourceType=print_template&resourceId=${record.id}`) },
+        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=print_template&resourceId=${record.id}` }) },
         ...(hasPermission('report:print:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
         ...(hasPermission('report:print:list') && record.sourceType !== 'entity' ? [
           { key: 'exportXlsx', label: '导出 XLSX', dividerBefore: true, loading: exportRunner.isPending, onClick: () => handleExport(record, 'xlsx') },

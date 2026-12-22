@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import { AlertTriangle, BellRing, Clock, MailWarning, ShieldCheck, Timer } from 'lucide-react';
 import {
@@ -53,7 +53,7 @@ export default function AlertOverviewPage() {
   /** 统计卡跳转到告警事件页并带上对应筛选，让「看到数字」与「查明细」之间没有断层 */
   function gotoEvents(params: Record<string, string>, inRange = false) {
     if (!canViewEvents) return;
-    navigate(alertEventsDrillUrl(params, inRange ? range : undefined));
+    void navigate({ href: alertEventsDrillUrl(params, inRange ? range : undefined) });
   }
 
   const trendSpec = useMemo(() => makeLineSpec({

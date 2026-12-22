@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { ListSearchToolbar } from '@/components/list-page';
 import { ArrayField, Banner, Button, Descriptions, Form, Modal, SideSheet, Spin, TabPane, Tabs, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -209,7 +209,7 @@ function JournalLinesField({ accountOptions }: Readonly<{ accountOptions: Array<
 }
 
 export default function PaymentLedgerPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const { hasPermission } = usePermission();
   const canView = hasPermission('payment:ledger:list');
   const canCreateAccount = hasPermission('payment:ledger:account:create');

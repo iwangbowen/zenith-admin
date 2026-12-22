@@ -36,7 +36,7 @@ import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import CmsPageBlockFields from './CmsPageBlockFields';
 import CmsPagePresetLibrary from './CmsPagePresetLibrary';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { useCmsPageQuality } from '@/hooks/queries/cms-pages';
 import { inspectCmsPageBlocks, cmsPageImageDefaults } from '@zenith/shared/cms';
 
@@ -625,7 +625,7 @@ export default function PagesPage() {
         initialPath={previewPage?.isHome ? '/' : previewPage ? `/${cmsCustomPagePath(previewPage)}` : '/'} selection={{ pageIds: previewPage ? [previewPage.id] : [] }} onLocate={target => {
           const page = previewPage; setPreviewPage(undefined);
           if (target.kind === 'page' && page?.id === target.id) { if (!builderVisible || editingPage?.id !== page.id) openBuilder(page); setLocateBlockId(target.blockId ?? undefined); }
-          else navigate(target.href);
+          else void navigate({ href: target.href });
         }} />
       {/* 区块属性编辑：容器按类型分档（见 useBlockSheet / blockModalWidth），表单共用 blockForm */}
       {blockModal ? (

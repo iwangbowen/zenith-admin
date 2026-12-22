@@ -1,6 +1,7 @@
 import { SideSheet, Tag, Descriptions, Divider, Table, Spin, Avatar, Typography, Button, Empty, Space } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { Link, useHref, useNavigate } from '@/lib/router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { AdminNavLink } from '@/layouts/admin/navigation';
 import type { MemberPointTransaction, MemberWalletTransaction, MemberLoginLog } from '@zenith/shared/member';
 import { MEMBER_STATUS_LABELS, POINT_TX_TYPE_LABELS, WALLET_TX_TYPE_LABELS } from '@zenith/shared/member';
 import { useMemberOverview } from '@/hooks/queries/member-admin';
@@ -52,8 +53,10 @@ const loginLogCols: ColumnProps<MemberLoginLog>[] = [
 
 export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
   const navigate = useNavigate();
+  const router = useRouter();
   const { hasPermission } = usePermission();
-  const detailHref = useHref(memberId ? entityDetailRoute({ type: 'member.member', key: String(memberId) }) ?? '.' : '.');
+  const detailPath = memberId ? entityDetailRoute({ type: 'member.member', key: String(memberId) }) ?? '.' : '.';
+  const detailHref = router.buildLocation({ href: detailPath } as never).publicHref;
   const overviewQuery = useMemberOverview(memberId, !!memberId);
   const overview = overviewQuery.data ?? null;
   const m = overview?.member;
@@ -62,7 +65,7 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
   const goTo = (path: string) => {
     if (!memberId) return;
     onClose();
-    navigate(`${path}?memberKeyword=${memberId}`);
+    void navigate({ href: `${path}?memberKeyword=${memberId}` });
   };
 
   const sectionTitle = (label: string, path: string) => (
@@ -123,7 +126,7 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
                   { key: '最后登录', value: m?.lastLoginAt ?? '—' },
                   { key: '成长值', value: `${m?.growthValue ?? 0}（经验 ${m?.experience ?? 0}）` },
                   { key: '邀请人', value: overview.inviter
-                    ? <Link to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}>{overview.inviter.nickname} #{overview.inviter.id}</Link>
+                    ? <AdminNavLink to={entityDetailRoute({ type: 'member.member', key: String(overview.inviter.id) }) ?? '.'}>{overview.inviter.nickname} #{overview.inviter.id}</AdminNavLink>
                     : '—' },
                   { key: '邀请码', value: overview.inviteCode ?? '—' },
                   { key: '已邀请', value: `${overview.invitedCount} 人` },
@@ -139,9 +142,9 @@ export function MemberDetailDrawer({ memberId, onClose }: Readonly<Props>) {
               <StatCard title="累计签到" value={overview.checkinTotal} sub={`登录 ${overview.loginLogCount} 次`} onClick={() => goTo('/member/checkin-logs')} />
             </StatGrid>
             <Space wrap style={{ marginBottom: 20 }}>
-              {hasPermission('member:level:list') && <Link to="/member/levels">等级规则</Link>}
-              {hasPermission('analytics:data:view') && <Link to="/analytics/data?tab=segments">分群与触达</Link>}
-              {hasPermission('marketing:campaign:list') && <Link to="/growth/marketing-campaigns">营销活动</Link>}
+              {hasPermission('member:level:list') && <AdminNavLink to="/member/levels">等级规则</AdminNavLink>}
+              {hasPermission('analytics:data:view') && <AdminNavLink to="/analytics/data?tab=segments">分群与触达</AdminNavLink>}
+              {hasPermission('marketing:campaign:list') && <AdminNavLink to="/growth/marketing-campaigns">营销活动</AdminNavLink>}
             </Space>
 
             {/* 最近积分流水 */}

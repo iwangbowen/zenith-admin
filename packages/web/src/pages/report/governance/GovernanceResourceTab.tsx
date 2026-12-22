@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Banner, Button, Col, Empty, Form, Row, Select, SideSheet, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { REPORT_RESOURCE_TYPES } from '@zenith/shared/report';
@@ -35,7 +35,7 @@ import { EditFormModal } from '@/components/EditFormModal';
 
 export default function GovernanceResourceTab() {
   const { hasPermission } = usePermission();
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useRawSearchParams();
   const initialType = searchParams.get('resourceType');
   const initialResourceId = Number(searchParams.get('resourceId'));
   const [resourceType, setResourceType] = useState<ReportResourceType>(

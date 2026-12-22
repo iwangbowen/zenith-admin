@@ -8,7 +8,7 @@ import { entityRelationColumn } from '@/components/entity-relations/entity-relat
  * Tab 2 投递日志：每次派发的「收件人 × 渠道」决策与归因，回答「为什么他没收到」。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Button, Descriptions, Modal, SideSheet, Spin, Switch, Tabs, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Lock, RotateCcw, Unlock } from 'lucide-react';
@@ -365,7 +365,7 @@ function DispatchContent({ dispatch }: { dispatch: NotificationDispatch }) {
 
 export default function NotifyPoliciesPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['events', 'dispatches'] as const, 'events');
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const [detailId, setDetailId] = useState<number>();
   const detailQuery = useNotificationOutboxDetail(detailId, detailId !== undefined);
   useListDeepLink(['outboxId'], (params) => {

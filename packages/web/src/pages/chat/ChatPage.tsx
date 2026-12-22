@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { useSearchParams, useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Empty, Toast, ImagePreview } from '@douyinfe/semi-ui';
 import type { VirtuosoHandle } from 'react-virtuoso';
 
@@ -85,7 +86,7 @@ export default function ChatPage({
   onConvChange,
 }: Readonly<ChatPageProps> = {}) {
   const isQuick = variant === 'quick';
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const navigate = useNavigate();
   const [cardSheet, setCardSheet] = useState<{ instanceId: number; taskId: number | null; action: 'approve' | 'reject' | null; messageId?: number } | null>(null);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -319,7 +320,9 @@ export default function ChatPage({
   });
 
   const { handleOpenWorkflowFromCard, handleCardAction, handleStartCall } = useCardAndCall({
-    activeConv, navigate, setCardSheet,
+    activeConv,
+    navigate: (to) => { void navigate({ href: to }).catch(() => {}); },
+    setCardSheet,
   });
 
   const { fetchMessages } = useMessagesLoader({

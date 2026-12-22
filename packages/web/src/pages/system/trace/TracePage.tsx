@@ -1,7 +1,8 @@
 import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import {
   Banner, Button, Card, Collapse, Empty, Input, Select, SideSheet, Tabs, TabPane, Tag, Timeline, Typography,
 } from '@douyinfe/semi-ui';
@@ -61,7 +62,7 @@ function TraceLogsPanel({ correlationId }: { correlationId: string }) {
   const handleViewInLogFiles = () => {
     if (!selected) return;
     const params = new URLSearchParams({ file: selected.filename, correlationId });
-    navigate(`/system/log-files?${params.toString()}`);
+    void navigate({ href: `/system/log-files?${params.toString()}` });
   };
 
   const status = locatorQuery.data?.status;
@@ -341,7 +342,7 @@ function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => vo
 
 export default function TracePage() {
   const { hasPermission } = usePermission();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const correlationId = searchParams.get('correlationId');
   const [activeTab, setActiveTab] = useUrlTabState(['query', 'failures'] as const, 'query');
   const [draft, setDraft] = useState(correlationId ?? '');

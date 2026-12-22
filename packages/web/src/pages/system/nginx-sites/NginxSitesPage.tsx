@@ -1,6 +1,6 @@
 import { numberSorter, textSorter } from '@/utils/table-sorters';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Col, Form, Radio, Row, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CheckCircle, RefreshCw } from 'lucide-react';
@@ -189,19 +189,19 @@ export default function NginxSitesPage() {
           key: 'accessLog',
           label: '访问日志',
           hidden: !record.accessLog,
-          onClick: () => navigate(`/system/log-viewer?path=${encodeURIComponent(record.accessLog as string)}`),
+          onClick: () => void navigate({ href: `/system/log-viewer?path=${encodeURIComponent(record.accessLog as string)}` }),
         },
         {
           key: 'errorLog',
           label: '错误日志',
           hidden: !record.errorLog,
-          onClick: () => navigate(`/system/log-viewer?path=${encodeURIComponent(record.errorLog as string)}`),
+          onClick: () => void navigate({ href: `/system/log-viewer?path=${encodeURIComponent(record.errorLog as string)}` }),
         },
         {
           key: 'ssl',
           label: 'SSL 证书',
           hidden: !record.sslEnabled,
-          onClick: () => navigate('/system/ssl-certificates'),
+          onClick: () => void navigate({ href: '/system/ssl-certificates' }),
         },
         {
           key: 'toggle',

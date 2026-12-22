@@ -1,6 +1,6 @@
 import { oauth2ClientSortFields } from '@zenith/shared/open-platform';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Tag, Modal, Form, Toast, Typography, Checkbox, Banner, Row, Col, TextArea } from '@douyinfe/semi-ui';
 import { enumValueOf } from '@zenith/shared/core';
 import { OAUTH2_GRANT_TYPE_LABELS, OAUTH2_GRANT_TYPES, OAUTH2_SCOPE_LABELS, OAUTH2_SCOPES, OPEN_APP_ENVIRONMENT_OPTIONS, oauth2ClientContract } from '@zenith/shared/open-platform';
@@ -173,7 +173,7 @@ export default function OAuth2AppsPage() {
       {
         key: 'detail',
         label: '详情',
-        onClick: () => navigate(`/system/oauth2-apps/${record.id}`),
+        onClick: () => void navigate({ href: `/system/oauth2-apps/${record.id}` }),
       },
     ],
     extraBetween: (record) => [

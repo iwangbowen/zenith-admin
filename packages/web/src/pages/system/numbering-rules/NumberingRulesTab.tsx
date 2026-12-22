@@ -1,7 +1,7 @@
 import { numberingRuleSortFields } from '@zenith/shared/platform';
 import { useRef, useState } from 'react';
 import { Banner, Button, Descriptions, Divider, Empty, Modal, SideSheet, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { BodyOf } from '@zenith/shared/core';
 import {
@@ -80,7 +80,7 @@ export function RuleDetails({ rule, onClose }: Readonly<{ rule: NumberingRule | 
         {usages.isError ? <Banner type="danger" description="使用位置加载失败。" closeIcon={null} /> :
           <ConfigurableTable<NumberingRuleUsage> columns={[
             { title: '使用位置', dataIndex: 'name', width: 220, render: (name, row) => row.kind === 'workflow' && row.destination
-              ? <Button theme="borderless" type="tertiary" size="small" onClick={() => navigate(row.destination!)}>{name}</Button>
+              ? <Button theme="borderless" type="tertiary" size="small" onClick={() => void navigate({ href: row.destination! })}>{name}</Button>
               : renderEllipsis(name) },
             { title: '业务类型', dataIndex: 'businessName', width: 150 },
             { title: '使用版本', dataIndex: 'version', width: 100, render: version => `v${version}` },

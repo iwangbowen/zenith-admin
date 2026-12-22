@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Card, Empty, List, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import {
   Activity, Container, Cpu, FileText, Flame, Globe, HardDrive as DiskIcon,
@@ -215,7 +215,7 @@ export default function OpsOverviewPage() {
           sub={host ? `${host.cpuCores} 核 · 负载 ${host.load1.toFixed(2)}` : undefined}
           icon={<Cpu size={19} />}
           accent={usageAccent(host?.cpuUsage)}
-          onClick={() => navigate('/system/monitor')}
+          onClick={() => void navigate({ href: '/system/monitor' })}
         />
         <StatCard
           title="内存使用率"
@@ -223,7 +223,7 @@ export default function OpsOverviewPage() {
           sub={host ? `${formatBytes(host.memUsed)} / ${formatBytes(host.memTotal)}` : undefined}
           icon={<MemoryStick size={19} />}
           accent={usageAccent(host?.memUsagePercent)}
-          onClick={() => navigate('/system/monitor')}
+          onClick={() => void navigate({ href: '/system/monitor' })}
         />
         <StatCard
           title="主磁盘"
@@ -231,14 +231,14 @@ export default function OpsOverviewPage() {
           sub={host?.diskTotal != null ? `${formatBytes(host.diskUsed ?? 0)} / ${formatBytes(host.diskTotal)}` : undefined}
           icon={<DiskIcon size={19} />}
           accent={usageAccent(host?.diskUsagePercent)}
-          onClick={() => navigate('/system/monitor')}
+          onClick={() => void navigate({ href: '/system/monitor' })}
         />
         <StatCard
           title="失败服务"
           value={data.services.available ? failedServices : EMPTY_PLACEHOLDER}
           icon={<Flame size={19} />}
           accent={failedServices > 0 ? DANGER : SUCCESS}
-          onClick={() => navigate('/system/services')}
+          onClick={() => void navigate({ href: '/system/services' })}
         />
         <StatCard
           title="证书风险"
@@ -246,19 +246,19 @@ export default function OpsOverviewPage() {
           sub={data.ssl.data ? `共 ${data.ssl.data.total} 张` : undefined}
           icon={<Lock size={19} />}
           accent={sslRisk > 0 ? WARNING : SUCCESS}
-          onClick={() => navigate('/system/ssl-certificates')}
+          onClick={() => void navigate({ href: '/system/ssl-certificates' })}
         />
         <StatCard
           title="活动终端"
           value={data.terminals.available ? (data.terminals.data?.active ?? 0) : EMPTY_PLACEHOLDER}
           icon={<Monitor size={19} />}
-          onClick={() => navigate('/system/terminal/sessions')}
+          onClick={() => void navigate({ href: '/system/terminal/sessions' })}
         />
         <StatCard
           title="监听端口"
           value={data.ports.available ? (data.ports.data?.listening ?? 0) : EMPTY_PLACEHOLDER}
           icon={<Network size={19} />}
-          onClick={() => navigate('/system/ports')}
+          onClick={() => void navigate({ href: '/system/ports' })}
         />
       </StatGrid>
 
@@ -271,8 +271,8 @@ export default function OpsOverviewPage() {
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(row.path)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') navigate(row.path); }}
+                  onClick={() => void navigate({ href: row.path })}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void navigate({ href: row.path }); }}
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', cursor: 'pointer', gap: 12 }}
                 >
                   <Space>
@@ -293,7 +293,7 @@ export default function OpsOverviewPage() {
         title={(
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>远程主机健康矩阵</span>
-            <Button theme="borderless" onClick={() => navigate('/system/hosts')}>主机管理</Button>
+            <Button theme="borderless" onClick={() => void navigate({ href: '/system/hosts' })}>主机管理</Button>
           </div>
         )}
         bodyStyle={{ padding: '4px 0 12px' }}
@@ -365,7 +365,7 @@ export default function OpsOverviewPage() {
               key={entry.path}
               size="large"
               style={{ cursor: 'pointer' }}
-              onClick={() => navigate(entry.path)}
+              onClick={() => void navigate({ href: entry.path })}
             >
               <Space spacing={4}>{entry.icon}{entry.label}</Space>
             </Tag>

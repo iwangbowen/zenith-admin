@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -135,7 +135,7 @@ export default function DbAdminPage() {
   const monacoTheme = isDark ? 'vs-dark' : 'light';
 
   // Tab 与选中表同步到 URL（?tab=&table=schema.name），刷新恢复、可直接分享
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const [activeTab, setActiveTab] = useState<string>(() => {
     const tab = searchParams.get('tab');
     return tab && VALID_TABS.has(tab) ? tab : 'overview';

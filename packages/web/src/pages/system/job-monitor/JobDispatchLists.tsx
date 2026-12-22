@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Empty, RadioGroup, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { Link } from '@/lib/router';
+import { AdminNavLink } from '@/layouts/admin/navigation';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,
@@ -167,7 +167,7 @@ export function JobDispatchAppointmentList({ appointments, unavailable }: Readon
     <DispatchRow key={item.key} title={item.label}
       fields={[
         ['已到期待派发', item.pending], ['超期', item.stuck],
-        ...(item.drillDown ? [['关联页面', <Link to={item.drillDown.path}>{item.drillDown.label}</Link>] as const] : []),
+        ...(item.drillDown ? [['关联页面', <AdminNavLink to={item.drillDown.path}>{item.drillDown.label}</AdminNavLink>] as const] : []),
       ]} />
   ))} />;
 }

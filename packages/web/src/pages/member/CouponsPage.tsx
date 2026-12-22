@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Form, Toast, Tag, Row, Col, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -165,7 +165,7 @@ export default function CouponsPage() {
     { title: '门槛', dataIndex: 'threshold', ...sortColumn('threshold'), width: 118, align: 'right', render: renderThreshold },
     { title: '已发/总量', dataIndex: 'issuedQuantity', ...sortColumn('issuedQuantity'), width: 132, align: 'right', render: (_: number, r: Coupon) => (
       r.issuedQuantity > 0
-        ? <Typography.Text link onClick={() => navigate(`/member/coupon-records?couponId=${r.id}`)}>{renderQuantity(r)}</Typography.Text>
+        ? <Typography.Text link onClick={() => void navigate({ href: `/member/coupon-records?couponId=${r.id}` })}>{renderQuantity(r)}</Typography.Text>
         : renderQuantity(r)
     ) },
     { title: '每人限领', dataIndex: 'perLimit', width: 90, align: 'right', render: (v: number) => (v > 0 ? v : '不限') },

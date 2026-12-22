@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Button, Checkbox, Form, Input, InputNumber, Select, Space, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Scale } from 'lucide-react';
@@ -83,7 +84,7 @@ function LegalHoldsTab() {
     { title: '对象', dataIndex: 'nodeName', minWidth: 220, ellipsis: { showTitle: false },
       render: (_: unknown, h: DriveLegalHold) => (
         <FileNameCell name={h.nodeName} mimeType={h.nodeType === 'folder' ? 'inode/directory' : null}
-          onClick={() => navigate(h.nodeType === 'folder' ? `/drive?space=${h.spaceId}&folder=${h.nodeId}` : `/drive?space=${h.spaceId}&node=${h.nodeId}`)} />
+          onClick={() => void navigate({ href: h.nodeType === 'folder' ? `/drive?space=${h.spaceId}&folder=${h.nodeId}` : `/drive?space=${h.spaceId}&node=${h.nodeId}` })} />
       ) },
     { title: '类型', dataIndex: 'nodeType', width: 80, render: (v: DriveLegalHold['nodeType']) => DRIVE_NODE_TYPE_LABELS[v] },
     { title: '空间', dataIndex: 'spaceName', width: 150, render: renderEllipsis },
@@ -244,9 +245,9 @@ function ShareAccessLogsTab() {
 
   const columns: ColumnProps<DriveShareAccessLog>[] = [
     dateTimeColumn('时间', 'createdAt'),
-    { title: '外链', dataIndex: 'shareId', width: 90, render: (v: number) => <Typography.Text link onClick={() => navigate(`/drive/admin/share-links?keyword=${v}`)}>#{v}</Typography.Text> },
+    { title: '外链', dataIndex: 'shareId', width: 90, render: (v: number) => <Typography.Text link onClick={() => void navigate({ href: `/drive/admin/share-links?keyword=${v}` })}>#{v}</Typography.Text> },
     { title: '对象', dataIndex: 'nodeName', minWidth: 200, ellipsis: { showTitle: false },
-      render: (v: string | null | undefined, l: DriveShareAccessLog) => (v ? <FileNameCell name={v} mimeType={null} onClick={l.spaceId ? () => navigate(`/drive?space=${l.spaceId}&node=${l.nodeId}`) : undefined} /> : <Typography.Text type="tertiary">已彻底删除 #{l.nodeId}</Typography.Text>) },
+      render: (v: string | null | undefined, l: DriveShareAccessLog) => (v ? <FileNameCell name={v} mimeType={null} onClick={l.spaceId ? () => void navigate({ href: `/drive?space=${l.spaceId}&node=${l.nodeId}` }) : undefined} /> : <Typography.Text type="tertiary">已彻底删除 #{l.nodeId}</Typography.Text>) },
     { title: '空间', dataIndex: 'spaceName', width: 140, render: renderEllipsis },
     { title: '动作', dataIndex: 'action', width: 110, render: (v: string) => <Tag size="small" color="blue">{LOG_ACTION_LABELS[v] ?? v}</Tag> },
     { title: '结果', dataIndex: 'ok', width: 80, render: (v: boolean) => (v ? <Tag size="small" color="green">通过</Tag> : <Tag size="small" color="red">拒绝</Tag>) },
@@ -346,7 +347,7 @@ function OpenGrantsTab() {
 // ─── 页面 ─────────────────────────────────────────────────────────────────────
 
 export default function DriveAdminGovernancePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const initial = searchParams.get('tab');
   const [tab, setTab] = useState<TabKey>(initial && (TABS as readonly string[]).includes(initial) ? initial as TabKey : 'holds');
   const { hasPermission } = usePermission();

@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   Banner,
   Button,
@@ -298,9 +298,9 @@ export default function ChatBiPage() {
 
   function openSaved(message: ReportChatbiMessage) {
     if (message.savedDashboardId) {
-      navigate(`/report/dashboards/${message.savedDashboardId}/view`);
+      void navigate({ href: `/report/dashboards/${message.savedDashboardId}/view` });
     } else if (message.savedDatasetId) {
-      navigate(`/report/datasets?resourceId=${message.savedDatasetId}`);
+      void navigate({ href: `/report/datasets?resourceId=${message.savedDatasetId}` });
     }
   }
 
@@ -487,9 +487,9 @@ export default function ChatBiPage() {
               <div className="chatbi-saved-action">
                 <Button
                   theme="borderless"
-                  onClick={() => navigate(lastSaved.resourceType === 'dashboard'
+                  onClick={() => void navigate({ href: lastSaved.resourceType === 'dashboard'
                     ? `/report/dashboards/${lastSaved.resourceId}/view`
-                    : `/report/datasets?resourceId=${lastSaved.resourceId}`)}
+                    : `/report/datasets?resourceId=${lastSaved.resourceId}` })}
                 >
                   打开资源
                 </Button>

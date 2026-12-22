@@ -1,6 +1,6 @@
 # 前端路由与菜单
 
-本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；移动审批与会员入口分别使用独立路由树 `approval/router.tsx`、`member/router.tsx`，均已移除 `lib/router.tsx` 兼容层依赖，使用原生 Router 导航、参数包装与共享的 `lib/router-url-state.ts`。后台壳层 `AdminLayout` 与通用组件（NProgress、ErrorStatePage、MenuCommandPalette、OperationLogsTable、实体关联导航等）也已切换到原生 Router API。`packages/web/src/lib/router.tsx` 目前仅作为服务端菜单驱动的动态后台业务页面的过渡兼容层；共享扁平查询串解析与 history 工具位于 `lib/router-core.ts`，离开确认基于原生 `useBlocker` 封装于 `lib/router-leave-guard.ts`，保活页面路由快照位于 `lib/page-route-context.tsx`。固定路由、公开/认证页和新增页面使用原生 typed search / `getRouteApi`。
+本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；移动审批与会员入口分别使用独立路由树 `approval/router.tsx`、`member/router.tsx`，使用原生 Router 导航、参数包装与共享的 `lib/router-url-state.ts`。原 `lib/router.tsx` React Router 兼容层已完全移除；共享扁平查询串解析与 history 工具位于 `lib/router-core.ts`，离开确认基于原生 `useBlocker` 封装于 `lib/router-leave-guard.ts`，保活页面路由快照位于 `lib/page-route-context.tsx`。后台壳层、公共组件、实体关联导航与动态业务页面均直接基于原生 Router API；动态页面查询串过渡读写使用 `lib/router-url-state.ts` 的 `useRawSearchParams`，后续可继续逐页升级为 typed search。
 
 ---
 
@@ -126,7 +126,7 @@ glob 命中的每个文件都是独立的动态入口：页面内部的子组件
 不要在 `AdminPageHost` 或静态路由树中为菜单页面另写无守卫的硬编码分支。同一路径的固定分支会遮蔽菜单过滤，造成未授权访问。
 :::
 
-导航离开确认（工作流发起页、CMS 编辑、系统设置、Wiki 编辑）统一通过 `lib/router.tsx` 的 `useRouterLeaveGuard` / TanStack Router 原生 `useBlocker` 实现；保活页签中的隐藏页签只在其路径为当前激活路径时才参与拦截。
+导航离开确认（工作流发起页、CMS 编辑、系统设置、Wiki 编辑）统一通过 `lib/router-leave-guard.ts` 的 `useRouterLeaveGuard` / TanStack Router 原生 `useBlocker` 实现；保活页签中的隐藏页签只在其路径为当前激活路径时才参与拦截。
 
 隐藏详情页通过 Shared 的 `PAGE_ROUTE_RULES` 声明所属页面与所需能力。目录补齐用于展示导航层级。业务深链由 `ADMIN_CONTEXT_ROUTES` 声明并继续接受接口的实体级校验。
 
@@ -192,7 +192,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 页面缓存由偏好 `enablePageCache` 与菜单 `keepAlive` 白名单共同决定，`AdminPageHost` 只缓存菜单声明允许缓存的路径，用 React 19 `<Activity>` 保持页面状态，按页签 `openPaths` 回收、LRU 上限 10 页；缓存页通过 `PageRouteProvider` 保留各自的路径参数与 location 快照，隐藏页不会被其他页签的地址影响；`AdminPageHost` 常驻 `AdminLayout`，切换到固定壳层路由时缓存页只隐藏、不卸载
 - 路由切换动画（偏好 `routeAnimation`：无 / 淡入 / 上滑 / 左滑）基于 React 19.3 `<ViewTransition>`：`layouts/RouteViewTransition.tsx`
   把偏好映射为 enter / exit class（`AdminLayout.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `AdminPageHost` 的缓存/非缓存
-  页面容器；TanStack Router 导航（兼容层内部 `startTransition` 包裹 `<Activity>` 显隐与页签刷新）都会触发，缓存页签切换同样有过渡。
+  页面容器；TanStack Router 导航（`startTransition` 包裹 `<Activity>` 显隐与页签刷新）都会触发，缓存页签切换同样有过渡。
   生效值统一取 `useRouteAnimation()`（减弱动态效果时为 `none`）；浏览器不支持 View Transitions 时自动跳过动画
 - 「左滑」带方向感：页签栏发起的导航（点击页签、关闭页签落到邻位、关闭其他 / 左侧 / 右侧 / 全部）统一经
   `AdminLayout` 的 `navigateToTab` → `layouts/route-transition-types.ts#navigateWithDirection`，目标页签位于当前页签左侧时
@@ -208,7 +208,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭
-- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 已切到原生 Router 适配层；会员、移动审批、后台壳层与公共组件均已移除兼容层依赖，剩余兼容层仅服务于服务端菜单驱动的后台动态业务页面，后续按业务域继续逐页清理
+- 登录/搜索/重置密码/OAuth 与公开分享等固定路由使用 `validateSearch` + route API 的原生 typed search；`useUrlTabState` / `useUrlSelectionState` / `useListDeepLink` / `useListSearch` 等共享 hooks 已切到原生 Router 适配层；全项目已无 `lib/router.tsx` 兼容层依赖，动态菜单页面通过原生适配 hooks 维护保活快照与 URLSearchParams，后续可继续按业务域把查询参数升级为 typed search
 - 开发模式通过 `?tanstack-devtools` 启用 TanStack Router Devtools；`defaultPendingComponent` / `defaultErrorComponent` / `defaultNotFoundComponent` 为所有主路由提供兜底
 - `PageErrorBoundary` / `RouteErrorBoundary` 识别动态模块加载失败，提示页面资源加载失败并通过整页刷新恢复
 - chunk 分层、体积预算与度量脚本见 [打包与首屏性能](./bundle-performance.md)

@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
+import { usePageParams } from '@/lib/page-route-context';
 import { Banner, Button, Descriptions, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
@@ -26,8 +28,8 @@ function getErrorMessage(error: unknown) {
 
 export default function FillEntryPage() {
   const navigate = useNavigate();
-  const { code = '' } = useParams<{ code: string }>();
-  const [searchParams] = useSearchParams();
+  const { code = '' } = usePageParams<{ code: string }>();
+  const [searchParams] = useRawSearchParams();
   const recordIdText = searchParams.get('recordId');
   const recordId = recordIdText && /^\d+$/.test(recordIdText) ? Number(recordIdText) : undefined;
   const malformedRecordId = Boolean(recordIdText && !recordId);
@@ -131,7 +133,7 @@ export default function FillEntryPage() {
           title="无法打开填报"
           description={codeMismatch ? '记录与当前模板地址不匹配。' : '填报地址参数无效。'}
         />
-        <Button icon={<ArrowLeft size={14} />} onClick={() => navigate('/report/fill-records')}>返回填报记录</Button>
+        <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/fill-records' })}>返回填报记录</Button>
       </div>
     );
   }
@@ -150,7 +152,7 @@ export default function FillEntryPage() {
           title="填报不可用"
           description={queryError?.message || '模板不存在、未发布、已下线，或记录不属于当前用户。'}
         />
-        <Button icon={<ArrowLeft size={14} />} onClick={() => navigate('/report/fill-records')}>返回填报记录</Button>
+        <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/report/fill-records' })}>返回填报记录</Button>
       </div>
     );
   }
@@ -166,7 +168,7 @@ export default function FillEntryPage() {
           <Button
             theme="borderless"
             icon={<ArrowLeft size={15} />}
-            onClick={() => navigate('/report/fill-records')}
+            onClick={() => void navigate({ href: '/report/fill-records' })}
           >
             返回记录
           </Button>
@@ -218,7 +220,7 @@ export default function FillEntryPage() {
             title={savedRecord.status === 'in_review' ? '提交成功，已进入审批流程' : '提交成功'}
             description="服务端已完成表单校验。你可以返回记录列表查看后续状态与同步进度。"
           />
-          <Button onClick={() => navigate('/report/fill-records')}>查看填报记录</Button>
+          <Button onClick={() => void navigate({ href: '/report/fill-records' })}>查看填报记录</Button>
         </div>
       )}
       {!editable && record && !submitted && (

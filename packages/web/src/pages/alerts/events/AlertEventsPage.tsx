@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Button, Descriptions, Form, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -239,7 +240,7 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
           onClick: () => {
             // 按触发日期定位当天应用日志文件（app.日期.1.log）
             const date = record.triggeredAt?.slice(0, 10);
-            navigate(`/system/log-files?file=app.${date}.1.log&level=${LOG_METRIC_LEVEL[record.metric]}`);
+            void navigate({ href: `/system/log-files?file=app.${date}.1.log&level=${LOG_METRIC_LEVEL[record.metric]}` });
           },
         },
         {
@@ -385,7 +386,7 @@ export function AlertEventsPanel({ ruleId, onClearRuleId, initialFilters }: Read
  */
 export default function AlertEventsPage() {
   // 从告警规则页「查看事件」或概览页统计卡跳转而来时按 URL 过滤
-  const [urlParams, setUrlParams] = useSearchParams();
+  const [urlParams, setUrlParams] = useRawSearchParams();
   const ruleId = Number(urlParams.get('ruleId')) || undefined;
   const startTime = parseDateTimeParam(urlParams.get('startTime'));
   const endTime = parseDateTimeParam(urlParams.get('endTime'));

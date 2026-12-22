@@ -1,6 +1,6 @@
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { FormPasswordInput } from '@/components/PasswordInput';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Col, Form, Row, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity } from 'lucide-react';
@@ -244,7 +244,7 @@ export default function DataSourcesPage() {
         ...(hasPermission('report:datasource:update') && record.type !== 'static'
           ? [{ key: 'health', label: '检测', onClick: () => void handleHealthCheck([record.id], record.name) }] : []),
         ...(hasPermission('report:datasource:update') ? [{ key: 'edit', label: '编辑', onClick: () => datasourceModal.openEdit(record) }] : []),
-        { key: 'governance', label: '权限与转移', onClick: () => navigate(`/report/governance?resourceType=datasource&resourceId=${record.id}`) },
+        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=datasource&resourceId=${record.id}` }) },
         ...(hasPermission('report:datasource:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
         deleteAction({
           hidden: !hasPermission('report:datasource:delete'),

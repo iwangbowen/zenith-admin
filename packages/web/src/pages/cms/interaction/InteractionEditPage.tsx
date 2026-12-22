@@ -1,7 +1,8 @@
 import PageLoading from '@/components/PageLoading';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Banner, Button, Collapse, Form, Modal, Space, Steps, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ArrowLeft, Eye, EyeOff, Sparkles } from 'lucide-react';
@@ -96,7 +97,7 @@ function errorFieldsOf(err: unknown): string[] {
  */
 export default function InteractionEditPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useRawSearchParams();
   const { hasPermission } = usePermission();
   const editingId = Number(searchParams.get('id')) || undefined;
   const routeSiteId = Number(searchParams.get('siteId')) || undefined;
@@ -151,7 +152,7 @@ export default function InteractionEditPage() {
 
   const initValues = live;
 
-  const goBack = () => navigate(LIST_PATH);
+  const goBack = () => void navigate({ href: LIST_PATH });
 
   /** 类型切到投票时收敛为单道选择题 */
   const handleKindChange = (value: CmsInteractionKind) => {

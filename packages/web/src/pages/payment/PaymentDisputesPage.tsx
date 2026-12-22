@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { formatYuan } from '@/utils/payment';
 import { Banner, Button, Input, Modal, SideSheet, Spin, Tag, TextArea, Timeline, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -38,7 +38,7 @@ interface SearchParams { keyword: string; status?: string; type?: string; channe
 const defaultSearchParams: SearchParams = { keyword: '', status: undefined, type: undefined, channel: undefined, route: '' };
 
 export default function PaymentDisputesPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const disputeParam = searchParams.get('disputeId');
   const linkedDisputeId = disputeParam && /^[1-9]\d*$/.test(disputeParam) && Number.isSafeInteger(Number(disputeParam)) ? Number(disputeParam) : undefined;
   const { hasPermission } = usePermission();

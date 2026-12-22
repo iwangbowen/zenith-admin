@@ -1,6 +1,6 @@
 import { Progress, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { CmsDeployment } from '@zenith/shared/cms';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@douyinfe/semi-ui';
 import CmsBuildPerformancePanel from './CmsBuildPerformancePanel';
 
@@ -15,7 +15,7 @@ export default function CmsDeploymentProgress({ deployment, siteId }: Readonly<{
   const editPath = failed?.[0] === '~site' && failedId > 0 ? ({ '1': `/cms/channels?site=${siteId}&channel=${failedId}`, '2': `/cms/contents/edit?id=${failedId}&siteId=${siteId}`, '4': `/cms/pages?siteId=${siteId}&page=${failedId}` }[failed[1]]) : undefined;
   return <Space vertical align="start" spacing={10} style={{ width: '100%' }}>
     <Typography.Title heading={6}>本次构建进度</Typography.Title>
-    {failed ? <Space wrap><Typography.Text type="danger">未完成：{failedKind}{failedId > 0 ? ` #${failedId}` : ''}。修正后可重新构建并复用已完成产物。</Typography.Text>{editPath ? <Button size="small" onClick={() => navigate(editPath)}>检查编辑对象</Button> : null}</Space> : null}
+    {failed ? <Space wrap><Typography.Text type="danger">未完成：{failedKind}{failedId > 0 ? ` #${failedId}` : ''}。修正后可重新构建并复用已完成产物。</Typography.Text>{editPath ? <Button size="small" onClick={() => void navigate({ href: editPath })}>检查编辑对象</Button> : null}</Space> : null}
     {deployment.buildPlan.phases.map((phase) => <div key={phase.key} style={{ width: '100%' }}>
       <Space wrap><Tag color={phase.status === 'completed' ? 'green' : phase.status === 'failed' ? 'red' : phase.status === 'running' ? 'blue' : 'grey'}>{phaseLabels[phase.status]}</Tag>
         <Typography.Text>{phase.label}</Typography.Text>{phase.total > 0 ? <Typography.Text type="tertiary">{phase.processed} / {phase.total}</Typography.Text> : null}

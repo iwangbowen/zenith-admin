@@ -4,7 +4,8 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import CmsValueDiff from './CmsValueDiff';
 import CmsBodyDiff from './CmsBodyDiff';
 import CmsContentConflictView from './CmsContentConflictView';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Button, Dropdown, Form, Spin, Toast, Tooltip, Row, Col, Banner, SideSheet, Space, Timeline, Modal, Upload, Typography, Tag, Input, Tabs, TabPane, Pagination } from '@douyinfe/semi-ui';
 import { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -61,7 +62,8 @@ import './ContentEditPage.css';
 export default function ContentEditPage() {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const router = useRouter();
+  const [searchParams] = useRawSearchParams();
   // useEditModal 例外：整页内容编辑器；仅采用服务端基线时更新 formEpoch，首次创建切换 id 不重挂表单
   const formApi = useRef<FormApi | null>(null);
   const uploadCmsImage = useUploadCmsImage();
@@ -522,7 +524,7 @@ export default function ContentEditPage() {
       if (!dirtyRef.current) recovery.clear();
       if (!id) {
         recovery.promote(`${siteId}:${saved.id}`);
-        recovery.navigateSaved(() => navigate(`/cms/contents/edit?id=${saved.id}&siteId=${siteId}`, { replace: true }));
+        recovery.navigateSaved(() => { void navigate({ href: `/cms/contents/edit?id=${saved.id}&siteId=${siteId}`, replace: true }); });
       }
       return saved.id;
     } catch (err) {
@@ -681,7 +683,7 @@ export default function ContentEditPage() {
     <div ref={editorRootRef} className="page-container page-tabs-page cms-content-edit" onInputCapture={() => { editorTouchedRef.current = true; }} onKeyDownCapture={() => { editorTouchedRef.current = true; }} onPointerDownCapture={() => { editorTouchedRef.current = true; }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4, flexWrap: 'wrap' }}>
         <Tooltip content="返回">
-          <Button aria-label="返回" icon={<ArrowLeft size={16} />} theme="borderless" type="tertiary" onClick={() => navigate(-1)} />
+          <Button aria-label="返回" icon={<ArrowLeft size={16} />} theme="borderless" type="tertiary" onClick={() => router.history.back()} />
         </Tooltip>
         <h3 style={{ margin: 0, flex: 1, minWidth: 200 }}>
           {id ? '编辑内容' : '新增内容'}
@@ -1182,7 +1184,7 @@ export default function ContentEditPage() {
           </Suspense>
         ) : null}
       </TabPane>
-      <TabPane tab="协作与质量" itemKey="collaboration"><div className="cms-content-edit__scroll-pane"><CmsEditorialPanel content={detail} disabled={saveState !== 'saved'} models={models ?? []} initialAnchor={annotationAnchor} onAnchorUsed={() => setAnnotationAnchor(null)} onLocateField={locateEditorField} onChanged={() => { dirtyRef.current = false; recovery.clear(); void detailQuery.refetch().then(() => baseline.adoptLatest()); }} onOpen={(contentId) => navigate(`/cms/contents/edit?id=${contentId}&siteId=${siteId}`)} /></div></TabPane>
+      <TabPane tab="协作与质量" itemKey="collaboration"><div className="cms-content-edit__scroll-pane"><CmsEditorialPanel content={detail} disabled={saveState !== 'saved'} models={models ?? []} initialAnchor={annotationAnchor} onAnchorUsed={() => setAnnotationAnchor(null)} onLocateField={locateEditorField} onChanged={() => { dirtyRef.current = false; recovery.clear(); void detailQuery.refetch().then(() => baseline.adoptLatest()); }} onOpen={(contentId) => { void navigate({ href: `/cms/contents/edit?id=${contentId}&siteId=${siteId}` }); }} /></div></TabPane>
       <TabPane tab="上线复核" itemKey="reviews"><div className="cms-content-edit__scroll-pane">{activeTab === 'reviews' ? <CmsContentReviewPanel key={detail?.id} content={detail} /> : null}</div></TabPane>
       <TabPane tab="已保存稿件" itemKey="snapshot"><div className="cms-content-edit__scroll-pane">{detail ? <ContentRevisionViewer content={detail} fields={modelFields} heading="已保存工作稿" /> : <Typography.Text>保存后可查看完整稿件。</Typography.Text>}</div></TabPane>
       </Tabs>

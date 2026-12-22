@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Card, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ConfigurableTable } from '@/components/ConfigurableTable';
@@ -51,7 +51,7 @@ export default function CmsDashboardPage() {
           link
           ellipsis={{ showTooltip: true }}
           style={{ maxWidth: 300 }}
-          onClick={() => navigate(`/cms/contents/edit?id=${record.id}&siteId=${siteId}`)}
+          onClick={() => void navigate({ href: `/cms/contents/edit?id=${record.id}&siteId=${siteId}` })}
         >
           {value}
         </Typography.Text>
@@ -81,7 +81,7 @@ export default function CmsDashboardPage() {
                     title={card.label}
                     value={stats?.totals[card.key] ?? 0}
                     accent={card.color}
-                    onClick={card.tab && siteId !== undefined ? () => navigate(cmsContentsViewUrl(siteId, { tab: card.tab })) : undefined}
+                    onClick={card.tab && siteId !== undefined ? () => void navigate({ href: cmsContentsViewUrl(siteId, { tab: card.tab }) }) : undefined}
                   />
                 ))}
               </StatGrid>
@@ -93,7 +93,7 @@ export default function CmsDashboardPage() {
                   title="待审核评论"
                   value={stats?.pendingComments ?? 0}
                   accent={stats?.pendingComments ? 'var(--semi-color-warning)' : undefined}
-                  onClick={canAuditComments ? () => navigate('/cms/comments') : undefined}
+                  onClick={canAuditComments ? () => void navigate({ href: '/cms/comments' }) : undefined}
                 />
               </StatGrid>
 
@@ -114,7 +114,7 @@ export default function CmsDashboardPage() {
                   <CmsChannelDistributionChart
                     data={stats?.channelDistribution}
                     loading={loading}
-                    onSelectChannel={siteId === undefined ? undefined : (channelId) => navigate(cmsContentsViewUrl(siteId, { channelId }))}
+                    onSelectChannel={siteId === undefined ? undefined : (channelId) => void navigate({ href: cmsContentsViewUrl(siteId, { channelId }) })}
                   />
                 </Suspense>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>

@@ -2,7 +2,7 @@ import { driveAdminActivitySortFields } from '@zenith/shared/drive';
 import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { DRIVE_ACTIVITY_ACTION_LABELS, DRIVE_ACTIVITY_ACTION_OPTIONS, type DriveActivity, type DriveActivityAction } from '@zenith/shared/drive';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import ExportButton from '@/components/ExportButton';
@@ -49,7 +49,7 @@ export default function DriveAdminActivitiesPage() {
     { title: '对象', dataIndex: 'nodeName', minWidth: 220, ellipsis: { showTitle: false },
       render: (_: unknown, a: DriveActivity) => (
         <FileNameCell name={a.nodeName} mimeType={a.nodeType === 'folder' ? 'inode/directory' : null}
-          onClick={a.nodeId ? () => navigate(`/drive?space=${a.spaceId}`) : undefined} />
+          onClick={a.nodeId ? () => void navigate({ href: `/drive?space=${a.spaceId}` }) : undefined} />
       ) },
     { title: '空间', dataIndex: 'spaceName', width: 140, render: renderEllipsis },
     { title: '详情', dataIndex: 'detail', width: 220, render: (v: DriveActivity['detail']) => renderEllipsis(describeActivityDetail(v)) },

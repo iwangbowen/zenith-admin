@@ -1,6 +1,6 @@
 import { JsonBlock } from '@/components/JsonBlock';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   Button,
   Tag,
@@ -304,7 +304,7 @@ function ContainersTab() {
             key: 'terminal',
             label: '打开终端',
             hidden: !isRunning,
-            onClick: () => navigate(`/system/terminal?open=${encodeURIComponent(`docker-exec:${record.shortId}:sh`)}&title=${encodeURIComponent(`docker: ${record.names[0] ?? record.shortId}`)}`),
+            onClick: () => void navigate({ href: `/system/terminal?open=${encodeURIComponent(`docker-exec:${record.shortId}:sh`)}&title=${encodeURIComponent(`docker: ${record.names[0] ?? record.shortId}`)}` }),
           },
           {
             key: 'restart',

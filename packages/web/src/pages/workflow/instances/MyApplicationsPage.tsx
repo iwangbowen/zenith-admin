@@ -16,7 +16,9 @@ import {
 } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ExternalLink, Megaphone, Plus, Undo2 } from 'lucide-react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-url-state';
 import { WORKFLOW_INSTANCE_PRIORITIES, WORKFLOW_INSTANCE_STATUSES, WORKFLOW_INSTANCE_STATUS_OPTIONS, workflowInstanceContract, type WorkflowDefinition, type WorkflowInstance, type WorkflowUrgeResult } from '@zenith/shared/workflow';
 import { buildWorkflowSummaryItems } from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';
@@ -157,7 +159,7 @@ function InstanceDetailDrawer({
       theme="borderless"
       size="small"
       icon={<ExternalLink size={13} />}
-      onClick={() => { onClose(); navigate(`/workflow/instance/${viewId}`, { state: { tabTitle: data.title } }); }}
+      onClick={() => { onClose(); void navigate({ href: `/workflow/instance/${viewId}`, state: toHistoryState({ tabTitle: data.title }) }); }}
     >
       在新页签打开
     </Button>
@@ -314,7 +316,7 @@ export default function MyApplicationsPage() {
   };
 
   // 深链：/workflow/applications?instanceId= 自动弹出实例详情；?status= 带筛选进入（发起工作台概览卡片）——消费后清掉参数
-  const [urlParams, setUrlParams] = useSearchParams();
+  const [urlParams, setUrlParams] = useRawSearchParams();
   useEffect(() => {
     const instanceId = Number(urlParams.get('instanceId'));
     const status = enumValueOf(WORKFLOW_INSTANCE_STATUSES, urlParams.get('status'));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Toast } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { QueryClient } from '@tanstack/react-query';
@@ -45,7 +45,7 @@ export function useConversationActions({
   const [shareConvId, setShareConvId] = useState<number | null>(null);
   const [tagsConvId, setTagsConvId] = useState<number | null>(null);
   const [tagsDraft, setTagsDraft] = useState<string[]>([]);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
 
   const handleNewConversation = async () => {
     try {

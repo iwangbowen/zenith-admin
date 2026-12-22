@@ -3,7 +3,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -258,7 +258,7 @@ export default function FrontendErrorsPage() {
   // ?issue= 深链：进入页面（或外部导航带参）时直达 Issue 详情，关闭详情时清除参数。
   // lastWrittenIssueRef 区分「自己写回 URL」与「外部变化」，issueSyncReadyRef 保证
   // 挂载首轮由 URL 主导（深链先落地），state 追平后才开始反向接管。
-  const [issueSearchParams, setIssueSearchParams] = useSearchParams();
+  const [issueSearchParams, setIssueSearchParams] = useRawSearchParams();
   const lastWrittenIssueRef = useRef<string | null>(null);
   const issueSyncReadyRef = useRef(false);
 

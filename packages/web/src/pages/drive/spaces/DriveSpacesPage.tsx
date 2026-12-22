@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Checkbox, Input, InputNumber, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { formatBytes } from '@zenith/shared/core';
 import {
   DRIVE_ACCESS_REQUEST_STATUS_LABELS, DRIVE_ROLE_LABELS, DRIVE_SPACE_TYPE_OPTIONS,
@@ -169,7 +169,7 @@ export default function DriveSpacesPage() {
 
   // 页面宽约 1190px：去掉低价值的创建时间列、收窄辅助列，让名称列保持可读；打开空间点名称即可
   const columns: ColumnProps<DriveSpace>[] = [
-    { ...driveSpaceNameColumn(navigate), ...sortColumn('name') },
+    { ...driveSpaceNameColumn((to) => { void navigate({ href: to }); }), ...sortColumn('name') },
     driveSpaceTypeColumn,
     driveSpaceOwnerColumn(),
     { title: '我的角色', dataIndex: 'myRole', width: 90, render: (v: DriveRole | null | undefined) => (v ? DRIVE_ROLE_LABELS[v] : EMPTY_PLACEHOLDER) },
@@ -184,7 +184,7 @@ export default function DriveSpacesPage() {
       const canEditSpace = hasPermission('drive:space:edit');
       return [
         { key: 'members', label: s.type === 'personal' ? '成员' : (isManager ? '成员管理' : '查看成员'), hidden: s.type === 'personal', onClick: () => setMembersOf(s) },
-        { key: 'open', label: '打开', onClick: () => navigate(`/drive?space=${s.id}`) },
+        { key: 'open', label: '打开', onClick: () => void navigate({ href: `/drive?space=${s.id}` }) },
         { key: 'activities', label: '空间动态', onClick: () => setActivitiesOf(s) },
         { key: 'tags', label: '标签管理', onClick: () => setTagsOf(s) },
         { key: 'edit', label: '编辑', hidden: s.type !== 'team' || !isManager || !canEditSpace || !!s.archivedAt, onClick: () => setSpaceEditor(s) },

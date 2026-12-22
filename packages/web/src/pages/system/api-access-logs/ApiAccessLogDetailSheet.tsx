@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, Descriptions, Empty, SideSheet, Space, Spin, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { API_ACCESS_CREDENTIAL_LABELS, API_ACCESS_ACCESSOR_TYPE_LABELS } from '@zenith/shared/platform';
 import JsonBlock from '@/components/JsonBlock';
 import { RefreshButton } from '@/components/toolbar-controls';
@@ -104,8 +104,8 @@ export function ApiAccessLogDetailSheet({ id, onClose }: Readonly<{ id: number |
                 <InfoSection title="运行环境" data={runtimeInfo} />
                 {log.correlationId && (
                   <Space spacing={4} wrap>
-                    {hasPermission('system:trace:view') && <Button size="small" theme="borderless" onClick={() => navigate(`/system/trace?correlationId=${encodeURIComponent(log.correlationId!)}`)}>查看链路</Button>}
-                    {hasPermission('system:exception-log:list') && <Button size="small" theme="borderless" onClick={() => navigate(`/system/exception-logs?tab=events&correlationId=${encodeURIComponent(log.correlationId!)}`)}>查看关联异常</Button>}
+                    {hasPermission('system:trace:view') && <Button size="small" theme="borderless" onClick={() => void navigate({ href: `/system/trace?correlationId=${encodeURIComponent(log.correlationId!)}` })}>查看链路</Button>}
+                    {hasPermission('system:exception-log:list') && <Button size="small" theme="borderless" onClick={() => void navigate({ href: `/system/exception-logs?tab=events&correlationId=${encodeURIComponent(log.correlationId!)}` })}>查看关联异常</Button>}
                   </Space>
                 )}
               </Space>

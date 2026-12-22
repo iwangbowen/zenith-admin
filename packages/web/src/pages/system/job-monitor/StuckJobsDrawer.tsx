@@ -1,5 +1,5 @@
 import { Banner, SideSheet, Space, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { JobSourceSummary, JobStuckItem } from '@zenith/shared/platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
@@ -41,7 +41,7 @@ export default function StuckJobsDrawer({ source, onClose }: Readonly<{
             createOperationColumn<JobStuckItem>({
               width: 140,
               emptyContent: EMPTY_PLACEHOLDER,
-              actions: (item) => [{ key: 'process', label: '前往处理', hidden: item.drillDown === null, onClick: () => { if (item.drillDown) navigate(item.drillDown.path); } }],
+              actions: (item) => [{ key: 'process', label: '前往处理', hidden: item.drillDown === null, onClick: () => { if (item.drillDown) void navigate({ href: item.drillDown.path }); } }],
             }),
           ]}
         />

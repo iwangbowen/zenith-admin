@@ -2,7 +2,7 @@ import { workflowFormSortFields } from '@zenith/shared/workflow';
 import { useMemo } from 'react';
 import { Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { WORKFLOW_FORM_STATUS_LABELS, type WorkflowForm, type WorkflowFormStatus } from '@zenith/shared/workflow';
 import { usePermission } from '@/hooks/usePermission';
 import { useDictItems } from '@/hooks/useDictItems';
@@ -85,7 +85,7 @@ export default function WorkflowFormsPage() {
 
   const operationColumn = useCrudOperationColumn<WorkflowForm>({
     permissions: { edit: 'workflow:form:edit', remove: 'workflow:form:delete' },
-    edit: (record) => navigate(`/workflow/forms/designer?id=${record.id}`),
+    edit: (record) => void navigate({ href: `/workflow/forms/designer?id=${record.id}` }),
     remove: (record) => deleteMutation.mutateAsync({ params: { id: record.id } }),
     title: '确定要删除该表单吗？',
     disabled: { remove: (record) => (record.usageCount ?? 0) > 0, reason: (record) => `该表单正被 ${record.usageCount} 个流程引用，解除引用后才能删除` },
@@ -174,7 +174,7 @@ export default function WorkflowFormsPage() {
         )}
         onSearch={handleSearch}
         onReset={handleReset}
-        create={<CreateButton permission="workflow:form:create" onClick={() => navigate('/workflow/forms/designer')}>新建表单</CreateButton>}
+        create={<CreateButton permission="workflow:form:create" onClick={() => void navigate({ href: '/workflow/forms/designer' })}>新建表单</CreateButton>}
         filterTitle="表单筛选"
       />
 

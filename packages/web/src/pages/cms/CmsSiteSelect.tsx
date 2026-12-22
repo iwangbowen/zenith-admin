@@ -1,4 +1,4 @@
-import { useLocation } from '@/lib/router';
+import { usePageLocation } from '@/lib/page-route-context';
 import { TreeSelect } from '@douyinfe/semi-ui';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree';
 import { useEffect, useMemo, useRef } from 'react';
@@ -61,7 +61,7 @@ function buildSiteTree(sites: CmsSite[]): TreeNodeData[] {
  */
 export function CmsSiteSelect({ value, onChange, width = 200 }: Readonly<CmsSiteSelectProps>) {
   const { data: sites } = useAllCmsSites();
-  const { search } = useLocation();
+  const { search } = usePageLocation();
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 

@@ -1,6 +1,6 @@
 import { FormJsonEditor, JsonEditor } from '@/components/JsonEditor';
 import { lazy, Suspense, useState, useRef, useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Spin, Switch, Table, TabPane, Tabs, TextArea, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Play, Upload as UploadIcon, Sparkles, Blocks } from 'lucide-react';
@@ -530,8 +530,8 @@ export default function DatasetsPage() {
             setRefsTarget(record);
           },
         },
-        { key: 'quality', label: '质量详情', onClick: () => navigate(`/report/quality?datasetId=${record.id}`) },
-        { key: 'governance', label: '权限与转移', onClick: () => navigate(`/report/governance?resourceType=dataset&resourceId=${record.id}`) },
+        { key: 'quality', label: '质量详情', onClick: () => void navigate({ href: `/report/quality?datasetId=${record.id}` }) },
+        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=dataset&resourceId=${record.id}` }) },
         ...(hasPermission('report:dataset:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
         ...(hasPermission('report:dataset:list') ? [
           {

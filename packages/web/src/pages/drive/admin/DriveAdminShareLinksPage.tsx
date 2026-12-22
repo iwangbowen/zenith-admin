@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { DRIVE_SHARE_LINK_STATE_OPTIONS, driveShareLinkSortFields, type DriveShareLink, type DriveShareLinkState } from '@zenith/shared/drive';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -67,7 +67,7 @@ export default function DriveAdminShareLinksPage() {
 
   // 页面宽约 1190px：密码并入权限列、去掉创建时间列，状态紧贴操作列并固定右侧
   const columns: ColumnProps<DriveShareLink>[] = [
-    shareLinkFileColumn((l) => navigate(`/drive?space=${l.spaceId}`)),
+    shareLinkFileColumn((l) => void navigate({ href: `/drive?space=${l.spaceId}` })),
     { title: '分享人', dataIndex: 'createdByName', width: 110, render: renderEllipsis },
     shareLinkCapabilitiesColumn,
     { ...shareLinkAccessColumn, dataIndex: 'accessCount', width: 128, ...sortColumn('accessCount') },

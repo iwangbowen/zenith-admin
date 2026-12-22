@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState } from '@/lib/router-url-state';
 import { Banner, Button, Descriptions, Form, Modal, SideSheet, Space, Spin, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -133,9 +134,7 @@ export default function FillRecordsPage() {
     }
     const template = findTemplate(record);
     const entryCode = template?.code ?? `record-${record.templateId}`;
-    navigate(`/report/fill/${encodeURIComponent(entryCode)}?recordId=${record.id}`, {
-      state: { tabTitle: `填报·${template?.name ?? record.templateName ?? entryCode}` },
-    });
+    void navigate({ href: `/report/fill/${encodeURIComponent(entryCode)}?recordId=${record.id}`, state: toHistoryState({ tabTitle: `填报·${template?.name ?? record.templateName ?? entryCode}` }) });
   }
 
   async function handleWithdraw(record: ReportFillRecord) {
@@ -210,7 +209,7 @@ export default function FillRecordsPage() {
           theme="borderless"
           size="small"
           icon={<ExternalLink size={13} />}
-          onClick={() => navigate(`/workflow/instance/${value}`)}
+          onClick={() => void navigate({ href: `/workflow/instance/${value}` })}
         >
           #{value}
         </Button>
@@ -230,7 +229,7 @@ export default function FillRecordsPage() {
       dataIndex: 'generatedDatasetId',
       width: 120,
       render: (value: number | null, record) => record.status === 'approved' && value ? (
-        <Button theme="borderless" size="small" onClick={() => navigate(`/report/datasets?resourceId=${value}`)}>
+        <Button theme="borderless" size="small" onClick={() => void navigate({ href: `/report/datasets?resourceId=${value}` })}>
           数据集 #{value}
         </Button>
       ) : EMPTY_PLACEHOLDER,
@@ -377,7 +376,7 @@ export default function FillRecordsPage() {
         footer={detail ? (
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             {detail.workflowInstanceId && (
-              <Button onClick={() => navigate(`/workflow/instance/${detail.workflowInstanceId}`)}>查看工作流</Button>
+              <Button onClick={() => void navigate({ href: `/workflow/instance/${detail.workflowInstanceId}` })}>查看工作流</Button>
             )}
             {canRunFillRecordAction(detail, 'edit') && hasPermission('report:fill:record:update') && (
               <Button type="primary" onClick={() => openEntry(detail)}>编辑记录</Button>
@@ -421,7 +420,7 @@ export default function FillRecordsPage() {
                 <div>
                   <Button
                     theme="borderless"
-                    onClick={() => navigate(`/report/datasets?resourceId=${detail.generatedDatasetId}`)}
+                    onClick={() => void navigate({ href: `/report/datasets?resourceId=${detail.generatedDatasetId}` })}
                   >
                     查看数据集
                   </Button>
@@ -476,7 +475,7 @@ export default function FillRecordsPage() {
           const template = templates.find((item) => item.id === Number(values.templateId));
           if (!template) { Toast.error('模板不存在或已下线'); abortSubmit(); }
           setEntryVisible(false);
-          navigate(`/report/fill/${encodeURIComponent(template.code)}`, { state: { tabTitle: `填报·${template.name}` } });
+          void navigate({ href: `/report/fill/${encodeURIComponent(template.code)}`, state: toHistoryState({ tabTitle: `填报·${template.name}` }) });
         }}
       >
         <Form labelPosition="left" labelWidth={90} getFormApi={(api) => { entryFormApi.current = api; }}>

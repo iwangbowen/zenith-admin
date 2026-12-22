@@ -1,6 +1,6 @@
 import { JsonBlock } from '@/components/JsonBlock';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import EntityRelationButton, { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { usePaymentReconAdjustment } from '@/hooks/queries/payment-recon';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -111,7 +111,7 @@ export default function PaymentReconPage() {
   const [accountId, setAccountId] = useState<number>();
   const { tab, setTab, periodId, statementId, setStatementId, caseId, openPeriod, closePeriod, openCase, closeCase } = usePaymentReconNavigation();
   const [adjustment, setAdjustment] = useState<PaymentReconAdjustment>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const adjustmentKey = searchParams.get('adjustmentId');
   const linkedAdjustmentId = adjustmentKey && /^[1-9]\d*$/.test(adjustmentKey) && Number.isSafeInteger(Number(adjustmentKey)) ? Number(adjustmentKey) : undefined;
   const linkedAdjustment = usePaymentReconAdjustment(linkedAdjustmentId);

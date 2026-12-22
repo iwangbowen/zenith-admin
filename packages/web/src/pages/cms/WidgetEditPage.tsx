@@ -1,7 +1,8 @@
 import CmsWorkbenchPreview from './CmsWorkbenchPreview';
 import CmsConfigurationNotice from './CmsConfigurationNotice';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import {
   Button,
   Card,
@@ -57,7 +58,7 @@ function itemLabel(item: CmsWidgetItem, lookup?: { channelNames?: Map<number, st
 
 export default function WidgetEditPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useRawSearchParams();
   const { hasPermission } = usePermission();
   const routeId = Number(searchParams.get('id')) || undefined;
   const initialSiteId = Number(searchParams.get('siteId')) || undefined;
@@ -208,7 +209,7 @@ export default function WidgetEditPage() {
     if (!activeId) {
       setActiveId(saved.id);
       initializedRef.current = saved.id;
-      navigate(`/cms/widgets/edit?id=${saved.id}&siteId=${saved.siteId}`, { replace: true });
+      void navigate({ href: `/cms/widgets/edit?id=${saved.id}&siteId=${saved.siteId}`, replace: true });
     }
     Toast.success('草稿已保存');
     return saved;
@@ -242,7 +243,7 @@ export default function WidgetEditPage() {
     <div className="page-container">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
         <Space wrap>
-          <Button icon={<ArrowLeft size={14} />} onClick={() => navigate('/cms/widgets')}>返回</Button>
+          <Button icon={<ArrowLeft size={14} />} onClick={() => void navigate({ href: '/cms/widgets' })}>返回</Button>
           <Typography.Title heading={4} style={{ margin: 0 }}>
             {widget ? `编辑页面部件：${widget.name}` : '新增页面部件'}
           </Typography.Title>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Descriptions, Form, Rating, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { UserFeedback, UserFeedbackCategory, UserFeedbackStatus } from '@zenith/shared/platform';
@@ -153,7 +153,7 @@ export default function FeedbacksPage() {
         ...(record.replayId && hasPermission('monitor:replay:list') ? [{
           key: 'replay',
           label: '查看回放',
-          onClick: () => navigate(`/analytics/replays?replay=${encodeURIComponent(record.replayId!)}`),
+          onClick: () => void navigate({ href: `/analytics/replays?replay=${encodeURIComponent(record.replayId!)}` }),
         }] : []),
         ...(hasPermission('system:feedback:handle') ? [{
           key: 'handle',
@@ -189,7 +189,7 @@ export default function FeedbacksPage() {
             <span>
               意见反馈入口当前已关闭（系统设置 · 界面与体验 · 意见反馈入口），用户暂时无法提交新反馈。
               {hasPermission('system:setting:update') && (
-                <Typography.Text link style={{ marginLeft: 8 }} onClick={() => navigate('/system/settings?module=ui')}>
+                <Typography.Text link style={{ marginLeft: 8 }} onClick={() => void navigate({ href: '/system/settings?module=ui' })}>
                   前往系统设置开启
                 </Typography.Text>
               )}

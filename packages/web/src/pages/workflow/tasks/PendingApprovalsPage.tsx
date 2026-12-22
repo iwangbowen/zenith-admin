@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppModal } from '@/components/AppModal';
 import { Button, Select, SideSheet, Spin, Tag, TextArea, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
@@ -66,7 +66,7 @@ export default function PendingApprovalsPage() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [mySignGroupsVisible, setMySignGroupsVisible] = useState(false);
   // 深链：/workflow/pending?instanceId=&taskId= 自动弹出对应审批详情；?consults=1 打开「我的协办」抽屉（发起工作台概览卡片）——消费后清掉参数
-  const [urlParams, setUrlParams] = useSearchParams();
+  const [urlParams, setUrlParams] = useRawSearchParams();
   useEffect(() => {
     const instanceId = Number(urlParams.get('instanceId'));
     const taskId = Number(urlParams.get('taskId'));

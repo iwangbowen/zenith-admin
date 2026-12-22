@@ -1,6 +1,6 @@
 import { Button, Collapse, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { JOB_HEALTH_LABELS, JOB_SOURCE_CATEGORIES, JOB_SOURCE_CATEGORY_LABELS, type JobSourceCategory, type JobSourceSummary } from '@zenith/shared/platform';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { formatAge, JOB_HEALTH_COLORS } from './job-monitor-shared';
@@ -29,7 +29,7 @@ function SourceDetails({ source, visible, onClose }: Readonly<{ source: JobSourc
               <div className="job-monitor-source-list__breakdown-row" key={item.key}>
                 <Typography.Text>{item.label}</Typography.Text>
                 <Typography.Text type="tertiary">待处理 {item.pending} · 运行 {item.running} · 卡死 {item.stuck} · 24h 失败 {item.failed24h}</Typography.Text>
-                {item.drillDown && <Button theme="borderless" size="small" onClick={() => navigate(item.drillDown!.path)}>查看</Button>}
+                {item.drillDown && <Button theme="borderless" size="small" onClick={() => void navigate({ href: item.drillDown!.path })}>查看</Button>}
               </div>
             ))}
           </div>
@@ -65,7 +65,7 @@ function SourceRow({ source, onStuck }: Readonly<{ source: JobSourceSummary; onS
       <div className="job-monitor-source-list__actions">
         {source.breakdown && source.breakdown.length > 0 && <Button theme="borderless" size="small" onClick={() => setDetailsVisible(true)}>查看明细</Button>}
         {source.supportsStuckList && source.counts.stuck > 0 && <Button theme="borderless" type="danger" size="small" onClick={() => onStuck(source)}>卡死明细</Button>}
-        {source.drillDown && <Button theme="borderless" size="small" onClick={() => navigate(source.drillDown!.path)}>{source.drillDown.label}</Button>}
+        {source.drillDown && <Button theme="borderless" size="small" onClick={() => void navigate({ href: source.drillDown!.path })}>{source.drillDown.label}</Button>}
       </div>
       <SourceDetails source={source} visible={detailsVisible} onClose={() => setDetailsVisible(false)} />
     </div>

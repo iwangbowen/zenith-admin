@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { Banner, Button, Descriptions, Skeleton, Tabs, TabPane, Toast, Typography, Select, Tag, Table, RadioGroup, Tooltip } from '@douyinfe/semi-ui';
 import { LineChart, PieChart, chartOptions, makeLineSpec, makePieSpec, useChartPalette } from '@/components/charts';
@@ -602,7 +602,7 @@ export default function MonitorPage() {
                 <button
                   type="button"
                   className="monitor-overview-metric monitor-overview-metric--plain monitor-overview-metric--link"
-                  onClick={() => navigate('/system/exception-logs')}
+                  onClick={() => void navigate({ href: '/system/exception-logs' })}
                   aria-label="查看异常日志"
                 >
                   <div className="monitor-overview-metric__header"><Bug size={15} /><Text strong>异常日志（24h）</Text></div>
@@ -650,7 +650,7 @@ export default function MonitorPage() {
                   size="small"
                   theme="borderless"
                   icon={<ExternalLink size={12} />}
-                  onClick={() => void navigate('/system/processes')}
+                  onClick={() => void void navigate({ href: '/system/processes' })}
                 >
                   查看全部进程
                 </Button>

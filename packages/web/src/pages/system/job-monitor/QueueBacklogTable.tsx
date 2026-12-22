@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Button, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { JobMonitorOverview, JobQueueRow } from '@zenith/shared/platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { numberSorter } from '@/utils/table-sorters';
@@ -35,7 +35,7 @@ export default function QueueBacklogTable({ queues, refreshing, onRefresh }: Rea
           empty="暂无调度队列"
           columns={[
             { title: '队列', dataIndex: 'title', minWidth: 240, ellipsis: { showTitle: true }, render: (_: unknown, row: JobQueueRow) => (
-              <Button className="job-monitor-queue-link" theme="borderless" size="small" onClick={() => navigate(`/system/scheduler?tab=tasks&keyword=${encodeURIComponent(row.name)}`)}>{row.title || row.name}</Button>
+              <Button className="job-monitor-queue-link" theme="borderless" size="small" onClick={() => void navigate({ href: `/system/scheduler?tab=tasks&keyword=${encodeURIComponent(row.name)}` })}>{row.title || row.name}</Button>
             ) },
             { title: '模块', dataIndex: 'module', width: 120 },
             { title: '排队', dataIndex: 'queued', sorter: queuedSorter, width: 90, align: 'right', render: (value: number) => <Typography.Text className="job-monitor-queue-number" strong={value > 0} type={value > 0 ? undefined : 'tertiary'}>{value}</Typography.Text> },

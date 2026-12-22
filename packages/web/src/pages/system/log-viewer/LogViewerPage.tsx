@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Breadcrumb, Button, Checkbox, Dropdown, Input, Select, Spin, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Check, Download, File, FileText, Folder, FolderOpen, History, Search } from 'lucide-react';
 import { request } from '@/utils/request';
@@ -219,7 +219,7 @@ export default function LogViewerPage() {
   const [projectFile, setProjectFile] = useState('');
   const [recentPaths, setRecentPaths] = useState<string[]>(readRecentPaths);
   const [submitted, setSubmitted] = useState<SubmittedLog | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   // 显式 ?path= 且无 hostId 的站内深链必须落本机，不能被上一次远端主机选择污染。
   const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(searchParams, 'path'));
   const [downloading, setDownloading] = useState(false);

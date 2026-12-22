@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams, useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Button, Descriptions, Form, InputNumber, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import {
@@ -75,7 +76,7 @@ export default function ProcessesPage() {
   const [keyword, setKeyword] = useState('');
   const navigate = useNavigate();
   // 深链:?pid= 直接定位到指定进程(端口页「查看进程」跳入),消费后清空参数
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   // 带 pid 的深链若未显式给 hostId，语义是本机进程；不能继承上次远端选择。
   const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(searchParams, 'pid'));
   useEffect(() => {
@@ -488,11 +489,9 @@ export default function ProcessesPage() {
                       <Button
                         size="small"
                         theme="borderless"
-                        onClick={() => navigate(
-                          hostId == null
+                        onClick={() => void navigate({ href: hostId == null
                             ? `/system/terminal?cwd=${encodeURIComponent(detailProcess.cwd as string)}`
-                            : `/system/terminal?open=${encodeURIComponent(`host:${hostId}`)}&cwd=${encodeURIComponent(detailProcess.cwd as string)}`,
-                        )}
+                            : `/system/terminal?open=${encodeURIComponent(`host:${hostId}`)}&cwd=${encodeURIComponent(detailProcess.cwd as string)}` })}
                       >
                         在终端打开
                       </Button>

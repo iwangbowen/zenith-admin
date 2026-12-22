@@ -1,6 +1,6 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useState, type CSSProperties } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { formatMinorAmount, formatYuan } from '@/utils/payment';
 import { Button, Form, SideSheet, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -48,7 +48,7 @@ interface SettlementReferenceFormValues { reference: string; }
 interface PayoutFormValues { entryId: number; }
 
 export default function PaymentSettlementsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const batchParam = searchParams.get('batchId');
   const linkedBatchId = batchParam && /^[1-9]\d*$/.test(batchParam) && Number.isSafeInteger(Number(batchParam)) ? Number(batchParam) : undefined;
   const { hasPermission } = usePermission();

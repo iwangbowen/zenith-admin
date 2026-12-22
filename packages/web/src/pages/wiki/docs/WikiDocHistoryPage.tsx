@@ -1,6 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Banner, Button, Empty, List, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';
@@ -64,7 +65,8 @@ const DIFF_LINE_STYLE: Record<DiffLine['type'], React.CSSProperties> = {
 
 export default function WikiDocHistoryPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const router = useRouter();
+  const [searchParams] = useRawSearchParams();
   const { hasPermission } = usePermission();
   const { user } = useAuth();
   const docId = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
@@ -136,7 +138,7 @@ export default function WikiDocHistoryPage() {
   /** 返回守卫：直达深链新标签页无站内历史时回文档中心（>2 才视为可回退站内页，与编辑页一致） */
   function goBack() {
     if (window.history.length > 2) {
-      navigate(-1);
+      router.history.back();
       return;
     }
     const spaceId = docQuery.data?.spaceId;
@@ -144,7 +146,7 @@ export default function WikiDocHistoryPage() {
     if (spaceId !== undefined) params.set('spaceId', String(spaceId));
     if (docId !== undefined) params.set('docId', String(docId));
     const query = params.toString();
-    navigate(query ? `/wiki/docs?${query}` : '/wiki/docs');
+    void navigate({ href: query ? `/wiki/docs?${query}` : '/wiki/docs' });
   }
   const addCount = diff.filter((l) => l.type === 'add').length;
   const delCount = diff.filter((l) => l.type === 'del').length;

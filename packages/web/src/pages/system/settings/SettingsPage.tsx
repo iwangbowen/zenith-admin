@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Empty, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { ExternalLink, Save, Settings2 } from 'lucide-react';
 import { emptyIllustration } from '@/components/EmptyIllustration';
@@ -168,7 +168,7 @@ function ModuleDetail({ module, meta, leaveGuard }: { readonly module: SettingsM
             description={(
               <span>
                 该模块有专用设置页面，请前往
-                <Text link onClick={() => { if (meta.page) navigate(meta.page); }} style={{ margin: '0 4px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>{def.title}<ExternalLink size={12} /></Text>
+                <Text link onClick={() => { if (meta.page) void navigate({ href: meta.page }); }} style={{ margin: '0 4px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>{def.title}<ExternalLink size={12} /></Text>
                 修改。
               </span>
             )}

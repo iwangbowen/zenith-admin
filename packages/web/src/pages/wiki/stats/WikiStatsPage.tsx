@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Card, Empty, List, Typography } from '@douyinfe/semi-ui';
 import { Archive, BookOpen, CalendarClock, FileCheck2, FileClock, FileText, Flame, MessageSquare, SearchX, TrendingUp, UserRound, UserX } from 'lucide-react';
 import {
@@ -145,7 +145,7 @@ export default function WikiStatsPage() {
                       link
                       ellipsis={{ showTooltip: true }}
                       style={{ width: '100%' }}
-                      onClick={() => navigate(`/wiki/docs?docId=${item.id}`)}
+                      onClick={() => void navigate({ href: `/wiki/docs?docId=${item.id}` })}
                     >
                       {idx + 1}. {item.title}
                     </Text>
@@ -185,7 +185,7 @@ export default function WikiStatsPage() {
               <List.Item
                 main={(
                   <div style={{ minWidth: 0 }}>
-                    <Text link ellipsis={{ showTooltip: true }} style={{ width: '100%' }} onClick={() => navigate(`/wiki/docs?docId=${item.id}`)}>{item.title}</Text>
+                    <Text link ellipsis={{ showTooltip: true }} style={{ width: '100%' }} onClick={() => void navigate({ href: `/wiki/docs?docId=${item.id}` })}>{item.title}</Text>
                     <div><Text type="tertiary" size="small">{item.spaceName}</Text></div>
                   </div>
                 )}

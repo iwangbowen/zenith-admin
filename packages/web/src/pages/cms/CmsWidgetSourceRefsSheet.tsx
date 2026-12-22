@@ -1,5 +1,5 @@
 import { Button, Empty, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { useCmsWidgetSourceRefs } from '@/hooks/queries/cms-widgets';
 
 export interface CmsWidgetSourceTarget {
@@ -58,7 +58,7 @@ export function CmsWidgetSourceRefsSheet({
                 </div>
                 <Button
                   theme="borderless"
-                  onClick={() => navigate(`/cms/widgets/edit?id=${ref.widgetId}`)}
+                  onClick={() => void navigate({ href: `/cms/widgets/edit?id=${ref.widgetId}` })}
                 >
                   处理
                 </Button>

@@ -10,7 +10,7 @@
  * 目标页用 useListDeepLink 消费后即从地址栏移除。
  */
 import { useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Typography, Button, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import {
@@ -88,7 +88,7 @@ export default function DashboardChartsRow({ charts, chartsLoading }: DashboardC
   /** 点空白 / 轴标签 / 图例时拿不到 date，这时不跳转 */
   function drillLoginTrend(point: LoginTrendPoint | undefined) {
     if (!point?.date) return;
-    navigate(loginLogsDrillUrl(point.date, point.__type ?? ''));
+    void navigate({ href: loginLogsDrillUrl(point.date, point.__type ?? '') });
   }
 
   /** 左右箭头的边界与标题：日期与星期固定宽度，箭头位置不会随次数变化 */
@@ -113,7 +113,7 @@ export default function DashboardChartsRow({ charts, chartsLoading }: DashboardC
       <ModuleOperationPie
         data={selectedDistribution}
         height={200}
-        onSliceClick={(module) => navigate(operationLogsDrillUrl(module, selectedDate))}
+        onSliceClick={(module) => void navigate({ href: operationLogsDrillUrl(module, selectedDate) })}
         empty={<div className="dashboard-chart-placeholder"><Empty description="暂无操作记录" /></div>}
       />
     );

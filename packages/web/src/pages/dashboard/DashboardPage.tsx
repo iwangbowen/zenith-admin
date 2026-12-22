@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Typography, Tag, Skeleton, Empty, List } from '@douyinfe/semi-ui';
 import type { TagColor } from '@douyinfe/semi-ui/lib/es/tag';
 import type { Announcement } from '@zenith/shared/messaging';
@@ -244,7 +244,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     className="dashboard-welcome__name dashboard-welcome__name--link"
-                    onClick={() => navigate('/profile')}
+                    onClick={() => void navigate({ href: '/profile' })}
                   >
                     {user?.nickname ?? user?.username ?? '用户'}
                   </button>
@@ -299,7 +299,7 @@ export default function DashboardPage() {
                 key={item.key}
                 type="button"
                 className="dashboard-stat-item dashboard-stat-item--link"
-                onClick={() => navigate(dashboardStatDrillUrl(item.key))}
+                onClick={() => void navigate({ href: dashboardStatDrillUrl(item.key) })}
               >
                 <div className="dashboard-stat-item__value">
                   {stats?.[item.key] ?? EMPTY_PLACEHOLDER}
@@ -322,7 +322,7 @@ export default function DashboardPage() {
               <Text strong>告警中心</Text>
               <Text type="tertiary" size="small">当前状态 · 通知失败近 24 小时</Text>
             </div>
-            <Button theme="borderless" size="small" type="tertiary" onClick={() => navigate('/alerts/overview')}>查看全部</Button>
+            <Button theme="borderless" size="small" type="tertiary" onClick={() => void navigate({ href: '/alerts/overview' })}>查看全部</Button>
           </header>
           {alertOverviewQuery.isLoading ? (
             <Skeleton active loading placeholder={<Skeleton.Paragraph rows={1} style={{ width: '70%' }} />} />
@@ -335,7 +335,7 @@ export default function DashboardPage() {
                     type="button"
                     key={metric.key}
                     className="dashboard-alerts__metric"
-                    onClick={() => navigate(alertEventsDrillUrl(metric.filters, metric.inRange ? '24h' : undefined))}
+                    onClick={() => void navigate({ href: alertEventsDrillUrl(metric.filters, metric.inRange ? '24h' : undefined) })}
                   >
                     <span
                       className="dashboard-alerts__value"
@@ -370,7 +370,7 @@ export default function DashboardPage() {
             <Megaphone size={15} />
             <Text strong>公告</Text>
           </div>
-          <Button theme="borderless" size="small" type="tertiary" onClick={() => navigate('/announcements')}>查看全部</Button>
+          <Button theme="borderless" size="small" type="tertiary" onClick={() => void navigate({ href: '/announcements' })}>查看全部</Button>
         </header>
         {renderNotices()}
       </section>

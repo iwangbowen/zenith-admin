@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { deleteAction, useCrudOperationColumn } from '@/components/list-page';
 import { Button, Form, SideSheet, Space, Tag, Toast, Typography, Upload } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -45,7 +45,7 @@ export default function AiKnowledgePage() {
   const { hasPermission } = usePermission();
   const [search, setSearch] = useState('');
   const [docsKb, setDocsKb] = useState<AiKnowledgeBase | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const [viewingDoc, setViewingDoc] = useState<AiKbDocument | null>(null);
   const [urlModalVisible, setUrlModalVisible] = useState(false);
   // useEditModal 例外：网页导入对话框（抓取入库，非实体新增 / 编辑表单）

@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { Space, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { LayoutTemplate } from 'lucide-react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { WorkflowTemplate } from '@zenith/shared/workflow';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import AppModal from '@/components/AppModal';
@@ -94,7 +94,7 @@ export default function WorkflowTemplatesPage() {
     const res = await cloneMutation.mutateAsync({ params: { id: record.id }, body: {} });
     Toast.success('已从模板创建流程');
     setPreviewing(null);
-    navigate(`/workflow/designer/${res.id}`);
+    void navigate({ href: `/workflow/designer/${res.id}` });
   };
 
   const operationColumn = useCrudOperationColumn<WorkflowTemplate>({

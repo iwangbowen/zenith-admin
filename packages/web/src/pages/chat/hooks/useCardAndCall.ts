@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
-import type { NavigateFunction } from '@/lib/router';
 import { callManager } from '@/webrtc/useCallManager';
 import type { ChatCardAction, ChatConversation, ChatMessage } from '@zenith/shared/chat';
 import type { Setter } from '../types';
@@ -12,7 +11,7 @@ export function useCardAndCall({
   activeConv, navigate, setCardSheet,
 }: {
   activeConv: ChatConversation | null;
-  navigate: NavigateFunction;
+  navigate: (to: string) => void;
   setCardSheet: Setter<{ instanceId: number; taskId: number | null; action: 'approve' | 'reject' | null; messageId?: number } | null>;
 }) {
   const handleOpenWorkflowFromCard = useCallback((instanceId: number, taskId: number | null) => {

@@ -1,6 +1,8 @@
 /** 业务表单直接承载流程预览、当前审批与往次记录。 */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-url-state';
 import EntityRelationButton from '@/components/entity-relations/EntityRelationButton';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useDebouncedValue } from '@tanstack/react-pacer';
@@ -58,7 +60,7 @@ function LeaveFormReady({ onReady }: Readonly<{ onReady: () => void }>) {
 
 export default function LeavePage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const leaveKey = searchParams.get('leaveId');
   const deepLinkedId = leaveKey && /^[1-9]\d*$/.test(leaveKey) && Number.isSafeInteger(Number(leaveKey)) ? Number(leaveKey) : undefined;
   const deepLinked = useBizLeaveRecord(deepLinkedId);
@@ -190,7 +192,7 @@ export default function LeavePage() {
       <WorkflowSideSheet title={canEdit ? (editing ? '编辑请假单' : '新建请假单') : '请假详情'}
         visible={modal.visible} onCancel={modal.close} variant="split"
         footerLeft={instanceId && canOpenWorkflow
-          ? <Button onClick={() => navigate(`/workflow/instance/${instanceId}`, { state: { tabTitle: '请假审批' } })}>在新页签打开</Button> : null}
+          ? <Button onClick={() => void navigate({ href: `/workflow/instance/${instanceId}`, state: toHistoryState({ tabTitle: '请假审批' }) })}>在新页签打开</Button> : null}
         footerRight={canEdit ? (
           <Space>
             <Button disabled={saving || submitting} onClick={modal.close}>取消</Button>

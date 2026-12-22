@@ -3,13 +3,14 @@
  * 薄壳：复用 WorkflowFormInlineEditor，提供整页编辑体验。
  * 路由：/workflow/forms/designer（新建） 或 /workflow/forms/designer?id=123（编辑）
  */
-import { useNavigate, useSearchParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import type { WorkflowForm } from '@zenith/shared/workflow';
 import WorkflowFormInlineEditor from './WorkflowFormInlineEditor';
 
 export default function WorkflowFormDesignerPage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const idParam = searchParams.get('id');
   const id = idParam && Number.isFinite(Number(idParam)) ? Number(idParam) : null;
 
@@ -22,7 +23,7 @@ export default function WorkflowFormDesignerPage() {
       <WorkflowFormInlineEditor
         formId={id}
         backLabel="返回"
-        onBack={() => navigate('/workflow/forms')}
+        onBack={() => void navigate({ href: '/workflow/forms' })}
         onSaved={handleSaved}
       />
     </div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Card, Empty, Select, Skeleton, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
 import { cmsStatContract, CMS_CONTENT_TYPES, CMS_CONTENT_TYPE_LABELS, type CmsStatMetrics } from '@zenith/shared/cms';
 import { ChartCard } from '@/components/charts/ChartCard';
@@ -179,7 +179,7 @@ function StatsWorkspace({ siteId, timeZone, siteSelector }: Readonly<{ siteId: n
       onFilterReset={filters.handleReset}
       actions={<>
         {hasPermission('cms:site:update') ? <Button disabled={!site.data} onClick={() => site.data && settings.open(site.data)}>采集设置</Button> : null}
-        <Button onClick={() => navigate(`/cms/publishing?siteId=${siteId}`)}>发布配置</Button>
+        <Button onClick={() => void navigate({ href: `/cms/publishing?siteId=${siteId}` })}>发布配置</Button>
       </>}
     />
     <div className="cms-stats-scope-bar">

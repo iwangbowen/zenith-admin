@@ -1,6 +1,6 @@
 import { oauth2ClientSortFields } from '@zenith/shared/open-platform';
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Checkbox, Col, Form, Modal, Row, SideSheet, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity } from 'lucide-react';
@@ -196,7 +196,7 @@ export default function MyAppsPage() {
           });
         },
       },
-      { key: 'debug', label: '在线调试', onClick: () => navigate(`/open-platform/debug?appId=${app.id}`) },
+      { key: 'debug', label: '在线调试', onClick: () => void navigate({ href: `/open-platform/debug?appId=${app.id}` }) },
       {
         key: 'rotate',
         label: '轮换密钥',

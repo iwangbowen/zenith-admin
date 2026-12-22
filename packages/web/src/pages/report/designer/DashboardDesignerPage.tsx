@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef, memo, type ComponentProps } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
-import { useParams, useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { usePageParams } from '@/lib/page-route-context';
 import { Button, Input, Select, Toast, Typography, Empty, Tooltip, Form, Space, Modal } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { Save, ArrowLeft, Eye, Trash2, Copy, Undo2, Redo2, SlidersHorizontal, LayoutGrid, Monitor, Settings2, Images } from 'lucide-react';
@@ -103,7 +104,7 @@ function DashboardDesignerHotkeys({ onSave }: Readonly<{ onSave: () => void }>) 
 }
 
 export default function DashboardDesignerPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = usePageParams<{ id: string }>();
   const dashboardId = Number(id);
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
@@ -363,7 +364,7 @@ export default function DashboardDesignerPage() {
 
   function confirmNavigate(to: string) {
     if (dirty && !window.confirm('当前草稿尚未保存，确定离开吗？')) return;
-    navigate(to);
+    void navigate({ href: to });
   }
 
   function applyScreenConfig(patch: Partial<ReportScreenConfig>) {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Descriptions, Modal, Select, SideSheet, Table, Tabs, TabPane, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { WORKFLOW_HEALTH_ISSUE_TYPE_LABELS, WORKFLOW_HEALTH_ISSUE_TYPE_OPTIONS, workflowHealthSortFields, workflowTaskContract, type WorkflowHealthIssue, type WorkflowHealthSummary } from '@zenith/shared/workflow';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -210,11 +210,11 @@ export default function WorkflowHealthPage() {
       </TabPane>
       <TabPane itemKey="resolved" tab="恢复记录">
         <Typography.Paragraph>修复、恢复与终止记录保存在修复工单及作业执行历史，可追溯操作人、原因和处理结果。</Typography.Paragraph>
-        <Button onClick={() => navigate('/workflow/monitor?tab=compensations')}>打开修复工单</Button>
+        <Button onClick={() => void navigate({ href: '/workflow/monitor?tab=compensations' })}>打开修复工单</Button>
       </TabPane>
       </Tabs>
       <SideSheet visible={!!selectedIssue} title="巡检问题详情" onCancel={() => setSelectedIssue(null)} width={Math.min(640, window.innerWidth)}>
-        {selectedIssue && <><Typography.Title heading={5}>{selectedIssue.title}</Typography.Title><Typography.Paragraph>{selectedIssue.description}</Typography.Paragraph><Descriptions data={[{ key: '规则版本', value: selectedIssue.ruleVersion }, { key: '问题标识', value: selectedIssue.fingerprint }, { key: '实例 / 任务', value: '#' + selectedIssue.instanceId + ' / #' + (selectedIssue.taskId ?? '—') }, { key: '节点轮次', value: selectedIssue.activationId ?? '—' }]} />{selectedIssue.jobId && <Button onClick={() => navigate('/workflow/monitor?tab=jobs&jobId=' + selectedIssue.jobId)}>打开关联作业</Button>}<Button onClick={() => { setDetailInstanceId(selectedIssue.instanceId); setSelectedIssue(null); }}>查看实例</Button></>}
+        {selectedIssue && <><Typography.Title heading={5}>{selectedIssue.title}</Typography.Title><Typography.Paragraph>{selectedIssue.description}</Typography.Paragraph><Descriptions data={[{ key: '规则版本', value: selectedIssue.ruleVersion }, { key: '问题标识', value: selectedIssue.fingerprint }, { key: '实例 / 任务', value: '#' + selectedIssue.instanceId + ' / #' + (selectedIssue.taskId ?? '—') }, { key: '节点轮次', value: selectedIssue.activationId ?? '—' }]} />{selectedIssue.jobId && <Button onClick={() => void navigate({ href: '/workflow/monitor?tab=jobs&jobId=' + selectedIssue.jobId })}>打开关联作业</Button>}<Button onClick={() => { setDetailInstanceId(selectedIssue.instanceId); setSelectedIssue(null); }}>查看实例</Button></>}
       </SideSheet>
 
       <WorkflowInstanceDetailSheet

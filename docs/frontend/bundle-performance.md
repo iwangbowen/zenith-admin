@@ -96,7 +96,7 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 | 入口 | 关键路径 JS | 入口 CSS 文件数 | 入口全部 JS |
 | --- | --- | --- | --- |
-| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 918 个，≤ 47 MB |
+| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 919 个，≤ 47 MB |
 | `member.html` | ≤ 8 个，≤ 285 KB gz | ≤ 4 | ≤ 75 个，≤ 2.2 MB |
 | `approval.html` | ≤ 8 个，≤ 235 KB gz | ≤ 4 | ≤ 190 个，≤ 22 MB |
 
@@ -115,3 +115,5 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 > v3.97.0：调度与 WebSocket 拓扑改用粒子流场视图并抽取公共 `flow-field` 组件，`index.html` 入口 chunk 总数实测 918、全部 JS 46.1 MB、全入口 1,140；预算上限由 917 调至 918、总包上限由 46 MB 调至 47 MB（全入口上限 1,160 不变），关键路径与已登录首屏体积均未增长，基线棘轮例外已同步更新。
 >
 > v4.5.x（TanStack Router 迁移）：全量替换 React Router DOM 后，`index.html` 关键路径实测 302.2 KB gz、认证首屏 993 KB gz 均下降；会员入口引入 TanStack Router 运行时后关键路径 280.2 KB gz（原预算 280 KB）、入口全部 JS 2.1 MB（原预算 2 MB），移动审批关键路径 230.2 KB gz（原预算 225 KB），按产品决策将 `member.html` 预算调至 285 KB / 2.2 MB、`approval.html` 关键路径调至 235 KB（chunk 数与其他指标保持不变）。
+>
+> 后续移除 React Router 兼容层并原生化动态页导航/后台壳层后，共享分包变化新增 1 个按需 chunk：`index.html` 入口 chunk 总数实测 919、关键路径约 303 KB gz、认证首屏约 994 KB gz 均未增长，`maxTotalJsChunks` 预算由 918 调至 919。

@@ -21,7 +21,7 @@ import { useOpsHosts } from '@/hooks/queries/ops-hosts';
 import { useCreateDeployRun, useDeleteDeployTarget, useDeployReleaseList, useDeployRunDetail, useDeployRunList, useDeployRunLogs, useDeployTargetList, useSaveDeployTarget, useSyncDeployTarget, deployKeys } from '@/hooks/queries/deploy';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import './DeployPage.css';
 
 const { Text } = Typography;
@@ -122,7 +122,7 @@ function ReleasesTab({ onRollback }: { active: boolean; onRollback: (r: DeployRe
 }
 
 export default function DeployPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useRawSearchParams();
   const defaultTab = enumValueOf(DEPLOY_RUN_STATUSES, searchParams.get('status')) ? 'records' : 'targets';
   const [activeTab, setActiveTab] = useUrlTabState(['targets', 'records', 'releases'] as const, defaultTab); const [runId, setRunId] = useState<number | null>(null); const [target, setTarget] = useState<DeployTarget | null>(null); const [release, setRelease] = useState<AppRelease | null>(null); const create = useCreateDeployRun(); const qc = useQueryClient();
   const handleRollback = (r: DeployRelease) => { if (r.isCurrent) return; Modal.confirm({ title: `确认回滚到 v${r.version}？`, content: `目标：${r.targetName ?? r.targetId} / 主机：${r.hostName ?? r.hostId}`, onOk: async () => { await create.mutateAsync({ body: { kind: 'rollback', targetId: r.targetId, releaseName: r.releaseName } }); Toast.success('回滚任务已提交'); void qc.invalidateQueries({ queryKey: deployKeys.runs }); } }); };

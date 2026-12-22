@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   Banner,
   Button,
@@ -444,8 +444,8 @@ export default function SqlMonitorPage() {
           />
           <RefreshButton onClick={refreshAll} loading={overviewQuery.isFetching} />
           {canManage && <Button type="danger" theme="light" icon={<RotateCcw size={14} />} onClick={handleReset} loading={resetMutation.isPending}>重置统计</Button>}
-          <Button theme="borderless" icon={<Settings2 size={14} />} onClick={() => navigate('/system/settings')}>采样设置</Button>
-          <Button theme="borderless" icon={<Archive size={14} />} onClick={() => navigate('/system/retention')}>数据保留</Button>
+          <Button theme="borderless" icon={<Settings2 size={14} />} onClick={() => void navigate({ href: '/system/settings' })}>采样设置</Button>
+          <Button theme="borderless" icon={<Archive size={14} />} onClick={() => void navigate({ href: '/system/retention' })}>数据保留</Button>
         </Space>
       </div>
 
@@ -473,7 +473,7 @@ export default function SqlMonitorPage() {
               <HealthValue label="采样间隔" value={`${overview.sampleIntervalMinutes} 分钟`} /><HealthValue label="历史保留" value={`${overview.sampleRetentionDays} 天`} />
             </div>
             <div className="sql-monitor-health-footer">
-              <Text type="tertiary" size="small">历史数据由后台采样任务写入。</Text><Button size="small" theme="borderless" icon={<Archive size={14} />} onClick={() => navigate('/system/retention')}>管理保留策略</Button>
+              <Text type="tertiary" size="small">历史数据由后台采样任务写入。</Text><Button size="small" theme="borderless" icon={<Archive size={14} />} onClick={() => void navigate({ href: '/system/retention' })}>管理保留策略</Button>
             </div>
           </Card>
         )}

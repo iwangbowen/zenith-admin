@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Tag, Select, Space, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { InstantFilterToolbar } from '@/components/list-page';
@@ -74,9 +74,7 @@ export default function PortsPage() {
           key: 'process',
           label: '查看进程',
           hidden: !record.pid,
-          onClick: () => navigate(
-            `/system/processes?pid=${record.pid}${hostId == null ? '' : `&hostId=${hostId}`}`,
-          ),
+          onClick: () => void navigate({ href: `/system/processes?pid=${record.pid}${hostId == null ? '' : `&hostId=${hostId}`}` }),
         },
         {
           key: 'kill',

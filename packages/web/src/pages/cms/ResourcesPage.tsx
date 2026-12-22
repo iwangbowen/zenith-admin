@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Dropdown, Form, Modal, Space, Spin, TabPane, Tabs, Tag, Toast, Tooltip, Typography, Empty, Tree } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { TreeNodeData } from '@douyinfe/semi-ui/lib/es/tree/interface';
@@ -227,7 +227,7 @@ function ReferencesModal({ resource, onClose }: Readonly<{ resource: CmsResource
     },
     { title: 'ID', dataIndex: 'id', width: 80 },
     { title: '标题', dataIndex: 'title', render: renderEllipsis },
-    { title: '查看', width: 80, render: (_value, row) => row.href ? <Button theme="borderless" onClick={() => { onClose(); navigate(row.href!); }}>打开</Button> : null },
+    { title: '查看', width: 80, render: (_value, row) => row.href ? <Button theme="borderless" onClick={() => { onClose(); void navigate({ href: row.href! }); }}>打开</Button> : null },
     {
       title: '引用字段', dataIndex: 'field', width: 140,
       render: (v: string) => <Typography.Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 120, display: 'block' }}>{v}</Typography.Text>,

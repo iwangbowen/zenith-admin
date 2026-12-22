@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Modal, Select, Space, Tag, Typography, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { GitCompare, Layers, LayoutTemplate, Save, Upload } from 'lucide-react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { importWorkflowDefinitionSchema, workflowDefinitionContract, WORKFLOW_DEFINITION_STATUS_OPTIONS, WORKFLOW_DEFINITION_STATUSES, WORKFLOW_FORM_TYPE_LABELS, WORKFLOW_FORM_TYPE_OPTIONS, WORKFLOW_FORM_TYPES, type WorkflowDefinition, type WorkflowFormType, type WorkflowVersionDiff as WorkflowVersionDiffData } from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';
 import { api } from '@/lib/contract-query';
@@ -318,7 +318,7 @@ export default function WorkflowDefinitionsPage() {
       actions: (record) => {
         const canPublish = record.status === 'draft' && hasPermission('workflow:definition:publish');
         return [
-          { key: 'design', label: '设计', onClick: () => navigate(`/workflow/designer/${record.id}`) },
+          { key: 'design', label: '设计', onClick: () => void navigate({ href: `/workflow/designer/${record.id}` }) },
           {
             key: 'publish',
             label: '发布',
@@ -470,7 +470,7 @@ export default function WorkflowDefinitionsPage() {
             onReset={handleReset}
             create={<CreateButton permission="workflow:definition:create" onClick={() => {
                   const qs = draftParams.selectedCategoryId === null ? '' : `?categoryId=${draftParams.selectedCategoryId}`;
-                  navigate(`/workflow/designer/new${qs}`);
+                  void navigate({ href: `/workflow/designer/new${qs}` });
                 }}>新建流程</CreateButton>}
             actions={(
               <>
@@ -514,7 +514,7 @@ export default function WorkflowDefinitionsPage() {
             categoryId={draftParams.selectedCategoryId}
             onCreated={(id) => {
               setTemplateGalleryVisible(false);
-              navigate(`/workflow/designer/${id}`);
+              void navigate({ href: `/workflow/designer/${id}` });
             }}
           />
           <WorkflowTemplateFormModal

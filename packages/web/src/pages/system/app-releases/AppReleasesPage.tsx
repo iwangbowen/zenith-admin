@@ -7,7 +7,7 @@ import { appReleaseSortFields } from '@zenith/shared/ops';
  * Tab「统计图表」：检查 / 下载 / 安装回执的升级看板（趋势、平台分布、版本分布）。
  */
 import { useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Col, Form, Modal, Row, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Settings2 } from 'lucide-react';
@@ -182,7 +182,7 @@ function ReleaseManageTab({ active }: { active: boolean }) {
       actions: (record) => [
         { key: 'artifacts', label: '制品', onClick: () => setArtifactReleaseId(record.id) },
         ...(appById.get(record.appId)?.kind === 'service' && record.status === 'published' ? [{
-          key: 'deploy', label: '部署', onClick: () => navigate(`/system/deploy?tab=records&release=${record.id}`),
+          key: 'deploy', label: '部署', onClick: () => void navigate({ href: `/system/deploy?tab=records&release=${record.id}` }),
         }] : []),
         ...(canUpdate ? [{ key: 'edit', label: '编辑', onClick: () => modal.openEdit(record) }] : []),
         ...(canPublish && record.status !== 'published' ? [{

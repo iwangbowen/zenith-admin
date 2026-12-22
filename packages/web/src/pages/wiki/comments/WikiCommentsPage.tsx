@@ -1,4 +1,4 @@
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { wikiCommentContract, type WikiComment } from '@zenith/shared/wiki';
@@ -33,7 +33,7 @@ export default function WikiCommentsPage() {
     {
       title: '所属文档', dataIndex: 'docTitle', width: 200,
       render: (v: string | null, record: WikiComment) => v ? (
-        <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => navigate(`/wiki/docs?docId=${record.docId}`)}>
+        <Typography.Text link ellipsis={{ showTooltip: true }} onClick={() => void navigate({ href: `/wiki/docs?docId=${record.docId}` })}>
           {v}
         </Typography.Text>
       ) : EMPTY_PLACEHOLDER,

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useNavigate, useParams } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { usePageParams } from '@/lib/page-route-context';
 import { Banner, Button, Card, Descriptions, Empty, Skeleton, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ArrowLeft } from 'lucide-react';
@@ -223,7 +224,7 @@ export default function OAuth2AppDetailPage() {
   const canManage = hasPermission('system:oauth2-apps:manage');
   const canViewStats = hasPermission('open:stats:view');
   const canViewWebhooks = hasAnyPermission('open:webhook:view', 'open:webhook:manage');
-  const id = Number(useParams<{ id: string }>().id);
+  const id = Number(usePageParams<{ id: string }>().id);
   const detailQuery = useOAuth2AppDetail(Number.isFinite(id) ? id : undefined);
   const ratePlansQuery = useOAuth2RatePlans();
   const ratePlans = ratePlansQuery.data ?? [];
@@ -248,7 +249,7 @@ export default function OAuth2AppDetailPage() {
   return (
     <div className="page-container page-tabs-page">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
-        <Button theme="borderless" icon={<ArrowLeft size={16} />} onClick={() => navigate('/system/oauth2-apps')}>返回</Button>
+        <Button theme="borderless" icon={<ArrowLeft size={16} />} onClick={() => void navigate({ href: '/system/oauth2-apps' })}>返回</Button>
         <Title heading={4} style={{ margin: 0, minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' }}>{app.name}</Title>
         {/* oxlint-disable-next-line eslint-js/no-restricted-syntax -- 页头标签与标题同排，保留默认尺寸（renderEnabledStatusTag 为表格用的 small） */}
         <Tag color={app.status === 'enabled' ? 'green' : 'grey'}>{app.status === 'enabled' ? '启用' : '禁用'}</Tag>

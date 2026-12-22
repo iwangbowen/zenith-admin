@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Button, Typography, Space, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { Plus, TerminalSquare, ChevronDown, ChevronLeft, ChevronRight, X, Settings, Server } from 'lucide-react';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
@@ -235,7 +235,7 @@ export default function TerminalPage() {
   // 深链:其他运维页跳转打开指定终端。
   // ?open=docker-exec:<id>:sh / ssh:<profileId> 立即打开;
   // 普通 shell 或仅 ?cwd= 需等 shells 白名单就绪。消费后清空参数避免刷新重复开。
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const deepLinkDoneRef = useRef(false);
   useEffect(() => {
     if (IS_DEMO || deepLinkDoneRef.current) return;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Empty, RadioGroup, Space, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft } from 'lucide-react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import type { JobDispatchRun, JobDispatchSchedule, JobDispatchSnapshot, JobMonitorOverview, JobWorkerNode } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
@@ -123,7 +123,7 @@ export default function JobDispatchDetails({ root, schedules, runs, workers, que
             </Typography.Text>
           </div>
         </div>
-        {path && <Button theme="borderless" size="small" onClick={() => navigate(path)}>打开管理页</Button>}
+        {path && <Button theme="borderless" size="small" onClick={() => void navigate({ href: path })}>打开管理页</Button>}
       </header>
       <div className="job-dispatch-detail__toolbar">
         <Space wrap spacing={8}>

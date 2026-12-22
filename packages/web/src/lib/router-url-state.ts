@@ -113,3 +113,54 @@ export function useHrefNavigate(): (href: string, options?: { replace?: boolean;
     void router.navigate({ href, replace: options?.replace, state: options?.state }).catch(() => {});
   }, [router]);
 }
+
+export type RawSearchParamsInput =
+  | string
+  | URLSearchParams
+  | Record<string, string>
+  | ((prev: URLSearchParams) => URLSearchParams | string | Record<string, string>);
+
+function normalizeRawSearchInput(value: URLSearchParams | string | Record<string, string>): string {
+  if (typeof value === 'string') {
+    const params = rawParamsToSearch(value);
+    return params;
+  }
+  if (value instanceof URLSearchParams) return value.toString();
+  const params = new URLSearchParams();
+  for (const [key, item] of Object.entries(value)) {
+    if (item !== undefined && item !== null) params.set(key, String(item));
+  }
+  return params.toString();
+}
+
+function rawParamsToSearch(value: string): string {
+  const normalized = value.startsWith('?') ? value.slice(1) : value;
+  return new URLSearchParams(normalized).toString();
+}
+
+/** 原生 Router 版的扁平 URLSearchParams 读写 hook，供动态菜单页面过渡使用。 */
+export function useRawSearchParams(): [
+  URLSearchParams,
+  (next: RawSearchParamsInput, options?: { replace?: boolean; state?: unknown }) => void,
+] {
+  const { searchParams } = useRawRouterLocation();
+  const router = useRouter();
+  const setSearchParams = useCallback((
+    next: RawSearchParamsInput,
+    options?: { replace?: boolean; state?: unknown },
+  ) => {
+    const location = router.state.location;
+    const prev = new URLSearchParams(location.searchStr);
+    const resolved = typeof next === 'function' ? next(prev) : next;
+    const search = normalizeRawSearchInput(resolved);
+    const hash = location.hash ? `#${location.hash}` : '';
+    const rawState = options?.state !== undefined ? options.state : stripInternalState(location.state);
+    const state = rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined;
+    void router.navigate({
+      href: `${location.pathname}${search ? `?${search}` : ''}${hash}`,
+      replace: options?.replace,
+      state,
+    }).catch(() => {});
+  }, [router]);
+  return [searchParams, setSearchParams];
+}

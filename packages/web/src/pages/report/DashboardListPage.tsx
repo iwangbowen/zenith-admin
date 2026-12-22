@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState } from '@/lib/router-url-state';
 import { Button, Form, SideSheet, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { FolderTree, Star } from 'lucide-react';
@@ -128,7 +129,7 @@ export default function DashboardListPage() {
       return editing ? payload : { ...payload, layout: [], widgets: [] };
     },
     onSaved: (saved, { isEdit }) => {
-      if (!isEdit) navigate(`/report/dashboards/${saved.id}/design`, { state: { tabTitle: `设计·${saved.name}` } });
+      if (!isEdit) void navigate({ href: `/report/dashboards/${saved.id}/design`, state: toHistoryState({ tabTitle: `设计·${saved.name}` }) });
     },
   });
   type DashboardCategory = (typeof categories)[number];
@@ -202,7 +203,7 @@ export default function DashboardListPage() {
         <Typography.Text
           link
           ellipsis={{ showTooltip: true }}
-          onClick={() => navigate(`/report/dashboards/${record.id}/view`, { state: { tabTitle: `预览·${record.name}` } })}
+          onClick={() => void navigate({ href: `/report/dashboards/${record.id}/view`, state: toHistoryState({ tabTitle: `预览·${record.name}` }) })}
         >
           {v}
         </Typography.Text>
@@ -221,14 +222,14 @@ export default function DashboardListPage() {
       width: 180,
       desktopInlineKeys: ['design', 'view'],
       actions: (record) => [
-        ...(hasPermission('report:dashboard:update') ? [{ key: 'design', label: '设计', onClick: () => navigate(`/report/dashboards/${record.id}/design`, { state: { tabTitle: `设计·${record.name}` } }) }] : []),
-        { key: 'view', label: '预览', onClick: () => navigate(`/report/dashboards/${record.id}/view`, { state: { tabTitle: `预览·${record.name}` } }) },
+        ...(hasPermission('report:dashboard:update') ? [{ key: 'design', label: '设计', onClick: () => void navigate({ href: `/report/dashboards/${record.id}/design`, state: toHistoryState({ tabTitle: `设计·${record.name}` }) }) }] : []),
+        { key: 'view', label: '预览', onClick: () => void navigate({ href: `/report/dashboards/${record.id}/view`, state: toHistoryState({ tabTitle: `预览·${record.name}` }) }) },
         ...(hasPermission('report:dashboard:update') ? [{ key: 'publish', label: record.lifecycleStatus === 'published' ? '重新发布' : '发布', onClick: () => void handlePublish(record) }] : []),
         ...(hasPermission('report:dashboard:update') && record.lifecycleStatus === 'published' ? [{ key: 'offline', label: '下线', onClick: () => void handleOffline(record) }] : []),
         ...(hasPermission('report:dashboard:update') ? [{ key: 'share', label: '分享', onClick: () => setShareTarget(record.id) }] : []),
         ...(hasPermission('report:dashboard:update') ? [{ key: 'version', label: '版本', onClick: () => setVersionTarget(record.id) }] : []),
         ...(hasPermission('report:dashboard:update') ? [{ key: 'edit', label: '编辑', onClick: () => dashboardModal.openEdit(record) }] : []),
-        { key: 'governance', label: '权限与转移', onClick: () => navigate(`/report/governance?resourceType=dashboard&resourceId=${record.id}`) },
+        { key: 'governance', label: '权限与转移', onClick: () => void navigate({ href: `/report/governance?resourceType=dashboard&resourceId=${record.id}` }) },
         ...(hasPermission('report:dashboard:create') ? [{ key: 'clone', label: '复制', onClick: () => void handleClone(record) }] : []),
         deleteAction({
           hidden: !hasPermission('report:dashboard:delete'),

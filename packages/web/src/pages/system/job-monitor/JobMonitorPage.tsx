@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { JOB_HEALTH_LABELS, type JobSourceSummary } from '@zenith/shared/platform';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import DateTimeText from '@/components/DateTimeText';
@@ -63,7 +63,7 @@ export default function JobMonitorPage() {
   const openStuckDetails = () => {
     const source = sourceByKey.get(data.incidents[0]?.source) ?? problemSources.find((item) => item.counts.stuck > 0);
     if (source) setStuckSource(source);
-    else navigate('/system/scheduler?tab=runs&status=running');
+    else void navigate({ href: '/system/scheduler?tab=runs&status=running' });
   };
   return (
     <div className="page-container zx-flat-panels job-monitor-page">
@@ -84,12 +84,12 @@ export default function JobMonitorPage() {
       {unavailableCount > 0 && <div className="job-monitor-inline-notice" role="status">{unavailableCount} 个作业源暂不可用，顶部汇总已排除这些来源。</div>}
 
       <StatGrid minItemWidth={150}>
-        <StatCard title="在线 Worker" value={workers?.workerRoleActive ?? EMPTY_PLACEHOLDER} sub={workers ? `失联节点 ${workers.stale}` : '节点探测不可用'} accent={workers?.workerRoleActive === 0 ? 'var(--semi-color-danger)' : undefined} onClick={() => navigate('/system/scheduler?tab=nodes')} />
-        <StatCard title="总积压" value={data.totals.backlog} sub="到期未领取" onClick={() => navigate('/system/scheduler?tab=tasks')} />
-        <StatCard title="运行中" value={data.totals.running} sub="当前执行" onClick={() => navigate('/system/scheduler?tab=runs&status=running')} />
+        <StatCard title="在线 Worker" value={workers?.workerRoleActive ?? EMPTY_PLACEHOLDER} sub={workers ? `失联节点 ${workers.stale}` : '节点探测不可用'} accent={workers?.workerRoleActive === 0 ? 'var(--semi-color-danger)' : undefined} onClick={() => void navigate({ href: '/system/scheduler?tab=nodes' })} />
+        <StatCard title="总积压" value={data.totals.backlog} sub="到期未领取" onClick={() => void navigate({ href: '/system/scheduler?tab=tasks' })} />
+        <StatCard title="运行中" value={data.totals.running} sub="当前执行" onClick={() => void navigate({ href: '/system/scheduler?tab=runs&status=running' })} />
         <StatCard title="卡死" value={data.totals.stuck} sub={problemSources.length > 0 ? `${problemSources.length} 个来源需关注` : '当前无异常'} accent={data.totals.stuck > 0 ? 'var(--semi-color-danger)' : undefined} onClick={openStuckDetails} />
-        <StatCard title="死信" value={data.totals.dead} accent={data.totals.dead > 0 ? 'var(--semi-color-warning)' : undefined} onClick={() => navigate('/system/task-center?tab=tasks&status=dead')} />
-        <StatCard title="近 24h 失败" value={data.totals.failed24h} onClick={() => navigate('/system/task-center?tab=tasks&status=failed')} />
+        <StatCard title="死信" value={data.totals.dead} accent={data.totals.dead > 0 ? 'var(--semi-color-warning)' : undefined} onClick={() => void navigate({ href: '/system/task-center?tab=tasks&status=dead' })} />
+        <StatCard title="近 24h 失败" value={data.totals.failed24h} onClick={() => void navigate({ href: '/system/task-center?tab=tasks&status=failed' })} />
       </StatGrid>
 
       <JobDispatchPanel overview={data} autoRefresh={refreshValue !== 'off'} />
@@ -114,7 +114,7 @@ export default function JobMonitorPage() {
                 <div className="job-monitor-issue-row__meta">
                   <Typography.Text type="danger" size="small">持续 {formatAge(incident.ageSec)}</Typography.Text>
                   {incident.nodeId && <Typography.Text type="tertiary" size="small">节点 {incident.nodeId}</Typography.Text>}
-                  {incident.drillDown && <Button theme="borderless" size="small" onClick={() => navigate(incident.drillDown!.path)}>{incident.drillDown.label}</Button>}
+                  {incident.drillDown && <Button theme="borderless" size="small" onClick={() => void navigate({ href: incident.drillDown!.path })}>{incident.drillDown.label}</Button>}
                 </div>
               </div>
               );
@@ -131,7 +131,7 @@ export default function JobMonitorPage() {
                   <Typography.Text type={source.counts.stuck > 0 ? 'danger' : 'tertiary'} size="small">卡死 {source.counts.stuck}</Typography.Text>
                   <Typography.Text type="tertiary" size="small">待处理 {source.counts.pending}</Typography.Text>
                   {source.supportsStuckList && source.counts.stuck > 0 && <Button theme="borderless" type="danger" size="small" onClick={() => setStuckSource(source)}>卡死明细</Button>}
-                  {source.drillDown && <Button theme="borderless" size="small" onClick={() => navigate(source.drillDown!.path)}>{source.drillDown.label}</Button>}
+                  {source.drillDown && <Button theme="borderless" size="small" onClick={() => void navigate({ href: source.drillDown!.path })}>{source.drillDown.label}</Button>}
                 </div>
               </div>
             ))}

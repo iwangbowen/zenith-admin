@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { Input, Select, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { WorkflowInstance } from '@zenith/shared/workflow';
@@ -59,7 +59,7 @@ export default function CcToMePage() {
   };
 
   // 通知深链：/workflow/cc?instanceId= 自动弹出抄送详情（消费后清掉参数）
-  const [urlParams, setUrlParams] = useSearchParams();
+  const [urlParams, setUrlParams] = useRawSearchParams();
   useEffect(() => {
     const instanceId = Number(urlParams.get('instanceId'));
     if (instanceId > 0) {

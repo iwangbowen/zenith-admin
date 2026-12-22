@@ -1,6 +1,6 @@
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Form, Row, Col, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { MemberLevel } from '@zenith/shared/member';
@@ -50,7 +50,7 @@ export default function MemberLevelsPage() {
     { title: '折扣', dataIndex: 'discount', width: 90, align: 'right', render: (v: number) => (v >= 100 ? '无' : `${(v / 10).toFixed(1)}折`) },
     { title: '会员数', dataIndex: 'memberCount', sorter: numberSorter<MemberLevel>((r) => r.memberCount), width: 112, align: 'right', render: (v: number | undefined, r: MemberLevel) => (
       (v ?? 0) > 0
-        ? <Typography.Text link onClick={() => navigate(`/member/members?levelId=${r.id}`)}>{v}</Typography.Text>
+        ? <Typography.Text link onClick={() => void navigate({ href: `/member/members?levelId=${r.id}` })}>{v}</Typography.Text>
         : 0
     ) },
     overflowTagColumn<MemberLevel>({

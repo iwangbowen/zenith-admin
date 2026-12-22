@@ -4,7 +4,6 @@
  */
 import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import type { NavigateFunction } from '@/lib/router';
 import { formatBytes } from '@zenith/shared/core';
 import {
   DRIVE_ROLE_LABELS, DRIVE_SPACE_TYPE_LABELS, isOrphanedDriveSpace,
@@ -16,7 +15,7 @@ import { usagePercent } from './drive-utils';
 const SPACE_TYPE_TAG_COLORS: Record<DriveSpaceType, 'grey' | 'green' | 'blue'> = { personal: 'grey', department: 'green', team: 'blue' };
 
 /** 名称列：点击进入该空间的网盘工作台 */
-export function driveSpaceNameColumn(navigate: NavigateFunction): ColumnProps<DriveSpace> {
+export function driveSpaceNameColumn(navigate: (to: string) => void): ColumnProps<DriveSpace> {
   return {
     title: '名称', dataIndex: 'name', minWidth: 200, ellipsis: { showTitle: false },
     render: (v: string, s: DriveSpace) => (

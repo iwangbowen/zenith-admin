@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Empty, Spin, Tag, Typography, Space, Button } from '@douyinfe/semi-ui';
 import { Background, Controls, type Edge, type Node } from '@xyflow/react';
 import AppModal from '@/components/AppModal';
@@ -90,7 +90,7 @@ export function DatasetRefsModal({ dataset, onClose }: Readonly<Props>) {
                 const ref = nodesData.find((item) => item.id === node.id);
                 if (!ref) return;
                 const path = buildPath(ref);
-                if (path) navigate(path);
+                if (path) void navigate({ href: path });
               }}
               nodesDraggable={false}
               nodesConnectable={false}
@@ -111,7 +111,7 @@ export function DatasetRefsModal({ dataset, onClose }: Readonly<Props>) {
                       <Tag size="small">{node.type}</Tag>
                       <Typography.Text>{node.label}</Typography.Text>
                     </Space>
-                    {path ? <Button theme="borderless" size="small" onClick={() => navigate(path)}>打开</Button> : null}
+                    {path ? <Button theme="borderless" size="small" onClick={() => void navigate({ href: path })}>打开</Button> : null}
                   </div>
                 );
               })}

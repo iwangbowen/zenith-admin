@@ -3,7 +3,7 @@ import { Banner, Button, Descriptions, Form, SideSheet, Space, Tag, Typography }
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { BodyOf } from '@zenith/shared/core';
 import { CMS_DELIVERY_CAUSE_LABELS, CMS_DELIVERY_PURGE_LABELS, CMS_DELIVERY_STATUS_LABELS, cmsDeliveryContract, type CmsDeliveryConfig, type CmsDeliveryRunSummary, type CmsDeliveryObservation } from '@zenith/shared/cms';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { useCmsDeliveryConfig, useCmsDeliveryRuns, useCmsDeliveryRun, useSaveCmsDeliveryConfig, useStartCmsDelivery, useRetryCmsDelivery } from '@/hooks/queries/cms-delivery';
 import { usePagination } from '@/hooks/usePagination';
 import { usePermission } from '@/hooks/usePermission';
@@ -26,7 +26,7 @@ export function CmsDeliveryRunSheet({ id, onClose, onRetry }: Readonly<{ id?: nu
     {detail.isError ? <Banner type="danger" description={detail.error.message} /> : !run ? <Typography.Text>正在加载交付记录…</Typography.Text> : <>
       <Space wrap style={{ marginBottom: 12 }}><Tag color={statusColor(run.status)}>{CMS_DELIVERY_STATUS_LABELS[run.status]}</Tag><Typography.Text>{CMS_DELIVERY_CAUSE_LABELS[run.cause]}</Typography.Text>
         {hasPermission('cms:publish:manage') && ['passed', 'unverified', 'failed'].includes(run.status) ? <Button loading={retry.isPending} onClick={async () => { const next = await retry.mutateAsync({ params: { id: run.id } }); onRetry?.(next.id); }}>按当前入口重新检测</Button> : null}
-        {run.releaseId ? <Button onClick={() => { onClose(); navigate(`/cms/publishing?tab=releases&site=${run.siteId}&release=${run.releaseId}`); }}>查看发布单 #{run.releaseId}</Button> : null}
+        {run.releaseId ? <Button onClick={() => { onClose(); void navigate({ href: `/cms/publishing?tab=releases&site=${run.siteId}&release=${run.releaseId}` }); }}>查看发布单 #{run.releaseId}</Button> : null}
       </Space>
       <Descriptions align="left" data={[
         { key: '预期公开代次', value: run.generationId ?? '尚未激活' }, { key: '预期发布单', value: run.releaseId ?? '—' },

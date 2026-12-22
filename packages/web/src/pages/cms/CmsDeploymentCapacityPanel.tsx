@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Form, Space, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { useQueryClient } from '@tanstack/react-query';
 import type { BodyOf } from '@zenith/shared/core';
@@ -68,7 +68,7 @@ export default function CmsDeploymentCapacityPanel() {
       {task.errorMessage ? <Typography.Text type="danger">{task.errorMessage}</Typography.Text> : null}</Space>)}
     <ConfigurableTable<CmsDeploymentCapacityRow> columnSettingsKey="cms-deployment-capacity" columns={[
       { title: '部署', dataIndex: 'id', width: 90, render: value => `#${value}` },
-      { title: '发布单', dataIndex: 'releaseName', minWidth: 190, render: (value: string, row) => <Typography.Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%', '--semi-color-link': 'var(--semi-color-primary)', '--semi-color-link-hover': 'var(--semi-color-primary-hover)', '--semi-color-link-active': 'var(--semi-color-primary-active)', '--semi-color-link-visited': 'var(--semi-color-primary)' } as CSSProperties} onClick={() => navigate(`/cms/publishing?tab=releases&site=${row.siteId}&release=${row.releaseId}`)}>{value}</Typography.Text> },
+      { title: '发布单', dataIndex: 'releaseName', minWidth: 190, render: (value: string, row) => <Typography.Text link ellipsis={{ showTooltip: true }} style={{ maxWidth: '100%', '--semi-color-link': 'var(--semi-color-primary)', '--semi-color-link-hover': 'var(--semi-color-primary-hover)', '--semi-color-link-active': 'var(--semi-color-primary-active)', '--semi-color-link-visited': 'var(--semi-color-primary)' } as CSSProperties} onClick={() => void navigate({ href: `/cms/publishing?tab=releases&site=${row.siteId}&release=${row.releaseId}` })}>{value}</Typography.Text> },
       { title: '存储状态', width: 100, render: (_, row) => <Tag>{CMS_DEPLOYMENT_STORAGE_LABELS[row.storageState]}</Tag> },
       { title: '数据库 / 文件', width: 180, render: (_, row) => `${row.schemaBytes == null ? '未知' : formatBytes(row.schemaBytes)} / ${row.fileBytes == null ? '未知' : formatBytes(row.fileBytes)}` },
       dateTimeColumn('测量时间', 'measuredAt', { empty: '尚未测量' }),

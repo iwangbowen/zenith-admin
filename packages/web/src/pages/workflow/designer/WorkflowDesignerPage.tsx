@@ -6,7 +6,9 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
-import { useParams, useNavigate, useSearchParams, useLocation } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
+import { toHistoryState, useRawSearchParams } from '@/lib/router-url-state';
+import { usePageLocation, usePageParams } from '@/lib/page-route-context';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, Undo2, Upload } from 'lucide-react';
@@ -113,9 +115,9 @@ export default function WorkflowDesignerPage({
   presetDefinition = null,
   drawerZIndex,
 }: Readonly<WorkflowDesignerPageProps> = {}) {
-  const { id } = useParams<{ id: string }>();
+  const { id } = usePageParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
+  const location = usePageLocation();
   const isNew = !presetDefinition && id === 'new';
 
   const [definition, setDefinition] = useState<WorkflowDefinition | null>(null);
@@ -185,7 +187,7 @@ export default function WorkflowDesignerPage({
   const [metaDesc, setMetaDesc] = useState('');
   const [metaInitiatorScopeType, setMetaInitiatorScopeType] = useState<'all' | 'users' | 'departments' | 'roles'>('all');
   const [metaInitiatorScopeIds, setMetaInitiatorScopeIds] = useState<number[]>([]);
-  const [searchParams] = useSearchParams();
+  const [searchParams] = useRawSearchParams();
   const initialCategoryId = (() => {
     const v = searchParams.get('categoryId');
     if (!v) return null;
@@ -512,11 +514,11 @@ export default function WorkflowDesignerPage({
         content: '离开后当前流程设计的改动将丢失，确定返回列表吗？',
         okText: '放弃更改并离开',
         cancelText: '留在此页',
-        onOk: () => navigate('/workflow/definitions'),
+        onOk: () => void navigate({ href: '/workflow/definitions' }),
       });
       return;
     }
-    navigate('/workflow/definitions');
+    void navigate({ href: '/workflow/definitions' });
   };
 
   // 3A 实时画布体检：仅在流程设计步骤启用，debounce 调用 /health-check，按 nodeKey 聚合问题
@@ -615,7 +617,7 @@ export default function WorkflowDesignerPage({
       Toast.warning('保存已生效，但该流程已下架为草稿：需重新发布后才会出现在发起列表');
     }
     if (isNew && saved) {
-      navigate(`/workflow/designer/${saved.id}`, { replace: true, state: { step: currentStep } });
+      void navigate({ href: `/workflow/designer/${saved.id}`, replace: true, state: toHistoryState({ step: currentStep }) });
     }
     setDefinition(saved);
     // 保存成功后当前状态即已持久化，刷新未保存守卫基线

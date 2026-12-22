@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Banner, Button, Checkbox, Collapsible, Input, Select, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { CMS_PREVIEW_MODE_LABELS, CMS_PREVIEW_MODES, type CmsPreviewEditTarget, type CmsWorkbenchPreview as PreviewResult } from '@zenith/shared/cms';
 import { useEventCallback } from '@/hooks/useEventCallback';
@@ -71,7 +71,7 @@ export default function CmsWorkbenchPreview({ visible, onClose, siteId, initialP
       const target = result.editTargets.find(item => item.key === event.data.key);
       if (!target) return;
       if (onLocate) onLocate(target);
-      else { onClose(); route(target.href); }
+      else { onClose(); void route({ href: target.href }).catch(() => {}); }
     }
   });
   useEffect(() => { window.addEventListener('message', navigate); return () => window.removeEventListener('message', navigate); }, [navigate]);

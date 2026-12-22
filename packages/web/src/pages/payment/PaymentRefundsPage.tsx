@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from '@/lib/router';
+import { useRawSearchParams } from '@/lib/router-url-state';
 import { formatYuan, PAYMENT_CHANNEL_TAG_COLOR, PAYMENT_REFUND_STATUS_TAG_COLOR } from '@/utils/payment';
 import { Form, Input, SideSheet, Tag, Toast, Typography, Descriptions } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -35,7 +35,7 @@ interface SearchParams { keyword: string; channel?: string; status?: string; app
 const defaultSearch: SearchParams = { keyword: '', channel: undefined, status: undefined, approvalStatus: undefined, timeRange: null };
 
 export default function PaymentRefundsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useRawSearchParams();
   const refundIdParam = searchParams.get('refundId');
   const linkedRefundId = refundIdParam && /^[1-9]\d*$/.test(refundIdParam) && Number.isSafeInteger(Number(refundIdParam))
     ? Number(refundIdParam) : undefined;

@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { useNavigate } from '@/lib/router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Card, Col, Empty, Form, Popconfirm, Row, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { Bot, Code2, MessageSquare } from 'lucide-react';
 import {
@@ -154,7 +154,7 @@ export default function AiAgentsPage() {
   }, [modelsQuery.data]);
 
   const startChat = (agent: AiAgent) => {
-    navigate(`/ai/chat?agentId=${agent.id}`);
+    void navigate({ href: `/ai/chat?agentId=${agent.id}` });
   };
 
   const renderMine = () => {
