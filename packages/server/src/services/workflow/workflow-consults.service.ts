@@ -1,6 +1,6 @@
 import { workflowTaskContract, workflowTaskConsultSchema } from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { workflowTaskConsults, workflowTasks, workflowInstances } from '../../db/schema';
 import { HTTPException } from 'hono/http-exception';
@@ -29,13 +29,7 @@ export function mapConsult(
   });
 }
 
-/** 详情场景：加载实例的协办记录（调用方已完成访问控制） */
-export async function loadInstanceConsultsForDetail(instanceId: number): Promise<WorkflowTaskConsult[]> {
-  const rows = await db.select({ consult: workflowTaskConsults, nodeName: workflowTasks.nodeName })
-    .from(workflowTaskConsults)
-    .leftJoin(workflowTasks, eq(workflowTaskConsults.taskId, workflowTasks.id))
-    .where(eq(workflowTaskConsults.instanceId, instanceId))
-    .orderBy(asc(workflowTaskConsults.id));
+export async function mapInstanceConsults(rows: readonly { consult: ConsultRow; nodeName: string | null }[]): Promise<WorkflowTaskConsult[]> {
   if (rows.length === 0) return [];
   const names = await loadWorkflowUserDisplays(rows.flatMap((r) => [r.consult.inviterId, r.consult.consulteeId]));
   return rows.map((r) => mapConsult(r.consult, {

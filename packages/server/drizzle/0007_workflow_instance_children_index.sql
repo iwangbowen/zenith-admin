@@ -1,0 +1,1 @@
+CREATE INDEX "workflow_instances_parent_instance_id_idx" ON "workflow_instances" USING btree ("parent_instance_id","id") WHERE "workflow_instances"."parent_instance_id" is not null;

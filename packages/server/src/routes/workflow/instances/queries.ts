@@ -11,6 +11,8 @@ import { renderPrintVerifyPage } from './print-verify-page';
 
 import { workflowIdentity } from '../../../lib/workflow-identity';
 import { lazyService } from '../../../lib/lazy-service';
+import { config } from '../../../config';
+import { measureWorkflowOperation } from '../../../services/workflow/instances/launch-timing';
 const { listMyInstances, listPendingMine, listPendingDefinitionOptions, listAllInstances, listMyCc, listMyHandled, getInstanceDetail, countMyCcUnread, countPendingMine, getWorkbenchSummary, listRelationOptions, listAllTasks } = lazyService(() => import('../../../services/workflow/workflow-instances.service'));
 const { renderWorkflowInstancePdf, loadPrintVerifyView } = lazyService(() => import('../../../services/workflow/workflow-print.service'));
 const { getWorkflowAnalytics, listOverdueTasks } = lazyService(() => import('../../../services/workflow/workflow-analytics.service'));
@@ -80,7 +82,14 @@ export const relationOptionsRoute = defineContractRoute(workflowInstanceContract
 export const detailRoute = defineContractRoute(workflowInstanceContract.detail, {
   // 发起人（instance:list）/ 审批人（task:handle）/ 监控管理员（instance:monitor）均可进入，
   // service 层再按发起人/参与人/monitor 权限细粒度判定
-  handler: async (c) => c.json(okBody(await getInstanceDetail(c.req.valid('param').id)), 200),
+  handler: async (c) => {
+    const id = c.req.valid('param').id;
+    const run = async () => c.json(okBody(await getInstanceDetail(id)), 200);
+    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
+    const { result, timing } = await measureWorkflowOperation(run);
+    result.headers.set('Server-Timing', timing);
+    return result;
+  },
 });
 
 /**

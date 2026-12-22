@@ -103,12 +103,7 @@ export async function hasUserHandledTask(taskId: number, userId: number): Promis
 }
 
 /** 详情场景：按实例批量加载转办明细并按 taskId 分组（含 from/to/操作人昵称） */
-export async function loadInstanceTransfersByTask(instanceId: number): Promise<Map<number, WorkflowTaskTransfer[]>> {
-  const rows = await db
-    .select()
-    .from(workflowTaskTransfers)
-    .where(eq(workflowTaskTransfers.instanceId, instanceId))
-    .orderBy(workflowTaskTransfers.id);
+export async function mapInstanceTransfersByTask(rows: readonly (typeof workflowTaskTransfers.$inferSelect)[]): Promise<Map<number, WorkflowTaskTransfer[]>> {
   const map = new Map<number, WorkflowTaskTransfer[]>();
   if (rows.length === 0) return map;
   const names = await resolveUserNames(rows.flatMap((r) => [r.fromUserId, r.toUserId, r.operatorId]));

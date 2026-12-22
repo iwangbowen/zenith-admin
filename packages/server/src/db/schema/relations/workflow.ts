@@ -1,7 +1,7 @@
 import { relations } from 'drizzle-orm';
 import { tenants, users } from '../core';
 import { managedFiles } from '../files';
-import { workflowNodeActivations, workflowApprovalSlots, workflowSignGroups, workflowAttachmentLinks, workflowAttachmentUploads, workflowAutomations, workflowCategories, workflowComments, workflowDefinitions, workflowDefinitionVersions, workflowDelegations, workflowForms, workflowInstances, workflowJobExecutions, workflowJobs, workflowQuickPhrases, workflowTaskConsults, workflowTasks, workflowTaskUrges, workflowTokens } from '../workflow';
+import { workflowNodeActivations, workflowApprovalSlots, workflowSignGroups, workflowAttachmentLinks, workflowAttachmentUploads, workflowAutomations, workflowCategories, workflowComments, workflowDefinitions, workflowDefinitionVersions, workflowDelegations, workflowForms, workflowInstances, workflowJobExecutions, workflowJobs, workflowQuickPhrases, workflowTaskConsults, workflowTasks, workflowTaskTransfers, workflowTaskUrges, workflowTokens } from '../workflow';
 import { reportPrintTemplates } from '../report';
 
 export const workflowCategoriesRelations = relations(workflowCategories, ({ one, many }) => ({
@@ -70,6 +70,15 @@ export const workflowInstancesRelations = relations(workflowInstances, ({ one, m
   tasks: many(workflowTasks),
   tokens: many(workflowTokens),
   approvalActivations: many(workflowNodeActivations),
+  comments: many(workflowComments),
+  consults: many(workflowTaskConsults),
+  transfers: many(workflowTaskTransfers),
+  parentInstance: one(workflowInstances, { fields: [workflowInstances.parentInstanceId], references: [workflowInstances.id], relationName: 'workflowInstanceChildren' }),
+  childInstances: many(workflowInstances, { relationName: 'workflowInstanceChildren' }),
+}));
+
+export const workflowTaskTransfersRelations = relations(workflowTaskTransfers, ({ one }) => ({
+  instance: one(workflowInstances, { fields: [workflowTaskTransfers.instanceId], references: [workflowInstances.id] }),
 }));
 
 export const workflowTasksRelations = relations(workflowTasks, ({ one, many }) => ({
@@ -124,6 +133,7 @@ export const workflowNodeActivationsRelations = relations(workflowNodeActivation
 
 export const workflowApprovalSlotsRelations = relations(workflowApprovalSlots, ({ one, many }) => ({
  activation: one(workflowNodeActivations, { fields: [workflowApprovalSlots.activationId], references: [workflowNodeActivations.id] }),
+ currentAssignee: one(users, { fields: [workflowApprovalSlots.currentAssigneeId], references: [users.id] }),
  group: one(workflowSignGroups, { fields: [workflowApprovalSlots.groupId], references: [workflowSignGroups.id], relationName: 'groupMembers' }),
  anchoredGroups: many(workflowSignGroups, { relationName: 'groupAnchor' }),
  tasks: many(workflowTasks, { relationName: 'taskSlot' }),

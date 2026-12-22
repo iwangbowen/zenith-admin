@@ -50,6 +50,10 @@ export async function loadInstanceCommentsForDetail(instanceId: number, tenantId
     .from(workflowComments)
     .where(and(eq(workflowComments.instanceId, instanceId), exactTenantCondition(workflowComments.tenantId, tenantId)))
     .orderBy(asc(workflowComments.id));
+  return mapInstanceComments(rows);
+}
+
+export async function mapInstanceComments(rows: readonly CommentRow[]): Promise<WorkflowComment[]> {
   if (rows.length === 0) return [];
   const nameIds = rows.flatMap((r) => [r.userId, ...(Array.isArray(r.mentions) ? r.mentions : [])]);
   const names = await loadWorkflowUserDisplays(nameIds);

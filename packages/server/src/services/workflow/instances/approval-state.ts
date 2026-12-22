@@ -7,50 +7,83 @@ import type { DbExecutor, DbTransaction } from '../../../db/types';
 import { requireRow } from '../../../lib/db-assert';
 import { pickEntity } from '../../../lib/entity-map';
 import { resolveUserNames } from '../../../lib/user-nicknames';
-import { tenantScope } from '../../../lib/tenant';
+import { tenantCondition, tenantScope } from '../../../lib/tenant';
+import { currentUserOrNull } from '../../../lib/context';
+import { buildWhere } from '../../../lib/where-helpers';
 import { cancelJobs } from '../../../lib/workflow-jobs/engine';
 import { armTaskAsyncJobs } from './async-jobs';
 import { emitTaskEvent } from './shared';
 import { mapTask } from './mapping';
 
-export async function loadApprovalActivations(executor: DbExecutor, instanceId: number, viewerId?: number, administrator = false, activationId?: string): Promise<WorkflowNodeActivation[]> {
+type ActivationRow = typeof workflowNodeActivations.$inferSelect;
+type SlotRow = typeof workflowApprovalSlots.$inferSelect;
+type GroupRow = typeof workflowSignGroups.$inferSelect;
+type ActivationPolicy = Pick<typeof workflowInstances.$inferSelect, 'status' | 'definitionSnapshot'>;
+
+function groupBy<T, K>(values: readonly T[], keyOf: (value: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const value of values) {
+    const key = keyOf(value);
+    const group = groups.get(key);
+    if (group) group.push(value);
+    else groups.set(key, [value]);
+  }
+  return groups;
+}
+
+export async function loadApprovalActivations(executor: DbExecutor, instanceId: number, viewerId?: number, administrator = false, activationId?: string, includeNames = true): Promise<WorkflowNodeActivation[]> {
+  const user = currentUserOrNull();
   const activations = await executor.select().from(workflowNodeActivations)
-    .where(and(eq(workflowNodeActivations.instanceId, instanceId), activationId === undefined ? undefined : eq(workflowNodeActivations.id, activationId)))
+    .where(buildWhere(eq(workflowNodeActivations.instanceId, instanceId),
+      activationId === undefined ? undefined : eq(workflowNodeActivations.id, activationId),
+      user ? tenantCondition(workflowNodeActivations, user) : undefined,
+    ))
     .orderBy(workflowNodeActivations.createdAt);
   if (activations.length === 0) return [];
   const [policyInstance] = viewerId != null || administrator
-    ? await executor.select({ status: workflowInstances.status, snapshot: workflowInstances.definitionSnapshot }).from(workflowInstances).where(and(eq(workflowInstances.id, instanceId), tenantScope(workflowInstances))).limit(1)
+    ? await executor.select({ status: workflowInstances.status, definitionSnapshot: workflowInstances.definitionSnapshot }).from(workflowInstances).where(and(eq(workflowInstances.id, instanceId), tenantScope(workflowInstances))).limit(1)
     : [];
   const activationIds = activations.map((row) => row.id);
   const slots = await executor.select().from(workflowApprovalSlots).where(inArray(workflowApprovalSlots.activationId, activationIds));
   const groups = await executor.select().from(workflowSignGroups).where(inArray(workflowSignGroups.activationId, activationIds));
-  const names = viewerId != null || administrator
+  const names = includeNames
     ? await resolveUserNames(slots.flatMap((slot) => slot.currentAssigneeId == null ? [] : [slot.currentAssigneeId]), executor)
     : new Map<number, string>();
-  return activations.map((row) => {
-    const members = slots.filter((slot) => slot.activationId === row.id).map((slot) => pickEntity(workflowApprovalSlotSchema, slot, { assigneeName: slot.currentAssigneeId == null ? null : names.get(slot.currentAssigneeId) ?? null }));
-    const base = members.filter((slot) => slot.origin === 'base');
-    return pickEntity(workflowNodeActivationSchema, row, {
-      baseApproved: base.filter((slot) => slot.status === 'approved').length,
-      baseRejected: base.filter((slot) => slot.status === 'rejected').length,
-      baseSatisfied: row.kind === 'approval' && row.baseTotal > 0 && base.filter((slot) => slot.status === 'approved').length >= row.baseRequired,
-      slots: members,
-      signGroups: groups.filter((group) => group.activationId === row.id).map((group) => {
-        const anchor = members.find((slot) => slot.id === group.anchorSlotId);
-        return pickEntity(workflowSignGroupSchema, group, {
-          canReduce: policyInstance?.status === 'running'
-            && policyInstance.snapshot.flowData?.nodes.find((node) => node.data.key === row.nodeKey)?.data.actionButtons?.reduceSign?.enabled === true
-            && row.status === 'active' && (group.status === 'waiting' || group.status === 'active')
-            && (administrator || (viewerId != null && (group.createdBy === viewerId || anchor?.currentAssigneeId === viewerId || anchor?.originalAssigneeId === viewerId))),
-          slots: members.filter((slot) => slot.groupId === group.id),
-        });
-      }),
-    });
+  const slotsByActivation = groupBy(slots, slot => slot.activationId);
+  const groupsByActivation = groupBy(groups, group => group.activationId);
+  return activations.map(row => mapApprovalActivation(row, slotsByActivation.get(row.id) ?? [], groupsByActivation.get(row.id) ?? [],
+    slot => slot.currentAssigneeId == null ? null : names.get(slot.currentAssigneeId) ?? null, policyInstance, viewerId, administrator));
+}
+
+export function mapApprovalActivation<S extends SlotRow>(
+  row: ActivationRow, slots: readonly S[], groups: readonly GroupRow[], assigneeName: (slot: S) => string | null,
+  policyInstance?: ActivationPolicy, viewerId?: number, administrator = false,
+): WorkflowNodeActivation {
+  const members = slots.map(slot => pickEntity(workflowApprovalSlotSchema, slot, { assigneeName: assigneeName(slot) }));
+  const base = members.filter(slot => slot.origin === 'base');
+  const baseApproved = base.filter(slot => slot.status === 'approved').length;
+  const canReduce = policyInstance?.status === 'running' && row.status === 'active'
+    && policyInstance.definitionSnapshot.flowData?.nodes.find(node => node.data.key === row.nodeKey)?.data.actionButtons?.reduceSign?.enabled === true;
+  const slotsByGroup = groupBy(members, slot => slot.groupId);
+  const slotsById = new Map(members.map(slot => [slot.id, slot]));
+  return pickEntity(workflowNodeActivationSchema, row, {
+    baseApproved,
+    baseRejected: base.filter(slot => slot.status === 'rejected').length,
+    baseSatisfied: row.kind === 'approval' && row.baseTotal > 0 && baseApproved >= row.baseRequired,
+    slots: members,
+    signGroups: groups.map(group => {
+      const anchor = slotsById.get(group.anchorSlotId);
+      return pickEntity(workflowSignGroupSchema, group, {
+        canReduce: canReduce && (group.status === 'waiting' || group.status === 'active')
+          && (administrator || (viewerId != null && (group.createdBy === viewerId || anchor?.currentAssigneeId === viewerId || anchor?.originalAssigneeId === viewerId))),
+        slots: slotsByGroup.get(group.id) ?? [],
+      });
+    }),
   });
 }
 
-export async function loadApprovalActivation(executor: DbExecutor, instanceId: number, activationId: string): Promise<WorkflowNodeActivation> {
-  return requireRow((await loadApprovalActivations(executor, instanceId, undefined, false, activationId))[0], '缺少显式节点轮次，请重新发起流程', 409);
+export async function loadApprovalActivation(executor: DbExecutor, instanceId: number, activationId: string, includeNames = true): Promise<WorkflowNodeActivation> {
+  return requireRow((await loadApprovalActivations(executor, instanceId, undefined, false, activationId, includeNames))[0], '缺少显式节点轮次，请重新发起流程', 409);
 }
 
 /** 正式意见只更新本任务承接的席位；委派建议不能调用。 */
@@ -68,7 +101,7 @@ export async function reconcileApprovalActivation(
   executor: DbTransaction, inst: typeof workflowInstances.$inferSelect, activationId: string, actor: WorkflowEventActor,
   flowData?: WorkflowFlowData,
 ): Promise<{ completed: boolean; failed: boolean; method: WorkflowNodeActivation['approveMethod'] }> {
-  const previous = await loadApprovalActivation(executor, inst.id, activationId);
+  const previous = await loadApprovalActivation(executor, inst.id, activationId, false);
   if (previous.status !== 'active') throw new HTTPException(409, { message: '节点轮次已结束，无法继续处理' });
   const result = evaluateWorkflowApprovalActivation(previous);
   const currentTaskIds = result.activation.slots.flatMap(slot => slot.currentTaskId == null ? [] : [slot.currentTaskId]);

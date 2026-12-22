@@ -1,6 +1,6 @@
 import { canMonitorWorkflowInstance } from '../workflow-access';
 import { issueWorkflowPreview } from '../operation-preview';
-import { loadApprovalActivations } from './approval-state';
+import { mapApprovalActivation } from './approval-state';
 import { sanitizeDetailFormDataForViewer } from '../workflow-form-access';
 import { workflowInstanceContract, workflowTaskContract, WORKFLOW_INSTANCE_STATUSES, workflowTaskActivationKey, workflowTaskActivationRounds, type WorkflowWorkbenchSummary, type WorkflowHandledInstanceItem } from '@zenith/shared/workflow';
 import type { QueryOutputOf } from '@zenith/shared/core';
@@ -11,8 +11,8 @@ import { alias } from 'drizzle-orm/pg-core';
 import { keywordCondition, withPagination, dateRangeConditions, buildWhere } from '../../../lib/where-helpers';
 import { db } from '../../../db';
 import { pageOffset } from '../../../lib/pagination';
-import { workflowInstances, workflowTasks, workflowTaskConsults, workflowDefinitions, workflowCategories, workflowNodeActivations, workflowSignGroups, workflowTokens, users } from '../../../db/schema';
-import { tenantCondition } from '../../../lib/tenant';
+import { workflowComments, workflowInstances, workflowTasks, workflowTaskConsults, workflowTaskTransfers, workflowDefinitions, workflowCategories, workflowNodeActivations, workflowTokens, users } from '../../../db/schema';
+import { exactTenantCondition, tenantCondition } from '../../../lib/tenant';
 import { getDataScopeCondition } from '../../../lib/data-scope';
 import type { WorkflowFlowData, WorkflowFormField } from '@zenith/shared/workflow';
 import { buildWorkflowSummaryItems, findNextApproverSelectNodes, normalizeWorkflowFormSnapshot, workflowApprovalRequirements } from '@zenith/shared/workflow';
@@ -22,14 +22,16 @@ import { isSuperAdmin, getUserPermissions } from '../../../lib/permissions';
 import { predictRemainingPath } from '../../../lib/workflow-engine';
 import { buildStarterContext, resolveAssigneeIds, createDeptTree } from '../workflow-assignee-resolver.service';
 import { enrichPredictedApprovers } from '../workflow-path-prediction';
-import { loadInstanceCommentsForDetail } from '../workflow-comments.service';
-import { loadInstanceConsultsForDetail } from '../workflow-consults.service';
-import { loadInstanceTransfersByTask } from './transfers';
+import { mapInstanceComments } from '../workflow-comments.service';
+import { mapInstanceConsults } from '../workflow-consults.service';
+import { mapInstanceTransfersByTask } from './transfers';
 import { mapInstance, mapInstanceListItem, mapTask } from './mapping';
 import { queryTaskJoinedInstancePage, selectPendingTaskJoinedInstanceRows } from './task-list-queries';
 import { buildListResult } from '../../../lib/list-query';
 import { requireRow } from '../../../lib/db-assert';
 import { resolveUserNames } from '../../../lib/user-nicknames';
+import { flowUsesStarterConditions } from './initiator-select';
+import { workflowOperationPhase } from './launch-timing';
 
 /** 优先级排序：urgent > high > normal > low（用于审批/申请列表置顶加急） */
 const priorityRankOrder = sql`CASE ${workflowInstances.priority} WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END`;
@@ -509,6 +511,7 @@ export async function getBusinessInstanceDetail(id: number, bizType: string, biz
 
 async function loadInstanceDetail(id: number, business?: { bizType: string; bizId: string }) {
   const user = currentUser();
+  workflowOperationPhase('detail-load');
   const row = requireRow(await db.query.workflowInstances.findFirst({
     where: buildWhere(eq(workflowInstances.id, id), tenantCondition(workflowInstances, user)),
     with: {
@@ -518,6 +521,15 @@ async function loadInstanceDetail(id: number, business?: { bizType: string; bizI
         with: { assignee: { columns: { nickname: true, avatar: true } } },
         orderBy: workflowTasks.id,
       },
+      approvalActivations: {
+        orderBy: workflowNodeActivations.createdAt,
+        with: { slots: { with: { currentAssignee: { columns: { nickname: true, username: true } } } }, signGroups: true },
+      },
+      childInstances: {
+        columns: { id: true, title: true, status: true, parentTaskId: true, createdAt: true },
+        orderBy: workflowInstances.id,
+      },
+      tokens: { columns: { nodeKey: true }, where: eq(workflowTokens.status, 'active') },
     },
   }), '流程实例不存在');
   if (business && (row.bizType !== business.bizType || row.bizId !== business.bizId)) {
@@ -525,12 +537,13 @@ async function loadInstanceDetail(id: number, business?: { bizType: string; bizI
   }
   const isInitiator = row.initiatorId === user.userId;
   const isAssignee = row.tasks.some((t) => t.assigneeId === user.userId || t.originalAssigneeId === user.userId || t.delegatedFromId === user.userId);
-  const createdGroupNodes = await db.select({ nodeKey: workflowNodeActivations.nodeKey }).from(workflowSignGroups)
-    .innerJoin(workflowNodeActivations, eq(workflowSignGroups.activationId, workflowNodeActivations.id))
-    .where(and(eq(workflowNodeActivations.instanceId, row.id), eq(workflowSignGroups.createdBy, user.userId)));
+  workflowOperationPhase('detail-access');
+  const createdGroupNodes = row.approvalActivations.filter(round => round.signGroups.some(group => group.createdBy === user.userId));
   // 流程监控详情同时应用租户与发起人数据范围；参与者访问保持独立，
   // 与「全局流程实例列表」权限口径一致（列表能看到却打不开详情属契约断裂）
-  const isMonitor = (isSuperAdmin(user) || (await getUserPermissions(user.userId)).includes('workflow:instance:monitor'))
+  const superAdmin = isSuperAdmin(user);
+  const permissions = await getUserPermissions(user.userId);
+  const isMonitor = (superAdmin || permissions.includes('workflow:instance:monitor'))
     && await canMonitorWorkflowInstance(id);
   let allowed = !!business || isInitiator || isAssignee || isMonitor || createdGroupNodes.length > 0;
   if (!allowed && row.parentInstanceId) {
@@ -547,32 +560,38 @@ async function loadInstanceDetail(id: number, business?: { bizType: string; bizI
   }
   if (!allowed) throw new HTTPException(403, { message: '无权查看' });
   const snapshot = row.definitionSnapshot;
-  // 转办明细 / 子实例 / 评论 / 征询相互独立，权限判定通过后并行加载
-  const [transfersByTask, childRows, comments, consults, approvalActivations] = await Promise.all([
-    loadInstanceTransfersByTask(id),
-    db.select({
-      id: workflowInstances.id,
-      title: workflowInstances.title,
-      status: workflowInstances.status,
-      parentTaskId: workflowInstances.parentTaskId,
-      createdAt: workflowInstances.createdAt,
-    }).from(workflowInstances)
-      .where(eq(workflowInstances.parentInstanceId, id))
-      .orderBy(workflowInstances.id),
-    loadInstanceCommentsForDetail(id, row.tenantId),
-    loadInstanceConsultsForDetail(id),
-    loadApprovalActivations(db, id, user.userId, isMonitor || (await getUserPermissions(user.userId)).includes('workflow:instance:cancel')),
+  workflowOperationPhase('detail-history');
+  const history = requireRow(await db.query.workflowInstances.findFirst({
+    columns: { id: true },
+    where: and(eq(workflowInstances.id, row.id), exactTenantCondition(workflowInstances.tenantId, row.tenantId)),
+    with: {
+      transfers: { orderBy: workflowTaskTransfers.id },
+      comments: { where: exactTenantCondition(workflowComments.tenantId, row.tenantId), orderBy: workflowComments.id },
+      consults: { orderBy: workflowTaskConsults.id, with: { task: { columns: { nodeName: true } } } },
+    },
+  }), '流程实例不存在');
+  const [transfersByTask, comments, consults] = await Promise.all([
+    mapInstanceTransfersByTask(history.transfers),
+    mapInstanceComments(history.comments),
+    mapInstanceConsults(history.consults.map(({ task, ...consult }) => ({ consult, nodeName: task?.nodeName ?? null }))),
   ]);
+  const canManageActivation = isMonitor || permissions.includes('workflow:instance:cancel');
+  const approvalActivations = row.approvalActivations.map(round => mapApprovalActivation(round, round.slots, round.signGroups,
+    slot => slot.currentAssignee ? slot.currentAssignee.nickname || slot.currentAssignee.username : null,
+    row, user.userId, canManageActivation));
+  const nodesByKey = new Map(snapshot?.flowData?.nodes.map(({ data }) => [data.key, data]));
+  const slotsById = new Map(approvalActivations.flatMap(round => round.slots.map(slot => [slot.id, slot] as const)));
+  const groupsById = new Map(approvalActivations.flatMap(round => round.signGroups.map(group => [group.id, group] as const)));
   const tasks = row.tasks.map((t) => {
-    const cfg = snapshot?.flowData?.nodes.find((n) => n.data.key === t.nodeKey)?.data;
+    const cfg = nodesByKey.get(t.nodeKey);
     const actionButtons = cfg?.actionButtons;
     const signaturePolicy = cfg?.signaturePolicy ?? 'none';
-    const slot = approvalActivations.flatMap((entry) => entry.slots).find((entry) => entry.id === t.slotId);
-    const position = approvalActivations.flatMap((entry) => entry.signGroups).find((entry) => entry.id === slot?.groupId)?.position ?? null;
+    const slot = t.slotId == null ? undefined : slotsById.get(t.slotId);
+    const position = slot?.groupId == null ? null : groupsById.get(slot.groupId)?.position ?? null;
     return mapTask(t, t.assignee?.nickname, t.assignee?.avatar, actionButtons ?? null, signaturePolicy, transfersByTask.get(t.id) ?? null, position);
   });
   const taskNodeKeyById = new Map(row.tasks.map((t) => [t.id, t.nodeKey]));
-  const childInstances = childRows.map((c) => ({
+  const childInstances = row.childInstances.map((c) => ({
     id: c.id,
     title: c.title,
     status: c.status,
@@ -587,13 +606,12 @@ async function loadInstanceDetail(id: number, business?: { bizType: string; bizI
   const draftIntent = row.initiatorId === user.userId ? row.draftIntent : null;
   // Tokens are the execution frontier; task rows may describe earlier rounds or non-blocking CC.
   let predictedPath: ReturnType<typeof predictRemainingPath> | null = null;
+  workflowOperationPhase('detail-preview');
   if ((row.status === 'running' || row.status === 'suspended') && snapshot?.flowData) {
-    const activeTokens = await db.select({ nodeKey: workflowTokens.nodeKey }).from(workflowTokens)
-      .where(and(eq(workflowTokens.instanceId, id), eq(workflowTokens.status, 'active')));
-    const fromKeys = [...new Set(activeTokens.map(token => token.nodeKey))];
+    const fromKeys = [...new Set(row.tokens.map(token => token.nodeKey))];
     if (fromKeys.length > 0) {
       try {
-        const starter = await buildStarterContext(row.initiatorId, row.tenantId);
+        const starter = flowUsesStarterConditions(snapshot.flowData) ? await buildStarterContext(row.initiatorId, row.tenantId) : undefined;
         const formData = (row.formData ?? {}) as Record<string, unknown>;
         const path = predictRemainingPath(snapshot.flowData, fromKeys, formData, starter, {
           formFields: normalizeWorkflowFormSnapshot(row.formSnapshot)?.fields ?? [],
@@ -607,6 +625,7 @@ async function loadInstanceDetail(id: number, business?: { bizType: string; bizI
       } catch { predictedPath = null; /* Read-only prediction cannot block detail retrieval. */ }
     }
   }
+  workflowOperationPhase('response');
   return {
     ...mapInstance({ ...sanitizedRow, draftIntent }, {
       definitionName: row.definition?.name ?? null,

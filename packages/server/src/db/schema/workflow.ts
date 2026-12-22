@@ -460,6 +460,7 @@ export const workflowInstances = pgTable('workflow_instances', {
     .on(sql`coalesce(${t.tenantId}, 0)`, t.bizType, t.bizId)
     .where(sql`${t.status} in ('draft', 'running', 'suspended', 'returned')`),
   uniqueIndex('workflow_instances_parent_task_item_key_idx').on(t.parentTaskId, t.parentTaskItemKey),
+  index('workflow_instances_parent_instance_id_idx').on(t.parentInstanceId, t.id).where(sql`${t.parentInstanceId} is not null`),
   // 全局监控 / 租户视角列表的高频组合条件
   index('workflow_instances_tenant_status_idx').on(t.tenantId, t.status),
   // 我的申请 / 交接扫描按发起人过滤的高频组合条件

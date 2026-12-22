@@ -50,6 +50,13 @@
       "when": 1797882759996,
       "tag": "0006_workflow_definition_cache_invalidation",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797897640812,
+      "tag": "0007_workflow_instance_children_index",
+      "breakpoints": true
     }
   ]
 }
