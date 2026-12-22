@@ -114,35 +114,43 @@
     },
     {
       "metric": "member.html.maxCriticalGzKB",
-      "value": 267,
+      "value": 280,
       "owner": "@frontend",
-      "reason": "v3.86.0 偏好契约与共享层小幅增长使 member 关键路径实测 266.6KB gz（预算上限 280）",
+      "reason": "v4.6.0 TanStack Router Hash History 入口运行时使 member 关键路径实测 279.5KB gz（预算上限 285）",
       "expires": "2027-12-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外"
     },
     {
       "metric": "member.html.maxTotalJsChunks",
-      "value": 61,
+      "value": 62,
       "owner": "@frontend",
-      "reason": "v3.86.0 共享代码拆分使 member 入口全部 JS chunk 数实测 61（预算上限 75）",
+      "reason": "v4.6.0 TanStack Router 入口分包使 member 入口全部 JS chunk 数实测 62（预算上限 75）",
       "expires": "2027-12-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外"
+    },
+    {
+      "metric": "member.html.maxTotalJsMB",
+      "value": 2.1,
+      "owner": "@frontend",
+      "reason": "v4.6.0 TanStack Router 入口分包使 member 入口全部 JS 实测 2.1MB（预算上限 2.2MB）",
+      "expires": "2027-12-31",
+      "tracking": "v4.6.0 TanStack Router 入口预算例外"
     },
     {
       "metric": "approval.html.maxCriticalGzKB",
-      "value": 218,
+      "value": 230,
       "owner": "@frontend",
-      "reason": "v3.86.0 共享层小幅增长使 approval 关键路径实测 217KB gz（预算上限 225）",
+      "reason": "v4.6.0 TanStack Router Hash History 入口运行时使 approval 关键路径实测 229.8KB gz（预算上限 235）",
       "expires": "2027-12-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外"
     },
     {
       "metric": "approval.html.maxTotalJsChunks",
-      "value": 161,
+      "value": 164,
       "owner": "@frontend",
-      "reason": "v3.86.0 共享代码拆分使 approval 入口全部 JS chunk 数实测 161（预算上限 190）",
+      "reason": "v4.6.0 TanStack Router 入口分包使 approval 入口全部 JS chunk 数实测 164（预算上限 190）",
       "expires": "2027-12-31",
-      "tracking": "v3.86.0 TanStack Hotkeys 统一全局快捷键"
+      "tracking": "v4.6.0 TanStack Router 入口预算例外"
     },
     {
       "metric": "totals.maxJsChunks",
