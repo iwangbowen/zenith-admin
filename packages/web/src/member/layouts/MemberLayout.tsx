@@ -4,7 +4,7 @@ import { Nav, Avatar, Modal } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useUnreadNotificationCount } from '../hooks/queries';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useMemberNavigate } from '../router';
 import { MemberLink } from '../components/MemberLink';
 import { MEMBER_NAV_ITEMS, MemberNavIcon, getSelectedMemberNavKey } from './member-nav';
@@ -12,7 +12,7 @@ import { MEMBER_NAV_ITEMS, MemberNavIcon, getSelectedMemberNavKey } from './memb
 export default function MemberLayout() {
   const { member, logout } = useMemberAuth();
   const navigate = useMemberNavigate();
-  const location = useRawRouterLocation();
+  const location = usePageLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const unreadQuery = useUnreadNotificationCount(!!member);

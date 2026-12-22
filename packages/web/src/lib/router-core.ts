@@ -1,4 +1,49 @@
-import { createBrowserHistory, createHashHistory } from '@tanstack/react-router';
+import { createBrowserHistory, createHashHistory, type HistoryState } from '@tanstack/react-router';
+
+const INTERNAL_STATE_KEYS = new Set(['key', '__TSR_key', '__TSR_index', '__tempLocation', '__tempKey']);
+
+/** 去掉 TanStack Router 写入的内部 history state，只保留业务自定义 state。 */
+export function stripRouterInternalState(state: unknown): unknown {
+  if (!state || typeof state !== 'object') return state ?? null;
+  const source = state as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!INTERNAL_STATE_KEYS.has(key)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export function readRouterHistoryKey(state: unknown): string {
+  if (!state || typeof state !== 'object') return 'default';
+  const source = state as Record<string, unknown>;
+  const value = source.key ?? source.__TSR_key;
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : 'default';
+}
+
+/** TanStack 的 HistoryState 是空接口；运行时保留任意可序列化对象。 */
+export function toHistoryState(value: object): HistoryState {
+  return value as unknown as HistoryState;
+}
+
+/** 扁平查询串去掉前导 `?`；输入可为 `?a=1` 或 `a=1`。 */
+export function normalizeSearchString(searchStr: string): string {
+  return searchStr.startsWith('?') ? searchStr.slice(1) : searchStr;
+}
+
+export function searchParamsFromLocation(searchStr: string): URLSearchParams {
+  return new URLSearchParams(normalizeSearchString(searchStr));
+}
+
+/** 组装原生 router.navigate 所需的站内 href，保留 pathname 与 hash。 */
+export function buildLocationHref(
+  location: { pathname: string; hash: string },
+  search: string,
+): string {
+  const normalizedSearch = normalizeSearchString(search);
+  const query = normalizedSearch ? `?${normalizedSearch}` : '';
+  const hash = location.hash ? (location.hash.startsWith('#') ? location.hash : `#${location.hash}`) : '';
+  return `${location.pathname}${query}${hash}`;
+}
 
 /**
  * 共享的扁平 URLSearchParams 查询串解析/序列化器。

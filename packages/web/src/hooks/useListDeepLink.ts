@@ -1,5 +1,11 @@
-import { useEffect, useRef } from 'react';
-import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import {
+  buildLocationHref,
+  searchParamsFromLocation,
+  stripRouterInternalState,
+  toHistoryState,
+} from '@/lib/router-core';
 
 /**
  * 消费列表页的一次性深链筛选参数（如 `?memberKeyword=`）：
@@ -15,8 +21,18 @@ export function useListDeepLink(
   apply: (picked: Record<string, string>) => void,
   options?: { getNextParams?: (picked: Record<string, string>) => Record<string, string> | undefined },
 ): void {
-  const location = useRawRouterLocation();
-  const replaceSearch = useReplaceRawSearch();
+  const router = useRouter();
+  const location = useRouterState({ select: (state) => state.location });
+  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const replaceSearch = useCallback((next: string) => {
+    const current = router.state.location;
+    const rawState = stripRouterInternalState(current.state);
+    void router.navigate({
+      href: buildLocationHref(current, next),
+      replace: true,
+      state: rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined,
+    }).catch(() => {});
+  }, [router]);
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const optionsRef = useRef(options);
@@ -25,17 +41,17 @@ export function useListDeepLink(
   useEffect(() => {
     const picked: Record<string, string> = {};
     for (const key of keys) {
-      const value = location.searchParams.get(key);
+      const value = searchParams.get(key);
       if (value) picked[key] = value;
     }
     if (Object.keys(picked).length === 0) return;
     applyRef.current(picked);
     const additions = optionsRef.current?.getNextParams?.(picked);
-    const next = new URLSearchParams(location.searchParams);
+    const next = new URLSearchParams(searchParams);
     for (const key of Object.keys(picked)) next.delete(key);
     for (const [key, value] of Object.entries(additions ?? {})) next.set(key, value);
     replaceSearch(next.toString());
     // keys 为页面字面量数组，按值快照做依赖
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [location, replaceSearch, JSON.stringify(keys)]);
+  }, [searchParams, replaceSearch, JSON.stringify(keys)]);
 }

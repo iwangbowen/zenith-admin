@@ -27,11 +27,13 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 import {
+  buildLocationHref,
+  normalizeSearchString,
+  readRouterHistoryKey,
+  searchParamsFromLocation,
+  stripRouterInternalState,
   toHistoryState,
-  useRawRouterLocation,
-  useRawSearchParams,
-  useReplaceRawSearch,
-} from './router-url-state';
+} from './router-core';
 import { PageRouteProvider, usePageLocation, usePageParams } from './page-route-context';
 import {
   booleanField,
@@ -75,94 +77,31 @@ beforeEach(() => {
   setLocation();
 });
 
-describe('router-url-state', () => {
-  it('casts serializable history state without copying', () => {
+describe('router-core', () => {
+  it('normalizes search strings and builds native hrefs', () => {
+    expect(normalizeSearchString('?a=1&b=2')).toBe('a=1&b=2');
+    expect(normalizeSearchString('a=1')).toBe('a=1');
+    expect([...searchParamsFromLocation('?a=1&b=2').entries()]).toEqual([['a', '1'], ['b', '2']]);
+    expect(buildLocationHref({ pathname: '/demo', hash: 'section' }, 'x=1')).toBe('/demo?x=1#section');
+    expect(buildLocationHref({ pathname: '/demo', hash: '#section' }, '?x=1')).toBe('/demo?x=1#section');
+    expect(buildLocationHref({ pathname: '/demo', hash: '' }, '')).toBe('/demo');
+  });
+
+  it('strips internal TanStack history state and reads history keys', () => {
+    expect(stripRouterInternalState({
+      key: 'history-key',
+      custom: 'value',
+      __TSR_key: 'ignored-key',
+      __TSR_index: 3,
+      __tempLocation: {},
+      __tempKey: 'ignored-temp',
+    })).toEqual({ custom: 'value' });
+    expect(stripRouterInternalState(null)).toBeNull();
+    expect(readRouterHistoryKey({ key: 'history-key' })).toBe('history-key');
+    expect(readRouterHistoryKey({ __TSR_key: 'tsr-key' })).toBe('tsr-key');
+    expect(readRouterHistoryKey(null)).toBe('default');
     const value = { from: '/demo' };
     expect(toHistoryState(value)).toBe(value);
-  });
-
-  it('exposes raw location with stripped state and history key', () => {
-    let captured: ReturnType<typeof useRawRouterLocation> | undefined;
-    function Probe() {
-      captured = useRawRouterLocation();
-      return null;
-    }
-    renderToString(<Probe />);
-
-    expect(captured).toMatchObject({
-      pathname: '/demo',
-      search: 'foo=1&bar=2',
-      hash: '#section',
-      state: { custom: 'value' },
-      key: 'history-key',
-    });
-    expect([...(captured?.searchParams.entries() ?? [])]).toEqual([['foo', '1'], ['bar', '2']]);
-
-    setLocation({ searchStr: 'inline=1', hash: '', state: null });
-    renderToString(<Probe />);
-    expect(captured).toMatchObject({
-      search: 'inline=1',
-      hash: '',
-      state: null,
-      key: 'default',
-    });
-  });
-
-  it('reads and writes flat URLSearchParams while preserving path/hash/state', () => {
-    let captured: ReturnType<typeof useRawSearchParams> | undefined;
-    function Probe() {
-      captured = useRawSearchParams();
-      return null;
-    }
-    renderToString(<Probe />);
-    expect(captured?.[0].get('foo')).toBe('1');
-
-    captured?.[1]({ page: '2', empty: '' }, { replace: true });
-    const first = lastNavigateOptions();
-    expect(first.href).toBe('/demo?page=2&empty=#section');
-    expect(first.replace).toBe(true);
-    expect(first.state).toEqual({ custom: 'value' });
-
-    captured?.[1]((prev) => {
-      prev.delete('foo');
-      prev.set('page', '3');
-      return prev;
-    });
-    const second = lastNavigateOptions();
-    expect(second.href).toBe('/demo?bar=2&page=3#section');
-    expect(second.replace).toBeUndefined();
-    expect(second.state).toEqual({ custom: 'value' });
-
-    captured?.[1]('?x=1');
-    expect(lastNavigateOptions().href).toBe('/demo?x=1#section');
-
-    captured?.[1]({}, { state: { from: 'custom' } });
-    const customState = lastNavigateOptions();
-    expect(customState.href).toBe('/demo#section');
-    expect(customState.state).toEqual({ from: 'custom' });
-
-    captured?.[1]({}, { state: null });
-    expect(lastNavigateOptions().state).toBeUndefined();
-  });
-
-  it('replaces raw search without losing hash or custom history state', () => {
-    let replaceRaw: ReturnType<typeof useReplaceRawSearch> | undefined;
-    function Probe() {
-      replaceRaw = useReplaceRawSearch();
-      return null;
-    }
-    renderToString(<Probe />);
-    replaceRaw?.((prev) => {
-      prev.set('x', '9');
-      return prev;
-    });
-    const first = lastNavigateOptions();
-    expect(first.href).toBe('/demo?foo=1&bar=2&x=9#section');
-    expect(first.replace).toBe(true);
-    expect(first.state).toEqual({ custom: 'value' });
-
-    replaceRaw?.('?q=hi');
-    expect(lastNavigateOptions().href).toBe('/demo?q=hi#section');
   });
 });
 
@@ -255,8 +194,8 @@ describe('usePageSearch', () => {
       flag: true,
       title: '',
     });
-    expect(captured?.raw.get('keep')).toBe('yes');
-    expect(captured?.raw.get('bad')).toBe('abc');
+    expect(captured?.has('tab')).toBe(true);
+    expect(captured?.has('keyword')).toBe(false);
 
     captured?.set({ page: 3, keyword: 'hello' }, { replace: true });
     const first = lastNavigateOptions();
@@ -283,9 +222,6 @@ describe('usePageSearch', () => {
     expect(captured?.set((prev) => ({ page: (prev.page ?? 0) + 1 }))).toBeUndefined();
     const thirdUrl = new URL(lastNavigateOptions().href, 'http://localhost');
     expect(thirdUrl.searchParams.get('page')).toBe('3');
-
-    captured?.setRaw({ raw: 'only' });
-    expect(lastNavigateOptions().href).toBe('/demo?raw=only#section');
 
     captured?.clear({ replace: true });
     const cleared = lastNavigateOptions();

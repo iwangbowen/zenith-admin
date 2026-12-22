@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import {
+  buildLocationHref,
+  searchParamsFromLocation,
+  stripRouterInternalState,
+  toHistoryState,
+} from '@/lib/router-core';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 
 function parseTab<T extends string>(
@@ -28,9 +34,18 @@ export function useUrlTabState<T extends string>(
   defaultTab: T,
   paramName = 'tab',
 ): [T, (tab: T) => void] {
-  const location = useRawRouterLocation();
-  const replaceSearch = useReplaceRawSearch();
-  const searchParams = location.searchParams;
+  const router = useRouter();
+  const location = useRouterState({ select: (state) => state.location });
+  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const replaceSearch = useCallback((next: string) => {
+    const current = router.state.location;
+    const rawState = stripRouterInternalState(current.state);
+    void router.navigate({
+      href: buildLocationHref(current, next),
+      replace: true,
+      state: rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined,
+    }).catch(() => {});
+  }, [router]);
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
   const validRef = useRef(validTabs);
@@ -66,8 +81,7 @@ export function useUrlTabState<T extends string>(
       nextTab = defaultTab;
     }
 
-    // 基于 router 提供的最新 searchParams 只改自己的参数（兼容 BrowserRouter 与
-    // HashRouter——后者的 query 在 hash 段内，window.location.search 读不到）。
+    // 基于原生 Router 提供的最新 searchParams 只改自己的参数（Browser/Hash history 通用）。
     const nextParams = new URLSearchParams(searchParams);
     if (!syncToUrl || nextTab === defaultTab) nextParams.delete(paramName);
     else nextParams.set(paramName, nextTab);
@@ -82,7 +96,6 @@ export function useUrlTabState<T extends string>(
     if (nextSearch !== search) replaceSearch(nextSearch);
   }, [
     activeTab,
-    location,
     searchParams,
     configKey,
     defaultTab,

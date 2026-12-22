@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import {
+  buildLocationHref,
+  searchParamsFromLocation,
+  stripRouterInternalState,
+  toHistoryState,
+} from '@/lib/router-core';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 
 export type UrlSelection<K extends string> = Readonly<Record<K, string | null>>;
@@ -60,9 +66,18 @@ export function useUrlSelectionParams<K extends string>(
 ): [UrlSelection<K>, Dispatch<SetStateAction<UrlSelection<K>>>] {
   // 文件 + 定位筛选等完整上下文：新深链省略的字段应清空，消费后无参数的 URL 则保持选中。
   const replaceOnNavigate = options.replaceOnNavigate ?? false;
-  const location = useRawRouterLocation();
-  const replaceSearch = useReplaceRawSearch();
-  const searchParams = location.searchParams;
+  const router = useRouter();
+  const location = useRouterState({ select: (state) => state.location });
+  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
+  const replaceSearch = useCallback((next: string) => {
+    const current = router.state.location;
+    const rawState = stripRouterInternalState(current.state);
+    void router.navigate({
+      href: buildLocationHref(current, next),
+      replace: true,
+      state: rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined,
+    }).catch(() => {});
+  }, [router]);
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
 
@@ -109,8 +124,7 @@ export function useUrlSelectionParams<K extends string>(
       }
     }
 
-    // 基于 router 提供的最新 searchParams 只改自己的参数（兼容 BrowserRouter 与
-    // HashRouter——后者的 query 在 hash 段内，window.location.search 读不到）。
+    // 基于原生 Router 提供的最新 searchParams 只改自己的参数（Browser/Hash history 通用）。
     const nextParams = new URLSearchParams(searchParams);
     for (const name of names) {
       const value = nextSelection[name];
@@ -125,7 +139,7 @@ export function useUrlSelectionParams<K extends string>(
 
     if (!selectionEquals(selection, nextSelection, names)) setSelection(nextSelection);
     if (nextSearch !== search) replaceSearch(nextSearch);
-  }, [location, search, searchParams, selection, replaceSearch, syncToUrl, replaceOnNavigate]);
+  }, [search, searchParams, selection, replaceSearch, syncToUrl, replaceOnNavigate]);
 
   return [selection, setSelection];
 }

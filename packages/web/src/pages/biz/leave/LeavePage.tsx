@@ -2,7 +2,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
-import { toHistoryState } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-core';
 import EntityRelationButton from '@/components/entity-relations/EntityRelationButton';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useDebouncedValue } from '@tanstack/react-pacer';

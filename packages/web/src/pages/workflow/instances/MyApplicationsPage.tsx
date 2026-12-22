@@ -18,7 +18,7 @@ import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { ExternalLink, Megaphone, Plus, Undo2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
-import { toHistoryState } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-core';
 import { WORKFLOW_INSTANCE_PRIORITIES, WORKFLOW_INSTANCE_STATUSES, WORKFLOW_INSTANCE_STATUS_OPTIONS, workflowInstanceContract, type WorkflowDefinition, type WorkflowInstance, type WorkflowUrgeResult } from '@zenith/shared/workflow';
 import { buildWorkflowSummaryItems } from '@zenith/shared/workflow';
 import { enumValueOf } from '@zenith/shared/core';

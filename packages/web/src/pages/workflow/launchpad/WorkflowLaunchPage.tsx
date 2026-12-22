@@ -7,7 +7,7 @@
 import PageLoading from '@/components/PageLoading';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { toHistoryState } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-core';
 import { usePageLocation } from '@/lib/page-route-context';
 import { Button, Empty, Toast, Typography } from '@douyinfe/semi-ui';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';

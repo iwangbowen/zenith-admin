@@ -2,8 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { FloatButton, Spin } from '@douyinfe/semi-ui';
 import { MessageCircle, X } from 'lucide-react';
-import { useNavigate } from '@tanstack/react-router';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import type { WsMessage } from '@zenith/shared/platform';
 import { useAuth } from '@/hooks/useAuth';
 import { useConversations } from '@/hooks/queries/chat';
@@ -14,7 +13,7 @@ const QuickChatPanel = lazy(() => import('@/pages/chat/ChatPage'));
 
 export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => void }>) {
   const navigate = useNavigate();
-  const location = useRawRouterLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user } = useAuth();
   const currentUserId = user?.id ?? null;
 
@@ -29,7 +28,7 @@ export default function QuickChatButton({ onHide }: Readonly<{ onHide?: () => vo
   const wsHasConnectedRef = useRef(false);
   const wsDisconnectedSinceReadyRef = useRef(false);
   // 与顶栏未读徽标、聊天通知器共用壳层会话列表缓存；在 /chat 页内由 ChatPage 自己维护，不再观察
-  const { data: unreadConversations, refetch: refetchUnreadCount } = useConversations(!location.pathname.startsWith('/chat'));
+  const { data: unreadConversations, refetch: refetchUnreadCount } = useConversations(!pathname.startsWith('/chat'));
 
   const closePanel = useCallback(() => {
     openRef.current = false;

@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useOptionalPathname } from '@/lib/router-url-state';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryKey } from '@tanstack/react-query';
 import { usePagination, type UsePaginationReturn } from '@/hooks/usePagination';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 import { clearListFilterSnapshot, readListFilterSnapshot, writeListFilterSnapshot } from '@/lib/list-filter-memory';
 import { readRelationListSnapshot, registerRelationList } from '@/lib/entity-relation-navigation';
+
+/** 可选读取当前 pathname：在 RouterProvider 之外（嵌入式列表、单测）返回 undefined。 */
+function useOptionalPathname(): string | undefined {
+  const router = useRouter({ warn: false }) as unknown as AnyRouter | null;
+  const subscribe = useCallback((listener: () => void) => (
+    router ? router.subscribe('onResolved', listener) : () => {}
+  ), [router]);
+  return useSyncExternalStore(
+    subscribe,
+    () => router?.state.location.pathname,
+    () => undefined,
+  );
+}
 
 export interface UseListSearchOptions<T> {
   /**

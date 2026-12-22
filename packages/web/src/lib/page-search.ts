@@ -1,5 +1,11 @@
-import { useCallback, useMemo, useRef } from 'react';
-import { useRawSearchParams, type RawSearchParamsInput } from './router-url-state';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import {
+  buildLocationHref,
+  searchParamsFromLocation,
+  stripRouterInternalState,
+  toHistoryState,
+} from './router-core';
 
 export interface PageSearchField<T> {
   parse: (raw: string | null) => T;
@@ -71,6 +77,38 @@ export function optionalEnumField<const T extends string>(values: readonly T[]):
   };
 }
 
+/** 自定义编解码字段：用于看板筛选等需要按动态键/特殊协议序列化的场景。 */
+export function customField<T>(config: PageSearchField<T>): PageSearchField<T> {
+  return config;
+}
+
+/** JSON 编码字段（数组、对象等），解析失败或校验不通过时回退默认值。 */
+export function jsonField<T>(defaultValue: T, validate?: (value: unknown) => value is T): PageSearchField<T> {
+  return customField({
+    parse: (raw) => {
+      if (raw === null || raw === '') return defaultValue;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (validate && !validate(parsed)) return defaultValue;
+        return parsed as T;
+      } catch {
+        return defaultValue;
+      }
+    },
+    serialize: (value) => {
+      if (value === undefined) return null;
+      const serialized = JSON.stringify(value);
+      return serialized ?? null;
+    },
+  });
+}
+
+export function stringArrayField(): PageSearchField<string[]> {
+  return jsonField<string[]>([], (value): value is string[] => (
+    Array.isArray(value) && value.every((item) => typeof item === 'string')
+  ));
+}
+
 function parseFields<S extends PageSearchSchema>(schema: S, params: URLSearchParams): PageSearchValues<S> {
   const result: Record<string, unknown> = {};
   for (const key of Object.keys(schema)) {
@@ -79,40 +117,77 @@ function parseFields<S extends PageSearchSchema>(schema: S, params: URLSearchPar
   return result as PageSearchValues<S>;
 }
 
+/** 把已声明字段的非法/非规范值回写为规范形式，未声明参数原样保留。 */
+export function normalizePageSearch<S extends PageSearchSchema>(schema: S, params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const key of Object.keys(schema)) {
+    const raw = params.get(key);
+    if (raw === null) continue;
+    const field = schema[key]!;
+    const serialized = field.serialize(field.parse(raw));
+    if (serialized === null || serialized === undefined) next.delete(key);
+    else if (serialized !== raw) next.set(key, serialized);
+  }
+  return next;
+}
+
 /**
- * 动态菜单页面级 typed search：保留扁平 URLSearchParams 协议，字段通过 schema 做解析/序列化，
+ * 动态菜单页面级 typed search：保留扁平 URL query 协议，字段通过 schema 做解析/序列化，
  * 更新时只修改 patch 中声明的字段，其余查询参数原样保留。
  */
-export function usePageSearch<const S extends PageSearchSchema>(schema: S) {
+export function usePageSearch<const S extends PageSearchSchema>(
+  schema: S,
+  options: { canonicalize?: boolean } = {},
+) {
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
-  const [searchParams, setSearchParams] = useRawSearchParams();
+  const router = useRouter();
+  const location = useRouterState({ select: (state) => state.location });
+  const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
   const values = useMemo(() => parseFields(schema, searchParams), [schema, searchParams]);
+  const canonicalize = options.canonicalize ?? true;
 
-  const set = useCallback((patch: Partial<PageSearchValues<S>> | ((prev: PageSearchValues<S>) => Partial<PageSearchValues<S>>), options?: { replace?: boolean }) => {
-    setSearchParams((prev) => {
-      const schemaNow = schemaRef.current;
-      const current = parseFields(schemaNow, prev);
-      const resolved = typeof patch === 'function' ? patch(current) : patch;
-      const next = new URLSearchParams(prev);
-      for (const [key, value] of Object.entries(resolved)) {
-        const field = schemaNow[key];
-        if (!field) continue;
-        const serialized = field.serialize(value);
-        if (serialized === null || serialized === undefined) next.delete(key);
-        else next.set(key, serialized);
-      }
-      return next;
-    }, { replace: options?.replace });
-  }, [setSearchParams]);
+  const writeSearch = useCallback((next: URLSearchParams, replace?: boolean) => {
+    const current = router.state.location;
+    const rawState = stripRouterInternalState(current.state);
+    const state = rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined;
+    void router.navigate({
+      href: buildLocationHref(current, next.toString()),
+      replace,
+      state,
+    }).catch(() => {});
+  }, [router]);
 
-  const clear = useCallback((options?: { replace?: boolean }) => {
-    setSearchParams(new URLSearchParams(), { replace: options?.replace });
-  }, [setSearchParams]);
+  useEffect(() => {
+    if (!canonicalize) return;
+    const canonical = normalizePageSearch(schema, searchParams);
+    if (canonical.toString() !== searchParams.toString()) writeSearch(canonical, true);
+  }, [canonicalize, schema, searchParams, writeSearch]);
 
-  const setRaw = useCallback((next: RawSearchParamsInput, options?: { replace?: boolean }) => {
-    setSearchParams(next, { replace: options?.replace });
-  }, [setSearchParams]);
+  const set = useCallback((
+    patch: Partial<PageSearchValues<S>> | ((prev: PageSearchValues<S>) => Partial<PageSearchValues<S>>),
+    setOptions?: { replace?: boolean },
+  ) => {
+    const schemaNow = schemaRef.current;
+    const prev = searchParamsFromLocation(router.state.location.searchStr);
+    const current = parseFields(schemaNow, prev);
+    const resolved = typeof patch === 'function' ? patch(current) : patch;
+    const next = new URLSearchParams(prev);
+    for (const [key, value] of Object.entries(resolved)) {
+      const field = schemaNow[key];
+      if (!field) continue;
+      const serialized = field.serialize(value);
+      if (serialized === null || serialized === undefined) next.delete(key);
+      else next.set(key, serialized);
+    }
+    writeSearch(next, setOptions?.replace);
+  }, [router, writeSearch]);
 
-  return { values, set, clear, setRaw, raw: searchParams };
+  const clear = useCallback((setOptions?: { replace?: boolean }) => {
+    writeSearch(new URLSearchParams(), setOptions?.replace);
+  }, [writeSearch]);
+
+  const has = useCallback((key: keyof S & string) => searchParams.has(key), [searchParams]);
+
+  return { values, set, clear, has };
 }

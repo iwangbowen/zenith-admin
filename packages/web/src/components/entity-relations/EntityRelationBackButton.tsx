@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
+import { useRouter } from '@tanstack/react-router';
 import { Button, Space, Tooltip } from '@douyinfe/semi-ui';
-import { toHistoryState, useHrefNavigate, useNavigationType, useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
+import { toHistoryState } from '@/lib/router-core';
 import { useAuth } from '@/hooks/useAuth';
 import {
   clearEntityRelationNavigation, getEntityRelationNavigation, observeEntityRelationLocation,
@@ -14,12 +16,18 @@ const EntityContextSheet = lazy(() => import('./EntityContextRuntime').then((mod
 /** One host for the entire admin runtime, mounted only while a relation navigation is active. */
 export default function EntityRelationBackButton() {
   const navigation = useEntityRelationNavigationSession();
-  const location = useRawRouterLocation();
-  const navigate = useHrefNavigate();
-  const navigationType = useNavigationType();
+  const router = useRouter();
+  const location = usePageLocation();
+  const [navigationType, setNavigationType] = useState<'POP' | 'PUSH' | 'REPLACE'>('POP');
+  useEffect(() => router.history.subscribe((options) => {
+    const action = typeof options.action === 'string' ? options.action : options.action?.type;
+    if (action === 'PUSH') setNavigationType('PUSH');
+    else if (action === 'REPLACE') setNavigationType('REPLACE');
+    else setNavigationType('POP');
+  }), [router]);
   const restoreFrame = (frame: { url: string; state?: unknown }) => {
     const state = frame.state && typeof frame.state === 'object' ? toHistoryState(frame.state) : undefined;
-    navigate(frame.url, { replace: true, state });
+    void router.navigate({ href: frame.url, replace: true, state }).catch(() => {});
   };
   const { user, impersonation } = useAuth();
   const accessKey = JSON.stringify([user?.id ?? null, user?.tenantId ?? null, user?.viewingTenantId ?? null, impersonation?.impersonationId ?? null]);
@@ -41,7 +49,7 @@ export default function EntityRelationBackButton() {
       }
     }
     observeEntityRelationLocation(location.pathname, accessKey);
-  }, [location.key, location.pathname, accessKey, navigationType, navigate, revision]);
+  }, [location.key, location.pathname, accessKey, navigationType, router, revision]);
 
   useEffect(() => {
     // Keep the control inside the active dialog's focus scope and above its mask.

@@ -4,7 +4,7 @@ import { Avatar, Button, Dropdown } from '@douyinfe/semi-ui';
 import { Crown, House, Coins, Wallet, Ticket, LogOut } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';
 import { isPublicMemberTarget, memberReturnFromSearch } from '../utils/member-auth-return';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useMemberNavigate } from '../router';
 import { MemberPublicLayoutContext, type PublicOutletContext } from './public-layout-context';
 
@@ -24,7 +24,7 @@ export const PUBLIC_NAV = [
 
 export default function PublicLayout() {
   const navigate = useMemberNavigate();
-  const location = useRawRouterLocation();
+  const location = usePageLocation();
   const { member, loading, logout } = useMemberAuth();
   const [modalTab, setModalTab] = useState<'login' | 'register' | null>(null);
   const routeTab = location.pathname === '/login' ? 'login' : location.pathname === '/register' ? 'register' : null;

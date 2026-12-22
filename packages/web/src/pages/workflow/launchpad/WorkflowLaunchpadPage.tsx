@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, List, Space, Toast, Typography } from '@douyinfe/semi-ui';
 import { useNavigate } from '@tanstack/react-router';
-import { toHistoryState } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-core';
 import { ExternalLink, Send } from 'lucide-react';
 import type { WorkflowDefinition } from '@zenith/shared/workflow';
 import { ListSearchToolbar } from '@/components/list-page';

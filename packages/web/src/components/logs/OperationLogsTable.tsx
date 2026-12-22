@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Button, Descriptions, JsonViewer, TabPane, Tabs, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import AppModal from '@/components/AppModal';
 import type { ColumnProps, TableProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -107,6 +107,10 @@ function DataDiff({ beforeData, afterData }: Readonly<{ beforeData: string | nul
   );
 }
 
+const operationLogsSearch = {
+  operationLogId: optionalNumberField({ integer: true, positive: true }),
+};
+
 export function OperationLogsTable({
   dataSource,
   loading,
@@ -117,32 +121,25 @@ export function OperationLogsTable({
   columnSettings,
   columnSettingsKey,
 }: OperationLogsTableProps) {
-  const { searchParams } = useRawRouterLocation();
-  const replaceSearch = useReplaceRawSearch();
-  const operationLogParam = searchParams.get('operationLogId');
-  const linkedOperationLogId = operationLogParam && /^[1-9]\d*$/.test(operationLogParam) && Number.isSafeInteger(Number(operationLogParam)) ? Number(operationLogParam) : undefined;
+  const pageSearch = usePageSearch(operationLogsSearch);
+  const linkedOperationLogId = pageSearch.values.operationLogId;
   const [detailLog, setDetailLog] = useState<OperationLog | null>(null);
   const linkedDetailQuery = useOperationLogDetail(linkedOperationLogId, linkedOperationLogId !== undefined);
   const [detailActiveTab, setDetailActiveTab] = useState('basic');
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const clearOperationLogParam = () => {
-    replaceSearch((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('operationLogId');
-      return next;
-    });
-  };
+  const clearOperationLogParam = useCallback(() => {
+    pageSearch.set({ operationLogId: undefined }, { replace: true });
+  }, [pageSearch.set]);
   useEffect(() => {
     if (!linkedOperationLogId || !linkedDetailQuery.data) return;
     setDetailLog(linkedDetailQuery.data);
     clearOperationLogParam();
-  // oxlint-disable-next-line react/exhaustive-deps
-  }, [linkedOperationLogId, linkedDetailQuery.data, replaceSearch]);
+  }, [linkedOperationLogId, linkedDetailQuery.data, clearOperationLogParam]);
 
   const closeDetail = () => {
     setDetailLog(null); setDetailActiveTab('basic');
-    if (!searchParams.has('operationLogId')) return;
+    if (linkedOperationLogId === undefined) return;
     clearOperationLogParam();
   };
 

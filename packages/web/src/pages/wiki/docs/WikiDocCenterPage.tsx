@@ -48,6 +48,10 @@ const wikiDocCenterSearch = {
   docId: optionalNumberField({ integer: true, positive: true }),
 };
 
+function selectionSignature(spaceId: number | undefined, docId: number | undefined) {
+  return `${spaceId ?? ''}:${docId ?? ''}`;
+}
+
 export default function WikiDocCenterPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
@@ -204,45 +208,38 @@ export default function WikiDocCenterPage() {
 
   // ─── 选中态 ↔ URL 同步 ────────────────────────────────────────────────────
   const lastWrittenParamsRef = useRef<string | null>(null);
+  const urlSpaceId = pageSearch.values.spaceId;
+  const urlDocId = pageSearch.values.docId;
+  const setPageSearch = pageSearch.set;
 
   // 状态 → URL：刷新可恢复、地址栏可直接分享。偏好「页面状态同步到地址栏」关闭时不写回
   useEffect(() => {
     if (!syncPageStateToUrl) return;
-    const next = new URLSearchParams();
-    if (effectiveSpaceId !== undefined) next.set('spaceId', String(effectiveSpaceId));
-    if (selectedDocId !== undefined) next.set('docId', String(selectedDocId));
-    const str = next.toString();
-    if (str !== pageSearch.raw.toString()) {
-      lastWrittenParamsRef.current = str;
-      pageSearch.setRaw(next, { replace: true });
-    }
-    // oxlint-disable-next-line react/exhaustive-deps -- 仅在选中态变化时写回 URL
-  }, [effectiveSpaceId, selectedDocId, syncPageStateToUrl]);
+    const nextSignature = selectionSignature(effectiveSpaceId, selectedDocId);
+    if (nextSignature === selectionSignature(urlSpaceId, urlDocId)) return;
+    lastWrittenParamsRef.current = nextSignature;
+    setPageSearch({ spaceId: effectiveSpaceId, docId: selectedDocId }, { replace: true });
+  }, [effectiveSpaceId, selectedDocId, syncPageStateToUrl, urlSpaceId, urlDocId, setPageSearch]);
 
   // 偏好关闭时消费即焚：外部带参深链（评论管理/统计跳转）应用后从地址栏移除
   useEffect(() => {
     if (syncPageStateToUrl) return;
-    if (pageSearch.values.spaceId === undefined && pageSearch.values.docId === undefined) return;
-    const next = new URLSearchParams(pageSearch.raw);
-    next.delete('spaceId');
-    next.delete('docId');
-    lastWrittenParamsRef.current = next.toString();
-    pageSearch.setRaw(next, { replace: true });
-  }, [syncPageStateToUrl, pageSearch.values.spaceId, pageSearch.values.docId, pageSearch.raw, pageSearch.setRaw]);
+    if (urlSpaceId === undefined && urlDocId === undefined) return;
+    lastWrittenParamsRef.current = selectionSignature(undefined, undefined);
+    setPageSearch({ spaceId: undefined, docId: undefined }, { replace: true });
+  }, [syncPageStateToUrl, urlSpaceId, urlDocId, setPageSearch]);
 
   // URL → 状态：页面已挂载时从其他页面（评论管理/知识空间/统计）跳转进来
   useEffect(() => {
-    const str = pageSearch.raw.toString();
-    if (str === lastWrittenParamsRef.current) return;
-    const paramDocId = pageSearch.values.docId;
-    const paramSpaceId = pageSearch.values.spaceId;
-    if (paramDocId !== undefined && paramDocId !== selectedDocId) {
-      setSelectedDocId(paramDocId);
+    const currentSignature = selectionSignature(urlSpaceId, urlDocId);
+    if (currentSignature === lastWrittenParamsRef.current) return;
+    if (urlDocId !== undefined && urlDocId !== selectedDocId) {
+      setSelectedDocId(urlDocId);
       setShowDetailOnNarrow(true);
     }
-    if (paramSpaceId !== undefined && paramSpaceId !== spaceId) setSpaceId(paramSpaceId);
+    if (urlSpaceId !== undefined && urlSpaceId !== spaceId) setSpaceId(urlSpaceId);
     // oxlint-disable-next-line react/exhaustive-deps -- 仅响应外部 URL 变化
-  }, [pageSearch.raw]);
+  }, [urlSpaceId, urlDocId]);
 
   // 深链只带 docId 时（如从评论管理跳转），文档加载后跟随其所属空间，保证目录树定位正确
   useEffect(() => {

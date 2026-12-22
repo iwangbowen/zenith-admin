@@ -7,7 +7,7 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useNavigate } from '@tanstack/react-router';
-import { toHistoryState } from '@/lib/router-url-state';
+import { toHistoryState } from '@/lib/router-core';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { usePageLocation, usePageParams } from '@/lib/page-route-context';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';

@@ -29,7 +29,8 @@ export function isWritableTable(table: TableItem): boolean {
 
 export const EMPTY_TABLES: TableItem[] = [];
 
-export const VALID_TABS = new Set(['overview', 'browse', 'objects', 'console', 'ops', 'backups', 'history', 'er']);
+export const DB_ADMIN_TABS = ['overview', 'browse', 'objects', 'console', 'ops', 'backups', 'history', 'er'] as const;
+export const VALID_TABS = new Set<string>(DB_ADMIN_TABS);
 
 /** 侧边栏表条目的行数文案：视图没有可用的统计值，不展示 */
 export function tableRowText(t: TableItem): string | null {

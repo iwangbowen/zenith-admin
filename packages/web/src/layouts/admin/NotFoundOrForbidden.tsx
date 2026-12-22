@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useMenuPaths } from '@/hooks/queries/menus';
 import { isKnownMenuRoute } from '@/lib/menu-routes';
 import PageLoading from '@/components/PageLoading';
@@ -9,7 +9,7 @@ const NotFoundPage = lazy(() => import('@/pages/not-found/NotFoundPage'));
 const ForbiddenPage = lazy(() => import('@/pages/forbidden/ForbiddenPage'));
 
 export default function NotFoundOrForbidden() {
-  const rawLocation = useRawRouterLocation();
+  const location = usePageLocation();
   const allPathsQuery = useMenuPaths();
   if (allPathsQuery.isPending) return <PageLoading />;
   if (allPathsQuery.isError) {
@@ -23,5 +23,5 @@ export default function NotFoundOrForbidden() {
       />
     );
   }
-  return isKnownMenuRoute(rawLocation.pathname, allPathsQuery.data) ? <ForbiddenPage /> : <NotFoundPage />;
+  return isKnownMenuRoute(location.pathname, allPathsQuery.data) ? <ForbiddenPage /> : <NotFoundPage />;
 }

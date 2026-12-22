@@ -5,14 +5,14 @@ import { useSmsCode } from '../../hooks/useSmsCode';
 import { useResetMemberPassword } from '../../hooks/queries';
 import { MemberAuthCard, SmsCodeField } from '../../components/MemberAuthCard';
 import { memberAuthSearch, memberReturnFromSearch } from '../../utils/member-auth-return';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useMemberNavigate } from '../../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
 
 export default function ForgotPasswordPage() {
   const navigate = useMemberNavigate();
-  const location = useRawRouterLocation();
+  const location = usePageLocation();
   const loginRoute = `/login${memberAuthSearch(memberReturnFromSearch(location.search))}`;
   const { counting, send } = useSmsCode('reset');
   const [phone, setPhone] = useState('');

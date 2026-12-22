@@ -2,14 +2,14 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { getRouteApi } from '@tanstack/react-router';
-import { useRawRouterLocation, useReplaceRawSearch } from '@/lib/router-url-state';
+import { usePageSearch, type PageSearchField } from '@/lib/page-search';
 import { Button, Spin, Empty, Toast } from '@douyinfe/semi-ui';
 import { Lock } from 'lucide-react';
 import './report-grid.css';
 import './report-screen.css';
 import { FilterBar } from './widgets/FilterBar';
 import { MobileDashboardHeader } from './widgets/MobileDashboardHeader';
-import { filterValuesFromSearch, withFilterParam } from './widgets/filter-url';
+import { reportFilterField } from './widgets/filter-url';
 import {
   dashboardMobileActions,
   defaultFilterValue,
@@ -35,8 +35,6 @@ const publicReportRoute = getRouteApi('/public/report/$token');
 export default function PublicDashboardPage() {
   const { token } = publicReportRoute.useParams();
   const isMobile = useIsMobile();
-  const { searchParams } = useRawRouterLocation();
-  const replaceSearch = useReplaceRawSearch();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [needPwd, setNeedPwd] = useState(false);
   const [pwdInput, setPwdInput] = useState('');
@@ -53,6 +51,11 @@ export default function PublicDashboardPage() {
   const dataQuery = usePublicReportDashboardData(token, sessionToken, debouncedFilterValues, widgetQueries, !!dashboard && !!sessionToken);
   const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
   const filterDefaults = useMemo(() => defaultFilterValues(filters), [filters]);
+  const filterFields = useMemo(() => Object.fromEntries(
+    filters.map((filter) => [filter.id, reportFilterField(filter, defaultFilterValue(filter))]),
+  ) as Record<string, PageSearchField<unknown>>, [filters]);
+  const filterSearch = usePageSearch(filterFields);
+  const setFilterSearch = filterSearch.set;
   const filterValuesRef = useRef<Record<string, unknown>>(filterValues);
   filterValuesRef.current = filterValues;
   const effectiveReadOnly = dashboard?.config?.embed?.readOnly ?? false;
@@ -65,11 +68,12 @@ export default function PublicDashboardPage() {
     initializedSessionRef.current = key;
     setNeedPwd(false);
     setError(null);
-    const initialValues = filterValuesFromSearch(dashboard.filters ?? [], searchParams, defaultFilterValue);
+    const initialValues: Record<string, unknown> = {};
+    for (const filter of filters) initialValues[filter.id] = filterSearch.values[filter.id];
     filterValuesRef.current = initialValues;
     setFilterValues(initialValues);
     resetWidgetQueries();
-    // oxlint-disable-next-line react/exhaustive-deps -- searchParams 为初始化时的闭包快照，回写不重置
+    // oxlint-disable-next-line react/exhaustive-deps -- 初始化时从当前筛选 schema 读取 URL 快照
   }, [dashboard, sessionToken, token]);
 
   const load = useCallback(async (pwd?: string) => {
@@ -103,19 +107,17 @@ export default function PublicDashboardPage() {
     filterValuesRef.current = next;
     setFilterValues(next);
     resetWidgetQueries();
-    replaceSearch((prev) => withFilterParam(prev, fid, val));
+    setFilterSearch({ [fid]: val }, { replace: true });
   }
 
   const setFiltersAndUrl = useCallback((values: Record<string, unknown>) => {
     filterValuesRef.current = values;
     setFilterValues(values);
     resetWidgetQueries();
-    replaceSearch((previous) => {
-      let next = new URLSearchParams(previous);
-      for (const filter of filters) next = withFilterParam(next, filter.id, values[filter.id]);
-      return next;
-    });
-  }, [filters, resetWidgetQueries, replaceSearch]);
+    const patch: Record<string, unknown> = {};
+    for (const filter of filters) patch[filter.id] = values[filter.id];
+    setFilterSearch(patch, { replace: true });
+  }, [filters, resetWidgetQueries, setFilterSearch]);
 
   const refresh = useCallback(async () => {
     await Promise.all([dashboardQuery.refetch(), dataQuery.refetch()]);

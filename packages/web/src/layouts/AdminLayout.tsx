@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Outlet } from '@tanstack/react-router';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useAdminNavigate } from './admin/navigation';
 import RouteSuspense from './RouteSuspense';
 import RouteViewTransition from './RouteViewTransition';
@@ -231,7 +231,7 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
   useAutoLock(autoLockMinutes, preferences.enableLockScreen, isLocked, hasPassword, lock);
   const [manualTopKey, setManualTopKey] = useState<string | null>(null);
   const navigate = useAdminNavigate();
-  const location = useRawRouterLocation();
+  const location = usePageLocation();
   const entityNavigation = useEntityRelationNavigationSession();
   useEffect(() => clearEntityRelationNavigation, []);
   const { recents, clear: clearRecents, remove: removeRecent } = useRecentMenus(flatMenus, location.pathname);

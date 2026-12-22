@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useParams as useTanstackParams } from '@tanstack/react-router';
-import { useRawRouterLocation } from './router-url-state';
+import { useParams as useTanstackParams, useRouterState } from '@tanstack/react-router';
+import { readRouterHistoryKey, normalizeSearchString, stripRouterInternalState } from './router-core';
 
 export interface Location {
   pathname: string;
@@ -32,15 +32,18 @@ export function usePageRouteSnapshot(): PageRouteSnapshot | null {
 
 /** 读取当前地址；保活缓存页在隐藏时读取各自的快照 location。 */
 export function usePageLocation(): Location {
-  const raw = useRawRouterLocation();
+  const raw = useRouterState({ select: (state) => state.location });
   const snapshot = usePageRouteSnapshot();
-  const base = useMemo<Location>(() => ({
-    pathname: raw.pathname,
-    search: raw.search ? `?${raw.search}` : '',
-    hash: raw.hash,
-    state: raw.state,
-    key: raw.key,
-  }), [raw]);
+  const base = useMemo<Location>(() => {
+    const search = normalizeSearchString(raw.searchStr);
+    return {
+      pathname: raw.pathname,
+      search: search ? `?${search}` : '',
+      hash: raw.hash ? `#${raw.hash}` : '',
+      state: stripRouterInternalState(raw.state),
+      key: readRouterHistoryKey(raw.state),
+    };
+  }, [raw.pathname, raw.searchStr, raw.hash, raw.state]);
   if (snapshot && snapshot.pathname !== base.pathname) return snapshot.location;
   return base;
 }

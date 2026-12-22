@@ -1,5 +1,5 @@
 import type { MfaLoginChallenge, SessionConflict } from '@zenith/shared/identity';
-export { toHistoryState } from './router-url-state';
+export { toHistoryState } from './router-core';
 
 /**
  * 企业 SSO（OIDC / SAML / LDAP）/ 第三方 OAuth 回调拿到 MFA 挑战或会话并发冲突后，跳回登录页复用同一套

@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { toHistoryState } from '@/lib/router-url-state';
-import { enumField, usePageSearch } from '@/lib/page-search';
+import { toHistoryState } from '@/lib/router-core';
+import { enumField, usePageSearch, type PageSearchField } from '@/lib/page-search';
 import { Avatar, Banner, Button, Empty, Pagination, SideSheet, Space, Spin, TextArea, Toast, Typography, Tag } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, RotateCcw, PencilRuler, Maximize, Image, MessageSquare, Send, Trash2, CheckCircle2, CornerDownRight } from 'lucide-react';
@@ -15,7 +15,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { ScreenCanvas } from './widgets/ScreenCanvas';
 import { FilterBar } from './widgets/FilterBar';
 import { MobileDashboardHeader, type MobileDashboardAction } from './widgets/MobileDashboardHeader';
-import { filterValuesFromSearch, withFilterParam } from './widgets/filter-url';
+import { reportFilterField } from './widgets/filter-url';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { COMPACT_PAGINATION_PROPS } from '@/hooks/usePagination';
 import type { ReportWidget, ReportFilter, ReportGridItem, ReportCanvasItem, ReportDatasetQueryOptions } from '@zenith/shared/report';
@@ -52,9 +52,7 @@ export default function DashboardViewPage() {
   const { id } = dashboardViewRoute.useParams();
   const dashboardId = Number(id);
   const navigate = useNavigate();
-  const pageSearch = usePageSearch(dashboardViewSearch);
-  const searchParams = pageSearch.raw;
-  const setSearchParams = pageSearch.setRaw;
+  const baseSearch = usePageSearch(dashboardViewSearch);
   const { hasPermission } = usePermission();
   const isMobile = useIsMobile();
 
@@ -71,13 +69,21 @@ export default function DashboardViewPage() {
   const [commentWidgetId, setCommentWidgetId] = useState<string | undefined>(undefined);
   const [replyTo, setReplyTo] = useState<{ id: number; widgetId?: string | null } | null>(null);
   const [commentPage, setCommentPage] = useState(1);
-  const viewMode = pageSearch.values.mode;
+  const viewMode = baseSearch.values.mode;
 
   const dashboardQuery = useReportDashboardDetail(dashboardId, !!dashboardId, viewMode);
   const dashboard = dashboardQuery.data ?? null;
   const filterScope = `${dashboardId}:${viewMode}`;
   const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
-  const initialFilters = useMemo(() => filterValuesFromSearch(filters, searchParams, defaultFilterValue), [filters, searchParams]);
+  const filterFields = useMemo(() => Object.fromEntries(
+    filters.map((filter) => [filter.id, reportFilterField(filter, defaultFilterValue(filter))]),
+  ) as Record<string, PageSearchField<unknown>>, [filters]);
+  const filterSearch = usePageSearch(filterFields);
+  const initialFilters = useMemo(() => {
+    const values: Record<string, unknown> = {};
+    for (const filter of filters) values[filter.id] = filterSearch.values[filter.id];
+    return values;
+  }, [filters, filterSearch.values]);
   const filterValues = filterState?.scope === filterScope ? filterState.values : initialFilters;
   const debouncedFilterValues = debouncedFilters?.scope === filterScope ? debouncedFilters.values : initialFilters;
   const widgetQueries = widgetQueryState?.scope === filterScope ? widgetQueryState.queries : EMPTY_WIDGET_QUERIES;
@@ -140,17 +146,15 @@ export default function DashboardViewPage() {
   function updateFilter(filterId: string, value: unknown) {
     setFilterState(previous => ({ scope: filterScope, values: { ...(previous?.scope === filterScope ? previous.values : initialFilters), [filterId]: value } }));
     setWidgetQueryState(undefined);
-    setSearchParams((prev) => withFilterParam(prev, filterId, value), { replace: true });
+    filterSearch.set({ [filterId]: value }, { replace: true });
   }
 
   function applyFilters(values: Record<string, unknown>) {
     setFilterState({ scope: filterScope, values });
     setWidgetQueryState(undefined);
-    setSearchParams((previous) => {
-      let next = new URLSearchParams(previous);
-      for (const filter of filters) next = withFilterParam(next, filter.id, values[filter.id]);
-      return next;
-    }, { replace: true });
+    const patch: Record<string, unknown> = {};
+    for (const filter of filters) patch[filter.id] = values[filter.id];
+    filterSearch.set(patch, { replace: true });
   }
 
   const handleWidgetQueryChange = useCallback((widgetId: string, next: ReportDatasetQueryOptions) => {

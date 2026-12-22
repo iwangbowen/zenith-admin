@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useHrefNavigate, useRawRouterLocation } from '@/lib/router-url-state';
+import { useNavigate } from '@tanstack/react-router';
+import { usePageLocation } from '@/lib/page-route-context';
 import { Button, Space, Tabs, TabPane } from '@douyinfe/semi-ui';
 import { AppSideSheet } from '@/components/AppSideSheet';
 import { ArrowLeft } from 'lucide-react';
@@ -27,12 +28,8 @@ function EntityContextContent({ entityRef, showAnchor }: {
   readonly entityRef: CanonicalEntityRef;
   readonly showAnchor: boolean;
 }) {
-  const rawLocation = useRawRouterLocation();
-  const location = {
-    ...rawLocation,
-    search: rawLocation.search ? `?${rawLocation.search}` : '',
-  };
-  const navigate = useHrefNavigate();
+  const location = usePageLocation();
+  const navigate = useNavigate();
   const accessKey = JSON.stringify(useEntityAccessKey());
   const sheet = useContext(EntitySheetContext);
   const root = useRef<HTMLDivElement>(null);
@@ -62,7 +59,7 @@ function EntityContextContent({ entityRef, showAnchor }: {
       pageScrollTop: document.querySelector<HTMLElement>('.admin-content')?.scrollTop ?? 0,
     }, route, accessKey, location.pathname);
     sheet?.onLeave();
-    navigate(route);
+    void navigate({ href: route }).catch(() => {});
   };
 
   return <><div ref={root} data-entity-context={`${entityRef.type}:${entityRef.key}`}>

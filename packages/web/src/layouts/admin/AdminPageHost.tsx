@@ -10,9 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { Activity } from 'react';
-import { PageRouteProvider, type Location, type PageRouteSnapshot } from '@/lib/page-route-context';
+import { PageRouteProvider, usePageLocation, type Location, type PageRouteSnapshot } from '@/lib/page-route-context';
 import { matchRoutePath } from '@/lib/route-match';
-import { useRawRouterLocation } from '@/lib/router-url-state';
 import type { Menu } from '@zenith/shared/identity';
 import type { RouteAnimation } from '@/hooks/usePreferences';
 import { useMenuPaths } from '@/hooks/queries/menus';
@@ -30,7 +29,7 @@ const EmbedPage = lazy(() => import('@/pages/embed/EmbedPage'));
 const MAX_CACHE = 10;
 
 function NotFoundOrForbidden() {
-  const rawLocation = useRawRouterLocation();
+  const location = usePageLocation();
   const allPathsQuery = useMenuPaths();
   if (allPathsQuery.isPending) return <PageLoading />;
   if (allPathsQuery.isError) {
@@ -44,7 +43,7 @@ function NotFoundOrForbidden() {
       />
     );
   }
-  return isKnownMenuRoute(rawLocation.pathname, allPathsQuery.data) ? <ForbiddenPage /> : <NotFoundPage />;
+  return isKnownMenuRoute(location.pathname, allPathsQuery.data) ? <ForbiddenPage /> : <NotFoundPage />;
 }
 
 function flattenEmbedMenus(menus: Menu[]): Menu[] {
@@ -111,15 +110,8 @@ export default function AdminPageHost({
   refreshVersion,
   animation,
 }: Readonly<AdminPageHostProps>) {
-  const rawLocation = useRawRouterLocation();
-  const pathname = rawLocation.pathname;
-  const location = useMemo<Location>(() => ({
-    pathname: rawLocation.pathname,
-    search: rawLocation.search ? `?${rawLocation.search}` : '',
-    hash: rawLocation.hash,
-    state: rawLocation.state,
-    key: rawLocation.key,
-  }), [rawLocation]);
+  const location = usePageLocation();
+  const pathname = location.pathname;
   const [registry, setRegistry] = useState(readPageRegistry);
   const [registryError, setRegistryError] = useState<Error>();
 

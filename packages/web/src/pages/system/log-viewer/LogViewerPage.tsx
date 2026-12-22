@@ -228,7 +228,11 @@ export default function LogViewerPage() {
   const pathParam = pageSearch.values.path;
   const setPageSearch = pageSearch.set;
   // 显式 ?path= 且无 hostId 的站内深链必须落本机，不能被上一次远端主机选择污染。
-  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(pageSearch.raw, 'path'));
+  const [hostId, setHostId] = useOpsHostSelection(deriveInitialHostSelection(
+    pageSearch.values.hostId,
+    pageSearch.has('hostId'),
+    pageSearch.has('path'),
+  ));
   const [downloading, setDownloading] = useState(false);
   const [pathPickerVisible, setPathPickerVisible] = useState(false);
   const canUseProjectLogs = hostId == null && hasPermission('system:log:files');

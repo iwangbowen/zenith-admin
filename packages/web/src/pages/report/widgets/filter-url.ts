@@ -3,6 +3,7 @@
  * 规则：数组型（multiSelect / daterange / numberRange）JSON 编码；标量转字符串；空值不占用 URL。
  */
 import type { ReportFilter } from '@zenith/shared/report';
+import { customField, type PageSearchField } from '@/lib/page-search';
 
 /** 筛选值 → URL 参数字符串；返回 null 表示应从 URL 删除该 key */
 export function encodeFilterValue(value: unknown): string | null {
@@ -46,4 +47,12 @@ export function withFilterParam(prev: URLSearchParams, filterId: string, value: 
   if (encoded === null) next.delete(filterId);
   else next.set(filterId, encoded);
   return next;
+}
+
+/** 看板筛选器的动态 typed search 字段（数组/范围按 JSON 编解码，空值从 URL 删除）。 */
+export function reportFilterField(filter: ReportFilter, defaultValue: unknown): PageSearchField<unknown> {
+  return customField({
+    parse: (raw) => (raw === null || raw === '' ? defaultValue : decodeFilterValue(raw, filter)),
+    serialize: (value) => encodeFilterValue(value),
+  });
 }

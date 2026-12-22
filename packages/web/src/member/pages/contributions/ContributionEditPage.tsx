@@ -4,14 +4,18 @@ import { Button, Input, Select, TextArea, Toast, Banner } from '@douyinfe/semi-u
 import { Send } from 'lucide-react';
 import { MemberPage } from '../../components/MemberPage';
 import { useContribChannels, useMyContribution, useSaveContribution } from '../../hooks/queries';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useMemberNavigate, useMemberRouterInstance } from '../../router';
+
+const contributionEditSearch = {
+  id: optionalNumberField({ integer: true, positive: true }),
+};
 
 export default function ContributionEditPage() {
   const navigate = useMemberNavigate();
   const router = useMemberRouterInstance();
-  const { searchParams } = useRawRouterLocation();
-  const id = searchParams.get('id') ? Number(searchParams.get('id')) : undefined;
+  const pageSearch = usePageSearch(contributionEditSearch);
+  const id = pageSearch.values.id;
 
   const { data: sites } = useContribChannels();
   const detailQuery = useMyContribution(id);

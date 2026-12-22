@@ -8,12 +8,15 @@ const OPS_HOST_SELECTION_KEY = 'zenith_ops_selected_host';
  * - 无 hostId 但带站内深链参数（`?path=` / `?pid=`）：语义是本机，返回 null，不得被上次持久化的远端主机污染；
  * - 两者皆无：返回 undefined，交给 `useOpsHostSelection` 读取持久化选择。
  */
-export function deriveInitialHostSelection(searchParams: URLSearchParams, deepLinkKey: string): number | null | undefined {
-  if (searchParams.has('hostId')) {
-    const value = Number(searchParams.get('hostId'));
-    return Number.isInteger(value) && value > 0 ? value : null;
+export function deriveInitialHostSelection(
+  hostId: number | undefined,
+  hasHostId: boolean,
+  hasDeepLink: boolean,
+): number | null | undefined {
+  if (hasHostId) {
+    return hostId !== undefined && Number.isInteger(hostId) && hostId > 0 ? hostId : null;
   }
-  return searchParams.has(deepLinkKey) ? null : undefined;
+  return hasDeepLink ? null : undefined;
 }
 
 /** 跨运维页面持久化当前主机；null 表示本机。 */

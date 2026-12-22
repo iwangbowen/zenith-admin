@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { optionalStringField, usePageSearch } from '@/lib/page-search';
+import { optionalEnumField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -70,7 +70,7 @@ import {
   useDeleteDbQueryHistory,
 } from '@/hooks/queries/db-admin';
 import { isCmsGenerationSchema, isDbAdminProtectedSchema, type DbAdminSqlExportMode } from '@zenith/shared/ops';
-import { EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem, isWritableTable, TableItem, TableStructure, VALID_TABS } from './db-admin-helpers';
+import { DB_ADMIN_TABS, EMPTY_TABLES, ErDiagram, ForeignKeyInfo, HistoryItem, isWritableTable, TableItem, TableStructure } from './db-admin-helpers';
 import { TableWorkspacePanes } from './TableWorkspacePanes';
 import type { PaneMeta } from './TableWorkspacePane';
 import './db-admin.css';
@@ -121,9 +121,12 @@ const fullName = (t: TableItem) => (t.schema === 'public' ? t.name : `${t.schema
 const copyToClipboard = (text: string, msg: string) => copyTextWithToast(text, { success: msg, error: '复制失败' });
 
 const dbAdminSearch = {
-  tab: optionalStringField(),
+  redirect: optionalStringField(),
+  tab: optionalEnumField(DB_ADMIN_TABS),
   table: optionalStringField(),
 };
+
+type DbAdminTab = (typeof DB_ADMIN_TABS)[number];
 
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
@@ -141,10 +144,7 @@ export default function DbAdminPage() {
 
   // Tab 与选中表同步到 URL（?tab=&table=schema.name），刷新恢复、可直接分享
   const pageSearch = usePageSearch(dbAdminSearch);
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    const tab = pageSearch.values.tab;
-    return tab && VALID_TABS.has(tab) ? tab : 'overview';
-  });
+  const [activeTab, setActiveTab] = useState<string>(() => pageSearch.values.tab ?? 'overview');
   const initialTableParamRef = useRef<string | null>(pageSearch.values.table ?? null);
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set(['overview']));
   const sqlConsoleRef = useRef<SqlConsoleHandle | null>(null);
@@ -505,19 +505,17 @@ export default function DbAdminPage() {
   // 状态 → URL：仅写非默认值，replace 避免污染浏览器历史；
   // 深链表尚未解析完成时不接管，避免首轮渲染把 table 参数抹掉。
   // 偏好「页面状态同步到地址栏」关闭时消费即焚：深链应用后清参、不再写回
+  const redirectParam = pageSearch.values.redirect;
+  const tabParam = pageSearch.values.tab;
+  const tableParam = pageSearch.values.table;
+  const setPageSearch = pageSearch.set;
   useEffect(() => {
     if (initialTableParamRef.current) return;
-    const current = new URLSearchParams(window.location.search);
-    current.delete('redirect');
-    const next = new URLSearchParams(current);
-    next.delete('tab');
-    next.delete('table');
-    if (syncPageStateToUrl) {
-      if (activeTab !== 'overview') next.set('tab', activeTab);
-      if (selected) next.set('table', `${selected.schema}.${selected.name}`);
-    }
-    if (next.toString() !== current.toString()) pageSearch.setRaw(next, { replace: true });
-  }, [activeTab, selected, pageSearch, syncPageStateToUrl]);
+    const nextTab = syncPageStateToUrl && activeTab !== 'overview' ? activeTab as DbAdminTab : undefined;
+    const nextTable = syncPageStateToUrl && selected ? `${selected.schema}.${selected.name}` : undefined;
+    if (redirectParam === undefined && tabParam === nextTab && tableParam === nextTable) return;
+    setPageSearch({ redirect: undefined, tab: nextTab, table: nextTable }, { replace: true });
+  }, [activeTab, selected, syncPageStateToUrl, redirectParam, tabParam, tableParam, setPageSearch]);
 
   // 历史分页
   const {

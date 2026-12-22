@@ -7,7 +7,7 @@ import { useMemberAuth } from '../hooks/useMemberAuth';
 import { useSmsCode } from '../hooks/useSmsCode';
 import { CaptchaChallengeField } from './CaptchaChallengeField';
 import { memberAuthSearch } from '../utils/member-auth-return';
-import { useRawRouterLocation } from '@/lib/router-url-state';
+import { usePageLocation } from '@/lib/page-route-context';
 import { useMemberNavigate } from '../router';
 
 const PHONE_REGEX = /^1[3-9]\d{9}$/;
@@ -22,7 +22,7 @@ interface AuthModalProps {
 
 export function AuthModal({ visible, onClose, onSuccess, defaultTab = 'login', returnTo }: Readonly<AuthModalProps>) {
   const navigate = useMemberNavigate();
-  const location = useRawRouterLocation();
+  const location = usePageLocation();
   const { login, register } = useMemberAuth();
   const [mode, setMode] = useState<'login' | 'register'>(defaultTab);
   const [loginType, setLoginType] = useState<'password' | 'sms'>('password');
