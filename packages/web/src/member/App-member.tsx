@@ -1,8 +1,9 @@
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import React, { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider, createRootRoute, createRoute, Outlet } from '@tanstack/react-router';
+import { RouterProvider, createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router';
 import { Spin } from '@douyinfe/semi-ui';
+import { MEMBER_TOKEN_KEY } from '@zenith/shared/core';
 import { MemberAuthProvider, useMemberAuth } from './hooks/useMemberAuth';
 import { memberQueryClient } from './lib/member-query';
 import PublicLayout from './layouts/PublicLayout';
@@ -107,6 +108,16 @@ const forgotPasswordRoute = createRoute({
 const memberLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'member-protected-layout',
+  beforeLoad: ({ location }) => {
+    if (!localStorage.getItem(MEMBER_TOKEN_KEY)) {
+      const hash = location.hash ? `#${location.hash}` : '';
+      const target = location.pathname + location.searchStr + hash;
+      throw redirect({
+        href: `/login${memberAuthSearch(target)}`,
+        replace: true,
+      });
+    }
+  },
   component: RequireMemberLayout,
 });
 
@@ -170,7 +181,7 @@ const routeTree = rootRoute.addChildren([
   catchAllRoute,
 ]);
 
-const memberRouter = createAppRouter(routeTree, { hash: true });
+const memberRouter = createAppRouter(routeTree, { hash: true, scrollRestoration: true });
 
 export default function MemberApp() {
   return (

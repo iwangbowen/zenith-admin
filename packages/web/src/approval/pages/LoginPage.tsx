@@ -16,7 +16,7 @@ export { default as ApprovalChangePassword } from '../components/ApprovalChangeP
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const returnTo = approvalReturnTo((location.state as { returnTo?: string } | null)?.returnTo);
+  const returnTo = approvalReturnTo(new URLSearchParams(location.search).get('returnTo'));
   const [submitting, setSubmitting] = useState(false);
   const formApi = useRef<FormApi | null>(null);
   const [challenge, setChallenge] = useState<Exclude<LoginResult, { token: unknown }> | null>(null);

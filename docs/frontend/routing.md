@@ -1,6 +1,6 @@
 # 前端路由与菜单
 
-本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：匿名/后台路由树位于 `packages/web/src/router/public-routes.tsx`、`admin-routes.tsx`，会员与移动审批入口的路由树分别在 `member/App-member.tsx`、`approval/App-approval.tsx`。`packages/web/src/lib/router.tsx` 提供过渡兼容 API（`useNavigate` / `useLocation` / `useSearchParams` / `Link` / `useBlocker` 封装），底层全部由 TanStack Router 驱动，查询串保持原有扁平 `URLSearchParams` 语义。
+本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：管理后台主入口使用单一路由树 `packages/web/src/router/app-routes.tsx`（公开路由 + `beforeLoad` 保护的受保护布局 + 后台壳层），并通过 `Register` 注册路由类型；会员与移动审批入口的路由树分别在 `member/App-member.tsx`、`approval/App-approval.tsx`。`packages/web/src/lib/router.tsx` 提供过渡兼容 API（`useNavigate` / `useLocation` / `useSearchParams` / `Link` / `useBlocker` 封装），底层全部由 TanStack Router 驱动，查询串保持扁平 `URLSearchParams` 语义，后续按页面逐步迁移到原生 typed search API。
 
 ---
 
@@ -10,21 +10,21 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 后台路由分两类：
 
-- **固定路由**：登录、公开页、回调页、个人中心、公告/站内信/搜索等壳层页与带参数的固定路径，在代码路由树 / `AdminPageHost` 中声明
-- **动态菜单页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在 TanStack Router 后台 catch-all 路由内按菜单 `path` + `component` 调用 `page-registry` 解析并渲染页面
+- **静态代码路由**：登录、密码重置、回调页、公开页、`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden` 以及 `/users` 重定向都通过 `createRoute` 注册为真实路由节点；固定壳层页由 `AdminLayout` 的 `<Outlet />` 渲染
+- **动态菜单与隐藏深链页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在后台 catch-all 路由内按菜单 `path` + `component` 解析并渲染页面，同时承载 `ADMIN_CONTEXT_ROUTES` 中带权限条件的业务深链；保活页面的 `<Activity>` 缓存常驻在 `AdminLayout`，切到固定路由时只隐藏而不卸载
 
 菜单侧边栏与动态页面分发使用同一棵用户菜单树，因此可见菜单与可访问页面保持一致。
 
-## 登录态分流
+## 登录态分流与路由守卫
 
-`App.tsx` 通过 `useAuth()` 读取认证状态，按 `status` 分流：
+`App.tsx` 通过 `useAuth()` 读取认证状态，管理后台始终使用同一个 `appRouter` 实例，并把 `auth` / `queryClient` 注入路由 context；登录态变化时触发 `appRouter.invalidate()`，由路由 `beforeLoad` 重新裁决跳转。
 
 | status | 渲染结果 |
 | --- | --- |
 | `checking` | `AppChrome` + `PageLoading`，用于本地有 token 且正在请求 `/api/auth/me` 的阶段 |
 | `unavailable` | `AppChrome` + `FullPageRetry`，凭证保留，支持离线感知、重试与「重新登录」 |
-| `anonymous` | `publicRouter`（TanStack Router）：登录、回调与公开入口，其他地址转到登录 |
-| `authenticated` | 懒加载 `AdminApp`：`PreferencesProvider` + `ThemeProvider` + `adminRouter`（TanStack Router），`AdminRouteShell` 加载菜单并渲染后台壳 |
+| `anonymous` | 渲染 `appRouter`；受保护布局的 `beforeLoad` 发现未登录时抛 `redirect()` 到 `/login?redirect=...` |
+| `authenticated` | 同一 `appRouter`；受保护布局 `beforeLoad` 放行后懒加载 `AdminApp`（维护门禁 + `PreferencesProvider`）→ `AdminRouteShell` 加载菜单 → `AdminLayout` |
 
 `checking` 与 `unavailable` 在 Router 之前返回，但仍包裹 `ThemeProvider` 与 `ElectronTitleBar`，保证深色模式与 Electron 标题栏立即生效。
 
@@ -39,13 +39,17 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 - `/public/report/:token`
 - `/public/ai-chat/:token`
 - `/public/drive/:token`
-- 其他路径重定向到 `/login`，并以 `redirect` query 保留来源路径
+- 其他路径命中受保护布局的 catch-all，`beforeLoad` 重定向到 `/login`，并以 `redirect` query 保留来源路径
 
 ### 已登录访问认证页
 
-- `/login` 默认跳转到合法 `redirect` 目标；目标必须以 `/` 开头、非 `//`、非 `/login`，否则回首页
+- `/login` 的 `beforeLoad` 默认跳转到合法 `redirect` 目标；目标必须以 `/` 开头、非 `//`、非 `/login`，否则回首页；路由对 `redirect` / `add_account` / `username` 做 search 校验
 - `/login?add_account=1` 渲染登录页进入添加账号模式，保留当前登录态，成功后切换为新账号
-- `/reset-password` 跳转首页
+- `/reset-password` 的 `beforeLoad` 跳转首页
+
+移动审批入口的受保护布局同样通过 `beforeLoad` 检查本地 token，并以 `returnTo` search 参数跳转登录页；会员入口受保护布局的 `beforeLoad` 检查会员 token 并按会员返回地址规范跳转登录。
+
+主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`）。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。
 
 ---
 
@@ -57,19 +61,19 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 prefetchAdminShell()（lib/shell-prefetch.ts）与 /api/auth/me 并行启动：
   预热 lucide 图标表 · import() AdminLayout / DashboardPage · prefetch GET /api/menus/user 与 /api/settings/me
     ↓
-AuthProvider 拉取 /api/auth/me 成功 → App.tsx 懒加载 AdminApp（挂载 PreferencesProvider / ThemeProvider / adminRouter）
+AuthProvider 拉取 /api/auth/me 成功 → App.tsx 注入 auth context；受保护布局 beforeLoad 放行后懒加载 AdminApp（维护门禁 / PreferencesProvider）
     ↓
 AdminRouteShell 调用 useCurrentUserMenuTree() → GET /api/menus/user   当前用户可见菜单树（hooks/queries/menus.ts，staleTime 5 分钟）
     ↓
 首载 gate：仅此一个查询 isPending 时显示 PageLoading；后台 refetch 保留旧数据
     ↓
-AdminLayout 渲染 AdminPageHost（TanStack Router 后台 catch-all 路由承载）
+AdminLayout：固定壳层路由走 <Outlet />；动态菜单页面走常驻的 AdminPageHost
     ↓
 AdminPageHost 用 flattenMenus() / ADMIN_CONTEXT_ROUTES / embed 菜单匹配 pathname 与路径参数，
 用 lazyPageComponent(m.component)（utils/page-registry.ts）解析懒加载组件并按需渲染
 ```
 
-后台固定路由（`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`）与公开路由由 `adminRouter` 的静态代码路由承载；动态菜单页面与 `ADMIN_CONTEXT_ROUTES` 隐藏深链由 `AdminPageHost` 统一分发，避免为服务端菜单在构建期生成路由文件。侧边栏继续使用同一用户菜单树。
+后台固定路由（`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`、`/users` 重定向）与公开路由由 `appRouter` 的静态代码路由承载；动态菜单页面、外链内嵌与 `ADMIN_CONTEXT_ROUTES` 权限深链由 `AdminPageHost` 统一分发，避免为服务端菜单在构建期生成路由文件。侧边栏继续使用同一用户菜单树。
 
 启动时加载当前用户的菜单树。落入兜底路由时才请求当前租户的有效路由模式目录。
 
@@ -184,7 +188,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 达到偏好 `tabsMaxCount` 时按 `tabEvictPolicy`（`fifo` / `lru`）淘汰可关闭标签，并显示一次提示
 - `openTabBehavior` 控制新标签追加到末尾或插入到当前标签后
 - 开启「保持标签页」时，标签状态持久化到 `zenith_tabs`
-- 页面缓存由偏好 `enablePageCache` 与菜单 `keepAlive` 白名单共同决定，`AdminPageHost` 只缓存菜单声明允许缓存的路径，用 React 19 `<Activity>` 保持页面状态，按页签 `openPaths` 回收、LRU 上限 10 页；缓存页通过 `PageRouteProvider` 保留各自的路径参数与 location 快照，隐藏页不会被其他页签的地址影响
+- 页面缓存由偏好 `enablePageCache` 与菜单 `keepAlive` 白名单共同决定，`AdminPageHost` 只缓存菜单声明允许缓存的路径，用 React 19 `<Activity>` 保持页面状态，按页签 `openPaths` 回收、LRU 上限 10 页；缓存页通过 `PageRouteProvider` 保留各自的路径参数与 location 快照，隐藏页不会被其他页签的地址影响；`AdminPageHost` 常驻 `AdminLayout`，切换到固定壳层路由时缓存页只隐藏、不卸载
 - 路由切换动画（偏好 `routeAnimation`：无 / 淡入 / 上滑 / 左滑）基于 React 19.3 `<ViewTransition>`：`layouts/RouteViewTransition.tsx`
   把偏好映射为 enter / exit class（`AdminLayout.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `AdminPageHost` 的缓存/非缓存
   页面容器；TanStack Router 导航（兼容层内部 `startTransition` 包裹 `<Activity>` 显隐与页签刷新）都会触发，缓存页签切换同样有过渡。
@@ -198,7 +202,7 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 ## 路由加载性能
 
-- 登录页位于入口静态依赖，`AdminLayout`、仪表盘与其他页面懒加载；TanStack Router 路由树不引入 `@tanstack/router-plugin` 生成文件，继续使用现有 `page-registry.ts` 动态 import
+- 登录页与公开路由壳位于入口静态依赖，`AdminApp`、`AdminRouteShell`、`AdminLayout`、固定壳层页面与其他页面继续懒加载；TanStack Router 路由树不引入 `@tanstack/router-plugin` 生成文件，动态菜单页面继续使用现有 `page-registry.ts` 动态 import
 - 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行启动。认证后 `AdminRouteShell` 等待菜单树查询，再由 `AdminPageHost` 按菜单分发页面
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。

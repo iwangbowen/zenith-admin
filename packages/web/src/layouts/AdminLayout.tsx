@@ -1,5 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useLocation, useNavigate } from '@/lib/router';
+import { Outlet, useLocation, useNavigate } from '@/lib/router';
+import RouteSuspense from './RouteSuspense';
+import RouteViewTransition from './RouteViewTransition';
+import PageLoading from '@/components/PageLoading';
+import { isAdminFixedPath } from '@/router/admin-fixed-paths';
 import { RouteErrorBoundary } from '@/components/PageErrorBoundary';
 import ExportConfigHost from '@/components/ExportConfigHost';
 import { BackTop, Divider, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
@@ -751,13 +755,14 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
       {rawTabsBarNode}
     </div>
   ) : rawTabsBarNode;
+  const isShellFixedRoute = isAdminFixedPath(location.pathname);
+  const fixedOutletKey = `${location.pathname}:${tabRefreshVersion[location.pathname] ?? 0}`;
   const contentNode = (
     <div className="admin-content" ref={contentRef} style={{ overflow: 'auto', position: 'relative' }}>
       <RouteErrorBoundary>
         <TabsMetaContext.Provider value={tabsMetaValue}>
           <AdminPageHost
-            user={user}
-            onLogout={onLogout}
+            active={!isShellFixedRoute}
             menus={menuTree}
             cacheEnabled={pageCacheEnabled}
             keepAlivePaths={keepAlivePaths}
@@ -765,6 +770,15 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
             refreshVersion={tabRefreshVersion}
             animation={routeAnimation}
           />
+          {isShellFixedRoute && (
+            <RouteViewTransition key={fixedOutletKey} animation={routeAnimation}>
+              <div style={{ height: '100%' }}>
+                <RouteSuspense fallback={<PageLoading inline />}>
+                  <Outlet />
+                </RouteSuspense>
+              </div>
+            </RouteViewTransition>
+          )}
         </TabsMetaContext.Provider>
       </RouteErrorBoundary>
       {(preferences.showBackTop ?? true) && (

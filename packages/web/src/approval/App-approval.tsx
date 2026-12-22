@@ -1,6 +1,6 @@
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
-import { RouterProvider, createRootRoute, createRoute, Outlet } from '@tanstack/react-router';
+import { RouterProvider, createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Spin } from '@douyinfe/semi-ui';
 import { TOKEN_KEY } from '@zenith/shared/core';
@@ -52,9 +52,6 @@ const routeFallback = (
 
 function RequireAuthLayout() {
   const scope = useSyncExternalStore(subscribeApprovalSession, approvalSessionScope);
-  const location = useLocation();
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (!token) return <Navigate to="/login" state={{ returnTo: location.pathname + location.search }} replace />;
   return (
     <ApprovalSessionBoundary key={scope}>
       <ApprovalPreferencesBoundary>
@@ -86,12 +83,25 @@ const rootRoute = createRootRoute({ component: ApprovalRootRoute });
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
+  validateSearch: (search: Record<string, unknown>) => ({
+    returnTo: typeof search.returnTo === 'string' ? search.returnTo : undefined,
+  }),
   component: LoginPage,
 });
 
 const protectedLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'approval-protected-layout',
+  beforeLoad: ({ location }) => {
+    if (!localStorage.getItem(TOKEN_KEY)) {
+      const hash = location.hash ? `#${location.hash}` : '';
+      const returnTo = encodeURIComponent(location.pathname + location.searchStr + hash);
+      throw redirect({
+        href: `/login?returnTo=${returnTo}`,
+        replace: true,
+      });
+    }
+  },
   component: RequireAuthLayout,
 });
 
@@ -123,7 +133,7 @@ const routeTree = rootRoute.addChildren([
   catchAllRoute,
 ]);
 
-const approvalRouter = createAppRouter(routeTree, { hash: true });
+const approvalRouter = createAppRouter(routeTree, { hash: true, scrollRestoration: true });
 
 export default function ApprovalApp() {
   return (

@@ -11,59 +11,29 @@ import {
 } from 'react';
 import { Activity } from 'react';
 import {
-  Navigate,
   PageRouteProvider,
   matchRoutePath,
   useLocation,
   type Location,
   type PageRouteSnapshot,
 } from '@/lib/router';
-import type { AuthContextValue } from '@/hooks/useAuth';
 import type { Menu } from '@zenith/shared/identity';
 import { ADMIN_CONTEXT_ROUTES } from '@zenith/shared/identity';
 import type { RouteAnimation } from '@/hooks/usePreferences';
-import { usePreferences } from '@/hooks/usePreferences';
 import { usePermission } from '@/hooks/usePermission';
 import { useMenuPaths } from '@/hooks/queries/menus';
 import { flattenMenus, isKnownMenuRoute } from '@/lib/menu-routes';
-import { adminShellRoutes, loadPageRegistry, readPageRegistry } from '@/lib/shell-prefetch';
-import { hasPostLoginHome, clearPostLoginHome } from '@/lib/post-login';
+import { loadPageRegistry, readPageRegistry } from '@/lib/shell-prefetch';
 import PageLoading from '@/components/PageLoading';
 import FullPageRetry from '@/components/FullPageRetry';
 import RouteSuspense from '@/layouts/RouteSuspense';
 import RouteViewTransition from '@/layouts/RouteViewTransition';
 
-const ProfilePage = lazy(() => import('@/pages/profile/ProfilePage'));
-const AnnouncementsPage = lazy(() => import('@/pages/announcements/AnnouncementsPage'));
-const InboxPage = lazy(() => import('@/pages/inbox/InboxPage'));
-const GlobalSearchPage = lazy(() => import('@/pages/search/GlobalSearchPage'));
 const NotFoundPage = lazy(() => import('@/pages/not-found/NotFoundPage'));
 const ForbiddenPage = lazy(() => import('@/pages/forbidden/ForbiddenPage'));
 const EmbedPage = lazy(() => import('@/pages/embed/EmbedPage'));
 
 const MAX_CACHE = 10;
-
-function DashboardRoute() {
-  const [DashboardPage] = useState(adminShellRoutes.dashboard.resolve);
-  return <DashboardPage />;
-}
-
-function HomeEntry() {
-  const { preferences, ready } = usePreferences();
-  const [postLogin] = useState(hasPostLoginHome);
-  useEffect(() => {
-    if (ready) clearPostLoginHome();
-  }, [ready]);
-  const homePath = (preferences.homePath ?? '/').trim();
-  const safeTarget = homePath.startsWith('/') && !homePath.startsWith('//') && homePath !== '/' && !homePath.startsWith('/login');
-  if (postLogin && !ready) {
-    return <PageLoading inline />;
-  }
-  if (postLogin && safeTarget) {
-    return <Navigate to={homePath} replace />;
-  }
-  return <DashboardRoute />;
-}
 
 function NotFoundOrForbidden() {
   const location = useLocation();
@@ -109,7 +79,6 @@ interface ResolvedPage {
 
 type PageResolution =
   | { kind: 'page'; page: ResolvedPage }
-  | { kind: 'redirect'; to: string }
   | { kind: 'notFound' }
   | { kind: 'loading' }
   | { kind: 'registryError' };
@@ -129,8 +98,8 @@ function pageScore(pattern: string): number {
 }
 
 export interface AdminPageHostProps {
-  user: NonNullable<AuthContextValue['user']>;
-  onLogout: () => void;
+  /** 当前是否处于服务端菜单驱动的动态路由；固定壳层路由激活时仅保留隐藏的保活页面。 */
+  active: boolean;
   menus: Menu[];
   cacheEnabled: boolean;
   keepAlivePaths: ReadonlySet<string>;
@@ -140,8 +109,7 @@ export interface AdminPageHostProps {
 }
 
 export default function AdminPageHost({
-  user,
-  onLogout,
+  active,
   menus,
   cacheEnabled,
   keepAlivePaths,
@@ -163,8 +131,8 @@ export default function AdminPageHost({
   }, []);
 
   useEffect(() => {
-    if (pathname !== '/' && !registry) startRegistry();
-  }, [pathname, registry, startRegistry]);
+    if (active && !registry) startRegistry();
+  }, [active, registry, startRegistry]);
 
   const dynamicRoutes = useMemo(() => loginVisibleRoutes(menus), [menus]);
   const contextRoutes = useMemo(() => {
@@ -175,25 +143,7 @@ export default function AdminPageHost({
   const embedRoutes = useMemo(() => flattenEmbedMenus(menus), [menus]);
 
   const resolution = useMemo<PageResolution>(() => {
-    if (pathname === '/') {
-      return { kind: 'page', page: { params: {}, render: () => <HomeEntry /> } };
-    }
-    if (pathname === '/users') return { kind: 'redirect', to: '/system/users' };
-    if (pathname === '/profile') {
-      return { kind: 'page', page: { params: {}, render: () => <ProfilePage user={user} onLogout={onLogout} /> } };
-    }
-    if (pathname === '/announcements') {
-      return { kind: 'page', page: { params: {}, render: () => <AnnouncementsPage /> } };
-    }
-    if (pathname === '/inbox') {
-      return { kind: 'page', page: { params: {}, render: () => <InboxPage /> } };
-    }
-    if (pathname === '/search') {
-      return { kind: 'page', page: { params: {}, render: () => <GlobalSearchPage /> } };
-    }
-    if (pathname === '/forbidden') {
-      return { kind: 'page', page: { params: {}, render: () => <ForbiddenPage /> } };
-    }
+    if (!active) return { kind: 'notFound' };
     const embed = embedRoutes.find((menu) => pathname === `/embed/${menu.id}`);
     if (embed) {
       return {
@@ -233,13 +183,13 @@ export default function AdminPageHost({
     }
     if (best) return { kind: 'page', page: best.page };
     return { kind: 'notFound' };
-  }, [contextRoutes, dynamicRoutes, embedRoutes, onLogout, pathname, registry, registryError, user]);
+  }, [active, contextRoutes, dynamicRoutes, embedRoutes, pathname, registry, registryError]);
 
   const cacheRef = useRef(new Map<string, CacheEntry>());
   const prevPathRef = useRef<string | null>(null);
   const cache = cacheRef.current;
   const currentVersion = refreshVersion[pathname] ?? 0;
-  const isCacheable = cacheEnabled && resolution.kind === 'page' && keepAlivePaths.has(pathname);
+  const isCacheable = active && cacheEnabled && resolution.kind === 'page' && keepAlivePaths.has(pathname);
 
   const createElement = useCallback((page: ResolvedPage, path: string, snapshotLocation: Location): ReactElement => {
     const snapshot: PageRouteSnapshot = {
@@ -269,7 +219,7 @@ export default function AdminPageHost({
       cache.delete(pathname);
       cache.set(pathname, existing);
     }
-  } else {
+  } else if (active) {
     cache.delete(pathname);
   }
 
@@ -298,8 +248,6 @@ export default function AdminPageHost({
   let currentContent: ReactNode;
   if (resolution.kind === 'page') {
     currentContent = createElement(resolution.page, pathname, location);
-  } else if (resolution.kind === 'redirect') {
-    currentContent = <Navigate to={resolution.to} replace />;
   } else if (resolution.kind === 'loading') {
     currentContent = <PageLoading inline />;
   } else if (resolution.kind === 'registryError') {
@@ -322,13 +270,13 @@ export default function AdminPageHost({
   return (
     <>
       {[...cache.entries()].map(([path, entry]) => (
-        <Activity key={`${path}:${entry.version}`} mode={path === pathname ? 'visible' : 'hidden'}>
+        <Activity key={`${path}:${entry.version}`} mode={active && path === pathname ? 'visible' : 'hidden'}>
           <RouteViewTransition animation={animation}>
             <div style={{ height: '100%' }}>{entry.element}</div>
           </RouteViewTransition>
         </Activity>
       ))}
-      {!isCacheable && (
+      {active && !isCacheable && (
         <RouteViewTransition key={`${pathname}:${currentVersion}`} animation={animation}>
           <div style={{ height: '100%' }}>{currentContent}</div>
         </RouteViewTransition>

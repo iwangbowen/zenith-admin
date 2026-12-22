@@ -10,13 +10,11 @@ import { ThemeProvider } from '@/providers/ThemeProvider';
 import { useQueryClient } from '@tanstack/react-query';
 import { maintenanceKeys, usePublicMaintenanceStatus } from '@/hooks/queries/maintenance';
 import PageLoading from '@/components/PageLoading';
-import { publicRouter } from '@/router/public-routes';
+import { appRouter } from '@/router/app-routes';
+import { AppShellContext } from '@/router/app-shell-context';
 
 export { FIXED_ROUTES, flattenMenus, isKnownMenuRoute } from '@/lib/menu-routes';
 
-// 登录页与登录壳不是首屏（偏多 / 快照 / 快捷键 / 路由注册表）的依赖，按需加载。
-// 这样用户只访问登录页与公开页面时，不必加载后台壳。
-const AdminApp = React.lazy(() => import('@/AdminApp'));
 // 维护遮罩只在维护期加载，避免把 Empty 等无关依赖带进每次登录的关键路径。
 const MaintenanceOverlay = React.lazy(() => import('@/components/MaintenanceOverlay'));
 
@@ -40,7 +38,8 @@ function AppChrome({ children }: Readonly<{ children: React.ReactNode }>) {
 export default function App() {
   useGlobalErrorHandler();
   const queryClient = useQueryClient();
-  const { user, status, refreshing, error, login, verifyMfaLogin, register, logout, refresh } = useAuth();
+  const auth = useAuth();
+  const { user, status, refreshing, error, logout, refresh } = auth;
   const handleLogout = useCallback(() => {
     trackerPrepareLogout();
     logout();
@@ -78,9 +77,26 @@ export default function App() {
   const handleMaintenanceAdminLogin = useCallback(() => {
     setMaintenanceLogin(true);
     if (user) handleLogout();
-    if (import.meta.env.VITE_ELECTRON === 'true') window.location.hash = '/login';
-    else window.history.replaceState(null, '', import.meta.env.BASE_URL + 'login');
   }, [user, handleLogout]);
+
+  // 维护页“管理员登录”会从遮罩切入路由；等登出状态落入 Router context 后再跳登录页，
+  // 避免登录路由守卫仍看到旧的已登录上下文而再次跳走。
+  useEffect(() => {
+    if (!maintenanceLogin || status !== 'anonymous') return;
+    if (appRouter.state.location.pathname === '/login') return;
+    void appRouter.navigate({ to: '/login', replace: true, ignoreBlocker: true }).catch(() => {});
+  }, [maintenanceLogin, status]);
+
+  // 登录态变化后让当前匹配的 beforeLoad 重新执行：登出会被受保护路由重定向到登录页，
+  // 登录后仍停留在登录页时也会按 redirect 参数跳转。
+  const authUserId = user?.id ?? null;
+  const prevAuthUserId = useRef<number | null>(authUserId);
+  useEffect(() => {
+    if (status === 'checking' || status === 'unavailable') return;
+    if (prevAuthUserId.current === authUserId) return;
+    prevAuthUserId.current = authUserId;
+    void appRouter.invalidate();
+  }, [authUserId, status]);
 
   if (status === 'checking') {
     return <AppChrome><PageLoading /></AppChrome>;
@@ -115,25 +131,22 @@ export default function App() {
   return (
     <PageErrorBoundary>
       <ElectronTitleBar />
-      {user ? (
-        <React.Suspense fallback={<PageLoading />}>
-          <AdminApp
-            user={user}
-            logout={handleLogout}
-            login={login}
-            verifyMfaLogin={verifyMfaLogin}
-            register={register}
-            maintenance={maintenance}
-            onMaintenanceAdminLogin={handleMaintenanceAdminLogin}
+      <ThemeProvider>
+        <AppShellContext.Provider
+          value={{
+            maintenance: maintenance ?? null,
+            onMaintenanceAdminLogin: handleMaintenanceAdminLogin,
+          }}
+        >
+          <RouterProvider
+            router={appRouter}
+            context={{
+              auth,
+              queryClient,
+            }}
           />
-        </React.Suspense>
-      ) : (
-        <ThemeProvider>
-          <PageErrorBoundary>
-            <RouterProvider router={publicRouter} />
-          </PageErrorBoundary>
-        </ThemeProvider>
-      )}
+        </AppShellContext.Provider>
+      </ThemeProvider>
     </PageErrorBoundary>
   );
 }

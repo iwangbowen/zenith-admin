@@ -269,23 +269,26 @@ export function getAppHistory(hash = import.meta.env.VITE_ELECTRON === 'true') {
   return sharedHistory;
 }
 
-export function createAppRouter<TRouteTree extends AnyRoute>(
-  routeTree: TRouteTree,
-  options: { hash?: boolean } = {},
-) {
-  const hash = options.hash ?? import.meta.env.VITE_ELECTRON === 'true';
-  const basepath = hash
+export function getAppBasepath(hash = import.meta.env.VITE_ELECTRON === 'true') {
+  return hash
     ? '/'
     : (import.meta.env.BASE_URL.replace(/\/$/, '') || '/');
+}
+
+export function createAppRouter<TRouteTree extends AnyRoute>(
+  routeTree: TRouteTree,
+  options: { hash?: boolean; context?: Record<string, unknown>; scrollRestoration?: boolean } = {},
+) {
+  const hash = options.hash ?? import.meta.env.VITE_ELECTRON === 'true';
   return createRouter({
     routeTree,
     history: getAppHistory(hash),
-    context: undefined as never,
-    basepath,
-    parseSearch: parseCompatSearch as never,
-    stringifySearch: stringifyCompatSearch as never,
+    context: (options.context ?? undefined) as never,
+    basepath: getAppBasepath(hash),
+    parseSearch: parseCompatSearch,
+    stringifySearch: stringifyCompatSearch,
     defaultPreload: false,
-    scrollRestoration: false,
+    scrollRestoration: options.scrollRestoration ?? false,
   });
 }
 
@@ -378,7 +381,8 @@ export function useNavigationType(): NavigationType {
   const router = useRouter();
   const [navigationType, setNavigationType] = useState<NavigationType>('POP');
   useEffect(() => {
-    return router.history.subscribe(({ action }: { action: string }) => {
+    return router.history.subscribe((opts) => {
+      const action = typeof opts.action === 'string' ? opts.action : opts.action?.type;
       if (action === 'PUSH') setNavigationType('PUSH');
       else if (action === 'REPLACE') setNavigationType('REPLACE');
       else setNavigationType('POP');
