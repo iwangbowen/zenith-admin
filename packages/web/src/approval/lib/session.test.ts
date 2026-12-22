@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import { approvalQueryClient } from './query-client';
-import { activateApprovalSession, approvalReturnTo, approvalSessionIdentity, clearApprovalSession } from './session';
+import { activateApprovalSession, approvalReturnTo, approvalSessionIdentity, clearApprovalSession, getApprovalAuthSnapshot } from './session';
 
 describe('approval identity isolation', () => {
   it('removes all personal namespaces on login and logout', () => {
@@ -22,5 +22,14 @@ describe('approval identity isolation', () => {
     expect(approvalReturnTo('/detail/3/5')).toBe('/detail/3/5');
     expect(approvalReturnTo('/statistics')).toBe('/statistics');
     for (const path of ['//evil.test', 'https://evil.test', '/login', '/detail/../login']) expect(approvalReturnTo(path)).toBe('/');
+  });
+
+  it('exposes a synchronous auth snapshot for router guards', () => {
+    clearApprovalSession();
+    expect(getApprovalAuthSnapshot().authenticated).toBe(false);
+    activateApprovalSession({ accessToken: 'route-token', refreshToken: 'route-refresh' });
+    expect(getApprovalAuthSnapshot()).toMatchObject({ authenticated: true });
+    clearApprovalSession();
+    expect(getApprovalAuthSnapshot().authenticated).toBe(false);
   });
 });

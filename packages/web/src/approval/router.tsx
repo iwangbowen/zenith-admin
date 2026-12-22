@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useSyncExternalStore } from 'react';
 import {
   Outlet,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   redirect,
@@ -13,13 +13,12 @@ import {
   createHashHistory,
 } from '@tanstack/react-router';
 import { Spin } from '@douyinfe/semi-ui';
-import { TOKEN_KEY } from '@zenith/shared/core';
 import type { WorkflowInstancePriority } from '@zenith/shared/workflow';
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import { approvalQueryClient } from './lib/query-client';
-import { approvalSessionScope, subscribeApprovalSession } from './lib/session';
+import { approvalSessionScope, getApprovalAuthSnapshot, subscribeApprovalSession, type ApprovalAuthSnapshot } from './lib/session';
 import { approvalMeQueryOptions } from './lib/approval-me';
 import { ApprovalPreferencesBoundary } from './components/ApprovalPreferencesBoundary';
 import type { ApprovalTab } from './lib/queries';
@@ -103,11 +102,15 @@ function ApprovalPendingFallback() {
   );
 }
 
+export interface ApprovalRouterContext {
+  getAuth: () => ApprovalAuthSnapshot;
+}
+
 function ApprovalRoutePrefetch() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const scope = useSyncExternalStore(subscribeApprovalSession, approvalSessionScope);
   useEffect(() => {
-    if (pathname === '/login' || !localStorage.getItem(TOKEN_KEY)) return;
+    if (pathname === '/login' || !getApprovalAuthSnapshot().authenticated) return;
     void approvalQueryClient.prefetchQuery(approvalMeQueryOptions());
     warmApprovalRoute(pathname);
   }, [pathname, scope]);
@@ -164,7 +167,7 @@ function ApprovalDraftRouteComponent() {
   return <LaunchFormPage instanceId={params.instanceId} />;
 }
 
-const rootRoute = createRootRoute({ component: ApprovalRootRoute });
+const rootRoute = createRootRouteWithContext<ApprovalRouterContext>()({ component: ApprovalRootRoute });
 
 export const approvalLoginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -176,8 +179,8 @@ export const approvalLoginRoute = createRoute({
 export const approvalProtectedLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'approval-protected-layout',
-  beforeLoad: ({ location }) => {
-    if (!localStorage.getItem(TOKEN_KEY)) {
+  beforeLoad: ({ context, location }) => {
+    if (!context.getAuth().authenticated) {
       const hash = location.hash ? `#${location.hash}` : '';
       const returnTo = encodeURIComponent(location.pathname + location.searchStr + hash);
       throw redirect({
@@ -257,6 +260,7 @@ const routeTree = rootRoute.addChildren([
 export const approvalRouter = createRouter({
   routeTree,
   history: createHashHistory(),
+  context: { getAuth: getApprovalAuthSnapshot },
   parseSearch: parseFlatSearch,
   stringifySearch: stringifyFlatSearch,
   scrollRestoration: true,

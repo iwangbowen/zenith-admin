@@ -2,13 +2,12 @@ import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Form, Input, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
-import { TOKEN_KEY } from '@zenith/shared/core';
 import { authContract, type LoginResult } from '@zenith/shared/identity';
 import { api } from '@/lib/contract-query';
 import { ApiError } from '@/lib/query';
 import { getPreciseOs } from '@/utils/client-os';
 import { approvalRequest } from '../lib/approval-request';
-import { activateApprovalSession, approvalReturnTo } from '../lib/session';
+import { activateApprovalSession, approvalReturnTo, getApprovalAuthSnapshot } from '../lib/session';
 import { useApprovalNavigate } from '../router';
 
 export { default as ApprovalChangePassword } from '../components/ApprovalChangePassword';
@@ -32,7 +31,7 @@ export default function LoginPage({ returnTo: returnToParam }: Readonly<{ return
 
   // 已登录（admin 同域 token 存在）时直接进列表
   useEffect(() => {
-    if (localStorage.getItem(TOKEN_KEY)) void navigate({ href: returnTo, replace: true }).catch(() => {});
+    if (getApprovalAuthSnapshot().authenticated) void navigate({ href: returnTo, replace: true }).catch(() => {});
   }, [navigate, returnTo]);
 
   const submit = async () => {

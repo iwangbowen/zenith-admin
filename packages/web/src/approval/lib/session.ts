@@ -20,6 +20,19 @@ export function approvalSessionScope(): string {
   return `${generation}:${approvalSessionIdentity()}`;
 }
 
+export interface ApprovalAuthSnapshot {
+  authenticated: boolean;
+  scope: string;
+}
+
+/** 路由守卫读取的同步会话快照；与 localStorage / session scope 始终保持一致。 */
+export function getApprovalAuthSnapshot(): ApprovalAuthSnapshot {
+  return {
+    authenticated: Boolean(localStorage.getItem(TOKEN_KEY)),
+    scope: approvalSessionScope(),
+  };
+}
+
 function reset() {
   generation++;
   void approvalQueryClient.cancelQueries();
