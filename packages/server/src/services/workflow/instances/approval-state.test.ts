@@ -21,7 +21,7 @@ function matches(row: Row, sql: SQL): boolean {
   });
 }
 function fixture(position: 'before' | 'after' | 'parallel' = 'after') {
-  const inst = { id: 10, definitionId: 3, tenantId: null, status: 'running', formData: {}, definitionSnapshot: { flowData: { nodes: [], edges: [] } } } as typeof workflowInstances.$inferSelect;
+  const inst = { id: 10, definitionId: 3, tenantId: null, status: 'running', formData: {}, definitionSnapshot: { flowData: { nodes: [], edges: [] } } } as unknown as typeof workflowInstances.$inferSelect;
   const activations: Row[] = [{ id: 'round-1', instanceId: 10, nodeKey: 'finance', nodeName: '财务审批', tokenId: 1, status: 'active', approveMethod: 'or', approveRatio: null, baseTotal: 2, baseRequired: 1 }];
   const slots: Row[] = [1, 2, 3].map((id) => ({ id, activationId: 'round-1', origin: id === 3 ? 'addSign' : 'base', groupId: id === 3 ? 100 : null, originalAssigneeId: id, currentAssigneeId: id, status: 'pending', order: id === 3 ? null : id - 1, mandatory: false, currentTaskId: id }));
   const groups: Row[] = [{ id: 100, activationId: 'round-1', anchorSlotId: 1, position, signMode: 'and', status: position === 'after' ? 'waiting' : 'active', createdBy: 1, createdAt: new Date() }];

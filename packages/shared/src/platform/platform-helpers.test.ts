@@ -72,7 +72,7 @@ describe('validateRegionLevelHierarchy', () => {
 });
 
 describe('matchesDataMaskFieldQuery', () => {
-  const item = { entity: 'User', field: 'phone', label: '手机号', key: 'User.phone', maskType: 'phone', enabled: true, overridden: false };
+  const item = { entity: 'User', field: 'phone', label: '手机号', key: 'User.phone', maskType: 'phone' as const, enabled: true, overridden: false };
 
   it('关键词大小写无关地匹配实体 / 字段 / 标签 / 键', () => {
     expect(matchesDataMaskFieldQuery(item, { keyword: ' user ' })).toBe(true);

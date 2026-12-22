@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   state.user = { userId: 9, username: 'operator', roles: ['operator'], tenantId: 7 };
   vi.spyOn(db, 'transaction').mockImplementation(async run => run(db as unknown as DbTransaction));
-  vi.spyOn(db, 'execute').mockResolvedValue([]);
+  vi.spyOn(db, 'execute').mockResolvedValue([] as never);
 });
 
 describe('编号规则管理权限与并发', () => {
@@ -168,7 +168,7 @@ describe('编号规则管理权限与并发', () => {
   });
   it('默认配置先锁稳定键，再检查自己的版本；过期操作不锁规则也不写入', async () => {
     let unlock!: () => void;
-    vi.mocked(db.execute).mockImplementationOnce(() => new Promise(resolve => { unlock = () => resolve([]); }));
+    vi.mocked(db.execute).mockImplementationOnce(() => new Promise<never>((resolve) => { unlock = () => resolve([] as never); }) as never);
     const statements = interceptQueries([[{ id: 8, ruleId: 4, versionId: 10 }]]);
     const pending = updateNumberingDefault('workflow.instance', { ruleId: 4, versionId: 9, expectedVersionId: null });
     const rejected = expect(pending).rejects.toMatchObject({ status: 409 });

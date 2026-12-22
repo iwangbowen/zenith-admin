@@ -19,7 +19,7 @@ const columns = [
 describe('import workbook mapping and inspection', () => {
   it('keeps template examples out of the data sheet', async () => {
     const Excel = await import('exceljs');
-    const ExcelJS = (Excel as typeof Excel & { default?: typeof Excel }).default ?? Excel;
+    const ExcelJS = (Excel as unknown as { default?: typeof Excel }).default ?? Excel;
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(await buildImportTemplate('用户', [{ key: 'username', header: '用户名', required: true, example: 'demo-user' }]));
     expect(book.worksheets[0].getRow(2).getCell(1).value).toBeNull();

@@ -360,7 +360,7 @@ describe('evaluateMonitorAlerts', () => {
     const selection = createChain([workerRule]);
     dbMock.select.mockReturnValueOnce(selection).mockReturnValueOnce(createChain([workerRule]));
     vi.mocked(countActiveWorkerNodes).mockResolvedValue(0);
-    const insertValues = vi.fn(() => createChain([{ id: 501 }]));
+    const insertValues = vi.fn((_values: Record<string, unknown>) => createChain([{ id: 501 }]));
     dbMock.insert.mockReturnValue({ values: insertValues } as never);
     dbMock.update.mockReturnValue(createChain([]));
     const notification = { status: 'success', channels: ['inapp'], error: null } as const;

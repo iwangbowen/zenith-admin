@@ -7,7 +7,7 @@ describe('rich CMS content import', () => {
     const row = parseCmsContentImportCells({ title: '文化影像', contentType: 'media', mediaType: 'video', mediaUrl: 'cms-res://5', poster: 'cms-res://6', coverImage: 'cms-res://6', extend: '{"venue":"书房"}', seoTitle: '影像专题', attachments: '[{"name":"指南","url":"cms-res://7"}]', isRecommend: '是' }, target);
     expect(row).toMatchObject({ ...target, seoTitle: '影像专题', isRecommend: true, extend: { venue: '书房' }, mediaData: { mediaType: 'video', mediaUrl: 'cms-res://5', poster: 'cms-res://6' }, attachments: [{ name: '指南', url: 'cms-res://7', size: 0 }] });
   });
-  it.each([
+  it.each<Record<string, string>>([
     { title: 'x'.repeat(256) }, { title: '标题', extend: '{broken}' }, { title: '标题', isHot: 'maybe' },
     { title: '标题', contentType: 'media', mediaUrl: 'cms-res://5' },
     { title: '标题', contentType: 'album', images: '[]' },

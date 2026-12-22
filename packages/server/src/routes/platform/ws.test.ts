@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Context } from 'hono';
-import { WSContext, type UpgradeWebSocket, type WSEvents } from 'hono/ws';
+import { WSContext, type SendOptions, type UpgradeWebSocket, type WSEvents } from 'hono/ws';
 
 const identity = vi.hoisted(() => ({ memberIds: [1, 2], passage: true, members: vi.fn() }));
 const outbox = vi.hoisted(() => ({ replay: vi.fn(async () => 0), ack: vi.fn(async () => {}) }));
@@ -12,10 +12,12 @@ vi.mock('../../lib/rtc-manager', () => ({ getCallConversation: () => null, joinR
 // 可靠投递的 DB 读写由 ws-outbox 自身测试覆盖；路由测试只关心帧路由 / 身份绑定
 vi.mock('../../lib/ws-outbox', () => ({ WS_REPLAY_LIMIT: 200, replayWsDeliveries: outbox.replay, ackWsDelivery: outbox.ack }));
 
+type WsSend = (data: string | ArrayBuffer | Uint8Array<ArrayBuffer>, options: SendOptions) => void;
+
 let events: WSEvents;
 let manager: typeof import('../../lib/ws-manager');
 let socket: WSContext;
-let send: ReturnType<typeof vi.fn>;
+let send: ReturnType<typeof vi.fn<WsSend>>;
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -31,9 +33,9 @@ beforeEach(async () => {
   const upgrade = ((createEvents: (c: Context) => WSEvents | Promise<WSEvents>) => async (c: Context) => {
     events = await createEvents(c);
     return c.text('upgraded');
-  }) as UpgradeWebSocket;
+  }) as unknown as UpgradeWebSocket;
   await createWsRoute(upgrade).request('/');
-  send = vi.fn();
+  send = vi.fn<WsSend>();
   socket = new WSContext({ readyState: 1, send, close: vi.fn() });
   events.onOpen?.(new Event('open'), socket);
 });

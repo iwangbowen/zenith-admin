@@ -13,7 +13,8 @@ const dialect = new PgDialect({ casing: 'snake_case' });
 const now = new Date('2026-10-06T04:00:00Z');
 function rule(id: number, due: string): WorkflowScheduleRow {
   return { id, definitionId: 5, initiatorId: 4, tenantId: null, name: '定时补货', cronExpression: '* * * * *', timezone: 'Asia/Shanghai',
-    status: 'enabled', nextRunAt: new Date(due), titleTemplate: '补货 {{datetime}}', formData: { quantity: 12 } } as WorkflowScheduleRow;
+    status: 'enabled', nextRunAt: new Date(due), titleTemplate: '补货 {{datetime}}', formData: { quantity: 12 },
+    lastRunAt: null, lastRunStatus: null, lastRunMessage: null, createdBy: null, updatedBy: null, createdAt: now, updatedAt: now } as WorkflowScheduleRow;
 }
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(now); vi.clearAllMocks();

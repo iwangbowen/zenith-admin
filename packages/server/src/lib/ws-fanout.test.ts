@@ -81,7 +81,8 @@ describe('startWsFanoutSubscriber', () => {
     expect(duplicate).toHaveBeenCalledWith({ enableAutoPipelining: false, lazyConnect: true });
 
     // 经经纪从「另一个进程」发布
-    await redis.publish(fanout.WS_FANOUT_CHANNEL, JSON.stringify({ v: 1, from: 'peer:9', kind: 'user', target: 3, message: PING }));
+    const publish = redis.publish as (channel: string, message: string) => Promise<unknown>;
+    await publish(fanout.WS_FANOUT_CHANNEL, JSON.stringify({ v: 1, from: 'peer:9', kind: 'user', target: 3, message: PING }));
     await vi.waitFor(() => expect(handler).toHaveBeenCalledWith(expect.objectContaining({ target: 3 })));
 
     await fanout.stopWsFanoutSubscriber();

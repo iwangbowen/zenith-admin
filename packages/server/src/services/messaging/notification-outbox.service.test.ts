@@ -229,7 +229,7 @@ describe('notification subject transaction', () => {
   }
 
   const input = {
-    recipients: [{ type: 'user' as const, id: 7 }], vars: {}, tenantId: 12,
+    recipients: [{ type: 'user' as const, id: 7 }], vars: { ruleName: 'CPU 使用率过高', message: 'CPU 使用率过高' }, tenantId: 12,
     scheduledAt: new Date('2099-01-01T00:00:00Z'),
     subjectRefs: [{ type: 'payment.order', key: '41', role: 'primary' as const }],
   };

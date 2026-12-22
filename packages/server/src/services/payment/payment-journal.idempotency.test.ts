@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { systemJournalRequestHash } from './payment-journal.service';
+import { systemJournalRequestHash, type PostSystemPaymentJournalInput } from './payment-journal.service';
 
-function systemJournal(overrides: Record<string, unknown> = {}) {
+function systemJournal(overrides: Partial<PostSystemPaymentJournalInput> = {}): PostSystemPaymentJournalInput {
   return {
     tenantId: null,
     operatorId: null,
@@ -26,7 +26,7 @@ describe('systemJournalRequestHash', () => {
       description: '支付手续费 PO-IDEMPOTENCY-1',
       lines: [
         { accountCode: 'merchant_available', debitAmount: '12', creditAmount: '0', memo: '通用描述' },
-        { accountCode: 'platform_fee', debitAmount: '0', creditAmount: '12', memo: null },
+        { accountCode: 'platform_fee', debitAmount: '0', creditAmount: '12', memo: undefined },
       ],
     }), null, 3);
 

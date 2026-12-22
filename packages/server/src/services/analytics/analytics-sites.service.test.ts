@@ -62,8 +62,8 @@ describe('analytics sites service', () => {
   it('maps unique conflicts to HTTP 400', async () => {
     const err = Object.assign(new Error('duplicate'), { code: '23505' });
     insert.mockReturnValue({ values: () => ({ returning: async () => { throw err; } }) });
-    await expect(createSite({ name: '重复', appId: 'admin' })).rejects.toBeInstanceOf(HTTPException);
-    await expect(createSite({ name: '重复', appId: 'admin' })).rejects.toMatchObject({ status: 400 });
+    await expect(createSite({ name: '重复', appId: 'admin', status: 'enabled' })).rejects.toBeInstanceOf(HTTPException);
+    await expect(createSite({ name: '重复', appId: 'admin', status: 'enabled' })).rejects.toMatchObject({ status: 400 });
   });
 
   it('caches resolveSiteByKey results and filters disabled rows in SQL', async () => {

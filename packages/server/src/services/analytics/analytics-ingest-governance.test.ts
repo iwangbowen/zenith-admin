@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TrackEventInput } from '@zenith/shared/analytics';
 
 const { transaction, txInsert, txUpdate, touchEventMeta, evaluateEvents, recordSchemaIssues } = vi.hoisted(() => ({
   transaction: vi.fn(),
@@ -74,8 +75,8 @@ describe('batchInsertEvents — governance integration', () => {
   });
 
   it('records schema-issue quality counts only for events that are freshly inserted (fresh-gated, avoids double counting replays)', async () => {
-    const freshEvent = { eventId: 'evt-fresh', sessionId: 's1', eventType: 'custom', pagePath: '/', eventName: 'order_submit', properties: {} };
-    const dupEvent = { eventId: 'evt-dup', sessionId: 's2', eventType: 'custom', pagePath: '/', eventName: 'order_submit', properties: {} };
+    const freshEvent: TrackEventInput = { eventId: 'evt-fresh', sessionId: 's1', eventType: 'custom', pagePath: '/', eventName: 'order_submit', properties: {} };
+    const dupEvent: TrackEventInput = { eventId: 'evt-dup', sessionId: 's2', eventType: 'custom', pagePath: '/', eventName: 'order_submit', properties: {} };
     evaluateEvents.mockResolvedValue({
       accepted: [freshEvent, dupEvent],
       pendingSchemaIssues: [

@@ -199,7 +199,7 @@ describe('idempotencyGuard - 自动指纹模式', () => {
     expect(fingerprintKey).toMatch(/^test:idempotency:[0-9a-f]{32}$/);
 
     // 第二次相同请求：SET NX 返回 null → 429
-    redisMock.set.mockResolvedValueOnce(null);
+    redisMock.set.mockResolvedValueOnce(null as never);
     const res2 = await post(app);
     expect(res2.status).toBe(429);
     expect(handler).toHaveBeenCalledTimes(1);
@@ -291,7 +291,7 @@ describe('idempotencyGuard - 请求内容一致性', () => {
 describe('idempotencyGuard - 并发与容错', () => {
   it('GET 未命中但 SET NX 竞争失败 → 429（并发双击仅一次成功）', async () => {
     redisMock.get.mockResolvedValue(null);
-    redisMock.set.mockResolvedValueOnce(null); // NX 已被并发请求抢占
+    redisMock.set.mockResolvedValueOnce(null as never); // NX 已被并发请求抢占
     const { app, handler } = buildApp();
     const res = await post(app, { 'X-Idempotency-Key': 'race-key' });
 

@@ -114,7 +114,7 @@ describe('changePoints - 服务端权威事件', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    dbMock.transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+    dbMock.transaction.mockImplementation(async (work) => work(db as never));
     dbMock.insert.mockImplementation(() => createChain([]));
   });
 

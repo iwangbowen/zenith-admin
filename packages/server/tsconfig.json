@@ -4,12 +4,13 @@
     "outDir": "./dist",
     "tsBuildInfoFile": "./dist/.tsbuildinfo",
     "rootDir": "./src",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "composite": true,
     "jsx": "react-jsx",
     "types": ["node"]
   },
   "include": ["src", "src/domain-manifest.json"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/*.typecheck.ts", "src/cms/islands/**"],
+  "exclude": ["src/**/*.typecheck.ts", "src/cms/islands/**"],
   "references": [
     { "path": "../shared" }
   ]

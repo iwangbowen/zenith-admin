@@ -79,9 +79,9 @@ function makeRule(overrides: Partial<PaymentFeeRuleRow> = {}): PaymentFeeRuleRow
 beforeEach(() => {
   // resetAllMocks 同时清空 mockReturnValueOnce 队列，避免失败用例的残留 mock 污染后续用例
   vi.resetAllMocks();
-  journalMock.mockResolvedValue(undefined);
-  journalWithinMock.mockResolvedValue(undefined);
-  dbMock.transaction.mockImplementation(async (callback: (tx: typeof dbMock) => unknown) => callback(dbMock) as never);
+  journalMock.mockResolvedValue(1);
+  journalWithinMock.mockResolvedValue(1);
+  dbMock.transaction.mockImplementation(async (work) => work(dbMock as never));
 });
 
 // ─── computeFeeByRule ─────────────────────────────────────────────────────────

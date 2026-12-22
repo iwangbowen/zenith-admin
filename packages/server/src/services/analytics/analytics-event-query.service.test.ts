@@ -21,8 +21,10 @@ vi.mock('../../db', () => ({ db: { select } }));
 vi.mock('./analytics-segments.service', () => ({ ensureSegmentAccessible, segmentMemberDistinctIdSubquery }));
 vi.mock('../../lib/tenant', () => ({ tenantScope }));
 
-import { analyticsEventQuerySchema } from '@zenith/shared/analytics';
+import { analyticsEventQuerySchema, type AnalyticsEventQuery } from '@zenith/shared/analytics';
 import { queryEvents } from './analytics-event-query.service';
+
+const queryDefaults = analyticsEventQuerySchema.parse({});
 
 // oxlint-disable-next-line typescript/no-explicit-any
 function makeChain(rows: unknown[]): any {
@@ -44,14 +46,13 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
 
   it('rejects a groupBy dimension outside the whitelist (defense-in-depth even if the type system were bypassed)', async () => {
     select.mockReturnValue(makeChain([]));
-    // oxlint-disable-next-line typescript/no-explicit-any
-    await expect(queryEvents({ groupBy: ['__proto__' as any] })).rejects.toThrow(HTTPException);
+    await expect(queryEvents({ ...queryDefaults, groupBy: ['__proto__'] as unknown as AnalyticsEventQuery['groupBy'] })).rejects.toThrow(HTTPException);
     expect(select).not.toHaveBeenCalled();
   });
 
   it('rejects a property filter whose key fails the injection-safety regex', async () => {
     select.mockReturnValue(makeChain([]));
-    await expect(queryEvents({ propertyFilters: [{ key: "x'; DROP TABLE t;--", op: 'eq', value: 1 }] }))
+    await expect(queryEvents({ ...queryDefaults, propertyFilters: [{ key: "x'; DROP TABLE t;--", op: 'eq', value: 1 }] }))
       .rejects.toThrow(HTTPException);
     expect(select).not.toHaveBeenCalled();
   });
@@ -59,7 +60,7 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
   it('defaults to groupBy=[date] and metric=events, and maps rows into dimensions/value shape', async () => {
     const chain = makeChain([{ d0: '2026-01-01', value: 5, __total: 1 }]);
     select.mockReturnValue(chain);
-    const result = await queryEvents({});
+    const result = await queryEvents({} as unknown as AnalyticsEventQuery);
     expect(result.queryMeta.groupBy).toEqual(['date']);
     expect(result.queryMeta.metric).toBe('events');
     expect(result.list).toEqual([{ dimensions: { date: '2026-01-01' }, value: 5 }]);
@@ -69,14 +70,14 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
   it('caps groupBy to the first 2 dimensions when more are supplied', async () => {
     const chain = makeChain([]);
     select.mockReturnValue(chain);
-    const result = await queryEvents({ groupBy: ['date', 'eventName', 'source'] });
+    const result = await queryEvents({ ...queryDefaults, groupBy: ['date', 'eventName', 'source'] });
     expect(result.queryMeta.groupBy).toEqual(['date', 'eventName']);
   });
 
   it('validates segmentId via ensureSegmentAccessible (tenant ownership) before using it to filter distinctId', async () => {
     const chain = makeChain([]);
     select.mockReturnValue(chain);
-    await queryEvents({ segmentId: 42 });
+    await queryEvents({ ...queryDefaults, segmentId: 42 });
     expect(ensureSegmentAccessible).toHaveBeenCalledWith(42);
     expect(segmentMemberDistinctIdSubquery).toHaveBeenCalledWith(42);
   });
@@ -84,7 +85,7 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
   it('never touches segment helpers when no segmentId is provided', async () => {
     const chain = makeChain([]);
     select.mockReturnValue(chain);
-    await queryEvents({});
+    await queryEvents(queryDefaults);
     expect(ensureSegmentAccessible).not.toHaveBeenCalled();
     expect(segmentMemberDistinctIdSubquery).not.toHaveBeenCalled();
   });
@@ -92,7 +93,7 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
   it('always applies tenantScope(userEvents) to enforce tenant isolation on every query', async () => {
     const chain = makeChain([]);
     select.mockReturnValue(chain);
-    await queryEvents({ eventNames: ['$pageview'] });
+    await queryEvents({ ...queryDefaults, eventNames: ['$pageview'] });
     expect(tenantScope).toHaveBeenCalledTimes(1);
   });
 
@@ -107,7 +108,7 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
   it('translates page into an offset so paging actually skips rows', async () => {
     const chain = makeChain([]);
     select.mockReturnValue(chain);
-    await queryEvents({ page: 3, pageSize: 20 });
+    await queryEvents({ ...queryDefaults, page: 3, pageSize: 20 });
     expect(chain.limit).toHaveBeenCalledWith(20);
     expect(chain.offset).toHaveBeenCalledWith(40);
   });
@@ -115,7 +116,7 @@ describe('queryEvents — groupBy 白名单 + 属性注入防护 + tenantScope +
   it('switches to UV metric (distinct distinctId count) when metric=uv is requested', async () => {
     const chain = makeChain([{ d0: 'checkout', value: 3, __total: 1 }]);
     select.mockReturnValue(chain);
-    const result = await queryEvents({ metric: 'uv', groupBy: ['eventName'] });
+    const result = await queryEvents({ ...queryDefaults, metric: 'uv', groupBy: ['eventName'] });
     expect(result.queryMeta.metric).toBe('uv');
   });
 });

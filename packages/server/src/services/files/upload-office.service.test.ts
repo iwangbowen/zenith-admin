@@ -29,7 +29,7 @@ import { uploadManagedFile } from './files.service';
 import { completeChunkUpload, uploadChunk } from './upload-sessions.service';
 
 // oxlint-disable-next-line typescript/no-explicit-any -- database fluent boundary is deliberately stubbed
-type Chain = Record<string, any>;
+type Chain = any;
 function chain(result: unknown): Chain {
   const query: Chain = {};
   for (const method of ['from', 'where', 'limit', 'orderBy', 'set', 'values', 'returning', 'onConflictDoUpdate']) query[method] = vi.fn(() => query);

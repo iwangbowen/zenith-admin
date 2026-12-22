@@ -169,7 +169,7 @@ beforeEach(() => {
   mocks.touchMemberSession.mockResolvedValue(true);
 });
 
-const requestCases = [
+const requestCases: Array<{ name: string; init: () => RequestInit }> = [
   { name: '无请求体 DELETE', init: () => ({ method: 'DELETE' }) },
   { name: 'URL encoded POST', init: () => ({ method: 'POST', body: new URLSearchParams({ title: '测试' }) }) },
   {
@@ -188,7 +188,7 @@ describe('CSRF 与实际管理员认证链', () => {
     it.each(requestCases)('无 Origin 的 $name 通过认证和权限后成功', async ({ init }) => {
       const token = authType === 'jwt' ? await makeAdminToken() : PAT;
       const requestInit = init();
-      const headers = new Headers('headers' in requestInit ? requestInit.headers : undefined);
+      const headers = new Headers(requestInit.headers);
       headers.set('Authorization', `Bearer ${token}`);
       const response = await buildApp().request(ADMIN_PATH, { ...requestInit, headers });
 

@@ -179,7 +179,7 @@ beforeEach(() => {
   vi.mocked(isMemberTokenBlacklisted).mockResolvedValue(false);
   vi.mocked(getMemberSession).mockResolvedValue(null);
   vi.mocked(decide).mockResolvedValue({ matched: false, outputs: { hit: false }, ref: { kind: 'list', key: 'risk_blacklist', version: null }, reason: 'not_found' });
-  dbMock.transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  dbMock.transaction.mockImplementation(async (work) => work(db as never));
   // 默认：任意 insert/update 返回空结果链（登录日志等 fire-and-forget 写入）
   dbMock.insert.mockImplementation(() => createChain([]));
   dbMock.update.mockImplementation(() => createChain([]));
@@ -268,6 +268,7 @@ describe('loginMember - 账号密码', () => {
     dbMock.update.mockReturnValueOnce(updateChain);
 
     const result = await loginMember(input);
+    if (!('member' in result)) throw new Error('expected member login result');
 
     expect(result.member.id).toBe(1);
     expect(result.member).not.toHaveProperty('password'); // 密码不外泄
@@ -304,6 +305,7 @@ describe('loginMember - 短信验证码', () => {
   it('验证码正确 → 登录成功（无需密码）', async () => {
     dbMock.select.mockReturnValueOnce(createChain([makeMember({ password: null })]));
     const result = await loginMember(input);
+    if (!('member' in result)) throw new Error('expected member login result');
     expect(result.member.id).toBe(1);
     expect(result.token.accessToken).toBeTruthy();
   });
@@ -594,7 +596,7 @@ describe('logoutMember', () => {
 describe('updateMyMemberProfile', () => {
   beforeEach(() => {
     currentMemberMock.mockReturnValue({ memberId: 1, identifier: 'alice', type: 'member', tenantId: 2, jti: 'j1' });
-    dbMock.query.members.findFirst.mockResolvedValue({
+    (dbMock.query.members.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ...makeMember(),
       level: { name: '普通会员' },
       pointAccount: { balance: 10 },

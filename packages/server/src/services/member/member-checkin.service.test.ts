@@ -109,7 +109,7 @@ function mockCheckinFlow(opts: {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(currentMemberId).mockReturnValue(7);
-  dbMock.transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  dbMock.transaction.mockImplementation(async (work) => work(db as never));
   dbMock.insert.mockImplementation(() => createChain([]));
   dbMock.update.mockImplementation(() => createChain([{ balance: 105 }]));
   dbMock.$count.mockResolvedValue(1);

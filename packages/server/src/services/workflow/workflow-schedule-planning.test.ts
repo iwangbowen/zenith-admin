@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { UpdateWorkflowScheduleInput } from '@zenith/shared/workflow';
 import type { WorkflowScheduleRow } from '../../db/schema';
 import { planWorkflowScheduleUpdate, computeWorkflowScheduleNextRun } from './workflow-schedule-planning';
 
 const now = new Date('2026-10-05T11:01:03Z');
 const due = new Date('2026-10-05T11:01:00Z');
 const existing = {
-  id: 2, cronExpression: '* * * * *', timezone: 'Asia/Shanghai', status: 'enabled', nextRunAt: due,
+  id: 2, definitionId: 5, name: '计划', cronExpression: '* * * * *', timezone: 'Asia/Shanghai', status: 'enabled',
+  initiatorId: 1, titleTemplate: null, formData: null, lastRunAt: null, lastRunStatus: null, lastRunMessage: null,
+  nextRunAt: due, tenantId: null, createdBy: null, updatedBy: null, createdAt: due, updatedAt: due,
 } as WorkflowScheduleRow;
 
 describe('workflow schedule edits preserve due occurrences', () => {
-  it.each([
+  it.each<UpdateWorkflowScheduleInput>([
     { name: '新名称' }, { formData: { quantity: 15 } }, { titleTemplate: '新标题' },
     { initiatorId: 9 }, { definitionId: 10 }, {},
     { cronExpression: '* * * * *', timezone: 'Asia/Shanghai', status: 'enabled', name: '新名称' },

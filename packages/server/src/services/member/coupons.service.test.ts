@@ -120,7 +120,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   decisionMock.mockResolvedValue({ matched: false, outputs: {}, ref: { kind: 'table', key: 'coupon_eligibility', version: null }, reason: 'not_found' });
   vi.mocked(currentMemberId).mockReturnValue(7);
-  dbMock.transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  dbMock.transaction.mockImplementation(async (work) => work(db as never));
 });
 
 // ─── issueCoupon（后台发券） ──────────────────────────────────────────────────

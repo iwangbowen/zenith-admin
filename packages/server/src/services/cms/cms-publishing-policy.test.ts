@@ -35,13 +35,9 @@ describe('CMS publishing idempotency policy', () => {
   });
 
   it('projects the single site scope used by every unified publish task', () => {
-    expect(cmsPublishingTaskSiteIds({
-      taskType: 'cms-publish-build',
-      payload: { siteId: '3' },
-    })).toEqual([3]);
-    expect(cmsPublishingTaskSiteIds({
-      taskType: 'cms-publish-build',
-      payload: { siteId: 0 },
-    })).toEqual([]);
+    const buildTaskRow = { taskType: 'cms-publish-build', payload: { siteId: '3' } };
+    expect(cmsPublishingTaskSiteIds(buildTaskRow)).toEqual([3]);
+    const zeroSiteRow = { taskType: 'cms-publish-build', payload: { siteId: 0 } };
+    expect(cmsPublishingTaskSiteIds(zeroSiteRow)).toEqual([]);
   });
 });

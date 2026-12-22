@@ -23,14 +23,14 @@ vi.mock('../../lib/file-storage', () => ({
   deleteObjectByConfig: vi.fn(),
 }));
 
-import { FILE_BUCKET_ACCESS_SUPPORT } from '@zenith/shared/platform';
+import { FILE_BUCKET_ACCESS_SUPPORT, type CreateFileStorageConfigInput } from '@zenith/shared/platform';
 import { getBucketAccessInfo, setBucketAccessInfo } from '../../lib/file-storage';
 import {
   probeDraftFileStorageConfigBucketAccess,
   updateDraftFileStorageConfigBucketAccess,
 } from './file-storage-configs.service';
 
-const ossDraft = {
+const ossDraft: CreateFileStorageConfigInput = {
   name: 'new OSS',
   provider: 'oss',
   status: 'enabled',

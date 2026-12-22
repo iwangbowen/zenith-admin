@@ -1,4 +1,5 @@
 import fsp from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { gzip } from 'node:zlib';

@@ -13,7 +13,7 @@ dayjs.extend(timezone);
 const AT = dayjs.tz('2026-07-05 12:00:00', 'YYYY-MM-DD HH:mm:ss', APP_TIME_ZONE).toDate();
 
 function content(overrides: Partial<Parameters<typeof contentUrl>[2]> = {}) {
-  return { id: 42, slug: null, publishedAt: AT, createdAt: AT, ...overrides };
+  return { id: 42, slug: null, staticPath: null, publishedAt: AT, createdAt: AT, ...overrides };
 }
 
 describe('contentArchiveDir', () => {

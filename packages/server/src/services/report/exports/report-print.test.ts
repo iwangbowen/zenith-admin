@@ -34,9 +34,8 @@ describe('reportPrintExportDefinition', () => {
     const { reportPrintExportDefinition } = await import('./report-print');
 
     expect(reportPrintExportDefinition.formats).toEqual(['xlsx', 'pdf', 'docx']);
-    expect(reportPrintExportDefinition.execution.mode).toBe('auto');
-    expect(reportPrintExportDefinition.execution.syncMaxRows).toBe(800);
-    await expect(reportPrintExportDefinition.countRows!({ templateId: 1 })).resolves.toBe(16);
+    expect(reportPrintExportDefinition.execution).toMatchObject({ mode: 'auto', syncMaxRows: 800 });
+    await expect(reportPrintExportDefinition.countRows!({ templateId: 1 }, { userId: 1, username: 'tester', roles: [], tenantId: null })).resolves.toBe(16);
   });
 
   it('渲染 pdf 文件时透传 renderFile 返回值', async () => {

@@ -100,9 +100,9 @@ function makeTransaction() {
   const remove = database.delete.bind(database);
   vi.spyOn(database, 'delete').mockImplementation((...args: unknown[]) => instrument(Reflect.apply(remove, database, args), false) as never);
   const dialect = new PgDialect({ casing: 'snake_case' });
-  vi.spyOn(database, 'execute').mockImplementation(async (query) => {
+  vi.spyOn(database, 'execute').mockImplementation((query) => {
     setupStatements.push(dialect.sqlToQuery(query as SQL));
-    return [] as never;
+    return Promise.resolve([]) as never;
   });
   return database as unknown as RelationAccessContext['db'];
 }

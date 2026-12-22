@@ -21,7 +21,7 @@ function capture(results: unknown[][] = []) {
   vi.spyOn(tx, 'select').mockImplementation((...args: unknown[]) => {
     const builder = Reflect.apply(select, tx, args), from = builder.from;
     builder.from = (...fromArgs: unknown[]) => {
-      const query = Reflect.apply(from, builder, fromArgs);
+      const query = Reflect.apply(from, builder, fromArgs) as { execute: () => Promise<unknown[]>; toSQL: () => Statement };
       query.execute = async () => { statements.push(query.toSQL()); return results.shift() ?? []; };
       return query;
     };

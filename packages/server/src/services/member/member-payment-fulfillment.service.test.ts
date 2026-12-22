@@ -84,7 +84,13 @@ describe('member fulfillment in the payment transaction', () => {
         memberVipTerms: { period: 'monthly', customDays: null, contractNo: 'CN-1' } }],
       [{ id: 17 }], [],
     ]);
-    await extendVipOnRenewalWithin(tx, { ...recharge, originalAmount: undefined });
+    await extendVipOnRenewalWithin(tx, {
+      bizId: recharge.bizId,
+      orderNo: recharge.orderNo,
+      amount: recharge.amount,
+      appId: recharge.appId,
+      tenantId: recharge.tenantId,
+    });
     expect(writes).toEqual([expect.objectContaining({ memberId: 17, orderNo: 'PAID-1', revokedAt: expect.any(Date), paidAt })]);
     expect(updates).toEqual([expect.objectContaining({ vipExpireAt: null })]);
     expect(globalDb.transaction).not.toHaveBeenCalled();

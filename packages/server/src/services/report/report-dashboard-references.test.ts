@@ -109,7 +109,7 @@ describe('ensureDashboardReferences 批量校验', () => {
   });
 
   it('skips the access check when there is no user context (cron / global evaluation)', async () => {
-    vi.mocked(currentUserOrNull).mockReturnValue(null);
+    vi.mocked(currentUserOrNull).mockReturnValue(undefined);
     stub(reportDatasets, [1]);
 
     await ensureDashboardReferences([datasetWidget('d1', 1)], [], null);

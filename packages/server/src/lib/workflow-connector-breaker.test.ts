@@ -61,7 +61,7 @@ describe('breakerAllow', () => {
 
   it('半开试探锁已被占 → 其余请求继续拒绝', async () => {
     redisMock.exists.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
-    redisMock.set.mockResolvedValueOnce(null); // NX 失败
+    redisMock.set.mockResolvedValueOnce(null as unknown as 'OK'); // NX 失败
     const r = await breakerAllow(1, CFG);
     expect(r).toEqual({ allowed: false, state: 'open' });
   });

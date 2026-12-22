@@ -129,7 +129,7 @@ describe('evaluateDecisionTable', () => {
 });
 
 describe('diffDecisionSnapshots', () => {
-  const base = { name: 'A', hitPolicy: 'first', inputs: [{ key: 'amt', label: '金额', type: 'number' }], outputs: [{ key: 'lv', label: '等级', type: 'string' }], rules: [{ id: 'r1', when: ['>= 1'], then: { lv: 'x' } }] };
+  const base = { name: 'A', hitPolicy: 'first', inputs: [{ key: 'amt', label: '金额', expr: 'form.amount', type: 'number' as const }], outputs: [{ key: 'lv', label: '等级', type: 'string' as const }], rules: [{ id: 'r1', when: ['>= 1'], then: { lv: 'x' } }] };
   it('detects meta + rule changes', () => {
     const next = { ...base, name: 'B', rules: [{ id: 'r1', when: ['>= 2'], then: { lv: 'y' } }, { id: 'r2', when: ['-'], then: { lv: 'z' } }] };
     const d = diffDecisionSnapshots(1, 0, base, next);

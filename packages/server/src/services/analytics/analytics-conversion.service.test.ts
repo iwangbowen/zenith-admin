@@ -13,10 +13,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
 const { execute, ensureSegmentAccessible, segmentMemberDistinctIdSubquery, tenantScope } = vi.hoisted(() => ({
-  execute: vi.fn(async () => []),
+  execute: vi.fn<(query: SQL) => Promise<unknown[]>>(async () => []),
   ensureSegmentAccessible: vi.fn(async () => ({ id: 1, tenantId: null })),
   segmentMemberDistinctIdSubquery: vi.fn(() => sql`SELECT distinct_id FROM analytics_segment_members WHERE segment_id = 42`),
   tenantScope: vi.fn(() => undefined as unknown),
@@ -30,8 +30,9 @@ import { getFunnel, getRetention, retentionPeriodAxis } from './analytics-conver
 
 const dialect = new PgDialect({ casing: 'snake_case' });
 function renderLastExecuteCall(): { sqlText: string; params: unknown[] } {
-  const arg = execute.mock.calls.at(-1)?.[0];
-  const { sql: sqlText, params } = dialect.sqlToQuery(arg);
+  const call = execute.mock.calls.at(-1);
+  if (!call) throw new Error('expected execute to have been called');
+  const { sql: sqlText, params } = dialect.sqlToQuery(call[0]);
   return { sqlText, params };
 }
 

@@ -113,7 +113,7 @@ describe('durable automation actions', () => {
       await enqueueWorkflowAutomationsForEventWithin(tx, { ...event(), type: 'instance.created', eventId: 'event-created-7' } as WorkflowEvent);
     }));
     expect(ruleReads).toBe(1);
-    expect(state.jobs.map(job => job.payload.ruleName)).toEqual(['采购后续', '新建时触发']);
+    expect(state.jobs.map(job => (job.payload as { ruleName?: string }).ruleName)).toEqual(['采购后续', '新建时触发']);
   });
   it('freezes the whole chain and prevents a second chain on event replay or changed live rules', async () => {
     await seed([{ type: 'updateField', fields: { note: '已登记' } }, { type: 'startWorkflow', definitionId: 4, titleTemplate: '{{formData.note}}' }]);
@@ -173,8 +173,8 @@ describe('durable automation actions', () => {
   it('recovers the crash-before-finally window using a committed field receipt, only once', async () => {
     const first = await seed([{ type: 'updateField', fields: { note: '已登记' } }, { type: 'startWorkflow', definitionId: 4 }]);
     state.receipts.push({ jobId: first.id, operationKey: first.operationKey, effectKey: 'automation-update-fields', result: { formData: { note: '已登记' } } });
-    await model.transaction((tx) => settleWorkflowAutomationAction(tx, { ...first, status: 'dead' }));
-    await model.transaction((tx) => settleWorkflowAutomationAction(tx, { ...first, status: 'dead' }));
+    await model.transaction((tx: DbTransaction) => settleWorkflowAutomationAction(tx, { ...first, status: 'dead' }));
+    await model.transaction((tx: DbTransaction) => settleWorkflowAutomationAction(tx, { ...first, status: 'dead' }));
     expect(state.jobs).toHaveLength(2);
     expect(state.jobs[1].payload).toMatchObject({ context: { formData: { note: '已登记' } } });
     expect(state.launches).toHaveLength(0); // Recovery only enqueues; it never executes external/internal actions.
@@ -182,7 +182,7 @@ describe('durable automation actions', () => {
 
   it('dead-letters uncertain external work without repeating it while releasing the independent successor', async () => {
     const first = await seed([{ type: 'webhook', url: 'https://example.test/erp' }, { type: 'updateField', fields: { note: '后继' } }]);
-    await model.transaction((tx) => settleWorkflowAutomationAction(tx, { ...first, status: 'dead', lastError: '外部操作结果待确认：租约失效' }));
+    await model.transaction((tx: DbTransaction) => settleWorkflowAutomationAction(tx, { ...first, status: 'dead', lastError: '外部操作结果待确认：租约失效' }));
     expect(model.http).not.toHaveBeenCalled();
     expect(state.jobs).toHaveLength(2);
     expect(state.jobs[0].idempotencyKey).toBe(first.idempotencyKey);
@@ -190,7 +190,7 @@ describe('durable automation actions', () => {
 
   it('does not release an unregistered successor after explicit cancellation', async () => {
     const first = await seed([{ type: 'startWorkflow', definitionId: 4 }, { type: 'webhook', url: 'https://example.test/erp' }]);
-    await model.transaction((tx) => settleWorkflowAutomationAction(tx, { ...first, status: 'canceled' }));
+    await model.transaction((tx: DbTransaction) => settleWorkflowAutomationAction(tx, { ...first, status: 'canceled' }));
     expect(state.jobs).toHaveLength(1);
     expect(model.http).not.toHaveBeenCalled();
   });

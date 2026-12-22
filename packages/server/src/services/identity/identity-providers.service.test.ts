@@ -152,7 +152,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(userHasPlatformSuperRole).mockResolvedValue(false);
   vi.mocked(resolveGrantableDefaultRoleIds).mockResolvedValue([]);
-  dbMock.transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  dbMock.transaction.mockImplementation(async (work) => work(db as never));
 });
 
 describe('findOrCreateUserForProvider（登录路径）', () => {
@@ -316,7 +316,7 @@ describe('createIdentityProvider（归属与默认角色）', () => {
     dbMock.select.mockReturnValueOnce(createChain([{ id: 3, status: 'enabled', expireAt: null }]));
     const insertChain = createChain([{ id: 55 }]);
     dbMock.insert.mockReturnValueOnce(insertChain);
-    dbMock.query.tenantIdentityProviders.findFirst.mockResolvedValueOnce(provider({ id: 55 }));
+    (dbMock.query.tenantIdentityProviders.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(provider({ id: 55 }));
 
     await createIdentityProvider({
       tenantId: null, // 租户管理员试图声明平台级 —— 以 resolveManagedTenantId 的裁决为准
@@ -347,7 +347,7 @@ describe('handleEnterpriseOidcCallback（SSO 复用 MFA 决策）', () => {
   function mockOidcExchange() {
     const row = provider();
     vi.mocked(redis.get).mockResolvedValueOnce(JSON.stringify({ providerId: row.id, tenantId: row.tenantId, ip: '1.1.1.1', ua: 'ua', redirectTo: '/home' }));
-    dbMock.query.tenantIdentityProviders.findFirst.mockResolvedValueOnce({
+    (dbMock.query.tenantIdentityProviders.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ...row, tenant: { name: 'Tenant', code: 'tenant', status: 'enabled', expireAt: null },
     });
     vi.mocked(httpPost).mockResolvedValue({ ok: true, status: 200, url: 'u', json: async () => ({ access_token: 'at' }) } as never);

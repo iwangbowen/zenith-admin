@@ -32,7 +32,7 @@ const { listSessions, forceLogoutSession, forceLogoutVisibleUserSessions } = awa
 
 function session(tokenId: string, userId: number, tenantId: number | null) {
   return {
-    tokenId, userId, username: `u${userId}`, nickname: `U${userId}`, tenantId,
+    tokenId, userId, username: `u${userId}`, nickname: `U${userId}`, tenantId, client: 'web' as const,
     ip: '10.0.0.1', location: null, browser: 'Chrome', os: 'Windows', loginAt: new Date(), lastActiveAt: new Date(),
   };
 }

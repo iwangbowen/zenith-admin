@@ -71,7 +71,7 @@ describe('queryQuality', () => {
     });
     count.mockResolvedValue(1);
 
-    const result = await queryQuality({ days: 7 });
+    const result = await queryQuality({ days: 7, page: 1, pageSize: 20 });
     expect(result.totalCount).toBe(1);
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ eventName: 'checkout', issueType: 'missing_required', count: 3 });
@@ -117,7 +117,7 @@ describe('listDebugEvents', () => {
     });
     count.mockResolvedValue(1);
 
-    const result = await listDebugEvents({});
+    const result = await listDebugEvents({ page: 1, pageSize: 20 });
     expect(result.total).toBe(1);
     const [debugEvent] = result.list;
     expect(debugEvent.issueTypes.sort()).toEqual(['invalid_enum', 'missing_required']);

@@ -72,7 +72,7 @@ function instance(strategy: 'terminate' | 'returnStart' | 'returnToNode' = 'term
         ], edges: [], settings: {},
       },
     },
-  } as InstanceRow;
+  } as unknown as InstanceRow;
 }
 
 /** Apply the simple equality / status-list predicates used by these actions to detached test rows. */

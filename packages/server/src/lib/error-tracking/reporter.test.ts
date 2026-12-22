@@ -7,7 +7,7 @@ import { HTTPException } from 'hono/http-exception';
 
 const mocks = vi.hoisted(() => ({
   recordErrorEventBatch: vi.fn(async (inputs: unknown[]) => inputs.map((_, index) => ({ groupId: index + 1, isNewGroup: true, count: 1 }))),
-  bumpErrorGroupCounts: vi.fn(async () => undefined),
+  bumpErrorGroupCounts: vi.fn(async (_bumps: readonly ErrorGroupBump[]) => undefined),
   getSettings: vi.fn(async () => { throw new Error('settings unavailable'); }),
   currentUser: undefined as { userId: number; username: string; tenantId: number | null } | undefined,
   correlationId: 'req-1' as string | undefined,
@@ -46,7 +46,7 @@ import {
   startErrorReporter,
   stopErrorReporter,
 } from './reporter';
-import type { ErrorEventInput } from './types';
+import type { ErrorEventInput, ErrorGroupBump } from './types';
 
 function storedInputs(): ErrorEventInput[] {
   return mocks.recordErrorEventBatch.mock.calls.flatMap((call) => call[0] as ErrorEventInput[]);
@@ -160,7 +160,7 @@ describe('captureException', () => {
     await flushErrorReporter();
     expect(storedInputs()).toHaveLength(2);
     expect(mocks.bumpErrorGroupCounts).toHaveBeenCalledTimes(1);
-    const bumps = mocks.bumpErrorGroupCounts.mock.calls[0][0] as Array<{ count: number }>;
+    const bumps = mocks.bumpErrorGroupCounts.mock.calls[0][0];
     expect(bumps).toHaveLength(1);
     expect(bumps[0].count).toBe(3);
     expect(errorReporterStats().countOnly).toBe(3);

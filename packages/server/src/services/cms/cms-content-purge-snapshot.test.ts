@@ -51,7 +51,7 @@ describe('CMS purged content path snapshot', () => {
       bodyPages: 1,
       build: false,
       purged: true,
-      targets: [],
+      paths: [],
       refreshChannelIds: [],
     }, ['news/removed.html']);
     await expect(fs.lstat(target)).rejects.toMatchObject({ code: 'ENOENT' });

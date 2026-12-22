@@ -20,19 +20,19 @@ vi.mock('../../../db', () => ({
   },
 }));
 
-const findPushableDevicesMock = vi.fn();
-const clearInvalidMock = vi.fn(async () => undefined);
+const findPushableDevicesMock = vi.fn<(...args: unknown[]) => unknown>();
+const clearInvalidMock = vi.fn(async (..._args: unknown[]) => undefined);
 vi.mock('../../../services/ops/client-devices.service', () => ({
   findPushableDevices: (...args: unknown[]) => findPushableDevicesMock(...args),
   clearInvalidPushRegistrations: (...args: unknown[]) => clearInvalidMock(...args),
 }));
 
-const findConfigsMock = vi.fn();
+const findConfigsMock = vi.fn<(...args: unknown[]) => unknown>();
 vi.mock('../../../services/messaging/push-configs.service', () => ({
   findEnabledPushConfigsByAppIds: (...args: unknown[]) => findConfigsMock(...args),
 }));
 
-const sendPushMock = vi.fn();
+const sendPushMock = vi.fn<(...args: unknown[]) => unknown>();
 vi.mock('../../push-sender', () => ({
   sendPushByProvider: (...args: unknown[]) => sendPushMock(...args),
 }));

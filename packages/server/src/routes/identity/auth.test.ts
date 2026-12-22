@@ -756,7 +756,7 @@ describe('refreshAccessToken - 授权消费与轮换', () => {
   it('合法 refresh → 消费旧授权、签发新 jti 的 access + refresh，旧 jti 吊销', async () => {
     const token = await makeToken({ type: 'refresh', jti: 'old-jti' });
     dbMock.select.mockReturnValueOnce(createChain([activeAdminSubject()]));
-    dbMock.query.users.findFirst.mockResolvedValueOnce({ userRoles: [{ role: { id: 1, name: 'Admin', code: 'admin', status: 'enabled', description: null, createdAt: new Date(), updatedAt: new Date() } }] });
+    (dbMock.query.users.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ userRoles: [{ role: { id: 1, name: 'Admin', code: 'admin', status: 'enabled', description: null, createdAt: new Date(), updatedAt: new Date() } }] });
 
     const result = await refreshAccessToken(token, { ip: '127.0.0.1', ua: 'UA' });
 

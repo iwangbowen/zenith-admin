@@ -108,41 +108,41 @@ describe('guard - 无配置', () => {
 describe('guard - 权限校验', () => {
   it('超管绕过权限校验，且不查询用户权限', async () => {
     isSuperAdminMock.mockReturnValue(true);
-    const res = await buildApp({ permission: 'user:delete' }).request('/target');
+    const res = await buildApp({ permission: 'system:user:delete' }).request('/target');
     expect(res.status).toBe(200);
     expect(getUserPermissionsMock).not.toHaveBeenCalled();
   });
 
   it('拥有所需权限 → 放行', async () => {
-    getUserPermissionsMock.mockResolvedValue(['user:list', 'user:create']);
-    const res = await buildApp({ permission: 'user:list' }).request('/target');
+    getUserPermissionsMock.mockResolvedValue(['system:user:list', 'system:user:create']);
+    const res = await buildApp({ permission: 'system:user:list' }).request('/target');
     expect(res.status).toBe(200);
   });
 
   it('缺少所需权限 → 403 权限不足', async () => {
-    getUserPermissionsMock.mockResolvedValue(['user:list']);
-    const res = await buildApp({ permission: 'user:delete' }).request('/target');
+    getUserPermissionsMock.mockResolvedValue(['system:user:list']);
+    const res = await buildApp({ permission: 'system:user:delete' }).request('/target');
     const body = await res.json();
     expect(res.status).toBe(403);
     expect(body).toEqual({ code: 403, message: '权限不足', data: null });
   });
 
   it('数组权限满足其一即放行', async () => {
-    getUserPermissionsMock.mockResolvedValue(['user:export']);
-    const res = await buildApp({ permission: ['user:list', 'user:export'] }).request('/target');
+    getUserPermissionsMock.mockResolvedValue(['system:user:export']);
+    const res = await buildApp({ permission: ['system:user:list', 'system:user:export'] }).request('/target');
     expect(res.status).toBe(200);
   });
 
   it('数组权限全部未命中 → 403', async () => {
-    getUserPermissionsMock.mockResolvedValue(['other:read']);
-    const res = await buildApp({ permission: ['user:list', 'user:export'] }).request('/target');
+    getUserPermissionsMock.mockResolvedValue(['system:role:list']);
+    const res = await buildApp({ permission: ['system:user:list', 'system:user:export'] }).request('/target');
     expect(res.status).toBe(403);
   });
 
   it('权限拒绝时不写审计日志（守卫顺序：权限先于审计）', async () => {
     getUserPermissionsMock.mockResolvedValue([]);
     const res = await buildApp({
-      permission: 'user:delete',
+      permission: 'system:user:delete',
       audit: { description: '删除用户', module: '用户管理' },
     }).request('/target');
     expect(res.status).toBe(403);

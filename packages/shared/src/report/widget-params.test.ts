@@ -4,7 +4,7 @@ import type { ReportDatasetParam } from './contracts/_common';
 import { findIncompatibleWidgetParamBindings, isParamBindingCompatible } from './widget-params';
 
 const filter = (type: ReportFilter['type'], id = 'f1'): ReportFilter => ({ id, label: id, type } as ReportFilter);
-const widget = (patch: Partial<ReportWidget>): ReportWidget => ({ i: 'w1', type: 'bar', datasetId: 9, title: '图', ...patch });
+const widget = (patch: Partial<ReportWidget>): ReportWidget => ({ i: 'w1', type: 'bar', datasetId: 9, title: '图', options: {}, ...patch });
 const paramsOf = (type: ReportDatasetParam['type']): readonly ReportDatasetParam[] => [{ name: 'days', label: '天数', type }];
 
 describe('param binding compatibility matrix', () => {

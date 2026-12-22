@@ -19,7 +19,7 @@ const right: ReportDashboardSnapshot = {
   canvasLayout: [],
   widgets: [
     { i: 'w1', type: 'bar', title: '柱状图（新）', datasetId: 1, options: { categoryField: 'name', valueFields: ['value'] } },
-    { i: 'w2', type: 'table', title: '明细表', datasetId: 2, options: { columns: [{ name: 'name', label: '名称' }] } },
+    { i: 'w2', type: 'table', title: '明细表', datasetId: 2, options: { columns: [{ name: 'name', label: '名称', type: 'string' }] } },
   ],
   filters: [{ id: 'f1', label: '状态', type: 'select', optionSource: { kind: 'static', options: [{ value: 'enabled', label: '启用' }] } }],
   config: { theme: 'dark' },

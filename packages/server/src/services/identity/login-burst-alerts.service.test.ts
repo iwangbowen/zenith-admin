@@ -92,7 +92,7 @@ describe('dispatchLoginBurstAlerts', () => {
     const keys = vi.mocked(notify).mock.calls.map(([, payload]) => payload.dedupeKey);
     expect(keys[0]).toContain('login-burst:multi-source:platform:alice:');
     expect(keys[1]).toContain('login-burst:high-volume:platform:alice:');
-    expect(vi.mocked(notify).mock.calls[1][1].vars.kindLabel).toBe('失败量异常（疑似口令爆破）');
+    expect(vi.mocked(notify).mock.calls[1][1]).toMatchObject({ vars: { kindLabel: '失败量异常（疑似口令爆破）' } });
   });
 
   it('没有接收人时记日志而不派发', async () => {

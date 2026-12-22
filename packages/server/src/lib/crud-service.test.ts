@@ -59,7 +59,7 @@ const render = (s: SQL | undefined) => (s ? dialect.sqlToQuery(s) : undefined);
 // ─── 契约与表 ────────────────────────────────────────────────────────────────
 
 const tags = pgTable('tags', {
-  id: integer().primaryKey(),
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
   tenantId: integer(),
   name: varchar({ length: 32 }).notNull(),
   remark: varchar({ length: 256 }),

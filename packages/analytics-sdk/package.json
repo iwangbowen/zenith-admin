@@ -6,8 +6,8 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsrs",
-    "lint": "oxlint --type-aware src",
-    "lint:fix": "oxlint --type-aware src --fix"
+    "lint": "oxlint --type-aware --type-check src",
+    "lint:fix": "oxlint --type-aware --type-check src --fix"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",

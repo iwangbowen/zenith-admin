@@ -101,7 +101,7 @@ describe('forwardMessages —— 逐条转发', () => {
     );
     const values = stubInsertReturning();
 
-    await forwardMessages({ messageIds: [1, 2, 3, 9], targetConversationIds: [20, 30], mode: 'items' });
+    await forwardMessages({ messageIds: [1, 2, 3, 9], targetConversationIds: [20, 30], mode: 'individual' });
 
     expect(mocks.insert).toHaveBeenCalledTimes(2);
     for (const [rows] of values.mock.calls as Array<[Array<Record<string, unknown>>]>) {
@@ -134,7 +134,7 @@ describe('forwardMessages —— 逐条转发', () => {
       .mockResolvedValueOnce({ role: 'member', mutedUntil: null })
       .mockResolvedValueOnce({ role: 'member', mutedUntil: new Date(Date.now() + 3_600_000) });
 
-    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20, 30], mode: 'items' })).rejects.toThrow(HTTPException);
+    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20, 30], mode: 'individual' })).rejects.toThrow(HTTPException);
     expect(values).toHaveBeenCalledTimes(1);
     expect((values.mock.calls[0][0] as Array<{ conversationId: number }>)[0].conversationId).toBe(20);
   });
@@ -163,7 +163,7 @@ describe('forwardMessages —— 合并转发', () => {
     mocks.query.chatMessages.findMany.mockResolvedValue([sourceMessage(1, 10)]);
     const values = stubInsertReturning();
 
-    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20], mode: 'items' }))
+    await expect(forwardMessages({ messageIds: [1], targetConversationIds: [20], mode: 'individual' }))
       .rejects.toThrow('无权转发所选消息');
     expect(values).not.toHaveBeenCalled();
   });

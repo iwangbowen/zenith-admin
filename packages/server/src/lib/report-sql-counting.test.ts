@@ -11,13 +11,13 @@ function reply(text: string, values: unknown[] = []) {
 vi.mock('../db', async () => {
   const { drizzle } = await import('drizzle-orm/postgres-js');
   const tx = drizzle.mock({ casing: 'snake_case' });
-  vi.spyOn(tx, 'execute').mockImplementation(async (query: unknown) => {
+  vi.spyOn(tx, 'execute').mockImplementation((async (query: unknown) => {
     const compiled = new PgDialect().sqlToQuery(query as SQL);
     if (/pg_has_role/i.test(compiled.sql)) return [{ member: true }];
     if (/^select (?:count|\*)/i.test(compiled.sql)) return reply(compiled.sql, compiled.params);
     state.statements.push({ sql: compiled.sql, values: compiled.params });
     return [];
-  });
+  }) as unknown as typeof tx.execute);
   vi.spyOn(tx, 'transaction').mockImplementation(async (fn) => fn(tx as never));
   return { db: tx };
 });
@@ -52,7 +52,7 @@ vi.mock('node:module', async (original) => {
 import { runExternalQuery, invalidateExternalDatasourcePools } from './report-external-db';
 import { runReportData } from '../services/report/report-dataset-execution.service';
 
-const config = { host: '127.0.0.1', database: 'counting-regression', user: 'test' };
+const config = { host: '127.0.0.1', port: 5432, database: 'counting-regression', user: 'test' };
 const types = ['sql', 'postgresql', 'mysql', 'sqlserver'] as const;
 const run = (type: typeof types[number], paged: boolean) => type === 'sql'
   ? runReportData('sql', {}, { sql: 'SELECT value FROM demo WHERE owner_id = ${owner}' }, { owner: 7 }, paged ? { page: 4, pageSize: 2 } : { limit: 2 })

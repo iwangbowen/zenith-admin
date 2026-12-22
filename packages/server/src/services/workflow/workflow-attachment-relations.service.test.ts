@@ -16,7 +16,7 @@ function access(rounds: { id: number }[][] = []) {
   vi.spyOn(tx, 'select').mockImplementation((...args: unknown[]) => {
     const builder = Reflect.apply(select, tx, args), from = builder.from;
     builder.from = (...fromArgs: unknown[]) => {
-      const query = Reflect.apply(from, builder, fromArgs);
+      const query = Reflect.apply(from, builder, fromArgs) as { execute: () => Promise<unknown[]>; toSQL: () => { sql: string; params: unknown[] } };
       query.execute = async () => { queries.push(query.toSQL()); return rounds.shift() ?? []; }; return query;
     }; return builder;
   });

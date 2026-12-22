@@ -19,8 +19,17 @@ const payload: WorkflowScheduleLaunchPayload = { scheduleId: 2, definitionId: 6,
   title: '十月补货 2026-10-01', scheduledAt: '2026-10-01T01:00:00.000Z', trigger: 'scheduled',
   formData: { quantity: 12, period: '2026-10' } };
 function context(): WorkflowJobContext {
-  return { job: { id: 25, tenantId: 7, maxAttempts: 5 }, payload: structuredClone(payload), attempt: 1,
-    generation: 0, signal: new AbortController().signal } as WorkflowJobContext;
+  return {
+    job: { id: 25, tenantId: 7, maxAttempts: 5 },
+    payload: structuredClone(payload),
+    attempt: 1,
+    generation: 0,
+    leaseToken: 'lease-1',
+    executionId: 1,
+    executionDeadline: new Date('2026-10-01T02:00:00.000Z'),
+    operationKey: 'schedule-launch-2',
+    signal: new AbortController().signal,
+  } as unknown as WorkflowJobContext;
 }
 
 beforeEach(() => {

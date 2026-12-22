@@ -35,6 +35,8 @@ function site(input: Partial<CmsSiteRow> & Pick<CmsSiteRow, 'id' | 'name' | 'cod
     createdAt: new Date('2026-07-24T00:00:00Z'),
     updatedAt: new Date('2026-07-24T00:00:00Z'),
     ...input,
+    extend: input.extend ?? {},
+    modelId: input.modelId ?? null,
   };
 }
 

@@ -21,7 +21,7 @@ function directoryEntry(buffer: Buffer, index: number, name: string, type: numbe
 }
 
 /** Minimal v3 CFB container with one legacy Office stream; enough to exercise real magic-byte parsing. */
-function legacyOfficeFile(kind: 'doc' | 'xls' | 'ppt' | 'unknown'): Buffer {
+function legacyOfficeFile(kind: 'doc' | 'xls' | 'ppt' | 'unknown'): Buffer<ArrayBuffer> {
   const sectorSize = 512;
   const streamSize = 4096;
   const sectorCount = 10;

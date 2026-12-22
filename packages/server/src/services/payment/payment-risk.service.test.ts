@@ -58,7 +58,7 @@ function createChain(result: unknown[]): any {
 }
 
 const baseInput: RiskCheckInput = {
-  channel: 'wxpay', bizType: 'membership', bizId: 'ORD1', amount: 10000,
+  channel: 'wechat', bizType: 'membership', bizId: 'ORD1', amount: 10000,
   openId: 'oUSER1', userId: 7, clientIp: '1.2.3.4', tenantId: null,
 };
 

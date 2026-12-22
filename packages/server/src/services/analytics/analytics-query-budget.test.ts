@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 
 const { execute, readSnapshot } = vi.hoisted(() => ({
-  execute: vi.fn(async () => []),
+  execute: vi.fn<(query: SQL) => Promise<unknown[]>>(async () => []),
   readSnapshot: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work({ execute })),
 }));
 

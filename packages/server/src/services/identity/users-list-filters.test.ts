@@ -3,6 +3,7 @@ import { eq, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { JwtPayload } from '../../middleware/auth';
 import type { SessionInfo } from '../../lib/session-manager';
+import type { ExportRuntimeContext } from '../../lib/export-center/types';
 
 const mocks = vi.hoisted(() => ({ sessions: vi.fn(), count: vi.fn(), rows: vi.fn(), scope: vi.fn() }));
 
@@ -68,7 +69,7 @@ describe('user list filtering', () => {
     mocks.rows.mockResolvedValue([{
       id: 8, username: 'user8', nickname: '用户八', email: null, status: 'enabled', departmentId: 7,
       department: null, userRoles: [], userPositions: [], passwordUpdatedAt: stamp, createdAt: stamp, updatedAt: stamp,
-    } as UserWithRelations]);
+    } as unknown as UserWithRelations]);
     mocks.count.mockResolvedValue(4);
     mocks.sessions.mockResolvedValueOnce([session(8)]).mockResolvedValueOnce([]);
 
@@ -84,7 +85,7 @@ describe('user list filtering', () => {
   it('keeps export counting and rows aligned with the same filters, including email and position', async () => {
     const query = { roleId: '5', onlineStatus: 'offline', positionId: '6', email: 'example.com' };
     await usersExportDefinition.countRows(query, actor);
-    await usersExportDefinition.streamRows(query, actor);
+    await usersExportDefinition.streamRows(query, actor, {} as ExportRuntimeContext);
     const countWhere = render(mocks.count.mock.calls[0][1]);
     const rowsWhere = render(mocks.rows.mock.calls[0][0].where);
     expect(rowsWhere).toEqual(countWhere);
@@ -95,7 +96,7 @@ describe('user list filtering', () => {
   });
 
   it('adds selected IDs to the otherwise identical export scope', async () => {
-    await usersExportDefinition.streamRows({ email: 'example.com' }, actor, { rowIds: [101, 102] });
+    await usersExportDefinition.streamRows({ email: 'example.com' }, actor, { rowIds: [101, 102] } as unknown as ExportRuntimeContext);
     const rowsWhere = render(mocks.rows.mock.calls[0][0].where);
     expect(rowsWhere.sql).toContain('"users"."id" in');
     expect(rowsWhere.params).toEqual(expect.arrayContaining(['%example.com%', 101, 102]));

@@ -17,7 +17,7 @@ describe('explicit limited and permanent access validity', () => {
   });
   it('keeps independent approval and MFA floors without forcing risk-based expiration', () => {
     const baseline = accessPolicyBaseline('example:write', { label: '写入', menu: 'Example', riskLevel: 'critical' });
-    const policy = effectiveAccessPolicy(baseline, { id: 1, version: 2, riskLevel: 'low', approvalPolicy: 'none', maxDurationMinutes: null, reviewIntervalDays: 365, mfaRequired: false, enabled: true });
+    const policy = effectiveAccessPolicy(baseline, { id: 1, version: 2, riskLevel: 'low', approvalPolicy: 'none', maxDurationMinutes: null, reviewIntervalDays: 365, mfaRequired: false, enabled: true, permanentAllowed: false, emergencyAllowed: true, maxEmergencyMinutes: 60 });
     expect(policy).toMatchObject({ riskLevel: 'critical', approvalPolicy: 'two_person', mfaRequired: true, reviewIntervalDays: 30, maxDurationMinutes: null });
   });
   it('only aggregates explicitly configured limits for limited validity', () => {
@@ -85,8 +85,8 @@ describe('access policy template and resolved execution plan', () => {
   });
   it('deduplicates identical scopes while preserving independent role versions and direct selection', () => {
     const [item] = mergeAccessPermissionItems([
-      { permissionCode: 'example:list', dataScope: 'self', sourceRefs: [{ kind: 'direct', label: '直接申请' }] },
-      { permissionCode: 'example:list', dataScope: 'self', sourceRefs: [{ kind: 'role', roleId: 3, roleVersion: 2, label: '查询包' }] },
+      { permissionCode: 'example:list', dataScope: 'self', deptScopeIds: [], sourceRefs: [{ kind: 'direct', label: '直接申请' }] },
+      { permissionCode: 'example:list', dataScope: 'self', deptScopeIds: [], sourceRefs: [{ kind: 'role', roleId: 3, roleVersion: 2, label: '查询包' }] },
     ]);
     expect(item.scopeKey).toBe('self:');
     expect(item.sourceRefs).toHaveLength(2);

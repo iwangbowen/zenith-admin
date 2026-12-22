@@ -33,7 +33,7 @@ integration('PostgreSQL and memory execution parity', () => {
   });
   it.each(['and', 'or', 'sequential', 'ratio', 'ratio-refusal'] as const)('matches task states and next frontier after every %s vote', async method => runWithCurrentUser({ userId: ids[0], username: 'runtime-parity', roles: ['super_admin'], tenantId: null }, async () => {
     const flow: WorkflowFlowData = {
-      settings: { approverDedupMode: 'none' },
+      settings: { allowWithdraw: true, allowResubmit: true, notifyInitiator: true, approverDedupMode: 'none' },
       nodes: [
         { id: 'start', position: { x: 0, y: 0 }, data: { key: 'start', type: 'start', label: '发起' } },
         { id: 'review', position: { x: 0, y: 0 }, data: { key: 'review', type: 'approve', label: '财务会审', assigneeType: 'user', assigneeIds: [ids[1], ids[2]], approveMethod: method === 'ratio-refusal' ? 'ratio' : method, approveRatio: method === 'ratio-refusal' ? 50 : 100 } },
@@ -59,7 +59,7 @@ integration('PostgreSQL and memory execution parity', () => {
       await db.transaction(async tx => {
         const [updated] = await tx.update(workflowTasks).set({ status: outcome, actionAt: new Date() }).where(eq(workflowTasks.id, task.id)).returning();
         await recordSlotOutcome(tx, updated, outcome);
-        const complete = await checkNodeCompletion(tx, instance, 'review', flow, task.activationId);
+        const complete = await checkNodeCompletion(tx, instance, 'review', flow, task.activationId ?? undefined);
         if (complete.completed) await advanceAndMaterialize({ kind: 'advanceNode', nodeKey: 'review' }, { instanceId: instance.id, initiatorId: ids[0], executor: tx, flowData: flow, formData: {}, settings: flow.settings });
       });
       await memory.command({ nodeKey: 'review', assigneeId: id, action: outcome === 'approved' ? 'approve' : 'reject' });

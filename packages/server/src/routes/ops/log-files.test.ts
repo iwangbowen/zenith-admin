@@ -16,8 +16,8 @@ vi.mock('../../middleware/guard', () => ({
 vi.mock('../../middleware/auth', () => ({ authMiddleware: async (_c: unknown, next: () => Promise<void>) => { await next(); } }));
 vi.mock('../../middleware/platform-admin', () => ({ platformAdminOnly: () => async (_c: unknown, next: () => Promise<void>) => { await next(); } }));
 
-const batchDeleteLogFiles = vi.fn(async () => 2);
-const deleteLogFile = vi.fn(async () => {});
+const batchDeleteLogFiles = vi.fn(async (_names: string[]) => 2);
+const deleteLogFile = vi.fn(async (_name: string) => {});
 const getLogFileBeforeAudit = vi.fn(async (name: string) => ({ name, size: 1, modifiedAt: '2026-10-13 00:00:00', isGzip: false }));
 const getLogFilesBeforeAudit = vi.fn(async (names: string[]) => names.map((name) => ({ name, size: 1, modifiedAt: '2026-10-13 00:00:00', isGzip: false })));
 const listLogFiles = vi.fn(async () => []);

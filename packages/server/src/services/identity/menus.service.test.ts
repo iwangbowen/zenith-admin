@@ -142,7 +142,7 @@ describe('listUserMenuTree', () => {
     deployment.multiTenantMode = true;
     permissionMocks.isSuperAdmin.mockReturnValue(false);
     permissionMocks.getUserMenuIds.mockResolvedValue([2410]);
-    dbMocks.select.mockReturnValueOnce(createSelectChain([menuRow({ id: 2410, parentId: 0, path: '/system/maintenance' })]));
+    dbMocks.select.mockReturnValueOnce(createSelectChain([menuRow({ id: 2410, parentId: 0, title: '系统维护', path: '/system/maintenance' })]));
     expect(await listUserMenuTree()).toEqual([]);
   });
   it('omits platform-only IP settings for tenant principals even if assigned', async () => {

@@ -46,7 +46,11 @@ describe.skipIf(!connection)('CMS content review PostgreSQL lifecycle', () => {
           await expect(completeCmsContentReview(content.id, { expectedVersion: policy.version, revisionId: published.id + 1, note: '不能确认另一修订' })).rejects.toMatchObject({ status: 409 });
           registerCmsContentReviewTaskHandler();
           const [task] = await tx.insert(schema.asyncTasks).values({ taskType: CMS_CONTENT_REVIEW_TASK, title: 'Review scan', status: 'running', payload: { siteId: site.id, contentId: content.id }, retryDelayMs: 5000 }).returning();
-          const context: TaskRunContext = { taskId: task.id, dispatchToken: task.dispatchToken, payload: task.payload, attempt: 1, checkpoint: null, progress: async () => ({ cancelRequested: false }), reportItems: async () => undefined, isCancelRequested: async () => false };
+          const context: TaskRunContext = {
+            taskId: task.id, tenantId: null, dispatchToken: task.dispatchToken, payload: task.payload, attempt: 1, checkpoint: null,
+            progress: async () => ({ cancelRequested: false }), reportItems: async () => undefined, isCancelRequested: async () => false,
+            transaction: work => tx.transaction(work), signal: new AbortController().signal,
+          };
           await getTaskHandler(CMS_CONTENT_REVIEW_TASK)!.run(context);
           const first = await getCmsContentReviewPolicy(content.id);
           expect(first.issues).toHaveLength(2); expect(first.issues[0].kind).toBe('review_due'); expect(first.issues[0].taskId).toBeTruthy();

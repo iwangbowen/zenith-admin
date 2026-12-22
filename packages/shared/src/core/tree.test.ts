@@ -50,7 +50,8 @@ describe('tree helpers', () => {
   });
 
   it('mapTree 递归映射并保留层级', () => {
-    const mapped = mapTree<Node, { key: string; children?: { key: string }[] }>(buildTree(list), (n) => ({ key: `k${n.id}` }));
+    interface MappedNode { key: string; children?: MappedNode[] }
+    const mapped = mapTree<Node, MappedNode>(buildTree(list), (n) => ({ key: `k${n.id}` }));
     expect(mapped[0].key).toBe('k1');
     expect(mapped[0].children?.[0].children?.[0].key).toBe('k3');
     expect(mapped[1].children).toBeUndefined();

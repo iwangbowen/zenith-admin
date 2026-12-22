@@ -37,8 +37,9 @@ import { makeCmsImageVariant, readCmsImageMetadata } from './cms-media-engine';
 import { deleteManagedFile } from '../files/files.service';
 
 function context(): TaskRunContext {
-  return { taskId: 9, dispatchToken: 'current', payload: { processingId: 1 }, checkpoint: null, attempt: 1,
-    progress: vi.fn(async () => ({ cancelRequested: false })), reportItems: vi.fn(), isCancelRequested: async () => false };
+  return { taskId: 9, tenantId: null, dispatchToken: 'current', payload: { processingId: 1 }, checkpoint: null, attempt: 1,
+    progress: vi.fn(async () => ({ cancelRequested: false })), reportItems: vi.fn(), isCancelRequested: async () => false,
+    transaction: async () => { throw new Error('unexpected transaction'); }, signal: new AbortController().signal };
 }
 beforeEach(() => { vi.clearAllMocks(); state.ownsDispatch = true; state.result = null; state.animated = false; state.updates.length = 0; state.retained.length = 0; });
 

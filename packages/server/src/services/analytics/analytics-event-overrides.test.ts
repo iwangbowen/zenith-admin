@@ -54,7 +54,7 @@ describe('analytics-event-overrides.service — tenant safety', () => {
 
   it('rejects list/create/update/delete with 400 when a platform admin has not selected a viewing tenant', async () => {
     effectiveTenantId = null;
-    await expect(listEventOverrides({})).rejects.toThrow(HTTPException);
+    await expect(listEventOverrides({ page: 1, pageSize: 20 })).rejects.toThrow(HTTPException);
     await expect(createEventOverride({ eventName: 'x', status: 'disabled' })).rejects.toThrow(HTTPException);
     await expect(updateEventOverride(1, { status: 'enabled' })).rejects.toThrow(HTTPException);
     await expect(deleteEventOverride(1)).rejects.toThrow(HTTPException);

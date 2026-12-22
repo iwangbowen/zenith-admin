@@ -131,7 +131,7 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       for (const tenantId of [a.tenant.id, b.tenant.id]) {
         const [setting] = await tx.insert(schema.systemSettings).values({ module: 'analytics', tenantId }).returning();
         const [rev] = await tx.insert(schema.systemSettingsRevisions).values({
-          settingsId: setting.id, version: 1, action: 'update', overrides: { trackReplay: true, replayMaskAllText: true },
+          settingsId: setting.id, version: 1, action: 'save', overrides: { trackReplay: true, replayMaskAllText: true },
           inherited: {}, effective: {}, definition: {}, definitionHash: 'test',
         }).returning();
         await tx.update(schema.systemSettings).set({ currentRevisionId: rev.id }).where(eq(schema.systemSettings.id, setting.id));
@@ -254,7 +254,7 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       await runWithCurrentUser({ userId: operator.id, username: operator.username, tenantId: null, viewingTenantId: tenant.id, roles: ['super_admin'] }, () => runCampaignDeliveries({
         taskId: task.id, dispatchToken: task.dispatchToken, tenantId: tenant.id, payload: task.payload, attempt: 1, checkpoint: null,
         progress: async () => ({ cancelRequested: false }), isCancelRequested: async () => false,
-        reportItems: async () => {}, transaction: work => tx.transaction(work),
+        reportItems: async () => {}, transaction: work => tx.transaction(work), signal: new AbortController().signal,
       }));
       await settleCampaignDeliveries(tx, task);
       const [settled] = await tx.select().from(schema.analyticsSegmentCampaigns).where(eq(schema.analyticsSegmentCampaigns.id, campaign.id));
@@ -319,7 +319,7 @@ describe.skipIf(!url)('Analytics on PostgreSQL', () => {
       await runWithCurrentUser({ userId: operator.id, username: operator.username, tenantId: null, viewingTenantId: tenant.id, roles: ['super_admin'] }, () => runCampaignDeliveries({
         taskId: task.id, dispatchToken: task.dispatchToken, tenantId: tenant.id, payload: task.payload, attempt: 1, checkpoint: null,
         progress: async () => ({ cancelRequested: false }), isCancelRequested: async () => false,
-        reportItems: async () => {}, transaction: work => tx.transaction(work),
+        reportItems: async () => {}, transaction: work => tx.transaction(work), signal: new AbortController().signal,
       }));
       await settleCampaignDeliveries(tx, task);
       const delivered = await tx.select({ title: schema.memberNotifications.title, content: schema.memberNotifications.content, memberId: schema.memberNotifications.memberId })

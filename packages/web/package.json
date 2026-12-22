@@ -19,9 +19,9 @@
     "icons:iconify": "node scripts/gen-iconify-assets.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "oxlint --type-aware src && stylelint \"src/**/*.css\"",
+    "lint": "oxlint --type-aware --type-check src && stylelint \"src/**/*.css\"",
     "lint:css": "stylelint \"src/**/*.css\"",
-    "lint:fix": "oxlint --type-aware src --fix && stylelint \"src/**/*.css\" --fix"
+    "lint:fix": "oxlint --type-aware --type-check src --fix && stylelint \"src/**/*.css\" --fix"
   },
   "dependencies": {
     "@douyinfe/semi-illustrations": "^2.105.2",

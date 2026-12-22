@@ -9,7 +9,7 @@ function activation(method: 'and' | 'or' | 'sequential' | 'ratio', position: 'be
     status: 'pending', order: origin === 'base' ? id - 1 : null, mandatory: false, currentTaskId: id,
   });
   const slots = [1, 2, 3].map((id) => slot(id, 'base')).concat([4, 5].map((id) => slot(id, 'addSign')));
-  return { id: 'round-one', nodeKey: 'review', nodeName: '联合审批', tokenId: 1, status: 'active',
+  return { id: 'round-one', nodeKey: 'review', nodeName: '联合审批', tokenId: 1, kind: 'approval', settlementReason: null, status: 'active',
     approveMethod: method, approveRatio: method === 'ratio' ? 66 : null,
     baseTotal: 3, baseRequired: method === 'or' ? 1 : method === 'ratio' ? 2 : 3,
     baseApproved: 0, baseRejected: 0, baseSatisfied: false, slots,

@@ -48,8 +48,14 @@ describe('resolveRouteMiddleware（契约 access → 门禁链装配）', () => 
     seen.featureCalls.length = 0;
     expect(resolveRouteMiddleware(memberContract.campaign, { middleware: [custom] }).map(named)).toEqual(['custom', 'license']);
     expect(seen.featureCalls).toEqual(['growth']);
-    for (const security of ['none', 'member-bearer', 'device-signature', 'open-gateway'] as const) {
-      const bad = defineContract('/api/bad-feature', { x: op.get('/', { security, feature: 'no-such-feature', summary: 'x' }) });
+    const nonBearerOptions = [
+      { public: true },
+      { security: 'member-bearer' },
+      { security: 'device-signature' },
+      { security: 'open-gateway' },
+    ] as const;
+    for (const credential of nonBearerOptions) {
+      const bad = defineContract('/api/bad-feature', { x: op.get('/', { ...credential, feature: 'no-such-feature', summary: 'x' }) });
       expect(() => resolveRouteMiddleware(bad.x, { middleware: [custom] })).toThrow(/License 功能/);
     }
   });

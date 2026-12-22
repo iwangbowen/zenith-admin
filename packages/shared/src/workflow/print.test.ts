@@ -95,7 +95,7 @@ const INSTANCE: WorkflowInstance = {
     { id: 2, instanceId: 7, nodeKey: 'cc1', nodeName: '抄送 HR', nodeType: 'ccNode', activationId: 'cc-round', slotId: null, taskKind: 'cc', waitReason: null, activatedAt: null, signPosition: null, assigneeId: 3, assigneeName: '王五', status: 'approved', comment: null, actionAt: null, createdAt: '2026-09-11 10:00:01' },
     { id: 3, instanceId: 7, nodeKey: 'n2', nodeName: '被排除', nodeType: 'approve', activationId: 'n2-round', slotId: null, taskKind: 'excluded', waitReason: null, activatedAt: null, signPosition: null, assigneeId: 4, assigneeName: '赵六', status: 'skipped', comment: null, actionAt: null, createdAt: '2026-09-11 10:00:02' },
   ],
-  approvalActivations: [{ id: 'n1-round', nodeKey: 'n1', nodeName: '直属领导', tokenId: 1, status: 'approved', approveMethod: 'or', approveRatio: null,
+  approvalActivations: [{ id: 'n1-round', nodeKey: 'n1', nodeName: '直属领导', tokenId: 1, kind: 'approval', settlementReason: null, status: 'approved', approveMethod: 'or', approveRatio: null,
     baseTotal: 1, baseRequired: 1, baseApproved: 1, baseRejected: 0, baseSatisfied: true, signGroups: [],
     slots: [{ id: 1, activationId: 'n1-round', origin: 'base', groupId: null, originalAssigneeId: 2, currentAssigneeId: 2, assigneeName: '李四', status: 'approved', order: null, mandatory: false, currentTaskId: 1 }],
   }],

@@ -53,8 +53,8 @@ describe('API access logging with real Hono requests and a database sink substit
   it('saves final 2xx/4xx/5xx statuses, including middleware denials and not-found', async () => {
     const app = makeApp();
     app.get('/api/ok', (c) => c.json({ ok: true }, 201));
-    app.use('/api/unauthorized', (c) => c.json({ code: 401 }, 401));
-    app.use('/api/forbidden', (c) => c.json({ code: 403 }, 403));
+    app.use('/api/unauthorized', async (c) => c.json({ code: 401 }, 401));
+    app.use('/api/forbidden', async (c) => c.json({ code: 403 }, 403));
     app.get('/api/business', () => { throw new HTTPException(400, { message: 'expected failure' }); });
     app.get('/api/fail', () => { throw new Error('token=secret-should-not-copy'); });
     for (const [path, status] of [['ok', 201], ['unauthorized', 401], ['forbidden', 403], ['missing', 404], ['business', 400], ['fail', 500]] as const) {
@@ -79,7 +79,7 @@ describe('API access logging with real Hono requests and a database sink substit
     const app = makeApp();
     app.post('/api/pending', (c) => {
       // Simulates a streaming consumer started by a handler that responds immediately.
-      c.req.bodyCache.text = new Promise<string>(() => undefined);
+      (c.req.bodyCache as unknown as { text?: Promise<string> }).text = new Promise<string>(() => undefined);
       return c.json({ ok: true });
     });
     expect((await app.request('/api/pending', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(200);

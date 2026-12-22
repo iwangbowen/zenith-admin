@@ -10,7 +10,8 @@ afterEach(() => vi.restoreAllMocks());
 it('reports incomplete delivery without counting the task executor twice', async () => {
   const original = db.select.bind(db);
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
-    if (!fields || !('stuck' in fields)) return original(fields);
+    if (!fields) return original(fields as never);
+    if (!('stuck' in fields)) return original(fields);
     const builder = { from: () => builder, where: () => Promise.resolve([{ stuck: 2, incomplete: 1, failed24h: 3, succeeded24h: 10, failed1h: 1 }]) };
     // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
@@ -27,7 +28,8 @@ it('shows audience progress without returning message content or recipient ids',
   const limit = vi.fn(async () => rows);
   const builder = { from: () => builder, where: () => builder, orderBy: () => builder, limit };
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
-    if (!fields || !('title' in fields)) return original(fields);
+    if (!fields) return original(fields as never);
+    if (!('title' in fields)) return original(fields);
     // oxlint-disable-next-line typescript/no-explicit-any
     return builder as any;
   });

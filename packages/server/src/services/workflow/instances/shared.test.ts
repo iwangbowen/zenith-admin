@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { workflowTasks, WorkflowInstanceRow } from '../../../db/schema';
 import type { DbTransaction } from '../../../db/types';
 
-const { emit, emitInTx, emitNewInTx, outcome } = vi.hoisted(() => ({ emit: vi.fn(), emitInTx: vi.fn(async () => ({})), emitNewInTx: vi.fn(), outcome: vi.fn(async () => undefined) }));
+const { emit, emitInTx, emitNewInTx, outcome } = vi.hoisted(() => ({ emit: vi.fn(), emitInTx: vi.fn(async (..._args: unknown[]) => ({})), emitNewInTx: vi.fn(), outcome: vi.fn(async () => undefined) }));
 vi.mock('../../../lib/workflow-event-bus', () => ({ workflowEventBus: { emit, emitInTx, emitNewInTx } }));
 vi.mock('../../../lib/workflow-business', () => ({ getWorkflowBusinessAdapter: () => ({ onOutcomeInTransaction: outcome }) }));
 vi.mock('../../../lib/context', () => ({ currentUserOrNull: () => null, currentUserDetail: async () => null }));

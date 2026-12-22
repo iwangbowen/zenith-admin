@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   updateReturning: vi.fn(),
   findFirstUser: vi.fn(),
   findFirstInstance: vi.fn(),
+  eventHandlers: new Map<string, (event: unknown) => Promise<void> | void>(),
 }));
 
 vi.mock('./instances/queries', () => ({ getInstanceDetail: mocks.getInstanceDetail }));
@@ -115,7 +116,7 @@ const archivedInstance: WorkflowInstance = {
 };
 
 function storedStream(bytes: Buffer) {
-  return { stream: new Blob([bytes]).stream(), contentType: 'application/pdf' };
+  return { stream: new Blob([new Uint8Array(bytes)]).stream(), contentType: 'application/pdf' };
 }
 
 beforeEach(() => {

@@ -16,7 +16,7 @@ import { ensureCmsSiteExists } from './cms-sites.service';
 import { IMAGE_MAX_INPUT_PIXELS, processCmsImageUpload, readImageMetadataWithinLimit } from './cms-image.service';
 
 const require = createRequire(import.meta.url);
-const sharp = require('sharp') as typeof import('sharp');
+const sharp = require('sharp') as typeof import('sharp')['default'];
 
 /** 16×16 真实 JPEG；可选把 SOF0 段声明的宽高改写成任意值，制造「文件极小、像素巨大」的像素炸弹头部 */
 async function jpegDeclaring(width?: number, height?: number): Promise<Buffer> {

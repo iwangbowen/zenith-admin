@@ -8,14 +8,24 @@
  *   合并后 8230 字，人名用字（喆 / 玥）与常用符号在子集内、繁体与 Ext-B 生僻字不在
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { buildPdfFontCodePoints, HANZI_CHARSET_FILES, readCharsetFile, SYMBOL_RANGES } from '../../scripts/pdf-font-charset/charset.mjs';
+
+interface PdfFontCharsetModule {
+  readonly HANZI_CHARSET_FILES: readonly string[];
+  readonly SYMBOL_RANGES: ReadonlyArray<readonly [number, number, string]>;
+  readonly buildPdfFontCodePoints: () => Set<number>;
+  readonly readCharsetFile: (file: string) => Set<number>;
+}
+
+const charset = await import(/* @vite-ignore */ new URL('../../scripts/pdf-font-charset/charset.mjs', import.meta.url).href) as unknown as PdfFontCharsetModule;
+const { buildPdfFontCodePoints, HANZI_CHARSET_FILES, readCharsetFile, SYMBOL_RANGES } = charset;
 
 const state = vi.hoisted(() => ({ existing: new Set<string>(), customFontPath: '' as string | undefined }));
 
 // 只替换 existsSync：pdf-font.ts 用它探测字体文件；charset.mjs 读数据文件仍走真实 readFileSync
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
-  return { ...actual, default: { ...actual.default, existsSync: (file: string) => state.existing.has(file) } };
+  const fsDefault = (actual as unknown as { default?: typeof actual }).default ?? actual;
+  return { ...actual, default: { ...fsDefault, existsSync: (file: string) => state.existing.has(file) } };
 });
 vi.mock('../config', () => ({ config: { report: { get pdfFontPath() { return state.customFontPath || undefined; } } } }));
 

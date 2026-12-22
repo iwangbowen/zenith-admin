@@ -8,7 +8,8 @@ function flow(config: Partial<WorkflowNodeConfig> = {}, next = true): WorkflowFl
     ...(next ? [{ key: 'after', label: '后续', type: 'approve' as const, assigneeType: 'user' as const, assigneeIds: [3] }] : []),
     { key: 'end', type: 'end', label: '结束' }];
   return { nodes: nodes.map(data => ({ id: data.key, position: { x: 0, y: 0 }, data })),
-    edges: nodes.slice(0, -1).map((data, index) => ({ id: String(index), source: data.key, target: nodes[index + 1].key })), settings: { approverDedupMode: 'none' } };
+    edges: nodes.slice(0, -1).map((data, index) => ({ id: String(index), source: data.key, target: nodes[index + 1].key })),
+    settings: { allowWithdraw: true, allowResubmit: true, notifyInitiator: true, approverDedupMode: 'none' } };
 }
 function facts(children: MemoryExecutionDefinition[] = []): MemoryRuntimeFacts {
   return { resolve: async config => config.assigneeIds ?? config.userIds ?? [],
@@ -69,7 +70,7 @@ describe('same execution runtime with memory storage', () => {
     expect(runtime.executions[0].status).toBe('running'); expect((await runtime.snapshot()).tasks).toHaveLength(1);
   });
   it('resolves a real rule output before selecting a gateway branch', async () => {
-    const graph = flow({ type: 'routeGateway', decisionRuleKey: 'route', routeFieldKey: 'route' });
+    const graph = flow({ type: 'routeGateway', decisionRuleKey: 'route' });
     graph.edges.splice(1, 1, { id: 'high', source: 'review', target: 'after', condition: { field: 'route', operator: 'eq', value: 'high' } }, { id: 'other', source: 'review', target: 'end', isDefault: true });
     const runtime = await start(graph); expect((await runtime.snapshot()).tasks[0].nodeKey).toBe('after');
   });
@@ -82,7 +83,7 @@ describe('same execution runtime with memory storage', () => {
     expect((await runtime.snapshot()).tasks[0].nodeKey).toBe('after');
   });
   it('external approval waits for an explicit mock callback', async () => {
-    const runtime = await start(flow({ externalApproval: { enabled: true, url: 'https://example.invalid/approval' } }));
+    const runtime = await start(flow({ externalApproval: { enabled: true, url: 'https://example.invalid/approval', secret: 'test' } }));
     expect((await runtime.snapshot()).tasks[0]).toMatchObject({ status: 'waiting', waitReason: 'external' });
     await runtime.command({ nodeKey: 'review', action: 'approve' });
     expect((await runtime.snapshot()).tasks[0].nodeKey).toBe('after');
@@ -109,7 +110,7 @@ describe('same execution runtime with memory storage', () => {
     expect((await runtime.snapshot()).tasks.filter(task => task.status === 'pending').map(task => task.nodeKey)).toEqual(['after']);
   });
   it('uses the runtime assignee history to remove repeated approval candidates', async () => {
-    const graph = flow({ assigneeIds: [1] }); graph.nodes[2].data.assigneeIds = [1]; graph.settings = { approverDedupMode: 'all' };
+    const graph = flow({ assigneeIds: [1] }); graph.nodes[2].data.assigneeIds = [1]; graph.settings = { allowWithdraw: true, allowResubmit: true, notifyInitiator: true, approverDedupMode: 'all' };
     const runtime = await start(graph); await runtime.command({ nodeKey: 'review', action: 'approve' });
     expect(runtime.executions[0].status).toBe('finished'); expect((await runtime.snapshot()).tasks).toEqual([]);
   });
@@ -194,7 +195,7 @@ describe('same execution runtime with memory storage', () => {
       { key: 'small', type: 'approve', label: '小额审批', assigneeType: 'user', assigneeIds: [9] },
       { key: 'end', type: 'end', label: '完成' },
     ];
-    const graph: WorkflowFlowData = { nodes: configs.map(data => ({ id: data.key, position: { x: 0, y: 0 }, data })), settings: { approverDedupMode: 'none' },
+    const graph: WorkflowFlowData = { nodes: configs.map(data => ({ id: data.key, position: { x: 0, y: 0 }, data })), settings: { allowWithdraw: true, allowResubmit: true, notifyInitiator: true, approverDedupMode: 'none' },
       edges: [['start','amount'],['amount','fork'],['amount','small'],['fork','finance'],['fork','legal'],['finance','join'],['legal','join'],['join','contract'],['contract','delay'],['delay','director'],['director','end'],['small','end']]
         .map(([source,target], index) => ({ id: 'p' + index, source, target, ...(source === 'amount' && target === 'fork' ? { condition: { field: 'amount', operator: 'gt' as const, value: 10000 } } : source === 'amount' ? { isDefault: true } : {}) })) };
     const child = flow({ assigneeIds: [7] }, false); child.nodes.splice(2,0,{id:'update',position:{x:0,y:0},data:{key:'update',type:'trigger',label:'合同结果',triggerConfig:{triggerType:'updateData',fieldKeys:['result'],fieldValues:{result:'confirmed'}}}});

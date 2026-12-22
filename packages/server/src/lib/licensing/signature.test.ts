@@ -39,7 +39,7 @@ const basePayload = {
 
 function signEnvelope(payload: object, opts?: { keyId?: string; algorithm?: string; version?: number; mutatePayloadBytes?: (b: Buffer) => Buffer }): string {
   const privateKey = createPrivateKey({ key: Buffer.from(TEST_PRIVATE_KEY_BASE64, 'base64'), format: 'der', type: 'pkcs8' });
-  let payloadBytes = Buffer.from(JSON.stringify(payload), 'utf8');
+  let payloadBytes: Buffer = Buffer.from(JSON.stringify(payload), 'utf8');
   const signature = edSign(null, payloadBytes, privateKey);
   if (opts?.mutatePayloadBytes) payloadBytes = opts.mutatePayloadBytes(payloadBytes);
   return JSON.stringify({

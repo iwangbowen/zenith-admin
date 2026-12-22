@@ -297,7 +297,7 @@ describe('openGatewayAuth - HMAC 验签（signEnabled）', () => {
   });
 
   it('nonce 重放（Redis SET NX 未抢到）→ 401', async () => {
-    redisMock.set.mockResolvedValue(null);
+    redisMock.set.mockResolvedValue(null as never);
     const res = await buildAuthApp().request('/open/api/v1/echo', {
       method: 'POST',
       headers: signedHeaders(''),

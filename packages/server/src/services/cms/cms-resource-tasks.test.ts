@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskHandlerRegistration, TaskRunContext } from '../../lib/task-center/types';
+import type { DbExecutor } from '../../db/types';
+import type { TaskHandlerRegistration, TaskProgressUpdate, TaskRunContext } from '../../lib/task-center/types';
 
 /**
  * 素材引用索引重建任务的分片循环。
@@ -12,7 +13,7 @@ const runtime = vi.hoisted(() => ({
   fetched: [] as unknown[],
 }));
 
-const TX = Symbol('tx');
+const TX = Symbol('tx') as unknown as DbExecutor;
 
 vi.mock('../../db', () => {
   const terminal = (table: unknown) => ({
@@ -56,7 +57,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 
 function makeCtx(checkpoint: Record<string, unknown> | null = null, cancelAtCall = Infinity) {
   let calls = 0;
-  const progress = vi.fn(async () => ({ cancelRequested: ++calls >= cancelAtCall }));
+  const progress = vi.fn(async (_update: TaskProgressUpdate) => ({ cancelRequested: ++calls >= cancelAtCall }));
   const reportItems = vi.fn(async () => undefined);
   const ctx = { taskId: 1, payload: { siteId: 1 }, checkpoint, attempt: 1, progress, reportItems, isCancelRequested: async () => false } as unknown as TaskRunContext;
   return { ctx, progress, reportItems };
@@ -94,7 +95,7 @@ describe('CMS 素材引用索引重建：分片编排', () => {
     expect(runtime.fetched.filter((table) => table === cmsContentWorkingCopies)).toHaveLength(3);
 
     // 断点随每片推进：内容是第 3 个阶段（index 2）
-    const checkpoints = progress.mock.calls.map(([update]) => (update as { checkpoint: unknown }).checkpoint);
+    const checkpoints = progress.mock.calls.map(([update]) => update.checkpoint);
     expect(checkpoints).toEqual(expect.arrayContaining([
       { processed: 2, cursor: 200, stageCount: 200 },
       { processed: 2, cursor: 400, stageCount: 400 },

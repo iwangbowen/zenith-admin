@@ -174,7 +174,8 @@ export interface ExportDefinition<
   renderWorkbook?: (workbook: ExcelJS.Workbook, ctx: ExportRuntimeContext<TQuery>) => Promise<void>;
 }
 
-export type AnyExportDefinition = ExportDefinition<Record<string, unknown>, Record<string, unknown>>;
+// oxlint-disable-next-line typescript/no-explicit-any -- heterogeneous registry stores definitions with concrete query/row shapes
+export type AnyExportDefinition = ExportDefinition<any, any>;
 
 export const DEFAULT_EXPORT_EXECUTION: ExportExecutionPolicy = {
   mode: 'auto',

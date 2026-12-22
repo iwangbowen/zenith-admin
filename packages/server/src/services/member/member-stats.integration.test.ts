@@ -101,7 +101,7 @@ describe.skipIf(!reviewDb)('coupon redemption after reminders in PostgreSQL', ()
         { outboxId: duplicate.id, decision: 'sent', createdAt: date(-0.75) },
         { outboxId: denied.id, decision: 'suppressed', createdAt: date(-2) },
         { outboxId: historical.id, decision: 'sent', createdAt: date(-2) },
-      ].map((row) => ({ ...row, decision: row.decision as 'sent' | 'suppressed', eventKey, channel: 'inapp', recipientType: 'member', recipientId: member.id })));
+      ].map((row) => ({ ...row, decision: row.decision as 'sent' | 'suppressed', eventKey, channel: 'inapp' as const, recipientType: 'member' as const, recipientId: member.id })));
       expect((await getMemberStats()).expiryReminderCouponRedemption).toEqual({ reminded: before.reminded + 3, redeemed: before.redeemed + 1 });
       await tx.insert(schema.retentionPolicies).values({ policyKey: 'notification_outbox', retentionDays: 20 })
         .onConflictDoUpdate({ target: schema.retentionPolicies.policyKey, set: { enabled: true, retentionDays: 20 } });

@@ -9,7 +9,7 @@ vi.mock('./http-client', async (importOriginal) => ({ ...await importOriginal<ty
 
 const accountKey = Buffer.alloc(32, 7).toString('base64');
 const require = createRequire(import.meta.url);
-const OssConstructor = require('ali-oss') as typeof import('ali-oss').default;
+const OssConstructor = require('ali-oss') as typeof import('ali-oss');
 const CosConstructor = require('cos-nodejs-sdk-v5') as typeof import('cos-nodejs-sdk-v5');
 const S3Sdk = require('@aws-sdk/client-s3') as typeof import('@aws-sdk/client-s3');
 const AzureSdk = require('@azure/storage-blob') as typeof import('@azure/storage-blob');

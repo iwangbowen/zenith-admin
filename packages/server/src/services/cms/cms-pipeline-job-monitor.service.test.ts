@@ -10,10 +10,10 @@ import { getCmsPipelineHealth, listStuckCmsPipelineJobs, stuckCmsDeliveryConditi
 afterEach(() => vi.restoreAllMocks());
 it('reports all pipeline subtypes in breakdown without duplicate executor volume', async () => {
   const snapshot = vi.spyOn(db, 'transaction').mockImplementation(async work => work(db as unknown as DbTransaction));
-  const original = db.select.bind(db);
+  const original = db.select.bind(db) as typeof db.select;
   const aggregates = [{ stuck: 1, failed24h: 2, failed1h: 1 }, { stuck: 2, failed24h: 3, failed1h: 1, succeeded24h: 4 }, { stuck: 3, failed24h: 4, failed1h: 2, succeeded24h: 5 }];
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
-    if (!fields || !('stuck' in fields)) return original(fields);
+    if (!fields || !('stuck' in fields)) return fields === undefined ? original() : original(fields);
     const row = aggregates.shift();
     const builder = { from: () => builder, where: () => Promise.resolve([row]) };
     // oxlint-disable-next-line typescript/no-explicit-any
@@ -27,11 +27,11 @@ it('reports all pipeline subtypes in breakdown without duplicate executor volume
 });
 
 it('merges subtype lists with stable qualified ids and applies one global limit by age', async () => {
-  const original = db.select.bind(db);
+  const original = db.select.bind(db) as typeof db.select;
   const now = Date.now();
   const limits = [vi.fn(), vi.fn(), vi.fn()];
   vi.spyOn(db, 'select').mockImplementation((fields?: Parameters<typeof db.select>[0]) => {
-    if (!fields || (!('siteId' in fields) && !('errorMessage' in fields))) return original(fields);
+    if (!fields || (!('siteId' in fields) && !('errorMessage' in fields))) return fields === undefined ? original() : original(fields);
     const index = 'errorMessage' in fields ? 2 : 'startedAt' in fields ? 1 : 0;
     const elapsed = [3_600_000, 1_200_000, 1_800_000][index];
     const rows = [{ id: 7, siteId: 1, createdAt: new Date(now - elapsed), updatedAt: new Date(now - elapsed), startedAt: null, error: null, errorMessage: null, status: 'running' }];

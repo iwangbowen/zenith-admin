@@ -11,6 +11,7 @@ import {
   pathParamNames,
   resourceKeyOf,
   toColonPath,
+  type EmptyInput,
   type HeadersOf,
   type InputOf,
   type OutputOf,

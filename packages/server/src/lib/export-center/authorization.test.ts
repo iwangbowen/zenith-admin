@@ -10,7 +10,7 @@ import { defineExport } from './registry';
 import type { ExportRuntimeContext } from './types';
 const actor = { userId: 1, username: 'test', tenantId: 2, roles: [] };
 const definition = defineExport({ entity: 'test', moduleName: 'Test', filenamePrefix: 'Test', columns: [{ key: 'id', header: 'ID' }], permissions: { export: 'test:export' }, countRows: async () => 2, streamRows: async () => [{ id: 1 }, { id: 2 }] });
-const context = { query: {}, currentUser: actor, rowLimit: 10 } as ExportRuntimeContext;
+const context = { query: {}, currentUser: actor, rowLimit: 10 } as unknown as ExportRuntimeContext;
 beforeEach(() => { state.permissions = ['test:export']; state.scope.mockResolvedValue(undefined); });
 it('binds authorization to the exact actor tenant and effective data scope', async () => {
   const initial = await exportScopeFingerprint(definition, actor);

@@ -68,6 +68,10 @@ describe('CMS Stage4 unified interactions', () => {
         type: 'text',
         options: [],
         texts: ['must-not-leak'],
+        answered: 1,
+        average: null,
+        npsScore: null,
+        matrixRows: [],
       }],
     });
     expect(JSON.stringify(publicStats)).not.toContain('texts');

@@ -57,7 +57,11 @@ describe.skipIf(!connection)('CMS deployment storage PostgreSQL recovery', () =>
           expect(preview.candidates.every(row => !protectedIds.includes(row.id))).toBe(true);
           const [task] = await tx.insert(schema.asyncTasks).values({ taskType: 'cms-deployment-cleanup', title: 'QA cleanup', status: 'running', retryDelayMs: 1000, payload: { siteId: site.id, deploymentIds: [generations[3]] } }).returning();
           let checks = 0;
-          const ctx: TaskRunContext = { taskId: task.id, dispatchToken: task.dispatchToken, payload: task.payload, checkpoint: null, attempt: 1, progress: async () => ({ cancelRequested: false }), reportItems: async () => undefined, isCancelRequested: async () => ++checks >= 2 };
+          const ctx: TaskRunContext = {
+            taskId: task.id, tenantId: null, dispatchToken: task.dispatchToken, payload: task.payload, checkpoint: null, attempt: 1,
+            progress: async () => ({ cancelRequested: false }), reportItems: async () => undefined, isCancelRequested: async () => ++checks >= 2,
+            transaction: work => tx.transaction(work), signal: new AbortController().signal,
+          };
           await expect(purgeCmsDeploymentStorage(site.id, generations[3], ctx)).rejects.toThrow('已停止剩余部署');
           const [partial] = await tx.select().from(schema.cmsDeploymentStorage).where(eq(schema.cmsDeploymentStorage.deploymentId, generations[3]));
           expect(partial.storageState).toBe('purging'); expect(partial.schemaPurgedAt).not.toBeNull(); expect(partial.purgedAt).toBeNull();
@@ -207,7 +211,11 @@ describe.skipIf(!connection)('CMS deployment storage PostgreSQL recovery', () =>
         expect(preview.candidates.map(row => row.id).sort((a, b) => a - b)).toEqual([stale, cancelled]);
         const directory = cmsDeploymentDirectory(siteCode, stale); await fs.mkdir(directory, { recursive: true }); await fs.writeFile(path.join(directory, 'index.html'), 'stale candidate');
         const [task] = await tx.insert(schema.asyncTasks).values({ taskType: 'cms-deployment-cleanup', title: 'QA candidate cleanup', status: 'running', retryDelayMs: 1000, payload: { siteId: site.id, deploymentIds: [pending, stale] } }).returning();
-        const ctx: TaskRunContext = { taskId: task.id, dispatchToken: task.dispatchToken, payload: task.payload, checkpoint: null, attempt: 1, progress: async () => ({ cancelRequested: false }), reportItems: async () => undefined, isCancelRequested: async () => false };
+        const ctx: TaskRunContext = {
+          taskId: task.id, tenantId: null, dispatchToken: task.dispatchToken, payload: task.payload, checkpoint: null, attempt: 1,
+          progress: async () => ({ cancelRequested: false }), reportItems: async () => undefined, isCancelRequested: async () => false,
+          transaction: work => tx.transaction(work), signal: new AbortController().signal,
+        };
         expect(await purgeCmsDeploymentStorage(site.id, pending, ctx)).toContain('待激活候选部署');
         expect(await purgeCmsDeploymentStorage(site.id, stale, ctx)).toContain('审计记录保留');
         await expect(fs.stat(directory)).rejects.toMatchObject({ code: 'ENOENT' });

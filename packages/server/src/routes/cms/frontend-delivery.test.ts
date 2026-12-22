@@ -139,7 +139,7 @@ describe('CMS public HTML delivery snapshot', () => {
     await vi.waitFor(() => expect(state.render).toHaveBeenCalledTimes(1));
     // 同一代次内可见性 epoch 推进：第二请求的交付标记与缓存写回目标已不同，必须独立渲染
     state.cacheEpoch = '17:3:redis-epoch';
-    state.run.mockImplementation((run: () => Promise<unknown>) => withCmsGenerationContext({ siteId: 3, ...captured, visibilityEpoch: 3 }, run));
+    state.run.mockImplementation((run: () => Promise<unknown>) => withCmsGenerationContext({ siteId: 3, ...captured, visibilityEpoch: 3, candidate: false }, run));
     const second = app.request('http://delivery.example/');
     await vi.waitFor(() => expect(state.render).toHaveBeenCalledTimes(2));
     releaseFirst();

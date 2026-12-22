@@ -44,7 +44,7 @@ describe('workflow value field references', () => {
   });
 
   it.each(['custom', 'external'] as const)('keeps the declared variables of %s forms', formType => {
-    const variables = getWorkflowNumberingFields(formType, fields, { variables: [
+    const variables = getWorkflowNumberingFields(formType, fields, { createComponent: '', variables: [
       { key: 'owner', label: '负责人', type: 'user' },
       { key: 'department', label: '部门', type: 'dept' },
     ] });

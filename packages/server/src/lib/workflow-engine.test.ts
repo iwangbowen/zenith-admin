@@ -439,10 +439,10 @@ describe('normalizeFlowData (schema 版本兼容迁移)', () => {
     } as unknown as WorkflowFlowData;
     const v2 = normalizeFlowData(v1, 1);
     expect(v2).not.toBe(v1);
-    expect((v2.nodes[0].data as Record<string, unknown>).operations).toEqual(['signature']);
-    expect('operations' in (v2.nodes[1].data as Record<string, unknown>)).toBe(false);
+    expect((v2.nodes[0].data as unknown as Record<string, unknown>).operations).toEqual(['signature']);
+    expect('operations' in (v2.nodes[1].data as unknown as Record<string, unknown>)).toBe(false);
     // 源对象不被修改
-    expect((v1.nodes[0].data as Record<string, unknown>).operations).toEqual(['approve', 'reject', 'comment', 'signature']);
+    expect((v1.nodes[0].data as unknown as Record<string, unknown>).operations).toEqual(['approve', 'reject', 'comment', 'signature']);
   });
 });
 

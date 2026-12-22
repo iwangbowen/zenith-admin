@@ -47,7 +47,7 @@ function mockFlow(growthValue: number | null, matchedLevel: { id: number } | nul
 
 beforeEach(() => {
   vi.resetAllMocks();
-  dbMock.transaction.mockImplementation(async (callback: (tx: typeof db) => unknown) => callback(db));
+  dbMock.transaction.mockImplementation(async (work) => work(db as never));
 });
 
 describe('addGrowthValue', () => {

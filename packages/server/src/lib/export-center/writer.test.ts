@@ -103,7 +103,7 @@ describe('导出行数兜底上限（ExportRuntimeContext.rowLimit）', () => {
     const { createRequire } = await import('node:module');
     const ExcelJS = createRequire(import.meta.url)('exceljs') as typeof import('exceljs');
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
+    await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
 
     const sheet = workbook.getWorksheet('测试导出')!;
     // 水印 2 行 + 表头 2 行，数据从第 5 行开始
@@ -115,7 +115,7 @@ describe('导出行数兜底上限（ExportRuntimeContext.rowLimit）', () => {
     expect(sheet.getCell(5, 2).value).toBe('甲');
     expect(sheet.getCell(6, 3).value).toBe('B-2');
     // 冻结表头视图
-    expect(sheet.views?.[0]?.ySplit).toBe(4);
+    expect((sheet.views?.[0] as unknown as { ySplit?: number } | undefined)?.ySplit).toBe(4);
     // 隐藏的导出信息表
     const meta = workbook.getWorksheet('导出信息')!;
     expect(meta.state).toBe('hidden');

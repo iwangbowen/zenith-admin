@@ -41,10 +41,10 @@ describe('analytics-event-meta.service — owner server-side resolution', () => 
 
   it('rejects an ownerId that does not exist or is disabled', async () => {
     select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [] }) }) });
-    await expect(createEventMeta({ eventName: 'x', ownerId: 999, strictMode: false })).rejects.toThrow(HTTPException);
+    await expect(createEventMeta({ eventName: 'x', ownerId: 999, strictMode: false, status: 'active' })).rejects.toThrow(HTTPException);
 
     select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [{ nickname: '李四', status: 'disabled' }] }) }) });
-    await expect(createEventMeta({ eventName: 'x', ownerId: 2, strictMode: false })).rejects.toThrow(HTTPException);
+    await expect(createEventMeta({ eventName: 'x', ownerId: 2, strictMode: false, status: 'active' })).rejects.toThrow(HTTPException);
   });
 
   it('ignores a client-supplied ownerName and persists the server-resolved nickname instead', async () => {

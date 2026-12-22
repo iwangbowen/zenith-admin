@@ -56,7 +56,7 @@ function tenantRow(id: number) {
     code: `t${id}`,
     status: 'enabled',
     packageId: null,
-    expireAt: null,
+    expireAt: null as Date | null,
     createdAt: new Date(),
     updatedAt: new Date(),
     package: null,
@@ -71,7 +71,7 @@ describe('listTenants', () => {
   it('pageSize=200 时仍只发一条聚合查询统计用户数', async () => {
     const rows = Array.from({ length: 200 }, (_, i) => tenantRow(i + 1));
     dbMock.$count.mockResolvedValueOnce(200);
-    dbMock.query.tenants.findMany.mockResolvedValueOnce(rows);
+    (dbMock.query.tenants.findMany as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(rows);
     const countChain = createChain(rows.map((r) => ({ tenantId: r.id, n: 3 })));
     dbMock.select.mockReturnValueOnce(countChain);
 
@@ -89,13 +89,13 @@ describe('listTenants', () => {
   it('聚合结果按 tenantId 对号入座，无用户的租户计 0', async () => {
     const rows = [tenantRow(10), tenantRow(20), tenantRow(30)];
     dbMock.$count.mockResolvedValueOnce(3);
-    dbMock.query.tenants.findMany.mockResolvedValueOnce(rows);
+    (dbMock.query.tenants.findMany as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(rows);
     dbMock.select.mockReturnValueOnce(createChain([
       { tenantId: 10, n: 7 },
       { tenantId: 30, n: 1 },
     ]));
 
-    const res = await listTenants({});
+    const res = await listTenants({ page: 1, pageSize: 20 });
 
     expect(res.list.map((t) => [t.id, t.userCount])).toEqual([
       [10, 7],
@@ -106,9 +106,9 @@ describe('listTenants', () => {
 
   it('本页没有租户时不发聚合查询', async () => {
     dbMock.$count.mockResolvedValueOnce(0);
-    dbMock.query.tenants.findMany.mockResolvedValueOnce([]);
+    (dbMock.query.tenants.findMany as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce([]);
 
-    const res = await listTenants({ page: 99 });
+    const res = await listTenants({ page: 99, pageSize: 20 });
 
     expect(res.list).toEqual([]);
     expect(dbMock.select).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('updateTenant 会话吊销', () => {
   function arrangeUpdate(updatedRow: ReturnType<typeof tenantRow>, tenantUserIds: number[]) {
     dbMock.update.mockReturnValueOnce(createChain([updatedRow]));
     dbMock.select.mockReturnValueOnce(createChain(tenantUserIds.map((id) => ({ id }))));
-    dbMock.query.tenants.findFirst.mockResolvedValueOnce({ ...updatedRow, package: null });
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...updatedRow, package: null });
   }
 
   it('status 改为 disabled → 吊销该租户全部用户的会话', async () => {
@@ -147,7 +147,7 @@ describe('updateTenant 会话吊销', () => {
 
   it('仅改名称等无关字段（租户仍可用）→ 不扫描会话', async () => {
     dbMock.update.mockReturnValueOnce(createChain([{ ...tenantRow(9), name: '新名' }]));
-    dbMock.query.tenants.findFirst.mockResolvedValueOnce({ ...tenantRow(9), name: '新名', package: null });
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...tenantRow(9), name: '新名', package: null });
 
     await updateTenant(9, { name: '新名' });
 
@@ -158,7 +158,7 @@ describe('updateTenant 会话吊销', () => {
 
   it('已停用租户改名（status 未传）→ 不重复吊销', async () => {
     dbMock.update.mockReturnValueOnce(createChain([{ ...tenantRow(9), status: 'disabled', name: '新名' }]));
-    dbMock.query.tenants.findFirst.mockResolvedValueOnce({ ...tenantRow(9), status: 'disabled', name: '新名', package: null });
+    (dbMock.query.tenants.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...tenantRow(9), status: 'disabled', name: '新名', package: null });
 
     await updateTenant(9, { name: '新名' });
 

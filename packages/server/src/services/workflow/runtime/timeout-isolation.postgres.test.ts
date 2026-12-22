@@ -109,7 +109,10 @@ describe.runIf(Boolean(connection))('workflow timeout isolation on PostgreSQL', 
     }).returning();
     definitionIds.push(definition.id);
     const [instance] = await database.db.insert(tables.workflowInstances).values({
-      definitionId: definition.id, definitionSnapshot: { id: definition.id, name: definition.name, version: 1, flowData },
+      definitionId: definition.id, definitionSnapshot: {
+        id: definition.id, name: definition.name, description: null, categoryId: null, flowData,
+        formId: null, formType: 'designer', customForm: null, version: 1,
+      },
       title: definition.name, initiatorId: managerId, status: 'running', formData: {}, tenantId,
     }).returning();
     instanceIds.push(instance.id);

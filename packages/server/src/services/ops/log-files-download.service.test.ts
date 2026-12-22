@@ -19,7 +19,7 @@ vi.mock('../../lib/context', () => ({
 }));
 
 // 任务中心 / 托管文件 / 通知不在这条链路的被测范围内：各用一个探针替身
-const submitAsyncTask = vi.fn(async () => ({ id: 7 }));
+const submitAsyncTask = vi.fn(async (_input: unknown) => ({ id: 7 }));
 vi.mock('../../lib/task-center', () => ({
   registerTaskHandler: vi.fn(),
   submitAsyncTask: (input: unknown) => submitAsyncTask(input),

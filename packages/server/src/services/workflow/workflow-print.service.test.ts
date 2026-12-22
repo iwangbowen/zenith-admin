@@ -57,7 +57,8 @@ const instance: WorkflowInstance = {
   initiatorName: '张三',
   tenantId: null,
   tasks: [
-    { id: 1, instanceId: 42, nodeKey: 'n1', nodeName: '部门经理', nodeType: 'approve', assigneeId: 2, assigneeName: '李四', status: 'approved', comment: '同意报销', actionAt: '2026-09-11 10:00:00', createdAt: '2026-09-11 09:00:00' },
+    { id: 1, instanceId: 42, nodeKey: 'n1', nodeName: '部门经理', nodeType: 'approve', activationId: null, slotId: null, taskKind: 'approval', waitReason: null,
+      activatedAt: null, signPosition: null, assigneeId: 2, assigneeName: '李四', status: 'approved', comment: '同意报销', actionAt: '2026-09-11 10:00:00', createdAt: '2026-09-11 09:00:00' },
   ],
   comments: [],
   createdAt: '2026-09-11 09:00:00',

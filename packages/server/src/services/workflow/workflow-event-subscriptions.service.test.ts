@@ -14,15 +14,15 @@ import { mapDelivery, replayDeliveriesByFilter, retryDelivery } from './workflow
 const at = new Date('2026-10-05T11:00:00Z');
 const row: Parameters<typeof mapDelivery>[0] = {
   execution: { id: 10, jobId: 1, jobType: 'webhook_delivery', attempt: 1, generation: 0,
-    leaseToken: 'private-token', status: 'failed', requestUrl: 'https://erp.example/hook', requestMethod: 'POST',
+    leaseToken: 'private-token', status: 'failed', effectStatus: 'not_started', requestUrl: 'https://erp.example/hook', requestMethod: 'POST',
     requestBody: '{}', responseStatus: null, responseBody: null, errorMessage: 'connection failed', durationMs: 100,
     scheduledAt: at, startedAt: at, finishedAt: at, tenantId: null, createdAt: at },
   job: { id: 1, jobType: 'webhook_delivery', status: 'pending', instanceId: 46, taskId: null, nodeKey: null,
-    idempotencyKey: 'webhook:event-1:1', correlationId: 'event-1', parentRef: null,
+    idempotencyKey: 'webhook:event-1:1', correlationId: 'event-1', parentRef: null, traceParent: null, traceState: null,
     payload: { subscriptionId: 1, event: { eventId: 'event-1', type: 'instance.approved' } },
     priority: 100, attempts: 1, maxAttempts: 5, generation: 0, operationKey: 'operation-1', executionTimeoutMs: 10000,
     runAt: at, lockedAt: null, lockedBy: null, leaseToken: null, leaseUntil: null, executionDeadline: null,
-    pausedRemainingMs: null, lastError: 'connection failed', result: null, tenantId: null,
+    pausedRemainingMs: null, lastError: 'connection failed', effectStatus: 'not_started', effectEvidence: null, result: null, tenantId: null,
     createdBy: null, updatedBy: null, createdAt: at, updatedAt: at },
   subscriptionName: 'ERP', subscriptionEnabled: true, latestExecutionId: 10, latestExecutionStatus: 'failed',
 };

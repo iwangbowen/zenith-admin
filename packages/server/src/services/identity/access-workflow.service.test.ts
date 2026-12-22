@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DbExecutor } from '../../db/types';
+import type { DbTransaction } from '../../db/types';
 
 const mocks = vi.hoisted(() => ({ overlap: vi.fn(), enqueue: vi.fn() }));
 vi.mock('./access-governance.service', () => ({ normalizeAccessWorkflowFormData: vi.fn().mockResolvedValue({}) }));
@@ -34,7 +34,7 @@ function executor(options: { existing?: { id: number }; status?: string; provisi
     update: vi.fn(() => ({ set })),
     select: vi.fn(() => ({ from: vi.fn(() => ({ where })) })),
   };
-  return { tx: tx as unknown as DbExecutor, raw: tx, requestValues, itemValues, set, updateWhere, lock };
+  return { tx: tx as unknown as DbTransaction, raw: tx, requestValues, itemValues, set, updateWhere, lock };
 }
 
 const instance = {

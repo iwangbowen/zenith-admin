@@ -9,14 +9,14 @@ export function sealExportRegistry(): void { sealed = true; }
 
 export function defineExport<TQuery extends Record<string, unknown>, TRow extends Record<string, unknown>>(
   definition: ExportDefinition<TQuery, TRow>,
-): ExportDefinition<TQuery, TRow> {
+): AnyExportDefinition {
   return {
     ...definition,
     formats: definition.formats ?? ['xlsx', 'csv'],
     renderMode: definition.renderMode ?? 'table',
     execution: { ...DEFAULT_EXPORT_EXECUTION, ...definition.execution },
     retention: { ...DEFAULT_EXPORT_RETENTION, ...definition.retention },
-  };
+  } as unknown as AnyExportDefinition;
 }
 
 export function registerExport(definition: AnyExportDefinition): void {

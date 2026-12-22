@@ -5,7 +5,7 @@ import type { DbTransaction } from '../../../db/types';
 import { workflowTasks } from '../../../db/schema';
 
 type Row = Record<string, unknown>;
-type State = { tasks: Row[]; urges: Row[]; events: Row[]; nextId: number };
+type State = { tasks: Row[]; urges: Row[]; events: Array<{ type: string; task: Row; meta: Row }>; nextId: number };
 const harness = vi.hoisted(() => ({
   db: {} as Record<string, unknown>,
   instance: {} as Row,

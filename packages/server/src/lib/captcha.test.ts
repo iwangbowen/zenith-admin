@@ -62,7 +62,7 @@ describe('captcha', () => {
 
   it('答案正确即通过，且一次性消费（同一 id 不能复用）', async () => {
     const { captchaId } = await generateCaptcha();
-    const answer = redisMock.setex.mock.calls[0][2];
+    const answer = redisMock.setex.mock.calls[0][2] as string;
 
     expect(await verifyCaptcha(captchaId, answer)).toBe(true);
     expect(await verifyCaptcha(captchaId, answer)).toBe(false);

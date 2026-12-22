@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../lib/redis', () => ({
-  default: {
-    set: vi.fn(),
-    del: vi.fn(),
-    incr: vi.fn(),
-    expire: vi.fn(),
-  },
+const redis = vi.hoisted(() => ({
+  set: vi.fn<(key: string, value: string, ...args: Array<string | number>) => Promise<'OK' | null>>(),
+  del: vi.fn<(key: string) => Promise<number>>(),
+  incr: vi.fn<(key: string) => Promise<number>>(),
+  expire: vi.fn<(key: string, seconds: number) => Promise<number>>(),
 }));
 
-import redis from '../../lib/redis';
+vi.mock('../../lib/redis', () => ({ default: redis }));
+
 import {
   consumeCmsAdEventToken,
   consumeCmsAdEventTokens,
@@ -35,7 +34,6 @@ function token(overrides: Partial<CmsAdEventTokenPayload> = {}): string {
     siteId: 1,
     adId: 9,
     path: '/news/?from=home',
-    publishChannelId: 1,
     memberId: null,
     visitorHash: hashCmsVisitor(ip, userAgent),
     expiresAt: Math.floor(Date.now() / 1000) + 60,
@@ -57,8 +55,8 @@ describe('CMS ad event signed tokens', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(redis.set).mockResolvedValue('OK');
-    vi.mocked(redis.del).mockResolvedValue(1);
+    redis.set.mockResolvedValue('OK');
+    redis.del.mockResolvedValue(1);
   });
 
   it('binds the token to ad/page/site and the issuing visitor fingerprint', async () => {
@@ -101,7 +99,7 @@ describe('CMS ad event signed tokens', () => {
   });
 
   it('rejects replay and tampering fail-closed', async () => {
-    vi.mocked(redis.set).mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+    redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
     const signed = token();
     await expect(consumeCmsAdEventToken(signed, {
       eventType: 'impression',
@@ -123,7 +121,7 @@ describe('CMS ad event signed tokens', () => {
   it('consumes impression token batches concurrently', async () => {
     let active = 0;
     let maxActive = 0;
-    vi.mocked(redis.set).mockImplementation(async () => {
+    redis.set.mockImplementation(async () => {
       active += 1;
       maxActive = Math.max(maxActive, active);
       await Promise.resolve();
@@ -145,7 +143,7 @@ describe('CMS ad event signed tokens', () => {
   });
 
   it('releases accepted tokens when any batch token is rejected', async () => {
-    vi.mocked(redis.set).mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+    redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
 
     await expect(consumeCmsAdEventTokens([
       token({ nonce: 'accepted-nonce', adId: 9 }),

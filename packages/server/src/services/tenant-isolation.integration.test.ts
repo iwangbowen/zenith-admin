@@ -134,9 +134,9 @@ describe.runIf(Boolean(connection))('tenant isolation on PostgreSQL', () => {
       { code: `${label}-foreign`, name: label, type: 'business', tenantId: tenantB },
     ]).returning();
     channelIds.push(global.id, foreign.id);
-    const tenantAuth = { Authorization: `Bearer ${await signToken(a, '10m')}` };
-    const secondTenantAuth = { Authorization: `Bearer ${await signToken(b, '10m')}` };
-    const platformAuth = { Authorization: `Bearer ${await signToken(admin, '10m')}` };
+    const tenantAuth = { Authorization: `Bearer ${await signToken(a, 600)}` };
+    const secondTenantAuth = { Authorization: `Bearer ${await signToken(b, 600)}` };
+    const platformAuth = { Authorization: `Bearer ${await signToken(admin, 600)}` };
     const adminUrl = '/api/channels/admin';
     expect((await app.request(adminUrl, { headers: tenantAuth })).status).toBe(403);
     expect((await app.request(adminUrl, { headers: platformAuth })).status).toBe(200);
@@ -246,7 +246,10 @@ describe.runIf(Boolean(connection))('tenant isolation on PostgreSQL', () => {
       leaveType: 'annual', startDate: new Date(), endDate: new Date(), status: 'pending', tenantId: tenantA,
     }).returning());
     const [foreign] = await database.db.insert(schema.workflowInstances).values({
-      title: label, definitionId: definition.id, definitionSnapshot: { id: definition.id, name: label, version: 1, flowData: { nodes: [], edges: [] } },
+      title: label, definitionId: definition.id, definitionSnapshot: {
+        id: definition.id, name: label, description: null, categoryId: null, flowData: { nodes: [], edges: [] },
+        formId: form.id, formType: 'designer', customForm: null, version: 1,
+      },
       initiatorId: b.userId, tenantId: tenantB, status: 'running', bizType: 'biz_leave', bizId: String(leave.id),
     }).returning();
     await expect(asUser(a, () => submitBizLeave(leave.id))).rejects.toMatchObject({ status: 400 });

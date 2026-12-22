@@ -38,7 +38,6 @@ describe('CMS standard publish pipeline behavior', () => {
       contentIds: [9],
       expectedThemeRevision: 2,
       expectedTemplateRefsRevision: 3,
-      expectedDeploymentId: null,
       contentSnapshots: [{
         contentId: 9,
         siteId: 1,
@@ -48,7 +47,7 @@ describe('CMS standard publish pipeline behavior', () => {
         slug: 'snapshot',
         bodyPages: 1,
         build: true,
-        targets: [{ publishChannelCode: 'pc', paths: ['news/snapshot.html'] }],
+        paths: ['news/snapshot.html'],
         refreshChannelIds: [2],
       }],
       deletePaths: ['news/old.html'],
