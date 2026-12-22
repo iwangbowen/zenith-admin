@@ -5,6 +5,7 @@ import { users, workflowApprovalSlots, workflowDefinitions, workflowInstances, w
 import { runWithCurrentUser } from '../../../lib/context';
 import { advanceAndMaterialize, checkNodeCompletion } from '../instances/materialize';
 import { recordSlotOutcome, recordTaskApproval } from '../instances/approval-state';
+import { listMyInstances, listPendingMine } from '../instances/queries';
 import { MemoryWorkflowRuntime } from './memory';
 import { createSimulationFacts } from './simulation-facts';
 import { simulateWorkflow } from '../workflow-simulation.service';
@@ -12,6 +13,7 @@ import { registerEventConsumer, sealEventConsumerRegistry } from '../../../lib/d
 import { registerDomainEventRecorder } from '../../../lib/ports/domain-event-port';
 import { recordDomainEvent, recordNewDomainEvents } from '../../platform/relations/events.service';
 import type { WorkflowFlowData, WorkflowDefinitionSnapshot } from '@zenith/shared/workflow';
+import { workflowMyInstanceListQuery, workflowPendingMineQuery } from '@zenith/shared/workflow';
 
 const url = process.env.WORKFLOW_TEST_DATABASE_URL;
 const integration = url && /^\/zenith_workflow_qa_[0-9]+$/.test(new URL(url).pathname) ? describe : describe.skip;
@@ -52,6 +54,16 @@ integration('PostgreSQL and memory execution parity', () => {
       expect(project((await memory.snapshot()).tasks)).toEqual(project(actual));
     };
     await compare();
+    if (method === 'or') {
+      const mine = await listMyInstances(workflowMyInstanceListQuery.parse({ keyword: definition.name }));
+      expect(mine.total).toBe(1);
+      expect(mine.list[0]).toMatchObject({ id: instance.id, formData: {}, currentNodeKeys: ['review'], currentNodeNames: ['财务会审'] });
+      expect(mine.list[0]).not.toHaveProperty('definitionSnapshot');
+      const pending = await runWithCurrentUser({ userId: ids[1], username: 'runtime-parity', roles: ['super_admin'], tenantId: null }, () =>
+        listPendingMine(workflowPendingMineQuery.parse({ definitionId: String(definition.id) })));
+      expect(pending.total).toBe(1);
+      expect(pending.list[0]).toMatchObject({ id: instance.id, currentNodeKeys: ['review'], currentNodeNames: ['财务会审'], pendingTaskNodeName: '财务会审', pendingSignaturePolicy: 'none' });
+    }
     for (const id of method === 'or' ? [ids[1]] : [ids[1], ids[2]]) {
       const outcome = method === 'ratio-refusal' && id === ids[1] ? 'rejected' : 'approved';
       const [task] = await db.select().from(workflowTasks).where(and(eq(workflowTasks.instanceId, instance.id), eq(workflowTasks.nodeKey, 'review'), eq(workflowTasks.assigneeId, id), eq(workflowTasks.status, 'pending')));

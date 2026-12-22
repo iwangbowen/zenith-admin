@@ -37,8 +37,11 @@ export function mapTask(
 }
 
 type WorkflowInstanceRow = typeof workflowInstances.$inferSelect;
+export type WorkflowListFlow = Pick<WorkflowFlowData, 'settings'> & {
+  nodes: Array<{ data: Pick<WorkflowFlowData['nodes'][number]['data'], 'key' | 'label'> }>;
+};
 type WorkflowInstanceListRow = Omit<WorkflowInstanceRow, 'definitionSnapshot' | 'formData' | 'formSnapshot' | 'draftIntent'> & {
-  flowData: WorkflowFlowData | null;
+  flowData: WorkflowListFlow | null;
 };
 
 export function mapInstanceListItem(
@@ -127,8 +130,18 @@ export function mapInstance(
   row: WorkflowInstanceRow,
   extras: NonNullable<Parameters<typeof mapInstanceListItem>[1]> & { includeDefinitionSnapshot?: boolean } = {},
 ) {
-  const mapped = {
-    ...mapInstanceListItem({ ...row, flowData: row.definitionSnapshot?.flowData ?? null }, extras),
+  const mapped = mapInstanceWithForm({ ...row, flowData: row.definitionSnapshot?.flowData ?? null }, extras);
+  return extras.includeDefinitionSnapshot
+    ? { ...mapped, definitionSnapshot: mapDefinitionSnapshot(row.definitionSnapshot, row.formSnapshot) }
+    : mapped;
+}
+
+export function mapInstanceWithForm(
+  row: WorkflowInstanceListRow & Pick<WorkflowInstanceRow, 'formData' | 'formSnapshot' | 'draftIntent'>,
+  extras: NonNullable<Parameters<typeof mapInstanceListItem>[1]>,
+) {
+  return {
+    ...mapInstanceListItem(row, extras),
     formData: (row.formData ?? null) as Record<string, unknown> | null,
     draftIntent: row.draftIntent ?? null,
     formSnapshot: normalizeWorkflowFormSnapshot(row.formSnapshot),
@@ -136,13 +149,10 @@ export function mapInstance(
     comments: extras.comments,
     consults: extras.consults,
   };
-  return extras.includeDefinitionSnapshot
-    ? { ...mapped, definitionSnapshot: mapDefinitionSnapshot(row.definitionSnapshot, row.formSnapshot) }
-    : mapped;
 }
 
 /** 从流程定义快照中解析节点 key 对应的节点名称 */
-function resolveNodeNameFromFlow(flowData: WorkflowFlowData | null, nodeKey: string | null): string | null {
+function resolveNodeNameFromFlow(flowData: WorkflowListFlow | null, nodeKey: string | null): string | null {
   if (!nodeKey) return null;
   return flowData?.nodes?.find((n) => n.data.key === nodeKey)?.data.label ?? null;
 }
