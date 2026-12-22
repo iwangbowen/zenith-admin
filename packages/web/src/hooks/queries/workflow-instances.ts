@@ -112,17 +112,13 @@ export function invalidateAfterInstanceChange(qc: QueryClient, instanceId?: numb
   invalidate(contractKey(workflowConnectorContract.stats));
 }
 
-export type CreateWorkflowInstanceVariables = InputOf<typeof workflowInstanceContract.create> & {
-  /** 按表单指纹传入以防连点；缺省由服务端自动指纹兜底 */
-  idempotencyKey?: string;
-};
+export type CreateWorkflowInstanceVariables = InputOf<typeof workflowInstanceContract.create>;
 
-/** H5：幂等键按调用方传入的表单指纹逐次进入请求头，契约未声明 headers 段，无法经 useApiMutation 传入 */
+/** 发起 / 保存草稿：通过契约 headers 传递幂等键，成功后回源实例相关查询 */
 export function useCreateWorkflowInstance() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, idempotencyKey }: CreateWorkflowInstanceVariables) =>
-      api(workflowInstanceContract.create, { body }, idempotencyKey ? { headers: { 'X-Idempotency-Key': idempotencyKey } } : undefined),
+    mutationFn: (variables: CreateWorkflowInstanceVariables) => api(workflowInstanceContract.create, variables),
     // 发起（或存草稿）新增一条申请并立即产生首个待办 / 作业
     onSuccess: (created) => invalidateAfterInstanceChange(qc, created.id),
   });

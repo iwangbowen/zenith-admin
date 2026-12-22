@@ -119,6 +119,7 @@ export default function WorkflowLaunchpadPage() {
     const mutation = asDraft ? draftMutation : launchMutation;
     try {
       await mutation.mutateAsync({
+        headers: {},
         body: {
           definitionId: selectedDef.id,
           title: values.title,

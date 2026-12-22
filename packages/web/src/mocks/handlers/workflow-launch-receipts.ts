@@ -3,7 +3,7 @@ import { stableStringify } from '@zenith/shared/core';
 /** 发起流程的幂等回执缓存，按租户、用户与请求键隔离。 */
 export function createLaunchReceipts<T>(findInstance: (id: number) => T | undefined) {
   const receipts = new Map<string, { instanceId: number; request: string }>();
-  return (tenantId: number | null, userId: number, clientKey: string | undefined, body: unknown) => {
+  return (tenantId: number | null, userId: number, clientKey: string | null | undefined, body: unknown) => {
     const key = clientKey?.trim();
     const receiptKey = key ? JSON.stringify([tenantId, userId, key]) : null;
     const request = receiptKey ? stableStringify(body) : '';

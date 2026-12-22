@@ -63,6 +63,7 @@ export default function WorkflowLaunchPage() {
     let res: Awaited<ReturnType<typeof submitMutation.mutateAsync>>;
     try {
       res = await (asDraft ? saveDraftMutation : submitMutation).mutateAsync({
+        headers: asDraft ? {} : { 'x-idempotency-key': `workflow-launch-${submitNonceRef.current}` },
         body: {
           definitionId: def.id,
           title: values.title,
@@ -72,7 +73,6 @@ export default function WorkflowLaunchPage() {
           selectedInitiatorApprovers: result.selectedInitiatorApprovers,
           ...(asDraft ? { asDraft: true } : {}),
         },
-        idempotencyKey: asDraft ? undefined : `workflow-launch-${submitNonceRef.current}`,
       });
     } catch (error) {
       if (error instanceof ApiError) return;

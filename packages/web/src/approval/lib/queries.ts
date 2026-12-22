@@ -260,7 +260,8 @@ export function useLaunchInstance() {
   const qc = useQueryClient();
   return useMutation({
     // 幂等由服务端自动指纹（userId+path+bodyHash）兜底，前端按钮 loading 防连点
-    mutationFn: (body: BodyOf<typeof workflowInstanceContract.create>) => api(workflowInstanceContract.create, { body }, client),
+    mutationFn: (body: BodyOf<typeof workflowInstanceContract.create>) =>
+      api(workflowInstanceContract.create, { headers: {}, body }, client),
     onSuccess: () => qc.invalidateQueries({ queryKey: approvalKeys.all }),
   });
 }

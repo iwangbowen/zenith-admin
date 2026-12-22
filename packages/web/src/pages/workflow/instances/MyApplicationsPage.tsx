@@ -361,6 +361,7 @@ export default function MyApplicationsPage() {
     const { values, formData } = result;
     if (!launchSubmitNonceRef.current) launchSubmitNonceRef.current = crypto.randomUUID();
     await submitMutation.mutateAsync({
+      headers: { 'x-idempotency-key': `workflow-launch-${launchSubmitNonceRef.current}` },
       body: {
         definitionId: selectedDef.id,
         title: values.title,
@@ -369,7 +370,6 @@ export default function MyApplicationsPage() {
         ccUserIds: Array.isArray(values.ccUserIds) ? values.ccUserIds : undefined,
         selectedInitiatorApprovers: result.selectedInitiatorApprovers,
       },
-      idempotencyKey: `workflow-launch-${launchSubmitNonceRef.current}`,
     });
     launchSubmitNonceRef.current = '';
     Toast.success('申请已提交');
@@ -381,8 +381,7 @@ export default function MyApplicationsPage() {
     const result = await launchFormRef.current?.collectFormData({ requireInitiatorApprovers: false, validateForm: false });
     if (!result) return;
     const { values, formData } = result;
-    await saveDraftMutation.mutateAsync({
-      body: {
+    await saveDraftMutation.mutateAsync({ headers: {}, body: {
         definitionId: selectedDef.id,
         title: values.title,
         formData,
