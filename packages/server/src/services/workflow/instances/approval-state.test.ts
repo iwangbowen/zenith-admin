@@ -28,13 +28,6 @@ function fixture(position: 'before' | 'after' | 'parallel' = 'after') {
   const tasks: Row[] = slots.map((slot) => ({ id: slot.id, instanceId: 10, activationId: 'round-1', slotId: slot.id, taskKind: 'approval', nodeKey: 'finance', assigneeId: slot.id, status: position === 'after' && slot.id === 3 ? 'waiting' : 'pending', waitReason: position === 'after' && slot.id === 3 ? 'afterSign' : null, externalCallbackId: null, activatedAt: position === 'after' && slot.id === 3 ? null : new Date() }));
   const rowsFor = (table: unknown) => table === workflowTasks ? tasks : table === workflowApprovalSlots ? slots : table === workflowSignGroups ? groups : table === workflowNodeActivations ? activations : [inst as unknown as Row];
   const tx = {
-    query: { workflowNodeActivations: { findFirst: async ({ where }: { where: SQL }) => {
-      const activation = activations.find(row => matches(row, where));
-      if (!activation) return undefined;
-      const belongs = (row: Row) => row.activationId === activation.id;
-      return structuredClone({ ...activation, slots: slots.filter(belongs), signGroups: groups.filter(belongs),
-        tasks: tasks.filter(row => belongs(row) && (row.status === 'pending' || row.status === 'waiting')) });
-    } } },
     select: () => ({ from: (table: unknown) => ({ where: (condition: SQL) => {
       const rows = rowsFor(table).filter((row) => matches(row, condition)).map((row) => structuredClone(row));
       const query = { orderBy: () => query, limit: async () => rows, then: (resolve: (rows: Row[]) => unknown) => Promise.resolve(rows).then(resolve) };

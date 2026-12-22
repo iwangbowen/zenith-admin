@@ -40,19 +40,12 @@ export const selectableDepartmentsRoute = defineContractRoute(workflowInstanceCo
 });
 
 export const listRoute = defineContractRoute(workflowInstanceContract.list, {
-  handler: (c) => withReadTiming(c.req.header('x-workflow-timing'), async () => c.json(okBody(await listMyInstances(c.req.valid('query'))), 200)),
+  handler: async (c) => c.json(okBody(await listMyInstances(c.req.valid('query'))), 200),
 });
 
 export const pendingMineRoute = defineContractRoute(workflowInstanceContract.pendingMine, {
-  handler: (c) => withReadTiming(c.req.header('x-workflow-timing'), async () => c.json(okBody(await listPendingMine(c.req.valid('query'))), 200)),
+  handler: async (c) => c.json(okBody(await listPendingMine(c.req.valid('query'))), 200),
 });
-
-async function withReadTiming<T extends Response>(mode: string | undefined, run: () => Promise<T>): Promise<T> {
-  if (!config.isDevelopment || (mode !== '1' && mode !== '3')) return run();
-  const { result, timing } = await measureWorkflowOperation(run, false, mode === '3');
-  result.headers.set('Server-Timing', timing);
-  return result;
-}
 
 export const pendingMineCountRoute = defineContractRoute(workflowInstanceContract.pendingMineCount, {
   handler: async (c) => c.json(okBody({ count: await countPendingMine() }), 200),
@@ -91,7 +84,11 @@ export const detailRoute = defineContractRoute(workflowInstanceContract.detail, 
   // service 层再按发起人/参与人/monitor 权限细粒度判定
   handler: async (c) => {
     const id = c.req.valid('param').id;
-    return withReadTiming(c.req.header('x-workflow-timing'), async () => c.json(okBody(await getInstanceDetail(id)), 200));
+    const run = async () => c.json(okBody(await getInstanceDetail(id)), 200);
+    if (!config.isDevelopment || c.req.header('x-workflow-timing') !== '1') return run();
+    const { result, timing } = await measureWorkflowOperation(run);
+    result.headers.set('Server-Timing', timing);
+    return result;
   },
 });
 

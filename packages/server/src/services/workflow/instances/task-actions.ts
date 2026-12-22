@@ -28,7 +28,7 @@ import { mapInstance, mapTask } from './mapping';
 import { advanceAndMaterialize, checkNodeCompletion, killInstanceTokens } from './materialize';
 import { prepareApprovalFormData, normalizeInstanceFormData } from './form-derived';
 import type { MaterializeTrigger } from './materialize';
-import { recordSlotOutcome, recordTaskApproval, reconcileApprovalActivation, cancelApprovalActivations } from './approval-state';
+import { recordSlotOutcome, reconcileApprovalActivation, cancelApprovalActivations } from './approval-state';
 import { workflowApprovalSlots, workflowNodeActivations } from '../../../db/schema';
 import { emitInstanceEvent, emitNodeEvent, emitTaskEvent, emitTasksEnteredEvents, lockInstanceExpecting, persistApprovalEvents, requireCallbackTaskContext, requireVisibleInstance } from './shared';
 import { hasUserHandledTask } from './transfers';
@@ -266,14 +266,15 @@ export async function approveTaskCore(
     assertWorkflowFormUpdatesCurrent((inst.formData ?? {}) as Record<string, unknown>, (lockedInst.formData ?? {}) as Record<string, unknown>, options?.formUpdates ?? {});
     await businessApproval?.assertInTransaction(tx);
     // 乐观并发保护：仅当任务仍处于读取时的状态才能推进，防止并发重复审批导致流程重复前进
-    const approvedTask = await recordTaskApproval(tx, task, {
+    const [approvedTask] = await tx.update(workflowTasks).set({
       status: 'approved',
       decision: { action: task.nodeType === 'handler' ? 'complete' : 'approve', targetNodeKey: null, targetNodeName: null },
       comment: comment ?? null,
       ...signatureTaskValues(options?.signature),
       attachments: await bindWorkflowAttachments(tx, inst, { source: 'task', taskId }, options?.attachments, actor.userId ?? undefined),
       actionAt: new Date(),
-    });
+    }).where(and(eq(workflowTasks.id, taskId), eq(workflowTasks.status, task.status), nullableEq(workflowTasks.assigneeId, task.assigneeId))).returning();
+    requireRow(approvedTask, '任务已被处理，请刷新后重试', 409);
 
     // 审批人「可编辑」字段写回：按节点 fieldPermissions 白名单过滤后合并进实例 formData，
     // 在会签早退（节点未推进）时同样持久化，后续推进与分支条件均使用合并后的数据
@@ -297,7 +298,7 @@ export async function approveTaskCore(
     }
 
     // 检查当前节点是否已足够推进（会签/或签/顺序会签）
-    if (task.taskKind !== 'system' && (task.taskKind !== 'approval' || task.slotId == null)) await recordSlotOutcome(tx, approvedTask, 'approved');
+    if (task.taskKind !== 'system') await recordSlotOutcome(tx, approvedTask, 'approved');
     const { completed } = task.taskKind === 'system'
       ? await settleSystemActivationOutcome(tx, task, 'approved', comment)
       : await checkNodeCompletion(tx, inst, task.nodeKey, flowData, activationId);

@@ -26,16 +26,13 @@ export async function executeWorkflow<T>(trigger: RuntimeTrigger, ctx: {
 }, ports: ExecutionPorts<T>): Promise<{ createdTasks: T[]; finished: boolean; rejected: boolean; currentNodeKeys: string[] }> {
   const queue: AdvanceTrigger[] = [];
   const graph = compileTokenGraph(ctx.flowData);
-  const needsCompletedKeys = ctx.flowData.nodes.some(({ data }) => data.type === 'ccNode' && data.onlyOnApprove);
   const createdTasks: T[] = [];
   let finished = false;
   let rejected = false;
   let currentNodeKeys: string[] = [];
-  let initialTokens: TokenSnapshot[] | undefined;
   if (trigger.kind === 'seed') queue.push({ type: 'seed' });
   else if (trigger.kind === 'advanceNode') {
-    initialTokens = await ports.loadTokens();
-    const token = initialTokens.find(item => item.nodeKey === trigger.nodeKey);
+    const token = (await ports.loadTokens()).find(item => item.nodeKey === trigger.nodeKey);
     if (!token) throw new Error('节点「' + trigger.nodeKey + '」缺少执行 Token');
     await ports.completeToken(token.id);
     queue.push({ type: 'advance', tokenId: token.id, nodeKey: token.nodeKey, branchPath: token.branchPath });
@@ -49,10 +46,8 @@ export async function executeWorkflow<T>(trigger: RuntimeTrigger, ctx: {
   while (queue.length > 0 && !rejected) {
     ports.checkpoint?.();
     const next = queue.shift()!;
-    const liveTokens = initialTokens ?? await ports.loadTokens();
-    initialTokens = undefined;
-    const result = advanceTokens({ ...ctx, graph, liveTokens, trigger: next,
-      completedNodeKeys: needsCompletedKeys ? await ports.completedKeys() : undefined, genBranchId: ports.genBranchId });
+    const result = advanceTokens({ ...ctx, graph, liveTokens: await ports.loadTokens(), trigger: next,
+      completedNodeKeys: await ports.completedKeys(), genBranchId: ports.genBranchId });
     if (result.ops.consume.length) await ports.consumeTokens(result.ops.consume);
     const expanded = result.tasksToCreate.length ? await ports.expand(result.tasksToCreate)
       : { rows: [], autoApprovedNodeKeys: [], autoRejectedNodeKey: null };

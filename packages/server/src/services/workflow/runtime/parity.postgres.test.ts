@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, closeDb } from '../../../db';
-import { users, workflowApprovalSlots, workflowDefinitions, workflowInstances, workflowTasks, workflowTokens, ruleExecutions } from '../../../db/schema';
+import { users, workflowDefinitions, workflowInstances, workflowTasks, workflowTokens, ruleExecutions } from '../../../db/schema';
 import { runWithCurrentUser } from '../../../lib/context';
 import { advanceAndMaterialize, checkNodeCompletion } from '../instances/materialize';
-import { recordSlotOutcome, recordTaskApproval } from '../instances/approval-state';
-import { listMyInstances, listPendingMine } from '../instances/queries';
+import { recordSlotOutcome } from '../instances/approval-state';
 import { MemoryWorkflowRuntime } from './memory';
 import { createSimulationFacts } from './simulation-facts';
 import { simulateWorkflow } from '../workflow-simulation.service';
@@ -13,7 +12,6 @@ import { registerEventConsumer, sealEventConsumerRegistry } from '../../../lib/d
 import { registerDomainEventRecorder } from '../../../lib/ports/domain-event-port';
 import { recordDomainEvent, recordNewDomainEvents } from '../../platform/relations/events.service';
 import type { WorkflowFlowData, WorkflowDefinitionSnapshot } from '@zenith/shared/workflow';
-import { workflowMyInstanceListQuery, workflowPendingMineQuery } from '@zenith/shared/workflow';
 
 const url = process.env.WORKFLOW_TEST_DATABASE_URL;
 const integration = url && /^\/zenith_workflow_qa_[0-9]+$/.test(new URL(url).pathname) ? describe : describe.skip;
@@ -54,34 +52,13 @@ integration('PostgreSQL and memory execution parity', () => {
       expect(project((await memory.snapshot()).tasks)).toEqual(project(actual));
     };
     await compare();
-    if (method === 'or') {
-      const mine = await listMyInstances(workflowMyInstanceListQuery.parse({ keyword: definition.name }));
-      expect(mine.total).toBe(1);
-      expect(mine.list[0]).toMatchObject({ id: instance.id, formData: {}, currentNodeKeys: ['review'], currentNodeNames: ['财务会审'] });
-      expect(mine.list[0]).not.toHaveProperty('definitionSnapshot');
-      const pending = await runWithCurrentUser({ userId: ids[1], username: 'runtime-parity', roles: ['super_admin'], tenantId: null }, () =>
-        listPendingMine(workflowPendingMineQuery.parse({ definitionId: String(definition.id) })));
-      expect(pending.total).toBe(1);
-      expect(pending.list[0]).toMatchObject({ id: instance.id, currentNodeKeys: ['review'], currentNodeNames: ['财务会审'], pendingTaskNodeName: '财务会审', pendingSignaturePolicy: 'none' });
-    }
     for (const id of method === 'or' ? [ids[1]] : [ids[1], ids[2]]) {
       const outcome = method === 'ratio-refusal' && id === ids[1] ? 'rejected' : 'approved';
       const [task] = await db.select().from(workflowTasks).where(and(eq(workflowTasks.instanceId, instance.id), eq(workflowTasks.nodeKey, 'review'), eq(workflowTasks.assigneeId, id), eq(workflowTasks.status, 'pending')));
       expect(task).toBeDefined();
-      if (method === 'or') {
-        await expect(db.transaction(async tx => {
-          await tx.update(workflowApprovalSlots).set({ currentTaskId: null }).where(eq(workflowApprovalSlots.id, task.slotId!));
-          await recordTaskApproval(tx, task, { status: 'approved' });
-        })).rejects.toMatchObject({ status: 409, message: '审批席位状态已变化，请刷新' });
-        const saved = await db.query.workflowTasks.findFirst({ where: eq(workflowTasks.id, task.id) });
-        expect(saved?.status).toBe('pending');
-      }
       await db.transaction(async tx => {
-        if (outcome === 'approved') await recordTaskApproval(tx, task, { status: outcome, actionAt: new Date() });
-        else {
-          const [updated] = await tx.update(workflowTasks).set({ status: outcome, actionAt: new Date() }).where(eq(workflowTasks.id, task.id)).returning();
-          await recordSlotOutcome(tx, updated, outcome);
-        }
+        const [updated] = await tx.update(workflowTasks).set({ status: outcome, actionAt: new Date() }).where(eq(workflowTasks.id, task.id)).returning();
+        await recordSlotOutcome(tx, updated, outcome);
         const complete = await checkNodeCompletion(tx, instance, 'review', flow, task.activationId);
         if (complete.completed) await advanceAndMaterialize({ kind: 'advanceNode', nodeKey: 'review' }, { instanceId: instance.id, initiatorId: ids[0], executor: tx, flowData: flow, formData: {}, settings: flow.settings });
       });

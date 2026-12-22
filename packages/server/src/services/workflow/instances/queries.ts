@@ -10,6 +10,7 @@ import { count, eq, and, asc, desc, min, or, inArray, lte, sql } from 'drizzle-o
 import { alias } from 'drizzle-orm/pg-core';
 import { keywordCondition, withPagination, dateRangeConditions, buildWhere } from '../../../lib/where-helpers';
 import { db } from '../../../db';
+import { pageOffset } from '../../../lib/pagination';
 import { workflowComments, workflowInstances, workflowTasks, workflowTaskConsults, workflowTaskTransfers, workflowDefinitions, workflowCategories, workflowNodeActivations, workflowTokens, users } from '../../../db/schema';
 import { exactTenantCondition, tenantCondition } from '../../../lib/tenant';
 import { getDataScopeCondition } from '../../../lib/data-scope';
@@ -24,8 +25,8 @@ import { enrichPredictedApprovers } from '../workflow-path-prediction';
 import { mapInstanceComments } from '../workflow-comments.service';
 import { mapInstanceConsults } from '../workflow-consults.service';
 import { mapInstanceTransfersByTask } from './transfers';
-import { mapInstance, mapInstanceListItem, mapInstanceWithForm, mapTask, type WorkflowListFlow } from './mapping';
-import { queryTaskJoinedInstancePage, selectMyInstanceRows, selectPendingTaskJoinedInstanceRows } from './task-list-queries';
+import { mapInstance, mapInstanceListItem, mapTask } from './mapping';
+import { queryTaskJoinedInstancePage, selectPendingTaskJoinedInstanceRows } from './task-list-queries';
 import { buildListResult } from '../../../lib/list-query';
 import { requireRow } from '../../../lib/db-assert';
 import { resolveUserNames } from '../../../lib/user-nicknames';
@@ -72,6 +73,7 @@ export async function listMyInstances(query: QueryOutputOf<typeof workflowInstan
     definitionId !== undefined ? eq(workflowInstances.definitionId, definitionId) : undefined,
     keyword ? or(
       keywordCondition(keyword, [workflowInstances.title, workflowInstances.serialNo], 'ilike'),
+      // Keep the subquery independent of the outer table alias used by relational queries.
       inArray(workflowInstances.definitionId, db.select({ id: workflowDefinitions.id })
         .from(workflowDefinitions)
         .where(keywordCondition(keyword, [workflowDefinitions.name], 'ilike'))),
@@ -82,15 +84,27 @@ export async function listMyInstances(query: QueryOutputOf<typeof workflowInstan
     pageSize,
     count: () => db.$count(workflowInstances, where),
     rows: async () => {
-      const rows = await withPagination(selectMyInstanceRows().where(where).orderBy(
-        query.sortBy ? (query.sortOrder === 'asc' ? asc(workflowInstances.createdAt) : desc(workflowInstances.createdAt)) : priorityRankOrder,
+      const rows = await db.query.workflowInstances.findMany({
+      where,
+      with: {
+        definition: { columns: { name: true } },
+        initiator: { columns: { nickname: true, avatar: true } },
+      },
+      orderBy: [
+        ...(query.sortBy
+          ? [query.sortOrder === 'asc' ? asc(workflowInstances.createdAt) : desc(workflowInstances.createdAt)]
+          : [priorityRankOrder]),
         desc(workflowInstances.id),
-      ).$dynamic(), page, pageSize);
-      return rows.map((r) => mapInstanceWithForm({ ...r.inst, flowData: r.flowData }, {
-        definitionName: r.definitionName,
-        initiatorName: r.initiatorName,
-        initiatorAvatar: r.initiatorAvatar,
-        currentNodeKeys: r.activeNodeKeys,
+      ],
+      limit: pageSize,
+      offset: pageOffset(page, pageSize),
+      });
+      const activeNodeKeys = await loadActiveNodeKeysByInstance(rows.map((row) => row.id));
+      return rows.map((r) => mapInstance(r, {
+        definitionName: r.definition?.name ?? null,
+        initiatorName: r.initiator?.nickname ?? null,
+        initiatorAvatar: r.initiator?.avatar ?? null,
+        currentNodeKeys: activeNodeKeys.get(r.id),
       }));
     },
   });
@@ -113,7 +127,7 @@ function computeTaskSla(deadline: Date | null): { slaLevel: 'none' | 'safe' | 'w
 /** 从实例的表单快照 + 流程设置 summaryFields 构建列表摘要（未配置返回空数组） */
 function resolveInstanceSummary(
   inst: { formSnapshot: unknown; formData: unknown },
-  flow: WorkflowListFlow | undefined,
+  flow: WorkflowFlowData | undefined,
 ) {
   const summaryKeys = flow?.settings?.summaryFields;
   if (!summaryKeys?.length) return [];
@@ -178,21 +192,25 @@ export async function listPendingMine(query: QueryOutputOf<typeof workflowInstan
     ),
   ]);
   // 规则委托的任务批量补委托人昵称（待办列表「代 xxx」标识）
-  const delegatorNames = await resolveUserNames(rows.map(row => row.task.delegatedFromId));
+  const [activeNodeKeys, delegatorNames] = await Promise.all([
+    loadActiveNodeKeysByInstance(rows.map(row => row.inst.id)),
+    resolveUserNames(rows.map(row => row.task.delegatedFromId)),
+  ]);
   return {
     list: rows.map((r) => {
-      const node = r.approvalNode;
+      const flow = r.flowData ?? undefined;
+      const node = flow?.nodes.find((n) => n.data.key === r.task.nodeKey)?.data;
       const pendingSignaturePolicy = node?.signaturePolicy ?? 'none';
       // 紧邻下一节点为「审批人自选」的任务无法批量审批（需逐个指定下一节点审批人），列表提前标注
       const requiresIndividual = r.customAction || pendingSignaturePolicy === 'handwritten'
         || node?.actionButtons?.approve?.uploadMode === 'required'
-        || (!!r.approvalFlow
-          && findNextApproverSelectNodes(r.approvalFlow, r.task.nodeKey, { formData: (r.formData ?? {}) as Record<string, unknown> }).length > 0);
+        || (!!flow && flow.nodes.some(candidate => candidate.data.assigneeType === 'approverSelect')
+          && findNextApproverSelectNodes(flow, r.task.nodeKey, { formData: (r.formData ?? {}) as Record<string, unknown> }).length > 0);
       const sla = computeTaskSla(r.task.slaDeadline);
-      const summary = resolveInstanceSummary(r, r.flowData);
+      const summary = resolveInstanceSummary(r, flow);
       const pendingDelegatedFromName = r.task.delegatedFromId ? (delegatorNames.get(r.task.delegatedFromId) ?? `#${r.task.delegatedFromId}`) : null;
       const requirements = workflowApprovalRequirements(node, requiresIndividual);
-      return { ...mapInstanceListItem({ ...r.inst, flowData: r.flowData }, { ...r, currentNodeKeys: r.activeNodeKeys }), pendingTaskId: r.task.id, pendingTaskNodeType: r.task.nodeType ?? null, pendingTaskNodeKey: r.task.nodeKey, pendingTaskNodeName: r.task.nodeName, pendingTaskKind: r.task.taskKind, pendingActivationId: r.task.activationId, canQuickApprove: requirements.canQuickApprove, canBatchApprove: requirements.canBatchApprove, pendingOpinionRequired: requirements.opinionRequired, pendingSignaturePolicy, requiresIndividual, summary, pendingDelegatedFromName, pendingDelegationMode: r.task.delegationMode ?? null, ...sla };
+      return { ...mapInstanceListItem({ ...r.inst, flowData: flow ?? null }, { ...r, currentNodeKeys: activeNodeKeys.get(r.inst.id) }), pendingTaskId: r.task.id, pendingTaskNodeType: r.task.nodeType ?? null, pendingTaskNodeKey: r.task.nodeKey, pendingTaskNodeName: r.task.nodeName, pendingTaskKind: r.task.taskKind, pendingActivationId: r.task.activationId, canQuickApprove: requirements.canQuickApprove, canBatchApprove: requirements.canBatchApprove, pendingOpinionRequired: requirements.opinionRequired, pendingSignaturePolicy, requiresIndividual, summary, pendingDelegatedFromName, pendingDelegationMode: r.task.delegationMode ?? null, ...sla };
     }),
     total: Number(total),
     page,
