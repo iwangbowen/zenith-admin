@@ -128,7 +128,7 @@ export function ErrorDetailDrawer({ visible, onClose, detail, loading, showSymbo
                   onChange={(value) => setGroupForm((prev) => ({ ...prev, note: value }))}
                 />
               </Form.Slot>
-              {canManage && <Button type="primary" loading={saving} onClick={() => void onSave()}>保存</Button>}
+              {canManage && <Button type="primary" loading={saving} onClick={onSave}>保存</Button>}
             </Form>
           </Card>
 

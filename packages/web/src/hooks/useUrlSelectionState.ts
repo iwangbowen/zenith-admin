@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useRouter, useRouterState } from '@tanstack/react-router';
-import {
-  buildLocationHref,
-  searchParamsFromLocation,
-  stripRouterInternalState,
-  toHistoryState,
-} from '@/lib/router-core';
+import { useRouterState } from '@tanstack/react-router';
+import { searchParamsFromLocation } from '@/lib/router-core';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
+import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
 export type UrlSelection<K extends string> = Readonly<Record<K, string | null>>;
 
@@ -66,18 +62,9 @@ export function useUrlSelectionParams<K extends string>(
 ): [UrlSelection<K>, Dispatch<SetStateAction<UrlSelection<K>>>] {
   // 文件 + 定位筛选等完整上下文：新深链省略的字段应清空，消费后无参数的 URL 则保持选中。
   const replaceOnNavigate = options.replaceOnNavigate ?? false;
-  const router = useRouter();
   const location = useRouterState({ select: (state) => state.location });
   const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
-  const replaceSearch = useCallback((next: string) => {
-    const current = router.state.location;
-    const rawState = stripRouterInternalState(current.state);
-    void router.navigate({
-      href: buildLocationHref(current, next),
-      replace: true,
-      state: rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined,
-    }).catch(() => {});
-  }, [router]);
+  const replaceSearch = useReplaceRouterSearch();
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
 

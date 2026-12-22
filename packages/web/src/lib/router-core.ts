@@ -34,6 +34,18 @@ export function searchParamsFromLocation(searchStr: string): URLSearchParams {
   return new URLSearchParams(normalizeSearchString(searchStr));
 }
 
+export type RouterSearchInput =
+  | string
+  | URLSearchParams
+  | ((prev: URLSearchParams) => URLSearchParams | string | null);
+
+/** 把字符串 / URLSearchParams / 函数式更新统一解析为规范查询串；返回 null 表示跳过导航。 */
+export function resolveRouterSearchUpdate(prev: URLSearchParams, next: RouterSearchInput): string | null {
+  const resolved = typeof next === 'function' ? next(prev) : next;
+  if (resolved === null) return null;
+  return typeof resolved === 'string' ? normalizeSearchString(resolved) : resolved.toString();
+}
+
 /** 组装原生 router.navigate 所需的站内 href，保留 pathname 与 hash。 */
 export function buildLocationHref(
   location: { pathname: string; hash: string },

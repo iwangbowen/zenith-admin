@@ -405,7 +405,7 @@ export default function FrontendErrorsPage() {
       dataIndex: 'message',
       minWidth: 420,
       render: (_value, record) => (
-        <Button theme="borderless" size="small" style={{ padding: 0, maxWidth: 380 }} onClick={() => void openGroupDetail(record.id)}>
+        <Button theme="borderless" size="small" style={{ padding: 0, maxWidth: 380 }} onClick={() => { openGroupDetail(record.id); }}>
           <Text ellipsis={{ showTooltip: true }} style={{ maxWidth: 360 }}>{record.message}</Text>
         </Button>
       ),
@@ -457,7 +457,7 @@ export default function FrontendErrorsPage() {
         {
           key: 'detail',
           label: '详情',
-          onClick: () => { void openGroupDetail(record.id); },
+          onClick: () => { openGroupDetail(record.id); },
         },
         {
           key: 'resolve',
@@ -761,9 +761,9 @@ export default function FrontendErrorsPage() {
                           padding: '10px 0',
                           width: '100%',
                         }}
-                        onClick={() => void openGroupDetail(issue.id)}
+                        onClick={() => { openGroupDetail(issue.id); }}
                         onKeyDown={(event) => {
-                          if (event.key === 'Enter') void openGroupDetail(issue.id);
+                          if (event.key === 'Enter') openGroupDetail(issue.id);
                         }}
                       >
                         {renderEllipsis(issue.message)}

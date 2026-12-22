@@ -1,11 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useRouter, useRouterState } from '@tanstack/react-router';
-import {
-  buildLocationHref,
-  searchParamsFromLocation,
-  stripRouterInternalState,
-  toHistoryState,
-} from '@/lib/router-core';
+import { useEffect, useMemo, useRef } from 'react';
+import { useRouterState } from '@tanstack/react-router';
+import { searchParamsFromLocation } from '@/lib/router-core';
+import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
+
+export function collectDeepLinkParams(params: URLSearchParams, keys: readonly string[]): Record<string, string> {
+  const picked: Record<string, string> = {};
+  for (const key of keys) {
+    const value = params.get(key);
+    if (value) picked[key] = value;
+  }
+  return picked;
+}
+
+export function buildDeepLinkNextSearch(
+  params: URLSearchParams,
+  keys: readonly string[],
+  additions?: Record<string, string>,
+): string {
+  const next = new URLSearchParams(params);
+  for (const key of keys) next.delete(key);
+  for (const [key, value] of Object.entries(additions ?? {})) next.set(key, value);
+  return next.toString();
+}
 
 /**
  * 消费列表页的一次性深链筛选参数（如 `?memberKeyword=`）：
@@ -21,36 +37,20 @@ export function useListDeepLink(
   apply: (picked: Record<string, string>) => void,
   options?: { getNextParams?: (picked: Record<string, string>) => Record<string, string> | undefined },
 ): void {
-  const router = useRouter();
   const location = useRouterState({ select: (state) => state.location });
   const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
-  const replaceSearch = useCallback((next: string) => {
-    const current = router.state.location;
-    const rawState = stripRouterInternalState(current.state);
-    void router.navigate({
-      href: buildLocationHref(current, next),
-      replace: true,
-      state: rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined,
-    }).catch(() => {});
-  }, [router]);
+  const replaceSearch = useReplaceRouterSearch();
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
   useEffect(() => {
-    const picked: Record<string, string> = {};
-    for (const key of keys) {
-      const value = searchParams.get(key);
-      if (value) picked[key] = value;
-    }
+    const picked = collectDeepLinkParams(searchParams, keys);
     if (Object.keys(picked).length === 0) return;
     applyRef.current(picked);
     const additions = optionsRef.current?.getNextParams?.(picked);
-    const next = new URLSearchParams(searchParams);
-    for (const key of Object.keys(picked)) next.delete(key);
-    for (const [key, value] of Object.entries(additions ?? {})) next.set(key, value);
-    replaceSearch(next.toString());
+    replaceSearch(buildDeepLinkNextSearch(searchParams, Object.keys(picked), additions));
     // keys 为页面字面量数组，按值快照做依赖
     // oxlint-disable-next-line react/exhaustive-deps
   }, [searchParams, replaceSearch, JSON.stringify(keys)]);

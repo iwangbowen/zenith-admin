@@ -104,9 +104,21 @@ export function useGlobalErrorHandler() {
 
     // console.error 捕获（记录面包屑 + 上报，跳过自身日志）
     const origConsoleError = console.error.bind(console);
+    function formatConsoleArg(value: unknown): string {
+      if (value instanceof Error) return value.message;
+      if (typeof value === 'string') return value;
+      if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint' || typeof value === 'symbol' || typeof value === 'undefined') {
+        return String(value);
+      }
+      try {
+        return JSON.stringify(value) ?? '[unserializable]';
+      } catch {
+        return Object.prototype.toString.call(value);
+      }
+    }
     function patchedConsoleError(...args: unknown[]) {
       try {
-        const msg = args.map((a) => (a instanceof Error ? a.message : typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ').slice(0, 500);
+        const msg = args.map(formatConsoleArg).join(' ').slice(0, 500);
         if (!msg.startsWith('[GlobalErrorHandler]')) {
           const err = args.find((a) => a instanceof Error) as Error | undefined;
           reportError('console_error', msg, { level: 'warning', stack: err?.stack },

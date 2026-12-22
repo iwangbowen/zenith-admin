@@ -52,7 +52,7 @@ export default function DashboardViewPage() {
   const { id } = dashboardViewRoute.useParams();
   const dashboardId = Number(id);
   const navigate = useNavigate();
-  const baseSearch = usePageSearch(dashboardViewSearch);
+  const baseSearch = usePageSearch(dashboardViewSearch, { canonicalize: false });
   const { hasPermission } = usePermission();
   const isMobile = useIsMobile();
 
@@ -78,12 +78,17 @@ export default function DashboardViewPage() {
   const filterFields = useMemo(() => Object.fromEntries(
     filters.map((filter) => [filter.id, reportFilterField(filter, defaultFilterValue(filter))]),
   ) as Record<string, PageSearchField<unknown>>, [filters]);
-  const filterSearch = usePageSearch(filterFields);
+  const dashboardSearchSchema = useMemo(() => ({
+    mode: dashboardViewSearch.mode,
+    ...filterFields,
+  }), [filterFields]);
+  const filterSearch = usePageSearch(dashboardSearchSchema);
+  const filterSearchValues = filterSearch.values as Record<string, unknown>;
   const initialFilters = useMemo(() => {
     const values: Record<string, unknown> = {};
-    for (const filter of filters) values[filter.id] = filterSearch.values[filter.id];
+    for (const filter of filters) values[filter.id] = filterSearchValues[filter.id];
     return values;
-  }, [filters, filterSearch.values]);
+  }, [filters, filterSearchValues]);
   const filterValues = filterState?.scope === filterScope ? filterState.values : initialFilters;
   const debouncedFilterValues = debouncedFilters?.scope === filterScope ? debouncedFilters.values : initialFilters;
   const widgetQueries = widgetQueryState?.scope === filterScope ? widgetQueryState.queries : EMPTY_WIDGET_QUERIES;

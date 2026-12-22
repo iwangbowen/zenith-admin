@@ -19,6 +19,7 @@ import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import { approvalQueryClient } from './lib/query-client';
 import { approvalSessionScope, getApprovalAuthSnapshot, subscribeApprovalSession, type ApprovalAuthSnapshot } from './lib/session';
+import { resolveApprovalGuardRedirect } from './lib/route-guard';
 import { approvalMeQueryOptions } from './lib/approval-me';
 import { ApprovalPreferencesBoundary } from './components/ApprovalPreferencesBoundary';
 import type { ApprovalTab } from './lib/queries';
@@ -180,14 +181,8 @@ export const approvalProtectedLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'approval-protected-layout',
   beforeLoad: ({ context, location }) => {
-    if (!context.getAuth().authenticated) {
-      const hash = location.hash ? `#${location.hash}` : '';
-      const returnTo = encodeURIComponent(location.pathname + location.searchStr + hash);
-      throw redirect({
-        href: `/login?returnTo=${returnTo}`,
-        replace: true,
-      });
-    }
+    const href = resolveApprovalGuardRedirect(context.getAuth(), location);
+    if (href) throw redirect({ href, replace: true });
   },
   component: RequireAuthLayout,
 });

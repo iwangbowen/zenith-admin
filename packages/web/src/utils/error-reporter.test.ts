@@ -52,7 +52,8 @@ describe('error reporting policy', () => {
     reportError('js_error', 'member telemetry');
 
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
-    const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(typeof init.body).toBe('string');
+    const payload = JSON.parse(init.body as string) as Record<string, unknown>;
     expect((init.headers as Record<string, string>).Authorization).toContain('member-token');
     expect(payload).toMatchObject({
       source: 'web_member',

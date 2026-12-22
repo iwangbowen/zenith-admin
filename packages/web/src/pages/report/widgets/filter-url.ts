@@ -12,7 +12,11 @@ export function encodeFilterValue(value: unknown): string | null {
     if (value.length === 0 || value.every((v) => v === undefined || v === null || v === '')) return null;
     return JSON.stringify(value);
   }
-  return String(value);
+  if (typeof value === 'object') return JSON.stringify(value) ?? null;
+  if (typeof value === 'string') return value === '' ? null : value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  if (typeof value === 'symbol') return value.description ?? null;
+  return null;
 }
 
 /** URL 参数字符串 → 筛选值（按筛选器类型还原数组/标量） */

@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useRouterState } from '@tanstack/react-router';
-import {
-  buildLocationHref,
-  searchParamsFromLocation,
-  stripRouterInternalState,
-  toHistoryState,
-} from '@/lib/router-core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouterState } from '@tanstack/react-router';
+import { searchParamsFromLocation } from '@/lib/router-core';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
+import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
 
 function parseTab<T extends string>(
   params: URLSearchParams,
@@ -34,18 +30,9 @@ export function useUrlTabState<T extends string>(
   defaultTab: T,
   paramName = 'tab',
 ): [T, (tab: T) => void] {
-  const router = useRouter();
   const location = useRouterState({ select: (state) => state.location });
   const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
-  const replaceSearch = useCallback((next: string) => {
-    const current = router.state.location;
-    const rawState = stripRouterInternalState(current.state);
-    void router.navigate({
-      href: buildLocationHref(current, next),
-      replace: true,
-      state: rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined,
-    }).catch(() => {});
-  }, [router]);
+  const replaceSearch = useReplaceRouterSearch();
   const prefs = useOptionalPreferences();
   const syncToUrl = prefs ? (prefs.preferences.syncPageStateToUrl ?? false) : true;
   const validRef = useRef(validTabs);

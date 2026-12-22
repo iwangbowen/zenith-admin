@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useRouter, useRouterState } from '@tanstack/react-router';
-import {
-  buildLocationHref,
-  searchParamsFromLocation,
-  stripRouterInternalState,
-  toHistoryState,
-} from './router-core';
+import { useRouterState } from '@tanstack/react-router';
+import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
+import { searchParamsFromLocation } from './router-core';
 
 export interface PageSearchField<T> {
   parse: (raw: string | null) => T;
@@ -141,51 +137,58 @@ export function usePageSearch<const S extends PageSearchSchema>(
 ) {
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
-  const router = useRouter();
   const location = useRouterState({ select: (state) => state.location });
   const searchParams = useMemo(() => searchParamsFromLocation(location.searchStr), [location.searchStr]);
   const values = useMemo(() => parseFields(schema, searchParams), [schema, searchParams]);
   const canonicalize = options.canonicalize ?? true;
-
-  const writeSearch = useCallback((next: URLSearchParams, replace?: boolean) => {
-    const current = router.state.location;
-    const rawState = stripRouterInternalState(current.state);
-    const state = rawState && typeof rawState === 'object' ? toHistoryState(rawState) : undefined;
-    void router.navigate({
-      href: buildLocationHref(current, next.toString()),
-      replace,
-      state,
-    }).catch(() => {});
-  }, [router]);
+  const replaceSearch = useReplaceRouterSearch();
 
   useEffect(() => {
     if (!canonicalize) return;
-    const canonical = normalizePageSearch(schema, searchParams);
-    if (canonical.toString() !== searchParams.toString()) writeSearch(canonical, true);
-  }, [canonicalize, schema, searchParams, writeSearch]);
+    replaceSearch((latest) => {
+      const schemaNow = schemaRef.current;
+      let changed = false;
+      const next = new URLSearchParams(latest);
+      for (const key of Object.keys(schemaNow)) {
+        const raw = latest.get(key);
+        if (raw === null) continue;
+        const field = schemaNow[key]!;
+        const serialized = field.serialize(field.parse(raw));
+        if (serialized === null || serialized === undefined) {
+          next.delete(key);
+          changed = true;
+        } else if (serialized !== raw) {
+          next.set(key, serialized);
+          changed = true;
+        }
+      }
+      return changed ? next : null;
+    }, { replace: true });
+  }, [canonicalize, replaceSearch, schema, searchParams]);
 
   const set = useCallback((
     patch: Partial<PageSearchValues<S>> | ((prev: PageSearchValues<S>) => Partial<PageSearchValues<S>>),
     setOptions?: { replace?: boolean },
   ) => {
-    const schemaNow = schemaRef.current;
-    const prev = searchParamsFromLocation(router.state.location.searchStr);
-    const current = parseFields(schemaNow, prev);
-    const resolved = typeof patch === 'function' ? patch(current) : patch;
-    const next = new URLSearchParams(prev);
-    for (const [key, value] of Object.entries(resolved)) {
-      const field = schemaNow[key];
-      if (!field) continue;
-      const serialized = field.serialize(value);
-      if (serialized === null || serialized === undefined) next.delete(key);
-      else next.set(key, serialized);
-    }
-    writeSearch(next, setOptions?.replace);
-  }, [router, writeSearch]);
+    replaceSearch((prev) => {
+      const schemaNow = schemaRef.current;
+      const current = parseFields(schemaNow, prev);
+      const resolved = typeof patch === 'function' ? patch(current) : patch;
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(resolved)) {
+        const field = schemaNow[key];
+        if (!field) continue;
+        const serialized = field.serialize(value);
+        if (serialized === null || serialized === undefined) next.delete(key);
+        else next.set(key, serialized);
+      }
+      return next;
+    }, { replace: setOptions?.replace ?? false });
+  }, [replaceSearch]);
 
   const clear = useCallback((setOptions?: { replace?: boolean }) => {
-    writeSearch(new URLSearchParams(), setOptions?.replace);
-  }, [writeSearch]);
+    replaceSearch(new URLSearchParams(), { replace: setOptions?.replace ?? false });
+  }, [replaceSearch]);
 
   const has = useCallback((key: keyof S & string) => searchParams.has(key), [searchParams]);
 

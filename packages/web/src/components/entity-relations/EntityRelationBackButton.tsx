@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { useRouter } from '@tanstack/react-router';
@@ -25,10 +25,10 @@ export default function EntityRelationBackButton() {
     else if (action === 'REPLACE') setNavigationType('REPLACE');
     else setNavigationType('POP');
   }), [router]);
-  const restoreFrame = (frame: { url: string; state?: unknown }) => {
+  const restoreFrame = useCallback((frame: { url: string; state?: unknown }) => {
     const state = frame.state && typeof frame.state === 'object' ? toHistoryState(frame.state) : undefined;
     void router.navigate({ href: frame.url, replace: true, state }).catch(() => {});
-  };
+  }, [router]);
   const { user, impersonation } = useAuth();
   const accessKey = JSON.stringify([user?.id ?? null, user?.tenantId ?? null, user?.viewingTenantId ?? null, impersonation?.impersonationId ?? null]);
   const [portalTarget, setPortalTarget] = useState<HTMLElement>(document.body);
@@ -49,7 +49,7 @@ export default function EntityRelationBackButton() {
       }
     }
     observeEntityRelationLocation(location.pathname, accessKey);
-  }, [location.key, location.pathname, accessKey, navigationType, router, revision]);
+  }, [location.key, location.pathname, accessKey, navigationType, restoreFrame, revision]);
 
   useEffect(() => {
     // Keep the control inside the active dialog's focus scope and above its mask.

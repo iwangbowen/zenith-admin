@@ -30,6 +30,7 @@ import {
   buildLocationHref,
   normalizeSearchString,
   readRouterHistoryKey,
+  resolveRouterSearchUpdate,
   searchParamsFromLocation,
   stripRouterInternalState,
   toHistoryState,
@@ -85,6 +86,8 @@ describe('router-core', () => {
     expect(buildLocationHref({ pathname: '/demo', hash: 'section' }, 'x=1')).toBe('/demo?x=1#section');
     expect(buildLocationHref({ pathname: '/demo', hash: '#section' }, '?x=1')).toBe('/demo?x=1#section');
     expect(buildLocationHref({ pathname: '/demo', hash: '' }, '')).toBe('/demo');
+    expect(resolveRouterSearchUpdate(new URLSearchParams('foo=1'), '?bar=2')).toBe('bar=2');
+    expect(resolveRouterSearchUpdate(new URLSearchParams('foo=1'), () => null)).toBeNull();
   });
 
   it('strips internal TanStack history state and reads history keys', () => {
