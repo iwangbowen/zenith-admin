@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Badge, Button, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { ArrowLeftRight, Bell, ChevronDown, Keyboard, Lock, LogOut, Megaphone, MessageSquareHeart, Settings, Smartphone, User as UserIcon, VenetianMask } from 'lucide-react';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import type { User } from '@zenith/shared/identity';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/hooks/useAuth';

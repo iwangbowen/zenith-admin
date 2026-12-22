@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, Descriptions, Empty, SideSheet, Space, Spin, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { API_ACCESS_CREDENTIAL_LABELS, API_ACCESS_ACCESSOR_TYPE_LABELS } from '@zenith/shared/platform';
 import JsonBlock from '@/components/JsonBlock';
 import { RefreshButton } from '@/components/toolbar-controls';

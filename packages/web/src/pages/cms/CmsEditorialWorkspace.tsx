@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import React from 'react';
 import { Banner, Button, Card, Space, Tag, Typography, Tabs, TabPane } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { CMS_WORKSPACE_QUEUE_LABELS } from '@zenith/shared/cms';
 import { useCmsEditorialWorkspace } from '@/hooks/queries/cms-operations';
 import { usePermission } from '@/hooks/usePermission';

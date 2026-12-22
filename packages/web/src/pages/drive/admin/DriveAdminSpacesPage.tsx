@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Button, Checkbox, Form, Input, InputNumber, Select, Skeleton, Toast, Typography, withField } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Building2, Files, HardDrive, Link2, RefreshCcw, Search, Upload } from 'lucide-react';
 import { COMMON_STATUS_LABELS, COMMON_STATUS_OPTIONS, formatBytes } from '@zenith/shared/core';
 import {

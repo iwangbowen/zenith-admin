@@ -2,7 +2,7 @@ import { Suspense, useContext, useState, type ReactNode } from 'react';
 import { Button, Typography } from '@douyinfe/semi-ui';
 import type { CanonicalEntityRef } from '@zenith/shared/platform';
 import { entityDetailRoute, entityTypeLabel } from '@/utils/entity-relations';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/lib/router';
 import { beginEntityRelationNavigation, EntityNavigationContext, entityRelationSourceUrl } from './entity-navigation';
 import { useEntityAccessKey } from '@/hooks/queries/entity-relations';
 import { EntityContextSheet } from './EntityRelationButton';

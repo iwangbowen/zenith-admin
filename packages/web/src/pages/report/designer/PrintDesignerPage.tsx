@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button, Divider, Dropdown, Empty, Input, InputNumber, Modal, Select, Space, Switch, Tabs, Tag, TextArea, Toast, Tooltip, Typography,

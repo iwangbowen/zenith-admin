@@ -40,7 +40,7 @@ import SiteInheritanceSheet from './sites/SiteInheritanceSheet';
 import SiteStaticSheet from './sites/SiteStaticSheet';
 import { deleteAction, ListSearchToolbar } from '@/components/list-page';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useCmsTelemetrySettings } from './stats/CmsTelemetrySettings';
 
 interface SearchParams {

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Card, Space, Typography, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import {
   AreaChart,

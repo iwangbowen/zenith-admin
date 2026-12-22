@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import {
   Banner, Button, Card, Collapse, Empty, Input, Select, SideSheet, Tabs, TabPane, Tag, Timeline, Typography,
 } from '@douyinfe/semi-ui';

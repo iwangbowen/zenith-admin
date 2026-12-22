@@ -6,7 +6,7 @@
  */
 import PageLoading from '@/components/PageLoading';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from '@/lib/router';
 import { Button, Empty, Toast, Typography } from '@douyinfe/semi-ui';
 import WorkflowLaunchForm, { type WorkflowLaunchFormHandle } from '@/components/workflow/WorkflowLaunchForm';
 import { launchSnapshotFromState } from '@/components/workflow/launch-snapshot';

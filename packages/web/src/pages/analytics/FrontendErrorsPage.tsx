@@ -3,7 +3,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { confirmAndDelete, deleteAction, ListSearchToolbar, listTableProps, useRowSelection } from '@/components/list-page';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,

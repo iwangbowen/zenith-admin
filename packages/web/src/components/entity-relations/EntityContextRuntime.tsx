@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/lib/router';
 import { Button, Space, Tabs, TabPane } from '@douyinfe/semi-ui';
 import { AppSideSheet } from '@/components/AppSideSheet';
 import { ArrowLeft } from 'lucide-react';

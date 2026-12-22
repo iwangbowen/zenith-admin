@@ -3,7 +3,7 @@
  * 薄壳：复用 WorkflowFormInlineEditor，提供整页编辑体验。
  * 路由：/workflow/forms/designer（新建） 或 /workflow/forms/designer?id=123（编辑）
  */
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import type { WorkflowForm } from '@zenith/shared/workflow';
 import WorkflowFormInlineEditor from './WorkflowFormInlineEditor';
 

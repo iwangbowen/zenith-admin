@@ -6,7 +6,7 @@ import WorkflowGraphView from '@/components/workflow/WorkflowGraphView';
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
-import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, useLocation } from '@/lib/router';
 import { Button, Divider, Modal, RadioGroup, Radio, Steps, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
 import { ArrowLeft, Download, Eye, History, Minus, Play, Plus, Redo2, RotateCcw, Save, Send, Stethoscope, Undo2, Upload } from 'lucide-react';

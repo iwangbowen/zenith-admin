@@ -7,7 +7,7 @@
  * 仅需在 MemberApp 顶层挂载一次，不应逐页重复调用。
  */
 import { useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router';
 import { usePageTracker } from '@/hooks/usePageTracker';
 import { loadTracker, trackerResetIdentity } from '@/lib/tracker-boot';
 import { useMemberAuth } from '../hooks/useMemberAuth';

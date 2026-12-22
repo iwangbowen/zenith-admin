@@ -1,7 +1,7 @@
 import CmsWorkbenchPreview from './CmsWorkbenchPreview';
 import CmsConfigurationNotice from './CmsConfigurationNotice';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import {
   Button,
   Card,

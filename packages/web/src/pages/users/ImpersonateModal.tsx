@@ -1,6 +1,6 @@
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Banner, Button, Descriptions, Form, Tag, Typography } from '@douyinfe/semi-ui';
 import { IMPERSONATION_DURATION_OPTIONS, IMPERSONATION_REASON_PRESETS, type User } from '@zenith/shared/identity';
 import { EditFormModal } from '@/components/EditFormModal';

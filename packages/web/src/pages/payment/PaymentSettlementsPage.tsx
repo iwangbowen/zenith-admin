@@ -1,6 +1,6 @@
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useState, type CSSProperties } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import { formatMinorAmount, formatYuan } from '@/utils/payment';
 import { Button, Form, SideSheet, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';

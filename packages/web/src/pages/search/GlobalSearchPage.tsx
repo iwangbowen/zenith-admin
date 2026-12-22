@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { Button, Empty, Input, List, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { Search, Bookmark } from 'lucide-react';

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router';
 import { Button, Spin, Tag } from '@douyinfe/semi-ui';
 import { MARKETING_CAMPAIGN_TYPE_LABELS } from '@zenith/shared/marketing';
 import { ListPagination } from '@/components/ListPagination';

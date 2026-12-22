@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from '@/lib/router';
 import { useOptionalPreferences } from '@/hooks/usePreferences';
 
 export type UrlSelection<K extends string> = Readonly<Record<K, string | null>>;

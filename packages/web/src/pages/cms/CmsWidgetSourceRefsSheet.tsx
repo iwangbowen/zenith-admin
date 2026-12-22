@@ -1,5 +1,5 @@
 import { Button, Empty, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useCmsWidgetSourceRefs } from '@/hooks/queries/cms-widgets';
 
 export interface CmsWidgetSourceTarget {

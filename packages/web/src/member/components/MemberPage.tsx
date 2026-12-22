@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button } from '@douyinfe/semi-ui';
 import { ChevronLeft } from 'lucide-react';
 

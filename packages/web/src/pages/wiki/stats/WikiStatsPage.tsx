@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Banner, Card, Empty, List, Typography } from '@douyinfe/semi-ui';
 import { Archive, BookOpen, CalendarClock, FileCheck2, FileClock, FileText, Flame, MessageSquare, SearchX, TrendingUp, UserRound, UserX } from 'lucide-react';
 import {

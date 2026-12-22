@@ -1,5 +1,5 @@
 import { wikiSpaceSortFields } from '@zenith/shared/wiki';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Col, Form, Row, Select, SideSheet, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';

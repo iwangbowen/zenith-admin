@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Avatar } from '@douyinfe/semi-ui';
 import { Coins, Wallet, Ticket, Crown, Repeat, Gift } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';

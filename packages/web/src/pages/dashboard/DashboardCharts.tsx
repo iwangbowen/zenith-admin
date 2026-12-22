@@ -10,7 +10,7 @@
  * 目标页用 useListDeepLink 消费后即从地址栏移除。
  */
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Typography, Button, Skeleton, Empty, Tooltip } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import {

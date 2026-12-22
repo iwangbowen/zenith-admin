@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, List, Popover, Tooltip } from '@douyinfe/semi-ui';
 import { Star, X } from 'lucide-react';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { useHeaderPopupTrigger } from '@/hooks/useHeaderPopupTrigger';
 import { renderLucideIcon, useLucideIconVersion } from '@/utils/icons';

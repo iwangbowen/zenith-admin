@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Banner, Button, Descriptions, Divider, Form, Space, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { BodyOf } from '@zenith/shared/core';
 import { CMS_CONTENT_REVIEW_ISSUE_LABELS, cmsContentReviewContract, type CmsContent } from '@zenith/shared/cms';

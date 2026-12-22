@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from '@/lib/router';
 
 /**
  * 消费列表页的一次性深链筛选参数（如 `?memberKeyword=`）：

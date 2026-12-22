@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
-import { UNSAFE_NavigationContext, useLocation, type To } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useLocation, useRouterLeaveGuard, withoutNavigationGuards } from '@/lib/router';
 import { Button, Modal } from '@douyinfe/semi-ui';
 import { useDebouncer } from '@tanstack/react-pacer';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,17 +16,14 @@ export interface CmsEditorDraft {
   savedAt: number;
 }
 
-/** BrowserRouter 无 data-router blocker；仅在编辑页生命期代理导航并在离开前保存恢复副本。 */
+/** 编辑页离开确认与恢复副本：借助 TanStack Router blocker 在离开前保存恢复副本。 */
 export function useCmsEditorRecovery({ key, dirty, getDraft }: Readonly<{
   key: string;
   dirty: RefObject<boolean>;
   getDraft: () => Omit<CmsEditorDraft, 'savedAt'>;
 }>) {
   const { user } = useAuth();
-  const { navigator } = useContext(UNSAFE_NavigationContext);
   const location = useLocation();
-  const locationRef = useRef(location);
-  locationRef.current = location;
   const storageKey = `cms-editor-recovery:${user?.id ?? 0}:${key}`;
   const getter = useRef(getDraft);
   getter.current = getDraft;
@@ -67,83 +64,83 @@ export function useCmsEditorRecovery({ key, dirty, getDraft }: Readonly<{
       else { localStorage.removeItem(storageKey); setPending(null); }
     } catch { setPending(null); }
   }, [storageKey]);
+
+  const staysInDraft = useCallback((current: { pathname: string; search: Record<string, string> }, next: { pathname: string; search: Record<string, string> }) => {
+    if (next.pathname !== current.pathname) return false;
+    const before = current.search;
+    const after = next.search;
+    if (before.id !== after.id) return false;
+    return before.id !== undefined || ['siteId', 'channelId', 'contentType'].every((name) => before[name] === after[name]);
+  }, []);
+
+  const confirmRef = useRef<() => Promise<boolean>>(async () => false);
+  const confirmingRef = useRef(false);
+  confirmRef.current = () => new Promise<boolean>((resolve) => {
+    if (confirmingRef.current) { resolve(true); return; }
+    confirmingRef.current = true;
+    const retained = persist();
+    let modal: { destroy: () => void } | null = null;
+    const leave = (discardDraft?: boolean) => {
+      confirmingRef.current = false;
+      if (discardDraft) discard();
+      modal?.destroy();
+      resolve(false);
+    };
+    const stay = () => {
+      confirmingRef.current = false;
+      modal?.destroy();
+      resolve(true);
+    };
+    // 自定义 footer 不走 Modal.confirm 自带的确定 / 取消，必须用实例的 destroy 关闭弹窗。
+    modal = Modal.confirm({
+      title: '离开当前稿件？',
+      content: retained
+        ? '还有未保存到服务器的修改。可以继续编辑并保存；保留副本后可从本浏览器的恢复副本找回。'
+        : '恢复副本保存失败。请返回编辑页保存到服务器，否则离开将丢失当前修改。',
+      // ESC / 遮罩 / 关闭图标经这里收尾：漏掉会把确认态留在已关闭的弹窗上，之后离开只剩恢复副本、再也不提示。
+      onCancel: () => { confirmingRef.current = false; resolve(true); },
+      footer: (
+        <ModalFooter
+          cancelText="继续编辑"
+          onCancel={stay}
+          okText={retained ? '保留副本并离开' : '放弃修改并离开'}
+          okType={retained ? 'primary' : 'danger'}
+          onOk={() => leave()}
+          extraActions={retained
+            ? <Button type="danger" theme="light" onClick={() => leave(true)}>直接离开</Button>
+            : undefined}
+        />
+      ),
+    });
+  });
+
+  useRouterLeaveGuard({
+    pathname: location.pathname,
+    shouldBlock: (current, next) => {
+      if (allowed.current || !dirty.current) return false;
+      return !staysInDraft(current, next);
+    },
+    confirmBlock: () => confirmRef.current(),
+    shouldWarnBeforeUnload: () => !allowed.current && dirty.current,
+  });
+
   useEffect(() => {
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!dirty.current) return;
-      persist();
-      event.preventDefault();
-    };
     const pageHide = () => persist();
-    window.addEventListener('beforeunload', beforeUnload);
     window.addEventListener('pagehide', pageHide);
-    const originalPush = navigator.push;
-    const originalReplace = navigator.replace;
-    const originalGo = navigator.go;
-    const staysInDraft = (to: To) => {
-      const current = locationRef.current;
-      const base = new URL(`${current.pathname}${current.search}`, window.location.href);
-      const target = typeof to === 'string'
-        ? new URL(to, base)
-        : new URL(`${to.pathname ?? current.pathname}${to.search ?? ''}`, base);
-      if (target.origin !== base.origin || target.pathname !== current.pathname) return false;
-      const before = new URLSearchParams(current.search);
-      if (before.get('id') !== target.searchParams.get('id')) return false;
-      return before.has('id') || ['siteId', 'channelId', 'contentType'].every((name) => before.get(name) === target.searchParams.get(name));
-    };
-    let confirming = false;
-    const confirm = (run: () => void) => {
-      if (allowed.current || !dirty.current) { run(); return; }
-      const retained = persist();
-      if (confirming) return;
-      confirming = true;
-      let modal: { destroy: () => void } | null = null;
-      // 自定义 footer 不走 Modal.confirm 自带的确定 / 取消，必须用实例的 destroy 关闭弹窗。
-      const leave = (before?: () => void) => {
-        confirming = false;
-        before?.();
-        modal?.destroy();
-        run();
-      };
-      modal = Modal.confirm({
-        title: '离开当前稿件？',
-        content: retained
-          ? '还有未保存到服务器的修改。可以继续编辑并保存；保留副本后可从本浏览器的恢复副本找回。'
-          : '恢复副本保存失败。请返回编辑页保存到服务器，否则离开将丢失当前修改。',
-        // ESC / 遮罩 / 关闭图标经这里收尾：漏掉会把确认态留在已关闭的弹窗上，之后离开只剩恢复副本、再也不提示。
-        onCancel: () => { confirming = false; },
-        footer: (
-          <ModalFooter
-            cancelText="继续编辑"
-            onCancel={() => { confirming = false; modal?.destroy(); }}
-            okText={retained ? '保留副本并离开' : '放弃修改并离开'}
-            okType={retained ? 'primary' : 'danger'}
-            onOk={() => leave()}
-            extraActions={retained
-              ? <Button type="danger" theme="light" onClick={() => leave(discard)}>直接离开</Button>
-              : undefined}
-          />
-        ),
-      });
-    };
-    const push: typeof originalPush = (...args) => staysInDraft(args[0]) ? originalPush.apply(navigator, args) : confirm(() => originalPush.apply(navigator, args));
-    const replace: typeof originalReplace = (...args) => staysInDraft(args[0]) ? originalReplace.apply(navigator, args) : confirm(() => originalReplace.apply(navigator, args));
-    const go: typeof originalGo = (...args) => confirm(() => originalGo.apply(navigator, args));
-    navigator.push = push;
-    navigator.replace = replace;
-    navigator.go = go;
     return () => {
       persistDebouncer.cancel();
       persist();
-      window.removeEventListener('beforeunload', beforeUnload);
       window.removeEventListener('pagehide', pageHide);
-      if (navigator.push === push) navigator.push = originalPush;
-      if (navigator.replace === replace) navigator.replace = originalReplace;
-      if (navigator.go === go) navigator.go = originalGo;
     };
-  }, [dirty, navigator, persist, persistDebouncer, discard]);
+  }, [persist, persistDebouncer]);
+
   const navigateSaved = (action: () => void) => {
     allowed.current = true;
-    try { action(); } finally { allowed.current = false; }
+    try {
+      withoutNavigationGuards(action);
+    } finally {
+      allowed.current = false;
+    }
   };
   const promote = (nextKey: string) => {
     const nextStorageKey = `cms-editor-recovery:${user?.id ?? 0}:${nextKey}`;

@@ -1,5 +1,5 @@
 import { Banner, SideSheet, Space, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import type { JobSourceSummary, JobStuckItem } from '@zenith/shared/platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';

@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components -- 小组件与纯助手同文件（无缓存副作用），与 table-columns 同例 */
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Empty, Space, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
 import { JsonBlock } from '@/components/JsonBlock';
 import { BarChart, chartOptions, makeBarSpec, useChartPalette } from '@/components/charts';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Banner, Button, Card, Descriptions, InputNumber, Select, SideSheet, Space, Spin, Tag, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { CMS_EDITORIAL_TASK_HISTORY_ACTION_LABELS, CMS_EDITORIAL_GOAL_METRIC_LABELS, CMS_EDITORIAL_OBSERVATION_LABELS, CMS_EDITORIAL_TASK_SOURCE_LABELS, CMS_EDITORIAL_TASK_STATUS_LABELS, cmsStatRate, type CmsEditorialGoal, type CmsEditorialMetricSnapshot, type CmsEditorialTask, type CmsEditorialTaskDetail, type CmsEditorialTaskObservation } from '@zenith/shared/cms';
 import { useCmsContentDetail } from '@/hooks/queries/cms-contents';
 import { useCmsEditorialTaskDetail, useCompleteCmsEditorialTask, useVerifyCmsEditorialTask, useReopenCmsEditorialTask, useRefreshCmsEditorialObservations } from '@/hooks/queries/cms-operations';

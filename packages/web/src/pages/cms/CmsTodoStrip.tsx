@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Card, Typography } from '@douyinfe/semi-ui';
 import { usePermission } from '@/hooks/usePermission';
 import { useCmsEditorialMetrics } from '@/hooks/queries/cms-editorial';

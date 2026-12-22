@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { DRIVE_SHARE_LINK_STATE_OPTIONS, driveShareLinkSortFields, type DriveShareLink, type DriveShareLinkState } from '@zenith/shared/drive';
 import { AppModal } from '@/components/AppModal';
 import ConfigurableTable from '@/components/ConfigurableTable';

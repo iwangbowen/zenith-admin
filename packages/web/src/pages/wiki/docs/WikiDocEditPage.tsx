@@ -1,6 +1,6 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDebouncer } from '@tanstack/react-pacer';
-import { UNSAFE_NavigationContext, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useRouterLeaveGuard, useSearchParams } from '@/lib/router';
 import { Banner, Button, Checkbox, Input, Modal, Select, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Eye, EyeOff, HardDrive, Save, Send } from 'lucide-react';
 import type { WikiDoc } from '@zenith/shared/wiki';
@@ -16,7 +16,6 @@ import { useCreateWikiDoc, useSubmitWikiDoc, useUpdateWikiDoc, useWikiDocDetail 
 import { useMyWikiSpaces } from '@/hooks/queries/wiki-spaces';
 import { usePermission } from '@/hooks/usePermission';
 import { useAuth } from '@/hooks/useAuth';
-import { registerLaunchLeaveGuard } from '@/components/workflow/useLaunchLeaveGuard';
 
 const { Text } = Typography;
 
@@ -37,7 +36,6 @@ interface EditorDraft {
  */
 export default function WikiDocEditPage() {
   const navigate = useNavigate();
-  const { navigator: routerNavigator } = useContext(UNSAFE_NavigationContext);
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { hasPermission } = usePermission();
@@ -161,28 +159,23 @@ export default function WikiDocEditPage() {
     setPendingDraft(null);
   }
 
-  // 离开未保存提醒（关标签/刷新）+ 站内路由离开守卫（侧边栏/前进后退同样拦截，复用通用 leave guard）
-  useEffect(() => {
-    if (!dirty) return;
-    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
-
-  const pendingLeaveActionRef = useRef<(() => void) | null>(null);
+  const pendingLeaveResolveRef = useRef<((allow: boolean) => void) | null>(null);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
-  useEffect(() => registerLaunchLeaveGuard(routerNavigator, {
+  const confirmLeaveRef = useRef<() => Promise<boolean>>(async () => false);
+  confirmLeaveRef.current = () => new Promise<boolean>((resolve) => {
+    pendingLeaveResolveRef.current = resolve;
+    setLeaveConfirmVisible(true);
+  });
+  useRouterLeaveGuard({
     pathname: location.pathname,
-    activePathname: () => location.pathname,
-    shouldWarnBeforeUnload: () => dirtyRef.current,
-    confirmLeave: (action) => {
-      // 未脏时守卫直接放行（go 代理对干净页面也会回调本函数，不判脏会误弹）
-      if (!dirtyRef.current) { action(); return; }
-      pendingLeaveActionRef.current = action;
-      setLeaveConfirmVisible(true);
+    shouldBlock: (current, next) => {
+      if (current.pathname === next.pathname) return false;
+      return dirtyRef.current;
     },
-  }), [location.pathname, routerNavigator]);
+    confirmBlock: () => confirmLeaveRef.current(),
+    shouldWarnBeforeUnload: () => dirtyRef.current,
+  });
 
   const loading = !!id && detailQuery.isPending;
   const doc = detailQuery.data;
@@ -321,7 +314,7 @@ export default function WikiDocEditPage() {
       leave();
       return;
     }
-    pendingLeaveActionRef.current = null;
+    pendingLeaveResolveRef.current = null;
     // 未保存保护：显式确认后才放弃修改（并清除自动草稿），确认前 beforeunload 始终有效
     setLeaveConfirmVisible(true);
   }
@@ -329,13 +322,23 @@ export default function WikiDocEditPage() {
   function handleConfirmLeave() {
     setLeaveConfirmVisible(false);
     clearDraft();
-    // 同步清脏标记再执行导航：守卫的 go 代理会再查 dirtyRef，未同步清零会二次弹确认
+    // 同步清脏标记再继续导航，避免再次触发拦截。
     dirtyRef.current = false;
     setDirty(false);
-    const action = pendingLeaveActionRef.current;
-    pendingLeaveActionRef.current = null;
-    if (action) action();
-    else leave();
+    const resolve = pendingLeaveResolveRef.current;
+    pendingLeaveResolveRef.current = null;
+    if (resolve) {
+      resolve(false);
+      return;
+    }
+    leave();
+  }
+
+  function handleCancelLeave() {
+    const resolve = pendingLeaveResolveRef.current;
+    pendingLeaveResolveRef.current = null;
+    resolve?.(true);
+    setLeaveConfirmVisible(false);
   }
 
   if (invalidParam) {
@@ -395,7 +398,7 @@ export default function WikiDocEditPage() {
       <Modal
         title="放弃未保存的修改？"
         visible={leaveConfirmVisible}
-        onCancel={() => { pendingLeaveActionRef.current = null; setLeaveConfirmVisible(false); }}
+        onCancel={handleCancelLeave}
         onOk={handleConfirmLeave}
         okText="放弃并离开"
         cancelText="继续编辑"

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Empty, RadioGroup, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import {
   JOB_DISPATCH_SOURCE_LABELS, JOB_DISPATCH_STATUS_LABELS, type JobDispatchRun, type JobDispatchSchedule,

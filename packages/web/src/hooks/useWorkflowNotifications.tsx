@@ -5,7 +5,7 @@
  *   推送，失效相关 TanStack Query 缓存并对新待办弹出提醒（挂载于 AdminLayout，一处生效）
  */
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Notification } from '@douyinfe/semi-ui';
 import type { WsMessage } from '@zenith/shared/platform';

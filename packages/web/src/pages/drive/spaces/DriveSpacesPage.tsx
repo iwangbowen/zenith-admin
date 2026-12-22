@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { Checkbox, Input, InputNumber, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { formatBytes } from '@zenith/shared/core';
 import {
   DRIVE_ACCESS_REQUEST_STATUS_LABELS, DRIVE_ROLE_LABELS, DRIVE_SPACE_TYPE_OPTIONS,

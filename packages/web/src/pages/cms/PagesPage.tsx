@@ -36,7 +36,7 @@ import { useListPage } from '@/hooks/useListPage';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 import CmsPageBlockFields from './CmsPageBlockFields';
 import CmsPagePresetLibrary from './CmsPagePresetLibrary';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useCmsPageQuality } from '@/hooks/queries/cms-pages';
 import { inspectCmsPageBlocks, cmsPageImageDefaults } from '@zenith/shared/cms';
 

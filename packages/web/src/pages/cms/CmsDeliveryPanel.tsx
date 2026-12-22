@@ -3,7 +3,7 @@ import { Banner, Button, Descriptions, Form, SideSheet, Space, Tag, Typography }
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import type { BodyOf } from '@zenith/shared/core';
 import { CMS_DELIVERY_CAUSE_LABELS, CMS_DELIVERY_PURGE_LABELS, CMS_DELIVERY_STATUS_LABELS, cmsDeliveryContract, type CmsDeliveryConfig, type CmsDeliveryRunSummary, type CmsDeliveryObservation } from '@zenith/shared/cms';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useCmsDeliveryConfig, useCmsDeliveryRuns, useCmsDeliveryRun, useSaveCmsDeliveryConfig, useStartCmsDelivery, useRetryCmsDelivery } from '@/hooks/queries/cms-delivery';
 import { usePagination } from '@/hooks/usePagination';
 import { usePermission } from '@/hooks/usePermission';

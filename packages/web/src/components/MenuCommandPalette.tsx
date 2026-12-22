@@ -1,5 +1,5 @@
 import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Modal, Spin } from '@douyinfe/semi-ui';
 import { useAppHotkeyList, useFormatForDisplay } from '@tanstack/react-hotkeys';
 import CommandPaletteHotkeys from './CommandPaletteHotkeys';

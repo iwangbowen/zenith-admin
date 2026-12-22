@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { NavLink, type NavigateFunction } from 'react-router-dom';
+import { NavLink, type NavigateFunction } from '@/lib/router';
 import type { NavItem } from './utils';
 
 // ─── Render wrappers 与导航交互 ────────────────────────────────────────────

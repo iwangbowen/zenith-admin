@@ -1,6 +1,6 @@
 import { Button } from '@douyinfe/semi-ui';
 import { Clock, X } from 'lucide-react';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import type { TabItem } from '@/hooks/useTabsStore';
 import { renderLucideIcon } from '@/utils/icons';

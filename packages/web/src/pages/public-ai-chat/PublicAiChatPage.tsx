@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router';
 import { Empty, MarkdownRender, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { Sparkles } from 'lucide-react';
 import { aiPublicContract } from '@zenith/shared/ai';

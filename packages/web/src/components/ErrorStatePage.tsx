@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/lib/router';
 import { Button, Empty } from '@douyinfe/semi-ui';
 import { trackEvent } from '@/utils/tracker';
 

@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import { Button, Typography, Space, Dropdown, Tooltip } from '@douyinfe/semi-ui';
 import { Plus, TerminalSquare, ChevronDown, ChevronLeft, ChevronRight, X, Settings, Server } from 'lucide-react';
 import { FileTypeIcon } from '@/components/FileTypeIcon';

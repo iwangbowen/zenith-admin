@@ -1,6 +1,6 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/lib/router';
 import { Button, Toast } from '@douyinfe/semi-ui';
 import { useSmsCode } from '../../hooks/useSmsCode';
 import { useResetMemberPassword } from '../../hooks/queries';

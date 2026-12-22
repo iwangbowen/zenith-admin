@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '@/lib/router';
 import { Button, Checkbox, Divider, PinCode, Spin, Toast, Typography } from '@douyinfe/semi-ui';
 import { User, Lock, Mail, AtSign, Building2, ShieldCheck, ShieldAlert, BriefcaseBusiness, Check, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';

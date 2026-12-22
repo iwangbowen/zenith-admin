@@ -1,7 +1,7 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from '@/lib/router';
 import { Button, Spin, Empty, Toast } from '@douyinfe/semi-ui';
 import { Lock } from 'lucide-react';
 import './report-grid.css';

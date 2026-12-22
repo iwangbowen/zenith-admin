@@ -1,6 +1,6 @@
 import { Button, Collapse, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { JOB_HEALTH_LABELS, JOB_SOURCE_CATEGORIES, JOB_SOURCE_CATEGORY_LABELS, type JobSourceCategory, type JobSourceSummary } from '@zenith/shared/platform';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { formatAge, JOB_HEALTH_COLORS } from './job-monitor-shared';

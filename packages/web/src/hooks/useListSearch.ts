@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { UNSAFE_LocationContext } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useOptionalPathname } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { QueryKey } from '@tanstack/react-query';
 import { usePagination, type UsePaginationReturn } from '@/hooks/usePagination';
@@ -114,7 +114,7 @@ export function useListSearch<T>({
 }: UseListSearchOptions<T>): UseListSearchReturn<T> {
   const queryClient = useQueryClient();
   // The optional Router context keeps this hook usable outside a route (embedded lists/tests).
-  const pathname = useContext(UNSAFE_LocationContext)?.location.pathname;
+  const pathname = useOptionalPathname();
   const relationListKey = JSON.stringify([listKey, resetKey]);
   const [relationRestore] = useState(() => readRelationListSnapshot<T>(pathname, relationListKey));
   const pagination = usePagination({ pageSize: overridePageSize, pageSizeOpts, resetKey,

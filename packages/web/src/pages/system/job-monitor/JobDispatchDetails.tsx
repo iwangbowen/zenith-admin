@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Empty, RadioGroup, Space, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { createLabelOptionsFromMap } from '@zenith/shared/core';
 import type { JobDispatchRun, JobDispatchSchedule, JobDispatchSnapshot, JobMonitorOverview, JobWorkerNode } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';

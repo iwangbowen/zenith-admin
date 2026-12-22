@@ -21,7 +21,7 @@ import { useOpsHosts } from '@/hooks/queries/ops-hosts';
 import { useCreateDeployRun, useDeleteDeployTarget, useDeployReleaseList, useDeployRunDetail, useDeployRunList, useDeployRunLogs, useDeployTargetList, useSaveDeployTarget, useSyncDeployTarget, deployKeys } from '@/hooks/queries/deploy';
 import { dateTimeColumn, EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import './DeployPage.css';
 
 const { Text } = Typography;

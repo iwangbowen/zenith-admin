@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import {
   Banner,
   Button,

@@ -5,7 +5,7 @@
  * 作为系统多页签打开时，标题取实例标题、图标取自定义表单图标 → 分类图标 → 默认。
  */
 import PageLoading from '@/components/PageLoading';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from '@/lib/router';
 import { Empty } from '@douyinfe/semi-ui';
 import WorkflowInstanceDetailPanel from '@/components/workflow/WorkflowInstanceDetailPanel';
 import { useTabMeta } from '@/hooks/useTabMeta';

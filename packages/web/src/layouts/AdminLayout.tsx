@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/lib/router';
 import { RouteErrorBoundary } from '@/components/PageErrorBoundary';
 import ExportConfigHost from '@/components/ExportConfigHost';
 import { BackTop, Divider, Spin, Toast, Tooltip } from '@douyinfe/semi-ui';
@@ -15,8 +15,7 @@ import { getThemeColorVars } from '@/lib/theme-color';
 import { useThemeController } from '@/providers/theme-controller';
 import { useTabsStore } from '@/hooks/useTabsStore';
 import { TabsMetaContext } from '@/hooks/useTabMeta';
-import KeepAliveOutlet from './KeepAliveOutlet';
-import RouteViewTransition from './RouteViewTransition';
+import AdminPageHost from './admin/AdminPageHost';
 import { useWorkflowRealtime } from '@/hooks/useWorkflowNotifications';
 import { useMarkMyInAppMessageRead } from '@/hooks/queries/in-app-messages';
 import { useMarkAllInboxMessagesRead } from '@/hooks/queries/inbox';
@@ -438,7 +437,6 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     setIsContentFullscreen,
   });
 
-  const outletRefreshKey = `${location.pathname}:${tabRefreshVersion[location.pathname] ?? 0}`;
 
   // 页面缓存白名单：菜单开启 keepAlive 的路径（外链内嵌菜单取内部路由 /embed/{id}）
   const keepAlivePaths = useKeepAlivePaths(menuTree);
@@ -757,20 +755,16 @@ export default function AdminLayout({ user, onLogout, menus: menuTree }: AdminLa
     <div className="admin-content" ref={contentRef} style={{ overflow: 'auto', position: 'relative' }}>
       <RouteErrorBoundary>
         <TabsMetaContext.Provider value={tabsMetaValue}>
-          {pageCacheEnabled ? (
-            <KeepAliveOutlet
-              keepAlivePaths={keepAlivePaths}
-              openPaths={openTabPaths}
-              refreshVersion={tabRefreshVersion}
-              animation={routeAnimation}
-            />
-          ) : (
-            <RouteViewTransition key={outletRefreshKey} animation={routeAnimation}>
-              <div style={{ height: '100%' }}>
-                <Outlet />
-              </div>
-            </RouteViewTransition>
-          )}
+          <AdminPageHost
+            user={user}
+            onLogout={onLogout}
+            menus={menuTree}
+            cacheEnabled={pageCacheEnabled}
+            keepAlivePaths={keepAlivePaths}
+            openPaths={openTabPaths}
+            refreshVersion={tabRefreshVersion}
+            animation={routeAnimation}
+          />
         </TabsMetaContext.Provider>
       </RouteErrorBoundary>
       {(preferences.showBackTop ?? true) && (

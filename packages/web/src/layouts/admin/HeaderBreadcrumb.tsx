@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Breadcrumb, Space, Tooltip } from '@douyinfe/semi-ui';
 import { RotateCcw, Star } from 'lucide-react';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import BreadcrumbMenuPopover from '@/components/BreadcrumbMenuPopover';
 import type { FlatMenuItem } from '@/components/MenuSearchInput';
 import { renderLucideIcon } from '@/utils/icons';

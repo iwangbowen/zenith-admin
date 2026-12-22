@@ -4,7 +4,7 @@
  */
 import { Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import { formatBytes } from '@zenith/shared/core';
 import {
   DRIVE_ROLE_LABELS, DRIVE_SPACE_TYPE_LABELS, isOrphanedDriveSpace,

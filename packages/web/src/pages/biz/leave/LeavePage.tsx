@@ -1,6 +1,6 @@
 /** 业务表单直接承载流程预览、当前审批与往次记录。 */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import EntityRelationButton from '@/components/entity-relations/EntityRelationButton';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useDebouncedValue } from '@tanstack/react-pacer';

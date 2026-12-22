@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams } from '@/lib/router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Space, Spin, Tag } from '@douyinfe/semi-ui';
 import { MARKETING_CAMPAIGN_TYPE_LABELS, MARKETING_PRIZE_TYPE_LABELS } from '@zenith/shared/marketing';

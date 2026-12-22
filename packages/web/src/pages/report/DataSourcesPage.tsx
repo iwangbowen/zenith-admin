@@ -1,6 +1,6 @@
 import { FormJsonEditor } from '@/components/JsonEditor';
 import { FormPasswordInput } from '@/components/PasswordInput';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Col, Form, Row, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity } from 'lucide-react';

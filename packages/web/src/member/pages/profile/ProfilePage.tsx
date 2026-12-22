@@ -1,6 +1,6 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useState } from 'react';
-import { useNavigate, Navigate, Link } from 'react-router-dom';
+import { useNavigate, Navigate, Link } from '@/lib/router';
 import { Avatar, Button, Modal, PinCode, Toast } from '@douyinfe/semi-ui';
 import type { MemberDeactivationResult } from '@zenith/shared/member';
 import { Crown, LogOut, Palette, UserX } from 'lucide-react';

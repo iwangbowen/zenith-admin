@@ -1,7 +1,7 @@
 /* oxlint-disable react/only-export-components -- 私有事项编辑 hook 与其业务面板共用侧栏实现。 */
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import type { BodyOf } from '@zenith/shared/core';
 import { cmsOperationsContract, CMS_EDITORIAL_TASK_SOURCE_LABELS, CMS_EDITORIAL_TASK_STATUS_LABELS, CMS_EDITORIAL_TASK_STATUS_OPTIONS, type CmsEditorialTask } from '@zenith/shared/cms';
 import { useCmsContentList } from '@/hooks/queries/cms';

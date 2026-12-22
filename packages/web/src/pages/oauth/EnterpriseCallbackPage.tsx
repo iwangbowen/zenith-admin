@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import { Spin, Toast } from '@douyinfe/semi-ui';
 import { REFRESH_TOKEN_KEY, TOKEN_KEY } from '@zenith/shared/core';
 import { enterpriseAuthContract } from '@zenith/shared/identity';

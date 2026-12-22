@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Banner, Button, Card, Empty, List, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import {
   Activity, Container, Cpu, FileText, Flame, Globe, HardDrive as DiskIcon,

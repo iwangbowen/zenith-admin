@@ -1,5 +1,5 @@
 import { Button, Empty, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import type { JobMonitorOverview } from '@zenith/shared/platform';
 import DateTimeText from '@/components/DateTimeText';
 

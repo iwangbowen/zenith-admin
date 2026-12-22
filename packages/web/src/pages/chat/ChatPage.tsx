@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate } from '@/lib/router';
 import { Empty, Toast, ImagePreview } from '@douyinfe/semi-ui';
 import type { VirtuosoHandle } from 'react-virtuoso';
 

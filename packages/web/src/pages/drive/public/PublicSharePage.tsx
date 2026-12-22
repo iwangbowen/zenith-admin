@@ -1,6 +1,6 @@
 import { PasswordInput } from '@/components/PasswordInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router';
 import { Breadcrumb, Button, Empty, Input, Progress, Spin, Table, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CheckCircle2, Download, FolderInput, HardDrive, Inbox, Lock, UploadCloud } from 'lucide-react';

@@ -1,6 +1,6 @@
 import { FormJsonEditor, JsonEditor } from '@/components/JsonEditor';
 import { lazy, Suspense, useState, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Col, Empty, Form, Input, InputNumber, Row, Select, Space, Spin, Switch, Table, TabPane, Tabs, TextArea, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Play, Upload as UploadIcon, Sparkles, Blocks } from 'lucide-react';

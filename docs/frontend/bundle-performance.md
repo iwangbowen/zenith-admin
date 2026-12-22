@@ -63,7 +63,7 @@ VITE_DEPLOYMENT_ID=bundle-check npm run build -w @zenith/web
     ├─ 预热 AdminLayout、DashboardPage 与动态 lucide 图标
     ├─ 预取 GET /api/menus/user
     └─ 预取 GET /api/settings/me
-  会话确认 → AdminRouteLoader 读取用户菜单 → 注册后台路由
+  会话确认 → AdminRouteShell 读取用户菜单 → AdminPageHost 按菜单分发页面
 ```
 
 普通启动只以当前用户菜单树作为导航首载条件。兜底路由按需读取 `GET /api/menus/paths`，菜单管理页另行加载管理树。维护遮罩按状态加载，行为采集在空闲时初始化，MSW 仅由 Demo 入口按需引入。 [路由与菜单](./routing.md) [认证与请求](./auth-request.md)
@@ -97,8 +97,8 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 | 入口 | 关键路径 JS | 入口 CSS 文件数 | 入口全部 JS |
 | --- | --- | --- | --- |
 | `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 918 个，≤ 47 MB |
-| `member.html` | ≤ 8 个，≤ 280 KB gz | ≤ 4 | ≤ 75 个，≤ 2 MB |
-| `approval.html` | ≤ 8 个，≤ 225 KB gz | ≤ 4 | ≤ 190 个，≤ 22 MB |
+| `member.html` | ≤ 8 个，≤ 285 KB gz | ≤ 4 | ≤ 75 个，≤ 2.2 MB |
+| `approval.html` | ≤ 8 个，≤ 235 KB gz | ≤ 4 | ≤ 190 个，≤ 22 MB |
 
 全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 680 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
 
@@ -113,3 +113,5 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 > v3.96.0：作业调度拓扑新增可拖拽分栏与宽度预设后共享分包变化新增 1 个 chunk，`index.html` 入口 chunk 总数实测 917、全入口 1,139，预算上限由 916 调至 917（全入口上限 1,160 不变）；关键路径与已登录首屏体积均未增长，基线棘轮例外已同步更新。
 >
 > v3.97.0：调度与 WebSocket 拓扑改用粒子流场视图并抽取公共 `flow-field` 组件，`index.html` 入口 chunk 总数实测 918、全部 JS 46.1 MB、全入口 1,140；预算上限由 917 调至 918、总包上限由 46 MB 调至 47 MB（全入口上限 1,160 不变），关键路径与已登录首屏体积均未增长，基线棘轮例外已同步更新。
+>
+> v4.5.x（TanStack Router 迁移）：全量替换 React Router DOM 后，`index.html` 关键路径实测 302.2 KB gz、认证首屏 993 KB gz 均下降；会员入口引入 TanStack Router 运行时后关键路径 280.2 KB gz（原预算 280 KB）、入口全部 JS 2.1 MB（原预算 2 MB），移动审批关键路径 230.2 KB gz（原预算 225 KB），按产品决策将 `member.html` 预算调至 285 KB / 2.2 MB、`approval.html` 关键路径调至 235 KB（chunk 数与其他指标保持不变）。

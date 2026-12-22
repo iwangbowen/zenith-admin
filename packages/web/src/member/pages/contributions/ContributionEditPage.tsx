@@ -1,6 +1,6 @@
 /** 写投稿 / 修改被驳回投稿：站点+栏目选择 + 标题/摘要/正文 */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import { Button, Input, Select, TextArea, Toast, Banner } from '@douyinfe/semi-ui';
 import { Send } from 'lucide-react';
 import { MemberPage } from '../../components/MemberPage';

@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import { Breadcrumb, Button, Checkbox, Dropdown, Input, Select, Spin, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, Check, Download, File, FileText, Folder, FolderOpen, History, Search } from 'lucide-react';
 import { request } from '@/utils/request';

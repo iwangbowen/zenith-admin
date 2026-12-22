@@ -65,7 +65,7 @@ import { Toast } from '@douyinfe/semi-ui';
 import { confirmDanger } from '@/utils/confirm';
 import { dateTimeColumn, renderEllipsis } from '@/utils/table-columns';
 import { formatDateTime } from '@/utils/date';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 const { Text, Title } = Typography;
 type RuleValues = Omit<CreateRateLimitRuleInput, 'windowMs'> & {
   windowSeconds: number;

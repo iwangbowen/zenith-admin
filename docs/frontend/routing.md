@@ -1,19 +1,19 @@
 # 前端路由与菜单
 
-本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。后台入口的路由集中装配在 `packages/web/src/App.tsx`。
+本页介绍 Zenith Admin 前端路由注册、动态菜单、路由守卫和标签页机制。Web 使用 **TanStack Router v1**（代码路由）：匿名/后台路由树位于 `packages/web/src/router/public-routes.tsx`、`admin-routes.tsx`，会员与移动审批入口的路由树分别在 `member/App-member.tsx`、`approval/App-approval.tsx`。`packages/web/src/lib/router.tsx` 提供过渡兼容 API（`useNavigate` / `useLocation` / `useSearchParams` / `Link` / `useBlocker` 封装），底层全部由 TanStack Router 驱动，查询串保持原有扁平 `URLSearchParams` 语义。
 
 ---
 
 ## 整体路由策略
 
-Web 使用 React Router v7。后台浏览器入口使用 `BrowserRouter`，`basename` 来自 `BASE_URL`。Electron 后台、会员前台和移动审批使用 `HashRouter`。三个 Web 入口定义在 `packages/web/entries.json`。 [项目结构](../guide/project-structure.md)
+Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistory`（`basepath` 来自 `BASE_URL`）；Electron 后台、会员前台和移动审批使用 `createHashHistory`。三个 Web 入口定义在 `packages/web/entries.json`。 [项目结构](../guide/project-structure.md)
 
 后台路由分两类：
 
-- **固定路由**：在 `App.tsx` 直接声明，例如登录、公开页、个人中心、工作流设计器、报表设计器、带路径参数且需要特殊权限判断的页面
-- **动态路由**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，根据菜单 `path` + `component` 注册页面路由
+- **固定路由**：登录、公开页、回调页、个人中心、公告/站内信/搜索等壳层页与带参数的固定路径，在代码路由树 / `AdminPageHost` 中声明
+- **动态菜单页面**：登录后从 `GET /api/menus/user` 获取当前用户菜单树，`AdminPageHost` 在 TanStack Router 后台 catch-all 路由内按菜单 `path` + `component` 调用 `page-registry` 解析并渲染页面
 
-菜单侧边栏与动态路由使用同一棵用户菜单树，因此可见菜单与可访问页面保持一致。
+菜单侧边栏与动态页面分发使用同一棵用户菜单树，因此可见菜单与可访问页面保持一致。
 
 ## 登录态分流
 
@@ -23,8 +23,8 @@ Web 使用 React Router v7。后台浏览器入口使用 `BrowserRouter`，`base
 | --- | --- |
 | `checking` | `AppChrome` + `PageLoading`，用于本地有 token 且正在请求 `/api/auth/me` 的阶段 |
 | `unavailable` | `AppChrome` + `FullPageRetry`，凭证保留，支持离线感知、重试与「重新登录」 |
-| `anonymous` | 登录、回调与公开入口，其他地址转到登录 |
-| `authenticated` | `PreferencesProvider` + `ThemeProvider` + `AdminRouteLoader`，加载菜单并注册后台路由 |
+| `anonymous` | `publicRouter`（TanStack Router）：登录、回调与公开入口，其他地址转到登录 |
+| `authenticated` | 懒加载 `AdminApp`：`PreferencesProvider` + `ThemeProvider` + `adminRouter`（TanStack Router），`AdminRouteShell` 加载菜单并渲染后台壳 |
 
 `checking` 与 `unavailable` 在 Router 之前返回，但仍包裹 `ThemeProvider` 与 `ElectronTitleBar`，保证深色模式与 Electron 标题栏立即生效。
 
@@ -49,7 +49,7 @@ Web 使用 React Router v7。后台浏览器入口使用 `BrowserRouter`，`base
 
 ---
 
-## 动态菜单路由注册流程
+## 动态菜单页面分发流程
 
 ```text
 存在 token（含刷新页面）
@@ -57,19 +57,19 @@ Web 使用 React Router v7。后台浏览器入口使用 `BrowserRouter`，`base
 prefetchAdminShell()（lib/shell-prefetch.ts）与 /api/auth/me 并行启动：
   预热 lucide 图标表 · import() AdminLayout / DashboardPage · prefetch GET /api/menus/user 与 /api/settings/me
     ↓
-AuthProvider 拉取 /api/auth/me 成功 → App.tsx 渲染 AdminRouteLoader
+AuthProvider 拉取 /api/auth/me 成功 → App.tsx 懒加载 AdminApp（挂载 PreferencesProvider / ThemeProvider / adminRouter）
     ↓
-useCurrentUserMenuTree() → GET /api/menus/user   当前用户可见菜单树（hooks/queries/menus.ts，staleTime 5 分钟）
+AdminRouteShell 调用 useCurrentUserMenuTree() → GET /api/menus/user   当前用户可见菜单树（hooks/queries/menus.ts，staleTime 5 分钟）
     ↓
 首载 gate：仅此一个查询 isPending 时显示 PageLoading；后台 refetch 保留旧数据
     ↓
-flattenMenus()：扁平化用户菜单树，只保留有 path 且有 component 的节点，
-并跳过 FIXED_ROUTES 中的路径
+AdminLayout 渲染 AdminPageHost（TanStack Router 后台 catch-all 路由承载）
     ↓
-lazyPageComponent(m.component)（utils/page-registry.ts）解析懒加载组件
-    ↓
-在 <Routes> 中动态注册 <Route>；侧边栏继续使用同一用户菜单树
+AdminPageHost 用 flattenMenus() / ADMIN_CONTEXT_ROUTES / embed 菜单匹配 pathname 与路径参数，
+用 lazyPageComponent(m.component)（utils/page-registry.ts）解析懒加载组件并按需渲染
 ```
+
+后台固定路由（`/`、`/profile`、`/announcements`、`/inbox`、`/search`、`/forbidden`）与公开路由由 `adminRouter` 的静态代码路由承载；动态菜单页面与 `ADMIN_CONTEXT_ROUTES` 隐藏深链由 `AdminPageHost` 统一分发，避免为服务端菜单在构建期生成路由文件。侧边栏继续使用同一用户菜单树。
 
 启动时加载当前用户的菜单树。落入兜底路由时才请求当前租户的有效路由模式目录。
 
@@ -111,15 +111,17 @@ glob 命中的每个文件都是独立的动态入口：页面内部的子组件
 
 ### 无权限保护（403 / 404 判别）
 
-访问未注册路由时，`NotFoundOrForbidden` 用 React Router 精确匹配有效路由模式。普通路径与带参数的路径沿用注册时的模式。
+访问未注册路由时，`AdminPageHost` 用 `lib/route-match.ts` 的 `matchRoutePath` 精确匹配有效路由模式（语义对齐 `matchPath({ path, end: true })`），未命中时由 `NotFoundOrForbidden` 判断。普通路径与带参数的路径沿用路由模式。
 
 - 路径对应菜单页面存在、但当前用户菜单未注册 → 403
 - 路径不存在、页面停用或超出租户可用功能 → 404
 - 固定路由与 `/` 不参与 403 判别
 
 ::: warning 页面级权限只能由动态菜单承载
-不要为菜单页面在 `App.tsx` 里另写无守卫的硬编码 `<Route>`。同一路径的硬编码路由会遮蔽动态菜单过滤，造成未授权访问。`src/App.routes.test.tsx` 覆盖该策略。
+不要在 `AdminPageHost` 或静态路由树中为菜单页面另写无守卫的硬编码分支。同一路径的固定分支会遮蔽菜单过滤，造成未授权访问。
 :::
+
+导航离开确认（工作流发起页、CMS 编辑、系统设置、Wiki 编辑）统一通过 `lib/router.tsx` 的 `useRouterLeaveGuard` / TanStack Router 原生 `useBlocker` 实现；保活页签中的隐藏页签只在其路径为当前激活路径时才参与拦截。
 
 隐藏详情页通过 Shared 的 `PAGE_ROUTE_RULES` 声明所属页面与所需能力。目录补齐用于展示导航层级。业务深链由 `ADMIN_CONTEXT_ROUTES` 声明并继续接受接口的实体级校验。
 
@@ -182,10 +184,10 @@ const { hasPermission, hasAnyPermission } = usePermission();
 - 达到偏好 `tabsMaxCount` 时按 `tabEvictPolicy`（`fifo` / `lru`）淘汰可关闭标签，并显示一次提示
 - `openTabBehavior` 控制新标签追加到末尾或插入到当前标签后
 - 开启「保持标签页」时，标签状态持久化到 `zenith_tabs`
-- 页面缓存由偏好 `enablePageCache` 与菜单 `keepAlive` 白名单共同决定，`KeepAliveOutlet` 只缓存菜单声明允许缓存的路径
+- 页面缓存由偏好 `enablePageCache` 与菜单 `keepAlive` 白名单共同决定，`AdminPageHost` 只缓存菜单声明允许缓存的路径，用 React 19 `<Activity>` 保持页面状态，按页签 `openPaths` 回收、LRU 上限 10 页；缓存页通过 `PageRouteProvider` 保留各自的路径参数与 location 快照，隐藏页不会被其他页签的地址影响
 - 路由切换动画（偏好 `routeAnimation`：无 / 淡入 / 上滑 / 左滑）基于 React 19.3 `<ViewTransition>`：`layouts/RouteViewTransition.tsx`
-  把偏好映射为 enter / exit class（`AdminLayout.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `KeepAliveOutlet` 与非缓存
-  `Outlet` 的页面容器；react-router 导航、`<Activity>` 显隐与 `startTransition` 包裹的页签刷新都会触发，缓存页签切换同样有过渡。
+  把偏好映射为 enter / exit class（`AdminLayout.css` 的 `::view-transition-*(.route-vt-*)`），包裹 `AdminPageHost` 的缓存/非缓存
+  页面容器；TanStack Router 导航（兼容层内部 `startTransition` 包裹 `<Activity>` 显隐与页签刷新）都会触发，缓存页签切换同样有过渡。
   生效值统一取 `useRouteAnimation()`（减弱动态效果时为 `none`）；浏览器不支持 View Transitions 时自动跳过动画
 - 「左滑」带方向感：页签栏发起的导航（点击页签、关闭页签落到邻位、关闭其他 / 左侧 / 右侧 / 全部）统一经
   `AdminLayout` 的 `navigateToTab` → `layouts/route-transition-types.ts#navigateWithDirection`，目标页签位于当前页签左侧时
@@ -196,8 +198,8 @@ const { hasPermission, hasAnyPermission } = usePermission();
 
 ## 路由加载性能
 
-- 登录页位于入口静态依赖，`AdminLayout`、仪表盘与其他页面懒加载
-- 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行启动。认证后路由以当前用户菜单树查询结果注册动态页面
+- 登录页位于入口静态依赖，`AdminLayout`、仪表盘与其他页面懒加载；TanStack Router 路由树不引入 `@tanstack/router-plugin` 生成文件，继续使用现有 `page-registry.ts` 动态 import
+- 存在 token 时 `prefetchAdminShell()` 与 `/api/auth/me` 并行启动。认证后 `AdminRouteShell` 等待菜单树查询，再由 `AdminPageHost` 按菜单分发页面
 - 后台布局内由 `layouts/RouteSuspense.tsx` 挂载路由懒加载边界，默认回退为 `PageLoading inline`。回退与页面内容分别由 `RouteViewTransition` 渲染，路由动效启用时，代码就绪后原地交叉淡化。
   页面和业务页签的数据首载规则见 [Zenith Skill · 管理后台加载反馈](https://github.com/iwangbowen/zenith-admin/blob/master/.agents/skills/zenith/references/constraints-frontend.md#管理后台加载反馈)。
 - 后台布局内置 `NProgress` 顶部路由切换进度条，可由偏好 `showProgressBar` 关闭

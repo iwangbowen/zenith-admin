@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Button, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import type { JobMonitorOverview, JobQueueRow } from '@zenith/shared/platform';
 import ConfigurableTable from '@/components/ConfigurableTable';
 import { numberSorter } from '@/utils/table-sorters';

@@ -1,6 +1,6 @@
 import { Banner, Button, Collapsible, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { CMS_RELEASE_CHANGE_LABELS, CMS_RELEASE_CHANGE_OPERATIONS, CMS_RELEASE_CHECK_ACTION_LABELS, cmsReleaseFieldLabel } from '@zenith/shared/cms';
 import { ASYNC_TASK_STATUS_LABELS } from '@zenith/shared/tasks';
 import { useCmsReleaseReview, useRecreateCmsRelease, useResolveCmsReleaseDependencies } from '@/hooks/queries/cms-workbench';

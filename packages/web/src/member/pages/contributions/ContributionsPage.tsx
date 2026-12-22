@@ -1,6 +1,6 @@
 /** 我的投稿：列表 + 状态筛选 + 写投稿入口（CMS 会员投稿） */
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Empty, Spin, Tag } from '@douyinfe/semi-ui';
 import { PenLine, Trash2, Pencil } from 'lucide-react';
 import { type CmsContentStatus, type CmsEditorialStatus } from '@zenith/shared/cms';

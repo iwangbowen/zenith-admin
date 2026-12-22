@@ -1,12 +1,12 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { UNSAFE_NavigationContext, useLocation } from 'react-router-dom';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLocation, useRouterLeaveGuard } from '@/lib/router';
 import { Modal, Toast } from '@douyinfe/semi-ui';
 import {
   SETTINGS_MODULES, mergeSettingsLayers, removeSettingsOverride, setSettingsOverride,
   settingsOverriddenPaths, stableSettingsSerialize,
   type SettingsDoc, type SettingsEnvelope, type SettingsModuleKey, type SettingsOf, type SettingsWriteBody,
 } from '@zenith/shared/settings';
-import { registerLaunchLeaveGuard } from '@/components/workflow/useLaunchLeaveGuard';
+
 import { ApiError } from '@/lib/query';
 
 interface Draft<M extends SettingsModuleKey> {
@@ -84,10 +84,7 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
     }
   };
 
-  const { navigator } = useContext(UNSAFE_NavigationContext);
   const location = useLocation();
-  const locationRef = useRef(location);
-  locationRef.current = location;
   const confirming = useRef(false);
   const confirmLeave = useCallback((action: () => void) => {
     if (!state.current.dirty) { action(); return; }
@@ -101,17 +98,31 @@ export function useSettingsEditor<M extends SettingsModuleKey>(module: M, envelo
       onOk: () => { confirming.current = false; action(); },
     });
   }, []);
-  useEffect(() => registerLaunchLeaveGuard(navigator, {
+  const confirmBlockRef = useRef<() => Promise<boolean>>(async () => false);
+  confirmBlockRef.current = () => new Promise<boolean>((resolve) => {
+    if (confirming.current) { resolve(true); return; }
+    confirming.current = true;
+    Modal.confirm({
+      title: '放弃未保存的设置？',
+      content: '离开后当前修改将丢失，已保存的版本不受影响。',
+      okText: '放弃并离开', cancelText: '继续编辑',
+      onCancel: () => { confirming.current = false; resolve(true); },
+      onOk: () => { confirming.current = false; resolve(false); },
+    });
+  });
+  useRouterLeaveGuard({
     pathname: location.pathname,
-    activePathname: () => locationRef.current.pathname,
-    // 同页切换设置模块也会卸载编辑器；其它 Tab 的草稿保留在当前页面组件内。
-    protectSamePage: (to) => {
-      const target = typeof to === 'string' ? new URL(to, window.location.href).search : to.search ?? '';
-      return new URLSearchParams(target).get('module') !== new URLSearchParams(locationRef.current.search).get('module');
+    shouldBlock: (current, next) => {
+      if (!state.current.dirty) return false;
+      if (current.pathname === next.pathname) {
+        // 同页切换设置模块也要确认。
+        return (current.search.module ?? '') !== (next.search.module ?? '');
+      }
+      return true;
     },
+    confirmBlock: () => confirmBlockRef.current(),
     shouldWarnBeforeUnload: () => state.current.dirty,
-    confirmLeave,
-  }), [confirmLeave, location.pathname, navigator]);
+  });
 
   return {
     value, base, overrides, overriddenPaths, dirty, stale, conflict, note, setNote,

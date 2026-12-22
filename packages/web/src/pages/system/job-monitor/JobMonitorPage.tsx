@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { JOB_HEALTH_LABELS, type JobSourceSummary } from '@zenith/shared/platform';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import DateTimeText from '@/components/DateTimeText';

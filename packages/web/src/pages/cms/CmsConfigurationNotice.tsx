@@ -1,5 +1,5 @@
 import { Banner, Button, Space, Tag } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { useCmsConfigurationDraft, useCmsConfigurationState } from '@/hooks/queries/cms-workbench';
 import { CMS_CONFIGURATION_STATE_LABELS, type CmsConfigurationObjectKind } from '@zenith/shared/cms';
 import { usePermission } from '@/hooks/usePermission';

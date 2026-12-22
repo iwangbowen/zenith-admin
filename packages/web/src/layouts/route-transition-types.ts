@@ -1,5 +1,5 @@
 import { addTransitionType, startTransition } from 'react';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 
 /** 路由 Transition 类型：目标位于当前页签左侧（后退方向），slide 类路由动画据此反向播放 */
 export const ROUTE_BACK_TRANSITION_TYPE = 'route-back';

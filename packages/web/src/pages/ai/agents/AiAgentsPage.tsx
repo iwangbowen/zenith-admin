@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Card, Col, Empty, Form, Popconfirm, Row, Space, TabPane, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { Bot, Code2, MessageSquare } from 'lucide-react';
 import {

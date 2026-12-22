@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type Dispatch, type MutableRef
 import { useQueryClient } from '@tanstack/react-query';
 import { createEntityRelationEventHandler } from '@/lib/entity-relation-cache';
 import { Notification } from '@douyinfe/semi-ui';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import type { InAppMessage } from '@zenith/shared/messaging';
 import type { WsMessage } from '@zenith/shared/platform';

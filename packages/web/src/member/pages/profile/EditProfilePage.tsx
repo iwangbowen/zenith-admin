@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Input, Button, Toast, Select, Card, Avatar } from '@douyinfe/semi-ui';
 import { Camera, X } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';

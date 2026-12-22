@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Empty, Spin, Tag, Typography, Space, Button } from '@douyinfe/semi-ui';
 import { Background, Controls, type Edge, type Node } from '@xyflow/react';
 import AppModal from '@/components/AppModal';

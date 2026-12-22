@@ -1,7 +1,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { Badge, Button, Empty, List, Popover, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { Bell, Megaphone } from 'lucide-react';
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from '@/lib/router';
 import type { InAppMessage, Announcement } from '@zenith/shared/messaging';
 import DateTimeText from '@/components/DateTimeText';
 import SemanticStatus from '@/components/SemanticStatus';

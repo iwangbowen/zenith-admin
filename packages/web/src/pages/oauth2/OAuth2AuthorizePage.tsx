@@ -6,7 +6,7 @@
  *   - 已登录 → 展示应用信息和权限范围，用户选择同意/拒绝
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate } from '@/lib/router';
 import { Spin, Card, Avatar, Tag, Button, Space, Typography, Divider, Toast } from '@douyinfe/semi-ui';
 import { ShieldCheck, X } from 'lucide-react';
 import { TOKEN_KEY } from '@zenith/shared/core';

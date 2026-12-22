@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import type { Location, NavigateFunction } from 'react-router-dom';
+import type { Location, NavigateFunction } from '@/lib/router';
 import { useTabsStore, type TabItem } from '@/hooks/useTabsStore';
 import { useFavoriteMenus } from '@/hooks/useFavoriteMenus';
 import { useEventCallback } from '@/hooks/useEventCallback';

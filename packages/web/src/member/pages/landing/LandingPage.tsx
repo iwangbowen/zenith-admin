@@ -1,4 +1,4 @@
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from '@/lib/router';
 import { Button } from '@douyinfe/semi-ui';
 import { Crown, Coins, Ticket, CalendarCheck, ChevronRight } from 'lucide-react';
 import { useMemberAuth } from '../../hooks/useMemberAuth';

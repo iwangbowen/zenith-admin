@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Banner, Button, Checkbox, Collapsible, Input, Select, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { CMS_PREVIEW_MODE_LABELS, CMS_PREVIEW_MODES, type CmsPreviewEditTarget, type CmsWorkbenchPreview as PreviewResult } from '@zenith/shared/cms';
 import { useEventCallback } from '@/hooks/useEventCallback';

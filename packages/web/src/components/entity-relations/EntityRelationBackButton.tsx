@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 import { Button, Space, Tooltip } from '@douyinfe/semi-ui';
-import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from '@/lib/router';
 import { useAuth } from '@/hooks/useAuth';
 import {
   clearEntityRelationNavigation, getEntityRelationNavigation, observeEntityRelationLocation,

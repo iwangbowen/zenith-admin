@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { FormPasswordInput } from '@/components/PasswordInput';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import { Banner, Button, Collapse, Form, Modal, Space, Steps, Toast, Typography } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 import { ArrowLeft, Eye, EyeOff, Sparkles } from 'lucide-react';

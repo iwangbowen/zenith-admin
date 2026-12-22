@@ -1,4 +1,4 @@
-import { matchPath } from 'react-router-dom';
+import { matchPath } from '@/lib/route-match';
 import { ADMIN_SHELL_ROUTES, menuRoutePattern, type Menu } from '@zenith/shared/identity';
 
 /** 固定路由路径，不通过菜单动态加载（导出供路由策略回归测试使用） */

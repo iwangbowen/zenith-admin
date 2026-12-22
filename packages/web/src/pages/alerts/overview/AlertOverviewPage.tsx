@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import { AlertTriangle, BellRing, Clock, MailWarning, ShieldCheck, Timer } from 'lucide-react';
 import {

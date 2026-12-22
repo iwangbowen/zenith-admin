@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import { Banner, Button, Empty, List, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { MasterDetailLayout } from '@/components/MasterDetailLayout';

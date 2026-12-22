@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Banner, Button, Empty, Select, SideSheet, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { ChevronLeft, RefreshCw } from 'lucide-react';
 import { WORKFLOW_INSTANCE_STATUS_LABELS } from '@zenith/shared/workflow';

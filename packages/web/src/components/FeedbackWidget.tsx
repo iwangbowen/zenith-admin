@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router';
 import { Empty, Feedback, Radio, RadioGroup, Rating, TextArea, Typography } from '@douyinfe/semi-ui';
 import { loadTracker } from '@/lib/tracker-boot';
 import { useSubmitFeedback } from '@/hooks/queries/user-feedbacks';

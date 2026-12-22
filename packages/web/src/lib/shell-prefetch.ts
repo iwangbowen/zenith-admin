@@ -2,7 +2,7 @@ import { lazy, type ComponentType } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { TOKEN_KEY } from '@zenith/shared/core';
 import { menuRoutePattern, type Menu } from '@zenith/shared/identity';
-import { matchPath } from 'react-router-dom';
+import { matchPath } from '@/lib/route-match';
 import { settingsProjectionContract as settingsContract } from '@zenith/shared/settings/projections';
 import { apiQueryOptions } from '@/lib/contract-query';
 import { LOOKUP_STALE_TIME } from '@/lib/query';

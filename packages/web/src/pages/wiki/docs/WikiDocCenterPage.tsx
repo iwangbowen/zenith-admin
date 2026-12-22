@@ -1,7 +1,7 @@
 import PageLoading from '@/components/PageLoading';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router';
 import { Banner, Breadcrumb, Button, Divider, Dropdown, Empty, List, Pagination, Popover, Select, Space, Spin, Tabs, Tag, Toast, Tooltip, Tree, Typography } from '@douyinfe/semi-ui';
 import type { OnDragProps } from '@douyinfe/semi-ui/lib/es/tree';
 import {

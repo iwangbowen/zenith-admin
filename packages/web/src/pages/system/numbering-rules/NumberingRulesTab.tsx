@@ -1,7 +1,7 @@
 import { numberingRuleSortFields } from '@zenith/shared/platform';
 import { useRef, useState } from 'react';
 import { Banner, Button, Descriptions, Divider, Empty, Modal, SideSheet, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import type { BodyOf } from '@zenith/shared/core';
 import {

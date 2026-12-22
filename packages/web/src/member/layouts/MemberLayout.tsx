@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate, NavLink } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, NavLink } from '@/lib/router';
 import { Nav, Avatar, Modal } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { Button, Empty, Skeleton, Tag } from '@douyinfe/semi-ui';
 import { ChevronLeft, ChevronRight, Clock, Monitor } from 'lucide-react';
 import type { WorkflowDefinition } from '@zenith/shared/workflow';

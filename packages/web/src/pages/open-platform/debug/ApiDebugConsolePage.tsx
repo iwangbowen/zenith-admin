@@ -1,7 +1,7 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import {
   Banner,
   Button,

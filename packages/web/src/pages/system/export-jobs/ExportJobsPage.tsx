@@ -3,7 +3,7 @@ import ExportJobDetails from '@/components/ExportJobDetails';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Descriptions, SideSheet, Space, Spin, Tabs, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { RefreshCw } from 'lucide-react';
 import { EXPORT_JOB_STATUSES, exportJobContract, exportJobSortFields, type ExportEntityMeta, type ExportJob, type ExportJobDownload, type ExportJobFormat, type ExportJobStatus } from '@zenith/shared/tasks';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';

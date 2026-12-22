@@ -1,7 +1,7 @@
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
-import React, { Suspense, type ReactNode } from 'react';
+import React, { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { RouterProvider, createRootRoute, createRoute, Outlet } from '@tanstack/react-router';
 import { Spin } from '@douyinfe/semi-ui';
 import { MemberAuthProvider, useMemberAuth } from './hooks/useMemberAuth';
 import { memberQueryClient } from './lib/member-query';
@@ -10,8 +10,9 @@ import MemberLayout from './layouts/MemberLayout';
 import { MemberAnalyticsBridge } from './components/MemberAnalyticsBridge';
 import { AnalyticsConsentBanner } from './components/AnalyticsConsentBanner';
 import { memberAuthSearch } from './utils/member-auth-return';
+import { Navigate, createAppRouter, useLocation } from '@/lib/router';
 
-// 路由级代码分割：各页面按需加载，避免落地页访客下载全部会员中心页面
+// 路由级懒加载：首页不携带会员中心各页，按需加载每个大页面。
 const LandingPage = React.lazy(() => import('./pages/landing/LandingPage'));
 const FeaturesPage = React.lazy(() => import('./pages/features/FeaturesPage'));
 const LevelsPage = React.lazy(() => import('./pages/levels/LevelsPage'));
@@ -46,8 +47,7 @@ const routeFallback = (
   </div>
 );
 
-/** 未登录时保留站内目标，认证完成后返回原页面。 */
-function RequireMember({ children }: Readonly<{ children: ReactNode }>) {
+function RequireMemberLayout() {
   const { member, loading } = useMemberAuth();
   const location = useLocation();
   if (loading) {
@@ -60,79 +60,126 @@ function RequireMember({ children }: Readonly<{ children: ReactNode }>) {
   if (!member) {
     return <Navigate to={`/login${memberAuthSearch(location.pathname + location.search + location.hash)}`} replace />;
   }
-  return <>{children}</>;
+  return <MemberLayout />;
 }
 
-function AppRoutes() {
-  const { member } = useMemberAuth();
+function MemberRootRoute() {
   const location = useLocation();
   return (
     <>
+      <MemberAnalyticsBridge />
       <Suspense fallback={routeFallback}>
-      <Routes>
-      {/* Public routes under shared top-nav layout */}
-      <Route element={<PublicLayout />}>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LandingPage />} />
-        <Route path="/register" element={<LandingPage />} />
-        <Route path="/features" element={<FeaturesPage />} />
-        <Route path="/levels" element={<LevelsPage />} />
-        <Route path="/promotions" element={<PromotionsPage />} />
-        <Route path="/promotions/:id" element={<PromotionDetailPage />} />
-        <Route path="/about" element={<AboutPage />} />
-      </Route>
-
-      {/* Standalone public pages */}
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-
-      {/* Protected member-center routes */}
-      <Route
-        element={
-          <RequireMember>
-            <MemberLayout />
-          </RequireMember>
-        }
-      >
-        <Route path="/home" element={<HomePage />} />
-        <Route path="/points" element={<PointsPage />} />
-        <Route path="/wallet" element={<WalletPage />} />
-        <Route path="/coupons" element={<CouponsPage />} />
-        <Route path="/checkin" element={<CheckinPage />} />
-        <Route path="/level" element={<LevelPage />} />
-        <Route path="/renewal" element={<RenewalPage />} />
-        <Route path="/payment-orders" element={<PaymentOrdersPage />} />
-        <Route path="/messages" element={<NotificationsPage />} />
-        <Route path="/invite" element={<InvitePage />} />
-        <Route path="/contributions" element={<ContributionsPage />} />
-        <Route path="/contributions/edit" element={<ContributionEditPage />} />
-        <Route path="/favorites" element={<FavoritesPage />} />
-        <Route path="/subscriptions" element={<SubscriptionsPage />} />
-        <Route path="/my-comments" element={<MyCommentsPage />} />
-        <Route path="/view-history" element={<ViewHistoryPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/profile/edit" element={<EditProfilePage />} />
-        <Route path="/profile/password" element={<ChangePasswordPage />} />
-        <Route path="/login-history" element={<LoginHistoryPage />} />
-      </Route>
-
-      <Route path="*" element={<Navigate to={member ? '/home' : '/'} replace />} />
-      </Routes>
+        <Outlet />
       </Suspense>
       {location.pathname !== '/profile' ? <AnalyticsConsentBanner /> : null}
     </>
   );
 }
 
+function CatchAllRedirect() {
+  const { member } = useMemberAuth();
+  return <Navigate to={member ? '/home' : '/'} replace />;
+}
+
+const rootRoute = createRootRoute({ component: MemberRootRoute });
+
+const publicLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'member-public-layout',
+  component: PublicLayout,
+});
+
+const landingRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: '/', component: LandingPage });
+const loginRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'login', component: LandingPage });
+const registerRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'register', component: LandingPage });
+const featuresRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'features', component: FeaturesPage });
+const levelsRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'levels', component: LevelsPage });
+const promotionsRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'promotions', component: PromotionsPage });
+const promotionDetailRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'promotions/$id', component: PromotionDetailPage });
+const aboutRoute = createRoute({ getParentRoute: () => publicLayoutRoute, path: 'about', component: AboutPage });
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/forgot-password',
+  component: ForgotPasswordPage,
+});
+
+const memberLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'member-protected-layout',
+  component: RequireMemberLayout,
+});
+
+const homeRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'home', component: HomePage });
+const pointsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'points', component: PointsPage });
+const walletRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'wallet', component: WalletPage });
+const couponsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'coupons', component: CouponsPage });
+const checkinRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'checkin', component: CheckinPage });
+const levelRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'level', component: LevelPage });
+const renewalRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'renewal', component: RenewalPage });
+const paymentOrdersRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'payment-orders', component: PaymentOrdersPage });
+const notificationsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'messages', component: NotificationsPage });
+const inviteRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'invite', component: InvitePage });
+const contributionsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'contributions', component: ContributionsPage });
+const contributionEditRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'contributions/edit', component: ContributionEditPage });
+const favoritesRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'favorites', component: FavoritesPage });
+const subscriptionsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'subscriptions', component: SubscriptionsPage });
+const myCommentsRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'my-comments', component: MyCommentsPage });
+const viewHistoryRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'view-history', component: ViewHistoryPage });
+const profileRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'profile', component: ProfilePage });
+const editProfileRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'profile/edit', component: EditProfilePage });
+const changePasswordRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'profile/password', component: ChangePasswordPage });
+const loginHistoryRoute = createRoute({ getParentRoute: () => memberLayoutRoute, path: 'login-history', component: LoginHistoryPage });
+
+const catchAllRoute = createRoute({ getParentRoute: () => rootRoute, path: '$', component: CatchAllRedirect });
+
+const routeTree = rootRoute.addChildren([
+  publicLayoutRoute.addChildren([
+    landingRoute,
+    loginRoute,
+    registerRoute,
+    featuresRoute,
+    levelsRoute,
+    promotionsRoute,
+    promotionDetailRoute,
+    aboutRoute,
+  ]),
+  forgotPasswordRoute,
+  memberLayoutRoute.addChildren([
+    homeRoute,
+    pointsRoute,
+    walletRoute,
+    couponsRoute,
+    checkinRoute,
+    levelRoute,
+    renewalRoute,
+    paymentOrdersRoute,
+    notificationsRoute,
+    inviteRoute,
+    contributionsRoute,
+    contributionEditRoute,
+    favoritesRoute,
+    subscriptionsRoute,
+    myCommentsRoute,
+    viewHistoryRoute,
+    profileRoute,
+    editProfileRoute,
+    changePasswordRoute,
+    loginHistoryRoute,
+  ]),
+  catchAllRoute,
+]);
+
+const memberRouter = createAppRouter(routeTree, { hash: true });
+
 export default function MemberApp() {
   return (
     <QueryClientProvider client={memberQueryClient}>
-      <MaintenanceBoundary><MemberAuthProvider>
-        <HashRouter>
-          {/* 埋点桥接：路由级 PV/PL 采集 + 登录身份关联，覆盖公开与受保护路由，全局挂载一次 */}
-          <MemberAnalyticsBridge />
-          <AppRoutes />
-        </HashRouter>
-      </MemberAuthProvider></MaintenanceBoundary>
+      <MaintenanceBoundary>
+        <MemberAuthProvider>
+          <RouterProvider router={memberRouter} />
+        </MemberAuthProvider>
+      </MaintenanceBoundary>
     </QueryClientProvider>
   );
 }

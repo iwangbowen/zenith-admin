@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { exportConfigStore } from './export-config-store';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router';
 import { useAuth } from '@/hooks/useAuth';
 const ExportConfigPanel = lazy(() => import('./ExportConfigPanel'));
 /** Remains mounted when the toolbar dropdown closes. */

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Banner, Button, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router';
 import type { AnalyticsEnvironment, ErrorEvent, ErrorGroup, ErrorLevel, ErrorStatus, ServerErrorType } from '@zenith/shared/analytics';
 import { ANALYTICS_ENVIRONMENT_OPTIONS, ERROR_LEVEL_OPTIONS, ERROR_STATUS_OPTIONS, SERVER_ERROR_TYPE_OPTIONS } from '@zenith/shared/analytics';
 import { StatCard, StatGrid, StatGridSkeleton } from '@/components/charts/StatCard';

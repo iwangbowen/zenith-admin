@@ -2,7 +2,7 @@ import { JsonBlock } from '@/components/JsonBlock';
 import { Button, Descriptions, Empty, SideSheet, Space, Typography } from '@douyinfe/semi-ui';
 import type { ErrorEvent } from '@zenith/shared/analytics';
 import { ANALYTICS_ENVIRONMENT_LABELS } from '@zenith/shared/analytics';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router';
 import { CodeBlock, ErrorLevelTag, ErrorTypeIcon, ErrorTypeTag } from '@/components/error-tracking';
 import { usePermission } from '@/hooks/usePermission';
 import { formatDateTime } from '@/utils/date';
