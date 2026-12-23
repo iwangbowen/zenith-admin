@@ -7,6 +7,22 @@ type Target = CmsBuildPerformance['slowestTargets'][number];
 interface BuildContext { generationId: number; siteId: number; memo: Map<string, Promise<unknown>>; metrics: CmsBuildPerformance }
 const buildScope = new AsyncLocalStorage<BuildContext>();
 const targetScope = new AsyncLocalStorage<Target>();
+const renderMemo = new AsyncLocalStorage<Map<string, Promise<unknown>>>();
+
+export function withCmsRenderMemo<T>(fn: () => Promise<T>): Promise<T> {
+  return renderMemo.run(new Map(), fn);
+}
+
+/** Reuse snapshot reads within one render, including parallel callers of the same query. */
+export function memoCmsRender<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const memo = renderMemo.getStore();
+  if (!memo) return load();
+  const cached = memo.get(key);
+  if (cached) return cached as Promise<T>;
+  const pending = load();
+  memo.set(key, pending);
+  return pending;
+}
 export function isCmsFrozenBuild(): boolean {
   const scope = buildScope.getStore(); const generation = cmsGenerationContext();
   return !!scope && generation?.generationId === scope.generationId && generation.siteId === scope.siteId && generation.candidate && !!generation.buildAt;

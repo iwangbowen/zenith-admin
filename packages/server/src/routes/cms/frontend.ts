@@ -11,6 +11,7 @@ import type { RenderResult } from '../../services/cms/cms-render.service';
 
 import { cmsDeliverySnapshot, cmsGenerationContext } from '../../services/cms/cms-generation-context';
 import { cmsDeliveryEpochRequiresDynamic, cmsDeliveryHeaders, cmsHtmlMatchesDelivery } from '../../services/cms/cms-delivery-markers';
+import { withCmsRenderMemo } from '../../services/cms/cms-build-context';
 import { readStaticFile, writeStaticFile, generateSitemapXml, buildRobotsTxt, isCmsStaticArtifactCurrent, assertCmsHybridWriteSafe } from '../../services/cms/cms-static.service';
 
 import { withCmsTelemetryEnvironment } from '../../services/cms/cms-telemetry-context';
@@ -322,7 +323,9 @@ export function createCmsFrontendRoutes(): Hono {
     // 等待者（合并命中在途渲染）不重复登记 hybrid 回写：其 renderStartedAt 晚于真实渲染起点，
     // 用它做 fence 双检会放宽回写窗口；leader 的回写已覆盖同一 HTML。dynamic 缓存写回因 epoch 同键校验仍安全，保留。
     const isFlightWaiter = renderFlightKey !== null && inflightGenerations.has(renderFlightKey);
-    const result = await coalesceGeneration(renderFlightKey, () => renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer }));
+    const result = await coalesceGeneration(renderFlightKey, () =>
+      withCmsRenderMemo(() => renderSitePath(site, baseUrl, sitePath, templateOverride, { member: memberViewer })),
+    );
     if (dynamicPage || (result.status === 200 && result.dynamicAudience)) {
       c.header('Cache-Control', 'private, no-store');
       c.header('Vary', 'Authorization, Cookie', { append: true });

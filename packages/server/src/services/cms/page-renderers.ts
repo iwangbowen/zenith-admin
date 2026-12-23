@@ -2,6 +2,7 @@ import { resolveCmsCollection } from './cms-content-collections.service';
 import { buildCmsTelemetryContext, findCmsRenderedMediaAsset } from './cms-telemetry-render';
 import { verifyCmsTelemetryPageToken } from './cms-telemetry-context';
 import { cmsGenerationNow } from './cms-generation-context';
+import { memoCmsRender } from './cms-build-context';
 import { frozenCmsImageAttributes, frozenCmsMediaForUrl, renderCmsFrozenBody, cmsDurationLabel } from './cms-frozen-media';
 import { type ComponentType } from 'react';
 import { cmsModelDisplayFor } from '@zenith/shared/cms';
@@ -68,24 +69,7 @@ export async function renderCustomPage(
     { member: member !== undefined, vip },
   ), site.id);
   const blocks = await resolveCmsPageBlockUrls(resourceResolvedBlocks, site.id, baseUrl);
-  // content-list 区块数据预取
-  const channelPathMap = await loadChannelPathMap(site.id);
-  const hasChannelCodeBlock = blocks.some((b) => b.type === 'content-list' && typeof b.props.channelCode === 'string' && b.props.channelCode);
-  const channelCodeMap = hasChannelCodeBlock ? await loadChannelCodeMap(site.id) : new Map<string, number>();
-  const contentListData = new Map<string, CmsContentItem[]>();
-  for (const block of blocks) {
-    if (block.type !== 'content-list') continue;
-    // 优先按栏目标识引用；旧页面配置仍存的是数值 id，保持兼容
-    const code = typeof block.props.channelCode === 'string' ? block.props.channelCode : '';
-    const channelId = (code ? channelCodeMap.get(code) : Number(block.props.channelId)) || undefined;
-    const tagSlug = typeof block.props.tagSlug === 'string' && block.props.tagSlug.trim() ? block.props.tagSlug.trim() : undefined;
-    const count = Math.min(20, Math.max(1, Number(block.props.count) || 5));
-    const mode = block.props.mode === 'recommend' || block.props.mode === 'hot' ? block.props.mode : 'latest';
-    const rows = block.props.collectionId ? await resolveCmsCollection(site.id, Number(block.props.collectionId), { limit: count }) : await listBlockContents(site.id, { channelId, tagSlug, count, mode });
-    const resolveLink = await buildCmsLinkResolver(site.id, baseUrl, rows.map((r) => r.externalLink));
-    const listFieldDefs = await loadCmsListModelFieldDefs(rows);
-    contentListData.set(block.id, rows.map((row) => toContentItem(row, baseUrl, channelPathMap.get(row.channelId) ?? FALLBACK_URL_CHANNEL, resolveLink, listFieldDefs)));
-  }
+  const contentListData = await loadPageContentLists(site.id, baseUrl, blocks);
   const widgetData = await resolveCmsWidgetPlacements(
     site.id,
     baseUrl,
@@ -107,6 +91,44 @@ export async function renderCustomPage(
   };
   const html = renderDoc(resolveCustomPageTemplate(theme), props);
   return { status: 200, html, kind: opts?.asHome ? 'home' : 'page', pageId: pageRow.id, dynamicAudience };
+}
+
+async function loadPageContentLists(siteId: number, baseUrl: string, blocks: CmsPageBlock[]): Promise<Map<string, CmsContentItem[]>> {
+  const lists = blocks.filter(block => block.type === 'content-list');
+  if (!lists.length) return new Map();
+
+  const channelPathMap = await loadChannelPathMap(siteId);
+  const hasChannelCode = lists.some(block => typeof block.props.channelCode === 'string' && block.props.channelCode);
+  const channelCodeMap = hasChannelCode ? await loadChannelCodeMap(siteId) : new Map<string, number>();
+  const rowsByQuery = new Map<string, ResolvedCmsContentListRow[]>();
+  const rowsByBlock = new Map<string, ResolvedCmsContentListRow[]>();
+  for (const { id, props } of lists) {
+    const code = typeof props.channelCode === 'string' ? props.channelCode : '';
+    const channelId = (code ? channelCodeMap.get(code) : Number(props.channelId)) || undefined;
+    const tagSlug = typeof props.tagSlug === 'string' ? props.tagSlug.trim() || undefined : undefined;
+    const count = Math.min(20, Math.max(1, Number(props.count) || 5));
+    const mode = props.mode === 'recommend' || props.mode === 'hot' ? props.mode : 'latest';
+    const key = props.collectionId
+      ? JSON.stringify(['collection', Number(props.collectionId), count])
+      : JSON.stringify(['list', channelId, tagSlug, count, mode]);
+    let rows = rowsByQuery.get(key);
+    if (!rows) {
+      rows = props.collectionId
+        ? await resolveCmsCollection(siteId, Number(props.collectionId), { limit: count })
+        : await listBlockContents(siteId, { channelId, tagSlug, count, mode });
+      rowsByQuery.set(key, rows);
+    }
+    rowsByBlock.set(id, rows);
+  }
+  const allRows = [...rowsByQuery.values()].flat();
+  const [resolveLink, fieldDefs] = await Promise.all([
+    buildCmsLinkResolver(siteId, baseUrl, allRows.map(row => row.externalLink)),
+    loadCmsListModelFieldDefs(allRows),
+  ]);
+  return new Map([...rowsByBlock].map(([blockId, rows]) => [
+    blockId,
+    rows.map(row => toContentItem(row, baseUrl, channelPathMap.get(row.channelId) ?? FALLBACK_URL_CHANNEL, resolveLink, fieldDefs)),
+  ]));
 }
 
 async function listBlockContents(siteId: number, opts: { channelId?: number; tagSlug?: string; count: number; mode: 'latest' | 'recommend' | 'hot' }): Promise<ResolvedCmsContentListRow[]> {
@@ -298,9 +320,11 @@ export async function renderCmsWidgetThemePreview(
 }
 
 export async function loadChannelPathMap(siteId: number): Promise<Map<number, CmsUrlChannel>> {
-  const rows = await db.select({ id: cmsChannels.id, path: cmsChannels.path, detailPathRule: cmsChannels.detailPathRule })
-    .from(cmsChannels).where(eq(cmsChannels.siteId, siteId));
-  return new Map(rows.map((r) => [r.id, { path: r.path, detailPathRule: r.detailPathRule }]));
+  return memoCmsRender(`channel-path-map:${siteId}`, async () => {
+    const rows = await db.select({ id: cmsChannels.id, path: cmsChannels.path, detailPathRule: cmsChannels.detailPathRule })
+      .from(cmsChannels).where(eq(cmsChannels.siteId, siteId));
+    return new Map(rows.map((r) => [r.id, { path: r.path, detailPathRule: r.detailPathRule }]));
+  });
 }
 
 /** 栏目在 map 中缺失时的兜底（站点根下不归档），避免生成 `undefined` 路径 */
