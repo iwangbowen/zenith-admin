@@ -1,7 +1,10 @@
-import PageLoading from '@/components/PageLoading';
-
-export function RoutePendingFallback() {
-  return <PageLoading />;
+export function isChunkLoadError(error: Error): boolean {
+  return (
+    error.name === 'ChunkLoadError' ||
+    /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(
+      error.message,
+    )
+  );
 }
 
 export function RouteErrorFallback({ error, reset }: Readonly<{ error: unknown; reset: () => void }>) {
@@ -11,6 +14,7 @@ export function RouteErrorFallback({ error, reset }: Readonly<{ error: unknown; 
       : typeof error === 'string' && error
         ? error
         : '当前路由遇到意外错误，请重试。';
+  const reload = error instanceof Error && isChunkLoadError(error);
   return (
     <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
       <div>
@@ -18,7 +22,7 @@ export function RouteErrorFallback({ error, reset }: Readonly<{ error: unknown; 
         <p style={{ margin: '0 0 16px', color: 'var(--semi-color-text-2)' }}>{message}</p>
         <button
           type="button"
-          onClick={reset}
+          onClick={reload ? () => globalThis.location.reload() : reset}
           style={{
             border: 'none',
             borderRadius: 'var(--semi-border-radius-medium)',

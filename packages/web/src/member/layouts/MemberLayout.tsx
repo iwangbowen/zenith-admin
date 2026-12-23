@@ -3,7 +3,7 @@ import { Outlet } from '@tanstack/react-router';
 import { Nav, Avatar, Modal } from '@douyinfe/semi-ui';
 import { Crown } from 'lucide-react';
 import { useMemberAuth } from '../hooks/useMemberAuth';
-import { useUnreadNotificationCount } from '../hooks/queries';
+import { useUnreadNotificationCount } from '../hooks/useUnreadNotificationCount';
 import { usePageLocation } from '@/lib/page-route-context';
 import { useMemberNavigate } from '../router';
 import { MemberLink } from '../components/MemberLink';

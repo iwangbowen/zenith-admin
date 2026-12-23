@@ -316,16 +316,6 @@ export function useMyNotifications(params: MemberNotificationListParams) {
   );
 }
 
-export function useUnreadNotificationCount(enabled = true) {
-  return useQuery(
-    apiQueryOptions(memberSelfContract.unreadCount, {
-      requestOptions: silentMemberClient,
-      enabled,
-      refetchInterval: 60_000,
-    }),
-  );
-}
-
 function invalidateNotifications(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: memberKeys.notifications.lists });
   void qc.invalidateQueries({ queryKey: memberKeys.notifications.unreadCount });

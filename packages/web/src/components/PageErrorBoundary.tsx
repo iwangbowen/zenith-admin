@@ -5,6 +5,7 @@ import { RefreshCw, Home, Copy } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { copyTextWithToast } from '@/utils/clipboard';
 import { emptyIllustration } from '@/components/EmptyIllustration';
+import { isChunkLoadError } from '@/router/route-fallbacks';
 
 interface Props {
   children: React.ReactNode;
@@ -35,19 +36,6 @@ interface State {
  * }
  * ```
  */
-/**
- * 判定是否为动态模块（chunk）加载失败：网络中断，或发版后旧产物已被清理。
- * 覆盖 Chrome/Firefox/Safari 的原生 dynamic import 报错与 webpack 风格 ChunkLoadError。
- */
-function isChunkLoadError(error: Error): boolean {
-  return (
-    error.name === 'ChunkLoadError' ||
-    /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(
-      error.message,
-    )
-  );
-}
-
 export class PageErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);

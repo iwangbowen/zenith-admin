@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider } from '@tanstack/react-router';
+import { CatchBoundary, RouterProvider } from '@tanstack/react-router';
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
-import { PageErrorBoundary } from '@/components/PageErrorBoundary';
+import { RouteErrorFallback } from '@/router/route-fallbacks';
 import { MemberAuthProvider, useMemberAuth } from './hooks/useMemberAuth';
 import { memberQueryClient } from './lib/member-query';
 import { memberRouter } from './router';
@@ -23,13 +23,13 @@ function MemberRouterHost() {
 export default function MemberApp() {
   return (
     <QueryClientProvider client={memberQueryClient}>
-      <PageErrorBoundary>
+      <CatchBoundary getResetKey={() => 'member'} errorComponent={RouteErrorFallback}>
         <MaintenanceBoundary>
           <MemberAuthProvider>
             <MemberRouterHost />
           </MemberAuthProvider>
         </MaintenanceBoundary>
-      </PageErrorBoundary>
+      </CatchBoundary>
     </QueryClientProvider>
   );
 }

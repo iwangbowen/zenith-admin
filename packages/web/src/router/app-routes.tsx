@@ -7,13 +7,14 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
+import PageLoading from '@/components/PageLoading';
 import { queryClient } from '@/lib/query';
 import { getAppBasepath, getAppHistory, parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
 import type { AppRouterContext } from './app-shell-context';
 import AdminContextRoutePage from './admin-context-route';
 import { createAdminContextRouteGuard } from './admin-context-guard';
 import NotFoundOrForbidden from '@/layouts/admin/NotFoundOrForbidden';
-import { RouteErrorFallback, RouteNotFoundFallback, RoutePendingFallback } from './route-fallbacks';
+import { RouteErrorFallback, RouteNotFoundFallback } from './route-fallbacks';
 import {
   validateAdminSearchSearch,
   validateEnterpriseCallbackSearch,
@@ -363,7 +364,7 @@ export const appRouter = createRouter({
   parseSearch: parseFlatSearch,
   stringifySearch: stringifyFlatSearch,
   scrollRestoration: false,
-  defaultPendingComponent: RoutePendingFallback,
+  defaultPendingComponent: PageLoading,
   defaultErrorComponent: RouteErrorFallback,
   defaultNotFoundComponent: RouteNotFoundFallback,
 });
