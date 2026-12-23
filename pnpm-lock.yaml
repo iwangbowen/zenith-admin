@@ -261,6 +261,9 @@ importers:
         specifier: ^3.4.0
         version: 3.4.0
     devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       '@types/yauzl':
         specifier: ^3.4.0
         version: 3.4.0

@@ -21,6 +21,7 @@
     "build:linux": "tsrs && electron-builder --config electron-builder.config.js --linux"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
     "@types/yauzl": "^3.4.0",
     "concurrently": "^10.1.0",
     "electron": "45.8.2",
