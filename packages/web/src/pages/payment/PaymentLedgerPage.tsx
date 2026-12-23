@@ -1,6 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { ListSearchToolbar } from '@/components/list-page';
 import {
   ArrayField,
@@ -9,7 +9,6 @@ import {
   Descriptions,
   Form,
   Modal,
-  SideSheet,
   Spin,
   TabPane,
   Tabs,
@@ -45,6 +44,7 @@ import ConfigurableTable from '@/components/ConfigurableTable';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { createOperationColumn } from '@/components/ResponsiveTableActions';
 import { AppModal } from '@/components/AppModal';
+import { AppSideSheet } from '@/components/AppSideSheet';
 import { CreateButton } from '@/components/toolbar-controls';
 import { DateRangeFilter, FilterSelect, KeywordInput, StatusSelect } from '@/components/search-filters';
 import { usePermission } from '@/hooks/usePermission';
@@ -240,8 +240,12 @@ export default function PaymentLedgerPage() {
   const canReverseJournal = hasPermission('payment:ledger:reverse');
   const canReserve = hasPermission('payment:ledger:reserve');
   const [activeTab, setActiveTab] = useUrlTabState(['accounts', 'journals', 'reservations'] as const, 'accounts');
-  const [linkedJournalId, setLinkedJournalId] = useState<number>();
-  const [journalDetailTarget, setJournalDetailTarget] = useState<PaymentJournal | null>(null);
+  const [journalDetail, setJournalDetail] = useState<{ id: number; record?: PaymentJournal } | null>(null);
+  const [previousTab, setPreviousTab] = useState(activeTab);
+  if (previousTab !== activeTab) {
+    setPreviousTab(activeTab);
+    if (previousTab === 'journals') setJournalDetail(null);
+  }
   const [reverseTarget, setReverseTarget] = useState<PaymentJournal | null>(null);
   const [reverseReason, setReverseReason] = useState('');
   const [reservationTransitionTarget, setReservationTransitionTarget] = useState<PaymentFundReservation | null>(null);
@@ -479,40 +483,21 @@ export default function PaymentLedgerPage() {
     [scopedAccountQuery.data],
   );
 
-  const detailQuery = usePaymentJournalDetail(journalDetailTarget?.id, !!journalDetailTarget);
-  const linkedJournalQuery = usePaymentJournalDetail(linkedJournalId, linkedJournalId !== undefined);
-  const detailJournal = journalDetailTarget ? (detailQuery.data ?? journalDetailTarget) : null;
+  const journalDetailOpen = canView && activeTab === 'journals' && journalDetail !== null;
+  const detailQuery = usePaymentJournalDetail(journalDetail?.id, journalDetailOpen);
+  const detailUnavailable = detailQuery.isError && !detailQuery.data;
+  const detailJournal = detailUnavailable ? undefined : (detailQuery.data ?? journalDetail?.record);
 
   useListDeepLink(
     ['journalId'],
     ({ journalId }) => {
       const id = parseJournalId(journalId);
       if (id === undefined) return;
-      setJournalDetailTarget(null);
-      setLinkedJournalId(id);
+      setJournalDetail({ id });
     },
     { getNextParams: ({ journalId }) => (parseJournalId(journalId) === undefined ? undefined : { tab: 'journals' }) },
   );
 
-  useEffect(() => {
-    if (!linkedJournalId) return;
-    if (linkedJournalQuery.isError) {
-      Toast.error('账务凭证不存在或无权查看');
-    } else if (linkedJournalQuery.data) {
-      setJournalDetailTarget(linkedJournalQuery.data);
-    } else return;
-    setLinkedJournalId(undefined);
-  }, [linkedJournalId, linkedJournalQuery.data, linkedJournalQuery.isError]);
-
-  function openJournalDetail(record: PaymentJournal) {
-    setLinkedJournalId(undefined);
-    setJournalDetailTarget(record);
-  }
-
-  function closeJournalDetail() {
-    setJournalDetailTarget(null);
-    setLinkedJournalId(undefined);
-  }
   const detailDebit = detailJournal ? amountTotal(detailJournal.lines, 'debitAmount') : 0n;
   const detailCredit = detailJournal ? amountTotal(detailJournal.lines, 'creditAmount') : 0n;
 
@@ -693,7 +678,7 @@ export default function PaymentLedgerPage() {
       width: 120,
       desktopInlineKeys: ['detail'],
       actions: (record) => [
-        { key: 'detail', label: '详情', onClick: () => openJournalDetail(record) },
+        { key: 'detail', label: '详情', onClick: () => setJournalDetail({ id: record.id, record }) },
         ...(canReverseJournal &&
         record.reversalOfJournalId == null &&
         record.reversedByJournalId == null &&
@@ -1090,14 +1075,29 @@ export default function PaymentLedgerPage() {
         />
       </EditFormModal>
 
-      <SideSheet
+      <AppSideSheet
         title={detailJournal ? `资金凭证 · ${detailJournal.journalNo}` : '资金凭证详情'}
-        visible={!!journalDetailTarget}
-        onCancel={closeJournalDetail}
+        visible={journalDetailOpen}
+        onCancel={() => setJournalDetail(null)}
         width={820}
         closeOnEsc
       >
-        {detailJournal && (
+        {journalDetailOpen && !detailJournal && !detailUnavailable && <PageLoading inline />}
+        {journalDetailOpen && detailUnavailable && (
+          <div className="payment-journal-detail">
+            <Banner
+              type="danger"
+              description="无法加载资金凭证，请检查凭证是否存在或是否有查看权限。"
+              closeIcon={null}
+            />
+            <div className="payment-journal-detail__actions">
+              <Button loading={detailQuery.isFetching} onClick={() => void detailQuery.refetch()}>
+                重试
+              </Button>
+            </div>
+          </div>
+        )}
+        {journalDetailOpen && detailJournal && (
           <div className="payment-journal-detail">
             <Descriptions
               align="plain"
@@ -1157,7 +1157,7 @@ export default function PaymentLedgerPage() {
             <EntityContextView entityType="payment.journal" entityKey={String(detailJournal.id)} />
           </div>
         )}
-      </SideSheet>
+      </AppSideSheet>
 
       <AppModal
         title="冲正资金凭证"

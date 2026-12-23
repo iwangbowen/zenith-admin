@@ -70,7 +70,7 @@ export function usePaymentJournalDetail(id: number | undefined, enabled = true) 
   return useApiQuery(
     paymentJournalContract.detail,
     { params: { id: id ?? 0 } },
-    { enabled: enabled && id !== undefined },
+    { enabled: enabled && id !== undefined, requestOptions: { silent: true } },
   );
 }
 
