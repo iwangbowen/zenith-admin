@@ -10,6 +10,7 @@ import type { TableSizePreference } from '@/hooks/usePreferences';
 import { ZENITH_OPERATION_COLUMN_SYMBOL, type ZenithOperationColumnMarker } from './table-column-meta';
 import { resolveFlexColumns, stripFlexColumnProps, type FlexColumnProps } from './table-flex-columns';
 import { withTableSortTips } from '@/utils/table-sorters';
+import { useListUrl } from '@/hooks/useListUrl';
 import { useVirtualizedTableLayout } from './useVirtualizedTableLayout';
 
 type TableRecord = Data;
@@ -66,6 +67,8 @@ interface ConfigurableTableProps<RecordType extends TableRecord = TableRecord> e
   columnSettings?: boolean;
   columnSettingsKey?: string;
   columnSettingsLabel?: string;
+  /** URL namespace for tables that sort data in the browser. */
+  clientSortKey?: string;
   onRefresh?: () => void;
   refreshLoading?: boolean;
   /** 虚拟列表填满有明确高度的父容器，滚动由表体处理。 */
@@ -224,6 +227,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
   columnSettings = true,
   columnSettingsKey,
   columnSettingsLabel = '列设置',
+  clientSortKey,
   onRefresh,
   refreshLoading = false,
   fitVirtualizedHeight = false,
@@ -235,6 +239,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     bordered,
     className,
     onRow,
+    onChange,
     size,
     pagination,
     scroll: _scroll,
@@ -416,7 +421,35 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
     virtualizedWrapperWidth,
     virtualizedChrome,
   ]);
-  const columnsWithSortTips = useMemo(() => withTableSortTips(resolvedLayout.columns), [resolvedLayout.columns]);
+  const clientSort = useListUrl(clientSortKey);
+  const { active: clientSortActive, sortBy, sortOrder, update: updateClientSort } = clientSort;
+  const columnsWithSortTips = useMemo(() => {
+    const configured = clientSortActive
+      ? resolvedLayout.columns.map((column) => {
+          if (typeof column.sorter !== 'function' || typeof column.dataIndex !== 'string') return column;
+          const current = sortBy === column.dataIndex && (sortOrder === 'asc' || sortOrder === 'desc');
+          const defaultOrder = sortBy === null && sortOrder === null ? column.defaultSortOrder : undefined;
+          return {
+            ...column,
+            sortOrder: current ? (sortOrder === 'asc' ? 'ascend' : 'descend') : (defaultOrder ?? false),
+          } as typeof column;
+        })
+      : resolvedLayout.columns;
+    return withTableSortTips(configured);
+  }, [clientSortActive, resolvedLayout.columns, sortBy, sortOrder]);
+  const handleTableChange: TableProps<RecordType>['onChange'] = (change) => {
+    const sorter = change.sorter;
+    if (
+      clientSortActive &&
+      change.extra?.changeType === 'sorter' &&
+      typeof sorter?.dataIndex === 'string' &&
+      rawColumns.some((column) => column.dataIndex === sorter.dataIndex && typeof column.sorter === 'function')
+    ) {
+      const order = sorter.sortOrder === 'ascend' ? 'asc' : sorter.sortOrder === 'descend' ? 'desc' : '';
+      updateClientSort({ sortBy: order ? sorter.dataIndex : null, sortOrder: order, page: null });
+    }
+    onChange?.(change);
+  };
   // 表头 table 在同一次渲染里读取该值（Semi 会随 columns 变化重渲染表头）
   headerTableWidthRef.current = virtualized && !resizable ? resolvedLayout.columnsTotalWidth : 0;
 
@@ -625,6 +658,7 @@ export function ConfigurableTable<RecordType extends TableRecord = TableRecord>(
         virtualized={virtualized}
         components={effectiveComponents}
         onRow={effectiveOnRow}
+        onChange={clientSortActive ? handleTableChange : onChange}
         pagination={effectivePagination}
         size={effectiveSize}
       />

@@ -107,6 +107,8 @@ describe('useReplaceRouterSearch', () => {
 
     const before = mocks.router.navigate.mock.calls.length;
     replaceSearch?.(() => null);
+    replaceSearch?.('?page=3', { pathname: '/inactive-tab' });
+    replaceSearch?.((current) => current, { pathname: '/demo' });
     expect(mocks.router.navigate.mock.calls.length).toBe(before);
 
     replaceSearch?.('?page=4', { state: null });

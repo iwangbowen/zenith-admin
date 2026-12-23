@@ -55,7 +55,7 @@ interface ResponseSearch {
   timeRange?: [Date, Date] | null;
 }
 
-const initialSearch: ListSearch = { keyword: '' };
+const initialSearch: ListSearch = { kind: undefined, status: undefined, keyword: '' };
 const initialResponseSearch: ResponseSearch = { interactionId: undefined, kind: undefined, timeRange: null };
 const STATUS_COLORS: Record<CmsInteractionStatus, 'grey' | 'green' | 'orange'> = {
   draft: 'grey',

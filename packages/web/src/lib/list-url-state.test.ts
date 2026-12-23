@@ -34,7 +34,12 @@ describe('list URL state', () => {
     const range = [new Date('2026-11-01T00:00:00Z'), new Date('2026-11-03T00:00:00Z')];
     const raw = encodeListFilters({ range, enabled: false, count: 0, status: undefined }, defaults);
     expect(decodeListFilters(raw, defaults, { status: queryEnum(['open']) }, [])).toMatchObject({ status: undefined });
-    expect(decodeListFilters(raw, defaults, undefined, [])).toMatchObject({ range, enabled: false, count: 0 });
+    expect(decodeListFilters(raw, defaults, undefined, [])).toMatchObject({
+      range,
+      enabled: false,
+      count: 0,
+      status: undefined,
+    });
   });
 
   it('rejects fractions, negative pages and oversized page sizes', () => {

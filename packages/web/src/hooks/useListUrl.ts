@@ -19,7 +19,15 @@ export function useListUrl(key?: string) {
   const snapshot = usePageRouteSnapshot();
   const replaceSearch = useReplaceRouterSearch();
   const subscribe = useCallback(
-    (listener: () => void) => (key ? router?.subscribe('onResolved', listener) : undefined) ?? (() => {}),
+    (listener: () => void) => {
+      if (!key || !router) return () => {};
+      const unsubscribeLoad = router.subscribe('onBeforeLoad', listener);
+      const unsubscribeResolved = router.subscribe('onResolved', listener);
+      return () => {
+        unsubscribeLoad();
+        unsubscribeResolved();
+      };
+    },
     [key, router],
   );
   const getLocation = () => (key ? router?.state.location : undefined);

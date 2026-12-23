@@ -187,7 +187,13 @@ export default function QualityPage() {
     defaultSort: { sortBy: 'measuredAt', sortOrder: 'desc' },
   });
   // 四个页签共用一组筛选与分页
-  const defaultSearchParams: DqSearch = {};
+  const defaultSearchParams: DqSearch = {
+    datasetId: undefined,
+    ruleType: undefined,
+    enabled: undefined,
+    anomalyStatus: undefined,
+    runStatus: undefined,
+  };
   const {
     page,
     pageSize,

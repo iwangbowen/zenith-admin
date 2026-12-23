@@ -152,12 +152,12 @@ export default function PaymentRiskRulesPage() {
   // ── 拦截记录 / 审核队列：各自独立的搜索 + 分页 ──
   const hitSearch = useListSearch<{ keyword: string; action?: string; dimension?: string }>({
     urlKey: 'hit',
-    defaults: { keyword: '' },
+    defaults: { action: undefined, dimension: undefined, keyword: '' },
     listKey: paymentRiskKeys.hitLists,
   });
   const reviewSearch = useListSearch<{ keyword: string; status?: string }>({
     urlKey: 'review',
-    defaults: { keyword: '' },
+    defaults: { status: undefined, keyword: '' },
     listKey: paymentRiskKeys.reviewLists,
   });
   const submittedHitParams = hitSearch.submittedParams;

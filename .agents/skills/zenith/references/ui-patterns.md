@@ -165,7 +165,7 @@ master 位置调换按钮由 `MasterDetailLayout.Header` / `NavListPanel` 自动
 ### 选中项同步到 URL（useUrlSelectionState）
 
 「列表 → 详情」型分栏页的选中项用 `hooks/useUrlSelectionState.ts` 同步到 URL，
-深链 / 刷新 / 页签导航可直达某一项（是否持久写回由偏好「页面状态同步到地址栏」决定，
+深链 / 刷新 / 页签导航可直达某一项（是否持久写回由偏好「分栏选中项同步到地址栏」决定，
 hook 已内置，页面代码不感知）。选中对象在渲染期按 key 派生：显式选中（URL 有参）优先，
 无参时**仅双栏**回退首项——默认选中不入 URL，显式点选与深链才入；
 布局形态用 state 保存并参与派生，窄屏与双栏的行为差异随之自动成立：

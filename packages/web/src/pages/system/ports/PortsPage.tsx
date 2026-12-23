@@ -1,3 +1,4 @@
+import { optionalStringField, useListKeyword, usePageSearchValue } from '@/lib/page-search';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Tag, Select, Space, Toast } from '@douyinfe/semi-ui';
@@ -12,7 +13,7 @@ import { useKillPortProcess, usePortList } from '@/hooks/queries/ports';
 import { FilterSelect, KeywordInput } from '@/components/search-filters';
 import { confirmDanger } from '@/utils/confirm';
 import { HostSelector } from '@/components/HostSelector';
-import { useOpsHostSelection } from '@/hooks/useOpsHostSelection';
+import { useOpsListHostSelection } from '@/hooks/useOpsHostSelection';
 import { EMPTY_PLACEHOLDER, renderCodeEllipsis } from '@/utils/table-columns';
 
 function localDisplay(entry: PortEntry): string {
@@ -22,6 +23,8 @@ function localDisplay(entry: PortEntry): string {
       : entry.localAddress;
   return `${addr}:${entry.localPort}`;
 }
+
+const portProtocol = optionalStringField();
 
 const REFRESH_OPTIONS = [
   { label: '自动刷新：关闭', value: 0 },
@@ -34,9 +37,9 @@ export default function PortsPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
   const canKill = hasPermission('system:process:kill');
-  const [hostId, setHostId] = useOpsHostSelection();
-  const [keyword, setKeyword] = useState('');
-  const [protocol, setProtocol] = useState<string | undefined>();
+  const [hostId, setHostId] = useOpsListHostSelection();
+  const [keyword, setKeyword] = useListKeyword('ports');
+  const [protocol, setProtocol] = usePageSearchValue('ports.protocol', portProtocol);
   const [refreshInterval, setRefreshInterval] = useState(0);
   const listQuery = usePortList(refreshInterval > 0 ? refreshInterval : false, hostId);
   const all = listQuery.data ?? [];
@@ -178,6 +181,7 @@ export default function PortsPage() {
         bordered
         rowKey={(r) => `${r?.protocol}-${r?.localAddress}-${r?.localPort}`}
         dataSource={data}
+        clientSortKey="ports"
         columns={columns}
         loading={listQuery.isFetching}
         onRefresh={() => void listQuery.refetch()}

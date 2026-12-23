@@ -1,6 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { customField, usePageSearch } from '@/lib/page-search';
 
 const OPS_HOST_SELECTION_KEY = 'zenith_ops_selected_host';
+const opsListScope = {
+  hostId: customField<number | undefined>({
+    parse(raw) {
+      if (raw === null || raw === '') return undefined;
+      const id = Number(raw);
+      return Number.isSafeInteger(id) && id >= 0 ? id : undefined;
+    },
+    serialize: (value) => (value === undefined ? null : String(value)),
+  }),
+};
 
 /**
  * 由深链查询参数推导运维页的初始主机选择：
@@ -33,4 +44,25 @@ export function useOpsHostSelection(initial?: number | null) {
     else localStorage.setItem(OPS_HOST_SELECTION_KEY, String(next));
   }, []);
   return [hostId, setHostId] as const;
+}
+
+/** Keep the selected host explicit on a link to a read-only ops list. */
+export function useOpsListHostSelection() {
+  const [storedHost, setStoredHost] = useOpsHostSelection();
+  const {
+    values: { hostId },
+    set,
+  } = usePageSearch(opsListScope);
+  const selected = hostId === undefined ? storedHost : hostId || null;
+  useEffect(() => {
+    if (hostId === undefined) set({ hostId: storedHost ?? 0 }, { replace: true });
+  }, [hostId, set, storedHost]);
+  const selectHost = useCallback(
+    (id: number | null) => {
+      setStoredHost(id);
+      set({ hostId: id ?? 0 }, { resetListPages: true });
+    },
+    [set, setStoredHost],
+  );
+  return [selected, selectHost] as const;
 }

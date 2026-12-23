@@ -13,7 +13,7 @@ import {
   Typography,
 } from '@douyinfe/semi-ui';
 import { BarChart2, Bell, Check, CheckCheck, ListChecks, LogOut, Plus, UserRoundCog } from 'lucide-react';
-import { type SignatureInput } from '@zenith/shared/core';
+import { idQuery, keywordQuery, queryBool, queryEnum, type SignatureInput } from '@zenith/shared/core';
 import { authContract } from '@zenith/shared/identity';
 import { api } from '@/lib/contract-query';
 import { clearApprovalSession } from '../lib/session';
@@ -31,6 +31,7 @@ import WorkflowSLATag from '@/components/workflow/WorkflowSLATag';
 import WorkflowPriorityTag from '@/components/workflow/WorkflowPriorityTag';
 import WorkflowHandledTaskTag from '@/components/workflow/WorkflowHandledTaskTag';
 import {
+  approvalKeys,
   useApprovalCounts,
   useApprovalDefinitionOptions,
   useApprovalDelegations,
@@ -52,8 +53,9 @@ import {
 import { useInfiniteSentinel, usePullRefresh } from '../lib/usePullRefresh';
 import { INSTANCE_STATUS_MAP as STATUS_MAP } from '@/components/workflow/workflow-runtime';
 import { KeywordInput } from '@/components/search-filters';
-import { approvalHref, useApprovalListSearch, useApprovalNavigate } from '../router';
+import { approvalHref, useApprovalNavigate } from '../router';
 import { EMPTY_TEXT, TAB_ITEMS, mobileApprovalLink } from '../lib/task-list-helpers';
+import { useListSearch } from '@/hooks/useListSearch';
 
 const SignatureField = lazy(() => import('@/components/signature/SignatureField'));
 
@@ -65,6 +67,16 @@ type ApprovalFilters = {
 type ApplicationStatus = 'draft' | 'returned' | 'running' | 'approved' | 'rejected' | 'withdrawn';
 
 const EMPTY_FILTERS: ApprovalFilters = { definitionId: null, priority: null, overdue: false };
+const approvalFilters = {
+  tab: queryEnum(['pending', 'handled', 'mine', 'cc']),
+  keyword: keywordQuery(),
+  status: queryEnum(['draft', 'returned', 'running', 'approved', 'rejected', 'withdrawn']),
+  definitionId: idQuery(),
+  priority: queryEnum(['low', 'normal', 'high', 'urgent']),
+  overdue: queryBool(),
+};
+type ApprovalSearch = Partial<ApprovalFilters> & { tab?: ApprovalTab; keyword?: string; status?: ApplicationStatus };
+const approvalSearchDefaults: ApprovalSearch = {};
 
 interface CardProps {
   item: ApprovalListItem;
@@ -213,17 +225,26 @@ export default function TaskListPage() {
 
 function TaskListContent() {
   const navigate = useApprovalNavigate();
-  const initialSearch = useApprovalListSearch();
   const me = useApprovalMe();
   const can = (permission: string) => !!me.data?.permissions?.some((p) => p === '*' || p === permission);
   const canHandle = can('workflow:task:handle');
   const canListTasks = canHandle || can('workflow:task:list');
   const canList = can('workflow:instance:list');
   const canCreate = can('workflow:instance:create');
-  const [tab, setTab] = useState<ApprovalTab>(() => initialSearch.tab ?? (canListTasks ? 'pending' : 'mine'));
+  const listSearch = useListSearch({
+    defaults: approvalSearchDefaults,
+    listKey: approvalKeys.lists,
+    urlKey: 'list',
+    urlFields: approvalFilters,
+    refetchOnSearch: false,
+  });
+  const { submittedParams, applySearch } = listSearch;
+  const tab = submittedParams.tab ?? (canListTasks ? 'pending' : 'mine');
   const [size, setSize] = useState(10);
-  const [keywordDraft, setKeywordDraft] = useState(() => initialSearch.keyword ?? '');
-  const [keyword, setKeyword] = useState(() => initialSearch.keyword ?? '');
+  const keywordDraft = listSearch.draftParams.keyword ?? '';
+  const setKeywordDraft = listSearch.setField('keyword');
+  const keyword = submittedParams.keyword ?? '';
+  const setKeyword = (next: string) => applySearch({ ...submittedParams, tab, keyword: next || undefined });
   const countsQuery = useApprovalCounts();
   const markCcRead = useMarkCcRead();
   const quickAction = useTaskAction();
@@ -242,12 +263,19 @@ function TaskListContent() {
     instances: Record<number, number>;
   } | null>(null);
   const [ccReadingAll, setCcReadingAll] = useState(false);
-  const [filters, setFilters] = useState<ApprovalFilters>(() => ({
-    definitionId: initialSearch.definitionId ?? null,
-    priority: initialSearch.priority ?? null,
-    overdue: initialSearch.overdue ?? false,
-  }));
-  const [instanceStatus, setInstanceStatus] = useState<ApplicationStatus | undefined>(initialSearch.status);
+  const filters = useMemo<ApprovalFilters>(
+    () => ({
+      definitionId: submittedParams.definitionId ?? null,
+      priority: submittedParams.priority ?? null,
+      overdue: submittedParams.overdue ?? false,
+    }),
+    [submittedParams],
+  );
+  const setFilters = (next: ApprovalFilters | ((previous: ApprovalFilters) => ApprovalFilters)) => {
+    applySearch({ ...submittedParams, tab, ...(typeof next === 'function' ? next(filters) : next) });
+  };
+  const instanceStatus = submittedParams.status;
+  const setInstanceStatus = (status: ApplicationStatus | undefined) => applySearch({ ...submittedParams, tab, status });
   const tabAllowed =
     tab === 'pending' || tab === 'handled'
       ? canListTasks
@@ -323,20 +351,6 @@ function TaskListContent() {
     element.addEventListener('scroll', save, { passive: true });
     return () => element.removeEventListener('scroll', save);
   }, [scrollRef, me.data?.id, tab, keyword, instanceStatus, filters, list.length]);
-  useEffect(() => {
-    void navigate({
-      to: '/',
-      search: {
-        tab,
-        keyword: keyword || undefined,
-        status: instanceStatus,
-        definitionId: filters.definitionId ?? undefined,
-        priority: filters.priority ?? undefined,
-        overdue: filters.overdue || undefined,
-      },
-      replace: true,
-    }).catch(() => {});
-  }, [tab, keyword, instanceStatus, filters, navigate]);
   const sentinelRef = useInfiniteSentinel(hasMore, listQuery.isFetching, () => {
     void listQuery.fetchNextPage();
   });
@@ -348,13 +362,9 @@ function TaskListContent() {
     [navigate],
   );
 
-  const switchTab = (k: ApprovalTab) => {
-    setTab(k);
-    setInstanceStatus(undefined);
+  const switchTab = (k: ApprovalTab, status?: ApplicationStatus) => {
+    applySearch({ tab: k, status });
     setSize(10);
-    setKeywordDraft('');
-    setKeyword('');
-    setFilters(EMPTY_FILTERS);
     setFiltersVisible(false);
     setBatchMode(false);
     setCheckedIds(new Set());
@@ -598,8 +608,7 @@ function TaskListContent() {
           type="button"
           className="ap-workbench__item"
           onClick={() => {
-            switchTab('mine');
-            setInstanceStatus('draft');
+            switchTab('mine', 'draft');
           }}
         >
           <span>草稿</span>
@@ -704,10 +713,7 @@ function TaskListContent() {
             size="small"
             theme="borderless"
             onClick={() => {
-              setFilters(EMPTY_FILTERS);
-              setKeyword('');
-              setKeywordDraft('');
-              setInstanceStatus(undefined);
+              applySearch({ tab });
               Toast.info('筛选已清除');
             }}
           >

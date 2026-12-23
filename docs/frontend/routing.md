@@ -48,11 +48,17 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 - `/reset-password` 的 `beforeLoad` 跳转首页
 - `/search` 通过 `validateSearch` 校验 `q` / `type` / `entityType` / `entityKey`，页面通过 `getRouteApi` 读写 typed search
 
-移动审批入口的受保护布局通过路由 context 中的同步会话 getter 判断登录态，并以 `returnTo` search 参数跳转登录页；`approval/lib/session.ts` 统一暴露会话快照，`ApprovalRouterHost` 在登录/登出、token 清理与跨页签 storage 变更时失效 Router 重新执行守卫。路由树集中在 `approval/router.tsx`，`/` 列表页使用 `validateSearch` 校验 `tab` / `keyword` / `status` / `definitionId` / `priority` / `overdue`，页面通过路由级 hooks 读写 typed search，路径参数由路由包装组件传入页面。会员入口路由树集中在 `member/router.tsx`，会员会话同样通过路由 context 中的同步快照 getter 提供，受保护布局的 `beforeLoad` 根据会话 loading / member 状态统一跳转登录或放行；`MemberAuthProvider` 登录/登出/刷新状态变化时失效 Router 重新执行守卫，公开布局的登录/注册弹窗上下文、`MemberLink`、懒加载页面与未登录回跳均使用原生 Router 实现。
+移动审批入口的受保护布局通过路由 context 中的同步会话 getter 判断登录态，并以 `returnTo` search 参数跳转登录页；`approval/lib/session.ts` 统一暴露会话快照，`ApprovalRouterHost` 在登录/登出、token 清理与跨页签 storage 变更时失效 Router 重新执行守卫。路由树集中在 `approval/router.tsx`，`/` 列表页通过 `useListSearch` 按审批筛选 schema 校验并同步已提交条件。路径参数由路由包装组件传入页面。会员入口路由树集中在 `member/router.tsx`，会员会话同样通过路由 context 中的同步快照 getter 提供，受保护布局的 `beforeLoad` 根据会话 loading / member 状态统一跳转登录或放行；`MemberAuthProvider` 登录/登出/刷新状态变化时失效 Router 重新执行守卫，公开布局的登录/注册弹窗上下文、`MemberLink`、懒加载页面与未登录回跳均使用原生 Router 实现。
 
 主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），移动审批与会员入口同样配置自定义 pending / error 兜底（错误兜底复用 `RouteErrorFallback`），三个入口最外层均由 `PageErrorBoundary` 包裹；固定壳层路由使用 `lazyRouteComponent` 按需加载；后台菜单悬停/聚焦时由 `preloadPageComponent` 预热对应页面 chunk，已登录冷启动与登录成功由 `shell-prefetch` 并行预热壳层、查询与页面资源。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
 
 ---
+
+## 后台列表和标签页
+
+后台列表的筛选、分页和排序使用 URL 作为已提交状态。每个列表声明自己的参数命名空间。页面内部的激活页签使用 `useUrlTabState`，例如 `?tab=journals&journals.page=3&accounts.page=2`。查询、排序和分页由 [列表页模式](./data-fetching.md#列表页模式) 管理。后台和公开看板按动态筛选器定义使用 `filter.<id>` 字段。
+
+后台顶部标签按 pathname 标识。每个已打开的标签记住自己最后的完整站内地址，切换标签时恢复查询串和锚点。启用标签保留时，这些地址按账号和租户存到浏览器会话。打开明确的链接时，地址栏中的参数优先。保活页面读取自己的位置快照，只有当前页面可以更新地址栏。
 
 ## 动态菜单页面分发流程
 
@@ -107,7 +113,7 @@ search.set({ id: 42, keyword: 'hello' }, { replace: true });
 - 字段构造器覆盖字符串、可选字符串、数字/可选正数、布尔、枚举，以及 `jsonField` / `stringArrayField` / `customField`，可表达数组、JSON 和看板筛选等动态 schema
 - 解析失败或非法值回退到默认值 / `undefined`，不会把脏值扩散到页面逻辑；非规范值（如非法枚举、前导零数字、失效布尔）由 `normalizePageSearch` 自动 replace 回写为规范查询串，写回基于最新 `router.state.location` 只 patch 当前 schema 字段，多个 schema 并存时不会互相覆盖
 - `set` 支持对象或函数式 patch；`undefined` / 空值按字段语义从 URL 删除，未声明参数原样保留
-- `clear` 清空全部查询串并保留 pathname/hash；`set` / `clear` / 规范化回写统一经 `hooks/useReplaceRouterSearch.ts` 原生 helper 处理，页面禁止直接操作 raw `URLSearchParams`
+- `clear` 移除当前 schema 声明的参数并保留其他参数与 pathname/hash；`set` / `clear` / 规范化回写统一经 `hooks/useReplaceRouterSearch.ts` 原生 helper 处理，页面禁止直接操作 raw `URLSearchParams`
 - schema 定义在模块级常量，避免每次渲染重复解析依赖；看板筛选等运行时字段使用 `useMemo` 生成的动态字段 schema
 
 ### 菜单数据的加载失败语义

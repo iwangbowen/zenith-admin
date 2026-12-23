@@ -35,6 +35,7 @@ export default function QueueBacklogTable({
         </div>
       ) : (
         <ConfigurableTable<JobQueueRow>
+          clientSortKey="queueBacklog"
           rowKey="name"
           pagination={{ pageSize: 20, hideOnSinglePage: true }}
           dataSource={rows}

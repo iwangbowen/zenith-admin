@@ -203,7 +203,7 @@ const metadata: Record<PreferencePath, Entry> = {
     description:
       '关闭后，字母、数字、标点和空格的快捷键暂停（含 Shift 组合）。方向键、功能键及 Ctrl / Alt / ⌘ 组合键仍可用。',
   },
-  syncPageStateToUrl: { label: '页面状态同步到地址栏', group: 'general' },
+  syncPageStateToUrl: { label: '分栏选中项同步到地址栏', group: 'general' },
   confirmLogout: { label: '退出登录前确认', group: 'general' },
   modalClickMaskToClose: { label: '点击遮罩关闭弹窗', group: 'general' },
   multiSelectLayout: {
@@ -241,7 +241,7 @@ const metadata: Record<PreferencePath, Entry> = {
     description: '用户查看单张表格时仍可临时调整分页大小。',
   },
   showTableColumnSettings: { label: '显示表格列设置按钮', group: 'table' },
-  rememberListFilters: { label: '记住列表筛选条件', group: 'table' },
+  rememberListFilters: { label: '记住临时列表筛选条件', group: 'table' },
   enableTabs: { label: '启用多标签页', group: 'tabs' },
   keepTabs: { label: '保存标签页', group: 'tabs', applicableWhen: tabs },
   enablePageCache: { label: '启用页面缓存', group: 'tabs', applicableWhen: tabs },

@@ -306,6 +306,7 @@ function ActivityPanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
         {blockedCount > 0 && <Tag color="red">{blockedCount} 被阻塞</Tag>}
       </Space>
       <ConfigurableTable<ActivityConnection>
+        clientSortKey="activity"
         bordered
         columns={columns}
         dataSource={list}
@@ -448,6 +449,7 @@ function MaintenancePanel({ canMaintain }: Readonly<{ canMaintain: boolean }>) {
         </Text>
       </Space>
       <ConfigurableTable<TableMaintenance>
+        clientSortKey="maintenance"
         bordered
         columns={columns}
         dataSource={list}
@@ -559,6 +561,7 @@ function IndexHealthPanel() {
               <Empty title="无未使用索引" style={{ padding: 16 }} />
             ) : (
               <ConfigurableTable<IndexInfoRow>
+                clientSortKey="indexes"
                 bordered
                 columns={unusedColumns}
                 dataSource={data.unused}

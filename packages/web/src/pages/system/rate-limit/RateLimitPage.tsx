@@ -373,6 +373,7 @@ export default function RateLimitPage() {
           <ConfigurableTable
             {...listTableProps(rulesQuery)}
             dataSource={filtered}
+            clientSortKey="rules"
             columns={rulesColumns}
             pagination={{ pageSize: 20 }}
           />

@@ -294,7 +294,7 @@ export default function HostsPage() {
           </>
         }
       />
-      <ConfigurableTable columns={columns} {...listTableProps(hostsQuery)} />
+      <ConfigurableTable clientSortKey="hosts" columns={columns} {...listTableProps(hostsQuery)} />
 
       <EditFormModal modal={modal} width={760}>
         <Row gutter={16}>

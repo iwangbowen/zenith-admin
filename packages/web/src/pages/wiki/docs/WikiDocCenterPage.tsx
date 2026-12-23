@@ -2,7 +2,7 @@ import PageLoading from '@/components/PageLoading';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { optionalNumberField, usePageSearch, useListKeyword } from '@/lib/page-search';
 import {
   Banner,
   Breadcrumb,
@@ -131,7 +131,7 @@ export default function WikiDocCenterPage() {
   const [isQuestion, setIsQuestion] = useState(false);
   const [receiptsVisible, setReceiptsVisible] = useState(false);
   const [searchDraft, setSearchDraft] = useState('');
-  const [searchKeyword, setSearchKeyword] = useState('');
+  const [searchKeyword, setSearchKeyword] = useListKeyword('search');
 
   // ─── 数据 ─────────────────────────────────────────────────────────────────
   const spacesQuery = useMyWikiSpaces();
@@ -143,7 +143,7 @@ export default function WikiDocCenterPage() {
 
   const favoritesPager = usePagination({ urlKey: 'favoritesPager', pageSize: 20 });
   const myDocsPager = usePagination({ urlKey: 'myDocsPager', pageSize: 20 });
-  const searchPager = usePagination({ urlKey: 'searchPager', pageSize: 20 });
+  const searchPager = usePagination({ urlKey: 'search', pageSize: 20 });
   const [recentLimit, setRecentLimit] = useState(20);
   const treeQuery = useWikiDocTree(effectiveSpaceId);
   const favoritesQuery = useMyFavoriteWikiDocs(

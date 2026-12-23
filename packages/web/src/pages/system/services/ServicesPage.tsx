@@ -1,3 +1,4 @@
+import { optionalStringField, useListKeyword, usePageSearchValue } from '@/lib/page-search';
 import { textSorter } from '@/utils/table-sorters';
 import { useState, useEffect, useRef } from 'react';
 import { Button, Tag, Toast, SideSheet, Typography, Empty } from '@douyinfe/semi-ui';
@@ -12,7 +13,7 @@ import type { SystemdAction, SystemdService } from '@zenith/shared/ops';
 import { hostQueryOf } from '@/hooks/queries/ops-hosts';
 import { serviceLogsStreamUrl, useServiceAction, useServiceList, useServiceLogs } from '@/hooks/queries/services';
 import { HostSelector } from '@/components/HostSelector';
-import { useOpsHostSelection } from '@/hooks/useOpsHostSelection';
+import { useOpsListHostSelection } from '@/hooks/useOpsHostSelection';
 import { usePermission } from '@/hooks/usePermission';
 import { EMPTY_PLACEHOLDER, overflowTagColumn } from '@/utils/table-columns';
 const ACTION_MSG: Record<SystemdAction, string> = {
@@ -26,6 +27,8 @@ const ACTION_MSG: Record<SystemdAction, string> = {
   unmask: '已取消屏蔽',
 };
 
+const serviceState = optionalStringField();
+
 const STATE_COLOR: Record<string, 'green' | 'grey' | 'red' | 'orange'> = {
   active: 'green',
   inactive: 'grey',
@@ -36,9 +39,9 @@ const STATE_COLOR: Record<string, 'green' | 'grey' | 'red' | 'orange'> = {
 export default function ServicesPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('system:service:manage');
-  const [hostId, setHostId] = useOpsHostSelection();
-  const [keyword, setKeyword] = useState('');
-  const [stateFilter, setStateFilter] = useState<string | undefined>();
+  const [hostId, setHostId] = useOpsListHostSelection();
+  const [keyword, setKeyword] = useListKeyword('services');
+  const [stateFilter, setStateFilter] = usePageSearchValue('services.state', serviceState);
   const [logsService, setLogsService] = useState<SystemdService | null>(null);
   const [logs, setLogs] = useState('');
   const [logsFollowing, setLogsFollowing] = useState(false);
@@ -297,6 +300,7 @@ export default function ServicesPage() {
         bordered
         rowKey="name"
         dataSource={filtered}
+        clientSortKey="services"
         columns={columns}
         loading={listQuery.isFetching}
         onRefresh={() => void listQuery.refetch()}

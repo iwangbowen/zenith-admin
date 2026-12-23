@@ -1,6 +1,6 @@
 import { useListScope } from '@/lib/page-search';
 import PageLoading from '@/components/PageLoading';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Banner, Card, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';

@@ -258,6 +258,7 @@ function PolicyEventsTab() {
   }
   return (
     <ConfigurableTable
+      clientSortKey="events"
       columnSettings={false}
       columns={columns}
       empty="暂无事件"

@@ -52,7 +52,18 @@ const MATCHED_OPTIONS = [
 export default function RuleExecutionsPage() {
   const { sort, sortColumn, changeSort } = useServerTableSort(ruleExecutionSortFields, { urlKey: 'list' });
   const { page, pageSize, resetPage, buildPagination, bind, bindKeyword, submittedParams, handleSearch, handleReset } =
-    useListSearch<SearchParams>({ urlKey: 'list', defaults: {}, listKey: ruleKeys.executions.all });
+    useListSearch<SearchParams>({
+      urlKey: 'list',
+      defaults: {
+        ruleKey: undefined,
+        refKind: undefined,
+        caller: undefined,
+        source: undefined,
+        matched: undefined,
+        range: undefined,
+      },
+      listKey: ruleKeys.executions.all,
+    });
 
   const { range, matched, ...submittedFilters } = submittedParams;
   const [dateStart, dateEnd] = formatDateTimeRangeValuesForApi(range);

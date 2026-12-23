@@ -159,12 +159,13 @@ export function useListSearch<T>({
 
   // 偏好「记住列表筛选条件」：首次挂载用会话内上次提交的条件替代 defaults；查询写入、重置清除。
   // 偏好与 listKey 经 ref 读取：不进 callback 依赖，避免 listKey 字面量每次渲染换引用
-  const remember = useOptionalPreferences()?.preferences.rememberListFilters ?? false;
+  const preferences = useOptionalPreferences()?.preferences;
+  const remember = !listUrl.active && (preferences?.rememberListFilters ?? false);
   const memoryRef = useRef({ remember, listKey });
   memoryRef.current = { remember, listKey };
   const [initialParams] = useState<T>(() => {
     const base = typeof defaults === 'function' ? (defaults as () => T)() : defaults;
-    if (listUrl.active || !remember) return base;
+    if (!remember) return base;
     const snapshot = readListFilterSnapshot<Partial<T>>(listKey);
     return snapshot ? { ...base, ...snapshot } : base;
   });

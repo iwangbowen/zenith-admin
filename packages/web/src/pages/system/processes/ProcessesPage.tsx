@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
+import { optionalNumberField, optionalStringField, usePageSearch, useListKeyword } from '@/lib/page-search';
 import { Button, Descriptions, Form, InputNumber, Space, Spin, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity } from 'lucide-react';
@@ -92,7 +92,7 @@ export default function ProcessesPage() {
   const [loading, setLoading] = useState(false);
 
   // ─── 搜索状态 ──────────────────────────────────────────────────────────
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('processes');
   const navigate = useNavigate();
   // 深链:?pid= 直接定位到指定进程(端口页「查看进程」跳入),消费后清空参数
   const pageSearch = usePageSearch(processesPageSearch);
@@ -450,6 +450,7 @@ export default function ProcessesPage() {
           virtualized
           className="processes-table"
           scroll={{ y: tableHeight }}
+          clientSortKey="processes"
           columns={columns}
           dataSource={filteredProcesses}
           loading={loading && processes.length === 0}

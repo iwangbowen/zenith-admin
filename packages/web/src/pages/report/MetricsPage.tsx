@@ -50,7 +50,14 @@ interface MetricSearch {
   ownerId?: number;
 }
 
-const defaultSearch: MetricSearch = { keyword: '', type: undefined, status: undefined };
+const defaultSearch: MetricSearch = {
+  datasetId: undefined,
+  folderId: undefined,
+  ownerId: undefined,
+  keyword: '',
+  type: undefined,
+  status: undefined,
+};
 const typeOptions: { value: ReportMetricType; label: string }[] = [
   { value: 'simple', label: '简单指标' },
   { value: 'ratio', label: '比率指标' },

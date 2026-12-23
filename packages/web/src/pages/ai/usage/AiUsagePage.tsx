@@ -225,6 +225,7 @@ export default function AiUsagePage() {
           <Card title={<Text strong>按模型用量</Text>} bodyStyle={{ padding: 12 }}>
             <ConfigurableTable
               bordered
+              clientSortKey="models"
               columns={modelColumns}
               dataSource={modelData}
               loading={statsQuery.isFetching}

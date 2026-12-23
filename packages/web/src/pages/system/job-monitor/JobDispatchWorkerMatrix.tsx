@@ -1,3 +1,4 @@
+import { useListKeyword } from '@/lib/page-search';
 import { useState } from 'react';
 import { Button, Empty, Space, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft } from 'lucide-react';
@@ -12,7 +13,7 @@ export default function JobDispatchWorkerMatrix({
   workers: readonly JobWorkerNode[];
   runs: readonly JobDispatchRun[];
 }>) {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('workers');
   const [showStale, setShowStale] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
   const term = keyword.trim().toLowerCase();

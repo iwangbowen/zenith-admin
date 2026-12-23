@@ -1,3 +1,4 @@
+import { useListKeyword } from '@/lib/page-search';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -155,7 +156,7 @@ function groupByCompose(containers: DockerContainer[]): (DockerContainer & { chi
 
 function ContainersTab() {
   const navigate = useNavigate();
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('containers');
   const [logsContainer, setLogsContainer] = useState<DockerContainer | null>(null);
   const [statsContainer, setStatsContainer] = useState<DockerContainer | null>(null);
   const [stats, setStats] = useState<DockerContainerStats | null>(null);
@@ -501,6 +502,7 @@ function ContainersTab() {
         actionTitle="容器操作"
       />
       <ConfigurableTable
+        clientSortKey="containers"
         bordered
         rowKey="id"
         dataSource={filtered}
@@ -712,7 +714,7 @@ function buildImageTree(images: DockerImage[], keyword: string): ImageRow[] {
 }
 
 function ImagesTab() {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('images');
   const [pullVisible, setPullVisible] = useState(false);
   const [pullTag, setPullTag] = useState('');
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
@@ -948,6 +950,7 @@ function ImagesTab() {
         actionTitle="镜像操作"
       />
       <ConfigurableTable
+        clientSortKey="images"
         bordered
         rowKey="id"
         dataSource={treeData}
@@ -996,7 +999,7 @@ function ImagesTab() {
 // ─── Networks Tab ─────────────────────────────────────────────────────────────
 
 function NetworksTab() {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('networks');
   const [createVisible, setCreateVisible] = useState(false);
   const [createForm, setCreateForm] = useState({ name: '', driver: 'bridge', internal: false });
 
@@ -1128,6 +1131,7 @@ function NetworksTab() {
         actionTitle="网络操作"
       />
       <ConfigurableTable
+        clientSortKey="networks"
         bordered
         rowKey="id"
         dataSource={filtered}
@@ -1184,7 +1188,7 @@ function NetworksTab() {
 // ─── Volumes Tab ──────────────────────────────────────────────────────────────
 
 function VolumesTab() {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('volumes');
   const [createVisible, setCreateVisible] = useState(false);
   const [createForm, setCreateForm] = useState({ name: '', driver: 'local' });
   const volumesQuery = useDockerVolumes();
@@ -1283,6 +1287,7 @@ function VolumesTab() {
         actionTitle="存储卷操作"
       />
       <ConfigurableTable
+        clientSortKey="volumes"
         bordered
         rowKey="name"
         dataSource={filtered}

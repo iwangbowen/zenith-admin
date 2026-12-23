@@ -23,7 +23,7 @@ interface SearchState {
   timeRange?: [Date, Date] | null;
 }
 
-const initialSearch: SearchState = { subjectKeyword: '' };
+const initialSearch: SearchState = { subjectType: undefined, timeRange: undefined, subjectKeyword: '' };
 
 export default function SubscriptionsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['aggregate', 'detail'] as const, 'aggregate');

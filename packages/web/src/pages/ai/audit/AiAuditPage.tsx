@@ -49,7 +49,7 @@ interface AuditSearch {
 
 /** 对话内容合规审计：跨用户全量消息检索 */
 export default function AiAuditPage() {
-  const defaultSearchParams: AuditSearch = { keyword: '', range: null };
+  const defaultSearchParams: AuditSearch = { role: undefined, keyword: '', range: null };
   const { sort, sortColumn, changeSort } = useServerTableSort(aiAuditSortFields, {
     urlKey: 'list',
     defaultSort: { sortBy: 'createdAt', sortOrder: 'desc' },

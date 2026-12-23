@@ -49,7 +49,11 @@ export interface UsePaginationReturn {
    * @param onFetch 翻页/换尺寸时调用的拉取函数，接收 (page, pageSize) 两个参数。
    *                使用 TanStack Query（page/pageSize 进入 query key）时无需传入，状态变化自动触发请求
    */
-  buildPagination: (total: number, onFetch?: (page: number, pageSize: number) => void) => PaginationConfig;
+  buildPagination: (
+    total: number,
+    onFetch?: (page: number, pageSize: number) => void,
+    settled?: boolean,
+  ) => PaginationConfig;
 }
 
 export interface UsePaginationOptions {
@@ -176,8 +180,8 @@ export function usePagination(options?: number | UsePaginationOptions): UsePagin
   const resetPage = useCallback(() => setPage(1), [setPage]);
 
   const buildPagination = useCallback(
-    (total: number, onFetch?: (page: number, pageSize: number) => void): PaginationConfig => {
-      lastTotalRef.current = total;
+    (total: number, onFetch?: (page: number, pageSize: number) => void, settled = true): PaginationConfig => {
+      lastTotalRef.current = settled ? total : null;
       return {
         currentPage: page,
         pageSize,

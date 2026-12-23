@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { toHistoryState } from '@/lib/router-core';
-import { enumField, usePageSearch, type PageSearchField } from '@/lib/page-search';
+import { enumField, usePageSearch } from '@/lib/page-search';
 import {
   Avatar,
   Banner,
@@ -39,16 +39,11 @@ import { usePermission } from '@/hooks/usePermission';
 import { ScreenCanvas } from './widgets/ScreenCanvas';
 import { FilterBar } from './widgets/FilterBar';
 import { MobileDashboardHeader, type MobileDashboardAction } from './widgets/MobileDashboardHeader';
-import { reportFilterField } from './widgets/filter-url';
+import { useDashboardFilters } from './widgets/filter-url';
+import { defaultFilterValues } from './widgets/dashboard-runtime';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { COMPACT_PAGINATION_PROPS } from '@/hooks/usePagination';
-import type {
-  ReportWidget,
-  ReportFilter,
-  ReportGridItem,
-  ReportCanvasItem,
-  ReportDatasetQueryOptions,
-} from '@zenith/shared/report';
+import type { ReportWidget, ReportGridItem, ReportCanvasItem, ReportDatasetQueryOptions } from '@zenith/shared/report';
 import {
   useCreateReportDashboardComment,
   useDeleteReportDashboardComment,
@@ -64,15 +59,6 @@ import { useReportDqAnomalyList } from '@/hooks/queries/report-dq';
 const COMMENT_PAGE_SIZE = 20;
 const EMPTY_WIDGET_QUERIES: Record<string, ReportDatasetQueryOptions> = {};
 
-function defaultFilterValue(f: ReportFilter): unknown {
-  if (f.defaultValue !== undefined) return f.defaultValue;
-  return f.type === 'multiSelect' ? [] : undefined;
-}
-
-function defaultFilterValues(filters: readonly ReportFilter[]): Record<string, unknown> {
-  return Object.fromEntries(filters.map((filter) => [filter.id, defaultFilterValue(filter)]));
-}
-
 const dashboardViewRoute = getRouteApi('/protected/admin-shell/report/dashboards/$id/view');
 const dashboardViewSearch = {
   mode: enumField(['auto', 'draft', 'published'] as const, 'auto'),
@@ -82,12 +68,10 @@ export default function DashboardViewPage() {
   const { id } = dashboardViewRoute.useParams();
   const dashboardId = Number(id);
   const navigate = useNavigate();
-  const baseSearch = usePageSearch(dashboardViewSearch, { canonicalize: false });
+  const baseSearch = usePageSearch(dashboardViewSearch);
   const { hasPermission } = usePermission();
   const isMobile = useIsMobile();
 
-  const [filterState, setFilterState] = useState<{ scope: string; values: Record<string, unknown> }>();
-  const [debouncedFilters] = useDebouncedValue(filterState, { wait: 250 });
   const [widgetQueryState, setWidgetQueryState] = useState<{
     scope: string;
     queries: Record<string, ReportDatasetQueryOptions>;
@@ -108,29 +92,10 @@ export default function DashboardViewPage() {
   const dashboard = dashboardQuery.data ?? null;
   const filterScope = `${dashboardId}:${viewMode}`;
   const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
-  const filterFields = useMemo(
-    () =>
-      Object.fromEntries(
-        filters.map((filter) => [filter.id, reportFilterField(filter, defaultFilterValue(filter))]),
-      ) as Record<string, PageSearchField<unknown>>,
-    [filters],
-  );
-  const dashboardSearchSchema = useMemo(
-    () => ({
-      mode: dashboardViewSearch.mode,
-      ...filterFields,
-    }),
-    [filterFields],
-  );
-  const filterSearch = usePageSearch(dashboardSearchSchema);
-  const filterSearchValues = filterSearch.values as Record<string, unknown>;
-  const initialFilters = useMemo(() => {
-    const values: Record<string, unknown> = {};
-    for (const filter of filters) values[filter.id] = filterSearchValues[filter.id];
-    return values;
-  }, [filters, filterSearchValues]);
-  const filterValues = filterState?.scope === filterScope ? filterState.values : initialFilters;
-  const debouncedFilterValues = debouncedFilters?.scope === filterScope ? debouncedFilters.values : initialFilters;
+  const { filterValues, setFilters } = useDashboardFilters(filters);
+  const filterInput = useMemo(() => ({ scope: filterScope, values: filterValues }), [filterScope, filterValues]);
+  const [debouncedFilters] = useDebouncedValue(filterInput, { wait: 250 });
+  const debouncedFilterValues = debouncedFilters.scope === filterScope ? debouncedFilters.values : filterValues;
   const widgetQueries = widgetQueryState?.scope === filterScope ? widgetQueryState.queries : EMPTY_WIDGET_QUERIES;
   const widgets = useMemo(() => dashboard?.widgets ?? [], [dashboard]);
   const carousel = dashboard?.config?.carousel;
@@ -204,22 +169,16 @@ export default function DashboardViewPage() {
   const deleteCommentMutation = useDeleteReportDashboardComment();
   const resolveCommentMutation = useResolveReportDashboardComment();
 
-  /** 更新筛选值并回写 URL（replace，不产生历史记录），分享/刷新可保留筛选状态 */
   function updateFilter(filterId: string, value: unknown) {
-    setFilterState((previous) => ({
-      scope: filterScope,
-      values: { ...(previous?.scope === filterScope ? previous.values : initialFilters), [filterId]: value },
-    }));
     setWidgetQueryState(undefined);
-    filterSearch.set({ [filterId]: value }, { replace: true });
+    setFilters({ [filterId]: value });
   }
 
   function applyFilters(values: Record<string, unknown>) {
-    setFilterState({ scope: filterScope, values });
     setWidgetQueryState(undefined);
     const patch: Record<string, unknown> = {};
     for (const filter of filters) patch[filter.id] = values[filter.id];
-    filterSearch.set(patch, { replace: true });
+    setFilters(patch);
   }
 
   const handleWidgetQueryChange = useCallback(

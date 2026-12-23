@@ -2,17 +2,15 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDebouncedValue } from '@tanstack/react-pacer';
 import { getRouteApi } from '@tanstack/react-router';
-import { usePageSearch, type PageSearchField } from '@/lib/page-search';
 import { Button, Spin, Empty, Toast } from '@douyinfe/semi-ui';
 import { Lock } from 'lucide-react';
 import './report-grid.css';
 import './report-screen.css';
 import { FilterBar } from './widgets/FilterBar';
 import { MobileDashboardHeader } from './widgets/MobileDashboardHeader';
-import { reportFilterField } from './widgets/filter-url';
+import { useDashboardFilters } from './widgets/filter-url';
 import {
   dashboardMobileActions,
-  defaultFilterValue,
   defaultFilterValues,
   downloadDataUrl,
   drilldownPayload,
@@ -49,8 +47,6 @@ export default function PublicDashboardPage() {
   const [needPwd, setNeedPwd] = useState(false);
   const [pwdInput, setPwdInput] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [filterValues, setFilterValues] = useState<Record<string, unknown>>({});
-  const [debouncedFilterValues] = useDebouncedValue(filterValues, { wait: 250 });
   const { widgetQueries, resetWidgetQueries, handleWidgetQueryChange } = useDashboardWidgetQueries();
   const [sessionToken, setSessionToken] = useState<string | undefined>(undefined);
   const [bootstrapDashboard, setBootstrapDashboard] = useState<ReportPublicDashboard | null>(null);
@@ -58,6 +54,10 @@ export default function PublicDashboardPage() {
   const accessMutation = usePublicReportDashboardAccess();
   const dashboardQuery = usePublicReportDashboard(token, sessionToken, !!sessionToken);
   const dashboard = dashboardQuery.data ?? bootstrapDashboard;
+  const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
+  const filterDefaults = useMemo(() => defaultFilterValues(filters), [filters]);
+  const { filterValues, setFilters } = useDashboardFilters(filters);
+  const [debouncedFilterValues] = useDebouncedValue(filterValues, { wait: 250 });
   const dataQuery = usePublicReportDashboardData(
     token,
     sessionToken,
@@ -65,17 +65,6 @@ export default function PublicDashboardPage() {
     widgetQueries,
     !!dashboard && !!sessionToken,
   );
-  const filters = useMemo(() => dashboard?.filters ?? [], [dashboard]);
-  const filterDefaults = useMemo(() => defaultFilterValues(filters), [filters]);
-  const filterFields = useMemo(
-    () =>
-      Object.fromEntries(
-        filters.map((filter) => [filter.id, reportFilterField(filter, defaultFilterValue(filter))]),
-      ) as Record<string, PageSearchField<unknown>>,
-    [filters],
-  );
-  const filterSearch = usePageSearch(filterFields);
-  const setFilterSearch = filterSearch.set;
   const filterValuesRef = useRef<Record<string, unknown>>(filterValues);
   filterValuesRef.current = filterValues;
   const effectiveReadOnly = dashboard?.config?.embed?.readOnly ?? false;
@@ -88,13 +77,8 @@ export default function PublicDashboardPage() {
     initializedSessionRef.current = key;
     setNeedPwd(false);
     setError(null);
-    const initialValues: Record<string, unknown> = {};
-    for (const filter of filters) initialValues[filter.id] = filterSearch.values[filter.id];
-    filterValuesRef.current = initialValues;
-    setFilterValues(initialValues);
     resetWidgetQueries();
-    // oxlint-disable-next-line react/exhaustive-deps -- 初始化时从当前筛选 schema 读取 URL 快照
-  }, [dashboard, sessionToken, token]);
+  }, [dashboard, resetWidgetQueries, sessionToken, token]);
 
   const load = useCallback(
     async (pwd?: string) => {
@@ -126,23 +110,18 @@ export default function PublicDashboardPage() {
 
   function onFilterChange(fid: string, val: unknown) {
     if (effectiveReadOnly) return;
-    const next = { ...filterValuesRef.current, [fid]: val };
-    filterValuesRef.current = next;
-    setFilterValues(next);
     resetWidgetQueries();
-    setFilterSearch({ [fid]: val }, { replace: true });
+    setFilters({ [fid]: val });
   }
 
   const setFiltersAndUrl = useCallback(
     (values: Record<string, unknown>) => {
-      filterValuesRef.current = values;
-      setFilterValues(values);
       resetWidgetQueries();
       const patch: Record<string, unknown> = {};
       for (const filter of filters) patch[filter.id] = values[filter.id];
-      setFilterSearch(patch, { replace: true });
+      setFilters(patch);
     },
-    [filters, resetWidgetQueries, setFilterSearch],
+    [filters, resetWidgetQueries, setFilters],
   );
 
   const refresh = useCallback(async () => {

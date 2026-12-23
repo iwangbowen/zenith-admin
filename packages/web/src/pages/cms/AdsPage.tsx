@@ -468,7 +468,11 @@ function EventsTab({
     handleSearch,
     handleReset,
     applySearch,
-  } = useListSearch<AdEventSearch>({ urlKey: 'events', defaults: {}, listKey: cmsAdEventKeys.lists });
+  } = useListSearch<AdEventSearch>({
+    urlKey: 'events',
+    defaults: { adId: undefined, slotId: undefined, eventType: undefined, device: undefined, timeRange: undefined },
+    listKey: cmsAdEventKeys.lists,
+  });
   const [detail, setDetail] = useState<CmsAdEvent | null>(null);
   const slotsQuery = useCmsAdSlots(siteId);
   // The API caps paginated lists at 200. Keep the lookup request within that
@@ -635,7 +639,11 @@ function StatsTab({
     submittedParams: submitted,
     handleSearch,
     handleReset,
-  } = useListSearch<AdEventSearch>({ urlKey: 'stats', defaults: {}, listKey: cmsAdEventKeys.statsAll });
+  } = useListSearch<AdEventSearch>({
+    urlKey: 'stats',
+    defaults: { adId: undefined, slotId: undefined, eventType: undefined, device: undefined, timeRange: undefined },
+    listKey: cmsAdEventKeys.statsAll,
+  });
   const statsFilterQuery = useMemo(
     () => ({
       siteId: siteId ?? 0,

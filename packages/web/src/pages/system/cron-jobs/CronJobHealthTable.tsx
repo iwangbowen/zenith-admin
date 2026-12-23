@@ -287,6 +287,7 @@ export function CronJobHealthTable({
       rowKey="jobId"
       size="small"
       bordered
+      clientSortKey="health"
       columns={columns}
       dataSource={[...rows]}
       loading={loading}

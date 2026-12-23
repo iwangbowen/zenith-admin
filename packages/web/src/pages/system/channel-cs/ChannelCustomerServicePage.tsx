@@ -1,3 +1,4 @@
+import { useListKeyword } from '@/lib/page-search';
 /**
  * 客服工作台（运营号双向客服）
  *
@@ -69,7 +70,7 @@ export default function ChannelCustomerServicePage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>();
   const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>();
   const [keywordInput, setKeywordInput] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('list');
   const [tagModalVisible, setTagModalVisible] = useState(false);
   const [performanceVisible, setPerformanceVisible] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);

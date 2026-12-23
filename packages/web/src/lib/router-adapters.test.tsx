@@ -237,7 +237,7 @@ describe('usePageSearch', () => {
 
     captured?.clear({ replace: true });
     const cleared = lastNavigateOptions();
-    expect(cleared.href).toBe('/demo#section');
+    expect(cleared.href).toBe('/demo?keep=yes&bad=abc#section');
     expect(cleared.replace).toBe(true);
   });
 });

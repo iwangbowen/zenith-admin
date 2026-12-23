@@ -68,8 +68,8 @@ interface AdminFilters {
   submitterId?: number;
 }
 
-const DEFAULT_MINE: MineFilters = { keyword: '' };
-const DEFAULT_ADMIN: AdminFilters = {};
+const DEFAULT_MINE: MineFilters = { status: undefined, templateId: undefined, keyword: '' };
+const DEFAULT_ADMIN: AdminFilters = { status: undefined, templateId: undefined, submitterId: undefined };
 
 function recordStatusTag(status: ReportFillRecordStatus) {
   const color =

@@ -24,7 +24,7 @@ export default function CmsTelemetryDeliveries({ siteId }: Readonly<{ siteId: nu
   const [visible, setVisible] = useState(false);
   const search = useListSearch<{ status?: CmsTelemetryDelivery['status'] }>({
     urlKey: 'cmsTelemetryDeliveries',
-    defaults: {},
+    defaults: { status: undefined },
     listKey: cmsTelemetryDeliveryKeys.list,
     resetKey: siteId,
   });

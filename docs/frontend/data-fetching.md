@@ -111,10 +111,17 @@ export const useAssignXxxMenus = () =>
 
 标准分页资源将 `contract` 和对应域的 `useList` 交给 `useListPage()`。筛选类型与列表 key 由 `contract.list` 派生。分页子列表可以传 `op: contract.events` 一类操作，沿用同样的接线。默认筛选用 `defaults` 指定，固定作用域通过 `params` 传入。
 
+可独立访问的后台列表声明 `urlKey`。单列表页可用 `list`，同页多列表应使用不同的业务名，例如 `accounts`、`journals`。URL 保存已提交的筛选和分页/排序，编辑中的输入保留在草稿中。服务器分页的 `useServerTableSort` 和客户端排序表格的 `clientSortKey` 使用所属列表的同一个 key。单独使用 `useListSearch` 或 `usePagination` 时也通过 `urlKey` 接入。
+
+`<key>.filters` 保存筛选对象，`<key>.page`、`<key>.pageSize`、`<key>.sortBy`、`<key>.sortOrder` 保存列表导航状态。契约模式复用 query schema，映射模式按声明的筛选字段解码，存在枚举等领域约束时传 `urlFields`。可切换的业务作用域（例如站点）在页面用 `useListScope` 或 `usePageSearch` 声明。即时搜索可用 `useListKeyword(key)`，写入 `<key>.keyword` 并替换当前历史条目。查询、改变排序和改变每页条数时将所属列表切回第一页。
+
+临时弹窗、资源选择器、任意 SQL 工作区和无限滚动的加载进度由组件管理。无限滚动列表的已提交筛选仍同步到 URL。
+
 返回值包含已提交筛选 `filterQuery`、列表结果 `listQuery`、表格 `tableProps` 和工具栏绑定。导出使用 `filterQuery`，需要站点或账号作用域时一同传入相应上下文。
 
 ```tsx
 const page = useListPage({
+  urlKey: 'list',
   contract: xxxContract,
   useList: useXxxList,                                   // createResourceQueries 派生的域 hook，模块级稳定
   // defaults: { status: 'enabled' },                    // 初始筛选（重置回到这里）

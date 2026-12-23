@@ -162,7 +162,7 @@ export function PrefsGeneralSection({
         </PreferenceControl>
       )}
 
-      {/* ── 页面状态同步到地址栏 ── */}
+      {/* ── 分栏选中项同步到地址栏 ── */}
       {matchesPref(
         ['地址栏', 'URL', '深链', '页面状态', '查询参数', '分享', '书签', '标签参数', 'tab参数', '选中项'],
         'syncPageStateToUrl',
@@ -170,9 +170,9 @@ export function PrefsGeneralSection({
         <PreferenceControl path="syncPageStateToUrl">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              页面状态同步到地址栏
+              分栏选中项同步到地址栏
               <Tooltip
-                content="页面内的 Tab 与分栏选中项以查询参数写入地址栏（如 ?tab=），刷新、收藏或分享链接可直达当前视图；关闭时地址栏保持干净，外部带参链接进入仍会生效一次"
+                content="把文档、字典等分栏的选中项写入地址栏。关闭时，带选中项的链接仍可打开对应内容。"
                 position="right"
               >
                 <Info size={13} style={{ color: 'var(--semi-color-text-2)', cursor: 'help' }} />

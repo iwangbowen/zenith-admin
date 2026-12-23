@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { AnalyticsEnvironment } from '@zenith/shared/analytics';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { ANALYTICS_ENVIRONMENTS, type AnalyticsEnvironment } from '@zenith/shared/analytics';
+import { optionalEnumField, optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 
 /** 行为分析全局范围：站点 / 应用 / 环境；各 Tab 在查询时合并到自己的参数里。 */
 export interface BehaviorScope {
@@ -13,10 +14,21 @@ interface BehaviorScopeContextValue extends BehaviorScope {
 }
 
 const BehaviorScopeContext = createContext<BehaviorScopeContextValue | null>(null);
+const behaviorSearch = {
+  siteId: optionalNumberField({ integer: true, positive: true }),
+  appId: optionalStringField(),
+  environment: optionalEnumField(ANALYTICS_ENVIRONMENTS),
+};
 
 export function BehaviorScopeProvider({ children }: { children: ReactNode }) {
-  const [scope, setScope] = useState<BehaviorScope>({});
-  const value = useMemo(() => ({ ...scope, setScope }), [scope]);
+  const { values, set } = usePageSearch(behaviorSearch);
+  const setScope = useCallback(
+    ({ siteId, appId, environment }: BehaviorScope) => {
+      set({ siteId, appId, environment }, { resetListPages: true });
+    },
+    [set],
+  );
+  const value = useMemo(() => ({ ...values, setScope }), [values, setScope]);
   return <BehaviorScopeContext.Provider value={value}>{children}</BehaviorScopeContext.Provider>;
 }
 

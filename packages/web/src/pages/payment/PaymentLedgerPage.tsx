@@ -271,14 +271,20 @@ export default function PaymentLedgerPage() {
     [merchants],
   );
 
-  const accountSort = useServerTableSort(['createdAt', 'balance', 'available'] as const, { urlKey: 'account' });
-  const journalSort = useServerTableSort(['postedAt'] as const, { urlKey: 'journal' });
+  const accountSort = useServerTableSort(['createdAt', 'balance', 'available'] as const, { urlKey: 'accounts' });
+  const journalSort = useServerTableSort(['postedAt'] as const, { urlKey: 'journals' });
   const reservationSort = useServerTableSort(['createdAt', 'expiresAt', 'amount', 'finalizedAt'] as const, {
-    urlKey: 'reservation',
+    urlKey: 'reservations',
   });
-  const defaultSearchParams: AccountSearchParams = { keyword: '', currency: undefined, status: undefined };
+  const defaultSearchParams: AccountSearchParams = {
+    appId: undefined,
+    channelConfigId: undefined,
+    keyword: '',
+    currency: undefined,
+    status: undefined,
+  };
   const accountSearch = useListPage({
-    urlKey: 'account',
+    urlKey: 'accounts',
     defaults: defaultSearchParams,
     listKey: paymentLedgerAccountKeys.lists,
     useList: usePaymentLedgerAccountList,
@@ -293,9 +299,15 @@ export default function PaymentLedgerPage() {
     enabled: canView && activeTab === 'accounts',
     table: { empty: '暂无账本账户' },
   });
-  const journalSearchDefaults: JournalSearchParams = { sourceType: '', currency: undefined, timeRange: null };
+  const journalSearchDefaults: JournalSearchParams = {
+    appId: undefined,
+    channelConfigId: undefined,
+    sourceType: '',
+    currency: undefined,
+    timeRange: null,
+  };
   const journalSearch = useListPage({
-    urlKey: 'journal',
+    urlKey: 'journals',
     defaults: journalSearchDefaults,
     listKey: paymentJournalKeys.lists,
     useList: usePaymentJournalList,
@@ -310,9 +322,14 @@ export default function PaymentLedgerPage() {
     enabled: canView && activeTab === 'journals',
     table: { empty: '暂无资金凭证' },
   });
-  const reservationSearchDefaults: ReservationSearchParams = { status: undefined, sourceType: '', timeRange: null };
+  const reservationSearchDefaults: ReservationSearchParams = {
+    accountId: undefined,
+    status: undefined,
+    sourceType: '',
+    timeRange: null,
+  };
   const reservationSearch = useListPage({
-    urlKey: 'reservation',
+    urlKey: 'reservations',
     defaults: reservationSearchDefaults,
     listKey: paymentFundReservationKeys.lists,
     useList: usePaymentFundReservationList,

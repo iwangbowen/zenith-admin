@@ -1,3 +1,4 @@
+import { useListKeyword } from '@/lib/page-search';
 import { useState, type ReactNode } from 'react';
 import { Button, Empty, RadioGroup, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
@@ -102,7 +103,7 @@ export function JobDispatchPlanList({
   runsBySchedule: ReadonlyMap<string, readonly JobDispatchRun[]>;
   onBack: () => void;
 }>) {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('targets');
   const term = keyword.trim().toLowerCase();
   const rows = schedules.filter(
     (plan) => !term || plan.title.toLowerCase().includes(term) || plan.expression.toLowerCase().includes(term),
@@ -233,7 +234,7 @@ export function JobDispatchRunList({
 }
 
 export function JobDispatchWorkerList({ workers }: Readonly<{ workers: readonly JobWorkerNode[] }>) {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('dispatches');
   const term = keyword.trim().toLowerCase();
   const rows = workers.filter(
     (worker) =>

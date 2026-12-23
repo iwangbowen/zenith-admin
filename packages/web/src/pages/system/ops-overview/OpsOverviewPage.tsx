@@ -341,6 +341,7 @@ export default function OpsOverviewPage() {
         bodyStyle={{ padding: '4px 0 12px' }}
       >
         <ConfigurableTable
+          clientSortKey="hosts"
           bordered
           rowKey="id"
           pagination={false}

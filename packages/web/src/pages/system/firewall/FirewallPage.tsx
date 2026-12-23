@@ -1,5 +1,6 @@
+import { useListKeyword } from '@/lib/page-search';
 import { textSorter } from '@/utils/table-sorters';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Banner, Button, Empty, Form, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { RefreshCw, Shield, ShieldOff } from 'lucide-react';
@@ -27,7 +28,7 @@ import {
 import { CreateButton } from '@/components/toolbar-controls';
 import { KeywordInput } from '@/components/search-filters';
 import { HostSelector } from '@/components/HostSelector';
-import { useOpsHostSelection } from '@/hooks/useOpsHostSelection';
+import { useOpsListHostSelection } from '@/hooks/useOpsHostSelection';
 import { StatCard, StatGrid } from '@/components/charts/StatCard';
 import { EMPTY_PLACEHOLDER } from '@/utils/table-columns';
 import { EditFormModal } from '@/components/EditFormModal';
@@ -46,10 +47,10 @@ interface FirewallRuleModalRecord {
 export default function FirewallPage() {
   const { hasPermission } = usePermission();
   const canManage = hasPermission('system:firewall:manage');
-  const [hostId, setHostId] = useOpsHostSelection();
+  const [hostId, setHostId] = useOpsListHostSelection();
   const canManageCurrent = canManage && hostId == null;
 
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('rules');
   const statusQuery = useFirewallStatus(hostId);
   const rulesQuery = useFirewallRules(hostId);
   const addRuleMutation = useAddFirewallRule();
@@ -252,6 +253,7 @@ export default function FirewallPage() {
       <ConfigurableTable
         bordered
         rowKey="id"
+        clientSortKey="rules"
         columns={columns}
         dataSource={filteredRules}
         loading={rulesQuery.isFetching}

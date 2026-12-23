@@ -13,7 +13,6 @@ import {
   createHashHistory,
 } from '@tanstack/react-router';
 import { Spin } from '@douyinfe/semi-ui';
-import type { WorkflowInstancePriority } from '@zenith/shared/workflow';
 import { MaintenanceBoundary } from '@/components/MaintenanceBoundary';
 import { RouterDevtoolsHost } from '@/components/RouterDevtools';
 import { parseFlatSearch, stringifyFlatSearch } from '@/lib/router-core';
@@ -28,58 +27,6 @@ import {
 import { resolveApprovalGuardRedirect } from './lib/route-guard';
 import { approvalMeQueryOptions } from './lib/approval-me';
 import { ApprovalPreferencesBoundary } from './components/ApprovalPreferencesBoundary';
-import type { ApprovalTab } from './lib/queries';
-
-export type ApprovalListStatus = 'draft' | 'returned' | 'running' | 'approved' | 'rejected' | 'withdrawn';
-
-export interface ApprovalListSearch {
-  tab?: ApprovalTab;
-  keyword?: string;
-  status?: ApprovalListStatus;
-  definitionId?: number;
-  priority?: WorkflowInstancePriority;
-  overdue?: boolean;
-}
-
-const APPROVAL_TABS: readonly ApprovalTab[] = ['pending', 'handled', 'mine', 'cc'];
-const APPROVAL_STATUSES: readonly ApprovalListStatus[] = [
-  'draft',
-  'returned',
-  'running',
-  'approved',
-  'rejected',
-  'withdrawn',
-];
-const APPROVAL_PRIORITIES: readonly WorkflowInstancePriority[] = ['low', 'normal', 'high', 'urgent'];
-
-function parsePositiveInt(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-export function validateApprovalListSearch(search: Record<string, unknown>): ApprovalListSearch {
-  const tab =
-    typeof search.tab === 'string' && APPROVAL_TABS.includes(search.tab as ApprovalTab)
-      ? (search.tab as ApprovalTab)
-      : undefined;
-  const status =
-    typeof search.status === 'string' && APPROVAL_STATUSES.includes(search.status as ApprovalListStatus)
-      ? (search.status as ApprovalListStatus)
-      : undefined;
-  const priority =
-    typeof search.priority === 'string' && APPROVAL_PRIORITIES.includes(search.priority as WorkflowInstancePriority)
-      ? (search.priority as WorkflowInstancePriority)
-      : undefined;
-  return {
-    tab,
-    keyword: typeof search.keyword === 'string' && search.keyword ? search.keyword : undefined,
-    status,
-    definitionId: parsePositiveInt(search.definitionId),
-    priority,
-    overdue: search.overdue === 'true' || search.overdue === true ? true : undefined,
-  };
-}
 
 export function validateApprovalLoginSearch(search: Record<string, unknown>) {
   return {
@@ -213,7 +160,6 @@ export const approvalProtectedLayoutRoute = createRoute({
 export const approvalTaskListRoute = createRoute({
   getParentRoute: () => approvalProtectedLayoutRoute,
   path: '/',
-  validateSearch: validateApprovalListSearch,
   component: TaskListPage,
 });
 
@@ -305,8 +251,4 @@ export function useApprovalNavigate() {
 
 export function useApprovalRouterInstance() {
   return useRouter<ApprovalRouter>();
-}
-
-export function useApprovalListSearch() {
-  return useSearch<ApprovalRouter, typeof approvalTaskListRoute.id>({ from: approvalTaskListRoute.id });
 }

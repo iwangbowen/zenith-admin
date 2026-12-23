@@ -112,7 +112,12 @@ export default function PaymentMethodsPage() {
     <div className="page-container">
       <SearchToolbar actions={refreshButton} />
 
-      <ConfigurableTable<PaymentMethodConfig> columns={columns} empty="暂无数据" {...listTableProps(listQuery)} />
+      <ConfigurableTable<PaymentMethodConfig>
+        clientSortKey="methods"
+        columns={columns}
+        empty="暂无数据"
+        {...listTableProps(listQuery)}
+      />
 
       <EditFormModal modal={methodModal} title="编辑支付方式" width={480}>
         <Form.Input field="label" label="展示名称" rules={[{ required: true, message: '名称不能为空' }]} />

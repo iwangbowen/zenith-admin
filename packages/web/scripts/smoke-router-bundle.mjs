@@ -100,6 +100,7 @@ const adminUser = {
     'workflow:task:handle',
     'workflow:instance:list',
     'drive:admin:link:list',
+    'payment:ledger:list',
   ],
   permissionBoundaryAt: null,
 };
@@ -144,12 +145,23 @@ const menus = [
   menu(200, 0, '工作流引擎', 'WorkflowRoot', null, null, 'directory', [
     menu(201, 200, '发起申请', 'WorkflowLaunchpad', '/workflow/launchpad', 'workflow/launchpad/WorkflowLaunchpadPage'),
   ]),
+  menu(300, 0, '用户管理', 'Users', '/system/users', 'users/UsersPage'),
+  menu(400, 0, '资金台账', 'PaymentLedger', '/payment/ledger', 'payment/PaymentLedgerPage'),
 ];
-const menuPaths = ['/drive/admin/governance', '/workflow/launchpad'];
+const menuPaths = ['/drive/admin/governance', '/workflow/launchpad', '/system/users', '/payment/ledger'];
 
 function apiData(url) {
-  const pathname = new URL(url).pathname;
+  const { pathname, searchParams } = new URL(url);
+  if (pathname === '/api/users' || /^\/api\/payment\/journals(?:\/accounts)?$/.test(pathname)) {
+    return {
+      list: [],
+      total: 150,
+      page: Number(searchParams.get('page') || 1),
+      pageSize: Number(searchParams.get('pageSize') || 10),
+    };
+  }
   if (pathname === '/api/auth/me') return adminUser;
+  if (pathname === '/api/payment/channels/operation-lookup') return [];
   if (pathname === '/api/menus/user') return menus;
   if (pathname === '/api/menus/paths') return menuPaths;
   if (pathname === '/api/settings/public') return publicSettings;
@@ -275,7 +287,17 @@ async function main() {
     );
   }
   const preferencePolicy = await loadPreferencePolicy();
-  if (preferencePolicy) mySettings = { ...mySettings, ui: { ...mySettings.ui, preferences: preferencePolicy } };
+  const policy = preferencePolicy ?? mySettings.ui.preferences;
+  mySettings = {
+    ...mySettings,
+    ui: {
+      ...mySettings.ui,
+      preferences: {
+        ...policy,
+        defaults: { ...policy.defaults, enableTabs: true, keepTabs: true, tabsPosition: 'top', autoHideTabs: false },
+      },
+    },
+  };
   const { server, port } = await startServer();
   const base = `http://127.0.0.1:${port}`;
   const browser = await launchBrowser();
@@ -284,6 +306,8 @@ async function main() {
     // 管理后台：预置 token，无后端与登录接口
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
+    const adminPageErrors = [];
+    adminPage.on('pageerror', (error) => adminPageErrors.push(error.message));
     await attachApiMocks(adminPage);
     await seedAdminToken(adminPage, `${base}/login`);
 
@@ -299,6 +323,71 @@ async function main() {
       const selected = await adminPage.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
       if (!selected.some((text) => text.includes('外链访问日志'))) {
         throw new Error(`未选中日志页签：${selected.join(', ')}`);
+      }
+    });
+
+    await check('admin(bundle): 列表深链和后台标签恢复筛选、分页和排序', async () => {
+      const params = new URLSearchParams({
+        'list.filters': JSON.stringify({ keyword: 'smoke', status: 'enabled' }),
+        'list.page': '3',
+        'list.pageSize': '20',
+        'list.sortBy': 'createdAt',
+        'list.sortOrder': 'desc',
+      });
+      const request = adminPage.waitForRequest(
+        (req) => {
+          const url = new URL(req.url());
+          return (
+            url.pathname === '/api/users' &&
+            url.searchParams.get('keyword') === 'smoke' &&
+            url.searchParams.get('page') === '3' &&
+            url.searchParams.get('pageSize') === '20' &&
+            url.searchParams.get('sortBy') === 'createdAt'
+          );
+        },
+        { timeout: 20_000 },
+      );
+      const owner = `${base}/system/users?${params}`;
+      await Promise.all([request, adminPage.goto(owner)]);
+      await adminPage.locator('input[placeholder="搜索用户名/昵称"]:visible').fill('changed');
+      if (adminPage.url() !== owner) throw new Error('筛选草稿写入了地址栏');
+      await adminPage.getByRole('button', { name: '查询', exact: true }).filter({ visible: true }).click();
+      await adminPage.waitForURL((url) => {
+        const submitted = JSON.parse(url.searchParams.get('list.filters') ?? '{}');
+        return submitted.keyword === 'changed' && !url.searchParams.has('list.page');
+      });
+      await adminPage.goBack();
+      await adminPage.waitForURL(owner);
+      const adminTabs = adminPage.locator('.admin-tabs-bar .admin-tab-item');
+      await adminTabs
+        .first()
+        .click({ timeout: 10_000 })
+        .catch(async () => {
+          const text = (await adminPage.locator('body').innerText()).slice(0, 280);
+          throw new Error(`后台标签未显示：${text} ${adminPageErrors.join(' | ')}`);
+        });
+      await adminPage.waitForURL(`${base}/`);
+      await adminTabs.filter({ hasText: '用户管理' }).click({ timeout: 10_000 });
+      await adminPage.waitForURL(owner);
+    });
+
+    await check('admin(bundle): 同页资金列表独立恢复分页', async () => {
+      const journalRequest = adminPage.waitForRequest((req) => {
+        const url = new URL(req.url());
+        return url.pathname === '/api/payment/journals' && url.searchParams.get('page') === '3';
+      });
+      await Promise.all([
+        journalRequest,
+        adminPage.goto(`${base}/payment/ledger?tab=journals&journals.page=3&accounts.page=2`),
+      ]);
+      const accountRequest = adminPage.waitForRequest((req) => {
+        const url = new URL(req.url());
+        return url.pathname === '/api/payment/journals/accounts' && url.searchParams.get('page') === '2';
+      });
+      await Promise.all([accountRequest, adminPage.getByRole('tab', { name: '账本账户' }).click()]);
+      const params = new URL(adminPage.url()).searchParams;
+      if (params.has('tab') || params.get('journals.page') !== '3' || params.get('accounts.page') !== '2') {
+        throw new Error('切换页面内页签时改变了其他列表的页码');
       }
     });
 
@@ -352,7 +441,8 @@ async function main() {
     await attachApiMocks(approvalAuthPage);
 
     await check('approval(bundle): 已登录恢复 tab/keyword/priority 查询', async () => {
-      await approvalAuthPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, {
+      const filters = JSON.stringify({ tab: 'handled', keyword: 'smoke', priority: 'high' });
+      await approvalAuthPage.goto(`${base}/approval.html#/?${new URLSearchParams({ 'list.filters': filters })}`, {
         waitUntil: 'domcontentloaded',
       });
       await approvalAuthPage

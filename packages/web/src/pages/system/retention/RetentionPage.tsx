@@ -121,6 +121,7 @@ export default function RetentionPage() {
       </div>
 
       <ConfigurableTable<RetentionPolicy>
+        clientSortKey="policies"
         rowKey="key"
         loading={isLoading}
         onRefresh={() => void refetch()}

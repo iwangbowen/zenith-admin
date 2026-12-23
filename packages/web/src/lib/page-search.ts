@@ -194,7 +194,13 @@ export function usePageSearch<const S extends PageSearchSchema>(schema: S, optio
 
   const clear = useCallback(
     (setOptions?: { replace?: boolean }) => {
-      replaceSearch(new URLSearchParams(), { pathname, replace: setOptions?.replace ?? false });
+      replaceSearch(
+        (current) => {
+          for (const key of Object.keys(schemaRef.current)) current.delete(key);
+          return current;
+        },
+        { pathname, replace: setOptions?.replace ?? false },
+      );
     },
     [pathname, replaceSearch],
   );
@@ -222,7 +228,12 @@ export function usePageSearchValue<T>(key: string, field: PageSearchField<T>, op
 }
 
 const positiveId = optionalNumberField({ integer: true, positive: true });
+const listKeyword = stringField();
 
 export function useListScope(key: string) {
   return usePageSearchValue(key, positiveId, { resetListPages: true });
+}
+
+export function useListKeyword(scope: string) {
+  return usePageSearchValue(`${scope}.keyword`, listKeyword, { replace: true, resetListPages: scope });
 }

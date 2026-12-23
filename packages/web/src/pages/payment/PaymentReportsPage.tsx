@@ -430,6 +430,7 @@ export default function PaymentReportsPage() {
           </div>
 
           <ConfigurableTable
+            clientSortKey="report"
             columns={columns}
             {...listTableProps({ ...summaryQuery, data: summary?.rows ?? [] }, { rowKey: 'key', empty: '暂无数据' })}
           />

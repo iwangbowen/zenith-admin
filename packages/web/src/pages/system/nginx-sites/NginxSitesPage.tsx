@@ -332,6 +332,7 @@ export default function NginxSitesPage() {
         bordered
         rowKey="name"
         dataSource={filteredSites}
+        clientSortKey="list"
         columns={columns}
         loading={overviewQuery.isFetching}
         onRefresh={() => void overviewQuery.refetch()}

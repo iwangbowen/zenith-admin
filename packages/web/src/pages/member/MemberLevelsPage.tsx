@@ -129,7 +129,11 @@ export default function MemberLevelsPage() {
         }
       />
 
-      <ConfigurableTable<MemberLevel> columns={columns} {...listTableProps(listQuery, { empty: '暂无数据' })} />
+      <ConfigurableTable<MemberLevel>
+        clientSortKey="levels"
+        columns={columns}
+        {...listTableProps(listQuery, { empty: '暂无数据' })}
+      />
 
       <EditFormModal modal={levelModal} width={660}>
         <Row gutter={16}>

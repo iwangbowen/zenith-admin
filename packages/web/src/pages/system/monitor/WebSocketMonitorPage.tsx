@@ -1,3 +1,4 @@
+import { useListKeyword } from '@/lib/page-search';
 import PageLoading from '@/components/PageLoading';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Empty, Input, Select, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
@@ -105,7 +106,7 @@ export default function WebSocketMonitorPage() {
   const metrics = live ? (query.data ?? null) : (frozen?.metrics ?? null);
   const liveRef = useRef(live);
   liveRef.current = live;
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('connections');
   const [status, setStatus] = useState<ConnectionStatus | 'all'>('all');
   const [nodeFilter, setNodeFilter] = useState<string>('all');
   const [tenantFilter, setTenantFilter] = useState<string>('all');
@@ -860,6 +861,7 @@ export default function WebSocketMonitorPage() {
                 )}
                 <ConfigurableTable<MonitorWsConnection>
                   columnSettingsKey="ws-monitor-connections"
+                  clientSortKey="connections"
                   columns={connectionColumns}
                   dataSource={filteredConnections}
                   rowKey={(record) => (record ? connectionKey(record) : '')}

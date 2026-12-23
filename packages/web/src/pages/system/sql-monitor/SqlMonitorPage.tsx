@@ -236,6 +236,7 @@ function QueryTable({
   return (
     <ConfigurableTable<SqlMonitorQuery>
       rowKey="queryId"
+      clientSortKey="queries"
       columns={columns}
       onChange={onChange}
       dataSource={queries}
@@ -843,6 +844,7 @@ export default function SqlMonitorPage() {
             ) : (
               <ConfigurableTable<SqlMonitorSession>
                 rowKey="pid"
+                clientSortKey="sessions"
                 columns={sessionColumns}
                 dataSource={sessions}
                 loading={sessionsQuery.isPending && !sessionsQuery.data}
@@ -872,6 +874,7 @@ export default function SqlMonitorPage() {
             ) : (
               <ConfigurableTable<SqlMonitorLock>
                 rowKey={(row) => (row ? `${row.pid}-${row.lockType}-${row.mode}-${row.relation ?? ''}` : '')}
+                clientSortKey="locks"
                 columns={lockColumns}
                 dataSource={locks}
                 loading={locksQuery.isPending && !locksQuery.data}
@@ -931,6 +934,7 @@ export default function SqlMonitorPage() {
                 </ChartCard>
                 <ConfigurableTable<SqlMonitorHistoryPoint>
                   rowKey="sampledAt"
+                  clientSortKey="history"
                   columns={historyColumns}
                   dataSource={historyResponse?.points ?? []}
                   loading={historyQuery.isPending && !historyResponse}

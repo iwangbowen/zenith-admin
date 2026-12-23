@@ -760,6 +760,7 @@ export default function SystemSchedulerPage() {
           <ConfigurableTable
             bordered
             rowKey="name"
+            clientSortKey="tasks"
             columns={taskColumns}
             dataSource={filteredTasks}
             loading={tasksQuery.isFetching}
@@ -864,6 +865,7 @@ export default function SystemSchedulerPage() {
           </SearchToolbar>
 
           <ConfigurableTable<SystemSchedulerNode>
+            clientSortKey="nodes"
             columns={nodeColumns}
             {...listTableProps(nodesQuery, { rowKey: 'nodeId', pagination: buildNodesPagination })}
             columnSettingsKey="system-scheduler-nodes"

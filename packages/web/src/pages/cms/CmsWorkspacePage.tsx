@@ -1,5 +1,4 @@
 import { useListScope } from '@/lib/page-search';
-import { useState } from 'react';
 import { Banner } from '@douyinfe/semi-ui';
 import { SearchToolbar } from '@/components/SearchToolbar';
 import { usePermission } from '@/hooks/usePermission';

@@ -62,6 +62,7 @@ interface SearchParams {
   folderId?: number;
 }
 const defaultSearchParams: SearchParams = {
+  categoryId: undefined,
   keyword: '',
   status: undefined,
   lifecycleStatus: undefined,

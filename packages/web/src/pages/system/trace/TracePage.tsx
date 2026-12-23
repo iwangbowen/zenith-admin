@@ -375,6 +375,7 @@ function RecentTracesPanel({ onView }: { onView: (correlationId: string) => void
         />
       </div>
       <ConfigurableTable
+        clientSortKey="slowTraces"
         columnSettings={false}
         columns={columns}
         {...listTableProps(tracesQuery, {
@@ -441,6 +442,7 @@ function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => vo
         />
       </div>
       <ConfigurableTable
+        clientSortKey="errorTraces"
         columnSettings={false}
         columns={columns}
         {...listTableProps(failuresQuery, {

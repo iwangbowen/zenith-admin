@@ -12,6 +12,7 @@ import {
 } from '@zenith/shared/platform';
 import EntityRelationButton, { EntityContextSheet } from '@/components/entity-relations/EntityRelationButton';
 import { useGlobalSearch } from '@/hooks/queries/global-search';
+import { enumField, usePageSearchValue } from '@/lib/page-search';
 import { renderLucideIcon } from '@/utils/icons';
 import {
   GLOBAL_SEARCH_TYPE_LABELS,
@@ -25,6 +26,7 @@ import { normalizeSearchHistoryEntry, pushSearchHistory, sanitizeSearchHistory }
 const searchRoute = getRouteApi('/protected/admin-shell/search');
 const TYPE_LABELS = GLOBAL_SEARCH_TYPE_LABELS;
 const TYPE_OPTIONS = GLOBAL_SEARCH_TYPE_OPTIONS;
+const resultSort = enumField(['relevance', 'type'] as const, 'relevance');
 const SAVED_KEY = 'zenith:global-search:saved';
 const RECENT_KEY = 'zenith:global-search:recent';
 /** 输入停顿多久后才写入最近搜索，避免把 ad / adm / admi 等中间态逐条记录下来。 */
@@ -52,8 +54,8 @@ export default function GlobalSearchPage() {
   const router = useRouter();
   const navigate = searchRoute.useNavigate();
   const urlSearch = searchRoute.useSearch();
-  const urlQuery = urlSearch.q ?? '';
-  const urlType = urlSearch.type;
+  const draft = urlSearch.q ?? '';
+  const type = urlSearch.type;
   const { entityType, entityKey } = urlSearch;
   const [entityRef, setEntityRef] = useState<CanonicalEntityRef | null>(null);
 
@@ -66,30 +68,18 @@ export default function GlobalSearchPage() {
     }).catch(() => {});
   }, [entityType, entityKey, navigate]);
 
-  const [draft, setDraft] = useState(urlQuery);
-  const [type, setType] = useState<GlobalSearchType | undefined>(urlType);
+  const setDraft = (q: string) =>
+    void navigate({ search: (prev) => ({ ...prev, q: q || undefined }), replace: true }).catch(() => {});
+  const setSearch = (q: string, nextType: GlobalSearchType | undefined) => {
+    void navigate({ search: (prev) => ({ ...prev, q: q || undefined, type: nextType }) }).catch(() => {});
+  };
   const [limit, setLimit] = useState(10);
-  const [sort, setSort] = useState<'relevance' | 'type'>('relevance');
+  const [sort, setSort] = usePageSearchValue('list.sortBy', resultSort);
   const [saved, setSaved] = useState<SavedSearch[]>(() => loadStored(SAVED_KEY));
   const [recent, setRecent] = useState<SavedSearch[]>(() => sanitizeSearchHistory(loadStored(RECENT_KEY)));
   const search = useGlobalSearch(draft, true, type ? [type] : undefined, limit);
   const query = draft.trim();
   const [settledQuery] = useDebouncedValue(query, { wait: RECENT_SETTLE_DELAY });
-
-  useEffect(() => {
-    if (urlQuery === query && urlType === type) return;
-    void navigate({
-      search: (prev) => ({ ...prev, q: query || undefined, type }),
-      replace: true,
-    }).catch(() => {});
-  }, [query, type, navigate, urlQuery, urlType]);
-
-  // URL 变化时才反向同步；query/type 刻意不放入依赖，避免用户输入时被旧 URL 覆盖。
-  useEffect(() => {
-    if (urlQuery !== query) setDraft(urlQuery);
-    if (urlType !== type) setType(urlType);
-    // eslint-disable-next-line react/exhaustive-deps
-  }, [urlQuery, urlType]);
 
   // recent 通过函数式更新写入，避免闭包持有旧快照导致同一条查询被重复记录。
   const recordRecent = useCallback((value: string, valueType?: GlobalSearchType) => {
@@ -169,7 +159,7 @@ export default function GlobalSearchPage() {
         <Select
           placeholder="全部类型"
           value={type}
-          onChange={(value) => setType(value as GlobalSearchType | undefined)}
+          onChange={(value) => setSearch(draft, value as GlobalSearchType | undefined)}
           optionList={TYPE_OPTIONS}
           showClear
           style={{ width: 160 }}
@@ -201,8 +191,7 @@ export default function GlobalSearchPage() {
                 closable
                 onClose={() => removeRecent(item)}
                 onClick={() => {
-                  setDraft(item.q);
-                  setType(item.type);
+                  setSearch(item.q, item.type);
                 }}
               >
                 {item.label}
@@ -222,8 +211,7 @@ export default function GlobalSearchPage() {
               closable
               onClose={() => removeSaved(item)}
               onClick={() => {
-                setDraft(item.q);
-                setType(item.type);
+                setSearch(item.q, item.type);
               }}
             >
               {item.label}

@@ -1141,6 +1141,7 @@ export default function AnalyticsDataPage() {
             bordered
             rowKey="statDate"
             loading={rollupQuery.isFetching}
+            clientSortKey="rollups"
             columns={rollupColumns}
             dataSource={rollupItems}
             onRefresh={() => void rollupQuery.refetch()}

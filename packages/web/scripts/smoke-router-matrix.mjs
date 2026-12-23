@@ -146,13 +146,14 @@ async function main() {
 
     await check('approval: 登录后进入待办列表', async () => {
       await loginApprovalForm(approvalPage);
-      await approvalPage.waitForURL(/#\/\?tab=pending/, { timeout: 20_000 });
+      await approvalPage.waitForURL((url) => url.hash === '#/', { timeout: 20_000 });
       await approvalPage.getByRole('tab', { name: '待办' }).waitFor({ timeout: 20_000 });
     });
 
     await check('approval: fresh tab 恢复 tab/keyword/priority 查询', async () => {
       const detailPage = await approvalContext.newPage();
-      await detailPage.goto(`${base}/approval.html#/?tab=handled&keyword=smoke&priority=high`, {
+      const filters = JSON.stringify({ tab: 'handled', keyword: 'smoke', priority: 'high' });
+      await detailPage.goto(`${base}/approval.html#/?${new URLSearchParams({ 'list.filters': filters })}`, {
         waitUntil: 'domcontentloaded',
       });
       await detailPage
@@ -163,9 +164,9 @@ async function main() {
       if (!selected.some((text) => text.includes('已办'))) {
         throw new Error(`未恢复已办页签：${selected.join(', ')}`);
       }
-      const hash = await detailPage.evaluate(() => location.hash);
-      if (!hash.includes('keyword=smoke') || !hash.includes('priority=high')) {
-        throw new Error(`查询参数未保留：${hash}`);
+      const search = new URLSearchParams(new URL(detailPage.url()).hash.split('?')[1]);
+      if (search.get('list.filters') !== filters) {
+        throw new Error('审批列表筛选未保留');
       }
       await detailPage.close();
     });

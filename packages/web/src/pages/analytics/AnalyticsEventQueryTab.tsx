@@ -2,6 +2,7 @@
  * 行为中心阶段 1：通用事件分析工作台 —— 自定义事件 + 维度 + 指标查询，展示图表 + 明细表格。
  */
 import { useMemo } from 'react';
+import * as z from 'zod';
 import { Button, Card, Empty, Input, Select, Toast, Typography } from '@douyinfe/semi-ui';
 import { Plus, Trash2 } from 'lucide-react';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -19,6 +20,7 @@ import {
 } from '@/hooks/queries/analytics';
 import { useListSearch } from '@/hooks/useListSearch';
 import { compactParams } from '@/lib/query';
+import { listFilterDate } from '@/lib/list-url-state';
 import type {
   AnalyticsDeviceType,
   AnalyticsEnvironment,
@@ -49,6 +51,30 @@ const DAY_OPTIONS = [7, 14, 30, 90].map((value) => ({ value, label: `近 ${value
 /** 与后端 analyticsEventQuerySchema 的 propertyFilters.max(10) 对齐 */
 const MAX_PROPERTY_FILTERS = 10;
 
+const eventQueryUrlFields = {
+  days: z.number().int().positive().max(90),
+  dateRange: z.tuple([listFilterDate, listFilterDate]),
+  eventNames: z.array(z.string()),
+  source: z.enum(ANALYTICS_EVENT_SOURCE_OPTIONS.map(({ value }) => value)),
+  appId: z.string(),
+  environment: z.enum(ANALYTICS_ENVIRONMENT_OPTIONS.map(({ value }) => value)),
+  deviceType: z.enum(ANALYTICS_DEVICE_TYPE_OPTIONS.map(({ value }) => value)),
+  segmentId: z.number().int().positive(),
+  propertyFilters: z
+    .array(
+      z.object({
+        id: z.string(),
+        key: z.string(),
+        value: z.string(),
+        op: z.enum(ANALYTICS_SEGMENT_COMPARE_OP_OPTIONS.map(({ value }) => value)),
+      }),
+    )
+    .max(MAX_PROPERTY_FILTERS),
+  groupBy: z.array(z.enum(ANALYTICS_EVENT_QUERY_GROUP_BY_OPTIONS.map(({ value }) => value))),
+  metric: z.enum(ANALYTICS_EVENT_QUERY_METRIC_OPTIONS.map(({ value }) => value)),
+  metricProperty: z.string(),
+};
+
 interface PropertyFilterDraft {
   id: string;
   key: string;
@@ -78,6 +104,13 @@ type EventQueryReportConfig = Omit<EventQueryDraft, 'dateRange' | 'propertyFilte
 
 // 默认条件本身即可执行（全部事件 / 按日期分组 / 近 30 天），进入页签自动首查，避免先见空态
 const defaultDraft: EventQueryDraft = {
+  dateRange: undefined,
+  source: undefined,
+  appId: undefined,
+  environment: undefined,
+  deviceType: undefined,
+  segmentId: undefined,
+  metricProperty: undefined,
   days: 30,
   eventNames: [],
   propertyFilters: [],
@@ -165,6 +198,7 @@ export default function AnalyticsEventQueryTab() {
   } = useListSearch<EventQueryDraft>({
     urlKey: 'analyticsEventQuery',
     defaults: defaultDraft,
+    urlFields: eventQueryUrlFields,
     listKey: analyticsKeys.eventQueries,
   });
   const palette = useChartPalette();

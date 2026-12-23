@@ -138,7 +138,7 @@ export default function PaymentSharingPage() {
     extraQuery: receiverSort,
     table: { empty: '暂无数据' },
   });
-  const orderSearchDefaults: { keyword: string; status?: string } = { keyword: '' };
+  const orderSearchDefaults: { keyword: string; status?: string } = { status: undefined, keyword: '' };
   const orderSearch = useListPage({
     urlKey: 'order',
     defaults: orderSearchDefaults,
@@ -148,7 +148,7 @@ export default function PaymentSharingPage() {
     extraQuery: orderSort,
     table: { empty: '暂无数据' },
   });
-  const reversalSearchDefaults: { status?: string } = {};
+  const reversalSearchDefaults: { status?: string } = { status: undefined };
   const reversalSearch = useListPage({
     urlKey: 'reversal',
     defaults: reversalSearchDefaults,

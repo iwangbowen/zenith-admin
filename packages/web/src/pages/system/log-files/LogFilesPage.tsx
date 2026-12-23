@@ -1,3 +1,4 @@
+import { useListKeyword } from '@/lib/page-search';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, Dropdown, Toast, Typography } from '@douyinfe/semi-ui';
 import { Download, FileArchive, FileText, ListChecks, RefreshCw, Trash2 } from 'lucide-react';
@@ -32,7 +33,7 @@ function parseLevelParam(value: string | null): LogLevel | undefined {
 
 export default function LogFilesPage() {
   const { hasPermission } = usePermission();
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useListKeyword('logs');
   // 文件与定位条件成组管理，消费深链或切换到同一文件的另一条链路时不会丢失筛选。
   const [selection, setSelection] = useUrlSelectionParams(['file', 'level', 'keyword', 'correlationId'], {
     replaceOnNavigate: true,

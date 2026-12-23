@@ -182,6 +182,7 @@ export default function WorkflowTemplatesPage() {
       />
 
       <ConfigurableTable<WorkflowTemplate>
+        clientSortKey="list"
         columns={columns}
         {...listTableProps({ ...templatesQuery, data: filtered })}
         pagination={{ pageSize: 10 }}

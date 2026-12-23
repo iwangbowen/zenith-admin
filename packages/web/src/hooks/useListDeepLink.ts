@@ -24,13 +24,9 @@ export function buildDeepLinkNextSearch(
 }
 
 /**
- * 消费列表页的一次性深链筛选参数（如 `?memberKeyword=`）：
- * - URL 中出现目标参数时回调 `apply`（通常调 useListSearch 的 applySearch 触发查询），
- *   随后立即从 URL 移除已消费的参数——「消费即焚」，与全站列表筛选不入 URL 的行为保持一致；
- * - 依赖 searchParams 而非仅挂载：页签系统复用已挂载页面时，再次携参导航同样生效；
- * - 消费后参数即被清除，重置/刷新回到页面默认条件，深链不残留。
- * - getNextParams 可返回额外的 URL 参数（如目标 tab），与消费参数在同一次导航中写入，
- *   避免调用方另写 URL / setTab 与清参导航互相覆盖。
+ * 处理一次性入口参数，例如打开抽屉，或用站内导航传入初始筛选。
+ * 调用方通过 applySearch 提交列表筛选，只有入口参数会被移除。
+ * 保活页面也能处理新到达的参数。getNextParams 可以随清理一起更新目标页签。
  */
 export function useListDeepLink(
   keys: readonly string[],

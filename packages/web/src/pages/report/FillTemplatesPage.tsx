@@ -56,7 +56,7 @@ interface SearchState {
   folderId?: number;
 }
 
-const DEFAULT_SEARCH: SearchState = { keyword: '' };
+const DEFAULT_SEARCH: SearchState = { status: undefined, ownerId: undefined, folderId: undefined, keyword: '' };
 const DEFAULT_SCHEMA: { fields: WorkflowFormField[]; settings: WorkflowFormSettings } = {
   fields: [],
   settings: { labelPosition: 'left', submitButtonText: '提交' },

@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { paginationQuery } from '@zenith/shared/core';
 
 const dateTag = '__date';
+const unsetTag = '__unset';
 const dateValue = z.iso.datetime();
 export const listUrlPage = paginationQuery.shape.page;
 export const listUrlPageSize = paginationQuery.shape.pageSize;
@@ -13,13 +14,21 @@ export function parseListUrlValue<T>(schema: z.ZodType<T>, raw: string | null): 
 }
 
 export function encodeListFilters(filters: unknown, defaults: unknown): string {
-  const values = { ...(defaults as object), ...(filters as object) } as Record<string, unknown>;
-  for (const key of Object.keys(defaults as object)) if (values[key] === undefined) values[key] = null;
+  const values = { ...(filters as object) } as Record<string, unknown>;
+  for (const [key, fallback] of Object.entries(defaults as object)) {
+    if (fallback !== undefined && values[key] === undefined) values[key] = { [unsetTag]: true };
+  }
   return JSON.stringify(values, function (this: Record<string, unknown>, key, value: unknown) {
     const input = this[key];
     return input instanceof Date && Number.isFinite(input.valueOf()) ? { [dateTag]: input.toISOString() } : value;
   });
 }
+
+export const listFilterDate = z.preprocess((value) => {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 1) return value;
+  const iso = dateValue.safeParse((value as Record<string, unknown>)[dateTag]);
+  return iso.success ? new Date(iso.data) : value;
+}, z.date());
 
 function decodeFilterValue(value: unknown, example: unknown): unknown {
   if (value === null) return example == null ? example : undefined;
@@ -35,8 +44,8 @@ function decodeFilterValue(value: unknown, example: unknown): unknown {
     Object.keys(value).length === 1 &&
     (example == null || example instanceof Date)
   ) {
-    const iso = dateValue.safeParse((value as Record<string, unknown>)[dateTag]);
-    return iso.success ? new Date(iso.data) : undefined;
+    const parsed = listFilterDate.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
   }
   if (
     typeof value === 'string' ||
@@ -61,11 +70,19 @@ export function decodeListFilters<T>(
     return undefined;
   }
   if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined;
-  const excluded = new Set(['page', 'pageSize', 'sortBy', 'sortOrder', ...fixed]);
+  const excluded = new Set(fields ? ['page', 'pageSize', 'sortBy', 'sortOrder', ...fixed] : fixed);
   const entries = Object.entries(input).flatMap(([key, value]) => {
     if (excluded.has(key)) return [];
+    const declared = fields ? Object.hasOwn(fields, key) : !!defaults && Object.hasOwn(defaults as object, key);
+    if (!declared) return [];
+    if (
+      value &&
+      typeof value === 'object' &&
+      Object.keys(value).length === 1 &&
+      (value as Record<string, unknown>)[unsetTag] === true
+    )
+      return [[key, undefined]];
     if (fields) {
-      if (!Object.hasOwn(fields, key)) return [];
       if (value === null) return [[key, undefined]];
       const field = fields[key] as z.ZodType;
       const parsed = field.safeParse(typeof value === 'boolean' ? String(value) : value);
@@ -75,7 +92,6 @@ export function decodeListFilters<T>(
       }
       return parsed.success ? [[key, parsed.data]] : [];
     }
-    if (!defaults || !Object.hasOwn(defaults as object, key)) return [];
     const parsed = decodeFilterValue(value, (defaults as Record<string, unknown>)[key]);
     return parsed === undefined ? [] : [[key, parsed]];
   });

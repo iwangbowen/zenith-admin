@@ -68,8 +68,14 @@ interface RunSearch {
   range: [Date, Date] | null;
 }
 
-const EMPTY_RULE_SEARCH: RuleSearch = { keyword: '' };
-const EMPTY_RUN_SEARCH: RunSearch = { range: null };
+const EMPTY_RULE_SEARCH: RuleSearch = {
+  sourceSiteId: undefined,
+  targetSiteId: undefined,
+  mode: undefined,
+  status: undefined,
+  keyword: '',
+};
+const EMPTY_RUN_SEARCH: RunSearch = { ruleId: undefined, siteId: undefined, status: undefined, range: null };
 
 export default function DistributionPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['rules', 'runs'] as const, 'rules');
