@@ -50,7 +50,7 @@ Web 使用 TanStack Router v1。后台浏览器入口使用 `createBrowserHistor
 
 移动审批入口的受保护布局通过路由 context 中的同步会话 getter 判断登录态，并以 `returnTo` search 参数跳转登录页；`approval/lib/session.ts` 统一暴露会话快照，`ApprovalRouterHost` 在登录/登出、token 清理与跨页签 storage 变更时失效 Router 重新执行守卫。路由树集中在 `approval/router.tsx`，`/` 列表页使用 `validateSearch` 校验 `tab` / `keyword` / `status` / `definitionId` / `priority` / `overdue`，页面通过路由级 hooks 读写 typed search，路径参数由路由包装组件传入页面。会员入口路由树集中在 `member/router.tsx`，会员会话同样通过路由 context 中的同步快照 getter 提供，受保护布局的 `beforeLoad` 根据会话 loading / member 状态统一跳转登录或放行；`MemberAuthProvider` 登录/登出/刷新状态变化时失效 Router 重新执行守卫，公开布局的登录/注册弹窗上下文、`MemberLink`、懒加载页面与未登录回跳均使用原生 Router 实现。
 
-主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），并启用 `defaultPreload: 'intent'` 与 `lazyRouteComponent`（固定壳层路由悬停/聚焦时预加载组件 chunk）。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
+主路由配置了默认 `pendingComponent` / `errorComponent` / `notFoundComponent`（`router/route-fallbacks.tsx`），固定壳层路由使用 `lazyRouteComponent` 按需加载；后台菜单悬停/聚焦时由 `preloadPageComponent` 预热对应页面 chunk，已登录冷启动与登录成功由 `shell-prefetch` 并行预热壳层、查询与页面资源。会员与移动审批使用 Hash History 并启用 `scrollRestoration`；管理后台因为内容滚动容器是 `.admin-content`，滚动恢复由 `AdminPageHost` 自行维护。开发模式下访问地址追加 `?tanstack-devtools` 可按需加载 `@tanstack/react-router-devtools` 面板。
 
 ---
 

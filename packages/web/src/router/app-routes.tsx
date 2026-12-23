@@ -331,7 +331,6 @@ export const appRouter = createRouter({
   },
   parseSearch: parseFlatSearch,
   stringifySearch: stringifyFlatSearch,
-  defaultPreload: 'intent',
   scrollRestoration: false,
   defaultPendingComponent: RoutePendingFallback,
   defaultErrorComponent: RouteErrorFallback,
