@@ -208,7 +208,7 @@ export default defineConfig(({ command, mode }) => {
         chunkStrategy: 'none',
         stabilizeInteropChunks: false,
       }),
-      react(),
+      react({ compiler: true }),
       ...(isElectron ? [] : [cspMetaPlugin()]),
       ...(pwaEnabled
         ? [
