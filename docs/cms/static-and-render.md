@@ -132,6 +132,8 @@ Open API 的 `include=body|extend|attachments` 控制这三列是否进入 `SELE
 
 公开静态文件与 Redis 页面缓存命中时使用 60 秒 HTTP `max-age`。可缓存 HTML 带弱 ETag，`If-None-Match` 匹配时返回 304。`X-Cms-Cache` 用于区分 `static`、`redis` 和 `dynamic-audience`。浏览器与 CDN 按 `Cache-Control` 管理各自的缓存，异步刷新状态可在发布中心查看。
 
+HTML 生成时将代次、发布单、可见性版本和 ETag 放入文档开头的注释。源站在命中时读取这一段并与当前交付快照比对。复用构建产物时会按目标代次重写交付标记和 ETag。升级后重新构建公开站点即可恢复静态命中，缺少交付元数据的旧产物回退到现场渲染。动态页面缓存使用新命名空间。
+
 正式页面由采集脚本上报 `cms.page_view`，服务端受理时在同一事务累加 `cms_contents.view_count`。静态命中、Redis 命中和 SSR 共用采集链路与去重规则，见[行为采集与访问统计](./telemetry)。
 
 ### 代次交付

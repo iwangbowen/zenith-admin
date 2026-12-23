@@ -19,7 +19,7 @@ describe('CMS public cache invalidation', () => {
     redis.incr.mockReset().mockResolvedValue(1);
     redis.del.mockReset().mockResolvedValue(3);
     redis.scan
-      .mockResolvedValueOnce(['0', ['cms:page:3:/']])
+      .mockResolvedValueOnce(['0', ['cms:page:v2:3:/']])
       .mockResolvedValueOnce(['0', ['cms:sitemap:3']])
       .mockResolvedValueOnce(['0', ['cms:sitemap:rss:3:news']]);
   });
@@ -30,8 +30,8 @@ describe('CMS public cache invalidation', () => {
     expect(redis.scan).toHaveBeenCalledTimes(3);
     expect(redis.del).toHaveBeenCalledOnce();
     const keys = redis.del.mock.calls[0] as string[];
-    expect(keys.some((key) => key.includes('cms:page:3:news/1.html'))).toBe(true);
-    expect(keys).toContain('cms:page:3:/');
+    expect(keys.some((key) => key.includes('cms:page:v2:3:news/1.html'))).toBe(true);
+    expect(keys).toContain('cms:page:v2:3:/');
     expect(keys).toContain('cms:sitemap:3');
     expect(keys).toContain('cms:sitemap:rss:3:news');
   });

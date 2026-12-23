@@ -1,7 +1,12 @@
+import { createHash } from 'node:crypto';
 import type { CmsDeliverySnapshot } from './cms-generation-context';
 
 export type CmsDeliveryMarkers = Pick<CmsDeliverySnapshot, 'generationId' | 'releaseId' | 'visibilityEpoch'>;
+export const CMS_PAGE_CACHE_VERSION = 'v2';
 const MARKER_NAMES = ['cms-generation-id', 'cms-release-id', 'cms-visibility-epoch'] as const;
+const DOCTYPE = '<!DOCTYPE html>';
+const ARTIFACT_HEADER_LIMIT = 160;
+const ARTIFACT_HEADER = /^<!--cms-html-v1 (null|[1-9]\d{0,15}) (null|[1-9]\d{0,15}) (0|[1-9]\d{0,15}) ([1-9]\d{0,15}) ([0-9a-f]{64})-->/;
 
 function markerValues(snapshot: CmsDeliveryMarkers): string[] {
   if (!Number.isSafeInteger(snapshot.visibilityEpoch) || snapshot.visibilityEpoch < 0) throw new Error('Invalid CMS visibility epoch');
@@ -16,11 +21,27 @@ function attribute(tag: string, name: string): string | undefined {
 /** Mark the HTML that was actually rendered; independent of analytics configuration. */
 export function stampCmsDeliveryMarkers(html: string, snapshot: CmsDeliveryMarkers): string {
   const values = markerValues(snapshot);
+  const offset = html.startsWith(DOCTYPE) ? DOCTYPE.length : 0;
+  // Reused files must get the destination generation's metadata in the same HTML artifact.
+  const oldHeader = ARTIFACT_HEADER.exec(html.slice(offset, offset + ARTIFACT_HEADER_LIMIT));
+  if (oldHeader) html = html.slice(0, offset) + html.slice(offset + oldHeader[0].length);
   const markers = MARKER_NAMES.map((name, index) => `<meta name="${name}" content="${values[index]}"/>`).join('');
   const replace = (head: string) => head.replace(/<meta\b[^>]*>/gi, tag => MARKER_NAMES.includes(attribute(tag, 'name') as typeof MARKER_NAMES[number]) ? '' : tag);
   const head = /<head\b[^>]*>[\s\S]*?<\/head\s*>/i;
-  if (head.test(html)) return html.replace(head, text => replace(text).replace(/<\/head\s*>/i, `${markers}</head>`));
-  return markers + replace(html);
+  if (!head.test(html)) return markers + replace(html);
+  const marked = html.replace(head, text => replace(text).replace(/<\/head\s*>/i, `${markers}</head>`));
+  const digest = createHash('sha256').update(marked).digest('hex');
+  return `${marked.slice(0, offset)}<!--cms-html-v1 ${values.join(' ')} ${marked.length} ${digest}-->${marked.slice(offset)}`;
+}
+
+/** Verify the renderer-owned prefix against the current delivery snapshot. */
+export function cmsDeliveryEtag(html: string, snapshot: CmsDeliveryMarkers): string | null {
+  const offset = html.startsWith(DOCTYPE) ? DOCTYPE.length : 0;
+  const header = ARTIFACT_HEADER.exec(html.slice(offset, offset + ARTIFACT_HEADER_LIMIT));
+  if (!header || Number(header[4]) !== html.length - header[0].length) return null;
+  const [generationId, releaseId, epoch] = markerValues(snapshot);
+  if (header[1] !== generationId || header[2] !== releaseId || header[3] !== epoch) return null;
+  return `W/"${header[5]}"`;
 }
 
 /** Parse actual head children; script text, comments and body markup are never delivery evidence. */
@@ -53,11 +74,6 @@ export async function readCmsDeliveryMarkers(html: string): Promise<CmsDeliveryM
     return values.generationId !== undefined && values.releaseId !== undefined && values.visibilityEpoch !== undefined
       ? { generationId: values.generationId, releaseId: values.releaseId, visibilityEpoch: values.visibilityEpoch } : null;
   } catch { return null; }
-}
-
-export async function cmsHtmlMatchesDelivery(html: string, snapshot: CmsDeliveryMarkers): Promise<boolean> {
-  const markers = await readCmsDeliveryMarkers(html);
-  return markers !== null && markers.generationId === snapshot.generationId && markers.releaseId === snapshot.releaseId && markers.visibilityEpoch === snapshot.visibilityEpoch;
 }
 
 export function cmsDeliveryHeaders(snapshot: CmsDeliveryMarkers): Record<string, string> {

@@ -73,6 +73,31 @@ describe('CMS public HTML delivery snapshot', () => {
     expect(await response.text()).toBe(cached);
     expect(state.render).not.toHaveBeenCalled();
   });
+  it.each(['static', 'dynamic'])('validates %s delivery before returning a conditional 304', async mode => {
+    state.site.staticMode = mode;
+    const cached = stampCmsDeliveryMarkers(html, captured);
+    state.readStatic.mockResolvedValue(cached);
+    state.redisGet.mockResolvedValue(cached);
+    const initial = await request();
+    const etag = initial.headers.get('ETag');
+    expect(etag).toMatch(/^W\//);
+    const conditional = () => createCmsFrontendRoutes().request('http://delivery.example/', { headers: { 'If-None-Match': etag! } });
+    const hit = await conditional();
+    expect(hit.status).toBe(304);
+    expect(hit.headers.get('ETag')).toBe(etag);
+    expect(hit.headers.get('X-Cms-Cache')).toBe(mode === 'static' ? 'static' : 'redis');
+    expect(await hit.text()).toBe('');
+    expect(state.render).not.toHaveBeenCalled();
+
+    state.run.mockImplementation((run: () => Promise<unknown>) =>
+      withCmsGenerationContext({ siteId: 3, ...captured, visibilityEpoch: 3, candidate: false }, run),
+    );
+    const refreshed = await conditional();
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.headers.get('ETag')).not.toBe(etag);
+    expect(refreshed.headers.get('Cache-Control')).toBe('no-cache');
+    expect(state.render).toHaveBeenCalledOnce();
+  });
   it.each(['static', 'dynamic'])('bypasses %s cached HTML after visibility is restored at a newer epoch', async mode => {
     state.site.staticMode = mode;
     state.run.mockImplementation((run: () => Promise<unknown>) => withCmsGenerationContext({ siteId: 3, ...captured, visibilityEpoch: 4, candidate: false }, run));

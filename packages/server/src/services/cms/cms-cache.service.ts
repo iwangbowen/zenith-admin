@@ -2,8 +2,9 @@ import { config } from '../../config';
 import redis from '../../lib/redis';
 import logger from '../../lib/logger';
 import { cmsDeliverySnapshot, cmsGenerationContext } from './cms-generation-context';
+import { CMS_PAGE_CACHE_VERSION } from './cms-delivery-markers';
 
-const PAGE_CACHE_PREFIX = `${config.redis.keyPrefix}cms:page:`;
+const PAGE_CACHE_PREFIX = `${config.redis.keyPrefix}cms:page:${CMS_PAGE_CACHE_VERSION}:`;
 const META_CACHE_PREFIX = `${config.redis.keyPrefix}cms:sitemap:`;
 const CACHE_EPOCH_PREFIX = `${config.redis.keyPrefix}cms:epoch:`;
 

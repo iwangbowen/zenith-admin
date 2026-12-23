@@ -10,7 +10,7 @@ import type { CmsSiteRow } from '../../db/schema';
 import type { RenderResult } from '../../services/cms/cms-render.service';
 
 import { cmsDeliverySnapshot, cmsGenerationContext } from '../../services/cms/cms-generation-context';
-import { cmsDeliveryEpochRequiresDynamic, cmsDeliveryHeaders, cmsHtmlMatchesDelivery } from '../../services/cms/cms-delivery-markers';
+import { CMS_PAGE_CACHE_VERSION, cmsDeliveryEpochRequiresDynamic, cmsDeliveryEtag, cmsDeliveryHeaders } from '../../services/cms/cms-delivery-markers';
 import { withCmsRenderMemo } from '../../services/cms/cms-build-context';
 import { readStaticFile, writeStaticFile, generateSitemapXml, buildRobotsTxt, isCmsStaticArtifactCurrent, assertCmsHybridWriteSafe } from '../../services/cms/cms-static.service';
 
@@ -30,7 +30,7 @@ const { cmsGenerationNeedsDynamicDelivery, withCmsPublicGeneration } = lazyServi
 const { resolveDynamicCmsPageForPath } = lazyService(() => import('../../services/cms/cms-pages.service'));
 const { readCmsCacheEpoch } = lazyService(() => import('../../services/cms/cms-cache.service'));
 
-const PAGE_CACHE_PREFIX = `${config.redis.keyPrefix}cms:page:`;
+const PAGE_CACHE_PREFIX = `${config.redis.keyPrefix}cms:page:${CMS_PAGE_CACHE_VERSION}:`;
 const SITEMAP_CACHE_PREFIX = `${config.redis.keyPrefix}cms:sitemap:`;
 const SITEMAP_CACHE_TTL_SECONDS = 600;
 
@@ -64,28 +64,17 @@ function coalesceGeneration<T>(key: string | null, factory: () => Promise<T>): P
   return pending;
 }
 
-/** 弱 ETag（FNV-1a 哈希，CDN/浏览器协商缓存用） */
-function weakEtag(html: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < html.length; i++) {
-    hash ^= html.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return `W/"${(hash >>> 0).toString(16)}-${html.length.toString(16)}"`;
-}
-
 /** HTML 响应：附带 ETag/Cache-Control，If-None-Match 命中返回 304 */
-function htmlResponse(c: Context, html: string, cacheSeconds: number, extraHeaders?: Record<string, string>) {
-  const etag = weakEtag(html);
-  if (c.req.header('if-none-match') === etag) {
-    return c.newResponse(null, 304, { ETag: etag });
-  }
-  return c.newResponse(html, 200, {
-    ...HTML_HEADERS,
-    ETag: etag,
+function htmlResponse(c: Context, html: string, cacheSeconds: number, etag: string | null, extraHeaders?: Record<string, string>) {
+  const headers = {
+    ...(etag ? { ETag: etag } : {}),
     'Cache-Control': cacheSeconds > 0 ? `public, max-age=${cacheSeconds}` : 'no-cache',
     ...extraHeaders,
-  });
+  };
+  if (etag && c.req.header('if-none-match') === etag) {
+    return c.newResponse(null, 304, headers);
+  }
+  return c.newResponse(html, 200, { ...HTML_HEADERS, ...headers });
 }
 
 interface ResolvedTarget {
@@ -297,8 +286,9 @@ export function createCmsFrontendRoutes(): Hono {
         logger.warn(`[CMS] 静态产物状态校验失败，回退 SSR site=${site.code} path=${sitePath}`, error);
         return false;
       });
-      if (cached !== null && artifactCurrent && await cmsHtmlMatchesDelivery(cached, delivery)) {
-        return htmlResponse(c, cached, PAGE_CACHE_TTL_DEFAULT_SECONDS, { 'X-Cms-Cache': 'static' });
+      if (cached !== null && artifactCurrent) {
+        const etag = cmsDeliveryEtag(cached, delivery);
+        if (etag) return htmlResponse(c, cached, PAGE_CACHE_TTL_DEFAULT_SECONDS, etag, { 'X-Cms-Cache': 'static' });
       }
     }
 
@@ -307,8 +297,9 @@ export function createCmsFrontendRoutes(): Hono {
     const cacheKey = `${PAGE_CACHE_PREFIX}${site.id}:${cacheEpoch}:${sitePath}`;
     if (!runtimeBlocked && !dynamicPage && !isPreview && site.staticMode === 'dynamic') {
       const cached = await redis.get(cacheKey).catch(() => null);
-      if (cached && await cmsHtmlMatchesDelivery(cached, delivery)) {
-        return htmlResponse(c, cached, PAGE_CACHE_TTL_DEFAULT_SECONDS, { 'X-Cms-Cache': 'redis' });
+      if (cached) {
+        const etag = cmsDeliveryEtag(cached, delivery);
+        if (etag) return htmlResponse(c, cached, PAGE_CACHE_TTL_DEFAULT_SECONDS, etag, { 'X-Cms-Cache': 'redis' });
       }
     }
 
@@ -360,7 +351,7 @@ export function createCmsFrontendRoutes(): Hono {
         }
       }
       if (!isPreview) {
-        return htmlResponse(c, result.html, runtimeBlocked ? 0 : ttl);
+        return htmlResponse(c, result.html, runtimeBlocked ? 0 : ttl, cmsDeliveryEtag(result.html, delivery));
       }
     }
     return respond(c, result);

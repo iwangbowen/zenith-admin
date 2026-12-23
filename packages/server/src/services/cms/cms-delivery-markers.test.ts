@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cmsDeliveryHeaders, cmsDeliveryEpochRequiresDynamic, cmsHtmlMatchesDelivery, readCmsDeliveryMarkers, stampCmsDeliveryMarkers } from './cms-delivery-markers';
+import { cmsDeliveryHeaders, cmsDeliveryEpochRequiresDynamic, cmsDeliveryEtag, readCmsDeliveryMarkers, stampCmsDeliveryMarkers } from './cms-delivery-markers';
 import { cmsDeliverySnapshot, withCmsDeliverySnapshot, withCmsGenerationContext } from './cms-generation-context';
 import { rebindCmsArtifactAttribution } from './cms-release-build-artifacts';
 
@@ -18,17 +18,25 @@ describe('CMS public delivery markers', () => {
       const marked = stampCmsDeliveryMarkers(html, cmsDeliverySnapshot());
       expect(await readCmsDeliveryMarkers(marked)).toEqual({ generationId: null, releaseId: null, visibilityEpoch: 7 });
       expect(cmsDeliveryHeaders(cmsDeliverySnapshot())['X-Cms-Generation']).toBe('null');
-      expect(await cmsHtmlMatchesDelivery(html, cmsDeliverySnapshot())).toBe(false);
+      expect(cmsDeliveryEtag(html, cmsDeliverySnapshot())).toBeNull();
       expect(await readCmsDeliveryMarkers(marked.replace('</head>', '<meta name="cms-visibility-epoch" content="7"/></head>'))).toBeNull();
     });
   });
-  it('keeps restored visibility dynamic even after every live blocking flag has cleared', async () => {
+  it('keeps restored visibility dynamic even after every live blocking flag has cleared', () => {
     const restored = { ...first, visibilityEpoch: 4 };
     expect(cmsDeliveryEpochRequiresDynamic(first)).toBe(false);
     expect(cmsDeliveryEpochRequiresDynamic(restored)).toBe(true);
     const stale = stampCmsDeliveryMarkers(html, first);
-    expect(await cmsHtmlMatchesDelivery(stale, restored)).toBe(false);
-    expect(await cmsHtmlMatchesDelivery(stampCmsDeliveryMarkers(html, restored), restored)).toBe(true);
+    expect(cmsDeliveryEtag(stale, restored)).toBeNull();
+    expect(cmsDeliveryEtag(stampCmsDeliveryMarkers(html, restored), restored)).toMatch(/^W\//);
+  });
+  it('precomputes a validator for the served HTML and rejects incomplete artifacts', () => {
+    const marked = stampCmsDeliveryMarkers(html, first);
+    const changed = stampCmsDeliveryMarkers(html.replace('Current', 'Updated'), first);
+    expect(cmsDeliveryEtag(marked, first)).not.toBe(cmsDeliveryEtag(changed, first));
+    expect(cmsDeliveryEtag(marked.slice(0, -1), first)).toBeNull();
+    expect(cmsDeliveryEtag(marked.replace(/<!--cms-html-v1 .*?-->/, ''), first)).toBeNull();
+    expect(stampCmsDeliveryMarkers(marked, first)).toBe(marked);
   });
   it('does not accept marker-looking text from scripts, comments, body or implicit heads', async () => {
     const tags = '<meta name="cms-generation-id" content="17"/><meta name="cms-release-id" content="8"/><meta name="cms-visibility-epoch" content="2"/>';
