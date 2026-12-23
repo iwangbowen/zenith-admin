@@ -26,6 +26,15 @@ import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useFilterQuery } from '@/hooks/useFilterQuery';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
 
+function parseLoginLogLink(params: Record<string, string>) {
+  const eventType = enumValueOf(LOGIN_EVENT_TYPES, params.eventType);
+  const status = enumValueOf(LOGIN_STATUSES, params.status);
+  const startTime = parseDateTimeParam(params.startTime);
+  const endTime = parseDateTimeParam(params.endTime);
+  const timeRange: [Date, Date] | null = startTime && endTime && startTime <= endTime ? [startTime, endTime] : null;
+  return eventType || status || timeRange ? { eventType, status, timeRange } : undefined;
+}
+
 export default function LoginLogsPage() {
   const { hasPermission } = usePermission();
   const [activeTab, setActiveTab] = useUrlTabState(['list', 'stats'] as const, 'list');
@@ -62,16 +71,10 @@ export default function LoginLogsPage() {
   useListDeepLink(
     ['eventType', 'status', 'startTime', 'endTime'],
     (params) => {
-      const startTime = parseDateTimeParam(params.startTime);
-      const endTime = parseDateTimeParam(params.endTime);
-      applySearch({
-        ...defaultParams,
-        eventType: enumValueOf(LOGIN_EVENT_TYPES, params.eventType),
-        status: enumValueOf(LOGIN_STATUSES, params.status),
-        timeRange: startTime && endTime ? [startTime, endTime] : null,
-      });
+      const linkedFilters = parseLoginLogLink(params);
+      if (linkedFilters) applySearch({ ...defaultParams, ...linkedFilters });
     },
-    { getNextParams: () => ({ tab: 'list' }) },
+    { getNextParams: (params) => (parseLoginLogLink(params) ? { tab: 'list' } : undefined) },
   );
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const filterQuery = useFilterQuery({

@@ -1,6 +1,7 @@
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
 import EntityRefBadge from '@/components/entity-relations/EntityRefBadge';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { parseIotDetailId } from './iot-form-utils';
 import { useIotOtaTaskDetail } from '@/hooks/queries/iot-ota';
 import { IotFirmwareDetail, IotOtaDeviceDetail } from './IotOtaRecordDetails';
 import { useRef, useState } from 'react';
@@ -738,16 +739,24 @@ export default function IotOtaPage() {
   useListDeepLink(
     ['otaTaskId', 'otaDeviceId', 'firmwareId'],
     (p) => {
-      const parse = (key: string) => {
-        const id = Number(key);
-        return /^[1-9]\d*$/.test(key) && Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
-      };
+      const taskId = parseIotDetailId(p.otaTaskId);
+      const deviceId = parseIotDetailId(p.otaDeviceId);
+      const linkedFirmwareId = parseIotDetailId(p.firmwareId);
+      if (taskId === undefined && deviceId === undefined && linkedFirmwareId === undefined) return;
       setDetailTask(null);
-      setDeepTaskId(p.otaTaskId ? parse(p.otaTaskId) : null);
-      setOtaDeviceId(p.otaDeviceId ? parse(p.otaDeviceId) : null);
-      setFirmwareId(p.firmwareId ? parse(p.firmwareId) : null);
+      setDeepTaskId(taskId ?? null);
+      setOtaDeviceId(deviceId ?? null);
+      setFirmwareId(linkedFirmwareId ?? null);
     },
-    { getNextParams: (p) => ({ tab: p.firmwareId ? 'firmwares' : 'tasks' }) },
+    {
+      getNextParams: (p) => {
+        if (parseIotDetailId(p.firmwareId) !== undefined) return { tab: 'firmwares' };
+        if (parseIotDetailId(p.otaTaskId) !== undefined || parseIotDetailId(p.otaDeviceId) !== undefined) {
+          return { tab: 'tasks' };
+        }
+        return undefined;
+      },
+    },
   );
   const openTask = (task: IotOtaTask | null) => {
     setDeepTaskId(null);

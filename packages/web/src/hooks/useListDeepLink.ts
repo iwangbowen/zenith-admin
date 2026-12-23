@@ -43,12 +43,14 @@ export function useListDeepLink(
   optionsRef.current = options;
 
   useEffect(() => {
+    const presentKeys = keys.filter((key) => searchParams.has(key));
+    if (presentKeys.length === 0) return;
     const picked = collectDeepLinkParams(searchParams, keys);
-    if (Object.keys(picked).length === 0) return;
+    const hasValues = Object.keys(picked).length > 0;
     replaceBatch(pathname, () => {
-      const additions = optionsRef.current?.getNextParams?.(picked);
-      replaceSearch((current) => buildDeepLinkNextSearch(current, Object.keys(picked), additions), { pathname });
-      applyRef.current(picked);
+      const additions = hasValues ? optionsRef.current?.getNextParams?.(picked) : undefined;
+      replaceSearch((current) => buildDeepLinkNextSearch(current, presentKeys, additions), { pathname });
+      if (hasValues) applyRef.current(picked);
     });
     // keys 为页面字面量数组，按值快照做依赖
     // oxlint-disable-next-line react/exhaustive-deps

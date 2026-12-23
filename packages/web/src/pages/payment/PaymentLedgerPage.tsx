@@ -1,7 +1,6 @@
 import PageLoading from '@/components/PageLoading';
 import { entityRelationColumn } from '@/components/entity-relations/entity-relation-columns';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { optionalNumberField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { ListSearchToolbar } from '@/components/list-page';
 import {
   ArrayField,
@@ -229,13 +228,11 @@ function JournalLinesField({ accountOptions }: Readonly<{ accountOptions: Array<
   );
 }
 
-const paymentLedgerSearch = {
-  journalId: optionalNumberField({ integer: true, positive: true }),
-  tab: optionalStringField(),
-};
+function parseJournalId(raw: string | undefined) {
+  return raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : undefined;
+}
 
 export default function PaymentLedgerPage() {
-  const pageSearch = usePageSearch(paymentLedgerSearch);
   const { hasPermission } = usePermission();
   const canView = hasPermission('payment:ledger:list');
   const canCreateAccount = hasPermission('payment:ledger:account:create');
@@ -488,16 +485,13 @@ export default function PaymentLedgerPage() {
 
   useListDeepLink(
     ['journalId'],
-    (params) => {
-      const id =
-        params.journalId && /^[1-9]\d*$/.test(params.journalId) && Number.isSafeInteger(Number(params.journalId))
-          ? Number(params.journalId)
-          : undefined;
+    ({ journalId }) => {
+      const id = parseJournalId(journalId);
       if (id === undefined) return;
-      setActiveTab('journals');
+      setJournalDetailTarget(null);
       setLinkedJournalId(id);
     },
-    { getNextParams: () => ({ tab: 'journals' }) },
+    { getNextParams: ({ journalId }) => (parseJournalId(journalId) === undefined ? undefined : { tab: 'journals' }) },
   );
 
   useEffect(() => {
@@ -505,22 +499,19 @@ export default function PaymentLedgerPage() {
     if (linkedJournalQuery.isError) {
       Toast.error('账务凭证不存在或无权查看');
     } else if (linkedJournalQuery.data) {
-      setActiveTab('journals');
       setJournalDetailTarget(linkedJournalQuery.data);
     } else return;
     setLinkedJournalId(undefined);
-  }, [linkedJournalId, linkedJournalQuery.data, linkedJournalQuery.isError, setActiveTab]);
+  }, [linkedJournalId, linkedJournalQuery.data, linkedJournalQuery.isError]);
 
   function openJournalDetail(record: PaymentJournal) {
+    setLinkedJournalId(undefined);
     setJournalDetailTarget(record);
-    pageSearch.set({ journalId: record.id, tab: 'journals' }, { replace: true });
   }
 
   function closeJournalDetail() {
     setJournalDetailTarget(null);
     setLinkedJournalId(undefined);
-    if (pageSearch.values.journalId === undefined) return;
-    pageSearch.set({ journalId: undefined }, { replace: true });
   }
   const detailDebit = detailJournal ? amountTotal(detailJournal.lines, 'debitAmount') : 0n;
   const detailCredit = detailJournal ? amountTotal(detailJournal.lines, 'creditAmount') : 0n;
