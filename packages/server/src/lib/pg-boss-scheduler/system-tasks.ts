@@ -1,8 +1,9 @@
 /**
  * 系统调度任务：策略落库/运行时读取、节点心跳、告警构建与投递、统一执行 executeSystemTask。
  */
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { SystemSchedulerAlertChannel } from '@zenith/shared/chat';
+import { CRON_HEALTH_RULES } from '@zenith/shared/platform';
 import type {
   SystemSchedulerRunStatus,
   SystemSchedulerTaskType,
@@ -130,6 +131,41 @@ export function startSchedulerHeartbeat(): void {
   }, 30_000);
   setSchedulerHeartbeatTimer(heartbeatTimer);
   heartbeatTimer.unref?.();
+}
+
+/**
+ * 关闭无归属节点的运行中系统调度记录。
+ * 进程被强杀 / 崩溃时 executeSystemTask 来不及写终态，遗留 running 会永久计入作业监控的卡死统计；
+ * 启动和周期对账时把不属于任何新鲜心跳节点的记录标为失败，本节点已先上报心跳，不会误伤自己的记录。
+ */
+export async function closeOrphanSystemSchedulerRuns(): Promise<number> {
+  const staleBefore = new Date(Date.now() - CRON_HEALTH_RULES.schedulerHeartbeatStaleMs);
+  const activeNodeIds = (
+    await db
+      .select({ nodeId: systemSchedulerNodes.nodeId })
+      .from(systemSchedulerNodes)
+      .where(and(eq(systemSchedulerNodes.active, true), gte(systemSchedulerNodes.lastHeartbeatAt, staleBefore)))
+  ).map((r) => r.nodeId);
+  // notInArray([]) 求值为 true，会把全部运行中记录关掉；无在线节点时只处理无归属的旧记录
+  const orphanCondition =
+    activeNodeIds.length > 0
+      ? or(isNull(systemSchedulerRuns.nodeId), notInArray(systemSchedulerRuns.nodeId, activeNodeIds))
+      : isNull(systemSchedulerRuns.nodeId);
+  const closed = await db
+    .update(systemSchedulerRuns)
+    .set({
+      status: 'failed',
+      endedAt: sql`now()`,
+      // 真实执行时长未知（进程何时消失无从得知），保持 null 以免拉高耗时均值
+      durationMs: null,
+      errorMessage: '调度节点重启，执行被中断',
+    })
+    .where(and(eq(systemSchedulerRuns.status, 'running'), orphanCondition))
+    .returning({ id: systemSchedulerRuns.id });
+  if (closed.length > 0) {
+    logger.warn(`[system-scheduler] 已关闭 ${closed.length} 条无归属节点的运行中执行记录`);
+  }
+  return closed.length;
 }
 
 export function updateRecurringJobInfoPolicy(name: string, policy: SystemSchedulerTaskPolicy): void {

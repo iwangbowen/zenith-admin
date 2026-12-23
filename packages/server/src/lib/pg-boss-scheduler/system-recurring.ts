@@ -43,6 +43,7 @@ import {
   type SystemSchedulerTaskPolicy,
 } from './state';
 import {
+  closeOrphanSystemSchedulerRuns,
   executeSystemTask,
   getRuntimeSystemTaskPolicy,
   heartbeatSystemSchedulerNode,
@@ -236,6 +237,8 @@ export async function bindSchedulerWorkers(): Promise<void> {
 }
 
 export async function reconcileSystemSchedules(): Promise<void> {
+  // 无归属节点的运行中记录清理是幂等的，不受对账 leader 门控阻塞；否则热重启后旧节点心跳尚未过期会跳过启动收尾
+  await closeOrphanSystemSchedulerRuns().catch((err) => logger.warn('pg-boss: 关闭无归属运行中系统调度记录失败', err));
   if (!(await shouldRunSchedulerReconcile('系统周期任务调度'))) return;
   await refreshCatalogPolicies();
   await applyRecurringSchedules();
