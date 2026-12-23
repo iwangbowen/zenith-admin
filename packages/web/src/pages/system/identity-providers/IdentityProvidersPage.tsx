@@ -303,7 +303,6 @@ export default function IdentityProvidersPage() {
       {
         key: 'test',
         label: '测试',
-        hidden: !isDirectoryType(row.type),
         onClick: () => {
           void handleTestConnection(row);
         },

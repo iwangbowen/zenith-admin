@@ -1,18 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { getRouteApi, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Button, Checkbox, Divider, PinCode, Spin, Toast, Typography } from '@douyinfe/semi-ui';
-import {
-  User,
-  Lock,
-  Mail,
-  AtSign,
-  Building2,
-  ShieldCheck,
-  ShieldAlert,
-  BriefcaseBusiness,
-  Check,
-  ChevronRight,
-} from 'lucide-react';
+import { Button, Divider, Spin, Toast, Typography } from '@douyinfe/semi-ui';
+import { User, Lock, Mail, AtSign, Building2, ShieldAlert, BriefcaseBusiness, Check, ChevronRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import { MAX_STORED_ACCOUNTS } from '@zenith/shared/core';
 import { OAUTH_PROVIDER_LABELS, enterpriseAuthContract, oauthContract } from '@zenith/shared/identity';
@@ -35,6 +24,7 @@ import { readMfaHandoff } from '@/lib/mfa-handoff';
 import { rememberOAuthPending } from '@/lib/oauth-pending';
 import { resolveSafeInternalPath } from '@/lib/safe-redirect';
 import { beginEnterpriseLogin } from './enterprise-login';
+import MfaLoginForm from './MfaLoginForm';
 import { useAuth, type LoginOptions } from '@/hooks/useAuth';
 import { UserAvatar } from '@/components/UserAvatar';
 import AppLogo from '@/components/AppLogo';
@@ -45,7 +35,7 @@ import { useDebouncedValue } from '@tanstack/react-pacer';
 import { useLoginForm, type FieldRules } from './login-form';
 import { LoginField, LoginFormError } from './LoginField';
 import type { DirectoryLoginValues } from './DirectoryLoginModal';
-import { CAPTCHA_BOX_STYLE } from './login-styles';
+import { CAPTCHA_BOX_STYLE, PRIMARY_BUTTON_STYLE } from './login-styles';
 import './LoginPage.css';
 
 // 登录页静态打包在关键路径里（见 App.tsx），因此这里只能用轻量控件：
@@ -105,8 +95,6 @@ const INVALIDATED_TITLES: Record<string, string> = {
   'concurrent-login': '已在其他设备登录',
   'password-changed': '密码已修改',
 };
-
-const PRIMARY_BUTTON_STYLE = { marginTop: 8, borderRadius: 'var(--semi-border-radius-medium)', height: 42 } as const;
 
 function isMfaChallenge(data: LoginResult): data is MfaLoginChallenge {
   return 'mfaRequired' in data && data.mfaRequired;
@@ -334,11 +322,6 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     }
   };
 
-  const handleMfaSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    void handleMfaVerify();
-  };
-
   const leaveMfa = () => {
     setMfaChallenge(null);
     setMfaCode('');
@@ -523,71 +506,6 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
     </form>
   );
 
-  const renderMfaForm = () => (
-    <form className="login-form" onSubmit={handleMfaSubmit} noValidate>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-        <div
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 'var(--semi-border-radius-medium)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--semi-color-primary)',
-            background: 'var(--semi-color-primary-light-default)',
-          }}
-        >
-          <ShieldCheck size={18} />
-        </div>
-        <div>
-          <Text strong>需要二次验证</Text>
-          <Text type="tertiary" size="small" style={{ display: 'block' }}>
-            {mfaChallenge?.reason || '请输入身份验证器中的 6 位动态码'}
-          </Text>
-        </div>
-      </div>
-      <div className="login-field">
-        <div className="login-field-main">
-          <PinCode
-            count={6}
-            size="large"
-            value={mfaCode}
-            autoFocus
-            onChange={(value) => {
-              setMfaCode(value);
-              if (mfaError) setMfaError(undefined);
-            }}
-          />
-          {mfaError ? (
-            <div className="login-field-error" role="alert">
-              {mfaError}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      <div className="login-field">
-        <Checkbox checked={rememberDevice} onChange={(e) => setRememberDevice(Boolean(e.target.checked))}>
-          信任此设备，减少二次验证
-        </Checkbox>
-      </div>
-      <Button
-        htmlType="submit"
-        type="primary"
-        theme="solid"
-        loading={loading}
-        block
-        size="large"
-        style={PRIMARY_BUTTON_STYLE}
-      >
-        验证并登录
-      </Button>
-      <Button type="tertiary" theme="borderless" block style={{ marginTop: 8 }} onClick={leaveMfa}>
-        返回账号密码登录
-      </Button>
-    </form>
-  );
-
   let formSubtitle = '请输入您的账号信息以登录工作台';
 
   const handleOAuthLogin = async (provider: OAuthProviderType) => {
@@ -671,7 +589,26 @@ export default function LoginPage({ onLogin, onVerifyMfa, onRegister }: Readonly
 
   /** 卡片主体：MFA 验证表单 / 仅登录（演示模式或未开放注册）/ 登录·注册切换 */
   const renderCardBody = () => {
-    if (mfaChallenge) return <div style={{ marginBottom: 20 }}>{renderMfaForm()}</div>;
+    if (mfaChallenge) {
+      return (
+        <div style={{ marginBottom: 20 }}>
+          <MfaLoginForm
+            challenge={mfaChallenge}
+            code={mfaCode}
+            error={mfaError}
+            loading={loading}
+            rememberDevice={rememberDevice}
+            onCodeChange={(value) => {
+              setMfaCode(value);
+              if (mfaError) setMfaError(undefined);
+            }}
+            onRememberDeviceChange={setRememberDevice}
+            onSubmit={() => void handleMfaVerify()}
+            onLeave={leaveMfa}
+          />
+        </div>
+      );
+    }
     if (isDemoMode || !allowRegistration) return <div style={{ marginBottom: 20 }}>{renderLoginForm()}</div>;
     return (
       <div style={{ marginBottom: 20 }}>
