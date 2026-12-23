@@ -1,6 +1,6 @@
 import { JsonEditor } from '@/components/JsonEditor';
 import { JsonBlock } from '@/components/JsonBlock';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { optionalNumberField, usePageSearch } from '@/lib/page-search';
 import {
   Banner,
@@ -43,19 +43,20 @@ const apiDebugSearch = {
 
 export default function ApiDebugConsolePage() {
   const pageSearch = usePageSearch(apiDebugSearch);
-  const initialAppId = pageSearch.values.appId;
   const appListQuery = useMyAppListAll();
   const endpointsQuery = useDebugEndpoints();
   const debugMutation = useDebugMyApp();
   const apps = useMemo(() => appListQuery.data ?? [], [appListQuery.data]);
+  const linkedAppId = pageSearch.values.appId;
+  const appId = linkedAppId === undefined ? apps[0]?.id : apps.find((app) => app.id === linkedAppId)?.id;
   // 端点目录来自服务端（按实际注册的开放路由派生），新增开放端点后调试台自动可见
   const endpoints = useMemo(() => endpointsQuery.data ?? [], [endpointsQuery.data]);
-  const [appId, setAppId] = useState<number | undefined>(initialAppId);
   const [endpointKey, setEndpointKey] = useState<string>(DEFAULT_ENDPOINT_KEY);
   const [pathParams, setPathParams] = useState('');
   const [queryText, setQueryText] = useState('{\n  "message": "hello"\n}');
   const [bodyText, setBodyText] = useState('{\n  "message": "hello from debug console"\n}');
-  const [result, setResult] = useState<OpenApiDebugResult | null>(null);
+  const [debugResult, setResult] = useState<{ appId: number; response: OpenApiDebugResult } | null>(null);
+  const result = debugResult && debugResult.appId === appId ? debugResult.response : null;
 
   const endpoint = useMemo(
     () => endpoints.find((item) => `${item.method} ${item.path}` === endpointKey) ?? endpoints[0],
@@ -64,10 +65,6 @@ export default function ApiDebugConsolePage() {
   const method = endpoint?.method ?? 'GET';
   const hasPathParams = /\{[^}]+\}/.test(endpoint?.path ?? '');
   const supportsBody = method === 'POST' || method === 'PUT';
-
-  useEffect(() => {
-    if (appId === undefined && apps.length > 0) setAppId(apps[0].id);
-  }, [appId, apps]);
 
   const reset = () => {
     setEndpointKey(DEFAULT_ENDPOINT_KEY);
@@ -136,7 +133,7 @@ export default function ApiDebugConsolePage() {
         params: { id: appId },
         body: { method: debugMethod, path: resolvedPath, query, body },
       });
-      setResult(response);
+      setResult({ appId, response });
     } catch {
       // 请求层已 Toast 报错；结果区同步清空，避免旧响应与当前参数并列误导
       setResult(null);
@@ -164,7 +161,10 @@ export default function ApiDebugConsolePage() {
                 prefix="应用"
                 placeholder="选择应用"
                 value={appId}
-                onChange={(value) => setAppId(Number(value))}
+                onChange={(value) => {
+                  setResult(null);
+                  pageSearch.set({ appId: Number(value) }, { replace: true });
+                }}
                 optionList={apps.map((app) => ({
                   value: app.id,
                   label: `${app.name}（${app.environment === 'sandbox' ? '沙箱' : '生产'}）`,

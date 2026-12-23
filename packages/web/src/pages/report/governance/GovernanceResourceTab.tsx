@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { optionalEnumField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { Banner, Button, Col, Empty, Form, Row, Select, SideSheet, Tag, Toast } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
@@ -46,8 +46,8 @@ const governanceResourceSearch = {
 export default function GovernanceResourceTab() {
   const { hasPermission } = usePermission();
   const pageSearch = usePageSearch(governanceResourceSearch);
-  const [resourceType, setResourceType] = useState<ReportResourceType>(pageSearch.values.resourceType ?? 'dataset');
-  const [resourceId, setResourceId] = useState<number | undefined>(pageSearch.values.resourceId);
+  const resourceType = pageSearch.values.resourceType ?? 'dataset';
+  const resourceId = pageSearch.values.resourceId;
   const [aclVisible, setAclVisible] = useState(false);
   const [subjectType, setSubjectType] = useState<ReportAclSubjectType>('user');
 
@@ -132,6 +132,16 @@ export default function GovernanceResourceTab() {
     setSubjectType('user');
     aclModal.openCreate();
   };
+  const closeAclModal = aclModal.close;
+  const closeFolderModal = folderModal.close;
+  useEffect(() => {
+    setAclVisible(false);
+    setCheckResult(null);
+    closeAclModal();
+  }, [resourceType, resourceId, closeAclModal]);
+  useEffect(() => {
+    closeFolderModal();
+  }, [resourceType, closeFolderModal]);
 
   const folderColumns: ColumnProps<ReportFolderTreeNode>[] = [
     { title: '目录名称', dataIndex: 'name', minWidth: 220, render: renderEllipsis },
@@ -210,11 +220,9 @@ export default function GovernanceResourceTab() {
           value={resourceType}
           optionList={REPORT_RESOURCE_TYPE_OPTIONS}
           style={{ width: 150 }}
-          onChange={(v) => {
-            setResourceType(v as ReportResourceType);
-            setResourceId(undefined);
-            resetAccessCheck();
-          }}
+          onChange={(v) =>
+            pageSearch.set({ resourceType: v as ReportResourceType, resourceId: undefined }, { replace: true })
+          }
         />
         <Select
           placeholder="选择资源管理 ACL"
@@ -223,10 +231,7 @@ export default function GovernanceResourceTab() {
           value={resourceId}
           optionList={(assetsQuery.data?.list ?? []).map((item) => ({ value: item.resourceId, label: item.name }))}
           style={{ width: 230 }}
-          onChange={(v) => {
-            setResourceId(v as number | undefined);
-            resetAccessCheck();
-          }}
+          onChange={(v) => pageSearch.set({ resourceId: v as number | undefined }, { replace: true })}
         />
         {hasPermission('report:resource:acl') ? (
           <Button icon={<Shield size={14} />} onClick={openAcl}>

@@ -1,6 +1,5 @@
 import PageLoading from '@/components/PageLoading';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { optionalEnumField, optionalStringField, usePageSearch } from '@/lib/page-search';
 import { HotkeysProvider, useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -37,7 +36,8 @@ import { downloadBlob } from '@/utils/download';
 import { useThemeController } from '@/providers/theme-controller';
 import { usePermission } from '@/hooks/usePermission';
 import { useEventCallback } from '@/hooks/useEventCallback';
-import { usePreferences } from '@/hooks/usePreferences';
+import { useUrlSelectionState } from '@/hooks/useUrlSelectionState';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { usePagination } from '@/hooks/usePagination';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import ConfigurableTable from '@/components/ConfigurableTable';
@@ -131,19 +131,10 @@ function DbAdminHotkeys({ onQuickOpen }: Readonly<{ onQuickOpen: () => void }>) 
 const fullName = (t: TableItem) => (t.schema === 'public' ? t.name : `${t.schema}.${t.name}`);
 const copyToClipboard = (text: string, msg: string) => copyTextWithToast(text, { success: msg, error: '复制失败' });
 
-const dbAdminSearch = {
-  redirect: optionalStringField(),
-  tab: optionalEnumField(DB_ADMIN_TABS),
-  table: optionalStringField(),
-};
-
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const { hasPermission } = usePermission();
-  const {
-    preferences: { syncPageStateToUrl },
-  } = usePreferences();
   const canQuery = hasPermission('system:db-admin:query');
   const canExport = hasPermission('system:db-admin:export');
   const canWrite = hasPermission('system:db-admin:write');
@@ -154,17 +145,15 @@ export default function DbAdminPage() {
   const monacoTheme = isDark ? 'vs-dark' : 'light';
 
   // Tab 与选中表同步到 URL（?tab=&table=schema.name），刷新恢复、可直接分享
-  const pageSearch = usePageSearch(dbAdminSearch);
-  const activeTab = pageSearch.values.tab ?? 'overview';
-  const setPageSearch = pageSearch.set;
+  const [activeTab, setUrlTab] = useUrlTabState(DB_ADMIN_TABS, 'overview');
   const setActiveTab = useCallback(
     (tab: string) => {
       const next = DB_ADMIN_TABS.find((value) => value === tab);
-      if (next) setPageSearch({ tab: next === 'overview' ? undefined : next }, { replace: true });
+      if (next) setUrlTab(next);
     },
-    [setPageSearch],
+    [setUrlTab],
   );
-  const initialTableParamRef = useRef<string | null>(pageSearch.values.table ?? null);
+  const [tableSelection, setTableSelection] = useUrlSelectionState('table');
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set(['overview']));
   const sqlConsoleRef = useRef<SqlConsoleHandle | null>(null);
   const pendingConsoleSqlRef = useRef<string | null>(null);
@@ -212,7 +201,14 @@ export default function DbAdminPage() {
 
   // 表工作台：多表标签；每表条件 / 搜索 / 排序 / 页码 / 滚动 / 草稿仅保存在本次会话内存中
   const [tabs, setTabs] = useState<WorkspaceTableTab[]>([]);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [activeKey, setWorkspaceActiveKey] = useState<string | null>(null);
+  const setActiveKey = useCallback(
+    (key: string | null) => {
+      setWorkspaceActiveKey(key);
+      setTableSelection(key);
+    },
+    [setTableSelection],
+  );
   const [detailOpen, setDetailOpen] = useState(false);
   const [paneMeta, setPaneMeta] = useState<Record<string, PaneMeta>>({});
   const refreshMapRef = useRef<Map<string, () => void>>(new Map());
@@ -322,16 +318,16 @@ export default function DbAdminPage() {
     if (existing && activeKey === key) {
       setDetailOpen(true);
       if (innerTab && innerTab !== existing.innerTab) handleRequestInnerTab(key, innerTab);
-      return;
+      return true;
     }
     const currentMeta = activeKey ? paneMeta[activeKey] : undefined;
     if (currentMeta?.pendingSaving) {
       Toast.warning('正在保存，请稍候再操作');
-      return;
+      return false;
     }
     if (currentMeta?.reviewOpen) {
       Toast.warning('请先关闭审阅并保存面板');
-      return;
+      return false;
     }
     const requested = innerTab ?? defaultInnerTabRef.current;
     const commit = () => {
@@ -347,7 +343,7 @@ export default function DbAdminPage() {
       const targetMeta = paneMeta[key];
       if (targetMeta?.pendingSaving) {
         Toast.warning('正在保存，请稍候再操作');
-        return;
+        return false;
       }
       if (existing.innerTab === 'data' && (targetMeta?.pendingCount ?? 0) > 0) {
         confirmDanger({
@@ -356,10 +352,11 @@ export default function DbAdminPage() {
           okText: '切换',
           onOk: commit,
         });
-        return;
+        return true;
       }
     }
     commit();
+    return true;
   });
 
   const handleActivateTab = (key: string) => {
@@ -495,34 +492,23 @@ export default function DbAdminPage() {
     });
   });
 
-  // 深链恢复：?table=schema.name 在表清单加载完成后打开表标签
+  // 地址栏与工作区共用同一套切表逻辑，保留已打开的表与暂存修改。
   useEffect(() => {
-    if (!initialTableParamRef.current || tablesQuery.isPending) return;
-    const key = initialTableParamRef.current;
-    initialTableParamRef.current = null;
-    const dotIndex = key.indexOf('.');
-    if (dotIndex <= 0) return;
-    const schema = key.slice(0, dotIndex);
-    const name = key.slice(dotIndex + 1);
-    const item = tables.find((t) => t.schema === schema && t.name === name);
-    if (item) {
-      const result = openWorkspaceTab(tabs, item, defaultInnerTabRef.current);
-      setTabs(result.tabs);
-      setActiveKey(result.activeKey);
-      setDetailOpen(true);
-      recordRecentTable(item);
+    if (tableSelection === activeKey) return;
+    if (tableSelection === null) {
+      const meta = activeKey ? paneMeta[activeKey] : undefined;
+      if (meta?.pendingSaving || meta?.reviewOpen) {
+        setTableSelection(activeKey);
+      } else {
+        setWorkspaceActiveKey(null);
+        setDetailOpen(false);
+      }
+      return;
     }
-  }, [tablesQuery.isPending, tables, recordRecentTable, tabs]);
-
-  // 表工作区解析深链后，按分栏选中项偏好保存当前表名。
-  const redirectParam = pageSearch.values.redirect;
-  const tableParam = pageSearch.values.table;
-  useEffect(() => {
-    if (initialTableParamRef.current) return;
-    const nextTable = syncPageStateToUrl && selected ? `${selected.schema}.${selected.name}` : undefined;
-    if (redirectParam === undefined && tableParam === nextTable) return;
-    setPageSearch({ redirect: undefined, table: nextTable }, { replace: true });
-  }, [selected, syncPageStateToUrl, redirectParam, tableParam, setPageSearch]);
+    if (!tablesQuery.isSuccess) return;
+    const item = tables.find((table) => tableKey(table.schema, table.name) === tableSelection);
+    if (!item || !handleSelectTable(item)) setTableSelection(activeKey);
+  }, [tableSelection, activeKey, paneMeta, tablesQuery.isSuccess, tables, handleSelectTable, setTableSelection]);
 
   // 历史分页
   const {

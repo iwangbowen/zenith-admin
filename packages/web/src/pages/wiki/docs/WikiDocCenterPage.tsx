@@ -1,9 +1,10 @@
 import PageLoading from '@/components/PageLoading';
 import { EntityContextView } from '@/components/entity-relations/EntityRelationButton';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalNumberField, usePageSearch, useListKeyword } from '@/lib/page-search';
+import { optionalNumberField, useListKeyword } from '@/lib/page-search';
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { useUrlSelectionParams } from '@/hooks/useUrlSelectionState';
 import {
   Banner,
   Breadcrumb,
@@ -55,7 +56,6 @@ import { KeywordInput } from '@/components/search-filters';
 import { usePermission } from '@/hooks/usePermission';
 import { usePinyinReady } from '@/hooks/usePinyinReady';
 import { textMatches } from '@/utils/pinyin';
-import { usePreferences } from '@/hooks/usePreferences';
 import { useAuth } from '@/hooks/useAuth';
 import { EMPTY_PLACEHOLDER, renderEllipsis } from '@/utils/table-columns';
 import { extractMarkdownHeadings, type MarkdownHeading } from '@/utils/markdown-outline';
@@ -99,29 +99,32 @@ const { Text, Title } = Typography;
 const READING_COLUMN_STYLE = { maxWidth: 860, margin: '0 auto' } as const;
 const READING_COL_CLASS = 'wiki-reading-col';
 
-const wikiDocCenterSearch = {
-  spaceId: optionalNumberField({ integer: true, positive: true }),
-  docId: optionalNumberField({ integer: true, positive: true }),
-};
-
-function selectionSignature(spaceId: number | undefined, docId: number | undefined) {
-  return `${spaceId ?? ''}:${docId ?? ''}`;
-}
+const selectionId = optionalNumberField({ integer: true, positive: true });
 
 export default function WikiDocCenterPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
-  const {
-    preferences: { syncPageStateToUrl },
-  } = usePreferences();
   const { user } = useAuth();
 
-  // 空间与文档选中态同步到 URL（?spaceId=&docId=），支持刷新恢复、分享链接与跨页跳转
-  const pageSearch = usePageSearch(wikiDocCenterSearch);
-  const [spaceId, setSpaceId] = useState<number | undefined>(pageSearch.values.spaceId);
-  const [selectedDocId, setSelectedDocId] = useState<number | undefined>(pageSearch.values.docId);
-  const [showDetailOnNarrow, setShowDetailOnNarrow] = useState(false);
-  const isNarrowLayoutRef = useRef(false);
+  const [selection, setSelection] = useUrlSelectionParams(['spaceId', 'docId'], { replaceOnNavigate: true });
+  const spaceId = selectionId.parse(selection.spaceId);
+  const explicitDocId = selectionId.parse(selection.docId);
+  const setSelectedDocId = useCallback(
+    (action: SetStateAction<number | undefined>) => {
+      setSelection((current) => {
+        const previous = selectionId.parse(current.docId);
+        const next = typeof action === 'function' ? action(previous) : action;
+        return next === previous ? current : { ...current, docId: next === undefined ? null : String(next) };
+      });
+    },
+    [setSelection],
+  );
+  const [seenDocId, setSeenDocId] = useState(explicitDocId);
+  const [showDetailOnNarrow, setShowDetailOnNarrow] = useState(explicitDocId !== undefined);
+  if (explicitDocId !== seenDocId) {
+    setSeenDocId(explicitDocId);
+    setShowDetailOnNarrow(explicitDocId !== undefined);
+  }
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
   const [masterTab, setMasterTab] = useUrlTabState(['tree', 'favorites', 'recent', 'mine', 'search'] as const, 'tree');
   const [moveTarget, setMoveTarget] = useState<{ id: number; title: string } | null>(null);
@@ -142,7 +145,9 @@ export default function WikiDocCenterPage() {
   // ─── 数据 ─────────────────────────────────────────────────────────────────
   const spacesQuery = useMyWikiSpaces();
   const spaces = useMemo(() => spacesQuery.data ?? [], [spacesQuery.data]);
-  const effectiveSpaceId = spaceId ?? spaces[0]?.id;
+  const explicitDocQuery = useWikiDocDetail(explicitDocId);
+  const selectedSpaceId = explicitDocQuery.data?.spaceId ?? spaceId;
+  const effectiveSpaceId = selectedSpaceId ?? spaces[0]?.id;
   const currentSpace = spaces.find((s) => s.id === effectiveSpaceId);
   const myRole = currentSpace?.myRole ?? null;
   const canWrite = myRole === 'owner' || myRole === 'admin' || myRole === 'editor';
@@ -152,6 +157,10 @@ export default function WikiDocCenterPage() {
   const searchPager = usePagination({ urlKey: 'search', pageSize: 20 });
   const [recentLimit, setRecentLimit] = useState(20);
   const treeQuery = useWikiDocTree(effectiveSpaceId);
+  const treeDocIds = useMemo(() => collectTreeDocIds(treeQuery.data ?? []), [treeQuery.data]);
+  const defaultDocId = explicitDocId === undefined && !isNarrowLayout ? treeDocIds[0] : undefined;
+  const defaultDocQuery = useWikiDocDetail(defaultDocId);
+  const selectedDocId = explicitDocId ?? defaultDocId;
   const favoritesQuery = useMyFavoriteWikiDocs(
     { page: favoritesPager.page, pageSize: favoritesPager.pageSize },
     masterTab === 'favorites',
@@ -165,7 +174,7 @@ export default function WikiDocCenterPage() {
     { page: searchPager.page, pageSize: searchPager.pageSize, keyword: searchKeyword },
     masterTab === 'search',
   );
-  const docQuery = useWikiDocDetail(selectedDocId);
+  const docQuery = explicitDocId === undefined ? defaultDocQuery : explicitDocQuery;
   const doc = docQuery.data;
   const commentsQuery = useWikiDocComments(selectedDocId, !!doc && doc.status === 'published');
   const isDocAuthor = !!doc && doc.createdBy === user?.id;
@@ -297,46 +306,14 @@ export default function WikiDocCenterPage() {
   const canSubmitDoc = canManageThisDoc && hasPermission('wiki:doc:publish');
   const canMoveDoc = canWriteDoc && hasPermission('wiki:doc:move');
 
-  // ─── 选中态 ↔ URL 同步 ────────────────────────────────────────────────────
-  const lastWrittenParamsRef = useRef<string | null>(null);
-  const urlSpaceId = pageSearch.values.spaceId;
-  const urlDocId = pageSearch.values.docId;
-  const setPageSearch = pageSearch.set;
-
-  // 状态 → URL：刷新可恢复、地址栏可直接分享。偏好「页面状态同步到地址栏」关闭时不写回
   useEffect(() => {
-    if (!syncPageStateToUrl) return;
-    const nextSignature = selectionSignature(effectiveSpaceId, selectedDocId);
-    if (nextSignature === selectionSignature(urlSpaceId, urlDocId)) return;
-    lastWrittenParamsRef.current = nextSignature;
-    setPageSearch({ spaceId: effectiveSpaceId, docId: selectedDocId }, { replace: true });
-  }, [effectiveSpaceId, selectedDocId, syncPageStateToUrl, urlSpaceId, urlDocId, setPageSearch]);
-
-  // 偏好关闭时消费即焚：外部带参深链（评论管理/统计跳转）应用后从地址栏移除
-  useEffect(() => {
-    if (syncPageStateToUrl) return;
-    if (urlSpaceId === undefined && urlDocId === undefined) return;
-    lastWrittenParamsRef.current = selectionSignature(undefined, undefined);
-    setPageSearch({ spaceId: undefined, docId: undefined }, { replace: true });
-  }, [syncPageStateToUrl, urlSpaceId, urlDocId, setPageSearch]);
-
-  // URL → 状态：页面已挂载时从其他页面（评论管理/知识空间/统计）跳转进来
-  useEffect(() => {
-    const currentSignature = selectionSignature(urlSpaceId, urlDocId);
-    if (currentSignature === lastWrittenParamsRef.current) return;
-    if (urlDocId !== undefined && urlDocId !== selectedDocId) {
-      setSelectedDocId(urlDocId);
-      setShowDetailOnNarrow(true);
-    }
-    if (urlSpaceId !== undefined && urlSpaceId !== spaceId) setSpaceId(urlSpaceId);
-    // oxlint-disable-next-line react/exhaustive-deps -- 仅响应外部 URL 变化
-  }, [urlSpaceId, urlDocId]);
-
-  // 深链只带 docId 时（如从评论管理跳转），文档加载后跟随其所属空间，保证目录树定位正确
-  useEffect(() => {
-    if (doc && doc.spaceId !== effectiveSpaceId) setSpaceId(doc.spaceId);
-    // oxlint-disable-next-line react/exhaustive-deps -- 仅在文档变化时同步空间
-  }, [doc?.id, doc?.spaceId]);
+    const normalized = {
+      spaceId: selectedSpaceId === undefined ? null : String(selectedSpaceId),
+      docId: explicitDocId === undefined ? null : String(explicitDocId),
+    };
+    if (normalized.spaceId === selection.spaceId && normalized.docId === selection.docId) return;
+    setSelection((current) => (current === selection ? normalized : current));
+  }, [selection, setSelection, selectedSpaceId, explicitDocId]);
 
   // 正文中指向文档中心的站内链接（/wiki/docs?docId=N）拦截为页内切换，不整页跳转
   function handleContentClick(event: React.MouseEvent) {
@@ -351,7 +328,6 @@ export default function WikiDocCenterPage() {
   }
 
   // ─── 渲染 ─────────────────────────────────────────────────────────────────
-  const treeDocIds = useMemo(() => collectTreeDocIds(treeQuery.data ?? []), [treeQuery.data]);
 
   // 目录树索引：父指针、各层展示序与标题（拖拽定位、面包屑、自动展开共用）
   const treeIndex = useMemo(() => {
@@ -628,16 +604,6 @@ export default function WikiDocCenterPage() {
       },
     );
   }
-
-  useEffect(() => {
-    setSelectedDocId((current) => {
-      // 保留已有选中（含跨空间深链，等文档详情加载后自动切换空间）；
-      // 切换空间时由空间选择器显式清空选中，这里只负责空态兜底选中第一篇
-      if (current !== undefined) return current;
-      if (treeDocIds.length === 0) return current;
-      return isNarrowLayoutRef.current ? undefined : treeDocIds[0];
-    });
-  }, [treeDocIds]);
 
   // 浏览上报：跟随选中文档变化（覆盖点击、默认选中首篇、深链与正文内链），
   // 同一文档连续选中只报一次，避免 URL 同步等重复触发虚增浏览量
@@ -1058,11 +1024,7 @@ export default function WikiDocCenterPage() {
         style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
         showDetail={showDetailOnNarrow}
         onBack={() => setShowDetailOnNarrow(false)}
-        onResponsiveChange={(narrow) => {
-          isNarrowLayoutRef.current = narrow;
-          setIsNarrowLayout(narrow);
-          if (!narrow) setSelectedDocId((current) => current ?? treeDocIds[0]);
-        }}
+        onResponsiveChange={setIsNarrowLayout}
         master={
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
             <MasterDetailLayout.Header
@@ -1106,8 +1068,7 @@ export default function WikiDocCenterPage() {
                 value={effectiveSpaceId}
                 loading={spacesQuery.isPending}
                 onChange={(v) => {
-                  setSpaceId(v as number);
-                  setSelectedDocId(undefined);
+                  setSelection({ spaceId: String(v), docId: null });
                   setShowDetailOnNarrow(false);
                 }}
                 optionList={spaces.map((s) => ({ value: s.id, label: s.name }))}

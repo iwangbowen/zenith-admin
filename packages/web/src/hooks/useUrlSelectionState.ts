@@ -25,11 +25,8 @@ function selectionEquals<K extends string>(a: UrlSelection<K>, b: UrlSelection<K
  * - URL 外部变化（带参导航到已挂载页面、前进 / 后退）时跟随切换；
  * - 只读写自己声明的参数，`?tab=` 等其他查询参数原样保留。
  *
- * **多参数必须由同一个 hook 实例原子管理**（如站点 + 栏目、公众号 + 会话）：
- * 同一页面挂两个写 URL 的 hook 实例会双 effect 竞写 searchParams——react-router 的
- * setSearchParams（含函数式）基于渲染期快照，同帧两次写入互相覆盖，URL→state
- * 跟随效应放大为来回震荡。同理，页面已用 `useUrlTabState` 时选中项不得再入 URL
- * （以 tab 为准）。
+ * **同一选中上下文的参数由一个 hook 实例原子管理**（如站点 + 栏目、公众号 + 会话）。
+ * 页面页签和选中项各自拥有独立字段，通过共享的查询串更新器合并更新。
  *
  * 与 `useUrlTabState` 的差异：合法值来自异步加载的列表数据，无法静态枚举，
  * 因此本 hook 只负责 URL↔state 同步，**数据就绪后的校验与回退由页面负责**：
