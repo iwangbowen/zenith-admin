@@ -422,7 +422,12 @@ export default function IdentityProvidersPage() {
         <Form.Section text={`${providerTypeLabels[providerType]} 连接配置`}>
           {providerType === 'oidc' && (
             <>
-              <Form.Input field="issuer" label="Issuer" placeholder="https://login.example.com" />
+              <Form.Input
+                field="issuer"
+                label="Issuer"
+                placeholder="https://login.example.com"
+                extraText="仅填写 Issuer 时可自动发现授权 / Token / UserInfo / JWKS 端点；显式填写的端点优先"
+              />
               <Form.Input
                 field="authorizationEndpoint"
                 label="授权端点"

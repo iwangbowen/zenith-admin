@@ -93,9 +93,9 @@ beforeEach(() => {
 });
 
 describe('createOidcAuthUrl（PKCE + nonce）', () => {
-  it('授权地址携带 PKCE S256 与 nonce', () => {
+  it('授权地址携带 PKCE S256 与 nonce', async () => {
     const url = new URL(
-      createOidcAuthUrl(provider(), { state: 'state-1', nonce: 'nonce-1', codeVerifier: 'verifier-1' }),
+      await createOidcAuthUrl(provider(), { state: 'state-1', nonce: 'nonce-1', codeVerifier: 'verifier-1' }),
     );
     expect(url.origin + url.pathname).toBe('https://idp.example.com/authorize');
     expect(url.searchParams.get('client_id')).toBe(CLIENT_ID);
@@ -107,14 +107,20 @@ describe('createOidcAuthUrl（PKCE + nonce）', () => {
     expect(url.searchParams.get('redirect_uri')).toMatch(/\/enterprise\/callback$/);
   });
 
-  it('缺少授权端点或 Client ID 时拒绝', () => {
-    expect(() =>
-      createOidcAuthUrl(provider({ authorizationEndpoint: null }), {
-        state: 's',
-        nonce: 'n',
-        codeVerifier: 'v',
-      }),
-    ).toThrow(HTTPException);
+  it('缺少 Client ID，或缺少端点且无 Issuer 时拒绝', async () => {
+    await expectHttpError(
+      () => createOidcAuthUrl(provider({ clientId: null }), { state: 's', nonce: 'n', codeVerifier: 'v' }),
+      400,
+    );
+    await expectHttpError(
+      () =>
+        createOidcAuthUrl(provider({ issuer: null, authorizationEndpoint: null, jwksUri: null }), {
+          state: 's',
+          nonce: 'n',
+          codeVerifier: 'v',
+        }),
+      400,
+    );
   });
 });
 
@@ -159,7 +165,7 @@ describe('verifyOidcIdToken', () => {
   });
 
   it('连接测试：缺少必填项返回失败，JWKS 可用时返回成功并强制刷新', async () => {
-    expect(await testOidcConnection(provider({ jwksUri: null }))).toMatchObject({ ok: false });
+    expect(await testOidcConnection(provider({ issuer: null }))).toMatchObject({ ok: false });
     mockJwks();
     const ok = await testOidcConnection(provider());
     expect(ok.ok).toBe(true);
@@ -172,12 +178,71 @@ describe('verifyOidcIdToken', () => {
     expect(failed.message).toContain('连接失败');
   });
 
+  it('仅配置 Issuer 时通过 Discovery 解析端点并缓存', async () => {
+    const discovery = {
+      issuer: ISSUER,
+      authorization_endpoint: 'https://idp.example.com/authorize',
+      token_endpoint: 'https://idp.example.com/token',
+      userinfo_endpoint: 'https://idp.example.com/userinfo',
+      jwks_uri: JWKS_URI,
+    };
+    const calls: string[] = [];
+    vi.mocked(httpGet).mockImplementation(async (url) => {
+      calls.push(String(url));
+      if (String(url).includes('.well-known/openid-configuration')) {
+        return { ok: true, status: 200, url: String(url), json: async () => discovery } as never;
+      }
+      return { ok: true, status: 200, url: String(url), json: async () => ({ keys: [publicJwk] }) } as never;
+    });
+    const discoveryOnly = provider({
+      authorizationEndpoint: null,
+      tokenEndpoint: null,
+      userinfoEndpoint: null,
+      jwksUri: null,
+    });
+    const authUrl = await createOidcAuthUrl(discoveryOnly, { state: 's', nonce: 'n', codeVerifier: 'v' });
+    expect(authUrl).toContain('https://idp.example.com/authorize?');
+    const idToken = await signIdToken();
+    await verifyOidcIdToken(discoveryOnly, { id_token: idToken }, { nonce: 'nonce-1' });
+    expect(calls.filter((u) => u.includes('.well-known/openid-configuration'))).toHaveLength(1);
+    expect(calls.filter((u) => u === JWKS_URI)).toHaveLength(1);
+
+    const result = await testOidcConnection(discoveryOnly);
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain('Discovery');
+    expect(calls.filter((u) => u.includes('.well-known/openid-configuration'))).toHaveLength(2);
+  });
+
+  it('Discovery issuer 与配置不一致时拒绝', async () => {
+    vi.mocked(httpGet).mockResolvedValue({
+      ok: true,
+      status: 200,
+      url: 'u',
+      json: async () => ({
+        issuer: 'https://evil.example.com',
+        authorization_endpoint: 'https://idp.example.com/authorize',
+        token_endpoint: 'https://idp.example.com/token',
+        userinfo_endpoint: 'https://idp.example.com/userinfo',
+        jwks_uri: JWKS_URI,
+      }),
+    } as never);
+    await expectHttpError(
+      () =>
+        createOidcAuthUrl(
+          provider({ authorizationEndpoint: null, tokenEndpoint: null, userinfoEndpoint: null, jwksUri: null }),
+          { state: 's', nonce: 'n', codeVerifier: 'v' },
+        ),
+      400,
+    );
+  });
+
   it('缺少 issuer / jwksUri / nonce 或 JWKS 不可用时拒绝', async () => {
     const idToken = await signIdToken();
     await expectHttpError(
       () => verifyOidcIdToken(provider({ issuer: null }), { id_token: idToken }, { nonce: 'nonce-1' }),
       400,
     );
+    vi.mocked(httpGet).mockResolvedValueOnce({ ok: false, status: 404, url: 'u', json: async () => ({}) } as never);
     await expectHttpError(
       () => verifyOidcIdToken(provider({ jwksUri: null }), { id_token: idToken }, { nonce: 'nonce-1' }),
       400,

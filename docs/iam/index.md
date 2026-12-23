@@ -229,7 +229,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 ### 企业身份源
 
-企业身份源类型为 `oidc`、`saml`、`ldap`、`ad`，配置保存在 `tenant_identity_providers`，外部身份与本地用户绑定在 `user_identity_accounts`。核心字段包括 OIDC Issuer/授权/token/userinfo/JWKS 端点、SAML SSO URL/Entity ID/证书、LDAP URL/Base DN/Bind DN/搜索过滤器/同步过滤器、属性映射（缺省时由服务端按身份源类型补默认值）、JIT 开关、按邮箱自动关联开关（`autoLinkByEmail`）与默认角色。OIDC 授权强制 PKCE S256 + nonce，回调使用 JWKS 校验 `id_token` 签名、`iss`、`aud`、`exp`/`nbf` 与 `nonce` 并核对 UserInfo 的 `sub`；LDAP `ldaps://` 直接 TLS、`ldap://` 为明文连接并在开启 StartTLS 时升级，`ldapSkipTlsVerify` 分别作用于 TLS 校验。
+企业身份源类型为 `oidc`、`saml`、`ldap`、`ad`，配置保存在 `tenant_identity_providers`，外部身份与本地用户绑定在 `user_identity_accounts`。核心字段包括 OIDC Issuer/授权/token/userinfo/JWKS 端点、SAML SSO URL/Entity ID/证书、LDAP URL/Base DN/Bind DN/搜索过滤器/同步过滤器、属性映射（缺省时由服务端按身份源类型补默认值）、JIT 开关、按邮箱自动关联开关（`autoLinkByEmail`）与默认角色。OIDC 授权强制 PKCE S256 + nonce，回调使用 JWKS 校验 `id_token` 签名、`iss`、`aud`、`exp`/`nbf` 与 `nonce` 并核对 UserInfo 的 `sub`；端点不完整时按 Issuer 拉取 `.well-known/openid-configuration` 自动发现并缓存 5 分钟（显式填写的端点优先）；LDAP `ldaps://` 直接 TLS、`ldap://` 为明文连接并在开启 StartTLS 时升级，`ldapSkipTlsVerify` 分别作用于 TLS 校验。
 
 安全边界（服务端强制，前端仅做展示裁剪）：
 
@@ -246,7 +246,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 - `GET /api/identity-providers`、`GET /api/identity-providers/{id}`
 - `POST /api/identity-providers`、`PUT /api/identity-providers/{id}`、`DELETE /api/identity-providers/{id}`
-- `POST /api/identity-providers/{id}/test`（LDAP/AD 目录连通、OIDC JWKS 拉取、SAML 配置与证书有效期校验）
+- `POST /api/identity-providers/{id}/test`（LDAP/AD 目录连通、OIDC Discovery + JWKS 拉取、SAML 配置与证书有效期校验）
 - `GET /api/identity-providers/{id}/ldap/users`
 - `POST /api/identity-providers/{id}/sync`
 

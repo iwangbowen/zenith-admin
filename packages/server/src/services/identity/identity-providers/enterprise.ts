@@ -189,7 +189,7 @@ export async function generateEnterpriseAuthUrl(
     oidcNonce: nonce,
     oidcCodeVerifier: codeVerifier,
   };
-  const authUrl = createOidcAuthUrl(provider, { state, nonce, codeVerifier });
+  const authUrl = await createOidcAuthUrl(provider, { state, nonce, codeVerifier });
   await redis.set(`${OIDC_STATE_PREFIX}${state}`, JSON.stringify(payload), 'EX', OIDC_STATE_TTL);
   return { authUrl, state };
 }
