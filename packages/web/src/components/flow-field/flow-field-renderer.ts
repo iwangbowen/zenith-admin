@@ -46,7 +46,7 @@ export interface FlowPulseMotion {
 }
 
 interface FlowParticle {
-  /** 流带法向位置（-0.8..0.8） */
+  /** 流带法向位置（-0.5..0.5），与流带底衬宽度一致 */
   lane: number;
   /** 确定性初始相位，静态模式下作为固定落点 */
   phase: number;
@@ -107,7 +107,8 @@ function particleTarget(band: FlowBandGeometry) {
 
 function createParticle(band: FlowBandGeometry, index: number): FlowParticle {
   const random = seededRandom(hashString(`${band.id}:${index}`));
-  const lane = (random() * 2 - 1) * 0.78;
+  // 流带底衬按 ±0.5 的 lane 绘制；粒子必须收在带内并留出边距，否则会偏离颜色带
+  const lane = (random() * 2 - 1) * 0.42;
   const phase = random();
   const baseSpeed = band.state === 'queued' ? 27 : band.kind === 'sample' ? 40 : 54;
   return {
