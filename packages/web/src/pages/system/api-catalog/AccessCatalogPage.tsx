@@ -1,4 +1,5 @@
 import { useServerTableSort } from '@/utils/table-columns';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { textSorter } from '@/utils/table-sorters';
 import { useCallback, useMemo, useState, useTransition } from 'react';
 import { Banner, Radio, RadioGroup, Select, TabPane, Tabs, Tag, Typography } from '@douyinfe/semi-ui';
@@ -77,7 +78,7 @@ const VERDICT_OPTIONS = (Object.keys(VERDICT_LABELS) as OperationVerdict[]).map(
  */
 export default function AccessCatalogPage() {
   const { hasPermission } = usePermission();
-  const [activeTab, setActiveTab] = useState('interfaces');
+  const [activeTab, setActiveTab] = useUrlTabState(['interfaces', 'permissions'] as const, 'interfaces');
   const [subjectKind, setSubjectKind] = useState<SubjectKind>('role');
   const [roleId, setRoleId] = useState<number | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
@@ -217,7 +218,7 @@ export default function AccessCatalogPage() {
 
   return (
     <div className="page-container">
-      <Tabs collapsible="auto" activeKey={activeTab} onChange={setActiveTab}>
+      <Tabs collapsible="auto" activeKey={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)}>
         <TabPane tab="接口目录" itemKey="interfaces">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
             <Typography.Text strong>查看主体</Typography.Text>

@@ -2,7 +2,8 @@
  * 会话回放中心：回放列表（详情侧栏：播放器/触发器/关联错误/旅程拼接/导出）
  * 与页面点击热力两个 Tab。支持 ?replay={id} 深链直达。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalStringField, usePageSearch } from '@/lib/page-search';
 import {
@@ -123,8 +124,16 @@ export default function SessionReplaysPage() {
     handleReset,
   } = useListSearch<SearchParams>({ urlKey: 'list', defaults: defaultSearchParams, listKey: replayKeys.lists });
 
-  const [detailId, setDetailId] = useState<string | null>(() => pageSearch.values.replay ?? null);
   const canManage = hasPermission('monitor:replay:manage');
+  const [activeTab, setActiveTab] = useUrlTabState(['list', 'heatmap', 'audit'] as const, 'list');
+  const detailId = pageSearch.values.replay ?? null;
+  const setReplaySearch = pageSearch.set;
+  const setDetailId = useCallback(
+    (id: string | null) => {
+      setReplaySearch({ replay: id ?? undefined }, { replace: true });
+    },
+    [setReplaySearch],
+  );
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection<string>();
 
   // 已提交筛选 → 契约查询参数：只映射一次
@@ -145,12 +154,6 @@ export default function SessionReplaysPage() {
   const batchDeleteMutation = useBatchDeleteReplays();
   const statsQuery = useReplayStorageStats();
   const stats = statsQuery.data ?? null;
-
-  // 详情开关同步 URL，便于分享定位；初始 detailId 已从 ?replay= 读取
-  useEffect(() => {
-    if ((pageSearch.values.replay ?? null) === detailId) return;
-    pageSearch.set({ replay: detailId ?? undefined }, { replace: true });
-  }, [detailId, pageSearch]);
 
   const columns: ColumnProps<ReplaySession>[] = useMemo(
     () => [
@@ -301,7 +304,13 @@ export default function SessionReplaysPage() {
           <StatCard title="回放总数" value={stats.totalCount} sub="按保留天数自动清理" />
         </StatGrid>
       )}
-      <Tabs type="line" collapsible="auto" lazyRender>
+      <Tabs
+        type="line"
+        collapsible="auto"
+        lazyRender
+        activeKey={activeTab === 'audit' && !canManage ? 'list' : activeTab}
+        onChange={(key) => setActiveTab(key as typeof activeTab)}
+      >
         <TabPane tab="回放列表" itemKey="list">
           <ListSearchToolbar
             keyword={

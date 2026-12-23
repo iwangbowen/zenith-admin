@@ -3,6 +3,7 @@ import { EntityContextView } from '@/components/entity-relations/EntityRelationB
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { optionalNumberField, usePageSearch, useListKeyword } from '@/lib/page-search';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
   Banner,
   Breadcrumb,
@@ -122,7 +123,7 @@ export default function WikiDocCenterPage() {
   const [showDetailOnNarrow, setShowDetailOnNarrow] = useState(false);
   const isNarrowLayoutRef = useRef(false);
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
-  const [masterTab, setMasterTab] = useState('tree');
+  const [masterTab, setMasterTab] = useUrlTabState(['tree', 'favorites', 'recent', 'mine', 'search'] as const, 'tree');
   const [moveTarget, setMoveTarget] = useState<{ id: number; title: string } | null>(null);
   const [moveParentId, setMoveParentId] = useState<number | null>(null);
   const [commentText, setCommentText] = useState('');
@@ -1113,7 +1114,7 @@ export default function WikiDocCenterPage() {
                 size="small"
                 collapsible="auto"
                 activeKey={masterTab}
-                onChange={setMasterTab}
+                onChange={(key) => setMasterTab(key as typeof masterTab)}
                 tabBarExtraContent={
                   masterTab === 'tree' && treeBranchKeys.length > 0 ? (
                     <Tooltip content={isAllExpanded ? '收起全部' : '展开全部'}>

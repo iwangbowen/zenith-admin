@@ -425,8 +425,7 @@ Zenith Web 统一使用 **TanStack Router v1 代码路由**；路由只能通过
   顶层 activeTab，也**禁止**手写 `searchParams.get('tab')` 等价实现。写法见
   [ui-patterns.md → 页面级多 Tab 布局](./ui-patterns.md#页面级多-tab-布局)。
   **不适用**：弹窗 / 抽屉 / 分栏面板内部 Tabs 与页面二级 Tabs；tab 集合来自动态数据的场景
-  （SDK 示例语言、OAuth 提供商列表）；登录方式切换；以及 db-admin 的 `tab`+`table` 联合
-  原子写回（由页面状态经单个 `usePageSearch` schema 同步，不走 `useUrlTabState`，但保持同样的 URL 同步语义）。
+  （SDK 示例语言、OAuth 提供商列表）；登录方式切换；以及数据库管理通过同一个 `usePageSearch` schema 管理页面页签与表工作区的选中项。
   需要「记住上次停留 Tab」的页面（如监控页）把偏好值作为 `defaultTab` 传入即可与 URL 定位共存
 - **分栏页的选中项必须走 `hooks/useUrlSelectionState.ts`**（深链直达、replace 写回、
   未选中删参、外部导航跟随，同受 `syncPageStateToUrl` 偏好控制）；参数名取所选实体的领域名词

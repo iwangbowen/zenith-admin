@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import {
   Button,
   Card,
@@ -62,7 +63,7 @@ function formatThresholdMinutes(minutes: number): string {
 
 export default function WorkflowHealthPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('active');
+  const [activeTab, setActiveTab] = useUrlTabState(['active', 'coverage', 'resolved'] as const, 'active');
   const [selectedIssue, setSelectedIssue] = useState<WorkflowHealthIssue | null>(null);
   const { hasPermission } = usePermission();
   const [issueType, setIssueType] = useState<WorkflowHealthIssue['type'] | undefined>();
@@ -198,7 +199,12 @@ export default function WorkflowHealthPage() {
           巡检失败，请重试。<Button onClick={() => void summaryQuery.refetch()}>重新检查</Button>
         </div>
       )}
-      <Tabs activeKey={activeTab} onChange={setActiveTab} type="line">
+      <Tabs
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as typeof activeTab)}
+        type="line"
+        collapsible="auto"
+      >
         <TabPane itemKey="active" tab="活动问题">
           <ListSearchToolbar
             filters={

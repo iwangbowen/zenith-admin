@@ -9,15 +9,22 @@ import { usePagination } from '@/hooks/usePagination';
 import { ListPagination } from '@/components/ListPagination';
 import { formatDateTime } from '@/utils/date';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { optionalEnumField, usePageSearchValue } from '@/lib/page-search';
 import CmsEditorialTasks from './CmsEditorialTasks';
 import CmsFeedbackSheet from './CmsFeedbackSheet';
+
+const queues = Object.keys(CMS_WORKSPACE_QUEUE_LABELS) as (keyof typeof CMS_WORKSPACE_QUEUE_LABELS)[];
+const queueField = optionalEnumField(queues);
 
 export default function CmsEditorialWorkspace({ siteId }: Readonly<{ siteId?: number }>) {
   const { hasPermission } = usePermission();
   const navigate = useNavigate();
-  const [queue, setQueue] = React.useState<keyof typeof CMS_WORKSPACE_QUEUE_LABELS>();
+  const [queue, setQueue] = usePageSearchValue('cmsEditorialWorkspace.queue', queueField, {
+    resetListPages: 'cmsEditorialWorkspace',
+  });
   const [feedbackId, setFeedbackId] = React.useState<number>();
-  const [tab, setTab] = React.useState('workspace');
+  const [tab, setTab] = useUrlTabState(['workspace', 'tasks'] as const, 'workspace', 'editorialTab');
   const [taskId, setTaskId] = React.useState<number>();
   const canUseWorkspace =
     hasPermission('cms:content:list') || hasPermission('cms:form:list') || hasPermission('cms:editorial-task:manage');
@@ -29,7 +36,7 @@ export default function CmsEditorialWorkspace({ siteId }: Readonly<{ siteId?: nu
       setTab('tasks');
     }
   });
-  const { page, pageSize, buildPagination, setPage } = usePagination({
+  const { page, pageSize, buildPagination } = usePagination({
     urlKey: 'cmsEditorialWorkspace',
     pageSize: 10,
     resetKey: siteId,
@@ -38,7 +45,12 @@ export default function CmsEditorialWorkspace({ siteId }: Readonly<{ siteId?: nu
   if (!siteId || !canUseWorkspace) return null;
   return (
     <Card title="编辑与读者反馈工作台" style={{ marginBottom: 16 }}>
-      <Tabs collapsible="auto" activeKey={tab} onChange={setTab} lazyRender>
+      <Tabs
+        collapsible="auto"
+        activeKey={canManageTasks ? tab : 'workspace'}
+        onChange={(key) => setTab(key as typeof tab)}
+        lazyRender
+      >
         <TabPane tab="待办队列" itemKey="workspace">
           {query.isError ? <Banner type="danger" description={query.error.message} /> : null}
           <Space wrap style={{ marginBottom: 12 }}>
@@ -51,10 +63,7 @@ export default function CmsEditorialWorkspace({ siteId }: Readonly<{ siteId?: nu
                     ? 'solid'
                     : 'borderless'
                 }
-                onClick={() => {
-                  setQueue(counter.queue);
-                  setPage(1);
-                }}
+                onClick={() => setQueue(counter.queue)}
               >
                 {CMS_WORKSPACE_QUEUE_LABELS[counter.queue]} <Tag>{counter.count}</Tag>
               </Button>

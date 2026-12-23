@@ -33,6 +33,7 @@ import { deleteAction, listTableProps } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
 import { EditFormSheet } from '@/components/EditFormModal';
 import { useUrlSelectionParams } from '@/hooks/useUrlSelectionState';
+import { useUrlTabState } from '@/hooks/useUrlTabState';
 import CmsFeedbackList, { useCmsHandlingPolicyEditor } from './CmsFeedbackList';
 
 const FIELD_TYPE_OPTIONS = CMS_FORM_FIELD_TYPES.map((t) => ({ value: t, label: CMS_FORM_FIELD_TYPE_LABELS[t] }));
@@ -92,7 +93,7 @@ export default function FormsPage() {
   const [siteId, setSiteId] = useState<number | undefined>(undefined);
   const [selection, setSelection] = useUrlSelectionParams(['site', 'feedback']);
   const selectedSiteId = selection.site ? Number(selection.site) : siteId;
-  const [activeTab, setActiveTab] = useState(selection.feedback ? 'feedback' : 'forms');
+  const [activeTab, setActiveTab] = useUrlTabState(['forms', 'feedback'] as const, 'forms');
   const policyEditor = useCmsHandlingPolicyEditor();
   const { page, pageSize, setPage, buildPagination } = usePagination({ urlKey: 'list' });
   const [viewingForm, setViewingForm] = useState<CmsForm | null>(null);
@@ -209,7 +210,7 @@ export default function FormsPage() {
         collapsible="auto"
         activeKey={selection.feedback ? 'feedback' : activeTab}
         onChange={(value) => {
-          setActiveTab(value);
+          setActiveTab(value as typeof activeTab);
           if (value !== 'feedback') setSelection((previous) => ({ ...previous, feedback: null }));
         }}
       >

@@ -137,8 +137,6 @@ const dbAdminSearch = {
   table: optionalStringField(),
 };
 
-type DbAdminTab = (typeof DB_ADMIN_TABS)[number];
-
 export default function DbAdminPage() {
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -157,7 +155,15 @@ export default function DbAdminPage() {
 
   // Tab 与选中表同步到 URL（?tab=&table=schema.name），刷新恢复、可直接分享
   const pageSearch = usePageSearch(dbAdminSearch);
-  const [activeTab, setActiveTab] = useState<string>(() => pageSearch.values.tab ?? 'overview');
+  const activeTab = pageSearch.values.tab ?? 'overview';
+  const setPageSearch = pageSearch.set;
+  const setActiveTab = useCallback(
+    (tab: string) => {
+      const next = DB_ADMIN_TABS.find((value) => value === tab);
+      if (next) setPageSearch({ tab: next === 'overview' ? undefined : next }, { replace: true });
+    },
+    [setPageSearch],
+  );
   const initialTableParamRef = useRef<string | null>(pageSearch.values.table ?? null);
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set(['overview']));
   const sqlConsoleRef = useRef<SqlConsoleHandle | null>(null);
@@ -508,20 +514,15 @@ export default function DbAdminPage() {
     }
   }, [tablesQuery.isPending, tables, recordRecentTable, tabs]);
 
-  // 状态 → URL：仅写非默认值，replace 避免污染浏览器历史；
-  // 深链表尚未解析完成时不接管，避免首轮渲染把 table 参数抹掉。
-  // 偏好「页面状态同步到地址栏」关闭时消费即焚：深链应用后清参、不再写回
+  // 表工作区解析深链后，按分栏选中项偏好保存当前表名。
   const redirectParam = pageSearch.values.redirect;
-  const tabParam = pageSearch.values.tab;
   const tableParam = pageSearch.values.table;
-  const setPageSearch = pageSearch.set;
   useEffect(() => {
     if (initialTableParamRef.current) return;
-    const nextTab = syncPageStateToUrl && activeTab !== 'overview' ? (activeTab as DbAdminTab) : undefined;
     const nextTable = syncPageStateToUrl && selected ? `${selected.schema}.${selected.name}` : undefined;
-    if (redirectParam === undefined && tabParam === nextTab && tableParam === nextTable) return;
-    setPageSearch({ redirect: undefined, tab: nextTab, table: nextTable }, { replace: true });
-  }, [activeTab, selected, syncPageStateToUrl, redirectParam, tabParam, tableParam, setPageSearch]);
+    if (redirectParam === undefined && tableParam === nextTable) return;
+    setPageSearch({ redirect: undefined, table: nextTable }, { replace: true });
+  }, [selected, syncPageStateToUrl, redirectParam, tableParam, setPageSearch]);
 
   // 历史分页
   const {
