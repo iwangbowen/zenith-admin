@@ -2,7 +2,8 @@
  * App 推送发送记录页(只读日志:事件派发与测试发送的成败留痕)。
  * 顶部统计:窗口汇总卡 + 按日趋势(送达/点击来自供应商回执)。
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { numberOptionField, usePageSearchValue } from '@/lib/page-search';
 import { Card, Select, Skeleton, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { CheckCircle2, MousePointerClick, Send, XCircle } from 'lucide-react';
@@ -56,9 +57,14 @@ const STATS_DAYS_OPTIONS = [
   { value: 30, label: '近 30 天' },
 ];
 
+const pushStatsDays = numberOptionField(
+  STATS_DAYS_OPTIONS.map(({ value }) => value),
+  14,
+);
+
 function PushStatsSection() {
   const palette = useChartPalette();
-  const [days, setDays] = useState(14);
+  const [days, setDays] = usePageSearchValue('stats.days', pushStatsDays);
   const statsQuery = usePushSendLogStats(days);
   const stats = statsQuery.data ?? null;
 

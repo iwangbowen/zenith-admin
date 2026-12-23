@@ -43,6 +43,14 @@ export function numberField(defaultValue = 0): PageSearchField<number> {
   };
 }
 
+/** A numeric field constrained to the choices shown by a control. */
+export function numberOptionField(values: readonly number[], defaultValue: number): PageSearchField<number> {
+  return {
+    parse: (raw) => values.find((value) => String(value) === raw) ?? defaultValue,
+    serialize: (value) => (value === defaultValue || !values.includes(value) ? null : String(value)),
+  };
+}
+
 export function optionalNumberField(
   options: { integer?: boolean; positive?: boolean } = {},
 ): PageSearchField<number | undefined> {
@@ -61,8 +69,12 @@ export function optionalNumberField(
 
 export function booleanField(defaultValue = false): PageSearchField<boolean> {
   return {
-    parse: (raw) => (raw === null ? defaultValue : raw === 'true' || raw === '1'),
-    serialize: (value) => (value ? 'true' : null),
+    parse: (raw) => {
+      if (raw === 'true' || raw === '1') return true;
+      if (raw === 'false' || raw === '0') return false;
+      return defaultValue;
+    },
+    serialize: (value) => (value === defaultValue ? null : String(value)),
   };
 }
 

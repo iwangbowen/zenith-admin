@@ -1,3 +1,4 @@
+import { numberOptionField, usePageSearchValue } from '@/lib/page-search';
 import { FormJsonEditor } from '@/components/JsonEditor';
 import PageLoading from '@/components/PageLoading';
 import { useState } from 'react';
@@ -113,6 +114,11 @@ import {
   type SettingsPayload,
 } from './analytics-data-shared';
 
+const rollupDaysField = numberOptionField(
+  ROLLUP_DAY_OPTIONS.map(({ value }) => value),
+  30,
+);
+
 export default function AnalyticsDataPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = usePermission();
@@ -139,7 +145,7 @@ export default function AnalyticsDataPage() {
   });
   const { submittedParams: submittedMetaSearch } = metaList;
 
-  const [rollupDays, setRollupDays] = useState(30);
+  const [rollupDays, setRollupDays] = usePageSearchValue('rollup.days', rollupDaysField, { resetListPages: 'rollups' });
 
   // 已提交筛选 → 契约查询参数：列表与导出共用同一份映射
   const [startTime, endTime] = formatDateTimeRangeValuesForApi(submittedEventSearch.timeRange);

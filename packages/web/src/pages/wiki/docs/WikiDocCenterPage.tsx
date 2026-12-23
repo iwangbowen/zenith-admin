@@ -131,8 +131,13 @@ export default function WikiDocCenterPage() {
   const [mentionIds, setMentionIds] = useState<number[]>([]);
   const [isQuestion, setIsQuestion] = useState(false);
   const [receiptsVisible, setReceiptsVisible] = useState(false);
-  const [searchDraft, setSearchDraft] = useState('');
   const [searchKeyword, setSearchKeyword] = useListKeyword('search');
+  const [searchDraft, setSearchDraft] = useState(searchKeyword);
+  const [previousKeyword, setPreviousKeyword] = useState(searchKeyword);
+  if (searchKeyword !== previousKeyword) {
+    setPreviousKeyword(searchKeyword);
+    setSearchDraft(searchKeyword);
+  }
 
   // ─── 数据 ─────────────────────────────────────────────────────────────────
   const spacesQuery = useMyWikiSpaces();
@@ -1274,7 +1279,6 @@ export default function WikiDocCenterPage() {
                       onChange={setSearchDraft}
                       onSearch={() => {
                         setSearchKeyword(searchDraft.trim());
-                        searchPager.setPage(1);
                       }}
                     />
                   </div>

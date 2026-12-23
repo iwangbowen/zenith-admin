@@ -1,5 +1,6 @@
 /** 点击分布：页面 / 区域落点散点（大小 = 点击次数、颜色 = 人均重复）+ 热点元素榜 + 挫败点击榜 */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { optionalEnumField, stringField, usePageSearch } from '@/lib/page-search';
 import { Card, Empty, Select, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { Activity, BarChart3, Flame, Users } from 'lucide-react';
@@ -35,6 +36,12 @@ import { DAYS_OPTIONS, elementDisplayName, numberText, sectionStyle, type Device
 import { ChartPlaceholder, SectionHeader } from './analytics-shared';
 
 const EMPTY_HEATMAP_PAGES: HeatmapPageListItem[] = [];
+const heatmapSearch = {
+  'heatmap.pagePath': stringField(),
+  'heatmap.area': stringField(),
+  'heatmap.device': optionalEnumField(ANALYTICS_DEVICE_TYPE_OPTIONS.map(({ value }) => value)),
+  'heatmap.source': optionalEnumField(ANALYTICS_EVENT_SOURCE_OPTIONS.map(({ value }) => value)),
+};
 
 // 人均重复点击 → 颜色：1 次/人是正常点击，越高说明少数人在同一处反复点，通常是交互失效信号
 const REPEAT_RATE_SCALE = [
@@ -127,12 +134,19 @@ type RageClickRow = HeatmapRageClickItem & { id: string };
 export default function AnalyticsHeatmapTab() {
   const [days, setDays] = useBehaviorDays();
   const { siteId, appId, environment } = useBehaviorScope();
-  const [pagePath, setPagePath] = useState('');
-  const [componentArea, setComponentArea] = useState('');
-  const [deviceType, setDeviceType] = useState<DeviceFilter | undefined>();
-  const [source, setSource] = useState<AnalyticsEventSource | undefined>();
+  const { values, set: setSearch } = usePageSearch(heatmapSearch);
+  const {
+    'heatmap.pagePath': requestedPath,
+    'heatmap.area': requestedArea,
+    'heatmap.device': deviceType,
+    'heatmap.source': source,
+  } = values;
   const pagesQuery = useAnalyticsHeatmapPages(days, { siteId, appId, environment });
   const pages = pagesQuery.data?.pages ?? EMPTY_HEATMAP_PAGES;
+  const selectedPage = pages.find((page) => page.pagePath === requestedPath) ?? pages[0];
+  const pagePath = selectedPage?.pagePath ?? requestedPath;
+  const componentArea =
+    pagePath === requestedPath && (!selectedPage || selectedPage.areas.includes(requestedArea)) ? requestedArea : '';
   const heatmapQuery = useAnalyticsHeatmap(pagePath, componentArea, days, deviceType, source, {
     siteId,
     appId,
@@ -143,13 +157,6 @@ export default function AnalyticsHeatmapTab() {
   const loading = heatmapQuery.isFetching;
   const initialLoading = heatmapQuery.isLoading || (!pagePath && pagesQuery.isLoading);
 
-  useEffect(() => {
-    const nextPage = pages.find((item) => item.pagePath === pagePath) ?? pages[0];
-    setPagePath(nextPage?.pagePath ?? '');
-    setComponentArea((prev) => (prev && nextPage?.areas.includes(prev) ? prev : ''));
-  }, [pages, pagePath]);
-
-  const selectedPage = useMemo(() => pages.find((item) => item.pagePath === pagePath), [pagePath, pages]);
   const pageOptions = useMemo(
     () =>
       pages.map((item) => ({
@@ -165,11 +172,6 @@ export default function AnalyticsHeatmapTab() {
     ],
     [selectedPage],
   );
-
-  useEffect(() => {
-    if (!selectedPage) return;
-    if (componentArea && !selectedPage.areas.includes(componentArea)) setComponentArea('');
-  }, [componentArea, selectedPage]);
 
   const elementRows = useMemo<HeatmapElementRow[]>(
     () => (data?.topElements ?? []).map((item, index) => ({ ...item, id: item.elementKey, rank: index + 1 })),
@@ -302,28 +304,28 @@ export default function AnalyticsHeatmapTab() {
               value={pagePath || undefined}
               optionList={pageOptions}
               loading={pagesLoading}
-              onChange={(v) => setPagePath(String(v ?? ''))}
+              onChange={(v) => setSearch({ 'heatmap.pagePath': String(v ?? ''), 'heatmap.area': '' })}
               style={{ width: 280 }}
             />
             <Select
               placeholder="选择区域"
               value={componentArea}
               optionList={areaOptions}
-              onChange={(v) => setComponentArea(String(v ?? ''))}
+              onChange={(v) => setSearch({ 'heatmap.area': String(v ?? ''), 'heatmap.pagePath': pagePath })}
               style={{ width: 180 }}
             />
             <FilterSelect
               placeholder="全部设备"
               items={ANALYTICS_DEVICE_TYPE_OPTIONS}
               value={deviceType}
-              onChange={setDeviceType}
+              onChange={(v: DeviceFilter | undefined) => setSearch({ 'heatmap.device': v })}
               width={140}
             />
             <FilterSelect
               placeholder="全部来源"
               items={ANALYTICS_EVENT_SOURCE_OPTIONS}
               value={source}
-              onChange={setSource}
+              onChange={(v: AnalyticsEventSource | undefined) => setSearch({ 'heatmap.source': v })}
               width={150}
             />
           </div>

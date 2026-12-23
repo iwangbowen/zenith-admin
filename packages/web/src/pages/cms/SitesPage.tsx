@@ -1,3 +1,4 @@
+import { booleanField, usePageSearchValue } from '@/lib/page-search';
 import CmsSiteWorkspace from './sites/CmsSiteWorkspace';
 import SiteBlueprintSheet from './sites/SiteBlueprintSheet';
 import { useListDeepLink } from '@/hooks/useListDeepLink';
@@ -57,6 +58,8 @@ interface SearchParams {
 
 const defaultSearchParams: SearchParams = { keyword: '', status: undefined };
 
+const siteTreeView = booleanField(true);
+
 export default function SitesPage() {
   const navigate = useNavigate();
   const { hasPermission } = usePermission();
@@ -71,7 +74,7 @@ export default function SitesPage() {
       listKey: cmsSiteKeys.lists,
       extraKeys: [...cmsSiteKeys.hierarchy],
     });
-  const [treeView, setTreeView] = useState(true);
+  const [treeView, setTreeView] = usePageSearchValue('tree', siteTreeView);
 
   // 已提交筛选 → 契约查询参数：只映射一次
   const filterQuery = useFilterQuery({

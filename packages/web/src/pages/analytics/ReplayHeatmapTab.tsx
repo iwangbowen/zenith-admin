@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Select, Switch, Typography } from '@douyinfe/semi-ui';
 import PageLoading from '@/components/PageLoading';
+import { booleanField, numberOptionField, stringField, usePageSearchValue } from '@/lib/page-search';
 import {
   fetchReplaySegmentEvents,
   useClickHeatmap,
@@ -23,6 +24,12 @@ const DAYS_OPTIONS = [
   { value: 30, label: '近 30 天' },
   { value: 90, label: '近 90 天' },
 ];
+const replayHeatmapDays = numberOptionField(
+  DAYS_OPTIONS.map(({ value }) => value),
+  30,
+);
+const replayHeatmapPath = stringField();
+const replayHeatmapBase = booleanField(true);
 
 const EVENT_META = 4;
 
@@ -106,9 +113,9 @@ function SnapshotBase({ replayId, pagePath, width, onFail }: Readonly<SnapshotBa
 }
 
 export default function ReplayHeatmapTab() {
-  const [pagePath, setPagePath] = useState('');
-  const [days, setDays] = useState(30);
-  const [showBase, setShowBase] = useState(true);
+  const [pagePath, setPagePath] = usePageSearchValue('heatmap.pagePath', replayHeatmapPath);
+  const [days, setDays] = usePageSearchValue('heatmap.days', replayHeatmapDays);
+  const [showBase, setShowBase] = usePageSearchValue('heatmap.showBase', replayHeatmapBase);
   const [baseFailed, setBaseFailed] = useState(false);
 
   const pagesQuery = useHeatmapPages(days);

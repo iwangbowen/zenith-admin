@@ -9,7 +9,7 @@ import {
   listTableProps,
   useRowSelection,
 } from '@/components/list-page';
-import { optionalNumberField, usePageSearch } from '@/lib/page-search';
+import { numberOptionField, optionalNumberField, usePageSearch, usePageSearchValue } from '@/lib/page-search';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -165,6 +165,8 @@ const frontendErrorsSearch = {
   issue: optionalNumberField({ integer: true, positive: true }),
 };
 
+const overviewDaysField = numberOptionField([7, 30, 90], 30);
+
 export default function FrontendErrorsPage() {
   const palette = useChartPalette();
   const queryClient = useQueryClient();
@@ -177,7 +179,7 @@ export default function FrontendErrorsPage() {
 
   const [activeTab, setActiveTab] = useUrlTabState(ERROR_TABS, 'issues');
 
-  const [overviewDays, setOverviewDays] = useState(30);
+  const [overviewDays, setOverviewDays] = usePageSearchValue('overview.days', overviewDaysField);
 
   const { selectedRowKeys, setSelectedRowKeys, clear: clearSelection, rowSelection } = useRowSelection();
   const issueSearch = useListSearch<IssueFilters>({

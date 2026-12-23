@@ -5,6 +5,7 @@ import {
   jsonField,
   normalizePageSearch,
   numberField,
+  numberOptionField,
   optionalEnumField,
   optionalNumberField,
   optionalStringField,
@@ -55,10 +56,21 @@ describe('page search field builders', () => {
     expect(field.parse('true')).toBe(true);
     expect(field.parse('1')).toBe(true);
     expect(field.parse('false')).toBe(false);
-    expect(field.serialize(true)).toBe('true');
-    expect(field.serialize(false)).toBeNull();
+    expect(field.serialize(true)).toBeNull();
+    expect(field.serialize(false)).toBe('false');
+    expect(field.parse(field.serialize(false) ?? null)).toBe(false);
+    expect(field.parse('invalid')).toBe(true);
 
     expect(booleanField(false).parse(null)).toBe(false);
+  });
+
+  it('limits numeric select fields to their displayed options', () => {
+    const field = numberOptionField([7, 30, 90], 30);
+    expect(field.parse('7')).toBe(7);
+    expect(field.parse('0')).toBe(30);
+    expect(field.parse('8')).toBe(30);
+    expect(field.serialize(30)).toBeNull();
+    expect(field.serialize(90)).toBe('90');
   });
 
   it('parses and serializes JSON arrays and objects', () => {

@@ -1,3 +1,4 @@
+import { numberOptionField, usePageSearchValue } from '@/lib/page-search';
 import {
   reportAssetCatalogSortFields,
   reportAssetTemplateSortFields,
@@ -114,6 +115,8 @@ interface TemplateSearchParams {
 
 const defaultTemplateSearch: TemplateSearchParams = { keyword: '', type: undefined };
 
+const assetUsageDays = numberOptionField([7, 30, 90], 30);
+
 export default function AssetsPage() {
   const { hasPermission } = usePermission();
   // 三个 Tab 各自分页：资产目录 / 可复用模板走 useListSearch，「使用与弃用」Tab 的闲置资产与弃用公告共用一份分页
@@ -137,7 +140,7 @@ export default function AssetsPage() {
   const [activeTab, setActiveTab] = useUrlTabState(['catalog', 'templates', 'usage'] as const, 'catalog');
   const [usageTarget, setUsageTarget] = useState<ReportAssetCatalogItem | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<ReportAssetTemplate | null>(null);
-  const [usageDays, setUsageDays] = useState(30);
+  const [usageDays, setUsageDays] = usePageSearchValue('usage.days', assetUsageDays, { resetListPages: 'usage' });
   const [noticeResourceType, setNoticeResourceType] = useState<ReportResourceType>('dashboard');
 
   const { userOptions, folders } = useReportOwnerFolderOptions();

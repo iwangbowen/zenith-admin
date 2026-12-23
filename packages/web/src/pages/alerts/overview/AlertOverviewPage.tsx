@@ -1,5 +1,6 @@
 import PageLoading from '@/components/PageLoading';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { enumField, usePageSearchValue } from '@/lib/page-search';
 import { useNavigate } from '@tanstack/react-router';
 import { Card, Empty, Select, Typography } from '@douyinfe/semi-ui';
 import { AlertTriangle, BellRing, Clock, MailWarning, ShieldCheck, Timer } from 'lucide-react';
@@ -38,11 +39,16 @@ function formatMinutes(minutes: number | null | undefined): string {
   return `${Math.round(minutes / 144) / 10} 天`;
 }
 
+const alertRange = enumField(
+  MONITOR_ALERT_OVERVIEW_RANGE_OPTIONS.map(({ value }) => value),
+  '24h',
+);
+
 export default function AlertOverviewPage() {
   const navigate = useNavigate();
   const palette = useChartPalette();
   const { hasPermission } = usePermission();
-  const [range, setRange] = useState<MonitorAlertOverviewRange>('24h');
+  const [range, setRange] = usePageSearchValue('range', alertRange);
   const overviewQuery = useMonitorAlertOverview(range);
   const data = overviewQuery.data ?? null;
   const canViewEvents = hasPermission('alert:event:list');

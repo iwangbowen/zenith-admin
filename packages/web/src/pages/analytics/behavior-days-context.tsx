@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { numberOptionField, usePageSearchValue } from '@/lib/page-search';
 
 /**
  * 行为分析「即时响应型」页签（概览/页面停留/功能使用/漏斗/路径/用户分析/点击分布/获客归因）
@@ -13,10 +14,14 @@ export const BEHAVIOR_DAYS_OPTIONS = [
   { label: '近 30 天', value: 30 },
   { label: '近 90 天', value: 90 },
 ];
+const behaviorDays = numberOptionField(
+  BEHAVIOR_DAYS_OPTIONS.map(({ value }) => value),
+  7,
+);
 
 export function BehaviorDaysProvider({ children }: { children: ReactNode }) {
-  const [days, setDays] = useState(7);
-  const value = useMemo(() => ({ days, setDays }), [days]);
+  const [days, setDays] = usePageSearchValue('days', behaviorDays, { resetListPages: true });
+  const value = useMemo(() => ({ days, setDays }), [days, setDays]);
   return <BehaviorDaysContext.Provider value={value}>{children}</BehaviorDaysContext.Provider>;
 }
 

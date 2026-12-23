@@ -19,7 +19,7 @@ import { useEditModal } from '@/hooks/useEditModal';
 import { usePermission } from '@/hooks/usePermission';
 import { useListSearch } from '@/hooks/useListSearch';
 import { usePagination } from '@/hooks/usePagination';
-import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { customField, optionalNumberField, usePageSearch } from '@/lib/page-search';
 import { useDictItems } from '@/hooks/useDictItems';
 import { deleteAction, ListSearchToolbar, listTableProps } from '@/components/list-page';
 import { FormStatusRadioGroup } from '@/components/FormStatusRadioGroup';
@@ -389,7 +389,7 @@ function ScheduleRunsTab({
   filterSchedule,
   onClearFilter,
 }: Readonly<{
-  filterSchedule: IotSchedule | null;
+  filterSchedule: number | undefined;
   onClearFilter: () => void;
 }>) {
   const { page, pageSize, buildPagination } = usePagination({ pageSize: 10, urlKey: 'scheduleRuns' });
@@ -398,7 +398,7 @@ function ScheduleRunsTab({
   const listQuery = useIotScheduleRunList({
     page,
     pageSize,
-    scheduleId: filterSchedule?.id,
+    scheduleId: filterSchedule,
   });
   const columns: ColumnProps<IotScheduleRun>[] = [
     dateTimeColumn<IotScheduleRun>('执行时间', 'createdAt'),
@@ -445,7 +445,7 @@ function ScheduleRunsTab({
         primary={
           filterSchedule ? (
             <Tag closable onClose={onClearFilter} color="blue">
-              计划：{filterSchedule.name}
+              计划：{listQuery.data?.list[0]?.scheduleName ?? `#${filterSchedule}`}
             </Tag>
           ) : (
             <Text type="tertiary" size="small">
@@ -491,17 +491,25 @@ function ScheduleRunsTab({
 
 // ─── 页面 ─────────────────────────────────────────────────────────────────────
 const SCHEDULE_TABS = ['schedules', 'runs'] as const;
+const scheduleSearch = {
+  tab: customField<(typeof SCHEDULE_TABS)[number]>({
+    parse: (raw) => (raw === 'runs' ? 'runs' : 'schedules'),
+    serialize: (tab) => (tab === 'runs' ? 'runs' : null),
+  }),
+  'scheduleRuns.scheduleId': optionalNumberField({ integer: true, positive: true }),
+};
 
 export default function IotSchedulesPage() {
-  const [activeTab, setActiveTab] = useUrlTabState(SCHEDULE_TABS, 'schedules');
-  const [runsFilter, setRunsFilter] = useState<IotSchedule | null>(null);
+  const {
+    values: { tab: activeTab, 'scheduleRuns.scheduleId': runsFilter },
+    set: setSearch,
+  } = usePageSearch(scheduleSearch);
 
   const showRuns = useMemo(
     () => (schedule: IotSchedule) => {
-      setRunsFilter(schedule);
-      setActiveTab('runs');
+      setSearch({ tab: 'runs', 'scheduleRuns.scheduleId': schedule.id }, { resetListPages: 'scheduleRuns' });
     },
-    [setActiveTab],
+    [setSearch],
   );
 
   return (
@@ -510,13 +518,18 @@ export default function IotSchedulesPage() {
         type="line"
         collapsible="auto"
         activeKey={activeTab}
-        onChange={(k) => setActiveTab(k as (typeof SCHEDULE_TABS)[number])}
+        onChange={(k) => setSearch({ tab: k as (typeof SCHEDULE_TABS)[number] }, { replace: true })}
       >
         <TabPane tab="计划任务" itemKey="schedules">
           <SchedulesTab onShowRuns={showRuns} />
         </TabPane>
         <TabPane tab="执行记录" itemKey="runs">
-          <ScheduleRunsTab filterSchedule={runsFilter} onClearFilter={() => setRunsFilter(null)} />
+          <ScheduleRunsTab
+            filterSchedule={runsFilter}
+            onClearFilter={() =>
+              setSearch({ 'scheduleRuns.scheduleId': undefined }, { resetListPages: 'scheduleRuns' })
+            }
+          />
         </TabPane>
       </Tabs>
     </div>

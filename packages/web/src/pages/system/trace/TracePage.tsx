@@ -2,7 +2,13 @@ import PageLoading from '@/components/PageLoading';
 import { JsonBlock } from '@/components/JsonBlock';
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { optionalStringField, usePageSearch } from '@/lib/page-search';
+import {
+  numberOptionField,
+  optionalEnumField,
+  optionalStringField,
+  usePageSearch,
+  usePageSearchValue,
+} from '@/lib/page-search';
 import {
   Banner,
   Button,
@@ -306,9 +312,12 @@ function TraceTimelineView({
   );
 }
 
+const traceDays = numberOptionField([1, 3, 7, 30], 7);
+const traceFailureKind = optionalEnumField(TRACE_NODE_KINDS.filter((kind) => kind !== 'event'));
+
 /** 最近链路列表（无 ID 时的默认浏览入口） */
 function RecentTracesPanel({ onView }: { onView: (correlationId: string) => void }) {
-  const [days, setDays] = useState(7);
+  const [days, setDays] = usePageSearchValue('slowTraces.days', traceDays);
   const tracesQuery = useRecentTraces(days);
   const columns: ColumnProps<TraceListEntry>[] = [
     { ...dateTimeColumn<TraceListEntry>('最近活动', 'ts'), sorter: dateTimeSorter<TraceListEntry>((row) => row.ts) },
@@ -393,8 +402,8 @@ function RecentTracesPanel({ onView }: { onView: (correlationId: string) => void
 
 /** 最近失败链路列表（排障入口：不知道 ID 时从这里进） */
 function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => void }) {
-  const [days, setDays] = useState(7);
-  const [kind, setKind] = useState<TraceNodeKind | undefined>();
+  const [days, setDays] = usePageSearchValue('errorTraces.days', traceDays);
+  const [kind, setKind] = usePageSearchValue('errorTraces.kind', traceFailureKind);
   const failuresQuery = useRecentTraceFailures(days, kind);
   const columns: ColumnProps<TraceFailureEntry>[] = [
     {
@@ -437,7 +446,7 @@ function RecentFailuresPanel({ onView }: { onView: (correlationId: string) => vo
             label: TRACE_NODE_KIND_LABELS[k],
           }))}
           value={kind}
-          onChange={(v) => setKind(v as TraceNodeKind | undefined)}
+          onChange={(v) => setKind(traceFailureKind.parse(v ?? null))}
           width={140}
         />
       </div>

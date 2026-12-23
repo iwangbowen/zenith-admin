@@ -74,6 +74,7 @@ import { copyTextWithToast } from '@/utils/clipboard';
 import ObservabilitySummaryPanel from './ObservabilitySummaryPanel';
 
 import { useUrlTabState } from '@/hooks/useUrlTabState';
+import { enumField, usePageSearchValue } from '@/lib/page-search';
 import { enumValueOf, formatBytes } from '@zenith/shared/core';
 import { MONITOR_HISTORY_RANGES, type MonitorHistoryRange } from '@zenith/shared/platform';
 const { Text } = Typography;
@@ -92,11 +93,16 @@ export default function MonitorPage() {
     MONITOR_TABS,
     savedTab && MONITOR_TABS.includes(savedTab) ? savedTab : 'overview',
   );
-  const [historyRange, setHistoryRange] = useState<MonitorHistoryRange>(
-    enumValueOf(MONITOR_HISTORY_RANGES, prefsRef.current.historyRange) ?? '1h',
+  const defaultHistoryRange = enumValueOf(MONITOR_HISTORY_RANGES, prefsRef.current.historyRange) ?? '1h';
+  const historyRangeField = useMemo(
+    () => enumField(MONITOR_HISTORY_RANGES, defaultHistoryRange),
+    [defaultHistoryRange],
   );
+  const [historyRange, setHistoryRange] = usePageSearchValue('history.range', historyRangeField);
   /** 历史趋势统计口径：avg=桶内均值，max=桶内峰值（毛刺可见，用于容量规划） */
-  const [historyStat, setHistoryStat] = useState<'avg' | 'max'>(prefsRef.current.historyStat ?? 'avg');
+  const defaultHistoryStat = prefsRef.current.historyStat ?? 'avg';
+  const historyStatField = useMemo(() => enumField(['avg', 'max'] as const, defaultHistoryStat), [defaultHistoryStat]);
+  const [historyStat, setHistoryStat] = usePageSearchValue('history.stat', historyStatField);
   /** WS Tab 时长列 30s 自刷新 tick */
   const [, setDurationTick] = useState(0);
   /** GC 速率（基于两次快照 delta 估算） */
