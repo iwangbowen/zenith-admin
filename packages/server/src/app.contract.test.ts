@@ -227,6 +227,8 @@ describe('认证契约：声明与运行时行为必须一致', () => {
     // 无表单内容与参与人、无脚本、noindex；全局路径限流可按 /api/workflows/print-verify/* 配置。
     // 会话并发拒绝模式 1 个匿名端点（POST /api/auth/session-conflict/resolve）：与 MFA 验证同构——凭据已通过后签发的
     // 5 分钟一次性票据（GETDEL），受 authRateLimit 约束，不接受任何身份声明。
+    // 强制 MFA 绑定引导 1 个匿名端点（POST /api/auth/mfa/enrollment/setup）：仅接受已完成首因子校验的短期
+    // challengeId，返回待绑定密钥，受 authRateLimit 约束，不接受身份声明。
     // 存储浏览代理下载 1 个匿名端点（GET /api/files/browse-storage/content）：仅接受服务端签发的
     // 10 分钟 HMAC 令牌，令牌绑定 storageConfigId + objectKey + 下载/预览语义。
     const publicOps = operations.filter((op) => op.isDeclaredPublic);
@@ -239,7 +241,7 @@ describe('认证契约：声明与运行时行为必须一致', () => {
       '/api/member/marketing/campaigns',
       '/api/member/marketing/campaigns/{id}',
     ]);
-    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(74);
+    expect(publicOps.length - publicMarketingOps.length).toBeLessThanOrEqual(75);
   });
 });
 

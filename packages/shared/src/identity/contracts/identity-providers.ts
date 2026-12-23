@@ -13,6 +13,7 @@ import { IDENTITY_PROVIDER_STATUSES, IDENTITY_PROVIDER_SYNC_STATUSES, IDENTITY_P
 import {
   createTenantIdentityProviderSchema,
   identityProviderAttributeMappingSchema,
+  importSamlMetadataSchema,
   searchIdentityProviderUsersSchema,
   syncIdentityProviderUsersSchema,
   updateTenantIdentityProviderSchema,
@@ -108,6 +109,18 @@ export const identityProviderSyncResultSchema = z
 
 export type IdentityProviderSyncResult = z.infer<typeof identityProviderSyncResultSchema>;
 
+export const samlSpMetadataSchema = z
+  .object({
+    entityId: z.string(),
+    acsUrl: z.string(),
+    metadataXml: z.string(),
+  })
+  .meta({ id: 'SamlSpMetadata' });
+
+export type SamlSpMetadata = z.infer<typeof samlSpMetadataSchema>;
+
+export type ImportSamlMetadataInput = z.infer<typeof importSamlMetadataSchema>;
+
 // ─── 契约 ────────────────────────────────────────────────────────────────────
 
 export const identityProviderSortFields = ['name', 'createdAt'] as const;
@@ -156,6 +169,20 @@ export const identityProviderContract = defineContract(
       body: syncIdentityProviderUsersSchema,
       response: identityProviderSyncResultSchema,
       summary: '同步 LDAP/AD 目录用户',
+    }),
+    samlMetadata: op.get('/{id}/saml/metadata', {
+      access: { permission: 'system:identity-provider:manage' },
+      params: idParam,
+      response: samlSpMetadataSchema,
+      summary: '导出 SAML SP Metadata',
+    }),
+    importSamlMetadata: op.post('/{id}/saml/metadata/import', {
+      access: { permission: 'system:identity-provider:manage' },
+      audit: '导入 IdP SAML Metadata',
+      params: idParam,
+      body: importSamlMetadataSchema,
+      response: tenantIdentityProviderSchema,
+      summary: '导入 IdP SAML Metadata（XML 或 URL，覆盖 Issuer / SSO URL / 签名证书）',
     }),
     create: op.post('/', {
       access: { permission: 'system:identity-provider:manage' },

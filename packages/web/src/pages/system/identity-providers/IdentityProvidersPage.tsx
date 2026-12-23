@@ -34,6 +34,9 @@ import { FilterSelect, KeywordInput, StatusSelect } from '@/components/search-fi
 import { ListSearchToolbar, useStatusToggle, useCrudOperationColumn } from '@/components/list-page';
 import { useListPage } from '@/hooks/useListPage';
 import { EditFormSheet } from '@/components/EditFormModal';
+import { api } from '@/lib/contract-query';
+import { copyTextWithToast } from '@/utils/clipboard';
+import SamlMetadataImportModal from './SamlMetadataImportModal';
 
 interface SearchParams {
   keyword: string;
@@ -120,6 +123,7 @@ export default function IdentityProvidersPage() {
   const [ldapSearchVisible, setLdapSearchVisible] = useState(false);
   const [ldapSearchProvider, setLdapSearchProvider] = useState<TenantIdentityProvider | null>(null);
   const [ldapSearchKeyword, setLdapSearchKeyword] = useState('');
+  const [metadataImportProvider, setMetadataImportProvider] = useState<TenantIdentityProvider | null>(null);
   const { sort, sortColumn, changeSort } = useServerTableSort(identityProviderSortFields, { urlKey: 'list' });
   const { bind, bindKeyword, handleSearch, handleReset, tableProps, resetPage } = useListPage({
     urlKey: 'list',
@@ -257,6 +261,15 @@ export default function IdentityProvidersPage() {
     }
   }
 
+  async function handleExportSamlMetadata(row: TenantIdentityProvider) {
+    try {
+      const result = await api(identityProviderContract.samlMetadata, { params: { id: row.id } }, { silent: true });
+      await copyTextWithToast(result.metadataXml, { success: 'SP Metadata 已复制到剪贴板' });
+    } catch (err) {
+      Toast.error((err as Error).message);
+    }
+  }
+
   function openLdapSearch(row: TenantIdentityProvider) {
     setLdapSearchProvider(row);
     setLdapSearchKeyword('');
@@ -310,6 +323,20 @@ export default function IdentityProvidersPage() {
       },
       { key: 'searchUsers', label: '搜索用户', hidden: !isDirectoryType(row.type), onClick: () => openLdapSearch(row) },
       { key: 'sync', label: '同步', hidden: !isDirectoryType(row.type), onClick: () => handleSyncDirectory(row) },
+      {
+        key: 'exportSamlMetadata',
+        label: '导出 SP Metadata',
+        hidden: row.type !== 'saml',
+        onClick: () => {
+          void handleExportSamlMetadata(row);
+        },
+      },
+      {
+        key: 'importSamlMetadata',
+        label: '导入 IdP Metadata',
+        hidden: row.type !== 'saml',
+        onClick: () => setMetadataImportProvider(row),
+      },
     ],
     width: 240,
     desktopInlineKeys: ['edit', 'test', 'delete'],
@@ -623,6 +650,13 @@ export default function IdentityProvidersPage() {
           ]}
         />
       </SideSheet>
+      <SamlMetadataImportModal
+        provider={metadataImportProvider}
+        onClose={() => setMetadataImportProvider(null)}
+        onImported={() => {
+          void queryClient.invalidateQueries({ queryKey: identityProviderKeys.lists });
+        }}
+      />
     </div>
   );
 }

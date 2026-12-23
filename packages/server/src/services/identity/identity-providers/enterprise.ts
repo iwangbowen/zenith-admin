@@ -21,6 +21,7 @@ import {
   searchDirectoryEntries,
 } from './directory';
 import { getEnterpriseLoginProvider, getUsableProvider } from './discovery';
+import { samlAcsUrl, splitSamlCertificates } from './saml-metadata';
 import {
   createOidcAuthUrl,
   createOidcCodeVerifier,
@@ -65,10 +66,6 @@ type EnterpriseLoginResult = Awaited<ReturnType<typeof completeLoginWithMfa>>;
 interface SamlLoginTicketPayload {
   loginResult: EnterpriseLoginResult;
   redirectTo?: string | null;
-}
-
-function samlAcsUrl(): string {
-  return `${trimTrailingSlash(config.oauth.samlAcsBaseUrl)}/api/auth/enterprise/saml/acs`;
 }
 
 function enterpriseCallbackUrl(ticket: string, state: string): string {
@@ -118,14 +115,15 @@ async function createSamlClient(
   options: { onRequestId?: (id: string) => void } = {},
 ): Promise<SAML> {
   if (!provider.samlSsoUrl) throw new HTTPException(400, { message: 'SAML SSO URL 未配置' });
-  if (!provider.samlCertificate) throw new HTTPException(400, { message: 'SAML 签名证书未配置' });
+  const certificates = splitSamlCertificates(provider.samlCertificate);
+  if (certificates.length === 0) throw new HTTPException(400, { message: 'SAML 签名证书未配置' });
   const spEntityId = getSamlSpEntityId(provider);
   const idpIssuer = provider.issuer?.trim();
   if (!idpIssuer) throw new HTTPException(400, { message: 'SAML IdP Issuer 未配置' });
   const { SAML: SamlCtor, ValidateInResponseTo } = await import('@node-saml/node-saml');
   return new SamlCtor({
     entryPoint: provider.samlSsoUrl,
-    idpCert: provider.samlCertificate,
+    idpCert: certificates,
     issuer: spEntityId,
     audience: spEntityId,
     idpIssuer,

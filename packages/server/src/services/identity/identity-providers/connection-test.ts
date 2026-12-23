@@ -5,6 +5,7 @@ import { formatDateTime } from '../../../lib/datetime';
 import { getManageableUsableProvider } from './discovery';
 import { mapDirectoryProfile, searchDirectoryEntries } from './directory';
 import { testOidcConnection } from './oidc';
+import { splitSamlCertificates } from './saml-metadata';
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -22,14 +23,23 @@ function testSamlConnection(provider: {
   if (!provider.samlEntityId?.trim()) missing.push('SP Entity ID');
   if (!provider.samlCertificate?.trim()) missing.push('签名证书');
   if (missing.length > 0) return { ok: false, message: `SAML 配置缺少：${missing.join('、')}` };
+  const certificates = splitSamlCertificates(provider.samlCertificate);
   try {
-    const cert = new crypto.X509Certificate(provider.samlCertificate!.trim());
-    const validTo = new Date(cert.validTo);
-    if (Number.isNaN(validTo.getTime())) return { ok: false, message: 'SAML 证书有效期无法解析' };
-    if (validTo.getTime() <= Date.now()) {
-      return { ok: false, message: `SAML 证书已过期（有效期至 ${formatDateTime(validTo)}）` };
+    let earliest: Date | null = null;
+    for (const pem of certificates) {
+      const cert = new crypto.X509Certificate(pem.trim());
+      const validTo = new Date(cert.validTo);
+      if (Number.isNaN(validTo.getTime())) return { ok: false, message: 'SAML 证书有效期无法解析' };
+      if (validTo.getTime() <= Date.now()) {
+        return { ok: false, message: `SAML 证书已过期（有效期至 ${formatDateTime(validTo)}）` };
+      }
+      if (!earliest || validTo.getTime() < earliest.getTime()) earliest = validTo;
     }
-    return { ok: true, message: `配置校验通过：证书有效期至 ${formatDateTime(validTo)}` };
+    const suffix = certificates.length > 1 ? `${certificates.length} 张证书有效，最早` : '证书';
+    return {
+      ok: true,
+      message: `配置校验通过：${suffix}有效期至 ${formatDateTime(earliest!)}`,
+    };
   } catch (err) {
     return { ok: false, message: `SAML 证书格式无效：${getErrorMessage(err, '无法解析')}` };
   }

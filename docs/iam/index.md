@@ -240,6 +240,7 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 - **SSO 复用 MFA 决策**：LDAP / OIDC / SAML 登录在签发 token 前执行与密码登录相同的 `shouldRequireMfa`，命中时返回 `mfaRequired` 挑战（SAML 通过一次性票据带回前端），由 `POST /api/auth/mfa/verify` 完成。
 - **登录状态绑定浏览器与安全回跳**：OIDC `state` / SAML RelayState 在跳转前写入当前标签页 `sessionStorage`，企业回调页校验一致后才兑换，且 SAML 回调 URL 带回 `state` 供比对；登录后回跳地址仅接受站内相对路径（服务端授权链接与 LDAP 登录入参、前端登录 / 回调页均校验）。
 - **结构化认证审计**：登录日志 `login_logs` 记录 `auth_protocol`（`password` / `oidc` / `saml` / `ldap` / `ad` / `oauth`）、`identity_provider_id`、`identity_provider_name`（登录时快照）、`external_subject` 与 `idp_session_index`（OIDC `sid` / SAML SessionIndex）。字段随登录上下文穿透 MFA 挑战与会话冲突票据，最终签发时落日志；登录日志列表支持按 `authProtocol` 筛选并在详情中展示。
+- **SAML Metadata 导入导出与证书轮换**：`GET /api/identity-providers/{id}/saml/metadata` 生成 SP Metadata（Entity ID、ACS URL、`WantAssertionsSigned="true"`），便于登记到 IdP；`POST /api/identity-providers/{id}/saml/metadata/import` 接受 `metadataXml` 或 `metadataUrl` 二选一，解析 `EntityID`、`SingleSignOnService`（优先 HTTP-Redirect）与签名 `X509Certificate`，校验后覆盖 Issuer / SSO URL / 签名证书。XML 仅接受签名用途（或未声明用途）的证书并拒绝 DOCTYPE，大小上限 200KB；`samlCertificate` 支持保存多张 PEM，登录验签与连接测试按全部证书尝试，导入包含新旧证书的 Metadata 可在 IdP 轮换过渡期同时信任两张证书，轮换完成后再导入新 Metadata 收敛。导入接口受管理权限与租户作用域限制，写入审计并保留导入前快照。
 
 身份源发现、OIDC/SAML 授权链接与 LDAP/AD 登录使用同一个 `tenantCode`。空编码选择平台身份源。回调从服务端登录状态中读取身份源 ID 和租户 ID，并重新检查两者的归属与状态。登录、续签、个人资料和模拟登录读取账号实际租户内的角色。
 
@@ -247,9 +248,11 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 - `GET /api/identity-providers`、`GET /api/identity-providers/{id}`
 - `POST /api/identity-providers`、`PUT /api/identity-providers/{id}`、`DELETE /api/identity-providers/{id}`
-- `POST /api/identity-providers/{id}/test`（LDAP/AD 目录连通、OIDC Discovery + JWKS 拉取、SAML 配置与证书有效期校验）
+- `POST /api/identity-providers/{id}/test`（LDAP/AD 目录连通、OIDC Discovery + JWKS 拉取、SAML 配置与全部签名证书有效期校验并报告最早到期时间）
 - `GET /api/identity-providers/{id}/ldap/users`
 - `POST /api/identity-providers/{id}/sync`
+- `GET /api/identity-providers/{id}/saml/metadata`（导出 SP Metadata）
+- `POST /api/identity-providers/{id}/saml/metadata/import`（从 XML / URL 导入 IdP Metadata）
 
 登录端接口：
 
@@ -325,7 +328,7 @@ LDAP/AD 同步以同步源记录的租户匹配身份源。连接测试、预览
 | `/api/tenants` | 租户分页/全量/详情、创建、更新、删除、统计 |
 | `/api/tenant-packages` | 套餐分页/全量/详情、创建、更新、分配功能、删除 |
 | `/api/identity-security` | 登录风险事件（策略经 `/api/settings/identity-security` 读写） |
-| `/api/identity-providers` | 企业身份源 CRUD、LDAP/AD 测试、目录用户搜索、目录用户同步 |
+| `/api/identity-providers` | 企业身份源 CRUD、连接测试、目录用户搜索、目录用户同步、SAML SP Metadata 导出与 IdP Metadata 导入（XML/URL，支持多证书轮换） |
 | `/api/directory-sync` | 同步源、同步运行、运行明细、冲突裁决、回调、SCIM 端点 |
 | `/api/sessions` | 在线会话列表、强制指定会话下线、强制指定用户全部会话下线；可见范围与用户管理对齐——平台超管平台视角看全部、租户视角只看该租户，租户管理员只看本租户，非平台超管看不到也不能踢掉平台超管会话（越界按 404 处理） |
 | `/api/auth/oauth` | OAuth 授权、回调、绑定、解绑、账号列表 |

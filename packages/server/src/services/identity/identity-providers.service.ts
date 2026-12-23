@@ -17,6 +17,10 @@ export {
 } from './identity-providers/directory';
 export { testIdentityProviderConnection } from './identity-providers/connection-test';
 export {
+  exportIdentityProviderSamlMetadata,
+  importIdentityProviderSamlMetadata,
+} from './identity-providers/saml-metadata.service';
+export {
   generateEnterpriseAuthUrl,
   findOrCreateUserForProvider,
   syncUserForProvider,

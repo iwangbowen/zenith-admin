@@ -375,6 +375,9 @@ importers:
       '@types/ssh2':
         specifier: ^1.15.6
         version: 1.15.6
+      '@xmldom/xmldom':
+        specifier: ^0.8.15
+        version: 0.8.15
       '@zenith/analytics-sdk':
         specifier: workspace:*
         version: link:../analytics-sdk

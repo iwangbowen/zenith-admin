@@ -318,6 +318,50 @@ export const identityProvidersHandlers = [
     );
   }),
 
+  mock(identityProviderContract.samlMetadata, ({ params, ok }) => {
+    const item = requireItem(providers, params.id, '身份源不存在', { status: 404 });
+    if (item.type !== 'saml') return badRequest('仅 SAML 身份源支持导出 SP Metadata');
+    const entityId = item.samlEntityId || 'https://zenith.example.com/saml/sp';
+    const acsUrl = 'http://localhost:3300/api/auth/enterprise/saml/acs';
+    return ok({
+      entityId,
+      acsUrl,
+      metadataXml: `<?xml version="1.0" encoding="UTF-8"?>\n<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">\n  <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">\n    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${acsUrl}" index="0" isDefault="true"/>\n  </md:SPSSODescriptor>\n</md:EntityDescriptor>\n`,
+    });
+  }),
+
+  mock(identityProviderContract.importSamlMetadata, ({ params, body, ok }) => {
+    const item = requireItem(providers, params.id, '身份源不存在', { status: 404 });
+    if (item.type !== 'saml') return badRequest('仅 SAML 身份源支持导入 IdP Metadata');
+    if (body.metadataXml) {
+      if (!body.metadataXml.includes('IDPSSODescriptor')) {
+        return badRequest('SAML Metadata 缺少 IDPSSODescriptor');
+      }
+      if (!body.metadataXml.includes('X509Certificate')) {
+        return badRequest('SAML Metadata 缺少签名证书（X509Certificate）');
+      }
+      const issuer = /entityID="([^"]+)"/.exec(body.metadataXml)?.[1] ?? item.issuer ?? '';
+      const ssoUrl = /SingleSignOnService[^>]+Location="([^"]+)"/.exec(body.metadataXml)?.[1] ?? item.samlSsoUrl ?? '';
+      Object.assign(item, {
+        issuer,
+        samlSsoUrl: ssoUrl,
+        samlCertificate: SECRET_PLACEHOLDER,
+        updatedAt: mockDateTime(),
+      });
+    } else if (body.metadataUrl) {
+      if (!/^https?:\/\//.test(body.metadataUrl)) return badRequest('Metadata URL 必须是有效的 http(s) 地址');
+      Object.assign(item, {
+        issuer: item.issuer || 'https://idp.example.com/saml/metadata',
+        samlSsoUrl: item.samlSsoUrl || 'https://idp.example.com/saml/sso',
+        samlCertificate: SECRET_PLACEHOLDER,
+        updatedAt: mockDateTime(),
+      });
+    } else {
+      return badRequest('请提供 Metadata XML 或 Metadata URL 其中之一');
+    }
+    return ok(item, '导入成功');
+  }),
+
   mock(enterpriseAuthContract.providers, ({ query, ok }) => {
     const tenantCode = query.tenantCode ?? null;
     const visible = loginProviders(tenantCode).map(({ id, name, code, type }) => ({ id, name, code, type }));

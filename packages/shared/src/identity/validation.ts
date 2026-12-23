@@ -395,6 +395,16 @@ export const searchIdentityProviderUsersSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/** 导入 IdP SAML Metadata：XML 内容与 URL 二选一 */
+export const importSamlMetadataSchema = z
+  .object({
+    metadataXml: z.string().trim().max(200_000, 'Metadata XML 不能超过 200KB').optional(),
+    metadataUrl: z.string().trim().max(1024).optional(),
+  })
+  .refine((value) => Boolean(value.metadataXml) !== Boolean(value.metadataUrl), {
+    message: '请提供 Metadata XML 或 Metadata URL 其中之一',
+  });
+
 export const syncIdentityProviderUsersSchema = z.object({
   limit: z.number().int().min(1).max(5000).default(500),
 });
