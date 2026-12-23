@@ -9,7 +9,7 @@
       "routes": {
         "AdminLayout": {
           "maxFiles": 48,
-          "maxGzKB": 690
+          "maxGzKB": 720
         },
         "DashboardPage": {
           "maxFiles": 30,
@@ -18,10 +18,10 @@
       },
       "authenticatedFirstScreen": {
         "maxFiles": 60,
-        "maxGzKB": 1020
+        "maxGzKB": 1050
       },
       "maxTotalJsChunks": 880,
-      "maxTotalJsMB": 47
+      "maxTotalJsMB": 48
     },
     "member.html": {
       "maxCriticalFiles": 8,

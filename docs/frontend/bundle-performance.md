@@ -97,10 +97,10 @@ HTML 入口使用重新验证缓存策略，带哈希的静态资源使用长期
 
 | 入口 | 关键路径 JS | 入口 CSS 文件数 | 入口全部 JS |
 | --- | --- | --- | --- |
-| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 880 个，≤ 47 MB |
+| `index.html` | ≤ 8 个，≤ 340 KB gz | ≤ 4 | ≤ 880 个，≤ 48 MB |
 | `member.html` | ≤ 8 个，≤ 285 KB gz | ≤ 4 | ≤ 75 个，≤ 2.2 MB |
 | `approval.html` | ≤ 8 个，≤ 235 KB gz | ≤ 4 | ≤ 190 个，≤ 22 MB |
 
-全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 690 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,020 KB gz。
+全部入口 JS 合计最多 1,160 个 chunk。后台 `AdminLayout` 增量最多 48 个文件和 720 KB gz，`DashboardPage` 增量最多 30 个文件和 680 KB gz，认证首屏去重后最多 60 个文件和 1,050 KB gz。
 
-当前构建实测：`index.html` 入口 JS 859 个 chunk / 46 MB，关键路径 303.8 KB gz，已登录首屏 998.8 KB gz；变更后以 `pnpm --filter @zenith/web run check:bundle` 的实际输出为准。
+React Compiler 全量接入时，用同一份源码按 CI 的 sourcemap 配置构建对照。后台全部 JS 从 46.1 MB 增至 47.9 MB，`AdminLayout` 增量从 684.6 KB gz 增至 717 KB gz，认证首屏从 1,004.2 KB gz 增至 1,044.7 KB gz。三项硬预算分别从 47 MB、690 KB gz、1,020 KB gz 调至 48 MB、720 KB gz、1,050 KB gz。历史基线保留原值，六项编译器例外记录在 `packages/web/bundle-budget.baseline.json`，有效期至 2027-06-30。

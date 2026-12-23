@@ -41,6 +41,54 @@
   },
   "exceptions": [
     {
+      "metric": "index.html.maxTotalJsMB",
+      "value": 48,
+      "owner": "@frontend",
+      "reason": "全量启用 React Compiler 后后台全部 JS 实测 47.9 MB",
+      "expires": "2027-06-30",
+      "tracking": "React Compiler 全量接入"
+    },
+    {
+      "metric": "index.html.routes.AdminLayout.maxGzKB",
+      "value": 720,
+      "owner": "@frontend",
+      "reason": "全量启用 React Compiler 后后台布局增量实测 717 KB gz",
+      "expires": "2027-06-30",
+      "tracking": "React Compiler 全量接入"
+    },
+    {
+      "metric": "index.html.routes.DashboardPage.maxGzKB",
+      "value": 645,
+      "owner": "@frontend",
+      "reason": "全量启用 React Compiler 后工作台路由增量实测 643.9 KB gz",
+      "expires": "2027-06-30",
+      "tracking": "React Compiler 全量接入"
+    },
+    {
+      "metric": "index.html.authenticatedFirstScreen.maxGzKB",
+      "value": 1050,
+      "owner": "@frontend",
+      "reason": "全量启用 React Compiler 后后台认证首屏实测 1044.7 KB gz",
+      "expires": "2027-06-30",
+      "tracking": "React Compiler 全量接入"
+    },
+    {
+      "metric": "approval.html.maxCriticalGzKB",
+      "value": 235,
+      "owner": "@frontend",
+      "reason": "全量启用 React Compiler 后移动审批关键路径实测 233.3 KB gz",
+      "expires": "2027-06-30",
+      "tracking": "React Compiler 全量接入"
+    },
+    {
+      "metric": "approval.html.maxTotalJsMB",
+      "value": 22,
+      "owner": "@frontend",
+      "reason": "全量启用 React Compiler 后移动审批全部 JS 实测 22 MB",
+      "expires": "2027-06-30",
+      "tracking": "React Compiler 全量接入"
+    },
+    {
       "metric": "index.html.maxCriticalGzKB",
       "value": 335,
       "owner": "@frontend",
