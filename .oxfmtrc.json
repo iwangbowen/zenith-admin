@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "jsxSingleQuote": false,
+  "printWidth": 120,
+  "tabWidth": 2,
+  "semi": true,
+  "trailingComma": "all",
+  "sortPackageJson": false,
+  "sortImports": false,
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "docs/**",
+    ".agents/**",
+    "**/*.md",
+    "output/**",
+    "dist/**",
+    "packages/*/dist/**",
+    "packages/web/public/**"
+  ]
+}

@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "0 19 * * *"
+    - cron: '0 19 * * *'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -49,6 +51,16 @@ jobs:
 
       - name: Lint
         run: pnpm run lint
+
+      - name: Format check (changed files)
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            FORMAT_BASE="$BASE_SHA" pnpm run format:check
+          else
+            echo "No comparable base commit; skipping changed-file format check."
+          fi
 
   test-shared:
     name: Test Shared

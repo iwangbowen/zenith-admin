@@ -210,6 +210,7 @@ Demo 模式通过 MSW 替换 API 边界，但继续复用真实接口契约，�
 pnpm run dev          # 启动 Server 与 Web
 pnpm run build        # 构建核心工作区
 pnpm run lint         # 检查 Shared、Server、SDK 与 Web
+pnpm run format       # 使用 oxfmt 格式化本次变更文件
 pnpm test             # 运行 Server 与 Web 测试
 pnpm run db:generate  # 生成数据库迁移
 pnpm run db:migrate   # 执行数据库迁移

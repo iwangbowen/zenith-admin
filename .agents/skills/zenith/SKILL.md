@@ -111,6 +111,7 @@ Zenith Admin 是基于 **Hono + React + Drizzle ORM** 的全栈后台管理系�
 - [ ] `pnpm run build` 无报错
 - [ ] `pnpm run dev:server` 冒烟通过，新接口在 `/api/docs` 中可见且可调用
 - [ ] `pnpm run lint` 通过（web 含 Oxlint 与 stylelint；server 含契约编译期检查）
+- [ ] `pnpm run format:check` 通过（oxfmt 检查本次变更文件）
 - [ ] 按 [后端测试工作流](./references/testing.md) 验证 Server 改动；领域 / 跨域用例已归属，路由变化已审查领域与完整快照
 - [ ] `pnpm --filter @zenith/shared run test` 通过（契约 DSL 与类型推导）
 - [ ] `pnpm --filter @zenith/web run test` 通过；域 hooks 的失效行为测试已补充

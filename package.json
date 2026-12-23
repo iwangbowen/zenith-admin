@@ -39,13 +39,18 @@
     "test:server:benchmark": "pnpm --filter @zenith/server run test:benchmark",
     "test:web": "pnpm --filter @zenith/web run test",
     "lint": "pnpm --filter @zenith/shared run lint && pnpm --filter @zenith/server run lint && pnpm --filter @zenith/analytics-sdk run lint && pnpm --filter @zenith/web run lint && node scripts/check-file-sizes.mjs",
-    "lint:fix": "pnpm --filter @zenith/shared run lint:fix && pnpm --filter @zenith/server run lint:fix && pnpm --filter @zenith/analytics-sdk run lint:fix && pnpm --filter @zenith/web run lint:fix"
+    "lint:fix": "pnpm --filter @zenith/shared run lint:fix && pnpm --filter @zenith/server run lint:fix && pnpm --filter @zenith/analytics-sdk run lint:fix && pnpm --filter @zenith/web run lint:fix",
+    "format": "node scripts/format-changed.mjs",
+    "format:check": "node scripts/format-changed.mjs --check",
+    "format:all": "oxfmt --write",
+    "format:all:check": "oxfmt --check"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
     "hono": "^5.0.3",
     "mastra": "^1.44.1",
     "mermaid": "^13.0.0",
+    "oxfmt": "0.84.0",
     "oxlint": "^1.99.0",
     "oxlint-plugin-eslint": "^1.99.0",
     "oxlint-plugin-query": "^0.3.0",

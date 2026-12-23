@@ -62,6 +62,8 @@ VS Code 安装 TypeScript 7 原生预览扩展（`TypeScriptTeam.native-preview`
 | 命令 | 检查范围 |
 | --- | --- |
 | `pnpm run lint` | Shared、Server、Analytics SDK 和 Web。Oxlint 启用 `--type-aware`，类型感知规则由 `tsrs-lint` 后端执行，告警以 warning 输出且不阻塞命令；Server 同时执行 `verify-layers` 与契约 / 岛屿类型检查，Web 同时执行 Stylelint |
+| `pnpm run format` / `pnpm run format:check` | 使用 oxfmt 格式化 / 检查本次变更文件（相对 `HEAD`，或通过 `--base <ref>` 指定基线）。存量代码尚未全量迁移，新增与修改文件按增量接入 |
+| `pnpm run format:all` / `pnpm run format:all:check` | 使用 oxfmt 格式化 / 检查全仓文件（忽略规则见 `.oxfmtrc.json`）。大范围格式化前注意文件行数门禁 |
 | `pnpm test` | Shared、Server 和 Web 的全量测试 |
 | `pnpm run test:shared` / `pnpm run test:server` / `pnpm run test:web` | 只运行对应工作区的测试 |
 | `pnpm run test:server:domain identity` | Identity 领域用例、关联跨域组和领域契约 |
