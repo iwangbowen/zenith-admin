@@ -9,7 +9,6 @@ import { mock } from '@/mocks/utils/contract';
 import { removeByIds, requireItem } from '@/mocks/utils/crud';
 import { badRequest, unauthorized, forbidden, notFound, nextIdFrom } from '@/mocks/utils/handlers';
 import { mockUsers } from '@/mocks/data/users';
-import { mockMenus } from '@/mocks/data/menus';
 import { mockLoginLogs, mockOperationLogs } from '@/mocks/data/logs';
 import { mockDateTime, mockDateTimeOffset } from '@/mocks/utils/date';
 import {
@@ -68,11 +67,6 @@ const mockMySessionStore: UserSession[] = [
     isCurrent: false,
   },
 ];
-
-/** 获取所有叶子菜单权限 */
-function getAllPermissions(): string[] {
-  return mockMenus.filter((m): m is typeof m & { permission: string } => !!m.permission).map((m) => m.permission);
-}
 
 export const authHandlers = [
   mock(authContract.mySignature, ({ request, ok }) => ok(getMockMySignature(request))),
@@ -148,8 +142,7 @@ export const authHandlers = [
     const session = currentMockSession(request);
     const current = session?.user ?? mockUsers[0];
     const { password: _, ...userWithoutPassword } = current;
-    const granted = mockUserPermissions(current);
-    const permissions = granted.includes('*') ? getAllPermissions() : granted;
+    const permissions = mockUserPermissions(current);
     // 取最近第 1 条成功登录记录模拟本次登录（mockLoginLogs 按 newest-first 维护）
     const myLogs = mockLoginLogs.filter(
       (l) => l.userId === current.id && (l.eventType ?? 'login') === 'login' && l.status === 'success',

@@ -74,3 +74,9 @@ describe('risk event Mock authorization and tenant scope', () => {
     expect(data.list.map((row: LoginRiskEvent) => row.id)).toEqual([3, 2]);
   });
 });
+
+it('preserves the platform super-admin wildcard in the Demo session response', async () => {
+  const response = await call(authContract.me.fullPath, mockAccessToken('admin'));
+  expect(response.status).toBe(200);
+  expect((await response.json()).data.permissions).toEqual(['*']);
+});
