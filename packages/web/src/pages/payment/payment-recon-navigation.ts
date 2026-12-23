@@ -19,6 +19,7 @@ function getTarget(params: Record<string, string>) {
 /** 通知深链仅消费一次；抽屉关闭后同一通知仍可再次打开。 */
 export function usePaymentReconNavigation() {
   const [tab, setTab] = useUrlTabState<string>(['periods', 'cases', 'runs', 'adjustments', 'tasks'], 'periods');
+  const [previousTab, setPreviousTab] = useState(tab);
   const [periodId, setPeriodId] = useState<number>();
   const [statementId, setStatementId] = useState<number>();
   const [caseId, setCaseId] = useState<number>();
@@ -37,6 +38,12 @@ export function usePaymentReconNavigation() {
     setCaseId(id);
   };
   const closeCase = () => setCaseId(undefined);
+
+  if (previousTab !== tab) {
+    setPreviousTab(tab);
+    if (previousTab === 'periods') closePeriod();
+    if (previousTab === 'cases') closeCase();
+  }
 
   useListDeepLink(
     ['caseId', 'periodId'],
