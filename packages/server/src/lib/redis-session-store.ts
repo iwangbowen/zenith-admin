@@ -36,6 +36,8 @@ export interface RedisSessionStoreOptions<T extends BaseSessionInfo> {
   refreshTtlSeconds?: number;
   /** lastActiveAt 回写节流间隔（毫秒）：TTL 每请求都续，活跃时间戳按此粒度更新 */
   activeAtRefreshMs?: number;
+  /** 取得本次吊销的会话快照后触发后续处理。 */
+  onRevoked?: (sessions: readonly T[], reason: SessionRevokeReason) => Promise<void>;
 }
 
 /** 反序列化并还原 Date 字段 */
@@ -59,6 +61,7 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
     blacklistTtlSeconds = 2 * 60 * 60,
     refreshTtlSeconds = 30 * 24 * 60 * 60,
     activeAtRefreshMs = 60_000,
+    onRevoked,
   } = options;
 
   const sessionKey = (tokenId: string) => `${sessionPrefix}${tokenId}`;
@@ -141,21 +144,18 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
   /**
    * 吊销一个 jti：拉黑 access token、撤销 refresh 授权、删在线会话、摘出主体索引。
    * 登出、强制下线、续签轮换淘汰旧 jti 都走这里；幂等，key 不存在也安全。
-   * 调用方已持有会话时传 ownerId 省一次读取；否则先读会话定位主体（读不到则索引靠懒清理收敛）。
+   * 调用方已持有会话时复用快照；否则先读会话定位主体（读不到则索引靠懒清理收敛）。
    */
   async function revoke(
     tokenId: string,
     reason: SessionRevokeReason = 'force-logout',
-    ownerId?: number | null,
-  ): Promise<void> {
-    let owner = ownerId ?? null;
-    if (ownerId === undefined) {
-      const raw = await redis.get(sessionKey(tokenId));
-      owner = raw ? ownerIdOf(reviveSession<T>(raw)) : null;
-    }
+    knownSession?: T | null,
+  ): Promise<T | null> {
+    const session = knownSession === undefined ? await get(tokenId) : knownSession;
     const pipeline = redis.pipeline();
-    appendRevoke(pipeline, tokenId, reason, owner);
+    appendRevoke(pipeline, tokenId, reason, session ? ownerIdOf(session) : null);
     await pipeline.exec();
+    return session;
   }
 
   /** 批量吊销已知会话（单次 pipeline），返回吊销的 tokenId 列表 */
@@ -164,14 +164,16 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
     const pipeline = redis.pipeline();
     for (const s of sessions) appendRevoke(pipeline, s.tokenId, reason, ownerIdOf(s));
     await pipeline.exec();
+    void onRevoked?.(sessions, reason);
     return sessions.map((s) => s.tokenId);
   }
 
   /** 强制下线某个会话。会话与 refresh 授权都不存在时返回 false（不做任何写入）。 */
   async function forceLogout(tokenId: string, reason: SessionRevokeReason = 'force-logout'): Promise<boolean> {
-    const [raw, grant] = await Promise.all([redis.get(sessionKey(tokenId)), redis.exists(refreshKey(tokenId))]);
-    if (!raw && !grant) return false;
-    await revoke(tokenId, reason, raw ? ownerIdOf(reviveSession<T>(raw)) : null);
+    const [session, grant] = await Promise.all([get(tokenId), redis.exists(refreshKey(tokenId))]);
+    if (!session && !grant) return false;
+    await revoke(tokenId, reason, session);
+    if (session) void onRevoked?.([session], reason);
     return true;
   }
 
@@ -238,7 +240,8 @@ export function createRedisSessionStore<T extends BaseSessionInfo>(options: Redi
 
   /** 正常登出：与强制下线同样吊销 access token 与 refresh 授权（不再只删会话） */
   async function remove(tokenId: string, reason: SessionRevokeReason = 'logout'): Promise<void> {
-    await revoke(tokenId, reason);
+    const session = await revoke(tokenId, reason);
+    if (session) await onRevoked?.([session], reason);
   }
 
   async function get(tokenId: string): Promise<T | null> {

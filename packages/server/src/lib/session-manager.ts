@@ -49,6 +49,9 @@ const store = createRedisSessionStore<SessionInfo>({
   refreshPrefix: REFRESH_PREFIX,
   ownerIndexPrefix: USER_SESSIONS_PREFIX,
   ownerIdOf: (s) => s.userId,
+  onRevoked: async (sessions, reason) => {
+    if (reason !== 'rotated') await Promise.all(sessions.map(emitBackchannelLogout));
+  },
 });
 
 /** Generate a unique token ID */
@@ -100,8 +103,8 @@ export async function getTokenRevocation(tokenId: string): Promise<SessionRevoke
   return store.getRevocation(tokenId);
 }
 
-async function emitBackchannelLogout(session: SessionInfo | null | undefined): Promise<void> {
-  if (!session?.sessionId) return;
+async function emitBackchannelLogout(session: SessionInfo): Promise<void> {
+  if (!session.sessionId) return;
   try {
     await emitOidcSessionLogout({ userId: session.userId, sessionId: session.sessionId });
   } catch (err) {
@@ -111,10 +114,7 @@ async function emitBackchannelLogout(session: SessionInfo | null | undefined): P
 
 /** Force logout a session by tokenId */
 export async function forceLogout(tokenId: string, reason: SessionRevokeReason = 'force-logout'): Promise<boolean> {
-  const session = reason === 'rotated' ? null : await getSession(tokenId);
-  const removed = await store.forceLogout(tokenId, reason);
-  if (removed && session) void emitBackchannelLogout(session);
-  return removed;
+  return store.forceLogout(tokenId, reason);
 }
 
 /** Force logout all sessions belonging to a specific user */
@@ -122,10 +122,7 @@ export async function forceLogoutAllByUser(
   userId: number,
   reason: SessionRevokeReason = 'force-logout',
 ): Promise<string[]> {
-  const sessions = reason === 'rotated' ? [] : await listUserSessions(userId);
-  const removed = await store.forceLogoutByOwner(userId, { reason });
-  if (reason !== 'rotated') void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
-  return removed;
+  return store.forceLogoutByOwner(userId, { reason });
 }
 
 /** 强制下线某用户除指定 jti 外的全部会话（改密后保留当前设备） */
@@ -134,33 +131,19 @@ export async function forceLogoutAllByUserExcept(
   keepTokenId: string | undefined,
   reason: SessionRevokeReason = 'password-changed',
 ): Promise<string[]> {
-  const sessions =
-    reason === 'rotated' ? [] : (await listUserSessions(userId)).filter((session) => session.tokenId !== keepTokenId);
-  const removed = await store.forceLogoutByOwner(userId, { except: keepTokenId, reason });
-  if (reason !== 'rotated') void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
-  return removed;
+  return store.forceLogoutByOwner(userId, { except: keepTokenId, reason });
 }
 
 /** Force logout all sessions belonging to any of the specified users (single SCAN + pipeline) */
 export async function forceLogoutAllByUsers(userIds: number[]): Promise<string[]> {
   if (userIds.length === 0) return [];
   const idSet = new Set(userIds);
-  const sessions = (await listUserSessionsForUsers(idSet)).filter((session) => idSet.has(session.userId));
-  const removed = await store.forceLogoutMatching((s) => idSet.has(s.userId));
-  void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
-  return removed;
-}
-
-async function listUserSessionsForUsers(idSet: Set<number>): Promise<SessionInfo[]> {
-  const all = await Promise.all([...idSet].map((userId) => listUserSessions(userId)));
-  return all.flat();
+  return store.forceLogoutMatching((s) => idSet.has(s.userId));
 }
 
 /** 批量吊销已知会话（登录期并发限制挤人用），返回被下线的 tokenId 列表 */
 export async function revokeSessions(sessions: SessionInfo[], reason: SessionRevokeReason): Promise<string[]> {
-  const removed = await store.revokeSessions(sessions, reason);
-  if (reason !== 'rotated') void Promise.all(sessions.map((session) => emitBackchannelLogout(session)));
-  return removed;
+  return store.revokeSessions(sessions, reason);
 }
 
 /** 登出 / 轮换淘汰：吊销 access token、撤销 refresh 授权并删除在线会话 */
@@ -168,9 +151,7 @@ export async function removeSession(
   tokenId: string,
   reason: Extract<SessionRevokeReason, 'logout' | 'rotated'> = 'logout',
 ): Promise<void> {
-  const session = reason === 'logout' ? await getSession(tokenId) : null;
   await store.remove(tokenId, reason);
-  if (session) await emitBackchannelLogout(session);
 }
 
 /** Get a single session by tokenId */

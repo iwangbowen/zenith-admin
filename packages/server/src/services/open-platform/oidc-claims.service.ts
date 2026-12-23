@@ -4,7 +4,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { OAuth2UserInfo } from '@zenith/shared/open-platform';
 import { db } from '../../db';
-import { roles, tenants, userGroupMembers, userGroups, userRoles, users } from '../../db/schema';
+import { roles, tenants, userGroupMembers, userGroups, userRoles } from '../../db/schema';
 import { exactTenantCondition } from '../../lib/tenant';
 
 const RESERVED_ROLE_CODE = 'super_admin';
@@ -78,11 +78,4 @@ export async function buildOidcClaims(user: OidcClaimUser, scopes: string[]): Pr
   }
 
   return claims;
-}
-
-/** 按 userId 加载并解析 claims；不存在返回 null */
-export async function resolveOidcClaimsByUserId(userId: number, scopes: string[]): Promise<OAuth2UserInfo | null> {
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!user) return null;
-  return buildOidcClaims(user, scopes);
 }

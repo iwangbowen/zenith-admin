@@ -2,6 +2,10 @@ import type { RetentionPolicyDefinition } from './types';
 import { db } from '../../db';
 import { sql } from 'drizzle-orm';
 
+function finishedLogoutDeliveries(days: number) {
+  return sql`status in ('success', 'failed') and updated_at < now() - make_interval(days => ${days})`;
+}
+
 export const OPENPLATFORM_POLICIES: readonly RetentionPolicyDefinition[] = [
   // ── 开放平台 ───────────────────────────────────────────────────────────────
   {
@@ -21,6 +25,33 @@ export const OPENPLATFORM_POLICIES: readonly RetentionPolicyDefinition[] = [
     timeColumn: 'created_at',
     defaultDays: 180,
     description: '开放应用 Webhook 的投递与重试记录。',
+  },
+  {
+    key: 'oidc_backchannel_logout_deliveries',
+    title: 'OIDC 后通道登出投递',
+    module: '开放平台',
+    tableName: 'oidc_backchannel_logout_deliveries',
+    timeColumn: 'updated_at',
+    defaultDays: 90,
+    mode: 'custom',
+    run: async (days, batchSize) => {
+      const rows = await db.execute<{ id: number }>(sql`
+        delete from oidc_backchannel_logout_deliveries where id in (
+          select id from oidc_backchannel_logout_deliveries
+          where ${finishedLogoutDeliveries(days)}
+          order by id limit ${batchSize} for update skip locked
+        ) returning id
+      `);
+      return rows.length;
+    },
+    previewPending: async (days) => {
+      const [row] = await db.execute<{ count: number }>(sql`
+        select count(*)::int as count from oidc_backchannel_logout_deliveries
+        where ${finishedLogoutDeliveries(days)}
+      `);
+      return row?.count ?? 0;
+    },
+    description: '已成功或已达到最大重试次数的登出投递裁剪；待投递与重试中的任务继续保留。',
   },
   {
     key: 'oauth2_tokens',

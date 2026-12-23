@@ -30,7 +30,7 @@ import { buildListResult } from '../../lib/list-query';
 import redis from '../../lib/redis';
 import { getSession } from '../../lib/session-manager';
 import { checkSubjectLiveness, loadSubjectRow } from '../../lib/subject-liveness';
-import { getCreateTenantId, tenantCondition } from '../../lib/tenant';
+import { exactTenantCondition, getCreateTenantId, tenantCondition } from '../../lib/tenant';
 import { buildWhere, keywordCondition, withPagination } from '../../lib/where-helpers';
 import { buildOidcClaims } from './oidc-claims.service';
 import { getActiveSigningMaterial } from './oidc-signing-key.service';
@@ -220,6 +220,7 @@ function ticketKey(ticket: string): string {
 interface SamlSsoTicket {
   kind: 'sso';
   spId: number;
+  tenantId: number | null;
   requestId: string;
   acsUrl: string;
   relayState: string | null;
@@ -228,6 +229,7 @@ interface SamlSsoTicket {
 interface SamlSloTicket {
   kind: 'slo';
   spId: number;
+  tenantId: number | null;
   requestId: string;
   relayState: string | null;
 }
@@ -243,7 +245,11 @@ async function storeTicket(payload: SamlTicket): Promise<string> {
 async function consumeTicket(ticket: string): Promise<SamlTicket> {
   const raw = await redis.getdel(ticketKey(ticket));
   if (!raw) throw new HTTPException(400, { message: 'SAML 请求票据无效或已过期' });
-  return JSON.parse(raw) as SamlTicket;
+  const payload = JSON.parse(raw) as SamlTicket;
+  if (payload.tenantId !== null && !Number.isInteger(payload.tenantId)) {
+    throw new HTTPException(400, { message: 'SAML 请求票据无效或已过期' });
+  }
+  return payload;
 }
 
 // ─── SP 管理 ────────────────────────────────────────────────────────────────
@@ -489,6 +495,7 @@ export async function createSamlSsoTicket(
   const ticket = await storeTicket({
     kind: 'sso',
     spId: sp.id,
+    tenantId: sp.tenantId,
     requestId: request.id,
     acsUrl,
     relayState: relayState || null,
@@ -496,11 +503,17 @@ export async function createSamlSsoTicket(
   return { frontendRedirectUrl: frontendUrl('/saml/authorize', { ticket }) };
 }
 
-async function getEnabledSamlServiceProviderById(id: number): Promise<SamlServiceProviderRow> {
+async function getEnabledSamlServiceProviderById(ticket: SamlTicket): Promise<SamlServiceProviderRow> {
   const [sp] = await db
     .select()
     .from(samlServiceProviders)
-    .where(and(eq(samlServiceProviders.id, id), eq(samlServiceProviders.status, 'enabled')))
+    .where(
+      and(
+        eq(samlServiceProviders.id, ticket.spId),
+        exactTenantCondition(samlServiceProviders.tenantId, ticket.tenantId),
+        eq(samlServiceProviders.status, 'enabled'),
+      ),
+    )
     .limit(1);
   requireRow(sp, 'SAML 服务提供方不存在或已禁用', 400);
   return sp;
@@ -581,7 +594,7 @@ function signAssertion(assertionId: string, xml: string, privateKeyPem: string, 
 export async function createSamlAuthorizeResponse(ticketValue: string) {
   const ticket = await consumeTicket(ticketValue);
   if (ticket.kind !== 'sso') throw new HTTPException(400, { message: 'SAML 请求票据类型不匹配' });
-  const sp = await getEnabledSamlServiceProviderById(ticket.spId);
+  const sp = await getEnabledSamlServiceProviderById(ticket);
   const { user, sessionId, authTime } = await resolveCurrentSamlUser(sp);
   const claims = await buildOidcClaims(user, ['profile', 'email', 'roles', 'groups', 'tenant']);
   const nameId = buildNameId(
@@ -650,6 +663,7 @@ export async function createSamlSloTicket(
   const ticket = await storeTicket({
     kind: 'slo',
     spId: sp.id,
+    tenantId: sp.tenantId,
     requestId: request.id,
     relayState: relayState || null,
   });
@@ -677,7 +691,7 @@ function signLogoutResponse(privateKeyPem: string, certificatePem: string, xml: 
 export async function createSamlLogoutResponse(ticketValue: string) {
   const ticket = await consumeTicket(ticketValue);
   if (ticket.kind !== 'slo') throw new HTTPException(400, { message: 'SAML 请求票据类型不匹配' });
-  const sp = await getEnabledSamlServiceProviderById(ticket.spId);
+  const sp = await getEnabledSamlServiceProviderById(ticket);
   if (!sp.sloUrl) throw new HTTPException(400, { message: 'SAML 服务提供方未配置 SLO URL' });
   const now = new Date();
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

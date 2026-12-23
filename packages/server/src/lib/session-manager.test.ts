@@ -1,6 +1,7 @@
 /** 会话管理回归：用 Redis mock 验证业务命令、key 前缀与 TTL，不依赖真实存储连接。 */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import redis from './redis';
+import { emitOidcSessionLogout } from './ports/oidc-logout-port';
 import {
   generateTokenId,
   registerSession,
@@ -45,6 +46,9 @@ vi.mock('../config', () => ({
     redis: { keyPrefix: 'zenith:' },
   },
 }));
+
+vi.mock('./logger', () => ({ default: { warn: vi.fn() } }));
+vi.mock('./ports/oidc-logout-port', () => ({ emitOidcSessionLogout: vi.fn() }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -187,7 +191,7 @@ describe('isTokenBlacklisted / getTokenRevocation', () => {
 
 describe('forceLogout', () => {
   it('session 存在时写黑名单（值 = 原因）、删 session 与 refresh 授权、摘出用户索引，并返回 true', async () => {
-    const session = makeSessionInfo({ tokenId: 'force-id', userId: 7 });
+    const session = makeSessionInfo({ tokenId: 'force-id', userId: 7, sessionId: 'sso-session' });
     redisMock.get.mockResolvedValueOnce(JSON.stringify({ ...session, lastActiveAt: session.loginAt }));
     redisMock.exists.mockResolvedValueOnce(0);
 
@@ -199,6 +203,7 @@ describe('forceLogout', () => {
     // session 与 refresh 授权 key 一并删除，索引摘出
     expect(commandsNamed('del')).toEqual([['del', 'zenith:session:force-id', 'zenith:refresh:force-id']]);
     expect(commandsNamed('srem')).toEqual([['srem', 'zenith:user-sessions:7', 'force-id']]);
+    expect(emitOidcSessionLogout).toHaveBeenCalledExactlyOnceWith({ userId: 7, sessionId: 'sso-session' });
   });
 
   it('session 不存在但 refresh 授权仍在时同样吊销（无主体可摘，不发 SREM）', async () => {
@@ -242,9 +247,11 @@ describe('removeSession', () => {
   });
 
   it('续签轮换淘汰旧 jti 时原因为 rotated', async () => {
-    redisMock.get.mockResolvedValueOnce(null);
+    const session = makeSessionInfo({ tokenId: 'old', sessionId: 'sso-session' });
+    redisMock.get.mockResolvedValueOnce(JSON.stringify({ ...session, lastActiveAt: session.loginAt }));
     await removeSession('old', 'rotated');
     expect(commandsNamed('set')[0][2]).toBe('rotated');
+    expect(emitOidcSessionLogout).not.toHaveBeenCalled();
   });
 });
 
