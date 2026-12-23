@@ -109,7 +109,7 @@ export default function LoginLogStatsPanel() {
   const dowHourData = useMemo(
     () =>
       (stats?.dowHourStats ?? []).map((d) => ({
-        hour: `${String(d.hour).padStart(2, '0')}h`,
+        hour: `${String(d.hour).padStart(2, '0')}时`,
         weekday: WEEKDAY_LABELS[d.dow - 1] ?? `周${d.dow}`,
         count: d.count,
       })),
@@ -195,7 +195,7 @@ export default function LoginLogStatsPanel() {
         series: [{ field: 'count', name: '登录次数', color: palette.active }],
         palette,
         barMaxWidth: 18,
-        axis: { xLabel: (value) => value.replace(':00', 'h') },
+        axis: { xLabel: (value) => value.replace(':00', '时') },
         tooltip: {
           title: (value) => `${value} - ${value.replace(':00', ':59')}`,
           value: (value) => `${value} 次`,

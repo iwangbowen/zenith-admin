@@ -235,7 +235,7 @@ export default function OperationLogStatsPanel() {
         xField: 'hour',
         series: [{ field: 'count', name: '操作次数', color: '#8b5cf6' }],
         palette,
-        axis: { xLabel: (v) => `${String(v).padStart(2, '0')}h` },
+        axis: { xLabel: (v) => `${String(v).padStart(2, '0')}时` },
         tooltip: {
           title: (x) => `${String(x).padStart(2, '0')}:00 – ${String(x).padStart(2, '0')}:59`,
           value: (v) => `${v} 次`,
