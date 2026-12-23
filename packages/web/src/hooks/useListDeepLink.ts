@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { searchParamsFromLocation } from '@/lib/router-core';
 import { usePageLocation } from '@/lib/page-route-context';
-import { useReplaceRouterSearch } from '@/hooks/useReplaceRouterSearch';
+import { useReplaceRouterSearch, useReplaceRouterSearchBatch } from '@/hooks/useReplaceRouterSearch';
 
 export function collectDeepLinkParams(params: URLSearchParams, keys: readonly string[]): Record<string, string> {
   const picked: Record<string, string> = {};
@@ -36,6 +36,7 @@ export function useListDeepLink(
   const { pathname, search } = usePageLocation();
   const searchParams = useMemo(() => searchParamsFromLocation(search), [search]);
   const replaceSearch = useReplaceRouterSearch();
+  const replaceBatch = useReplaceRouterSearchBatch();
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const optionsRef = useRef(options);
@@ -44,10 +45,12 @@ export function useListDeepLink(
   useEffect(() => {
     const picked = collectDeepLinkParams(searchParams, keys);
     if (Object.keys(picked).length === 0) return;
-    applyRef.current(picked);
-    const additions = optionsRef.current?.getNextParams?.(picked);
-    replaceSearch((current) => buildDeepLinkNextSearch(current, Object.keys(picked), additions), { pathname });
+    replaceBatch(pathname, () => {
+      const additions = optionsRef.current?.getNextParams?.(picked);
+      replaceSearch((current) => buildDeepLinkNextSearch(current, Object.keys(picked), additions), { pathname });
+      applyRef.current(picked);
+    });
     // keys 为页面字面量数组，按值快照做依赖
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [pathname, searchParams, replaceSearch, JSON.stringify(keys)]);
+  }, [pathname, searchParams, replaceBatch, replaceSearch, JSON.stringify(keys)]);
 }
