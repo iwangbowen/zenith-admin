@@ -273,6 +273,7 @@ export default withMermaid(defineConfig({
           { text: '快速接入', link: '/open-platform/quickstart' },
           { text: '应用与凭证', link: '/open-platform/apps' },
           { text: 'OAuth 2.1 授权', link: '/open-platform/oauth2' },
+          { text: 'OIDC Provider 与 SAML IdP', link: '/open-platform/sso-provider' },
           { text: '签名与网关', link: '/open-platform/gateway-signature' },
           { text: 'Scope 与限流', link: '/open-platform/scopes-rate-limits' },
           { text: 'Webhook', link: '/open-platform/webhooks' },

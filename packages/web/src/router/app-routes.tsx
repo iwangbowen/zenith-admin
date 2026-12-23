@@ -60,6 +60,7 @@ function RootRoute() {
 interface LoginSearch {
   redirect?: string;
   add_account?: string;
+  reauth?: string;
   username?: string;
 }
 
@@ -72,6 +73,7 @@ function validateLoginSearch(search: Record<string, unknown>): LoginSearch {
   return {
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
     add_account: search.add_account === '1' ? '1' : undefined,
+    reauth: search.reauth === '1' ? '1' : undefined,
     username: typeof search.username === 'string' ? search.username : undefined,
   };
 }
@@ -97,7 +99,7 @@ const loginRoute = createRoute({
   path: '/login',
   validateSearch: validateLoginSearch,
   beforeLoad: ({ context, search }) => {
-    if (context.auth?.user && search.add_account !== '1') {
+    if (context.auth?.user && search.add_account !== '1' && search.reauth !== '1') {
       throw redirect({ to: safeRedirectTarget(search.redirect), replace: true });
     }
   },

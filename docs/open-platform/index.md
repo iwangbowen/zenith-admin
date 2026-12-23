@@ -11,6 +11,7 @@
 | [快速接入](./quickstart.md) | 第三方接入流程、OAuth2 与 HMAC 两种调用方式、签名计算示例 |
 | [应用与凭证](./apps.md) | 开发者应用、生产 / 沙箱环境、审核、密钥轮换、管理员应用管理 |
 | [OAuth 2.1 授权](./oauth2.md) | 授权码 + PKCE、客户端凭证、刷新令牌、撤销、自省与 UserInfo |
+| [OIDC Provider 与 SAML IdP](./sso-provider.md) | 对外提供 OIDC / SAML 单点登录、Discovery、ID Token、密钥轮换与登出 |
 | [签名与网关](./gateway-signature.md) | `/api/open/v1/*` 网关链路、双通道鉴权、HMAC-SHA256 规范与错误 |
 | [Scope 与限流](./scopes-rate-limits.md) | API Scope 注册表、默认 Scope、限流套餐、配额事件 |
 | [Webhook](./webhooks.md) | 应用级 Webhook 订阅、签名投递、重试、失败自动停用 |
@@ -57,6 +58,7 @@ flowchart LR
 | 开发者应用 | 登录用户可在「我的应用」创建应用；应用区分 `production` / `sandbox`，自助创建默认为 `draft`，提交后进入 `pending` 审核。 |
 | 管理端应用治理 | 管理员可创建、编辑、审核、删除应用，查看用户授权与令牌，重置 `client_secret`，配置限流套餐、签名通道、IP/CIDR 白名单。 |
 | OAuth 2.1 | 支持 `authorization_code` + PKCE S256、`client_credentials`、`refresh_token`；access token 2 小时，refresh token 30 天，授权码 10 分钟。 |
+| 对外 SSO | OIDC Provider 支持 Discovery / JWKS / ID Token / UserInfo / 撤销自省 / RP-Initiated Logout / Back-Channel Logout；SAML 2.0 IdP 支持 Metadata / SSO / SLO 与 SP 管理。 |
 | HMAC 网关 | `/api/open/v1/*` 同时支持 Bearer token 与 `X-App-Key` + HMAC-SHA256；签名通道必须在应用上启用。 |
 | Scope 管理 | `api_scopes` 注册资源级权限；应用 `allowedScopes` 决定可申请 / 可调用范围，网关按令牌或应用有效 Scope 校验。 |
 | 限流套餐 | `rate_plans` 定义 QPS、每日、每月配额；沙箱环境不执行套餐限流，生产环境按应用 AppKey 计数。 |
@@ -81,11 +83,13 @@ openGatewayAuth → openApiMetering → openRateLimit → 业务端点
 
 | 表 | 用途 |
 | --- | --- |
-| `oauth2_clients` | 应用、凭证、回调 URL、Scope、套餐、签名、环境、审核状态与归属用户 |
-| `oauth2_authorization_codes` | 授权码摘要、PKCE challenge、过期时间与使用状态 |
-| `oauth2_token_families` | refresh token 轮换族、撤销与重放标记 |
+| `oauth2_clients` | 应用、凭证、回调 URL、登出白名单、Scope、套餐、签名、环境、审核状态与归属用户 |
+| `oauth2_authorization_codes` | 授权码摘要、PKCE challenge、nonce、auth_time、session_id、过期时间与使用状态 |
+| `oauth2_token_families` | refresh token 轮换族、撤销与重放标记、SSO session_id |
 | `oauth2_tokens` | access / refresh token 摘要、授权 Scope、过期与撤销状态 |
 | `oauth2_user_grants` | 用户对应用的授权记录 |
+| `oidc_signing_keys` | OIDC / SAML 共用签名密钥、X.509 证书、加密私钥与轮换状态 |
+| `saml_service_providers` | SAML IdP 接入的 SP、EntityID、ACS/SLO 地址、NameID 格式与属性映射 |
 | `api_scopes` | API Scope 注册表 |
 | `rate_plans` | 限流套餐 |
 | `open_api_call_logs` | 开放 API 调用明细 |

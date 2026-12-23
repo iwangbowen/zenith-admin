@@ -100,6 +100,17 @@
 | `POST` | `/api/oauth2/token/revoke` | 令牌撤销 |
 | `POST` | `/api/oauth2/token/introspect` | 令牌自省 |
 | `GET` | `/api/oauth2/userinfo` | OIDC UserInfo |
+| `GET` | `/api/oauth2/.well-known/openid-configuration` | OIDC Discovery |
+| `GET` | `/api/oauth2/jwks` | OIDC JWKS |
+| `GET` | `/api/oauth2/logout` | OIDC RP-Initiated Logout |
+| `POST` | `/api/oauth2/logout/complete` | OIDC 登出 ticket 完成 |
+| `GET` | `/api/oauth2/signing-keys` | 查看 OIDC / SAML 签名密钥状态 |
+| `POST` | `/api/oauth2/signing-keys/rotate` | 轮换签名密钥 |
+| `GET` | `/api/saml/idp/metadata` | SAML IdP Metadata |
+| `GET/POST` | `/api/saml/idp/sso` | SAML SSO 入口 |
+| `GET/POST` | `/api/saml/idp/slo` | SAML SLO 入口 |
+| `POST` | `/api/saml/idp/authorize` | 签发 SAML Response |
+| `POST` | `/api/saml/idp/slo/respond` | 签发 SAML LogoutResponse |
 
 ## 管理与开发者 API
 
@@ -107,6 +118,7 @@
 | --- | --- |
 | `/api/developer-apps` | 开发者自助应用、配额用量、调试台 |
 | `/api/oauth2/clients` | 管理员应用治理、审核、令牌与授权记录 |
+| `/api/saml/idp/service-providers` | SAML 服务提供方管理 |
 | `/api/api-scopes` | Scope 注册表 |
 | `/api/rate-plans` | 限流套餐 |
 | `/api/open-signature` | 签名算法与在线验签工具 |
@@ -137,4 +149,8 @@
 | `OPEN_GATEWAY_REQUIRE_APPROVAL` | `true` | 是否要求生产应用审核通过（网关与令牌端点同口径；沙箱豁免） |
 | `OPEN_WEBHOOK_ALLOWED_HOSTS` | 空 | Webhook SSRF 防护放行主机，逗号分隔 |
 | `OPEN_API_INTERNAL_BASE_URL` | `http://127.0.0.1:<PORT>` | 调试台内部请求基地址 |
+| `OIDC_ISSUER` | `${PUBLIC_BASE_URL}/api/oauth2` | OIDC Issuer |
+| `OIDC_ID_TOKEN_TTL_SECONDS` | `600` | ID Token 有效期（秒） |
+| `OIDC_KEY_PUBLISH_DAYS` | `30` | 旧签名密钥过渡发布时间（天） |
+| `OIDC_BACKCHANNEL_TIMEOUT_MS` | `10000` | Back-Channel Logout 超时（毫秒） |
 

@@ -23,9 +23,9 @@ import type { DbExecutor, DbTransaction } from '../../db/types';
 import { config } from '../../config';
 import { OAuth2Error } from '../../lib/oauth2-error';
 import { checkSubjectLiveness, loadSubjectRow } from '../../lib/subject-liveness';
-import { getSession } from '../../lib/session-manager';
 import { buildOidcClaims } from './oidc-claims.service';
 import { signJwt } from './oidc-signing-key.service';
+import { currentSessionContext, parsePrompt } from './oauth2-auth-helpers';
 
 // ─── 内部工具 ─────────────────────────────────────────────────────────────────
 
@@ -69,32 +69,6 @@ function verifyPkceS256(codeVerifier: string, codeChallenge: string): boolean {
   const actual = Buffer.from(digest);
   const expected = Buffer.from(codeChallenge);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-const VALID_PROMPT_VALUES = new Set(['none', 'login', 'consent']);
-
-function parsePrompt(prompt?: string): Set<string> {
-  if (!prompt?.trim()) return new Set();
-  const values = prompt.trim().split(/\s+/);
-  const invalid = values.find((value) => !VALID_PROMPT_VALUES.has(value));
-  if (invalid) throw new HTTPException(400, { message: `prompt 参数无效：${invalid}` });
-  const prompts = new Set(values);
-  if (prompts.has('none') && prompts.size > 1) {
-    throw new HTTPException(400, { message: 'prompt=none 不能与其他 prompt 组合使用' });
-  }
-  return prompts;
-}
-
-async function currentSessionContext() {
-  const user = currentUser();
-  const session = user.jti ? await getSession(user.jti) : null;
-  return {
-    user,
-    session,
-    sessionId: session?.sessionId ?? user.jti ?? randomUUID(),
-    authTime: session?.loginAt ?? new Date(),
-    authMethods: session?.authMethods?.length ? session.authMethods : ['pwd'],
-  };
 }
 
 // ─── 辅助：校验客户端 ─────────────────────────────────────────────────────────

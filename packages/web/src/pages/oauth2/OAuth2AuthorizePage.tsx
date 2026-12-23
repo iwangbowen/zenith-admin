@@ -190,7 +190,7 @@ export default function OAuth2AuthorizePage() {
       const target = buildAuthorizeUrlWithoutPromptLogin();
       void navigate({
         to: '/login',
-        search: { redirect: target, username: loginHint || undefined },
+        search: { redirect: target, username: loginHint || undefined, reauth: '1' },
         replace: true,
       });
       return;

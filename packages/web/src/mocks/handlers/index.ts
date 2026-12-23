@@ -139,6 +139,7 @@ import { openPlatformHandlers } from './open-platform';
 import { appWebhooksHandlers } from './app-webhooks';
 import { developerAppsHandlers } from './developer-apps';
 import { oauth2AuthHandlers } from './oauth2-auth';
+import { samlIdpHandlers } from './saml-idp';
 import { inAppTemplatesHandlers } from './in-app-templates';
 import { inAppMessagesHandlers } from './in-app-messages';
 import { ipAccessLogsHandlers } from './ip-access-logs';
@@ -286,6 +287,7 @@ export const handlers = [
   ...appWebhooksHandlers,
   ...developerAppsHandlers,
   ...oauth2AuthHandlers,
+  ...samlIdpHandlers,
   ...userPermissionsHandlers,
   ...maintenanceHandlers,
   ...analyticsHandlers,

@@ -244,6 +244,8 @@ MFA 当前落库类型包括 `totp`、`passkey`、`recovery_code`，接口实现
 
 身份源发现、OIDC/SAML 授权链接与 LDAP/AD 登录使用同一个 `tenantCode`。空编码选择平台身份源。回调从服务端登录状态中读取身份源 ID 和租户 ID，并重新检查两者的归属与状态。登录、续签、个人资料和模拟登录读取账号实际租户内的角色。
 
+除作为 SP 对接外部 IdP 外，Zenith 也作为 OIDC Provider 与 SAML 2.0 IdP 对外提供单点登录（OIDC Discovery/JWKS/ID Token/UserInfo、RP-Initiated/Back-Channel Logout、SAML Metadata/SSO/SLO），接入规范见 [OIDC Provider 与 SAML IdP](../open-platform/sso-provider.md)。
+
 管理端接口：
 
 - `GET /api/identity-providers`、`GET /api/identity-providers/{id}`
