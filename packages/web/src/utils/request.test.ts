@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TOKEN_KEY } from '@zenith/shared/core';
+import { REFRESH_TOKEN_KEY, TOKEN_KEY } from '@zenith/shared/core';
+import { authContract } from '@zenith/shared/identity';
 import { paymentRefundContract, paymentSharingContract, paymentTransferContract } from '@zenith/shared/payment';
 import { api, type ApiCallOptions } from '@/lib/contract-query';
 import { request } from './request';
@@ -12,9 +13,14 @@ const intentHeaders = { 'x-idempotency-key': 'payment-intent-0001' };
 
 class UploadXhr extends EventTarget {
   static instances: UploadXhr[] = [];
+  static statuses: number[] = [];
   readonly headers = new Headers();
   readonly upload = new EventTarget();
-  readonly responseText = JSON.stringify({ code: 0, message: 'ok', data: { id: 1 } });
+  readonly status = UploadXhr.statuses.shift() ?? 200;
+  readonly responseText = JSON.stringify(
+    this.status === 401 ? { code: 401, message: 'expired' } : { code: 0, message: 'ok', data: { id: 1 } },
+  );
+  getAllResponseHeaders = () => 'content-type: application/json\r\n';
   open = vi.fn();
   setRequestHeader = vi.fn((name: string, value: string) => this.headers.append(name, value));
   send = vi.fn((_body: BodyInit) => {
@@ -32,6 +38,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(TOKEN_KEY, 'admin-token');
   UploadXhr.instances = [];
+  UploadXhr.statuses = [];
   fetchMock.mockReset().mockImplementation(async () => Response.json({ code: 0, message: 'ok', data: null }));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('XMLHttpRequest', UploadXhr);
@@ -112,6 +119,27 @@ describe('payment contracts through the real request client', () => {
 });
 
 describe('request.postForm headers', () => {
+  it('refreshes and retries an upload with progress using the same form and new credentials', async () => {
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'old-refresh');
+    UploadXhr.statuses = [401, 200];
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ code: 0, data: { accessToken: 'renewed', refreshToken: 'rotated' } }),
+    );
+    const body = new FormData();
+    body.append('file', new Blob(['fixture']), 'fixture.txt');
+    const onProgress = vi.fn();
+
+    await expect(request.postForm('/upload', body, { onProgress })).resolves.toMatchObject({ code: 0 });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([authContract.refresh.fullPath]);
+    expect(UploadXhr.instances.map((xhr) => xhr.headers.get('authorization'))).toEqual([
+      'Bearer admin-token',
+      'Bearer renewed',
+    ]);
+    for (const xhr of UploadXhr.instances) expect(xhr.send).toHaveBeenCalledExactlyOnceWith(body);
+    expect(onProgress).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     { name: 'object', create: (values: Record<string, string>): HeadersInit => ({ ...values }) },
     { name: 'Headers', create: (values: Record<string, string>): HeadersInit => new Headers(values) },

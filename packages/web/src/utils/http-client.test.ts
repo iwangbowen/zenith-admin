@@ -85,6 +85,98 @@ describe('HttpClient unauthorized handling', () => {
     expect(localStorage.getItem('refresh-token')).toBeNull();
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
+
+  it('can refresh a later login after a 401 without a refresh token', async () => {
+    const onUnauthorized = vi.fn();
+    const client = new HttpClient({
+      baseUrl: '',
+      tokenKey: 'access-token',
+      refreshTokenKey: 'refresh-token',
+      refreshPath: '/refresh',
+      loginUrl: () => '/login',
+      onUnauthorized,
+    });
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    await expect(client.fetchRaw('/resource')).resolves.toBeNull();
+
+    localStorage.setItem('access-token', 'second-login');
+    localStorage.setItem('refresh-token', 'second-refresh');
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: { accessToken: 'renewed' } }));
+    expect((await client.fetchRaw('/resource'))?.ok).toBe(true);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/resource', '/resource', '/refresh', '/resource']);
+    expect(localStorage.getItem('access-token')).toBe('renewed');
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it.each(['request', 'fetchRaw'] as const)('keeps new credentials when %s parses a late retry 401', async (method) => {
+    let startReading!: () => void;
+    let finishReading!: (detail: null) => void;
+    const reading = new Promise<void>((resolve) => {
+      startReading = resolve;
+    });
+    const lateDetail = new Promise<null>((resolve) => {
+      finishReading = resolve;
+    });
+    class Late401Client extends HttpClient {
+      protected override async readInvalidation(response: Response) {
+        if (response.headers.has('X-Test-Late')) {
+          startReading();
+          return lateDetail;
+        }
+        return super.readInvalidation(response);
+      }
+    }
+    localStorage.setItem('access-token', 'first-login');
+    localStorage.setItem('refresh-token', 'first-refresh');
+    const onUnauthorized = vi.fn();
+    const client = new Late401Client({
+      baseUrl: '',
+      tokenKey: 'access-token',
+      refreshTokenKey: 'refresh-token',
+      refreshPath: '/refresh',
+      loginUrl: () => '/login',
+      onUnauthorized,
+    });
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ code: 0, data: { accessToken: 'renewed' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 401, headers: { 'X-Test-Late': '1' } }));
+    const result = client[method]('/resource');
+    await reading;
+    localStorage.setItem('access-token', 'second-login');
+    localStorage.setItem('refresh-token', 'second-refresh');
+    finishReading(null);
+
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    expect(localStorage.getItem('access-token')).toBe('second-login');
+    expect(localStorage.getItem('refresh-token')).toBe('second-refresh');
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('reuses the rotated token when a concurrent request receives a delayed first 401', async () => {
+    const client = createClient();
+    localStorage.setItem('access-token', 'old-token');
+    localStorage.setItem('refresh-token', 'old-refresh');
+    let rejectOldAccess!: (response: Response) => void;
+    const delayed401 = new Promise<Response>((resolve) => {
+      rejectOldAccess = resolve;
+    });
+    fetchMock
+      .mockReturnValueOnce(delayed401)
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(
+        Response.json({ code: 0, data: { accessToken: 'new-token', refreshToken: 'new-refresh' } }),
+      );
+
+    const delayed = client.fetchRaw('/delayed');
+    await expect(client.get('/fast')).resolves.toMatchObject({ code: 0 });
+    rejectOldAccess(new Response(null, { status: 401 }));
+    expect((await delayed)?.ok).toBe(true);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/delayed', '/fast', '/refresh', '/fast', '/delayed']);
+    expect(new Headers(sentOptions(4).headers).get('authorization')).toBe('Bearer new-token');
+  });
 });
 
 describe.each(['request', 'fetchRaw'] as const)('HttpClient.%s headers', (method) => {

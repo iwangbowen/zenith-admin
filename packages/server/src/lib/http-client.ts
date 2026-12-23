@@ -308,6 +308,10 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
   let lastErr: unknown;
   const maxAttempts = retries + 1;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (callerSignal?.aborted) {
+      lastErr = callerSignal.reason;
+      break;
+    }
     const controller = new AbortController();
     const timer = timeout > 0 ? setTimeout(() => controller.abort(new Error('Request timeout')), timeout) : null;
     timer?.unref?.();
@@ -377,63 +381,57 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
       const elapsed = Date.now() - startedAt;
 
       if (resp.status >= 500 && attempt < maxAttempts) {
-        const snippet = truncate(
-          await resp
-            .clone()
-            .text()
-            .catch(() => ''),
-          logBodyLimit,
-        );
+        const snippet = truncate(await resp.text().catch(() => ''), logBodyLimit);
+        callerSignal?.throwIfAborted();
         logger.warn('[http] retry on 5xx', { ...logCtx, status: resp.status, ms: elapsed, body: snippet });
         if (circuitBreaker) breakerOnFailure(host);
-        await sleep(retryDelay * 2 ** (attempt - 1));
-        continue;
-      }
+      } else {
+        logger.info('[http] response', { ...logCtx, status: resp.status, ms: elapsed });
+        if (circuitBreaker) {
+          if (resp.status >= 500) breakerOnFailure(host);
+          else breakerOnSuccess(host);
+        }
 
-      logger.info('[http] response', { ...logCtx, status: resp.status, ms: elapsed });
-      if (circuitBreaker) {
-        if (resp.ok) breakerOnSuccess(host);
-        else breakerOnFailure(host);
-      }
-
-      // ── 出站日志：响应阶段 ──────────────────────────────────────────────
-      if (shouldLogOut) {
-        let responseBody: unknown;
-        if (outLogResponseBody && (outLevel === 'body' || outLevel === 'full')) {
-          const ct = resp.headers.get('content-type') ?? '';
-          if (ct.includes('application/json') || ct.includes('text/')) {
-            try {
-              const text = await resp.clone().text();
-              responseBody = truncateBody(tryParseJson(text), outCfg.maxBodyBytes);
-            } catch {
-              // 读取失败，跳过
+        // ── 出站日志：响应阶段 ──────────────────────────────────────────────
+        if (shouldLogOut) {
+          let responseBody: unknown;
+          if (outLogResponseBody && (outLevel === 'body' || outLevel === 'full')) {
+            const ct = resp.headers.get('content-type') ?? '';
+            if (ct.includes('application/json') || ct.includes('text/')) {
+              try {
+                const text = await resp.clone().text();
+                responseBody = truncateBody(tryParseJson(text), outCfg.maxBodyBytes);
+              } catch {
+                // 读取失败，跳过
+              }
             }
           }
+          const resEntry: HttpLogEntry = {
+            correlation: `out-${startedAt}-${attempt}`,
+            direction: 'outgoing',
+            phase: 'response',
+            method,
+            url: safeUrl,
+            statusCode: resp.status,
+            durationMs: elapsed,
+            responseHeaders:
+              outLevel === 'headers' || outLevel === 'full' ? redactHeaders(headersToRecord(resp.headers)) : undefined,
+            responseBody,
+            attempt: attempt > 1 ? attempt : undefined,
+            timestamp: formatDateTime(new Date()),
+          };
+          writeHttpLogEntry(resEntry, outFormat, outSeparateFile);
         }
-        const resEntry: HttpLogEntry = {
-          correlation: `out-${startedAt}-${attempt}`,
-          direction: 'outgoing',
-          phase: 'response',
-          method,
-          url: safeUrl,
-          statusCode: resp.status,
-          durationMs: elapsed,
-          responseHeaders:
-            outLevel === 'headers' || outLevel === 'full' ? redactHeaders(headersToRecord(resp.headers)) : undefined,
-          responseBody,
-          attempt: attempt > 1 ? attempt : undefined,
-          timestamp: formatDateTime(new Date()),
-        };
-        writeHttpLogEntry(resEntry, outFormat, outSeparateFile);
-      }
 
-      const result = wrapResponse(resp, finalUrl, release);
-      responseHandedOff = true;
-      return result;
+        const result = wrapResponse(resp, finalUrl, release);
+        responseHandedOff = true;
+        return result;
+      }
     } catch (err) {
       const elapsed = Date.now() - startedAt;
       lastErr = err;
-      logger.warn('[http] error', { ...logCtx, ms: elapsed, err: (err as Error).message });
+      const message = err instanceof Error ? err.message : String(err);
+      logger.warn('[http] error', { ...logCtx, ms: elapsed, err: message });
       // ── 出站日志：错误阶段 ──────────────────────────────────────────────
       if (shouldLogOut) {
         const errEntry: HttpLogEntry = {
@@ -444,17 +442,23 @@ export async function httpRequest(url: string, opts: HttpRequestOptions = {}): P
           url: safeUrl,
           durationMs: elapsed,
           attempt: attempt > 1 ? attempt : undefined,
-          error: (err as Error).message,
+          error: message,
           timestamp: formatDateTime(new Date()),
         };
         writeHttpLogEntry(errEntry, outFormat, outSeparateFile);
       }
+      if (callerSignal?.aborted || (err instanceof Error && err.name === 'AbortError')) break;
       if (circuitBreaker) breakerOnFailure(host);
-      const aborted = (err as Error).name === 'AbortError' || callerSignal?.aborted;
-      if (aborted || attempt >= maxAttempts) break;
-      await sleep(retryDelay * 2 ** (attempt - 1));
+      if (attempt >= maxAttempts) break;
     } finally {
       if (!responseHandedOff) release();
+    }
+
+    try {
+      await sleep(retryDelay * 2 ** (attempt - 1), undefined, { signal: callerSignal });
+    } catch (err) {
+      lastErr = callerSignal?.reason ?? err;
+      break;
     }
   }
 

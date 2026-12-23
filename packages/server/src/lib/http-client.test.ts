@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { httpRequest } from './http-client';
+import { httpRequest, resetHttpCircuitBreakers } from './http-client';
 
 const servers = new Set<Server>();
 
@@ -9,6 +9,10 @@ async function endpoint(): Promise<string> {
     res.setHeader('Content-Type', 'application/json');
     if (req.url === '/fast') {
       res.end('{"ok":true}');
+      return;
+    }
+    if (req.url === '/missing' || req.url === '/unavailable') {
+      res.writeHead(req.url === '/missing' ? 404 : 503).end('{}');
       return;
     }
     res.flushHeaders();
@@ -37,6 +41,45 @@ afterEach(async () => {
     }),
   );
   servers.clear();
+  resetHttpCircuitBreakers();
+});
+
+describe('outbound retries and circuit breaker', () => {
+  it('resets on 404 and opens only on consecutive upstream failures', async () => {
+    const base = await endpoint();
+    const read = async (path: string) => {
+      const response = await httpRequest(`${base}${path}`);
+      await response.text();
+      return response.status;
+    };
+    for (let i = 0; i < 4; i++) expect(await read('/unavailable')).toBe(503);
+    for (let i = 0; i < 5; i++) expect(await read('/missing')).toBe(404);
+    for (let i = 0; i < 5; i++) expect(await read('/unavailable')).toBe(503);
+    await expect(read('/fast')).rejects.toThrow('Circuit open');
+  });
+
+  it('interrupts 5xx backoff on caller cancellation and does not count cancelled requests', async () => {
+    const base = await endpoint();
+    const controller = new AbortController();
+    const reason = new Error('lease released');
+    const request = httpRequest(`${base}/unavailable`, {
+      retries: 1,
+      retryDelay: 15_000,
+      signal: controller.signal,
+    });
+    const rejected = expect(request).rejects.toMatchObject({ cause: reason });
+    const timer = setTimeout(() => controller.abort(reason), 100);
+    try {
+      await rejected;
+    } finally {
+      clearTimeout(timer);
+    }
+    for (let i = 0; i < 5; i++) {
+      await expect(httpRequest(`${base}/fast`, { signal: controller.signal })).rejects.toMatchObject({ cause: reason });
+    }
+    const healthy = await httpRequest(`${base}/fast`);
+    await expect(healthy.json()).resolves.toEqual({ ok: true });
+  });
 });
 
 describe('outbound response lifetime', () => {

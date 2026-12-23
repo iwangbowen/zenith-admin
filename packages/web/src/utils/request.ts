@@ -1,6 +1,5 @@
 import { TOKEN_KEY, REFRESH_TOKEN_KEY } from '@zenith/shared/core';
 import { authContract } from '@zenith/shared/identity';
-import type { ApiResponse } from '@zenith/shared/core';
 import { config } from '@/config';
 import { HttpClient, type ApiResponseWithMeta, type HttpRequestOptions } from './http-client';
 import { downloadBlob } from './download';
@@ -11,55 +10,66 @@ export type { ApiResponseWithMeta } from './http-client';
 export type RequestOptions = HttpRequestOptions;
 export const ADMIN_AUTH_INVALIDATED_EVENT = 'auth:invalidated';
 
+function uploadWithProgress(
+  url: string,
+  options: RequestInit,
+  body: FormData,
+  onProgress: (percent: number) => void,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const { signal } = options;
+    signal?.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    new Headers(options.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    });
+    xhr.addEventListener('load', () => {
+      if (xhr.status < 200) {
+        reject(new TypeError('Upload did not return an HTTP response'));
+        return;
+      }
+      const headers = new Headers();
+      for (const line of xhr.getAllResponseHeaders().trim().split(/\r?\n/)) {
+        const separator = line.indexOf(':');
+        if (separator > 0) headers.append(line.slice(0, separator), line.slice(separator + 1).trim());
+      }
+      const responseBody = [204, 205, 304].includes(xhr.status) ? null : xhr.responseText;
+      resolve(new Response(responseBody, { status: xhr.status, headers }));
+    });
+    xhr.addEventListener('error', () => reject(new TypeError('Upload network error')));
+    xhr.addEventListener('abort', () => reject(signal?.reason ?? new DOMException('Upload aborted', 'AbortError')));
+    if (signal) {
+      const onAbort = () => xhr.abort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      xhr.addEventListener('loadend', () => signal.removeEventListener('abort', onAbort));
+    }
+    xhr.send(body);
+  });
+}
+
 /**
  * 后台 admin 端 HTTP 客户端。
  * 通用逻辑（token 注入 / 401 刷新重试 / 429 / 错误提示）见 http-client.ts，
  * 本类额外提供带上传进度的 postForm 与二进制下载 download。
  */
 class Request extends HttpClient {
-  postForm<T>(url: string, body: FormData, opts: RequestOptions & { onProgress?: (percent: number) => void } = {}) {
+  async postForm<T>(
+    url: string,
+    body: FormData,
+    opts: RequestOptions & { onProgress?: (percent: number) => void } = {},
+  ): Promise<ApiResponseWithMeta<T>> {
     const { onProgress, ...restOpts } = opts;
     if (!onProgress) return this.request<T>(url, { method: 'POST', body, ...restOpts });
-    // 有进度回调时改用 XMLHttpRequest（fetch 不支持上传进度）
-    return new Promise<ApiResponseWithMeta<T>>((resolve) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${this.baseUrl}${url}`);
-      this.getHeaders(body, restOpts.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
-      xhr.upload.addEventListener('progress', (event) => {
-        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-      });
-      xhr.addEventListener('load', () => {
-        try {
-          const data = JSON.parse(xhr.responseText) as ApiResponse<T>;
-          if (data.code !== 0 && !restOpts.silent) showRequestErrorToast(data.message || '操作失败');
-          resolve(data);
-        } catch {
-          const errResp = { code: -1, message: '响应解析失败', data: null as unknown as T };
-          if (!restOpts.silent) showRequestErrorToast(errResp.message);
-          resolve(errResp);
-        }
-      });
-      xhr.addEventListener('error', () => {
-        const errResp = { code: -1, message: '网络请求失败，请检查网络连接', data: null as unknown as T };
-        if (!restOpts.silent) showRequestErrorToast(errResp.message);
-        resolve(errResp);
-      });
-      // 与 fetch 分支一致：signal 中止时终止请求，按失败响应返回（不弹提示，取消是调用方的主动行为）
-      const { signal } = restOpts;
-      if (signal) {
-        const onAbort = () => {
-          xhr.abort();
-          resolve({ code: -1, message: '已取消', data: null as unknown as T });
-        };
-        if (signal.aborted) {
-          onAbort();
-          return;
-        }
-        signal.addEventListener('abort', onAbort, { once: true });
-        xhr.addEventListener('loadend', () => signal.removeEventListener('abort', onAbort));
-      }
-      xhr.send(body);
-    });
+    try {
+      return await this.requestWithTransport<T>(url, { method: 'POST', body, ...restOpts }, (url, options) =>
+        uploadWithProgress(url, options, body, onProgress),
+      );
+    } catch (error) {
+      if (!restOpts.signal?.aborted) throw error;
+      return { code: -1, message: '已取消', data: null as unknown as T };
+    }
   }
 
   /**

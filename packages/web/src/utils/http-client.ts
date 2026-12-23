@@ -65,9 +65,16 @@ export interface HttpRequestOptions {
   headers?: HeadersInit;
 }
 
-/** 刷新结果三态：refreshed=已换发新 token；invalid=refresh token 确认失效（应登出）；
- * transient=瞬时失败（限流/服务端错误/网络抖动，不应清除凭证登出用户） */
-type RefreshOutcome = 'refreshed' | 'invalid' | 'transient';
+type RefreshOutcome = { kind: 'refreshed' | 'transient' } | { kind: 'invalid'; detail?: AuthInvalidatedReason | null };
+
+interface RequestSession {
+  scope: string | undefined;
+  accessToken: string | null;
+  refreshToken: string | null;
+  refreshing?: Promise<RefreshOutcome>;
+}
+
+type SendRequest = (url: string, options: RequestInit) => Promise<Response>;
 
 export interface HttpClientConfig {
   /** Entry-owned identity generation; protects late responses and credential refreshes after account changes. */
@@ -112,7 +119,7 @@ export class HttpClient {
   private readonly unauthorizedFallbackMessage: string;
   private readonly handleMaintenance: boolean;
   private readonly clientKind?: SessionClientKind | (() => SessionClientKind);
-  private refreshing: Promise<RefreshOutcome> | null = null;
+  private session?: RequestSession;
 
   constructor(config: HttpClientConfig) {
     this.sessionScope = config.sessionScope;
@@ -150,8 +157,26 @@ export class HttpClient {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  /** 最近一次 refresh 失效时服务端回传的原因（如 jti 被挤下线），供 clearAuthAndRedirect 兜底 */
-  private lastInvalidation: AuthInvalidatedReason | null = null;
+  private currentSession(): RequestSession {
+    const scope = this.sessionScope?.();
+    const accessToken = localStorage.getItem(this.tokenKey);
+    const refreshToken = localStorage.getItem(this.refreshTokenKey);
+    const current = this.session;
+    if (
+      current &&
+      current.scope === scope &&
+      current.accessToken === accessToken &&
+      current.refreshToken === refreshToken
+    ) {
+      return current;
+    }
+    return (this.session = { scope, accessToken, refreshToken });
+  }
+
+  private assertCurrentSession(session: RequestSession, signal?: AbortSignal | null): void {
+    signal?.throwIfAborted();
+    if (session !== this.currentSession()) throw new DOMException('Session changed', 'AbortError');
+  }
 
   /** 读取 401 响应体里的吊销原因（不消费原响应）；解析失败返回 null */
   protected async readInvalidation(res: Response): Promise<AuthInvalidatedReason | null> {
@@ -167,50 +192,43 @@ export class HttpClient {
     }
   }
 
-  protected async tryRefreshToken(): Promise<RefreshOutcome> {
-    if (this.refreshing) return this.refreshing;
-
-    this.refreshing = (async (): Promise<RefreshOutcome> => {
-      const scope = this.sessionScope?.();
-      const refreshToken = localStorage.getItem(this.refreshTokenKey);
-      if (!refreshToken) return 'invalid';
-
-      try {
-        const client = typeof this.clientKind === 'function' ? this.clientKind() : this.clientKind;
-        const res = await fetch(`${this.baseUrl}${this.refreshPath}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(client ? { [SESSION_CLIENT_HEADER]: client } : {}) },
-          body: JSON.stringify({ refreshToken }),
-        });
-        if (scope !== this.sessionScope?.() || refreshToken !== localStorage.getItem(this.refreshTokenKey))
-          throw new DOMException('Session changed', 'AbortError');
-        // 仅 401/403 表示 refresh token 确认失效；429 限流、5xx 等瞬时故障不得清凭证登出
-        if (res.status === 401 || res.status === 403) {
-          this.lastInvalidation = await this.readInvalidation(res);
-          return 'invalid';
-        }
-        if (!res.ok) return 'transient';
-        const data = await res.json();
-        if (scope !== this.sessionScope?.() || refreshToken !== localStorage.getItem(this.refreshTokenKey))
-          throw new DOMException('Session changed', 'AbortError');
-        if (data.code === 0 && data.data?.accessToken) {
-          localStorage.setItem(this.tokenKey, data.data.accessToken);
-          // 服务端续签同时轮换 refresh token（旧的立即失效），必须以新值覆盖本地保存
-          if (typeof data.data.refreshToken === 'string' && data.data.refreshToken) {
-            localStorage.setItem(this.refreshTokenKey, data.data.refreshToken);
-          }
-          return 'refreshed';
-        }
-        return data.code === 401 || data.code === 403 ? 'invalid' : 'transient';
-      } catch (error) {
-        if (error != null && typeof error === 'object' && 'name' in error && error.name === 'AbortError') throw error;
-        return 'transient';
-      } finally {
-        this.refreshing = null;
+  private async refreshSession(session: RequestSession, refreshToken: string): Promise<RefreshOutcome> {
+    try {
+      const client = typeof this.clientKind === 'function' ? this.clientKind() : this.clientKind;
+      const res = await fetch(`${this.baseUrl}${this.refreshPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(client ? { [SESSION_CLIENT_HEADER]: client } : {}) },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        return { kind: 'invalid', detail: await this.readInvalidation(res) };
       }
-    })();
+      if (!res.ok) return { kind: 'transient' };
+      const data = await res.json();
+      this.assertCurrentSession(session);
+      if (data.code === 0 && typeof data.data?.accessToken === 'string' && data.data.accessToken) {
+        localStorage.setItem(this.tokenKey, data.data.accessToken);
+        if (typeof data.data.refreshToken === 'string' && data.data.refreshToken) {
+          localStorage.setItem(this.refreshTokenKey, data.data.refreshToken);
+        }
+        // 本次刷新仍属于原会话，同一批在途请求可以使用轮换后的凭证重试。
+        session.accessToken = data.data.accessToken;
+        session.refreshToken = localStorage.getItem(this.refreshTokenKey);
+        return { kind: 'refreshed' };
+      }
+      return { kind: data.code === 401 || data.code === 403 ? 'invalid' : 'transient' };
+    } catch {
+      this.assertCurrentSession(session);
+      return { kind: 'transient' };
+    }
+  }
 
-    return this.refreshing;
+  private async tryRefreshToken(session: RequestSession): Promise<RefreshOutcome> {
+    if (!session.refreshToken) return { kind: 'invalid' };
+    session.refreshing ??= this.refreshSession(session, session.refreshToken).finally(() => {
+      session.refreshing = undefined;
+    });
+    return session.refreshing;
   }
 
   /**
@@ -223,8 +241,7 @@ export class HttpClient {
     for (const key of this.logoutClearKeys) {
       localStorage.removeItem(key);
     }
-    const resolved = detail ?? this.lastInvalidation ?? { message: GENERIC_INVALIDATED_MESSAGE };
-    this.lastInvalidation = null;
+    const resolved = detail ?? { message: GENERIC_INVALIDATED_MESSAGE };
     writeAuthInvalidatedReason({ ...resolved, username });
     if (this.onUnauthorized) {
       this.onUnauthorized();
@@ -238,112 +255,109 @@ export class HttpClient {
     return { code, message, data: null as unknown as T };
   }
 
-  /**
-   * 带鉴权的原生 fetch：注入 token，401 时刷新并重试一次，返回原生 Response 供流式 / 二进制读取。
-   * 非 401 的失败状态码原样返回，由调用方按业务处理；网络错误与认证失效已处理完毕（含提示与跳转）时返回 null。
-   */
+  private async sendWithAuth(
+    url: string,
+    options: RequestInit,
+    session: RequestSession,
+    skipAuth?: boolean,
+    send: SendRequest = fetch,
+  ): Promise<Response | 'invalid' | 'transient'> {
+    const assertCurrent = () => this.assertCurrentSession(session, options.signal);
+    const sendOnce = async () => {
+      assertCurrent();
+      const response = await send(`${this.baseUrl}${url}`, {
+        ...options,
+        headers: this.getHeaders(options.body, options.headers),
+      });
+      assertCurrent();
+      return response;
+    };
+
+    const accessToken = session.accessToken;
+    let res = await sendOnce();
+    if (skipAuth || res.status !== 401) return res;
+
+    const invalidation = await this.readInvalidation(res);
+    assertCurrent();
+    // 并发请求可能在首个 401 返回前已完成续签，直接使用新凭证重试。
+    const outcome: RefreshOutcome =
+      accessToken === session.accessToken ? await this.tryRefreshToken(session) : { kind: 'refreshed' };
+    assertCurrent();
+    if (outcome.kind === 'invalid') {
+      this.clearAuthAndRedirect(invalidation ?? outcome.detail);
+      return 'invalid';
+    }
+    if (outcome.kind === 'transient') return 'transient';
+
+    const retryAccessToken = session.accessToken;
+    res = await sendOnce();
+    if (res.status !== 401) return res;
+    const retryInvalidation = await this.readInvalidation(res);
+    assertCurrent();
+    if (retryAccessToken !== session.accessToken) throw new DOMException('Credentials refreshed', 'AbortError');
+    this.clearAuthAndRedirect(retryInvalidation ?? invalidation);
+    return 'invalid';
+  }
+
+  /** 带鉴权的原生 fetch，返回原生 Response 供流式 / 二进制读取。 */
   async fetchRaw(
     url: string,
     options: RequestInit & Pick<HttpRequestOptions, 'silent'> = {},
   ): Promise<Response | null> {
-    const scope = this.sessionScope?.();
+    const session = this.currentSession();
     const { silent, ...fetchOptions } = options;
-    const doFetch = async () => {
-      if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
-      const response = await fetch(`${this.baseUrl}${url}`, {
-        ...fetchOptions,
-        headers: this.getHeaders(fetchOptions.body, fetchOptions.headers),
-      });
-      if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
-      return response;
-    };
-
-    let res: Response;
+    let res: Response | 'invalid' | 'transient';
     try {
-      res = await doFetch();
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') throw err;
+      res = await this.sendWithAuth(url, fetchOptions, session);
+    } catch (error) {
+      this.assertCurrentSession(session, fetchOptions.signal);
+      if (error instanceof Error && error.name === 'AbortError') throw error;
       if (!silent) showRequestErrorToast('网络请求失败，请检查网络连接');
       return null;
     }
-    if (res.status !== 401) return res;
-
-    // 先记下首个 401 的吊销原因（被挤下线 / 改密），refresh 确认失效后按它提示——比 refresh 自身的失效文案更具体
-    const invalidation = await this.readInvalidation(res);
-    const outcome = await this.tryRefreshToken();
-    if (outcome === 'transient') {
+    if (res === 'invalid') return null;
+    if (res === 'transient') {
+      this.assertCurrentSession(session, fetchOptions.signal);
       if (!silent) showRequestErrorToast('登录状态刷新暂时不可用，请稍后重试');
       return null;
     }
-    if (outcome === 'invalid') {
-      this.clearAuthAndRedirect(invalidation);
-      return null;
-    }
-    try {
-      res = await doFetch();
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') throw err;
-      if (!silent) showRequestErrorToast('网络请求失败，请检查网络连接');
-      return null;
-    }
-    if (res.status === 401) {
-      this.clearAuthAndRedirect(await this.readInvalidation(res));
-      return null;
-    }
+    this.assertCurrentSession(session, fetchOptions.signal);
     return res;
   }
-  async request<T>(url: string, options: RequestInit & HttpRequestOptions = {}): Promise<ApiResponseWithMeta<T>> {
-    const scope = this.sessionScope?.();
-    const { silent, skipAuth, ...fetchOptions } = options;
-    const doFetch = async () => {
-      if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
-      const response = await fetch(`${this.baseUrl}${url}`, {
-        ...fetchOptions,
-        headers: this.getHeaders(fetchOptions.body, fetchOptions.headers),
-      });
-      if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
-      return response;
-    };
 
-    let res: Response;
+  request<T>(url: string, options: RequestInit & HttpRequestOptions = {}): Promise<ApiResponseWithMeta<T>> {
+    return this.requestWithTransport<T>(url, options);
+  }
+
+  protected async requestWithTransport<T>(
+    url: string,
+    options: RequestInit & HttpRequestOptions,
+    send?: SendRequest,
+  ): Promise<ApiResponseWithMeta<T>> {
+    const session = this.currentSession();
+    const { silent, skipAuth, ...fetchOptions } = options;
+    const assertCurrent = () => this.assertCurrentSession(session, fetchOptions.signal);
+    let res: Response | 'invalid' | 'transient';
     try {
-      res = await doFetch();
+      res = await this.sendWithAuth(url, fetchOptions, session, skipAuth, send);
     } catch (error) {
-      if (error != null && typeof error === 'object' && 'name' in error && error.name === 'AbortError') throw error;
+      assertCurrent();
+      if (error instanceof Error && error.name === 'AbortError') throw error;
       return this.fail<T>(silent, '网络请求失败，请检查网络连接');
     }
 
-    if (res.status === 401) {
-      // skipAuth=true 时直接解析响应体返回，不触发刷新/跳转（用于密码校验、登录接口等场景）
-      if (skipAuth) {
-        try {
-          const data: ApiResponse<T> = await res.json();
-          return data;
-        } catch {
-          return { code: 401, message: this.unauthorizedFallbackMessage, data: null as unknown as T };
-        }
-      }
-      // Try refresh token before giving up（先记下首个 401 的吊销原因，refresh 确认失效后按它提示）
-      const invalidation = await this.readInvalidation(res);
-      const outcome = await this.tryRefreshToken();
-      if (outcome === 'refreshed') {
-        // Retry original request with new token
-        try {
-          res = await doFetch();
-        } catch (error) {
-          if (error != null && typeof error === 'object' && 'name' in error && error.name === 'AbortError') throw error;
-          return this.fail<T>(silent, '网络请求失败，请检查网络连接');
-        }
-        if (res.status === 401) {
-          this.clearAuthAndRedirect(await this.readInvalidation(res));
-          abortSubmit('Unauthorized');
-        }
-      } else if (outcome === 'invalid') {
-        this.clearAuthAndRedirect(invalidation);
-        abortSubmit('Unauthorized');
-      } else {
-        // 瞬时故障（限流/维护/网络抖动）：保留凭证，本次请求按失败返回，用户稍后重试即可
-        return this.fail<T>(silent, '登录状态刷新暂时不可用，请稍后重试', 401);
+    if (res === 'invalid') abortSubmit('Unauthorized');
+    assertCurrent();
+    if (res === 'transient') return this.fail<T>(silent, '登录状态刷新暂时不可用，请稍后重试', 401);
+
+    if (res.status === 401 && skipAuth) {
+      try {
+        const data: ApiResponse<T> = await res.json();
+        assertCurrent();
+        return data;
+      } catch {
+        assertCurrent();
+        return { code: 401, message: this.unauthorizedFallbackMessage, data: null as unknown as T };
       }
     }
 
@@ -352,9 +366,11 @@ export class HttpClient {
       const retryAfterSeconds = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : undefined;
       try {
         const data = (await res.json()) as ApiResponse<T>;
+        assertCurrent();
         if (!silent) showRequestErrorToast(data.message || '请求过于频繁，请稍后再试');
         return retryAfterSeconds ? { ...data, retryAfterSeconds } : data;
       } catch {
+        assertCurrent();
         const msg = '请求过于频繁，请稍后再试';
         if (!silent) showRequestErrorToast(msg);
         return {
@@ -370,11 +386,13 @@ export class HttpClient {
       let detail: { message?: string; estimatedEndAt?: string | null; startedAt?: string | null } = {};
       try {
         const parsed = (await res.json()) as { message: string; data: typeof detail };
+        assertCurrent();
         detail = parsed.data ?? {};
         globalThis.dispatchEvent(new CustomEvent('maintenance:enabled', { detail }));
         if (!silent) showRequestWarningToast(parsed.message || '系统维护中，请稍后重试');
         return { code: 503, message: parsed.message || '系统维护中，请稍后重试', data: null as unknown as T };
       } catch {
+        assertCurrent();
         globalThis.dispatchEvent(new CustomEvent('maintenance:enabled', { detail }));
         return { code: 503, message: '系统维护中，请稍后重试', data: null as unknown as T };
       }
@@ -382,14 +400,15 @@ export class HttpClient {
 
     try {
       const data: ApiResponse<T> = await res.json();
-      if (scope !== this.sessionScope?.()) throw new DOMException('Session changed', 'AbortError');
+      assertCurrent();
       if (data.code !== 0 && !silent) {
         // 附上响应头里的业务关联 ID：用户报障时可直接复制给管理员按链路排查
         showRequestErrorToast(data.message || '操作失败', res.headers.get('X-Request-Id'));
       }
       return data;
     } catch (error) {
-      if (error != null && typeof error === 'object' && 'name' in error && error.name === 'AbortError') throw error;
+      assertCurrent();
+      if (error instanceof Error && error.name === 'AbortError') throw error;
       return this.fail<T>(silent, '响应解析失败');
     }
   }
