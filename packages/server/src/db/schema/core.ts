@@ -163,11 +163,20 @@ export const users = pgTable(
     ...timestampColumns(),
   },
   (t) => [
-    unique('users_tenant_username_unique').on(t.tenantId, t.username),
-    unique('users_tenant_email_unique').on(t.tenantId, t.email),
+    // tenantId 可空：平台级（NULL）必须同样受唯一约束保护，否则 NULL 互不相等会放过重复账号。
+    unique('users_tenant_username_unique').on(t.tenantId, t.username).nullsNotDistinct(),
+    // 邮箱统一小写比较；租户内与平台级分别兜底唯一（部分索引避免多个 NULL 邮箱互相冲突）。
+    uniqueIndex('users_tenant_email_lower_unique')
+      .on(t.tenantId, sql`lower(${t.email})`)
+      .where(sql`${t.email} is not null`),
+    uniqueIndex('users_platform_email_lower_unique')
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.tenantId} is null and ${t.email} is not null`),
     unique('users_tenant_phone_unique').on(t.tenantId, t.phone),
-    // tenantId 不单独建索引：上面三个 UNIQUE 约束以 tenant_id 为前导列，已覆盖租户过滤。
-    // departmentId 无覆盖：工作流按部门解析审批人、公告按部门圈选、部门删除的 set null 级联都扫这一列。
+    uniqueIndex('users_platform_phone_unique')
+      .on(t.phone)
+      .where(sql`${t.tenantId} is null and ${t.phone} is not null`),
+    // tenantId 可空的部分由上方唯一约束与部分索引覆盖；departmentId 无覆盖，用于外键清理、按部门圈选与审批人解析。
     index('users_department_idx').on(t.departmentId),
   ],
 );

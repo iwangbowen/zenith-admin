@@ -146,8 +146,11 @@ function buildProviderValues(
   } else if (!existing && !('ldapBindPassword' in data)) {
     values.ldapBindPassword = null;
   }
-  if (values.attributeMapping) {
-    const providerType = (values.type ?? existing?.type ?? data.type ?? 'oidc') as IdentityProviderType;
+  if (!existing) {
+    const providerType = (values.type ?? data.type ?? 'oidc') as IdentityProviderType;
+    values.attributeMapping = normalizeMapping(values.attributeMapping, providerType);
+  } else if (values.attributeMapping) {
+    const providerType = (values.type ?? existing.type ?? 'oidc') as IdentityProviderType;
     values.attributeMapping = normalizeMapping(values.attributeMapping, providerType);
   }
   if (values.defaultRoleIds) values.defaultRoleIds = Array.from(new Set(values.defaultRoleIds));

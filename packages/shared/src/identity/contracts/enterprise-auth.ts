@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { idParam } from '../../core/api-schemas';
 import { defineContract, op } from '../../core/contract';
+import { isRootRelativePath } from '../../core/url';
 import { IDENTITY_PROVIDER_TYPES } from '../constants';
 import { enterpriseLdapLoginSchema, enterpriseOidcCallbackSchema, enterpriseSamlExchangeSchema } from '../validation';
 import { sessionLoginResultSchema } from './auth';
@@ -57,7 +58,12 @@ export const enterpriseDiscoveryQuery = z.object({
 });
 
 export const enterpriseAuthUrlQuery = enterpriseDiscoveryQuery.extend({
-  redirect: z.string().optional().meta({ description: '登录成功后的回跳地址' }),
+  redirect: z
+    .string()
+    .max(512)
+    .refine(isRootRelativePath, '登录后跳转地址必须是站内相对路径')
+    .optional()
+    .meta({ description: '登录成功后的回跳地址（仅站内相对路径）' }),
 });
 
 /**

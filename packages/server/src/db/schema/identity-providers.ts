@@ -41,12 +41,8 @@ export const tenantIdentityProviders = pgTable(
     ldapGroupBaseDn: varchar({ length: 512 }),
     ldapGroupFilter: varchar({ length: 1000 }),
     ldapTimeoutMs: integer().notNull().default(5000),
-    attributeMapping: jsonb().$type<Record<string, string>>().notNull().default({
-      subject: 'sub',
-      email: 'email',
-      username: 'preferred_username',
-      nickname: 'name',
-    }),
+    /** 缺省空对象，由服务层按 type 合并对应协议默认属性映射后落库 */
+    attributeMapping: jsonb().$type<Record<string, string>>().notNull().default({}),
     jitEnabled: boolean().notNull().default(false),
     // 登录时允许按「已验证邮箱」自动关联既有本地账号（默认关闭；平台超管永不自动关联）
     autoLinkByEmail: boolean().notNull().default(false),
@@ -56,7 +52,7 @@ export const tenantIdentityProviders = pgTable(
     ...timestampColumns(),
   },
   (t) => [
-    unique('tenant_identity_providers_tenant_code_unique').on(t.tenantId, t.code),
+    unique('tenant_identity_providers_tenant_code_unique').on(t.tenantId, t.code).nullsNotDistinct(),
     index('tenant_identity_providers_tenant_idx').on(t.tenantId),
     index('tenant_identity_providers_status_idx').on(t.status),
   ],

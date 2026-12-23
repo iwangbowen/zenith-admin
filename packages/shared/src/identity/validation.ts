@@ -13,6 +13,7 @@ import {
   OAUTH_PROVIDERS,
 } from './constants';
 import { entityStatusSchema } from '../core/api-schemas';
+import { isRootRelativePath } from '../core/url';
 import { preferenceOverridesSchema } from '../preferences';
 
 export const loginDeviceInfoSchema = z.object({
@@ -374,14 +375,8 @@ export const createTenantIdentityProviderSchema = z.object({
   ldapGroupBaseDn: z.string().max(512).nullable().optional(),
   ldapGroupFilter: z.string().max(1000).nullable().optional(),
   ldapTimeoutMs: z.number().int().min(1000).max(60000).default(5000),
-  attributeMapping: identityProviderAttributeMappingSchema.default({
-    subject: 'sub',
-    email: 'email',
-    username: 'preferred_username',
-    nickname: 'name',
-    phone: 'phone_number',
-    department: 'department',
-  }),
+  /** 缺省按 type 由服务层 normalizeMapping 补对应协议默认字段；此处禁止写死 OIDC 默认值 */
+  attributeMapping: identityProviderAttributeMappingSchema.optional(),
   jitEnabled: z.boolean().default(false),
   /** 登录时按 IdP 断言的已验证邮箱自动关联既有本地账号（默认关闭；平台超管永不自动关联） */
   autoLinkByEmail: z.boolean().default(false),
@@ -409,7 +404,7 @@ export const enterpriseLdapLoginSchema = z.object({
   tenantCode: z.string().max(50).optional(),
   username: z.string().min(1, '请输入目录账号').max(128),
   password: z.string().min(1, '请输入目录密码').max(512),
-  redirectTo: z.string().max(512).nullable().optional(),
+  redirectTo: z.string().max(512).refine(isRootRelativePath, '登录后跳转地址必须是站内相对路径').nullable().optional(),
   deviceInfo: z.record(z.string(), z.unknown()).optional(),
   /** 可信设备标识（与密码登录一致，用于 MFA 新设备风控） */
   deviceId: z.string().max(128).optional(),

@@ -30,21 +30,31 @@ export function ensureDirectoryProvider(provider: typeof tenantIdentityProviders
   if (!provider.ldapBaseDn?.trim()) throw new HTTPException(400, { message: 'LDAP Base DN 未配置' });
 }
 
+export function isLdapsUrl(url: string): boolean {
+  try {
+    return new URL(url.trim()).protocol === 'ldaps:';
+  } catch {
+    return false;
+  }
+}
+
 async function createDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Promise<Client> {
   ensureDirectoryProvider(provider);
-  // 惰性加载：ldapts 模块图较大，仅目录认证 / 同步时加载
-  const { Client } = await import('ldapts');
-  return new Client({
-    url: provider.ldapUrl!.trim(),
+  const url = provider.ldapUrl!.trim();
+  // ldapts 9 只要 tlsOptions 含任何非 undefined 值就会对 ldap:// 也直接做隐式 TLS；
+  // 因此仅 ldaps:// 传 tlsOptions，ldap:// 明文连接，StartTLS 由 startTLS() 显式升级。
+  const ldapts = await import('ldapts');
+  return new ldapts.Client({
+    url,
     timeout: provider.ldapTimeoutMs,
     connectTimeout: provider.ldapTimeoutMs,
-    tlsOptions: { rejectUnauthorized: !provider.ldapSkipTlsVerify },
+    ...(isLdapsUrl(url) ? { tlsOptions: { rejectUnauthorized: !provider.ldapSkipTlsVerify } } : {}),
   });
 }
 
 export async function prepareDirectoryClient(provider: typeof tenantIdentityProviders.$inferSelect): Promise<Client> {
   const client = await createDirectoryClient(provider);
-  if (provider.ldapStartTls) {
+  if (provider.ldapStartTls && !isLdapsUrl(provider.ldapUrl ?? '')) {
     await client.startTLS({ rejectUnauthorized: !provider.ldapSkipTlsVerify });
   }
   return client;

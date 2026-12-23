@@ -4,7 +4,6 @@ import { config } from '../../../config';
 import redis from '../../../lib/redis';
 import { db } from '../../../db';
 import { tenantIdentityProviders, userIdentityAccounts, users, type UserRow } from '../../../db/schema';
-import { httpGet, httpPost, HttpClientError } from '../../../lib/http-client';
 import { hashPassword } from '../../../lib/password';
 import { isSourceChallenged, clearLoginAttempts, recordLoginFailure } from '../../../lib/session-manager';
 import { getSettings } from '../../../lib/settings';
@@ -23,6 +22,13 @@ import {
 } from './directory';
 import { getEnterpriseLoginProvider, getUsableProvider } from './discovery';
 import {
+  createOidcAuthUrl,
+  createOidcCodeVerifier,
+  exchangeOidcCode,
+  loadOidcProfile,
+  verifyOidcIdToken,
+} from './oidc';
+import {
   normalizeMapping,
   readMappedString,
   OIDC_STATE_TTL,
@@ -35,7 +41,8 @@ import {
 } from './shared';
 import type { CacheItem, CacheProvider, Profile, SAML } from '@node-saml/node-saml';
 import { trimTrailingSlash } from '@zenith/shared/core';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { getPgConstraintName, isPgUniqueViolation } from '../../../lib/db-errors';
 import { HTTPException } from 'hono/http-exception';
 import type { Entry } from 'ldapts';
 
@@ -49,6 +56,8 @@ interface EnterpriseAuthStatePayload {
   ip: string;
   ua: string;
   samlRequestId?: string;
+  oidcNonce?: string;
+  oidcCodeVerifier?: string;
 }
 
 type EnterpriseLoginResult = Awaited<ReturnType<typeof completeLoginWithMfa>>;
@@ -58,17 +67,14 @@ interface SamlLoginTicketPayload {
   redirectTo?: string | null;
 }
 
-function oidcRedirectUri(): string {
-  return `${config.oauth.callbackBaseUrl}/enterprise/callback`;
-}
-
 function samlAcsUrl(): string {
   return `${trimTrailingSlash(config.oauth.samlAcsBaseUrl)}/api/auth/enterprise/saml/acs`;
 }
 
-function enterpriseCallbackUrl(ticket: string): string {
+function enterpriseCallbackUrl(ticket: string, state: string): string {
   const url = new URL(`${trimTrailingSlash(config.oauth.callbackBaseUrl)}/enterprise/callback`);
   url.searchParams.set('samlTicket', ticket);
+  url.searchParams.set('state', state);
   return url.toString();
 }
 
@@ -171,80 +177,25 @@ export async function generateEnterpriseAuthUrl(
     await redis.set(`${SAML_STATE_PREFIX}${state}`, JSON.stringify(payload), 'EX', SAML_STATE_TTL);
     return { authUrl, state };
   }
-  if (!provider.authorizationEndpoint || !provider.clientId) {
-    throw new HTTPException(400, { message: 'OIDC 授权端点或 Client ID 未配置' });
-  }
   const state = randomToken();
+  const nonce = randomToken(16);
+  const codeVerifier = createOidcCodeVerifier();
   const payload: EnterpriseAuthStatePayload = {
     providerId: provider.id,
     tenantId: provider.tenantId,
     redirectTo: client.redirectTo ?? null,
     ip: client.ip,
     ua: client.ua,
+    oidcNonce: nonce,
+    oidcCodeVerifier: codeVerifier,
   };
+  const authUrl = createOidcAuthUrl(provider, { state, nonce, codeVerifier });
   await redis.set(`${OIDC_STATE_PREFIX}${state}`, JSON.stringify(payload), 'EX', OIDC_STATE_TTL);
-  const params = new URLSearchParams({
-    client_id: provider.clientId,
-    redirect_uri: oidcRedirectUri(),
-    response_type: 'code',
-    scope: provider.scopes || 'openid profile email',
-    state,
-  });
-  return { authUrl: `${provider.authorizationEndpoint}?${params}`, state };
+  return { authUrl, state };
 }
 
 export function getErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
-}
-
-interface OidcTokenResponse {
-  access_token?: string;
-  id_token?: string;
-  refresh_token?: string;
-  expires_in?: number;
-  token_type?: string;
-  error?: string;
-  error_description?: string;
-}
-
-async function exchangeOidcCode(
-  provider: typeof tenantIdentityProviders.$inferSelect,
-  code: string,
-): Promise<OidcTokenResponse> {
-  if (!provider.tokenEndpoint || !provider.clientId)
-    throw new HTTPException(400, { message: 'OIDC Token Endpoint 或 Client ID 未配置' });
-  const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    code,
-    redirect_uri: oidcRedirectUri(),
-    client_id: provider.clientId,
-  });
-  if (provider.clientSecret) body.set('client_secret', provider.clientSecret);
-  const resp = await httpPost(provider.tokenEndpoint, body, {
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-    timeout: 10_000,
-    retries: 1,
-  });
-  const data = await resp.json<OidcTokenResponse>();
-  if (!resp.ok || data.error) {
-    throw new HttpClientError(data.error_description || data.error || 'OIDC token request failed', {
-      status: resp.status,
-      url: resp.url,
-    });
-  }
-  return data;
-}
-
-async function loadOidcProfile(provider: typeof tenantIdentityProviders.$inferSelect, token: OidcTokenResponse) {
-  if (provider.userinfoEndpoint && token.access_token) {
-    const resp = await httpGet(provider.userinfoEndpoint, {
-      headers: { Authorization: `Bearer ${token.access_token}`, accept: 'application/json' },
-      timeout: 10_000,
-      retries: 1,
-    });
-    if (resp.ok) return resp.json<Record<string, unknown>>();
-  }
-  throw new HTTPException(400, { message: 'OIDC UserInfo Endpoint 未配置或无法获取用户信息' });
 }
 
 export function normalizeExternalProfile(
@@ -256,7 +207,8 @@ export function normalizeExternalProfile(
   const fallbackSubject = readMappedString(profile, 'dn');
   const resolvedSubject = subject ?? fallbackSubject;
   if (!resolvedSubject) throw new HTTPException(400, { message: '企业身份源未返回用户唯一标识' });
-  const email = readMappedString(profile, mapping.email);
+  const rawEmail = readMappedString(profile, mapping.email);
+  const email = rawEmail?.trim().toLowerCase() || null;
   const username =
     readMappedString(profile, mapping.username) ?? email?.split('@')[0] ?? `idp_${resolvedSubject.slice(0, 24)}`;
   const nickname = readMappedString(profile, mapping.nickname) ?? username;
@@ -283,32 +235,71 @@ function externalEmailVerified(
 }
 
 /**
- * 按邮箱查找可与外部身份关联的本地账号（登录 / 同步共用）：
- * - 只按邮箱匹配 —— username 由 IdP 任意指定且 `admin` 之类可枚举，不能作为关联依据；
- * - 限定在身份源自己的租户作用域内，且必须唯一命中；
- * - 登录路径要求身份源显式开启 `autoLinkByEmail`（默认关闭）并由 IdP 断言邮箱已验证；
- * - 目标账号不得持有平台超管角色：超管只能在已登录态下显式绑定，任何自动路径都不接管它。
+ * 按邮箱查找本地账号（大小写不敏感）：
+ * - 限定在身份源自己的租户作用域内；
+ * - 登录与同步共用同一查询口径，最多取 3 条用于识别多命中冲突。
  */
-async function findLinkableUserByEmail(
+async function findUsersByEmail(
+  provider: typeof tenantIdentityProviders.$inferSelect,
+  external: NormalizedExternalProfile,
+): Promise<UserRow[]> {
+  if (!external.email) return [];
+  return db
+    .select()
+    .from(users)
+    .where(and(sql`lower(${users.email}) = ${external.email}`, exactTenantCondition(users.tenantId, provider.tenantId)))
+    .limit(3);
+}
+
+/**
+ * 登录路径：解析邮箱关联目标。
+ * 邮箱已存在但不可关联（autoLink 关闭 / 未验证邮箱 / 账号禁用 / 平台超管 / 多命中）时直接拒绝，
+ * 绝不回退到 JIT 创建重复邮箱账号。
+ */
+async function resolveLoginUserByEmail(
   provider: typeof tenantIdentityProviders.$inferSelect,
   external: NormalizedExternalProfile,
   profile: Record<string, unknown>,
-  options: { requireOptIn: boolean },
 ): Promise<UserRow | null> {
-  if (!external.email) return null;
-  if (options.requireOptIn && (!provider.autoLinkByEmail || !externalEmailVerified(provider, profile))) return null;
-  const tenant = exactTenantCondition(users.tenantId, provider.tenantId);
-  const matches = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.email, external.email), tenant))
-    .limit(2);
-  if (matches.length !== 1) return null;
-  const [matched] = matches;
+  const matches = await findUsersByEmail(provider, external);
+  if (matches.length === 0) return null;
+  if (matches.length > 1) {
+    throw new HTTPException(403, { message: '该邮箱匹配到多个本地账号，请联系管理员处理后再登录' });
+  }
+  const matched = matches[0];
+  if (!provider.autoLinkByEmail) {
+    throw new HTTPException(403, { message: '该邮箱已被本地账号占用，请联系管理员绑定身份或开启邮箱自动关联' });
+  }
+  if (provider.type === 'oidc' && !externalEmailVerified(provider, profile)) {
+    throw new HTTPException(403, { message: '身份源未验证邮箱，无法自动关联本地账号，请联系管理员绑定' });
+  }
   // 登录路径不给已禁用账号建立绑定（登录本身也会被拒绝）；管理员同步允许先绑定、后启用
-  if (options.requireOptIn && matched.status !== 'enabled') return null;
-  if (await userHasPlatformSuperRole(matched.id)) return null;
+  if (matched.status !== 'enabled') {
+    throw new HTTPException(403, { message: '该邮箱对应的本地账号已禁用，请联系管理员' });
+  }
+  if (await userHasPlatformSuperRole(matched.id)) {
+    throw new HTTPException(403, { message: '该邮箱属于平台管理员账号，不允许自动关联' });
+  }
   return matched;
+}
+
+const JIT_UNIQUE_CONFLICT_MESSAGES: Readonly<Record<string, string>> = {
+  users_tenant_username_unique: '用户名已被本地账号占用，请联系管理员绑定或更换身份源用户名',
+  users_tenant_email_lower_unique: '该邮箱已被本地账号占用，请联系管理员绑定身份或更换身份源邮箱',
+  users_platform_email_lower_unique: '该邮箱已被本地账号占用，请联系管理员绑定身份或更换身份源邮箱',
+  users_tenant_phone_unique: '手机号已被本地账号占用，请联系管理员处理',
+  users_platform_phone_unique: '手机号已被本地账号占用，请联系管理员处理',
+  user_identity_accounts_provider_subject_unique: '该外部身份已绑定到其他本地账号，请联系管理员处理',
+  user_identity_accounts_user_provider_unique: '该本地账号已绑定其他外部身份，请联系管理员处理',
+};
+
+function toJitConflictError(error: unknown): unknown {
+  if (error instanceof HTTPException || !isPgUniqueViolation(error)) return error;
+  const constraint = getPgConstraintName(error);
+  const message =
+    (constraint && JIT_UNIQUE_CONFLICT_MESSAGES[constraint]) ||
+    '账号信息与本地已有账号冲突，请联系管理员绑定或调整身份源映射';
+  return new HTTPException(409, { message });
 }
 
 function identityAccountValues(input: {
@@ -378,34 +369,60 @@ async function provisionJitUser(
   opts: { lastLoginAt?: Date; phone?: string | null; membershipReason: string },
 ) {
   const password = await hashPassword(crypto.randomBytes(32).toString('hex'));
-  const created = await db.transaction(async (tx) => {
-    await reserveTenantSeats(tx, provider.tenantId ?? null);
-    const [user] = await tx
-      .insert(users)
-      .values({
-        username: external.username.slice(0, 32),
-        nickname: external.nickname.slice(0, 32),
-        email: external.email,
-        ...(opts.phone !== undefined ? { phone: opts.phone } : {}),
-        password,
-        tenantId: provider.tenantId ?? null,
-      })
-      .returning();
-    await tx.insert(userIdentityAccounts).values(
-      identityAccountValues({
-        providerId: provider.id,
-        userId: user.id,
-        external,
-        profile,
-        lastLoginAt: opts.lastLoginAt,
-      }),
-    );
-    const roleIds = await resolveGrantableDefaultRoleIds(provider.defaultRoleIds, provider.tenantId ?? null, tx);
-    if (roleIds.length > 0) {
-      await provisionUserRoles(tx, user.id, roleIds, provider.tenantId ?? null);
-    }
-    return user;
-  });
+  const username = external.username.slice(0, 32);
+  const tenantCondition = exactTenantCondition(users.tenantId, provider.tenantId);
+  let created: UserRow;
+  try {
+    created = await db.transaction(async (tx) => {
+      // 先检查用户名 / 邮箱占用，给出明确冲突而不是数据库 23505 冒泡成 500。
+      const [usernameConflict] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.username, username), tenantCondition))
+        .limit(1);
+      if (usernameConflict) {
+        throw new HTTPException(409, {
+          message: `用户名 ${username} 已被本地账号占用，请联系管理员绑定或更换身份源用户名`,
+        });
+      }
+      const [emailConflict] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(sql`lower(${users.email}) = ${external.email}`, tenantCondition))
+        .limit(1);
+      if (emailConflict) {
+        throw new HTTPException(409, { message: '该邮箱已被本地账号占用，请联系管理员绑定身份或更换身份源邮箱' });
+      }
+      await reserveTenantSeats(tx, provider.tenantId ?? null);
+      const [user] = await tx
+        .insert(users)
+        .values({
+          username,
+          nickname: external.nickname.slice(0, 32),
+          email: external.email,
+          ...(opts.phone !== undefined ? { phone: opts.phone } : {}),
+          password,
+          tenantId: provider.tenantId ?? null,
+        })
+        .returning();
+      await tx.insert(userIdentityAccounts).values(
+        identityAccountValues({
+          providerId: provider.id,
+          userId: user.id,
+          external,
+          profile,
+          lastLoginAt: opts.lastLoginAt,
+        }),
+      );
+      const roleIds = await resolveGrantableDefaultRoleIds(provider.defaultRoleIds, provider.tenantId ?? null, tx);
+      if (roleIds.length > 0) {
+        await provisionUserRoles(tx, user.id, roleIds, provider.tenantId ?? null);
+      }
+      return user;
+    });
+  } catch (err) {
+    throw toJitConflictError(err);
+  }
   syncUserDynamicMembershipsSafe([created.id], opts.membershipReason);
   return created;
 }
@@ -434,7 +451,15 @@ export async function findOrCreateUserForProvider(
     return user;
   }
 
-  const matchedUser = await findLinkableUserByEmail(provider, external, profile, { requireOptIn: true });
+  // 既不能关联也不允许 JIT 时无需查邮箱占用，保持原有 403 语义
+  if (!provider.autoLinkByEmail && !provider.jitEnabled) {
+    throw new HTTPException(403, { message: '未找到已绑定账号，请联系管理员完成账号绑定或启用 JIT 创建' });
+  }
+  if (!provider.jitEnabled && provider.type === 'oidc' && !externalEmailVerified(provider, profile)) {
+    throw new HTTPException(403, { message: '身份源未验证邮箱，无法自动关联本地账号，请联系管理员绑定' });
+  }
+
+  const matchedUser = await resolveLoginUserByEmail(provider, external, profile);
   if (matchedUser) {
     await db.insert(userIdentityAccounts).values(
       identityAccountValues({
@@ -495,18 +520,24 @@ export async function syncUserForProvider(
     return 'updated';
   }
 
-  const matchedUser = await findLinkableUserByEmail(provider, external, profile, { requireOptIn: false });
-  if (matchedUser) {
-    await db.insert(userIdentityAccounts).values(
-      identityAccountValues({
-        providerId: provider.id,
-        userId: matchedUser.id,
-        external,
-        profile,
-      }),
-    );
-    return 'linked';
+  const matches = await findUsersByEmail(provider, external);
+  if (matches.length === 1) {
+    const matchedUser = matches[0];
+    if (!(await userHasPlatformSuperRole(matchedUser.id))) {
+      await db.insert(userIdentityAccounts).values(
+        identityAccountValues({
+          providerId: provider.id,
+          userId: matchedUser.id,
+          external,
+          profile,
+        }),
+      );
+      return 'linked';
+    }
+    return 'skipped';
   }
+  // 多账号同邮箱时无法确定归属，跳过而不是新建重复账号
+  if (matches.length > 1) return 'skipped';
 
   if (!provider.jitEnabled || !external.email) return 'skipped';
   await provisionJitUser(provider, { ...external, email: external.email }, profile, {
@@ -634,8 +665,13 @@ export async function handleEnterpriseOidcCallback(
   const payload = await consumeEnterpriseAuthState(`${OIDC_STATE_PREFIX}${state}`);
   const provider = await getUsableProvider(payload.providerId, payload.tenantId);
   if (provider.type !== 'oidc') throw new HTTPException(400, { message: '身份源类型不匹配' });
-  const token = await exchangeOidcCode(provider, code);
+  const token = await exchangeOidcCode(provider, code, payload.oidcCodeVerifier);
+  const idTokenPayload = await verifyOidcIdToken(provider, token, { nonce: payload.oidcNonce });
   const profile = await loadOidcProfile(provider, token);
+  const profileSub = typeof profile.sub === 'string' ? profile.sub : null;
+  if (idTokenPayload?.sub && profileSub && profileSub !== idTokenPayload.sub) {
+    throw new HTTPException(400, { message: 'OIDC id_token 与 UserInfo 的用户标识不一致' });
+  }
   const user = await findOrCreateUserForProvider(provider, profile);
   if (user.status === 'disabled') throw new HTTPException(403, { message: '账号已被禁用' });
   const loginResult = await completeEnterpriseLogin(
@@ -684,7 +720,7 @@ export async function handleEnterpriseSamlAcs(samlResponse: string, relayState: 
     redirectTo: payload.redirectTo ?? null,
   };
   await redis.set(`${SAML_LOGIN_TICKET_PREFIX}${ticket}`, JSON.stringify(ticketPayload), 'EX', SAML_LOGIN_TICKET_TTL);
-  return { ticket, redirectUrl: enterpriseCallbackUrl(ticket) };
+  return { ticket, redirectUrl: enterpriseCallbackUrl(ticket, relayState) };
 }
 
 export async function exchangeEnterpriseSamlTicket(ticket: string) {

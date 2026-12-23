@@ -16,6 +16,41 @@ import { mockDateTime } from '@/mocks/utils/date';
 import { filterByKeyword } from '@/mocks/utils/filter';
 import { mockResource } from '@/mocks/utils/resource';
 
+const MOCK_DEFAULT_MAPPINGS: Record<TenantIdentityProvider['type'], TenantIdentityProvider['attributeMapping']> = {
+  oidc: {
+    subject: 'sub',
+    email: 'email',
+    username: 'preferred_username',
+    nickname: 'name',
+    phone: 'phone_number',
+    department: 'department',
+  },
+  saml: {
+    subject: 'NameID',
+    email: 'email',
+    username: 'username',
+    nickname: 'displayName',
+    phone: 'phone',
+    department: 'department',
+  },
+  ldap: {
+    subject: 'entryUUID',
+    email: 'mail',
+    username: 'uid',
+    nickname: 'cn',
+    phone: 'telephoneNumber',
+    department: 'ou',
+  },
+  ad: {
+    subject: 'objectGUID',
+    email: 'mail',
+    username: 'sAMAccountName',
+    nickname: 'displayName',
+    phone: 'telephoneNumber',
+    department: 'department',
+  },
+};
+
 const directoryUsers: LdapDirectoryUser[] = [
   {
     dn: 'cn=Alice Chen,ou=users,dc=example,dc=com',
@@ -212,6 +247,7 @@ export const identityProvidersHandlers = [
   mock(identityProviderContract.create, ({ body, ok }) => {
     const item: TenantIdentityProvider = {
       ...body,
+      attributeMapping: body.attributeMapping ?? MOCK_DEFAULT_MAPPINGS[body.type],
       id: nextIdFrom(providers),
       tenantId: body.tenantId ?? null,
       tenantName: body.tenantId ? '演示租户' : null,

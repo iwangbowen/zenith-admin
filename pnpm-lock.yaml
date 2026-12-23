@@ -444,6 +444,9 @@ importers:
       ip-range-check:
         specifier: ^0.2.1
         version: 0.2.1
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       jsep:
         specifier: ^1.6.0
         version: 1.6.0

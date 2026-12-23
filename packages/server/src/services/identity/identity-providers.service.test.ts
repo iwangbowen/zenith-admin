@@ -58,12 +58,17 @@ vi.mock('./role-grant', () => ({
   resolveGrantableDefaultRoleIds: vi.fn(async () => []),
   userHasPlatformSuperRole: vi.fn(async () => false),
 }));
+vi.mock('./identity-providers/oidc', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./identity-providers/oidc')>()),
+  verifyOidcIdToken: vi.fn(),
+}));
 
 import { db } from '../../db';
 import redis from '../../lib/redis';
 import { httpGet, httpPost } from '../../lib/http-client';
 import { resolveManagedTenantId } from '../../lib/tenant';
 import { completeLoginWithMfa } from './auth.service';
+import { verifyOidcIdToken } from './identity-providers/oidc';
 import { assertDefaultRolesGrantable, resolveGrantableDefaultRoleIds, userHasPlatformSuperRole } from './role-grant';
 import {
   createIdentityProvider,
@@ -180,6 +185,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(userHasPlatformSuperRole).mockResolvedValue(false);
   vi.mocked(resolveGrantableDefaultRoleIds).mockResolvedValue([]);
+  vi.mocked(verifyOidcIdToken).mockResolvedValue({ sub: 'sub-1' } as never);
   dbMock.transaction.mockImplementation(async (work) => work(db as never));
 });
 
@@ -280,6 +286,11 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
 
   it('JIT 建号：默认角色只写入 resolveGrantableDefaultRoleIds 过滤后的结果', async () => {
     mockNoBoundAccount();
+    // 邮箱占用查询 + 事务内用户名 / 邮箱预检查均未命中
+    dbMock.select
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([]));
     const created = { ...localUser, id: 100, username: 'admin' };
     const userInsert = createChain([created]);
     const accountInsert = createChain([]);
@@ -287,7 +298,10 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
     dbMock.insert.mockReturnValueOnce(userInsert).mockReturnValueOnce(accountInsert).mockReturnValueOnce(roleInsert);
     vi.mocked(resolveGrantableDefaultRoleIds).mockResolvedValue([7]);
 
-    const user = await findOrCreateUserForProvider(provider({ jitEnabled: true, defaultRoleIds: [1, 7] }), oidcProfile);
+    const user = await findOrCreateUserForProvider(provider({ jitEnabled: true, defaultRoleIds: [1, 7] }), {
+      ...oidcProfile,
+      email: 'ALICE@Example.COM',
+    });
 
     expect(user.id).toBe(100);
     expect(userInsert.values).toHaveBeenCalledWith(
@@ -299,11 +313,60 @@ describe('findOrCreateUserForProvider（登录路径）', () => {
 
   it('JIT 建号：过滤后没有可授予角色时不写 user_roles', async () => {
     mockNoBoundAccount();
+    dbMock.select
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([]))
+      .mockReturnValueOnce(createChain([]));
     dbMock.insert.mockReturnValueOnce(createChain([{ ...localUser, id: 101 }])).mockReturnValueOnce(createChain([]));
 
     await findOrCreateUserForProvider(provider({ jitEnabled: true, defaultRoleIds: [1] }), oidcProfile);
 
     expect(dbMock.insert).toHaveBeenCalledTimes(2);
+  });
+
+  it('JIT 开启但 autoLinkByEmail 关闭：邮箱已被占用时 403 拒绝，不创建重复账号', async () => {
+    mockNoBoundAccount();
+    dbMock.select.mockReturnValueOnce(createChain([localUser]));
+
+    await expectHttpError(() => findOrCreateUserForProvider(provider({ jitEnabled: true }), oidcProfile), 403);
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+
+  it('JIT 开启但 OIDC 邮箱未验证：邮箱已被占用时 403 拒绝，不创建重复账号', async () => {
+    mockNoBoundAccount();
+    dbMock.select.mockReturnValueOnce(createChain([localUser]));
+
+    await expectHttpError(
+      () =>
+        findOrCreateUserForProvider(provider({ jitEnabled: true, autoLinkByEmail: true }), {
+          ...oidcProfile,
+          email_verified: false,
+        }),
+      403,
+    );
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+
+  it('JIT 建号：用户名已被本地账号占用时 409 冲突', async () => {
+    mockNoBoundAccount();
+    dbMock.select.mockReturnValueOnce(createChain([])).mockReturnValueOnce(createChain([{ id: 9 }]));
+
+    await expectHttpError(() => findOrCreateUserForProvider(provider({ jitEnabled: true }), oidcProfile), 409);
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+
+  it('JIT 建号：数据库唯一约束冲突映射为 409 而非 500', async () => {
+    mockNoBoundAccount();
+    dbMock.select.mockReturnValueOnce(createChain([]));
+    dbMock.transaction.mockRejectedValueOnce(
+      Object.assign(new Error('duplicate key'), {
+        code: '23505',
+        constraint_name: 'users_tenant_email_lower_unique',
+      }),
+    );
+
+    await expectHttpError(() => findOrCreateUserForProvider(provider({ jitEnabled: true }), oidcProfile), 409);
+    expect(dbMock.insert).not.toHaveBeenCalled();
   });
 });
 
@@ -355,6 +418,13 @@ describe('syncUserForProvider（管理员同步）', () => {
     vi.mocked(userHasPlatformSuperRole).mockResolvedValue(true);
     mockNoBoundAccount();
     dbMock.select.mockReturnValueOnce(createChain([localUser]));
+    expect(await syncUserForProvider(ldap, entry)).toBe('skipped');
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+
+  it('未绑定：多个同邮箱账号时跳过，不新建重复账号', async () => {
+    mockNoBoundAccount();
+    dbMock.select.mockReturnValueOnce(createChain([localUser, { ...localUser, id: 43 }]));
     expect(await syncUserForProvider(ldap, entry)).toBe('skipped');
     expect(dbMock.insert).not.toHaveBeenCalled();
   });
@@ -427,7 +497,15 @@ describe('handleEnterpriseOidcCallback（SSO 复用 MFA 决策）', () => {
   function mockOidcExchange() {
     const row = provider();
     vi.mocked(redis.get).mockResolvedValueOnce(
-      JSON.stringify({ providerId: row.id, tenantId: row.tenantId, ip: '1.1.1.1', ua: 'ua', redirectTo: '/home' }),
+      JSON.stringify({
+        providerId: row.id,
+        tenantId: row.tenantId,
+        ip: '1.1.1.1',
+        ua: 'ua',
+        redirectTo: '/home',
+        oidcNonce: 'nonce-1',
+        oidcCodeVerifier: 'verifier-1',
+      }),
     );
     (dbMock.query.tenantIdentityProviders.findFirst as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ...row,
@@ -462,6 +540,13 @@ describe('handleEnterpriseOidcCallback（SSO 复用 MFA 决策）', () => {
 
     expect(result.redirectTo).toBe('/home');
     expect(result.loginResult).toEqual(challenge);
+    expect(verifyOidcIdToken).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }),
+      { access_token: 'at' },
+      { nonce: 'nonce-1' },
+    );
+    expect(vi.mocked(httpPost).mock.calls[0]?.[1]).toBeInstanceOf(URLSearchParams);
+    expect((vi.mocked(httpPost).mock.calls[0]?.[1] as URLSearchParams).get('code_verifier')).toBe('verifier-1');
     expect(completeLoginWithMfa).toHaveBeenCalledWith(
       expect.objectContaining({ id: 42 }),
       expect.objectContaining({ ip: '1.1.1.1', ua: 'ua', deviceId: 'device-1' }),
